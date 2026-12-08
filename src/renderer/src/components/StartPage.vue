@@ -18,6 +18,7 @@ import {
   startCards,
   UNDO_MS
 } from '../start-page'
+import { useStartupStore } from '../stores/startup'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
 import ErrorDetails from './ErrorDetails.vue'
@@ -103,7 +104,8 @@ onMounted(() => {
     }),
     onWindowNotice((shown) => (notice.value = shown))
   )
-  void loadOverviews()
+  // Die Zahlen der Karten kommen nach der Liste; bis dahin nennt sie der Statusbereich (app-rahmen/32).
+  void useStartupStore().track('overviews', loadOverviews())
   void loadEnvironments()
 })
 onUnmounted(() => {

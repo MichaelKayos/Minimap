@@ -8,10 +8,11 @@ Die Tastenkürzel sind für macOS angegeben. Unter Windows gilt Ctrl statt Cmd; 
 
 ```mermaid
 flowchart TD
-    launch(["App-Start"]) --> check["Prüfung: Claude Code wird geprüft …"]
-    check -- "claude fehlt oder ist zu alt" --> hint["Hinweis: Minimap kann noch nicht starten"]
+    launch(["App-Start"]) --> start["Startseite"]
+    launch -. "im Hintergrund" .-> check["Unten rechts: Claude Code wird geprüft …"]
+    check -- "claude fehlt oder ist zu alt" --> warning["Unten rechts: Claude Code nicht verfügbar"]
+    warning -. "Klick" .-> hint["Dialog: Claude Code ist nicht bereit"]
     hint -- "Erneut prüfen" --> check
-    check -- "ok" --> start["Startseite"]
 
     start -- "Karte, Ordner öffnen oder Ordner wechseln" --> env
     env -. "Logo in der Kopfzeile oder Datei › Startseite" .-> start
@@ -63,8 +64,8 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 
 | Ansicht | Wie du hinkommst | Wie du sie verlässt |
 | --- | --- | --- |
-| Prüfung | Jedes Fenster zeigt sie zuerst | Wechselt von selbst |
-| Hinweis „Minimap kann noch nicht starten“ | Die Prüfung von `claude` schlägt fehl | **Erneut prüfen** oder Fenster schließen |
+| Statusbereich unten rechts | Solange nach dem Start noch etwas geprüft oder geladen wird | Verschwindet von selbst |
+| Dialog „Claude Code ist nicht bereit“ | Warnung **Claude Code nicht verfügbar** unten rechts, oder eine Session starten oder fortsetzen, solange Claude Code fehlt | **Erneut prüfen** (bei Erfolg), **Schließen**, Esc |
 | Startseite | App-Start, Logo in der Kopfzeile (Tooltip „Startseite“), **Datei › Startseite**, Klick aufs Dock ohne offenes Fenster | Eine Umgebung öffnen |
 | Umgebungsfenster | Karte auf der Startseite, **Ordner öffnen**, **Ordner wechseln** | Fenster schließen oder Ordner wechseln |
 | Raster | Standard im Umgebungsfenster, **← Raster** | Etwas anderes öffnen |
@@ -83,13 +84,14 @@ Durchgezogene Pfeile wechseln die Ansicht. Gestrichelte Pfeile öffnen einen Dia
 
 ## 1. App starten
 
-1. Die App öffnet die Startseite und prüft `claude`. Solange steht dort „Claude Code wird geprüft …“.
-2. Die Prüfung stellt in dieser Reihenfolge fest:
+1. Die App öffnet die Startseite, sobald sie weiß, welches Fenster was zeigt; bis dahin steht nur „Minimap wird geöffnet …“ da. Projekte, Explorer und Dateien gehen sofort.
+2. Im Hintergrund prüft der Hauptprozess `claude`. Solange steht unten rechts „Claude Code wird geprüft …“ (und auf der Startseite danach „Sessions werden geladen …“, bis die Karten ihre Zahlen haben). Die Prüfung stellt in dieser Reihenfolge fest:
    - ob es den Befehl `claude` gibt,
    - ob `claude agents --json` eine Liste liefert,
    - ob `claude attach` unterstützt wird.
-3. Schlägt ein Schritt fehl, zeigt das Fenster „Minimap kann noch nicht starten“ mit dem Problem und dem passenden Befehl zum Installieren oder Aktualisieren (`claude update`), mit **Kopieren** und **Hilfe zur Installation**. **Erneut prüfen** wiederholt die Prüfung.
-4. Ist die Prüfung einmal gelungen, prüfen spätere Fenster bis zum Beenden der App nicht noch einmal.
+3. Schlägt ein Schritt fehl, steht unten rechts die Warnung **Claude Code nicht verfügbar**. Ein Klick öffnet den Dialog „Claude Code ist nicht bereit“ mit dem Problem und dem passenden Befehl zum Installieren oder Aktualisieren (`claude update`), mit **Kopieren** und **Hilfe zur Installation**. **Erneut prüfen** wiederholt die Prüfung; gelingt sie, verschwinden Dialog und Warnung in allen Fenstern.
+4. Bis dahin öffnen **Neue Session** (Karte, Kürzel, Menü, Dialog, Vorlagen) und **Fortsetzen** diesen Dialog, statt zu starten; die Karte **Neue Session** sagt „Claude Code nicht verfügbar“. Alles andere geht weiter.
+5. Ist die Prüfung einmal gelungen, gilt sie bis zum Beenden der App.
 
 ## 2. Startseite und Umgebung öffnen
 

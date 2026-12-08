@@ -1,12 +1,10 @@
 /** Anfragen, die zum Fenster und zur App gehören. */
 import { app } from '../../../shared/contract/app'
-import type { ClaudeCheckResult } from '../../../shared/claude-check'
-import { checkClaude } from '../../claude-check'
+import type { ClaudeStatusKeeper } from '../../claude-status'
 import { chosenLanguage } from '../../language'
 import { answerLeave } from '../../leave'
 import { reportUiError } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
-import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { setSidebarCollapsed, sidebarCollapsed } from '../../sidebar-collapsed'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
@@ -18,25 +16,12 @@ import { disposeAll } from './dispose-all'
 
 export function routeApp(
   router: AppRouter,
-  platform: Pick<HostPlatform, 'id' | 'findClaude' | 'claudeInstallCommand'>,
-  cli: Pick<ClaudeCli, 'probeList' | 'probeAttach'>
+  platform: Pick<HostPlatform, 'id'>,
+  claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>
 ): Disposable {
-  let claudeCheck: Promise<ClaudeCheckResult> | undefined
-
-  /**
-   * Ein Erfolg gilt, bis die App beendet wird: Weitere Fenster prüfen nicht neu.
-   * Nach einem Fehler prüft der nächste Aufruf wieder.
-   */
-  function checkClaudeOnce(): Promise<ClaudeCheckResult> {
-    claudeCheck ??= checkClaude(platform, cli).then((result) => {
-      if (!result.ok) claudeCheck = undefined
-      return result
-    })
-    return claudeCheck
-  }
-
   return disposeAll([
-    router.handle(app.checkClaude, () => checkClaudeOnce()),
+    router.handle(app.claudeStatus, () => claude.status()),
+    router.handle(app.recheckClaude, () => claude.recheck()),
     router.handle(app.environment, (_input, sender) => environmentOf(sender)),
     router.handle(app.showStartPage, () => showStartWindow()),
     router.handle(app.language, () => chosenLanguage()),

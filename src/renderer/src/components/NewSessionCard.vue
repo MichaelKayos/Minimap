@@ -11,6 +11,7 @@ import { useMessages } from '../i18n'
 import { choiceSummary } from '../new-session-options'
 import { measureAfterPaint } from '../performance'
 import { reportError } from '../report-error'
+import { useStartupStore } from '../stores/startup'
 import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
@@ -18,6 +19,8 @@ import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 
 const terminals = useTerminalsStore()
 const workflow = useWorkflowStore()
+/** Ohne Claude Code sagt die Karte das; ein Klick öffnet die Fehlerbehebung (app-rahmen/32). */
+const startup = useStartupStore()
 const t = useMessages()
 
 /** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
@@ -52,7 +55,7 @@ onBeforeUnmount(() => stopChoices?.())
 </script>
 
 <template>
-  <div class="new-card">
+  <div class="new-card" :class="{ unavailable: startup.claudeUnavailable }">
     <button
       type="button"
       class="new-session"
@@ -63,7 +66,8 @@ onBeforeUnmount(() => stopChoices?.())
       <span class="new-icon"><AppIcon name="plus" /></span>
       {{ t.environment.common.newSession }}
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
-      <small v-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
+      <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{ t.environment.background.claudeUnavailable }}</small>
+      <small v-else-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
@@ -178,5 +182,16 @@ onBeforeUnmount(() => stopChoices?.())
 
 @container (max-width: 560px) {
   .new-card { min-height: 116px; }
+}
+
+/* Ohne Claude Code: gedämpft, mit dem Grund als Wort (app-rahmen/32). */
+.new-card.unavailable .new-session {
+  color: var(--muted);
+}
+
+.claude-unavailable {
+  color: var(--red);
+  font-size: var(--text-s);
+  font-weight: 400;
 }
 </style>

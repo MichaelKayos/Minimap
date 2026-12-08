@@ -20,6 +20,7 @@ import { errorText } from '../readable-error'
 import { reconnects } from '../reconnect'
 import { titleOf } from '../status'
 import { useEditingStore } from './editing'
+import { useStartupStore } from './startup'
 import * as split from '../split-view'
 import type { Half, Side } from '../split-view'
 import * as steps from '../start-steps'
@@ -108,6 +109,8 @@ interface PendingStop {
  */
 export const useTerminalsStore = defineStore('terminals', () => {
   const editing = useEditingStore()
+  /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
+  const startup = useStartupStore()
   /** Sessions mit einem Terminal in diesem Fenster. */
   const openIds = shallowRef<string[]>([])
   /** Die Session im Vollbild. `undefined` heißt: Das Raster ist zu sehen. */
@@ -834,7 +837,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * zeigt die Leseansicht die Meldung. Wer inzwischen woanders ist, bleibt dort.
    */
   async function resume(sessionId: string): Promise<void> {
-    if (resuming.has(sessionId)) return
+    if (resuming.has(sessionId) || !startup.requireClaude()) return
     resuming.add(sessionId)
     resumeFailures.delete(sessionId)
     const result = await api.sessions
@@ -959,6 +962,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * nach vorn.
    */
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
+    if (!startup.requireClaude()) return Promise.resolve()
     return new Promise((resolve) => {
       leaving(allHalves, () => resolve(startNewSessionNow(request, ticket)))
     })
@@ -1163,7 +1167,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
   function openDialog(preset?: DialogPreset): void {
-    if (dialogOpen.value || renameId.value || stopQuestion.value) return
+    if (dialogOpen.value || renameId.value || stopQuestion.value || !startup.requireClaude()) return
     leaving(allHalves, () => openDialogNow(preset))
   }
 

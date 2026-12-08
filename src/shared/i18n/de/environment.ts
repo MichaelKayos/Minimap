@@ -37,8 +37,16 @@ export const environment = {
     forwardTitle: (shortcut: string) => `Vor (${shortcut})`
   },
   app: {
-    opening: 'Minimap wird geöffnet …',
-    checking: 'Claude Code wird geprüft …'
+    opening: 'Minimap wird geöffnet …'
+  },
+  /** Der Statusbereich unten rechts: was nach dem Start noch läuft (app-rahmen/32). */
+  background: {
+    claude: 'Claude Code wird geprüft …',
+    overviews: 'Sessions werden geladen …',
+    claudeUnavailable: 'Claude Code nicht verfügbar',
+    claudeUnavailableTitle: 'Was fehlt und wie es sich beheben lässt',
+    claudeFailed: 'Claude Code ist nicht verfügbar. Sessions lassen sich erst starten, wenn es bereit ist.',
+    claudeReady: 'Claude Code ist bereit.'
   },
   view: {
     startPage: 'Startseite',

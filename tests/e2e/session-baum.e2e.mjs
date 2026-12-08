@@ -5,7 +5,7 @@ import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/prom
 import { join } from 'node:path'
 import { projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, exists, expect, find, findAll, inPage, innerText, keys, main, page, pointer, restartApp, switchTo, test, waitUntil,
+  Key, ensureClaude, exists, expect, find, findAll, inPage, innerText, keys, main, page, pointer, restartApp, switchTo, test, waitUntil,
   windows
 } from './support/harness.mjs'
 
@@ -98,8 +98,7 @@ test.describe('Session-Baum (sessions/42)', () => {
   test.beforeAll(async () => {
     seededAgents = await readFile(agentsFile, 'utf8')
     await rm(join(root, 'claude-fehlt'), { force: true })
-    const retry = find('button=Erneut prüfen')
-    if (await exists(retry)) await retry.click()
+    await ensureClaude()
     await openProject()
   })
 

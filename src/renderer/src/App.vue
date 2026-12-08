@@ -1,36 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import type { ClaudeCheckResult } from '../../shared/claude-check'
 import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
 import type { Environment } from '../../shared/environment'
 import EnvironmentView from './components/EnvironmentView.vue'
+import BackgroundStatus from './components/BackgroundStatus.vue'
+import ClaudeTroubleshootDialog from './components/ClaudeTroubleshootDialog.vue'
 import LoadingNotice from './components/LoadingNotice.vue'
 import QuitQuestionDialog from './components/QuitQuestionDialog.vue'
 import StartPage from './components/StartPage.vue'
-import StartupHint from './components/StartupHint.vue'
 import TitleBar from './components/TitleBar.vue'
 import { liveText } from './announcer'
-import { appView, loadingLabel } from './app-view'
+import { appView } from './app-view'
 import { useMessages } from './i18n'
 import { api } from './app/api'
+import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './window-notices'
 
-// Solange die Prüfung nicht geklappt hat, ist von der App nichts zu sehen.
-const result = ref<ClaudeCheckResult>()
-const checking = ref(false)
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environment = ref<Environment | null>()
 const t = useMessages()
-const view = computed(() => appView(result.value, environment.value))
-
-async function check(): Promise<void> {
-  checking.value = true
-  try {
-    result.value = await api.app.checkClaude()
-  } finally {
-    checking.value = false
-  }
-}
+const view = computed(() => appView(environment.value))
+// Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
+const startup = useStartupStore()
+startup.follow()
+const problem = computed(() => (startup.claude?.state === 'failed' ? startup.claude : undefined))
 
 // Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
 api.app.onNotice(receiveNotice)
@@ -45,7 +38,6 @@ function answerQuit(requestId: number, choice: QuitChoice): void {
 
 onMounted(async () => {
   environment.value = await api.app.environment()
-  await check()
 })
 </script>
 
@@ -54,12 +46,19 @@ onMounted(async () => {
   <div class="app-frame">
     <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
     <div class="app-view" :class="view === 'environment' ? 'fixed' : 'lined'">
-      <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app[loadingLabel(environment)]" />
-      <StartupHint v-else-if="view === 'startup-hint' && result && !result.ok" :problem="result" :checking="checking" @retry="check" />
+      <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app.opening" />
       <EnvironmentView v-else-if="view === 'environment' && environment" :environment="environment" />
       <StartPage v-else />
     </div>
   </div>
+  <BackgroundStatus />
+  <ClaudeTroubleshootDialog
+    v-if="startup.troubleshooting && problem"
+    :problem="problem"
+    :checking="startup.rechecking"
+    @retry="startup.recheck()"
+    @close="startup.closeTroubleshooting()"
+  />
   <QuitQuestionDialog v-if="quitQuestion" :key="quitQuestion.requestId" :question="quitQuestion" @answer="answerQuit" />
   <!-- Der eine Live-Bereich des Fensters: Schritte, Abschluss und Fehler (T17). -->
   <p id="live-region" class="visually-hidden" role="status">{{ liveText }}</p>

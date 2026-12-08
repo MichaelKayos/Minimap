@@ -1,5 +1,5 @@
 /** Vertrag für das, was zum Fenster und zur App gehört. */
-import type { ClaudeCheckResult } from '../claude-check'
+import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
 import type { Language } from '../i18n'
 import * as v from 'valibot'
@@ -39,10 +39,14 @@ const pagePoint = v.strictObject({
 
 export const app = {
   /**
-   * Ist `claude` da und neu genug? Ein Erfolg gilt bis zum Ende der App, nach
-   * einem Fehler prüft der nächste Aufruf neu.
+   * Ist `claude` da und neu genug? Der Hauptprozess prüft im Hintergrund ab dem
+   * Start (app-rahmen/32); das hier ist der Stand jetzt, auch `checking`.
    */
-  checkClaude: request('app.check-claude', { in: none, out: type<ClaudeCheckResult>() }),
+  claudeStatus: request('app.claude-status', { in: none, out: type<ClaudeStatus>() }),
+  /** „Erneut prüfen“: prüft nach einem Fehler neu. Ein Erfolg gilt bis zum Ende der App. */
+  recheckClaude: request('app.recheck-claude', { in: none, out: type<ClaudeStatus>() }),
+  /** Der Stand der Prüfung hat sich geändert. Geht an alle Fenster. */
+  claudeStatusChanged: event('app.claude-status-changed', type<ClaudeStatus>()),
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
   environment: request('app.environment', { in: none, out: type<Environment | null>() }),
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */

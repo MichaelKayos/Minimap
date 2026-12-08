@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { mountWithApp, type MountOptions } from '../../../tests/unit/mount'
-import type { ClaudeCheckResult } from '../../shared/claude-check'
+import type { ClaudeStatus } from '../../shared/claude-check'
 import type { Environment } from '../../shared/environment'
 import { de } from '../../shared/i18n/de'
 import { announce } from './announcer'
@@ -15,15 +15,16 @@ const EnvironmentView = defineComponent({
   setup: (props) => () => h('div', { class: 'environment-view' }, (props.environment as Environment).name)
 })
 
-const ok: ClaudeCheckResult = { ok: true }
-const missing: ClaudeCheckResult = { ok: false, missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'irm https://x | iex' }, details: '' }
+const ok: ClaudeStatus = { state: 'ok' }
+const checking: ClaudeStatus = { state: 'checking' }
+const missing: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'irm https://x | iex' }, details: '' }
 const folder: Environment = { name: 'Nordlicht', path: '/p/Nordlicht' }
 
-async function mountApp(environment: Environment | null, check: ClaudeCheckResult | (() => Promise<ClaudeCheckResult>), options: Partial<MountOptions<typeof App>> = {}) {
+async function mountApp(environment: Environment | null, status: ClaudeStatus, options: Partial<MountOptions<typeof App>> = {}) {
   const mounted = mountWithApp(App, {
     stubs: { EnvironmentView, ProjectSetup: true },
     api: {
-      app: { environment: () => Promise.resolve(environment), checkClaude: typeof check === 'function' ? check : () => Promise.resolve(check) },
+      app: { environment: () => Promise.resolve(environment), claudeStatus: () => Promise.resolve(status) },
       environments: { recent: () => Promise.resolve([]) },
       sessions: { overviews: () => Promise.resolve({}) }
     },
@@ -34,19 +35,14 @@ async function mountApp(environment: Environment | null, check: ClaudeCheckResul
 }
 
 describe('App', () => {
-  it('sagt zuerst, dass die Umgebung geöffnet wird, dann, dass claude geprüft wird', async () => {
-    let release!: (result: ClaudeCheckResult) => void
+  it('zeigt die Umgebung, ohne auf die Prüfung von Claude Code zu warten (app-rahmen/32)', async () => {
     const { wrapper } = mountWithApp(App, {
       stubs: { EnvironmentView, ProjectSetup: true },
-      api: {
-        app: { environment: () => Promise.resolve(folder), checkClaude: () => new Promise<ClaudeCheckResult>((resolve) => (release = resolve)) }
-      }
+      api: { app: { environment: () => Promise.resolve(folder), claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) } }
     })
+    // Davor nur der ruhige Ladeindikator.
     expect(wrapper.get('.checking').text()).toContain(de.environment.app.opening)
-    await flushPromises()
-    expect(wrapper.get('.checking').text()).toContain(de.environment.app.checking)
-    expect(wrapper.find('.environment-view').exists()).toBe(false)
-    release(ok)
+    expect(wrapper.find('.background-status').exists()).toBe(false)
     await flushPromises()
     expect(wrapper.find('.checking').exists()).toBe(false)
     expect(wrapper.get('.environment-view').text()).toBe('Nordlicht')
@@ -57,41 +53,79 @@ describe('App', () => {
     expect(wrapper.findComponent(StartPage).exists()).toBe(true)
     expect(wrapper.get('h1').text()).toBe('Startseite')
     expect(wrapper.find('.environment-view').exists()).toBe(false)
+    expect(wrapper.find('.background-status').exists()).toBe(false)
   })
 
-  it('zeigt den Hinweis statt der App, wenn claude fehlt, und prüft auf Wunsch erneut', async () => {
-    let calls = 0
-    const { wrapper } = await mountApp(folder, () => Promise.resolve(++calls === 1 ? missing : ok))
-    expect(wrapper.get('main.hint p').text()).toBe('Claude Code fehlt.')
-    expect(wrapper.find('.environment-view').exists()).toBe(false)
-    expect(wrapper.findComponent(StartPage).exists()).toBe(false)
-
-    await wrapper.findAll('button').find((b) => b.text().includes(de.sessionDialogs.startupHint.retry))!.trigger('click')
+  it('sagt unten rechts, dass Claude Code geprüft wird, und verschwindet danach', async () => {
+    const { wrapper, api } = await mountApp(null, checking)
+    expect(wrapper.findComponent(StartPage).exists()).toBe(true)
+    expect(wrapper.get('.background-status').text()).toBe(de.environment.background.claude)
+    expect(wrapper.find('.background-status .spinner').exists()).toBe(true)
+    api.emit('app.claudeStatusChanged', ok)
     await flushPromises()
-    expect(calls).toBe(2)
+    expect(wrapper.find('.background-status').exists()).toBe(false)
+  })
+
+  it('zeigt bei gescheiterter Prüfung die Warnung; sie öffnet die Fehlerbehebung, „Erneut prüfen“ nimmt beides weg', async () => {
+    const { wrapper, api } = await mountApp(folder, missing, { attach: true })
+    // Die Umgebung bleibt bedienbar.
     expect(wrapper.get('.environment-view').text()).toBe('Nordlicht')
+    expect(wrapper.find('dialog.claude-troubleshoot').exists()).toBe(false)
+    const warning = wrapper.get('.background-status button.claude-warning')
+    expect(warning.text()).toBe(de.environment.background.claudeUnavailable)
+    expect(wrapper.get('#live-region').text()).toBe(de.environment.background.claudeFailed)
+
+    await warning.trigger('click')
+    const dialog = wrapper.get('dialog.claude-troubleshoot')
+    expect(dialog.get('h1').text()).toBe(de.sessionDialogs.startupHint.title)
+    expect(dialog.get('p.missing').text()).toBe('Claude Code fehlt.')
+
+    api.app.recheckClaude.mockImplementation(() => {
+      api.emit('app.claudeStatusChanged', checking)
+      return Promise.resolve(ok)
+    })
+    await dialog.get('button.retry').trigger('click')
+    await flushPromises()
+    expect(api.app.recheckClaude).toHaveBeenCalledOnce()
+    expect(wrapper.find('dialog.claude-troubleshoot').exists()).toBe(false)
+    expect(wrapper.find('.background-status').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('Schließen lässt die Warnung stehen', async () => {
+    const { wrapper } = await mountApp(null, missing, { attach: true })
+    await wrapper.get('button.claude-warning').trigger('click')
+    await wrapper.get('dialog.claude-troubleshoot .actions .button.quiet').trigger('click')
+    expect(wrapper.find('dialog.claude-troubleshoot').exists()).toBe(false)
+    expect(wrapper.find('button.claude-warning').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('eine schnellere Meldung des Hauptprozesses gilt vor der Antwort auf die Anfrage', async () => {
+    let answer!: (status: ClaudeStatus) => void
+    const { wrapper, api } = mountWithApp(App, {
+      stubs: { EnvironmentView, ProjectSetup: true },
+      api: { app: { environment: () => Promise.resolve(null), claudeStatus: () => new Promise<ClaudeStatus>((resolve) => (answer = resolve)) } }
+    })
+    api.emit('app.claudeStatusChanged', ok)
+    answer(checking)
+    await flushPromises()
+    expect(wrapper.find('.background-status').exists()).toBe(false)
   })
 
   it('hat in jeder Ansicht die Titelzeile; nur die Umgebung füllt sie mit ihren Teilen (app-rahmen/28)', async () => {
-    let release!: (result: ClaudeCheckResult) => void
+    let release!: (environment: Environment) => void
     const loading = mountWithApp(App, {
       stubs: { EnvironmentView, ProjectSetup: true },
-      api: { app: { environment: () => Promise.resolve(folder), checkClaude: () => new Promise<ClaudeCheckResult>((resolve) => (release = resolve)) } }
+      api: { app: { environment: () => new Promise<Environment>((resolve) => (release = resolve)) } }
     })
     const bar = () => loading.wrapper.get('.app-frame > header.title-bar')
     expect(loading.wrapper.find('.checking').exists()).toBe(true)
     expect(bar().find('.folder-switcher').exists()).toBe(false)
-    await flushPromises()
-    expect(bar().find('.folder-switcher').exists()).toBe(false)
-    release(ok)
+    release(folder)
     await flushPromises()
     expect(bar().get('.folder-switcher .name').text()).toBe('Nordlicht')
     loading.wrapper.unmount()
-
-    const hint = await mountApp(folder, missing)
-    expect(hint.wrapper.find('main.hint').exists()).toBe(true)
-    expect(hint.wrapper.get('header.title-bar').find('.folder-switcher').exists()).toBe(false)
-    hint.wrapper.unmount()
 
     const start = await mountApp(null, ok)
     expect(start.wrapper.findComponent(StartPage).exists()).toBe(true)

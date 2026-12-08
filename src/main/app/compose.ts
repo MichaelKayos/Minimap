@@ -42,6 +42,10 @@ import { spawnWindowsPty, startPtyHelper, stopPtyHelper } from '../windows-pty'
 import { logError, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
+import { checkClaude } from '../claude-check'
+import { claudeStatusKeeper } from '../claude-status'
+import { app as appContract } from '../../shared/contract/app'
+import { publish } from '../ipc/publish'
 import type { ClaudeData } from '../ports/claude-data'
 import type { HostPlatform } from '../ports/host-platform'
 import { createRouter } from '../ipc/router'
@@ -90,6 +94,15 @@ export function compose({ platform, claudeData }: AppParts): void {
 
   initSessions({ platform, cli, data: claudeData })
 
+  // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
+  const claudeStatus = claudeStatusKeeper(
+    () => checkClaude(platform, cli),
+    (status) => {
+      for (const window of BrowserWindow.getAllWindows()) publish(window.webContents, appContract.claudeStatusChanged, status)
+    },
+    (error) => logError('Claude Code prüfen', error)
+  )
+
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
   const router = createRouter(ipcMain, fromAppWindow, logError)
 
@@ -124,7 +137,7 @@ export function compose({ platform, claudeData }: AppParts): void {
   }
 
   function handleRequests(): void {
-    routeApp(router, platform, cli)
+    routeApp(router, platform, claudeStatus)
     routeClipboard(router)
     routeEnvironments(router)
     // Unter Windows laufen Terminals in einem eigenen Prozess.
@@ -199,6 +212,8 @@ export function compose({ platform, claudeData }: AppParts): void {
     followAttachments()
     installMenu(platform)
     showStartWindow()
+    // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
+    claudeStatus.start()
     followWindowLifecycle(app, 'activate', lifecycle)
   }).catch((error: unknown) => {
     // Sonst bliebe ein Prozess ohne Fenster zurück.

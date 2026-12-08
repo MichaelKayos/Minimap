@@ -50,7 +50,9 @@ export const sessionDialogs: SessionDialogsMessages = {
     failed: (reason) => `Could not resume: ${reason}`
   },
   startupHint: {
-    title: 'Minimap cannot start yet',
+    title: 'Claude Code is not ready',
+    intro: 'Starting and resuming sessions works once Claude Code is ready. Projects, the explorer and files keep working.',
+    close: 'Close',
     install: (shell) => `Install it with this command ${shell}:`,
     update: (shell) => `Update it with this command ${shell}:`,
     shell: { darwin: 'in the terminal', win32: 'in PowerShell', linux: 'in the terminal' },

@@ -482,6 +482,20 @@ export async function exists(locator) {
   return (await locator.count()) > 0
 }
 
+/**
+ * Nachdem `claude-fehlt` im Testprofil entfernt ist: wartet, bis die Prüfung im
+ * Hintergrund fertig ist, und prüft nach einem Fehler in der Fehlerbehebung neu
+ * (app-rahmen/32). Ohne Fehler tut es nichts.
+ */
+export async function ensureClaude() {
+  await waitUntil(async () => !(await exists(find('.background-status [data-task="claude"]'))),
+    { timeoutMsg: 'Die Prüfung von Claude Code endete nicht.' })
+  if (!(await exists(find('button.claude-warning')))) return
+  await find('button.claude-warning').click()
+  await find('dialog.claude-troubleshoot button.retry').click()
+  await expect(find('button.claude-warning')).not.toBeAttached()
+}
+
 /** Mittelpunkt eines Elements im Fenster, etwa für `page().mouse.move`. */
 async function centerOf(locator) {
   const box = await locator.boundingBox()

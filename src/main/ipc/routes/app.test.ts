@@ -7,7 +7,6 @@ import { routeApp } from './app'
 const showAppMenu = vi.hoisted(() => vi.fn())
 vi.mock('../../title-bar', () => ({ showAppMenu }))
 vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusWindowOf: vi.fn(), showStartWindow: vi.fn() }))
-vi.mock('../../claude-check', () => ({ checkClaude: vi.fn() }))
 vi.mock('../../language', () => ({ chosenLanguage: vi.fn() }))
 vi.mock('../../leave', () => ({ answerLeave: vi.fn() }))
 vi.mock('../../logger', () => ({ reportUiError: vi.fn() }))
@@ -24,8 +23,7 @@ it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (
       return { dispose() {} }
     }
   } as unknown as AppRouter
-  const platform = { id: 'win32' as const, findClaude: vi.fn(), claudeInstallCommand: vi.fn() }
-  routeApp(router, platform as never, { probeList: vi.fn(), probeAttach: vi.fn() } as never)
+  routeApp(router, { id: 'win32' }, { status: vi.fn(), recheck: vi.fn() })
 
   const sender = {} as WebContents
   listeners.get(app.showMenu.channel)!({ x: 6, y: 35 }, sender)

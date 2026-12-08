@@ -32,8 +32,15 @@ export const environment: EnvironmentMessages = {
     forwardTitle: (shortcut: string) => `Forward (${shortcut})`
   },
   app: {
-    opening: 'Opening Minimap …',
-    checking: 'Checking Claude Code …'
+    opening: 'Opening Minimap …'
+  },
+  background: {
+    claude: 'Checking Claude Code …',
+    overviews: 'Loading sessions …',
+    claudeUnavailable: 'Claude Code not available',
+    claudeUnavailableTitle: 'What is missing and how to fix it',
+    claudeFailed: 'Claude Code is not available. Sessions can be started once it is ready.',
+    claudeReady: 'Claude Code is ready.'
   },
   view: {
     startPage: 'Home',

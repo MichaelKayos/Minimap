@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, electronApp, exists, expect, expectOnlyWindows, find, findAll,
+  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, electronApp, ensureClaude, exists, expect, expectOnlyWindows, find, findAll,
   fromCenter, holdKey, inPage, innerText, keys, main, mockMain, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
@@ -266,18 +266,24 @@ async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
 // Der erste Fall des Laufs: Das Testprofil beginnt ohne `claude` (fixtures.mjs).
 // Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
 test.describe('Erster Start ohne claude', () => {
-  test('zeigt den Befehl zum Kopieren, nennt PowerShell unter Windows und prüft erneut', async () => {
+  test('zeigt gleich die Startseite, unten rechts eine Warnung; die Fehlerbehebung nennt den Befehl und prüft erneut (app-rahmen/32)', async () => {
     const flag = join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt')
+    const dialog = find('dialog.claude-troubleshoot')
     try {
-      await expect(find('h1=Minimap kann noch nicht starten')).toBeVisible()
+      // Die Startseite wartet nicht auf die Prüfung.
+      await expect(find('h1=Startseite')).toBeVisible()
+      const warning = find('button.claude-warning')
+      await expect(warning).toHaveText('Claude Code nicht verfügbar', innerText)
+      await warning.click()
+      await expect(find('h1=Claude Code ist nicht bereit', dialog)).toBeVisible()
       // Unter Windows gehört der Befehl in PowerShell (U18).
       const shell = isWindows ? 'in PowerShell' : 'im Terminal'
-      await expect(find('.hint')).toContainText(`Installieren mit diesem Befehl ${shell}:`, innerText)
-      await expect(find('.hint')).toContainText(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', innerText)
-      await expect(find('a=Hilfe zur Installation', find('.hint'))).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
+      await expect(dialog).toContainText(`Installieren mit diesem Befehl ${shell}:`, innerText)
+      await expect(dialog).toContainText(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', innerText)
+      await expect(find('a=Hilfe zur Installation', dialog)).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
       await main((electron) => electron.clipboard.writeText(''))
-      await find('button=Kopieren', find('.hint')).click()
-      await expect(find('button=Kopiert', find('.hint'))).toBeVisible()
+      await find('button=Kopieren', dialog).click()
+      await expect(find('button=Kopiert', dialog)).toBeVisible()
       await waitUntil(async () =>
         (await main((electron) => electron.clipboard.readText())) ===
           (isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'),
@@ -286,7 +292,9 @@ test.describe('Erster Start ohne claude', () => {
     } finally {
       await rm(flag, { force: true })
     }
-    await find('button=Erneut prüfen').click()
+    await find('button=Erneut prüfen', dialog).click()
+    await expect(dialog).not.toBeAttached()
+    await expect(find('button.claude-warning')).not.toBeAttached()
     await expect(find('h1=Startseite')).toBeVisible()
   })
 })
@@ -307,8 +315,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     seededAgents = await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')
     // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `--grep`, steht noch dessen Seite da.
     await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
-    const retry = find('button=Erneut prüfen')
-    if (await exists(retry)) await retry.click()
+    await ensureClaude()
     await expect(find('h1=Startseite')).toBeVisible()
     startWindow = page()
   })

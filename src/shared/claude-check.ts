@@ -9,3 +9,9 @@ export interface ClaudeProblem {
   /** Meldung des fehlgeschlagenen Schritts, falls es eine gibt. */
   details: string
 }
+
+/**
+ * Der Stand der Prüfung im Hintergrund (app-rahmen/32): Sie läuft, sie hat
+ * geklappt, oder es fehlt etwas. Der Hauptprozess hält ihn für alle Fenster.
+ */
+export type ClaudeStatus = { state: 'checking' } | { state: 'ok' } | ({ state: 'failed' } & ClaudeProblem)

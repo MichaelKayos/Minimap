@@ -60,7 +60,10 @@ export const sessionDialogs = {
     failed: (reason: string) => `Fortsetzen nicht möglich: ${reason}`
   },
   startupHint: {
-    title: 'Minimap kann noch nicht starten',
+    title: 'Claude Code ist nicht bereit',
+    /** Was ohne Claude Code geht und was nicht (app-rahmen/32). */
+    intro: 'Sessions starten und fortsetzen geht erst, wenn Claude Code bereit ist. Projekte, Explorer und Dateien gehen weiter.',
+    close: 'Schließen',
     /** `shell` aus `shell` unten, je Plattform. */
     install: (shell: string) => `Installieren mit diesem Befehl ${shell}:`,
     update: (shell: string) => `Aktualisieren mit diesem Befehl ${shell}:`,

@@ -1,0 +1,89 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeApi } from '../../../../tests/unit/api-module'
+import type { ClaudeStatus } from '../../../shared/claude-check'
+import { de } from '../../../shared/i18n/de'
+import { liveText } from '../announcer'
+import { setLanguage } from '../i18n'
+import { useStartupStore } from './startup'
+import { useTerminalsStore } from './terminals'
+
+const failed: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' }
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  setLanguage('de')
+  liveText.value = ''
+})
+
+describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
+  it('ohne Antwort des Hauptprozesses sperrt nichts', () => {
+    const startup = useStartupStore()
+    expect(startup.requireClaude()).toBe(true)
+    expect(startup.running).toEqual([])
+  })
+
+  it('während der Prüfung geht alles weiter; der Statusbereich nennt sie', async () => {
+    fakeApi().app.claudeStatus.mockResolvedValue({ state: 'checking' })
+    const startup = useStartupStore()
+    startup.follow()
+    await flushPromises()
+    expect(startup.running).toEqual(['claude'])
+    expect(startup.requireClaude()).toBe(true)
+    expect(startup.troubleshooting).toBe(false)
+  })
+
+  it('nach dem Scheitern öffnet, was Claude braucht, die Fehlerbehebung; einmal angesagt', async () => {
+    const api = fakeApi()
+    api.app.claudeStatus.mockResolvedValue(failed)
+    const startup = useStartupStore()
+    startup.follow()
+    startup.follow()
+    await flushPromises()
+    expect(api.app.onClaudeStatusChanged).toHaveBeenCalledOnce()
+    expect(liveText.value).toBe(de.environment.background.claudeFailed)
+    expect(startup.requireClaude()).toBe(false)
+    expect(startup.troubleshooting).toBe(true)
+
+    // Eine weitere gescheiterte Prüfung sagt nichts neu an.
+    liveText.value = ''
+    api.emit('app.claudeStatusChanged', failed)
+    expect(liveText.value).toBe('')
+
+    api.emit('app.claudeStatusChanged', { state: 'ok' })
+    expect(startup.troubleshooting).toBe(false)
+    expect(liveText.value).toBe(de.environment.background.claudeReady)
+    expect(startup.requireClaude()).toBe(true)
+  })
+
+  it('zählt angemeldete Ladevorgänge, bis sie fertig sind, auch gescheiterte', async () => {
+    const startup = useStartupStore()
+    let finish!: () => void
+    void startup.track('overviews', new Promise<void>((resolve) => (finish = resolve)))
+    void startup.track('overviews', Promise.reject(new Error('weg'))).catch(() => undefined)
+    expect(startup.running).toEqual(['overviews'])
+    await flushPromises()
+    expect(startup.running).toEqual(['overviews'])
+    finish()
+    await flushPromises()
+    expect(startup.running).toEqual([])
+  })
+
+  it('Neue Session, Dialog und Fortsetzen starten ohne Claude Code nicht, sondern öffnen die Fehlerbehebung', async () => {
+    const api = fakeApi()
+    api.app.claudeStatus.mockResolvedValue(failed)
+    const startup = useStartupStore()
+    startup.follow()
+    await flushPromises()
+    const terminals = useTerminalsStore()
+
+    await terminals.startNewSession()
+    terminals.openDialog()
+    await terminals.resume('s1')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(api.sessions.resume).not.toHaveBeenCalled()
+    expect(terminals.dialogOpen).toBe(false)
+    expect(startup.troubleshooting).toBe(true)
+  })
+})
