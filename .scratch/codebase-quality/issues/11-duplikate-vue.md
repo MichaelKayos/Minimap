@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 11: Duplikate in Vue-Komponenten auflösen
 
 **What to build:** Die 21 Klon-Gruppen in Vue-Dateien sind aufgelöst, etwa die gleichen Dialog- und Listenstile als gemeinsame Stile.
@@ -8,7 +11,7 @@
 
 ## Abnahmekriterien
 
-- [ ] `npm run quality -- dupes` meldet in `.vue`-Dateien keine Klon-Gruppe mehr.
+- [x] `npm run quality -- dupes` meldet in `.vue`-Dateien keine Klon-Gruppe mehr.
 - [x] Gemeinsame Stile liegen an einer Stelle, die zum vorhandenen Stil-Aufbau passt (siehe `DESIGN.md`); gemeinsames Markup und gemeinsame Logik in einer Komponente bzw. einem Composable.
 - [x] Das Aussehen ändert sich nicht: die betroffenen Dialoge und Listen (u. a. `LinkQuestionDialog`, `RenameDialog`, `StopQuestionDialog`, `TakeOverHint`, `ArchiveList`, `EndedList`, `SetupDialog`, `NewFeatureDialog`) vorher/nachher im Screenshot verglichen.
 - [x] `npm run check` und `npm run test:e2e` grün.
@@ -39,3 +42,13 @@ Liste: `../research/fallow/bericht-2026-12-07-nach-pr20.md`, Abschnitt „Duplic
 - Nicht im Bild verglichen: der Hinweis auf der Leinwand (`CanvasView`, gleiche Deklarationen, nur in die gemeinsame Klasse verschoben) und die Kantenleiste von `CanvasStyleBar` (nur Template, gleiches DOM).
 
 `npm run check` grün (Lint, Typen, 1643 Tests, fallow). `npm run test:e2e` grün (Exit-Code 0): fake 145 bestanden, 3 übersprungen; real 3; sprache 1; englisch 1. Am Ausgangsstand waren im Lauf mit den Aufnahmen zwei Fälle der Stufe `fake` gescheitert („behält die startende Session im Raster an einer Stelle …“, „speichert eine Diagnoseaufzeichnung …“), nach dem Umbau keiner: offenbar Zeitabhängigkeit, nicht dieser Umbau.
+
+### Letzte Klon-Gruppen (2026-12-08)
+
+Nach dem Zerlegen von EnvironmentView (Ticket 16) lag `.count-filter` in `StatusCounts.vue` ↔ `workflow/BoardSummary.vue`; aus dem Merge von sessions/42 kam `FileExplorer.vue` ↔ `SessionTree.vue` (Zeile der Bäume) dazu.
+- `.count-filter`: Grundregel im ungescopten Block von `App.vue` als `:is(.counts, .summary) .count-filter`. Zwei Klassen, so schwer wie zuvor die `scoped` Regel; keine Regel der Komponenten mit gleichem Gewicht trifft den Knopf, die Ladereihenfolge zählt also nicht. Hover, gedrückt (`[aria-pressed='true']`) und Abweichungen bleiben in den Komponenten: Im Board gewinnt „gedrückt“ über Hover durch die Reihenfolge in der Datei, im Raster Hover durch `:not(:disabled)`; das bliebe mit einer gemeinsamen Regel für „gedrückt“ nicht sicher gleich.
+- Zeile der Bäume: `:where(.side-panel) .row` in `App.vue` mit allem außer der Höhe (`SessionTree` behält `height: 28px`). Absichtlich leichter (eine Klasse): Die Regeln der Bäume, die nach `.row` standen und gleich schwer waren (`.note`, `.kind-*`, `.dotfile`), gewinnen so weiter, egal ob `App.vue` vor oder nach den Komponenten lädt. Keine andere Regel gleichen Gewichts setzt dieselben Eigenschaften an diesen Zeilen (geprüft: `[tabindex]`, `:focus-visible` setzen nur `outline`).
+
+`node scripts/quality.mjs dupes --format json`: 4 Klon-Gruppen insgesamt, keine in `.vue`.
+
+`npm run check` Exit 0 und `npm run test:e2e` Exit 0 (fake 151/3 übersprungen, real 3, sprache 1, englisch 2), Stand 9548f3c. Aussehen nicht per Bildschirmfoto verglichen, nur Selektoren und Gewichte gelesen.
