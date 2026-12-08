@@ -1,0 +1,105 @@
+{
+  "$comment": "Fälle der PTY-Konformitätssuite (technik/81), sprachneutral: Programm, Schritte, Erwartung. Jeder PtyPort-Adapter muss sie bestehen; ein Rust-Adapter liest dieselbe Datei. Programme: sleep (still, läuft bis zum Beenden), echo-input (gibt Eingabe aus), print {text, code} (gibt text aus, endet mit code), exit {code}, split-utf8 {text} (schickt die UTF-8-Bytes einzeln mit Pause), stubborn (ignoriert hangup und terminate, meldet 'ready'), size-report (meldet nach kurzer Pause 'Zeilen Spalten'), missing (Datei gibt es nicht). Schritte: waitStarted, write, resize [cols, rows], kill (Art), waitData (Text), waitExit, pause (ms), assertRunning. Nach den Schritten wartet die Suite auf das Ende (höchstens 5 s) und dann 100 ms auf Nachzügler. Erwartung: started (true, false oder 'settles'), exitCount, exit (Teilvergleich mit dem Ende), output {contains, equals, noReplacement, wholeCodePoints}, exitCodeNotZero.",
+  "cases": [
+    {
+      "name": "started erfüllt sich mit true für ein laufendes Programm",
+      "program": { "kind": "sleep" },
+      "steps": [{ "waitStarted": true }, { "assertRunning": true }, { "kill": "force" }],
+      "expect": { "started": true, "exitCount": 1 }
+    },
+    {
+      "name": "ein Programm, das sich nicht starten lässt, endet genau einmal; started erfüllt sich",
+      "program": { "kind": "missing" },
+      "expect": { "started": "settles", "exitCount": 1, "exitCodeNotZero": true }
+    },
+    {
+      "name": "Echo: geschriebene Eingabe kommt als Ausgabe zurück",
+      "program": { "kind": "echo-input" },
+      "steps": [{ "waitStarted": true }, { "write": "hallo\n" }, { "waitData": "hallo" }, { "kill": "force" }],
+      "expect": { "output": { "contains": "hallo" }, "exitCount": 1 }
+    },
+    {
+      "name": "Exit-Code des Programms kommt als exited an",
+      "program": { "kind": "exit", "code": 3 },
+      "expect": { "exitCount": 1, "exit": { "kind": "exited", "code": 3, "killed": false } }
+    },
+    {
+      "name": "Ende kommt nach der letzten Ausgabe, genau einmal",
+      "program": { "kind": "print", "text": "letzte-zeile", "code": 0 },
+      "expect": {
+        "exitCount": 1,
+       
+        "output": { "contains": "letzte-zeile" },
+        "exit": { "kind": "exited", "code": 0, "killed": false, "beforeOutput": false }
+      }
+    },
+    {
+      "name": "ohne jede Ausgabe meldet das Ende beforeOutput: true",
+      "program": { "kind": "exit", "code": 0 },
+      "expect": { "exitCount": 1, "exit": { "kind": "exited", "beforeOutput": true } }
+    },
+    {
+      "name": "ganze Codepunkte, auch wenn Bytes einzeln ankommen (Umlaut, Euro, Emoji)",
+      "program": { "kind": "split-utf8", "text": "ä€😀x" },
+      "expect": { "exitCount": 1, "output": { "contains": "ä€😀x", "noReplacement": true, "wholeCodePoints": true } }
+    },
+    {
+      "name": "write nach dem Ende ist ohne Wirkung und wirft nicht",
+      "program": { "kind": "exit", "code": 0 },
+      "steps": [{ "waitExit": true }, { "write": "zu spät\n" }, { "pause": 100 }],
+      "expect": { "exitCount": 1, "output": { "equals": "" } }
+    },
+    {
+      "name": "resize nach dem Ende wirft nicht",
+      "program": { "kind": "exit", "code": 0 },
+      "steps": [{ "waitExit": true }, { "resize": [100, 30] }, { "resize": [1, 1] }],
+      "expect": { "exitCount": 1 }
+    },
+    {
+      "name": "kill nach dem Ende ist ohne Wirkung und wirft nicht",
+      "program": { "kind": "exit", "code": 0 },
+      "steps": [{ "waitExit": true }, { "kill": "hangup" }, { "kill": "terminate" }, { "kill": "force" }, { "pause": 100 }],
+      "expect": { "exitCount": 1, "exit": { "killed": false } }
+    },
+    {
+      "name": "terminate beendet das Programm; das Ende meldet killed, auch bei doppeltem Aufruf",
+      "program": { "kind": "sleep" },
+      "steps": [{ "waitStarted": true }, { "kill": "terminate" }, { "kill": "terminate" }],
+      "expect": { "exitCount": 1, "exit": { "kind": "exited", "killed": true } }
+    },
+    {
+      "name": "hangup beendet das Programm; das Ende meldet killed",
+      "program": { "kind": "sleep" },
+      "steps": [{ "waitStarted": true }, { "kill": "hangup" }, { "kill": "hangup" }],
+      "expect": { "exitCount": 1, "exit": { "kind": "exited", "killed": true } }
+    },
+    {
+      "name": "force beendet ein Programm, das hangup und terminate ignoriert",
+      "program": { "kind": "stubborn" },
+      "steps": [
+        { "waitStarted": true },
+        { "waitData": "ready" },
+        { "kill": "hangup" },
+        { "kill": "terminate" },
+        { "pause": 300 },
+        { "assertRunning": true },
+        { "kill": "force" },
+        { "kill": "force" }
+      ],
+      "expect": { "exitCount": 1, "exit": { "kind": "exited", "killed": true } }
+    },
+    {
+      "name": "force gleich nach spawn, noch vor started, beendet das Programm",
+      "program": { "kind": "sleep" },
+      "steps": [{ "kill": "force" }],
+      "expect": { "exitCount": 1, "exit": { "kind": "exited", "killed": true } }
+    },
+    {
+      "name": "eine Größenänderung vor der ersten Ausgabe gilt",
+      "program": { "kind": "size-report" },
+      "size": [100, 30],
+      "steps": [{ "resize": [120, 40] }],
+      "expect": { "exitCount": 1, "output": { "contains": "40 120" } }
+    }
+  ]
+}

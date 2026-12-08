@@ -22,7 +22,7 @@ function fakeApiModule(): Plugin {
 const normalize = (path: string): string => path.replaceAll('\\', '/').toLowerCase()
 
 // Worktrees anderer Sessions liegen im Projektordner und haben eigene Tests.
-const exclude = [...configDefaults.exclude, '.claude/worktrees/**']
+const exclude = [...configDefaults.exclude, '.claude/worktrees/**', '**/*.pty.test.ts']
 
 export default defineConfig({
   test: {
