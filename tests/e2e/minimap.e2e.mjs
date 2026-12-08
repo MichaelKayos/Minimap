@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, exists, expect, expectOnlyWindows, find, findAll,
+  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, electronApp, exists, expect, expectOnlyWindows, find, findAll,
   fromCenter, holdKey, inPage, innerText, keys, main, mockMain, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
@@ -143,8 +143,11 @@ async function watchFocus(title) {
 
 /** Wechselt in das Fenster, das nicht zu `known` gehört, und wartet auf `ready`. */
 async function switchToNewWindow(known, ready) {
-  const handle = await waitUntil(() => windows().find((candidate) => !known.includes(candidate)),
-    { timeoutMsg: 'Es wurde kein neues Fenster geöffnet.' })
+  const isNew = (candidate) => !candidate.isClosed() && !known.includes(candidate)
+  // Ohne `await` dazwischen: Ein Fenster, das zwischen beiden Zeilen entstünde, meldet Playwright erst danach.
+  const handle = windows().find(isNew) ?? await electronApp()
+    .waitForEvent('window', { predicate: isNew, timeout: defaultTimeout })
+    .catch(() => { throw new Error('Es wurde kein neues Fenster geöffnet.') })
   await switchTo(handle)
   await expect(find(ready)).toBeVisible()
   return handle
@@ -277,6 +280,13 @@ test.describe('Erster Start ohne claude', () => {
 
 test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   let startWindow
+  /**
+   * Das Umgebungsfenster, das der Fall davor offen ließ. Der `afterEach` lädt es neu,
+   * statt es zu schließen und eine neue Startseite zu öffnen: Ein neues Fenster
+   * startet einen Renderer-Prozess und kostet 1,5 bis 2 s, das Neuladen etwa 0,1 s
+   * (codebase-quality/57 und 59).
+   */
+  let keptWindow
   /** Die Liste der Sessions, wie die Vorlage sie anlegt. */
   let seededAgents
 
@@ -299,11 +309,76 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     throw new Error('Das Fenster mit der Startseite fehlt.')
   }
 
-  // Jeder Fall beginnt mit der Startseite als einzigem Fenster und den Sessions der Vorlage.
+  /**
+   * Das Fenster der Umgebung, wenn es das einzige ist und sich weiterverwenden lässt:
+   * nicht minimiert, nicht im Vollbild des Systems, Oberfläche nicht abgestürzt.
+   */
+  async function reusableProjectWindow() {
+    const open = windows()
+    if (open.length !== 1) return undefined
+    const reusable = await main((electron, name) => {
+      const all = electron.BrowserWindow.getAllWindows()
+      if (all.length !== 1) return false
+      const [window] = all
+      const title = window.getTitle().replace(/^\(\d+\) /, '').replace(/ – Minimap$/, '')
+      return title === name && window.isVisible() && !window.isMinimized() && !window.isFullScreen() &&
+        !window.webContents.isCrashed()
+    }, projectName).catch(() => false)
+    return reusable ? open[0] : undefined
+  }
+
+  // Jeder Fall beginnt mit genau einem Fenster und den Sessions der Vorlage: mit dem eben neu
+  // geladenen Fenster der Umgebung, wenn der Fall davor nur dieses offen ließ, sonst mit der
+  // Startseite. `openProject()` nimmt das eine wie das andere; Fälle, die auf der Startseite
+  // beginnen, holen sie mit `startPage()`.
   test.afterEach(async () => {
     // Bricht Playwright einen Fall wegen der Zeit ab, läuft dessen `finally` nicht mehr rechtzeitig:
     // Seine Sessions blieben sonst in der Liste, und die Fälle danach griffen deren Kacheln.
     await writeFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), seededAgents)
+    keptWindow = await reusableProjectWindow()
+    if (keptWindow) {
+      try {
+        await switchTo(keptWindow)
+        // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
+        await cdp('Emulation.clearDeviceMetricsOverride', {})
+        await cdp('Emulation.setEmulatedMedia', { media: '', features: [] })
+        // Neu laden beendet, was die Seite im Hauptprozess hielt (`ipc/window-scope.ts`), und
+        // Canvas schreibt Offenes weg, wie beim Schließen. Vor dem nächsten Fall, nicht in ihm.
+        await keptWindow.reload()
+        // Auch wenn `agents.json` jetzt wie vorher ist: Ein Fall kann sie geändert und im
+        // `finally` selbst zurückgeschrieben haben. Ohne Änderung ist das eine Abfrage.
+        await waitForSeededActivity()
+        return
+      } catch (error) {
+        // Der Weg von vorher über die Startseite. Er kostet mehr, geht aber immer.
+        console.warn(`Umgebungsfenster nicht weiterverwendet: ${error.message}`)
+        keptWindow = undefined
+      }
+    }
+    await showOnlyStartPage()
+  })
+
+  /**
+   * Wartet, bis der Hauptprozess die Sessions der Vorlage wieder als einzige laufende kennt.
+   * Er fragt `claude agents` nur alle 2 s ab. Legt der nächste Fall eine Session mit derselben
+   * ID gleich wieder an, sähe er sie sonst nie verschwinden und hielte sie für die von eben,
+   * samt beendetem Terminal. Mit einem neuen Fenster lag immer eine Abfrage dazwischen.
+   */
+  async function waitForSeededActivity() {
+    const seeded = JSON.stringify(JSON.parse(seededAgents).map(({ sessionId }) => sessionId).sort())
+    let seen
+    await waitUntil(async () => {
+      seen = JSON.stringify(await inPage(async () => (await window.minimap.sessions.list())
+        // Eine Session, die nicht (mehr) läuft, steht als `nowhere` darin.
+        .filter(({ location }) => location !== undefined && location !== 'nowhere').map(({ id }) => id).sort()))
+      return seen === seeded
+    }, { timeout: 8_000 }).catch(() => {
+      throw new Error(`Der Hauptprozess kennt nach dem Fall nicht wieder nur die Sessions der Vorlage: ${seen}, erwartet ${seeded}`)
+    })
+  }
+
+  /** Die Startseite als einziges Fenster. */
+  async function showOnlyStartPage() {
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
     // Der Reiter der Seitenleiste gilt je Ordner und bleibt im Profil: Jeder Fall beginnt wieder mit dem Explorer.
     await findStartWindow().then((handle) => switchTo(handle)).then(() => inPage(() => localStorage.removeItem('minimap.sidebar.tab')))
@@ -326,7 +401,19 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expectWindows(startTitle)
     }
     await switchTo(startWindow)
-  })
+  }
+
+  /**
+   * Für Fälle, die auf der Startseite beginnen. Ließ der Fall davor die Umgebung offen,
+   * öffnet es die Startseite wieder und schließt die Umgebung.
+   */
+  async function startPage() {
+    if (keptWindow) {
+      keptWindow = undefined
+      await showOnlyStartPage()
+    }
+    return startWindow
+  }
 
   /** Die Umgebung ist offen, und die Startseite hat sich geschlossen. */
   async function switchToProjectWindow() {
@@ -336,12 +423,24 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   }
 
   async function openProject() {
+    const kept = keptWindow
+    keptWindow = undefined
+    if (kept && !kept.isClosed()) {
+      await switchTo(kept)
+      // Noch einmal neu laden: Die Seite liest dann Sessions und Dateien wie ein neues Fenster,
+      // auch was der Fall oder sein `beforeEach` eben erst angelegt hat.
+      await kept.reload()
+      await expect(find(environmentReady)).toBeVisible()
+      await expectWindows(projectName)
+      return kept
+    }
     // Unter macOS geht das Fenster mit der Karte gelegentlich noch während des Klicks zu.
     await clickClosingWindow(projectCard())
     return switchToProjectWindow()
   }
 
   test('öffnet die Umgebung einmal und zeigt Sessions nach Status', async () => {
+    await startPage()
     await expect(projectCard()).toContainText('3 Sessions', innerText)
     // Erster Start: Logo und zwei Sätze, was Minimap tut und was als Nächstes (L8, U4).
     await expect(find('.start .logo')).toBeVisible()
@@ -5329,6 +5428,7 @@ ${before}`)
     const setupDialog = () => find('dialog[open].setup-dialog')
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
     const openOther = async (path) => {
+      await startPage()
       await withDialogs(async ({ choose }) => {
         await pick(choose, path)
         await openFolder().click()
@@ -5379,6 +5479,8 @@ ${before}`)
     const other = join(process.env.MINIMAP_E2E_ROOT, otherName)
 
     test.beforeAll(() => mkdir(other, { recursive: true }))
+    // Alle Fälle hier beginnen auf der Startseite.
+    test.beforeEach(() => startPage())
 
     test('öffnet nach der Ordnerwahl die Umgebung und schließt die Startseite', async () => {
       await withDialogs(async ({ choose, message }) => {

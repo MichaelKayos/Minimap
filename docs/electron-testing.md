@@ -29,6 +29,8 @@ Spectron wurde 2022 offiziell eingestellt. [Spectron-Repository](https://github.
 
 Eine Spec-Datei teilt sich eine App, die Fälle laufen nacheinander in einem Worker. Scheitert ein Fall, beendet Playwright den Worker; der nächste Fall startet die App mit demselben Profil neu, und der Lauf geht weiter.
 
+In `minimap.e2e.mjs` beginnt jeder Fall mit genau einem Fenster. Ließ der Fall davor nur das Fenster der Umgebung Nordlicht offen, lädt der `afterEach` es neu, statt es zu schließen und eine neue Startseite zu öffnen. Ein neues Fenster startet einen Renderer-Prozess und kostet unter Windows 1,5 bis 2 s; das Neuladen behält den Prozess und braucht etwa 0,1 s. `openProject()` lädt ein so behaltenes Fenster noch einmal neu und gibt es zurück, sonst öffnet es die Umgebung über die Startseite. Fälle, die auf der Startseite beginnen, rufen zuerst `startPage()` auf. Was das Fenster selbst hält (Größe, Lage, Titel), bleibt über das Neuladen erhalten; was die Seite im Hauptprozess hält (Terminals, Wächter), endet mit ihr. Andere Fenster, abgestürzte Seiten und minimierte Fenster führen zurück auf den Weg über die Startseite.
+
 | Stufe | Plattform | `claude` | Prüft |
 | --- | --- | --- | --- |
 | `fake` | ersetzt (`tests/fakes/`) | ersetzt | die Abläufe der Oberfläche, siehe unten |
