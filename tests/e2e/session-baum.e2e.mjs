@@ -5,7 +5,7 @@ import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/prom
 import { join } from 'node:path'
 import { projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, ensureClaude, exists, expect, find, findAll, inPage, innerText, keys, main, page, pointer, restartApp, switchTo, test, waitUntil,
+  Key, ensureClaude, expect, find, findAll, inPage, innerText, keys, main, page, pointer, restartApp, switchTo, test, waitUntil,
   windows
 } from './support/harness.mjs'
 
