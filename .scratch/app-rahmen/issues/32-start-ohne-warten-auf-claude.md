@@ -50,7 +50,12 @@ stage: verify
 
 **Grenzen / nicht geprüft:**
 - Nur gegen das nachgebaute `claude` (E2E) geprüft, nicht mit fehlendem echtem `claude`.
-- Kein E2E, das eine Umgebung mit fehlendem `claude` öffnet: Das nachgebaute `claude` fehlt nur für `findClaude`, `claude agents` antwortet weiter; ein solcher Fall sähe nicht, was ohne echtes `claude` passiert. Sessions-Liste und Anhängen sind dort nicht eigens gesperrt; die Abfrage des Status verträgt Fehler schon (`sessions/activity.ts`).
-- Während die Prüfung läuft, sperrt nichts: Ein Start in diesen ersten Sekunden scheitert ohne `claude` mit der Meldung des Starts selbst.
-- Der Bildschirm `claude-fehlt` der Assets zeigt jetzt Startseite mit Dialog; nicht neu erzeugt (nur mit `MINIMAP_E2E_ASSETS`).
+- Ohne `claude` scheitert im nachgebauten `claude` jetzt jeder Aufruf (`tests/fakes/platform.ts`), nicht nur `findClaude`. Der erste E2E-Fall prüft, dass die Startseite daneben keinen Fehler zeigt. Sessions-Liste und Übersicht kommen aus den Dateien des Agent SDK, nicht aus der CLI; die Abfrage des Status protokolliert nur den ersten Fehler einer Reihe (`sessions/activity.ts`). Eine Umgebung mit fehlendem `claude` hat kein eigenes E2E.
+- Während die erste Prüfung läuft, sperrt nichts: Ein Start in diesen ersten Sekunden scheitert ohne `claude` mit der Meldung des Starts selbst. Nach einem Scheitern bleibt das Problem auch während „Erneut prüfen“ bestehen (Dialog offen, „Wird geprüft …“), bis eine Prüfung gelingt.
+- Bildschirm `claude-fehlt` (Assets) einmal erzeugt und angesehen: Startseite mit Dialog, Warnung unten rechts. Nicht ins Repo gelegt.
+- Der Zweig von `ensureClaude()` in den E2E, der nach einem Fehler neu prüft, lief noch nie (der volle Lauf beginnt mit dem Fall ohne `claude`); er wartet auf `data-claude` an `.app-frame`.
+
+### 2026-12-08, Nachtrag (Agent)
+
+Zweiter Commit nach Review: `checking` zwischen zwei Ergebnissen löschte das Problem (Dialog schloss sich beim „Erneut prüfen“, „bereit“ wurde nie angesagt). Jetzt hält `stores/startup.ts` das letzte Problem bis zu einem Erfolg; Tests mit den echten Folgen `failed → checking → failed` und `→ ok`. `npm run check` grün, `npm run test:e2e -- --stage=fake` 104 bestanden.
 

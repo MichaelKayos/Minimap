@@ -23,7 +23,6 @@ const view = computed(() => appView(environment.value))
 // Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
 const startup = useStartupStore()
 startup.follow()
-const problem = computed(() => (startup.claude?.state === 'failed' ? startup.claude : undefined))
 
 // Immer zuhören: Hinweise warten, bis eine Ansicht sie zeigt (Nachlauf 02).
 api.app.onNotice(receiveNotice)
@@ -43,7 +42,8 @@ onMounted(async () => {
 
 <template>
   <!-- Die Titelzeile über jeder Ansicht (app-rahmen/28); darunter rollt nur die Ansicht. -->
-  <div class="app-frame">
+  <!-- `data-claude`: der Stand der Prüfung, für die E2E (app-rahmen/32). -->
+  <div class="app-frame" :data-claude="startup.claude?.state">
     <TitleBar :environment="view === 'environment' && environment ? environment : undefined" />
     <div class="app-view" :class="view === 'environment' ? 'fixed' : 'lined'">
       <LoadingNotice v-if="view === 'loading'" class="checking" :label="t.environment.app.opening" />
@@ -53,9 +53,9 @@ onMounted(async () => {
   </div>
   <BackgroundStatus />
   <ClaudeTroubleshootDialog
-    v-if="startup.troubleshooting && problem"
-    :problem="problem"
-    :checking="startup.rechecking"
+    v-if="startup.troubleshooting && startup.problem"
+    :problem="startup.problem"
+    :checking="startup.checking"
     @retry="startup.recheck()"
     @close="startup.closeTroubleshooting()"
   />

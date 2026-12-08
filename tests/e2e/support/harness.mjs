@@ -488,7 +488,7 @@ export async function exists(locator) {
  * (app-rahmen/32). Ohne Fehler tut es nichts.
  */
 export async function ensureClaude() {
-  await waitUntil(async () => !(await exists(find('.background-status [data-task="claude"]'))),
+  await waitUntil(async () => ['ok', 'failed'].includes(await find('.app-frame').getAttribute('data-claude')),
     { timeoutMsg: 'Die Prüfung von Claude Code endete nicht.' })
   if (!(await exists(find('button.claude-warning')))) return
   await find('button.claude-warning').click()

@@ -14,7 +14,7 @@ import AppIcon from './AppIcon.vue'
 const startup = useStartupStore()
 const t = useMessages()
 /** Die Warnung, solange nicht gerade neu geprüft wird. */
-const warning = computed(() => startup.claudeUnavailable && !startup.rechecking)
+const warning = computed(() => startup.claudeUnavailable && !startup.checking)
 /** Das Erste, was noch läuft; mehrere nacheinander, nie zugleich. */
 const label = computed(() => {
   const first = startup.running[0]

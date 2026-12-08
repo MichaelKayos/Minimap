@@ -26,6 +26,10 @@ export const platform: HostPlatform = {
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
   async runClaude(args, options) {
+    // Ohne `claude` scheitert jeder Aufruf wie beim echten Fehlen (app-rahmen/32).
+    if (await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)) {
+      throw new Error('spawn claude ENOENT')
+    }
     // Ein gelungener Start: Die Session steht danach in `claude agents --json`.
     if (args[0] === '--bg' && args.includes(SLOW_START_PROMPT)) {
       await pause(1000)

@@ -274,6 +274,9 @@ test.describe('Erster Start ohne claude', () => {
       await expect(find('h1=Startseite')).toBeVisible()
       const warning = find('button.claude-warning')
       await expect(warning).toHaveText('Claude Code nicht verfügbar', innerText)
+      // Neben der Warnung kein Fehler: Ohne `claude` fehlen nur Status und Sessions-Start.
+      await expect(find('.start .notice.error')).not.toBeAttached()
+      await expect(find('.start .overview-failed')).not.toBeAttached()
       await warning.click()
       await expect(find('h1=Claude Code ist nicht bereit', dialog)).toBeVisible()
       // Unter Windows gehört der Befehl in PowerShell (U18).

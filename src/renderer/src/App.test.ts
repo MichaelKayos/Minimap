@@ -80,13 +80,23 @@ describe('App', () => {
     expect(dialog.get('h1').text()).toBe(de.sessionDialogs.startupHint.title)
     expect(dialog.get('p.missing').text()).toBe('Claude Code fehlt.')
 
+    // Wie der Hauptprozess: erst „prüft“ an alle Fenster, dann das Ergebnis.
+    let answer!: (status: ClaudeStatus) => void
     api.app.recheckClaude.mockImplementation(() => {
       api.emit('app.claudeStatusChanged', checking)
-      return Promise.resolve(ok)
+      return new Promise<ClaudeStatus>((resolve) => (answer = resolve))
     })
     await dialog.get('button.retry').trigger('click')
     await flushPromises()
+    // Während der Prüfung bleibt der Dialog offen und sagt es; die Warnung weicht dem Ladeindikator.
+    expect(wrapper.get('dialog.claude-troubleshoot button.retry').text()).toBe(de.sessionDialogs.startupHint.checking)
+    expect(wrapper.get('dialog.claude-troubleshoot button.retry').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.background-status').text()).toBe(de.environment.background.claude)
+    api.emit('app.claudeStatusChanged', ok)
+    answer(ok)
+    await flushPromises()
     expect(api.app.recheckClaude).toHaveBeenCalledOnce()
+    expect(wrapper.get('#live-region').text()).toBe(de.environment.background.claudeReady)
     expect(wrapper.find('dialog.claude-troubleshoot').exists()).toBe(false)
     expect(wrapper.find('.background-status').exists()).toBe(false)
     wrapper.unmount()

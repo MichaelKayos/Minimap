@@ -7,7 +7,7 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { ClaudeStatus } from '../../../shared/claude-check'
+import type { ClaudeProblem, ClaudeStatus } from '../../../shared/claude-check'
 import { announce } from '../announcer'
 import { api } from '../app/api'
 import { m } from '../i18n'
@@ -21,6 +21,11 @@ export type BackgroundLabel = 'claude' | BackgroundTask
 export const useStartupStore = defineStore('startup', () => {
   /** `undefined`, solange der Hauptprozess nichts gesagt hat: Dann sperrt nichts. */
   const claude = ref<ClaudeStatus>()
+  /**
+   * Was zuletzt fehlte. Es bleibt, während neu geprüft wird (der Hauptprozess
+   * meldet dazwischen `checking`), und geht erst mit einem Erfolg.
+   */
+  const problem = ref<ClaudeProblem>()
   /** Das Fenster zur Fehlerbehebung ist offen. */
   const troubleshooting = ref(false)
   /** „Erneut prüfen“ läuft. */
@@ -30,20 +35,27 @@ export const useStartupStore = defineStore('startup', () => {
   let following = false
   let heardChange = false
 
-  const claudeUnavailable = computed(() => claude.value?.state === 'failed')
+  const claudeUnavailable = computed(() => problem.value !== undefined)
+  /** Die Prüfung läuft gerade, die erste oder eine erneute. */
+  const checking = computed(() => claude.value?.state === 'checking' || rechecking.value)
   /** Was gerade noch läuft, als Schlüssel der Texte. Leer: Der Statusbereich verschwindet. */
   const running = computed<BackgroundLabel[]>(() => [
-    ...(claude.value?.state === 'checking' || rechecking.value ? (['claude'] as const) : []),
+    ...(checking.value ? (['claude'] as const) : []),
     ...(Object.keys(tasks.value) as BackgroundTask[]).filter((task) => (tasks.value[task] ?? 0) > 0)
   ])
 
   function apply(next: ClaudeStatus): void {
-    const before = claude.value?.state
+    const hadProblem = problem.value !== undefined
     claude.value = next
-    // Das Scheitern einmal ansagen, nicht jede Prüfung (ruhig statt aufdringlich).
-    if (next.state === 'failed' && before !== 'failed') announce(m().environment.background.claudeFailed)
-    if (next.state === 'ok' && before === 'failed') announce(m().environment.background.claudeReady)
-    if (next.state === 'ok') troubleshooting.value = false
+    if (next.state === 'failed') {
+      problem.value = { missing: next.missing, fix: next.fix, details: next.details }
+      // Das Scheitern einmal ansagen, nicht jede erneute Prüfung (ruhig statt aufdringlich).
+      if (!hadProblem) announce(m().environment.background.claudeFailed)
+    } else if (next.state === 'ok') {
+      problem.value = undefined
+      troubleshooting.value = false
+      if (hadProblem) announce(m().environment.background.claudeReady)
+    }
   }
 
   /** Einmal je Fenster: Stand holen und Änderungen folgen. */
@@ -99,6 +111,8 @@ export const useStartupStore = defineStore('startup', () => {
 
   return {
     claude,
+    problem,
+    checking,
     claudeUnavailable,
     troubleshooting,
     rechecking,
