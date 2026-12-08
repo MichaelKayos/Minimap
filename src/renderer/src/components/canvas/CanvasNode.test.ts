@@ -206,12 +206,11 @@ describe('CanvasNode', () => {
 
   describe('Link und Gruppe', () => {
     it('zeigt Host und Adresse und öffnet den Link im Browser', async () => {
-      const open$ = vi.spyOn(window, 'open').mockReturnValue(null)
-      const { wrapper } = open({ node: { type: 'link', url: 'https://example.com/pfad' } })
+      const { wrapper, api } = open({ node: { type: 'link', url: 'https://example.com/pfad' } })
       expect(wrapper.get('.link-card strong').text()).toBe('example.com')
       expect(wrapper.get('.link-card').attributes('title')).toBe('example.com im Browser öffnen')
       await wrapper.get('.link-card').trigger('click')
-      expect(open$).toHaveBeenCalledWith('https://example.com/pfad')
+      expect(api.app.openExternal).toHaveBeenCalledWith({ url: 'https://example.com/pfad' })
       wrapper.unmount()
     })
 

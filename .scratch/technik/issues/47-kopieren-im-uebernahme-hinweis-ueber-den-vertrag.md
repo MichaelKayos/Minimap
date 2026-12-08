@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 47: Kopieren im Übernahme-Hinweis über den Vertrag
 
 **What to build:** `TakeOverHint.vue` kopiert `/bg` über `api.clipboard.writeText` statt über `navigator.clipboard`. Damit braucht die Seite keine Berechtigung mehr, und `clipboard-sanitized-write` fällt aus `permissions.ts`.
@@ -26,9 +30,13 @@ Bezug: [Review](../../../docs/review/tauri-readiness.md), Abschnitt A4. Plan: [T
 
 ## Abnahmekriterien
 
-- [ ] Komponententest: Klick auf Kopieren ruft `api.clipboard.writeText('/bg')` und zeigt die Bestätigung.
-- [ ] Die Seite bekommt keine Berechtigung mehr: `clipboard-sanitized-write` wird abgelehnt, mit Test in `permissions.test.ts`.
-- [ ] Kein `navigator.clipboard` mehr unter `src/renderer`.
-- [ ] `npm run check` grün.
+- [x] Komponententest: Klick auf Kopieren ruft `api.clipboard.writeText('/bg')` und zeigt die Bestätigung.
+- [x] Die Seite bekommt keine Berechtigung mehr: `clipboard-sanitized-write` wird abgelehnt, mit Test in `permissions.test.ts`.
+- [x] Kein `navigator.clipboard` mehr unter `src/renderer`.
+- [x] `npm run check` grün.
 
 ## Comments
+
+- `tests/e2e/minimap.e2e.mjs` (Probe der Seitenrechte, um Zeile 3360): die Probe erwartete bisher, dass `navigator.clipboard.writeText` gelingt; sie erwartet jetzt die Ablehnung und eine unveränderte Zwischenablage. E2E läuft beim Koordinator; dieser Fall und der Übernahme-Fall (Kopieren von `/bg`) sind zu beobachten.
+- `copyFailed` (de/en) entfällt, `writeText` meldet nichts zurück.
+- `src/main/permissions.ts` behält die Funktion `allowsPermission` (immer `false`), damit `compose.ts` und der Test unverändert angebunden bleiben. In `compose.ts` nur ein Kommentar.

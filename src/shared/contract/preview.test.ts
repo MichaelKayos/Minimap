@@ -36,6 +36,9 @@ describe('Vertrag Verlassen', () => {
     expect(accepts(app.answerLeave.input, { requestId: 3, allowed: 'ja' })).toBe(false)
     expect(accepts(app.answerLeave.input, { requestId: 1.5, allowed: false })).toBe(false)
     expect(accepts(app.focusWindow.input, undefined)).toBe(true)
+    expect(accepts(app.openExternal.input, { url: 'https://example.com/' })).toBe(true)
+    expect(accepts(app.openExternal.input, { url: 'x'.repeat(2001) })).toBe(false)
+    expect(accepts(app.openExternal.input, 'https://example.com/')).toBe(false)
   })
 
   it('nimmt beim Beenden der App nur eine der drei Antworten (app-rahmen/27)', () => {

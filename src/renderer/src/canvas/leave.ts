@@ -22,6 +22,6 @@ export async function flushWithRetries(
  * Darf die Hälfte schließen? Ja, wenn alles geschrieben ist (auch der Text eines ruhenden Dokuments), sonst
  * nur, wenn der Nutzer die Änderungen verwerfen will; `discard` fragt erst dann.
  */
-export function canLeave(written: boolean, textUnsaved: boolean, discard: () => boolean): boolean {
+export async function canLeave(written: boolean, textUnsaved: boolean, discard: () => Promise<boolean>): Promise<boolean> {
   return (written && !textUnsaved) || discard()
 }

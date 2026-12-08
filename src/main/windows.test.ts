@@ -125,6 +125,14 @@ describe('Umgebungs-Fenster', () => {
     window.webContents.emit('will-navigate', away)
     expect(away.preventDefault).toHaveBeenCalled()
   })
+
+  it('lehnt jedes `window.open` ab und öffnet nichts; Links gehen über `app.openExternal`', () => {
+    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const handler = window.webContents.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
+    expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
+    expect(handler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
+    expect(electron.openExternal).not.toHaveBeenCalled()
+  })
 })
 
 describe('Rückfrage beim Schließen', () => {

@@ -49,7 +49,7 @@ const dragOverTerminal = ref(false)
 
 /** Der Hauptprozess lässt nur den Browser öffnen, kein Fenster der App, und prüft die Adresse. */
 function openLink(_event: MouseEvent, uri: string): void {
-  window.open(uri)
+  api.app.openExternal({ url: uri })
 }
 
 /** Das echte Ziel des Links unter der Maus (A2). */
@@ -71,7 +71,7 @@ function activateLink(event: MouseEvent, uri: string, range: IBufferRange): void
 function answerLink(open: boolean): void {
   const question = linkQuestion.value
   linkQuestion.value = undefined
-  if (open && question) window.open(question.uri)
+  if (open && question) api.app.openExternal({ url: question.uri })
   // Erst wenn der Dialog weg ist: Solange er modal offen ist, nimmt das Terminal keinen Fokus an.
   void nextTick(() => terminal.focus())
 }

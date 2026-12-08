@@ -1,10 +1,8 @@
 /**
- * Die Oberfläche zeigt nur eigene Seiten und braucht keine Rechte. Einzige
- * Ausnahme: Die Knöpfe „Kopieren“ schreiben mit `navigator.clipboard.writeText`
- * Text in die Zwischenablage. Lesen darf die Seite sie nicht.
+ * Die Oberfläche zeigt nur eigene Seiten und braucht keine Rechte. Auch die
+ * Zwischenablage läuft über den Vertrag (`clipboard.writeText`), nicht über
+ * `navigator.clipboard`.
  */
-const allowed = new Set(['clipboard-sanitized-write'])
-
-export function allowsPermission(permission: string): boolean {
-  return allowed.has(permission)
+export function allowsPermission(_permission: string): boolean {
+  return false
 }

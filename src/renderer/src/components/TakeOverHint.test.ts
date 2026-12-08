@@ -1,11 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../tests/unit/mount'
 import TakeOverHint from './TakeOverHint.vue'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('TakeOverHint', () => {
   it('öffnet sich modal und erklärt den Befehl', () => {
@@ -20,27 +15,13 @@ describe('TakeOverHint', () => {
     wrapper.unmount()
   })
 
-  it('kopiert `/bg` und sagt es', async () => {
-    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-    const { wrapper } = mountWithApp(TakeOverHint, { attach: true })
+  it('kopiert `/bg` über den Vertrag und sagt es', async () => {
+    const { wrapper, api } = mountWithApp(TakeOverHint, { attach: true })
     await wrapper.get('.command button').trigger('click')
-    await flushPromises()
-    expect(writeText).toHaveBeenCalledWith('/bg')
+    expect(api.clipboard.writeText).toHaveBeenCalledWith('/bg')
     const status = wrapper.get('.copy-status')
     expect(status.attributes('role')).toBe('status')
     expect(status.text()).toBe('Befehl kopiert.')
-    expect(status.classes()).not.toContain('failed')
-    wrapper.unmount()
-  })
-
-  it('sagt, wenn das Kopieren scheitert', async () => {
-    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('verweigert'))
-    const { wrapper } = mountWithApp(TakeOverHint, { attach: true })
-    await wrapper.get('.command button').trigger('click')
-    await flushPromises()
-    const status = wrapper.get('.copy-status')
-    expect(status.classes()).toContain('failed')
-    expect(status.text()).toBe('Befehl konnte nicht kopiert werden. Du kannst ihn markieren und kopieren.')
     wrapper.unmount()
   })
 

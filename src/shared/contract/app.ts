@@ -62,6 +62,11 @@ export const app = {
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
   answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
+  /**
+   * Öffnet einen Link im Browser. Der Hauptprozess prüft ihn (nur http und
+   * https, ohne Zugangsdaten) und begrenzt die Links je Fenster (A2).
+   */
+  openExternal: message('app.open-external', { in: v.strictObject({ url: v.pipe(v.string(), v.maxLength(2000)) }) }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
   focusWindow: message('app.focus-window', { in: none }),
   /**

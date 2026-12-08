@@ -115,6 +115,55 @@ const platformObjectRestriction = {
   message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
 }
 
+/** `process.platform` steht nur in der Auswahl der Plattform. Eigener Wert, weil ihn auch der Renderer-Block wiederholen muss. */
+const platformProperty = {
+  object: 'process',
+  property: 'platform',
+  message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
+}
+
+/** Node-Globals, die die Oberfläche nicht kennt; `globals.browser` kennt dieselben Namen nur teils. */
+const nodeOnlyGlobals = Object.fromEntries(
+  Object.keys(globals.node)
+    .filter((name) => !(name in globals.browser))
+    .map((name) => [name, 'off'])
+)
+
+/**
+ * Was die Oberfläche am Host vorbei nicht benutzen darf: Alles geht über den
+ * Vertrag (`api.*`), damit die Hülle austauschbar bleibt. Je Datei gilt nur ein
+ * Eintrag je Regel (Flat Config ersetzt, statt zu mischen): Dieser Block wiederholt
+ * darum `process.platform` und die Einschränkungen für `no-restricted-imports`.
+ */
+const rendererProperties = [
+  platformProperty,
+  { object: 'window', property: 'open', message: 'Links öffnet api.app.openExternal; die Oberfläche öffnet kein Fenster.' },
+  { object: 'window', property: 'confirm', message: 'Rückfragen zeigt die App selbst (editing.ask), nicht window.confirm.' },
+  { object: 'navigator', property: 'clipboard', message: 'Die Zwischenablage geht über api.clipboard.' }
+]
+const rendererGlobals = [
+  ...['open', 'confirm'].map((name) => ({
+    name,
+    message: `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst.`
+  })),
+  ...['process', 'Buffer', 'require', 'module', '__dirname', '__filename', 'global', 'setImmediate', 'clearImmediate'].map((name) => ({
+    name,
+    message: `${name} ist ein Node-Global: Die Oberfläche läuft ohne Node (Zugang über api.*).`
+  }))
+]
+const rendererImports = {
+  paths: [
+    claudeDataRestrictions.sdk,
+    { name: 'electron', message: 'Die Oberfläche importiert electron nicht: Zugang über api.* (Vertrag in src/shared/contract).' }
+  ],
+  patterns: [
+    claudeDataRestrictions.files,
+    platformObjectRestriction,
+    { group: ['electron/*'], message: 'Die Oberfläche importiert electron nicht: Zugang über api.*.' },
+    { group: ['node:*'], message: 'Die Oberfläche importiert keine Node-Module: Zugang über api.*.' }
+  ]
+}
+
 export default tseslint.config(
   {
     ignores: ['out/**', 'out-e2e/**', 'out-e2e-real/**', 'dist/**', 'release/**', 'artifacts/**', 'coverage/**', '.scratch/**', '.claude/worktrees/**']
@@ -168,14 +217,7 @@ export default tseslint.config(
     // Das Preload-Skript braucht das System sofort, ohne auf den Hauptprozess zu warten.
     ignores: ['src/main/adapters/platform/index.ts', 'src/preload/index.ts', ...tests],
     rules: {
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'process',
-          property: 'platform',
-          message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
-        }
-      ]
+      'no-restricted-properties': ['error', platformProperty]
     }
   },
   // Je Datei gilt nur ein Eintrag für no-restricted-imports; darum drei Blöcke.
@@ -219,15 +261,31 @@ export default tseslint.config(
       ]
     }
   },
+  // Die Oberfläche (ohne Tests): keine Host-APIs. Ersetzt die Blöcke oben für diese Dateien, darum vollständig.
+  {
+    files: ['src/renderer/**/*.{ts,vue}'],
+    ignores: tests,
+    languageOptions: { globals: nodeOnlyGlobals },
+    rules: {
+      'no-restricted-globals': ['error', ...rendererGlobals],
+      'no-restricted-imports': ['error', rendererImports]
+    }
+  },
   {
     files: ['src/renderer/**/*.{ts,vue}'],
     ignores: ['src/renderer/src/app/**', ...tests],
     rules: {
       'no-restricted-properties': [
         'error',
+        ...rendererProperties,
         { object: 'window', property: 'minimap', message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.' }
       ]
     }
+  },
+  {
+    files: ['src/renderer/src/app/**/*.{ts,vue}'],
+    ignores: tests,
+    rules: { 'no-restricted-properties': ['error', ...rendererProperties] }
   },
   // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
   // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.

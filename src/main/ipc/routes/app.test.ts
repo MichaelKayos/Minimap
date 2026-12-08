@@ -1,0 +1,66 @@
+import type { WebContents } from 'electron'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { app } from '../../../shared/contract/app'
+import type { AppRouter } from '../sender'
+import { routeApp } from './app'
+
+const openExternal = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+
+vi.mock('electron', () => ({ shell: { openExternal } }))
+vi.mock('../../windows', () => ({ environmentOf: vi.fn(), focusWindowOf: vi.fn(), showStartWindow: vi.fn() }))
+vi.mock('../../claude-check', () => ({ checkClaude: vi.fn() }))
+vi.mock('../../language', () => ({ chosenLanguage: vi.fn() }))
+vi.mock('../../leave', () => ({ answerLeave: vi.fn() }))
+vi.mock('../../logger', () => ({ reportUiError: vi.fn() }))
+vi.mock('../../quit-question', () => ({ quitAnswerReceived: vi.fn() }))
+vi.mock('../../sidebar-width', () => ({ setSidebarWidth: vi.fn(), sidebarWidth: vi.fn() }))
+
+/** Die Nachricht „Link öffnen“, wie sie aus einem Fenster kommt. */
+function openRoute(): (url: string, sender: WebContents) => void {
+  const listeners = new Map<string, (input: unknown, sender: WebContents) => void>()
+  const router = {
+    handle: () => ({ dispose() {} }),
+    on: (entry: { channel: string }, listener: (input: unknown, sender: WebContents) => void) => {
+      listeners.set(entry.channel, listener)
+      return { dispose() {} }
+    }
+  } as unknown as AppRouter
+  routeApp(router, {} as never, {} as never)
+  const open = listeners.get(app.openExternal.channel)!
+  return (url, sender) => open({ url }, sender)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+
+it('öffnet http und https im Browser (A2)', () => {
+  const open = openRoute()
+  const sender = {} as WebContents
+  open('http://example.com/a', sender)
+  open('https://example.com/b', sender)
+  expect(openExternal.mock.calls).toEqual([['http://example.com/a'], ['https://example.com/b']])
+})
+
+it('öffnet weder andere Schemas noch Adressen mit Zugangsdaten', () => {
+  const open = openRoute()
+  const sender = {} as WebContents
+  for (const url of ['file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'ms-settings:privacy', 'https://user:geheim@example.com/', 'nur Text', '']) {
+    open(url, sender)
+  }
+  expect(openExternal).not.toHaveBeenCalled()
+})
+
+it('verwirft den sechsten Link eines Fensters in zehn Sekunden, ein anderes Fenster zählt für sich (Nachlauf 01)', () => {
+  vi.useFakeTimers({ now: 1_000_000 })
+  const open = openRoute()
+  const sender = {} as WebContents
+  for (let index = 0; index < 6; index++) open(`https://example.com/${index}`, sender)
+  expect(openExternal).toHaveBeenCalledTimes(5)
+  open('https://example.com/anderes-fenster', {} as WebContents)
+  expect(openExternal).toHaveBeenCalledTimes(6)
+  vi.setSystemTime(1_010_000)
+  open('https://example.com/spaeter', sender)
+  expect(openExternal).toHaveBeenCalledTimes(7)
+})

@@ -1,4 +1,5 @@
 /** Anfragen, die zum Fenster und zur App gehören. */
+import { shell } from 'electron'
 import { app } from '../../../shared/contract/app'
 import type { ClaudeCheckResult } from '../../../shared/claude-check'
 import { checkClaude } from '../../claude-check'
@@ -6,9 +7,11 @@ import { chosenLanguage } from '../../language'
 import { answerLeave } from '../../leave'
 import { reportUiError } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
+import { rateLimitPer } from '../../rate-limit'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
+import { LINKS_PER_WINDOW, openOutside } from '../../window-guards'
 import { environmentOf, focusWindowOf, showStartWindow } from '../../windows'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
@@ -33,6 +36,9 @@ export function routeApp(
     return claudeCheck
   }
 
+  // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
+  const linksOf = rateLimitPer<object>(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
+
   return disposeAll([
     router.handle(app.checkClaude, () => checkClaudeOnce()),
     router.handle(app.environment, (_input, sender) => environmentOf(sender)),
@@ -42,6 +48,9 @@ export function routeApp(
     router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
+    router.on(app.openExternal, ({ url }, sender) =>
+      openOutside(url, (address) => void shell.openExternal(address), () => linksOf(sender).take(Date.now()).allowed)
+    ),
     router.on(app.focusWindow, (_input, sender) => focusWindowOf(sender)),
     router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
   ])

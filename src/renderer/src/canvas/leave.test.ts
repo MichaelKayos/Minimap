@@ -26,14 +26,25 @@ describe('flushWithRetries', () => {
 })
 
 describe('canLeave', () => {
-  it('lässt gehen, wenn alles geschrieben ist, ohne zu fragen', () => {
+  it('lässt gehen, wenn alles geschrieben ist, ohne zu fragen', async () => {
     const discard = vi.fn()
-    expect(canLeave(true, false, discard)).toBe(true)
+    expect(await canLeave(true, false, discard)).toBe(true)
     expect(discard).not.toHaveBeenCalled()
   })
-  it('fragt, wenn das Schreiben scheiterte oder Text vorgemerkt bleibt', () => {
-    expect(canLeave(false, false, () => false)).toBe(false)
-    expect(canLeave(true, true, () => false)).toBe(false)
-    expect(canLeave(false, true, () => true)).toBe(true)
+  it('fragt, wenn das Schreiben scheiterte oder Text vorgemerkt bleibt, und geht nur bei „Verwerfen“', async () => {
+    expect(await canLeave(false, false, () => Promise.resolve(false))).toBe(false)
+    expect(await canLeave(true, true, () => Promise.resolve(false))).toBe(false)
+    expect(await canLeave(false, true, () => Promise.resolve(true))).toBe(true)
+    expect(await canLeave(true, true, () => Promise.resolve(true))).toBe(true)
+  })
+  it('wartet auf die Antwort der Rückfrage', async () => {
+    let answer!: (value: boolean) => void
+    const left = canLeave(false, false, () => new Promise<boolean>((resolve) => (answer = resolve)))
+    let settled = false
+    void left.then(() => (settled = true))
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    answer(true)
+    expect(await left).toBe(true)
   })
 })

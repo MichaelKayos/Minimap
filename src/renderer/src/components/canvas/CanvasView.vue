@@ -77,6 +77,7 @@ import { markdownSources, markerColors as colorsOfEdges } from '../../canvas/sou
 import { createTextEdit } from '../../canvas/text-edit'
 import { createWatchReporter } from '../../canvas/watch-files'
 import { currentLanguage, useMessages } from '../../i18n'
+import { useEditingStore } from '../../stores/editing'
 import { useTerminalsStore } from '../../stores/terminals'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
@@ -98,6 +99,7 @@ const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
 const terminals = useTerminalsStore()
+const editing = useEditingStore()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
 const theme: CanvasTheme = 'dark'
 
@@ -538,12 +540,28 @@ async function writeAll(): Promise<boolean> {
   )
 }
 
+/** Die Rückfrage der App (ADR 0011): Änderungen verwerfen oder bleiben. */
+async function askDiscard(): Promise<boolean> {
+  const text = t.value.files.editing
+  return (
+    (await editing.ask({
+      message: t.value.files.canvas.edit.discard,
+      choices: [
+        { id: 'discard', label: text.discard },
+        { id: 'cancel', label: text.cancel }
+      ],
+      defaultId: 'cancel',
+      cancelId: 'cancel'
+    })) === 'discard'
+  )
+}
+
 /** Vor dem Schließen der Hälfte: `false`, wenn der Nutzer die ungeschriebenen Änderungen nicht verwerfen will. */
 async function confirmLeave(): Promise<boolean> {
   if (!usable.value) return true
   // Ein Text, der wegen ruhender Datei nicht ins Dokument konnte, zählt als ungespeichert.
   const written = await writeAll()
-  return canLeave(written, edit.hasUnsaved(), () => window.confirm(t.value.files.canvas.edit.discard))
+  return canLeave(written, edit.hasUnsaved(), askDiscard)
 }
 defineExpose({ confirmLeave })
 

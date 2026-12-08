@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef } from 'vue'
+import { api } from '../app/api'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 
@@ -10,18 +11,15 @@ import AppIcon from './AppIcon.vue'
 defineEmits<{ cancel: [] }>()
 
 const dialog = useTemplateRef('dialog')
-const copyStatus = ref<'copied' | 'failed'>()
+const copied = ref(false)
 const t = useMessages()
 
 onMounted(() => dialog.value!.showModal())
 
-async function copy(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText('/bg')
-    copyStatus.value = 'copied'
-  } catch {
-    copyStatus.value = 'failed'
-  }
+/** Schreibt der Hauptprozess; er meldet nichts zurück, ein Fehlschlag ist hier nicht erreichbar. */
+function copy(): void {
+  api.clipboard.writeText('/bg')
+  copied.value = true
 }
 </script>
 
@@ -48,9 +46,7 @@ async function copy(): Promise<void> {
         <code>/bg</code>
         <button type="button" class="button" autofocus @click="copy">{{ t.environment.takeOver.copy }}</button>
       </div>
-      <p v-if="copyStatus" class="copy-status" :class="{ failed: copyStatus === 'failed' }" role="status">
-        {{ copyStatus === 'copied' ? t.environment.takeOver.copied : t.environment.takeOver.copyFailed }}
-      </p>
+      <p v-if="copied" class="copy-status" role="status">{{ t.environment.takeOver.copied }}</p>
       <p class="after">{{ t.environment.takeOver.after }}</p>
     </div>
     <div class="actions">
@@ -99,7 +95,4 @@ p {
   font-size: var(--text-s);
 }
 
-.copy-status.failed {
-  color: var(--red);
-}
 </style>
