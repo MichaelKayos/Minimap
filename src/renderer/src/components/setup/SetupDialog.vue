@@ -11,6 +11,21 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
 import { errorText } from '../../readable-error'
+import {
+  canSubmit as canSubmitNow,
+  configuredNotice,
+  configuredPlan,
+  failureOf,
+  groupItems,
+  isFinished,
+  isRootLocked,
+  planProblem,
+  requestFailed,
+  runInput,
+  shouldStartSession,
+  shownPath,
+  submitLabel
+} from '../../setup-state'
 import { useMessages } from '../../i18n'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -67,33 +82,31 @@ function input(value: string): void {
 }
 onBeforeUnmount(() => clearTimeout(pending))
 
-const ready = computed(() => (plan.value?.kind === 'ready' ? plan.value : undefined))
-const locked = computed(() => !!ready.value?.rootLocked)
-const problem = computed(() => (plan.value?.kind === 'invalid' ? plan.value.problem : undefined))
-const configured = computed(() => (plan.value?.kind === 'configured' ? plan.value : undefined))
-const finished = computed(() => result.value?.kind === 'done' || result.value?.kind === 'configured')
-const failure = computed(() => (result.value?.kind === 'failed' ? result.value : undefined))
-const canSubmit = computed(() => !!ready.value && !checking.value && !busy.value && !finished.value)
+const locked = computed(() => isRootLocked(plan.value))
+const problem = computed(() => planProblem(plan.value))
+const configured = computed(() => configuredPlan(plan.value))
+const notice = computed(() => configuredNotice(plan.value, result.value))
+const finished = computed(() => isFinished(result.value))
+const failure = computed(() => failureOf(result.value))
+const canSubmit = computed(() => canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value }))
 
 /** Was geschieht, steht oben; was schon da ist und bleibt, liegt eingeklappt darunter. */
-const changing = computed(() => items.value.filter(({ action }) => action === 'create' || action === 'section'))
-const unchanged = computed(() => items.value.filter(({ action }) => action === 'skip' || action === 'done'))
-
-const shownPath = (item: SetupPlanItem): string => (item.kind === 'folder' ? `${item.path}/` : item.path)
+const changing = computed(() => groupItems(items.value).changing)
+const unchanged = computed(() => groupItems(items.value).unchanged)
 
 async function submit(): Promise<void> {
   if (!canSubmit.value) return
   busy.value = true
   try {
-    result.value = await api.setup.run(locked.value ? {} : { root: root.value })
+    result.value = await api.setup.run(runInput(locked.value, root.value))
   } catch (error) {
-    result.value = { kind: 'failed', path: '', reason: 'error', message: error instanceof Error ? error.message : String(error), created: [] }
+    result.value = requestFailed(error)
   } finally {
     busy.value = false
   }
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
-  if (result.value?.kind === 'done' && startSession.value) await startSetupSession(result.value)
+  if (shouldStartSession(result.value, startSession.value)) await startSetupSession(result.value)
 }
 
 /**
@@ -121,8 +134,8 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
         <li v-for="path in result.created" :key="path"><code>{{ path }}</code></li>
       </ul>
     </div>
-    <p v-else-if="configured || result?.kind === 'configured'" class="outcome" role="status">
-      {{ (configured?.newer || (result?.kind === 'configured' && result.newer)) ? t.setup.dialog.newer : t.setup.dialog.configured }}
+    <p v-else-if="notice" class="outcome" role="status">
+      {{ notice === 'newer' ? t.setup.dialog.newer : t.setup.dialog.configured }}
     </p>
     <p v-else-if="loadFailed" class="outcome error" role="alert">{{ t.setup.dialog.loadFailed }}</p>
     <template v-else>
@@ -206,7 +219,7 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
         <!-- Wie bei „Neues Feature“: Der Knopf sagt, dass danach eine Session startet. -->
         <button type="submit" class="button primary" :disabled="!canSubmit">
           <AppIcon v-if="startSession && !busy" name="play" />
-          {{ busy ? t.setup.dialog.running : startSession ? t.setup.dialog.submitAndStart : t.setup.dialog.submit }}
+          {{ t.setup.dialog[submitLabel(busy, startSession)] }}
           <kbd v-if="!busy">{{ keys.submit }}</kbd>
         </button>
       </template>
