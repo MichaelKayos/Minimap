@@ -9,7 +9,8 @@ import { createBoardPreferences, type BoardPreferencesStore } from '../../../../
 let userData: string
 const sent: { channel: string; value: unknown }[] = []
 
-vi.mock('../../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 const settingsFile = (): string => join(userData, 'settings.json')
 const stored = async (): Promise<Record<string, unknown>> => JSON.parse(await readFile(settingsFile(), 'utf8'))
@@ -18,7 +19,8 @@ const stored = async (): Promise<Record<string, unknown>> => JSON.parse(await re
 async function start(): Promise<BoardPreferencesStore> {
   return createBoardPreferences({
     appData: createAppData((name) => `${userData}/${name}`),
-    broadcast: (entry, value) => void sent.push({ channel: entry.channel, value })
+    broadcast: (entry, value) => void sent.push({ channel: entry.channel, value }),
+    log
   })
 }
 

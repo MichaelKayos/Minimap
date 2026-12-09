@@ -22,7 +22,8 @@ const state = vi.hoisted(() => ({
   windows: [] as FakeWindow[]
 }))
 
-vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 vi.mock('../../../../../src/main/setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))
 vi.mock('../../../../../src/main/setup/setup', () => ({
   setupState: () => Promise.resolve(state.configured ? { configured: true, newer: false } : { configured: false }),
@@ -63,7 +64,8 @@ function routes(): Route {
       // Das Fenster, das fragt, trägt den Ordner im Feld `environment`.
       environmentOf: (sender: { environment?: string }) => (sender.environment ? { path: sender.environment, name: '' } : null),
       environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
-    }
+    },
+    log
   } as unknown as SetupParts
   routeSetup({ handle: register, on: register } as unknown as AppRouter, parts)
   return { call: (entry, folder) => handlers.get(entry.channel)!({}, { environment: folder } as unknown as WebContents) }

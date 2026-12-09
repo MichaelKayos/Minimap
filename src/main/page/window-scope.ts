@@ -5,7 +5,6 @@
  * Bereich und mit ihm alles darin. Lädt sie neu, beginnt ein neuer Bereich.
  */
 
-import { logError } from '../logger'
 import type { Page } from '../ports/page'
 import { rateLimit } from '../rate-limit'
 
@@ -77,7 +76,8 @@ interface ScopedPage extends Pick<Page, 'id' | 'isDestroyed'> {
 
 /** Nach `page.id`, nicht nach Objekt; der Eintrag endet mit dem Bereich (`endScopeOf`). */
 const scopes = new Map<number, WindowScope>()
-let logScopeError: (operation: string, error: unknown) => void = logError
+/** Bis `trackWindowScopes` das Protokoll des Prozesses bringt, nur die Konsole. */
+let logScopeError: (operation: string, error: unknown) => void = (operation, error) => console.error(`${operation}:`, error)
 
 /** Der Bereich der Seite, wie sie gerade ist. */
 export function scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope {

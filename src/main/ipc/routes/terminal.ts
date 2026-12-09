@@ -5,9 +5,9 @@ import type { TerminalSize } from '../../../shared/terminal'
 import type { AttachId } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
-import { logError } from '../../logger'
 import { messages } from '../../../shared/i18n/current'
 import { mayAttach } from '../../new-session'
 import { timeOperation } from '../../../shared/timing'
@@ -104,7 +104,7 @@ async function attachNow(
   if (owner && owner.id !== asking.id) return false
   if (!environment || !attachId) {
     // Mit dem, was die App dazu wusste: Der Fehler lässt sich sonst nicht nachvollziehen.
-    logError('Session anhängen', new Error(
+    dependencies.log.error('Session anhängen', new Error(
       `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
         `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
     ))
@@ -121,7 +121,7 @@ async function attachNow(
   // Eine neu geladene Seite fragt selbst noch einmal: Für den alten Aufruf startet keine PTY.
   if (!scope.alive) return false
   const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty)
+  return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty, dependencies.log)
 }
 
 export interface TerminalDependencies {
@@ -130,6 +130,7 @@ export interface TerminalDependencies {
   pty: PtyPort
   sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  log: Logger
 }
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {

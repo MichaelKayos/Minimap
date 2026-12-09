@@ -4,23 +4,23 @@
  */
 import { screen, type Rectangle } from 'electron'
 import { asObject } from '../shared/as-object'
-import { logError } from './logger'
 import { APP_FILES, type AppData } from './ports/app-data'
+import type { Logger } from './ports/logger'
 import { restoredState, type WindowState } from './window-state'
 
-function readAll(appData: AppData): Record<string, unknown> {
+function readAll(appData: AppData, log: Pick<Logger, 'error'>): Record<string, unknown> {
   try {
     return asObject(appData.read(APP_FILES.windowState))
   } catch (error) {
-    logError('window-state.read', error)
+    log.error('window-state.read', error)
     return {}
   }
 }
 
 /** Was beim Öffnen der Umgebung `path` gilt. */
-export function windowStateOf(appData: AppData, path: string): WindowState {
+export function windowStateOf(appData: AppData, path: string, log: Pick<Logger, 'error'>): WindowState {
   const workAreas = screen.getAllDisplays().map((display) => display.workArea)
-  return restoredState(readAll(appData)[path], workAreas)
+  return restoredState(readAll(appData, log)[path], workAreas)
 }
 
 /** Ein Fenster, so weit es hier gebraucht wird; Electrons Fenster passt. */
@@ -31,7 +31,7 @@ interface StatefulWindow {
 }
 
 /** Merkt sich die Lage, wenn das Fenster zugeht. Maximiert zählt die Lage davor. */
-export function rememberWindowState(appData: AppData, path: string, window: StatefulWindow): void {
+export function rememberWindowState(appData: AppData, path: string, window: StatefulWindow, log: Pick<Logger, 'error'>): void {
   window.on('close', () => {
     const bounds = window.getNormalBounds()
     try {
@@ -40,7 +40,7 @@ export function rememberWindowState(appData: AppData, path: string, window: Stat
         [path]: { ...bounds, maximized: window.isMaximized() }
       }))
     } catch (error) {
-      logError('window-state.write', error)
+      log.error('window-state.write', error)
     }
   })
 }

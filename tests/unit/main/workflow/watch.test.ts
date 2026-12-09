@@ -46,13 +46,14 @@ vi.mock('../../../../src/main/workflow/read', () => ({
   resolveRoot: async (_files: unknown, _environment: string, root: string) => (rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }),
   readWorkflow: async () => current
 }))
-vi.mock('../../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
 
 /** Das Lesen ist ersetzt: Der Datei-Port wird nur weitergereicht. */
 const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
-  show(memoryFiles({}), environmentPath, root, target, files)
+  show(memoryFiles({}), environmentPath, root, target, log, files)
 
 let sent: { channel: string; value: unknown }[]
 let contents: WebContents

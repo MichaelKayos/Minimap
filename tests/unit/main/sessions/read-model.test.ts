@@ -13,6 +13,8 @@ import { createStartedFromScanner, createStartedFromStore } from '../../../../sr
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
+/** Das Protokoll, das die Sessions sonst reichen. */
+const log = { error: vi.fn(), info: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = resolve('/demo')
 const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -107,7 +109,7 @@ describe('Lesemodell aus Beispieldateien', () => {
     const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: JSON.stringify(answers.shift() ?? []), stderr: '' }))
     // Das alte `attach` ist in der App noch offen.
     const activity = watchActivity(
-      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } },
+      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
       () => true,
       vi.fn(),
       (sessionId) => sessionId === drafted,

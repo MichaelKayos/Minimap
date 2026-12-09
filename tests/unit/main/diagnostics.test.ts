@@ -14,7 +14,8 @@ vi.mock('electron', () => ({
     stopRecording: vi.fn(async () => undefined)
   }
 }))
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 import { contentTracing } from 'electron'
 import { createDiagnostics } from '../../../src/main/diagnostics'
@@ -22,7 +23,7 @@ import { createDiagnostics } from '../../../src/main/diagnostics'
 const { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } = createDiagnostics({
   file: (name: string) => `${electron.userData}/${name}`,
   info: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
-})
+}, log)
 
 const lines = (): Record<string, unknown>[] => {
   const [recording] = readdirSync(diagnosticFolder())

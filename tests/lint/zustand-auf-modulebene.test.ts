@@ -8,10 +8,11 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Vor technik/124 waren es 71 in 35 Dateien, danach 30 in 16, nach technik/129 29 (gezählt wie hier). Fällt die Zahl,
- * sinkt auch diese Grenze; steigen darf sie nicht.
+ * Vor technik/124 waren es 71 in 35 Dateien, danach 30 in 16, nach technik/129 29, vor technik/147 27, danach 26:
+ * Das Protokoll hat keine Senke auf Modulebene mehr (gezählt wie hier). Fällt die Zahl, sinkt auch diese Grenze;
+ * steigen darf sie nicht.
  */
-const MODULE_STATE_LIMIT = 29
+const MODULE_STATE_LIMIT = 26
 
 const MAIN = 'src/main'
 

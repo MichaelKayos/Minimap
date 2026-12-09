@@ -7,9 +7,9 @@ import { BrowserWindow, Menu, type BaseWindow, type WebContents } from 'electron
 import type { AppFiles } from './app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
-import { logError, logInfo } from './logger'
 import type { DialogHost } from './ports/host-dialog'
 import type { AppData } from './ports/app-data'
+import type { Logger } from './ports/logger'
 import { messages } from '../shared/i18n/current'
 import { watchPageHealth } from './page/page-health'
 import { environments as contract } from '../shared/contract/environments'
@@ -84,6 +84,7 @@ interface WindowParts {
   appData: AppData
   language: Pick<AppLanguage, 'chosenLanguage'>
   dialog: Pick<DialogHost, 'message'>
+  log: Logger
   /**
    * Ob die App sich beendet. Dann fragen die Fenster nicht mehr, das tat die
    * Rückfrage mit derselben Frage (`quit.ts`). Der Zustand liegt im Ablauf
@@ -92,7 +93,7 @@ interface WindowParts {
   quitting(): boolean
 }
 
-export function createWindows({ host, appFiles, appData, language, dialog, quitting }: WindowParts) {
+export function createWindows({ host, appFiles, appData, language, dialog, log, quitting }: WindowParts) {
   let startWindow: BrowserWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
@@ -116,7 +117,7 @@ export function createWindows({ host, appFiles, appData, language, dialog, quitt
           confirmed = true
           window.close()
         })
-        .catch((error: unknown) => logError('Fenster schließen', error))
+        .catch((error: unknown) => log.error('Fenster schließen', error))
         .finally(() => (asking = false))
     })
   }
@@ -187,16 +188,16 @@ export function createWindows({ host, appFiles, appData, language, dialog, quitt
         return answer === 0 ? 'reload' : 'close'
       },
       () => window.close(),
-      { error: logError, info: logInfo }
+      log
     )
     // Ein Fenster der App öffnet nie ein weiteres; Links gehen über `app.openExternal` (A2).
     window.webContents.setWindowOpenHandler(denyWindowOpen)
 
     const devServerUrl = appDevServerUrl()
     if (devServerUrl) {
-      window.loadURL(devServerUrl).catch((error: unknown) => logError('Fenster laden', error))
+      window.loadURL(devServerUrl).catch((error: unknown) => log.error('Fenster laden', error))
     } else {
-      window.loadFile(APP_INDEX).catch((error: unknown) => logError('Fenster laden', error))
+      window.loadFile(APP_INDEX).catch((error: unknown) => log.error('Fenster laden', error))
     }
     return window
   }
@@ -232,8 +233,8 @@ export function createWindows({ host, appFiles, appData, language, dialog, quitt
       bringToFront(open.window)
       return { page: open.window.webContents, opened: false }
     }
-    const window = createWindow(windowTitle(environment.name, 0), windowStateOf(appData, environment.path))
-    rememberWindowState(appData, environment.path, window)
+    const window = createWindow(windowTitle(environment.name, 0), windowStateOf(appData, environment.path, log))
+    rememberWindowState(appData, environment.path, window, log)
     askBeforeClosing(window)
     environmentWindows.set(environment.path, { window, environment })
     window.on('closed', () => environmentWindows.delete(environment.path))
@@ -294,7 +295,7 @@ export function createWindows({ host, appFiles, appData, language, dialog, quitt
 
     showAttention(pageId, name, sessions) {
       const window = windowOf({ id: pageId })
-      if (window) showAttention(host, pageId, window, name, sessions)
+      if (window) showAttention(host, pageId, window, name, sessions, log)
     }
   }
 

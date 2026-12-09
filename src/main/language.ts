@@ -6,12 +6,12 @@
 import { app } from 'electron'
 import { asObject } from '../shared/as-object'
 import { resolveLanguage, toLanguageSetting, type Language, type LanguageSetting } from '../shared/i18n'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 import { APP_FILES, type AppData } from './ports/app-data'
 import { useLanguage } from '../shared/i18n/current'
 
 /** Die Sprache, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createLanguage(appData: AppData) {
+export function createLanguage(appData: AppData, log: Pick<Logger, 'error'>) {
   let setting: LanguageSetting | undefined
   const listeners = new Set<(language: Language) => void>()
 
@@ -19,7 +19,7 @@ export function createLanguage(appData: AppData) {
     try {
       return toLanguageSetting(asObject(appData.read(APP_FILES.settings))['language'])
     } catch (error) {
-      logError('language.read', error)
+      log.error('language.read', error)
       return 'system'
     }
   }
@@ -45,7 +45,7 @@ export function createLanguage(appData: AppData) {
     try {
       appData.setKey(APP_FILES.settings, 'language', next)
     } catch (error) {
-      logError('language.write', error)
+      log.error('language.write', error)
     }
     // Auch ohne neue Sprache: Das Menü zeigt die neue Wahl.
     const language = chosenLanguage()

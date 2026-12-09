@@ -18,7 +18,7 @@ import { claudeVersionOf } from './about'
 import { pageOfWindow, type AppWindows } from './windows'
 import type { WindowRegistry } from './ports/window-registry'
 import type { Page } from './ports/page'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 import type { AppLanguage } from './language'
 import { messages } from '../shared/i18n/current'
 import type { ClaudeReady } from './claude-ready'
@@ -45,11 +45,12 @@ interface MenuParts {
   language: AppLanguage
   claudeReady: ClaudeReady
   sidebar: SidebarCollapsed
+  log: Pick<Logger, 'error'>
 }
 
 /** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
 export function installMenu(parts: MenuParts): void {
-  const { platform, appFiles, autoSave, opener, broadcast, diagnostics, windows, registry, language, claudeReady, sidebar } = parts
+  const { platform, appFiles, autoSave, opener, broadcast, diagnostics, windows, registry, language, claudeReady, sidebar, log } = parts
   const { dialog, shell } = parts.host
 
   /** Gleicht das Häkchen „Ansicht → Seitenleiste“ mit dem Stand ab (`syncSidebarItem`). */
@@ -87,7 +88,7 @@ export function installMenu(parts: MenuParts): void {
       if (record) await diagnostics.startDiagnostics(host)
       else await diagnostics.stopDiagnostics()
     } catch (error) {
-      logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
+      log.error(record ? 'diagnostics.start' : 'diagnostics.stop', error)
       showNotice(dialog, registry.focusedPage(), {
         message: record ? messages().dialogs.diagnostics.startFailed : messages().dialogs.diagnostics.stopFailed
       })
@@ -108,7 +109,7 @@ export function installMenu(parts: MenuParts): void {
       const error = await shell.openPath(directory)
       if (error) throw new Error(error)
     } catch (error) {
-      logError(operation, error)
+      log.error(operation, error)
       showNotice(dialog, registry.focusedPage(), { message: failed })
     }
   }
@@ -117,7 +118,7 @@ export function installMenu(parts: MenuParts): void {
   async function showAbout(page: Page | null): Promise<void> {
     const claude = await platform.runClaude(['--version'])
       .then(claudeVersionOf, (error: unknown) => {
-        logError('about.claude-version', error)
+        log.error('about.claude-version', error)
         return null
       })
     const text = messages().dialogs.about
@@ -150,7 +151,7 @@ export function installMenu(parts: MenuParts): void {
           setup: (page) => request(page, setup.requested),
           setAutoSave: autoSave.setAutoSave,
           openFolder: (page) => {
-            opener.chooseEnvironment(page).catch((error: unknown) => logError('menu.open-folder', error))
+            opener.chooseEnvironment(page).catch((error: unknown) => log.error('menu.open-folder', error))
           },
           go: (page, command) => {
             if (page) publish(page, go.requested, command)

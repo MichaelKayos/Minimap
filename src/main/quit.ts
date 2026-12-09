@@ -11,13 +11,14 @@ import { askToLeave } from './leave'
 import { askQuit, type QuitQuestionHost } from './quit-question'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 import type { WindowRegistry } from './ports/window-registry'
 
 type QuitDependencies = StopDependencies & QuitQuestionHost & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
   openSessions(): Promise<Session[]>
   windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
+  log: Pick<Logger, 'error'>
 }
 
 /** Nur was im Raster steht und im Hintergrund läuft, ob angehängt oder nicht. */
@@ -92,7 +93,7 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   if (!(await stopsSucceeded())) return false
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
   const running = await runningSessions(deps).catch((error: unknown) => {
-    logError('Laufende Sessions vor dem Beenden lesen', error)
+    deps.log.error('Laufende Sessions vor dem Beenden lesen', error)
     return []
   })
   if (!running.length) return true

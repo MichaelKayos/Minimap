@@ -13,7 +13,7 @@ import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '..
 import type { FilePreview, PreviewSlot } from '../../shared/explorer'
 import { publish } from '../page/publish'
 import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 import { readCanvas, vaultRootOf } from './canvas-file'
 import { readPreview } from './preview'
 import { stateOf } from './preview-watch'
@@ -30,6 +30,7 @@ export function watchCanvas(
   environmentPath: string,
   entry: string,
   show: (state: CanvasState) => void,
+  log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): () => void {
   let closed = false
@@ -47,7 +48,7 @@ export function watchCanvas(
         show(read)
       }
     } catch (error) {
-      logError(`Canvas ${entry}`, error)
+      log.error(`Canvas ${entry}`, error)
     }
     // Erst danach: So überholt kein Lesen das nächste.
     if (!closed) timer = setTimeout(() => void check(), checkMs)
@@ -97,6 +98,7 @@ export function watchCanvasFiles(
   canvasEntry: string,
   show: (files: Record<string, CanvasFilePreview>) => void,
   access: CanvasFiles,
+  log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): FilesWatcher {
   let closed = false
@@ -126,7 +128,7 @@ export function watchCanvasFiles(
         show({ [file]: { path: entry, preview } })
       }
     } catch (error) {
-      logError(`Dateien der Canvas ${canvasEntry}`, error)
+      log.error(`Dateien der Canvas ${canvasEntry}`, error)
     }
     running = false
     if (!closed) timer = setTimeout(() => void check(), checkMs)
@@ -183,7 +185,8 @@ export function showCanvas(
   environmentPath: string,
   slot: PreviewSlot,
   entry: string | undefined,
-  contents: Page
+  contents: Page,
+  log: Pick<Logger, 'error'>
 ): void {
   const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
   part.stop(slot)
@@ -193,7 +196,7 @@ export function showCanvas(
     closeCanvas: watchCanvas(files, environmentPath, entry, (state) => {
       const update: CanvasUpdate = { slot, path: entry, state }
       publish(contents, contract.update, update)
-    })
+    }, log)
   })
 }
 
@@ -207,7 +210,8 @@ export function watchFilesOf(
   slot: PreviewSlot,
   canvasPath: string,
   paths: readonly string[],
-  contents: Page
+  contents: Page,
+  log: Pick<Logger, 'error'>
 ): void {
   const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)
   if (shown?.path !== canvasPath) return
@@ -215,7 +219,8 @@ export function watchFilesOf(
     environmentPath,
     canvasPath,
     (previews) => publish(contents, contract.files, { slot, files: previews }),
-    canvasFilesOf(files)
+    canvasFilesOf(files),
+    log
   )
   shown.files.set(paths)
 }

@@ -56,7 +56,6 @@ vi.mock('electron', async () => {
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
 vi.mock('../../../src/main/leave', () => leave)
 vi.mock('../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn(), logInfo: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
 vi.mock('../../../src/main/window-state-store', () => state)
 
@@ -66,6 +65,8 @@ let windows: Windows
 let quitting = false
 const appData = {} as AppData
 const dialog = { message: vi.fn() }
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 /** Die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. */
 async function load(host: PlatformId = 'win32'): Promise<Windows> {
@@ -81,6 +82,7 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       appData,
       language: { chosenLanguage: () => 'de' },
       dialog,
+      log,
       quitting: () => quitting
     })
   }
@@ -121,8 +123,8 @@ describe('Umgebungs-Fenster', () => {
       y: 20,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
     })
-    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path)
-    expect(state.rememberWindowState).toHaveBeenCalledWith(appData, environment.path, window)
+    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, log)
+    expect(state.rememberWindowState).toHaveBeenCalledWith(appData, environment.path, window, log)
   })
 
   it('lässt die Lage weg, wenn keine gemerkt ist, und maximiert, wenn es so gemerkt ist', () => {

@@ -4,7 +4,7 @@
  * (`windows.ts`, `menu.ts`) und sind hier ersetzt; sie zählen nur in der
  * Reihenfolge des Starts mit.
  */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import type { GitFiles } from '../../../../src/main/ports/git-files'
 import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-platform'
 import type { Page } from '../../../../src/main/ports/page'
 import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
+import { app } from '../../../../src/shared/contract/app'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
 
@@ -35,10 +36,20 @@ vi.mock('../../../../src/main/windows', () => {
         showEnvironmentWindow: vi.fn(),
         updateStartWindow: vi.fn(),
         zoomPage: vi.fn(),
-        registry: { pages: () => started.pages, focusedPage: () => null, environmentPages: () => [], startPage: () => null }
+        registry: {
+          pages: () => started.pages,
+          focusedPage: () => null,
+          environmentPages: () => [],
+          startPage: () => null,
+          focusPage: () => {
+            throw new Error('Fenster weg')
+          }
+        }
       }
     }),
-    showAppMenuOn: vi.fn()
+    showAppMenuOn: vi.fn(),
+    // Jede Seite im Test gehört zu einem Fenster der App (`ipc/sender.ts`).
+    hasAppWindow: () => true
   }
 })
 vi.mock('../../../../src/main/menu', () => ({ installMenu: vi.fn(() => void started.order.push('menü')) }))
@@ -116,7 +127,13 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
     events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
     permissions: permissions.active
   })
-  return { shell: shell as AppShell<AppIpcEvent>, spy: shell, emit, registered, permissions }
+  /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
+  const send = (channel: string, page: object, ...args: unknown[]): void => {
+    const frame = { url: 'app://index.html' }
+    const sender = { isDestroyed: () => false, ...page, mainFrame: frame }
+    ;(listeners.get(channel) as (event: unknown, ...given: unknown[]) => void)({ sender, senderFrame: frame }, ...args)
+  }
+  return { shell: shell as AppShell<AppIpcEvent>, spy: shell, emit, registered, permissions, send }
 }
 
 function platformFor(id: PlatformId): HostPlatform {
@@ -133,13 +150,15 @@ function platformFor(id: PlatformId): HostPlatform {
   } as unknown as HostPlatform
 }
 
+/** Die Teile von außen; `system` hält der Test, `logged` gibt sie dem Zusammenbau. */
 function parts(id: PlatformId = 'linux') {
+  const system = fakeSystemHost()
   return {
+    system,
     platform: platformFor(id),
-    claudeData: {} as ClaudeData,
     files: memoryFiles({}),
     gitFiles: {} as GitFiles,
-    ...fakeSystemHost()
+    logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
   }
 }
 
@@ -219,11 +238,13 @@ describe('compose', () => {
 
   it('endet beim zweiten Start sofort, ohne etwas anzumelden', () => {
     const { shell, spy, registered } = fakeShell({ single: false })
+    const host = parts()
 
-    compose(parts(), shell)
+    compose(host, shell)
 
     expect(spy.exit).toHaveBeenCalledWith(0)
     expect(spy.info).not.toHaveBeenCalled()
+    expect(host.logged).not.toHaveBeenCalled()
     expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
   })
 
@@ -244,9 +265,28 @@ describe('compose', () => {
     const composed = compose(host, shell)
     await settle()
 
-    expect(host.dialog.fatal).toHaveBeenCalledOnce()
+    expect(host.system.dialog.fatal).toHaveBeenCalledOnce()
     expect(spy.exit).toHaveBeenCalledWith(1)
     expect(printed).toHaveBeenCalledWith('Start der App:', expect.any(Error))
+    printed.mockRestore()
+    composed.dispose()
+  })
+
+  it('reicht sein Protokoll an die Routen: Fehler landen in der Datei im Ordner der Protokolle (technik/147)', async () => {
+    const { shell, send } = fakeShell()
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const composed = compose(parts(), shell)
+    await settle()
+    // Die Route der App meldet einen Fehler der Oberfläche über ihr Protokoll.
+    send(app.reportError.channel, { id: 1 }, { operation: 'Board laden', type: 'TypeError', message: 'kaputt', frames: [] })
+    // Der Router protokolliert eine gescheiterte Nachricht.
+    send(app.focusWindow.channel, { id: 2 })
+    await settle()
+
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines).toContainEqual(expect.objectContaining({ operation: 'renderer: Board laden', type: 'TypeError', message: 'kaputt' }))
+    expect(lines).toContainEqual(expect.objectContaining({ operation: `Nachricht ${app.focusWindow.channel}`, message: 'Fenster weg' }))
     printed.mockRestore()
     composed.dispose()
   })

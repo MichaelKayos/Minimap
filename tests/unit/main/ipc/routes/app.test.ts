@@ -8,8 +8,10 @@ import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
 vi.mock('../../../../../src/main/leave', () => ({ answerLeave: vi.fn() }))
-vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn(), reportUiError: vi.fn() }))
 vi.mock('../../../../../src/main/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
+
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn(), uiError: vi.fn() }
 
 /** Was der Zusammenbau den Routen gibt; hier zählen nur Links und Menü. */
 const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDependencies => ({
@@ -20,7 +22,8 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   language: { chosenLanguage: vi.fn() },
   sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },
   sidebarCollapsed: { sidebarCollapsed: vi.fn(), setSidebarCollapsed: vi.fn() },
-  sidebarTabs: { sidebarTabs: vi.fn(), setSidebarTab: vi.fn() }
+  sidebarTabs: { sidebarTabs: vi.fn(), setSidebarTab: vi.fn() },
+  log
 })
 
 let lastId = 0

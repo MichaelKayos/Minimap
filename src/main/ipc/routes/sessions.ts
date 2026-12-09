@@ -1,7 +1,6 @@
 /** Anfragen des Bereichs Sessions. */
 import { sessions } from '../../../shared/contract/sessions'
 import type { ResumeSessionResult } from '../../../shared/session'
-import { logError } from '../../logger'
 import { timeOperation } from '../../../shared/timing'
 import { archiveSession, type ArchiveDependencies } from '../../archive'
 import { renameSession, type RenameDependencies } from '../../rename/rename'
@@ -9,6 +8,7 @@ import { resumeSession, resumingWindow, type ResumeDependencies } from '../../re
 import { showSessionMenu } from '../../session-menu'
 import type { Sessions } from '../../sessions'
 import { historyInEnvironment } from '../../session-history'
+import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
 import { stopFromWindow, type StopFromWindowDependencies } from '../../stop-from-window'
 import { stopAnswerReceived } from '../../stop-question'
@@ -28,6 +28,7 @@ export interface SessionsDependencies {
   /** Die Sessions-Daten aus dem Zusammenbau (`sessions/index.ts`). */
   list: Pick<Sessions, 'cwdInEnvironment' | 'environmentSessions' | 'schedulePush' | 'sessionHistory' | 'sessionOverviews' | 'sessionInEnvironment'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  log: Pick<Logger, 'error'>
 }
 
 /** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
@@ -52,7 +53,7 @@ async function resumeFrom(
 }
 
 export function routeSessions(router: AppRouter, dependencies: SessionsDependencies): Disposable {
-  const { list, registry } = dependencies
+  const { list, registry, log } = dependencies
   const environmentPathOf = environmentPathIn(registry)
   return disposeAll([
     router.handle(sessions.list, async (_input, sender) => {
@@ -61,7 +62,7 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
       try {
         return await timeOperation('sessions:list', () => list.environmentSessions(environment.path))
       } catch (error) {
-        logError('sessions:list', error)
+        log.error('sessions:list', error)
         throw error
       }
     }),

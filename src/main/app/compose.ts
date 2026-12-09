@@ -38,7 +38,7 @@ import { broadcaster } from '../page/publish'
 import { terminalDrain } from './quit-drain'
 import { appQuitSteps, quitFlow } from './quit-flow'
 import { followWindowLifecycle } from './window-lifecycle'
-import { logError, logger, logToFolder, logUncaught } from '../logger'
+import { folderLog, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
 import { checkClaude } from '../claude-check'
@@ -49,6 +49,7 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { GitFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
+import type { Logger } from '../ports/logger'
 import type { SystemHost } from '../system-host'
 import { createRouter } from '../ipc/router'
 import { ptyPortFor } from './pty-spawner'
@@ -63,11 +64,20 @@ import { createBacklogSections } from '../workflow/backlog-sections'
 import { createBoardPreferences } from '../workflow/preferences'
 
 /** Was der Hauptprozess von außen bekommt. */
-export interface AppParts extends SystemHost {
+export interface AppParts {
   platform: HostPlatform
-  claudeData: ClaudeData
   files: EnvironmentFiles
   gitFiles: GitFiles
+  /**
+   * Die Teile, die ins Protokoll schreiben. Den Ordner der Protokolle kennt erst
+   * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (technik/147).
+   */
+  logged(log: Logger): LoggedParts
+}
+
+/** Was `AppParts.logged` mit dem Protokoll baut. */
+interface LoggedParts extends SystemHost {
+  claudeData: ClaudeData
 }
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
@@ -83,7 +93,7 @@ const QUIT_STEP_LIMIT_MS = 10_000
  * Prozess; der Abbau gibt frei, was der Zusammenbau angemeldet hat.
  */
 export function compose(
-  { platform, claudeData, files, gitFiles, dialog, shell: systemShell, clipboard }: AppParts,
+  { platform, files, gitFiles, logged }: AppParts,
   shell: AppShell<AppIpcEvent>
 ): Disposable {
   const owned: Disposable[] = []
@@ -115,13 +125,15 @@ export function compose(
   // So früh wie möglich: Auch Fehler beim Start landen in der Datei.
   // Vor dem Protokoll: Die Ordner der App kennt sonst nur die Hülle.
   const appFiles = createAppFiles(shell.info())
-  const appData = createAppData(appFiles.file, logger)
-  logToFolder(appFiles.logFolder())
-  own(logUncaught(process, logger))
+  // Das eine Protokoll des Prozesses; jeder Teil bekommt es von hier (technik/147).
+  const log = folderLog(appFiles.logFolder())
+  own(logUncaught(process, log))
+  const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
+  const appData = createAppData(appFiles.file, log)
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
-  const language = createLanguage(appData)
+  const language = createLanguage(appData, log)
   const windows = createWindows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -129,6 +141,7 @@ export function compose(
     appData,
     language,
     dialog,
+    log,
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
     quitting: () => quitting.isQuitting()
   })
@@ -141,9 +154,9 @@ export function compose(
     windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
   })
   const claudeReady = createClaudeReady()
-  const diagnostics = createDiagnostics(appFiles)
-  const autoSave = createAutoSave({ appData, broadcast })
-  const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast })
+  const diagnostics = createDiagnostics(appFiles, log)
+  const autoSave = createAutoSave({ appData, broadcast, log })
+  const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
   const cli = claudeCli(platform)
@@ -156,7 +169,8 @@ export function compose(
     registry,
     isAttached,
     isStopping,
-    recentEnvironments: opener.recentEnvironments
+    recentEnvironments: opener.recentEnvironments,
+    log
   })
   const { continuationOf, environmentSessions, forgetLocation, invalidateSessionMetadata, listedAfresh, schedulePush, sessionIdOfAttachId } = sessions
 
@@ -167,11 +181,11 @@ export function compose(
       claudeReady.set(status.state === 'ok')
       broadcast(appContract.claudeStatusChanged, status)
     },
-    (error) => logError('Claude Code prüfen', error)
+    (error) => log.error('Claude Code prüfen', error)
   )
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
-  const router = createRouter(shell.ipc, fromAppWindow(windows.isAppPage), logError, (sender, error) =>
+  const router = createRouter(shell.ipc, fromAppWindow(windows.isAppPage), log.error, (sender, error) =>
     showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) }))
 
   const resumeDependencies: ResumeDependencies = {
@@ -207,7 +221,7 @@ export function compose(
 
   // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
   // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal.
-  const pty = ptyPortFor(platform.id, { windows: windowsPty(logger), unix: unixPty(logger) })
+  const pty = ptyPortFor(platform.id, { windows: windowsPty(log), unix: unixPty(log) })
 
   function handleRequests(): void {
     own(routeAll(router, {
@@ -242,11 +256,12 @@ export function compose(
       language,
       claudeReady,
       autoSave,
-      sidebarWidth: createSidebarWidth({ appData, broadcast }),
+      sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
       sidebarCollapsed,
-      sidebarTabs: createSidebarTabs(appData),
-      backlog: createBacklogSections(appData),
-      preferences: createBoardPreferences({ appData, broadcast })
+      sidebarTabs: createSidebarTabs(appData, log),
+      backlog: createBacklogSections(appData, log),
+      preferences: createBoardPreferences({ appData, broadcast, log }),
+      log
     }))
   }
 
@@ -262,7 +277,7 @@ export function compose(
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
-  trackWindowScopes(events, logError)
+  trackWindowScopes(events, log.error)
   // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
   const terminals = terminalDrain({
     pty,
@@ -271,9 +286,9 @@ export function compose(
     waitMs: QUIT_WAIT_MS
   })
   const quitting = quitFlow({ on: events.on, quit: shell.quit.bind(shell) }, {
-    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry }),
+    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
     steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
-    log: logger,
+    log,
     stepLimitMs: QUIT_STEP_LIMIT_MS
   })
 
@@ -311,7 +326,8 @@ export function compose(
       registry,
       language,
       claudeReady,
-      sidebar: sidebarCollapsed
+      sidebar: sidebarCollapsed,
+      log
     })
     windows.showStartWindow()
     // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
@@ -319,7 +335,7 @@ export function compose(
     followWindowLifecycle(events, 'activate', lifecycle)
   }).catch((error: unknown) => {
     // Sonst bliebe ein Prozess ohne Fenster zurück.
-    logError('Start der App', error)
+    log.error('Start der App', error)
     const text = messages().dialogs.appStart
     dialog.fatal(text.failed, text.detail(error instanceof Error ? error.message : String(error), appFiles.logFolder()))
     shell.exit(1)

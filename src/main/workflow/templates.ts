@@ -27,7 +27,7 @@ import {
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
 import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 import { checkReference, reasonText, serially, writeOutcome } from './write'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
@@ -225,6 +225,7 @@ const DEFAULT_TIMING: WatchTiming = { collectMs: 120 }
 export function watchTemplateFolder(
   folder: string,
   onChange: () => void,
+  log: Pick<Logger, 'error'>,
   timing: WatchTiming = DEFAULT_TIMING,
   watcher: FileWatcher = fileWatcher
 ): TemplateFolderWatch {
@@ -242,7 +243,7 @@ export function watchTemplateFolder(
       case 'ready':
         break
       case 'error':
-        logError(`Beobachten von ${folder}`, event.message)
+        log.error(`Beobachten von ${folder}`, event.message)
         changes.touch()
         break
       // Neu, geändert, gelöscht; oder der Ordner selbst entstand, verschwand oder ist ein anderer.

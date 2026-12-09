@@ -11,6 +11,7 @@ import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { FolderLog } from '../../logger'
 import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
@@ -45,7 +46,7 @@ export interface RouteDependencies {
   data: ClaudeData
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
-  sessions: Omit<SessionsDependencies, 'list' | 'registry'>
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'log'>
   windows: AppWindowShell
   gitFiles: GitFiles
   files: EnvironmentFiles
@@ -63,25 +64,27 @@ export interface RouteDependencies {
   sidebarTabs: SidebarTabs
   backlog: BacklogSections
   preferences: BoardPreferencesStore
+  /** Das Protokoll des Prozesses (technik/147). */
+  log: FolderLog
 }
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */
 export function routeAll(router: AppRouter, parts: RouteDependencies): Disposable {
-  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list } = parts
+  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list, log } = parts
   const host = platform.id
   return disposeAll([
     routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
-    routeClipboard(router, system.clipboard, registry),
+    routeClipboard(router, system.clipboard, registry, log),
     routeEnvironments(router, parts.opener),
-    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry }),
-    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready }),
+    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, log }),
+    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, log }),
     routeGit(router, gitFiles, registry),
-    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave }),
-    routeCanvas(router, files, registry),
-    routeSearch(router, files, registry),
-    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences }),
-    routeSetup(router, { files, appData, appFiles, registry }),
-    routeTerminal(router, { platform, data, pty, sessions: list, registry }),
-    routeSessions(router, { ...sessions, list, registry })
+    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, log }),
+    routeCanvas(router, files, registry, log),
+    routeSearch(router, files, registry, log),
+    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences, log }),
+    routeSetup(router, { files, appData, appFiles, registry, log }),
+    routeTerminal(router, { platform, data, pty, sessions: list, registry, log }),
+    routeSessions(router, { ...sessions, list, registry, log })
   ])
 }

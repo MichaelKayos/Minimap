@@ -5,7 +5,7 @@ import { publish } from '../page/publish'
 import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
 import { listFiles } from './file-list'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
@@ -30,7 +30,8 @@ export function startFileSearch(
   files: EnvironmentFiles,
   environmentPath: string,
   searchId: number,
-  contents: Page
+  contents: Page,
+  log: Pick<Logger, 'error'>
 ): void {
   const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
   search.dispose()
@@ -40,7 +41,7 @@ export function startFileSearch(
   timeOperation('explorer.search-index', () => listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
     signal: controller.signal
   }))
-    .catch((error: unknown) => logError(`Dateien von ${environmentPath}`, error))
+    .catch((error: unknown) => log.error(`Dateien von ${environmentPath}`, error))
     .finally(() => {
       if (search.running === controller) search.running = undefined
     })

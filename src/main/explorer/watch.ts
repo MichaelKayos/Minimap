@@ -15,7 +15,7 @@ import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
@@ -49,7 +49,8 @@ class FolderView {
     private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     private readonly entryTouched: (folder: string, name: string) => void,
-    private readonly fileWatcher: FileWatcher
+    private readonly fileWatcher: FileWatcher,
+    private readonly log: Pick<Logger, 'error'>
   ) {
     this.attach()
     void this.read()
@@ -74,7 +75,7 @@ class FolderView {
           break
         // Der Wächter hängt danach selbst neu an und meldet `rescan`.
         case 'error':
-          logError(`Beobachten von ${target}`, event.message)
+          this.log.error(`Beobachten von ${target}`, event.message)
           break
       }
     })
@@ -115,7 +116,7 @@ class FolderView {
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
       if (!this.sentState) {
-        logError(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
+        this.log.error(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
     this.readMs = performance.now() - startedAt
@@ -160,6 +161,7 @@ export function showExplorerFolders(
   environmentPath: string,
   folders: readonly string[],
   contents: Page,
+  log: Pick<Logger, 'error'>,
   watcher: FileWatcher = fileWatcher
 ): void {
   const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
@@ -178,6 +180,6 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, watcher))
+    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, watcher, log))
   }
 }

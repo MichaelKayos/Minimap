@@ -6,6 +6,7 @@ import { showExplorerFolders } from '../../explorer/watch'
 import type { SystemHost } from '../../system-host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../page/window-scope'
@@ -19,6 +20,7 @@ interface ExplorerParts {
   registry: Pick<WindowRegistry, 'environmentOf'>
   system: SystemHost
   claudeReady(): boolean
+  log: Pick<Logger, 'error'>
 }
 
 export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposable {
@@ -27,7 +29,7 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
   return disposeAll([
     router.on(explorer.showFolders, (folders, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showExplorerFolders(files, environment.path, folders, sender)
+      if (environment) showExplorerFolders(files, environment.path, folders, sender, parts.log)
     }),
     router.on(explorer.showMenu, ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
       showEntryMenu(parts, environmentPathOf(sender), path, { canInsert, canOpenBeside, newSession, newSessionFiles }, sender)

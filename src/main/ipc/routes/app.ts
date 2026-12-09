@@ -3,7 +3,7 @@ import { app } from '../../../shared/contract/app'
 import type { ClaudeStatusKeeper } from '../../claude-status'
 import type { AppLanguage } from '../../language'
 import { answerLeave } from '../../leave'
-import { reportUiError } from '../../logger'
+import { uiErrorReporter, type FolderLog } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
 import type { Page } from '../../ports/page'
 import type { ShellHost } from '../../ports/host-shell'
@@ -36,6 +36,8 @@ export interface AppRouteDependencies {
   sidebarWidth: SidebarWidth
   sidebarCollapsed: Pick<SidebarCollapsed, 'sidebarCollapsed' | 'setSidebarCollapsed'>
   sidebarTabs: SidebarTabs
+  /** Das Protokoll des Prozesses; dort landen auch die Fehler der Oberfläche (A15). */
+  log: Pick<FolderLog, 'info' | 'uiError'>
 }
 
 export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
@@ -43,6 +45,7 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
   // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
   const linksOf = rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
   const errorsOf = rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
+  const reportUiError = uiErrorReporter(dependencies.log)
 
   return disposeAll([
     router.handle(app.claudeStatus, () => claude.status()),

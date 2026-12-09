@@ -9,7 +9,7 @@ import type { BoardPreferences } from '../../shared/workflow/model'
 import { asObject } from '../../shared/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Broadcast } from '../page/publish'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 
 const KEYS = {
   openOnly: 'workflowOpenOnly',
@@ -19,7 +19,7 @@ const KEYS = {
 } as const
 
 /** Die Wahl, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createBoardPreferences({ appData, broadcast }: { appData: AppData; broadcast: Broadcast }) {
+export function createBoardPreferences({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
   let current: BoardPreferences | undefined
 
   function boardPreferences(): BoardPreferences {
@@ -28,7 +28,7 @@ export function createBoardPreferences({ appData, broadcast }: { appData: AppDat
       try {
         stored = asObject(appData.read(APP_FILES.settings))
       } catch (error) {
-        logError('workflow.preferences.read', error)
+        log.error('workflow.preferences.read', error)
       }
       const choice = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined)
       current = {
@@ -58,7 +58,7 @@ export function createBoardPreferences({ appData, broadcast }: { appData: AppDat
       for (const key of keys) if (next[key] !== undefined) appData.setKey(APP_FILES.settings, KEYS[key], next[key])
     } catch (error) {
       // Bis zum Beenden gilt die Wahl trotzdem.
-      logError('workflow.preferences.write', error)
+      log.error('workflow.preferences.write', error)
     }
     broadcast(workflow.preferencesChanged, next)
   }

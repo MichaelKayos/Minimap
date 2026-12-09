@@ -1,8 +1,8 @@
 /** Die Zwischenablage für die Terminals. */
 import { clipboard } from '../../../shared/contract/clipboard'
-import { logError } from '../../logger'
 import type { Page } from '../../ports/page'
 import type { ClipboardHost } from '../../ports/host-clipboard'
+import type { Logger } from '../../ports/logger'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../page/window-scope'
@@ -11,7 +11,8 @@ import { disposeAll } from './dispose-all'
 export function routeClipboard(
   router: AppRouter,
   clipboardHost: ClipboardHost,
-  registry: Pick<WindowRegistry, 'focusedPage'>
+  registry: Pick<WindowRegistry, 'focusedPage'>,
+  log: Pick<Logger, 'error'>
 ): Disposable {
   /** Lesen und schreiben darf nur das Fenster, das gerade den Fokus hat (A12, Nachlauf 01). */
   const hasFocus = (sender: Pick<Page, 'id'>): boolean => registry.focusedPage()?.id === sender.id
@@ -26,7 +27,7 @@ export function routeClipboard(
         await clipboardHost.writeText(text)
         return { ok: true }
       } catch (error) {
-        logError('In die Zwischenablage schreiben', error)
+        log.error('In die Zwischenablage schreiben', error)
         return { ok: false }
       }
     })

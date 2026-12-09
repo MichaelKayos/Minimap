@@ -7,6 +7,7 @@ import { showPreview } from '../../explorer/preview-watch'
 import { saveFile } from '../../explorer/save'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../page/window-scope'
@@ -20,6 +21,7 @@ interface PreviewParts {
   registry: Pick<WindowRegistry, 'environmentOf'>
   system: Pick<SystemHost, 'dialog' | 'shell'>
   autoSave: Pick<AutoSave, 'autoSaveOn'>
+  log: Pick<Logger, 'error'>
 }
 
 export function routePreview(router: AppRouter, parts: PreviewParts): Disposable {
@@ -28,7 +30,7 @@ export function routePreview(router: AppRouter, parts: PreviewParts): Disposable
   return disposeAll([
     router.on(preview.show, ({ slot, path }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showPreview(files, environment.path, slot, path, sender)
+      if (environment) showPreview(files, environment.path, slot, path, sender, parts.log)
     }),
     router.handle(preview.openFile, async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null),
     router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>

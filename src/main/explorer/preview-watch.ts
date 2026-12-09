@@ -15,7 +15,7 @@ import { publish } from '../page/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
 import { readPreview } from './preview'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
@@ -40,6 +40,7 @@ export function watchPreview(
   environmentPath: string,
   entry: string,
   show: (preview: FilePreview) => void,
+  log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): () => void {
   let closed = false
@@ -66,7 +67,7 @@ export function watchPreview(
         show(preview)
       }
     } catch (error) {
-      logError(`Vorschau von ${entry}`, error)
+      log.error(`Vorschau von ${entry}`, error)
     }
     // Erst danach: So überholt kein Lesen das nächste.
     if (!closed) timer = setTimeout(() => void check(), checkMs)
@@ -100,7 +101,8 @@ export function showPreview(
   environmentPath: string,
   slot: PreviewSlot,
   entry: string | undefined,
-  contents: Page
+  contents: Page,
+  log: Pick<Logger, 'error'>
 ): void {
   const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()
@@ -111,6 +113,6 @@ export function showPreview(
     watchPreview(files, environmentPath, entry, (preview) => {
       const update: PreviewUpdate = { slot, path: entry, preview }
       publish(contents, contract.update, update)
-    })
+    }, log)
   )
 }

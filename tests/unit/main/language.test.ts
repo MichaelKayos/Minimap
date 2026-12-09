@@ -10,12 +10,13 @@ vi.mock('electron', () => ({
     getPreferredSystemLanguages: () => electron.system
   }
 }))
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Objekt: wie ein neuer Start der App. */
 const fresh = async () => {
   const { createLanguage } = await import('../../../src/main/language')
-  return createLanguage(createAppData((name) => `${electron.userData}/${name}`))
+  return createLanguage(createAppData((name) => `${electron.userData}/${name}`), log)
 }
 
 describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {

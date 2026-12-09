@@ -19,11 +19,11 @@ import type { Page } from './ports/page'
 import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
 import { attachCommand, type AttachId } from './adapters/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
+import type { Logger } from './ports/logger'
 import type { PtyHandle, PtyPort } from './ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import type { RenameTerminal } from './rename/rename'
 import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
-import { logInfo } from './logger'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
@@ -39,6 +39,8 @@ interface Runtime {
   /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
   settled: Promise<void>
   settle(): void
+  /** Das Protokoll, das `attachTerminal` bekam. */
+  log: Pick<Logger, 'info'>
 }
 
 /** Der Lebenszyklus aller Terminals (`next`). */
@@ -85,7 +87,7 @@ const perform: Performers = {
   changed: ({ exitedId }) => changed(exitedId),
   refused() {},
   settled: ({ pty }) => runtime(pty)?.settle(),
-  lost: () => logInfo('Terminal verloren', { afterForceMs: LOST_AFTER_MS })
+  lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS })
 }
 
 /** Gilt das Ereignis und führt aus, was daraus folgt. Danach vergessene PTYs fallen heraus. */
@@ -153,11 +155,12 @@ export function attachTerminal(
   session: { id: string; attachId: AttachId; cwd: string },
   size: TerminalSize,
   owner: Page,
-  ptyPort: PtyPort
+  ptyPort: PtyPort,
+  log: Pick<Logger, 'info'>
 ): boolean {
   const effects = dispatch(
     { type: 'attach', sessionId: session.id, owner: owner.id, size },
-    (effect) => openPty(platform, session, effect, owner, ptyPort)
+    (effect) => openPty(platform, session, effect, owner, { ptyPort, log })
   )
   const refused = effects.find((effect) => effect.kind === 'refused')
   // Neben einem endenden `claude attach` läuft kein neues: Der Aufrufer wartet vorher mit `terminalsEnded`.
@@ -171,7 +174,7 @@ function openPty(
   session: { id: string; attachId: AttachId; cwd: string },
   { pty: id, size }: { pty: number; size: TerminalSize },
   owner: Page,
-  ptyPort: PtyPort
+  { ptyPort, log }: { ptyPort: PtyPort; log: Pick<Logger, 'info'> }
 ): Runtime {
   const command = attachCommand(platform, session.attachId)
   const pty = ptyPort.spawn({
@@ -199,7 +202,7 @@ function openPty(
   })
   void pty.started.then(() => dispatch({ type: 'started', pty: id }))
   // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
-  return { pty, owner, timings, filter: startFilter(command.startMarker, (data) => cursor.push(data)), cursor, timers, settled, settle }
+  return { pty, owner, timings, filter: startFilter(command.startMarker, (data) => cursor.push(data)), cursor, timers, settled, settle, log }
 }
 
 export function writeTerminal(sessionId: string, data: string, owner: Page): void {

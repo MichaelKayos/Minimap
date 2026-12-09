@@ -4,13 +4,13 @@ import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-sess
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../folders'
-import { logError } from '../../logger'
 import { startNewSession, type NewSessionDependencies, type RunInTerminal, type StartInput } from '../../new-session'
 import { forgetChoices, rememberChoices, startChoices, toChoices } from '../../new-session-choices'
 import { timeOperation } from '../../../shared/timing'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
+import type { Logger } from '../../ports/logger'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
@@ -28,7 +28,7 @@ async function announceChoices(appData: AppData, files: EnvironmentFiles, sender
 
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
 function dialogInput(
-  { appData, files }: Pick<NewSessionRouteDependencies, 'appData' | 'files'>,
+  { appData, files, log }: Pick<NewSessionRouteDependencies, 'appData' | 'files' | 'log'>,
   environmentPath: string,
   request: NewSessionRequest,
   sender: Page
@@ -36,10 +36,10 @@ function dialogInput(
   const choices = toChoices(request)
   try {
     rememberChoices(appData, environmentPath, choices)
-    void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) => logError('Wahl melden', error))
+    void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) => log.error('Wahl melden', error))
   } catch (error) {
     // Der Start geht vor.
-    logError('Wahl für den Schnellstart merken', error)
+    log.error('Wahl für den Schnellstart merken', error)
   }
   return { ...choices, name: request.name, prompt: request.prompt }
 }
@@ -51,10 +51,11 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   pty: PtyPort
   appData: AppData
   registry: Pick<WindowRegistry, 'environmentOf'>
+  log: Logger
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
-  const { platform, data, files, pty, appData } = dependencies
+  const { platform, data, files, pty, appData, log } = dependencies
   const environmentPathOf = environmentPathIn(dependencies.registry)
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
@@ -66,7 +67,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
         const input = request ? dialogInput(dependencies, path, request, sender) : await startChoices(appData, files, path)
         const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd, stop) =>
-          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, stop))
+          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, stop))
         return startNewSession(
           dependencies,
           path,

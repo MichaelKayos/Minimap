@@ -5,7 +5,7 @@ import { app, contentTracing } from 'electron'
 import type { PlatformId } from './ports/host-platform'
 import type { AppFiles } from './app-files'
 import { pruneRecordings } from './diagnostics-prune'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 import { collectTimings } from '../shared/timing'
 
 const EVENT_LIMIT = 8_000
@@ -20,7 +20,7 @@ interface Recording {
 }
 
 /** Die Aufzeichnung, einmal im Zusammenbau angelegt. Ob eine läuft, gehört zu diesem Objekt. */
-export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>) {
+export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log: Pick<Logger, 'error'>) {
   const diagnosticFolder = (): string => appFiles.file('diagnostics')
 
   let recording: Recording | undefined
@@ -56,7 +56,7 @@ export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>) {
   async function begin(host: PlatformId): Promise<void> {
     const directory = join(diagnosticFolder(), new Date().toISOString().replaceAll(':', '-'))
     await mkdir(directory, { recursive: true })
-    await pruneRecordings(diagnosticFolder(), RECORDINGS_KEPT).catch((error: unknown) => logError('diagnostics.prune', error))
+    await pruneRecordings(diagnosticFolder(), RECORDINGS_KEPT).catch((error: unknown) => log.error('diagnostics.prune', error))
     await contentTracing.startRecording({
       included_categories: ['toplevel', 'electron', 'blink.user_timing', 'devtools.timeline', 'input', 'latencyInfo'],
       enable_argument_filter: true,

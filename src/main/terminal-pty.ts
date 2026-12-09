@@ -2,7 +2,7 @@
 import { startFilter, type OutputFilter } from '../shared/terminal-output'
 import { beginEnding, SHOW_ALL_AFTER_MS, stepEnding, type Ending, type EndingEffect, type EndingEvent, type EndingTimer } from '../shared/terminal-lifecycle'
 import type { PtyHandle } from './ports/pty'
-import { logInfo } from './logger'
+import type { Logger } from './ports/logger'
 
 interface TerminalOutput extends OutputFilter {
   /** Hält den Zeitgeber an: Danach zeigt er nichts mehr. */
@@ -57,7 +57,7 @@ export function namedTimers<T extends string>(fire: (name: T) => void): { set(na
  * Lebenszyklus drumherum, das Start-Terminal. Das Ergebnis beginnt das Beenden;
  * jeder weitere Aufruf ist ohne Wirkung.
  */
-export function endGently(pty: PtyHandle, ask: 'hangup' | 'terminate'): () => void {
+export function endGently(pty: PtyHandle, ask: 'hangup' | 'terminate', log: Pick<Logger, 'info'>): () => void {
   let started = false
   let ending: Ending | undefined
   const timers = namedTimers<EndingTimer>((timer) => step({ type: 'timeout', timer }))
@@ -66,7 +66,7 @@ export function endGently(pty: PtyHandle, ask: 'hangup' | 'terminate'): () => vo
       if (effect.kind === 'kill') pty.kill(effect.mode)
       else if (effect.kind === 'set-timer') timers.set(effect.timer, effect.ms)
       else if (effect.kind === 'clear-timer') timers.clear(effect.timer)
-      else if (effect.kind === 'lost') logInfo('Terminal verloren', { ask })
+      else if (effect.kind === 'lost') log.info('Terminal verloren', { ask })
     }
   }
   function step(event: EndingEvent): void {

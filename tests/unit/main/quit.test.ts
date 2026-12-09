@@ -20,17 +20,19 @@ const stop = vi.hoisted(() => ({
   stopRunning: vi.fn()
 }))
 vi.mock('../../../src/main/stop', () => stop)
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 const { mayQuit } = await import('../../../src/main/quit')
 
 const running = (id: string, over: Partial<Session> = {}): Session =>
   ({ id, status: 'running', archived: false, location: 'background', ...over }) as unknown as Session
 
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
 const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
-  mayQuit({ openSessions, windows, dialog: host.dialog } as never)
+  mayQuit({ openSessions, windows, dialog: host.dialog, log } as never)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -92,5 +94,6 @@ describe('Die Rückfrage beim Beenden der App', () => {
   it('fragt ohne Stand der Sessions nicht und lässt beenden', async () => {
     expect(await ask(vi.fn().mockRejectedValue(new Error('x')))).toBe(true)
     expect(question.askQuit).not.toHaveBeenCalled()
+    expect(log.error).toHaveBeenCalledWith('Laufende Sessions vor dem Beenden lesen', expect.any(Error))
   })
 })

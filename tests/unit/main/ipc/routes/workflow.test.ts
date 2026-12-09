@@ -32,10 +32,9 @@ const mocks = vi.hoisted(() => ({
   deleteTemplate: vi.fn(),
   seedBuiltinTemplates: vi.fn(),
   showWorkflow: vi.fn(),
-  logError: vi.fn()
+  log: { error: vi.fn(), info: vi.fn() }
 }))
 
-vi.mock('../../../../../src/main/logger', () => ({ logError: mocks.logError }))
 vi.mock('../../../../../src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/config-store', () => ({ saveWorkflowConfig: vi.fn(), storedWorkflowEntry: vi.fn(), workflowDefaults: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
@@ -113,7 +112,8 @@ beforeEach(() => {
       environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
     },
     backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
-    preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() }
+    preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
+    log: mocks.log
   } as unknown as WorkflowParts)
 })
 
@@ -268,7 +268,7 @@ describe('Wächter der Vorlagen (Änderung von außen)', () => {
   it('protokolliert einen Lesefehler, statt ihn zu werfen', async () => {
     mocks.readTemplateLists.mockRejectedValue(new Error('kaputt'))
     state.templatesListener!('/ost', ost)
-    await vi.waitFor(() => expect(mocks.logError).toHaveBeenCalledWith('Vorlagen lesen', expect.any(Error)))
+    await vi.waitFor(() => expect(mocks.log.error).toHaveBeenCalledWith('Vorlagen lesen', expect.any(Error)))
     expect(ost.send).not.toHaveBeenCalled()
   })
 })

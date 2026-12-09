@@ -16,7 +16,8 @@ let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
 vi.mock('electron', () => ({}))
-vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 vi.mock('../../../../../src/main/new-session', () => ({ mayAttach: vi.fn() }))
 vi.mock('../../../../../src/main/resume', () => ({ resumeClaimFor: vi.fn(), releaseResume: vi.fn() }))
 vi.mock('../../../../../src/main/stop', () => ({ undisturbedByStop: (_id: string, run: () => unknown) => run() }))
@@ -72,7 +73,8 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
     data: { liveJobAttachId },
     pty,
     sessions,
-    registry
+    registry,
+    log
   } as unknown as TerminalDependencies
   routeTerminal(router, dependencies)
   const attach = handlers.get(terminal.attach.channel)!
@@ -140,7 +142,7 @@ describe('Entscheidungen beim Anhängen', () => {
     const sender = window()
     expect(await attachRoute()('s', sender)).toBe(true)
     expect(attachTerminal).toHaveBeenCalledWith(
-      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, pty
+      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, pty, log
     )
     expect(releaseResume).toHaveBeenCalledWith('s', sender)
     expect(done).toHaveBeenCalledOnce()

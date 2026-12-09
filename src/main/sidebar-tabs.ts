@@ -9,13 +9,13 @@ import * as v from 'valibot'
 import { SIDEBAR_TABS, type SidebarTab } from '../shared/contract/app'
 import { asObject } from '../shared/as-object'
 import { APP_FILES, type AppData } from './ports/app-data'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 
 const KEY = 'sidebarTabs'
 const tabSchema = v.picklist(SIDEBAR_TABS)
 
 /** Die Reiter, einmal im Zusammenbau angelegt. Sie lesen die Datei erst, wenn jemand fragt. */
-export function createSidebarTabs(appData: AppData) {
+export function createSidebarTabs(appData: AppData, log: Pick<Logger, 'error'>) {
   let current: Record<string, SidebarTab> | undefined
 
   /** Die gemerkten Reiter; ungültige Einträge fallen weg. */
@@ -31,7 +31,7 @@ export function createSidebarTabs(appData: AppData) {
       try {
         current = fromFile()
       } catch (error) {
-        logError('sidebar-tabs.read', error)
+        log.error('sidebar-tabs.read', error)
         current = {}
       }
     }
@@ -48,7 +48,7 @@ export function createSidebarTabs(appData: AppData) {
       appData.setKey(APP_FILES.settings, KEY, next)
     } catch (error) {
       // Bis zum Beenden gilt die Wahl trotzdem.
-      logError('sidebar-tabs.write', error)
+      log.error('sidebar-tabs.write', error)
     }
   }
 

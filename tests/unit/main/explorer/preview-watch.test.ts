@@ -24,8 +24,11 @@ afterEach(async () => {
   await rm(environment, { recursive: true, force: true })
 })
 
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 function watch(path: string): void {
-  close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), 20)
+  close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
 }
 
 /** Wartet, bis als Letztes dieser Text oder Grund kam. */
@@ -137,7 +140,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environmentFiles, environment, 'primary', 'a.txt', contents)
+    showPreview(environmentFiles, environment, 'primary', 'a.txt', contents, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     endScopeOf(contents)

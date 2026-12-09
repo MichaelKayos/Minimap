@@ -7,7 +7,8 @@ import { createAutoSave, type AutoSave } from '../../../src/main/auto-save'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
 const broadcast = vi.fn()
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 let folder: string
 let file: string
@@ -21,7 +22,7 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 /** Ein frischer Schalter: wie ein neuer Start der App. */
 const load = async (): Promise<AutoSave> =>
-  createAutoSave({ appData: createAppData((name) => `${electron.userData}/${name}`), broadcast })
+  createAutoSave({ appData: createAppData((name) => `${electron.userData}/${name}`), broadcast, log })
 const settings = (): Record<string, unknown> => JSON.parse(readFileSync(file, 'utf8'))
 
 describe('Schalter „Automatisch speichern“', () => {

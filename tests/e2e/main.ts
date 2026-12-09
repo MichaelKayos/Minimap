@@ -7,8 +7,12 @@ import { electronAppShell } from '../../src/main/adapters/electron/app-shell'
 import { nodeGitFiles } from '../../src/main/adapters/node-files/git-files'
 import { environmentFiles } from '../../src/main/adapters/node-files/text-files'
 import { compose } from '../../src/main/app/compose'
-import { logger } from '../../src/main/logger'
 import { platform } from '../fakes/platform'
 import { replaceableSystemHost } from '../fakes/system-host'
 
-compose({ platform, claudeData: claudeData(platform, logger), files: environmentFiles, gitFiles: nodeGitFiles, ...replaceableSystemHost() }, electronAppShell)
+compose({
+  platform,
+  files: environmentFiles,
+  gitFiles: nodeGitFiles,
+  logged: (log) => ({ claudeData: claudeData(platform, log), ...replaceableSystemHost(log) })
+}, electronAppShell)

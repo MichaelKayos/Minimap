@@ -8,4 +8,5 @@ import { compose } from '../../src/main/app/compose'
 import { hostParts, hostShell } from '../../src/main/app/host-parts'
 import { replaceableSystemHost } from '../fakes/system-host'
 
-compose({ ...hostParts(), ...replaceableSystemHost() }, hostShell)
+const parts = hostParts()
+compose({ ...parts, logged: (log) => ({ ...parts.logged(log), ...replaceableSystemHost(log) }) }, hostShell)

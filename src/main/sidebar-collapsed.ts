@@ -8,12 +8,12 @@ import { app as appContract } from '../shared/contract/app'
 import { asObject } from '../shared/as-object'
 import { APP_FILES, type AppData } from './ports/app-data'
 import type { Broadcast } from './page/publish'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 
 const KEY = 'sidebarCollapsed'
 
 /** Der Stand, einmal im Zusammenbau angelegt. Er liest die Datei erst, wenn jemand fragt. */
-export function createSidebarCollapsed({ appData, broadcast }: { appData: AppData; broadcast: Broadcast }) {
+export function createSidebarCollapsed({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
   let current: boolean | undefined
   const listeners = new Set<() => void>()
 
@@ -23,7 +23,7 @@ export function createSidebarCollapsed({ appData, broadcast }: { appData: AppDat
       try {
         current = asObject(appData.read(APP_FILES.settings))[KEY] === true
       } catch (error) {
-        logError('sidebar-collapsed.read', error)
+        log.error('sidebar-collapsed.read', error)
         current = false
       }
     }
@@ -49,7 +49,7 @@ export function createSidebarCollapsed({ appData, broadcast }: { appData: AppDat
         appData.setKey(APP_FILES.settings, KEY, collapsed)
       } catch (error) {
         // Bis zum Beenden gilt die Wahl trotzdem.
-        logError('sidebar-collapsed.write', error)
+        log.error('sidebar-collapsed.write', error)
       }
     }
     for (const listener of [...listeners]) listener()

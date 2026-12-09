@@ -12,6 +12,7 @@ import { scopeOf } from './page/window-scope'
 import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
+import type { Logger } from './ports/logger'
 import type { PtyHandle, PtyPort } from './ports/pty'
 import { endGently, ptyEnvironment, terminalOutput } from './terminal-pty'
 
@@ -66,6 +67,7 @@ export function runInStartTerminal(
   owner: Page,
   requestId: number,
   ptyPort: PtyPort,
+  log: Pick<Logger, 'info'>,
   stop?: AbortSignal
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
@@ -83,7 +85,7 @@ export function runInStartTerminal(
     cols: size.cols,
     rows: size.rows
   })
-  const terminal: StartTerminal = { owner, pty, end: endGently(pty, 'terminate') }
+  const terminal: StartTerminal = { owner, pty, end: endGently(pty, 'terminate', log) }
   running.set(key, terminal)
 
   let collected = ''

@@ -6,12 +6,14 @@ import { createAppData } from '../../../src/main/adapters/app-data'
 import { createSidebarCollapsed } from '../../../src/main/sidebar-collapsed'
 
 const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[] }))
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Objekt: wie ein neuer Start der App. */
 const fresh = async () => createSidebarCollapsed({
   appData: createAppData((name) => `${electron.userData}/${name}`),
-  broadcast: (_event, value) => void electron.sent.push(value)
+  broadcast: (_event, value) => void electron.sent.push(value),
+  log
 })
 
 describe('Seitenleiste eingeklappt merken (app-rahmen/31)', () => {

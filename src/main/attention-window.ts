@@ -5,10 +5,10 @@
 import { app, nativeImage, type NativeImage } from 'electron'
 import type { Session } from '../shared/session'
 import { attentionOf, dotBitmap, NEEDS_YOU_COLOR, signalsFor, windowTitle } from './attention'
-import { logInfo } from './logger'
 import { setBaseTitle, type TitledWindow } from './window-title'
 import { messages } from '../shared/i18n/current'
 import type { PlatformId } from './ports/host-platform'
+import type { Logger } from './ports/logger'
 
 /** Ein Fenster, so weit es hier gebraucht wird; Electrons Fenster passt. */
 interface AttentionWindow extends TitledWindow {
@@ -61,7 +61,8 @@ export function showAttention(
   pageId: number,
   window: AttentionWindow,
   name: string,
-  sessions: readonly Session[]
+  sessions: readonly Session[],
+  log: Pick<Logger, 'info'>
 ): void {
   if (window.isDestroyed()) return
   follow(host, pageId, window)
@@ -74,7 +75,7 @@ export function showAttention(
     if (waiting.size) window.setOverlayIcon(dotImage(), messages().dialogs.attention.overlay(waiting.size))
     else window.setOverlayIcon(null, '')
   }
-  if (alert) logInfo('attention.alert', { waiting: waiting.size })
+  if (alert) log.info('attention.alert', { waiting: waiting.size })
   if (alert && signals.flashFrame) window.flashFrame(true)
   updateDock(host, alert)
 }

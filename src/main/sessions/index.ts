@@ -25,7 +25,7 @@ import {
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
@@ -43,13 +43,14 @@ interface SessionSources {
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
   recentEnvironments(): readonly { path: string }[]
+  log: Pick<Logger, 'error'>
 }
 
 /**
  * Die Sessions-Daten des Hauptprozesses, einmal im Zusammenbau angelegt. Was sie
  * beobachten und zwischenspeichern, gehört zu diesem Objekt; ein Test legt sein eigenes an.
  */
-export function createSessions({ platform, cli, data, appData, registry, isAttached, isStopping, recentEnvironments }: SessionSources) {
+export function createSessions({ platform, cli, data, appData, registry, isAttached, isStopping, recentEnvironments, log }: SessionSources) {
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
   const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
   const sessionList = cacheSessionList(sessionListReuseMs, () => data.listSessions())
@@ -61,7 +62,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
     if (!startedFromSource) {
       const store = createStartedFromStore(appData)
       const scanner = createStartedFromScanner(store, schedulePush, (error) =>
-        logError('Sessions gestartet aus', error)
+        log.error('Sessions gestartet aus', error)
       )
       startedFromSource = { pairs: () => store.pairs(), scan: scanner.request }
     }
@@ -110,7 +111,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   // Ohne offenes Fenster ruht die Abfrage.
   function watchedActivity(): ActivityWatch {
     activity ??= watchActivity(
-      { cli, data },
+      { cli, data, log },
       hasOpenWindow,
       schedulePush,
       isAttached,
@@ -277,7 +278,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
       }
     } catch (error) {
       // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
-      logError('Sessions neu lesen', error)
+      log.error('Sessions neu lesen', error)
     }
   }
 

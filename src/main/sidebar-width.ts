@@ -7,12 +7,12 @@ import { asObject } from '../shared/as-object'
 import { normalizeSidebarWidth } from '../shared/sidebar-width'
 import { APP_FILES, type AppData } from './ports/app-data'
 import type { Broadcast } from './page/publish'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 
 const KEY = 'sidebarWidth'
 
 /** Die Breite, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createSidebarWidth({ appData, broadcast }: { appData: AppData; broadcast: Broadcast }) {
+export function createSidebarWidth({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
   let loaded = false
   let current: number | undefined
 
@@ -23,7 +23,7 @@ export function createSidebarWidth({ appData, broadcast }: { appData: AppData; b
       try {
         current = normalizeSidebarWidth(asObject(appData.read(APP_FILES.settings))[KEY])
       } catch (error) {
-        logError('sidebar-width.read', error)
+        log.error('sidebar-width.read', error)
       }
     }
     return current
@@ -39,7 +39,7 @@ export function createSidebarWidth({ appData, broadcast }: { appData: AppData; b
       appData.setKey(APP_FILES.settings, KEY, next)
     } catch (error) {
       // Bis zum Beenden gilt die Breite trotzdem.
-      logError('sidebar-width.write', error)
+      log.error('sidebar-width.write', error)
     }
     broadcast(appContract.sidebarWidthChanged, next)
   }

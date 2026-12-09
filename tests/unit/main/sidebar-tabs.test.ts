@@ -6,10 +6,11 @@ import { createAppData } from '../../../src/main/adapters/app-data'
 import { createSidebarTabs } from '../../../src/main/sidebar-tabs'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Modul: wie ein neuer Start der App. */
-const fresh = async () => createSidebarTabs(createAppData((name) => `${electron.userData}/${name}`))
+const fresh = async () => createSidebarTabs(createAppData((name) => `${electron.userData}/${name}`), log)
 
 describe('Reiter der Seitenleiste je Ordner merken (session-baum-seitenleiste/42, technik/144)', () => {
   let file: string

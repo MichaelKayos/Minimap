@@ -3,6 +3,7 @@ import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
 import { publish } from '../../page/publish'
+import type { Logger } from '../../ports/logger'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../app-files'
@@ -24,7 +25,6 @@ import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow } 
 import { assignEpic, checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../page/window-scope'
-import { logError } from '../../logger'
 import { disposeAll } from './dispose-all'
 import { environmentPathIn } from './window'
 
@@ -36,6 +36,7 @@ export interface WorkflowParts {
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   backlog: BacklogSections
   preferences: BoardPreferencesStore
+  log: Logger
 }
 
 /** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
@@ -66,7 +67,7 @@ async function publishTemplatesTo(parts: WorkflowParts, contents: Page, environm
 function publishTemplates(parts: WorkflowParts, origin: TemplateFileOrigin, environmentPath: string): void {
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
     if (origin === 'local' || environment.path === environmentPath) {
-      void publishTemplatesTo(parts, contents, environment.path).catch((error: unknown) => logError('Vorlagen lesen', error))
+      void publishTemplatesTo(parts, contents, environment.path).catch((error: unknown) => parts.log.error('Vorlagen lesen', error))
     }
   }
 }
@@ -98,7 +99,7 @@ function publishConfig(parts: WorkflowParts, environmentPath: string, state: Wor
 function publishConfigTo(parts: WorkflowParts, contents: Page, environmentPath: string, state: WorkflowConfigState): void {
   if (contents.isDestroyed()) return
   publish(contents, workflow.configChanged, state)
-  showWorkflow(parts.files, environmentPath, state.config.root, contents)
+  showWorkflow(parts.files, environmentPath, state.config.root, contents, parts.log)
 }
 
 /** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
@@ -117,12 +118,12 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
   })
   // Vorlagen von außen geändert: Das Fenster, dessen Wächter es sah, liest neu.
   onTemplatesChange(localTemplatesFolder(parts), (environmentPath, contents) => {
-    void publishTemplatesTo(parts, contents, environmentPath).catch((error: unknown) => logError('Vorlagen lesen', error))
+    void publishTemplatesTo(parts, contents, environmentPath).catch((error: unknown) => parts.log.error('Vorlagen lesen', error))
   })
   return disposeAll([
     router.handle(workflow.show, async (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showWorkflow(files, environment.path, (await configOf(parts, environment.path)).root, sender)
+      if (environment) showWorkflow(files, environment.path, (await configOf(parts, environment.path)).root, sender, parts.log)
     }),
     router.handle(workflow.config, (_input, sender) => stateOf(parts, environmentPathOf(sender))),
     router.handle(workflow.preferences, () => preferences.boardPreferences()),
@@ -197,7 +198,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       const config = await configOf(parts, environmentPath)
       const result = await createFeature(files, environmentPath, config, input, processLanguage())
       // Ein eben angelegter Basisordner braucht einen Wächter.
-      showWorkflow(files, environmentPath, config.root, sender)
+      showWorkflow(files, environmentPath, config.root, sender, parts.log)
       refreshWorkflow(sender)
       return result
     }),

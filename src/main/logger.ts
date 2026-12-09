@@ -1,7 +1,8 @@
 /**
  * Protokoll des Hauptprozesses. Eine gepackte App unter Windows hat keine
- * Konsole, darum schreibt die App Fehler zusätzlich in eine Datei, sobald
- * `logToFolder` den Ordner nennt (`app.getPath('logs')`).
+ * Konsole, darum schreibt die App Fehler zusätzlich in eine Datei im Ordner,
+ * den `folderLog` bekommt (`app.getPath('logs')`). Kein Zustand auf Modulebene:
+ * `app/compose.ts` legt das Protokoll an und reicht es als Parameter weiter.
  *
  * Keine Inhalte aus Transkripten, Terminals oder Prozess-Dateien: Die App
  * protokolliert nur, was misslang, und die Fehlermeldung. Meldungen von
@@ -100,30 +101,12 @@ export function folderLog(folder: string | undefined) {
   }
 }
 
-/** Das Protokoll, wie `folderLog` es anlegt. */
-type FolderLog = ReturnType<typeof folderLog>
-
 /**
- * Das Protokoll des Prozesses. Die einzige Senke auf Modulebene, die bleibt
- * (technik/124): Gut 30 Module protokollieren über `logError`, ohne dass der
- * Zusammenbau sie kennt. `app/compose.ts` nennt den Ordner, sobald die Hülle ihn sagt.
+ * Das Protokoll, wie `folderLog` es anlegt. `app/compose.ts` legt es einmal an
+ * und reicht es weiter; die Teile nehmen davon, was sie brauchen, meist `Logger`
+ * (technik/147).
  */
-let processLog = folderLog(undefined)
-
-/** `undefined`: nur noch auf die Konsole. */
-export function logToFolder(path: string | undefined): void {
-  processLog = folderLog(path)
-}
-
-export function logError(operation: string, error: unknown): void {
-  processLog.error(operation, error)
-}
-
-export function logInfo(operation: string, details: Record<string, unknown>): void {
-  processLog.info(operation, details)
-}
-
-export const logger: Logger = { error: logError, info: logInfo }
+export type FolderLog = ReturnType<typeof folderLog>
 
 /** Wie `uiError`, aber begrenzt (Nachlauf 01). `limit`: die Grenze des meldenden Fensters. */
 export function uiErrorReporter(log: Pick<FolderLog, 'info' | 'uiError'>) {
@@ -133,12 +116,6 @@ export function uiErrorReporter(log: Pick<FolderLog, 'info' | 'uiError'>) {
     if (allowed) log.uiError(report)
   }
 }
-
-/** Fehler der Oberfläche im Protokoll des Prozesses. */
-export const reportUiError = uiErrorReporter({
-  info: logInfo,
-  uiError: (report) => processLog.uiError(report)
-})
 
 /**
  * Protokolliert, was sonst niemand fängt. Für Ausnahmen der Monitor, damit

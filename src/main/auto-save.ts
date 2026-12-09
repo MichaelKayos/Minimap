@@ -3,10 +3,10 @@ import { preview } from '../shared/contract/preview'
 import { asObject } from '../shared/as-object'
 import { APP_FILES, type AppData } from './ports/app-data'
 import type { Broadcast } from './page/publish'
-import { logError } from './logger'
+import type { Logger } from './ports/logger'
 
 /** Der Schalter, einmal im Zusammenbau angelegt. Er liest die Datei erst, wenn jemand fragt. */
-export function createAutoSave({ appData, broadcast }: { appData: AppData; broadcast: Broadcast }) {
+export function createAutoSave({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
   let on: boolean | undefined
 
   function autoSaveOn(): boolean {
@@ -14,7 +14,7 @@ export function createAutoSave({ appData, broadcast }: { appData: AppData; broad
       try {
         on = asObject(appData.read(APP_FILES.settings))['autoSave'] === true
       } catch (error) {
-        logError('auto-save.read', error)
+        log.error('auto-save.read', error)
         on = false
       }
     }
@@ -31,7 +31,7 @@ export function createAutoSave({ appData, broadcast }: { appData: AppData; broad
         appData.setKey(APP_FILES.settings, 'autoSave', value)
       } catch (error) {
         // Bis zum Beenden gilt die Wahl trotzdem.
-        logError('auto-save.write', error)
+        log.error('auto-save.write', error)
       }
     }
     broadcast(preview.autoSaveChanged, value)

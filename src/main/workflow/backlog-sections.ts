@@ -8,13 +8,13 @@ import * as v from 'valibot'
 import { asObject } from '../../shared/as-object'
 import { BACKLOG_SECTIONS, type BacklogSection } from '../../shared/workflow/backlog'
 import { APP_FILES, type AppData } from '../ports/app-data'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 
 const KEY = 'backlogCollapsed'
 const sectionSchema = v.picklist(BACKLOG_SECTIONS)
 
 /** Die Abschnitte, einmal im Zusammenbau angelegt. Sie lesen die Datei erst, wenn jemand fragt. */
-export function createBacklogSections(appData: AppData) {
+export function createBacklogSections(appData: AppData, log: Pick<Logger, 'error'>) {
   let current: Record<string, BacklogSection[]> | undefined
 
   /** Die gemerkten Abschnitte; ungültige Einträge fallen weg. */
@@ -31,7 +31,7 @@ export function createBacklogSections(appData: AppData) {
       try {
         current = fromFile()
       } catch (error) {
-        logError('backlog-sections.read', error)
+        log.error('backlog-sections.read', error)
         current = {}
       }
     }
@@ -50,7 +50,7 @@ export function createBacklogSections(appData: AppData) {
       appData.setKey(APP_FILES.settings, KEY, next)
     } catch (error) {
       // Bis zum Beenden gilt die Wahl trotzdem.
-      logError('backlog-sections.write', error)
+      log.error('backlog-sections.write', error)
     }
   }
 

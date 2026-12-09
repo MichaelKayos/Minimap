@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { watchActivity } from '../../../../src/main/sessions/activity'
 
+/** Das Protokoll, das die Sessions sonst reichen. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -17,7 +20,7 @@ it.each([
     return { exitCode: 0, stdout: '[]', stderr: '' }
   })
 
-  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => true, vi.fn(), () => false, () => false)
+  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, vi.fn(), () => false, () => false)
 
   await vi.advanceTimersByTimeAsync(next - 1)
   expect(runClaude).toHaveBeenCalledTimes(1)
@@ -33,7 +36,7 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
     throw new Error('Fenster schon zu')
   })
   let wanted: () => boolean = () => true
-  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => wanted(), changed, () => false, () => false)
+  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => wanted(), changed, () => false, () => false)
 
   await vi.advanceTimersByTimeAsync(0)
   expect(changed).toHaveBeenCalledTimes(1)
@@ -63,7 +66,7 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string
     if (answer instanceof Error) throw answer
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
-  const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => true, changed, openInApp, () => false)
+  const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, changed, openInApp, () => false)
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
   return { watch, changed, runClaude, afterPoll }
@@ -298,7 +301,8 @@ describe('Fehlerzählung', () => {
   it('protokolliert nur den ersten Fehler einer Reihe', async () => {
     const failure = new Error('kaputt')
     const { afterPoll } = watchWith([[], failure, failure, failure, [], failure])
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = log.error
+    logged.mockClear()
     for (let n = 1; n <= 4; n++) await afterPoll(n)
     expect(logged).toHaveBeenCalledTimes(1)
 

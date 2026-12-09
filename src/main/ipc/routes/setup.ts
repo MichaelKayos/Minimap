@@ -6,8 +6,8 @@ import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
 import type { AppFiles } from '../../app-files'
-import { logError } from '../../logger'
 import { APP_FILES, type AppData } from '../../ports/app-data'
+import type { Logger } from '../../ports/logger'
 import { sessionTemplateSeeder } from '../../setup/session-templates'
 import { planSetup, runSetup, setupState, type SetupContext } from '../../setup/setup'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -34,7 +34,11 @@ export interface SetupParts {
   appData: AppData
   appFiles: Pick<AppFiles, 'file' | 'info'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
+  log: Pick<Logger, 'error'>
 }
+
+/** Die Einstellungen und das Protokoll, für die gemerkten Ordner. */
+type SettingsParts = Pick<SetupParts, 'appData' | 'log'>
 
 /** Geht der Dialog in einem neuen Ordner von selbst auf? Vorgabe: ja. */
 function autoOffer(appData: AppData): boolean {
@@ -45,23 +49,23 @@ function autoOffer(appData: AppData): boolean {
   }
 }
 
-function foldersIn(appData: AppData, key: string): string[] {
+function foldersIn({ appData, log }: SettingsParts, key: string): string[] {
   try {
     const value = asObject(appData.read(APP_FILES.settings))[key]
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
   } catch (error) {
-    logError(`setup.${key}.read`, error)
+    log.error(`setup.${key}.read`, error)
     return []
   }
 }
 
 /** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
-function addFolder(appData: AppData, key: string, environmentPath: string): void {
+function addFolder(parts: SettingsParts, key: string, environmentPath: string): void {
   try {
-    const folders = foldersIn(appData, key)
-    if (!folders.includes(environmentPath)) appData.setKey(APP_FILES.settings, key, [...folders, environmentPath])
+    const folders = foldersIn(parts, key)
+    if (!folders.includes(environmentPath)) parts.appData.setKey(APP_FILES.settings, key, [...folders, environmentPath])
   } catch (error) {
-    logError(`setup.${key}.write`, error)
+    parts.log.error(`setup.${key}.write`, error)
   }
 }
 
@@ -73,12 +77,12 @@ const context = ({ files, appFiles }: SetupParts, language: Language = processLa
   sessionTemplates: sessionTemplateSeeder(files, language)
 })
 
-async function statusOf({ files, appData }: SetupParts, environmentPath: string): Promise<SetupStatus> {
-  const state = await setupState(files, environmentPath)
+async function statusOf(parts: SetupParts, environmentPath: string): Promise<SetupStatus> {
+  const state = await setupState(parts.files, environmentPath)
   return {
     configured: state.configured,
-    hintDismissed: foldersIn(appData, DISMISSED_KEY).includes(environmentPath),
-    offered: !autoOffer(appData) || foldersIn(appData, OFFERED_KEY).includes(environmentPath)
+    hintDismissed: foldersIn(parts, DISMISSED_KEY).includes(environmentPath),
+    offered: !autoOffer(parts.appData) || foldersIn(parts, OFFERED_KEY).includes(environmentPath)
   }
 }
 
@@ -91,7 +95,7 @@ async function publishStatus(parts: SetupParts, environmentPath: string): Promis
 }
 
 export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
-  const { files, appData } = parts
+  const { files } = parts
   const environmentPathOf = environmentPathIn(parts.registry)
   return disposeAll([
     router.handle(setup.status, (_input, sender) => statusOf(parts, environmentPathOf(sender))),
@@ -99,15 +103,15 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
     router.handle(setup.run, async ({ root, language }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await runSetup(files, environmentPath, root, context(parts, language))
-      if (result.kind === 'failed') logError('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
+      if (result.kind === 'failed') parts.log.error('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
       await publishStatus(parts, environmentPath)
       return result
     }),
     router.on(setup.dismissHint, (_input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      addFolder(appData, DISMISSED_KEY, environmentPath)
+      addFolder(parts, DISMISSED_KEY, environmentPath)
       void publishStatus(parts, environmentPath)
     }),
-    router.on(setup.markOffered, (_input, sender) => addFolder(appData, OFFERED_KEY, environmentPathOf(sender)))
+    router.on(setup.markOffered, (_input, sender) => addFolder(parts, OFFERED_KEY, environmentPathOf(sender)))
   ])
 }
