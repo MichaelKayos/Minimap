@@ -513,6 +513,17 @@ const rendererImports = {
   ]
 }
 
+// Die Listen, an denen tests/lint die Regeln prüft; sie stehen nur hier (codebase-quality/74).
+export {
+  appShellAdapter,
+  componentApiAllowed,
+  componentApiTemporary,
+  nodeGlobalNames,
+  rendererImports,
+  rendererLayers,
+  windowKeyFile
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -570,6 +581,27 @@ export default tseslint.config(
     // Playwright-Tests; die Rückrufe von inPage laufen in der Seite.
     files: ['tests/e2e/**/*.mjs'],
     languageOptions: { globals: globals.browser }
+  },
+  {
+    // Die E2E-Fälle greifen nicht selbst in den Hauptprozess, sondern rufen den Treiber
+    // tests/e2e/support/driver.mjs (`host.*`, technik/83, 106). Die Namen des Geschirrs, die nur er braucht,
+    // und ein Namespace-Import des Geschirrs (der sie mitbrächte) sind in den Fällen verboten.
+    files: ['tests/e2e/**/*.e2e.mjs'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/harness.mjs'],
+              importNames: ['evaluateMain', 'nextWindow', 'windowIdOf', 'cdp'],
+              message:
+                'Ein E2E-Fall greift nicht in den Hauptprozess: Das tut der Treiber (tests/e2e/support/driver.mjs, technik/83, 106).'
+            }
+          ]
+        }
+      ]
+    }
   },
   {
     files: mirrored(['src/renderer/**']),

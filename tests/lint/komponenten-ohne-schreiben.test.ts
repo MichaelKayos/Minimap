@@ -1,20 +1,16 @@
 // Komponenten ändern nichts am Backend (technik/138): Jeder `api.<Bereich>.<Name>` in
 // einer Komponente ist verboten, außer der Erlaubnisliste in eslint.config.js. Die
 // Fälle kommen aus dem Vertrag, damit ein neuer Eintrag nicht unbemerkt durchgeht.
-import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { componentApiAllowed, componentApiTemporary } from '../../eslint.config.js'
 import { contract } from '../../src/shared/contract'
 import { eslintWithoutTypes } from './ohne-typen'
+import { probe } from './proben'
 
 const eslint = eslintWithoutTypes()
 
-function real(path: string): string {
-  if (!existsSync(path)) throw new Error(`${path} gibt es nicht mehr. Der Test braucht eine echte Datei.`)
-  return path
-}
-
-const component = real('src/renderer/src/components/frame/AppIcon.vue')
-const store = real('src/renderer/src/stores/sessions.ts')
+const component = probe.vue
+const store = probe.renderer
 
 async function flagged(filePath: string, expression: string): Promise<boolean> {
   const code = filePath.endsWith('.vue')
@@ -26,54 +22,13 @@ async function flagged(filePath: string, expression: string): Promise<boolean> {
   )
 }
 
+/** Die Einträge je Bereich aus eslint.config.js als `bereich.name`. */
+const flatten = (areas: Record<string, string[]>): string[] =>
+  Object.entries(areas).flatMap(([area, names]) => names.map((name) => `${area}.${name}`))
 /** Einzelne Einträge, die in einer Komponente bleiben dürfen: Lesen, Fenster, eigene Fläche. Keine Bereiche. */
-const allowed = [
-  'app.openExternal',
-  'app.showMenu',
-  'app.showStartPage',
-  'environments.recent',
-  'environments.choose',
-  'environments.open',
-  'environments.openBeside',
-  'environments.chooseBeside',
-  'newSession.form',
-  'newSession.choices',
-  'newSession.folders',
-  'newSession.claudeDefaults',
-  'newSession.writeTerminal',
-  'newSession.resizeTerminal',
-  'newSession.closeTerminal',
-  'clipboard.readText',
-  'clipboard.readPaste',
-  'clipboard.writeText',
-  'terminal.attach',
-  'terminal.write',
-  'terminal.resize',
-  'terminal.sendScreen',
-  'preview.show',
-  'preview.openFile',
-  'canvas.show',
-  'canvas.watchFiles',
-  'search.start',
-  'search.stop',
-  'setup.status',
-  'setup.plan',
-  'sessions.overviews',
-  'sessions.history',
-  'workflow.checkRoot',
-  'workflow.existing'
-]
+const allowed = flatten(componentApiAllowed)
 /** Vorläufig: ändern Daten und stehen noch in Komponenten (technik/146). Die Liste wird nur kürzer. */
-const temporary = [
-  'preview.save',
-  'canvas.save',
-  'setup.run',
-  'setup.markOffered',
-  'setup.dismissHint',
-  'environments.forget',
-  'environments.restore',
-  'newSession.resetChoices'
-]
+const temporary = flatten(componentApiTemporary)
 const tolerated = [...allowed, ...temporary]
 
 type Area = Record<string, { kind: string }>

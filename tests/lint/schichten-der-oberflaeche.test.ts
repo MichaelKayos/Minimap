@@ -1,18 +1,13 @@
 // Die Schichten der Oberfläche (technik/143): reine Module importieren weder vue
 // noch pinia noch einen Store, ein Store keine Komponente, der Quelltext nichts
 // aus tests/. ESLint prüft den Text, als stünde er in der genannten Datei.
-import { existsSync } from 'node:fs'
 import { dirname, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { rendererLayers } from '../../eslint.config.js'
 import { eslintWithoutTypes } from './ohne-typen'
+import { importPath } from './proben'
 
 const eslint = eslintWithoutTypes()
-
-/** Eine Datei, die es gibt: Die Prüfung ginge sonst an einem ausgedachten Pfad vorbei. */
-function real(path: string): string {
-  if (!existsSync(path)) throw new Error(`${path} gibt es nicht mehr. Der Test braucht eine echte Datei.`)
-  return path
-}
 
 async function layerFindings(filePath: string, code: string): Promise<string[]> {
   // In einer Komponente steht der Text im Skript.
@@ -25,12 +20,21 @@ async function layerFindings(filePath: string, code: string): Promise<string[]> 
     .map((message) => message.message)
 }
 
-// Ein reines Modul, das es gibt und das heute ohne Befund ist.
-const entry = real('src/renderer/src/main.ts')
-const pure = real('src/renderer/src/sessions/session-picker.ts')
-const store = real('src/renderer/src/stores/sessions.ts')
-const composable = real('src/renderer/src/composables/use-view-history.ts')
-const component = real('src/renderer/src/components/frame/AppIcon.vue')
+// Je Schicht eine ausgedachte Datei in dem Ordner, den eine Schicht in eslint.config.js nennt (`rendererLayers`).
+const layer = (type: string): string => {
+  const found = rendererLayers.find((candidate) => candidate.type === type)
+  if (!found) throw new Error(`Die Schicht ${type} gibt es in eslint.config.js nicht mehr.`)
+  return found.pattern
+}
+const entry = layer('renderer-entry')
+const pure = `${layer('renderer-pure')}/probe/probe.ts`
+const store = `${layer('renderer-store')}/probe.ts`
+const composable = `${layer('renderer-composable')}/use-probe.ts`
+const component = `${layer('renderer-component')}/Probe.vue`
+
+/** Ein Importpfad zu einer Datei, die es gibt, in dem Ordner der Schicht. */
+const into = (from: string, type: string, name = '*'): string =>
+  importPath(from, `${layer(type)}/**/${name}.${type === 'renderer-component' ? 'vue' : 'ts'}`)
 
 describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   it('verbietet einem reinen Modul vue, pinia und einen Store', async () => {
@@ -43,23 +47,24 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
     expect(
       await layerFindings(
         pure,
-        "import { useSessionsStore } from '../stores/sessions'\nexport const x = useSessionsStore\n"
+        `import { useSessionsStore } from '${into(pure, 'renderer-store')}'\nexport const x = useSessionsStore\n`
       )
     ).toEqual([expect.stringMatching(/keinen Store/)])
   })
 
   it('gilt auch in Unterordnern, die keine Schicht sind', async () => {
     const found = await layerFindings(
-      real('src/renderer/src/search/file-search-logic.ts'),
+      `${layer('renderer-pure')}/search/probe.ts`,
       "import { ref } from 'vue'\nexport const x = ref(1)\n"
     )
     expect(found).toEqual([expect.stringMatching(/weder vue noch pinia/)])
   })
 
   it('lässt Store, Composable und Komponente vue, pinia und Stores benutzen', async () => {
-    const code =
-      "import { ref } from 'vue'\nimport { defineStore } from 'pinia'\nimport { useViewStore } from '../stores/view'\nexport const x = [ref, defineStore, useViewStore]\n"
-    for (const file of [store, composable, component]) expect(await layerFindings(file, code)).toEqual([])
+    for (const file of [store, composable, component]) {
+      const code = `import { ref } from 'vue'\nimport { defineStore } from 'pinia'\nimport { useViewStore } from '${into(file, 'renderer-store')}'\nexport const x = [ref, defineStore, useViewStore]\n`
+      expect(await layerFindings(file, code)).toEqual([])
+    }
   })
 
   it('lässt den Einstieg vue und pinia benutzen, nur ihn (technik/158)', async () => {
@@ -84,7 +89,7 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   it('verbietet einem Store eine Komponente', async () => {
     const found = await layerFindings(
       store,
-      "import AppIcon from '../components/frame/AppIcon.vue'\nexport const x = AppIcon\n"
+      `import AppIcon from '${into(store, 'renderer-component')}'\nexport const x = AppIcon\n`
     )
     expect(found).toEqual([expect.stringMatching(/Store importiert keine Komponente/)])
   })
@@ -98,9 +103,9 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   })
 
   it('lässt Tests Quelltext und Testhilfen importieren', async () => {
-    const test = real('tests/unit/renderer/src/components/workflow/test-support.ts')
-    const code =
-      "import { ref } from 'vue'\nimport { useViewStore } from '../../../../../../src/renderer/src/stores/view'\nimport { snapshot } from '../../../../builders'\nexport const x = [ref, useViewStore, snapshot]\n"
+    const test = 'tests/unit/renderer/src/components/probe.test.ts'
+    const builders = relative(dirname(test), 'tests/unit/builders').split('\\').join('/')
+    const code = `import { ref } from 'vue'\nimport { useViewStore } from '${into(test, 'renderer-store')}'\nimport { snapshot } from '${builders}'\nexport const x = [ref, useViewStore, snapshot]\n`
     expect(await layerFindings(test, code)).toEqual([])
   })
 })

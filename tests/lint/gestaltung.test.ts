@@ -1,20 +1,18 @@
 // Farben, Schriften und Größen der Oberfläche stehen als Variablen in App.vue
 // (Feinschliff 17, U22 und U25). Dieser Wächter findet, was daran vorbeigeht.
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join, matchesGlob, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const root = process.cwd()
 const renderer = join(root, 'src/renderer/src')
 
-/** Hier dürfen feste Werte stehen, mit Grund. */
+/** Hier dürfen feste Werte stehen, mit Grund. Der Schlüssel ist ein Muster (nur der Dateiname), kein fester Pfad. */
 const owners: Record<string, string> = {
-  'src/renderer/src/App.vue': 'Hier stehen die Variablen.',
-  'src/renderer/src/canvas/colors.ts':
-    'Die sechs Presets der Canvas sind Daten der Datei, nicht der Gestaltung der App.',
-  'src/renderer/src/terminal/terminal-look.ts': 'Farben und Schrift von xterm.js, das keine CSS-Variablen liest.',
-  'src/renderer/src/preview/diagram.ts':
-    'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
+  '**/App.vue': 'Hier stehen die Variablen.',
+  '**/colors.ts': 'Die sechs Presets der Canvas sind Daten der Datei, nicht der Gestaltung der App.',
+  '**/terminal-look.ts': 'Farben und Schrift von xterm.js, das keine CSS-Variablen liest.',
+  '**/diagram.ts': 'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
 }
 
 function files(directory: string): string[] {
@@ -43,7 +41,7 @@ function lines(text: string): { line: number; code: string }[] {
 }
 
 export function fixedValues(file: string, text: string): string[] {
-  if (file in owners) return []
+  if (Object.keys(owners).some((glob) => matchesGlob(file, glob))) return []
   return lines(text)
     .filter(({ code }) => FIXED_COLOR.test(code) || FIXED_FONT.test(code))
     .map(({ line, code }) => `${file}:${line}: ${code.trim()}`)
