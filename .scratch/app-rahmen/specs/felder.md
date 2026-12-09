@@ -61,6 +61,7 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 
 - ✕ in der Kopfzeile oder Cmd/Ctrl+Shift+W schließt das Feld. Sein Platz geht an den Nachbarn im selben Teilungsstrang; bleibt ein Feld übrig, ist es das Vollbild. Cmd/Ctrl+W schließt weiter das Fenster.
 - Eine Session in einem geschlossenen Feld bleibt angehängt, ihre Kachel bleibt live.
+- Bekommt eine Session eine neue ID (`/clear`, `/bg`), folgt ihr Feld der neuen ID, wie heute Vollbild und zweite Hälfte (`followRenamed` in `stores/terminals.ts`). Das gilt auch für die gemerkte Anordnung.
 - **Verschieben:** Ein Feld wird an seiner Kopfzeile auf die Randzone eines anderen Feldes gezogen. Es verlässt seinen Platz wie beim Schließen und teilt das Ziel. In der Mitte gibt es kein Tauschen. Eine Datei behält beim Verschieben ihre ungespeicherten Änderungen.
 
 ### Teiler

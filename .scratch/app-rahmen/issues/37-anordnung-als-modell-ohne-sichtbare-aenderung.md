@@ -22,11 +22,13 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“ und „Au
 
 Dieses Ticket baut nur um, damit 38 bis 44 auf einem Modell aufsetzen.
 
+Seit PR 20 (`e3698ec2`) bekommt eine Session nach `/clear` eine neue ID, und `followRenamed`/`moveTerminal` in `stores/terminals.ts` hängen Kachel, Vollbild und zweite Hälfte an diese ID um (`split.replaceSecond`). Das Modell muss das für jedes Feld können.
+
 ## Was gebaut wird
 
 1. **Modul für die Anordnung** (reine Logik, ohne Vue), anstelle von `split-view.ts` oder als dessen Nachfolger:
    - **Baum:** Ein Feld hat eine ID und einen Inhalt (Session, Datei oder leer). Eine Teilung hat eine Richtung (`row` oder `column`), Kinder und Anteile.
-   - **Funktionen:** teilen (Feld, Richtung, Seite, Inhalt), schließen (der Platz geht an den Nachbarn; Teilungen mit einem Kind lösen sich auf), ersetzen, aktiv setzen, Feld nach Inhalt finden, Nachbar in Richtung, Anteil eines Teilers setzen mit Grenze.
+   - **Funktionen:** teilen (Feld, Richtung, Seite, Inhalt), schließen (der Platz geht an den Nachbarn; Teilungen mit einem Kind lösen sich auf), ersetzen, aktiv setzen, Session-ID in jedem Feld umhängen (für `/clear`), Feld nach Inhalt finden, Nachbar in Richtung, Anteil eines Teilers setzen mit Grenze.
    - **Mindestgröße:** Die Grenze kommt als Parameter herein, damit 38 sie auf 240 × 160 px setzen kann. Bis dahin gilt weiter 15 % bis 85 %.
 2. **Stores und Komponenten:**
    - `Half` fällt weg. An seine Stelle tritt die Feld-ID: aktives Feld, Terminal-Ziele, Guards in `editing.ts` und im Terminals-Store, `deleting.ts`, Rückfragen.
@@ -49,6 +51,7 @@ Dieses Ticket baut nur um, damit 38 bis 44 auf einem Modell aufsetzen.
 
 - [ ] `Half`, `'primary'` und `'secondary'` als Bezeichnung von Hälften kommen in `src/` nicht mehr vor (außer in Migrationshinweisen in Kommentaren, falls nötig)
 - [ ] Das Modul der Anordnung ist frei von Vue und hat Unit-Tests für Teilen in vier Richtungen, Schließen mit Auflösen von Teilungen, Ersetzen, Nachbar in Richtung, Feld nach Inhalt und die Grenze des Teilers
+- [ ] `/clear` in einer Session in einem Feld: Das Feld bleibt und folgt der neuen ID (Unit-Test im Modell; der bestehende Test zu `/clear` bleibt grün)
 - [ ] Die Slots von Vorschau und Canvas sind Feld-IDs; der Hauptprozess prüft sie und räumt Wächter beim Schließen eines Feldes ab (Unit-Test)
 - [ ] Alle bestehenden E2E-Tests zur Teilung (dateien/06, sessions/24, 05, 17, 30) laufen mit `npm run test:e2e` unverändert grün. Fehlschläge, die schon vorher bestanden (etwa dateien/26, erste Taste nach dem Neuladen), stehen mit Nachweis unter Comments
 - [ ] Für den Nutzer ändert sich nichts. Dateien/06, sessions/24 und 05 gelten weiter, der Code-Review vergleicht mit ihren Kriterien

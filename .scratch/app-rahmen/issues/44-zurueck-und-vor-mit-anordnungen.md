@@ -18,7 +18,7 @@ references:
 
 Plan: [`specs/felder.md`](../specs/felder.md), Abschnitt „Zurück und Vor“. Entscheidung 17 aus [36](36-mehrere-files-und-terminals-in-einer-vie.md).
 
-Heute hält ein Eintrag „offen“ in `view-history.ts` `primary` und `second` mit aktiver Hälfte, und `viewKey` vergleicht per `JSON.stringify`. Nach 37 hält er den Baum. Wiederhergestellt wird in `use-view-history.ts`, bisher über `split.drop` und `openSessionAtEdge`.
+Heute hält ein Eintrag „offen“ in `view-history.ts` `primary` und `second` mit aktiver Hälfte, und `viewKey` vergleicht per `JSON.stringify`. Nach 37 hält er den Baum. Wiederhergestellt wird in `use-view-history.ts`, bisher über `split.drop` und `openSessionAtEdge`. Seit PR 20 trägt `via` auch das geöffnete Epic (`epic`, workflow-board/49); das bleibt so.
 
 ## Was gebaut wird
 

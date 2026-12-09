@@ -36,6 +36,7 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
    - Es erscheint das Raster, die Anordnung steht bereit.
    - Ein Feld fällt weg, wenn seine Datei nicht mehr existiert oder seine Session gelöscht oder archiviert ist.
    - Eine beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld.
+   - Hat eine gemerkte Session inzwischen eine neue ID (`/clear`, `/bg`; Feld `replaces` der Session), folgt das Feld der neuen ID. Ändert sich die ID, während die Umgebung offen ist, wird die Anordnung mit der neuen ID gespeichert.
    - Fällt alles weg, gibt es keine Anordnung.
    - Eine Datei mit unbekanntem `version` oder kaputtem Inhalt wird ignoriert, ohne Meldung.
 5. **Spezifikation:** Abschnitt 8.2 der Spezifikation Session-App: Die Liste der Wege, die nachfragen, verliert „◀ Raster“ (heute: zurück zum Raster) und Esc, mit Hinweis auf den Plan.
@@ -48,6 +49,7 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
 - [ ] Nach einem Neustart der App zeigt die Umgebung zuerst das Raster; ein Klick auf eine Kachel einer gemerkten Session öffnet die gemerkte Anordnung mit diesem Feld aktiv (E2E)
 - [ ] Eine gemerkte, inzwischen beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld; eine gelöschte Datei oder archivierte Session fällt weg, die Nachbarn bekommen den Platz (Unit-Test des Ladens)
 - [ ] `layouts.json` hat `version`, wird atomar über `AppData` geschrieben, gedrosselt und beim Schließen des Fensters; eine kaputte oder neuere Datei wird ignoriert (Unit-Test)
+- [ ] Eine gemerkte Session mit neuer ID (`replaces`) steht nach dem Laden im selben Feld (Unit-Test)
 - [ ] Leere Felder und das Vergrößern werden nicht gemerkt; Pfade stehen relativ zur Umgebung
 - [ ] Spezifikation Session-App 8.2 angepasst
 - [ ] `npm run check` grün
