@@ -19,6 +19,7 @@ import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
 import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
+import { useEnvironmentStore } from '../stores/environment'
 import { useStartupStore } from '../stores/startup'
 import type { DialogPreset, TicketLink } from '../stores/dialogs'
 
@@ -51,6 +52,7 @@ const defaults = ref<ClaudeDefaults>({})
 const ready = ref(false)
 const failure = ref<ReadableError>()
 const shortcut = shortcutsFor(api.host)
+const environments = useEnvironmentStore()
 /**
  * Mit Ticket-Vorgabe zählen Ticket und Auftrag: Modell, Aufwand und Rechte
  * stehen eingeklappt in einer Zeile, die sich aufklappen lässt (workflow-board/38).
@@ -86,7 +88,7 @@ watch(
 async function load(): Promise<void> {
   const [form, environment] = await Promise.all([
     api.newSession.form(),
-    api.app.environment()
+    environments.load()
   ])
   environmentName.value = environment?.name ?? ''
   input.folder = form.choices.folder

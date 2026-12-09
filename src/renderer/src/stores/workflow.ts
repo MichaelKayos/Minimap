@@ -757,6 +757,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
     else notices.showNotice(text)
   }
 
+  /** Legt ein Ticket an; das Ergebnis und die Fehler deutet der Dialog. */
+  function writeTicket(request: Parameters<typeof api.workflow.createTicket>[0]): ReturnType<typeof api.workflow.createTicket> {
+    return api.workflow.createTicket(request)
+  }
+
+  /** Legt ein Feature an; das Ergebnis und die Fehler deutet der Dialog. */
+  function writeFeature(request: Parameters<typeof api.workflow.createFeature>[0]): ReturnType<typeof api.workflow.createFeature> {
+    return api.workflow.createFeature(request)
+  }
+
+  /** Ändert Titel und Beschreibung eines Features; das Ergebnis und die Fehler deutet der Dialog. */
+  function saveFeature(request: Parameters<typeof api.workflow.editFeature>[0]): ReturnType<typeof api.workflow.editFeature> {
+    return api.workflow.editFeature(request)
+  }
+
   /**
    * Schreibt eine Änderung. Hat sich die Datei geändert, bleibt sie, wie sie
    * ist: Die Ansicht zeigt den neuen Stand, die Änderung bleibt zum erneuten
@@ -1218,6 +1233,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     configHash,
     configProblem,
     saveConfig,
+    writeTicket,
+    writeFeature,
+    saveFeature,
     storeConfigInRepo,
     templateLists,
     templates,

@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 138: Änderungen am Backend nur über Stores
 
 **What to build:** Stores rufen `api.…` an 67 Stellen, Komponenten an 79 (30 von 185 Dateien). Stoppen, Fortsetzen und Umbenennen gehen über einen Store, Archivieren nicht; drei Dialoge des Boards schreiben direkt. Es gibt keine Regel.
@@ -17,11 +21,17 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 
 ## Abnahmekriterien
 
-- [ ] Die vier Ausreißer gehen über einen Store.
-- [ ] Die Lint-Regel meldet einen ändernden `api`-Aufruf in einer Komponente (Test).
-- [ ] Die Zahlen vorher und nachher stehen unter `## Comments`.
-- [ ] `npm run check` grün.
+- [x] Die vier Ausreißer gehen über einen Store.
+- [x] Die Lint-Regel meldet einen ändernden `api`-Aufruf in einer Komponente (Test).
+- [x] Die Zahlen vorher und nachher stehen unter `## Comments`.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 7.
+- 2026-12-09, umgesetzt. `VITEST_MAX_WORKERS=1 npm run check` grün (Abhängigkeiten, Typen, Lint, Unit-Tests, Qualität; fallow meldet hier nur). `npm run quality:change -- --base feature/fundament`: "No introduced issues in 14 changed files". E2E nicht gelaufen (macht der Koordinator je Welle); nichts für Windows oder macOS geprüft.
+- Umbau: `sessions.archive` und `sessions.rename` (`RenameDialog.vue` schrieb ebenfalls direkt, im Entwurf nicht genannt; die Lint-Regel hat es gefunden) gehen über `stores/sessions.ts`; Ticket, Feature anlegen und Feature bearbeiten über `stores/workflow.ts` (`writeTicket`, `writeFeature`, `saveFeature`; `editFeature(id)` gab es dort schon). `api.app.environment()` holt jetzt nur noch der neue Store `stores/environment.ts` (`load()` fragt einmal und teilt die Antwort); `App.vue`, `NewSessionDialog.vue` und `WorkflowConfigDialog.vue` nutzen ihn. Die Store-Methoden reichen die Antwort unverändert durch: Deutung und Fehlertexte bleiben im Dialog.
+- Zahlen (Zeilen mit `api`, ohne Import und Kommentare, `src/renderer/src/`): Stores 76 vorher, 87 nachher; Komponenten 96 vorher, 89 nachher; Dateien mit `api` in Komponenten 30 vorher, 25 nachher. Der Bezug im Review (67 und 79) zählte anders; die Richtung gilt, die Zahlen hier sind mit derselben Zählung vor und nach gemessen (ohne `api.host` etc. auszunehmen). Die vier genannten Ausreißer plus `RenameDialog.vue` rufen `api` nicht mehr.
+- Lint-Regel: `eslint.config.js` (`componentApiSyntax`, Block für `src/renderer/src/components/**`) verbietet `api.<Bereich>.<Name>` in Komponenten (`no-restricted-syntax`), außer Ereignissen (`on…`), `api.host`, den Bereichen für Fenster und eigene Fläche (`app`, `terminal`, `newSession`, `clipboard`, `search`, `environments`, `preview`, `canvas`, `setup`) und vier Lesezugriffen (`sessions.overviews`, `sessions.history`, `workflow.checkRoot`, `workflow.existing`). Test: `tests/lint/komponenten-ohne-schreiben.test.ts` prüft jeden Eintrag des Vertrags (Anfragen und Nachrichten) gegen die Erlaubnisliste, also auch neue.
+- Abweichung vom Entwurf: Die Liste ist keine "kurze Erlaubnisliste" einzelner Einträge, sondern Bereiche plus vier Einträge. Grund: Komponenten rufen heute auch ändernde Einträge wie `preview.save`, `canvas.save`, `setup.run`, `setup.markOffered`, `setup.dismissHint` und `environments.forget` direkt; sie hinter Stores zu legen liegt außerhalb dieses Tickets, und Einträge in `eslint-suppressions.json` sind ausgeschlossen. Sie sind offen und durch die Bereichserlaubnis nicht gemeldet. Vorschlag: eigenes Ticket, danach die Bereiche `preview`, `canvas`, `setup`, `environments` aus der Erlaubnis nehmen und einzelne Lesezugriffe nennen. Die Regel greift nur auf die Schreibweise `api.<Bereich>.<Name>` (auch über Zeilenumbruch); ein Alias (`const a = api`) oder eine Destrukturierung geht durch.
+- Zu technik/136: Die Aufteilung von `stores/terminals.ts` ändert nichts an diesem Ticket; die Stellen liegen in `sessions.ts`, `workflow.ts` und den Komponenten, nicht in den neuen Stores. Neuer Store `environment.ts` statt in `startup.ts`, weil `startup` die Prüfung von Claude Code hält.

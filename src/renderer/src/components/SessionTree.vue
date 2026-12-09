@@ -7,7 +7,6 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { renameBlock, type Session } from '../../../shared/session'
-import { api } from '../app/api'
 import { m, useMessages } from '../i18n'
 import { useNow } from '../now'
 import { reportError } from '../report-error'
@@ -547,7 +546,7 @@ function resume(session: Session): void {
 
 async function archive(session: Session, title: string): Promise<void> {
   try {
-    const result = await api.sessions.archive(session.id)
+    const result = await store.archive(session.id)
     if (!result.ok) notices.showNotice(t.value.sidebar.archiveFailed(result.failure.message), title)
   } catch (error) {
     reportError('Session archivieren', error)

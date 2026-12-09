@@ -9,7 +9,6 @@
  */
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { ticketTypes } from '../../../../shared/workflow/model'
-import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
@@ -109,7 +108,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
   try {
     // Die Bytes stammen aus `File.arrayBuffer()`, also aus einem gewöhnlichen ArrayBuffer.
     const pictures = images.value.map(({ image }) => ({ type: image.type, data: image.data as Uint8Array<ArrayBuffer> }))
-    const result = await api.workflow.createTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
+    const result = await workflow.writeTicket(createTicketRequest(feature, fields.value, !!props.bug, pictures))
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.

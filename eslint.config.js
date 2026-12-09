@@ -276,6 +276,35 @@ const clipboardSyntax = [
   }
 ]
 
+/**
+ * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store
+ * (technik/138). Verboten ist jeder `api.<Bereich>.<Name>` in einer Komponente,
+ * außer der Erlaubnisliste. Die Liste nennt, was bleibt; ein neuer Eintrag des
+ * Vertrags ist darum in einer Komponente zunächst verboten, ohne dass hier jemand
+ * ihn nachtragen muss. Erlaubt sind:
+ * - Ereignisse (`on…`) und `api.host`: Anmelden und Lesen des Hosts ändern nichts;
+ * - Bereiche, die nur Fenster und eigene Fläche der Komponente betreffen (Terminal, Vorschau,
+ *   Canvas, Suche, Zwischenablage, Fenster, Umgebungen, neue Session, Einrichtung);
+ * - einzelne Lesezugriffe aus `sessions` und `workflow`.
+ * Offen, weil sie schreiben und noch in Komponenten stehen: preview.save, canvas.save,
+ * setup.run, setup.markOffered, setup.dismissHint, environments.forget (siehe technik/138, Comments).
+ */
+const componentApiAreas = ['app', 'terminal', 'newSession', 'clipboard', 'search', 'environments', 'preview', 'canvas', 'setup']
+const componentApiReads = { sessions: ['overviews', 'history'], workflow: ['checkRoot', 'existing'] }
+const componentApiSelector =
+  "MemberExpression[object.type='MemberExpression'][object.object.name='api']" +
+  ':not([property.name=/^on[A-Z]/])' +
+  `:not([object.property.name=/^(host|${componentApiAreas.join('|')})$/])` +
+  Object.entries(componentApiReads)
+    .map(([area, names]) => `:not([object.property.name='${area}'][property.name=/^(${names.join('|')})$/])`)
+    .join('')
+const componentApiSyntax = [
+  {
+    selector: componentApiSelector,
+    message: 'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
+  }
+]
+
 /** Node-Globals, die die Oberfläche nicht kennt; `globals.browser` kennt dieselben Namen nur teils. */
 const nodeOnlyGlobals = Object.fromEntries(
   Object.keys(globals.node)
@@ -540,8 +569,14 @@ export default tseslint.config(
     },
     {
       files: ['src/renderer/**/*.{ts,vue}'],
-      ignores: tests,
+      ignores: ['src/renderer/src/components/**', ...tests],
       rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])]
+    },
+    {
+      // Komponenten: dazu keine ändernden Aufrufe von `api` (technik/138).
+      files: ['src/renderer/src/components/**/*.{ts,vue}'],
+      ignores: tests,
+      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...componentApiSyntax]
     }
   ].map(({ rules, ...block }) => ({ ...block, rules: { 'no-restricted-syntax': ['error', ...rules] } })),
   {

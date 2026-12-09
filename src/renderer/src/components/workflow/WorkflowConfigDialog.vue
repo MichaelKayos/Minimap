@@ -22,6 +22,7 @@ import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfi
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
+import { useEnvironmentStore } from '../../stores/environment'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
@@ -50,7 +51,7 @@ const draft = shallowRef<WorkflowConfig | undefined>(workflow.config && structur
 /** Der Stand, von dem der Entwurf ausging: Gegen ihn zählt „geändert“. */
 const base = shallowRef<WorkflowConfig | undefined>(workflow.config)
 const environmentName = ref('')
-void api.app.environment().then((environment) => (environmentName.value = environment?.name ?? ''))
+void useEnvironmentStore().load().then((environment) => (environmentName.value = environment?.name ?? ''))
 const busy = ref(false)
 const failure = ref<string>()
 

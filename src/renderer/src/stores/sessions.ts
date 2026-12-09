@@ -53,5 +53,15 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  return { sessions, inRaster, ended, archived, failure, follow }
+  /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */
+  function archive(sessionId: string): ReturnType<typeof api.sessions.archive> {
+    return api.sessions.archive(sessionId)
+  }
+
+  /** Benennt eine Session um; Fehler und Hinweis behandelt der Aufrufer. */
+  function rename(request: Parameters<typeof api.sessions.rename>[0]): ReturnType<typeof api.sessions.rename> {
+    return api.sessions.rename(request)
+  }
+
+  return { sessions, inRaster, ended, archived, failure, follow, archive, rename }
 })

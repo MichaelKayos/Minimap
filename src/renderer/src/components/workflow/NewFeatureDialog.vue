@@ -9,7 +9,6 @@
 import { computed, ref } from 'vue'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
-import { api } from '../../app/api'
 import { currentLanguage, useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
@@ -103,7 +102,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
   busy.value = true
   problem.value = undefined
   try {
-    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startNow.value))
+    const result = await workflow.writeFeature(createFeatureRequest(fields.value, complete, startNow.value))
     if (result.kind === 'created') {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
