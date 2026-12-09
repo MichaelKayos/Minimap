@@ -31,3 +31,4 @@ Bezug: [143](143-schichtbrueche-in-der-oberflaeche.md), Lint-Regel der Schichten
 ## Comments
 
 - 2026-12-09, angelegt aus `143`/`157` (der Einstieg `main.ts` steht als Unterdrückung in der Liste der Schichtregel).
+- 2026-12-09, Hinweis aus dem Review von `151`: `measureStartup` ruft seit `151` `App.vue` (`onMounted`) statt `main.ts`, weil `main.ts` nach der Schichtregel keinen Store importieren darf. Der Kopfkommentar in `src/renderer/src/stores/start-report.ts` nennt noch `main.ts`. Ob der Aufruf mit der eigenen Schicht für den Einstieg nach `main.ts` zurückgehört, hier entscheiden und den Kommentar berichtigen.
