@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../../file-symlink'
-import fixture from '../../../../../src/main/adapters/node-files/fixtures/resolve.json'
+import fixture from '../../../../../fixtures/files/resolve.json'
 import { checkReference, resolve, resolveEntry, resolveNew } from '../../../../../src/main/adapters/node-files/resolve'
 
 let root: string

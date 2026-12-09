@@ -113,6 +113,7 @@ export const failures: FailuresMessages = {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,
     tooManyArguments: 'more than one argument',
     expected: (path, expected) => `${path ?? 'input'}: expected ${expected}`,
-    unknownSender: (channel) => `Unknown sender for ${channel}.`
+    unknownSender: (channel) => `Unknown sender for ${channel}.`,
+    messageFailed: 'That did not work. The log has details.'
   }
 }

@@ -84,7 +84,7 @@ export const useStartupStore = defineStore('startup', () => {
       .claudeStatus()
       .then((status) => {
         // Eine Meldung, die schneller war, ist neuer.
-        if (status && !heardChange) apply(status)
+        if (!heardChange) apply(status)
       })
       .catch((error: unknown) => reportError('Stand der Prüfung von Claude Code', error))
   }
@@ -94,7 +94,7 @@ export const useStartupStore = defineStore('startup', () => {
     rechecking.value = true
     try {
       const status = await api.app.recheckClaude()
-      if (status) apply(status)
+      apply(status)
     } catch (error) {
       reportError('Claude Code erneut prüfen', error)
     } finally {

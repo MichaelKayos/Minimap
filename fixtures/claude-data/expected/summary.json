@@ -1,0 +1,116 @@
+[
+  {
+    "name": "liest Model und letzte Nachricht aus einer Antwort",
+    "lines": [
+      "userString",
+      "assistantText"
+    ],
+    "expected": {
+      "origin": "app",
+      "model": "claude-opus-5-5",
+      "lastMessage": "Ich habe die Datei gelesen. Der Test ist grün.",
+      "recentMessages": [
+        "Bitte lies die Datei.",
+        "Ich habe die Datei gelesen. Der Test ist grün."
+      ]
+    }
+  },
+  {
+    "name": "lässt bei nur einer Eingabe das Model weg",
+    "lines": [
+      "userString"
+    ],
+    "expected": {
+      "origin": "app",
+      "lastMessage": "Bitte lies die Datei.",
+      "recentMessages": [
+        "Bitte lies die Datei."
+      ]
+    }
+  },
+  {
+    "name": "lässt bei nur einem Werkzeug-Aufruf die Nachrichten weg",
+    "lines": [
+      "assistantToolUse"
+    ],
+    "expected": {
+      "origin": "app",
+      "model": "claude-opus-5-5"
+    }
+  },
+  {
+    "name": "nennt die neue ID, auch wenn danach noch Verwaltungszeilen folgen",
+    "lines": [
+      "userString",
+      "assistantText",
+      "continuedIn",
+      "customTitle"
+    ],
+    "expected": {
+      "continuedIn": "00000000-0000-4000-8000-000000000002",
+      "origin": "app",
+      "model": "claude-opus-5-5",
+      "lastMessage": "Ich habe die Datei gelesen. Der Test ist grün.",
+      "recentMessages": [
+        "Bitte lies die Datei.",
+        "Ich habe die Datei gelesen. Der Test ist grün."
+      ]
+    }
+  },
+  {
+    "name": "kennt keine neue ID ohne diese Zeile",
+    "lines": [
+      "userString",
+      "assistantText"
+    ],
+    "expected": {
+      "origin": "app",
+      "model": "claude-opus-5-5",
+      "lastMessage": "Ich habe die Datei gelesen. Der Test ist grün.",
+      "recentMessages": [
+        "Bitte lies die Datei.",
+        "Ich habe die Datei gelesen. Der Test ist grün."
+      ]
+    }
+  },
+  {
+    "name": "die neue ID gilt nicht mehr, sobald danach wieder jemand spricht (Eingabe)",
+    "lines": [
+      "continuedIn",
+      "userString"
+    ],
+    "expected": {
+      "origin": "app",
+      "lastMessage": "Bitte lies die Datei.",
+      "recentMessages": [
+        "Bitte lies die Datei."
+      ]
+    }
+  },
+  {
+    "name": "die neue ID gilt nicht mehr, sobald danach wieder jemand spricht (Werkzeug)",
+    "lines": [
+      "continuedIn",
+      "assistantToolUse"
+    ],
+    "expected": {
+      "origin": "app",
+      "model": "claude-opus-5-5"
+    }
+  },
+  {
+    "name": "die neue ID gilt weiter nach Zeilen, die niemand gesprochen hat",
+    "lines": [
+      "continuedIn",
+      "metaLine",
+      "userToolResult",
+      "localCommandStdout",
+      "interrupted",
+      "systemLine"
+    ],
+    "expected": {
+      "continuedIn": "00000000-0000-4000-8000-000000000002",
+      "origin": "app"
+    }
+  }
+]

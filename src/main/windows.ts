@@ -63,6 +63,7 @@ function askBeforeClosing(window: BrowserWindow): void {
         confirmed = true
         window.close()
       })
+      .catch((error: unknown) => logError('Fenster schließen', error))
       .finally(() => (asking = false))
   })
 }
@@ -138,9 +139,9 @@ function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, max
 
   const devServerUrl = appDevServerUrl()
   if (devServerUrl) {
-    window.loadURL(devServerUrl)
+    window.loadURL(devServerUrl).catch((error: unknown) => logError('Fenster laden', error))
   } else {
-    window.loadFile(APP_INDEX)
+    window.loadFile(APP_INDEX).catch((error: unknown) => logError('Fenster laden', error))
   }
   return window
 }

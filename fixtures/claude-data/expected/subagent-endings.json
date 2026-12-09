@@ -1,0 +1,112 @@
+[
+  {
+    "name": "kennt das Ende mit <status>completed",
+    "texts": [
+      {
+        "line": "killed",
+        "status": "completed"
+      }
+    ],
+    "expected": true
+  },
+  {
+    "name": "kennt das Ende mit <status>failed",
+    "texts": [
+      {
+        "line": "killed",
+        "status": "failed"
+      }
+    ],
+    "expected": true
+  },
+  {
+    "name": "kennt das Ende mit <status>killed",
+    "texts": [
+      {
+        "line": "killed",
+        "status": "killed"
+      }
+    ],
+    "expected": true
+  },
+  {
+    "name": "kennt das Ende mit <status>stopped",
+    "texts": [
+      {
+        "line": "killed",
+        "status": "stopped"
+      }
+    ],
+    "expected": true
+  },
+  {
+    "name": "kennt das Ende eines Vordergrund-Subagents aus dem Ergebnis",
+    "texts": [
+      "completedInForeground"
+    ],
+    "expected": true
+  },
+  {
+    "name": "kennt den Start im Hintergrund",
+    "texts": [
+      "launched"
+    ],
+    "expected": false
+  },
+  {
+    "name": "sieht einen fortgesetzten Subagent wieder laufen",
+    "texts": [
+      "launched",
+      "killed",
+      "resumed"
+    ],
+    "expected": false
+  },
+  {
+    "name": "sieht einen fortgesetzten Subagent danach erneut enden",
+    "texts": [
+      "launched",
+      "killed",
+      "resumed",
+      {
+        "line": "killed",
+        "status": "completed",
+        "at": "16:06:00"
+      }
+    ],
+    "expected": true
+  },
+  {
+    "name": "wertet nach Zeitpunkt aus: Ende vor Start in der Reihenfolge",
+    "texts": [
+      "killed",
+      "launched"
+    ],
+    "expected": true
+  },
+  {
+    "name": "wertet nach Zeitpunkt aus: Fortsetzung vor Ende in der Reihenfolge",
+    "texts": [
+      "resumed",
+      "killed"
+    ],
+    "expected": false
+  },
+  {
+    "name": "übergeht eine Meldung beim Neustart",
+    "texts": [
+      "restarted"
+    ],
+    "expected": null
+  },
+  {
+    "name": "übergeht eine Meldung mit unbekanntem Status",
+    "texts": [
+      {
+        "line": "killed",
+        "status": "etwas-neues"
+      }
+    ],
+    "expected": null
+  }
+]

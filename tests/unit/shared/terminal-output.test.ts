@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterMarker, outputBatcher, passThrough, type BatchTimers } from '../../../src/shared/terminal-output'
+import { afterMarker, outputBatcher, passThrough, steadyCursor, type BatchTimers } from '../../../src/shared/terminal-output'
 
 /** Zeitgeber von Hand: `advance` lässt die Zeit laufen. */
 function manualTimers() {
@@ -122,5 +122,68 @@ describe('Filter vor der Startmarke', () => {
     filter.receive('a')
     filter.release()
     expect(out).toEqual(['a'])
+  })
+})
+
+const HIDE = '\x1b[?25l'
+const SHOW = '\x1b[?25h'
+/** Ein Bild von Claude Code wie gemessen (Ticket terminal/26), gekürzt. */
+const FRAME = `${HIDE}\x1b[H\x1b[K> hallo\x1b[K\x1b[34;12H`
+
+describe('Ruhige Schreibmarke', () => {
+  it.each<{ name: string; steps: Step[]; sent: string[] }>([
+    {
+      name: 'Claude Code: Verbergen mit dem Bild, Zeigen 100 ms später; die Marke bleibt sichtbar',
+      steps: [{ push: FRAME }, { push: '\x1b[m' }, { advance: 100 }, { push: SHOW }, { advance: 500 }],
+      sent: [FRAME.replace(HIDE, ''), '\x1b[m']
+    },
+    {
+      name: 'bleibt sie länger verborgen, kommt das Verbergen nach 150 ms an',
+      steps: [{ push: `${HIDE}Denke nach` }, { advance: 149 }, { push: '.' }, { advance: 1 }, { advance: 500 }, { push: SHOW }],
+      sent: ['Denke nach', '.', HIDE, SHOW]
+    },
+    {
+      name: 'Verbergen und Zeigen im selben Stück fallen weg',
+      steps: [{ push: `${HIDE}abc${SHOW}d` }, { advance: 500 }],
+      sent: ['abcd']
+    },
+    {
+      name: 'ein zweites Verbergen, solange eins wartet, verlängert nicht',
+      steps: [{ push: HIDE }, { advance: 100 }, { push: HIDE }, { advance: 50 }],
+      sent: [HIDE]
+    },
+    {
+      name: 'ist sie schon verborgen, geht ein weiteres Verbergen gleich durch',
+      steps: [{ push: HIDE }, { advance: 150 }, { push: `${HIDE}x` }],
+      sent: [HIDE, `${HIDE}x`]
+    },
+    {
+      name: 'andere Folgen mit 25 bleiben, wie sie sind',
+      steps: [{ push: '\x1b[?25;1049l\x1b[25l' }, { advance: 500 }],
+      sent: ['\x1b[?25;1049l\x1b[25l']
+    },
+    {
+      name: 'am Ende geht ein wartendes Verbergen noch',
+      steps: [{ push: `${HIDE}Tschüss` }, { end: true }, { advance: 500 }],
+      sent: ['Tschüss', HIDE]
+    }
+  ])('$name', ({ steps, sent }) => {
+    const clock = manualTimers()
+    const out: string[] = []
+    const cursor = steadyCursor((data) => out.push(data), clock.timers)
+    for (const step of steps) {
+      if ('push' in step) cursor.push(step.push)
+      else if ('advance' in step) clock.advance(step.advance)
+      else cursor.end()
+    }
+    expect(out).toEqual(sent)
+  })
+
+  it('nach dem Ende wartet kein Timer mehr', () => {
+    const clock = manualTimers()
+    const cursor = steadyCursor(() => {}, clock.timers)
+    cursor.push(HIDE)
+    cursor.end()
+    expect(clock.pending()).toBe(0)
   })
 })

@@ -18,7 +18,7 @@ interface ShellCase {
 
 /** `zsh`: das Skript von macOS (`whence`), `bash`: das für bash. */
 const SCRIPTS = { zsh: RESOLVE_SCRIPT, bash: BASH_RESOLVE_SCRIPT }
-const shellCases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../src/main/adapters/platform/fixtures', 'linux-shell.json'), 'utf8')) as ShellCase[]
+const shellCases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'linux-shell.json'), 'utf8')) as ShellCase[]
 
 describe('Linux: welche Shell die App fragt', () => {
   it.each(shellCases)('$name', ({ shell, expected }) => {

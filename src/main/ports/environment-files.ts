@@ -8,8 +8,7 @@
  * prüfen nicht, ob sie in der Umgebung liegen. Das tun allein `resolve`,
  * `resolveEntry`, `resolveNew` und `checkReference`.
  *
- * Nicht hier: das Speichern des Editors an Ort und Stelle (`explorer/save.ts`)
- * und die Dateien der App (`ports/app-data.ts`).
+ * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
 
 /**
@@ -130,7 +129,8 @@ export interface EnvironmentFiles {
    * Schreibt `text` (UTF-8, so wie er ist: Zeilenenden und BOM bestimmt der
    * Aufrufer) erst in eine Temp-Datei im selben Ordner, prüft dann `expect` und
    * legt sie über das Ziel. Ein Absturz lässt keine halbe Datei zurück, ein
-   * Verweis an der Stelle des Ziels wird durch die Datei ersetzt.
+   * Verweis an der Stelle des Ziels wird durch die Datei ersetzt. Die Datei
+   * behält ihre Rechte; Schreibvorgänge auf dasselbe Ziel laufen nacheinander.
    * `changed`: Der Stand passt nicht mehr (`{ sha256 }`), `exists`: Es gibt das
    * Ziel (`'absent'`). Dann bleibt alles, wie es ist. Fehler gehen weiter, die
    * Temp-Datei nicht.

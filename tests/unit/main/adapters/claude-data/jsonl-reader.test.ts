@@ -2,19 +2,22 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import lines from '../../../../../src/main/adapters/claude-data/fixtures/lines.json'
+import summaryCases from '../../../../../fixtures/claude-data/expected/summary.json'
+import lines from '../../../../../fixtures/claude-data/lines.json'
 import { readTranscriptSummary, summarizeTranscript } from '../../../../../src/main/adapters/claude-data/jsonl-reader'
 
 const transcript = (...entries: string[]): string => entries.join('\n') + '\n'
 
-describe('Model und letzte Nachricht', () => {
-  it('liest beides aus einer Antwort des Models', () => {
-    expect(summarizeTranscript(transcript(lines.userString, lines.assistantText))).toEqual({
-      model: 'claude-opus-5-5',
-      origin: 'app',
-      lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
-      recentMessages: ['Bitte lies die Datei.', 'Ich habe die Datei gelesen. Der Test ist grün.']
-    })
+/** Zeilen aus `lines.json` und die erwartete Zusammenfassung (`fixtures/claude-data/expected/summary.json`). */
+interface SummaryCase {
+  name: string
+  lines: (keyof typeof lines)[]
+  expected: ReturnType<typeof summarizeTranscript>
+}
+
+describe('Model, letzte Nachricht und Weiterführung', () => {
+  it.each(summaryCases as SummaryCase[])('$name', ({ lines: keys, expected }) => {
+    expect(summarizeTranscript(transcript(...keys.map((key) => lines[key])))).toEqual(expected)
   })
 })
 
@@ -48,22 +51,13 @@ describe('Fehlertoleranz', () => {
 
   it('lässt fehlende Angaben weg', () => {
     expect(summarizeTranscript('')).toEqual({})
-    expect(summarizeTranscript(transcript(lines.userString))).toEqual({
-      origin: 'app',
-      lastMessage: 'Bitte lies die Datei.',
-      recentMessages: ['Bitte lies die Datei.']
-    })
-    expect(summarizeTranscript(transcript(lines.assistantToolUse))).toEqual({
-      model: 'claude-opus-5-5',
-      origin: 'app'
-    })
   })
 })
 
 describe('Herkunft', () => {
   const from = (line: string, entrypoint: string | undefined): string => {
     const entry = JSON.parse(line) as Record<string, unknown>
-    entry.entrypoint = entrypoint
+    entry['entrypoint'] = entrypoint
     return JSON.stringify(entry)
   }
   const originOf = (...entries: string[]) => summarizeTranscript(transcript(...entries)).origin
@@ -94,38 +88,9 @@ describe('Herkunft', () => {
 })
 
 describe('Weitergeführt unter neuer ID', () => {
-  // So endet ein Transkript nach `/bg` oder `←`.
-  const successor = '00000000-0000-4000-8000-000000000002'
+  // So endet ein Transkript nach `/bg` oder `←`; die Fälle mit gültiger Angabe stehen in `expected/summary.json`.
   const continuedIn = (...entries: string[]): string | undefined =>
     summarizeTranscript(transcript(...entries)).continuedIn
-
-  it('nennt die neue ID, auch wenn danach noch Verwaltungszeilen folgen', () => {
-    expect(
-      continuedIn(lines.userString, lines.assistantText, lines.continuedIn, lines.customTitle)
-    ).toBe(successor)
-  })
-
-  it('fehlt ohne diese Zeile', () => {
-    expect(continuedIn(lines.userString, lines.assistantText)).toBeUndefined()
-  })
-
-  it('gilt nicht mehr, sobald danach wieder jemand spricht', () => {
-    expect(continuedIn(lines.continuedIn, lines.userString)).toBeUndefined()
-    expect(continuedIn(lines.continuedIn, lines.assistantToolUse)).toBeUndefined()
-  })
-
-  it('gilt weiter nach Zeilen, die niemand gesprochen hat', () => {
-    expect(
-      continuedIn(
-        lines.continuedIn,
-        lines.metaLine,
-        lines.userToolResult,
-        lines.localCommandStdout,
-        lines.interrupted,
-        lines.systemLine
-      )
-    ).toBe(successor)
-  })
 
   it('übergeht eine kaputte Angabe', () => {
     expect(continuedIn('{"type":"continued-in"}')).toBeUndefined()

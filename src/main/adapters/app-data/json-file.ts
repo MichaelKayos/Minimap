@@ -8,6 +8,11 @@ import { dirname } from 'node:path'
  * Inhalt überschrieben.
  */
 export function readJsonFile(file: string): unknown {
+  return readJsonFileChecked(file).value
+}
+
+/** Wie `readJsonFile`, sagt aber dazu, ob die Datei da war und kein JSON enthielt. */
+export function readJsonFileChecked(file: string): { value: unknown; corrupt: boolean } {
   let text: string
   try {
     text = readFileSync(file, 'utf8')
@@ -15,13 +20,13 @@ export function readJsonFile(file: string): unknown {
     // ENOTDIR: Ein Teil des Pfads ist eine Datei, also gibt es diese nicht. Windows
     // meldet das als ENOENT, macOS und Linux als ENOTDIR.
     const { code } = error as NodeJS.ErrnoException
-    if (code === 'ENOENT' || code === 'ENOTDIR') return undefined
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { value: undefined, corrupt: false }
     throw error
   }
   try {
-    return JSON.parse(text)
+    return { value: JSON.parse(text), corrupt: false }
   } catch {
-    return undefined
+    return { value: undefined, corrupt: true }
   }
 }
 

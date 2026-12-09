@@ -1,0 +1,66 @@
+{
+  "kind": "addCriterion",
+  "cases": [
+    {
+      "note": "Kriterium am Ende der Liste",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addCriterion",
+        "label": "Doku ergänzt"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n- [ ] Doku ergänzt\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "ohne Abschnitt: deutsche Überschrift",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Comments\n",
+      "change": {
+        "kind": "addCriterion",
+        "label": "Doku ergänzt"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Doku ergänzt\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "ohne Abschnitt: englische Überschrift",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Comments\n",
+      "change": {
+        "kind": "addCriterion",
+        "label": "Docs updated"
+      },
+      "language": "en",
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Acceptance criteria\n\n- [ ] Docs updated\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "Kriterium am Ende der Liste (CRLF)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n",
+      "change": {
+        "kind": "addCriterion",
+        "label": "Doku ergänzt"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n- [ ] Doku ergänzt\r\n\r\n## Comments\r\n"
+      }
+    },
+    {
+      "note": "Kriterium am Ende der Liste (BOM)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addCriterion",
+        "label": "Doku ergänzt"
+      },
+      "expected": {
+        "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n- [ ] Doku ergänzt\n\n## Comments\n"
+      }
+    }
+  ]
+}

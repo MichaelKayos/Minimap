@@ -65,8 +65,8 @@ async function shutdown() {
  */
 async function answerQuitQuestion(app) {
   const armed = Promise.all([
-    app.evaluate((electron) => {
-      electron.dialog.showMessageBox = () => Promise.resolve({ response: 0, checkboxChecked: false })
+    app.evaluate(() => {
+      globalThis.__minimapHost.dialog.message = () => Promise.resolve(0)
     }),
     ...app.windows().filter((open) => !open.isClosed()).map((open) => open.evaluate(() => {
       const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
@@ -92,10 +92,11 @@ function forwardLogs(app) {
 }
 
 /**
- * Die laufende Electron-App (Playwright `ElectronApplication`). Nur für den
- * Treiber (`driver.mjs`); Fälle rufen sie nicht (technik/83, `tests/lint/e2e-treiber.test.ts`).
+ * Die laufende Electron-App (Playwright `ElectronApplication`). Nicht exportiert:
+ * Der Treiber (`driver.mjs`) greift nur über `evaluateMain`, `nextWindow` und
+ * `windowIdOf` darauf zu (technik/83, 106; `tests/lint/e2e-treiber.test.ts`).
  */
-export function electronApp() {
+function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')
   return session.app
 }
@@ -161,11 +162,22 @@ export async function restartApp() {
 }
 
 /**
- * Führt `fn` im Hauptprozess aus, nur für das Gerüst selbst. Fälle gehen über den
- * Treiber (`driver.mjs`, technik/83).
+ * Führt `fn` im Hauptprozess aus. Nur für das Gerüst und den Treiber (`driver.mjs`);
+ * Fälle gehen über `host.*` (technik/83).
  */
-function main(fn, arg) {
+export function evaluateMain(fn, arg) {
   return electronApp().evaluate(fn, arg)
+}
+const main = evaluateMain
+
+/** Das nächste neue Fenster, auf das `predicate` passt. Ohne `async`, damit kein Fenster verpasst wird. */
+export function nextWindow({ predicate, timeout }) {
+  return electronApp().waitForEvent('window', { predicate, timeout })
+}
+
+/** Die ID des Fensters, das `target` zeigt (im Hauptprozess `BrowserWindow.fromId`). */
+export async function windowIdOf(target) {
+  return (await electronApp().browserWindow(target)).evaluate((window) => window.id)
 }
 
 /** Führt `fn` im aktuellen Fenster aus, mit genau einem Argument. */
@@ -189,8 +201,13 @@ export async function settleBlockedNavigation() {
 /**
  * Wartet, bis `condition` etwas Wahres liefert, und gibt es zurück. Wirft die
  * Bedingung, zählt das als „noch nicht“; nach Ablauf steht der letzte Fehler dabei.
+ * @returns {Promise<any>}
  */
-export async function waitUntil(condition, { timeout = defaultTimeout, interval = 100, timeoutMsg } = {}) {
+export async function waitUntil(
+  /** @type {() => unknown} */ condition,
+  /** @type {{ timeout?: number, interval?: number, timeoutMsg?: string }} */
+  { timeout = defaultTimeout, interval = 100, timeoutMsg } = {}
+) {
   const end = Date.now() + timeout
   let last
   for (;;) {
@@ -314,7 +331,7 @@ export const pointer = {
     return this.move(this.x + dx, this.y + dy, options)
   },
   /** Zur Mitte des Elements, verschoben um `x`/`y` (früher `origin: element`). */
-  async moveTo(locator, { x = 0, y = 0, duration } = {}) {
+  async moveTo(locator, /** @type {{ x?: number, y?: number, duration?: number }} */ { x = 0, y = 0, duration } = {}) {
     const center = await centerOf(locator)
     return this.move(center.x + x, center.y + y, { duration })
   },
@@ -454,7 +471,7 @@ async function centerOf(locator) {
 // ---------------------------------------------------------------------------
 // Testgerüst: eine App je Worker, Fehlerbild und gesehene Texte je Fall
 
-export const test = base.extend({
+export const test = base.extend(/** @type {*} */ ({
   // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
   minimapApp: [async ({}, use) => {
     await launch()
@@ -477,7 +494,7 @@ export const test = base.extend({
       console.warn('Fehlerbild konnte nicht gespeichert werden', error.message)
     }
   }, { auto: true }]
-})
+}))
 
 /** Sammelt sichtbare Texte, `title` und `aria-label` jeder Seite und Menüs, Dialoge und Titel im Hauptprozess. */
 async function watchTexts() {
@@ -524,13 +541,12 @@ async function watchTexts() {
     const labels = (items) => items.forEach((item) => { if (item.label) seen.add(item.label); if (item.submenu) labels(item.submenu.items) })
     const popup = electron.Menu.prototype.popup
     electron.Menu.prototype.popup = function (...args) { labels(this.items); return popup.apply(this, args) }
-    for (const name of ['showMessageBox', 'showMessageBoxSync']) {
-      const original = electron.dialog[name]
-      electron.dialog[name] = function (...args) {
-        const options = args.find((arg) => arg && typeof arg === 'object' && 'message' in arg)
-        if (options) [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
-        return original.apply(this, args)
-      }
+    // Meldungen über den Port `DialogHost` (`tests/fakes/system-host.ts`), nicht über Electron.
+    const dialog = globalThis.__minimapHost.dialog
+    const message = dialog.message
+    dialog.message = function (page, options) {
+      if (options) [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
+      return message.call(this, page, options)
     }
     const setTitle = electron.BrowserWindow.prototype.setTitle
     electron.BrowserWindow.prototype.setTitle = function (title) { seen.add(title); return setTitle.call(this, title) }

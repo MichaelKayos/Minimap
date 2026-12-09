@@ -54,9 +54,12 @@ export function createStartedFromStore(data: AppData, kept = STARTED_FROM_KEPT):
       if (!fresh.length) return false
       // Neu Gefundenes ans Ende, damit das Kürzen zuerst die ältesten Paare trifft.
       const rest = Object.entries(known).filter(([child]) => !fresh.some(([key]) => key === child))
-      const next = Object.fromEntries([...rest, ...fresh].slice(-kept))
+      let next: StartedFromPairs = {}
       // Erst nach dem Schreiben im Speicher: Schlägt es fehl, versucht es der nächste Fund erneut.
-      data.replace(APP_FILES.startedFrom, next)
+      data.update(APP_FILES.startedFrom, () => {
+        next = Object.fromEntries([...rest, ...fresh].slice(-kept))
+        return next
+      })
       pairs = next
       return true
     }

@@ -187,7 +187,7 @@ describe('Menü der Feature-Karte: Epic', () => {
     const { wrapper, workflow, api } = await mountList()
     workflow.showEpic('welt')
     await flushPromises()
-    const rowIds = () => [...document.querySelectorAll<HTMLElement>('.feature-list [data-feature]')].map((row) => row.dataset.feature!)
+    const rowIds = () => [...document.querySelectorAll<HTMLElement>('.feature-list [data-feature]')].map((row) => row.dataset['feature']!)
     const remove = async (title: string, id: string) => {
       api.workflow.assignEpic.mockResolvedValue([{ feature: id, result: { kind: 'saved' } }])
       await featureMore(wrapper, title).trigger('click')
@@ -199,12 +199,12 @@ describe('Menü der Feature-Karte: Epic', () => {
     const before = rowIds()
     expect(before.length).toBeGreaterThan(2)
     await remove(before[1]![0]!.toUpperCase() + before[1]!.slice(1), before[1]!)
-    expect((document.activeElement as HTMLElement).dataset.feature).toBe(before[2])
+    expect((document.activeElement as HTMLElement).dataset['feature']).toBe(before[2])
     const last = before.at(-1)!
     for (const id of before.slice(2, -1)) await remove(id[0]!.toUpperCase() + id.slice(1), id)
-    expect((document.activeElement as HTMLElement).dataset.feature).toBe(last)
+    expect((document.activeElement as HTMLElement).dataset['feature']).toBe(last)
     await remove(last[0]!.toUpperCase() + last.slice(1), last)
-    expect((document.activeElement as HTMLElement).dataset.feature).toBe(before[0])
+    expect((document.activeElement as HTMLElement).dataset['feature']).toBe(before[0])
   })
 
   it('setzt den Fokus auf die Überschrift, wenn das letzte Feature das Epic verlässt', async () => {

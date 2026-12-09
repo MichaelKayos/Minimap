@@ -1,6 +1,5 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
 import { createHash } from 'node:crypto'
-import type { FileHandle } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, type FilePreview } from '../../shared/explorer'
 import type { Sha1OfBytes } from '../../shared/text-shape'
@@ -24,18 +23,6 @@ const noPreview: FilePreview = { kind: 'none' }
 
 /** Kennzeichnet Bytes. Zwei Stände mit gleichem Kennzeichen gelten als gleich (`Sha1OfBytes` in `text-shape`). */
 export const sha1OfBytes: Sha1OfBytes = (bytes) => createHash('sha1').update(bytes).digest('hex')
-
-/** Höchstens `length` Bytes vom Anfang. */
-export async function readStart(file: FileHandle, length: number): Promise<Uint8Array> {
-  const buffer = new Uint8Array(length)
-  let filled = 0
-  while (filled < length) {
-    const { bytesRead } = await file.read(buffer, filled, length - filled, filled)
-    if (!bytesRead) break
-    filled += bytesRead
-  }
-  return buffer.subarray(0, filled)
-}
 
 /** `undefined`, wenn das kein Text in UTF-8 ist. */
 function decodeText(bytes: Uint8Array, truncated: boolean): string | undefined {

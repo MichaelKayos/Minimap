@@ -18,9 +18,15 @@ export function routeClipboard(router: AppRouter): Disposable {
     router.handle(clipboard.readText, (_input, sender) => (hasFocus(sender) ? clipboardHost().readText() : '')),
     router.handle(clipboard.readPaste, (_input, sender) =>
       hasFocus(sender) ? clipboardHost().readPaste() : { kind: 'nothing' as const }),
-    router.on(clipboard.writeText, (text, sender) => {
-      if (!hasFocus(sender)) return
-      clipboardHost().writeText(text).catch((error: unknown) => logError('In die Zwischenablage schreiben', error))
+    router.handle(clipboard.writeText, async (text, sender) => {
+      if (!hasFocus(sender)) return { ok: false }
+      try {
+        await clipboardHost().writeText(text)
+        return { ok: true }
+      } catch (error) {
+        logError('In die Zwischenablage schreiben', error)
+        return { ok: false }
+      }
     })
   ])
 }

@@ -2,7 +2,9 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import lines from '../../../../../src/main/adapters/claude-data/fixtures/subagents.json'
+import endingCases from '../../../../../fixtures/claude-data/expected/subagent-endings.json'
+import metaCases from '../../../../../fixtures/claude-data/expected/subagent-meta.json'
+import lines from '../../../../../fixtures/claude-data/subagents.json'
 import {
   collectEndings,
   followEndings,
@@ -22,17 +24,29 @@ function endingsOf(...texts: string[]): Endings {
 /** Läuft der Subagent laut Eltern-Transkript noch, oder ist er zu Ende? */
 const ended = (...texts: string[]): boolean | undefined => endingsOf(...texts).get(ID)?.ended
 
+/** Eine Zeile aus `subagents.json`, oder die Meldung `killed` mit anderem Status und Zeitpunkt (`expected/subagent-endings.json`). */
+interface EndingCase {
+  name: string
+  texts: (keyof typeof lines | { line: 'killed'; status: string; at?: string })[]
+  /** `null`: keine Aussage (`undefined`). */
+  expected: boolean | null
+}
+
+const textOf = (ref: EndingCase['texts'][number]): string =>
+  typeof ref === 'string' ? lines[ref] : notification(ref.status, ref.at)
+
 /** Dieselbe Meldung mit anderem Status und Zeitpunkt. */
 const notification = (status: string, at = '16:02:00'): string =>
   lines.killed.replace('<status>killed<', `<status>${status}<`).replace('16:02:00', at)
 
 describe('meta.json eines Subagents', () => {
-  it('nennt den Namen, wenn Claude einen vergeben hat', () => {
-    expect(meta(lines.metaNamed).name).toBe('pruefer')
+  // Name und Ende aus den Dateien in `subagents.json`; die Erwartung steht in `expected/subagent-meta.json`.
+  it.each(metaCases as { name: string; meta: keyof typeof lines; expected: { name: string; ended: boolean } }[])('liest $name', ({ meta: key, expected }) => {
+    expect(meta(lines[key])).toEqual(expected)
   })
 
-  it('nennt sonst Typ und Aufgabe', () => {
-    expect(meta(lines.metaRunning).name).toBe('general-purpose · Tests prüfen')
+  it('gilt nur mit "finished": true oder nach dem Stopp durch den Nutzer als zu Ende', () => {
+    expect(meta('{"finished":"true","stoppedByUser":1}').ended).toBe(false)
   })
 
   it('nimmt, was da ist, und lässt den Namen sonst leer', () => {
@@ -48,13 +62,6 @@ describe('meta.json eines Subagents', () => {
     expect(name.length).toBeLessThanOrEqual(200)
   })
 
-  it('gilt nur mit "finished": true oder nach dem Stopp durch den Nutzer als zu Ende', () => {
-    expect(meta(lines.metaFinished).ended).toBe(true)
-    expect(meta(lines.metaStoppedByUser).ended).toBe(true)
-    expect(meta(lines.metaRunning).ended).toBe(false)
-    expect(meta('{"finished":"true","stoppedByUser":1}').ended).toBe(false)
-  })
-
   it('fehlt bei einer halb geschriebenen Datei', () => {
     expect(readSubagentMeta(lines.metaFinished.slice(0, 40))).toBeUndefined()
     expect(readSubagentMeta('[]')).toBeUndefined()
@@ -62,33 +69,8 @@ describe('meta.json eines Subagents', () => {
 })
 
 describe('Gegenprobe im Eltern-Transkript', () => {
-  it.each(['completed', 'failed', 'killed', 'stopped'])('kennt das Ende mit <status>%s', (status) => {
-    expect(ended(notification(status))).toBe(true)
-  })
-
-  it('kennt das Ende eines Vordergrund-Subagents aus dem Ergebnis', () => {
-    expect(ended(lines.completedInForeground)).toBe(true)
-  })
-
-  it('kennt den Start im Hintergrund', () => {
-    expect(ended(lines.launched)).toBe(false)
-  })
-
-  it('sieht einen fortgesetzten Subagent wieder laufen und danach erneut enden', () => {
-    const text = [lines.launched, lines.killed, lines.resumed].join('\n')
-    expect(ended(text)).toBe(false)
-    expect(ended(text, notification('completed', '16:06:00'))).toBe(true)
-  })
-
-  // Nach `/bg` kopiert das neue Transkript alte Zeilen mit altem Zeitpunkt.
-  it('wertet mehrere Transkripte nach Zeitpunkt aus, nicht nach Reihenfolge', () => {
-    expect(ended(lines.killed, lines.launched)).toBe(true)
-    expect(ended(lines.resumed, lines.killed)).toBe(false)
-  })
-
-  it('übergeht Meldungen ohne bekannten Status, etwa beim Neustart', () => {
-    expect(ended(lines.restarted)).toBeUndefined()
-    expect(ended(notification('etwas-neues'))).toBeUndefined()
+  it.each(endingCases as EndingCase[])('$name', ({ texts, expected }) => {
+    expect(ended(...texts.map(textOf))).toBe(expected ?? undefined)
   })
 
   it('liest den Status nicht aus dem Text, den das Model schrieb', () => {

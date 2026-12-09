@@ -104,7 +104,9 @@ export function createSampleTransport(view: WebView): FakeTransport {
   const fake = createFakeTransport({ host: { id: 'linux' }, language: 'de' })
   const { handlers, emit } = fake
   const answers: Record<string, unknown> = {
-    'app.check-claude': { ok: true },
+    'app.claude-status': { state: 'ok' },
+    'app.recheck-claude': { state: 'ok' },
+    'clipboard.write-text': { ok: true },
     'app.environment': view === 'start' ? null : environment,
     'app.language': 'de',
     'app.sidebar-width': null,

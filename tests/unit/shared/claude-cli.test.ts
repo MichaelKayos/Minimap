@@ -11,74 +11,48 @@ import {
 } from '../../../src/shared/claude-cli'
 
 // Über Vite eingelesen, weil shared keine Node-Module importiert.
-const samples = import.meta.glob<string>('../../../src/shared/fixtures/claude-cli/*/*', { query: '?raw', import: 'default', eager: true })
+const samples = import.meta.glob<string>('../../../fixtures/claude-cli/*/*', { query: '?raw', import: 'default', eager: true })
 
 /** Eine Aufzeichnung, Byte für Byte. Fehlt sie, scheitert der Test laut. */
 function recorded(version: string, name: string): string {
-  const text = samples[`../../../src/shared/fixtures/claude-cli/${version}/${name}`]
+  const text = samples[`../../../fixtures/claude-cli/${version}/${name}`]
   if (text === undefined) throw new Error(`Keine Aufzeichnung ${version}/${name}`)
   return text
 }
 
-/** Aufgezeichnet mit Claude Code 2.1.336 unter Windows; Pfade und Namen anonymisiert. */
-const sample = (name: string): string => recorded('2.1.336', name)
+/** Eine Aufzeichnung (oder mehrere, mit Zeilenumbruch verbunden), die Funktion und die erwartete Rückgabe (`null`: `undefined`). */
+interface RecordingCase {
+  name: string
+  files: string[]
+  call: keyof typeof calls
+  expected: unknown
+}
+
+/** Was die Fälle in `fixtures/claude-cli/expected/<Version>.json` aufrufen. */
+const calls = {
+  parseAgents,
+  isAgentList,
+  isAttachHelp,
+  backgroundedAttachId,
+  announcedCopy,
+  backgroundFailureKind: (stderr: string) => backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }).failure?.kind
+}
+
+// Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (technik/105).
+const expectations = import.meta.glob<RecordingCase[]>('../../../fixtures/claude-cli/expected/*.json', { import: 'default', eager: true })
+
+describe.each(Object.entries(expectations))('Ausgaben der CLI, Fälle aus %s', (file, cases) => {
+  const version = file.replace(/^.*\//, '').replace(/\.json$/, '')
+  it.each(cases)('$name', ({ files, call, expected }) => {
+    const input = files.map((name) => recorded(version, name)).join('\n')
+    const result: unknown = calls[call](input)
+    expect(JSON.parse(JSON.stringify(result ?? null))).toEqual(expected)
+  })
+})
 
 describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
-  it('liest `claude agents --json` mit interaktiver und Hintergrund-Session', () => {
-    expect(parseAgents(sample('agents.json'))).toEqual([
-      expect.objectContaining({ sessionId: '7678091c-e49b-4482-a343-25d7e1c23136', attachId: undefined, kind: 'interactive', status: 'busy', pid: 24864 }),
-      expect.objectContaining({
-        sessionId: '0b2bcfa8-0e30-4ced-bf05-4992d9b7d02d', attachId: '0b2bcfa8', kind: 'background',
-        status: 'idle', name: 'Aufnahme', cwd: 'D:\\Projects\\test', startedAt: 1796353375418
-      })
-    ])
-    expect(isAgentList(sample('agents.json'))).toBe(true)
-  })
-
-  it('liest `--all` mit gestoppten Sessions, auch ohne Namen', () => {
-    const listed = parseAgents(sample('agents-all.json'))
-    expect(listed.map(({ attachId, kind }) => [attachId, kind])).toEqual([
-      [undefined, 'interactive'], ['1340d990', 'background'], ['a115b498', 'background'], ['c1b2e8e8', 'background']
-    ])
-    expect(listed[2]?.name).toBeUndefined()
-  })
-
-  it('liest state und waitingFor (Claude Code 2.1.337)', () => {
-    const states = (name: string) =>
-      parseAgents(recorded('2.1.337', name))
-        .map(({ attachId, status, state, waitingFor }) => ({ attachId, status, state, waitingFor }))
-    // Eine Session beim Starten (noch ohne status), beim Arbeiten, beim Warten auf eine Erlaubnis; daneben eine fertige.
-    expect(states('agents-states.json')).toEqual([
-      { attachId: 'de6d777f', status: undefined, state: 'working', waitingFor: undefined },
-      { attachId: 'de6d777f', status: 'busy', state: 'working', waitingFor: undefined },
-      { attachId: 'de6d777f', status: 'waiting', state: 'blocked', waitingFor: 'permission prompt' },
-      { attachId: '4851fd4c', status: 'idle', state: 'done', waitingFor: undefined }
-    ])
-    // Mit `claude stop` gestoppt: nur mit `--all`, ohne Prozess.
-    expect(states('agents-all-stopped.json')[0]).toEqual({ attachId: 'de6d777f', status: undefined, state: 'stopped', waitingFor: undefined })
-  })
-
-  it('erkennt die Hilfe zu `attach`, nicht die allgemeine', () => {
-    expect(isAttachHelp(sample('attach-help.stdout.txt'))).toBe(true)
+  it('erkennt nicht die allgemeine Hilfe als die zu `attach`', () => {
     expect(isAttachHelp('Usage: claude [options] [command] [prompt]\n')).toBe(false)
-  })
-
-  it('liest die kurze ID aus `claude --bg`', () => {
-    expect(backgroundedAttachId(sample('bg.stdout.txt'))).toBe('0b2bcfa8')
-    // Auf stderr steht nur der Hinweis auf den Dienst.
-    expect(backgroundedAttachId(sample('bg.stderr.txt'))).toBeUndefined()
-  })
-
-  it('erkennt beim Fortsetzen einer laufenden Session die Kopie', () => {
-    const output = `${sample('bg-resume-copy.stderr.txt')}\n${sample('bg-resume-copy.stdout.txt')}`
-    expect(backgroundedAttachId(sample('bg-resume-copy.stdout.txt'))).toBe('f32b7af4')
-    expect(announcedCopy(output)).toBe('f32b7af4')
-    expect(announcedCopy(sample('bg.stdout.txt'))).toBeUndefined()
-  })
-
-  it('macht aus „Workspace not trusted“ die Fehlerart workspace-trust', () => {
-    const failure = backgroundFailure('claude --bg', { stdout: '', stderr: sample('bg-untrusted.stderr.txt'), exitCode: 1 })
-    expect(failure.failure).toMatchObject({ kind: 'workspace-trust' })
   })
 
   // Nicht aufgezeichnet: Auf dem Rechner der Aufnahme war der Hinweis schon bestätigt.

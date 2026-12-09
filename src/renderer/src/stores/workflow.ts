@@ -499,7 +499,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     api.workflow.onTemplatesChanged((next) => (templateLists.value = next))
     api.workflow.templates().then((next) => (templateLists.value = next)).catch((error: unknown) => reportError('Vorlagen lesen', error))
     api.workflow.pendingLinks().then((next) => (failedLinks.value = next)).catch((error: unknown) => reportError('Verknüpfungen lesen', error))
-    api.workflow.show()
+    // Scheitert das Lesen der Konfiguration, kommt nie ein Stand: Das Board zeigt dann einen Fehlerstand statt zu warten.
+    api.workflow.show().catch((error: unknown) => {
+      reportError('Workflow lesen', error)
+      useSnapshot({ root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] })
+    })
     // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
     terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
   }
@@ -707,7 +711,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function openTicketOfSession(sessionId: string): void {
     const found = ticketOfSession(tickets.value, sessionId)
     if (!found) return
-    terminals.back()
+    void terminals.back()
     openTicket(found.path)
   }
 

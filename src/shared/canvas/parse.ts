@@ -1,6 +1,7 @@
 /** Liest den Text einer .canvas-Datei und merkt sich, wie er aussah. */
 import * as v from 'valibot'
 import { DEFAULT_LAYOUT } from './model'
+import { stripBom } from '../text-shape'
 import type { CanvasDoc, ParseResult, TextLayout } from './model'
 
 const sides = v.picklist(['top', 'right', 'bottom', 'left'])
@@ -70,7 +71,8 @@ export function parseCanvas(text: string): ParseResult {
   if (text.trim() === '') return { ok: true, file: { doc: { nodes: [], edges: [] }, layout: { ...DEFAULT_LAYOUT } } }
   let raw: unknown
   try {
-    raw = JSON.parse(text)
+    // Eine Marke am Anfang (Editor) gehört nicht zum JSON.
+    raw = JSON.parse(stripBom(text))
   } catch {
     return { ok: false, reason: 'json' }
   }
@@ -80,7 +82,7 @@ export function parseCanvas(text: string): ParseResult {
   const root = raw as Record<string, unknown>
   const layout = detectLayout(text, root)
   // Fehlende Listen hängen hinten an; hadNodes/hadEdges lassen sie beim Schreiben wieder weg.
-  root.nodes ??= []
-  root.edges ??= []
+  root['nodes'] ??= []
+  root['edges'] ??= []
   return { ok: true, file: { doc: root as CanvasDoc, layout } }
 }

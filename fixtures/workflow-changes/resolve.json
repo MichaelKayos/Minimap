@@ -1,0 +1,111 @@
+{
+  "kind": "resolve",
+  "cases": [
+    {
+      "note": "alle Kriterien abgehakt, keine Abhängigkeit: resolved mit resolved_from",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [],
+      "expected": {
+        "text": "---\nresolved_from: ready-for-agent\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "offenes Kriterium",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [],
+      "expected": {
+        "refused": "criteria"
+      }
+    },
+    {
+      "note": "ohne Kriterien",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [],
+      "expected": {
+        "refused": "criteria"
+      }
+    },
+    {
+      "note": "offene Abhängigkeit auf dem Board",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Blocked by:** 02\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [
+        {
+          "path": ".scratch/board/issues/02-andere.md",
+          "text": "# 02: Andere\n\n**Status:** ready-for-agent\n"
+        }
+      ],
+      "expected": {
+        "refused": "blocked"
+      }
+    },
+    {
+      "note": "erledigte Abhängigkeit auf dem Board",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Blocked by:** 02\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [
+        {
+          "path": ".scratch/board/issues/02-andere.md",
+          "text": "# 02: Andere\n\n**Status:** resolved\n"
+        }
+      ],
+      "expected": {
+        "text": "---\nresolved_from: ready-for-agent\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Blocked by:** 02\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "schon geschlossen",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [],
+      "expected": {
+        "refused": "closed"
+      }
+    },
+    {
+      "note": "alle Kriterien abgehakt, keine Abhängigkeit: resolved mit resolved_from (CRLF)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [x] Spalte sortiert\r\n- [x] Test grün\r\n\r\n## Comments\r\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [],
+      "expected": {
+        "text": "---\r\nresolved_from: ready-for-agent\r\n---\r\n\r\n# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** resolved\r\n\r\n## Abnahmekriterien\r\n\r\n- [x] Spalte sortiert\r\n- [x] Test grün\r\n\r\n## Comments\r\n"
+      }
+    },
+    {
+      "note": "alle Kriterien abgehakt, keine Abhängigkeit: resolved mit resolved_from (BOM)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "resolve"
+      },
+      "board": [],
+      "expected": {
+        "text": "\ufeff---\nresolved_from: ready-for-agent\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [x] Spalte sortiert\n- [x] Test grün\n\n## Comments\n"
+      }
+    }
+  ]
+}

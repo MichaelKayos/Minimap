@@ -169,6 +169,7 @@ const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
 /** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
 const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
   sessions: store.inRaster,
+  all: store.sessions ?? [],
   newSession: terminals.newSession,
   builds: terminals.builds
 }))
@@ -194,7 +195,7 @@ function openTile(tile: RasterTile): void {
   const action = tileAction(tile)
   if (action === 'starting') terminals.showStarting()
   else if (action === 'show') terminals.show(tile.session.id)
-  else terminals.openSession(tile.session)
+  else void terminals.openSession(tile.session)
 }
 
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
@@ -249,7 +250,7 @@ async function openById(sessionId: string): Promise<void> {
 function openNextNeedingYou(next: Session): void {
   list.value = undefined
   if (fullscreen.value) void openById(next.id)
-  else terminals.openSession(next)
+  else void terminals.openSession(next)
   sidePanel.value?.reveal(next.id)
 }
 
@@ -294,7 +295,7 @@ function searchesSessions(event: KeyboardEvent): boolean {
 function openFromTree(session: Session): void {
   list.value = undefined
   if (fullscreen.value) void openById(session.id)
-  else terminals.openSession(session)
+  else void terminals.openSession(session)
   closeSidebarForSession()
 }
 
@@ -373,13 +374,17 @@ function goTo(command: GoCommand): void {
   }
 }
 
-/** „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst. */
-async function showFeaturesFromMenu(): Promise<void> {
+/**
+ * „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst.
+ * `false`, wenn man dort geblieben ist.
+ */
+async function showFeaturesFromMenu(): Promise<boolean> {
   terminals.closePicker()
   await terminals.back()
-  if (!showsFeaturesAfterBack(terminals)) return
+  if (!showsFeaturesAfterBack(terminals)) return false
   list.value = undefined
   workflow.showFeatures()
+  return true
 }
 
 /** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
@@ -399,6 +404,15 @@ function showGridFromTree(): void {
 function showFeaturesFromTree(): void {
   closeSidebar()
   void showFeaturesFromMenu()
+}
+
+/**
+ * Das Plus neben „Features“: in die Features und dort „Neues Feature“, denn der
+ * Dialog gehört zur Feature-Ansicht (WorkflowView.vue). Bleibt man, wo man war, kein Dialog.
+ */
+async function newFeatureFromTree(): Promise<void> {
+  closeSidebar()
+  if (await showFeaturesFromMenu()) workflow.newFeatureOpen = true
 }
 
 /**
@@ -632,6 +646,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :place="place"
         @all-sessions="showGridFromTree"
         @features="showFeaturesFromTree"
+        @new-feature="newFeatureFromTree"
 
       />
     </aside>

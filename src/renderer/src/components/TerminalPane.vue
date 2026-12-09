@@ -188,7 +188,7 @@ let webgl: WebglAddon | undefined
 async function perform(action: TerminalAction): Promise<void> {
   const { sessionId } = props
   if (action.kind === 'copy') {
-    api.clipboard.writeText(terminal.getSelection())
+    void api.clipboard.writeText(terminal.getSelection())
     terminal.clearSelection()
   } else if (action.kind === 'send') {
     api.terminal.write({ sessionId, data: action.data })

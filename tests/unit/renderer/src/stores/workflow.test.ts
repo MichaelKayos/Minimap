@@ -47,6 +47,17 @@ beforeEach(() => {
   }
 })
 
+describe('Lesen des Workflows scheitert (technik/98)', () => {
+  it('zeigt einen Fehlerstand, wenn `show` abgelehnt wird, statt auf einen Stand zu warten', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    workflow.snapshot = undefined
+    fakeApi().workflow.show.mockRejectedValue(new Error('Konfiguration nicht lesbar'))
+    workflow.follow()
+    await flush()
+    expect((workflow.snapshot as { problem?: string } | undefined)?.problem).toBe('unreadable')
+  })
+})
+
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
 
 describe('Start an der Karte', () => {

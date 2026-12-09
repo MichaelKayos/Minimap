@@ -6,6 +6,7 @@
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 import { terminalNotice } from '../shared/terminal-notice'
+import { steadyCursor } from '../shared/terminal-output'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
@@ -17,6 +18,7 @@ import type { PtyHandle, PtyPort } from './ports/pty'
 import { exitCodeOfPty, ptyEnvironment } from './terminal-pty'
 import type { RenameTerminal } from './rename/rename'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
+import { logInfo } from './logger'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
@@ -27,6 +29,8 @@ interface Attachment {
   /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
   owner: Page
   timings: TerminalTimings
+  /** Hält Zeitgeber an, die nach dem Trennen nichts mehr zeigen dürfen. */
+  stopOutput?: () => void
 }
 
 
@@ -88,6 +92,8 @@ export function attachTerminal(
 ): boolean {
   const open = attachments.get(session.id)
   if (open) return open.owner.id === owner.id
+  // Neben einem endenden `claude attach` läuft kein neues: Der Aufrufer wartet vorher mit `terminalsEnded`.
+  if (ending.has(session.id)) throw new Failed('busy', messages().failures.stop.detachIncomplete)
   const waiting = attaching.get(session.id)
   if (waiting?.owner.id === owner.id && waiting.size) size = waiting.size
 
@@ -109,10 +115,16 @@ export function attachTerminal(
   const send = <T>(entry: EventEntry<T>, value: T): void => {
     if (!owner.isDestroyed()) publish(owner, entry, value)
   }
-  const output = command.outputFilter((data) =>
-    send(terminalData, { sessionId: session.id, data })
-  )
+  // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
+  const cursor = steadyCursor((data) => {
+    if (isCurrent()) send(terminalData, { sessionId: session.id, data })
+  })
+  const output = command.outputFilter((data) => cursor.push(data))
   const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
+  attachment.stopOutput = () => {
+    clearTimeout(showAllTimeout)
+    cursor.end()
+  }
   pty.onData((data) => {
     timings.output(data)
     if (isCurrent()) output.receive(data)
@@ -126,6 +138,7 @@ export function attachTerminal(
     if (notice) output.receive(notice)
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
+    cursor.end()
     attachments.delete(session.id)
     send(terminal.exit, { sessionId: session.id, exitCode: exitCodeOfPty(exit) })
     changed(session.id)
@@ -219,6 +232,8 @@ export function terminalForRenaming(sessionId: string): RenameTerminal | undefin
 const KILL_AFTER_MS = 3_000
 /** So lange wartet sie danach noch auf sein Ende. */
 const GIVE_UP_AFTER_MS = 1_000
+/** Nach dem harten Beenden: So lange noch, dann gilt das Terminal als verloren. */
+const LOST_AFTER_MS = 5_000
 
 function kill({ pty, timings }: Attachment, mode: 'hangup' | 'force'): void {
   timings.killing()
@@ -228,17 +243,27 @@ function kill({ pty, timings }: Attachment, mode: 'hangup' | 'force'): void {
 function waitForExit(attachment: Attachment, onExit: () => void): Promise<void> {
   return new Promise((resolve) => {
     let timer: NodeJS.Timeout | undefined
+    let lostTimer: NodeJS.Timeout | undefined
     let done = false
     const schedule = (): void => {
       if (done) return
       timer = setTimeout(() => {
         kill(attachment, 'force')
         timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
+        // Endet der Prozess auch nach `force` nie, bliebe `ending` sonst für immer stehen.
+        lostTimer = setTimeout(() => {
+          done = true
+          logInfo('Terminal verloren', { afterForceMs: LOST_AFTER_MS })
+          onExit()
+          resolve()
+        }, LOST_AFTER_MS)
       }, KILL_AFTER_MS)
     }
     attachment.pty.onExit(() => {
+      if (done) return
       done = true
       clearTimeout(timer)
+      clearTimeout(lostTimer)
       onExit()
       resolve()
     })
@@ -251,6 +276,7 @@ function waitForExit(attachment: Attachment, onExit: () => void): Promise<void> 
 /** Beendet nur den `attach`-Prozess, nie die Session. */
 function detach(sessionId: string, attachment: Attachment): void {
   attachments.delete(sessionId)
+  attachment.stopOutput?.()
   const pending = ending.get(sessionId) ?? new Set<Promise<void>>()
   const wait = waitForExit(attachment, () => {
     pending.delete(wait)
@@ -259,6 +285,11 @@ function detach(sessionId: string, attachment: Attachment): void {
   pending.add(wait)
   ending.set(sessionId, pending)
   kill(attachment, 'hangup')
+}
+
+/** Wartet, bis ein getrenntes `attach` der Session zu Ende ist (oder als verloren gilt). */
+export async function terminalsEnded(sessionId: string): Promise<void> {
+  await Promise.all(ending.get(sessionId) ?? [])
 }
 
 /**

@@ -81,7 +81,7 @@ describe('Einrichtung ausführen', () => {
     await runSetup(environment, undefined, { ...context, language: 'en' })
     expect(await read('docs/agents/issue-tracker.md')).toMatch(/^# Issue tracker/)
     expect(await read('.scratch/getting-started/issues/01-check-the-setup.md')).toMatch(/^# 01: Check the setup\n/)
-    expect((await record()).language).toBe('en')
+    expect((await record())['language']).toBe('en')
     expect(JSON.parse(await read(REPO_CONFIG_PATH)).root).toBe('.scratch')
   })
 
@@ -96,7 +96,7 @@ describe('Einrichtung ausführen', () => {
     expect(await readFile(join(environment, 'GLOSSARY.md'), 'utf8')).toBe(glossary)
     await expect(read('AGENTS.md')).rejects.toThrow()
     const setup = await record()
-    expect(setup.agentFile).toBe('CLAUDE.md')
+    expect(setup['agentFile']).toBe('CLAUDE.md')
     expect(setup.files['CLAUDE.md']!.mode).toBe('section')
     expect(setup.files['GLOSSARY.md']).toEqual({ template: 'glossary', templateVersion: 1, source: 'builtin', mode: 'skipped' })
     expect(setup.files['AGENTS.md']).toBeUndefined()
@@ -264,6 +264,14 @@ describe('Startvorlagen (session-templates/04)', () => {
     expect(JSON.parse(await read(REPO_CONFIG_PATH)).prompt).toBeUndefined()
     // `setup.json` führt die Startvorlagen nicht auf: Ihre Fassung regelt session-templates/04.
     expect(Object.keys((await record()).files).some((path) => path.startsWith('.minimap/'))).toBe(false)
+  })
+})
+
+describe('setup.json mit BOM', () => {
+  it('liest die Version auch bei einer Marke am Anfang', async () => {
+    await mkdir(join(environment, '.minimap'), { recursive: true })
+    await writeFile(join(environment, SETUP_PATH), '﻿' + JSON.stringify({ version: 2, minimap: '9.9.9', files: {} }))
+    expect(await setupState(environment)).toEqual({ configured: true, newer: true })
   })
 })
 

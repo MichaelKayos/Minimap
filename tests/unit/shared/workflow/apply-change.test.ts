@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Language } from '../../../../src/shared/i18n'
 import { applyTicketChange, factsNeeded, newTicketText, type Change, type ChangeFacts } from '../../../../src/shared/workflow/apply-change'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
+import config from '../../../../fixtures/workflow-changes/config.json'
 import { readTicket } from '../../../../src/shared/workflow/markdown'
-import type { Ticket } from '../../../../src/shared/workflow/model'
+import type { Ticket, WorkflowConfig } from '../../../../src/shared/workflow/model'
 
 /**
  * Ein Fall: Ticket-Text, Änderung und Fakten, dazu das erwartete Ergebnis.
@@ -20,9 +20,8 @@ interface ChangeCase {
   expected: { text: string } | { refused: string }
 }
 
-const fixtures = import.meta.glob<{ kind: Change['kind']; cases: ChangeCase[] }>('../../../../src/shared/workflow/fixtures/changes/*.json', { import: 'default', eager: true })
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
-const config = defaultConfig(titles, 'P', 'F', 'B')
+// Die Konfiguration des Boards steht als Daten neben den Fällen (`config.json`), nicht im Test.
+const fixtures = import.meta.glob<{ kind: Change['kind']; cases: ChangeCase[] }>(['../../../../fixtures/workflow-changes/*.json', '!**/config.json'], { import: 'default', eager: true })
 
 const parse = (path: string, text: string): Ticket => readTicket(path, text, 'hash')!
 
@@ -35,7 +34,7 @@ function factsOf(one: ChangeCase): ChangeFacts {
 }
 
 const applyCase = (one: ChangeCase): ReturnType<typeof applyTicketChange> =>
-  applyTicketChange(parse(one.path, one.text), one.text, one.change, factsOf(one), config, one.language ?? 'de')
+  applyTicketChange(parse(one.path, one.text), one.text, one.change, factsOf(one), config as WorkflowConfig, one.language ?? 'de')
 
 describe('applyTicketChange', () => {
   it('hat Fixtures für alle Arten von Änderungen', () => {
@@ -58,7 +57,7 @@ describe('applyTicketChange', () => {
   it('ohne Fakten: Referenz draußen, Board leer, Feature aktiv', () => {
     const text = '# 01: A\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [x] fertig\n'
     const ticket = parse('.scratch/a/issues/01-a.md', text)
-    const apply = (change: Change): ReturnType<typeof applyTicketChange> => applyTicketChange(ticket, text, change, {}, config, 'de')
+    const apply = (change: Change): ReturnType<typeof applyTicketChange> => applyTicketChange(ticket, text, change, {}, config as WorkflowConfig, 'de')
     expect(apply({ kind: 'addReference', path: 'src/a.ts' })).toEqual({ refused: 'outside' })
     expect(apply({ kind: 'resolve' })).toHaveProperty('text')
     expect(apply({ kind: 'status', status: 'needs-info' })).toHaveProperty('text')

@@ -131,7 +131,7 @@ function normalizeMapping(
 ): Pick<WorkflowConfig, 'mapping' | 'fallback' | 'sessionTarget'> {
   const has = (id: unknown): id is string => typeof id === 'string' && usable.some((column) => column.id === id)
   const mappingInput = (input.mapping && typeof input.mapping === 'object' ? input.mapping : {}) as Record<string, unknown>
-  const resolved = [mappingInput.resolved, fallback.mapping.resolved].find(has) ?? usable.at(-1)!.id
+  const resolved = [mappingInput['resolved'], fallback.mapping.resolved].find(has) ?? usable.at(-1)!.id
   const isOpen = (id: unknown): id is string => has(id) && id !== resolved
   const openId = (id: unknown, otherwise: string): string => [id, otherwise].find(isOpen) ?? usable.find((column) => column.id !== resolved)!.id
   const fallbackColumn = openId(input.fallback, fallback.fallback)
@@ -200,10 +200,10 @@ const unknownEntries = (previous: unknown, known: ReadonlySet<string>): [string,
  * reisen nicht durch die Oberfläche, sie kommen beim Schreiben aus der Datei.
  */
 export function withUnknownKeys(written: Record<string, unknown>, previous: unknown): Record<string, unknown> {
-  const previousEpics = isRecord(previous) && Array.isArray(previous.epics) ? (previous.epics as unknown[]).filter(isRecord) : []
+  const previousEpics = isRecord(previous) && Array.isArray(previous['epics']) ? (previous['epics'] as unknown[]).filter(isRecord) : []
   const epicEntries = (epic: unknown): unknown => {
     if (!isRecord(epic)) return epic
-    const before = previousEpics.find((one) => one.id === epic.id)
+    const before = previousEpics.find((one) => one['id'] === epic['id'])
     // `Object.fromEntries` legt auch einen Schlüssel `__proto__` als gewöhnlichen an.
     return Object.fromEntries([...Object.entries(epic), ...unknownEntries(before, knownEpicKeys)])
   }

@@ -1,0 +1,51 @@
+{
+  "root": ".scratch",
+  "columns": [
+    {
+      "id": "inbox",
+      "title": "Eingang",
+      "color": "slate"
+    },
+    {
+      "id": "clarify",
+      "title": "Klären",
+      "color": "violet"
+    },
+    {
+      "id": "ready",
+      "title": "Bereit",
+      "color": "teal"
+    },
+    {
+      "id": "build",
+      "title": "Bauen",
+      "color": "orchid"
+    },
+    {
+      "id": "verify",
+      "title": "Nachprüfen",
+      "color": "moss"
+    },
+    {
+      "id": "closed",
+      "title": "Geschlossen",
+      "color": "stone"
+    }
+  ],
+  "mapping": {
+    "needs-triage": "inbox",
+    "needs-info": "clarify",
+    "ready-for-agent": "ready",
+    "ready-for-human": "verify",
+    "wontfix": "inbox",
+    "claimed": "build",
+    "resolved": "closed"
+  },
+  "fallback": "inbox",
+  "sessionTarget": "build",
+  "prompt": "P",
+  "ticketSession": true,
+  "featureSession": true,
+  "featurePrompt": "F",
+  "boardPrompt": "B"
+}

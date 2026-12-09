@@ -21,7 +21,7 @@ const state = computed(() => {
   return status && { className: statusClass(status), hint: statusHint(status), word: sessionStatusWord(status) }
 })
 function open(): void {
-  if (props.session) terminals.openSession(props.session)
+  if (props.session) void terminals.openSession(props.session)
 }
 </script>
 

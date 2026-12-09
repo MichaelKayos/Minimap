@@ -112,7 +112,7 @@ describe('Textfeld eines Knotens', () => {
     const { edit, commits } = setup(texts)
     edit.begin('a')
     edit.draft.value = 'neu'
-    delete texts.a
+    delete texts['a']
     edit.end()
     expect(commits).toEqual([])
   })

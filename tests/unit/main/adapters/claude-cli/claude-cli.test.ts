@@ -47,7 +47,7 @@ describe('Kurze IDs', () => {
 
 // Der Ausdruck in src/shared/vt-control.ts ersetzt den aus node:util. Hier, weil shared kein node:util importiert.
 describe('Steuerfolgen wie node:util', () => {
-  const recordings = join(import.meta.dirname, '../../../../../src/shared/fixtures/claude-cli')
+  const recordings = join(import.meta.dirname, '../../../../../fixtures/claude-cli')
   const files = readdirSync(recordings, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))

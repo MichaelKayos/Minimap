@@ -99,9 +99,20 @@ describe('ReadingView', () => {
       expect(wrapper.get('.handover summary').text()).toBe('Wie übernehmen?')
     })
 
+    it('sagt nicht „Kopiert“, wenn der Hauptprozess nichts kopiert hat (technik/98)', async () => {
+      const { wrapper, api } = await open(history, {}, { location: 'terminal' })
+      api.clipboard.writeText.mockResolvedValue({ ok: false })
+      await wrapper.get('.handover button.copy').trigger('click')
+      await flushPromises()
+      expect(api.clipboard.writeText).toHaveBeenCalledWith('/bg')
+      expect(wrapper.find('.handover .copy-status').exists()).toBe(false)
+    })
+
     it('kopiert `/bg` über den Vertrag und sagt es (technik/47)', async () => {
       const { wrapper, api } = await open(history, {}, { location: 'terminal' })
+      api.clipboard.writeText.mockResolvedValue({ ok: true })
       await wrapper.get('.handover button.copy').trigger('click')
+      await flushPromises()
       expect(api.clipboard.writeText).toHaveBeenCalledWith('/bg')
       const status = wrapper.get('.handover .copy-status')
       expect(status.attributes('role')).toBe('status')
@@ -180,6 +191,22 @@ describe('ReadingView', () => {
       useTerminalsStore(pinia).searchOpen = true
       press('Escape')
       expect(wrapper.emitted()).not.toHaveProperty('back')
+    })
+
+    it('überlässt Esc einer modalen Rückfrage, die kein Schalter im Store meldet', async () => {
+      const { wrapper } = await open(history)
+      const modal = document.createElement('dialog')
+      const query = document.querySelector.bind(document)
+      const spy = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+        selector === 'dialog:modal' ? modal : query(selector)
+      )
+      try {
+        press('Escape')
+        expect(wrapper.emitted()).not.toHaveProperty('back')
+        expect(wrapper.emitted()).not.toHaveProperty('close')
+      } finally {
+        spy.mockRestore()
+      }
     })
   })
 })

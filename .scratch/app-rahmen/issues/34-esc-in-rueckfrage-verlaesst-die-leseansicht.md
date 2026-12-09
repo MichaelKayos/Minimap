@@ -30,10 +30,12 @@ Esc schließt nur den obersten Dialog.
 
 ## Abnahmekriterien
 
-- [ ] Ein Komponententest stellt den Fehler nach und läuft nach der Behebung durch.
-- [ ] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf.
-- [ ] `npm run check` grün.
+- [x] Ein Komponententest stellt den Fehler nach und läuft nach der Behebung durch.
+- [ ] Mit den Schritten zum Nachstellen tritt der Fehler nicht mehr auf. (Braucht die gestartete App; hier nur über den Komponententest abgedeckt.)
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 3.6.
+- 2026-12-08, Umsetzung (Linux): Test in `ReadingView.test.ts` stellt eine modale Rückfrage nach (`dialog:modal` per Spy auf `document.querySelector`, da kein Store-Schalter gesetzt ist); er schlug vor der Behebung fehl (`back` wurde emittiert) und läuft jetzt durch. Behebung: `ReadingView.vue` prüft wie `FilePreview.vue` zusätzlich `document.querySelector('dialog:modal')`. `npm run check` grün. Das Nachstellen mit der gestarteten App (Beenden-Rückfrage über der Leseansicht, Esc) ist nicht geprüft, daher bleibt das zweite Kriterium offen und die Stufe unverändert.
+- 2026-12-08, Review: Behebung entspricht dem Entwurf (dieselbe `dialog:modal`-Prüfung wie in `FilePreview.vue`; Beenden, Stoppen, Nachfrage und Fehlersuche öffnen per `showModal`). Der neue Test in `ReadingView.test.ts` schlägt mit dem alten `ReadingView.vue` fehl und läuft mit der Behebung durch (18/18). `npm run check` grün. Keine Änderungen außerhalb des Tickets, keine abgeschwächten Tests oder neuen Unterdrückungen. Offen bleibt das zweite Kriterium: Nachstellen mit der gestarteten App (Session in der Leseansicht, Beenden-Rückfrage, Esc) – braucht die gestartete App.

@@ -9,6 +9,7 @@ import { attachStarting, attachTerminal, terminalOwner } from '../../../../../sr
 import { environmentOf, focusPage } from '../../../../../src/main/windows'
 import { publish } from '../../../../../src/main/ipc/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
+import { endScopeOf, scopeOf } from '../../../../../src/main/ipc/window-scope'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '../../../../../src/main/ipc/routes/terminal'
 import { fakePtyPort } from '../../../../fakes/pty'
 
@@ -28,6 +29,7 @@ vi.mock('../../../../../src/main/terminals', () => ({
   resizeTerminal: vi.fn(),
   terminalOwner: vi.fn(),
   terminalScreenReceived: vi.fn(),
+  terminalsEnded: async () => {},
   writeTerminal: vi.fn()
 }))
 vi.mock('../../../../../src/main/windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }))
@@ -160,6 +162,20 @@ describe('Entscheidungen beim Anhängen', () => {
     expect((thrown as Failed).failure.kind).toBe('elsewhere')
     expect(environmentOf).not.toHaveBeenCalled()
     expect(attachTerminal).not.toHaveBeenCalled()
+  })
+
+  it('startet keine PTY für einen Seitenaufruf, der beim Warten neu geladen wurde (terminal/23)', async () => {
+    const sender = window()
+    scopeOf(sender)
+    // Das Neuladen beendet den Bereich der Seite, das Fenster selbst lebt weiter.
+    vi.mocked(listedNow).mockImplementation(async () => {
+      endScopeOf(sender)
+      return { attachId: 'kurz' } as never
+    })
+    expect(await attachRoute()('s', sender)).toBe(false)
+    expect(attachTerminal).not.toHaveBeenCalled()
+    expect(releaseResume).toHaveBeenCalledWith('s', sender)
+    expect(done).toHaveBeenCalledOnce()
   })
 
   it('wirft „elsewhere“, wenn das Fenster keine Umgebung hat', async () => {

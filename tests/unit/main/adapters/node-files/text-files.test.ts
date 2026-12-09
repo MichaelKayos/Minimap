@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import fixture from '../../../../../fixtures/files/text-files.json'
 import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
 
 // Ersetzen und Temp-Datei lassen sich so scheitern oder dazwischenfunken lassen,
 // ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>()
-  return { ...actual, rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
+  return { ...actual, link: vi.fn(actual.link), rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
 })
 
 const fs = await import('node:fs/promises')
@@ -31,84 +32,74 @@ beforeEach(async () => {
   await mkdir(folder)
 })
 afterEach(() => {
+  vi.mocked(fs.link).mockReset().mockImplementation(actual.link)
   vi.mocked(fs.rename).mockReset().mockImplementation(actual.rename)
   vi.mocked(fs.writeFile).mockReset().mockImplementation(actual.writeFile)
 })
 
-describe('writeText', () => {
-  it('legt mit `absent` an und lässt eine vorhandene Datei stehen', async () => {
-    const target = join(folder, 'a.md')
-    expect(await files.writeText(target, 'neu\n', 'absent')).toBe('saved')
-    expect(await readFile(target, 'utf8')).toBe('neu\n')
-    expect(await files.writeText(target, 'anders\n', 'absent')).toBe('exists')
-    expect(await readFile(target, 'utf8')).toBe('neu\n')
-    expect(await readdir(folder)).toEqual(['a.md'])
-  })
+/** Ein Fall der Tabelle, beschrieben in ihrem `$comment`. */
+interface Case {
+  name: string
+  before?: { text: string; mode?: string }
+  temps?: { name: string; minutes: number }[]
+  call: { text: string; expect: 'any' | 'absent' | { sha256Of: string }; times?: number }
+  disturb?: { at: 'link' | 'rename' | 'writeFile'; write?: string; error?: string; always?: boolean }[]
+  result: string[] | { error: string }
+  after?: { text: string; mode?: string }
+  files?: string[]
+  calls?: Partial<Record<'link' | 'rename' | 'writeFile', number>>
+  skipOn?: string[]
+}
 
-  it('ersetzt mit `any` ohne Bedingung und legt an, was fehlt', async () => {
-    const target = join(folder, 'a.md')
-    expect(await files.writeText(target, 'eins', 'any')).toBe('saved')
-    expect(await files.writeText(target, 'zwei', 'any')).toBe('saved')
-    expect(await readFile(target, 'utf8')).toBe('zwei')
-    expect(await readdir(folder)).toEqual(['a.md'])
-  })
+/** Hängt die Störungen der Reihe nach an die nachgebildeten Funktionen. */
+function disturb(target: string, steps: NonNullable<Case['disturb']>): void {
+  for (const step of steps) {
+    const real = actual[step.at] as (...args: unknown[]) => Promise<unknown>
+    const run = async (...args: unknown[]): Promise<never | undefined> => {
+      if (step.write !== undefined) await actual.writeFile(target, step.write)
+      if (step.error) throw busy(step.error)
+      return (await real(...args)) as undefined
+    }
+    const mock = vi.mocked(fs[step.at]) as unknown as { mockImplementation(f: typeof run): void; mockImplementationOnce(f: typeof run): void }
+    if (step.always) mock.mockImplementation(run)
+    else mock.mockImplementationOnce(run)
+  }
+}
 
-  it('ersetzt bei passendem Hash und behält Zeilenenden und BOM des Textes', async () => {
-    const target = join(folder, 'a.md')
-    const before = '﻿alt\r\nzeile\r\n'
-    await writeFile(target, before, 'utf8')
-    expect(await files.writeText(target, '﻿neu\r\n', { sha256: sha256(before) })).toBe('saved')
-    expect(await readFile(target)).toEqual(Buffer.from('﻿neu\r\n', 'utf8'))
-  })
+/** Legt den Ausgangszustand eines Falls an. */
+async function arrange(target: string, example: Case): Promise<void> {
+  if (example.before) {
+    await writeFile(target, example.before.text, 'utf8')
+    if (example.before.mode) await chmod(target, parseInt(example.before.mode, 8))
+  }
+  for (const temp of example.temps ?? []) {
+    const path = join(folder, temp.name)
+    await writeFile(path, 'liegengeblieben')
+    const then = new Date(Date.now() - temp.minutes * 60_000)
+    await utimes(path, then, then)
+  }
+  disturb(target, example.disturb ?? [])
+}
 
-  it('lässt die Datei bei anderem Hash stehen, auch wenn sie fehlt', async () => {
-    const target = join(folder, 'a.md')
-    await writeFile(target, 'außen')
-    expect(await files.writeText(target, 'neu', { sha256: sha256('alt') })).toBe('changed')
-    expect(await readFile(target, 'utf8')).toBe('außen')
-    expect(await files.writeText(join(folder, 'fehlt.md'), 'neu', { sha256: sha256('alt') })).toBe('changed')
-    expect(await readdir(folder)).toEqual(['a.md'])
-  })
+/** Prüft Datei, Ordner und Aufrufe nach einem Fall. */
+async function verify(target: string, example: Case): Promise<void> {
+  if (example.after) expect(await readFile(target, 'utf8')).toBe(example.after.text)
+  if (example.after?.mode) expect(((await stat(target)).mode & 0o777).toString(8)).toBe(example.after.mode)
+  expect((await readdir(folder)).sort()).toEqual(example.files ?? (example.after ? ['a.md'] : []))
+  for (const [name, count] of Object.entries(example.calls ?? {})) expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
+}
 
-  it('merkt eine Änderung zwischen dem Lesen des Aufrufers und dem Ersetzen', async () => {
+describe('writeText (Fälle aus fixtures/text-files.json, technik/95)', () => {
+  it.for(fixture.cases as unknown as Case[])('$name', async (example, context) => {
+    if (example.skipOn?.includes(process.platform)) context.skip()
     const target = join(folder, 'a.md')
-    await writeFile(target, 'alt')
-    const hash = sha256('alt')
-    // Während die Temp-Datei entsteht, schreibt jemand anderes das Ziel.
-    vi.mocked(fs.writeFile).mockImplementationOnce(async (...args) => {
-      await actual.writeFile(target, 'außen')
-      return actual.writeFile(...args)
-    })
-    expect(await files.writeText(target, 'neu', { sha256: hash })).toBe('changed')
-    expect(await readFile(target, 'utf8')).toBe('außen')
-    expect(await readdir(folder)).toEqual(['a.md'])
-  })
-
-  it('wiederholt das Ersetzen, solange ein anderes Programm die Datei hält', async () => {
-    const target = join(folder, 'a.md')
-    await writeFile(target, 'alt')
-    vi.mocked(fs.rename).mockRejectedValueOnce(busy('EBUSY')).mockRejectedValueOnce(busy('EPERM')).mockRejectedValueOnce(busy('EACCES'))
-    expect(await files.writeText(target, 'neu', { sha256: sha256('alt') })).toBe('saved')
-    expect(await readFile(target, 'utf8')).toBe('neu')
-    expect(fs.rename).toHaveBeenCalledTimes(4)
-  })
-
-  it('gibt nach zehn Versuchen auf, lässt die Datei stehen und räumt die Temp-Datei weg', async () => {
-    const target = join(folder, 'a.md')
-    await writeFile(target, 'alt')
-    vi.mocked(fs.rename).mockRejectedValue(busy('EPERM'))
-    await expect(files.writeText(target, 'neu', 'any')).rejects.toMatchObject({ code: 'EPERM' })
-    expect(fs.rename).toHaveBeenCalledTimes(10)
-    expect(await readFile(target, 'utf8')).toBe('alt')
-    expect(await readdir(folder)).toEqual(['a.md'])
-  })
-
-  it('wiederholt andere Fehler nicht', async () => {
-    const target = join(folder, 'a.md')
-    vi.mocked(fs.rename).mockRejectedValueOnce(busy('EXDEV'))
-    await expect(files.writeText(target, 'neu', 'any')).rejects.toMatchObject({ code: 'EXDEV' })
-    expect(fs.rename).toHaveBeenCalledTimes(1)
-    expect(await readdir(folder)).toEqual([])
+    await arrange(target, example)
+    const { expect: condition, text, times = 1 } = example.call
+    const expectation = typeof condition === 'string' ? condition : { sha256: sha256(condition.sha256Of) }
+    const calls = Promise.all(Array.from({ length: times }, () => files.writeText(target, text, expectation)))
+    if (Array.isArray(example.result)) expect((await calls).sort()).toEqual(example.result)
+    else await expect(calls).rejects.toMatchObject({ code: example.result.error })
+    await verify(target, example)
   })
 
   it('meldet sich als schreibend, solange es schreibt', async () => {

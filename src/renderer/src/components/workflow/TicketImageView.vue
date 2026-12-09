@@ -47,7 +47,7 @@ onBeforeUnmount(() => {
 })
 
 function open(): void {
-  if (assetPath.value) terminals.showFile(assetPath.value)
+  if (assetPath.value) void terminals.showFile(assetPath.value)
 }
 </script>
 

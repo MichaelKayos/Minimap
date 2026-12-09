@@ -1,0 +1,19 @@
+[
+  { "name": "Tiefe 0: ein Eintrag direkt in der Wurzel", "rule": { "depth": 0 }, "parts": ["a.md"], "expected": true },
+  { "name": "tiefer als die Regel: nein", "rule": { "depth": 0 }, "parts": ["dir", "a.md"], "expected": false },
+  { "name": "genau die Tiefe der Regel: ja", "rule": { "depth": 2 }, "parts": ["a", "b", "c.md"], "expected": true },
+  { "name": "eine Tiefe zu viel: nein", "rule": { "depth": 2 }, "parts": ["a", "b", "c", "d.md"], "expected": false },
+  { "name": "die Wurzel selbst (keine Teile) bleibt", "rule": { "depth": 1 }, "parts": [], "expected": true },
+  { "name": "ohne Einträge behalten alle Tiefen alles", "rule": { "depth": 3, "keep": [] }, "parts": ["x", "y", "z"], "expected": true },
+  { "name": "Name gleich: bleibt", "rule": { "depth": 1, "keep": [{ "depth": 0, "name": "issues" }] }, "parts": ["issues", "01.md"], "expected": true },
+  { "name": "Name ungleich: fällt, samt allem darunter", "rule": { "depth": 1, "keep": [{ "depth": 0, "name": "issues" }] }, "parts": ["specs", "01.md"], "expected": false },
+  { "name": "Endung passt: bleibt", "rule": { "depth": 1, "keep": [{ "depth": 1, "suffix": ".md" }] }, "parts": ["issues", "01.md"], "expected": true },
+  { "name": "Endung passt nicht: fällt", "rule": { "depth": 1, "keep": [{ "depth": 1, "suffix": ".md" }] }, "parts": ["issues", "01.txt"], "expected": false },
+  { "name": "Tiefen ohne Eintrag behalten alles", "rule": { "depth": 1, "keep": [{ "depth": 1, "suffix": ".md" }] }, "parts": ["beliebig", "01.md"], "expected": true },
+  { "name": "Name und Endung zusammen: beides muss passen", "rule": { "depth": 0, "keep": [{ "depth": 0, "name": "a.md", "suffix": ".md" }] }, "parts": ["b.md"], "expected": false },
+  { "name": "zwei Einträge für eine Tiefe: einer genügt", "rule": { "depth": 0, "keep": [{ "depth": 0, "name": "a" }, { "depth": 0, "suffix": ".json" }] }, "parts": ["x.json"], "expected": true },
+  { "name": "zwei Einträge für eine Tiefe: keiner passt", "rule": { "depth": 0, "keep": [{ "depth": 0, "name": "a" }, { "depth": 0, "suffix": ".json" }] }, "parts": ["x.md"], "expected": false },
+  { "name": "ein Eintrag ohne Name und Endung lässt alles dieser Tiefe durch", "rule": { "depth": 0, "keep": [{ "depth": 0 }] }, "parts": ["irgendwas"], "expected": true },
+  { "name": "eine Regel für Tiefe 2 prüft auch die Teile davor nicht", "rule": { "depth": 2, "keep": [{ "depth": 2, "suffix": ".jsonl" }] }, "parts": ["p", "s", "a.jsonl"], "expected": true },
+  { "name": "ein Ordner auf dem Weg dorthin bleibt, wenn seine Tiefe keine Regel hat", "rule": { "depth": 2, "keep": [{ "depth": 2, "suffix": ".jsonl" }] }, "parts": ["p", "s"], "expected": true }
+]

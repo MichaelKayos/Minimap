@@ -6,13 +6,14 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import { claudeData, type LocatedSession } from '../../../../src/main/adapters/claude-data'
-import type { ActivityWatch } from '../../../../src/main/sessions/activity'
+import { claudeCli } from '../../../../src/main/adapters/claude-cli'
+import { watchActivity, type ActivityWatch } from '../../../../src/main/sessions/activity'
 import { overviewOf, sessionsOf } from '../../../../src/main/sessions/session-list'
 import { createStartedFromScanner, createStartedFromStore } from '../../../../src/main/sessions/started-from'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
-const home = join(import.meta.dirname, '../../../../src/main/sessions/fixtures', 'claude-home')
+const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = resolve('/demo')
 const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
 const archived = 'bbbbbbbb-0000-4000-8000-000000000002'
@@ -26,6 +27,7 @@ const listed: LocatedSession[] = [
 const ended = {
   inBackground: () => [],
   firstStartOf: () => undefined,
+  clearedFrom: () => undefined,
   activityOf: () => ({ status: 'ended', location: 'nowhere' })
 } as unknown as ActivityWatch
 
@@ -84,6 +86,44 @@ describe('Lesemodell aus Beispieldateien', () => {
 
     expect(sessions.map((session) => session.id)).toEqual([archived])
     expect(sessions[0]).toMatchObject({ replaces: [drafted] })
+  })
+
+  it('zeigt eine Session im Hintergrund nach /clear als dieselbe, wie die Abfragen es sahen', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    // Im Hintergrund nennt kein Transkript die alte ID. Die Abfragen sahen den Wechsel.
+    const watched = { ...ended, clearedFrom: (sessionId: string) => (sessionId === archived ? drafted : undefined) }
+
+    const sessions = await sessionsOf(environment, all, transcripts, desktop, watched)
+
+    expect(sessions.map((session) => session.id)).toEqual([archived])
+    expect(sessions[0]).toMatchObject({ replaces: [drafted] })
+  })
+
+  it('verbindet die IDs vor und nach /clear im Hintergrund über die Abfragen von claude agents', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    vi.useFakeTimers()
+    const job = (sessionId: string) => ({ sessionId, id: 'aaaaaaaa', kind: 'background', status: 'idle' })
+    const answers = [[job(drafted)], [job(archived)]]
+    const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: JSON.stringify(answers.shift() ?? []), stderr: '' }))
+    // Das alte `attach` ist in der App noch offen.
+    const activity = watchActivity(
+      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } },
+      () => true,
+      vi.fn(),
+      (sessionId) => sessionId === drafted,
+      () => false
+    )
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      const sessions = await sessionsOf(environment, all, transcripts, desktop, activity)
+
+      expect(sessions.map((session) => session.id)).toEqual([archived])
+      expect(sessions[0]).toMatchObject({ replaces: [drafted], location: 'background' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('nennt die startende Session, sobald die Suche in den Transkripten ein Paar fand', async () => {

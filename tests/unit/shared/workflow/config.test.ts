@@ -155,8 +155,8 @@ describe('withUnknownKeys: unbekannte Schlüssel bleiben (workflow-board/48)', (
       ]
     }
     const written = withUnknownKeys({ epics: [{ id: 'a', title: 'Neu' }, { id: 'b', title: 'B' }] }, previous)
-    expect(written.epics).toEqual([{ id: 'a', title: 'Neu', farbe: 'rot', reihenfolge: 3 }, { id: 'b', title: 'B' }])
-    expect(Object.keys((written.epics as object[])[0]!)).toEqual(['id', 'title', 'farbe', 'reihenfolge'])
+    expect(written['epics']).toEqual([{ id: 'a', title: 'Neu', farbe: 'rot', reihenfolge: 3 }, { id: 'b', title: 'B' }])
+    expect(Object.keys((written['epics'] as object[])[0]!)).toEqual(['id', 'title', 'farbe', 'reihenfolge'])
   })
 
   it('übernimmt ohne bisherigen Stand nichts und legt __proto__ nur als gewöhnlichen Schlüssel an', () => {

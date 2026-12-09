@@ -91,6 +91,55 @@ describe('Zurück ins Raster aus der Teilung', () => {
   })
 })
 
+describe('/clear gibt der Session eine neue ID', () => {
+  /** Wie der Hauptprozess die Session nach `/clear` meldet: unter neuer ID, die alte in `replaces`. */
+  const cleared = (location: Session['location'] = 'background') => session('a2', location, { replaces: ['a'] })
+
+  it('das Vollbild bleibt bei ihr, statt ins Raster zu gehen', async () => {
+    store.syncWithSessions([session('a', 'app'), session('b')])
+    await store.open('a')
+
+    store.syncWithSessions([cleared(), session('b')])
+    expect(store.activeId).toBe('a2')
+    // Die Kachel behält ihren Platz.
+    expect(store.openIds).toEqual(['b', 'a2'])
+  })
+
+  it('das Ende des alten attach führt danach nicht ins Raster und zeigt keinen Hinweis', async () => {
+    store.follow()
+    store.syncWithSessions([session('a', 'app')])
+    await store.open('a')
+    store.syncWithSessions([cleared()])
+
+    const exited = api.terminal.onExit.mock.calls.at(-1)![0] as (exit: { sessionId: string; exitCode: number }) => void
+    exited({ sessionId: 'a', exitCode: 0 })
+    expect(store.activeId).toBe('a2')
+    expect(store.notice).toBeUndefined()
+  })
+
+  it('in der zweiten Hälfte bleibt ihr Terminal dort', async () => {
+    store.syncWithSessions([session('a'), session('b', 'app')])
+    await store.open('a')
+    dragStarted('session')
+    store.dropAtEdge('right', { sessionId: 'b' })
+
+    store.syncWithSessions([session('a'), session('b2', 'background', { replaces: ['b'] })])
+    expect(store.splitView.second?.content).toEqual({ kind: 'session', id: 'b2', reading: false })
+    expect(store.activeId).toBe('a')
+  })
+
+  it('ist die neue ID schon offen, bleibt die Kachel einmal', async () => {
+    store.syncWithSessions([session('a', 'app')])
+    await store.open('a')
+    // Erst ohne Verbindung zur alten: als eigene Session im Hintergrund.
+    store.syncWithSessions([session('a', 'app'), session('a2')])
+    store.syncWithSessions([cleared()])
+
+    expect(store.openIds).toEqual(['a2'])
+    expect(store.activeId).toBe('a2')
+  })
+})
+
 describe('Session an den Rand ziehen', () => {
   it('eine Session außerhalb des Hintergrunds ergibt in der Hälfte die Leseansicht', async () => {
     store.syncWithSessions([session('a'), session('b', 'terminal'), session('c', 'nowhere')])

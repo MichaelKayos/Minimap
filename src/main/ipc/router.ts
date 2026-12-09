@@ -32,7 +32,7 @@ export interface Router<Event extends IpcEventLike> {
   ): Disposable
   on<E extends MessageEntry<v.GenericSchema>>(
     entry: E,
-    listener: (input: v.InferOutput<E['input']>, sender: Event['sender']) => void
+    listener: (input: v.InferOutput<E['input']>, sender: Event['sender']) => void | Promise<void>
   ): Disposable
 }
 
@@ -59,7 +59,9 @@ function checked<In extends v.GenericSchema>(
 export function createRouter<Event extends IpcEventLike>(
   ipc: RouterIpc<Event>,
   isAppFrame: (event: Event) => boolean,
-  log: (operation: string, error: unknown) => void
+  log: (operation: string, error: unknown) => void,
+  /** Ein Handler für eine Nachricht ist gescheitert: Das Fenster, von dem sie kam, bekommt einen Hinweis. */
+  onMessageFailed: (sender: Event['sender'], error: unknown) => void = () => {}
 ): Router<Event> {
   function admit<In extends v.GenericSchema>(
     channel: string,
@@ -104,7 +106,22 @@ export function createRouter<Event extends IpcEventLike>(
           log(`Nachricht ${channel}`, error)
           return
         }
-        listener(input, event.sender)
+        // Eine Nachricht hat niemanden, der auf einen Fehler wartet: Wirft der Handler
+        // oder lehnt er ab, protokolliert der Router und meldet es dem Fenster.
+        const failed = (error: unknown): void => {
+          try {
+            log(`Nachricht ${channel}`, error)
+            onMessageFailed(event.sender, error)
+          } catch (reporting) {
+            console.error('Fehler einer Nachricht melden:', reporting)
+          }
+        }
+        try {
+          const result: unknown = listener(input, event.sender)
+          if (result instanceof Promise) result.catch(failed)
+        } catch (error) {
+          failed(error)
+        }
       }
       ipc.on(channel, receive)
       return { dispose: () => ipc.removeListener(channel, receive) }

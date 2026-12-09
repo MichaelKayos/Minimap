@@ -494,21 +494,21 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     const original = '---\ntitle:   "Alpha  eins"\ndescription: Erstes Feature.\n---\n\n# Alpha eins\n\nText.\n'
     await put('.scratch/a/spec.md', original)
     const hashes = await hashesOf()
-    const results = await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'a', hash: hashes.a! }] }, 'de')
+    const results = await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'a', hash: hashes['a']! }] }, 'de')
     expect(results).toEqual([{ feature: 'a', result: { kind: 'saved' } }])
     expect(await specOf('a')).toBe('---\ntitle:   "Alpha  eins"\ndescription: Erstes Feature.\nepic: "welt"\n---\n\n# Alpha eins\n\nText.\n')
     expect((await readWorkflow(environment, '.scratch')).features[0]!.epic).toBe('welt')
 
     // Ein anderes Epic ersetzt die Zeile, „kein Epic“ entfernt sie: danach steht die Datei wieder wie am Anfang.
-    await assignEpic(environment, config, { epic: 'meer', features: [{ feature: 'a', hash: (await hashesOf()).a! }] }, 'de')
+    await assignEpic(environment, config, { epic: 'meer', features: [{ feature: 'a', hash: (await hashesOf())['a']! }] }, 'de')
     expect(await specOf('a')).toContain('epic: "meer"')
-    await assignEpic(environment, config, { epic: '', features: [{ feature: 'a', hash: (await hashesOf()).a! }] }, 'de')
+    await assignEpic(environment, config, { epic: '', features: [{ feature: 'a', hash: (await hashesOf())['a']! }] }, 'de')
     expect(await specOf('a')).toBe(original)
   })
 
   it('ändert eine spec.md ohne title: nicht (die Überschrift bleibt Quelle des Namens)', async () => {
     await put('.scratch/a/spec.md', '# Nur Überschrift\n\nText.\n')
-    await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'a', hash: (await hashesOf()).a! }] }, 'de')
+    await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'a', hash: (await hashesOf())['a']! }] }, 'de')
     expect(await specOf('a')).toBe('---\nepic: "welt"\n---\n\n# Nur Überschrift\n\nText.\n')
   })
 
@@ -532,7 +532,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     await put('.scratch/b/spec.md', '# Beta\n\nVon außen.\n')
     const results = await assignEpic(environment, config, {
       epic: 'welt',
-      features: [{ feature: 'a', hash: hashes.a! }, { feature: 'b', hash: hashes.b! }, { feature: 'c', hash: hashes.c! }, { feature: 'fehlt', hash: '' }]
+      features: [{ feature: 'a', hash: hashes['a']! }, { feature: 'b', hash: hashes['b']! }, { feature: 'c', hash: hashes['c']! }, { feature: 'fehlt', hash: '' }]
     }, 'de')
     expect(results).toEqual([
       { feature: 'a', result: { kind: 'saved' } },
@@ -575,7 +575,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     expect(await specOf('neu')).toBe('---\ntitle: "Neu"\ndescription: "Kurz."\nepic: "welt"\n---\n\n# Neu\n\n## Tickets\n\n[issues/](issues/)\n')
 
     const edit = (extra: { epic?: string }) => hashesOf().then((hashes) =>
-      editFeature(environment, noSession, { feature: 'neu', hash: hashes.neu!, title: 'Neu 2', description: 'Kurz.', ...extra }, 'de'))
+      editFeature(environment, noSession, { feature: 'neu', hash: hashes['neu']!, title: 'Neu 2', description: 'Kurz.', ...extra }, 'de'))
     expect(await edit({})).toEqual({ kind: 'saved' })
     expect(await specOf('neu')).toContain('epic: "welt"')
     expect(await edit({ epic: 'meer' })).toEqual({ kind: 'saved' })
@@ -731,6 +731,11 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(await workflowConfigState(local(), environment, 'de')).toMatchObject({ source: 'local', problem: 'version' })
   })
 
+  it('liest eine Datei mit BOM wie eine ohne (Editor speichert mit Marke)', async () => {
+    await put('.minimap/workflow.json', '﻿' + JSON.stringify({ version: 1, root: 'docs/features', columns: config.columns, mapping: config.mapping, fallback: 'inbox' }))
+    expect(await readRepoConfig(environment, 'de')).toMatchObject({ kind: 'ok', config: { root: 'docs/features' } })
+  })
+
   it('schreibt stabiles JSON und nie über eine fremde Änderung', async () => {
     const created = await writeRepoConfig(environment, config, null)
     expect(created.kind).toBe('saved')
@@ -793,7 +798,7 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(await writeRepoConfig(environment, changed, again.hash!, false)).toMatchObject({ kind: 'saved' })
     const written = JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')) as Record<string, unknown>
     expect(Object.keys(written)).toEqual(['version', 'root', 'columns', 'mapping', 'fallback', 'sessionTarget', 'ticketSession', 'featureSession', 'epics', 'team', 'zusatz'])
-    expect(written.epics).toEqual([
+    expect(written['epics']).toEqual([
       { id: 'welt', title: 'Welt neu', notiz: 'bleibt' },
       { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.', farbe: 'moss', eigen: { tief: [1, 2] } }
     ])
@@ -803,7 +808,7 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     const epics = [{ id: 'farm', title: 'Farm', description: 'Felder.' }]
     const previous = JSON.stringify({ version: 1, team: 'Dorf', zusatz: { a: 1 } })
     const written = JSON.parse(repoConfigText({ ...config, epics }, false, previous)) as Record<string, unknown>
-    expect(written.epics).toEqual([{ id: 'farm', title: 'Farm', description: 'Felder.' }])
+    expect(written['epics']).toEqual([{ id: 'farm', title: 'Farm', description: 'Felder.' }])
     expect(written).toMatchObject({ team: 'Dorf', zusatz: { a: 1 } })
     expect(written).not.toHaveProperty('prompt')
     expect(Object.keys(written).slice(-3)).toEqual(['epics', 'team', 'zusatz'])

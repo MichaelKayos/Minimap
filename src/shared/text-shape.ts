@@ -54,6 +54,17 @@ export const editorShape: ShapeRule = {
   reshape: (text, { bom, eol }) => (bom ? BOM : '') + toLf(text).replaceAll('\n', eol)
 }
 
+/**
+ * Der Text des Editors in der Form der Datei: Sein Text hat immer LF, in der
+ * Datei gilt, was sie bisher hatte, Zeilenende und BOM (`editorShape`).
+ * `current` sind ihre Bytes; ohne sie (eine neue Datei) LF ohne BOM. In die
+ * Datei gehen die Bytes des Ergebnisses in UTF-8 (`writeText`).
+ */
+export function encodeLike(text: string, current: Uint8Array | undefined): string {
+  const shape = current ? editorShape.shapeOf(new TextDecoder('utf-8', { ignoreBOM: true }).decode(current)) : { bom: false, eol: '\n' as const }
+  return editorShape.reshape(text, shape)
+}
+
 /** Tickets und Features: bearbeitet wird der Text mit LF ohne BOM, zurück geht er in der Form der Datei. */
 export const markdownShape: ShapeRule = {
   shapeOf: (text) => ({ bom: hasBom(text), eol: crlfIfAny(text) }),
@@ -67,8 +78,10 @@ export const setupShape: ShapeRule = {
 }
 
 /**
- * SHA-1 über die ersten `PREVIEW_TEXT_BYTES` Bytes einer Datei, hex: das
- * Kennzeichen, mit dem Vorschau und Editor einen Stand vergleichen.
+ * SHA-1 über die gelesenen Bytes einer Datei (höchstens
+ * `PREVIEW_TEXT_BYTES` und eins), hex: das Kennzeichen, mit dem Vorschau und
+ * Editor einen Stand vergleichen. Bedingung fürs Schreiben ist es nicht: Das
+ * Speichern prüft die ganze Datei mit SHA-256 (`writeText`).
  */
 export type Sha1OfBytes = (bytes: Uint8Array) => string
 

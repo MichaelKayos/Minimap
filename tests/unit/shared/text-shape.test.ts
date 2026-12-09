@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../src/shared/fixtures/text-shape.json'
+import table from '../../../fixtures/text-shape/text-shape.json'
 import { editorShape, markdownShape, setupHash, setupShape, stripBom, toLf } from '../../../src/shared/text-shape'
 
 /** Die erwarteten Werte stammen aus den Regeln vor technik/77 (`explorer/save`, `workflow/markdown`, `setup/plan`). */
@@ -18,6 +18,10 @@ describe('Hilfen', () => {
     expect(toLf('a\r\nb\rc\n')).toBe('a\nb\nc\n')
     expect(stripBom('\uFEFFa\uFEFF')).toBe('a\uFEFF')
     expect(stripBom('a')).toBe('a')
+  })
+
+  it.each(table.cases.filter((c) => 'json' in c))('JSON-Text ohne Marke: $note', ({ file, json }) => {
+    expect(JSON.parse(stripBom(file))).toEqual(JSON.parse(json as string))
   })
 
   it('setupHash setzt sha256: vor den Wert, den der Aufrufer rechnet', () => {

@@ -126,7 +126,8 @@ export const failures = {
     invalidInput: (channel: string, issue: string) => `Ungültige Eingabe für ${channel}: ${issue}`,
     tooManyArguments: 'mehr als ein Argument',
     expected: (path: string | undefined, expected: string) => `${path ?? 'Eingabe'}: erwartet ${expected}`,
-    unknownSender: (channel: string) => `Unbekannter Absender für ${channel}.`
+    unknownSender: (channel: string) => `Unbekannter Absender für ${channel}.`,
+    messageFailed: 'Das hat nicht geklappt. Genaueres steht im Protokoll.'
   }
 }
 

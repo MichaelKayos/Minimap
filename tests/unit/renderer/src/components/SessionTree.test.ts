@@ -166,8 +166,8 @@ describe('SessionTree', () => {
   it('setzt ohne aktuelle Session den Tabindex auf die erste Zeile', async () => {
     useSessionsStore().sessions = [session('a'), session('b')]
     const html = await render()
-    expect(attributesOf(html, 'data-key="f:loose"').tabindex).toBe('0')
-    expect(attributesOf(html, 'data-key="s:a"').tabindex).toBe('-1')
+    expect(attributesOf(html, 'data-key="f:loose"')['tabindex']).toBe('0')
+    expect(attributesOf(html, 'data-key="s:a"')['tabindex']).toBe('-1')
     expect(html).not.toContain('aria-current')
   })
 

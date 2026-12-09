@@ -21,7 +21,7 @@ const SEQUENCES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\
 /**
  * Was `claude` zeigt, bevor die Session ihr Bild schickt: `attach` und, beim
  * Kaltstart, der Hintergrund-Dienst (aufgezeichnet in
- * `fixtures/cold-start-2.1.336.json`).
+ * `fixtures/screen-settle/cold-start-2.1.336.json`).
  */
 const PLACEHOLDERS = /Attaching|Session is starting|Starting background service/gi
 const WAKING = /Session is starting/i

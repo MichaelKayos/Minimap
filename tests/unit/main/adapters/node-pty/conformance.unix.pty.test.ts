@@ -47,7 +47,7 @@ const driver: ConformanceDriver = {
       file,
       args,
       cwd: '/',
-      env: { PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C.UTF-8' },
+      env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', LANG: 'C.UTF-8' },
       cols,
       rows
     })

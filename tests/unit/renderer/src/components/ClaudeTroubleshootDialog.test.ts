@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { mountWithApp } from '../../../mount'
 import type { ClaudeProblem } from '../../../../../src/shared/claude-check'
 import ClaudeTroubleshootDialog from '../../../../../src/renderer/src/components/ClaudeTroubleshootDialog.vue'
@@ -26,6 +27,12 @@ describe('ClaudeTroubleshootDialog (app-rahmen/32)', () => {
     expect(wrapper.find('.details').exists()).toBe(false)
   })
 
+  it('öffnet die Installationshilfe im Browser des Systems, beim Klick auf den Link (app-rahmen/33)', async () => {
+    const { wrapper, api } = mountWithApp(ClaudeTroubleshootDialog, { attach: true, props: { problem: install, checking: false } })
+    await wrapper.get('a').trigger('click')
+    expect(api.app.openExternal).toHaveBeenCalledWith({ url: 'https://code.claude.com/docs/en/setup' })
+  })
+
   it('zum Aktualisieren im Terminal, ohne Hilfe-Link, mit der Meldung', () => {
     const update: ClaudeProblem = { missing: 'Zu alt.', fix: { kind: 'update', command: 'claude update' }, details: 'Version 1.0' }
     const { wrapper } = mountWithApp(ClaudeTroubleshootDialog, { attach: true, props: { problem: update, checking: false }, api: { host: { id: 'darwin' } } })
@@ -37,12 +44,23 @@ describe('ClaudeTroubleshootDialog (app-rahmen/32)', () => {
   it('kopiert den Befehl und sagt zwei Sekunden lang „Kopiert“', async () => {
     vi.useFakeTimers()
     const { wrapper, api } = mountWithApp(ClaudeTroubleshootDialog, { attach: true, props: { problem: install, checking: false } })
+    api.clipboard.writeText.mockResolvedValue({ ok: true })
     const copy = wrapper.get('button.copy')
     await copy.trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
     expect(api.clipboard.writeText).toHaveBeenCalledWith(install.fix.command)
     expect(copy.text()).toBe('Kopiert')
     vi.advanceTimersByTime(2000)
     await wrapper.vm.$nextTick()
+    expect(copy.text()).toBe('Kopieren')
+  })
+
+  it('sagt nicht „Kopiert“, wenn nichts kopiert wurde (technik/98)', async () => {
+    const { wrapper, api } = mountWithApp(ClaudeTroubleshootDialog, { attach: true, props: { problem: install, checking: false } })
+    api.clipboard.writeText.mockResolvedValue({ ok: false })
+    const copy = wrapper.get('button.copy')
+    await copy.trigger('click')
+    await flushPromises()
     expect(copy.text()).toBe('Kopieren')
   })
 

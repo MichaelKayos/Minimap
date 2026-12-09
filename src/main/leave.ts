@@ -4,19 +4,37 @@
  * entschieden hat.
  */
 import { leaveRequested } from '../shared/contract/app'
+import { messages } from '../shared/i18n/current'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
+import { dialogHost } from './system-host'
 import { windowQuestions } from './window-question'
 
 // Ein Fenster, das schließt, abstürzt oder neu lädt, hat nichts mehr zu verlieren.
 const questions = windowQuestions(true)
+
+/** Antwortet die Oberfläche nicht, fragt das System, ob das Fenster trotzdem schließen soll. */
+async function askNatively(contents: Page): Promise<boolean> {
+  const text = messages().dialogs.leaveUnanswered
+  const response = await dialogHost().message(contents, {
+    kind: 'question',
+    message: text.message,
+    detail: text.detail,
+    buttons: [text.leave, text.stay],
+    defaultId: 1,
+    cancelId: 1
+  })
+  return response === 0
+}
 
 /** `true`: Das Fenster darf sich schließen. */
 export function askToLeave(contents: Page): Promise<boolean> {
   if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
     return Promise.resolve(true)
   }
-  return questions.ask(contents, (requestId) => publish(contents, leaveRequested, requestId))
+  return questions.ask(contents, (requestId) => publish(contents, leaveRequested, requestId), () =>
+    askNatively(contents)
+  )
 }
 
 /** Nur das Fenster, das gefragt wurde, antwortet. */

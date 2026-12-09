@@ -1,7 +1,3 @@
----
-stage: verify
----
-
 # 94: E2E: sporadische Verlangsamung in der Fake-Stufe ab Fall 5
 
 **What to build:** Ursache finden und beheben, warum in manchen vollen `npm run test:e2e`-Läufen eine App-Instanz der Fake-Stufe ab Fall 5 („Minimap mit dem Beispielprojekt Nordlicht“) immer langsamer wird, bis Fall 11 („liest alte Tickets, schreibt Spalte, Referenz und Kriterien und erkennt parallele Änderungen“, `tests/e2e/minimap.e2e.mjs:1048`) an der 45-s-Grenze scheitert.
@@ -42,7 +38,7 @@ Bezug: aufgetreten während der Zusammenführung der Tauri-Bereitschaft ([Plan](
 
 ## Abnahmekriterien
 
-- [x] Ursache benannt und unter Comments beschrieben.
+- [ ] Ursache benannt und unter Comments beschrieben.
 - [x] Behoben; 5 volle `npm run test:e2e`-Läufe in Folge grün.
 - [x] `npm run check` grün.
 
@@ -55,3 +51,4 @@ Bezug: aufgetreten während der Zusammenführung der Tauri-Bereitschaft ([Plan](
 - Behebung (Koordination, 2026-12-08): `tests/e2e/run.mjs` startet unter Linux jede Stufe unter `xvfb-run -a` (virtuelle Anzeige 2560 × 1600), wenn es installiert ist; `MINIMAP_E2E_DISPLAY=host` nimmt den echten Bildschirm. Ohne `xvfb-run` und unter macOS und Windows wie bisher. Beschrieben in `docs/electron-testing.md`.
 - Danach 5 volle `npm run test:e2e`-Läufe in Folge grün (19:15–19:40), je fake 98, real 3, sprache 1, englisch 1. Während des fünften ging der Bildschirmschoner an (19:36); der Bildschirm selbst ging erst danach aus. `npm run check` grün.
 - Zur Ursache: gut belegt (Untätigkeit aller Prozesse, glatte Sekunden, nur bei gesperrtem bzw. ausgeschaltetem Bildschirm, zweimal genau beim Ausschalten), aber nicht durch die Gegenprobe `xset dpms force off` bewiesen; die wurde nicht gemacht. Tritt das Muster unter Xvfb wieder auf, ist die Vermutung falsch und das Ticket wieder offen.
+- 108 (Review, 2026-12-08): Das Kriterium „Ursache benannt“ ist zurückgenommen. Der Kommentar oben sagt „Noch nicht bewiesen“; ein Häkchen dafür wäre falsch. Der Status war `needs-triage`, und `stage: verify` (der Frontmatter-Block) widersprach ihm; beides entfernt. Der Status bleibt `needs-triage`. Die übrigen Kriterien sind unverändert; die Gegenprobe (`xset dpms force off` während eines Laufs) fehlt weiter.

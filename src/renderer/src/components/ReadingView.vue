@@ -179,7 +179,11 @@ watch([() => props.sessionId, () => session.value?.lastActivity], load, { immedi
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
   const blocked = () =>
-    terminals.dialogOpen || terminals.pickerOpen || terminals.searchOpen || !!terminals.renameId
+    terminals.dialogOpen ||
+    terminals.pickerOpen ||
+    terminals.searchOpen ||
+    !!terminals.renameId ||
+    !!document.querySelector('dialog:modal')
   if (!handlesEscape(event, props.active, blocked)) return
   if (leaveKind(props.split || props.secondary) === 'close') emit('close')
   else emit('back')

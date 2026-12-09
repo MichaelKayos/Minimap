@@ -55,7 +55,7 @@ function takeMessage(
   if (role === 'assistant' && typeof model === 'string' && model !== '<synthetic>') {
     summary.model ??= model || undefined
   }
-  const raw = textOf(message.content)
+  const raw = textOf(message['content'])
   const messageText = shorten(role === 'user' ? asTyped(raw) : raw)
   const isMessage = !!messageText && !MARKERS.test(messageText)
   if (isMessage) {

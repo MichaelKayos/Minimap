@@ -1,4 +1,4 @@
 // Über Vite eingelesen, weil shared keine Node-Module importiert.
-const fixtures = import.meta.glob<string>('../../../../src/shared/canvas/fixtures/*.canvas', { query: '?raw', import: 'default', eager: true })
+const fixtures = import.meta.glob<string>('../../../../fixtures/canvas/*.canvas', { query: '?raw', import: 'default', eager: true })
 
-export const fixture = (name: string): string => fixtures[`../../../../src/shared/canvas/fixtures/${name}`] ?? ''
+export const fixture = (name: string): string => fixtures[`../../../../fixtures/canvas/${name}`] ?? ''

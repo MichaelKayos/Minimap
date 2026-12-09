@@ -67,6 +67,12 @@ export const dialogs: DialogsMessages = {
     shown: 'Text in the terminal:',
     open: 'Open in Browser'
   },
+  leaveUnanswered: {
+    message: 'The window is not responding.',
+    detail: 'Unsaved changes in it are lost if you close it.',
+    leave: 'Close Anyway',
+    stay: 'Keep Open'
+  },
   crash: {
     message: 'The view crashed',
     detail: 'Your sessions keep running. “Reload” shows them again.',

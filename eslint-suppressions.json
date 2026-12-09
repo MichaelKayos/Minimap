@@ -9,9 +9,24 @@
       "count": 1
     }
   },
-  "src/main/diagnostics.ts": {
+  "src/main/claude-check.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "src/main/diagnostics-prune.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/diagnostics.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/explorer/canvas-file.ts": {
+    "no-restricted-imports": {
+      "count": 2
     }
   },
   "src/main/explorer/context-menu.ts": {
@@ -19,14 +34,59 @@
       "count": 1
     }
   },
+  "src/main/explorer/delete.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/explorer/entries.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
   "src/main/explorer/entry-menu.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/index.ts": {
+  "src/main/explorer/file-list.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/explorer/open-entry.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "src/main/explorer/preview-watch.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/explorer/preview.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/explorer/save.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "src/main/explorer/watch.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/folders.ts": {
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
+  "src/main/git/branch.ts": {
+    "no-restricted-imports": {
+      "count": 2
     }
   },
   "src/main/ipc/sender.ts": {
@@ -39,6 +99,11 @@
       "count": 1
     }
   },
+  "src/main/logger.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
   "src/main/menu-template.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -46,7 +111,17 @@
   },
   "src/main/menu.ts": {
     "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/new-session.ts": {
+    "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "src/main/open-environment.ts": {
+    "no-restricted-imports": {
+      "count": 2
     }
   },
   "src/main/quit.ts": {
@@ -59,12 +134,62 @@
       "count": 1
     }
   },
+  "src/main/sessions/index.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/sessions/session-list.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/setup/setup.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/terminals.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
   "src/main/window-state-store.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
   "src/main/windows.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/workflow/images.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/workflow/read.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/workflow/repo-config.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/workflow/templates.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "src/main/workflow/watch.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "src/main/workflow/write.ts": {
     "no-restricted-imports": {
       "count": 1
     }

@@ -54,7 +54,7 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
  * die Liste als JSON, ein Fehler lässt die Abfrage scheitern. Abfragen laufen
  * ohne Verzögerung, also genau alle 2 Sekunden.
  */
-function watchWith(answers: (unknown[] | Error)[]) {
+function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string) => boolean = () => false) {
   vi.useFakeTimers()
   vi.setSystemTime(0)
   const changed = vi.fn()
@@ -63,7 +63,7 @@ function watchWith(answers: (unknown[] | Error)[]) {
     if (answer instanceof Error) throw answer
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
-  const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => true, changed, () => false, () => false)
+  const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined } }, () => true, changed, openInApp, () => false)
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
   return { watch, changed, runClaude, afterPoll }
@@ -251,6 +251,48 @@ describe('Fehlerzählung', () => {
     for (let n = 1; n <= 10; n++) await afterPoll(n)
 
     expect(watch.activityOf('s1').status).toBe('running')
+  })
+
+  describe('nach /clear im Hintergrund: dieselbe ID für attach unter neuer Session-ID', () => {
+    const before = 'aaaaaaaa-0000-4000-8000-000000000001'
+    const after = 'bbbbbbbb-0000-4000-8000-000000000002'
+    const job = (sessionId: string) => ({ sessionId, id: 'aaaaaaaa', kind: 'background', status: 'idle' })
+
+    it('nennt zur neuen ID die alte', async () => {
+      const { watch, afterPoll } = watchWith([[job(before)], [job(after)]])
+      await afterPoll(1)
+      expect(watch.clearedFrom(after)).toBeUndefined()
+
+      await afterPoll(2)
+      expect(watch.clearedFrom(after)).toBe(before)
+      expect(watch.clearedFrom(before)).toBeUndefined()
+    })
+
+    it('zeigt die alte als beendet, auch solange ihr Terminal in der App noch offen ist', async () => {
+      const { watch, afterPoll } = watchWith([[job(before)], [job(after)]], () => true)
+      await afterPoll(1)
+      expect(watch.activityOf(before).location).toBe('app')
+
+      await afterPoll(2)
+      expect(watch.activityOf(before)).toEqual({ status: 'ended', location: 'nowhere' })
+    })
+
+    it('folgt auch einem zweiten /clear', async () => {
+      const third = 'cccccccc-0000-4000-8000-000000000003'
+      const { watch, afterPoll } = watchWith([[job(before)], [job(after)], [job(third)]])
+      for (let n = 1; n <= 3; n++) await afterPoll(n)
+
+      expect(watch.clearedFrom(third)).toBe(after)
+      expect(watch.clearedFrom(after)).toBe(before)
+    })
+
+    it('verbindet zwei Sessions nicht, solange die alte noch gelistet ist', async () => {
+      const { watch, afterPoll } = watchWith([[job(before)], [job(before), job(after)]])
+      await afterPoll(1)
+      await afterPoll(2)
+
+      expect(watch.clearedFrom(after)).toBeUndefined()
+    })
   })
 
   it('protokolliert nur den ersten Fehler einer Reihe', async () => {

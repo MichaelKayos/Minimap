@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import coldStart from '../../../src/shared/fixtures/cold-start-2.1.336.json'
+import coldStart from '../../../fixtures/screen-settle/cold-start-2.1.336.json'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../src/shared/screen-settle'
 
 beforeEach(() => vi.useFakeTimers())

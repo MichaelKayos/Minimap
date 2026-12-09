@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../src/shared/fixtures/path-containment.json'
+import table from '../../../fixtures/path-containment/path-containment.json'
 import { containsPath, cwdMatches, pathPlatformFor, type PathPlatform } from '../../../src/shared/path-containment'
 
 describe('containsPath', () => {

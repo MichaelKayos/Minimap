@@ -19,6 +19,8 @@ async function readTarget(target: string): Promise<CanvasState> {
     case 'tooLarge':
       return { kind: 'tooLarge' }
     // Aus einer Pipe oder einem Gerät liest die App nicht.
+    case 'notFile':
+    case 'unreadable':
     default:
       return unreadable
   }

@@ -11,9 +11,9 @@ describe('parseCanvas', () => {
   it('behält unbekannte Felder', () => {
     const r = parseCanvas(fixture('advanced.canvas'))
     expect(r.ok && r.file.doc['x-extra']).toBe(true)
-    expect(r.ok && r.file.doc.nodes[0]?.styleAttributes?.foo).toBe(1)
-    expect(r.ok && r.file.doc.nodes[2]?.portal).toEqual({ file: 'andere.canvas' })
-    expect(r.ok && r.file.doc.metadata?.startNode).toBe('a1')
+    expect(r.ok && r.file.doc.nodes[0]?.styleAttributes?.['foo']).toBe(1)
+    expect(r.ok && r.file.doc.nodes[2]?.['portal']).toEqual({ file: 'andere.canvas' })
+    expect(r.ok && r.file.doc.metadata?.['startNode']).toBe('a1')
   })
   it('erkennt Stil mit 2 Leerzeichen und CRLF', () => {
     const r = parseCanvas(fixture('two-spaces.canvas'))
@@ -27,6 +27,9 @@ describe('parseCanvas', () => {
     expect(parseCanvas('{"nodes":[]}')).toMatchObject({ ok: true, file: { layout: { hadNodes: true, hadEdges: false } } })
     expect(parseCanvas('{}')).toMatchObject({ ok: true, file: { layout: { hadNodes: false, hadEdges: false } } })
   })
+  it('liest eine Datei mit BOM wie eine ohne', () => {
+    expect(parseCanvas('﻿{"nodes":[]}')).toEqual(parseCanvas('{"nodes":[]}'))
+  })
   it('lehnt ungültiges JSON ab', () => expect(parseCanvas('{"nodes": [')).toEqual({ ok: false, reason: 'json' }))
   it('lehnt Knoten ohne id ab', () =>
     expect(parseCanvas('{"nodes":[{"type":"text","x":0,"y":0,"width":1,"height":1}]}')).toEqual({ ok: false, reason: 'shape' }))
@@ -38,7 +41,7 @@ describe('parseCanvas', () => {
   })
   it('nimmt unbekannte Shape als Wert hin', () => {
     const r = parseCanvas('{"nodes":[{"id":"a","type":"text","text":"","x":0,"y":0,"width":1,"height":1,"styleAttributes":{"shape":"star"}}]}')
-    expect(r.ok && r.file.doc.nodes[0]?.styleAttributes?.shape).toBe('star')
+    expect(r.ok && r.file.doc.nodes[0]?.styleAttributes?.['shape']).toBe('star')
   })
   it('behält die Schlüsselreihenfolge der Datei', () => {
     const text =

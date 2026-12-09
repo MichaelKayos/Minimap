@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: import.meta.dirname,
   testMatch: /[\\/]web[\\/][^\\/]+\.web\.mjs$/,
   fullyParallel: true,
+  // Ein vergessenes `test.only` lässt den Lauf scheitern.
+  forbidOnly: true,
   retries: 0,
   timeout: 30_000,
   expect: { timeout: 10_000 },

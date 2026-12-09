@@ -19,13 +19,14 @@ import {
   attachTerminal,
   resizeTerminal,
   terminalOwner,
+  terminalsEnded,
   terminalScreenReceived,
   writeTerminal
 } from '../../terminals'
 import { environmentOf, focusPage } from '../../windows'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
+import { scopeOf, type Disposable, type WindowScope } from '../window-scope'
 import { disposeAll } from './dispose-all'
 
 /**
@@ -53,13 +54,15 @@ async function attach(
 ): Promise<boolean> {
   // Größen, die während des Wartens kommen, gelten beim Start der PTY.
   const done = attachStarting(sessionId, asking)
+  // Der Seitenaufruf, der fragt: Lädt die Seite beim Warten neu, ist er zu Ende (terminal/23).
+  const scope = scopeOf(asking)
   try {
     const started = await mayAttach(sessionId, asking)
     if (!started) return false
     const claim = await resumeClaimFor(sessionId, asking)
     if (!claim) return false
     try {
-      return await attachNow(sessionId, size, asking, claim, dependencies, started.attachId)
+      return await attachNow(sessionId, size, asking, scope, claim, dependencies, started.attachId)
     } finally {
       releaseResume(sessionId, asking)
     }
@@ -72,6 +75,7 @@ async function attachNow(
   sessionId: string,
   size: TerminalSize,
   asking: Page,
+  scope: WindowScope,
   claim: ResumeClaim,
   dependencies: TerminalDependencies,
   startedAttachId?: AttachId
@@ -108,6 +112,10 @@ async function attachNow(
   if (!ownStart && !(await sessionInEnvironment(environment.path, sessionId))) {
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
+  // Ein endendes `attach` der Session läuft erst zu Ende, dann kommt das neue.
+  await terminalsEnded(sessionId)
+  // Eine neu geladene Seite fragt selbst noch einmal: Für den alten Aufruf startet keine PTY.
+  if (!scope.alive) return false
   const session = { id: sessionId, attachId, cwd: environment.path }
   return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty)
 }

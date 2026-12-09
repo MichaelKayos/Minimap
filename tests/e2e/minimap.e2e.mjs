@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { tryFileSymlink } from '../file-symlink.ts'
 import { canvasPlan, lastReply, liveFilename, projectName, sessionTitles } from './fixtures.mjs'
 import {
-  Key, cdp, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, ensureClaude, exists, expect, expectOnlyWindows, find, findAll,
+  Key, clickClosingWindow, closeCurrentWindow, containing, defaultTimeout, ensureClaude, exists, expect, expectOnlyWindows, find, findAll,
   fromCenter, holdKey, inPage, innerText, keys, page, pause, pointer, releaseInput, releaseKey,
   screenshot, settleBlockedNavigation, switchTo, test, textOf, waitUntil, windows
 } from './support/harness.mjs'
@@ -218,12 +218,7 @@ async function assetShot(name) {
 
 async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
   if (!directory) return
-  await cdp('Emulation.setDeviceMetricsOverride', {
-    width: 1200,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: false
-  })
+  await host.viewport.set(1200, 800)
   // Im Bild ein neutraler Pfad statt des Testordners unter %TEMP% mit dem Namen des Nutzers (Nachlauf 02).
   const shownPath = await inPage(() => {
     const path = document.querySelector('.statusbar span')
@@ -239,7 +234,7 @@ async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSHOTS) {
     })
     await screenshot(join(directory, `${name}.png`))
   } finally {
-    await cdp('Emulation.clearDeviceMetricsOverride', {})
+    await host.viewport.clear()
     if (shownPath !== null) {
       await inPage((real) => {
         const path = document.querySelector('.statusbar span')
@@ -342,8 +337,8 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       try {
         await switchTo(keptWindow)
         // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
-        await cdp('Emulation.clearDeviceMetricsOverride', {})
-        await cdp('Emulation.setEmulatedMedia', { media: '', features: [] })
+        await host.viewport.clear()
+        await host.media.emulate({ reducedMotion: null })
         // Neu laden beendet, was die Seite im Hauptprozess hielt (`ipc/window-scope.ts`), und
         // Canvas schreibt Offenes weg, wie beim Schließen. Vor dem nächsten Fall, nicht in ihm.
         await keptWindow.reload()
@@ -487,12 +482,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
 
   test('hält den Tastaturfokus im schmalen Explorer und führt ihn beim Zurückgehen ins Raster', async () => {
     await openProject()
-    await cdp('Emulation.setDeviceMetricsOverride', {
-      width: 650,
-      height: 760,
-      deviceScaleFactor: 1,
-      mobile: false
-    })
+    await host.viewport.set(650, 760)
     const toggle = () => find('.sidebar-toggle')
     const tree = () => find('#environment-explorer [role="tree"]')
     const preview = () => find('.file-preview [aria-label="Inhalt der Datei"]')
@@ -525,7 +515,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await listBack().click()
       await expect(archive()).toBeFocused()
     } finally {
-      await cdp('Emulation.clearDeviceMetricsOverride', {})
+      await host.viewport.clear()
     }
   })
 
@@ -595,7 +585,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const count = 20
     const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
     // Als Markdown ist jede Nachricht anders hoch als im Klartext.
-    const lines = Array.from({ length: count }, (_, index) => ({
+    const lines = /** @type {object[]} */ (Array.from({ length: count }, (_, index) => ({
       ...origin,
       type: 'assistant',
       message: {
@@ -604,7 +594,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         content: [{ type: 'text', text: `## Abschnitt ${index + 1}\n\nText\n\n- eins\n- zwei\n\n` +
           '```ts\nconst wert = 1\n```' }]
       }
-    }))
+    })))
     lines.push({ type: 'custom-title', sessionId, customTitle: sessionTitles.finished })
     const plain = () => inPage(() => document.querySelectorAll('.message.plain').length)
     const held = () => inPage(() => window.heldRendering.length)
@@ -1126,7 +1116,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await expect(find('.ticket-list tr.selected .ticket-id')).toHaveText('#02', innerText)
       // Neben den Details ist die Liste schmal: Sie bricht in zwei Zeilen je Ticket um
       // und rollt nicht seitlich (1200 × 800 emuliert wie unten).
-      await cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      await host.viewport.set(1200, 800)
       try {
         await waitUntil(() => inPage(() => window.innerWidth === 1200), { timeoutMsg: 'Das Fenster wird nicht 1200 breit.' })
         await pause(300)
@@ -1148,7 +1138,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         await find('button*=Zwei', find('.ticket-list')).click()
         await expect(find('h2', details())).toHaveText('#02 Zwei', innerText)
       } finally {
-        await cdp('Emulation.clearDeviceMetricsOverride', {})
+        await host.viewport.clear()
       }
       await closeDetails()
       await find('button*=Board', find('.layout')).click()
@@ -1171,7 +1161,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       try {
         // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (workflow-board/28).
         // Die Bildschirme der CI-Runner sind kleiner als 1200 × 800: die Größe emulieren, nicht das Fenster ändern.
-        await cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+        await host.viewport.set(1200, 800)
         let actions
         try {
           await waitUntil(() => inPage(() => window.innerWidth === 1200 && window.innerHeight === 800),
@@ -1186,7 +1176,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
             }
           })
         } finally {
-          await cdp('Emulation.clearDeviceMetricsOverride', {})
+          await host.viewport.clear()
         }
         expect(actions.height).toBeLessThanOrEqual(36)
         expect(actions.ticket).toBe(actions.session)
@@ -1990,12 +1980,12 @@ ${before}`)
     const shoot = async (name) => {
       if (!shots) return
       await mkdir(shots, { recursive: true })
-      await cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      await host.viewport.set(1200, 800)
       try {
         await pause(300)
         await screenshot(join(shots, `${name}.png`))
       } finally {
-        await cdp('Emulation.clearDeviceMetricsOverride', {})
+        await host.viewport.clear()
       }
     }
     try {
@@ -2008,7 +1998,7 @@ ${before}`)
       await shoot('raster')
       await find('button.open-session', tile).click()
       await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
-      await cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false })
+      await host.viewport.set(1200, 800)
       await pause(300)
       const above = await inPage(() => {
         const top = (selector) => document.querySelector(selector)?.getBoundingClientRect().top
@@ -2018,7 +2008,7 @@ ${before}`)
           terminal: Math.round(top('.pane:not(.preview) .host') - window)
         }
       })
-      await cdp('Emulation.clearDeviceMetricsOverride', {})
+      await host.viewport.clear()
       console.log(`MESSUNG10 ${JSON.stringify(above)}`)
       // Die Angaben unter dem Namen beginnen nie mit „·“, auch ohne Statuswort.
       const lead = await inPage(() => {
@@ -2151,10 +2141,10 @@ ${before}`)
     await withHeldAttaches(async ({ release }) => {
       // Ausdrücklich ohne die Einstellung: Wo Windows Animationen abschaltet (Server, Runner in CI),
       // meldet Chromium sie von sich aus als gesetzt.
-      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+      await host.media.emulate({ reducedMotion: 'no-preference' })
       // Dann pulsiert der Rahmen der Session, die auf dich wartet: Die Prüfung sieht Bewegung.
       await waitUntil(async () => (await moving()).length > 0, { timeoutMsg: 'Ohne „weniger Bewegung“ bewegt sich nichts; die Prüfung taugt nicht.' })
-      await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      await host.media.emulate({ reducedMotion: 'reduce' })
       try {
         await waitUntil(async () => (await moving()).length === 0,
           { timeoutMsg: 'Mit „weniger Bewegung“ bewegt sich noch etwas.' }).catch(async (error) => {
@@ -2173,7 +2163,7 @@ ${before}`)
           { timeout: 20_000 })
         expect(await moving()).toEqual([])
       } finally {
-        await cdp('Emulation.setEmulatedMedia', { features: [] })
+        await host.media.emulate({ reducedMotion: null })
       }
     })
   })
@@ -2260,7 +2250,7 @@ ${before}`)
       await inPage((session) => {
         window.m08 = { tasks: [], echoes: [], data: 0, ended: 0 }
         new PerformanceObserver((list) => window.m08.tasks.push(...list.getEntries().map((e) => e.duration)))
-          .observe({ type: 'longtask' })
+          .observe(/** @type {*} */ ({ type: 'longtask' }))
         window.m08.echo = async () => {
           for (let i = 0; i < 20; i++) {
             const mark = String.fromCharCode(97 + (i % 26))
@@ -2301,7 +2291,7 @@ ${before}`)
         longestTaskMs: Math.round(Math.max(0, ...window.m08.tasks)),
         tasksOver50: window.m08.tasks.filter((d) => d > 50).length,
         echoMs: window.m08.echoes.map(Math.round),
-        longtask: PerformanceObserver.supportedEntryTypes.includes('longtask')
+        longtask: /** @type {*} */ (PerformanceObserver).supportedEntryTypes.includes('longtask')
       }))
       // `main` heißt hier im Original eine Messung; umbenannt, weil `main` früher der Hauptprozess-Helfer war.
       const mainStats = await host.measure.terminalTraffic.stop()
@@ -2370,7 +2360,7 @@ ${before}`)
     }))
     /** Spalten, sichtbare Kacheln und die schmalste Kachel bei dieser Fenstergröße. */
     const measure = async (width, height) => {
-      await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+      await host.viewport.set(width, height)
       try {
         await pause(400)
         return await inPage(() => {
@@ -2404,19 +2394,19 @@ ${before}`)
           }
         })
       } finally {
-        await cdp('Emulation.clearDeviceMetricsOverride', {})
+        await host.viewport.clear()
       }
     }
     const shoot = async (name) => {
       const directory = process.env.MINIMAP_E2E_ASSETS
       if (!directory) return
       await mkdir(directory, { recursive: true })
-      await cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+      await host.viewport.set(1920, 1080)
       try {
         await pause(400)
         await screenshot(join(directory, `${name}.png`))
       } finally {
-        await cdp('Emulation.clearDeviceMetricsOverride', {})
+        await host.viewport.clear()
       }
     }
     try {
@@ -3184,13 +3174,11 @@ ${before}`)
       await expect(find('article', preview())).not.toContainText('titel: Breite\n# ', innerText)
       await expectFullWidth()
 
-      await cdp('Emulation.setDeviceMetricsOverride', {
-        width: 650, height: 760, deviceScaleFactor: 1, mobile: false
-      })
+      await host.viewport.set(650, 760)
       await waitUntil(async () => (await widths()).inner < 600)
       await expectFullWidth()
     } finally {
-      await cdp('Emulation.clearDeviceMetricsOverride', {})
+      await host.viewport.clear()
       await rm(file, { force: true })
     }
   })
@@ -3315,7 +3303,7 @@ ${before}`)
         const button = document.createElement('button')
         button.id = 'probe-kopieren'
         button.textContent = 'Probe kopieren'
-        button.onclick = () => navigator.clipboard.writeText('Probe Zwischenablage').then(
+        button.onclick = () => /** @type {*} */ (navigator).clipboard.writeText('Probe Zwischenablage').then(
           () => { button.dataset.result = 'ok' },
           (error) => { button.dataset.result = String(error) }
         )

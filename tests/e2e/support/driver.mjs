@@ -2,14 +2,15 @@
 // hinter benannten Aufrufen. Die Fälle rufen `host.*` und nie den Hauptprozess
 // selbst; bei einem anderen Backend wird nur diese Datei neu geschrieben.
 // `tests/lint/e2e-treiber.test.ts` hält die Fälle davon frei.
-import { electronApp } from './harness.mjs'
+// Die Form von `host` steht in `host.d.ts`; `npm run typecheck` prüft beides gegeneinander.
+import { cdp, evaluateMain, nextWindow, page, windowIdOf } from './harness.mjs'
 
 /**
  * Führt `fn` im Hauptprozess aus. `fn` bekommt das Modul `electron` und genau ein
  * weiteres Argument; mehrere Werte als Array oder Objekt übergeben.
  */
 function main(fn, arg) {
-  return electronApp().evaluate(fn, arg)
+  return evaluateMain(fn, arg)
 }
 
 /**
@@ -100,6 +101,7 @@ const findByPath = `(menu, path) => path.reduce((items, label, index) => {
   return index === path.length - 1 ? item : item.submenu.items
 }, menu.items)`
 
+/** @type {import('./host.d.ts').Host} */
 export const host = {
   /** Das Menü der App. */
   menu: {
@@ -132,7 +134,7 @@ export const host = {
      * zeigt, so wie sein Kürzel ihn dort auslöst.
      */
     clickIdOnPage: async (id, page) => {
-      const windowId = await (await electronApp().browserWindow(page)).evaluate((window) => window.id)
+      const windowId = await windowIdOf(page)
       await main((electron, [id, windowId]) => electron.Menu.getApplicationMenu().getMenuItemById(id)
         .click(undefined, electron.BrowserWindow.fromId(windowId)), [id, windowId])
     },
@@ -192,11 +194,15 @@ export const host = {
     })
   },
 
-  /** Die Zwischenablage des Systems (Text). */
+  /**
+   * Die Zwischenablage des Systems (Text), über den Port `ClipboardHost` des
+   * E2E-Einstiegs (`globalThis.__minimapHost`, technik/84). `clear` schreibt einen
+   * leeren Text: Das ersetzt auch ein Bild oder kopierte Dateien.
+   */
   clipboard: {
-    read: () => main((electron) => electron.clipboard.readText()),
-    write: (text) => main((electron, text) => electron.clipboard.writeText(text), text),
-    clear: () => main((electron) => electron.clipboard.clear())
+    read: () => main(() => globalThis.__minimapHost.clipboard.readText()),
+    write: (text) => main((_electron, text) => globalThis.__minimapHost.clipboard.writeText(text), text),
+    clear: () => main(() => globalThis.__minimapHost.clipboard.writeText(''))
   },
 
   /**
@@ -222,7 +228,7 @@ export const host = {
      * Das nächste neue Fenster, auf das `predicate` passt. Ohne `async`: Wer davor
      * `windows()` liest, verpasst kein Fenster, das dazwischen entsteht.
      */
-    next: ({ predicate, timeout }) => electronApp().waitForEvent('window', { predicate, timeout }),
+    next: ({ predicate, timeout }) => nextWindow({ predicate, timeout }),
 
     /** Größe `[Breite, Höhe]`; `undefined` ohne passendes Fenster. */
     size: (window) => onWindow(window, (target) => target?.getSize()),
@@ -310,6 +316,25 @@ export const host = {
       if (page.isDestroyed() || page.isCrashed() || page.isLoading()) return ''
       return page.executeJavaScript(script)
     }, script)
+  },
+
+  /**
+   * Größe der Seite des aktuellen Fensters, ohne das Fenster zu ändern. Playwright
+   * kann die Größe zwar setzen (`setViewportSize`), aber nicht aufheben; darum geht
+   * beides über CDP, damit Playwright keinen Stand hält, der dem Aufheben widerspricht.
+   */
+  viewport: {
+    set: async (width, height) => {
+      await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    },
+    clear: async () => {
+      await cdp('Emulation.clearDeviceMetricsOverride', {})
+    }
+  },
+
+  /** Medienmerkmale der Seite des aktuellen Fensters (Playwright `emulateMedia`). */
+  media: {
+    emulate: ({ reducedMotion }) => page().emulateMedia({ reducedMotion })
   },
 
   /** `MINIMAP_LANGUAGE` im Hauptprozess, die feste Sprache der Suite. */

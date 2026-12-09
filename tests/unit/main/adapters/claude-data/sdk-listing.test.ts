@@ -1,6 +1,6 @@
 // Das echte Agent SDK gegen ein Claude-Home aus Fixtures: Auflistung, Umbenennen
 // und Archivieren. Die erwarteten Werte stehen als JSON unter
-// `src/main/sessions/fixtures/expected/`; sie sind später die Referenz für eine
+// `fixtures/sessions/expected/`; sie sind später die Referenz für eine
 // zweite Implementierung (Tauri-Bereitschaft, technik/61).
 //
 // Das echte `~/.claude` bleibt unberührt: Jeder Fall arbeitet auf einer Kopie
@@ -13,7 +13,7 @@ import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ClaudeData, LocatedSession } from '../../../../../src/main/ports/claude-data'
 
-const fixtures = join(import.meta.dirname, '../../../../../src/main/sessions/fixtures')
+const fixtures = join(import.meta.dirname, '../../../../../fixtures/sessions')
 const readJson = <T>(...parts: string[]): T => JSON.parse(readFileSync(join(fixtures, ...parts), 'utf8')) as T
 
 /** Die Felder, die Minimap aus der Auflistung nutzt. */

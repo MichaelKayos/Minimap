@@ -59,6 +59,7 @@ import { unixPty } from '../adapters/node-pty/unix'
 import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow } from '../ipc/sender'
+import { detailOf, showNotice } from '../window-notice'
 import { trackWindowScopes } from '../ipc/window-scope'
 
 /** Was der Hauptprozess von außen bekommt. */
@@ -67,6 +68,9 @@ export interface AppParts extends SystemHost {
   claudeData: ClaudeData
 }
 
+/** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
+const APP_USER_MODEL_ID = 'local.minimap'
+
 /** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
 const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-pipeline.ts`). */
@@ -74,6 +78,8 @@ const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
 export function compose({ platform, claudeData, dialog, shell, clipboard }: AppParts): void {
+  // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
+  if (platform.id === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID)
   // Vor jedem Fenster: Der Rahmen hängt vom System ab (app-rahmen/28).
   setWindowHost(platform.id)
   // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
@@ -92,7 +98,7 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
     packaged: app.isPackaged,
     runtime: process.versions.electron
   })
-  provideAppData(createAppData(appFile))
+  provideAppData(createAppData(appFile, logger))
   logToFolder(logFolder())
   logUncaught()
   providePages(appPages)
@@ -114,7 +120,8 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   )
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
-  const router = createRouter(ipcMain, fromAppWindow, logError)
+  const router = createRouter(ipcMain, fromAppWindow, logError, (sender, error) =>
+    showNotice(sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) }))
 
   const resumeDependencies: ResumeDependencies = {
     cli,

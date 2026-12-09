@@ -1,0 +1,53 @@
+{
+  "kind": "wontfix",
+  "cases": [
+    {
+      "note": "offenes Ticket wird wontfix mit Vermerk und sunset_from",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "wontfix",
+        "note": "2026-12-08: Feature eingestellt (vorher ready-for-agent): zu teuer"
+      },
+      "expected": {
+        "text": "---\nsunset_from: ready-for-agent\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** wontfix\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n\n- 2026-12-08: Feature eingestellt (vorher ready-for-agent): zu teuer\n"
+      }
+    },
+    {
+      "note": "geschlossenes Ticket bleibt, wie es ist",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "wontfix",
+        "note": "2026-12-08: Feature eingestellt"
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** resolved\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
+    },
+    {
+      "note": "offenes Ticket wird wontfix mit Vermerk und sunset_from (CRLF)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n",
+      "change": {
+        "kind": "wontfix",
+        "note": "2026-12-08: Feature eingestellt (vorher ready-for-agent): zu teuer"
+      },
+      "expected": {
+        "text": "---\r\nsunset_from: ready-for-agent\r\n---\r\n\r\n# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** wontfix\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n\r\n- 2026-12-08: Feature eingestellt (vorher ready-for-agent): zu teuer\r\n"
+      }
+    },
+    {
+      "note": "offenes Ticket wird wontfix mit Vermerk und sunset_from (BOM)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "wontfix",
+        "note": "2026-12-08: Feature eingestellt (vorher ready-for-agent): zu teuer"
+      },
+      "expected": {
+        "text": "\ufeff---\nsunset_from: ready-for-agent\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** wontfix\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n\n- 2026-12-08: Feature eingestellt (vorher ready-for-agent): zu teuer\n"
+      }
+    }
+  ]
+}

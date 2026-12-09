@@ -25,7 +25,7 @@ export function textOf(content: unknown): string {
   if (!Array.isArray(content)) return ''
   return content
     .map((block) =>
-      isObject(block) && block.type === 'text' && typeof block.text === 'string' ? block.text : ''
+      isObject(block) && block['type'] === 'text' && typeof block['text'] === 'string' ? block['text'] : ''
     )
     .join(' ')
 }
@@ -57,10 +57,10 @@ export function asTyped(text: string): string {
 
 /** Zeilen, die nicht zum Gespräch der Session selbst gehören. */
 function isHidden(entry: Json): boolean {
-  if (entry.isSidechain || entry.isMeta || entry.isCompactSummary) return true
-  if (entry.isVisibleInTranscriptOnly) return true
+  if (entry['isSidechain'] || entry['isMeta'] || entry['isCompactSummary']) return true
+  if (entry['isVisibleInTranscriptOnly']) return true
   // Meldungen anderer Sessions und Aufgaben stehen als Eingabe im Transkript.
-  const kind = isObject(entry.origin) ? entry.origin.kind : undefined
+  const kind = isObject(entry['origin']) ? entry['origin']['kind'] : undefined
   return typeof kind === 'string' && kind !== 'human'
 }
 
@@ -72,8 +72,8 @@ export function continuationLine(line: string): string | undefined {
   // Fast keine Zeile ist eine solche. So bleiben die großen ungeparst.
   if (!line.includes('"continued-in"')) return undefined
   const entry = parseLine(line)
-  if (entry?.type !== 'continued-in') return undefined
-  const id = entry.continuedInSessionId
+  if (entry?.['type'] !== 'continued-in') return undefined
+  const id = entry['continuedInSessionId']
   return typeof id === 'string' && id ? id : undefined
 }
 
@@ -88,12 +88,12 @@ interface MessageLine {
 /** Die Nachricht einer Zeile. Zeilen, die nicht zum Gespräch gehören, fehlen. */
 export function messageLine(line: string): MessageLine | undefined {
   const entry = parseLine(line)
-  if (!entry || (entry.type !== 'user' && entry.type !== 'assistant') || isHidden(entry)) {
+  if (!entry || (entry['type'] !== 'user' && entry['type'] !== 'assistant') || isHidden(entry)) {
     return undefined
   }
   return {
-    role: entry.type,
-    message: isObject(entry.message) ? entry.message : {},
-    entrypoint: entry.entrypoint
+    role: entry['type'],
+    message: isObject(entry['message']) ? entry['message'] : {},
+    entrypoint: entry['entrypoint']
   }
 }

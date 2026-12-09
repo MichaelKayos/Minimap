@@ -1,5 +1,7 @@
 # Tauri readiness: review and refactoring plan
 
+Corrections of 2026-12-08 (counts and claims re-checked against the code, ticket `technik/108`): see [foundation-review.md](foundation-review.md), section 8.
+
 Status: second review, 2026-12-08, against commit `f29752e`. It replaces the first version from the same morning, which was written before the in-app quit question (`app-rahmen/27`), the codebase-quality module splits and the E2E rework were merged. Six reviewers checked every item of the first version against the code and against primary sources for the Tauri ecosystem.
 
 It builds on [spec.md](spec.md) (target architecture, phases 0–7) and does not replace it. [ADR 0001](../adr/0001-electron-statt-tauri.md) (Electron instead of Tauri) still stands. This plan does **not** decide on a migration. It lists what to do now, inside Electron, so that a later move to Rust + Tauri 2 is a backend swap rather than a rewrite. Every ticket improves the Electron app on its own; none contains Tauri or Rust code.
@@ -11,7 +13,7 @@ The tickets are in `.scratch/technik/issues/` (47–91); the plan with the waves
 Minimap is in better shape for this than most Electron apps, and the first version's verdict holds:
 
 - The renderer has no `electron`, `node:*`, `process` or `require` imports. Everything goes through one `window.minimap` object typed by `src/shared/contract`. No channel is used outside the contract: the only `ipcRenderer` calls are in `src/preload`, and the only `webContents.send` is in `src/main/ipc/publish.ts:9`.
-- The contract has **121** entries (54 request, 27 message, 40 event), all plain JSON apart from four places where image bytes cross (§3 E).
+- The contract has **128** entries (60 request, 28 message, 40 event; counted as the entries of the area objects in `src/shared/contract`, the three per-session terminal listeners in `index.ts` not included), all plain JSON apart from four places where image bytes cross (§3 E).
 - `Failure {kind, message}` and `{ok, failure}` results are plain JSON.
 - Many decisions were already pulled out of Electron-bound modules and are structural, with no Electron import: `publish.ts`, `router.ts` (`RouterIpc`), `window-scope.ts`, `page-health.ts`, `window-lifecycle.ts`, `quit-drain.ts`, `clipboard-paste.ts`, `window-title.ts`, `window-state.ts`, `attention.ts`, `window-guards.ts`, `permissions.ts`, `app-page.ts`.
 - The Agent SDK does not force a Node sidecar. Minimap calls only `listSessions()`, `renameSession(id, title, {dir})` and `archiveSession(id, {dir})`, from one file (`src/main/adapters/claude-data/index.ts:7`). All three are file operations under `~/.claude` (scan the JSONL transcripts; append a `custom-title` line; write an `archived.json` mark). There is no official Rust SDK, only TypeScript and Python.
@@ -141,7 +143,7 @@ Still valid: **do not build spec 7.2** (`@xterm/headless` in main) while a migra
 | 56 | Pure CLI parsers to `src/shared`; `stripVTControlCharacters` (`node:util`) replaced by a regex with an equivalence test. | |
 | 57 | **One text writer** behind `ports/environment-files.ts`: `writeText(target, text, expect)` with `expect` = `{sha256}`, `'absent'` or `'any'`, one retry policy. | **Two findings.** `writeSunsetSpec` (`workflow/write.ts:693-706`) replaces `spec.md` unconditionally after its read: a lost update. And the first version missed the editor's in-place save (`explorer/save.ts:91-150`, not atomic, sha1 over the first 1 MiB) as a separate write mode. |
 | 71 | Resolve and read through the port; workflow and setup stop importing from `explorer/*` and `node:fs`. | Seven resolve variants to unify. |
-| 76 | Pure ticket changes: `factsNeeded(change)` and `applyTicketChange(ticket, text, change, facts, config, language)` in `src/shared/workflow`, with JSON fixtures for all 15 change kinds. | Checked: there is no read-after-decide loop, so the split is possible. |
+| 76 | Pure ticket changes: `factsNeeded(change)` and `applyTicketChange(ticket, text, change, facts, config, language)` in `src/shared/workflow`, with JSON fixtures for all 14 change kinds. | Checked: there is no read-after-decide loop, so the split is possible. |
 | 77 | One module for line endings, BOM and hashing; `setup/plan` to shared. | **New finding:** three line-ending/BOM implementations that disagree, and three hash schemes. |
 | 78 | `session-list` to shared. | |
 | 79 | Pure `claudeDefaults(files, variables, model)`; the gitdir lookup reuses `GitFiles`. | **New finding:** the duplicated gitdir parsers disagree (`\s*` can cross a newline in `settings.ts`, `[ \t]*` in `git/branch.ts`). |
@@ -169,7 +171,7 @@ Tauri uses WKWebView on macOS and WebKitGTK on Linux. A Chromium runtime (`tauri
 | 86 | Color picker fallback without CSS anchor positioning (Safari supports it fully only from 27; WebKitGTK status unknown). |
 | 82, 85 | A `vi`-free fake transport and a `dev:web` smoke test in Chromium and Playwright WebKit. |
 
-Nothing else Chromium-only was found: no `userAgentData`, `showOpenFilePicker`, `app-region` or `structuredClone`. To check on older WebKitGTK once `dev:web` exists: `@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`. The terminal renderer per engine (WebGL on WebKit is risky: Tauri's docs warn that WebGL on Linux can silently land on a software rasterizer, and xterm.js #5816 reports broken WebGL in a Safari 26.5 beta) is measured only when a migration is concrete.
+Two Chromium-specific features do occur, and CSS anchor positioning is used in two components. `-webkit-app-region` is on 12 lines in 11 files under `src/renderer` (drag and no-drag areas of the title bar and panes). `structuredClone` is called 3 times, all in `workflow/WorkflowConfigDialog.vue`. Anchor positioning (`anchor-name`, `anchor()`, `position-try-fallbacks`) is in `workflow/ConfigColorPicker.vue` (with a JavaScript fallback when `CSS.supports('anchor-name')` is false) and in `workflow/TicketStatusMenu.vue` (without a fallback). No `userAgentData` or `showOpenFilePicker` was found. To check on older WebKitGTK once `dev:web` exists: `@container`, `:has()`, `color-mix`, `scrollbar-gutter`, `<dialog>.showModal`. The terminal renderer per engine (WebGL on WebKit is risky: Tauri's docs warn that WebGL on Linux can silently land on a software rasterizer, and xterm.js #5816 reports broken WebGL in a Safari 26.5 beta) is measured only when a migration is concrete.
 
 Migration-time notes, no ticket: the meta CSP `default-src 'self'` (`index.html:7`) would block Tauri's `ipc:` fetches; page identity assumes `file://` (`main/app-page.ts:19`).
 

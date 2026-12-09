@@ -66,5 +66,10 @@ export function askQuit(count: number): Promise<QuitChoice> {
   const page = questionPage(focusedPage(), appPages(), (open) => environmentOf(open) !== null)
   if (!page) return askNatively(question)
   focusPage(page)
-  return questions.ask(page, (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }))
+  return questions.ask(
+    page,
+    (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),
+    // Die Oberfläche antwortet nicht: Das System fragt.
+    () => askNatively(question)
+  )
 }

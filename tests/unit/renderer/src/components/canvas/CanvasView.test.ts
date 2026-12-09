@@ -29,7 +29,7 @@ vi.mock('@xyflow/vue', async () => {
       name: 'VueFlow',
       props: ['id', 'nodes', 'edges', 'nodesDraggable', 'nodesConnectable', 'edgesReconnectable'],
       emits: ['update:nodes', 'update:edges', 'init', 'nodesInitialized', 'connectStart', 'connect', 'connectEnd', 'reconnectStart', 'reconnect', 'reconnectEnd', 'nodeDoubleClick', 'nodeDragStart', 'nodeDrag', 'nodeDragStop', 'selectionDragStart', 'selectionDrag', 'selectionDragStop'],
-      setup: (_props, { slots }) => () => render('div', { class: 'vue-flow' }, slots.default?.())
+      setup: (_props, { slots }) => () => render('div', { class: 'vue-flow' }, slots['default']?.())
     }),
     setupVueFlow: () => ({
       fitView: vi.fn(),
@@ -209,7 +209,7 @@ describe('CanvasView', () => {
       await wrapper.get('.link').trigger('submit')
       await flushPromises()
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
-      expect(written(api).nodes.map((n) => n.type)).toEqual(['text', 'text', 'group', 'link'])
+      expect(written(api).nodes.map((n) => n['type'])).toEqual(['text', 'text', 'group', 'link'])
       expect(written(api).nodes[3]).toMatchObject({ url: 'https://example.com' })
       wrapper.unmount()
     })
@@ -252,7 +252,7 @@ describe('CanvasView', () => {
       await bar.findAll('.swatch')[2]!.trigger('click')
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       expect(written(api).nodes[0]).toMatchObject({ id: 'a', color: '2' })
-      expect(written(api).nodes[1]!.color).toBeUndefined()
+      expect(written(api).nodes[1]!['color']).toBeUndefined()
       wrapper.unmount()
     })
 

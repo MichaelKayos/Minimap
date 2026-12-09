@@ -9,6 +9,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
+import { fuseProblems } from './lib/fuses.mjs'
 import { attachAndClose, fail, fakeClaude, finish, workFolders } from './lib/smoke.mjs'
 
 const args = process.argv.slice(2)
@@ -17,6 +18,9 @@ const root = resolve(import.meta.dirname, '..')
 const unpacked = resolve(args.find((arg) => !arg.startsWith('--')) ?? join(root, 'dist', 'win-unpacked'))
 const exe = join(unpacked, 'Minimap.exe')
 if (!existsSync(exe)) fail(`${exe} fehlt. Erst „npm run build:win“.`)
+// Die Fuses des Pakets (technik/102) gelten schon vor dem Start.
+const wrongFuses = fuseProblems(exe)
+if (wrongFuses.length) fail(wrongFuses.join('; '))
 
 const PORT = 9347
 const work = mkdtempSync(join(tmpdir(), 'minimap-smoke-'))

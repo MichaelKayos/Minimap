@@ -46,6 +46,15 @@ if (process.platform === 'linux') {
   console.log(display ? 'E2E auf virtueller Anzeige (xvfb-run).' : 'E2E auf dem echten Bildschirm (ohne xvfb-run, oder MINIMAP_E2E_DISPLAY=host).')
 }
 
+/**
+ * Mindestzahl bestandener Fälle je Stufe: Ein Lauf, der kaum etwas findet (falscher Filter, Specs
+ * verschoben), gilt nicht als Erfolg. Bewusst unter dem Ist (Fake ~100, Real 4, davon einer nur
+ * unter Windows), damit einzelne Fälle dazukommen oder wegfallen dürfen.
+ */
+const minimumPassed = { fake: 80, real: 2, sprache: 1, englisch: 1 }
+/** Mit MINIMAP_E2E_GREP läuft absichtlich nur ein Teil; dann genügt ein bestandener Fall. */
+const minimumFor = (stage) => (process.env.MINIMAP_E2E_GREP ? 1 : (minimumPassed[stage] ?? 1))
+
 /** Startet Playwright für eine Stufe in einem eigenen, temporären Testprofil. */
 async function runStage(stage, prepare) {
   if (only && only !== stage) return
@@ -64,8 +73,8 @@ async function runStage(stage, prepare) {
     const { stats } = JSON.parse(await readFile(join(root, 'result.json'), 'utf8').catch(() => '{}'))
     const passed = stats?.expected ?? 0
     const failed = (stats?.unexpected ?? 0) + (stats?.flaky ?? 0)
-    if (exitCode !== 0 || passed < 1 || failed !== 0) {
-      throw new Error(`E2E (${stage}) fehlgeschlagen (${passed} Fälle bestanden, ${failed} fehlgeschlagen, ${signal ?? `Exit-Code ${exitCode}`}).`)
+    if (exitCode !== 0 || passed < minimumFor(stage) || failed !== 0) {
+      throw new Error(`E2E (${stage}) fehlgeschlagen (${passed} Fälle bestanden, mindestens ${minimumFor(stage)} erwartet, ${failed} fehlgeschlagen, ${signal ?? `Exit-Code ${exitCode}`}).`)
     }
     console.log(`E2E (${stage}) abgeschlossen: ${passed} Fälle bestanden, ${stats.skipped} übersprungen.`)
     await after?.()
