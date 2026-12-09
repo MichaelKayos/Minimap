@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [26](26-erste-taste-nach-dem-neuladen-geht-im-baum-verloren.md), Comments (Diagnose und Entscheidung der Triage); [23](23-explorer-ueberarbeitet.md) für die Suche per Tippen.
 
@@ -45,3 +45,4 @@ Eine Taste, die der Baum mit Fokus erhält, springt zum passenden Eintrag, auch 
 - `VITEST_MAX_WORKERS=1 npm run check`: Exit 0. `npm run quality:change -- --base feature/fundament`: keine neuen Befunde (nur geerbte, berichtende CSS-Hinweise in `FileExplorer.vue`).
 - Nicht geprüft und darum offen: das E2E-Kriterium („genau einmal, fünf Läufe nacheinander grün unter Linux“) ist nicht angekreuzt, `npm run test:e2e` lief hier nicht (Koordinator nach dem Merge). Ob im echten Fenster wirklich `height` 0 war (und nicht ein anderer Grund) zeigt erst der E2E-Lauf; der Komponententest stellt nur den Pfad „ResizeObserver noch stumm“ nach. Deshalb bleibt `stage: build`.
 - 2026-12-09, E2E-Kriterium: Der Koordinator ließ den Fall „springt im Baum per Tippen …“ nach dem Merge (feature/fundament e3e3d7e4, enthält die Behebung) fünfmal nacheinander laufen (`npm run build:e2e`, dann `MINIMAP_E2E_GREP='springt im Baum per Tippen' node tests/e2e/run.mjs --stage=fake`): jeweils „1 passed“, Exit 0 (Protokoll `e2e-d27-5x.txt` im Scratchpad). Nur Linux, Stufe fake; für Windows und macOS nicht geprüft.
+- 2026-12-09, Review: Alle Kriterien halten. Der neue Test im Renderer scheitert mit der `FileExplorer.vue` von `e3e3d7e4^` („expected undefined to be 'plan.canvas'“) und läuft mit der Behebung durch (37/37). Die übrigen Tests des Baums sind unverändert, im Unit-Test kam nur der neue Fall dazu; der E2E-Fall drückt `p` genau einmal. Fünf Läufe des E2E-Falls nacheinander grün (Linux, fake, `e2e-d27-5x.txt`). Lint der drei Dateien und `npm run typecheck` grün; keine neuen Unterdrückungen.
