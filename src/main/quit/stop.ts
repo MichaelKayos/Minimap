@@ -39,6 +39,11 @@ export function isStopping(sessionId: string): boolean {
   return stopping.has(sessionId)
 }
 
+/** Ob gerade irgendeine Session beendet wird; dann wartet das Beenden der App darauf (app-rahmen/37). */
+export function anyStopping(): boolean {
+  return stopping.size > 0
+}
+
 /** Wartet auf jedes laufende Beenden. `false`: Mindestens eines ist gescheitert. */
 export async function stopsSucceeded(): Promise<boolean> {
   const results = await Promise.allSettled(stopping.values())

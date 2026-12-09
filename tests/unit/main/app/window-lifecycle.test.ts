@@ -7,9 +7,15 @@ import {
   showsStartOnActivate
 } from '../../../../src/main/app/window-lifecycle'
 
-function setup(platform: PlatformId, openWindows = 0) {
+function setup(platform: PlatformId, openWindows = 0, quitting = false) {
   const app = new EventEmitter()
-  const deps = { platform, openWindowCount: () => openWindows, showStartWindow: vi.fn(), requestQuit: vi.fn() }
+  const deps = {
+    platform,
+    openWindowCount: () => openWindows,
+    showStartWindow: vi.fn(),
+    requestQuit: vi.fn(),
+    quitting: () => quitting
+  }
   followWindowLifecycle(app, 'window-all-closed', deps)
   followWindowLifecycle(app, 'activate', deps)
   return { app, deps }
@@ -36,6 +42,12 @@ describe('Fenster-Lebenszyklus der App', () => {
     const some = setup('darwin', 2)
     some.app.emit('activate')
     expect(some.deps.showStartWindow).not.toHaveBeenCalled()
+  })
+
+  it('öffnet bei „activate“ kein Fenster, solange das Beenden läuft (app-rahmen/37)', () => {
+    const { app, deps } = setup('darwin', 0, true)
+    app.emit('activate')
+    expect(deps.showStartWindow).not.toHaveBeenCalled()
   })
 
   it('ein anderes Ereignis löst nichts aus', () => {
