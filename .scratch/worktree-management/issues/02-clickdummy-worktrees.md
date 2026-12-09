@@ -12,7 +12,7 @@ Plan: [spec.md](../spec.md).
 
 - [x] Clickdummy unter `.scratch/worktree-management/prototype/worktrees/` im echten Stil der App.
 - [x] Dialog „Neue Session“ mit Worktree-Auswahl (vorhandener des Tickets/Features vorausgewählt, neuer, keiner), Basis-Branch, Warnung „Ungespeicherte Änderungen bleiben im Hauptordner“ und dem ausgegrauten Zustand „Kein Git“.
-- [ ] Der Schalter an Ticket-Karte, Feature und „Neue Session“ im Raster.
+- [x] Der Schalter in den Ticket-Details (nicht auf der Ticket-Karte, entschieden 2026-12-10), am Feature und an „Neue Session“ im Raster.
 - [x] Aufbau mit „Worktree wird angelegt“, „Dateien werden kopiert“, „Worktree wird vorbereitet“, aufklappbarer Ausgabe und einem gescheiterten Schritt mit „Trotzdem starten“ / „Abbrechen“.
 - [x] Session-Karte mit Name des Worktrees und jedem Zustand als Wort: sauber, ungespeicherte Änderungen, n Commits voraus, zusammengeführt, fehlt.
 - [x] Reiter „Worktrees“ neben „Sessions“ und „Explorer“ mit Besitzer, Branch, Zustand, Sessions, Anzahl und den Aktionen Explorer, Terminal, Zusammenführen …, Aufräumen.
@@ -25,7 +25,7 @@ Plan: [spec.md](../spec.md).
 
 **2026-12-10, Runde 1:** [Clickdummy](../prototype/worktrees/clickdummy.html), [README](../prototype/worktrees/README.md) mit Hash-Links. Festgelegt vom Nutzer: alle Abläufe in einer Datei, echte Daten dieses Repos, im Dialog ein Auswahlfeld „Worktree“ unter „Startordner“.
 
-- Offen beim Schalter: Er sitzt an „Neue Session“ im Raster, an „▶ Neue Session“ im Feature und in den Ticket-Details neben „▶ Ticket bearbeiten“, nicht auf der Ticket-Karte selbst. Ob die Karte ihn auch braucht, klärt das Review.
+- Schalter: an „Neue Session“ im Raster, an „▶ Neue Session“ im Feature und in den Ticket-Details neben „▶ Ticket bearbeiten“. Entschieden 2026-12-10: nicht auf der Ticket-Karte selbst (Spec Q26).
 - Geprüft im Browser bei 1280 und 1030 px; `impeccable shot` fand kein Chrome. Gesehen: Im Stress-Fall (14 Worktrees) passen etwa sechs in die Seitenleiste; in schmalen Board-Spalten wird der Name im Hinweis „im Worktree …“ gekürzt (voller Name im Tooltip).
 - `npm run check` scheitert unabhängig von dieser Änderung (nur `.scratch/` geändert) am Budget für den Einstieg:
 

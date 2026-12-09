@@ -12,7 +12,7 @@ Plan: [spec.md](../spec.md), Abschnitte „Besitzer“ und „Start“.
 
 ## Abnahmekriterien
 
-- [ ] Schalter an jedem Einstieg; Vorlagen legen den Worktree nicht fest.
+- [ ] Schalter an jedem Einstieg: „Neue Session“ im Raster, „▶ Neue Session“ im Feature, die Ticket-Details neben „▶ Ticket bearbeiten“ (nicht die Ticket-Karte), „Mit Optionen…“ und Alt+Klick; Vorlagen legen den Worktree nicht fest.
 - [ ] Vorauswahl: Worktree des Tickets, sonst der des Features, sonst ein neuer (wenn die Voreinstellung an ist), sonst keiner; im Dialog änderbar auf anderen vorhandenen, neuen oder keinen.
 - [ ] Im Dialog „Workflow konfigurieren“ je Ordner: Voreinstellung (ab Werk aus) und Ort der Worktrees.
 - [ ] Läuft im gewählten Worktree schon eine Session, fragt Minimap „Zur Session wechseln“ / „Trotzdem hier starten“ / „Neuen Worktree“.

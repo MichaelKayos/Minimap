@@ -46,7 +46,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 ### Start
 
-- **Schalter an jedem Einstieg** (Q5): Ticket, Feature, freie Session, „Mit Optionen…“, Alt+Klick. Die Voreinstellung je Ordner steht im Dialog „Workflow konfigurieren“ und ist ab Werk aus. Vorlagen legen den Worktree weiterhin nicht fest. Gibt es schon einen passenden Worktree, ist er vorausgewählt.
+- **Schalter an jedem Einstieg** (Q5): Ticket, Feature, freie Session, „Mit Optionen…“, Alt+Klick. Beim Ticket sitzt er in den Ticket-Details neben „▶ Ticket bearbeiten“, nicht auf der Ticket-Karte (Q26, Clickdummy Runde 1). Die Voreinstellung je Ordner steht im Dialog „Workflow konfigurieren“ und ist ab Werk aus. Vorlagen legen den Worktree weiterhin nicht fest. Gibt es schon einen passenden Worktree, ist er vorausgewählt.
 - **Ausgangspunkt** (Q14): Der neue Branch zweigt vom aktuellen `HEAD` des Hauptordners ab, also vom Branch, der in der Statusleiste steht. In „Mit Optionen…“ ist ein anderer Branch wählbar.
 - **Ungespeicherte Änderungen im Hauptordner** (Q15): Der Startdialog warnt, dass sie im Hauptordner bleiben, und startet trotzdem. Ausnahme: Ist die Datei des Tickets selbst neu oder geändert und noch nicht committet, kopiert Minimap genau diese Datei in den Worktree. Sonst kopiert Minimap nichts.
 - **Zweite Session im selben Worktree** (Q12): Läuft dort schon eine, fragt Minimap wie bei laufenden Ticket-Sessions: „Zur Session wechseln“, „Trotzdem hier starten“ oder „Neuen Worktree“.
