@@ -154,11 +154,6 @@
       "count": 1
     }
   },
-  "src/renderer/src/popup-menu.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/renderer/src/preview/edit-model.ts": {
     "boundaries/dependencies": {
       "count": 1

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue'
 import type { Ask } from '../stores/editing'
+import ModalDialog from './ModalDialog.vue'
 
 /**
  * Eine Rückfrage mit ein paar Knöpfen, etwa „Speichern, Verwerfen, Abbrechen“. Der
@@ -8,20 +8,15 @@ import type { Ask } from '../stores/editing'
  */
 const props = defineProps<{ ask: Ask }>()
 
-const dialog = useTemplateRef('dialog')
-
-onMounted(() => dialog.value!.showModal())
-
 const choose = (id: string): void => props.ask.resolve(id)
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <ModalDialog
     class="ask-dialog"
     aria-labelledby="ask-title"
     :aria-describedby="ask.warning ? 'ask-detail ask-warning' : 'ask-detail'"
-    @cancel.prevent="choose(ask.cancelId)"
+    @close="choose(ask.cancelId)"
   >
     <div class="text">
       <h1 id="ask-title">{{ ask.message }}</h1>
@@ -41,7 +36,7 @@ const choose = (id: string): void => props.ask.resolve(id)
         {{ choice.label }}
       </button>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

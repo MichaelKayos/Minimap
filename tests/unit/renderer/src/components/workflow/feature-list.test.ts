@@ -62,19 +62,18 @@ describe('isSearchKey', () => {
   const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, altKey: false, shiftKey: false, defaultPrevented: false, ...fields })
 
   it('Strg/Cmd+F, auch groß', () => {
-    expect(isSearchKey(press('f'), true, false)).toBe(true)
-    expect(isSearchKey(press('F'), true, false)).toBe(true)
+    expect(isSearchKey(press('f'), true)).toBe(true)
+    expect(isSearchKey(press('F'), true)).toBe(true)
   })
 
-  it('nicht ohne Modifikator, mit Alt oder Umschalt, nicht unter einem Dialog', () => {
-    expect(isSearchKey(press('f'), false, false)).toBe(false)
-    expect(isSearchKey(press('f', { altKey: true }), true, false)).toBe(false)
-    expect(isSearchKey(press('f', { shiftKey: true }), true, false)).toBe(false)
-    expect(isSearchKey(press('f'), true, true)).toBe(false)
-    expect(isSearchKey(press('g'), true, false)).toBe(false)
+  it('nicht ohne Modifikator, mit Alt oder Umschalt', () => {
+    expect(isSearchKey(press('f'), false)).toBe(false)
+    expect(isSearchKey(press('f', { altKey: true }), true)).toBe(false)
+    expect(isSearchKey(press('f', { shiftKey: true }), true)).toBe(false)
+    expect(isSearchKey(press('g'), true)).toBe(false)
   })
 
   it('nicht, wenn die Taste schon behandelt ist (Session-Suche der Seitenleiste)', () => {
-    expect(isSearchKey(press('f', { defaultPrevented: true }), true, false)).toBe(false)
+    expect(isSearchKey(press('f', { defaultPrevented: true }), true)).toBe(false)
   })
 })

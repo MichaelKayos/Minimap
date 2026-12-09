@@ -27,14 +27,13 @@ import {
 } from '../preview/file-view'
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore } from '../stores/editing'
-import { useDialogsStore } from '../stores/dialogs'
-import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import { api } from '../app/api'
+import { useWindowKey } from '../composables/use-window-key'
 
 /**
  * Eine Datei der Umgebung. Text, den die Vorschau ganz lesen kann, ist selbst der
@@ -59,10 +58,6 @@ const props = withDefaults(
   { half: 'primary', split: false, active: true }
 )
 const emit = defineEmits<{ back: []; close: [] }>()
-
-const dialogs = useDialogsStore()
-
-const drag = useDragStore()
 
 const entryMenu = useEntryMenuStore()
 const t = useMessages()
@@ -184,10 +179,9 @@ function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm. In der geteilten
-  // Ansicht schließt Esc nur diese Hälfte.
-  const blocked = () => dialogs.dialogOpen || drag.pickerOpen || !!document.querySelector('dialog:modal')
-  if (!handlesEscape(event, props.active, blocked)) return
+  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). In
+  // der geteilten Ansicht schließt Esc nur diese Hälfte.
+  if (!handlesEscape(event, props.active)) return
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
   leave()
@@ -199,8 +193,8 @@ if (held) model.restore(held)
 
 let unsubscribe: (() => void) | undefined
 let unsubscribeSave: (() => void) | undefined
+useWindowKey(onKeydown)
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
   edits.register(props.half, guard)
   unsubscribe = api.preview.onUpdate((update) => {
     // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
@@ -215,7 +209,6 @@ onMounted(() => {
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
   unsubscribeSave?.()
   session.dispose()

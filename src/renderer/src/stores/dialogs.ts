@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { renameBlock, type Session, type StopQuestion } from '../../../shared/session'
 import { api } from '../app/api'
 import { m } from '../i18n'
+import { useOverlaysStore } from './overlays'
 
 /** Welches Ticket eine neue Session bekommt und in welche Spalte es dabei wechselt. */
 export interface TicketLink {
@@ -36,9 +37,10 @@ export interface DialogPreset {
  * Was über dem Hauptbereich liegt: die Dialoge „Neue Session“ und
  * „Umbenennen“, die Rückfragen vor dem Beenden, die Suche nach Dateinamen und
  * die Auswahl der Vorlagen für eine Datei. Aus dem Terminals-Store gezogen
- * (technik/136); den Stapel der Overlays baut technik/137.
+ * (technik/136). Was davon oben liegt, weiß der Stapel der Overlays (`overlays.ts`, technik/137).
  */
 export const useDialogsStore = defineStore('dialogs', () => {
+  const overlays = useOverlaysStore()
   /** Der Dialog „Neue Session“ ist offen. */
   const dialogOpen = ref(false)
   /** Vorbelegung des Dialogs, solange er für ein Ticket offen ist. */
@@ -81,10 +83,10 @@ export const useDialogsStore = defineStore('dialogs', () => {
 
   /**
    * Über einem Dialog öffnet sich die Suche nicht. Nicht jeden kennt dieser
-   * Stand, etwa den Hinweis zum Übernehmen. Darum zählt, was im Dokument steht.
+   * Stand, etwa den Hinweis zum Übernehmen. Darum zählt der Stapel der Overlays.
    */
   function openSearch(): void {
-    if (busy() || document.querySelector('dialog:modal')) return
+    if (busy() || overlays.has('dialog', 'search')) return
     searchOpen.value = true
   }
 

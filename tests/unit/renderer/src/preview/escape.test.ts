@@ -1,23 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { handlesEscape, leaveKind } from '../../../../../src/renderer/src/preview/escape'
 
 const esc = { key: 'Escape', defaultPrevented: false }
 
 describe('handlesEscape', () => {
-  it('nimmt Esc einer aktiven Ansicht, über der nichts liegt', () => {
-    expect(handlesEscape(esc, true, () => false)).toBe(true)
+  it('nimmt Esc einer aktiven Ansicht', () => {
+    expect(handlesEscape(esc, true)).toBe(true)
   })
 
-  it('lässt andere Tasten, behandeltes Esc und inaktive Ansichten aus, ohne zu fragen', () => {
-    const blocked = vi.fn(() => false)
-    expect(handlesEscape({ key: 'a', defaultPrevented: false }, true, blocked)).toBe(false)
-    expect(handlesEscape({ key: 'Escape', defaultPrevented: true }, true, blocked)).toBe(false)
-    expect(handlesEscape(esc, false, blocked)).toBe(false)
-    expect(blocked).not.toHaveBeenCalled()
-  })
-
-  it('überlässt Esc dem, was darüber liegt', () => {
-    expect(handlesEscape(esc, true, () => true)).toBe(false)
+  it('lässt andere Tasten, behandeltes Esc und inaktive Ansichten aus', () => {
+    expect(handlesEscape({ key: 'a', defaultPrevented: false }, true)).toBe(false)
+    expect(handlesEscape({ key: 'Escape', defaultPrevented: true }, true)).toBe(false)
+    expect(handlesEscape(esc, false)).toBe(false)
   })
 })
 

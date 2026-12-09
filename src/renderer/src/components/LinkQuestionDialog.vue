@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
+import ModalDialog from './ModalDialog.vue'
 
 /**
  * Die Rückfrage vor einem Link aus dem Terminal, dessen Text ein anderes Ziel
@@ -11,33 +11,22 @@ import AppIcon from './AppIcon.vue'
 const props = defineProps<{ uri: string; text: string }>()
 const emit = defineEmits<{ answer: [open: boolean] }>()
 const t = useMessages()
-
-const dialog = useTemplateRef('dialog')
-let answered = false
-
-function answer(open: boolean): void {
-  if (answered) return
-  answered = true
-  emit('answer', open)
-}
-
-onMounted(() => dialog.value!.showModal())
-onBeforeUnmount(() => answer(false))
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <ModalDialog
+    v-slot="{ close, answer }"
+    once
+    required
     class="modal-dialog simple-dialog link-question"
     role="alertdialog"
     aria-labelledby="link-question-title"
     aria-describedby="link-question-detail"
-    @cancel.prevent="answer(false)"
-    @close="answer(false)"
+    @close="emit('answer', false)"
   >
     <header class="dialog-heading">
       <h1 id="link-question-title">{{ t.dialogs.link.title }}</h1>
-      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="answer(false)">
+      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="close">
         <AppIcon name="close" />
       </button>
     </header>
@@ -48,12 +37,12 @@ onBeforeUnmount(() => answer(false))
     </div>
     <!-- Der Fokus liegt auf „Abbrechen“: Enter öffnet nichts. -->
     <div class="actions">
-      <button type="button" class="button quiet cancel" autofocus @click="answer(false)">
+      <button type="button" class="button quiet cancel" autofocus @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button primary confirm" @click="answer(true)">{{ t.dialogs.link.open }}</button>
+      <button type="button" class="button primary confirm" @click="answer(() => emit('answer', true))">{{ t.dialogs.link.open }}</button>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

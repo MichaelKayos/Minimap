@@ -7,7 +7,7 @@
  * in einem Abschnitt „Epics“ über „Weitere Features“; ein Klick öffnet das Epic:
  * dieselbe Seite mit nur seinen Features. Mit Suchbegriff ist die Übersicht flach.
  */
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 import {
   epicCardOf,
   epicCards,
@@ -22,6 +22,7 @@ import {
 } from '../../../../shared/workflow/backlog'
 import type { Feature } from '../../../../shared/workflow/model'
 import { appShortcut as shortcut } from '../../app/shortcut'
+import { useWindowKey } from '../../composables/use-window-key'
 import { useMessages } from '../../i18n'
 import { useBacklogSectionsStore } from '../../stores/backlog-sections'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -157,16 +158,15 @@ function assignInto(id: string): void {
   if (workflow.config) workflow.epicDialog = { kind: 'assign', id }
 }
 
-/* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Dialog. */
+/* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Overlay darüber liegt. */
 function onKey(event: KeyboardEvent): void {
-  if (!isSearchKey(event, event[shortcut.modifier], !!document.querySelector('dialog[open]')) || !search.value) return
+  if (!isSearchKey(event, event[shortcut.modifier]) || !search.value) return
   event.preventDefault()
   search.value.focus()
   search.value.select()
 }
 
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+useWindowKey(onKey)
 </script>
 
 <template>

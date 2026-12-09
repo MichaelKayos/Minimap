@@ -16,6 +16,7 @@ import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStore } from '../stores/workflow'
 import { contentsOf, historyView, viewKey, type View } from '../view-history'
+import { useWindowKey } from './use-window-key'
 import { isFullscreen } from '../workspace-view'
 
 export function useViewHistory(): void {
@@ -99,14 +100,13 @@ export function useViewHistory(): void {
     }
   )
 
-  // Die Kürzel gelten im ganzen Fenster, außer ein Dialog liegt darüber oder das Terminal hat den Fokus.
-  const onKeydown = (event: KeyboardEvent): void => {
+  // Die Kürzel gelten im ganzen Fenster, außer ein Overlay liegt darüber (`useWindowKey`) oder das Terminal hat den Fokus.
+  useWindowKey((event) => {
     const direction = directionOfKey(event, api.host)
     if (!direction || event.defaultPrevented || keyBelongsToTerminal(event.target, api.host)) return
-    if (document.querySelector('dialog:modal')) return
     event.preventDefault()
     void history[direction]()
-  }
+  })
   // Die Maustasten „Zurück“ und „Vor“; ohne `preventDefault` ginge Chromium selbst „zurück“.
   const onMouseup = (event: MouseEvent): void => {
     const direction = directionOfButton(event.button)
@@ -119,13 +119,11 @@ export function useViewHistory(): void {
   onMounted(() => {
     detach = history.attach({ resolves, show, current: () => current.value })
     settle()
-    window.addEventListener('keydown', onKeydown)
     window.addEventListener('mouseup', onMouseup)
   })
   onBeforeUnmount(() => {
     clearTimeout(timer)
     detach?.()
-    window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('mouseup', onMouseup)
   })
 }

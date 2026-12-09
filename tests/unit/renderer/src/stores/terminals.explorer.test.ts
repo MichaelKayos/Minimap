@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
+import { useOverlaysStore } from '../../../../../src/renderer/src/stores/overlays'
 
 /** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
 const api = vi.hoisted(() => {
@@ -28,18 +29,12 @@ vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 let dialogs: ReturnType<typeof useDialogsStore>
 let newSessions: ReturnType<typeof useNewSessionStore>
-/** Ein modaler Dialog steht im Dokument, den dieser Stand nicht kennt. */
-let modalOpen: boolean
 beforeEach(() => {
   vi.clearAllMocks()
   setActivePinia(createPinia())
   dialogs = useDialogsStore()
   newSessions = useNewSessionStore()
-  modalOpen = false
-  // Im Node-Test gibt es kein Dokument: Es antwortet nur auf die Frage nach einem modalen Dialog.
-  vi.stubGlobal('document', { querySelector: (selector: string) => (selector === 'dialog:modal' && modalOpen ? {} : null) })
 })
-afterEach(() => vi.unstubAllGlobals())
 
 describe('Datei suchen über Dialogen (dateien/23)', () => {
   it('öffnet sich ohne Dialog', () => {
@@ -56,8 +51,14 @@ describe('Datei suchen über Dialogen (dateien/23)', () => {
     expect(dialogs.searchOpen).toBe(false)
   })
 
-  it('öffnet sich nicht über einem Dialog, den der Store nicht kennt', () => {
-    modalOpen = true
+  it('öffnet sich nicht über einem Dialog, den der Store nicht kennt, wohl aber über einem Menü (Stapel, technik/137)', () => {
+    const overlays = useOverlaysStore()
+    const menu = overlays.open('menu')
+    dialogs.openSearch()
+    expect(dialogs.searchOpen).toBe(true)
+    dialogs.closeSearch()
+    overlays.close(menu)
+    overlays.open('dialog')
     dialogs.openSearch()
     expect(dialogs.searchOpen).toBe(false)
   })

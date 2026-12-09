@@ -1,3 +1,4 @@
+import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import FileSearch from '../../../../../src/renderer/src/components/FileSearch.vue'
 import { renderHtml } from './render.testutil'
@@ -7,7 +8,7 @@ vi.mock('../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: '
 /** Ohne DOM nur der Stand vor dem ersten Ergebnis: Die Dateien werden gelesen. */
 describe('FileSearch', () => {
   it('liest die Dateien und nennt noch keine Anzahl', async () => {
-    const html = await renderHtml(FileSearch, {})
+    const html = await renderHtml(FileSearch, {}, (app) => app.use(createPinia()))
     expect(html).toContain('<dialog class="file-search" aria-label="Datei suchen">')
     expect(html).toMatch(/<input value="" type="text" role="combobox" [^>]*aria-expanded="true" aria-controls="file-hits" aria-autocomplete="list" autocomplete="off"/)
     expect(html).not.toContain('aria-activedescendant')

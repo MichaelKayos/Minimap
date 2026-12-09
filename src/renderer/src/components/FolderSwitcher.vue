@@ -15,7 +15,7 @@ import type { Environment, RecentEnvironment } from '../../../shared/environment
 import { api } from '../app/api'
 import { appShortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
-import { usePopupMenu } from '../popup-menu'
+import { usePopupMenu } from '../composables/use-popup-menu'
 import { useGitBranchStore } from '../stores/git-branch'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'

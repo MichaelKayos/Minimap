@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { StopQuestion } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
+import ModalDialog from './ModalDialog.vue'
 
 /**
  * Die Rückfrage vor dem Beenden einer Session, in der Oberfläche statt als
@@ -12,29 +12,18 @@ import AppIcon from './AppIcon.vue'
 const props = defineProps<{ question: StopQuestion }>()
 const emit = defineEmits<{ answer: [confirmed: boolean] }>()
 const t = useMessages()
-
-const dialog = useTemplateRef('dialog')
-let answered = false
-
-function answer(confirmed: boolean): void {
-  if (answered) return
-  answered = true
-  emit('answer', confirmed)
-}
-
-onMounted(() => dialog.value!.showModal())
-onBeforeUnmount(() => answer(false))
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <ModalDialog
+    v-slot="{ close, answer }"
+    once
+    required
     class="modal-dialog simple-dialog question-dialog stop-question"
     role="alertdialog"
     aria-labelledby="stop-question-title"
     aria-describedby="stop-question-detail"
-    @cancel.prevent="answer(false)"
-    @close="answer(false)"
+    @close="emit('answer', false)"
   >
     <header class="dialog-heading">
       <h1 id="stop-question-title">{{ props.question.message }}</h1>
@@ -42,7 +31,7 @@ onBeforeUnmount(() => answer(false))
         type="button"
         class="button quiet close"
         :aria-label="t.sessionDialogs.closeDialog"
-        @click="answer(false)"
+        @click="close"
       >
         <AppIcon name="close" />
       </button>
@@ -53,12 +42,12 @@ onBeforeUnmount(() => answer(false))
       Terminal galt, beendet nichts. „Beenden“ braucht einen Klick oder Tab.
     -->
     <div class="actions">
-      <button type="button" class="button quiet cancel" autofocus @click="answer(false)">
+      <button type="button" class="button quiet cancel" autofocus @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button danger confirm" @click="answer(true)">{{ t.sessionDialogs.stop.stop }}</button>
+      <button type="button" class="button danger confirm" @click="answer(() => emit('answer', true))">{{ t.sessionDialogs.stop.stop }}</button>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

@@ -12,6 +12,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { shortcutsFor } from '../../shortcuts'
+import { useOverlaysStore } from '../../stores/overlays'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
@@ -102,10 +103,12 @@ watch(() => workflow.ticketPath, async (path) => {
 
 /* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet. */
 const choosing = ref(false)
+const overlays = useOverlaysStore()
 function keydown(event: KeyboardEvent): void {
   const action = detailsKey(event, {
     modifier: event[shortcut.modifier],
-    covered: choosing.value || !!document.querySelector('dialog:modal'),
+    // Ein Overlay, als die Taste ankam: Ein Menü in den Details schließt bei Esc schon vorher.
+    covered: choosing.value || !!overlays.topAt(event),
     canPrimary: !!openFirst.value || !!next.value?.canStart
   })
   if (!action) return

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { HistoryEntry, Session } from '../../../shared/session'
 import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
@@ -17,8 +17,6 @@ import {
 import { createRenderer } from '../preview/renderer'
 import { useSessionOf } from '../session-of'
 import { useTerminalsStore } from '../stores/terminals'
-import { useDialogsStore } from '../stores/dialogs'
-import { useDragStore } from '../stores/drag'
 import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../status'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -27,6 +25,7 @@ import LoadingNotice from './LoadingNotice.vue'
 import SubagentStrip from './SubagentStrip.vue'
 import HandoverPanel from './HandoverPanel.vue'
 import { api } from '../app/api'
+import { useWindowKey } from '../composables/use-window-key'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = withDefaults(
@@ -43,10 +42,6 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
-
-const dialogs = useDialogsStore()
-
-const drag = useDragStore()
 const t = useMessages()
 const session = useSessionOf(props)
 const history = shallowRef<HistoryEntry[]>()
@@ -184,22 +179,13 @@ async function load(): Promise<void> {
 watch([() => props.sessionId, () => session.value?.lastActivity], load, { immediate: true })
 
 function onKeydown(event: KeyboardEvent): void {
-  // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
-  const blocked = () =>
-    dialogs.dialogOpen ||
-    drag.pickerOpen ||
-    dialogs.searchOpen ||
-    !!dialogs.renameId ||
-    !!document.querySelector('dialog:modal')
-  if (!handlesEscape(event, props.active, blocked)) return
+  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`).
+  if (!handlesEscape(event, props.active)) return
   if (leaveKind(props.split || props.secondary) === 'close') emit('close')
   else emit('back')
 }
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  renderer.close()
-})
+useWindowKey(onKeydown)
+onUnmounted(() => renderer.close())
 </script>
 
 <template>

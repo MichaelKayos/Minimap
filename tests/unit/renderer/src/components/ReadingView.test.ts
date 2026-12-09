@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { session } from '../../../builders'
 import { mountWithApp } from '../../../mount'
 import type { HistoryEntry } from '../../../../../src/shared/session'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useOverlaysStore } from '../../../../../src/renderer/src/stores/overlays'
+import QuitQuestionDialog from '../../../../../src/renderer/src/components/QuitQuestionDialog.vue'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import ReadingView from '../../../../../src/renderer/src/components/ReadingView.vue'
 
@@ -189,25 +190,19 @@ describe('ReadingView', () => {
       press('Escape')
       expect(wrapper.emitted()).not.toHaveProperty('back')
       await wrapper.setProps({ active: true })
-      useDialogsStore(pinia).searchOpen = true
+      useOverlaysStore(pinia).open('search')
       press('Escape')
       expect(wrapper.emitted()).not.toHaveProperty('back')
     })
 
-    it('überlässt Esc einer modalen Rückfrage, die kein Schalter im Store meldet', async () => {
-      const { wrapper } = await open(history)
-      const modal = document.createElement('dialog')
-      const query = document.querySelector.bind(document)
-      const spy = vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
-        selector === 'dialog:modal' ? modal : query(selector)
-      )
-      try {
-        press('Escape')
-        expect(wrapper.emitted()).not.toHaveProperty('back')
-        expect(wrapper.emitted()).not.toHaveProperty('close')
-      } finally {
-        spy.mockRestore()
-      }
+    it('überlässt Esc einer modalen Rückfrage, die kein Schalter im Store meldet (app-rahmen/34)', async () => {
+      const { wrapper, pinia, api } = await open(history)
+      const question = { requestId: 4, message: 'Minimap beenden?', detail: 'Sessions arbeiten noch.', keep: 'Weiter', stop: 'Beenden', cancel: 'Abbrechen' }
+      const quit = mountWithApp(QuitQuestionDialog, { props: { question }, pinia, api, attach: true })
+      views.push(quit.wrapper)
+      press('Escape')
+      expect(wrapper.emitted()).not.toHaveProperty('back')
+      expect(wrapper.emitted()).not.toHaveProperty('close')
     })
   })
 })

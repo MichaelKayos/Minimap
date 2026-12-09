@@ -35,6 +35,7 @@ import type { CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Si
 import type { PreviewSlot } from '../../../../shared/explorer'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
+import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
 import { canvasContextKey, type CanvasContext } from '../../canvas/context'
 import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
@@ -78,8 +79,6 @@ import { createTextEdit } from '../../canvas/text-edit'
 import { createWatchReporter } from '../../canvas/watch-files'
 import { currentLanguage, useMessages } from '../../i18n'
 import { useEditingStore } from '../../stores/editing'
-import { useDialogsStore } from '../../stores/dialogs'
-import { useDragStore } from '../../stores/drag'
 import { useLeaveGuardsStore } from '../../stores/leave-guards'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
@@ -100,8 +99,6 @@ const props = defineProps<{
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
-const dialogs = useDialogsStore()
-const drag = useDragStore()
 const guards = useLeaveGuardsStore()
 const editing = useEditingStore()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
@@ -500,11 +497,12 @@ function dragStop(event: DragEvent): void {
 }
 
 // --- Tasten ---
-/** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Hälften haben Vorrang. */
+/**
+ * Gehört die Taste dieser Canvas? Ein Overlay darüber (etwa die Dateisuche) hat
+ * Vorrang; dann kommt sie gar nicht an (`useWindowKey`). Andere Hälften auch.
+ */
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
-  // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
-  if (document.querySelector('dialog:modal') || drag.pickerOpen || dialogs.dialogOpen || dialogs.searchOpen) return false
   // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
   const element = root.value
   if (!element || element.getClientRects().length === 0) return false
@@ -609,9 +607,9 @@ function onUnload(): void {
 
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
+// Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
+useWindowKey(onKeydown, { capture: true })
 onMounted(() => {
-  // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
-  window.addEventListener('keydown', onKeydown, true)
   window.addEventListener('beforeunload', onUnload)
   guards.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
   unsubscribe.push(
@@ -629,7 +627,6 @@ onMounted(() => {
   sendWatched(true)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown, true)
   window.removeEventListener('beforeunload', onUnload)
   guards.unregisterLeaveGuard(props.half, confirmLeave)
   for (const off of unsubscribe) off()

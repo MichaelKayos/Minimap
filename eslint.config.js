@@ -375,6 +375,22 @@ const componentApiSyntax = [
   }
 ]
 
+/**
+ * Tasten am Fenster nur über `useWindowKey` (technik/137): Es fragt den Stapel der Overlays,
+ * damit Esc nur das oberste schließt. Gilt für `keydown`, `keyup` und `keypress` an
+ * `window`, `document`, `globalThis` und `self`, auch ohne Objekt davor.
+ */
+const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
+const windowKeyMessage = 'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
+const windowKeyEvent = "[arguments.0.value=/^key(down|up|press)$/]"
+const windowKeySyntax = [
+  {
+    selector: `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]${windowKeyEvent}`,
+    message: windowKeyMessage
+  },
+  { selector: `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`, message: windowKeyMessage }
+]
+
 /** Node-Globals, die die Oberfläche nicht kennt; `globals.browser` kennt dieselben Namen nur teils. */
 const nodeOnlyGlobals = Object.fromEntries(
   Object.keys(globals.node)
@@ -654,14 +670,19 @@ export default tseslint.config(
     },
     {
       files: ['src/renderer/**/*.{ts,vue}'],
-      ignores: ['src/renderer/src/components/**', ...tests],
+      ignores: ['src/renderer/src/components/**', windowKeyFile, ...tests],
+      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...windowKeySyntax]
+    },
+    {
+      // useWindowKey selbst meldet am Fenster an (technik/137).
+      files: [windowKeyFile],
       rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])]
     },
     {
       // Komponenten: dazu keine ändernden Aufrufe von `api` (technik/138).
       files: ['src/renderer/src/components/**/*.{ts,vue}'],
       ignores: tests,
-      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...componentApiSyntax]
+      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...componentApiSyntax, ...windowKeySyntax]
     }
   ].map(({ rules, ...block }) => ({ ...block, rules: { 'no-restricted-syntax': ['error', ...rules] } })),
   {

@@ -41,6 +41,7 @@ import { useWorkflowStore } from '../stores/workflow'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
 import { useViewHistory } from '../composables/use-view-history'
+import { useWindowKey } from '../composables/use-window-key'
 import ReadingView from './ReadingView.vue'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
@@ -312,7 +313,6 @@ async function searchSessions(): Promise<void> {
  */
 function searchesSessions(event: KeyboardEvent): boolean {
   if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
-  if (document.querySelector('dialog:modal')) return false
   const inSidebar = event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
   return inSidebar || workflow.view !== 'features'
 }
@@ -509,6 +509,7 @@ function updateDrawerLayout(event: MediaQueryListEvent): void {
   if (!event.matches) drawer.open = false
 }
 
+/** Strg+F und Esc für die Schublade, im Erfassen; unter einem Overlay kommen sie nicht an (`useWindowKey`). */
 function onKeydown(event: KeyboardEvent): void {
   if (searchesSessions(event)) {
     event.preventDefault()
@@ -516,13 +517,7 @@ function onKeydown(event: KeyboardEvent): void {
     void searchSessions()
     return
   }
-  const closes = closesDrawerOn(event, {
-    drawerVisible: drawerVisible.value,
-    searchOpen: dialogs.searchOpen,
-    pickerOpen: drag.pickerOpen,
-    modalOpen: () => !!document.querySelector('dialog:modal')
-  })
-  if (!closes) return
+  if (!closesDrawerOn(event, drawerVisible.value)) return
   event.preventDefault()
   closeSidebar(true)
 }
@@ -611,13 +606,13 @@ watch(
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => drag.fileDragEnded()
+useWindowKey(onKeydown, { capture: true })
 let stopToggle: (() => void) | undefined
 onMounted(() => {
   stopToggle = drawer.handleToggle(toggleSidebar)
   drawerLayout.addEventListener('change', updateDrawerLayout)
   window.addEventListener('dragend', endFileDrag)
   window.addEventListener('drop', endFileDrag)
-  window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
   stopToggle?.()
@@ -625,7 +620,6 @@ onBeforeUnmount(() => {
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
-  window.removeEventListener('keydown', onKeydown, true)
 })
 
 let stopGo: (() => void) | undefined

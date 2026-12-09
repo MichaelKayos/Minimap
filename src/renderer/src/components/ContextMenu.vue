@@ -4,9 +4,10 @@
  * So geht es mit Pfeiltasten, Pos1/Ende und Buchstaben, und Esc wie Tab geben
  * den Fokus an die Zeile zurück, aus der es kam. Gesperrte Einträge bleiben
  * erreichbar (`aria-disabled`), damit auch Tastatur und Vorleser den Grund
- * erfahren.
+ * erfahren. Solange es offen ist, liegt es im Stapel der Overlays (technik/137).
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { useOverlay } from '../composables/use-overlay'
 
 export interface MenuItem {
   label: string
@@ -25,6 +26,7 @@ const props = defineProps<{ items: MenuItem[]; x: number; y: number; label: stri
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>()
 
 const menu = useTemplateRef('menu')
+useOverlay('menu')
 const position = ref({ left: `${props.x}px`, top: `${props.y}px` })
 
 const entries = (): HTMLButtonElement[] =>

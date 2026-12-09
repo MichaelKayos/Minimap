@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue'
 import { mountWithApp } from '../../../../mount'
 import type { CanvasSaveResult } from '../../../../../../src/shared/canvas/model'
 import { useEditingStore } from '../../../../../../src/renderer/src/stores/editing'
+import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
 import CanvasView from '../../../../../../src/renderer/src/components/canvas/CanvasView.vue'
 
 // Vue Flow braucht eine echte Fläche; hier steht ein Platzhalter, dessen Ereignisse die Tests selbst auslösen.
@@ -404,12 +405,10 @@ describe('CanvasView', () => {
       const { wrapper } = await open()
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
-      const dialog = document.body.appendChild(document.createElement('dialog'))
-      vi.spyOn(document, 'querySelector').mockImplementation((selector: string) => (selector === 'dialog:modal' ? dialog : null))
+      useOverlaysStore().open('dialog')
       const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
       document.body.dispatchEvent(event)
       expect(event.defaultPrevented).toBe(false)
-      dialog.remove()
       wrapper.unmount()
     })
   })
