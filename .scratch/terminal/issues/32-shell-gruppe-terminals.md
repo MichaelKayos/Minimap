@@ -1,10 +1,10 @@
 # 32: Shell: Gruppe „Terminals“ im Reiter „Sessions“
 
-**What to build:** Der Reiter „Sessions“ der Seitenleiste zeigt offene und beendete Shells in einer eigenen Gruppe „Terminals“; ein Klick öffnet die Kachel im Vollbild.
+**What to build:** Der Reiter „Sessions“ der Seitenleiste zeigt offene und beendete Shells in einer eigenen Gruppe „Terminals“; ein Klick öffnet sie wie eine Session (Entscheidung 22).
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 29, 35, app-rahmen/39
 
 **Status:** needs-triage
 
@@ -20,7 +20,8 @@ Plan: [Shell](../specs/shell.md), Entscheidung 2.
 
 - [ ] Gibt es Shells, steht die Gruppe „Terminals“ / „Terminals“ im Reiter, sonst nicht.
 - [ ] Jede Shell ist eine Zeile mit ihrem Titel; das Zustandswort steht im `aria-label` und im Tooltip.
-- [ ] Klick öffnet die Kachel im Vollbild; Tastaturbedienung und Einklappen wie bei den anderen Gruppen.
+- [ ] Klick öffnet die Shell wie in Entscheidung 22; steht sie schon in einem Feld, wird es aktiv, und die Zeile ist gedämpft mit „im Feld“ wie eine Session.
+- [ ] Tastaturbedienung und Einklappen wie bei den anderen Gruppen.
 - [ ] Die Suche „Session suchen“ findet Shells nach Titel.
 - [ ] Test für den Baum mit und ohne Shells.
 - [ ] `npm run check` und `npm run quality:change` grün.

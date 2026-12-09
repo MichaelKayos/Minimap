@@ -556,15 +556,24 @@ function writeLog (file, text) {
 /* ---------- Handlungen ---------- */
 
 /*
- * Öffnen wie in app-rahmen/36, Q8 bis Q10: Steht es schon in einem Feld, wird
- * dieses aktiv. Sonst ersetzt es das aktive Feld. Ohne Anordnung ist es das Vollbild.
+ * Öffnen (Entscheidung 22, gilt auch für app-rahmen/36): Steht es schon in einem Feld,
+ * wird dieses aktiv. Ein leeres aktives Feld wird gefüllt. Sonst entsteht ein neues Feld
+ * neben dem aktiven und wird aktiv; ersetzt wird nie. Ohne Anordnung ist es das Vollbild.
  */
 function openItem (ref) {
   const there = paneWith(ref)
+  const L = S.layout
   if (there) {
-    S.layout.active = there.id
-  } else if (S.layout) {
+    L.active = there.id
+  } else if (L && !activePane().ref) {
     activePane().ref = ref
+  } else if (L) {
+    L.dir ||= 'row'
+    const at = L.panes.findIndex((p) => p.id === L.active)
+    const p = newPane(ref)
+    L.panes.splice(at + 1, 0, p)
+    L.active = p.id
+    L.max = null
   } else {
     const p = newPane(ref)
     S.layout = { dir: null, panes: [p], active: p.id, max: null }

@@ -11,7 +11,7 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 
 - [Terminal unter Windows: so glatt wie unter macOS](specs/windows-terminal.md) (früher `windows-terminal`): Das Terminal unter Windows soll sich beim Start und im Wechsel mehrerer Sessions so glatt anfühlen wie unter macOS.
 
-- [Shell: „Neues Terminal“ neben „Neue Session“](specs/shell.md): Ein einfaches Terminal ohne Claude als Kachel im Raster, Tickets 28 bis 34.
+- [Shell: „Neues Terminal“ neben „Neue Session“](specs/shell.md): Ein einfaches Terminal ohne Claude als Kachel im Raster, Tickets 28 bis 35.
 
 Dazu:
 

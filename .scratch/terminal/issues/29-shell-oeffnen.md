@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 25, 28
+**Blocked by:** 25, 28, 35, app-rahmen/39
 
 **Status:** needs-triage
 
@@ -24,6 +24,10 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 - [ ] Die Shell startet im Wurzelordner der Umgebung mit der festen Shell je System und der bereinigten Umgebung (Test für die Wahl der Shell und die Umgebung).
 - [ ] Die Kachel zeigt den Zustand *offen* als Wort und keinen Ort; sie ist sichtbar als Terminal gekennzeichnet, nicht als Session.
 - [ ] Shells erscheinen in keinem Status-Zähler, Filter, keiner Benachrichtigung, keinen Kosten und nicht auf dem Canvas (Test).
+- [ ] Die Shell öffnet wie in Entscheidung 22: in einem neuen Feld neben dem aktiven, ein leeres aktives Feld füllt sie, ohne Anordnung im Vollbild. Sie steht in höchstens einem Feld.
+- [ ] Die Kopfzeile des Feldes zeigt Terminal-Zeichen, Titel, *offen* als Wort, Shell und Startordner (Entscheidung 21).
+- [ ] Das leere Feld bietet „Neues Terminal“.
+- [ ] Steht die Shell in einem Feld, trägt ihre Kachel „in der Anordnung“.
 - [ ] Texte auf Deutsch und Englisch („Neues Terminal“ / „New terminal“, „offen“ / „open“).
 - [ ] `npm run check` und `npm run quality:change` grün.
 
