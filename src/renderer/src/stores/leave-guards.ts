@@ -1,74 +1,72 @@
 import { defineStore } from 'pinia'
-import type { Half } from '../split-view'
+import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
 import { useEditingStore } from './editing'
-
-/** Beide Hälften des Hauptbereichs. */
-export const allHalves: Half[] = ['primary', 'secondary']
 
 /**
  * Wer den Hauptbereich verlassen darf: Dateien mit Änderungen fragen, eine
  * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (technik/136).
+ * Beides hängt je Feld an seiner ID (app-rahmen/37).
  */
 export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   const editing = useEditingStore()
 
   /**
-   * Führt `run` aus, sobald die Dateien in den Hälften es zulassen: gleich, wenn
+   * Führt `run` aus, sobald die Dateien in den Feldern es zulassen: gleich, wenn
    * nichts ungespeichert ist, sonst nach der Rückfrage. Mit „Abbrechen“ geschieht
    * nichts. Nur Wege, die der Nutzer geht, fragen; was sich von selbst ergibt, nicht.
    */
-  function leaving(halves: Half[], run: () => void): void {
-    if (!editing.hasUnsaved(halves)) return run()
-    void editing.confirmLeave(halves).then((allowed) => {
+  function leaving(panes: PaneScope, run: () => void): void {
+    if (!editing.hasUnsaved(panes)) return run()
+    void editing.confirmLeave(panes).then((allowed) => {
       if (allowed) run()
     })
   }
 
   /**
-   * Eine Canvas-Hälfte mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
+   * Ein Feld mit einer Canvas mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
    * weiter. Gesperrt sind nur die Wege des Nutzers, die den Hauptbereich wechseln (`guarded`).
    */
-  const leaveGuards = new Map<Half, () => Promise<boolean>>()
+  const leaveGuards = new Map<PaneId, () => Promise<boolean>>()
   /** Ob die Ansicht mit Wächter gerade Ungespeichertes hat, ohne zu fragen; etwa für die Rückfrage beim Löschen. */
-  const unsavedChecks = new Map<Half, () => boolean>()
-  function registerLeaveGuard(half: Half, guard: () => Promise<boolean>, unsaved?: () => boolean): void {
-    leaveGuards.set(half, guard)
-    if (unsaved) unsavedChecks.set(half, unsaved)
-    else unsavedChecks.delete(half)
+  const unsavedChecks = new Map<PaneId, () => boolean>()
+  function registerLeaveGuard(pane: PaneId, guard: () => Promise<boolean>, unsaved?: () => boolean): void {
+    leaveGuards.set(pane, guard)
+    if (unsaved) unsavedChecks.set(pane, unsaved)
+    else unsavedChecks.delete(pane)
   }
-  function unregisterLeaveGuard(half: Half, guard: () => Promise<boolean>): void {
-    if (leaveGuards.get(half) !== guard) return
-    leaveGuards.delete(half)
-    unsavedChecks.delete(half)
+  function unregisterLeaveGuard(pane: PaneId, guard: () => Promise<boolean>): void {
+    if (leaveGuards.get(pane) !== guard) return
+    leaveGuards.delete(pane)
+    unsavedChecks.delete(pane)
   }
-  /** Eine Ansicht mit Wächter, etwa eine Canvas, hat in dieser Hälfte Ungespeichertes. */
-  function hasGuardedUnsaved(half: Half): boolean {
-    return unsavedChecks.get(half)?.() ?? false
+  /** Eine Ansicht mit Wächter, etwa eine Canvas, hat in diesem Feld Ungespeichertes. */
+  function hasGuardedUnsaved(pane: PaneId): boolean {
+    return unsavedChecks.get(pane)?.() ?? false
   }
-  async function mayLeave(halves: Half[]): Promise<boolean> {
-    for (const half of halves) if (!((await leaveGuards.get(half)?.()) ?? true)) return false
+  async function mayLeave(panes: PaneScope): Promise<boolean> {
+    for (const pane of inScope(leaveGuards.keys(), panes)) if (!((await leaveGuards.get(pane)?.()) ?? true)) return false
     return true
   }
   // Auch Fenster schließen und App beenden fragen die Canvas, nicht nur die Wege im Hauptbereich.
-  editing.addLeaveCheck(() => mayLeave(allHalves))
+  editing.addLeaveCheck(() => mayLeave('all'))
   /**
    * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
    * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
    */
-  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = allHalves): (...args: A) => Promise<void> {
+  function guarded<A extends unknown[]>(fn: (...args: A) => void, panes: PaneScope = 'all'): (...args: A) => Promise<void> {
     return (...args) => {
-      if (!halves.some((half) => leaveGuards.has(half))) {
+      if (!inScope(leaveGuards.keys(), panes).some((pane) => leaveGuards.has(pane))) {
         fn(...args)
         return Promise.resolve()
       }
-      return mayLeave(halves).then((ok) => {
+      return mayLeave(panes).then((ok) => {
         if (ok) fn(...args)
       })
     }
   }
   function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
     return async (...args) => {
-      if (leaveGuards.size > 0 && !(await mayLeave(allHalves))) return
+      if (leaveGuards.size > 0 && !(await mayLeave('all'))) return
       await fn(...args)
     }
   }

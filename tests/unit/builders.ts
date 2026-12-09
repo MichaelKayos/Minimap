@@ -3,8 +3,26 @@
  * brauchbaren Vorgaben, die der Test nur an der Stelle überschreibt, auf die es
  * ankommt.
  */
+import { activate, single, split, type Content } from '../../src/renderer/src/layout'
+import type { View } from '../../src/renderer/src/view-history'
 import type { Session } from '../../src/shared/session'
 import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflow/model'
+
+type OpenView = Extract<View, { kind: 'open' }>
+
+/**
+ * Eine offene Ansicht (app-rahmen/37): `base` im Feld `p1`, mit `beside` ein
+ * zweites Feld `p2` an der Seite `side`, aktiv ohne Angabe das zweite.
+ */
+export function openView(
+  base: Content,
+  beside?: { side: 'left' | 'right'; content: Content; active?: 'base' | 'beside' },
+  via?: OpenView['via']
+): OpenView {
+  const layout = beside ? split(single('p1', base), 'p1', beside.side, 'p2', beside.content) : single('p1', base)
+  const active = beside?.active === 'base' ? activate(layout, 'p1') : layout
+  return { kind: 'open', layout: active, ...(via ? { via } : {}) }
+}
 
 export function session(fields: Partial<Session> = {}): Session {
   return { id: 'session-1', cwd: '/umgebung', lastActivity: 0, archived: false, ...fields }

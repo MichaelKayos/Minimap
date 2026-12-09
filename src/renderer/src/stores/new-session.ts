@@ -7,7 +7,7 @@ import { confirmsInTerminal, unexpected } from '../../../shared/failure'
 import { errorText } from '../readable-error'
 import * as steps from '../start-steps'
 import { useDialogsStore, type DialogPreset, type TicketLink } from './dialogs'
-import { allHalves, useLeaveGuardsStore } from './leave-guards'
+import { useLeaveGuardsStore } from './leave-guards'
 import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { useViewStore } from './view'
@@ -58,7 +58,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     if (!startup.requireClaude()) return Promise.resolve()
     return new Promise((resolve) => {
-      guards.leaving(allHalves, () => resolve(startNewSessionNow(request, ticket)))
+      guards.leaving('all', () => resolve(startNewSessionNow(request, ticket)))
     })
   }
 
@@ -167,7 +167,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function openDialog(preset?: DialogPreset): void {
     if (dialogs.busy() || dialogs.stopQuestion || !startup.requireClaude()) return
-    guards.leaving(allHalves, () => openDialogNow(preset))
+    guards.leaving('all', () => openDialogNow(preset))
   }
 
   function openDialogNow(preset?: DialogPreset): void {

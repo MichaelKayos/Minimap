@@ -3,6 +3,7 @@
  * Eine Seite, die mehr schickt, ist kaputt oder nicht die App.
  */
 import * as v from 'valibot'
+import { MAX_PANE_ID, PANE_ID } from '../pane'
 import type { TerminalSize } from '../terminal'
 
 /** So viele Zeichen gehen höchstens auf einmal in ein Terminal, auch beim Einfügen. */
@@ -47,3 +48,6 @@ export const path = v.pipe(v.string(), v.maxLength(MAX_PATH))
 
 /** Ein Pfad, der nicht leer sein darf. */
 export const filledPath = v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_PATH))
+
+/** Die ID eines Feldes im Hauptbereich (`shared/pane.ts`): Slot von Vorschau und Canvas. */
+export const paneId = v.pipe(v.string(), v.maxLength(MAX_PANE_ID), v.regex(PANE_ID))

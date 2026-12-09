@@ -2,6 +2,8 @@
  * Der Datei-Baum der Umgebung. Alle Pfade sind relativ zur Umgebung und mit `/`
  * getrennt. `''` ist die Umgebung selbst.
  */
+import type { PaneId } from './pane'
+
 export function childPath(folder: string, name: string): string {
   return folder ? `${folder}/${name}` : name
 }
@@ -46,13 +48,10 @@ export type FilePreview =
    */
   | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
 
-/** Die Hälften des Hauptbereichs: Jede hat ihre eigene Vorschau. */
-export type PreviewSlot = 'primary' | 'secondary'
-
 /** Der Stand der offenen Vorschau. */
 export interface PreviewUpdate {
-  /** In welcher Hälfte die Vorschau steht. */
-  slot: PreviewSlot
+  /** In welchem Feld die Vorschau steht: seine ID (`shared/pane.ts`). */
+  slot: PaneId
   path: string
   preview: FilePreview
 }

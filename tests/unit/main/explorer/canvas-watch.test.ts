@@ -168,7 +168,7 @@ describe('showCanvas', () => {
   it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     const { contents, send } = page()
-    showCanvas(environment, 'primary', 'a.canvas', contents)
+    showCanvas(environment, 'p1', 'a.canvas', contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     endScopeOf(contents)
@@ -181,17 +181,17 @@ describe('showCanvas', () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     await writeFile(join(environment, 'n.md'), 'N')
     const { contents, send } = page()
-    showCanvas(environment, 'primary', 'a.canvas', contents)
-    watchFilesOf(environment, 'primary', 'andere.canvas', ['n.md'], contents)
+    showCanvas(environment, 'p1', 'a.canvas', contents)
+    watchFilesOf(environment, 'p1', 'andere.canvas', ['n.md'], contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(1)
 
-    watchFilesOf(environment, 'primary', 'a.canvas', ['n.md'], contents)
+    watchFilesOf(environment, 'p1', 'a.canvas', ['n.md'], contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(send.mock.calls[1]?.[0]).toBe('canvas.files')
 
-    showCanvas(environment, 'primary', undefined, contents)
+    showCanvas(environment, 'p1', undefined, contents)
     await writeFile(join(environment, 'n.md'), 'N, länger')
     await writeFile(join(environment, 'a.canvas'), 'drei, länger')
     await new Promise((done) => setTimeout(done, 700))

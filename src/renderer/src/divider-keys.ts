@@ -1,4 +1,4 @@
-import { minShare } from './split-view'
+import { minShare } from './layout'
 
 /** Schrittweite der Pfeiltasten am Teiler, in Prozent. */
 export const dividerStep = 3

@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { api } from './app/api'
 import { directionOfButton, directionOfKey, keyBelongsToTerminal } from './history-keys'
 import { terminalOf } from './main-view'
-import type { Content } from './split-view'
+import { panes, replace, type Content } from './layout'
 import { useDragStore } from './stores/drag'
 import { useSessionsStore } from './stores/sessions'
 import { isReadOnly, useTerminalsStore } from './stores/terminals'
@@ -56,12 +56,11 @@ export function useViewHistory(): void {
   /** Die Ansicht mit dem heutigen Stand ihrer Sessions. */
   function restored(view: View): View {
     if (view.kind !== 'open') return view
-    const { second } = view
-    return {
-      ...view,
-      primary: today(view.primary),
-      ...(second ? { second: { ...second, content: today(second.content) } } : {})
-    }
+    const layout = panes(view.layout).reduce(
+      (now, pane) => (pane.content ? replace(now, pane.id, today(pane.content)) : now),
+      view.layout
+    )
+    return { ...view, layout }
   }
 
   /** Läuft eine Session schon in einem anderen Fenster, geht es dorthin, und hier bleibt alles. */

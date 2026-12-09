@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
+import { openView } from '../../../builders'
 import type { Environment } from '../../../../../src/shared/environment'
 import { useEditingStore, type EditGuard } from '../../../../../src/renderer/src/stores/editing'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
@@ -62,7 +63,7 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
 
   it('führt aus dem Vollbild zurück und zeigt die Features', async () => {
     const { api, mainView, showFeatures, workflow } = await view()
-    mainView.set({ kind: 'open', primary: { kind: 'file', path: 'notiz.txt' } })
+    mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
     expect(mainView.previewPath).toBe('notiz.txt')
     api.emit('go.requested', 'features')
     await flushPromises()
@@ -73,8 +74,8 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
 
   it('bleibt im Vollbild und zeigt die Features nicht, solange eine Datei mit Änderungen fragt', async () => {
     const { api, mainView, edits, showFeatures, workflow } = await view()
-    mainView.set({ kind: 'open', primary: { kind: 'file', path: 'notiz.txt' } })
-    edits.register('primary', dirtyGuard())
+    mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
+    edits.register('p1', dirtyGuard())
     api.emit('go.requested', 'features')
     await flushPromises()
     // Das Zurück wartet auf die Antwort der Rückfrage: Die Vorschau bleibt.

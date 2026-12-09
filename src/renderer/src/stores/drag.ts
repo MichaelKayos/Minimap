@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { primaryOf } from '../main-view'
-import type { Side } from '../split-view'
+import type { Side } from '../main-view'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
@@ -20,8 +19,8 @@ export const useDragStore = defineStore('drag', () => {
   const picker = ref<'closed' | 'open' | 'dragging'>('closed')
   const pickerOpen = computed(() => picker.value !== 'closed')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
-  /** Randzonen gibt es nur, wenn genau eine Session oder Datei den Hauptbereich füllt. */
-  const zonesShown = computed(() => !!dragging.value && !!primaryOf(view.view) && !view.splitView.second)
+  /** Randzonen gibt es nur, wenn genau ein Feld mit einer Session oder Datei den Hauptbereich füllt. */
+  const zonesShown = computed(() => !!dragging.value && !!view.base?.content && !view.isSplit)
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
   function fileDragStarted(): void {
@@ -49,8 +48,8 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Das Popup mit dem Raster öffnet sich, solange nichts geteilt ist. */
   function openPicker(): void {
-    if (view.splitView.second || dialogs.busy() || dialogs.searchOpen) return
-    if (primaryOf(view.view)) picker.value = 'open'
+    if (view.isSplit || dialogs.busy() || dialogs.searchOpen) return
+    if (view.base?.content) picker.value = 'open'
   }
 
   function closePicker(): void {
@@ -62,7 +61,7 @@ export const useDragStore = defineStore('drag', () => {
     if (zonesShown.value) view.hover(side)
   }
 
-  /** Loslassen in einer Randzone: Datei oder Session öffnet sich in der freien Hälfte. */
+  /** Loslassen in einer Randzone: Datei oder Session öffnet sich im neuen Feld. */
   function dropAtEdge(side: Side, dropped: { path: string } | { sessionId: string }): void {
     if (zonesShown.value) {
       if ('path' in dropped) view.dispatch({ type: 'split', side, content: { kind: 'file', path: dropped.path } })
@@ -73,7 +72,7 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
   function chooseSessionAtEdge(side: Side, sessionId: string): void {
-    if (picker.value !== 'open' || view.splitView.second) return
+    if (picker.value !== 'open' || view.isSplit) return
     closePicker()
     terminals.openSessionAtEdge(side, sessionId)
   }

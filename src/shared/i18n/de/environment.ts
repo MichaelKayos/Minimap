@@ -97,7 +97,7 @@ export const environment = {
     subagentCount: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
     takeOver: 'Übernehmen',
     stop: 'Beenden',
-    closeHalf: 'Diese Hälfte schließen'
+    closePane: 'Diese Hälfte schließen'
   },
   tile: {
     open: 'Session öffnen',

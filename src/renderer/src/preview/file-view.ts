@@ -130,11 +130,11 @@ export function clampSelection(
   return { start: Math.min(caret.start, length), end: Math.min(caret.end, length) }
 }
 
-/** Ein Stand der Datei, der zu dieser Ansicht gehört, nicht zur vorigen Datei oder anderen Hälfte. */
+/** Ein Stand der Datei, der zu dieser Ansicht gehört, nicht zur vorigen Datei oder einem anderen Feld. */
 export const isOwnUpdate = (
   update: { slot: string; path: string },
-  own: { half: string; path: string }
-): boolean => update.slot === own.half && update.path === own.path
+  own: { pane: string; path: string }
+): boolean => update.slot === own.pane && update.path === own.path
 
-/** Cmd+S gilt nur der aktiven Hälfte, und nur wenn es etwas zu speichern gibt. */
+/** Cmd+S gilt nur dem aktiven Feld, und nur wenn es etwas zu speichern gibt. */
 export const savesOnRequest = (active: boolean, editable: boolean): boolean => active && editable

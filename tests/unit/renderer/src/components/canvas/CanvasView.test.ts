@@ -82,20 +82,20 @@ async function answerAsk(choice: string): Promise<NonNullable<ReturnType<typeof 
 
 interface Options {
   path?: string
-  half?: 'primary' | 'secondary'
+  pane?: string
   active?: boolean
   text?: string | null
   save?: (input: { path: string; baseHash: string; text: string; create?: boolean | undefined }) => Promise<CanvasSaveResult>
 }
 
-async function open({ path = 'plan.canvas', half = 'primary', active = true, text = TEXT, save }: Options = {}) {
+async function open({ path = 'plan.canvas', pane = 'p1', active = true, text = TEXT, save }: Options = {}) {
   const mounted = mountWithApp(CanvasView, {
-    props: { path, half, active },
+    props: { path, pane, active },
     api: { canvas: { save: save ?? (() => Promise.resolve<CanvasSaveResult>({ kind: 'saved', hash: 'h2' })) } },
     stubs: { FileSearch: FileSearchStub },
     attach: true
   })
-  const update = async (state: Parameters<typeof mounted.api.emit<'canvas.update'>>[1]['state'], slot = half, from = path) => {
+  const update = async (state: Parameters<typeof mounted.api.emit<'canvas.update'>>[1]['state'], slot = pane, from = path) => {
     mounted.api.emit('canvas.update', { slot, path: from, state })
     await flushPromises()
   }
@@ -130,8 +130,8 @@ afterEach(() => {
 describe('CanvasView', () => {
   it('meldet sich für ihre Hälfte an, wartet mit „wird gelesen“ und zeigt dann die Leisten', async () => {
     const { wrapper, api, update } = await open({ text: null })
-    expect(api.canvas.show).toHaveBeenCalledWith({ slot: 'primary', path: 'plan.canvas' })
-    expect(api.canvas.watchFiles).toHaveBeenCalledWith({ slot: 'primary', canvasPath: 'plan.canvas', files: [] })
+    expect(api.canvas.show).toHaveBeenCalledWith({ slot: 'p1', path: 'plan.canvas' })
+    expect(api.canvas.watchFiles).toHaveBeenCalledWith({ slot: 'p1', canvasPath: 'plan.canvas', files: [] })
     expect(wrapper.get('[role=group]').attributes('aria-label')).toBe('Canvas')
     expect(wrapper.text()).toContain('Canvas wird gelesen …')
     expect(wrapper.emitted('mode')![0]).toEqual(['loading'])
@@ -152,10 +152,10 @@ describe('CanvasView', () => {
 
   it('beachtet nur Meldungen der eigenen Hälfte und Datei', async () => {
     const { wrapper, update, api, vueFlow } = await open()
-    await update({ kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' }, 'secondary')
-    await update({ kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' }, 'primary', 'andere.canvas')
+    await update({ kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' }, 'p2')
+    await update({ kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' }, 'p1', 'andere.canvas')
     expect((vueFlow().props('nodes') as unknown[]).length).toBe(2)
-    api.emit('canvas.files', { slot: 'secondary', files: {} })
+    api.emit('canvas.files', { slot: 'p2', files: {} })
     wrapper.unmount()
   })
 
@@ -232,7 +232,7 @@ describe('CanvasView', () => {
       await wrapper.findAll('[aria-label="Canvas bearbeiten"] button').find((b) => b.text() === 'Datei')!.trigger('click')
       await wrapper.get('.pick').trigger('click')
       await flushPromises()
-      api.emit('canvas.files', { slot: 'primary', files: { 'v/Notizen/neu.md': { path: 'v/v/Notizen/neu.md', preview: { kind: 'none' } } } })
+      api.emit('canvas.files', { slot: 'p1', files: { 'v/Notizen/neu.md': { path: 'v/v/Notizen/neu.md', preview: { kind: 'none' } } } })
       await flushPromises()
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       // Das Ziel liegt unter dem Vault `v`: Der Pfad im Knoten gilt ab dort.
@@ -253,10 +253,10 @@ describe('CanvasView', () => {
       const { wrapper, api } = await open({ text })
       // `files` ist der Stand, aus dem `canvasContextKey.file` den Knoten ihre Vorschau gibt.
       const shown = () => (wrapper.vm as unknown as { files: Record<string, unknown> }).files
-      api.emit('canvas.files', { slot: 'primary', files: { 'a.md': { path: 'a.md', preview: { kind: 'none' } } } })
+      api.emit('canvas.files', { slot: 'p1', files: { 'a.md': { path: 'a.md', preview: { kind: 'none' } } } })
       await flushPromises()
       expect(shown()).toEqual({ 'a.md': { path: 'a.md', preview: { kind: 'none' } } })
-      api.emit('canvas.files', { slot: 'primary', files: { 'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } } } })
+      api.emit('canvas.files', { slot: 'p1', files: { 'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } } } })
       await flushPromises()
       // Beide stehen da; die frühere wurde nicht verdrängt.
       expect(shown()).toEqual({
@@ -264,7 +264,7 @@ describe('CanvasView', () => {
         'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } }
       })
       // Ein späteres Ereignis derselben Datei ersetzt nur deren Eintrag.
-      api.emit('canvas.files', { slot: 'primary', files: { 'a.md': { path: 'neu/a.md', preview: { kind: 'none' } } } })
+      api.emit('canvas.files', { slot: 'p1', files: { 'a.md': { path: 'neu/a.md', preview: { kind: 'none' } } } })
       await flushPromises()
       expect(shown()).toMatchObject({ 'a.md': { path: 'neu/a.md' }, 'b.txt': { preview: { tooLarge: true } } })
     })
@@ -519,7 +519,7 @@ describe('CanvasView', () => {
       wrapper.unmount()
       expect(api.listeners('canvas.update')).toBe(0)
       expect(api.listeners('canvas.files')).toBe(0)
-      expect(api.canvas.show).toHaveBeenLastCalledWith({ slot: 'primary' })
+      expect(api.canvas.show).toHaveBeenLastCalledWith({ slot: 'p1' })
     })
 
     it('schreibt beim Entfernen noch, was offen ist', async () => {
@@ -540,7 +540,7 @@ describe('CanvasView', () => {
         text: JSON.stringify({ nodes: [{ id: 'f', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' }], edges: [] })
       })
       await vi.advanceTimersByTimeAsync(250)
-      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({ slot: 'primary', canvasPath: 'plan.canvas', files: ['a.md'] })
+      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({ slot: 'p1', canvasPath: 'plan.canvas', files: ['a.md'] })
       const calls = api.canvas.watchFiles.mock.calls.length
       await update({
         kind: 'text',
@@ -549,7 +549,7 @@ describe('CanvasView', () => {
       })
       expect(api.canvas.watchFiles.mock.calls.length).toBe(calls)
       await vi.advanceTimersByTimeAsync(250)
-      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({ slot: 'primary', canvasPath: 'plan.canvas', files: ['a.md', 'b.md'] })
+      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({ slot: 'p1', canvasPath: 'plan.canvas', files: ['a.md', 'b.md'] })
       wrapper.unmount()
     })
   })

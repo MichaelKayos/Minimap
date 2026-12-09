@@ -44,21 +44,21 @@ export function startsInTerminal(state: {
 }
 
 /**
- * Die Sessions der beiden Hälften für die gemeinsame Leiste: `active` die mit
- * der Tastatur, `other` die andere, nur wenn geteilt ist. Die erste Hälfte
+ * Die Sessions der beiden Felder für die gemeinsame Leiste: `active` die mit
+ * der Tastatur, `other` die andere, nur wenn geteilt ist. Das ältere Feld
  * zeigt ein Terminal oder eine Leseansicht.
  */
 export function contextSessionIds(state: {
   activeId: string | undefined
   readingId: string | undefined
-  secondId: string | undefined
+  besideId: string | undefined
   split: boolean
-  primaryHasKeys: boolean
+  baseHasKeys: boolean
 }): { active: string | undefined; other: string | undefined } {
-  const primary = state.activeId ?? state.readingId
-  const active = state.primaryHasKeys ? primary : state.secondId
+  const base = state.activeId ?? state.readingId
+  const active = state.baseHasKeys ? base : state.besideId
   if (!state.split) return { active, other: undefined }
-  return { active, other: state.primaryHasKeys ? state.secondId : primary }
+  return { active, other: state.baseHasKeys ? state.besideId : base }
 }
 
 

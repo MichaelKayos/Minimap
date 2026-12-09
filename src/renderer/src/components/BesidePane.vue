@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die zweite Hälfte des geteilten Hauptbereichs (EnvironmentView.vue): eine
+ * Das Feld neben dem älteren im geteilten Hauptbereich (EnvironmentView.vue): eine
  * Datei, eine Session mit Terminal oder eine Session als Leseansicht. Es ist
  * immer höchstens eins davon, darum genau eine Wurzel; sie trägt auch den Scope
  * von EnvironmentView, dessen Regeln für Lage und Anteil hier gelten.
@@ -12,7 +12,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import FilePreview from './FilePreview.vue'
 import ReadingView from './ReadingView.vue'
-import TerminalHalf from './TerminalHalf.vue'
+import PaneTerminal from './PaneTerminal.vue'
 
 defineProps<{
   sessions: Session[]
@@ -30,10 +30,12 @@ const terminals = useTerminalsStore()
 const mainView = useViewStore()
 const terminal = useTemplateRef('terminal')
 
-/** Die Session in der zweiten Hälfte, wenn sie ein Terminal zeigt. */
-const terminalId = computed(() => mainView.secondTerminalId)
-/** Die Session in der zweiten Hälfte, wenn sie als Leseansicht offen ist. */
-const readingId = computed(() => (mainView.secondSession?.reading ? mainView.secondSession.id : undefined))
+/** Das Feld daneben. */
+const pane = computed(() => mainView.beside?.id)
+/** Die Session im Feld, wenn sie ein Terminal zeigt. */
+const terminalId = computed(() => mainView.besideTerminalId)
+/** Die Session im Feld, wenn sie als Leseansicht offen ist. */
+const readingId = computed(() => (mainView.besideSession?.reading ? mainView.besideSession.id : undefined))
 
 function retry(): void {
   terminals.retryAttach(terminalId.value!)
@@ -50,21 +52,21 @@ defineExpose({ stage: computed(() => terminal.value?.stage ?? undefined) })
 
 <template>
   <FilePreview
-    v-if="mainView.secondPath"
-    :key="`second:${mainView.secondPath}`"
-    :path="mainView.secondPath"
-    half="secondary"
+    v-if="mainView.besidePath && pane"
+    :key="`beside:${pane}:${mainView.besidePath}`"
+    :path="mainView.besidePath"
+    :pane="pane"
     :class="placement"
     :style="placementStyle"
     split
-    :active="!mainView.primaryHasKeys"
+    :active="!mainView.baseHasKeys"
     shared-toolbar
-    @pointerdown.capture="mainView.activateHalf('secondary')"
-    @focusin="mainView.activateHalf('secondary')"
+    @pointerdown.capture="mainView.activate(pane)"
+    @focusin="mainView.activate(pane)"
     @back="emit('back')"
-    @close="terminals.closeHalf('secondary')"
+    @close="terminals.closePane(pane)"
   />
-  <TerminalHalf
+  <PaneTerminal
     v-else-if="terminalId"
     ref="terminal"
     :placement="['second-half', placement]"
@@ -72,27 +74,27 @@ defineExpose({ stage: computed(() => terminal.value?.stage ?? undefined) })
     headed
     :session-id="terminalId"
     :sessions="sessions"
-    half="secondary"
+    :pane="pane"
     :build="build"
     :fade="fade"
-    @pointerdown.capture="mainView.activateHalf('secondary')"
-    @focusin="mainView.activateHalf('secondary')"
+    @pointerdown.capture="mainView.activate(pane)"
+    @focusin="mainView.activate(pane)"
     @retry="retry"
     @key="typeAhead"
   />
   <ReadingView
     v-else-if="readingId"
-    :key="`second:${readingId}`"
+    :key="`beside:${pane}:${readingId}`"
     :session-id="readingId"
     :sessions="sessions"
-    secondary
+    :pane="pane"
     split
-    :active="!mainView.primaryHasKeys"
+    :active="!mainView.baseHasKeys"
     :class="placement"
     :style="placementStyle"
-    @pointerdown.capture="mainView.activateHalf('secondary')"
-    @focusin="mainView.activateHalf('secondary')"
+    @pointerdown.capture="mainView.activate(pane)"
+    @focusin="mainView.activate(pane)"
     @back="emit('back')"
-    @close="terminals.closeHalf('secondary')"
+    @close="terminals.closePane(pane)"
   />
 </template>

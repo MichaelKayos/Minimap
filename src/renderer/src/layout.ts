@@ -1,0 +1,350 @@
+/**
+ * Die Anordnung der Felder im Hauptbereich (app-rahmen/37, Plan
+ * `.scratch/app-rahmen/specs/felder.md`, Begriffe **Feld** und **Anordnung** in
+ * `GLOSSARY.md`): ein Baum. Ein Blatt ist ein Feld mit fester ID, ein innerer
+ * Knoten eine Teilung mit Richtung, Kindern und deren Anteilen in Prozent.
+ *
+ * Reine Logik ohne Vue. Jede Funktion liefert eine neue Anordnung; gibt es
+ * nichts zu tun, dieselbe (dasselbe Objekt). IDs neuer Felder vergibt der
+ * Aufrufer (`stores/view.ts`), nie dieses Modul.
+ */
+import type { PaneId } from '../../shared/pane'
+
+/** Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
+export type Content =
+  | { kind: 'file'; path: string }
+  | { kind: 'session'; id: string; reading: boolean }
+
+/** Ein Feld. Ohne `content` ist es leer. */
+export interface Pane {
+  kind: 'pane'
+  id: PaneId
+  content?: Content
+}
+
+/** `row`: Kinder nebeneinander, `column`: untereinander. */
+type Direction = 'row' | 'column'
+
+/** Eine Teilung: zwei oder mehr Kinder, ihre Anteile ergeben zusammen 100. */
+interface Split {
+  kind: 'split'
+  direction: Direction
+  children: LayoutNode[]
+  shares: number[]
+}
+
+type LayoutNode = Pane | Split
+
+/** Die Anordnung: der Baum und das aktive Feld, das die Tastatur bekommt. */
+export interface Layout {
+  root: LayoutNode
+  active: PaneId
+}
+
+/** Eine Seite eines Feldes: Dort entsteht beim Teilen das neue Feld, dorthin sucht `neighbour`. */
+type Edge = 'left' | 'right' | 'top' | 'bottom'
+
+/** Der Weg zu einem Knoten: je Ebene die Stelle unter den Kindern, `[]` ist die Wurzel. */
+type NodePath = readonly number[]
+
+/** Wie weit ein Teiler höchstens an den Rand darf, in Prozent seiner Teilung (bis 38: 15 % bis 85 %). */
+export const minShare = 15
+
+const directionOf = (edge: Edge): Direction => (edge === 'left' || edge === 'right' ? 'row' : 'column')
+const comesFirst = (edge: Edge): boolean => edge === 'left' || edge === 'top'
+
+function paneOf(id: PaneId, content: Content | undefined): Pane {
+  return content ? { kind: 'pane', id, content } : { kind: 'pane', id }
+}
+
+/** Eine Anordnung mit einem Feld: das Vollbild. */
+export function single(id: PaneId, content?: Content): Layout {
+  return { root: paneOf(id, content), active: id }
+}
+
+function leaves(node: LayoutNode): Pane[] {
+  return node.kind === 'pane' ? [node] : node.children.flatMap(leaves)
+}
+
+/** Alle Felder, wie man sie liest: von links nach rechts, von oben nach unten. */
+export function panes(layout: Layout): Pane[] {
+  return leaves(layout.root)
+}
+
+export function paneById(layout: Layout, id: PaneId): Pane | undefined {
+  return panes(layout).find((pane) => pane.id === id)
+}
+
+/** Das Feld, dessen Inhalt `match` erfüllt. Leere Felder zählen nicht. */
+export function findPane(layout: Layout, match: (content: Content) => boolean): Pane | undefined {
+  return panes(layout).find((pane) => pane.content !== undefined && match(pane.content))
+}
+
+/** Das Feld mit der Session, als Terminal oder als Leseansicht. */
+export function paneOfSession(layout: Layout, sessionId: string): Pane | undefined {
+  return findPane(layout, (content) => content.kind === 'session' && content.id === sessionId)
+}
+
+/** Das Feld mit der Datei, relativ zur Umgebung. */
+export function paneOfFile(layout: Layout, path: string): Pane | undefined {
+  return findPane(layout, (content) => content.kind === 'file' && content.path === path)
+}
+
+const contains = (node: LayoutNode, id: PaneId): boolean => leaves(node).some((pane) => pane.id === id)
+
+/** Ersetzt jedes Feld, für das `change` etwas anderes liefert; sonst bleibt der Knoten derselbe. */
+function mapPanes(node: LayoutNode, change: (pane: Pane) => Pane): LayoutNode {
+  if (node.kind === 'pane') return change(node)
+  const children = node.children.map((child) => mapPanes(child, change))
+  return children.every((child, at) => child === node.children[at]) ? node : { ...node, children }
+}
+
+function withRoot(layout: Layout, root: LayoutNode): Layout {
+  return root === layout.root ? layout : { ...layout, root }
+}
+
+const sameContent = (a: Content | undefined, b: Content | undefined): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** Das Feld zeigt `content`, ohne `content` ist es leer. */
+export function replace(layout: Layout, id: PaneId, content: Content | undefined): Layout {
+  return withRoot(layout, mapPanes(layout.root, (pane) =>
+    pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content) : pane))
+}
+
+/** Das Feld wird aktiv. Ein unbekanntes Feld ändert nichts. */
+export function activate(layout: Layout, id: PaneId): Layout {
+  return layout.active === id || !paneById(layout, id) ? layout : { ...layout, active: id }
+}
+
+/**
+ * Die Session hat eine neue ID bekommen (`/clear`, `/bg`): Jedes Feld mit ihr
+ * zeigt sie unter der neuen ID weiter, als Terminal oder Leseansicht wie vorher.
+ */
+export function followSession(layout: Layout, from: string, to: string): Layout {
+  return withRoot(layout, mapPanes(layout.root, (pane) =>
+    pane.content?.kind === 'session' && pane.content.id === from
+      ? paneOf(pane.id, { ...pane.content, id: to })
+      : pane))
+}
+
+/** `added` neben `target` an der Seite `edge`; die beiden teilen sich dessen Platz je zur Hälfte. */
+function insert(node: LayoutNode, target: PaneId, edge: Edge, added: Pane): LayoutNode {
+  const pair = (one: LayoutNode): LayoutNode[] => (comesFirst(edge) ? [added, one] : [one, added])
+  if (node.kind === 'pane') {
+    return node.id === target ? { kind: 'split', direction: directionOf(edge), children: pair(node), shares: [50, 50] } : node
+  }
+  const at = node.children.findIndex((child) => contains(child, target))
+  const child = node.children[at]
+  if (!child) return node
+  if (child.kind === 'pane' && node.direction === directionOf(edge)) {
+    const half = node.shares[at]! / 2
+    return {
+      ...node,
+      children: node.children.toSpliced(at, 1, ...pair(child)),
+      shares: node.shares.toSpliced(at, 1, half, half)
+    }
+  }
+  return { ...node, children: node.children.with(at, insert(child, target, edge, added)) }
+}
+
+/**
+ * Teilt das Feld `target`: An der Seite `edge` entsteht das Feld `id` mit
+ * `content` (ohne: leer) und wird aktiv. Liegt `target` schon in einer Teilung
+ * derselben Richtung, kommt das neue Feld dort dazu.
+ */
+export function split(layout: Layout, target: PaneId, edge: Edge, id: PaneId, content?: Content): Layout {
+  if (!paneById(layout, target) || paneById(layout, id)) return layout
+  return { root: insert(layout.root, target, edge, paneOf(id, content)), active: id }
+}
+
+/** Ein Kind mit derselben Richtung wie seine Teilung geht in ihr auf, mit anteiligen Anteilen. */
+function flatten(node: Split): Split {
+  const children: LayoutNode[] = []
+  const shares: number[] = []
+  node.children.forEach((child, at) => {
+    const share = node.shares[at]!
+    if (child.kind === 'split' && child.direction === node.direction) {
+      children.push(...child.children)
+      shares.push(...child.shares.map((part) => (part * share) / 100))
+    } else {
+      children.push(child)
+      shares.push(share)
+    }
+  })
+  return { ...node, children, shares }
+}
+
+/** Ohne das Feld `id`. Sein Anteil geht an den Nachbarn davor, am Anfang an den danach. */
+function remove(node: LayoutNode, id: PaneId): LayoutNode | undefined {
+  if (node.kind === 'pane') return node.id === id ? undefined : node
+  const at = node.children.findIndex((child) => contains(child, id))
+  if (at < 0) return node
+  const kept = remove(node.children[at]!, id)
+  if (kept) return flatten({ ...node, children: node.children.with(at, kept) })
+  const heir = at > 0 ? at - 1 : 1
+  const shares = node.shares.with(heir, node.shares[heir]! + node.shares[at]!).toSpliced(at, 1)
+  const children = node.children.toSpliced(at, 1)
+  return children.length === 1 ? children[0] : { ...node, children, shares }
+}
+
+/**
+ * Schließt das Feld. Sein Platz geht an den Nachbarn im selben Teilungsstrang;
+ * eine Teilung mit nur einem Kind löst sich auf. War es aktiv, wird das Feld
+ * davor aktiv, am Anfang das danach. Beim letzten Feld bleibt keine Anordnung
+ * (`undefined`).
+ */
+export function close(layout: Layout, id: PaneId): Layout | undefined {
+  const order = panes(layout)
+  const at = order.findIndex((pane) => pane.id === id)
+  if (at < 0) return layout
+  const root = remove(layout.root, id)
+  if (!root) return undefined
+  const active = layout.active === id ? order[at > 0 ? at - 1 : 1]!.id : layout.active
+  return { root, active }
+}
+
+/** Ein Rechteck im Hauptbereich, als Bruchteil seiner Breite und Höhe. */
+interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+function place(node: LayoutNode, rect: Rect, out: Map<PaneId, Rect>): void {
+  if (node.kind === 'pane') {
+    out.set(node.id, rect)
+    return
+  }
+  let offset = 0
+  node.children.forEach((child, at) => {
+    const part = node.shares[at]! / 100
+    const sub = node.direction === 'row'
+      ? { ...rect, x: rect.x + offset * rect.width, width: part * rect.width }
+      : { ...rect, y: rect.y + offset * rect.height, height: part * rect.height }
+    offset += part
+    place(child, sub, out)
+  })
+}
+
+const EPSILON = 1e-6
+
+/** Wie lang `other` an der Seite `edge` von `from` anliegt; 0, wenn es dort nicht liegt. */
+function contact(from: Rect, other: Rect, edge: Edge): number {
+  const touches = {
+    left: other.x + other.width - from.x,
+    right: from.x + from.width - other.x,
+    top: other.y + other.height - from.y,
+    bottom: from.y + from.height - other.y
+  }[edge]
+  if (Math.abs(touches) > EPSILON) return 0
+  return directionOf(edge) === 'row'
+    ? Math.min(from.y + from.height, other.y + other.height) - Math.max(from.y, other.y)
+    : Math.min(from.x + from.width, other.x + other.width) - Math.max(from.x, other.x)
+}
+
+/** Das Feld, das an der Seite `edge` des Feldes `id` am längsten anliegt, oder keins. */
+export function neighbour(layout: Layout, id: PaneId, edge: Edge): PaneId | undefined {
+  const rects = new Map<PaneId, Rect>()
+  place(layout.root, { x: 0, y: 0, width: 1, height: 1 }, rects)
+  const from = rects.get(id)
+  if (!from) return undefined
+  let best: PaneId | undefined
+  let longest = EPSILON
+  for (const [other, rect] of rects) {
+    const length = other === id ? 0 : contact(from, rect, edge)
+    if (length > longest) {
+      best = other
+      longest = length
+    }
+  }
+  return best
+}
+
+function nodeAt(node: LayoutNode, path: NodePath): LayoutNode | undefined {
+  const [first, ...rest] = path
+  if (first === undefined) return node
+  const child = node.kind === 'split' ? node.children[first] : undefined
+  return child && nodeAt(child, rest)
+}
+
+function changeAt(node: LayoutNode, path: NodePath, change: (split: Split) => Split): LayoutNode {
+  if (node.kind === 'pane') return node
+  const [first, ...rest] = path
+  if (first === undefined) return change(node)
+  const child = node.children[first]
+  return child ? { ...node, children: node.children.with(first, changeAt(child, rest, change)) } : node
+}
+
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
+
+/**
+ * Der Teiler `index` der Teilung unter `path` (zwischen den Kindern `index` und
+ * `index + 1`) steht jetzt bei `position` Prozent ihrer Größe, vom Anfang
+ * gemessen. Er verschiebt nur seine beiden Nachbarn und bleibt an der Grenze
+ * stehen: Kein Kind wird kleiner als `min` Prozent der Teilung (eine Zahl oder
+ * je Kind). Passen beide Grenzen nicht, bleibt er, wo er ist.
+ */
+export function setShare(
+  layout: Layout,
+  path: NodePath,
+  index: number,
+  position: number,
+  min: number | ((node: LayoutNode) => number) = minShare
+): Layout {
+  const node = nodeAt(layout.root, path)
+  if (node?.kind !== 'split' || index < 0 || index + 1 >= node.children.length) return layout
+  const least = (child: LayoutNode): number => (typeof min === 'number' ? min : min(child))
+  const start = node.shares.slice(0, index).reduce((sum, share) => sum + share, 0)
+  const both = node.shares[index]! + node.shares[index + 1]!
+  const low = start + least(node.children[index]!)
+  const high = start + both - least(node.children[index + 1]!)
+  if (low > high) return layout
+  const first = clamp(position, low, high) - start
+  if (first === node.shares[index]) return layout
+  const shares = node.shares.with(index, first).with(index + 1, both - first)
+  return withRoot(layout, changeAt(layout.root, path, (at) => ({ ...at, shares })))
+}
+
+function shapeOf(node: LayoutNode): string {
+  return node.kind === 'pane' ? 'pane' : `${node.direction}(${node.children.map(shapeOf).join(',')})`
+}
+
+/** Dieselben Teilungen mit denselben Richtungen und Kinderzahlen, gleich, was die Felder zeigen. */
+export function sameShape(a: Layout, b: Layout): boolean {
+  return shapeOf(a.root) === shapeOf(b.root)
+}
+
+function copyShares(node: LayoutNode, from: LayoutNode): LayoutNode {
+  if (node.kind === 'pane' || from.kind === 'pane') return node
+  return { ...node, shares: [...from.shares], children: node.children.map((child, at) => copyShares(child, from.children[at]!)) }
+}
+
+/** `layout` mit den Anteilen von `from`. Beide haben dieselbe Gestalt (`sameShape`), sonst bleibt `layout`. */
+export function withSharesOf(layout: Layout, from: Layout): Layout {
+  return sameShape(layout, from) ? { ...layout, root: copyShares(layout.root, from.root) } : layout
+}
+
+function even(node: LayoutNode): LayoutNode {
+  if (node.kind === 'pane') return node
+  return { ...node, shares: node.children.map(() => 100 / node.children.length), children: node.children.map(even) }
+}
+
+/** Jede Teilung mit gleichen Anteilen: so, wie eine neue Teilung beginnt. */
+export function evenShares(layout: Layout): Layout {
+  return { ...layout, root: even(layout.root) }
+}
+
+function sketch(node: LayoutNode): unknown {
+  return node.kind === 'pane' ? (node.content ?? null) : { direction: node.direction, children: node.children.map(sketch) }
+}
+
+/**
+ * Ein Schlüssel, der zwei Anordnungen gleich nennt, wenn sie dieselben Inhalte
+ * in denselben Teilungen zeigen und dasselbe Feld aktiv ist: ohne IDs und
+ * Anteile (Verlauf, `view-history.ts`).
+ */
+export function layoutKey(layout: Layout): string {
+  const active = panes(layout).findIndex((pane) => pane.id === layout.active)
+  return JSON.stringify({ tree: sketch(layout.root), active })
+}

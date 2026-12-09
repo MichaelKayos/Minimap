@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { fileOf, next, primaryOf, readingOf, secondOf, splitOf, terminalOf, viaOf, type ViewEvent } from '../../../../src/renderer/src/main-view'
-import type { Content } from '../../../../src/renderer/src/split-view'
+import { basePane, besidePane, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../../../../src/renderer/src/main-view'
+import { setShare, single, type Content } from '../../../../src/renderer/src/layout'
 import type { View } from '../../../../src/renderer/src/view-history'
+import { openView } from '../../builders'
 
 const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
 const reading = (id: string): Content => ({ kind: 'session', id, reading: true })
@@ -12,9 +13,14 @@ const archive: View = { kind: 'archive' }
 const features: View = { kind: 'features' }
 const board: View = { kind: 'board', feature: 'f' }
 const starting: View = { kind: 'starting' }
-const open = (primary: Content, extra: Partial<Extract<View, { kind: 'open' }>> = {}): View => ({ kind: 'open', primary, ...extra })
-const split = (primary: Content, content: Content, active: 'primary' | 'secondary' = 'secondary'): View =>
-  open(primary, { second: { side: 'right', content, active } })
+type OpenView = Extract<View, { kind: 'open' }>
+type Beside = NonNullable<Parameters<typeof openView>[1]>
+/** Das Vollbild im Feld `p1`, mit `second` ein Feld `p2` daneben. */
+const open = (base: Content, extra: { via?: OpenView['via']; second?: Beside } = {}): View => openView(base, extra.second, extra.via)
+const split = (base: Content, content: Content, active: 'base' | 'beside' = 'beside'): View =>
+  open(base, { second: { side: 'right', content, active } })
+/** Die ID, die `next` einem neuen Feld gibt: ohne Anordnung `p1`, sonst `p2`. */
+const fresh = (view: View): string => (view.kind === 'open' ? 'p2' : 'p1')
 const viaBoard = { via: { kind: 'board', feature: 'f' } } as const
 const viaFeatures = { via: { kind: 'features' } } as const
 
@@ -26,12 +32,12 @@ const transitions: [string, View, ViewEvent, View][] = [
   ['Datei aus dem Board, das Board bleibt darunter', board, { type: 'show', content: file('x.md') }, open(file('x.md'), viaBoard)],
   ['Session aus den Features', features, { type: 'show', content: terminal('a') }, open(terminal('a'), viaFeatures)],
   ['andere Session: Die Teilung geht', split(terminal('a'), file('x.md')), { type: 'show', content: terminal('b') }, open(terminal('b'))],
-  ['andere Session in der ersten Hälfte: Die Teilung bleibt', split(terminal('a'), file('x.md'), 'primary'),
-    { type: 'show', content: reading('b'), keepSplit: true }, split(reading('b'), file('x.md'), 'primary')],
+  ['andere Session in der ersten Hälfte: Die Teilung bleibt', split(terminal('a'), file('x.md'), 'base'),
+    { type: 'show', content: reading('b'), keepSplit: true }, split(reading('b'), file('x.md'), 'base')],
   ['aus dem Start: das Board darunter bleibt', { kind: 'starting', ...viaBoard }, { type: 'show', content: terminal('n') }, open(terminal('n'), viaBoard)],
   // Vollbild verlassen
   ['zurück ins Raster', open(terminal('a')), { type: 'leave' }, grid],
-  ['zurück ins Board, auch geteilt', open(terminal('a'), { ...viaBoard, second: { side: 'left', content: file('x'), active: 'primary' } }), { type: 'leave' }, board],
+  ['zurück ins Board, auch geteilt', open(terminal('a'), { ...viaBoard, second: { side: 'left', content: file('x'), active: 'base' } }), { type: 'leave' }, board],
   ['zurück in die Features', open(file('x'), viaFeatures), { type: 'leave' }, features],
   ['aus dem Start zurück', { kind: 'starting', ...viaFeatures }, { type: 'leave' }, features],
   ['ohne Vollbild bleibt alles', board, { type: 'leave' }, board],
@@ -43,15 +49,20 @@ const transitions: [string, View, ViewEvent, View][] = [
   ['Datei an den Rand', open(terminal('a')), { type: 'split', side: 'right', content: file('x.md') }, split(terminal('a'), file('x.md'))],
   ['schon geteilt: nichts', split(terminal('a'), file('x.md')), { type: 'split', side: 'left', content: file('y.md') }, split(terminal('a'), file('x.md'))],
   ['ohne Vollbild: nichts', grid, { type: 'split', side: 'left', content: file('y.md') }, grid],
-  ['zweite Hälfte wechselt', split(terminal('a'), file('x.md')), { type: 'second', content: reading('b') }, split(terminal('a'), reading('b'))],
-  ['zweite Hälfte ohne Teilung: nichts', open(terminal('a')), { type: 'second', content: reading('b') }, open(terminal('a'))],
-  ['Klick in die erste Hälfte', split(terminal('a'), file('x.md')), { type: 'activate', half: 'primary' }, split(terminal('a'), file('x.md'), 'primary')],
-  ['Klick ohne Teilung: nichts', open(terminal('a')), { type: 'activate', half: 'secondary' }, open(terminal('a'))],
-  ['✕ der zweiten Hälfte', split(terminal('a'), file('x.md')), { type: 'close', half: 'secondary' }, open(terminal('a'))],
-  ['✕ der ersten Hälfte: Die zweite rückt nach, das Board bleibt',
-    open(terminal('a'), { ...viaBoard, second: { side: 'right', content: reading('b'), active: 'primary' } }),
-    { type: 'close', half: 'primary' }, open(reading('b'), viaBoard)],
-  ['✕ ohne Teilung: nichts', open(terminal('a')), { type: 'close', half: 'primary' }, open(terminal('a'))],
+  ['zweite Hälfte wechselt', split(terminal('a'), file('x.md')), { type: 'replace', pane: 'p2', content: reading('b') }, split(terminal('a'), reading('b'))],
+  ['ein unbekanntes Feld: nichts', open(terminal('a')), { type: 'replace', pane: 'p2', content: reading('b') }, open(terminal('a'))],
+  ['ohne Anordnung: nichts', grid, { type: 'replace', pane: 'p1', content: reading('b') }, grid],
+  ['Klick in die erste Hälfte', split(terminal('a'), file('x.md')), { type: 'activate', pane: 'p1' }, split(terminal('a'), file('x.md'), 'base')],
+  ['Klick ohne Teilung: nichts', open(terminal('a')), { type: 'activate', pane: 'p2' }, open(terminal('a'))],
+  ['✕ der zweiten Hälfte', split(terminal('a'), file('x.md')), { type: 'close', pane: 'p2' }, open(terminal('a'))],
+  ['✕ des älteren Feldes: Das andere bleibt mit seiner ID, das Board bleibt',
+    open(terminal('a'), { ...viaBoard, second: { side: 'right', content: reading('b'), active: 'base' } }),
+    { type: 'close', pane: 'p1' }, { kind: 'open', layout: single('p2', reading('b')), ...viaBoard }],
+  ['✕ ohne Teilung: nichts', open(terminal('a')), { type: 'close', pane: 'p1' }, open(terminal('a'))],
+  // /clear: Das Feld folgt der neuen ID
+  ['Session im Vollbild bekommt eine neue ID', open(terminal('a'), viaBoard), { type: 'follow', from: 'a', to: 'a2' }, open(terminal('a2'), viaBoard)],
+  ['Session im Feld daneben bekommt eine neue ID', split(file('x'), terminal('a')), { type: 'follow', from: 'a', to: 'a2' }, split(file('x'), terminal('a2'))],
+  ['eine andere Session: nichts', open(terminal('a')), { type: 'follow', from: 'b', to: 'b2' }, open(terminal('a'))],
   // Raster, Listen, Features und Board
   ['ins Raster, auch aus dem Vollbild', split(terminal('a'), file('x')), { type: 'grid' }, grid],
   ['ins Archiv', grid, { type: 'list', kind: 'archive' }, archive],
@@ -78,35 +89,46 @@ const transitions: [string, View, ViewEvent, View][] = [
 
 describe('next: die Übergänge des Hauptbereichs (technik/136)', () => {
   it.each(transitions)('%s', (_name, before, event, after) => {
-    expect(next(before, event)).toEqual(after)
+    expect(next(before, event, fresh(before))).toEqual(after)
   })
 
   it('ein Ereignis, das nicht passt, liefert dieselbe Ansicht', () => {
     const view = split(terminal('a'), file('x.md'))
-    expect(next(view, { type: 'split', side: 'left', content: file('y') })).toBe(view)
-    expect(next(view, { type: 'activate', half: 'secondary' })).toBe(view)
-    expect(next(grid, { type: 'leave' })).toBe(grid)
+    expect(next(view, { type: 'split', side: 'left', content: file('y') }, 'p3')).toBe(view)
+    expect(next(view, { type: 'activate', pane: 'p2' }, 'p3')).toBe(view)
+    expect(next(view, { type: 'close', pane: 'p9' }, 'p3')).toBe(view)
+    expect(next(view, { type: 'follow', from: 'x', to: 'y' }, 'p3')).toBe(view)
+    expect(next(grid, { type: 'leave' }, 'p1')).toBe(grid)
   })
 
   it('ändert die Ansicht davor nicht', () => {
     const view = open(terminal('a'), viaBoard)
     const copy = structuredClone(view)
-    next(view, { type: 'split', side: 'right', content: file('x') })
-    next(view, { type: 'closeBoard' })
+    next(view, { type: 'split', side: 'right', content: file('x') }, 'p2')
+    next(view, { type: 'closeBoard' }, 'p2')
     expect(view).toEqual(copy)
   })
 })
 
 describe('was eine Ansicht zeigt', () => {
-  it('erste und zweite Hälfte', () => {
-    const view = split(reading('a'), terminal('b'))
-    expect(primaryOf(view)).toEqual(reading('a'))
-    expect(secondOf(view)).toEqual({ side: 'right', content: terminal('b'), active: 'secondary' })
-    expect(primaryOf(board)).toBeUndefined()
-    expect(secondOf(open(file('x')))).toBeUndefined()
+  it('das ältere Feld und das daneben, gleich, auf welcher Seite', () => {
+    const view = open(reading('a'), { second: { side: 'left', content: terminal('b') } })
+    expect(basePane(view)).toEqual({ kind: 'pane', id: 'p1', content: reading('a') })
+    expect(besidePane(view)).toEqual({ kind: 'pane', id: 'p2', content: terminal('b') })
+    expect(basePane(board)).toBeUndefined()
+    expect(besidePane(open(file('x')))).toBeUndefined()
+    expect(layoutOf(grid)).toBeUndefined()
   })
 
-  it('Terminal, Leseansicht und Datei einer Hälfte', () => {
+  it('nach ✕ des älteren Feldes ist das übrige das ältere', () => {
+    const after = next(split(terminal('a'), file('x')), { type: 'close', pane: 'p1' }, 'p3')
+    expect(basePane(after)?.id).toBe('p2')
+    const again = next(after, { type: 'split', side: 'left', content: terminal('b') }, 'p3')
+    expect(basePane(again)?.content).toEqual(file('x'))
+    expect(besidePane(again)?.id).toBe('p3')
+  })
+
+  it('Terminal, Leseansicht und Datei eines Feldes', () => {
     expect(terminalOf(terminal('a'))).toBe('a')
     expect(terminalOf(reading('a'))).toBeUndefined()
     expect(readingOf(reading('a'))).toBe('a')
@@ -123,13 +145,15 @@ describe('was eine Ansicht zeigt', () => {
     expect(viaOf({ kind: 'board', feature: 'f', epic: 'welt' })).toEqual({ kind: 'board', feature: 'f', epic: 'welt' })
   })
 
-  it('die Teilung zum Zeichnen: Teiler nur geteilt, Schweben nur ungeteilt', () => {
-    expect(splitOf(open(file('x')), { divider: 30, hovering: 'left' })).toEqual({ active: 'primary', hovering: 'left' })
-    expect(splitOf(split(file('x'), file('y')), { divider: 30, hovering: 'left' })).toEqual({
-      active: 'secondary',
-      second: { side: 'right', content: file('y') },
-      divider: 30
-    })
-    expect(splitOf(grid, {})).toEqual({ active: 'primary' })
+  it('keepShares: dieselbe Teilung behält ihre Anteile, eine neue beginnt, wie sie kommt', () => {
+    const moved = split(file('x'), file('y')) as OpenView
+    const now: View = { ...moved, layout: setShare(layoutOf(moved)!, [], 0, 30) }
+    const restored = keepShares(now, split(file('a'), file('b')))
+    expect(layoutOf(restored)?.root).toMatchObject({ shares: [30, 70] })
+    expect(layoutOf(keepShares(open(file('x')), moved))?.root).toMatchObject({ shares: [50, 50] })
+    expect(keepShares(grid, moved)).toBe(moved)
+    expect(keepShares(now, grid)).toBe(grid)
+    const one = open(file('x'))
+    expect(keepShares(open(file('y')), one)).toEqual(one)
   })
 })

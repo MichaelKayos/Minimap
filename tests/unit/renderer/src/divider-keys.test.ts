@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dividerKeyTarget, dividerShareAt, dividerStep } from '../../../../src/renderer/src/divider-keys'
-import { minShare } from '../../../../src/renderer/src/split-view'
+import { minShare } from '../../../../src/renderer/src/layout'
 
 describe('Tasten am Teiler', () => {
   it('bewegt nebeneinander mit links und rechts um einen Schritt', () => {

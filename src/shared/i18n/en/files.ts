@@ -52,7 +52,7 @@ export const files: FilesMessages = {
     view: 'View',
     rendered: 'Rendered',
     source: 'Source',
-    closeHalf: 'Close this half',
+    closePane: 'Close this half',
     more: 'More actions for the file',
     truncated: (size) => `The file is large. Only the beginning is shown (${size}), and it cannot be edited.`,
     openExternally: 'Open in default app',

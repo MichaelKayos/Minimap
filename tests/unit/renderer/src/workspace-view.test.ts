@@ -56,16 +56,16 @@ describe('startsInTerminal', () => {
 })
 
 describe('contextSessionIds', () => {
-  const base = { activeId: 'a', readingId: undefined, secondId: 'b', split: true, primaryHasKeys: true }
+  const base = { activeId: 'a', readingId: undefined, besideId: 'b', split: true, baseHasKeys: true }
   it('ungeteilt nennt die Leiste nur die erste Hälfte', () => {
-    expect(contextSessionIds({ ...base, split: false, secondId: undefined })).toEqual({ active: 'a', other: undefined })
+    expect(contextSessionIds({ ...base, split: false, besideId: undefined })).toEqual({ active: 'a', other: undefined })
     expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', split: false })).toEqual({ active: 'r', other: undefined })
   })
 
   it('geteilt: aktiv ist die Hälfte mit der Tastatur, die andere daneben', () => {
     expect(contextSessionIds(base)).toEqual({ active: 'a', other: 'b' })
-    expect(contextSessionIds({ ...base, primaryHasKeys: false })).toEqual({ active: 'b', other: 'a' })
-    expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', primaryHasKeys: false }))
+    expect(contextSessionIds({ ...base, baseHasKeys: false })).toEqual({ active: 'b', other: 'a' })
+    expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', baseHasKeys: false }))
       .toEqual({ active: 'b', other: 'r' })
   })
 

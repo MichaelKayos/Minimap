@@ -6,6 +6,7 @@ import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
 import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { paneClass, sideOf } from '../../../../../src/renderer/src/split-view'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
@@ -91,20 +92,20 @@ describe('Zurück ins Raster aus der Teilung', () => {
   it('verlässt beide Hälften, und die Session bleibt angehängt', async () => {
     await store.open('a')
     showFileBeside('README.md')
-    await vi.waitFor(() => expect(mainView.splitView.second).toBeDefined())
+    await vi.waitFor(() => expect(mainView.beside).toBeDefined())
 
     await store.back()
     expect(mainView.activeId).toBeUndefined()
     expect(mainView.previewPath).toBeUndefined()
-    expect(mainView.splitView.second).toBeUndefined()
-    expect(mainView.layout).toEqual({ primary: 'full', target: false })
+    expect(mainView.beside).toBeUndefined()
+    expect(paneClass(mainView.drawing, mainView.base?.id).half).toBe(false)
     // Die Kachel zeigt das Terminal weiter.
     expect(store.openIds).toEqual(['a'])
 
     // Dieselbe Session öffnet sich wieder im Vollbild, ohne Teilung.
     await store.open('a')
     expect(mainView.activeId).toBe('a')
-    expect(mainView.splitView.second).toBeUndefined()
+    expect(mainView.beside).toBeUndefined()
     expect(store.openIds).toEqual(['a'])
   })
 })
@@ -142,7 +143,7 @@ describe('/clear gibt der Session eine neue ID', () => {
     drag.dropAtEdge('right', { sessionId: 'b' })
 
     store.syncWithSessions([session('a'), session('b2', 'background', { replaces: ['b'] })])
-    expect(mainView.splitView.second?.content).toEqual({ kind: 'session', id: 'b2', reading: false })
+    expect(mainView.beside?.content).toEqual({ kind: 'session', id: 'b2', reading: false })
     expect(mainView.activeId).toBe('a')
   })
 
@@ -166,14 +167,15 @@ describe('Session an den Rand ziehen', () => {
     expect(drag.zonesShown).toBe(true)
 
     drag.dropAtEdge('left', { sessionId: 'b' })
-    expect(mainView.splitView).toMatchObject({
-      active: 'secondary',
-      second: { side: 'left', content: { kind: 'session', id: 'b', reading: true } }
+    expect(mainView.activePane).toBe(mainView.beside?.id)
+    expect(sideOf(mainView.drawing, mainView.beside?.id)).toBe('left')
+    expect(mainView.beside).toMatchObject({
+      content: { kind: 'session', id: 'b', reading: true }
     })
     // Kein Terminal für sie, und die erste Hälfte bleibt, wie sie war.
     expect(store.openIds).toEqual(['a'])
     expect(mainView.activeId).toBe('a')
-    expect(mainView.layout).toEqual({ primary: 'right', secondary: 'left', target: false })
+    expect([sideOf(mainView.drawing, mainView.base?.id), sideOf(mainView.drawing, mainView.beside?.id)]).toEqual(['right', 'left'])
     expect(drag.zonesShown).toBe(false)
   })
 
@@ -182,7 +184,7 @@ describe('Session an den Rand ziehen', () => {
     await store.open('a')
     dragStarted('session')
     drag.dropAtEdge('right', { sessionId: 'c' })
-    expect(mainView.splitView.second?.content).toEqual({ kind: 'session', id: 'c', reading: true })
+    expect(mainView.beside?.content).toEqual({ kind: 'session', id: 'c', reading: true })
   })
 
   it('eine Session im Hintergrund bekommt in der Hälfte ihr Terminal', async () => {
@@ -190,7 +192,7 @@ describe('Session an den Rand ziehen', () => {
     await store.open('a')
     dragStarted('session')
     drag.dropAtEdge('right', { sessionId: 'b' })
-    expect(mainView.splitView.second?.content).toEqual({ kind: 'session', id: 'b', reading: false })
+    expect(mainView.beside?.content).toEqual({ kind: 'session', id: 'b', reading: false })
     expect(store.openIds).toContain('b')
   })
 
@@ -199,7 +201,7 @@ describe('Session an den Rand ziehen', () => {
     await store.open('a')
     dragStarted('session')
     drag.dropAtEdge('right', { sessionId: 'a' })
-    expect(mainView.splitView.second).toBeUndefined()
+    expect(mainView.beside).toBeUndefined()
   })
 
   it('aus dem Popup gewählt, teilt sie genauso', async () => {
@@ -209,7 +211,8 @@ describe('Session an den Rand ziehen', () => {
     expect(drag.pickerOpen).toBe(true)
     drag.chooseSessionAtEdge('left', 'b')
     expect(drag.pickerOpen).toBe(false)
-    expect(mainView.splitView.second).toEqual({ side: 'left', content: { kind: 'session', id: 'b', reading: true } })
+    expect(mainView.beside?.content).toEqual({ kind: 'session', id: 'b', reading: true })
+    expect(sideOf(mainView.drawing, mainView.beside?.id)).toBe('left')
   })
 })
 
@@ -261,14 +264,14 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
     const insert = vi.fn()
     entryMenu.setInsertable('a', insert)
     showFileBeside('README.md')
-    expect(mainView.splitView.active).toBe('secondary')
+    expect(mainView.activePane).toBe(mainView.beside?.id)
 
     entryMenu.showEntryMenu('src/b.md', '@src/b.md', true)
     expect(canInsert()).toBe(false)
     chosen('src/b.md')
     expect(insert).not.toHaveBeenCalled()
 
-    mainView.activateHalf('primary')
+    mainView.activate(mainView.base?.id)
     entryMenu.showEntryMenu('src/b.md', '@src/b.md', true)
     expect(canInsert()).toBe(true)
     chosen('src/b.md')
@@ -285,13 +288,13 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
     entryMenu.setInsertable('b', second)
     dragStarted('session')
     drag.dropAtEdge('right', { sessionId: 'b' })
-    expect(mainView.splitView.active).toBe('secondary')
+    expect(mainView.activePane).toBe(mainView.beside?.id)
 
     expect(entryMenu.insertText('x')).toBe(true)
     expect(second).toHaveBeenCalledWith('x')
     expect(first).not.toHaveBeenCalled()
 
-    mainView.activateHalf('primary')
+    mainView.activate(mainView.base?.id)
     entryMenu.insertText('y')
     expect(first).toHaveBeenCalledWith('y')
   })
@@ -314,8 +317,8 @@ describe('Datei neben Datei', () => {
     drag.dropAtEdge('right', { path: 'docs/b.md' })
 
     expect(mainView.previewPath).toBe('README.md')
-    expect(mainView.secondPath).toBe('docs/b.md')
-    expect(mainView.layout).toEqual({ primary: 'left', secondary: 'right', target: false })
+    expect(mainView.besidePath).toBe('docs/b.md')
+    expect([sideOf(mainView.drawing, mainView.base?.id), sideOf(mainView.drawing, mainView.beside?.id)]).toEqual(['left', 'right'])
   })
 })
 

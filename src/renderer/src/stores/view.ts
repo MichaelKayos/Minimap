@@ -1,19 +1,19 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { fileOf, next, primaryOf, readingOf, secondOf, splitOf, terminalOf, viaOf, type ViewEvent } from '../main-view'
-import * as split from '../split-view'
-import type { Half, Side } from '../split-view'
+import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
+import { paneById, panes, setShare, type Content } from '../layout'
+import { basePane, besidePane, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type Side, type ViewEvent } from '../main-view'
+import * as drawn from '../split-view'
 import type { View } from '../view-history'
 
 /**
  * Was der Hauptbereich zeigt (technik/136): die eine `View` dieses Fensters.
  * Alles andere liest sie hier ab; ändern geht über `dispatch` (`main-view.ts`)
- * oder, bei Zurück und Vor, über `set`.
+ * oder, bei Zurück und Vor, über `set`. Eine offene Ansicht ist eine Anordnung
+ * von Feldern (`layout.ts`); die IDs neuer Felder zählt dieser Store hoch.
  */
 export const useViewStore = defineStore('view', () => {
   const view = shallowRef<View>({ kind: 'grid' })
-  /** Wo der Teiler steht, in Prozent der Breite von links. Ohne Angabe in der Mitte. */
-  const divider = ref<number>()
   /** Über dieser Randzone schwebt gerade etwas, das man zieht. Noch ist nichts geteilt. */
   const hovering = ref<Side>()
   /**
@@ -21,28 +21,44 @@ export const useViewStore = defineStore('view', () => {
    * gedrosselt an, damit die PTY nicht bei jedem Pixel eine neue bekommt.
    */
   const dividerMoving = ref(false)
+  /** Wie viele Feld-IDs dieses Fenster schon vergeben hat: Keine kommt zweimal. */
+  let paneCount = 0
 
-  /** Die Ansicht wechselt. Eine neue Teilung beginnt mit dem Teiler in der Mitte. */
-  function set(after: View): void {
-    const second = secondOf(after)
-    if (!second || !secondOf(view.value)) divider.value = undefined
-    if (second) hovering.value = undefined
+  function apply(after: View): void {
+    if (layoutOf(after)?.root.kind === 'split') hovering.value = undefined
     view.value = after
   }
 
-  function dispatch(event: ViewEvent): void {
-    const after = next(view.value, event)
-    if (after !== view.value) set(after)
+  /** Die Ansicht wechselt, etwa bei Zurück und Vor. Eine schon offene Teilung behält ihre Anteile. */
+  function set(after: View): void {
+    // Kommt eine Anordnung von außen, vergibt das Fenster danach nur höhere IDs.
+    const restored = layoutOf(after)
+    if (restored) paneCount = Math.max(paneCount, ...panes(restored).map(({ id }) => paneNumber(id)))
+    apply(keepShares(view.value, after))
   }
 
-  const primary = computed(() => primaryOf(view.value))
-  const second = computed(() => secondOf(view.value))
+  function dispatch(event: ViewEvent): void {
+    const after = next(view.value, event, paneIdOf(paneCount + 1))
+    if (after === view.value) return
+    paneCount += 1
+    apply(after)
+  }
+
+  /** Die Anordnung der offenen Ansicht. */
+  const layout = computed(() => layoutOf(view.value))
+  /** Das Feld, das schon im Vollbild war: Der Hauptbereich zeigt es an seinem Platz. */
+  const base = computed(() => basePane(view.value))
+  /** Das Feld daneben, falls geteilt ist. */
+  const beside = computed(() => besidePane(view.value))
+  /** Das Feld mit der Tastatur. */
+  const activePane = computed<PaneId | undefined>(() => layout.value?.active)
+  const isSplit = computed(() => !!beside.value)
   /** Die Session im Vollbild, als Terminal. */
-  const activeId = computed(() => terminalOf(primary.value))
-  /** Die Session in der Leseansicht der ersten Hälfte. */
-  const readingId = computed(() => readingOf(primary.value))
-  /** Die Datei in der Vorschau der ersten Hälfte, relativ zur Umgebung. */
-  const previewPath = computed(() => fileOf(primary.value))
+  const activeId = computed(() => terminalOf(base.value?.content))
+  /** Die Session in der Leseansicht des älteren Feldes. */
+  const readingId = computed(() => readingOf(base.value?.content))
+  /** Die Datei in der Vorschau des älteren Feldes, relativ zur Umgebung. */
+  const previewPath = computed(() => fileOf(base.value?.content))
   /** Das Vollbild zeigt die neue Session, die noch keine ID hat. */
   const newSessionShown = computed(() => view.value.kind === 'starting')
   /** Statt des Rasters die archivierten oder die beendeten Sessions. */
@@ -51,36 +67,41 @@ export const useViewStore = defineStore('view', () => {
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
   const epic = computed(() => viaOf(view.value)?.epic)
-  const splitView = computed(() => splitOf(view.value, { divider: divider.value, hovering: hovering.value }))
-  /** Die Datei in der zweiten Hälfte. */
-  const secondPath = computed(() => fileOf(second.value?.content))
-  /** Die Session in der zweiten Hälfte, als Terminal oder als Leseansicht. */
-  const secondSession = computed(() => (second.value?.content.kind === 'session' ? second.value.content : undefined))
-  /** Das Terminal der zweiten Hälfte. */
-  const secondTerminalId = computed(() => terminalOf(second.value?.content))
-  /** Wo die Hälften liegen und ob die freie erst das Ziel ist. */
-  const layout = computed(() => split.placement(splitView.value))
+  /** Was `split-view.ts` zeichnet: die Anordnung und die Randzone, über der etwas schwebt. */
+  const drawing = computed<drawn.Drawing>(() => ({ layout: layout.value, hovering: hovering.value }))
+  /** Die Datei im Feld daneben. */
+  const besidePath = computed(() => fileOf(beside.value?.content))
+  /** Die Session im Feld daneben, als Terminal oder als Leseansicht. */
+  const besideSession = computed(() => (beside.value?.content?.kind === 'session' ? beside.value.content : undefined))
+  /** Das Terminal im Feld daneben. */
+  const besideTerminalId = computed(() => terminalOf(beside.value?.content))
   /** Wie breit die linke und die rechte Hälfte sind, in Prozent. */
-  const shares = computed(() => split.shares(splitView.value))
-  /** Die erste Hälfte bekommt die Tastatur. */
-  const primaryHasKeys = computed(() => splitView.value.active === 'primary')
+  const shares = computed(() => drawn.shares(drawing.value))
+  /** Das ältere Feld bekommt die Tastatur, auch ohne Teilung. */
+  const baseHasKeys = computed(() => !beside.value || activePane.value === base.value?.id)
 
-  /** Die Hälfte, die ein neu geöffneter Inhalt ersetzt. */
-  const activeHalf = (): Half => second.value?.active ?? 'primary'
-
-  /** Ob das Terminal der Session die Tastatur bekommt: ungeteilt immer, sonst die aktive Hälfte. */
-  function hasKeys(sessionId: string): boolean {
-    if (!second.value) return true
-    return second.value.active === (secondTerminalId.value === sessionId ? 'secondary' : 'primary')
+  /** Was das Feld zeigt. */
+  function contentOf(pane: PaneId | undefined): Content | undefined {
+    return pane === undefined || !layout.value ? undefined : paneById(layout.value, pane)?.content
   }
 
-  function activateHalf(half: Half): void {
-    dispatch({ type: 'activate', half })
+  /** Ob das Terminal der Session die Tastatur bekommt: ungeteilt immer, sonst im aktiven Feld. */
+  function hasKeys(sessionId: string): boolean {
+    if (!beside.value) return true
+    return activePane.value === (besideTerminalId.value === sessionId ? beside.value.id : base.value?.id)
+  }
+
+  /** Ein Klick in ein Feld macht es aktiv. Ohne Feld geschieht nichts. */
+  function activate(pane: PaneId | undefined): void {
+    if (pane !== undefined) dispatch({ type: 'activate', pane })
   }
 
   /** Der Teiler steht jetzt bei `left` Prozent der Breite, von links gemessen. */
   function moveDivider(left: number): void {
-    divider.value = split.resize(splitView.value, left).divider
+    const now = view.value
+    if (now.kind !== 'open') return
+    const after = setShare(now.layout, [], 0, left)
+    if (after !== now.layout) view.value = { ...now, layout: after }
   }
 
   function setDividerMoving(moving: boolean): void {
@@ -89,13 +110,18 @@ export const useViewStore = defineStore('view', () => {
 
   /** Etwas schwebt über einer Randzone, oder mit `undefined` nicht mehr. Geteilt gibt es keine. */
   function hover(side: Side | undefined): void {
-    if (!second.value) hovering.value = side
+    if (!layout.value || panes(layout.value).length < 2) hovering.value = side
   }
 
   return {
     view,
     set,
     dispatch,
+    layout,
+    base,
+    beside,
+    activePane,
+    isSplit,
     activeId,
     readingId,
     previewPath,
@@ -103,16 +129,16 @@ export const useViewStore = defineStore('view', () => {
     list,
     workflowView,
     epic,
-    splitView,
-    secondPath,
-    secondSession,
-    secondTerminalId,
-    layout,
+    drawing,
+    hovering,
+    besidePath,
+    besideSession,
+    besideTerminalId,
     shares,
-    primaryHasKeys,
-    activeHalf,
+    baseHasKeys,
+    contentOf,
     hasKeys,
-    activateHalf,
+    activate,
     dividerMoving,
     moveDivider,
     setDividerMoving,

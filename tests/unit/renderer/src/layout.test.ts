@@ -1,0 +1,295 @@
+import { describe, expect, it } from 'vitest'
+import {
+  activate,
+  close,
+  evenShares,
+  findPane,
+  followSession,
+  layoutKey,
+  minShare,
+  neighbour,
+  paneById,
+  paneOfFile,
+  paneOfSession,
+  panes,
+  replace,
+  sameShape,
+  setShare,
+  single,
+  split,
+  withSharesOf,
+  type Content,
+  type Layout
+} from '../../../../src/renderer/src/layout'
+
+const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
+const reading = (id: string): Content => ({ kind: 'session', id, reading: true })
+const file = (path: string): Content => ({ kind: 'file', path })
+
+const ids = (layout: Layout): string[] => panes(layout).map(({ id }) => id)
+
+/** Vier Felder: links p1 über p3, rechts p2 über p4. */
+function grid(): Layout {
+  let layout = single('p1', terminal('a'))
+  layout = split(layout, 'p1', 'right', 'p2', file('b.md'))
+  layout = split(layout, 'p1', 'bottom', 'p3', file('c.md'))
+  return split(layout, 'p2', 'bottom', 'p4', reading('d'))
+}
+
+describe('single: ein Feld ist das Vollbild', () => {
+  it('ist aktiv, auch leer', () => {
+    expect(single('p1', terminal('a'))).toEqual({ root: { kind: 'pane', id: 'p1', content: terminal('a') }, active: 'p1' })
+    expect(single('p1')).toEqual({ root: { kind: 'pane', id: 'p1' }, active: 'p1' })
+  })
+})
+
+describe('split: teilen in vier Richtungen', () => {
+  const base = single('p1', terminal('a'))
+
+  it.each([
+    ['right', 'row', ['p1', 'p2']],
+    ['left', 'row', ['p2', 'p1']],
+    ['bottom', 'column', ['p1', 'p2']],
+    ['top', 'column', ['p2', 'p1']]
+  ] as const)('nach %s: Richtung %s, 50/50, das neue Feld wird aktiv', (edge, direction, order) => {
+    const after = split(base, 'p1', edge, 'p2', file('x.md'))
+    expect(after.root).toMatchObject({ kind: 'split', direction, shares: [50, 50] })
+    expect(ids(after)).toEqual(order)
+    expect(after.active).toBe('p2')
+    expect(paneById(after, 'p2')?.content).toEqual(file('x.md'))
+  })
+
+  it('in derselben Richtung kommt das Feld in die Teilung und teilt sich den Platz des geteilten', () => {
+    const two = split(base, 'p1', 'right', 'p2')
+    const three = split(two, 'p2', 'right', 'p3')
+    expect(three.root).toMatchObject({ kind: 'split', direction: 'row', shares: [50, 25, 25] })
+    expect(ids(three)).toEqual(['p1', 'p2', 'p3'])
+  })
+
+  it('quer dazu entsteht eine Teilung im Feld', () => {
+    const after = split(split(base, 'p1', 'right', 'p2'), 'p2', 'bottom', 'p3')
+    expect(after.root).toMatchObject({
+      kind: 'split',
+      direction: 'row',
+      shares: [50, 50],
+      children: [{ id: 'p1' }, { kind: 'split', direction: 'column', shares: [50, 50] }]
+    })
+  })
+
+  it('ein leeres Feld entsteht ohne Inhalt', () => {
+    expect(paneById(split(base, 'p1', 'right', 'p2'), 'p2')).toEqual({ kind: 'pane', id: 'p2' })
+  })
+
+  it('ein unbekanntes Feld oder eine vergebene ID ändern nichts', () => {
+    expect(split(base, 'p9', 'right', 'p2')).toBe(base)
+    expect(split(base, 'p1', 'right', 'p1')).toBe(base)
+  })
+
+  it('ändert die Anordnung davor nicht', () => {
+    const before = grid()
+    const copy = structuredClone(before)
+    split(before, 'p3', 'right', 'p5')
+    close(before, 'p1')
+    expect(before).toEqual(copy)
+  })
+})
+
+describe('close: schließen mit Auflösen von Teilungen', () => {
+  it('aus zwei Feldern wird wieder das Vollbild, das übrige wird aktiv', () => {
+    const two = split(single('p1', terminal('a')), 'p1', 'right', 'p2', file('x.md'))
+    expect(close(two, 'p2')).toEqual(single('p1', terminal('a')))
+    expect(close(two, 'p1')).toEqual(single('p2', file('x.md')))
+  })
+
+  it('der Platz geht an den Nachbarn davor, am Anfang an den danach', () => {
+    const three = split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'right', 'p3')
+    expect(close(three, 'p2')?.root).toMatchObject({ shares: [75, 25] })
+    expect(close(three, 'p1')?.root).toMatchObject({ shares: [75, 25] })
+  })
+
+  it('eine Teilung mit einem Kind löst sich auf und geht in der Teilung darüber auf', () => {
+    const after = close(grid(), 'p3')!
+    // Links bleibt p1 allein; die Spalte rechts bleibt geteilt.
+    expect(after.root).toMatchObject({
+      direction: 'row',
+      children: [{ kind: 'pane', id: 'p1' }, { kind: 'split', direction: 'column' }]
+    })
+    const flat = close(split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'bottom', 'p3'), 'p3')!
+    expect(flat.root).toMatchObject({ kind: 'split', direction: 'row', shares: [50, 50] })
+  })
+
+  it('eine aufgelöste Teilung derselben Richtung geht mit anteiligen Anteilen auf', () => {
+    // p1 | (p2 über (p3 | p4)): Schließt p2, rückt p3 | p4 in die Zeile.
+    let layout = split(single('p1'), 'p1', 'right', 'p2')
+    layout = split(layout, 'p2', 'bottom', 'p3')
+    layout = split(layout, 'p3', 'right', 'p4')
+    const after = close(layout, 'p2')!
+    expect(after.root).toMatchObject({ kind: 'split', direction: 'row', shares: [50, 25, 25] })
+    expect(ids(after)).toEqual(['p1', 'p3', 'p4'])
+  })
+
+  it('war das Feld aktiv, wird das davor aktiv, sonst bleibt das aktive', () => {
+    const layout = activate(grid(), 'p2')
+    expect(close(layout, 'p2')?.active).toBe('p3')
+    expect(close(layout, 'p4')?.active).toBe('p2')
+    expect(close(activate(layout, 'p1'), 'p1')?.active).toBe('p3')
+  })
+
+  it('beim letzten Feld bleibt keine Anordnung, ein unbekanntes ändert nichts', () => {
+    const one = single('p1')
+    expect(close(one, 'p1')).toBeUndefined()
+    expect(close(one, 'p9')).toBe(one)
+  })
+})
+
+describe('replace und activate', () => {
+  it('ersetzen ändert nur das eine Feld', () => {
+    const after = replace(grid(), 'p3', terminal('z'))
+    expect(paneById(after, 'p3')?.content).toEqual(terminal('z'))
+    expect(paneById(after, 'p1')?.content).toEqual(terminal('a'))
+    expect(paneById(replace(after, 'p3', undefined), 'p3')).toEqual({ kind: 'pane', id: 'p3' })
+  })
+
+  it('derselbe Inhalt oder ein unbekanntes Feld liefern dieselbe Anordnung', () => {
+    const layout = grid()
+    expect(replace(layout, 'p3', file('c.md'))).toBe(layout)
+    expect(replace(layout, 'p9', file('c.md'))).toBe(layout)
+  })
+
+  it('aktiv setzen, ein unbekanntes Feld oder das schon aktive ändern nichts', () => {
+    const layout = grid()
+    expect(activate(layout, 'p1').active).toBe('p1')
+    expect(activate(layout, 'p4')).toBe(layout)
+    expect(activate(layout, 'p9')).toBe(layout)
+  })
+})
+
+describe('followSession: nach /clear folgt das Feld der neuen ID', () => {
+  it('das Feld bleibt mit seiner ID und zeigt die Session unter der neuen ID', () => {
+    const layout = grid()
+    const after = followSession(layout, 'a', 'a2')
+    expect(paneById(after, 'p1')).toEqual({ kind: 'pane', id: 'p1', content: terminal('a2') })
+    expect(ids(after)).toEqual(ids(layout))
+    expect(after.active).toBe(layout.active)
+  })
+
+  it('eine Leseansicht bleibt Leseansicht', () => {
+    expect(paneById(followSession(grid(), 'd', 'd2'), 'p4')?.content).toEqual(reading('d2'))
+  })
+
+  it('ohne die Session bleibt alles', () => {
+    const layout = grid()
+    expect(followSession(layout, 'x', 'y')).toBe(layout)
+  })
+})
+
+describe('Feld nach Inhalt', () => {
+  it('findet Session und Datei, leere Felder zählen nicht', () => {
+    const layout = split(grid(), 'p4', 'right', 'p5')
+    expect(paneOfSession(layout, 'a')?.id).toBe('p1')
+    expect(paneOfSession(layout, 'd')?.id).toBe('p4')
+    expect(paneOfFile(layout, 'c.md')?.id).toBe('p3')
+    expect(paneOfFile(layout, 'a')).toBeUndefined()
+    expect(findPane(layout, () => true)?.id).toBe('p1')
+    expect(findPane(single('p1'), () => true)).toBeUndefined()
+  })
+})
+
+describe('neighbour: Nachbar in Richtung', () => {
+  it('in einem Raster aus vier Feldern', () => {
+    const layout = grid()
+    expect(neighbour(layout, 'p1', 'right')).toBe('p2')
+    expect(neighbour(layout, 'p1', 'bottom')).toBe('p3')
+    expect(neighbour(layout, 'p4', 'left')).toBe('p3')
+    expect(neighbour(layout, 'p4', 'top')).toBe('p2')
+    expect(neighbour(layout, 'p1', 'left')).toBeUndefined()
+    expect(neighbour(layout, 'p1', 'top')).toBeUndefined()
+  })
+
+  it('wählt das Feld, das am längsten anliegt', () => {
+    // Links p1 über die ganze Höhe, rechts p2 (oben, 70 %) über p3.
+    let layout = split(single('p1'), 'p1', 'right', 'p2')
+    layout = split(layout, 'p2', 'bottom', 'p3')
+    layout = setShare(layout, [1], 0, 70)
+    expect(neighbour(layout, 'p1', 'right')).toBe('p2')
+    expect(neighbour(layout, 'p3', 'left')).toBe('p1')
+  })
+
+  it('ein unbekanntes Feld und das Vollbild haben keinen', () => {
+    expect(neighbour(grid(), 'p9', 'left')).toBeUndefined()
+    expect(neighbour(single('p1'), 'p1', 'right')).toBeUndefined()
+  })
+})
+
+describe('setShare: die Grenze des Teilers', () => {
+  const two = split(single('p1'), 'p1', 'right', 'p2')
+  const sharesOf = (layout: Layout): number[] | undefined => (layout.root.kind === 'split' ? layout.root.shares : undefined)
+
+  it('setzt den Teiler und hält ohne Angabe 15 % bis 85 %', () => {
+    expect(minShare).toBe(15)
+    expect(sharesOf(setShare(two, [], 0, 30))).toEqual([30, 70])
+    expect(sharesOf(setShare(two, [], 0, 5))).toEqual([15, 85])
+    expect(sharesOf(setShare(two, [], 0, 99))).toEqual([85, 15])
+  })
+
+  it('die Grenze kommt als Parameter herein, auch je Kind', () => {
+    expect(sharesOf(setShare(two, [], 0, 10, 30))).toEqual([30, 70])
+    const byChild = setShare(two, [], 0, 90, (node) => (node.kind === 'pane' && node.id === 'p2' ? 40 : 0))
+    expect(sharesOf(byChild)).toEqual([60, 40])
+  })
+
+  it('verschiebt nur die beiden Nachbarn', () => {
+    const three = split(two, 'p2', 'right', 'p3')
+    expect(sharesOf(setShare(three, [], 1, 60))).toEqual([50, 15, 35])
+    expect(sharesOf(setShare(three, [], 1, 70))).toEqual([50, 20, 30])
+  })
+
+  it('in einer inneren Teilung über ihren Weg', () => {
+    const layout = grid()
+    const after = setShare(layout, [0], 0, 40)
+    expect(after.root.kind === 'split' && after.root.children[0]).toMatchObject({ shares: [40, 60] })
+  })
+
+  it('ohne Teilung, ohne Teiler oder ohne Platz für beide Grenzen bleibt alles', () => {
+    const one = single('p1')
+    expect(setShare(one, [], 0, 30)).toBe(one)
+    expect(setShare(two, [], 1, 30)).toBe(two)
+    expect(setShare(two, [], -1, 30)).toBe(two)
+    expect(setShare(two, [5], 0, 30)).toBe(two)
+    expect(setShare(two, [], 0, 30, 60)).toBe(two)
+    expect(setShare(two, [], 0, 50)).toBe(two)
+  })
+})
+
+describe('Gestalt, Anteile und Schlüssel', () => {
+  it('dieselbe Gestalt ohne Rücksicht auf Inhalte und IDs', () => {
+    const a = split(single('p1', file('x')), 'p1', 'right', 'p2', file('y'))
+    const b = split(single('p7'), 'p7', 'right', 'p8')
+    expect(sameShape(a, b)).toBe(true)
+    expect(sameShape(a, split(single('p1'), 'p1', 'bottom', 'p2'))).toBe(false)
+    expect(sameShape(a, single('p1'))).toBe(false)
+  })
+
+  it('übernimmt die Anteile einer Anordnung derselben Gestalt', () => {
+    const moved = setShare(grid(), [], 0, 30)
+    const kept = withSharesOf(grid(), moved)
+    expect(kept.root).toMatchObject({ shares: [30, 70] })
+    const other = single('p1')
+    expect(withSharesOf(other, moved)).toBe(other)
+  })
+
+  it('gleiche Anteile wie bei einer neuen Teilung', () => {
+    const three = split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'right', 'p3')
+    expect(evenShares(three).root).toMatchObject({ shares: [100 / 3, 100 / 3, 100 / 3] })
+    expect(evenShares(setShare(grid(), [], 0, 30)).root).toMatchObject({ shares: [50, 50] })
+  })
+
+  it('der Schlüssel kennt Inhalte, Teilungen und das aktive Feld, nicht IDs und Anteile', () => {
+    const a = split(single('p1', file('x')), 'p1', 'right', 'p2', file('y'))
+    const b = split(single('p4', file('x')), 'p4', 'right', 'p5', file('y'))
+    expect(layoutKey(a)).toBe(layoutKey(b))
+    expect(layoutKey(a)).toBe(layoutKey(setShare(a, [], 0, 30)))
+    expect(layoutKey(a)).not.toBe(layoutKey(activate(a, 'p1')))
+    expect(layoutKey(a)).not.toBe(layoutKey(replace(a, 'p2', file('z'))))
+  })
+})

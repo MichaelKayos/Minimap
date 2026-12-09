@@ -8,7 +8,7 @@ import { cardTitle as titleFor, isUnavailable, openHereIds } from '../session-pi
 import { useTerminalsStore } from '../stores/terminals'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'
-import type { Side } from '../split-view'
+import type { Side } from '../main-view'
 
 /**
  * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an den Rand des
@@ -26,7 +26,7 @@ const selectedId = ref<string>()
 let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen. */
-const openHere = computed(() => openHereIds(mainView.activeId ?? mainView.readingId, mainView.secondSession?.id))
+const openHere = computed(() => openHereIds(mainView.activeId ?? mainView.readingId, mainView.besideSession?.id))
 const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
 const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 

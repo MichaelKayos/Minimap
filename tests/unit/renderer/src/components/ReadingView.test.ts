@@ -167,7 +167,7 @@ describe('ReadingView', () => {
   })
 
   describe('Esc', () => {
-    it('geht zurück, in der geteilten Ansicht und in der zweiten Hälfte schließt es nur sie', async () => {
+    it('geht zurück, in der geteilten Ansicht schließt es nur das eigene Feld', async () => {
       const first = await open(history)
       press('Escape')
       expect(first.wrapper.emitted('back')).toHaveLength(1)
@@ -178,7 +178,7 @@ describe('ReadingView', () => {
       expect(split.wrapper.emitted('close')).toHaveLength(1)
       split.wrapper.unmount()
 
-      const second = await open(history, { secondary: true })
+      const second = await open(history, { split: true, pane: 'p2' })
       press('Escape')
       expect(second.wrapper.emitted('close')).toHaveLength(1)
       expect(second.wrapper.emitted('back')).toBeUndefined()

@@ -1,11 +1,13 @@
 /** Vertrag für den Bereich Canvas. */
 import * as v from 'valibot'
 import { CANVAS_EDIT_BYTES, type CanvasUpdate, type CanvasSaveResult } from '../canvas/model'
-import type { FilePreview, PreviewSlot } from '../explorer'
+import type { FilePreview } from '../explorer'
+import type { PaneId } from '../pane'
 import { event, message, request, type } from './define'
-import { path } from './values'
+import { paneId, path } from './values'
 
-const slot = v.picklist(['primary', 'secondary'])
+/** Das Feld, in dem die Canvas steht. */
+const slot = paneId
 
 /** Ein Dateiknoten: `path` ist sein Ziel relativ zur Umgebung (Vault-Wurzel plus Pfad im Knoten). */
 export interface CanvasFilePreview {
@@ -18,7 +20,7 @@ export const MAX_CANVAS_FILES = 50
 
 export const canvas = {
   /**
-   * Die Canvas in einer Hälfte, relativ zur Umgebung, ohne `path` keine. Ihr
+   * Die Canvas in einem Feld, relativ zur Umgebung, ohne `path` keine. Ihr
    * Inhalt kommt über `update`, danach bei jeder Änderung. Ohne `path` endet
    * auch die Beobachtung ihrer Dateiknoten.
    */
@@ -46,5 +48,5 @@ export const canvas = {
    * die geänderten, je Datei ein Ereignis (eine Vorschau kann 20 MiB groß sein).
    * Die Oberfläche setzt den Stand je Datei.
    */
-  files: event('canvas.files', type<{ slot: PreviewSlot; files: Record<string, CanvasFilePreview> }>())
+  files: event('canvas.files', type<{ slot: PaneId; files: Record<string, CanvasFilePreview> }>())
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { droppedTarget, isEdgeDrag } from '../file-drag'
 import { useMessages } from '../i18n'
-import type { Side } from '../split-view'
+import type { Side } from '../main-view'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'
 
@@ -25,7 +25,7 @@ function over(event: DragEvent, side: Side): void {
 }
 
 function leave(event: DragEvent, side: Side): void {
-  if (isEdgeDrag(event.dataTransfer) && mainView.splitView.hovering === side) {
+  if (isEdgeDrag(event.dataTransfer) && mainView.hovering === side) {
     drag.hoverEdge(undefined)
   }
 }
@@ -46,14 +46,14 @@ function dropped(event: DragEvent, side: Side): void {
       v-for="side in sides"
       :key="side"
       class="zone"
-      :class="[side, { target: mainView.splitView.hovering === side }]"
+      :class="[side, { target: mainView.hovering === side }]"
       :data-zone="side"
       @dragenter="over($event, side)"
       @dragover="over($event, side)"
       @dragleave="leave($event, side)"
       @drop="dropped($event, side)"
     >
-      <span v-if="mainView.splitView.hovering === side" class="label">{{ t.environment.split.openHere }}</span>
+      <span v-if="mainView.hovering === side" class="label">{{ t.environment.split.openHere }}</span>
     </div>
   </div>
 </template>

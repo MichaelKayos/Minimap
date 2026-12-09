@@ -1,4 +1,5 @@
-import type { Content } from '../../../../../src/renderer/src/split-view'
+import type { Content } from '../../../../../src/renderer/src/layout'
+import { openView } from '../../../builders'
 import type { View } from '../../../../../src/renderer/src/view-history'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,7 +38,7 @@ const sortClasses = (html: string): string =>
 const render = async (): Promise<string> => sortClasses(squeeze(await renderHtml(EnvironmentView, { environment })))
 
 /** Session, Leseansicht oder Datei im Vollbild. */
-const open = (primary: Content): Extract<View, { kind: 'open' }> => ({ kind: 'open', primary })
+const open = (base: Content): Extract<View, { kind: 'open' }> => openView(base)
 
 describe('EnvironmentView', () => {
   beforeEach(() => {
@@ -131,14 +132,14 @@ describe('EnvironmentView', () => {
     let html = await render()
     expect(html).toMatch(/<div class="fullscreen" style=""> <header class="bar status-running">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
 
-    mainView.set({ ...open(a), second: { side: 'right', content: { kind: 'session', id: 'b', reading: false }, active: 'secondary' } })
+    mainView.set(openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } }))
     terminals.builds.set('b', running)
     html = await render()
     expect(html).toMatch(/<div class="at-left fullscreen half" style="--main-share:50%;"> <header class="bar status-running">/)
     expect(html).toMatch(/<div class="at-right current fullscreen half second-half" style="--main-share:50%;"> <header class="active-half bar status-running">.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
     expect(html).toContain('<div class="divider" style="--divider-position:50%;" role="separator"')
 
-    mainView.set({ ...open(a), second: { side: 'left', content: { kind: 'session', id: 'b', reading: true }, active: 'primary' } })
+    mainView.set(openView(a, { side: 'left', content: { kind: 'session', id: 'b', reading: true }, active: 'base' }))
     html = await render()
     expect(html).toContain('<div class="at-right current fullscreen half" style="--main-share:50%;">')
     expect(html).toContain('<div class="at-left half reading" style="--main-share:50%;">')

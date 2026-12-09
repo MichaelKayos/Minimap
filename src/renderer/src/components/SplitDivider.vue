@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useMessages } from '../i18n'
 import { dividerKeyTarget, dividerShareAt } from '../divider-keys'
-import { minShare } from '../split-view'
+import { minShare } from '../layout'
 import { useViewStore } from '../stores/view'
 
 /**

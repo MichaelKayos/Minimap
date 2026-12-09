@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../mount'
+import { openView } from '../../../builders'
 import type { View } from '../../../../../src/renderer/src/view-history'
 import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import SplitSessionButton from '../../../../../src/renderer/src/components/SplitSessionButton.vue'
 
-const primary: View = { kind: 'open', primary: { kind: 'session', id: 'a', reading: false } }
+const base: View = openView({ kind: 'session', id: 'a', reading: false })
 
 function mountButton(props: { disabled?: boolean } = {}) {
   const mounted = mountWithApp(SplitSessionButton, { props })
   const drag = useDragStore()
   const mainView = useViewStore()
-  mainView.set(primary)
+  mainView.set(base)
   return { ...mounted, drag, mainView }
 }
 

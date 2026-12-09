@@ -54,7 +54,7 @@ export const files = {
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',
-    closeHalf: 'Diese Hälfte schließen',
+    closePane: 'Diese Hälfte schließen',
     more: 'Weitere Aktionen für die Datei',
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,

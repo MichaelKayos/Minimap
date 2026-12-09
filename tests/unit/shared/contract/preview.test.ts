@@ -2,16 +2,26 @@ import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
 import { app } from '../../../../src/shared/contract/app'
+import { canvas } from '../../../../src/shared/contract/canvas'
 import { preview } from '../../../../src/shared/contract/preview'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
 describe('Vertrag Vorschau', () => {
-  it('kennt nur die zwei Hälften', () => {
-    expect(accepts(preview.show.input, { slot: 'primary', path: 'a.txt' })).toBe(true)
-    expect(accepts(preview.show.input, { slot: 'secondary' })).toBe(true)
-    expect(accepts(preview.show.input, { slot: 'third', path: 'a.txt' })).toBe(false)
-    expect(accepts(preview.show.input, { slot: 'primary', path: 3 })).toBe(false)
+  it('nimmt als Slot nur eine Feld-ID (app-rahmen/37)', () => {
+    expect(accepts(preview.show.input, { slot: 'p1', path: 'a.txt' })).toBe(true)
+    expect(accepts(preview.show.input, { slot: 'p123456789' })).toBe(true)
+    for (const slot of ['primary', 'secondary', 'p0', 'p', 'P1', 'p1x', 'p1234567890', '', 3]) {
+      expect(accepts(preview.show.input, { slot, path: 'a.txt' })).toBe(false)
+    }
+    expect(accepts(preview.show.input, { slot: 'p1', path: 3 })).toBe(false)
+  })
+
+  it('Canvas: dieselbe Prüfung für Anzeige, Dateiknoten und Ereignis', () => {
+    expect(accepts(canvas.show.input, { slot: 'p2', path: 'a.canvas' })).toBe(true)
+    expect(accepts(canvas.show.input, { slot: 'secondary', path: 'a.canvas' })).toBe(false)
+    expect(accepts(canvas.watchFiles.input, { slot: 'p2', canvasPath: 'a.canvas', files: [] })).toBe(true)
+    expect(accepts(canvas.watchFiles.input, { slot: '../p2', canvasPath: 'a.canvas', files: [] })).toBe(false)
   })
 
   it('nimmt zum Speichern Pfad, Text, Stand und Überschreiben', () => {

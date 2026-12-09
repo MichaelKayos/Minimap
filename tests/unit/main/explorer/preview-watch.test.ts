@@ -136,7 +136,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environment, 'primary', 'a.txt', contents)
+    showPreview(environment, 'p1', 'a.txt', contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     endScopeOf(contents)
@@ -145,5 +145,28 @@ describe('showPreview', () => {
     await new Promise((done) => setTimeout(done, 700))
 
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/37)', async () => {
+    await writeFile(join(environment, 'a.txt'), 'eins')
+    await writeFile(join(environment, 'b.txt'), 'B')
+    const send = vi.fn()
+    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+    const slotsOf = (path: string): unknown[] =>
+      send.mock.calls.filter(([, update]) => (update as { path: string }).path === path).map(([, update]) => (update as { slot: string }).slot)
+    showPreview(environment, 'p1', 'a.txt', contents)
+    showPreview(environment, 'p7', 'b.txt', contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(slotsOf('a.txt')).toEqual(['p1'])
+    expect(slotsOf('b.txt')).toEqual(['p7'])
+
+    // Das Feld p7 schließt: Die Oberfläche meldet es ohne Pfad.
+    showPreview(environment, 'p7', undefined, contents)
+    await writeFile(join(environment, 'b.txt'), 'B, länger')
+    await writeFile(join(environment, 'a.txt'), 'zwei, länger')
+    await vi.waitFor(() => expect(slotsOf('a.txt')).toEqual(['p1', 'p1']))
+    await new Promise((done) => setTimeout(done, 700))
+    expect(slotsOf('b.txt')).toEqual(['p7'])
+    endScopeOf(contents)
   })
 })

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
- * Eine Hälfte des Hauptbereichs mit dem Terminal einer Session (EnvironmentView.vue):
+ * Ein Feld des Hauptbereichs mit dem Terminal einer Session (EnvironmentView.vue):
  * Kopfzeile, Rahmen mit der Stelle, an die EnvironmentView das Terminal hängt
- * (`stage`), und darüber die Schritte des Aufbaus. Die erste Hälfte zeigt auch die
- * neue Session, deren Start im Terminal der App läuft (`startRequestId`).
+ * (`stage`), und darüber die Schritte des Aufbaus. Am Platz des älteren Feldes
+ * zeigt es auch die neue Session, deren Start im Terminal der App läuft
+ * (`startRequestId`); sie hat noch kein Feld.
  * Lage, Anteil und `hidden` setzt EnvironmentView über `placement` und `placementStyle`.
  */
 import { useTemplateRef, type ClassValue } from 'vue'
 import type { Failure } from '../../../shared/failure'
 import type { Session } from '../../../shared/session'
 import type { TerminalSize } from '../../../shared/terminal'
-import type { Half } from '../split-view'
+import type { PaneId } from '../../../shared/pane'
 import type { Build } from '../start-steps'
 import SessionHeader from './SessionHeader.vue'
 import StartSteps from './StartSteps.vue'
@@ -18,10 +19,11 @@ import StartTerminal from './StartTerminal.vue'
 
 defineProps<{
   sessions: Session[]
-  /** Ohne Kopfzeile, solange die erste Hälfte nichts zeigt. */
+  /** Ohne Kopfzeile, solange der Platz nichts zeigt. */
   headed: boolean
   sessionId: string | undefined
-  half?: Half
+  /** Das Feld; die neue Session beim Start hat keins. */
+  pane: PaneId | undefined
   placement: ClassValue
   placementStyle: Record<string, string> | undefined
   /** Die Schritte des Aufbaus, solange er läuft oder scheiterte. */
@@ -46,7 +48,7 @@ defineExpose({ stage })
       v-if="headed"
       :session-id="sessionId"
       :sessions="sessions"
-      :half="half ?? 'primary'"
+      :pane="pane"
     />
     <div class="terminal-frame">
       <div ref="stage" class="stage"></div>

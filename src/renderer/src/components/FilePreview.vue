@@ -2,6 +2,8 @@
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
+import type { PaneId } from '../../../shared/pane'
+import { previewSlots } from '../pane-slots'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
 import type { CanvasMode } from '../canvas/document'
@@ -47,16 +49,16 @@ const CanvasView = defineAsyncComponent(() => import('./canvas/CanvasView.vue'))
 const props = withDefaults(
   defineProps<{
     path: string
-    /** In welcher Hälfte des Hauptbereichs die Datei steht. */
-    half?: 'primary' | 'secondary'
+    /** In welchem Feld des Hauptbereichs die Datei steht: seine ID, auch der Slot der Vorschau. */
+    pane: PaneId
     /** Der Hauptbereich ist geteilt: Die Kopfzeile bekommt ein ✕. */
     split?: boolean
-    /** Nur die aktive Hälfte reagiert auf die Tastatur. */
+    /** Nur das aktive Feld reagiert auf die Tastatur. */
     active?: boolean
     /** Raster ist bereits in der gemeinsamen Kopfzeile erreichbar. */
     sharedToolbar?: boolean
   }>(),
-  { half: 'primary', split: false, active: true }
+  { split: false, active: true }
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
@@ -177,7 +179,7 @@ async function openFile(): Promise<void> {
   if (failure) openFailure.value = failure
 }
 
-/** Zurück zur Übersicht oder, in der geteilten Ansicht, diese Hälfte schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
+/** Zurück zur Übersicht oder, in der geteilten Ansicht, dieses Feld schließen. Eine Canvas mit ungeschriebenen Änderungen fragt im Store (`registerLeaveGuard`). */
 function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
   if (how === 'close') emit('close')
   else emit('back')
@@ -185,7 +187,7 @@ function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
 
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm. In der geteilten
-  // Ansicht schließt Esc nur diese Hälfte.
+  // Ansicht schließt Esc nur dieses Feld.
   const blocked = () => dialogs.dialogOpen || drag.pickerOpen || !!document.querySelector('dialog:modal')
   if (!handlesEscape(event, props.active, blocked)) return
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
@@ -193,7 +195,7 @@ function onKeydown(event: KeyboardEvent): void {
   leave()
 }
 
-// Zog die Datei in die andere Hälfte um, gelten ihre Änderungen weiter.
+// Rückte ihr Feld an einen anderen Platz, gelten ihre Änderungen weiter.
 const held = edits.take(props.path)
 if (held) model.restore(held)
 
@@ -201,17 +203,18 @@ let unsubscribe: (() => void) | undefined
 let unsubscribeSave: (() => void) | undefined
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  edits.register(props.half, guard)
+  edits.register(props.pane, guard)
   unsubscribe = api.preview.onUpdate((update) => {
-    // Kann noch zur vorigen Datei gehören oder zur anderen Hälfte.
-    if (!isOwnUpdate(update, { half: props.half, path: props.path })) return
+    // Kann noch zur vorigen Datei gehören oder zu einem anderen Feld.
+    if (!isOwnUpdate(update, { pane: props.pane, path: props.path })) return
     received(update.preview)
   })
-  // Nur die aktive Hälfte reagiert auf Cmd+S.
+  // Nur das aktive Feld reagiert auf Cmd+S.
   unsubscribeSave = api.preview.onSaveRequested(() => {
     if (savesOnRequest(props.active, editable.value)) void saveNow()
   })
-  api.preview.show({ slot: props.half, path: props.path })
+  previewSlots.claim(props.pane, guard)
+  api.preview.show({ slot: props.pane, path: props.path })
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
@@ -219,8 +222,9 @@ onBeforeUnmount(() => {
   unsubscribe?.()
   unsubscribeSave?.()
   session.dispose()
-  edits.unregister(props.half, guard)
-  api.preview.show({ slot: props.half })
+  edits.unregister(props.pane, guard)
+  // Hat eine neue Ansicht desselben Feldes den Slot schon genommen, bleibt ihr Wächter (`pane-slots.ts`).
+  if (previewSlots.release(props.pane, guard)) api.preview.show({ slot: props.pane })
   renderer.close()
 })
 </script>
@@ -269,8 +273,8 @@ onBeforeUnmount(() => {
           v-if="split"
           type="button"
           class="button close"
-          :title="t.files.preview.closeHalf"
-          :aria-label="t.files.preview.closeHalf"
+          :title="t.files.preview.closePane"
+          :aria-label="t.files.preview.closePane"
           @click="leave('close')"
         >
           <AppIcon name="close" />
@@ -297,7 +301,7 @@ onBeforeUnmount(() => {
         v-if="isCanvas"
         v-show="showCanvas"
         :path="path"
-        :half="half"
+        :pane="pane"
         :active="active"
         @mode="canvasMode = $event"
         @close="leave()"

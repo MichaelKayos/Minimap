@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../mount'
+import { openView } from '../../../builders'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import SplitDivider from '../../../../../src/renderer/src/components/SplitDivider.vue'
 
 function mountDivider(left: number) {
   const mounted = mountWithApp(SplitDivider)
   const mainView = useViewStore()
-  mainView.set({
-    kind: 'open',
-    primary: { kind: 'file', path: 'b.md' },
-    second: { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'secondary' }
-  })
+  mainView.set(openView({ kind: 'file', path: 'b.md' }, { side: 'right', content: { kind: 'file', path: 'a.md' } }))
   mainView.moveDivider(left)
   return { ...mounted, mainView }
 }

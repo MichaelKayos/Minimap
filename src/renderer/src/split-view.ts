@@ -1,84 +1,67 @@
 /**
- * Die Teilung des Hauptbereichs in zwei Hälften: wo sie liegen und wie breit
- * sie sind. Reine Logik ohne Vue. Die erste Hälfte ist die Ansicht, die schon
- * im Vollbild war (`primary`), die zweite (`secondary`) das, was man an den Rand
- * zog. Wie sich die Teilung ändert, sagt `next` in `main-view.ts`.
+ * Wie der Hauptbereich die Anordnung zeichnet, solange es höchstens zwei Felder
+ * nebeneinander gibt (bis app-rahmen/38): wo ein Feld liegt, wie breit es ist
+ * und ob es das aktive ist. Reine Logik ohne Vue. Was sich an der Anordnung
+ * ändert, sagen `next` in `main-view.ts` und `layout.ts`.
  */
-export type Side = 'left' | 'right'
-export type Half = 'primary' | 'secondary'
+import type { PaneId } from '../../shared/pane'
+import { panes, type Layout } from './layout'
+import type { Side } from './main-view'
 
-/** Was eine Hälfte zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
-export type Content =
-  | { kind: 'file'; path: string }
-  | { kind: 'session'; id: string; reading: boolean }
-
-export interface SplitView {
-  /** Über dieser Randzone schwebt gerade eine Datei. Noch ist nichts geöffnet. */
+export interface Drawing {
+  /** Die Anordnung der offenen Ansicht, ohne keine. */
+  layout: Layout | undefined
+  /** Über dieser Randzone schwebt gerade etwas, das man zieht. Noch ist nichts geteilt. */
   hovering?: Side | undefined
-  /** Geteilt: Wo die zweite Hälfte liegt und was sie zeigt. */
-  second?: { side: Side; content: Content }
-  /** Nur eine Hälfte bekommt die Tastatur. */
-  active: Half
-  /** Wo der Teiler steht, in Prozent der Breite von links. Ohne Angabe in der Mitte. */
-  divider?: number
 }
 
 const opposite = (side: Side): Side => (side === 'left' ? 'right' : 'left')
 
-/** Wo die Hälften liegen. `target`: Die freie Hälfte ist erst das Ziel. */
-export function placement(view: SplitView): {
-  primary: 'full' | Side
-  secondary?: Side
-  target: boolean
-} {
-  const side = view.second?.side ?? view.hovering
-  if (!side) return { primary: 'full', target: false }
-  return { primary: opposite(side), secondary: side, target: !view.second }
-}
-
-/** Keine Hälfte wird schmaler als so viel Prozent der Breite. */
-export const minShare = 15
+/** Ob die Anordnung zwei Felder nebeneinander hat. */
+const isSplit = (layout: Layout | undefined): layout is Layout & { root: { kind: 'split' } } => layout?.root.kind === 'split'
 
 /**
- * Der Teiler steht jetzt bei `left` Prozent der Breite, von links gemessen.
- * Zieht die Maus weiter, bleibt er an der Grenze stehen.
+ * Wo ein Feld liegt: im Vollbild (`full`) oder in einer Hälfte. Ohne `pane` die
+ * freie Stelle, über der beim Ziehen etwas schwebt. Ein unbekanntes Feld liegt nirgends.
  */
-export function resize(view: SplitView, left: number): SplitView {
-  // Ohne Teilung gibt es keinen Teiler, auch nicht in der Vorschau beim Ziehen.
-  if (!view.second) return view
-  return { ...view, divider: Math.min(100 - minShare, Math.max(minShare, left)) }
+export function sideOf(drawing: Drawing, pane: PaneId | undefined): 'full' | Side | undefined {
+  const { layout, hovering } = drawing
+  if (pane === undefined) return isSplit(layout) ? undefined : hovering
+  const order = layout ? panes(layout).map(({ id }) => id) : []
+  if (!order.includes(pane)) return undefined
+  if (isSplit(layout)) return order.indexOf(pane) === 0 ? 'left' : 'right'
+  return hovering ? opposite(hovering) : 'full'
 }
 
-/** Wie breit die linke und die rechte Hälfte sind, in Prozent. */
-export function shares(view: SplitView): { left: number; right: number } {
-  const left = view.divider ?? 50
+/** Wie breit die linke und die rechte Hälfte sind, in Prozent; ohne Teilung je die Hälfte. */
+export function shares(drawing: Drawing): { left: number; right: number } {
+  const root = drawing.layout?.root
+  const left = root?.kind === 'split' ? root.shares[0]! : 50
   return { left, right: 100 - left }
 }
 
-/** Geteilt, und diese Hälfte bekommt die Tastatur: Ihre Kopfzeile ist hervorgehoben. */
-export function isActiveHalf(view: SplitView, half: Half): boolean {
-  return !!view.second && view.active === half
+/** Geteilt, und dieses Feld bekommt die Tastatur: Seine Kopfzeile ist hervorgehoben. */
+export function isActivePane(drawing: Drawing, pane: PaneId | undefined): boolean {
+  return isSplit(drawing.layout) && pane !== undefined && drawing.layout.active === pane
 }
 
 /**
- * Die Klassen einer Hälfte im Hauptbereich: halbiert, wohin sie rückt und ob
- * sie die aktive ist. Die erste ist schon halbiert, während man zieht.
+ * Die Klassen eines Feldes im Hauptbereich: halbiert, wohin es rückt und ob es
+ * das aktive ist. Das Feld im Vollbild ist schon halbiert, während man zieht.
  */
-export function halfClass(view: SplitView, half: Half): Record<'half' | 'at-left' | 'at-right' | 'current', boolean> {
-  const layout = placement(view)
-  const side = half === 'primary' ? layout.primary : layout.secondary
+export function paneClass(drawing: Drawing, pane: PaneId | undefined): Record<'half' | 'at-left' | 'at-right' | 'current', boolean> {
+  const side = sideOf(drawing, pane)
   return {
-    half: half === 'secondary' || layout.primary !== 'full',
+    half: side === 'left' || side === 'right',
     'at-left': side === 'left',
     'at-right': side === 'right',
-    current: half === 'primary' ? isActiveHalf(view, 'primary') : view.active === 'secondary'
+    current: isActivePane(drawing, pane)
   }
 }
 
-/** Der Anteil einer Hälfte am Hauptbereich als CSS-Variable; im Vollbild keiner. */
-export function shareStyle(view: SplitView, half: Half): Record<string, string> {
-  const layout = placement(view)
-  const side = half === 'primary' ? layout.primary : layout.secondary
+/** Der Anteil eines Feldes am Hauptbereich als CSS-Variable; im Vollbild keiner. */
+export function shareStyle(drawing: Drawing, pane: PaneId | undefined): Record<string, string> {
+  const side = sideOf(drawing, pane)
   if (side === undefined || side === 'full') return {}
-  return { '--main-share': `${shares(view)[side]}%` }
+  return { '--main-share': `${shares(drawing)[side]}%` }
 }

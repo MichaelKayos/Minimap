@@ -83,7 +83,7 @@ export const environment: EnvironmentMessages = {
     subagentCount: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
     takeOver: 'Take over',
     stop: 'End',
-    closeHalf: 'Close this half'
+    closePane: 'Close this half'
   },
   tile: {
     open: 'Open session',

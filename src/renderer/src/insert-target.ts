@@ -1,23 +1,18 @@
 /**
  * In welche Session „In Session einfügen“ einfügt. Reine Logik ohne Vue.
  */
-import type { SplitView } from './split-view'
+import { paneById, type Layout } from './layout'
+import { terminalOf } from './main-view'
 
 /**
- * Die Session der aktiven Hälfte, wenn ihr Terminal Eingaben annimmt, sonst
- * `undefined`. Ungeteilt ist die erste Hälfte aktiv.
+ * Die Session des aktiven Feldes, wenn ihr Terminal Eingaben annimmt, sonst
+ * `undefined`. Ein Feld mit Datei oder Leseansicht hat keine; ohne Anordnung
+ * (Raster, neue Session beim Start) auch nicht.
  *
- * @param ids die Sessions, deren Terminal die Hälften zeigen. Eine Hälfte ohne
- *   Eintrag zeigt eine Datei, die Leseansicht oder das Raster.
- * @param ready die Sessions, deren Terminal im Vollbild ist und dessen
+ * @param ready die Sessions, deren Terminal in einem Feld steht und dessen
  *   `claude attach` läuft.
  */
-export function insertTarget(
-  view: SplitView,
-  ids: { primary?: string | undefined; secondary?: string | undefined },
-  ready: ReadonlySet<string>
-): string | undefined {
-  const half = view.second ? view.active : 'primary'
-  const id = ids[half]
+export function insertTarget(layout: Layout | undefined, ready: ReadonlySet<string>): string | undefined {
+  const id = layout && terminalOf(paneById(layout, layout.active)?.content)
   return id !== undefined && ready.has(id) ? id : undefined
 }

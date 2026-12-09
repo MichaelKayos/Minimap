@@ -2,7 +2,7 @@
 import * as v from 'valibot'
 import { PREVIEW_TEXT_BYTES, type PreviewUpdate, type FileSaveResult } from '../explorer'
 import { event, message, none, request, type } from './define'
-import { filledPath, path } from './values'
+import { filledPath, paneId, path } from './values'
 
 /**
  * Text zum Speichern. Mehr als `PREVIEW_TEXT_BYTES` Bytes schreibt die App
@@ -16,12 +16,12 @@ const hash = v.pipe(v.string(), v.maxLength(200))
 
 export const preview = {
   /**
-   * Die Datei in der Vorschau einer Hälfte, relativ zur Umgebung, ohne `path`
+   * Die Datei in der Vorschau eines Feldes (`slot`: seine ID), relativ zur Umgebung, ohne `path`
    * keine. Ihr Inhalt kommt über `update`, danach bei jeder Änderung. Dort
    * vorher anmelden.
    */
   show: message('preview.show', {
-    in: v.object({ slot: v.picklist(['primary', 'secondary']), path: v.optional(path) })
+    in: v.object({ slot: paneId, path: v.optional(path) })
   }),
   update: event('preview.update', type<PreviewUpdate>()),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */

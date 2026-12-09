@@ -3,7 +3,7 @@
  * Unbekannte Felder bleiben überall erhalten, damit Schreiben nichts verliert.
  */
 
-import type { PreviewSlot } from '../explorer'
+import type { PaneId } from '../pane'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 type End = 'none' | 'arrow'
@@ -113,7 +113,7 @@ export type CanvasState =
   | { kind: 'unavailable'; reason: 'missing' | 'outside' | 'unreadable' }
 
 export interface CanvasUpdate {
-  slot: PreviewSlot
+  slot: PaneId
   path: string
   state: CanvasState
 }

@@ -21,11 +21,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
   const insertables = shallowReactive(new Map<string, (text: string) => void>())
   /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
   const insertTargetId = computed(() =>
-    insertTarget(
-      view.splitView,
-      { primary: view.activeId, secondary: view.secondTerminalId },
-      new Set(insertables.keys())
-    )
+    insertTarget(view.layout, new Set(insertables.keys()))
   )
   /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
   function insertText(text: string): boolean {

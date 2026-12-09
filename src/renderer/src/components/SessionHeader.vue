@@ -4,7 +4,8 @@ import type { Session } from '../../../shared/session'
 import { useMessages } from '../i18n'
 import { useSessionOf } from '../session-of'
 import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
-import { isActiveHalf, type Half } from '../split-view'
+import type { PaneId } from '../../../shared/pane'
+import { isActivePane } from '../split-view'
 import { originTitle, originWord, statusClass, statusHint } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
@@ -21,8 +22,8 @@ const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
   sessionId?: string | undefined
   sessions: Session[]
-  /** In welcher Hälfte des Hauptbereichs die Kopfzeile steht. */
-  half?: Half
+  /** In welchem Feld des Hauptbereichs die Kopfzeile steht. */
+  pane?: PaneId | undefined
   reading?: boolean
   takeOver?: boolean
 }>()
@@ -71,11 +72,12 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
-const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ?? 'primary'))
+/** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
+const active = computed(() => isActivePane(mainView.drawing, props.pane))
 </script>
 
 <template>
-  <header class="bar" :class="[statusClass(session?.status), { 'active-half': activeHalf }]">
+  <header class="bar" :class="[statusClass(session?.status), { 'active-half': active }]">
     <div class="bar-content">
       <div class="identity">
         <h1 class="title" :title="titleText">
@@ -139,12 +141,12 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
         <ResumeButton :session="session" />
         <SplitSessionButton v-if="sessionId || placeholderButtons" :disabled="!sessionId" />
         <button
-          v-if="mainView.splitView.second"
+          v-if="mainView.isSplit"
           type="button"
           class="button close-half"
-          :title="t.environment.sessionHeader.closeHalf"
-          :aria-label="t.environment.sessionHeader.closeHalf"
-          @click="terminals.closeHalf(half ?? 'primary')"
+          :title="t.environment.sessionHeader.closePane"
+          :aria-label="t.environment.sessionHeader.closePane"
+          @click="terminals.closePane(pane)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>

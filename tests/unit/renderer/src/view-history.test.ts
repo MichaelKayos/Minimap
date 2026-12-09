@@ -7,13 +7,16 @@ import {
   MAX_ENTRIES,
   push,
   viewKey,
+  contentsOf,
   historyView,
   type History,
   type View
 } from '../../../../src/renderer/src/view-history'
+import { setShare, single } from '../../../../src/renderer/src/layout'
+import { openView } from '../../builders'
 
 const grid: View = { kind: 'grid' }
-const session = (id: string): View => ({ kind: 'open', primary: { kind: 'session', id, reading: false } })
+const session = (id: string): View => openView({ kind: 'session', id, reading: false })
 const board = (feature: string): View => ({ kind: 'board', feature })
 const all = (): boolean => true
 
@@ -93,7 +96,19 @@ describe('historyView', () => {
   })
 
   it('Session ohne Board darunter unterscheidet sich von der aus dem Board', () => {
-    const fromFeatures: View = { kind: 'open', primary: { kind: 'session', id: 'a', reading: false }, via: { kind: 'features' } }
+    const fromFeatures: View = openView({ kind: 'session', id: 'a', reading: false }, undefined, { kind: 'features' })
     expect(viewKey(session('a'))).not.toBe(viewKey(fromFeatures))
+  })
+
+  it('eine Anordnung: ohne Anteile im Verlauf, der Schlüssel ohne IDs (app-rahmen/37)', () => {
+    const file = { kind: 'file', path: 'x.md' } as const
+    const split = openView(file, { side: 'right', content: file })
+    const moved: View = { ...split, layout: setShare(split.layout, [], 0, 30) }
+    expect(historyView(moved)).toEqual(split)
+    expect(viewKey(moved)).toBe(viewKey(split))
+    const renumbered: View = { kind: 'open', layout: single('p7', file) }
+    expect(viewKey(renumbered)).toBe(viewKey(openView(file)))
+    expect(contentsOf(split)).toEqual([file, file])
+    expect(contentsOf({ kind: 'grid' })).toEqual([])
   })
 })

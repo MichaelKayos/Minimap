@@ -27,18 +27,19 @@ import LoadingNotice from './LoadingNotice.vue'
 import SubagentStrip from './SubagentStrip.vue'
 import HandoverPanel from './HandoverPanel.vue'
 import { api } from '../app/api'
+import type { PaneId } from '../../../shared/pane'
 
 /** Die Leseansicht: der Verlauf einer Session, ohne Eingabe. */
 const props = withDefaults(
   defineProps<{
     sessionId: string
     sessions: Session[]
-    /** In welcher Hälfte der Verlauf steht. */
-    secondary?: boolean
+    /** In welchem Feld der Verlauf steht. */
+    pane?: PaneId | undefined
     split?: boolean
     active?: boolean
   }>(),
-  { secondary: false, split: false, active: true }
+  { pane: undefined, split: false, active: true }
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
@@ -119,7 +120,6 @@ const live = computed(() => {
     : statusHint(status)
   return { status, word: sessionStatusWord(status), detail }
 })
-const half = computed(() => (props.secondary ? 'secondary' : 'primary'))
 /**
  * Die Texte, die in der aktuellen Sprache dargestellt sind oder dabei
  * scheiterten. Die Darstellung fügt eigenen Text ein (etwa „Bild:“): Nach dem
@@ -192,7 +192,7 @@ function onKeydown(event: KeyboardEvent): void {
     !!dialogs.renameId ||
     !!document.querySelector('dialog:modal')
   if (!handlesEscape(event, props.active, blocked)) return
-  if (leaveKind(props.split || props.secondary) === 'close') emit('close')
+  if (leaveKind(props.split) === 'close') emit('close')
   else emit('back')
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
@@ -207,7 +207,7 @@ onUnmounted(() => {
     <SessionHeader
       :session-id="sessionId"
       :sessions="sessions"
-      :half="half"
+      :pane="pane"
       :take-over="canTakeOver"
       reading
       @take-over="handover?.copy()"

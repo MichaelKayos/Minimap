@@ -57,7 +57,7 @@ async function question() {
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
     terminals.showFile('plan.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true), () => true)
+    guards.registerLeaveGuard('p1', () => Promise.resolve(true), () => true)
     const run = deleting.remove(['plan.canvas'])
     const ask = await question()
     expect(ask.detail).toContain('Ungespeicherte Änderungen gehen verloren: plan.canvas')
@@ -71,7 +71,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
     terminals.showFile('plan.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true), () => false)
+    guards.registerLeaveGuard('p1', () => Promise.resolve(true), () => false)
     const run = deleting.remove(['plan.canvas'])
     const ask = await question()
     expect(ask.detail).toContain('Offen in Minimap')
@@ -85,10 +85,10 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
 
   it('ein abgemeldeter Wächter meldet nichts Ungespeichertes mehr', () => {
     const guard = () => Promise.resolve(true)
-    guards.registerLeaveGuard('primary', guard, () => true)
-    expect(guards.hasGuardedUnsaved('primary')).toBe(true)
-    guards.unregisterLeaveGuard('primary', guard)
-    expect(guards.hasGuardedUnsaved('primary')).toBe(false)
+    guards.registerLeaveGuard('p1', guard, () => true)
+    expect(guards.hasGuardedUnsaved('p1')).toBe(true)
+    guards.unregisterLeaveGuard('p1', guard)
+    expect(guards.hasGuardedUnsaved('p1')).toBe(false)
   })
 })
 

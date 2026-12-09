@@ -8,6 +8,7 @@ import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
 import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leave-guards'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { sideOf } from '../../../../../src/renderer/src/split-view'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
@@ -353,7 +354,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     store.showFile('a.canvas')
     let answer = false
     const guard = vi.fn(() => Promise.resolve(answer))
-    guards.registerLeaveGuard('primary', guard)
+    guards.registerLeaveGuard('p1', guard)
     store.back()
     await Promise.resolve()
     await Promise.resolve()
@@ -366,7 +367,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
 
   it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
     store.showFile('a.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true))
+    guards.registerLeaveGuard('p1', () => Promise.resolve(true))
     await store.back()
     expect(mainView.previewPath).toBeUndefined()
     await store.showFile('b.md')
@@ -375,7 +376,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
 
   it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
     store.showFile('a.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(false))
+    guards.registerLeaveGuard('p1', () => Promise.resolve(false))
     await store.back()
     expect(mainView.previewPath).toBe('a.canvas')
   })
@@ -383,8 +384,8 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
     const guard = vi.fn(() => Promise.resolve(false))
     store.showFile('a.canvas')
-    guards.registerLeaveGuard('primary', guard)
-    guards.unregisterLeaveGuard('primary', guard)
+    guards.registerLeaveGuard('p1', guard)
+    guards.unregisterLeaveGuard('p1', guard)
     store.back()
     expect(mainView.previewPath).toBeUndefined()
   })
@@ -402,13 +403,13 @@ describe('Fenster schließen oder App beenden mit einer Canvas', () => {
 
   it('fragt auch den Wächter der Canvas und bleibt offen, wenn er ablehnt', async () => {
     const guard = vi.fn(() => Promise.resolve(false))
-    guards.registerLeaveGuard('secondary', guard)
+    guards.registerLeaveGuard('p2', guard)
     expect(await askToLeave()).toBe(false)
     expect(guard).toHaveBeenCalled()
   })
 
   it('stimmt der Wächter zu, darf das Fenster gehen', async () => {
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true))
+    guards.registerLeaveGuard('p1', () => Promise.resolve(true))
     expect(await askToLeave()).toBe(true)
   })
 })
@@ -487,10 +488,11 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
 
     // Eine Wahl aus einem älteren Menü zählt nicht.
     chosen(api.explorer.onBesideChosen)('src')
-    expect(mainView.splitView.second).toBeUndefined()
+    expect(mainView.beside).toBeUndefined()
     chosen(api.explorer.onBesideChosen)('README.md')
     expect(mainView.activeId).toBe('a')
-    expect(mainView.splitView).toMatchObject({ second: { side: 'right', content: { kind: 'file', path: 'README.md' } } })
-    expect(mainView.secondPath).toBe('README.md')
+    expect(mainView.beside?.content).toEqual({ kind: 'file', path: 'README.md' })
+    expect(sideOf(mainView.drawing, mainView.beside?.id)).toBe('right')
+    expect(mainView.besidePath).toBe('README.md')
   })
 })

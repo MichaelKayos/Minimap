@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
 import { m } from '../i18n'
-import type { Half } from '../split-view'
+import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
 
 /** Was eine offene Datei dem Fenster für die Rückfragen verrät. */
 export interface EditGuard {
@@ -54,12 +54,12 @@ type UnsavedChoice = 'save' | 'discard' | 'cancel'
 
 /**
  * Die Dateien im Editor und was beim Verlassen mit ihren ungespeicherten
- * Änderungen geschieht. Jede offene Datei meldet sich je Hälfte an.
+ * Änderungen geschieht. Jede offene Datei meldet sich mit der ID ihres Feldes an.
  */
 export const useEditingStore = defineStore('editing', () => {
   /** „Automatisch speichern“, für die ganze App. */
   const autoSave = ref(false)
-  const guards = shallowReactive(new Map<Half, EditGuard>())
+  const guards = shallowReactive(new Map<PaneId, EditGuard>())
   /** Die Rückfrage, die gerade zu sehen ist. */
   const asking = shallowRef<Ask>()
   const held = new Map<string, HeldDraft>()
@@ -81,21 +81,22 @@ export const useEditingStore = defineStore('editing', () => {
     return confirmLeave()
   }
 
-  function register(half: Half, guard: EditGuard): void {
-    guards.set(half, guard)
+  function register(pane: PaneId, guard: EditGuard): void {
+    guards.set(pane, guard)
   }
 
-  /** Nur wenn noch `guard` eingetragen ist, nicht die Datei, die inzwischen in der Hälfte steht. */
-  function unregister(half: Half, guard: EditGuard): void {
-    if (guards.get(half) === guard) guards.delete(half)
+  /** Nur wenn noch `guard` eingetragen ist, nicht die Datei, die inzwischen im Feld steht. */
+  function unregister(pane: PaneId, guard: EditGuard): void {
+    if (guards.get(pane) === guard) guards.delete(pane)
   }
 
   /**
-   * Die Datei einer Hälfte zieht in die andere um, etwa weil die andere Hälfte
-   * schließt. Ihre Änderungen warten, bis die neue Ansicht sie übernimmt.
+   * Die Datei eines Feldes bekommt eine neue Ansicht, etwa weil das Feld an den
+   * Platz des anderen rückt, das schließt. Ihre Änderungen warten, bis die neue
+   * Ansicht sie übernimmt.
    */
-  function carry(half: Half): void {
-    const guard = guards.get(half)
+  function carry(pane: PaneId): void {
+    const guard = guards.get(pane)
     const snapshot = guard?.isDirty() ? guard.snapshot() : undefined
     if (!guard || !snapshot) return
     held.set(guard.path, snapshot)
@@ -161,21 +162,21 @@ export const useEditingStore = defineStore('editing', () => {
     )
   }
 
-  /** Ob in einer der Hälften ungespeicherte Änderungen stehen. */
-  function hasUnsaved(halves: readonly Half[] = ['primary', 'secondary']): boolean {
-    return halves.some((half) => guards.get(half)?.isDirty())
+  /** Ob in einem der Felder ungespeicherte Änderungen stehen. */
+  function hasUnsaved(panes: PaneScope = 'all'): boolean {
+    return inScope(guards.keys(), panes).some((pane) => guards.get(pane)?.isDirty())
   }
 
   /**
-   * Prüft vor einem Weg, der die Dateien der Hälften verlässt, ob das geht. Ist
+   * Prüft vor einem Weg, der die Dateien der Felder verlässt, ob das geht. Ist
    * „Automatisch speichern“ an, speichert die App sofort und fragt nicht. Gelingt
    * es nicht, oder ist es aus, fragt sie für jede Datei. Erst wenn alle
    * entschieden sind, wird gespeichert und verworfen: Mit „Abbrechen“ bleibt
    * alles, wie es war.
    */
-  async function confirmLeave(halves: readonly Half[] = ['primary', 'secondary']): Promise<boolean> {
-    const open = halves.flatMap((half) => {
-      const guard = guards.get(half)
+  async function confirmLeave(panes: PaneScope = 'all'): Promise<boolean> {
+    const open = inScope(guards.keys(), panes).flatMap((pane) => {
+      const guard = guards.get(pane)
       return guard?.isDirty() ? [guard] : []
     })
     const toSave: EditGuard[] = []
