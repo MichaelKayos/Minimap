@@ -1,0 +1,54 @@
+---
+references:
+  - .scratch/app-rahmen/specs/felder.md
+---
+
+# 43: Anordnung je Umgebung merken
+
+**What to build:** Minimap merkt sich die Anordnung je Umgebung in `layouts.json` im Benutzerdatenordner. Zurück zum Raster fragt nicht mehr nach ungespeicherten Änderungen, denn die Anordnung bleibt erhalten.
+
+**Type:** task
+
+**Blocked by:** 39
+
+**Status:** ready-for-agent
+
+## Ausgangslage
+
+Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Zurück zum Raster und ungespeicherte Änderungen“ und „Merken je Umgebung“. Entscheidungen 7, 11, 12, 18 und 19 aus [36](36-mehrere-files-und-terminals-in-einer-vie.md).
+
+Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leaving(allHalves, …)` nach. Andere Dateien je Umgebung im Benutzerdatenordner: `window-state.json` und `workflow.json` über `AppData` (`main/ports/app-data.ts`).
+
+## Was gebaut wird
+
+1. **Zurück zum Raster ohne Abbau:**
+   - Cmd/Ctrl+Shift+G, „Alle Sessions“ und Esc verlassen die Anordnung ohne Rückfrage.
+   - Felder, Dateien mit ungespeicherten Änderungen und Terminals bleiben im Fenster erhalten. Dateien werden nicht neu geladen, Entwürfe gehen nicht verloren.
+   - Über eine Kachel oder den Explorer kommt die Anordnung zurück (Regeln aus 39).
+2. **Rückfragen:**
+   - Gefragt wird nur noch, wenn eine Datei mit ungespeicherten Änderungen ihr Feld verlässt: ersetzt, geschlossen, beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q.
+   - Bei mehreren Dateien einzeln, wie heute in `confirmLeave`.
+3. **Speichern:**
+   - Neuer Eintrag `layouts.json` in `AppData` mit `{ version: 1, [Pfad der Umgebung]: Anordnung }`.
+   - Die Anordnung umfasst Baum, Inhalte (Session-ID und ob Leseansicht, Pfad relativ zur Umgebung), Anteile der Teiler und das aktive Feld. Leere Felder und das Vergrößern gehören nicht dazu.
+   - Geschrieben wird atomar und gedrosselt (etwa 500 ms) nach jeder Änderung und beim Schließen des Fensters. Der Weg läuft über einen IPC-Eintrag im Vertrag.
+4. **Laden beim Öffnen der Umgebung:**
+   - Es erscheint das Raster, die Anordnung steht bereit.
+   - Ein Feld fällt weg, wenn seine Datei nicht mehr existiert oder seine Session gelöscht oder archiviert ist.
+   - Eine beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld.
+   - Fällt alles weg, gibt es keine Anordnung.
+   - Eine Datei mit unbekanntem `version` oder kaputtem Inhalt wird ignoriert, ohne Meldung.
+5. **Spezifikation:** Abschnitt 8.2 der Spezifikation Session-App: Die Liste der Wege, die nachfragen, verliert „◀ Raster“ und Esc, mit Hinweis auf den Plan.
+
+## Abnahmekriterien
+
+- [ ] Zurück zum Raster und wieder hinein: Felder, Teilerlage, aktives Feld und ungespeicherte Änderungen einer Datei sind unverändert da, ohne Rückfrage (E2E)
+- [ ] Ersetzen, Schließen, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragen bei ungespeicherten Änderungen einzeln; „Abbrechen“ lässt alles offen
+- [ ] Nach einem Neustart der App zeigt die Umgebung zuerst das Raster; ein Klick auf eine Kachel einer gemerkten Session öffnet die gemerkte Anordnung mit diesem Feld aktiv (E2E)
+- [ ] Eine gemerkte, inzwischen beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld; eine gelöschte Datei oder archivierte Session fällt weg, die Nachbarn bekommen den Platz (Unit-Test des Ladens)
+- [ ] `layouts.json` hat `version`, wird atomar über `AppData` geschrieben, gedrosselt und beim Schließen des Fensters; eine kaputte oder neuere Datei wird ignoriert (Unit-Test)
+- [ ] Leere Felder und das Vergrößern werden nicht gemerkt; Pfade stehen relativ zur Umgebung
+- [ ] Spezifikation Session-App 8.2 angepasst
+- [ ] `npm run check` grün
+
+## Comments

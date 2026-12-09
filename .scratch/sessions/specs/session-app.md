@@ -119,6 +119,8 @@ Quelle: [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md) (Variante
 - **Ein Fenster pro Umgebung.**
 - **Keine Tabs.** Mehrere Sessions laufen über das Raster und die Wechsel-Kästchen.
 
+> **Geplant, ersetzt die geteilte Ansicht:** [Felder im Hauptbereich](../../app-rahmen/specs/felder.md). Der Hauptbereich lässt sich beliebig oft neben- und untereinander in Felder teilen, die Anordnung wird je Umgebung gemerkt. „Keine Tabs“ bleibt. Die Abschnitte 5.3, 5.4, 7.2, 8.2, 8.4, 9.1 und 10 werden mit den Tickets 38, 39, 41 und 43 angepasst; bis dahin gilt der Text hier.
+
 ### 5.1 Startseite
 
 - Die zuletzt geöffneten Umgebungen erscheinen als **Karten**: Name, Pfad, Zahl der Sessions, Zeitpunkt.

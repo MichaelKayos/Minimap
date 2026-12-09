@@ -8,7 +8,7 @@ sessions: ["d6781462-f1e2-4855-a284-d82ca77823ff"]
 
 **Type:** grilling
 
-**Status:** claimed
+**Status:** resolved
 
 Bezug: [Session-App-Map](../../sessions/specs/session-app-map.md), [Spezifikation Session-App](../../sessions/specs/session-app.md) (Vollbild, geteilte Ansicht, Abschnitt 8), [dateien/06](../../dateien/issues/06-datei-neben-vollbild-ziehen.md), [sessions/24](../../sessions/issues/24-session-aus-raster-popup-daneben-ziehen.md), [05](05-teiler-zwischen-den-haelften-verschieben.md), [17](17-mit-der-tastatur-durch-die-app.md), [30](30-zurueck-und-vor-in-der-titelzeile.md).
 
@@ -92,6 +92,8 @@ Fakt aus dem Code: Ein weiteres Feld kostet kein zusätzliches `claude attach`. 
 
 ## Offen für das Grilling
 
+Alle Punkte sind beantwortet, siehe „Grilling-Stand“ und den Plan. Die Liste bleibt als Ausgangsfrage stehen.
+
 - Wie man teilt und Felder verschiebt: Randzonen an allen vier Seiten jedes Feldes, Kontextmenü, Tastatur. Wie man schließt: Was wird aus dem Platz eines geschlossenen Feldes?
 - Mindestgröße: wie viel Breite und Höhe, und gemessen in Pixeln, Zeichen des Terminals oder Prozent.
 - Dieselbe Datei in zwei Feldern: erlaubt oder nicht, und wenn ja, wie sie ungespeicherte Änderungen teilen.
@@ -106,13 +108,34 @@ Fakt aus dem Code: Ein weiteres Feld kostet kein zusätzliches `claude attach`. 
 
 ## Abnahmekriterien
 
-- [ ] Es gibt einen Plan `.scratch/app-rahmen/specs/<plan>.md`, und `.scratch/app-rahmen/spec.md` verweist darauf.
-- [ ] Der Plan übernimmt die fünf Entscheidungen unter „Schon entschieden“ und beantwortet jeden Punkt unter „Offen für das Grilling“, oder nennt ihn ausdrücklich als zurückgestellt mit Grund.
-- [ ] Der Plan nennt jede Regel aus dateien/06, sessions/24, 05, 17, 30 und der Spezifikation Session-App, die er ablöst, mit der neuen Regel.
-- [ ] Die Map `sessions/specs/session-app-map.md` hat einen Hinweis „Korrigiert durch“ beim Fenster-Layout, weil „Höchstens zwei Ansichten“ nicht mehr gilt.
-- [ ] Neue Begriffe (etwa für ein Feld und die Anordnung) stehen in `GLOSSARY.md`.
-- [ ] Die Folgetickets liegen in `.scratch/app-rahmen/issues/` im Format aus `docs/agents/issue-tracker.md`, mit `**Blocked by:**` und prüfbaren Kriterien. Das erste Ticket baut das Modell im Code um, ohne dass sich etwas Sichtbares ändert.
-- [ ] Die Antwort steht unter `## Answer` in diesem Ticket, danach `**Status:** resolved`.
+- [x] Es gibt einen Plan `.scratch/app-rahmen/specs/<plan>.md`, und `.scratch/app-rahmen/spec.md` verweist darauf.
+- [x] Der Plan übernimmt die fünf Entscheidungen unter „Schon entschieden“ und beantwortet jeden Punkt unter „Offen für das Grilling“, oder nennt ihn ausdrücklich als zurückgestellt mit Grund.
+- [x] Der Plan nennt jede Regel aus dateien/06, sessions/24, 05, 17, 30 und der Spezifikation Session-App, die er ablöst, mit der neuen Regel.
+- [x] Die Map `sessions/specs/session-app-map.md` hat einen Hinweis „Korrigiert durch“ beim Fenster-Layout, weil „Höchstens zwei Ansichten“ nicht mehr gilt.
+- [x] Neue Begriffe (etwa für ein Feld und die Anordnung) stehen in `GLOSSARY.md`.
+- [x] Die Folgetickets liegen in `.scratch/app-rahmen/issues/` im Format aus `docs/agents/issue-tracker.md`, mit `**Blocked by:**` und prüfbaren Kriterien. Das erste Ticket baut das Modell im Code um, ohne dass sich etwas Sichtbares ändert.
+- [x] Die Antwort steht unter `## Answer` in diesem Ticket, danach `**Status:** resolved`.
+
+## Answer
+
+Plan: [`specs/felder.md`](../specs/felder.md) („Felder im Hauptbereich“), eingetragen in [`spec.md`](../spec.md). Der Hauptbereich wird eine **Anordnung** aus beliebig vielen **Feldern** neben- und untereinander (mindestens 240 × 160 px, keine Tabs). Jede Session und jede Datei steht in höchstens einem Feld. Die Anordnung wird je Umgebung in `layouts.json` gemerkt. Alle 24 Entscheidungen stehen oben unter „Grilling-Stand“. Welche bisherigen Regeln abgelöst werden, steht im Plan unter „Was abgelöst wird“.
+
+Folgetickets, alle `ready-for-agent`:
+
+- [37](37-anordnung-als-modell-ohne-sichtbare-aenderung.md) Anordnung als Modell, ohne sichtbare Änderung
+- [38](38-felder-teilen-und-schliessen.md) Felder teilen und schließen (blockiert durch 37)
+- [39](39-jede-session-und-datei-nur-einmal.md) Jede Session und Datei nur in einem Feld (37)
+- [40](40-feld-an-der-kopfzeile-verschieben.md) Feld an der Kopfzeile verschieben (38)
+- [41](41-felder-per-tastatur-und-ansage.md) Felder per Tastatur, Esc und Ansage (38)
+- [42](42-feld-voruebergehend-vergroessern.md) Feld vorübergehend vergrößern (38)
+- [43](43-anordnung-je-umgebung-merken.md) Anordnung je Umgebung merken (39)
+- [44](44-zurueck-und-vor-mit-anordnungen.md) Zurück und Vor mit Anordnungen (38)
+
+Außerdem angepasst:
+
+- `GLOSSARY.md`: Einträge **Feld** und **Anordnung**.
+- Map `sessions/specs/session-app-map.md`: Hinweis „Korrigiert durch“ beim Fenster-Layout.
+- Spezifikation Session-App: ein Hinweis in Abschnitt 5. Die einzelnen Abschnitte ändern die Tickets 38, 39, 41 und 43, sobald das Verhalten gebaut ist.
 
 ## Comments
 
@@ -123,3 +146,11 @@ Fakt aus dem Code: Ein weiteres Feld kostet kein zusätzliches `claude attach`. 
   - dateien/06: „Die Teilung wird nicht gemerkt“ und „Ist bereits geteilt, gibt es keine Randzonen“ gelten nicht mehr.
   - 05: „Jede neue Teilung startet bei 50/50; das Verhältnis wird nicht gemerkt“ gilt nicht mehr, wenn sich die Anordnung je Umgebung merkt. Ob dazu auch die Lage der Teiler gehört, klärt das Grilling.
   - 30: Die Teilerlage gehört bisher nicht zum Verlauf. Das Verhältnis zum Merken je Umgebung ist offen.
+- 2026-12-09, Grilling in vier Runden. Der Worktree wurde vorher auf `origin/feature/new-areas-codebase-quality-session-templates` gehoben (32 Commits mehr als der lokale Branch, für die Teilung ohne Belang).
+- Beim Schreiben von Plan und Tickets ergänzt, nicht einzeln gefragt (Abweichungen von den Antworten gibt es keine):
+  - Teilen, Verschieben, Schließen und der Wechsel zum Nachbarfeld heben das Vergrößern zuerst auf (42).
+  - Verkleinert man das Fenster unter die Mindestgröße, schneidet der Hauptbereich ab, statt zu scrollen (38).
+  - Wiederhergestellte Teilungen aus dem Verlauf stehen in der Mitte, weil die Teilerlage nicht im Eintrag ist (44).
+  - In `layouts.json` stehen Pfade relativ zur Umgebung; geschrieben wird gedrosselt mit etwa 500 ms (43).
+  - Eine Prüfung von Hand mit acht Terminal-Feldern (WebGL) steht in 38, eine unter Windows für Ctrl+Alt+Pfeil in 41.
+- Begriff: „Feld“ heißen in der Spezifikation Session-App 7.3 auch die Eingabefelder des Dialogs „Neue Session“. Der Glossar-Eintrag grenzt beide ab.
