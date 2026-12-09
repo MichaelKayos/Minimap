@@ -332,7 +332,8 @@ def render(d):
 
 def main():
     try:
-        d = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+        # utf-8-sig: a PowerShell pipe puts a byte order mark first.
+        d = json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace"))
     except Exception:
         d = {}
     if not isinstance(d, dict):
