@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.2. Plan: [Fundament](../specs/fundament.md), Welle 2.
 
