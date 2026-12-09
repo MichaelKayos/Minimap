@@ -25,7 +25,7 @@
     "quality": "node scripts/quality.mjs",
     "quality:change": "node scripts/quality.mjs --change",
     "check": "npm ls --depth=0 && npm run typecheck && npm run lint && npm test && npm run quality",
-    "check:full": "npm run check && npm run test:e2e && node scripts/check-package.mjs",
+    "check:full": "npm run check && npm run test:pty && npm run test:web && npm run test:e2e && node scripts/check-package.mjs",
     "build:e2e": "electron-vite build --config tests/e2e/electron.vite.config.ts --outDir out-e2e && electron-vite build --config tests/e2e/electron.vite.real.config.ts --outDir out-e2e-real",
     "test:e2e": "npm run build:e2e && node tests/e2e/run.mjs",
     "screenshots": "npm run build:e2e && node tests/e2e/run.mjs --screenshots",
