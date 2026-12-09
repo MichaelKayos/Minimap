@@ -2,29 +2,21 @@
 
 A status line for Claude Code, for working on Minimap. It is personal setup, not part of the app, and it changes nothing in Claude Code's configuration unless you install it yourself.
 
-While everything is fine, it takes two lines:
-
-```
-Opus 5.5 · high │ Minimap on feature/fundament (clean, ↑2 to push) │ PR #42 ✓ approved
-context 35% · session 18% until 17:40 · week 30% until Sat │ cache warm 4m left │ board 78 to review │ $1.23 · +120 −30 · 45m
-```
-
-When a limit or the context needs attention, it gets a row of its own:
-
 ```
 Opus 5.5 · high │ statusline rework │ Minimap on feature/fundament (1 uncommitted) │ PR #42 ✗ changes requested
-week 30% until Sat │ cache cools in 40s │ board 78 to review +3 new │ $1.23 · +120 −30 · 45m
-Session limit  ███████▋░░░░  64%  resets 17:40 (in 3h 00m) · runs out in 1h 07m at 32%/h
+cache warm 4m left │ board 78 to review +3 new │ $1.23 · +120 −30 · 45m
+Session limit  ███████▋░░░░  64%  resets 17:40 (in 3h 00m) · ⚠ runs out in 1h 07m (32%/h)
+Weekly limit   ███▋░░░░░░░░  30%  resets Sat 09:00 (in 3d) · ✓ lasts (8%/day)
 Context        ██████████▍░  86%  125k tokens · auto-compact at 100% · nearly full – try /compact
 ```
 
 - **Line 1, where you are:** model, effort level, `fast` and `no thinking` when they apply, the vim mode, the session's name and agent, the project, the branch with "clean" or the number of uncommitted files, commits to push or pull, the worktree, and the pull request (or GitLab merge request) with its review state. In terminals that support it, the pull request number is a link (Ctrl-click or Cmd-click).
-- **Line 2, what is going on:** the limits and the context in short, the prompt cache, the board's review queue, and this session's cost, changed lines and time.
-- **Gauge rows:** a limit (5-hour session, week, spend limit of a gateway) gets a row at 50 % or when it runs out before its reset at the current pace. The context gets one at 70 %. The row shows the reset time and whether the limit lasts until the reset.
+- **Line 2, what is going on:** the prompt cache, the board's review queue, and this session's cost, changed lines and time.
+- **Gauge rows:** the 5-hour session limit, the weekly limit, the spend limit of a gateway if there is one, and the context window. Each limit shows its reset time, its burn rate and whether it lasts until the reset at that rate.
 
 ### Colour and words
 
-Colour means state only, as in the app: green is fine, yellow needs you soon, red needs you now. Every colour comes with a word or a number. Bars are green below 50 %, yellow from 50 to 80 % and red above 80 %. A forecast that a limit runs out is yellow, and red only when it runs out within 30 minutes or the limit is above 80 %. The forecast starts after a tenth of the window (30 minutes for the session limit), or earlier once 10 % are used.
+Colour means state only, as in the app: green is fine, yellow needs you soon, red needs you now. Every colour comes with a word or a number. Bars are green below 50 %, yellow from 50 to 80 % and red above 80 %. A forecast that a limit runs out is yellow, and red only when it runs out within 30 minutes or the limit is above 80 %. The burn rate and forecast start after the first thirtieth of the window (10 minutes for the session limit).
 
 - **Context:** the percentage is measured against the window up to auto-compact, as Claude Code reports it. The token count comes from the last request.
 - **Prompt cache:** "warm" with the time left, "cools in …" in the last minute, "cold" after it expired. A request against a cold cache costs more.
@@ -32,7 +24,7 @@ Colour means state only, as in the app: green is fine, yellow needs you soon, re
 
 ### Width
 
-Claude Code passes the terminal width. When a line does not fit, the least important items are left out first: on line 2 time, changed lines, cost, cache; on line 1 session name, worktree, vim mode, pull request. Gauge rows drop the reset countdown and the rate first and keep the forecast.
+Claude Code passes the terminal width. When a line does not fit, the least important items are left out first: on line 2 time, changed lines, cost, cache; on line 1 session name, worktree, vim mode, pull request. Gauge rows drop the reset countdown first, then the reset time, and keep the forecast with its burn rate as long as possible.
 
 ## Board count
 

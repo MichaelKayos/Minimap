@@ -2,8 +2,9 @@
 """Claude Code status line.
 
   1   Where:  model · effort │ session │ project on branch (state) │ worktree │ PR
-  2   Work:   limits and context in short │ prompt cache │ board │ cost · time · lines
-  3-  Gauges: a full row for each limit or the context only when it needs attention
+  2   Work:   prompt cache │ board │ cost · lines · time
+  3-  Gauges: session limit, weekly limit (spend limit), context window, each
+              with its bar, reset and burn rate
 
 Reads Claude Code's JSON on stdin; fields it does not send are left out.
 Colour means state only: green fine, yellow needs you soon, red now, and
@@ -25,8 +26,6 @@ TMP = tempfile.gettempdir()
 UID = getattr(os, "getuid", lambda: 0)()
 GIT_TTL = 5
 BOARD_TTL = 60
-GAUGE_AT = 50       # a limit gets its own row from this percentage
-CONTEXT_AT = 70     # the context window gets its own row from this percentage
 CACHE_COOLING = 60  # seconds before a warm prompt cache expires: say so
 
 
@@ -335,12 +334,12 @@ def board_count(project, session):
 # ── Limits ───────────────────────────────────────────────────────────
 def forecast(p, reset, window):
     """Usage rate per second and seconds until 100 %, from the window's start.
-    None while it is too early to judge (a tenth of the window, unless 10 %
-    are used already); eta None when the limit lasts until the reset."""
+    None while it is too early to judge (the first thirtieth of the window);
+    eta None when the limit lasts until the reset."""
     if reset is None:
         return None
     elapsed, left = NOW - (reset - window), reset - NOW
-    if elapsed <= 0 or (elapsed < window / 10 and p < 10):
+    if elapsed < window // 30:
         return None
     rate = p / elapsed
     if rate <= 0:
@@ -350,39 +349,32 @@ def forecast(p, reset, window):
 
 
 class Limit:
-    def __init__(self, name, short, p, reset, window, unit, unit_name, extra=""):
-        self.name, self.short, self.p, self.reset = name, short, p, reset
+    def __init__(self, name, p, reset, window, unit, unit_name, extra=""):
+        self.name, self.p, self.reset = name, p, reset
         self.unit, self.unit_name, self.extra = unit, unit_name, extra
         self.fc = forecast(p, reset, window)
         self.runs_out = bool(self.fc and self.fc[1] is not None)
-
-    @property
-    def expanded(self):
-        return self.p >= GAUGE_AT or self.runs_out
 
     def pace(self, with_rate):
         if not self.fc:
             return ""
         rate, eta = self.fc
-        r = f" {DIM}at {rate * self.unit:.0f}%/{self.unit_name}{RST}" if with_rate else ""
+        r = f" {DIM}({rate * self.unit:.0f}%/{self.unit_name}){RST}" if with_rate else ""
         if eta is None:
-            return f"{GREEN}lasts{RST}{r}"
+            return f"{GREEN}✓ lasts{RST}{r}"
         if eta < 1800 or self.p > 80:
-            return f"{RED}{BOLD}runs out in {dur(eta)}{RST}{r}"
-        return f"{YELLOW}runs out in {dur(eta)}{RST}{r}"
+            return f"{RED}{BOLD}⚠ runs out in {dur(eta)}{RST}{r}"
+        return f"{YELLOW}⚠ runs out in {dur(eta)}{RST}{r}"
 
     def row_notes(self):
-        """From richest to sparsest; the forecast is the last thing to go."""
+        """From richest to sparsest; the forecast and burn rate go last."""
         long = f"resets {clock(self.reset)} {DIM}(in {dur(self.reset - NOW)}){RST}" if self.reset else ""
         short = f"resets {clock(self.reset)}" if self.reset else ""
         return [join(MID, [self.extra, long, self.pace(True)]),
-                join(MID, [short, self.pace(False)]),
-                self.pace(False) if self.runs_out else short]
+                join(MID, [short, self.pace(True)]),
+                self.pace(True) or short,
+                self.pace(False) or short]
 
-    def summary(self):
-        n = pct_int(self.p)
-        until = f" {label('until')} {clock(self.reset, self.unit == 86400)}" if self.reset else ""
-        return f"{label(self.short)} {level_color(n)}{n}%{RST}{until}"
 
 
 # ── Status line ──────────────────────────────────────────────────────
@@ -449,21 +441,21 @@ def render(d, cols):
         }.get(s("pr", "review_state").lower(), s("pr", "review_state").replace("_", " "))
         l1.append((1, join(" ", [tag, state])))
 
-    # Limits and context: short on line 2, a full row when they need attention
+    # Limits and context: a gauge row each
     limits = []
-    for key, nm, short, window, unit, unit_name in (
-            ("five_hour", "Session limit", "session", 18000, 3600, "h"),
-            ("seven_day", "Weekly limit", "week", 604800, 86400, "day")):
+    for key, nm, window, unit, unit_name in (
+            ("five_hour", "Session limit", 18000, 3600, "h"),
+            ("seven_day", "Weekly limit", 604800, 86400, "day")):
         p = num(g("rate_limits", key, "used_percentage"))
         if p is not None:
-            limits.append(Limit(nm, short, p, epoch(g("rate_limits", key, "resets_at")), window, unit, unit_name))
+            limits.append(Limit(nm, p, epoch(g("rate_limits", key, "resets_at")), window, unit, unit_name))
     p = num(g("rate_limits", "spend_limit", "used_percentage"))
     if p is not None:
         period = s("rate_limits", "spend_limit", "period")
         window = {"daily": 86400, "weekly": 604800}.get(period, 2592000)
         used, limit = num(g("rate_limits", "spend_limit", "used_usd")), num(g("rate_limits", "spend_limit", "limit_usd"))
         extra = f"${used:.2f} of ${limit:.2f}" + (f" {period}" if period else "") if used is not None and limit is not None else ""
-        limits.append(Limit("Spend limit", "spend", p, epoch(g("rate_limits", "spend_limit", "resets_at")),
+        limits.append(Limit("Spend limit", p, epoch(g("rate_limits", "spend_limit", "resets_at")),
                             window, 3600 if window == 86400 else 86400, "h" if window == 86400 else "day", extra))
 
     ctx = num(g("context_window", "used_percentage"))
@@ -475,13 +467,6 @@ def render(d, cols):
 
     # Line 2: what's going on
     l2 = []
-    short = []
-    if ctx is not None and ctx < CONTEXT_AT:
-        n = pct_int(ctx)
-        short.append(f"{label('context')} {level_color(n)}{n}%{RST}")
-    short += [lim.summary() for lim in limits if not lim.expanded]
-    if short:
-        l2.append((0, join(MID, short)))
 
     pc = g("prompt_cache")
     if isinstance(pc, dict):
@@ -523,8 +508,8 @@ def render(d, cols):
         note = next((n for n in notes if width(n) <= room), notes[-1])
         return cut((start + note).rstrip(), cols)
 
-    rows = [row(lim.name, lim.p, lim.row_notes()) for lim in limits if lim.expanded]
-    if ctx is not None and ctx >= CONTEXT_AT:
+    rows = [row(lim.name, lim.p, lim.row_notes()) for lim in limits]
+    if ctx is not None:
         used = f"{tokens(ctx_tokens)} tokens" if ctx_tokens else ""
         full = f"{RED}{BOLD}nearly full{RST}" if ctx > 80 else ""
         rows.append(row("Context", ctx, [
