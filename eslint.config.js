@@ -63,6 +63,8 @@ const elements = [
  * Nur der Quelltext, nicht die gespiegelten Tests; die genaueren Muster stehen vorn.
  */
 const rendererLayers = [
+  // Der Einstieg (technik/158): genau diese Datei, vor den reinen Modulen, damit sie nicht als rein gilt.
+  { type: 'renderer-entry', pattern: 'src/renderer/src/main.ts', mode: 'full' },
   { type: 'renderer-store', pattern: 'src/renderer/src/stores', partialMatch: false },
   { type: 'renderer-composable', pattern: 'src/renderer/src/composables', partialMatch: false },
   { type: 'renderer-component', pattern: 'src/renderer/src/components', partialMatch: false },
@@ -118,6 +120,7 @@ const policies = [
     allow: { to: { element: { type: 'feature', fileInternalPath: 'index.ts' } } }
   },
   // Schichten der Oberfläche (technik/143): reine Module kennen weder vue noch pinia noch einen Store.
+  // Der Einstieg (technik/158) baut die App auf und darf beides; ihn importiert niemand.
   {
     from: { element: { type: 'renderer-pure', fileInternalPath: '**/*.ts' } },
     disallow: { to: { module: { origin: 'external', source: ['vue', 'pinia'] } } },
@@ -127,6 +130,10 @@ const policies = [
     from: { element: { type: 'renderer-pure', fileInternalPath: '**/*.ts' } },
     disallow: { to: { element: { type: 'renderer-store' } } },
     message: 'Reine Module der Oberfläche importieren keinen Store: Eine reine Funktion, die ein Store braucht, zieht in ein reines Modul.'
+  },
+  {
+    disallow: { to: { element: { type: 'renderer-entry' } } },
+    message: 'Niemand importiert den Einstieg der Oberfläche (main.ts): Er baut die App auf und ist die Wurzel der Importe.'
   },
   {
     from: { element: { type: 'renderer-store' } },

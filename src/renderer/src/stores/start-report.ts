@@ -1,7 +1,7 @@
 /**
  * Die Startzeiten dieses Fensters für die Zeile `start` im Protokoll des
  * Hauptprozesses (technik/151). Zwei Zeitpunkte, je einmal: das erste Bild
- * (`measureStartup`, `main.ts`) und „bedienbar“. Sind beide da, geht eine
+ * (`measureStartup`, `App.vue`) und „bedienbar“. Sind beide da, geht eine
  * Meldung `app.reportStart` hinaus; nichts verlässt den Rechner.
  *
  * „Bedienbar“ heißt je nach Fenster:

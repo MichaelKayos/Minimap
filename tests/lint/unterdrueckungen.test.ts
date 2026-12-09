@@ -5,9 +5,9 @@ import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien), dazu
- * main.ts, der Einstieg der Oberfläche (technik/143); die übrigen Dateien der Schichten
- * der Oberfläche gingen mit technik/137 und technik/157 in ihre Schicht.
+ * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien); die Dateien der
+ * Schichten der Oberfläche gingen mit technik/137 und technik/157 in ihre Schicht, der Einstieg
+ * main.ts mit technik/158 in eine eigene.
  * Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden Verstoß
  * auf: Ohne diesen Deckel wüchse sie unbemerkt. Eine Datei, die ihren Eintrag verliert,
  * streicht man hier ebenfalls. Eine neue Datei kommt nicht hinzu: Der Verstoß wird
@@ -36,9 +36,7 @@ const allowedKeys = [
   'src/main/window-state-store.ts',
   'src/main/windows.ts',
   'src/main/workflow/templates.ts',
-  'src/main/workflow/watch.ts',
-  // Der Einstieg setzt vue und pinia auf (technik/143, technik/158).
-  'src/renderer/src/main.ts'
+  'src/main/workflow/watch.ts'
 ]
 
 describe('Liste der Unterdrückungen', () => {

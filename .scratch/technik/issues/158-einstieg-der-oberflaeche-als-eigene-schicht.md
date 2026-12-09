@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 158: Einstieg der Oberfläche als eigene Schicht statt Unterdrückung
 
@@ -24,11 +24,15 @@ Bezug: [143](143-schichtbrueche-in-der-oberflaeche.md), Lint-Regel der Schichten
 
 ## Abnahmekriterien
 
-- [ ] `eslint-suppressions.json` enthält keinen Eintrag mehr für `src/renderer/src/main.ts`; `tests/lint/unterdrueckungen.test.ts` ist entsprechend gekürzt.
-- [ ] Der Lint-Test der Schichten zeigt: Der Einstieg darf `vue` und `pinia` importieren, ein reines Modul weiterhin nicht, und den Einstieg importiert niemand.
-- [ ] `npm run check` grün.
+- [x] `eslint-suppressions.json` enthält keinen Eintrag mehr für `src/renderer/src/main.ts`; `tests/lint/unterdrueckungen.test.ts` ist entsprechend gekürzt.
+- [x] Der Lint-Test der Schichten zeigt: Der Einstieg darf `vue` und `pinia` importieren, ein reines Modul weiterhin nicht, und den Einstieg importiert niemand.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-09, angelegt aus `143`/`157` (der Einstieg `main.ts` steht als Unterdrückung in der Liste der Schichtregel).
 - 2026-12-09, Hinweis aus dem Review von `151`: `measureStartup` ruft seit `151` `App.vue` (`onMounted`) statt `main.ts`, weil `main.ts` nach der Schichtregel keinen Store importieren darf. Der Kopfkommentar in `src/renderer/src/stores/start-report.ts` nennt noch `main.ts`. Ob der Aufruf mit der eigenen Schicht für den Einstieg nach `main.ts` zurückgehört, hier entscheiden und den Kommentar berichtigen.
+- 2026-12-09, umgesetzt: Element `renderer-entry` (nur `src/renderer/src/main.ts`, `mode: 'full'`, weil `mode: 'file'` nur den Dateinamen vergleicht und die Datei weiter als rein galt) vor den übrigen Schichten in `eslint.config.js`; neue Regel „niemand importiert den Einstieg“; der Eintrag in `eslint-suppressions.json` und der Schlüssel in `tests/lint/unterdrueckungen.test.ts` sind weg. Die Beispiele stehen in `tests/lint/schichten-der-oberflaeche.test.ts` (Einstieg darf `vue`/`pinia`, ein reines Modul weiter nicht, vier Schichten werden beim Import des Einstiegs gemeldet).
+- 2026-12-09, `measureStartup` bleibt in `App.vue`: Der Aufruf braucht `startReport.markFirstPaint()`, also einen Store, und die Einstiegsdatei hat im Eintrags-Budget (`scripts/entry-budget.json`) nur rund 690 Bytes Luft, die der zusätzliche Import samt Aufruf nicht sicher einhält; das Budget wird nicht angehoben. Berichtigt ist nur der Kopfkommentar in `stores/start-report.ts` (nennt jetzt `App.vue`). Nicht ausprobiert, ob es passen würde.
+- 2026-12-09, weitere Einstiege: `.fallowrc.jsonc` kennt `renderer-shell` (index.html, App.vue, main.ts) bereits und unterscheidet nicht nach der Schicht, bleibt unverändert. Der Einstieg eines Workers (`render.worker`) wurde nicht geprüft und ist nicht aufgenommen.
+- 2026-12-09, `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (fallow nur berichtend); `npm run quality:change -- --base feature/fundament`: „No issues in 5 changed files“. Kein E2E, nichts für Windows oder macOS geprüft.

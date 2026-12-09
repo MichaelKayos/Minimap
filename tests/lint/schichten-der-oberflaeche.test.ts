@@ -24,6 +24,7 @@ async function layerFindings(filePath: string, code: string): Promise<string[]> 
 }
 
 // Ein reines Modul, das es gibt und das heute ohne Befund ist.
+const entry = real('src/renderer/src/main.ts')
 const pure = real('src/renderer/src/session-picker.ts')
 const store = real('src/renderer/src/stores/sessions.ts')
 const composable = real('src/renderer/src/composables/use-view-history.ts')
@@ -46,6 +47,21 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   it('lässt Store, Composable und Komponente vue, pinia und Stores benutzen', async () => {
     const code = "import { ref } from 'vue'\nimport { defineStore } from 'pinia'\nimport { useViewStore } from '../stores/view'\nexport const x = [ref, defineStore, useViewStore]\n"
     for (const file of [store, composable, component]) expect(await layerFindings(file, code)).toEqual([])
+  })
+
+  it('lässt den Einstieg vue und pinia benutzen, nur ihn (technik/158)', async () => {
+    const code = "import { createApp } from 'vue'\nimport { createPinia } from 'pinia'\nexport const x = [createApp, createPinia]\n"
+    expect(await layerFindings(entry, code)).toEqual([])
+    expect(await layerFindings(pure, code)).toEqual([expect.stringMatching(/weder vue noch pinia/), expect.stringMatching(/weder vue noch pinia/)])
+  })
+
+  it('lässt niemanden den Einstieg importieren', async () => {
+    for (const file of [pure, store, composable, component]) {
+      const path = relative(dirname(file), entry).split('\\').join('/').replace(/\.ts$/, '')
+      const target = path.startsWith('.') ? path : `./${path}`
+      const found = await layerFindings(file, `import '${target}'\n`)
+      expect([file, found]).toEqual([file, [expect.stringMatching(/Niemand importiert den Einstieg/)]])
+    }
   })
 
   it('verbietet einem Store eine Komponente', async () => {
