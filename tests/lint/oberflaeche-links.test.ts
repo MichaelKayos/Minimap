@@ -1,7 +1,7 @@
 // Links in Vorlagen von .vue öffnen im Hauptprozess keinen Tab: Die App lässt
 // kein Fenster zu (windows.ts, `setWindowOpenHandler`), `target="_blank"` tut
 // also nichts. Links gehen über `api.app.openExternal` (app-rahmen/33).
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { eslintWithoutTypes } from './ohne-typen'
@@ -38,11 +38,12 @@ describe('Links in der Oberfläche (app-rahmen/33)', { timeout: 30_000 }, () => 
 
   it('hat keine Vorlage in src/renderer mit target="_blank"', async () => {
     const root = process.cwd()
-    const offending: string[] = []
-    for (const path of vueFiles(join(root, 'src/renderer'))) {
-      const relativePath = relative(root, path).split(sep).join('/')
-      if ((await targetFindings(relativePath, readFileSync(path, 'utf8'))).length > 0) offending.push(relativePath)
-    }
+    // Eine ESLint-Instanz (oben) und ein Aufruf für alle Vorlagen statt einer je Datei.
+    const files = vueFiles(join(root, 'src/renderer'))
+    const results = await eslint.lintFiles(files)
+    const offending = results
+      .filter((result) => result.messages.some((message) => message.ruleId === 'vue/no-restricted-static-attribute'))
+      .map((result) => relative(root, result.filePath).split(sep).join('/'))
 
     expect(offending).toEqual([])
   })
