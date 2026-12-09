@@ -18,6 +18,13 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 Minimap is an open-source desktop app (MIT) for macOS (Apple silicon), Windows x64 and, experimentally, Linux. One window shows an environment (Umgebung: a project folder) with its Claude Code sessions, a file explorer with preview and editing, and the workflow board for the Markdown tickets under `.scratch/`. It is for developers and teams who build with Claude Code agents. What matters most: restrained toward Claude Code (no hooks, no changes to its configuration), careful with running work (never two processes writing into one session), calm instead of intrusive, and status always also shown as a word. The UI is German and English; docs and tickets are mostly German. See `README.md`, `PRODUCT.md` and `GLOSSARY.md`.
 
+## Conventions
+
+- Before changing code, read `docs/architecture.md` (layers, what goes where, which tool checks which rule). For a common change follow its recipe in `docs/howto/`.
+- Identifiers in English; comments, test names, docs and tickets in German. UI text only from the catalog `src/shared/i18n/de/` and `src/shared/i18n/en/`.
+- Results, not exceptions (current state, the pattern is settled in Politur 2.12): ports return a closed set of reasons (`Refused<FileReason>` in `src/main/ports/environment-files.ts`); session actions return `{ ok: false, failure }` with a `FailureKind` (`src/shared/failure.ts`); a thrown `Failed` reaches the UI through `ipcError` and `remoteFailure`.
+- Unit tests under `tests/unit/`, mirroring `src/`; lint tests under `tests/lint/`; fakes for ports under `tests/fakes/`; E2E under `tests/e2e/`. Language-neutral fixtures under `fixtures/` (one folder per area), never under `src/`.
+
 ## Commands
 
 - `npm install`, `npm run dev`, `npm run build`
