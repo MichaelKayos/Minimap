@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan: [Fundament](../specs/fundament.md), Welle 4.
 
@@ -22,7 +22,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 - [x] Startzeit vorher und nachher (je fünf Läufe, Median) unter `## Comments`.
 - [x] Der Einstieg der Oberfläche enthält vue-flow nicht mehr; `out/renderer` enthält jede Grammatik einmal.
 - [x] Das Budget lässt `npm run quality` scheitern, wenn der Einstieg über die Toleranz wächst (geprüft, danach zurückgenommen).
-- [ ] E2E-Stufe `fake` ist grün; das Öffnen einer Canvas und der Konfiguration zeigt keinen leeren Zustand.
+- [x] E2E-Stufe `fake` ist grün; das Öffnen einer Canvas und der Konfiguration zeigt keinen leeren Zustand.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -37,3 +37,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 - Tests: Die drei `EnvironmentView*.test.ts` ersetzen den Stub `WorkflowView: true` (greift bei einer asynchronen Komponente nicht, der Import lief nach dem Ende des Tests) durch `vi.mock` der Datei. Die Tests zu `renderJobOf` und neu `isMarkdownName` in `file-view.test.ts`.
 - `VITEST_MAX_WORKERS=1 npm run check`: grün (432 Dateien, 4673 Tests, 15 übersprungen; Budget, dead-code, Zyklen, Grenzen bestanden). `npm run quality:change -- --base feature/fundament`: „No introduced issues in 17 changed files“, Exit 0. In der Ausgabe stehen nur berichtende Hinweise: `css-dead-surface` für `FilePreview.vue:463` (image, markdown, nothing, numbered) als „introduced design-system drift“ ohne Gate, vermutlich weil die Datei jetzt in der Änderung liegt; die Klassen sind nicht von mir.
 - Offen, nicht in dieser Änderung: Beim Öffnen einer Canvas oder des Boards erscheint bis zum Laden des Teils nichts (lokale Datei, wenige Millisekunden); keine eigene Ladeanzeige. Das ist unter E2E (`fake`) zu prüfen.
+- 2026-12-09, Review: Alle Kriterien halten. Geprüft: `defineAsyncComponent` für `CanvasView`, `WorkflowView` und `WorkflowConfigDialog`; gebaut liegen sie in eigenen Teilen, `index-*.js` (1 705 693 B) enthält weder vue-flow noch shiki noch die Sprachtabelle (nur im `render.worker`), jede Grammatik genau einmal (307 Dateien, ein `cpp-*.js`). `fallow list --entry-weight` heute 1 199 028 Bytes, im Budget (Grenze 1 254 642); Budget auf 1 000 000 gesenkt: `node scripts/quality.mjs` endet mit Exit 1 und der Meldung zum Wachstum, danach zurückgenommen. Die Startmessung `minimap.start.first-paint` steht als User Timing in `main.ts`; die Abweichung (nicht im Protokoll, nicht bis zur bedienbaren Startseite) ist dokumentiert. Die genannten Tests grün (16 Dateien, 218 Tests). E2E: Lauf des Koordinators am Wellenende `5b1443a` (enthält diesen Commit), Stufe `fake` 100 bestanden, darunter Canvas öffnen (`loesch.canvas`, `.vue-flow__pane` sichtbar) und „Workflow konfigurieren“; daher abgehakt. Der Hinweis `css-dead-surface` zu `FilePreview.vue` (`.image`, `.markdown`, `.nothing`, `.numbered`) ist kein Befund dieser Änderung: Der Stilblock blieb unberührt, und die Klassen sitzen auf Wurzelelementen von `FilePreviewContent`/`FilePreviewCode`, die das Scoped-Attribut von `FilePreview` tragen, also nicht tot. Keine neuen Unterdrückungen, keine abgeschwächten Tests.
