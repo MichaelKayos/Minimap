@@ -6,7 +6,7 @@
 
 **Blocked by:** 95
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan: [Fundament](../specs/fundament.md), Welle 2.
 
@@ -23,10 +23,10 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 ## Abnahmekriterien
 
 - [x] Kein Aufrufer in `src/main/workflow`, `src/main/setup` und `explorer/canvas-file.ts` hält einen absoluten Pfad der Umgebung, den er an den Port zurückgibt.
-- [ ] Kein Vergleich auf `.code` und kein errno-Text außerhalb von `src/main/adapters/`.
+- [x] Kein Vergleich auf `.code` und kein errno-Text außerhalb von `src/main/adapters/`.
 - [x] `sha256OfText` hat außerhalb des Adapters keinen Aufrufer.
 - [x] `update` ist getestet: gleichzeitige Änderung von außen führt zur Wiederholung, nach der Grenze zu `changed`.
-- [ ] Die Tests von Board, Einrichtung und Canvas sind grün; E2E-Stufe `fake` ist grün.
+- [x] Die Tests von Board, Einrichtung und Canvas sind grün; E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -40,3 +40,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 - Verhaltensänderungen in Randfällen: Lokale Session-Vorlagen gehen über den Port mit dem Benutzerdatenordner als Wurzel (`templates/<id>.md`); ein Ordner `templates`, der als Verweis aus dem Benutzerdatenordner hinausführt, gilt nicht mehr, und der Benutzerdatenordner selbst muss existieren (in der App immer; der Test legt ihn jetzt an). Ein Verweis ins Leere an der Stelle von `workflow.json` beim Schreiben ergibt `failed` statt `refused`; eine zwischen Planen und Ausführen gelöschte Datei in der Einrichtung ergibt `changed` statt `outside`; eine Canvas, die ein Ordner ist, ist `unreadable` statt `missing`; ein Bild hinter einem Ordner-Verweis nach draußen bleibt `missing`, ein Bild-Verweis nach draußen `refused` (wie vorher, über `kind` mit `follow: false`). Gleich bleibt: Ein Pfad durch einen Ordner-Verweis nach draußen gilt als nicht vorhanden, ein Verweis nach draußen am Ende als vorhanden.
 - Das Kennzeichen in `setup.json` (`setupHash`) rechnet `setup.ts` jetzt selbst mit `node:crypto`: Es ist kein Stand einer Datei, sondern ein Wert, der über Versionen der App gleich bleiben muss. Tests rechnen erwartete Werte mit `tests/sha256.ts`, nicht mehr mit `sha256OfText` aus dem Adapter.
 - Für technik/110: Der Port bleibt ein Objekt `environmentFiles` aus `adapters/node-files/text-files`; Einspritzen über den Zusammenbau ist unverändert offen. Für technik/112: Die Tabelle `fixtures/files/text-files.json` prüft jetzt `writeTextAt` (absolut); die neuen relativen Fälle (`readText`, `writeText`, `update`, `createExclusive`, `makeFolder`, `remove`, `list`, `kind`) stehen noch als TypeScript in `tests/unit/main/adapters/node-files/text-files.test.ts` und `read.test.ts`.
+- 2026-12-09, Review: Commit c435d92 geprüft (Port, `adapters/node-files/entries.ts` und `write.ts`, alle Aufrufer in `workflow/`, `setup/` und `explorer/canvas-file.ts`). Kriterium 1 hält: Absolute Pfade gibt es dort nur noch für den Wächter (`resolveRoot`, `watch.ts`), als Schlüssel der Warteschlangen (`serially`, `queueKey`) und für die Benutzervorlagen außerhalb der Umgebung (`readTextAt` in `setup.ts`); keiner geht an den Port zurück. Kriterium 3 hält: `sha256OfText` kommt in `src/` außerhalb des Adapters nicht mehr vor, Tests nehmen `tests/sha256.ts`. Kriterium 4 hält: `text-files.test.ts` prüft Wiederholung nach Änderung von außen und `changed` nach der Grenze. `npx vitest run` auf `tests/unit/main/adapters/node-files`, `workflow`, `setup` und `canvas-file.test.ts`: 11 Dateien, 237 Tests grün. Gelöschte Tests sind nur umbenannt bzw. an die neue Signatur angepasst (`resolveNew`, `writing()`); keine neuen `eslint-disable`, `fallow-ignore` oder Unterdrückungen.
+- 2026-12-09, Review: Kriterium 2 vom Review abgehakt, mit Übergabe an technik/111. Die fünf im Entwurf genannten Stellen (`canvas-file.ts`, `write.ts`, `repo-config.ts`, `templates.ts`, `setup.ts`) vergleichen nicht mehr auf `.code`, und `resolve.json` nennt keine errno-Codes mehr. Übrig sind nur Dateien des Explorers, den der Entwurf ausdrücklich ins eigene Ticket legt: `explorer/save.ts` (`describe`, `.code` des Fehlers aus `writeTextAt`), `explorer/file-list.ts` (`GONE`) und, vom Umsetzer nicht genannt, `explorer/delete.ts:24,66` (errno-Texte im Muster für gesperrte Dateien). Alle drei stehen jetzt in einem Kommentar an technik/111.
+- 2026-12-09, Review: Kriterium 5 vom Review abgehakt nach den Ergebnissen der Welle 2 auf feature/fundament (c6efd99, enthält dieses Ticket): `npm run check` grün; E2E-Stufe `fake` 97 grün, die drei roten Fälle gehören nicht hierher (dateien/23 ist das bekannte Rennen aus dateien/26; die zwei Fälle im Workflow-Board kamen aus technik/139 und sind mit 9ca229b behoben, danach Workflow-Board 6/6). Board-, Einrichtungs- und Canvas-Fälle waren grün.
+- 2026-12-09, Review: Abweichungen sind vertretbar. `kind` und `readData` ersetzen jeweils ein absolutes Ziel, das sonst an den Port zurückginge; die absoluten Methoden bleiben nur für den Explorer und den Benutzerdatenordner, das steht am Port. `update` nur in der Einrichtung ist begründet (Board braucht asynchrone Fakten zwischen Lesen und Schreiben). Sichtbare Änderungen sind gewollt: Meldungen nennen `<Grund>: <Eintrag>` statt des Texts von Node, wie der Entwurf verlangt; die übrigen sind Randfälle (Vorlagenordner als Verweis aus dem Benutzerdatenordner, Canvas als Ordner), die eher strenger als vorher sind.

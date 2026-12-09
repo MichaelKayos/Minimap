@@ -28,3 +28,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.1.
+- 2026-12-09, aus dem Review von technik/109: Dessen Kriterium „Kein Vergleich auf `.code` und kein errno-Text außerhalb von `src/main/adapters/`“ ist für Board, Einrichtung und Canvas erfüllt; der Rest im Explorer kommt hierher. Betroffen: `explorer/save.ts` (`describe` vergleicht `.code` der Ausnahme aus `writeTextAt`; das Schreiben sollte wie `writeText` Gründe liefern), `explorer/file-list.ts` (`GONE`, `ENOENT`/`ENOTDIR`) und `explorer/delete.ts:24,66` (errno-Texte im Muster für gesperrte Dateien; gehört mit `removeEntry` in den Adapter). `save.ts` steht noch nicht unter „Betroffen“.
