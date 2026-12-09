@@ -14,4 +14,4 @@ Zum Durchklicken:
 
 Die Leiste **Prototyp** oben rechts zeigt, was in `spec.md` und `workflow.json` geschrieben würde, schaltet „Ohne Epics (wie heute)“, „Planen ganz eingestellt“ und „Viele Features“ (erfundenes Repo nach Muster des Spiel-Repos: 7 Epics, 47 Features, eines mit 12) und setzt alles zurück.
 
-Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#game` (viele Features), `#collapsed=epics`, `#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `&panel` öffnet die Leiste.
+Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#game` (viele Features), `#collapsed=epics`, `#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `#game&epic=plattform&dialog=assign`, `&panel` öffnet die Leiste.

@@ -379,6 +379,24 @@ button, input, select, textarea { font: inherit; }
 .choice input { margin: 3px 0 0; }
 .choice .choice-title { font-weight: 600; }
 .choice .choice-sub { grid-column: 2; color: var(--muted); font-size: var(--text-s); }
+/* Zuordnen mit vielen Features: Suche oben, Liste scrollt, Gruppen nach Herkunft, Zahl der gewählten unten. */
+.assign-search { width: 100%; margin-bottom: 8px; }
+.choice-list.scroll { max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.choice-group { margin: 6px 8px 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.choice-group-wrap:first-child .choice-group { margin-top: 2px; }
+details.choice-group-wrap > summary { display: flex; align-items: center; gap: 6px; padding: 4px 8px; margin-top: 4px; border-radius: var(--radius-s); color: var(--muted); font-size: var(--text-s); font-weight: 600; cursor: pointer; list-style: none; }
+details.choice-group-wrap > summary::-webkit-details-marker { display: none; }
+details.choice-group-wrap > summary:hover { background: var(--hover); color: var(--text); }
+details.choice-group-wrap > summary .chev { transition: transform 120ms ease; }
+details.choice-group-wrap[open] > summary .chev { transform: rotate(90deg); }
+.choice.line { grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; padding: 5px 8px; }
+.choice.line input { margin: 0; }
+.choice.line .choice-title { font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.choice.line .choice-sub { grid-column: 3; font-family: var(--mono); white-space: nowrap; }
+.choice-empty { margin: 8px; color: var(--muted); font-size: var(--text-s); }
+.assign-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; color: var(--muted); font-size: var(--text-s); }
+.muted-note { font-weight: 400; }
+.assign-foot strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .choice.current .choice-title::after { content: " · aktuell"; color: var(--muted); font-weight: 400; font-size: var(--text-s); }
 .new-epic-fields[hidden] { display: none; }
 .new-epic-fields { display: grid; gap: 11px; padding: 10px 12px 12px; margin-top: -4px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-m) var(--radius-m); }
@@ -1247,16 +1265,60 @@ function pickEpicDialog(fid) {
 
 function assignIntoDialog(eid) {
   const e = epicById(eid)
-  const candidates = S.features.filter((f) => f.epic !== eid).sort((a, b) => a.title.localeCompare(b.title, 'de'))
+  const byTitle = (a, b) => a.title.localeCompare(b.title, 'de')
+  const loose = S.features.filter((f) => !f.epic).sort(byTitle)
+  // Auch Features in nicht eingetragenen Epics (nur über epic: bekannt) gehören dazu.
+  const otherIds = [...S.epics.map((x) => x.id), ...new Set(S.features.map((f) => f.epic).filter(Boolean))].filter((id, i, a) => id !== eid && a.indexOf(id) === i)
+  const others = otherIds.map((id) => ({ e: { id, title: epicTitle(id) }, list: S.features.filter((f) => f.epic === id).sort(byTitle) })).filter((g) => g.list.length)
+  const total = loose.length + others.reduce((n, g) => n + g.list.length, 0)
+  // Eine Zeile je Feature; die Herkunft sagt die Gruppe. Andere Epics sind zugeklappt, die Suche klappt sie auf.
+  const choice = (f) => `<label class="choice line" data-hay="${esc([f.title, f.id, f.epic ? epicTitle(f.epic) : ''].join(' ').toLowerCase())}">
+      <input type="checkbox" name="pick" value="${f.id}"><span class="choice-title">${esc(f.title)}</span>
+      <span class="choice-sub">${esc(f.id)}/</span></label>`
+  const group = (label, list) => `<div class="choice-group-wrap" role="group" aria-label="${esc(label)}"><p class="choice-group">${esc(label)} (${list.length})</p>${list.map(choice).join('')}</div>`
+  const fold = (label, list) => `<details class="choice-group-wrap" role="group" aria-label="${esc(label)}"><summary>${icon('right', 'chev')}${esc(label)} (${list.length}) <span class="muted-note">· wechseln von dort</span></summary>${list.map(choice).join('')}</details>`
   dialog({
     title: `Features in „${esc(e.title)}“`,
     narrow: true,
-    body: `<div class="choice-list">
-      ${candidates.map((f) => `<label class="choice"><input type="checkbox" name="pick" value="${f.id}"><span class="choice-title">${esc(f.title)}</span>
-        <span class="choice-sub">${f.epic ? `jetzt in ${esc(epicTitle(f.epic))}` : 'ohne Epic'}</span></label>`).join('')}
-    </div><small>Ein Feature liegt in höchstens einem Epic. Es wechselt, wenn es schon in einem anderen liegt.</small>`,
+    body: `<input type="search" class="search assign-search" name="filter" placeholder="${total} Features durchsuchen" aria-label="Features durchsuchen" autocomplete="off">
+      <div class="choice-list scroll" id="assign-list">
+        ${loose.length ? group('Ohne Epic', loose) : ''}
+        ${others.map((g) => (loose.length ? fold : group)(`In ${g.e.title}`, g.list)).join('')}
+        <p class="choice-empty" hidden>Kein Feature passt.</p>
+      </div>
+      <p class="assign-foot"><span><strong id="assign-count">0</strong> ausgewählt</span><span>Ein Feature liegt in höchstens einem Epic.</span></p>`,
     actions: `${cancelBtn}<button type="submit" class="button primary">Zuordnen <kbd>Strg+Enter</kbd></button>`,
-    onOpen: (dlg) => dlg.querySelector('input[name=pick]')?.focus(),
+    onOpen: (dlg) => {
+      const input = dlg.querySelector('[name=filter]')
+      const list = dlg.querySelector('#assign-list')
+      const update = () => {
+        const q = input.value.trim().toLowerCase()
+        let shown = 0
+        list.querySelectorAll('details.choice-group-wrap').forEach((g) => {
+          if (q) { if (!g.dataset.wasOpen) g.dataset.wasOpen = g.open ? '1' : '0'; g.open = true }
+          else if (g.dataset.wasOpen) { g.open = g.dataset.wasOpen === '1' || !!g.querySelector('input:checked'); delete g.dataset.wasOpen }
+        })
+        list.querySelectorAll('.choice-group-wrap').forEach((g) => {
+          let n = 0
+          g.querySelectorAll('.choice').forEach((c) => {
+            // Gewählte bleiben sichtbar, auch wenn sie nicht zur Suche passen.
+            const hit = !q || c.dataset.hay.includes(q) || c.querySelector('input').checked
+            c.hidden = !hit
+            if (hit) n++
+          })
+          g.hidden = !n
+          shown += n
+        })
+        list.querySelector('.choice-empty').hidden = shown > 0
+        dlg.querySelector('#assign-count').textContent = list.querySelectorAll('input:checked').length
+      }
+      input.addEventListener('input', update)
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); list.querySelector('.choice:not([hidden]) input')?.focus() }
+      })
+      list.addEventListener('change', () => { dlg.querySelector('#assign-count').textContent = list.querySelectorAll('input:checked').length })
+      input.focus()
+    },
     onSubmit: (form) => {
       const picked = [...form.querySelectorAll('input[name=pick]:checked')].map((i) => i.value)
       picked.forEach((id) => setEpic(id, eid, false))
@@ -1382,6 +1444,7 @@ if (d === 'new-epic') newEpicDialog()
 if (d === 'new-feature') newFeatureDialog(S.view.name === 'epic' ? S.view.id : null)
 if (d === 'edit-epic') editEpicDialog(S.view.id)
 if (d === 'delete-epic') deleteEpicDialog(S.view.id)
+if (d === 'assign') assignIntoDialog(S.view.id)
 if (d === 'pick') pickEpicDialog(hash.get('of') ?? 'kosten')
 </script>
 </body>
