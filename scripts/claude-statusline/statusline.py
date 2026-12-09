@@ -1,23 +1,36 @@
 #!/usr/bin/env python3
 """Claude Code status line.
 
-  1   Where:  model · effort │ project on branch (state, push/pull) │ worktree
-  2   Work:   pull request │ board review queue │ this session's cost, time, lines
-  3-5 Gauges: session limit, weekly limit, context window (aligned bars)
+  1   Where:  model · effort │ session │ project on branch (state) │ worktree │ PR
+  2   Work:   limits and context in short │ prompt cache │ board │ cost · time · lines
+  3-  Gauges: a full row for each limit or the context only when it needs attention
 
-Reads Claude Code's JSON on stdin. Missing fields are left out; nothing is
-printed as "null". One process and one git call per redraw, because every
-extra process costs a lot of time on Windows.
+Reads Claude Code's JSON on stdin; fields it does not send are left out.
+Colour means state only: green fine, yellow needs you soon, red now, and
+every colour comes with a word or a number. Lines fit $COLUMNS by leaving
+out the least important items first.
+
+One Python process and at most one git call per redraw (cached for a few
+seconds per session), because every extra process costs a lot on Windows.
+`statusline.py --demo` prints sample states without reading stdin.
 """
-import glob, hashlib, json, os, re, subprocess, sys, tempfile, time
+import glob, hashlib, json, os, re, subprocess, sys, tempfile, time, unicodedata
 
-GREEN, YELLOW, RED, CYAN, MAG = "\033[32m", "\033[33m", "\033[31m", "\033[36m", "\033[35m"
+GREEN, YELLOW, RED = "\033[32m", "\033[33m", "\033[31m"
 BOLD, DIM, RST = "\033[1m", "\033[2m", "\033[0m"
 BAR = f" {DIM}│{RST} "
 MID = f" {DIM}·{RST} "
 NOW = int(time.time())
+TMP = tempfile.gettempdir()
+UID = getattr(os, "getuid", lambda: 0)()
+GIT_TTL = 5
+BOARD_TTL = 60
+GAUGE_AT = 50       # a limit gets its own row from this percentage
+CONTEXT_AT = 70     # the context window gets its own row from this percentage
+CACHE_COOLING = 60  # seconds before a warm prompt cache expires: say so
 
 
+# ── Helpers ──────────────────────────────────────────────────────────
 def label(s):
     return f"{DIM}{s}{RST}"
 
@@ -26,11 +39,17 @@ def join(sep, parts):
     return sep.join(p for p in parts if p)
 
 
-def num(s):
+def num(v):
+    if isinstance(v, bool):
+        return None
     try:
-        return float(s)
+        return float(v)
     except (TypeError, ValueError):
         return None
+
+
+def pct_int(p):
+    return min(100, max(0, int(f"{p:.0f}")))
 
 
 def level_color(n):
@@ -38,89 +57,163 @@ def level_color(n):
     return RED if n > 80 else YELLOW if n >= 50 else GREEN
 
 
-def gauge(pct):
+def epoch(v):
+    """Epoch seconds from seconds or milliseconds; None if missing."""
+    t = num(v)
+    if t is None:
+        return None
+    return int(t / 1000) if t > 1e11 else int(t)
+
+
+def dur(s):
+    """Compact duration from seconds: 3d 4h, 1h 20m, 42m, 30s"""
+    s = max(0, int(s))
+    d, h, m = s // 86400, s % 86400 // 3600, s % 3600 // 60
+    if d:
+        return f"{d}d {h}h" if h else f"{d}d"
+    if h:
+        return f"{h}h {m:02d}m"
+    return f"{m}m" if m else f"{s}s"
+
+
+def clock(at, weekday_only=False):
+    """17:40 today, otherwise Sat 09:00 (or just Sat)."""
+    t = time.localtime(at)
+    if time.strftime("%F", t) == time.strftime("%F", time.localtime(NOW)):
+        return time.strftime("%H:%M", t)
+    return time.strftime("%a" if weekday_only else "%a %H:%M", t)
+
+
+def gauge(p):
     """12-cell bar with eighth-block precision, plus the number: ████▊░░░░░░░  42%"""
-    n = min(100, max(0, int(f"{pct:.0f}")))
+    n = pct_int(p)
     eighths = (n * 12 * 8 + 50) // 100
     full, part = divmod(eighths, 8)
     fill = "█" * full + ("", "▏", "▎", "▍", "▌", "▋", "▊", "▉")[part]
     empty = "░" * (12 - full - (1 if part else 0))
     c = level_color(n)
-    return f"{c}{fill}{RST}{DIM}{empty}{RST} {c}{BOLD}{n:3d}%{RST}"
-
-
-def dur(s):
-    """Compact duration from seconds: 3d 4h, 1h 20m, 42m"""
-    s = max(0, int(s))
-    d, h, m = s // 86400, s % 86400 // 3600, s % 3600 // 60
-    if d:
-        return f"{d}d {h}h" if h else f"{d}d"
-    return f"{h}h {m:02d}m" if h else f"{m}m"
-
-
-def reset_note(at):
-    """'resets 17:40 (in 3h 00m)'; weekday added when it is not today."""
-    if at is None:
-        return ""
-    t = time.localtime(at)
-    same_day = time.strftime("%F", t) == time.strftime("%F", time.localtime(NOW))
-    when = time.strftime("%H:%M" if same_day else "%a %H:%M", t)
-    return f"resets {when} {DIM}(in {dur(at - NOW)}){RST}"
-
-
-def pace(pct, reset, window, unit, unit_name):
-    """Pace of a limit window, measured since it started (reset - window).
-    Says whether it lasts until the reset, or when it runs out."""
-    if pct is None or reset is None:
-        return ""
-    elapsed, left = NOW - (reset - window), reset - NOW
-    if elapsed < window // 30:  # too early to judge
-        return ""
-    rate = pct / elapsed * unit
-    if rate <= 0:
-        return ""
-    eta = (100 - pct) / rate * unit
-    if pct < 100 and eta < left:
-        return f"{RED}{BOLD}⚠ runs out in {dur(eta)}{RST} {DIM}({rate:.0f}%/{unit_name}){RST}"
-    return f"{GREEN}✓ lasts{RST} {DIM}({rate:.0f}%/{unit_name}){RST}"
+    return f"{c}{fill}{RST}{DIM}{empty}{RST} {c}{n:3d}%{RST}"
 
 
 def tokens(t):
     return f"{t / 1000000:.1f}M" if t >= 1000000 else f"{t / 1000:.0f}k"
 
 
+def link(url, text):
+    """OSC 8 hyperlink; terminals without support show the text."""
+    return f"\033]8;;{url}\a{text}\033]8;;\a" if url else text
+
+
+# ── Width ────────────────────────────────────────────────────────────
+ESC_RE = re.compile(r"\033\[[0-9;]*m|\033\]8;;[^\a\033]*(?:\a|\033\\)")
+
+
+def width(s):
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in ESC_RE.sub("", s))
+
+
+def cut(s, n):
+    """Cut s to n visible columns, ending in … and closing colour and link."""
+    if width(s) <= n:
+        return s
+    out, w, i = [], 0, 0
+    while i < len(s):
+        m = ESC_RE.match(s, i)
+        if m:
+            out.append(m.group())
+            i = m.end()
+            continue
+        cw = 2 if unicodedata.east_asian_width(s[i]) in "WF" else 1
+        if w + cw > n - 1:
+            break
+        out.append(s[i])
+        w += cw
+        i += 1
+    return "".join(out) + f"…{RST}\033]8;;\a"
+
+
+TAIL = 3  # items from this priority on are session details, joined by · not │
+
+
+def fit(items, cols, tail_from=99):
+    """items: (priority, text) in display order; 0 is never left out.
+    Leaves out the highest priority number first until the line fits.
+    Groups are separated by │, the session details at the end by ·."""
+    items = [it for it in items if it[1]]
+    while True:
+        head = [t for p, t in items if p < tail_from]
+        tail = join(MID, [t for p, t in items if p >= tail_from])
+        line = join(BAR, head + [tail])
+        droppable = [it for it in items if it[0] > 0]
+        if width(line) <= cols or not droppable:
+            return cut(line, cols)
+        items.remove(max(droppable, key=lambda it: it[0]))
+
+
+# ── Small caches in the temp folder ──────────────────────────────────
+def cache_path(kind, *parts):
+    key = hashlib.sha1("\0".join(parts).encode()).hexdigest()[:12]
+    return os.path.join(TMP, f"claude-statusline-{kind}-{UID}-{key}")
+
+
+def cache_read(path, ttl):
+    try:
+        if ttl is None or time.time() - os.path.getmtime(path) < ttl:
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+    except OSError:
+        pass
+    return None
+
+
+def cache_write(path, text):
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    except OSError:
+        pass
+
+
 # ── git: one call for branch, upstream and changed files ─────────────
-def git_state(path):
+def git_state(path, session):
+    cache = cache_path("git", session, path) if session else None
+    if cache:
+        hit = cache_read(cache, GIT_TTL)
+        if hit:
+            try:
+                return tuple(json.loads(hit)) or None
+            except ValueError:
+                pass
+    state = None
     try:
         r = subprocess.run(
             ["git", "--no-optional-locks", "-C", path, "status", "--porcelain=v2", "--branch"],
             capture_output=True, timeout=3,
             creationflags=0x08000000 if os.name == "nt" else 0)  # CREATE_NO_WINDOW
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if r.returncode != 0:
-        return None
-    head = oid = ""
-    ahead = behind = changed = 0
-    for line in r.stdout.decode("utf-8", "replace").splitlines():
-        if line.startswith("# branch.head "):
-            head = line[14:]
-        elif line.startswith("# branch.oid "):
-            oid = line[13:]
-        elif line.startswith("# branch.ab "):
-            a, b = line[12:].split()
-            ahead, behind = int(a), -int(b)
-        elif line and not line.startswith("#"):
-            changed += 1
-    branch = head if head != "(detached)" else oid[:7]
-    return branch, changed, ahead, behind
+        if r.returncode == 0:
+            head = oid = ""
+            ahead = behind = changed = 0
+            for line in r.stdout.decode("utf-8", "replace").splitlines():
+                if line.startswith("# branch.head "):
+                    head = line[14:]
+                elif line.startswith("# branch.oid "):
+                    oid = line[13:]
+                elif line.startswith("# branch.ab "):
+                    a, b = line[12:].split()
+                    ahead, behind = int(a), -int(b)
+                elif line and not line.startswith("#"):
+                    changed += 1
+            branch = head if head != "(detached)" else oid[:7]
+            state = (branch, changed, ahead, behind) if branch else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    if cache:
+        cache_write(cache, json.dumps(state or []))
+    return state
 
 
 # ── Board: tickets a build moved to the review column ────────────────
 # Mirrors src/shared/workflow/board.ts (columnOf, isReviewColumn) of Minimap.
-BOARD_TTL = 60
-
-
 def review_columns(cfg):
     cols = [c.get("id") for c in cfg.get("columns", [])]
     m = cfg.get("mapping", {})
@@ -211,126 +304,275 @@ def count_review(project):
     return n
 
 
-def board_count(project):
-    """Count of tickets to review, cached for BOARD_TTL seconds; None without a board."""
+def board_count(project, session):
+    """(count, new since this session started), or None without a board.
+    The count is cached for BOARD_TTL seconds; the session's baseline is the
+    lowest count it has seen, so reviewed tickets lower it."""
     project = os.path.realpath(project)
-    key = hashlib.sha1(project.encode()).hexdigest()[:12]
-    uid = getattr(os, "getuid", lambda: 0)()
-    cache = os.path.join(tempfile.gettempdir(), f"claude-statusline-review-{uid}-{key}")
-    try:
-        if time.time() - os.path.getmtime(cache) < BOARD_TTL:
-            with open(cache) as f:
-                s = f.read().strip()
-            return int(s) if s else None
-    except (OSError, ValueError):
-        pass
-    n = count_review(project)
-    try:
-        with open(cache, "w") as f:
-            f.write("" if n is None else str(n))
-    except OSError:
-        pass
-    return n
+    cache = cache_path("review", project)
+    hit = cache_read(cache, BOARD_TTL)
+    if hit is not None:
+        n = int(hit) if hit.strip().isdigit() else None
+    else:
+        n = count_review(project)
+        cache_write(cache, "" if n is None else str(n))
+    if n is None:
+        return None
+    new = 0
+    if session:
+        base_file = cache_path("board-base", project, session)
+        base = cache_read(base_file, None)
+        if base is None or not base.strip().isdigit() or n < int(base):
+            cache_write(base_file, str(n))
+        else:
+            new = n - int(base)
+    return n, new
+
+
+# ── Limits ───────────────────────────────────────────────────────────
+def forecast(p, reset, window):
+    """Usage rate per second and seconds until 100 %, from the window's start.
+    None while it is too early to judge (a tenth of the window, unless 10 %
+    are used already); eta None when the limit lasts until the reset."""
+    if reset is None:
+        return None
+    elapsed, left = NOW - (reset - window), reset - NOW
+    if elapsed <= 0 or (elapsed < window / 10 and p < 10):
+        return None
+    rate = p / elapsed
+    if rate <= 0:
+        return None
+    eta = (100 - p) / rate
+    return rate, (eta if p < 100 and eta < left else None)
+
+
+class Limit:
+    def __init__(self, name, short, p, reset, window, unit, unit_name, extra=""):
+        self.name, self.short, self.p, self.reset = name, short, p, reset
+        self.unit, self.unit_name, self.extra = unit, unit_name, extra
+        self.fc = forecast(p, reset, window)
+        self.runs_out = bool(self.fc and self.fc[1] is not None)
+
+    @property
+    def expanded(self):
+        return self.p >= GAUGE_AT or self.runs_out
+
+    def pace(self, with_rate):
+        if not self.fc:
+            return ""
+        rate, eta = self.fc
+        r = f" {DIM}at {rate * self.unit:.0f}%/{self.unit_name}{RST}" if with_rate else ""
+        if eta is None:
+            return f"{GREEN}lasts{RST}{r}"
+        if eta < 1800 or self.p > 80:
+            return f"{RED}{BOLD}runs out in {dur(eta)}{RST}{r}"
+        return f"{YELLOW}runs out in {dur(eta)}{RST}{r}"
+
+    def row_notes(self):
+        """From richest to sparsest; the forecast is the last thing to go."""
+        long = f"resets {clock(self.reset)} {DIM}(in {dur(self.reset - NOW)}){RST}" if self.reset else ""
+        short = f"resets {clock(self.reset)}" if self.reset else ""
+        return [join(MID, [self.extra, long, self.pace(True)]),
+                join(MID, [short, self.pace(False)]),
+                self.pace(False) if self.runs_out else short]
+
+    def summary(self):
+        n = pct_int(self.p)
+        until = f" {label('until')} {clock(self.reset, self.unit == 86400)}" if self.reset else ""
+        return f"{label(self.short)} {level_color(n)}{n}%{RST}{until}"
 
 
 # ── Status line ──────────────────────────────────────────────────────
-def render(d):
+def render(d, cols):
     def g(*path):
         v = d
         for k in path:
             if not isinstance(v, dict):
-                return ""
+                return None
             v = v.get(k)
-        return "" if v is None else str(v)
+        return v
 
-    model, effort = g("model", "display_name"), g("effort", "level")
-    cwd = g("workspace", "current_dir") or g("cwd")
-    project = g("workspace", "project_dir")
-    wt = g("worktree", "name") or g("workspace", "git_worktree")
+    def s(*path):
+        v = g(*path)
+        return "" if v is None or isinstance(v, (dict, list)) else str(v)
+
+    session = s("session_id")
+    cwd = s("workspace", "current_dir") or s("cwd")
+    project = s("workspace", "project_dir")
 
     # Line 1: where am I
     l1 = []
+    model = s("model", "display_name")
     if model:
-        l1.append(f"{BOLD}{CYAN}{model}{RST}" + (f" {label('effort')} {effort}" if effort else ""))
+        bits = [f"{BOLD}{model}{RST}", s("effort", "level")]
+        if g("fast_mode") is True:
+            bits.append("fast")
+        if g("thinking", "enabled") is False:
+            bits.append("no thinking")
+        l1.append((0, join(MID, bits)))
+    vim = s("vim", "mode")
+    if vim:
+        l1.append((2, f"{BOLD}{vim}{RST}"))
+    name = s("session_name")
+    agent = s("agent", "name")
+    if name or agent:
+        who = join(MID, [cut(name, 28), f"{label('agent')} {agent}" if agent else ""])
+        l1.append((5, who))
     if cwd:
-        s = f"{BOLD}{os.path.basename(os.path.normpath(cwd))}{RST}"
-        st = git_state(cwd)
-        if st and st[0]:
+        where = f"{BOLD}{os.path.basename(os.path.normpath(cwd))}{RST}"
+        st = git_state(cwd, session)
+        if st:
             branch, changed, ahead, behind = st
-            if len(branch) > 32:
-                branch = branch[:31] + "…"
-            state = [f"{YELLOW}{changed} uncommitted{RST}" if changed else f"{GREEN}clean{RST}"]
+            branch = cut(branch, max(16, min(48, cols // 4)))
+            state = [f"{changed} uncommitted" if changed else f"{GREEN}clean{RST}"]
             if ahead:
-                state.append(f"{CYAN}↑{ahead} to push{RST}")
+                state.append(f"↑{ahead} to push")
             if behind:
-                state.append(f"{MAG}↓{behind} to pull{RST}")
-            s += f" {label('on')} {branch} {label('(')}{', '.join(state)}{label(')')}"
-        l1.append(s)
+                state.append(f"{YELLOW}↓{behind} to pull{RST}")
+            where += f" {label('on')} {branch} {label('(')}{', '.join(state)}{label(')')}"
+        l1.append((0, where))
+        wt = s("worktree", "name") or s("workspace", "git_worktree")
         if wt:
-            l1.append(f"{label('worktree')} {MAG}{wt}{RST}")
+            l1.append((4, f"{label('worktree')} {wt}"))
+    pr_num = s("pr", "number")
+    if pr_num:
+        is_mr = s("pr", "kind") == "mr"
+        tag = link(s("pr", "url"), f"{'MR !' if is_mr else 'PR #'}{pr_num}")
+        state = {
+            "approved": f"{GREEN}✓ approved{RST}",
+            "changes_requested": f"{YELLOW}✗ changes requested{RST}",
+            "pending": "awaiting review",
+            "draft": f"{DIM}draft{RST}",
+        }.get(s("pr", "review_state").lower(), s("pr", "review_state").replace("_", " "))
+        l1.append((1, join(" ", [tag, state])))
+
+    # Limits and context: short on line 2, a full row when they need attention
+    limits = []
+    for key, nm, short, window, unit, unit_name in (
+            ("five_hour", "Session limit", "session", 18000, 3600, "h"),
+            ("seven_day", "Weekly limit", "week", 604800, 86400, "day")):
+        p = num(g("rate_limits", key, "used_percentage"))
+        if p is not None:
+            limits.append(Limit(nm, short, p, epoch(g("rate_limits", key, "resets_at")), window, unit, unit_name))
+    p = num(g("rate_limits", "spend_limit", "used_percentage"))
+    if p is not None:
+        period = s("rate_limits", "spend_limit", "period")
+        window = {"daily": 86400, "weekly": 604800}.get(period, 2592000)
+        used, limit = num(g("rate_limits", "spend_limit", "used_usd")), num(g("rate_limits", "spend_limit", "limit_usd"))
+        extra = f"${used:.2f} of ${limit:.2f}" + (f" {period}" if period else "") if used is not None and limit is not None else ""
+        limits.append(Limit("Spend limit", "spend", p, epoch(g("rate_limits", "spend_limit", "resets_at")),
+                            window, 3600 if window == 86400 else 86400, "h" if window == 86400 else "day", extra))
+
+    ctx = num(g("context_window", "used_percentage"))
+    cu = g("context_window", "current_usage")
+    ctx_tokens = None
+    if isinstance(cu, dict):
+        ctx_tokens = sum(int(num(cu.get(k)) or 0) for k in
+                         ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) or None
 
     # Line 2: what's going on
     l2 = []
-    pr_num, pr_state = g("pr", "number"), g("pr", "review_state")
-    if pr_num:
-        s = f"{label('PR')} #{pr_num}"
-        st = {
-            "approved": f"{GREEN}✓ approved{RST}",
-            "changes_requested": f"{RED}✗ changes requested{RST}",
-            "review_required": f"{YELLOW}awaiting review{RST}",
-            "pending": f"{YELLOW}awaiting review{RST}",
-            "commented": f"{YELLOW}commented{RST}",
-            "merged": f"{MAG}merged{RST}",
-        }.get(pr_state.lower(), f"{YELLOW}{pr_state.replace('_', ' ')}{RST}" if pr_state else "")
-        l2.append(f"{s} {st}" if st else s)
+    short = []
+    if ctx is not None and ctx < CONTEXT_AT:
+        n = pct_int(ctx)
+        short.append(f"{label('context')} {level_color(n)}{n}%{RST}")
+    short += [lim.summary() for lim in limits if not lim.expanded]
+    if short:
+        l2.append((0, join(MID, short)))
+
+    pc = g("prompt_cache")
+    if isinstance(pc, dict):
+        exp = epoch(pc.get("expires_at"))
+        if pc.get("warm") is True:
+            left = exp - NOW if exp else None
+            if left is not None and left <= CACHE_COOLING:
+                l2.append((2, f"{label('cache')} {YELLOW}cools in {dur(left)}{RST}"))
+            else:
+                l2.append((2, f"{label('cache')} {GREEN}warm{RST}" + (f" {DIM}{dur(left)} left{RST}" if left else "")))
+        elif pc.get("caching_observed") is True:
+            l2.append((2, f"{label('cache')} cold"))
+
     board_dir = project or cwd
     if board_dir and os.path.isfile(os.path.join(board_dir, ".minimap", "workflow.json")):
-        n = board_count(board_dir)
-        if n:
-            l2.append(f"{label('board')} {YELLOW}{BOLD}{n}{RST}{YELLOW} tickets to review{RST}")
-        elif n == 0:
-            l2.append(f"{label('board')} {GREEN}✓ nothing to review{RST}")
+        b = board_count(board_dir, session)
+        if b:
+            n, new = b
+            if n == 0:
+                l2.append((1, f"{label('board')} {GREEN}✓ nothing to review{RST}"))
+            else:
+                more = f" {YELLOW}+{new} new{RST}" if new else ""
+                l2.append((1, f"{label('board')} {n} to review{more}"))
+
     cost, dur_ms = num(g("cost", "total_cost_usd")), num(g("cost", "total_duration_ms"))
-    added, removed = g("cost", "total_lines_added"), g("cost", "total_lines_removed")
-    sess = []
+    added, removed = s("cost", "total_lines_added"), s("cost", "total_lines_removed")
     if cost is not None:
-        sess.append(f"{label('cost')} ${cost:.2f}")
-    if dur_ms is not None:
-        sess.append(f"{label('time')} {dur(dur_ms // 1000)}")
+        l2.append((3, f"${cost:.2f}"))
     if added or removed:
-        sess.append(f"{label('lines')} {GREEN}+{added or 0}{RST} {RED}−{removed or 0}{RST}")
-    if sess:
-        l2.append(MID.join(sess))
+        l2.append((4, f"{GREEN}+{added or 0}{RST} {RED}−{removed or 0}{RST}"))
+    if dur_ms is not None:
+        l2.append((5, dur(dur_ms // 1000)))
 
-    # Lines 3-5: gauges, aligned
-    def row(name, pct, note):
-        return f"{DIM}{name:<15}{RST}{gauge(pct)}  {note}"
+    # Gauge rows
+    def row(nm, p, notes):
+        """Label, bar and the richest note that fits."""
+        start = f"{DIM}{nm:<15}{RST}{gauge(p)}  "
+        room = cols - width(start)
+        note = next((n for n in notes if width(n) <= room), notes[-1])
+        return cut((start + note).rstrip(), cols)
 
-    gauges = []
-    for name, key, window, unit, unit_name in (("Session limit", "five_hour", 18000, 3600, "h"),
-                                                ("Weekly limit", "seven_day", 604800, 86400, "day")):
-        pct = num(g("rate_limits", key, "used_percentage"))
-        if pct is None:
-            continue
-        reset = num(g("rate_limits", key, "resets_at"))
-        reset = None if reset is None else int(reset)
-        gauges.append(row(name, pct, join(MID, [reset_note(reset), pace(pct, reset, window, unit, unit_name)])))
-    ctx = num(g("context_window", "used_percentage"))
-    if ctx is not None:
-        n = int(f"{ctx:.0f}")
-        size = num(g("context_window", "context_window_size"))
-        if size:
-            note = f"{tokens(int(size) * n // 100)} of {tokens(int(size))} tokens"
-        else:
-            note = f"{DIM}of the window used{RST}"
-        if n > 80:
-            note += f"{MID}{RED}{BOLD}nearly full{RST} {DIM}– try /compact{RST}"
-        gauges.append(row("Context", ctx, note))
+    rows = [row(lim.name, lim.p, lim.row_notes()) for lim in limits if lim.expanded]
+    if ctx is not None and ctx >= CONTEXT_AT:
+        used = f"{tokens(ctx_tokens)} tokens" if ctx_tokens else ""
+        full = f"{RED}{BOLD}nearly full{RST}" if ctx > 80 else ""
+        rows.append(row("Context", ctx, [
+            join(MID, [used, f"{DIM}auto-compact at 100%{RST}",
+                       f"{full} {DIM}– try /compact{RST}" if full else ""]),
+            join(MID, [used, f"{full} {DIM}– /compact{RST}" if full else ""]),
+            full or used]))
 
-    return "\n".join(filter(None, [join(BAR, l1), join(BAR, l2)] + gauges))
+    return "\n".join(filter(None, [fit(l1, cols), fit(l2, cols, TAIL)] + rows))
+
+
+def columns():
+    try:
+        c = int(os.environ.get("COLUMNS", ""))
+    except ValueError:
+        return 1000
+    return max(20, c - 4)  # Claude Code asks for 4 columns of room
+
+
+# ── Demo ─────────────────────────────────────────────────────────────
+def demo():
+    here = os.path.dirname(os.path.abspath(__file__))
+    base = {
+        "session_id": "demo", "model": {"display_name": "Opus 5.5"}, "effort": {"level": "high"},
+        "workspace": {"current_dir": here},
+        "cost": {"total_cost_usd": 1.23, "total_duration_ms": 2700000,
+                 "total_lines_added": 120, "total_lines_removed": 30},
+        "pr": {"number": 42, "review_state": "approved", "url": "https://github.com/"},
+        "prompt_cache": {"warm": True, "caching_observed": True, "ttl": "5m", "expires_at": NOW + 240},
+    }
+    calm = dict(base, rate_limits={
+        "five_hour": {"used_percentage": 18, "resets_at": NOW + 3 * 3600},
+        "seven_day": {"used_percentage": 30, "resets_at": NOW + 3 * 86400}},
+        context_window={"used_percentage": 35, "context_window_size": 200000})
+    busy = dict(base, session_name="statusline rework",
+                pr={"number": 42, "review_state": "changes_requested"},
+                prompt_cache={"warm": True, "caching_observed": True, "expires_at": NOW + 40},
+                rate_limits={
+                    "five_hour": {"used_percentage": 64, "resets_at": NOW + 3 * 3600},
+                    "seven_day": {"used_percentage": 30, "resets_at": NOW + 3 * 86400}},
+                context_window={"used_percentage": 86, "context_window_size": 200000,
+                                "current_usage": {"input_tokens": 2000, "cache_read_input_tokens": 120000,
+                                                  "cache_creation_input_tokens": 3000}})
+    for title, d, c in (("calm", calm, 160), ("needs attention", busy, 160), ("narrow (80 columns)", busy, 76)):
+        sys.stdout.buffer.write(f"{DIM}── {title}{RST}\n{render(d, c)}\n\n".encode("utf-8"))
 
 
 def main():
+    if "--demo" in sys.argv:
+        demo()
+        return
     try:
         # utf-8-sig: a PowerShell pipe puts a byte order mark first.
         d = json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace"))
@@ -339,7 +581,7 @@ def main():
     if not isinstance(d, dict):
         d = {}
     try:
-        out = render(d)
+        out = render(d, columns())
     except Exception:
         return
     # Bytes, not text: the Windows console encoding cannot print the bars.
