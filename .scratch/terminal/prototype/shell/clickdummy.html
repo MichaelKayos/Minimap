@@ -757,12 +757,12 @@ function shellTile (sh) {
       <h2 class="title"><button type="button" class="open-session" aria-label="${esc(shellTitle(sh))} öffnen">${icon('terminal')}<span class="text">${esc(shellTitle(sh))}</span></button></h2>
       <button type="button" class="icon-button" data-act="close-shell" data-id="${sh.id}" aria-label="Terminal schließen" title="Terminal schließen">${icon('close')}</button>
     </div>
-    <p class="facts"><span class="shell-word" title="${ended ? 'Die Shell hat sich mit einem Fehler beendet. Die letzte Ausgabe bleibt lesbar.' : 'Die Shell ist offen. Sie endet mit dem Fenster.'}">${shellWord(sh)}</span><span class="model">${shellName()}</span><time>seit ${esc(sh.since)}</time></p>
+    <p class="facts"><span class="shell-word" title="${ended ? 'Die Shell hat sich mit einem Fehler beendet. Die letzte Ausgabe bleibt lesbar.' : 'Die Shell ist offen.'}">${shellWord(sh)}</span><span class="model">${shellName()}</span><time>seit ${esc(sh.since)}</time></p>
     <p class="message folder" title="Startordner">${esc(folderLabel(sh))}</p>
     <div class="live"><pre class="screen">${screenHtml(sh, 7)}</pre></div>
     <footer class="tile-meta">${ended
       ? `<span class="note">Letzte Ausgabe bleibt lesbar</span><span class="ended-actions"><button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button></span>`
-      : '<span class="note">Endet mit dem Fenster</span>'}</footer>
+      : ''}</footer>
   </article>`
 }
 
@@ -812,7 +812,7 @@ function renderFull () {
     <div class="full-head">
       <button type="button" class="button quiet back" data-act="grid">${icon('back')} Alle Sessions</button>
       <div class="what"><h1>${icon('terminal')}<span class="text">${esc(shellTitle(sh))}</span></h1>
-        <div class="facts-line"><span class="shell-word" style="color:${ended ? 'var(--red)' : 'var(--text)'};font-weight:600">${shellWord(sh)}</span><span>${shellName()}</span><span class="mono">${esc(folderLabel(sh))}</span>${ended ? '' : '<span>endet mit dem Fenster</span>'}</div></div>
+        <div class="facts-line"><span class="shell-word" style="color:${ended ? 'var(--red)' : 'var(--text)'};font-weight:600">${shellWord(sh)}</span><span>${shellName()}</span><span class="mono">${esc(folderLabel(sh))}</span></div></div>
       <div class="actions">${ended
         ? `<button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button>`
         : `<button type="button" class="button" data-act="close-shell" data-id="${sh.id}">${icon('close')} Terminal schließen</button>`}</div>

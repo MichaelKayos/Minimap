@@ -8,7 +8,7 @@ Die Sessions und Tickets sind an dieses Repo angelehnt (Stand 9. Dezember 2026).
 
 1. **Karte „Neue Session“:** Rechts in der Zeile unter dem großen Knopf steht „Neues Terminal“. Ein Klick (oder `Strg+Umschalt+`` `) öffnet eine Shell im Vollbild, die Schreibmarke steht sofort in ihr.
 2. **In der Shell:** `npm run dev` setzt den Titel auf „npm run dev“ (wie eine Titel-Sequenz), `Strg+C` hält an. `exit` schließt die Kachel (Code 0), `exit 1` lässt sie mit „beendet (Code 1)“, „Schließen“ und „Neu öffnen“ stehen. Außerdem gehen `git status`, `npm test` und `clear`.
-3. **Raster:** Shells stehen in der Reihenfolge der Erstellung zwischen den Sessions. Sie haben einen Rahmen ohne Statusfarbe, das Terminal-Zeichen vor dem Titel, *offen* als Wort, den Startordner in Mono und darunter „Endet mit dem Fenster“. Die Zähler über dem Raster und „Alle Sessions“ zählen nur Sessions.
+3. **Raster:** Shells stehen in der Reihenfolge der Erstellung zwischen den Sessions. Sie haben einen Rahmen ohne Statusfarbe, das Terminal-Zeichen vor dem Titel, *offen* als Wort und den Startordner in Mono. Die Zähler über dem Raster und „Alle Sessions“ zählen nur Sessions.
 4. **Schließen:** Das × an einer offenen Shell fragt nach („… ist noch offen. Schließen?“). An einer beendeten schließt es ohne Rückfrage.
 5. **Seitenleiste, Reiter „Sessions“:** Die Gruppe „Terminals“ steht ganz unten, nach „Ohne Ticket“. Die Zeilen tragen das Terminal-Zeichen statt eines Status-Punkts, eine beendete Shell zeigt „Code n“. Die Suche findet auch Shells.
 6. **Reiter „Explorer“:** Rechtsklick auf einen Ordner zeigt „Terminal hier öffnen“.
