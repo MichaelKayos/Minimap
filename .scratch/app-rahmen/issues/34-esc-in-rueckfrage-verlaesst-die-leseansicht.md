@@ -9,7 +9,7 @@ stage: verify
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.6. Plan: [Fundament](../../technik/specs/fundament.md), Welle 0.
 
@@ -48,3 +48,4 @@ Esc schließt nur den obersten Dialog.
   - **Ursache:** Die Rückfragen öffnen sich per `showModal()` und halten das Esc-Tastenereignis nicht an; es erreicht den `keydown`-Handler am `window` der Leseansicht, solange der Dialog noch offen ist. Der Esc-Schutz der Leseansicht kannte nur die Store-Schalter (`dialogOpen`, `pickerOpen`, `searchOpen`, `renameId`), nicht modale `<dialog>`-Elemente. Behoben in 12219350 mit derselben Prüfung wie in `FilePreview.vue`.
   - `npm run quality:change -- --base 24ddfae5`: keine Befunde.
   - `npm run check`: grün im vierten Lauf (456 Testdateien, 5043 Tests bestanden). Die drei Läufe davor scheiterten unter Last an Zeitüberschreitungen in jeweils anderen, nicht berührten Tests (`tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts`, `tests/lint/oberflaeche-links.test.ts`: 30 s; `tests/unit/main/setup/setup.test.ts`: 5 s; `tests/unit/renderer/src/canvas/flow.test.ts`: Leistungsgrenze 50 ms); einzeln liefen sie durch.
+- 2026-12-09, Review (zweites, 77803949): Der E2E-Fall in `tests/e2e/minimap.e2e.mjs` folgt den Schritten zum Nachstellen (beendete Session in der Leseansicht, arbeitende Session im Hintergrund, `app.quit()` zeigt `dialog.quit-question`, Esc) und prüft, dass die Rückfrage schließt, das Fenster bleibt und die Leseansicht (`h1` und Verlauf) weiter offen ist. Im `npm run check:full` des Koordinators auf 8836deab (enthält 77803949, Exit 0) lief er durch (E2E fake: 102 bestanden, 6 übersprungen; real, sprache, englisch grün). `ReadingView.test.ts` 18/18, die `dialog:modal`-Prüfung steht weiter in `ReadingView.vue`. Keine Änderungen außerhalb des Tickets, keine abgeschwächten Tests oder neuen Unterdrückungen. Alle Kriterien halten.
