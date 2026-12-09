@@ -25,7 +25,7 @@ export const menu: MenuMessages = {
   go: {
     label: 'Go',
     backToGrid: 'Back to Sessions',
-    features: 'Features',
+    features: 'Feature Backlog',
     explorer: 'Explorer',
     sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',

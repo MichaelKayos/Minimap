@@ -24,7 +24,7 @@ const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
  * sonst ins Raster. Die Leiste mit dem Knopf über dem Vollbild gibt es nicht mehr.
  */
 const backToGrid = () => goTo('backToGrid')
-/** „Gehe zu → Features“, wie der Eintrag „Features“ über dem Session-Baum. */
+/** „Gehe zu → Feature Backlog“, wie der Eintrag „Feature Backlog“ über dem Session-Baum. */
 const showFeatures = () => goTo('features')
 /** Der Knopf zurück ins Raster auf den Seiten „Beendet“ und „Archiv“. */
 const listBack = () => find('.session-list button.back')

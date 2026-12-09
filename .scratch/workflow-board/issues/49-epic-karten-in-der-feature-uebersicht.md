@@ -50,7 +50,7 @@ Abweichungen vom Clickdummy, bewusst:
 - Die Meta-Zeile des Boards nennt das Epic nicht.
 - Die Suche wird beim Öffnen und Verlassen eines Epics geleert.
 
-Unverändert: `menu.features`, `environment.features`, `environment.backToFeatures` heißen weiter „Features“ (Menü „Gehe zu“; Test und E2E erwarten es).
+Nachgezogen auf Wunsch des Nutzers: „Gehe zu › Feature Backlog“ im Menü und im Vollbild „Feature Backlog“ / „Zurück zum Feature Backlog“ (de, en).
 
 Sichtprüfung im Browser-Modus (`npm run dev:web`, Beispieldaten vorübergehend um zwei Epics, ein nicht eingetragenes und ein loses Feature ergänzt, 1280 px): Übersicht, Epic-Seite, Board mit „← Konto und Zugang“, Alt+← zurück, flache Suche mit „in …“ und eingeklappter Abschnitt entsprechen dem Clickdummy. Nicht gesehen: Aufmerksamkeitszeile und Zeile „brauchen dich“ (die Beispieldaten haben keine Sessions an Features; durch Tests abgedeckt), schmale Breite. E2E und Web-Rauchtest liefen nicht (nur Selektoren angepasst), macOS nicht.
 
