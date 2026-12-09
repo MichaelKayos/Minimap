@@ -206,7 +206,10 @@ button, input, select, textarea { font: inherit; }
 /* Neu (Runde 2): Der Worktree steht in der Zeile der Angaben, direkt nach dem Status, nur mit Namen; Zustand und
    Aufräumen stehen nicht auf der Kachel (Q27). Die Spalte bleibt leer, wenn die Session im Hauptordner arbeitet. */
 .session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; align-items: baseline; }
-/* Inline statt Flex, damit Name und Status dieselbe Grundlinie haben; das Zeichen sitzt per vertical-align. */
+/* Inline statt Flex, damit alle Angaben dieselbe Grundlinie haben: Ein Flex-Element mit dem Punkt als erstem Kind
+   nimmt dessen Unterkante als Grundlinie, dann steht „läuft“ tiefer. Punkt und Zeichen sitzen per vertical-align. */
+.session .facts .status-word { display: inline; white-space: nowrap; }
+.session .facts .status-word::before { display: inline-block; margin-inline-end: 5px; vertical-align: 1px; }
 .session .facts .wt-fact { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session .facts .wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
 .session .facts .wt-name { display: inline; }
