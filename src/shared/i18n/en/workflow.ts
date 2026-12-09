@@ -39,8 +39,8 @@ export const workflow: Messages['workflow'] = {
     stone: 'Stone'
   },
   features: {
-    title: 'Features',
-    open: 'Features',
+    title: 'Feature Backlog',
+    open: 'Feature Backlog',
     openHint: 'Features and tickets in this folder',
     back: 'Sessions',
     newFeature: 'New feature',
@@ -68,6 +68,36 @@ export const workflow: Messages['workflow'] = {
     showSunset: (count) => `Show sunsetted (${count})`,
     sunsetBadge: 'Sunsetted',
     allSunset: 'All features in this folder have been sunset.',
+    epics: {
+      sectionTitle: 'Epics',
+      sectionNote: 'Features that belong together. A click opens the epic with all its features.',
+      looseTitle: 'Other features',
+      toggle: (title, open) => `${open ? 'Collapse' : 'Expand'} ${title}`,
+      count: (count) => (count === 1 ? '1 epic' : `${count} epics`),
+      noun: 'Epic',
+      kind: (features) => (features ? `Epic · ${features === 1 ? '1 feature' : `${features} features`}` : 'Epic'),
+      unlisted: 'not listed',
+      unlistedNote: 'Title and description are missing in workflow.json.',
+      unlistedPage: (features) =>
+        `This epic is named in epic: of ${features === 1 ? '1 feature' : `${features} features`}, but is not in workflow.json.`,
+      noFeatures: 'No features yet',
+      allSunset: 'All features sunsetted',
+      openSuffix: 'Open epic',
+      needsYou: 'needs you:',
+      running: 'running:',
+      more: (count) => `+${count}`,
+      inEpic: 'in',
+      searchAll: 'Search features and epics',
+      searchEpic: 'Search features in this epic',
+      hits: (epics, features) =>
+        `${epics + features} results: ${epics === 1 ? '1 epic' : `${epics} epics`}, ${features === 1 ? '1 feature' : `${features} features`}`,
+      noMatchAny: (query) => `No epic or feature matches "${query}".`,
+      shownInEpic: (shown) => (shown === 1 ? '1 result in this epic' : `${shown} results in this epic`),
+      noMatchInEpic: (query) => `No feature in this epic matches "${query}".`,
+      pageEmpty: 'No features in this epic yet.',
+      pageAllSunset: 'All features of this epic have been sunset. "Show sunsetted" brings them back.',
+      needsLine: (count) => (count === 1 ? '1 feature needs you:' : `${count} features need you:`)
+    },
     menu: {
       label: (title) => `Actions for ${title}`,
       open: 'Open board',
@@ -86,7 +116,9 @@ export const workflow: Messages['workflow'] = {
     label: 'Tickets by state'
   },
   board: {
-    back: 'Features',
+    back: 'Feature Backlog',
+    backTitle: 'Back to the Feature Backlog (Alt+←)',
+    backToEpic: (title) => `Back to epic "${title}" (Alt+←)`,
     newTicket: 'New ticket',
     newBug: 'New bug',
     search: 'Search tickets',
@@ -498,7 +530,7 @@ export const workflow: Messages['workflow'] = {
     word: 'needs you',
     count: (count) => `${count} need${count === 1 ? 's' : ''} you`,
     running: (count) => `${count} running`,
-    featuresButton: (count) => (count === 1 ? 'Features: 1 ticket needs you' : `Features: ${count} tickets need you`),
+    featuresButton: (count) => (count === 1 ? 'Feature Backlog: 1 ticket needs you' : `Feature Backlog: ${count} tickets need you`),
     label: 'Sessions on tickets'
   },
   change: {

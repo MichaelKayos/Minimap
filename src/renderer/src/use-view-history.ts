@@ -32,6 +32,7 @@ export function useViewHistory(shown: {
       list: shown.list.value,
       workflowView: workflow.view,
       feature: workflow.featureId,
+      epic: workflow.epicId,
       activeId: terminals.activeId,
       readingId: terminals.readingId,
       previewPath: terminals.previewPath,
@@ -53,9 +54,21 @@ export function useViewHistory(shown: {
   /** Das Board unter dem Vollbild, wie es war; ohne eines gibt es keines. */
   function showVia(via: OpenView['via']): void {
     shown.list.value = undefined
-    if (via?.kind === 'board') workflow.showBoard(via.feature)
-    else if (via?.kind === 'features') workflow.showFeatures()
+    if (via?.kind === 'board') showBoard(via.feature, via.epic)
+    else if (via?.kind === 'features') showFeatures(via.epic)
     else workflow.close()
+  }
+
+  /** Das Feature Backlog, mit seinem Epic, wenn es offen war. */
+  function showFeatures(epic: string | undefined): void {
+    if (epic) workflow.showEpic(epic)
+    else workflow.showFeatures()
+  }
+
+  /** Das Board, mit dem Epic als Rückweg: Es muss vor dem Board gesetzt sein (`showBoard` behält es nur für dessen Features). */
+  function showBoard(feature: string, epic: string | undefined): void {
+    workflow.epicId = epic
+    workflow.showBoard(feature)
   }
 
   async function showOpen(view: OpenView): Promise<void> {
@@ -89,10 +102,10 @@ export function useViewHistory(shown: {
         return shown.showSessionList(view.kind)
       case 'features':
         shown.list.value = undefined
-        return workflow.showFeatures()
+        return showFeatures(view.epic)
       case 'board':
         shown.list.value = undefined
-        return workflow.showBoard(view.feature)
+        return showBoard(view.feature, view.epic)
     }
   }
 

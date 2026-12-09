@@ -52,7 +52,7 @@ import SplitDivider from './SplitDivider.vue'
 import TerminalHalf from './TerminalHalf.vue'
 import TerminalPane from './TerminalPane.vue'
 
-defineProps<{ environment: Environment }>()
+const props = defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
 const sidebarWidth = useSidebarStore()
@@ -583,7 +583,10 @@ onMounted(() => {
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
   stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
 })
+// Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
+watch(() => props.environment.path, () => (workflow.epicId = undefined))
 onBeforeUnmount(() => {
+  workflow.epicId = undefined
   stopGo?.()
   stopNotices?.()
   stopSidebarToggle?.()
@@ -670,7 +673,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
       </div>
       <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-      <WorkflowView v-if="workflow.view" v-show="!fullscreen" />
+      <WorkflowView v-if="workflow.view" v-show="!fullscreen" :environment-path="environment.path" />
       <TerminalHalf
         ref="primaryHalf"
         :placement="primaryPlacement"

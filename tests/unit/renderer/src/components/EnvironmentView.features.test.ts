@@ -86,3 +86,14 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
     expect(showFeatures).not.toHaveBeenCalled()
   })
 })
+
+describe('EnvironmentView: geöffnetes Epic (workflow-board/49)', () => {
+  it('nimmt es nicht in eine andere Umgebung mit', async () => {
+    const { workflow } = await view()
+    workflow.epicId = 'welt'
+    await flushPromises()
+    expect(workflow.epicId).toBe('welt')
+    await (mounted as unknown as { setProps(props: object): Promise<void> }).setProps({ environment: { name: 'andere', path: '/projekte/andere' } })
+    expect(workflow.epicId).toBeUndefined()
+  })
+})

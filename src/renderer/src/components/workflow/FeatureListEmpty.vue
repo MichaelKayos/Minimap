@@ -7,14 +7,21 @@ import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 
-defineProps<{ query: string; visibleCount: number; sunsetCount: number; missingInEmpty: boolean; root: string }>()
+/**
+ * `kind`: `epics` (Übersicht mit Epics: Suche ohne Treffer) und `epic` (Seite
+ * eines Epics, ohne Weg „Neues Feature“); sonst die Übersicht ohne Epics.
+ */
+defineProps<{ query: string; visibleCount: number; sunsetCount: number; missingInEmpty: boolean; root: string; kind?: 'epics' | 'epic' | undefined }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
 </script>
 
 <template>
-  <p v-if="visibleCount" class="empty">{{ t.workflow.features.noMatch(query) }}</p>
+  <p v-if="kind === 'epics'" class="empty">{{ t.workflow.features.epics.noMatchAny(query) }}</p>
+  <p v-else-if="kind === 'epic' && visibleCount" class="empty">{{ t.workflow.features.epics.noMatchInEpic(query) }}</p>
+  <p v-else-if="kind === 'epic'" class="empty">{{ sunsetCount ? t.workflow.features.epics.pageAllSunset : t.workflow.features.epics.pageEmpty }}</p>
+  <p v-else-if="visibleCount" class="empty">{{ t.workflow.features.noMatch(query) }}</p>
   <p v-else-if="sunsetCount" class="empty">{{ t.workflow.features.allSunset }}</p>
   <div v-else class="empty">
     <AppIcon name="folder" class="empty-glyph" />

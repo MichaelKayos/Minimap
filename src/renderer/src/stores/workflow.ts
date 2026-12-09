@@ -204,6 +204,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const configProblem = ref<WorkflowConfigState['problem']>()
   const view = ref<WorkflowView>()
   const featureId = ref<string>()
+  /**
+   * Das geöffnete Epic (workflow-board/49): in der Übersicht ihre Seite, im Board
+   * das Epic, aus dem das Feature geöffnet wurde (der Rückweg). Nicht gemerkt
+   * über Neustart oder Umgebungswechsel; verschwindet das Epic, geht es still
+   * zurück nach oben.
+   */
+  const epicId = ref<string>()
   const ticketPath = ref<string>()
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
@@ -348,6 +355,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const tickets = computed(() => snapshot.value?.tickets ?? [])
   const features = computed(() => snapshot.value?.features ?? [])
   const feature = computed(() => features.value.find(({ id }) => id === featureId.value))
+  /** Das Epic hinter `epicId`, solange es das gibt: eingetragen oder von einem Feature genannt. Erst wenn Stand und Konfiguration gelesen sind. */
+  const backEpic = computed(() => {
+    const id = epicId.value
+    if (!id || !snapshot.value || !config.value) return undefined
+    const entry = config.value.epics.find((one) => one.id === id)
+    if (entry) return { id, title: entry.title }
+    return features.value.some((one) => one.epic === id) ? { id, title: id } : undefined
+  })
+  // Das geöffnete Epic ist weg (gelöscht, von außen entfernt): still nach oben.
+  watch([snapshot, config, epicId], () => {
+    if (epicId.value && snapshot.value && config.value && !backEpic.value) {
+      epicId.value = undefined
+      if (view.value === 'features') featureQuery.value = ''
+    }
+  })
   const featureTickets = computed(() =>
     tickets.value.filter((ticket) => ticket.feature === featureId.value).sort((a, b) => Number(a.number) - Number(b.number)))
   const ticket = computed(() => tickets.value.find(({ path }) => path === ticketPath.value))
@@ -573,11 +595,30 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openWhenRead = undefined
   }
 
+  /** Das Feature Backlog, ganz oben. Wer ein Epic verlässt, beginnt ohne dessen Suche. */
   function showFeatures(): void {
     forgetWaiting()
     showNotice('board', undefined)
     view.value = 'features'
     ticketPath.value = undefined
+    if (epicId.value) featureQuery.value = ''
+    epicId.value = undefined
+  }
+
+  /** Die Seite eines Epics: dieselbe Übersicht mit nur seinen Features. */
+  function showEpic(id: string): void {
+    forgetWaiting()
+    showNotice('board', undefined)
+    view.value = 'features'
+    ticketPath.value = undefined
+    if (epicId.value !== id) featureQuery.value = ''
+    epicId.value = id
+  }
+
+  /** Eine Ebene hoch (Alt+←): vom Board ins Epic, aus dem es kam, sonst ins Feature Backlog, vom Epic nach oben. */
+  function showParent(): void {
+    if (view.value === 'board' && backEpic.value) showEpic(backEpic.value.id)
+    else if (view.value === 'board' || epicId.value) showFeatures()
   }
 
   function setOpenOnly(value: boolean): void {
@@ -603,6 +644,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function showBoard(id: string): void {
     selectFeature(id)
+    // Der Rückweg führt nur ins Epic, zu dem das Feature gehört (nicht bei der Suche, nicht aus einer Session).
+    if (epicId.value && features.value.find((one) => one.id === id)?.epic !== epicId.value) epicId.value = undefined
     view.value = 'board'
   }
 
@@ -615,6 +658,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function close(): void {
     forgetWaiting()
     view.value = undefined
+    epicId.value = undefined
     ticketPath.value = undefined
   }
 
@@ -1213,6 +1257,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setStatus,
     view,
     featureId,
+    epicId,
+    backEpic,
+    showEpic,
+    showParent,
     feature,
     features,
     tickets,

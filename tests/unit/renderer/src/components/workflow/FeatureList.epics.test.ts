@@ -1,0 +1,137 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { defaultConfig } from '../../../../../../src/shared/workflow/config'
+import { mountWithApp } from '../../../../mount'
+import { snapshot } from '../../../../builders'
+import { gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
+
+const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const mounted: VueWrapper[] = []
+
+beforeEach(() => localStorage.clear())
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
+
+async function mountList(environmentPath: string | undefined = 'C:/a') {
+  const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath } })
+  mounted.push(result.wrapper)
+  const workflow = useWorkflowStore()
+  workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
+  workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
+  workflow.view = 'features'
+  await flushPromises()
+  return { ...result, workflow }
+}
+
+const cards = (wrapper: VueWrapper) => wrapper.findAll('button.epic-card')
+const toggle = (wrapper: VueWrapper, section: string) => wrapper.get(`#section-${section} button`)
+
+describe('FeatureList mit Epics: Bedienung', () => {
+  it('öffnet das Epic mit einem Klick auf die Karte und zeigt die Seite des Epics', async () => {
+    const { wrapper, workflow } = await mountList()
+    expect(cards(wrapper)).toHaveLength(8)
+    await cards(wrapper)[1]!.trigger('click')
+    expect(workflow.epicId).toBe('welt')
+    expect(workflow.view).toBe('features')
+    expect(wrapper.get('h1').text()).toBe('Welt')
+    expect(wrapper.findAll('button.feature-row')).toHaveLength(5)
+    expect(wrapper.find('button.epic-card').exists()).toBe(false)
+  })
+
+  it('führt vom Epic mit dem Weg „Feature Backlog“ zurück nach oben', async () => {
+    const { wrapper, workflow } = await mountList()
+    workflow.showEpic('welt')
+    await flushPromises()
+    const back = wrapper.get('button.back')
+    expect(back.text()).toBe('Feature Backlog')
+    await back.trigger('click')
+    expect(workflow.epicId).toBeUndefined()
+    expect(wrapper.get('h1').text()).toBe('Feature Backlog')
+    expect(cards(wrapper)).toHaveLength(8)
+  })
+
+  it('öffnet bei der Suche ein Epic mit Enter, sonst das erste Feature', async () => {
+    const { wrapper, workflow } = await mountList()
+    const input = wrapper.get('input[type="search"]')
+    await input.setValue('steuerung')
+    await flushPromises()
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(workflow.epicId).toBe('steuerung')
+
+    workflow.showFeatures()
+    await flushPromises()
+    await wrapper.get('input[type="search"]').setValue('ideen')
+    await wrapper.get('input[type="search"]').trigger('keydown', { key: 'Enter' })
+    expect(workflow.view).toBe('board')
+    expect(workflow.featureId).toBe('ideen')
+  })
+
+  it('klappt die Abschnitte über ihre Überschrift ein, zeigt dann Zahl und Chips und merkt es je Umgebung', async () => {
+    const { wrapper } = await mountList('C:/a')
+    expect(toggle(wrapper, 'epics').attributes('aria-expanded')).toBe('true')
+    await toggle(wrapper, 'epics').trigger('click')
+    expect(toggle(wrapper, 'epics').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('#section-body-epics').attributes('hidden')).toBeDefined()
+    // Eingeklappt: die Zahl und Chips „braucht dich“ / „läuft“ des Inhalts (hier ohne Sessions keine Chips).
+    expect(wrapper.get('#section-epics .count').text()).toBe('8')
+    expect(toggle(wrapper, 'loose').attributes('aria-expanded')).toBe('true')
+
+    // Dieselbe Umgebung: neu geöffnet bleibt es eingeklappt; eine andere beginnt offen.
+    mounted.pop()!.unmount()
+    const again = await mountList('C:/a')
+    expect(toggle(again.wrapper, 'epics').attributes('aria-expanded')).toBe('false')
+    mounted.pop()!.unmount()
+    const other = await mountList('C:/b')
+    expect(toggle(other.wrapper, 'epics').attributes('aria-expanded')).toBe('true')
+
+    await toggle(other.wrapper, 'loose').trigger('click')
+    await toggle(other.wrapper, 'loose').trigger('click')
+    expect(toggle(other.wrapper, 'loose').attributes('aria-expanded')).toBe('true')
+  })
+
+  it('zeigt eingeklappt die Chips „braucht dich“ und „läuft“ des Abschnitts', async () => {
+    const { wrapper, workflow } = await mountList()
+    // Ein Ticket mit wartender Session in einem Epic: den Zustand liefert die Sitzungsabfrage des Stores.
+    workflow.attentionOf = (id: string) => (id === 'gamepad' ? { needsYou: 2, running: 0 } : id === 'dorf' ? { needsYou: 0, running: 1 } : { needsYou: 0, running: 0 })
+    await toggle(wrapper, 'epics').trigger('click')
+    await flushPromises()
+    const head = wrapper.get('#section-epics').element.closest('.section-head')!
+    expect(head.textContent).toContain('2 brauchen dich')
+    expect(head.textContent).toContain('1 läuft')
+    // Offen stehen sie nicht in der Überschrift.
+    await toggle(wrapper, 'epics').trigger('click')
+    expect(wrapper.get('#section-epics').element.closest('.section-head')!.textContent).not.toContain('brauchen dich')
+  })
+})
+
+describe('Board aus einem Epic', () => {
+  function mountBoard() {
+    const result = mountWithApp(WorkflowBoard, { attach: true })
+    mounted.push(result.wrapper)
+    const workflow = useWorkflowStore()
+    workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
+    workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
+    return { ...result, workflow }
+  }
+
+  it('hat aus einem Epic geöffnet „← <Epic>“ als Rückweg, sonst „← Feature Backlog“', async () => {
+    const { wrapper, workflow } = mountBoard()
+    workflow.showEpic('steuerung')
+    workflow.showBoard('gamepad')
+    await flushPromises()
+    const back = wrapper.get('button.back')
+    expect(back.text()).toBe('Steuerung')
+    await back.trigger('click')
+    expect(workflow.view).toBe('features')
+    expect(workflow.epicId).toBe('steuerung')
+
+    workflow.showFeatures()
+    workflow.showBoard('ideen')
+    await flushPromises()
+    expect(wrapper.get('button.back').text()).toBe('Feature Backlog')
+  })
+})

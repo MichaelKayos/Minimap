@@ -3,9 +3,9 @@
  * sind und in welcher Folge, ihre Zähler und Balken, die Hinweise zum
  * Basisordner und wann Strg/Cmd+F in die Suche springt.
  */
+import { byAttention } from '../../../../shared/workflow/backlog'
 import { countTickets, matchesFeature, type AttentionCounts } from '../../../../shared/workflow/board'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../../../shared/workflow/model'
-import { byAttention } from './config-form'
 
 /** Eingestellte nur mit „Eingestellte zeigen“. */
 export function visibleFeatures(features: readonly Feature[], showSunset: boolean): Feature[] {

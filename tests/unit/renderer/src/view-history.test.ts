@@ -111,6 +111,16 @@ describe('viewOf', () => {
     expect(viewOf({ ...base, workflowView: 'board' })).toBeUndefined()
   })
 
+  it('das geöffnete Epic gehört zur Ansicht, auch als Weg zurück aus einem Board und unter einem Vollbild', () => {
+    expect(viewOf({ ...base, workflowView: 'features', epic: 'welt' })).toEqual({ kind: 'features', epic: 'welt' })
+    expect(viewKey(viewOf({ ...base, workflowView: 'features', epic: 'welt' })!)).not.toBe(viewKey(viewOf({ ...base, workflowView: 'features' })!))
+    expect(viewOf({ ...base, workflowView: 'board', feature: 'f', epic: 'welt' })).toEqual({ kind: 'board', feature: 'f', epic: 'welt' })
+    expect(viewOf({ ...base, activeId: 'a', workflowView: 'features', epic: 'welt' })).toEqual({
+      ...session('a'),
+      via: { kind: 'features', epic: 'welt' }
+    })
+  })
+
   it('Session, Leseansicht und Datei im Vollbild, mit dem Board darunter', () => {
     expect(viewOf({ ...base, activeId: 'a' })).toEqual(session('a'))
     expect(viewOf({ ...base, readingId: 'r' })).toEqual({

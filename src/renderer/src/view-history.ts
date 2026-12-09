@@ -8,7 +8,7 @@
 import type { Content, Half, Side, SplitView } from './split-view'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
-type Via = { kind: 'features' } | { kind: 'board'; feature: string }
+type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
 
 /**
  * Eine Ansicht des Hauptbereichs. `open`: Session, Leseansicht oder Datei im
@@ -19,8 +19,8 @@ export type View =
   | { kind: 'grid' }
   | { kind: 'archive' }
   | { kind: 'ended' }
-  | { kind: 'features' }
-  | { kind: 'board'; feature: string }
+  | { kind: 'features'; epic?: string }
+  | { kind: 'board'; feature: string; epic?: string }
   | {
       kind: 'open'
       primary: Content
@@ -95,6 +95,8 @@ export interface ViewState {
   list: 'archive' | 'ended' | undefined
   workflowView: 'features' | 'board' | undefined
   feature: string | undefined
+  /** Das geöffnete Epic (workflow-board/49): Die Seite des Epics und der Weg zurück aus einem Board gehören zur Ansicht. */
+  epic?: string | undefined
   activeId: string | undefined
   readingId: string | undefined
   previewPath: string | undefined
@@ -108,10 +110,11 @@ export interface ViewState {
  * letzte Eintrag, wie er ist.
  */
 export function viewOf(state: ViewState): View | undefined {
+  const epic = state.epic ? { epic: state.epic } : {}
   const via: Via | undefined =
     state.workflowView === 'board' && state.feature
-      ? { kind: 'board', feature: state.feature }
-      : state.workflowView === 'features' ? { kind: 'features' } : undefined
+      ? { kind: 'board', feature: state.feature, ...epic }
+      : state.workflowView === 'features' ? { kind: 'features', ...epic } : undefined
   const primary: Content | undefined = state.activeId
     ? { kind: 'session', id: state.activeId, reading: false }
     : state.readingId
@@ -127,7 +130,7 @@ export function viewOf(state: ViewState): View | undefined {
     }
   }
   if (state.newSessionShown) return undefined
-  if (via) return via.kind === 'board' ? { kind: 'board', feature: via.feature } : { kind: 'features' }
+  if (via) return via
   if (state.workflowView) return undefined
   return state.list ? { kind: state.list } : { kind: 'grid' }
 }
