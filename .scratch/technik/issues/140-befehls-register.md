@@ -6,7 +6,7 @@
 
 **Blocked by:** 137
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan: [Fundament](../specs/fundament.md), Welle 4.
 
@@ -24,7 +24,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
 - [x] Jeder Menüeintrag und jedes Kürzel der App hat eine `id` im Register.
 - [x] Das Menü der Session wird an einer Stelle beschrieben.
 - [x] `fallow dupes` meldet die fünf Klon-Gruppen nicht mehr.
-- [ ] E2E-Stufen `fake`, `sprache` und `englisch` sind grün (Menütexte).
+- [x] E2E-Stufen `fake`, `sprache` und `englisch` sind grün (Menütexte).
 - [x] `npm run check` grün.
 
 ## Comments
@@ -44,3 +44,5 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
   - **`src/main`:** Entgegen der Vorgabe des Koordinators, `src/main` nicht anzufassen, ändert dieses Ticket `menu-template.ts`, `explorer/entry-menu.ts` und `explorer/context-menu.ts`: Der Entwurf verlangt, dass das native Menü aus dem Register rendert. technik/156 berührte keine dieser Dateien.
   - `VITEST_MAX_WORKERS=1 npm run check`: Exit 0 (483 Testdateien, 5308 Tests bestanden, 15 übersprungen). Ein erster Lauf scheiterte an fallow (ungenutzte Typ-Exporte, doppelter Export `PlatformId`), danach behoben. `npm run quality:change -- --base feature/fundament`: „No introduced issues in 43 changed files“.
   - **Nicht geprüft:** E2E (`fake`, `sprache`, `englisch`), die gestartete App, Windows, macOS. Das Kriterium zu E2E bleibt offen; den Lauf macht der Koordinator nach dem Merge. Zu erwarten: Die Texte von Menü und Baum sind gleich geblieben, nur die Kachel heißt anders (siehe oben); E2E prüft dort nur den gesperrten Eintrag.
+- 2026-12-09, Review: Alle Kriterien halten. Geprüft: Register (`commands.ts`, `app-menu-commands.ts`, `entry-menu-commands.ts`); jeder Eintrag des nativen Menüs ohne Rolle, des Explorer-Menüs, der Kachel, des Baums, der Features/Epics und der drei Menüs an einem Knopf trägt eine Kennung (`id`, `action` oder `data-command`); die elf Kürzel aus `menu-keys.ts` stehen als `appMenuCommands`. Das Menü der Session steht nur in `sessionMenuCommands`, Kachel und Baum lesen es über `useSessionMenuStore().entries`. `npx fallow dupes`: 9 Gruppen, keine in `FolderSwitcher.vue`, `BoardNewMenu.vue`, `TicketStatusMenu.vue`, `SidePanel.vue`, `EnvironmentView.vue`. Gezielte Tests (commands, menu-template, entry-menu, ContextMenu, go-commands, menu-keyboard, terminals.sessions, contract/sessions, status-menu-keys): 93 bestanden. E2E (Koordinator, `npm run test:e2e` auf acf8dffc, Exit 0): fake 103 bestanden/6 übersprungen, real 3/1, sprache 1, englisch 1; damit ist das Kriterium zu E2E erfüllt. Keine neuen `eslint-disable`, `fallow-ignore` oder Suppressions, keine Regel und kein Budget gelockert; der einzige entfernte Test (`renameId`) ist durch `covered` ersetzt. Die Abweichungen im Verhalten (Kachel heißt wie der Baum, „Fortsetzen“ in beiden für beide Gründe gesperrt, Pfeil hoch zum letzten Eintrag) folgen aus „ein Menü, eine Tastatur“ und sind im Kommentar genannt; die Grenze von „jedes Kürzel“ (Register für Menü-, Tooltip- und `aria`-Kürzel, Widget-Tasten und Alt allein nicht) ist ehrlich benannt und trägt das Kriterium.
+- 2026-12-09, Hinweis aus dem Review für ein Folgeticket: Die Kachel heißt englisch jetzt „Stop …“ (aus `sidebar.menu.stop`), vorher „End“. `GLOSSARY.md` (**Beenden**) sagt _English_: End, _Not_: Stop. Der Baum hatte „Stop …“ schon vorher; mit diesem Ticket steht der falsche Begriff auch auf der Kachel. Berichtigen: `src/shared/i18n/en/sidebar.ts` `stop: 'End …'`. Außerdem erkennen die Handler ihre Tasten weiter selbst (etwa `N` in `boardShortcut`), das Register liefert nur Titel und Anzeige; ein Test, der Register und Handler abgleicht, würde Abweichungen auffangen.
