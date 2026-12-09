@@ -13,3 +13,12 @@ export function attachFollowUp(outcome: AttachOutcome, unmounted: boolean): Atta
   if (outcome === 'elsewhere') return 'leave'
   return 'fail'
 }
+
+/**
+ * Was das Ende der Session im Terminal auslöst: nichts (sauberes Ende), den Verlust der Verbindung
+ * (die Session läuft weiter, die Meldung kam schon als Ausgabe) oder ein Ende mit Fehler.
+ */
+export function exitFollowUp(exitCode: number, connectionLostCode: number): 'quiet' | 'connection-lost' | 'failed' {
+  if (exitCode === 0) return 'quiet'
+  return exitCode === connectionLostCode ? 'connection-lost' : 'failed'
+}

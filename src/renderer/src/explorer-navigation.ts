@@ -3,9 +3,7 @@
  * ruft sie nur auf und setzt das Ergebnis um.
  */
 import { visibleName } from './mention'
-
-/** So lange nach dem letzten Buchstaben gehört der nächste noch zum selben Wort. */
-export const TYPE_AHEAD_MS = 700
+import { TypedWord } from './typed-word'
 
 /** Was die Suche von einer Zeile des Baums wissen muss. */
 export type NavigableRow = { kind: 'note' } | { kind: 'folder' | 'file'; name: string }
@@ -43,24 +41,23 @@ export function pageTarget(
 
 /** Wie in jedem Datei-Baum: Wer tippt, springt zum ersten Eintrag mit diesem Anfang. */
 export class TypeAhead {
-  private typed = ''
-  private typedAt = -Infinity
+  private readonly word: TypedWord
 
-  constructor(private readonly now: () => number = () => performance.now()) {}
+  constructor(now: () => number = () => performance.now()) {
+    this.word = new TypedWord(now)
+  }
 
   /** Tippt der Mensch gerade ein Wort? Dann gehört auch ein Leerzeichen zum Namen. */
   typing(): boolean {
-    return this.typed !== '' && this.now() - this.typedAt <= TYPE_AHEAD_MS
+    return this.word.typing()
   }
 
   /** Der Eintrag, zu dem die Taste springt, oder `undefined`, wenn keiner passt. */
   find(rows: readonly NavigableRow[], index: number, key: string): number | undefined {
-    const now = this.now()
-    this.typed = (now - this.typedAt > TYPE_AHEAD_MS ? '' : this.typed) + key.toLocaleLowerCase()
-    this.typedAt = now
+    const typed = this.word.add(key)
     // Derselbe Buchstabe mehrmals springt weiter zum nächsten Eintrag mit ihm.
-    const repeated = [...this.typed].every((character) => character === this.typed[0])
-    const prefix = repeated ? this.typed[0]! : this.typed
+    const repeated = [...typed].every((character) => character === typed[0])
+    const prefix = repeated ? typed[0]! : typed
     const start = repeated ? index + 1 : index
     for (let step = 0; step < rows.length; step++) {
       const next = (start + step) % rows.length

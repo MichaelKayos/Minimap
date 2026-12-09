@@ -22,6 +22,9 @@ import {
   type TreeNode as AnyTreeNode,
   type TreeRow as AnyTreeRow
 } from '../session-tree'
+import { treeKey, type TreeKeyAction } from '../session-tree-keys'
+import { tipSpot, tipTop } from '../session-tree-tip'
+import { TypedWord } from '../typed-word'
 import { sessionStatusWord, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useStartupStore } from '../stores/startup'
@@ -238,10 +241,7 @@ function clicked(row: TreeRow, event: MouseEvent): void {
 
 // ---------- Tastatur ----------
 
-/** So lange nach dem letzten Buchstaben gehört der nächste noch zum selben Wort (wie im Explorer). */
-const TYPE_AHEAD_MS = 700
-let typed = ''
-let typedAt = -Infinity
+const typed = new TypedWord()
 
 /** Womit eine Zeile sichtbar beginnt; bei Tickets auch Nummer und Titel allein. */
 function startsOf(row: TreeRow): string[] {
@@ -253,61 +253,33 @@ function startsOf(row: TreeRow): string[] {
 }
 
 function typeAhead(key: string, index: number): void {
-  const now = performance.now()
-  typed = (now - typedAt > TYPE_AHEAD_MS ? '' : typed) + key.toLocaleLowerCase()
-  typedAt = now
-  const found = typeAheadIndex(rows.value.map(startsOf), typed, index)
+  const found = typeAheadIndex(rows.value.map(startsOf), typed.add(key), index)
   if (found !== undefined) focusRow(rows.value[found]!.node.key)
 }
 
-const typing = (): boolean => typed !== '' && performance.now() - typedAt <= TYPE_AHEAD_MS
-
-/** `*`: alle Geschwister aufklappen. */
-function expandSiblings(row: TreeRow): void {
-  for (const sibling of rows.value.filter((one) => one.parentKey === row.parentKey && one.expanded === false)) {
-    setOpen(sibling.node, true)
-  }
-}
-
-function horizontal(row: TreeRow, index: number, key: string): void {
-  if (key === 'ArrowRight') {
-    if (row.expanded === false) setOpen(row.node, true)
-    else if (row.expanded) focusRow(rows.value[index + 1]?.node.key)
-  } else if (row.expanded && !searching.value) setOpen(row.node, false)
-  else focusRow(row.parentKey)
-}
-
 function navigate(event: KeyboardEvent): void {
-  const index = rows.value.findIndex(({ node }) => node.key === activeKey.value)
-  const row = rows.value[index]
   // Tasten auf „Erneut versuchen“ gehören dem Knopf.
   if (!(event.target as Element).matches('[role="treeitem"]')) return
   hideTip()
-  if (!row || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
-  const key = event.key
-  const moves: Record<string, () => void> = {
-    ArrowDown: () => focusRow(rows.value[index + 1]?.node.key),
-    ArrowUp: () => focusRow(rows.value[index - 1]?.node.key),
-    Home: () => focusRow(rows.value[0]?.node.key),
-    End: () => focusRow(rows.value.at(-1)?.node.key),
-    ArrowRight: () => horizontal(row, index, key),
-    ArrowLeft: () => horizontal(row, index, key),
-    Enter: () => activate(row),
-    '*': () => expandSiblings(row),
-    '/': () => focusSearch()
-  }
-  if ((key === 'F10' && event.shiftKey) || key === 'ContextMenu') return openMenuFromKeyboard(event, row)
-  if (moves[key]) {
-    event.preventDefault()
-    moves[key]!()
-  } else if (key === ' ') {
-    // Mitten im Tippen gehört das Leerzeichen zum Titel; sonst rollt es nicht die Leiste.
-    event.preventDefault()
-    if (typing()) typeAhead(key, index)
-  } else if ([...key].length === 1) {
-    event.preventDefault()
-    typeAhead(key, index)
-  }
+  const action = treeKey(event, rows.value, activeKey.value, { searching: searching.value, typing: typed.typing() })
+  if (!action) return
+  if (action.kind === 'menu') return openMenuFromKeyboard(event, action.row)
+  event.preventDefault()
+  apply(action)
+}
+
+type Applied = Exclude<TreeKeyAction<TreeRow>, { kind: 'menu' }>
+const applying: { [K in Applied['kind']]: (action: Extract<Applied, { kind: K }>) => void } = {
+  focus: ({ key }) => focusRow(key),
+  open: ({ rows: opened, open }) => opened.forEach(({ node }) => setOpen(node, open)),
+  activate: ({ row }) => activate(row),
+  search: () => focusSearch(),
+  type: ({ key }) => typeAhead(key, rows.value.findIndex(({ node }) => node.key === activeKey.value)),
+  stay: () => undefined
+}
+
+function apply<K extends Applied['kind']>(action: Extract<Applied, { kind: K }>): void {
+  applying[action.kind as K](action)
 }
 
 /** In den Baum; ist er leer, auf seinen Knopf, sonst ins Suchfeld. */
@@ -385,14 +357,10 @@ function dropStaleFailure(sessions: readonly Session[] | undefined): void {
 /** Nur die Stelle; was der Tooltip zeigt, kommt live aus der Zeile. */
 const tip = ref<{ key: string; top: number; left: number }>()
 const tipBox = useTemplateRef('tipBox')
-const tipNode = computed(() => {
-  const node = rowOf(tip.value?.key)?.node
-  return node?.kind === 'session' ? node : undefined
-})
+const sessionNodeOf = (row: TreeRow | undefined) => (row?.node.kind === 'session' ? row.node : undefined)
+const tipNode = computed(() => sessionNodeOf(rowOf(tip.value?.key)))
 let tipTimer: ReturnType<typeof setTimeout> | undefined
 const TIP_DELAY_MS = 500
-/** Abstand des Tooltips zur Zeile und zum Fensterrand. */
-const TIP_GAP = 8
 
 // Fällt die Zeile weg (archiviert, gefiltert), geht ihr Tooltip mit.
 watch(tipNode, (node) => {
@@ -407,18 +375,16 @@ function scheduleTip(row: TreeRow, element: HTMLElement | null): void {
   tipTimer = setTimeout(() => {
     // Nur, wenn die Zeile noch da ist und Maus oder Fokus noch auf ihr stehen.
     if (!element.isConnected || !(element.matches(':hover') || element === document.activeElement)) return
-    const box = element.getBoundingClientRect()
-    const left = Math.min(box.right + TIP_GAP, window.innerWidth - 330)
-    tip.value = { key, top: box.top, left: Math.max(TIP_GAP, left) }
+    tip.value = { key, ...tipSpot(element.getBoundingClientRect(), window.innerWidth) }
     void nextTick(keepTipOnScreen)
   }, TIP_DELAY_MS)
 }
 
-/** Nahe am unteren Rand rückt der Tooltip nach oben, statt abgeschnitten zu werden. */
+/** Der Tooltip bleibt im Fenster. */
 function keepTipOnScreen(): void {
   const height = tipBox.value?.height()
   if (!tip.value || !height) return
-  const top = Math.max(TIP_GAP, Math.min(tip.value.top, window.innerHeight - height - TIP_GAP))
+  const top = tipTop(tip.value.top, height, window.innerHeight)
   if (top !== tip.value.top) tip.value = { ...tip.value, top }
 }
 

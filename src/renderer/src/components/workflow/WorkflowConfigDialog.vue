@@ -21,6 +21,7 @@ import { MAX_COLUMNS } from '../../../../shared/workflow/config'
 import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
+import { latest } from '../../latest'
 import { errorText } from '../../readable-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useNoticesStore } from '../../stores/notices'
@@ -122,15 +123,15 @@ function requestClose(): void {
 /* Der Basisordner wird beim Tippen geprüft. */
 const rootProblem = ref<RootProblem>()
 const rootChecked = ref(false)
-let check = 0
+const nextCheck = latest()
 watch(() => draft.value?.root, async (root) => {
   rootChecked.value = false
   if (root === undefined) return
-  const mine = ++check
+  const isLatest = nextCheck()
   // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
   const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative).then((problem) => problem ?? undefined))
   const found = typeof pending === 'string' ? pending : await pending
-  if (mine !== check) return
+  if (!isLatest()) return
   rootProblem.value = found
   rootChecked.value = true
 }, { immediate: true })

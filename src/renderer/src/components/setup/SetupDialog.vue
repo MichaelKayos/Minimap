@@ -31,6 +31,7 @@ import {
   shouldStartSession
 } from '../../setup-state'
 import { currentLanguage, useMessages } from '../../i18n'
+import { latest } from '../../latest'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
@@ -60,13 +61,13 @@ const busy = ref(false)
 const result = ref<SetupResult>()
 const loadFailed = ref(false)
 
-let check = 0
+const nextCheck = latest()
 async function load(wanted: string | undefined): Promise<void> {
-  const mine = ++check
+  const isLatest = nextCheck()
   checking.value = true
   try {
     const latest = await api.setup.plan(planInput(wanted, language.value))
-    if (mine !== check) return
+    if (!isLatest()) return
     plan.value = latest
     loadFailed.value = false
     if (latest.kind === 'ready') {
@@ -75,9 +76,9 @@ async function load(wanted: string | undefined): Promise<void> {
       if (wanted === undefined || latest.rootLocked) root.value = latest.root
     }
   } catch {
-    if (mine === check) loadFailed.value = true
+    if (isLatest()) loadFailed.value = true
   } finally {
-    if (mine === check) checking.value = false
+    if (isLatest()) checking.value = false
   }
 }
 

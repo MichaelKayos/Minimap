@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachFollowUp } from '../attach-outcome'
+import { attachFollowUp, exitFollowUp } from '../attach-outcome'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -330,8 +330,8 @@ async function calmLayout(ms: number): Promise<void> {
   await Promise.race([calm, new Promise((done) => setTimeout(done, ms))])
 }
 
-async function attach(): Promise<void> {
-  const { sessionId } = props
+/** Hört auf Ausgabe, Bildschirm-Anfragen und das Ende der Session, bis die Komponente geht. */
+function listen(sessionId: string): void {
   cleanups.push(
     api.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') {
@@ -350,19 +350,40 @@ async function attach(): Promise<void> {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
-      if (exit.exitCode === 0) return
-      // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
-      if (exit.exitCode === CONNECTION_LOST_EXIT_CODE) {
-        connectionLost.value = true
-        return failBeforeShown(m().environment.terminal.connectionLost)
-      }
-      const message = m().environment.terminal.attachEnded(exit.exitCode)
-      // Jedes Ende mit Fehler hat einen Weg weiter: das Banner mit „Neu verbinden“ (T9).
-      endedWith.value = message
-      failWithScreen(message)
-      terminal.write(`${toBottomLine}${message}`)
+      ended(exit.exitCode)
     })
   )
+}
+
+/** Nach dem Ende der Session: Bei Fehler zeigt das Banner den Weg weiter. */
+function ended(exitCode: number): void {
+  const followUp = exitFollowUp(exitCode, CONNECTION_LOST_EXIT_CODE)
+  if (followUp === 'quiet') return
+  // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
+  if (followUp === 'connection-lost') {
+    connectionLost.value = true
+    return failBeforeShown(m().environment.terminal.connectionLost)
+  }
+  const message = m().environment.terminal.attachEnded(exitCode)
+  // Jedes Ende mit Fehler hat einen Weg weiter: das Banner mit „Neu verbinden“ (T9).
+  endedWith.value = message
+  failWithScreen(message)
+  terminal.write(`${toBottomLine}${message}`)
+}
+
+/** Nach `terminal.attach`: Läuft die Session in einem anderen Fenster, geht das Terminal dorthin. */
+async function afterAttach(sessionId: string, next: ReturnType<typeof attachFollowUp>): Promise<void> {
+  if (next === 'leave') await store.leaveToOtherWindow(sessionId)
+  else if (next === 'fit') {
+    // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
+    fit()
+    resizes?.request({ cols: terminal.cols, rows: terminal.rows })
+  }
+}
+
+async function attach(): Promise<void> {
+  const { sessionId } = props
+  listen(sessionId)
   try {
     // Unter Windows hängen nur wenige zugleich an, die wichtigsten zuerst.
     await store.attachTurn(turn)
@@ -386,13 +407,7 @@ async function attach(): Promise<void> {
     )
     const attached = await api.terminal.attach({ sessionId, size })
     if (!attached) store.attachDone(turn)
-    const next = attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted)
-    if (next === 'leave') await store.leaveToOtherWindow(sessionId)
-    else if (next === 'fit') {
-      // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
-      fit()
-      resizes?.request({ cols: terminal.cols, rows: terminal.rows })
-    }
+    await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
   } catch (error) {
     store.attachDone(turn)
     if (attachFollowUp('failed', unmounted) === 'nothing') return
@@ -465,6 +480,28 @@ function drop(event: DragEvent): void {
   if (text) paste(text)
 }
 
+/** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
+function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
+  terminal.attachCustomKeyEventHandler((event) => {
+    const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
+    if (action.kind === 'pass') return true
+    // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
+    if (action.kind === 'menu') return false
+    // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
+    event.preventDefault()
+    void perform(action)
+    return false
+  })
+  element.addEventListener('contextmenu', contextMenu)
+  cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+  for (const type of ['mousedown', 'mouseup'] as const) {
+    element.addEventListener(type, keepRightButton, true)
+    cleanups.push(() => element.removeEventListener(type, keepRightButton, true))
+  }
+  element.addEventListener('mousemove', keepSelection, true)
+  cleanups.push(() => element.removeEventListener('mousemove', keepSelection, true))
+}
+
 onMounted(async () => {
   // Erst danach ist das Terminal an seinem Ziel.
   await nextTick()
@@ -480,26 +517,7 @@ onMounted(async () => {
   fit()
   activate()
   terminal.onData(input)
-  if (keys) {
-    terminal.attachCustomKeyEventHandler((event) => {
-      const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
-      if (action.kind === 'pass') return true
-      // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
-      if (action.kind === 'menu') return false
-      // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
-      event.preventDefault()
-      void perform(action)
-      return false
-    })
-    element.addEventListener('contextmenu', contextMenu)
-    cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
-    for (const type of ['mousedown', 'mouseup'] as const) {
-      element.addEventListener(type, keepRightButton, true)
-      cleanups.push(() => element.removeEventListener(type, keepRightButton, true))
-    }
-    element.addEventListener('mousemove', keepSelection, true)
-    cleanups.push(() => element.removeEventListener('mousemove', keepSelection, true))
-  }
+  if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))
   const observer = new ResizeObserver(resized)
   observer.observe(element)

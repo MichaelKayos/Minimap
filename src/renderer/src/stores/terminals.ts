@@ -6,6 +6,7 @@ import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { unexpected, type Failure } from '../../../shared/failure'
 import { m } from '../i18n'
+import { latest } from '../latest'
 import { primaryOf, readingOf, terminalOf } from '../main-view'
 import { errorText } from '../readable-error'
 import { reconnects } from '../reconnect'
@@ -152,7 +153,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
   let following = false
-  let switchRequest = 0
+  const nextSwitch = latest()
 
   /** Die Session, wie `syncWithSessions` sie zuletzt bekommen hat. */
   function known(sessionId: string): Session | undefined {
@@ -416,12 +417,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Der Wechsel in der Leiste behält die zweite Hälfte und den Teiler. */
   async function switchSession(session: Session): Promise<void> {
-    const request = ++switchRequest
+    const isLatest = nextSwitch()
     const before = view.view
     if (session.id === (view.activeId ?? view.readingId)) return view.activateHalf('primary')
     if (session.id === view.secondSession?.id) return view.activateHalf('secondary')
     if (!isReadOnly(session)) {
-      return open(session.id, () => request === switchRequest && view.view === before)
+      return open(session.id, () => isLatest() && view.view === before)
     }
     if (view.activeHalf() === 'primary') return leaving(['primary'], () => read(session.id, true))
     leaving(['secondary'], () => {
