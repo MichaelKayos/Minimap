@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 29
+**Blocked by:** 29, 36, 37
 
 **Status:** needs-triage
 
@@ -18,9 +18,9 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 3, 9, 18.
 
 ## Abnahmekriterien
 
-- [ ] Beenden mit offenen Shells: Der Dialog nennt ihre Zahl und dass sie geschlossen werden, auch wenn keine Session mehr arbeitet. Ohne offene Shell bleibt der Dialog wie heute.
-- [ ] Neuladen mit offenen Shells: Die Rückfrage nennt sie; ohne offene Shell bleibt alles wie heute.
-- [ ] Schließen des Fensters und ein Wechsel der Umgebung, der das Fenster schließt, fragen bei offenen Shells; der Umschalter der Titelzeile fragt nicht, die Shells bleiben.
+- [ ] Beenden mit Shells, in denen ein Programm läuft (Ticket 37): Der Dialog nennt ihre Zahl und dass sie geschlossen werden, auch wenn keine Session mehr arbeitet. Sonst bleibt der Dialog wie heute.
+- [ ] Neuladen fragt nicht nach Shells; sie überstehen es (Ticket 36).
+- [ ] Schließen des Fensters und ein Wechsel der Umgebung, der das Fenster schließt, fragen bei Shells, in denen ein Programm läuft; der Umschalter der Titelzeile fragt nicht, die Shells bleiben.
 - [ ] Ablehnen lässt Fenster und Shells unverändert.
 - [ ] Tests für die Texte mit 0, 1 und 2 Shells; Texte auf Deutsch und Englisch.
 - [ ] `npm run check` und `npm run quality:change` grün.

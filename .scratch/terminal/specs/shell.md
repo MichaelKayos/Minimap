@@ -10,21 +10,21 @@ Entschieden im Grilling vom 9. Dezember 2026.
 |---|---|---|
 | 1 | Wofür | Kurze Befehle und lange Prozesse (Dev-Server). Laufende Arbeit wird ernst genommen. |
 | 2 | Wo | Kachel im Sessions-Raster, gleiche Größe und Vollbild wie eine Session, klar als Terminal gekennzeichnet. Im Reiter „Sessions“ der Seitenleiste eine eigene Gruppe „Terminals“. |
-| 3 | Lebensdauer | Nur so lange wie das Fenster (Fenster-Bereich). Keine Persistenz, kein Fortsetzen nach Neuladen oder Neustart. |
+| 3 | Lebensdauer | So lange wie das Fenster (Fenster-Bereich). Das Neuladen des Fensters übersteht eine Shell: Der Hauptprozess hält sie und einen Puffer der letzten Ausgabe, der Renderer verbindet sich neu; kommt er nicht binnen 60 s zurück, endet sie (wie VS Code). Kein Fortsetzen nach einem Neustart der App. Geändert 2026-12-09 nach der Research [Terminals einbetten](../research/terminal-einbettung-best-practices.md), Nr. 14; Ticket 36. |
 | 4 | Knopf | Dritter ruhiger Knopf „Neues Terminal“ in der Karte „Neue Session“, neben „Mit Optionen“ und „Vorlage wählen …“. Geht auch ohne Claude Code (`sessionBlock` sperrt ihn nicht). Eigenes Kürzel und Menüeintrag. |
-| 5 | Shell | Fest: Windows `pwsh`, wenn auf dem `PATH`, sonst `powershell`; macOS und Linux die Login-Shell aus `$SHELL`. Keine Auswahl, keine Einstellung. |
+| 5 | Shell | Fest, als absoluter Pfad (wie VS Code): Windows `pwsh` aus dem `PATH` oder `Program Files`, sonst `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`; macOS und Linux `$SHELL`, sonst `os.userInfo().shell`, sonst `/bin/zsh` bzw. `/bin/bash`, mit `-l`; `/bin/false` und `nologin` gelten als fehlend. Keine Auswahl, keine Einstellung. Präzisiert nach der Research, Nr. 6. |
 | 6 | Ordner | Wurzel der Umgebung. Dazu im Explorer „Terminal hier öffnen“ für einen Ordner. Kein Dialog. |
 | 7 | Begriff | Glossar „Shell“; Knopf „Neues Terminal“ / „New terminal“. |
-| 8 | Zustand | Nur *offen* und *beendet (Code n)*, als Wort. Kein Ort. Keine Erkennung von Kindprozessen. |
-| 9 | Beenden, Neuladen | Die Dialoge nennen offene Shells eigens („2 Terminals werden geschlossen“), nur wenn es welche gibt. Ein Fenster, das ohne Session-Rückfrage schließt, fragt bei offenen Shells. |
-| 10 | Nach `exit` | Code 0: Die Kachel verschwindet. Sonst bleibt sie mit „beendet (Code n)“, „Schließen“ und „Neu öffnen“ stehen. |
-| 11 | Titel | Aus der Titel-Sequenz (OSC 0/2), sonst „Terminal“ plus Ordnername; darunter klein der Startordner. Kein Umbenennen. |
+| 8 | Zustand | Als Wort: *offen*; *beendet (Code n)* oder *beendet (Signal n)*, wenn die Shell selbst endete; ohne Code *von Minimap beendet*, *Verbindung verloren* und *Start gescheitert*. Kein Ort. Minimap erkennt, ob in der Shell gerade ein Programm läuft (Ticket 37); das steuert nur die Rückfragen und wird nicht angezeigt. Geändert 2026-12-09 nach der Research [Terminals einbetten](../research/terminal-einbettung-best-practices.md), Nr. 8 und 13. |
+| 9 | Beenden, Neuladen | Beenden der App und Schließen des Fensters nennen Shells, in denen gerade ein Programm läuft („2 Terminals werden geschlossen“), nur wenn es welche gibt. Ein Fenster, das ohne Session-Rückfrage schließt, fragt dann. Neuladen fragt nicht mehr nach Shells, sie überstehen es (3). Geändert 2026-12-09 mit 3 und 8. |
+| 10 | Nach `exit` | Code 0: Kachel und Feld verschwinden. Sonst bleiben sie mit dem Zustand aus 8, „Schließen“ und „Neu öffnen“ stehen. „Code n“ steht nur bei einem echten Ende mit Code. |
+| 11 | Titel | Aus der Titel-Sequenz (OSC 0/2), sonst „Terminal“ plus Ordnername; darunter klein der Startordner. Ein Titel, der nur der Pfad einer `.exe` ist (Windows), gilt als leer. Kein Umbenennen. Präzisiert nach der Research, Nr. 7. |
 | 12 | Einordnung | Im Raster nach Reihenfolge der Erstellung zwischen den Sessions. Nicht in Status-Zählern, Filtern („braucht dich“), Benachrichtigungen, Kosten; nicht auf dem Canvas. |
-| 13 | Umgebungsvariablen | Die normale Umgebung, bereinigt wie für `claude` (`terminal/06`), ohne Claude-eigene Zusätze. |
+| 13 | Umgebungsvariablen | Die normale Umgebung, auf allen Systemen bereinigt: ohne `ELECTRON_*`, `VSCODE_*`, `CLAUDECODE` und fremde Terminal-Kennungen (`TERM_PROGRAM` u. a.); `TERM=xterm-256color`, `COLORTERM=truecolor`, Locale-Rückfall auf `en_US.UTF-8`, wenn keine gesetzt ist. Ohne Claude-eigene Zusätze. Präzisiert nach der Research, Nr. 4 (Unix bereinigte bisher nichts). |
 | 14 | Vorgehen | Tickets, dann Clickdummy, dann Umsetzung. |
-| 15 | Prozessbaum | Schließen beendet den ganzen Baum (Windows: Job-Objekt, Unix: Prozessgruppe). `terminal/25` wird vorgezogen und ist Voraussetzung. |
+| 15 | Prozessbaum | Schließen beendet den ganzen Baum. Windows: ein Job-Objekt je Shell im PTY-Helfer (natives Addon), weil node-pty mit der mitgelieferten ConPTY nur die Pseudokonsole schließt. Unix: SIGHUP an die Shell, nach 1 s SIGKILL an alle Prozesse ihrer Sitzung (Jobs liegen in eigenen Prozessgruppen); beim Beenden der App wartet sie bis 3 s. Bis das gebaut ist, sagt Ticket 30 nicht zu, dass kein Prozess überlebt. `terminal/25` ist Voraussetzung. Geändert 2026-12-09 nach der Research [Terminals einbetten](../research/terminal-einbettung-best-practices.md), Nr. 2, 3 und 9. |
 | 16 | Fokus | Öffnet wie eine neue Session, Schreibmarke sofort in der Shell. Keine Start-Schritte außer kurz „Terminal wird verbunden“. |
-| 17 | Kürzel | `Strg+Umschalt+`` / `⌘+Umschalt+`` (wie VS Code), Menüeintrag unter „Neue Session“. |
+| 17 | Kürzel | Windows und Linux `Strg+Umschalt+``, macOS `⌃⇧`` (wie VS Code; `⌘⇧`` gehört macOS). Erkannt an der Lage der Taste (`Backquote`), nicht am Zeichen, damit es auf deutscher Tastatur geht. Menüeintrag unter „Neue Session“. Geändert 2026-12-09 nach der Research [Terminals einbetten](../research/terminal-einbettung-best-practices.md), Nr. 1. |
 | 18 | Umgebung wechseln | Schließt der Wechsel das Fenster (Startseite, Liste, Dialog: `openEnvironment` ohne `keepOrigin`), gilt die Rückfrage aus 9. Der Umschalter der Titelzeile lässt das Fenster offen; die Shells bleiben. |
 | 19 | Gleiche Titel | Tragen mehrere Shells denselben Titel, bekommt jede ab der zweiten eine Nummer: „Terminal · src (2)“. Die Nummer bleibt, solange die Shell den Titel trägt; schließt eine, rücken die anderen nicht nach. Eine neue nimmt die kleinste freie Nummer. Entschieden am Clickdummy (Ticket 28). |
 | 20 | Keine Erklärtexte | Kachel, Vollbild, Baum und Rückfragen tragen keine erklärenden Sätze („Endet mit dem Fenster“, „Letzte Ausgabe bleibt lesbar“, erklärende Tooltips). Rückfragen sagen es im Titel; eine Erklärung bleibt nur, wo die App sie heute schon hat („Die Sessions laufen weiter.“). Entschieden am Clickdummy (Ticket 28). |
@@ -41,9 +41,10 @@ Entschieden im Grilling vom 9. Dezember 2026.
 - [33](../issues/33-shell-kuerzel-menue-explorer.md): Kürzel, Menü und „Terminal hier öffnen“
 - [34](../issues/34-shell-titel.md): Titel aus der Titel-Sequenz
 - [35](../issues/35-neues-feld-statt-ersetzen.md): Neues Feld statt Ersetzen
+- [36](../issues/36-shell-neuladen-ueberstehen.md): Shell übersteht das Neuladen des Fensters
+- [37](../issues/37-shell-programm-erkennen.md): Erkennen, ob in der Shell ein Programm läuft
 
 ## Offen für später
 
-- Persistenz über Neuladen und Neustart (tmux-artig).
+- Persistenz über einen Neustart der App (tmux-artig).
 - Wahl der Shell, Umbenennen, Ordner- oder Worktree-Wahl beim Öffnen.
-- Erkennen, ob in der Shell gerade ein Kindprozess läuft.

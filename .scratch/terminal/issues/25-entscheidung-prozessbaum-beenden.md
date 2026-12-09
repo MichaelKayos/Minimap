@@ -25,3 +25,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.6.
+- 2026-12-09: Die Research [Terminals einbetten](../research/terminal-einbettung-best-practices.md) (Abschnitt 3, Nr. 2, 3, 9, 12) beantwortet einen Teil: Mit `useConptyDll` beendet node-pty unter Windows nur die Pseudokonsole, Job-Objekte gibt es nicht; unter Unix liegen Jobs einer interaktiven Shell in eigenen Prozessgruppen. Für Shells ist entschieden: Job-Objekt je Shell, SIGHUP an die Shell und SIGKILL an die Sitzung, bis 3 s Warten beim Beenden (`shell.md`, Entscheidung 15). Die Messung für `claude` steht noch aus.
