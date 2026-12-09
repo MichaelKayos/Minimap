@@ -6,7 +6,8 @@ import { columnOf } from '../../../../src/shared/workflow/board'
 import { defaultConfig } from '../../../../src/shared/workflow/config'
 import type { Ticket } from '../../../../src/shared/workflow/model'
 import { bugCriteria } from '../../../../src/shared/workflow/prompt'
-import { environmentFiles, sha256OfText } from '../../../../src/main/adapters/node-files/text-files'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { sha256OfText } from '../../../sha256'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import { workflowConfig, saveWorkflowConfig } from '../../../../src/main/workflow/config-store'
@@ -135,9 +136,10 @@ describe('Schreiben', () => {
     const ticket = await ticketAt(path)
     // Das Schreiben lässt sich so scheitern lassen, ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
     // Dass dabei keine Temp-Datei bleibt, prüft der Test des Adapters.
-    vi.spyOn(environmentFiles, 'writeText').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }))
+    vi.spyOn(environmentFiles, 'writeText').mockResolvedValueOnce({ reason: 'failed' })
     const result = await updateTicket(environment, config, path, ticket.hash, { kind: 'stage', stage: 'build' }, 'de')
-    expect(result).toEqual({ kind: 'failed', message: 'EACCES: permission denied' })
+    // Der Grund und der Eintrag, keine Meldung des Systems (technik/109).
+    expect(result).toEqual({ kind: 'failed', message: `failed: ${path}` })
     expect(await readFile(join(environment, path), 'utf8')).toBe(ticketText('ready-for-agent'))
     expect(await readdir(join(environment, '.scratch/a/issues'))).toEqual(['01-eins.md'])
     // Nach dem Fehler geht dasselbe Speichern wieder.
@@ -361,9 +363,9 @@ describe('Archiv und eingestellte Features', () => {
     await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
     const writeText = environmentFiles.writeText
     // Jemand ändert spec.md, nachdem die App sie gelesen hat, und bevor sie ersetzt.
-    vi.spyOn(environmentFiles, 'writeText').mockImplementationOnce(async (target, text, expect) => {
+    vi.spyOn(environmentFiles, 'writeText').mockImplementationOnce(async (at, entry, text, expect) => {
       await writeFile(spec, '# Alpha\n\nText.\n\nVon außen.\n')
-      return writeText(target, text, expect)
+      return writeText(at, entry, text, expect)
     })
     expect(await setFeatureSunset(environment, config, { feature: 'a', reason: 'Alt' }, 'de')).toEqual({ kind: 'saved', tickets: 0 })
     expect(await readFile(spec, 'utf8')).toBe('# Alpha\n\n**Status:** sunset\n**Sunset reason:** Alt\n\nText.\n\nVon außen.\n')
@@ -374,11 +376,11 @@ describe('Archiv und eingestellte Features', () => {
     await put('.scratch/a/spec.md', '# Alpha\n\nText.\n')
     const writeText = environmentFiles.writeText
     let round = 0
-    vi.spyOn(environmentFiles, 'writeText').mockImplementation(async (target, text, expect) => {
+    vi.spyOn(environmentFiles, 'writeText').mockImplementation(async (at, entry, text, expect) => {
       await writeFile(spec, `# Alpha\n\nText ${++round}.\n`)
-      return writeText(target, text, expect)
+      return writeText(at, entry, text, expect)
     })
-    expect(await setFeatureSunset(environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({ kind: 'failed', message: spec, tickets: 0 })
+    expect(await setFeatureSunset(environment, config, { feature: 'a', reason: '' }, 'de')).toEqual({ kind: 'failed', message: '.scratch/a/spec.md', tickets: 0 })
     expect(await readFile(spec, 'utf8')).toBe(`# Alpha\n\nText ${round}.\n`)
     expect(round).toBe(3)
   })

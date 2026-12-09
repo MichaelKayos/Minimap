@@ -12,7 +12,7 @@ import { messages } from '../../shared/i18n/current'
 import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
 import { sha1OfBytes } from './preview'
 import { environmentFiles as files } from '../adapters/node-files/text-files'
-import type { ReadResult, WriteExpectation } from '../ports/environment-files'
+import type { ReadResult, TargetExpectation } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 
@@ -90,7 +90,7 @@ async function currentOf(path: string, exists: boolean): Promise<Uint8Array | 'a
  * Datei, den `writeText` vor dem Umbenennen noch einmal prüft. Größer als
  * `PREVIEW_TEXT_BYTES` hat der Editor sie nie ganz geladen.
  */
-function expectationOf(current: Uint8Array | 'absent', expectedHash: string | null, overwrite: boolean): WriteExpectation | 'changed' {
+function expectationOf(current: Uint8Array | 'absent', expectedHash: string | null, overwrite: boolean): TargetExpectation | 'changed' {
   if (current === 'absent') return 'absent'
   if (overwrite) return 'any'
   const whole = current.length <= PREVIEW_TEXT_BYTES
@@ -127,7 +127,7 @@ export async function saveFile(
     if (bytes.length > PREVIEW_TEXT_BYTES) return failed(messages().failures.save.tooLarge)
     // Umbenennen fragt nicht nach den Rechten der Datei, nur nach denen ihres Ordners.
     if (current !== 'absent') await access(where.path, constants.W_OK)
-    switch (await files.writeText(where.path, shaped, expect)) {
+    switch (await files.writeTextAt(where.path, shaped, expect)) {
       case 'saved':
         return { ok: true, hash: sha1OfBytes(bytes) }
       case 'changed':

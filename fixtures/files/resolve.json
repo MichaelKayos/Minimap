@@ -29,15 +29,15 @@
     { "entry": "link-out", "resolve": { "kind": "link", "path": "env/link-out", "to": "outside" }, "reference": null },
     { "entry": "link-out/secret.txt", "resolve": { "kind": "outside" }, "reference": null },
     { "entry": "link-out/neu.txt", "resolve": { "kind": "outside" }, "reference": null },
-    { "entry": "link-out/fehlt/neu.txt", "resolve": { "kind": "unreachable", "code": "ENOENT" }, "reference": null },
+    { "entry": "link-out/fehlt/neu.txt", "resolve": { "kind": "unreachable", "reason": "missing" }, "reference": null },
     { "entry": "link-out/back/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts" }, "reference": "link-out/back/a.ts" },
     { "entry": "self", "resolve": { "kind": "entry", "path": "env/self", "target": "env" }, "reference": "self" },
     { "entry": "self/src/a.ts", "resolve": { "kind": "entry", "path": "env/src/a.ts", "target": "env/src/a.ts" }, "reference": "self/src/a.ts" },
     { "entry": "broken", "resolve": { "kind": "link", "path": "env/broken", "to": "missing" }, "reference": null },
     { "entry": "broken-out", "resolve": { "kind": "link", "path": "env/broken-out", "to": "missing" }, "reference": null },
     { "entry": "neu.txt", "resolve": { "kind": "absent", "path": "env/neu.txt" }, "reference": "neu.txt" },
-    { "entry": "fehlt/neu.txt", "resolve": { "kind": "unreachable", "code": "ENOENT" }, "reference": "fehlt/neu.txt" },
-    { "entry": "src/a.ts/x", "resolve": { "kind": "unreachable", "code": "ENOTDIR" }, "reference": "src/a.ts/x", "skipOn": ["win32"] },
+    { "entry": "fehlt/neu.txt", "resolve": { "kind": "unreachable", "reason": "missing" }, "reference": "fehlt/neu.txt" },
+    { "entry": "src/a.ts/x", "resolve": { "kind": "unreachable", "reason": "missing" }, "reference": "src/a.ts/x", "skipOn": ["win32"] },
     { "entry": "link-file", "resolve": { "kind": "entry", "path": "env/link-file", "target": "env/src/a.ts" }, "reference": "link-file" },
     { "entry": "link-out-file", "resolve": { "kind": "link", "path": "env/link-out-file", "to": "outside" }, "reference": null }
   ]

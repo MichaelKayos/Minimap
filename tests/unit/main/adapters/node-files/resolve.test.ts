@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../../file-symlink'
 import fixture from '../../../../../fixtures/files/resolve.json'
-import { checkReference, resolve, resolveEntry, resolveNew } from '../../../../../src/main/adapters/node-files/resolve'
+import { checkReference, resolve, resolveEntry } from '../../../../../src/main/adapters/node-files/resolve'
 
 let root: string
 let env: string
@@ -52,16 +52,13 @@ describe('Auflösen über den Datei-Port (technik/71)', () => {
       expect((await checkReference(env, example.entry)) ?? null).toBe(example.reference)
     })
 
-    it('resolveEntry und resolveNew passen zu resolve', async (context) => {
+    it('resolveEntry passt zu resolve', async (context) => {
       if (skip()) context.skip()
       const found = example.resolve
       const entry = await resolveEntry(env, example.entry)
-      const fresh = await resolveNew(env, example.entry)
       if (found.kind === 'entry') expect(entry).toEqual({ path: onDisk(found.path!), target: onDisk(found.target!) })
       else if (found.kind === 'link') expect(entry).toEqual({ path: onDisk(found.path!), target: undefined })
       else expect(entry).toBeUndefined()
-      const asNew = { entry: 'exists', link: 'exists', absent: { path: found.path && onDisk(found.path) }, outside: 'outside', unreachable: 'missing' }
-      expect(fresh).toEqual(asNew[found.kind as keyof typeof asNew])
     })
   })
 

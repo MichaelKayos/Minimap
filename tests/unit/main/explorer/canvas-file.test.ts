@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import { CANVAS_EDIT_BYTES } from '../../../../src/shared/canvas/model'
 import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
-import { sha256OfText } from '../../../../src/main/adapters/node-files/text-files'
+import { sha256OfText } from '../../../sha256'
 import { readCanvas, saveCanvas, vaultRootOf } from '../../../../src/main/explorer/canvas-file'
 
 let root: string

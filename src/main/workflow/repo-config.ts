@@ -6,16 +6,15 @@
  * Spaltenfarben. Geschrieben wird nur über einen Stand, den die Oberfläche
  * gelesen hat: Hat sich die Datei seitdem geändert, bleibt sie, wie sie ist.
  */
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
 import { stripBom } from '../../shared/text-shape'
 import type { AppData } from '../ports/app-data'
-import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { workflowConfig, workflowDefaults } from './config-store'
-import { readText } from './read'
-import { checkReference, serially } from './write'
+import { serially, writeOutcome } from './write'
 
 type RepoRead =
   | { kind: 'none' }
@@ -24,14 +23,16 @@ type RepoRead =
 
 /** Liest `.minimap/workflow.json`. Ein Verweis nach draußen zählt als ungültig, nicht als fehlend. */
 export async function readRepoConfig(environmentPath: string, language: Language): Promise<RepoRead> {
-  const found = await files.resolveEntry(environmentPath, REPO_CONFIG_PATH)
-  if (!found) return { kind: 'none' }
-  const text = found.target ? await readText(found.target) : undefined
-  if (text === undefined) return { kind: 'problem', problem: 'invalid' }
+  const read = await files.readText(environmentPath, REPO_CONFIG_PATH)
+  if ('reason' in read) {
+    // Ein Verweis an ihrer Stelle zählt als Datei, auch einer nach draußen; ein Ordner des Pfads, der hinausführt, nicht.
+    const there = typeof (await files.kind(environmentPath, REPO_CONFIG_PATH, { follow: false })) === 'string'
+    return there ? { kind: 'problem', problem: 'invalid' } : { kind: 'none' }
+  }
   let value: unknown
   try {
     // Ein Editor speichert mit BOM; JSON.parse verlangt den Text ohne.
-    value = JSON.parse(stripBom(text))
+    value = JSON.parse(stripBom(read.text))
   } catch {
     return { kind: 'problem', problem: 'invalid' }
   }
@@ -39,7 +40,7 @@ export async function readRepoConfig(environmentPath: string, language: Language
   const version = (value as { version?: unknown }).version
   // Ohne `version` gilt die erste Fassung: So taugt auch eine von Hand geschriebene Datei.
   if (version !== undefined && version !== REPO_CONFIG_VERSION) return { kind: 'problem', problem: 'version' }
-  return { kind: 'ok', config: normalizeConfig(value, workflowDefaults(language)), hash: sha256OfText(text) }
+  return { kind: 'ok', config: normalizeConfig(value, workflowDefaults(language)), hash: read.version }
 }
 
 /** Die Konfiguration der Umgebung: aus dem Repository, wenn es die Datei gibt und sie taugt, sonst die lokale. */
@@ -80,19 +81,11 @@ type RepoWriteResult =
   | { kind: 'refused' }
   | { kind: 'failed'; message: string }
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-/** Legt `.minimap/workflow.json` samt Ordner an; nie über eine vorhandene Datei. */
-async function createRepoConfig(target: string, text: string): Promise<RepoWriteResult> {
-  await files.makeFolder(dirname(target), { parents: true })
-  if ((await files.createExclusive(target, text)) === 'exists') return { kind: 'exists' }
-  return { kind: 'saved', hash: sha256OfText(text) }
-}
-
 /**
  * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das
- * Kennzeichen des gelesenen Stands; `null` legt die Datei an und überschreibt
- * nie eine vorhandene („Im Repository speichern“). `withPrompts`: siehe `repoConfigText`.
+ * Kennzeichen des gelesenen Stands; `null` legt die Datei samt Ordner an und
+ * überschreibt nie eine vorhandene („Im Repository speichern“). `withPrompts`:
+ * siehe `repoConfigText`.
  */
 export async function writeRepoConfig(
   environmentPath: string,
@@ -100,24 +93,23 @@ export async function writeRepoConfig(
   expected: string | null,
   withPrompts = true
 ): Promise<RepoWriteResult> {
-  // Auch `.minimap` darf nicht über einen Verweis nach draußen führen.
-  if ((await checkReference(environmentPath, REPO_CONFIG_PATH)) === undefined) return { kind: 'refused' }
-  const target = join(environmentPath, ...REPO_CONFIG_PATH.split('/'))
   const text = repoConfigText(config, withPrompts)
-  return serially(target, async (): Promise<RepoWriteResult> => {
-    const found = await files.resolveEntry(environmentPath, REPO_CONFIG_PATH)
-    if (found && !found.target) return { kind: 'refused' }
-    const current = found?.target ? await readText(found.target) : undefined
-    try {
-      if (expected === null) return found ? { kind: 'exists' } : await createRepoConfig(target, text)
-      const unchanged = (now: string | undefined): boolean => now !== undefined && sha256OfText(now) === expected
-      if (!unchanged(current)) return { kind: 'changed' }
-      if (current === text) return { kind: 'saved', hash: expected }
-      const replaced = await files.writeText(found!.target!, text, { sha256: expected })
-      return replaced === 'saved' ? { kind: 'saved', hash: sha256OfText(text) } : { kind: 'changed' }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
-      return { kind: 'failed', message: message(error) }
+  return serially(join(environmentPath, ...REPO_CONFIG_PATH.split('/')), async (): Promise<RepoWriteResult> => {
+    if (expected === null) {
+      // Auch `.minimap` darf nicht über einen Verweis nach draußen führen; das prüft der Port.
+      const folder = await files.makeFolder(environmentPath, REPO_CONFIG_PATH.split('/')[0]!, { parents: true })
+      if (typeof folder === 'object') return writeOutcome(folder.reason, REPO_CONFIG_PATH)
     }
+    const current = await files.readText(environmentPath, REPO_CONFIG_PATH)
+    if ('reason' in current && current.reason !== 'missing') return writeOutcome(current.reason, REPO_CONFIG_PATH)
+    if (expected === null) {
+      if ('text' in current) return { kind: 'exists' }
+      const created = await files.createExclusive(environmentPath, REPO_CONFIG_PATH, text)
+      return 'version' in created ? { kind: 'saved', hash: created.version } : writeOutcome(created.reason, REPO_CONFIG_PATH)
+    }
+    if (!('text' in current) || current.version !== expected) return { kind: 'changed' }
+    if (current.text === text) return { kind: 'saved', hash: expected }
+    const written = await files.writeText(environmentPath, REPO_CONFIG_PATH, text, { version: expected })
+    return 'version' in written ? { kind: 'saved', hash: written.version } : writeOutcome(written.reason, REPO_CONFIG_PATH)
   })
 }

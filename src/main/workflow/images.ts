@@ -16,12 +16,21 @@ export async function readTicketImage(environmentPath: string, ticketPath: strin
   const asset = ticketAssetPath(ticket, src)
   const expected = asset ? imageTypeOfPath(asset) : undefined
   if (!asset || !expected || relativePath(asset) !== asset) return { kind: 'refused' }
-  const found = await files.resolveEntry(environmentPath, asset)
-  if (!found) return { kind: 'missing' }
-  if (!found.target) return { kind: 'refused' }
-  const read = await files.readBytes(found.target, MAX_TICKET_IMAGE_BYTES)
-  if (read.kind === 'missing' || read.kind === 'tooLarge') return { kind: read.kind }
-  if (read.kind !== 'bytes') return { kind: 'refused' }
+  const read = await files.readData(environmentPath, asset, MAX_TICKET_IMAGE_BYTES)
+  if ('reason' in read) {
+    switch (read.reason) {
+      case 'missing':
+        return { kind: 'missing' }
+      case 'too-large':
+        return { kind: 'tooLarge' }
+      // Ein Verweis nach außen ist da, aber nicht zu lesen; ein Ordner des Pfads, der hinausführt, findet nichts.
+      case 'outside':
+        return (await files.kind(environmentPath, asset, { follow: false })) === 'link' ? { kind: 'refused' } : { kind: 'missing' }
+      case 'not-a-file':
+      case 'failed':
+        return { kind: 'refused' }
+    }
+  }
   // Der Inhalt entscheidet, nicht die Endung: Ein PNG namens .jpg zeigt sich trotzdem.
   const mimeType = sniffImageType(read.data)
   return mimeType ? { kind: 'image', mimeType, data: read.data } : { kind: 'refused' }

@@ -6,7 +6,7 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { FileWatcher } from '../ports/file-watcher'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect } from '../../shared/collect'
@@ -26,10 +26,10 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
-import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
+import type { TextVersion } from '../ports/environment-files'
+import { environmentFiles as files } from '../adapters/node-files/text-files'
 import { logError } from '../logger'
-import { readText } from './read'
-import { checkReference, serially } from './write'
+import { checkReference, reasonText, serially, writeOutcome } from './write'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
 export type TemplateStore =
@@ -39,29 +39,28 @@ export type TemplateStore =
 /** Der Ordner der Repo-Vorlagen auf der Platte, auch wenn es ihn noch nicht gibt. */
 export const repoTemplatesFolder = (environmentPath: string): string => join(environmentPath, ...REPO_TEMPLATES_PATH.split('/'))
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-/** Der Pfad einer Datei, relativ zum Ordner (nur bei `repo`) und auf der Platte. */
-function locate(store: TemplateStore, id: string): { relative?: string; full: string } {
-  const file = templateFileName(id)
+/**
+ * Wo der Ordner liegt, als Wurzel und Eintrag für den Datei-Port: bei `repo`
+ * in der Umgebung, bei `local` im Ordner darüber. So gilt auch dort: Gelesen
+ * und geschrieben wird nur, was nach dem Auflösen von Verweisen darin liegt.
+ */
+function folderOf(store: TemplateStore): { root: string; entry: string } {
   return store.origin === 'repo'
-    ? { relative: `${REPO_TEMPLATES_PATH}/${file}`, full: join(repoTemplatesFolder(store.environmentPath), file) }
-    : { full: join(store.folder, file) }
+    ? { root: store.environmentPath, entry: REPO_TEMPLATES_PATH }
+    : { root: dirname(store.folder), entry: basename(store.folder) }
 }
 
-/** Der Text einer Vorlagen-Datei, wenn sie lesbar ist; bei `repo` nur, wenn sie im Ordner liegt. */
-async function readFileOf(store: TemplateStore, id: string): Promise<string | undefined> {
-  const { relative, full } = locate(store, id)
-  if (store.origin === 'local') return readText(full)
-  const found = await files.resolveEntry(store.environmentPath, relative)
-  return found?.target ? readText(found.target) : undefined
+/** Die Datei einer Vorlage, als Wurzel und Eintrag (`folderOf`). */
+function locate(store: TemplateStore, id: string): { root: string; entry: string } {
+  const { root, entry } = folderOf(store)
+  return { root, entry: `${entry}/${templateFileName(id)}` }
 }
 
-/** Der Ordner zum Auflisten: bei `repo` nach dem Auflösen von Verweisen, und nur, wenn er im Ordner liegt. */
-async function folderOf(store: TemplateStore): Promise<string | undefined> {
-  if (store.origin === 'local') return store.folder
-  const found = await files.resolveEntry(store.environmentPath, REPO_TEMPLATES_PATH)
-  return found?.target
+/** Der Text einer Vorlagen-Datei und seine Version, wenn sie lesbar ist und im Ordner liegt. */
+async function readFileOf(store: TemplateStore, id: string): Promise<TextVersion | undefined> {
+  const { root, entry } = locate(store, id)
+  const read = await files.readText(root, entry)
+  return 'text' in read ? read : undefined
 }
 
 /**
@@ -70,25 +69,21 @@ async function folderOf(store: TemplateStore): Promise<string | undefined> {
  * stehen in `invalid`; die übrigen bleiben. Ohne Ordner ist beides leer.
  */
 export async function readTemplates(store: TemplateStore): Promise<{ templates: SessionTemplate[]; invalid: InvalidTemplateFile[] }> {
-  const folder = await folderOf(store)
-  if (!folder) return { templates: [], invalid: [] }
-  let names: string[]
-  try {
-    names = (await files.readDir(folder))
-      .filter((entry) => entry.kind !== 'folder' && entry.name.toLowerCase().endsWith('.md'))
-      .map(({ name }) => name)
-      .sort()
-      .slice(0, MAX_TEMPLATES)
-  } catch {
-    return { templates: [], invalid: [] }
-  }
+  const { root, entry } = folderOf(store)
+  const entries = await files.list(root, entry)
+  if (!Array.isArray(entries)) return { templates: [], invalid: [] }
+  const names = entries
+    .filter((one) => one.kind !== 'folder' && one.name.toLowerCase().endsWith('.md'))
+    .map(({ name }) => name)
+    .sort()
+    .slice(0, MAX_TEMPLATES)
   const templates: SessionTemplate[] = []
   const invalid: InvalidTemplateFile[] = []
   for (const file of names) {
     const id = templateIdOf(file)
-    const text = id === undefined ? undefined : await readFileOf(store, id)
-    const template = id === undefined || text === undefined ? undefined : parseTemplate(id, store.origin, text)
-    if (template && text !== undefined) templates.push({ ...template, hash: sha256OfText(text) })
+    const read = id === undefined ? undefined : await readFileOf(store, id)
+    const template = id === undefined || read === undefined ? undefined : parseTemplate(id, store.origin, read.text)
+    if (template && read !== undefined) templates.push({ ...template, hash: read.version })
     else invalid.push({ origin: store.origin, file })
   }
   return { templates, invalid }
@@ -106,25 +101,23 @@ export async function readTemplateLists(environmentPath: string, localFolder: st
 /** Ob der Ort einer Datei taugt: gültige ID und, im Repository, kein Verweis nach draußen. */
 async function allowed(store: TemplateStore, id: string): Promise<boolean> {
   if (!isTemplateId(id)) return false
-  const { relative } = locate(store, id)
+  const { root, entry } = locate(store, id)
   // Auch `.minimap` und `templates` dürfen nicht über einen Verweis nach draußen führen.
-  return store.origin === 'local' || (await checkReference(store.environmentPath, relative!)) !== undefined
+  return store.origin === 'local' || (await checkReference(root, entry)) !== undefined
 }
 
 /** Gibt es dort etwas, und ist es eine normale Datei (kein Verweis, kein Ordner)? */
-async function existing(path: string): Promise<'none' | 'file' | 'other'> {
-  try {
-    const found = await files.stat(path, { follow: false })
-    if (!found) return 'none'
-    return found.kind === 'file' ? 'file' : 'other'
-  } catch {
-    return 'other'
-  }
+async function existing(store: TemplateStore, id: string): Promise<'none' | 'file' | 'other'> {
+  const { root, entry } = locate(store, id)
+  const found = await files.kind(root, entry, { follow: false })
+  if (typeof found === 'object') return found.reason === 'missing' ? 'none' : 'other'
+  return found === 'file' ? 'file' : 'other'
 }
 
 /** Legt die Datei an, nie über eine vorhandene (`wx`). */
-async function createTemplateFile(full: string, text: string, saved: () => TemplateWriteResult): Promise<TemplateWriteResult> {
-  return (await files.createExclusive(full, text)) === 'created' ? saved() : { kind: 'exists' }
+async function createTemplateFile(root: string, entry: string, text: string, saved: (version: string) => TemplateWriteResult): Promise<TemplateWriteResult> {
+  const created = await files.createExclusive(root, entry, text)
+  return 'version' in created ? saved(created.version) : writeOutcome(created.reason, entry)
 }
 
 /**
@@ -140,49 +133,40 @@ export async function writeTemplate(
   expected?: string | null
 ): Promise<TemplateWriteResult> {
   if (!(await allowed(store, id))) return { kind: 'refused' }
-  const { full } = locate(store, id)
+  const { root, entry } = locate(store, id)
   const text = serializeTemplate(content)
-  const saved = (): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: sha256OfText(text) } })
-  return serially(full, async (): Promise<TemplateWriteResult> => {
-    try {
-      await files.makeFolder(dirname(full), { parents: true })
-      // Erneut geprüft, in der Warteschlange und nach dem Anlegen des Ordners:
-      // Inzwischen kann `.minimap` oder `templates` ein Verweis nach draußen sein.
-      if (!(await allowed(store, id))) return { kind: 'refused' }
-      const found = await existing(full)
-      if (found === 'other') return { kind: 'refused' }
-      if (expected === null) return found === 'file' ? { kind: 'exists' } : await createTemplateFile(full, text, saved)
-      const current = found === 'file' ? await readFileOf(store, id) : undefined
-      const unchanged = (now: string | undefined): boolean => expected === undefined || (now !== undefined && sha256OfText(now) === expected)
-      if (!unchanged(current)) return { kind: 'changed' }
-      if (current === text) return saved()
-      const replaced = await files.writeText(full, text, expected === undefined ? 'any' : { sha256: expected })
-      return replaced === 'saved' ? saved() : { kind: 'changed' }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { kind: expected === null ? 'exists' : 'changed' }
-      return { kind: 'failed', message: message(error) }
-    }
+  const saved = (version: string): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: version } })
+  return serially(join(root, entry), async (): Promise<TemplateWriteResult> => {
+    const folder = await files.makeFolder(root, folderOf(store).entry, { parents: true })
+    if (typeof folder === 'object') return writeOutcome(folder.reason, entry)
+    // Erneut geprüft, in der Warteschlange und nach dem Anlegen des Ordners:
+    // Inzwischen kann `.minimap` oder `templates` ein Verweis nach draußen sein.
+    if (!(await allowed(store, id))) return { kind: 'refused' }
+    const found = await existing(store, id)
+    if (found === 'other') return { kind: 'refused' }
+    if (expected === null) return found === 'file' ? { kind: 'exists' } : createTemplateFile(root, entry, text, saved)
+    const current = found === 'file' ? await readFileOf(store, id) : undefined
+    if (expected !== undefined && current?.version !== expected) return { kind: 'changed' }
+    if (current !== undefined && current.text === text) return saved(current.version)
+    const written = await files.writeText(root, entry, text, expected === undefined ? 'any' : { version: expected })
+    return 'version' in written ? saved(written.version) : writeOutcome(written.reason === 'exists' ? 'changed' : written.reason, entry)
   })
 }
 
 /** Löscht `<id>.md`; mit `expected` nur, wenn die Datei noch diesen Stand hat. */
 export async function deleteTemplate(store: TemplateStore, id: string, expected?: string): Promise<TemplateDeleteResult> {
   if (!(await allowed(store, id))) return { kind: 'refused' }
-  const { full } = locate(store, id)
-  return serially(full, async (): Promise<TemplateDeleteResult> => {
-    try {
-      if (!(await allowed(store, id))) return { kind: 'refused' }
-      const found = await existing(full)
-      if (found === 'none') return { kind: 'missing' }
-      if (found === 'other') return { kind: 'refused' }
-      if (expected !== undefined) {
-        const current = await readFileOf(store, id)
-        if (current === undefined || sha256OfText(current) !== expected) return { kind: 'changed' }
-      }
-      return { kind: (await files.remove(full)) === 'removed' ? 'deleted' : 'missing' }
-    } catch (error) {
-      return { kind: 'failed', message: message(error) }
-    }
+  const { root, entry } = locate(store, id)
+  return serially(join(root, entry), async (): Promise<TemplateDeleteResult> => {
+    if (!(await allowed(store, id))) return { kind: 'refused' }
+    const found = await existing(store, id)
+    if (found === 'none') return { kind: 'missing' }
+    if (found === 'other') return { kind: 'refused' }
+    if (expected !== undefined && (await readFileOf(store, id))?.version !== expected) return { kind: 'changed' }
+    const removed = await files.remove(root, entry)
+    if (removed === 'removed') return { kind: 'deleted' }
+    if (removed.reason === 'missing') return { kind: 'missing' }
+    return removed.reason === 'outside' ? { kind: 'refused' } : { kind: 'failed', message: reasonText(removed.reason, entry) }
   })
 }
 
@@ -197,7 +181,7 @@ export async function planBuiltinTemplates(store: TemplateStore, templates: read
   const plan: SeedEntry[] = []
   for (const { id } of templates) {
     if (!(await allowed(store, id))) plan.push({ id, action: 'skip', reason: 'refused' })
-    else plan.push((await existing(locate(store, id).full)) === 'none' ? { id, action: 'create' } : { id, action: 'skip', reason: 'exists' })
+    else plan.push((await existing(store, id)) === 'none' ? { id, action: 'create' } : { id, action: 'skip', reason: 'exists' })
   }
   return plan
 }

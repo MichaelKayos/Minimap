@@ -2,10 +2,10 @@
  * Dateien der Umgebung lesen (technik/71), mit `node:fs`. Die Pfade sind schon
  * aufgelöst und geprüft (`resolve.ts`).
  */
-import { constants, type Stats } from 'node:fs'
-import { lstat, open, readdir, stat as followStat, type FileHandle } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { open, readdir, type FileHandle } from 'node:fs/promises'
 import { openNoFollow } from './no-follow'
-import type { FileStat, FolderEntry, ReadOptions, ReadResult } from '../../ports/environment-files'
+import type { EntryKind, FolderEntry, ReadOptions, ReadResult } from '../../ports/environment-files'
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
 
@@ -52,18 +52,22 @@ export async function readBytes(target: string, maxBytes: number, options: ReadO
   }
 }
 
-export async function readText(target: string, maxBytes: number, options: Pick<ReadOptions, 'follow'> = {}): Promise<string | undefined> {
-  const read = await readBytes(target, maxBytes, options)
-  if (read.kind !== 'bytes' || read.data.includes(0)) return undefined
+/** Text in UTF-8 ohne Nullbyte, sonst `undefined`. Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert. */
+export function decodeText(data: Uint8Array): string | undefined {
+  if (data.includes(0)) return undefined
   try {
-    // Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert.
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(read.data)
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
   } catch {
     return undefined
   }
 }
 
-function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }): FolderEntry['kind'] {
+export async function readTextAt(target: string, maxBytes: number, options: Pick<ReadOptions, 'follow'> = {}): Promise<string | undefined> {
+  const read = await readBytes(target, maxBytes, options)
+  return read.kind === 'bytes' ? decodeText(read.data) : undefined
+}
+
+export function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }): EntryKind {
   if (entry.isSymbolicLink()) return 'link'
   if (entry.isDirectory()) return 'folder'
   return entry.isFile() ? 'file' : 'other'
@@ -72,18 +76,4 @@ function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSymbolicLi
 export async function readDir(folder: string): Promise<FolderEntry[]> {
   const entries = await readdir(folder, { withFileTypes: true })
   return entries.map((entry) => ({ name: entry.name, kind: kindOf(entry) }))
-}
-
-const versionOf = (stats: Stats): string =>
-  [stats.dev, stats.ino, stats.mode, stats.size, stats.mtimeMs, stats.ctimeMs].join(':')
-
-export async function stat(target: string, options: { follow?: boolean } = {}): Promise<FileStat | undefined> {
-  let stats: Stats
-  try {
-    stats = await (options.follow === false ? lstat(target) : followStat(target))
-  } catch (error) {
-    if (codeOf(error) === 'ENOENT') return undefined
-    throw error
-  }
-  return { kind: kindOf(stats), size: stats.size, version: versionOf(stats) }
 }

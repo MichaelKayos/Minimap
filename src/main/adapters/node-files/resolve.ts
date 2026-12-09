@@ -16,6 +16,12 @@ import { pathPlatform } from '../platform'
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
 
+/** Ein Ordner des Pfads fehlt (auch: eine Datei an seiner Stelle) oder lässt sich nicht lesen. */
+const unreachable = (error: unknown): Resolved => {
+  const code = codeOf(error)
+  return { kind: 'unreachable', reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'failed' }
+}
+
 const inside = (environmentPath: string, path: string): boolean => containsPath(environmentPath, path, pathPlatform)
 
 /**
@@ -31,7 +37,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   try {
     folder = await realpath(dirname(full))
   } catch (error) {
-    return { kind: 'unreachable', code: codeOf(error) }
+    return unreachable(error)
   }
   const path = join(folder, basename(full))
   if (!inside(environmentPath, path)) return { kind: 'outside' }
@@ -39,8 +45,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   try {
     info = await lstat(path)
   } catch (error) {
-    const code = codeOf(error)
-    return code === 'ENOENT' ? { kind: 'absent', path } : { kind: 'unreachable', code }
+    return codeOf(error) === 'ENOENT' ? { kind: 'absent', path } : unreachable(error)
   }
   const target = await realpath(path).catch(() => undefined)
   if (target === undefined) return { kind: 'link', path, to: 'missing' }
@@ -58,24 +63,6 @@ export async function resolveEntry(environmentPath: string, entry: unknown): Pro
   if (found.kind === 'entry') return { path: found.path, target: found.target }
   if (found.kind === 'link') return { path: found.path, target: undefined }
   return undefined
-}
-
-export async function resolveNew(
-  environmentPath: string,
-  entry: string
-): Promise<{ path: string } | 'exists' | 'outside' | 'missing'> {
-  const found = await resolve(environmentPath, entry)
-  switch (found.kind) {
-    case 'absent':
-      return { path: found.path }
-    case 'entry':
-    case 'link':
-      return 'exists'
-    case 'outside':
-      return 'outside'
-    case 'unreachable':
-      return 'missing'
-  }
 }
 
 export async function checkReference(environmentPath: string, path: string): Promise<string | undefined> {
