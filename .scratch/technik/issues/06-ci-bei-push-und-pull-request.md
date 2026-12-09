@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human — Luis: den Besitzer des Repositorys (`MichaelKayos`) bitten, unter Settings → Actions und in seinem Konto nachzusehen, warum keine Läufe starten; danach einen Pull Request mit absichtlichem Typfehler öffnen.
+**Status:** ready-for-human — CI läuft wieder (Läufe auf PR 20); offen ist nur Kriterium 1 für den Push auf `main`, belegbar nach dem Merge von PR 20.
 
 - [ ] Typprüfung und Unit-Tests laufen bei jedem Pull Request und bei jedem Push auf `main`, auf `macos-15` und `windows-2025`
 - [x] E2E läuft bei Pull Requests gegen `main` und lässt sich weiter von Hand starten

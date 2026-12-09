@@ -11,7 +11,7 @@ Art wählen (`src/shared/contract/define.ts`, Kommentar oben): `request`, wenn d
 3. Route: `src/main/ipc/routes/app.ts` (bzw. der Bereich): `router.handle(eintrag, (input, sender) => …)` für eine Anfrage, `router.on(…)` für eine Nachricht.
 4. Gibt es das Teil schon, bekommt die Route es aber nur eingeschränkt (`Pick<…>`, etwa `AppRouteDependencies` in `src/main/ipc/routes/app.ts`): den `Pick` erweitern und den Fake im Routentest ebenso. Braucht die Route ein neues Teil: Feld in `RouteDependencies` in `src/main/ipc/routes/all.ts` und das Teil in `src/main/app/compose.ts` anlegen und übergeben.
 5. Oberfläche: Aufruf `api.bereich.name(…)` im Store, etwa `src/renderer/src/stores/sidebar.ts`. Die Komponente ruft den Store. Welcher Store: der, der die Daten schon hält oder dessen Fläche sie zeigt; ein neuer Store nur für eine neue Fläche.
-   Nur lesend und nur für die eigene Fläche darf eine Komponente `api.*` direkt rufen: dann den Eintrag in `componentApiAllowed` in `eslint.config.js` und in `allowed` in `tests/lint/komponenten-ohne-schreiben.test.ts` ergänzen.
+   Nur lesend und nur für die eigene Fläche darf eine Komponente `api.*` direkt rufen: dann den Eintrag in `componentApiAllowed` in `eslint.config.js` ergänzen (`tests/lint/komponenten-ohne-schreiben.test.ts` liest die Liste von dort).
 6. Zahl der Einträge in `tests/unit/main/ipc/contract-manifest.test.ts` um 1 erhöhen (Titel des Falls und zweimal `toHaveLength`).
 
 Nichts zu tun in `src/preload/` und `src/renderer/src/app/api.ts`: `createApi` leitet alles aus dem Vertrag ab.
@@ -33,4 +33,4 @@ Zusätzlich: neue Datei in `src/shared/contract/`, eingetragen in `contract` in 
 - Logik: unter `tests/unit/main/` am Ort des Moduls; Store-Tests ersetzen `app/api` mit `vi.mock` (Beispiel `tests/unit/renderer/src/stores/environment.test.ts`); Komponententests nehmen die Fake-API (`tests/unit/fake-api.ts`), Ereignisse dort mit `api.emit('git.branch', …)`.
 - Kanalname: `tests/unit/shared/contract/channels.test.ts` prüft die Form `bereich.eintrag` in kebab-case.
 
-Dateien ohne Tests: 4 (Vertrag, Route, Store, Zähler) bis 9 (dazu Typ in `src/shared`, Logik, `src/main/ipc/routes/all.ts`, `src/main/app/compose.ts`, Komponente). Ruft die Komponente selbst statt des Stores: Store fällt weg, beide Erlaubnislisten kommen dazu, also bis 10.
+Dateien ohne Tests: 4 (Vertrag, Route, Store, Zähler) bis 9 (dazu Typ in `src/shared`, Logik, `src/main/ipc/routes/all.ts`, `src/main/app/compose.ts`, Komponente). Ruft die Komponente selbst statt des Stores: Store fällt weg, die Erlaubnisliste `componentApiAllowed` kommt dazu, also ebenfalls bis 9.
