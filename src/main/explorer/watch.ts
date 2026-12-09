@@ -4,18 +4,19 @@
  * auch `node_modules` flüssig.
  */
 import { basename, dirname, join } from 'node:path'
+import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect } from '../../shared/collect'
 import { explorer } from '../../shared/contract/explorer'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
-import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import type { Logger } from '../ports/logger'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -42,12 +43,14 @@ class FolderView {
   private sentState?: string
 
   constructor(
+    private readonly files: EnvironmentFiles,
     private readonly environmentPath: string,
     private readonly folder: string,
     private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     private readonly entryTouched: (folder: string, name: string) => void,
-    private readonly files: FileWatcher
+    private readonly fileWatcher: FileWatcher,
+    private readonly log: Pick<Logger, 'error'>
   ) {
     this.attach()
     void this.read()
@@ -59,7 +62,7 @@ class FolderView {
    */
   private attach(): void {
     const target = join(this.environmentPath, this.folder)
-    this.watcher = this.files.watch(target, { depth: 0 }, (event) => {
+    this.watcher = this.fileWatcher.watch(target, { depth: 0 }, (event) => {
       switch (event.kind) {
         case 'touched':
           if (dirname(event.path) === target) this.entryTouched(this.folder, basename(event.path))
@@ -72,7 +75,7 @@ class FolderView {
           break
         // Der Wächter hängt danach selbst neu an und meldet `rescan`.
         case 'error':
-          logError(`Beobachten von ${target}`, event.message)
+          this.log.error(`Beobachten von ${target}`, event.message)
           break
       }
     })
@@ -107,13 +110,13 @@ class FolderView {
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
       await timeOperation('explorer.read-folder', async () => {
-        const path = await resolveFolder(this.environmentPath, this.folder)
-        if (path) listing.entries = await readEntries(this.environmentPath, this.folder)
+        const path = await resolveFolder(this.files, this.environmentPath, this.folder)
+        if (path) listing.entries = await readEntries(this.files, this.environmentPath, this.folder)
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
       if (!this.sentState) {
-        logError(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
+        this.log.error(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
     this.readMs = performance.now() - startedAt
@@ -154,9 +157,11 @@ const explorers = new WindowPart<ExplorerOfWindow>()
  * Inhalt, danach bei jeder Änderung. Die übrigen beobachtet die App nicht mehr.
  */
 export function showExplorerFolders(
+  files: EnvironmentFiles,
   environmentPath: string,
   folders: readonly string[],
   contents: Page,
+  log: Pick<Logger, 'error'>,
   watcher: FileWatcher = fileWatcher
 ): void {
   const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
@@ -175,6 +180,6 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(environmentPath, folder, contents, entryTouched, watcher))
+    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, watcher, log))
   }
 }

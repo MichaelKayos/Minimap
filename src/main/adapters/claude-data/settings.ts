@@ -13,10 +13,19 @@ import { readFile, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path, { join } from 'node:path'
 import { asObject } from '../../../shared/as-object'
-import { claudeDefaults, type SettingsFile, type Variables } from '../../../shared/claude-settings'
+import {
+  claudeDefaults,
+  dropInNames,
+  localSettingsFolders,
+  mergeManagedFiles,
+  pickManaged,
+  type SettingsFile,
+  type Variables
+} from '../../../shared/claude-settings'
 import type { ClaudeDefaults, Model } from '../../../shared/new-session'
 import { nodeGitFiles } from '../node-files/git-files'
-import { locateGit, type GitFiles } from '../../ports/git-files'
+import { locateGit, repositoryRootOf } from '../../../shared/git-location'
+import type { GitFiles } from '../../ports/git-files'
 
 export { variableNames, type Variables } from '../../../shared/claude-settings'
 
@@ -39,14 +48,12 @@ async function readSettings(file: string): Promise<Record<string, unknown>> {
   }
 }
 
-/** `managed-settings.json`, danach die Ergänzungen. Spätere ersetzen frühere. */
+/** `managed-settings.json`, danach die Ergänzungen (`mergeManagedFiles`). */
 async function managedFileSettings(folder: string): Promise<Record<string, unknown>> {
   const dropInFolder = join(folder, 'managed-settings.d')
   let dropIns: string[] = []
   try {
-    dropIns = (await readdir(dropInFolder))
-      .filter((name) => name.endsWith('.json') && !name.startsWith('.'))
-      .sort()
+    dropIns = dropInNames(await readdir(dropInFolder))
   } catch {
     // Den Ordner gibt es meist nicht.
   }
@@ -54,25 +61,12 @@ async function managedFileSettings(folder: string): Promise<Record<string, unkno
     join(folder, 'managed-settings.json'),
     ...dropIns.map((name) => join(dropInFolder, name))
   ]
-  const contents = await Promise.all(files.map(readSettings))
-  return contents.reduce((merged, next) => {
-    const result = { ...merged, ...next }
-    // Diese Blöcke ergänzen sich Schlüssel für Schlüssel.
-    for (const key of ['env', 'permissions', 'modelSettings']) {
-      result[key] = { ...asObject(merged[key]), ...asObject(next[key]) }
-    }
-    return result
-  }, {})
+  return mergeManagedFiles(await Promise.all(files.map(readSettings)))
 }
 
-/**
- * Die Vorgaben der Firma: Es zählt nur die höchste Quelle, die etwas liefert,
- * erst die vom Server geholten, dann die Dateien. Ein Profil aus der
- * Geräteverwaltung liest die App nicht.
- */
+/** Die Vorgaben der Firma (`pickManaged`). Ein Profil aus der Geräteverwaltung liest die App nicht. */
 async function managedSettings(userFolder: string, systemFolder: string): Promise<Record<string, unknown>> {
-  const remote = await readSettings(join(userFolder, 'remote-settings.json'))
-  return Object.keys(remote).length ? remote : managedFileSettings(systemFolder)
+  return pickManaged(await readSettings(join(userFolder, 'remote-settings.json')), () => managedFileSettings(systemFolder))
 }
 
 /**
@@ -85,24 +79,13 @@ async function repositoryRoot(
   paths: path.PlatformPath = path
 ): Promise<string | undefined> {
   const found = await locateGit(folder, files, paths)
-  if (!found) return undefined
-  // Im Worktree ist „.git“ eine Datei, die ins Haupt-Repository zeigt.
-  const marker = `${paths.sep}.git${paths.sep}worktrees${paths.sep}`
-  const gitDir = found.gitDir ?? ''
-  const at = gitDir.indexOf(marker)
-  return at < 0 ? found.folder : gitDir.slice(0, at)
+  return found && repositoryRootOf(found, paths.sep)
 }
 
-/**
- * Die lokale Datei liegt an der Wurzel des Repositorys, außer diese ist der
- * Benutzerordner. Eine ältere Datei im Startordner liest Claude weiter mit; die
- * an der Wurzel geht vor.
- */
+/** Die lokalen Dateien (`localSettingsFolders`). */
 async function localSettingsFiles(startFolder: string, places: SettingsPlaces): Promise<string[]> {
   const root = places.atRepositoryRoot ? await repositoryRoot(startFolder) : undefined
-  const folders =
-    root && root !== places.home && root !== startFolder ? [root, startFolder] : [startFolder]
-  return folders.map((folder) => join(folder, '.claude', 'settings.local.json'))
+  return localSettingsFolders(startFolder, root, places.home).map((folder) => join(folder, '.claude', 'settings.local.json'))
 }
 
 export interface SettingsPlaces {

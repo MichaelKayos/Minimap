@@ -11,12 +11,10 @@
 import type { GenericSchema } from 'valibot'
 import type { HostInfo } from '../host'
 import type { Language } from '../i18n'
-import { leaveRequested } from './app'
 import { bySession } from './by-session'
 import type { ApiOf, EventEntry, MessageEntry, RequestEntry } from './define'
 import { contract, type MinimapApi } from './index'
 import { leaveListener } from './leave'
-import { terminalData, terminalReadScreen } from './terminal'
 
 /**
  * Was die Oberfläche vom Weg zum Hauptprozess braucht. Jeder Transport hält
@@ -180,11 +178,10 @@ export function apiOf<C extends Record<string, Entry>>(
 /** Alles von `window.minimap` außer dem, was nur das Preload-Skript kann. */
 type ClientApi = Omit<MinimapApi, 'pathOfFile'>
 
-/** Jeder Ereigniskanal: die im Vertrag und die, die der Client selbst zuordnet. */
+/** Jeder Ereigniskanal des Vertrags. */
 function eventChannels(): string[] {
   const areas: Array<Record<string, Entry>> = Object.values(contract)
-  const inContract = areas.flatMap((area) => Object.values(area)).filter((entry) => entry.kind === 'event')
-  return [...inContract, leaveRequested, terminalData, terminalReadScreen].map((entry) => entry.channel)
+  return areas.flatMap((area) => Object.values(area)).filter((entry) => entry.kind === 'event').map((entry) => entry.channel)
 }
 
 export function createApi(transport: Transport): ClientApi {
@@ -203,7 +200,7 @@ export function createApi(transport: Transport): ClientApi {
       ...app,
       // Wer das Fenster schließen will, wartet auf die Antwort. Ist die Oberfläche
       // noch nicht so weit, hat sie nichts zu verlieren.
-      onLeaveRequested: leaveListener(listen, leaveRequested.channel, (requestId) =>
+      onLeaveRequested: leaveListener(listen, contract.app.leaveRequested.channel, (requestId) =>
         app.answerLeave({ requestId, allowed: true })
       )
     },
@@ -212,9 +209,9 @@ export function createApi(transport: Transport): ClientApi {
     newSession: of(contract.newSession),
     terminal: {
       ...of(contract.terminal),
-      onData: bySession(listen, terminalData.channel),
+      onData: bySession(listen, contract.terminal.data.channel),
       onSessionExit: bySession(listen, contract.terminal.exit.channel),
-      onReadScreen: bySession(listen, terminalReadScreen.channel)
+      onReadScreen: bySession(listen, contract.terminal.readScreen.channel)
     },
     explorer: of(contract.explorer),
     preview: of(contract.preview),

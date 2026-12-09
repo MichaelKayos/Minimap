@@ -147,3 +147,37 @@ export function claudeDefaults(
     permissionMode: permissionModeOf(files)
   }
 }
+
+/** Die Ergänzungen in `managed-settings.d`: nur `.json`, keine versteckten, nach Namen. */
+export const dropInNames = (names: readonly string[]): string[] =>
+  names.filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort()
+
+/** Diese Blöcke der Firmen-Dateien ergänzen sich Schlüssel für Schlüssel. */
+const mergedBlocks = ['env', 'permissions', 'modelSettings']
+
+/** Die Firmen-Dateien (`managed-settings.json`, danach die Ergänzungen): Spätere ersetzen frühere. */
+export function mergeManagedFiles(contents: readonly Record<string, unknown>[]): Record<string, unknown> {
+  return contents.reduce<Record<string, unknown>>((merged, next) => {
+    const result = { ...merged, ...next }
+    for (const key of mergedBlocks) result[key] = { ...asObject(merged[key]), ...asObject(next[key]) }
+    return result
+  }, {})
+}
+
+/**
+ * Die Vorgaben der Firma: Es zählt nur die höchste Quelle, die etwas liefert,
+ * erst die vom Server geholten, dann die Dateien.
+ */
+export const pickManaged = (
+  remote: Record<string, unknown>,
+  fromFiles: () => Promise<Record<string, unknown>>
+): Promise<Record<string, unknown>> => (Object.keys(remote).length ? Promise.resolve(remote) : fromFiles())
+
+/**
+ * Die Ordner mit der lokalen Datei: Sie liegt an der Wurzel des Repositorys,
+ * außer diese ist der Benutzerordner oder der Startordner. Eine ältere Datei im
+ * Startordner liest Claude weiter mit; die an der Wurzel geht vor.
+ */
+export function localSettingsFolders(startFolder: string, root: string | undefined, home: string): string[] {
+  return root && root !== home && root !== startFolder ? [root, startFolder] : [startFolder]
+}

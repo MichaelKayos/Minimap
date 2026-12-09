@@ -11,14 +11,14 @@
  */
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import type { FilePreview, PreviewUpdate } from '../../shared/explorer'
 import type { PaneId } from '../../shared/pane'
 import { timeOperation } from '../../shared/timing'
 import { readPreview } from './preview'
-import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
-import { environmentFilesPort } from '../environment-files'
+import type { Logger } from '../ports/logger'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
@@ -27,8 +27,8 @@ const CHECK_MS = 500
  * Ändert sich, sobald sich ändert, was die Vorschau zeigt: der Stand der Datei
  * (`EntryStat.stamp`), sonst der Grund, warum es keinen gibt (fehlt, nach außen).
  */
-export async function stateOf(environmentPath: string, entry: string): Promise<string> {
-  const found = await environmentFilesPort().stat(environmentPath, entry)
+export async function stateOf(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<string> {
+  const found = await files.stat(environmentPath, entry)
   return 'reason' in found ? found.reason : found.stamp
 }
 
@@ -37,9 +37,11 @@ export async function stateOf(environmentPath: string, entry: string): Promise<s
  * zurück.
  */
 export function watchPreview(
+  files: EnvironmentFiles,
   environmentPath: string,
   entry: string,
   show: (preview: FilePreview) => void,
+  log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
 ): () => void {
   let closed = false
@@ -50,14 +52,14 @@ export function watchPreview(
     try {
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
       // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
-      const { busy, stamp } = environmentFilesPort().writing(environmentPath)
-      const state = busy ? shown : await stateOf(environmentPath, entry)
+      const { busy, stamp } = files.writing(environmentPath)
+      const state = busy ? shown : await stateOf(files, environmentPath, entry)
       if (!closed && state !== shown) {
-        const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
+        const preview = await timeOperation('explorer.preview', () => readPreview(files, environmentPath, entry))
         if (closed) return
         // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
         // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
-        const writing = environmentFilesPort().writing(environmentPath)
+        const writing = files.writing(environmentPath)
         if (writing.busy || writing.stamp !== stamp) {
           timer = setTimeout(() => void check(), checkMs)
           return
@@ -66,7 +68,7 @@ export function watchPreview(
         show(preview)
       }
     } catch (error) {
-      logError(`Vorschau von ${entry}`, error)
+      log.error(`Vorschau von ${entry}`, error)
     }
     // Erst danach: So überholt kein Lesen das nächste.
     if (!closed) timer = setTimeout(() => void check(), checkMs)
@@ -101,10 +103,12 @@ const previews = new WindowPart<PreviewsOfWindow>()
  * sofort, danach bei jeder Änderung. Den Slot hat der Vertrag geprüft (`paneId`).
  */
 export function showPreview(
+  files: EnvironmentFiles,
   environmentPath: string,
   slot: PaneId,
   entry: string | undefined,
-  contents: Page
+  contents: Page,
+  log: Pick<Logger, 'error'>
 ): void {
   const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()
@@ -112,9 +116,9 @@ export function showPreview(
   if (entry === undefined) return
   slots.set(
     slot,
-    watchPreview(environmentPath, entry, (preview) => {
+    watchPreview(files, environmentPath, entry, (preview) => {
       const update: PreviewUpdate = { slot, path: entry, preview }
       publish(contents, contract.update, update)
-    })
+    }, log)
   )
 }

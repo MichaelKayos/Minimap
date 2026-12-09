@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { terminalDrawingFor, terminalLookFor } from '../../../../src/renderer/src/terminal-look'
+import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../../../src/renderer/src/terminal-look'
 
 const ansi = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
 const allColors = [...ansi, ...ansi.map((name) => `bright${name[0]!.toUpperCase()}${name.slice(1)}`)]
@@ -29,6 +29,46 @@ describe('Aussehen der Terminals', () => {
       expect(terminalLookFor({ id }, false).cursorBlink, id).toBe(true)
       expect(terminalLookFor({ id }, true).cursorBlink, id).toBe(false)
     }
+  })
+})
+
+/** Eine Abfrage wie `matchMedia('(prefers-reduced-motion: reduce)')`, die der Test umschaltet. */
+function motionQuery(reduce: boolean) {
+  const listeners = new Set<(event: { matches: boolean }) => void>()
+  return {
+    matches: reduce,
+    addEventListener: (_type: 'change', listener: (event: { matches: boolean }) => void) => listeners.add(listener),
+    removeEventListener: (_type: 'change', listener: (event: { matches: boolean }) => void) => listeners.delete(listener),
+    set(next: boolean) {
+      this.matches = next
+      for (const listener of listeners) listener({ matches: next })
+    },
+    get listening() {
+      return listeners.size
+    }
+  }
+}
+
+describe('Schreibmarke und weniger Bewegung (terminal/27)', () => {
+  it('hört auf zu blinken, wenn das System danach weniger Bewegung will, und blinkt wieder ohne den Wunsch', () => {
+    const query = motionQuery(false)
+    const terminal = { options: { cursorBlink: true } }
+    blinkFollowsMotion(terminal, query)
+    query.set(true)
+    expect(terminal.options.cursorBlink).toBe(false)
+    query.set(false)
+    expect(terminal.options.cursorBlink).toBe(true)
+  })
+
+  it('gleicht beim Anmelden an den Stand der Abfrage an und hört nach dem Abmelden nicht mehr zu', () => {
+    const query = motionQuery(true)
+    const terminal = { options: { cursorBlink: true } }
+    const stop = blinkFollowsMotion(terminal, query)
+    expect(terminal.options.cursorBlink).toBe(false)
+    stop()
+    expect(query.listening).toBe(0)
+    query.set(false)
+    expect(terminal.options.cursorBlink).toBe(false)
   })
 })
 

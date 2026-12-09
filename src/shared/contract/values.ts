@@ -3,6 +3,7 @@
  * Eine Seite, die mehr schickt, ist kaputt oder nicht die App.
  */
 import * as v from 'valibot'
+import type { Failure } from '../failure'
 import { MAX_PANE_ID, PANE_ID } from '../pane'
 import type { TerminalSize } from '../terminal'
 
@@ -42,6 +43,32 @@ export const prompt = v.pipe(v.string(), v.maxLength(MAX_PROMPT))
 
 /** Name oder Titel einer Session. */
 export const name = v.pipe(v.string(), v.maxLength(MAX_NAME))
+
+/** Ein Fehler als Ergebnis (`../failure`), in Ergebnissen mehrerer Bereiche. */
+export const failure = v.object({
+  kind: v.picklist([
+    'workspace-trust',
+    'bypass-disclaimer',
+    'ended-in-terminal',
+    'cli-failed',
+    'invalid-input',
+    'busy',
+    'elsewhere',
+    'not-running',
+    'gone',
+    'not-ready',
+    'unexpected'
+  ]),
+  message: v.string()
+}) satisfies v.GenericSchema<Failure>
+
+/**
+ * Bytes in einem Ergebnis, etwa ein Bild. Erkannt am Typ-Kennzeichen, nicht
+ * mit `instanceof`: Eine Kopie über eine Grenze (`contextBridge`, `structuredClone`
+ * in happy-dom) kommt aus einem anderen Realm. Und `v.instance(Uint8Array)`
+ * hieße im Typ `Uint8Array<ArrayBuffer>`, nicht jede Art von Puffer.
+ */
+export const bytes = v.custom<Uint8Array>((value) => Object.prototype.toString.call(value) === '[object Uint8Array]')
 
 /** Ein Pfad, relativ zur Umgebung oder voll. */
 export const path = v.pipe(v.string(), v.maxLength(MAX_PATH))

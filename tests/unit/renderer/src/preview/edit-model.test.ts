@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { FilePreview, FileSaveResult } from '../../../../../src/shared/explorer'
-import { createEditModel, normalizeLineEndings } from '../../../../../src/renderer/src/preview/edit-model'
+import { createEditModel } from '../../../../../src/renderer/src/preview/edit-model'
+import { toLf } from '../../../../../src/shared/text-shape'
 
 const text = (content: string, hash: string, truncated = false): FilePreview => ({
   kind: 'text',
@@ -30,9 +31,9 @@ function edited(content = 'eins') {
   return parts
 }
 
-describe('normalizeLineEndings', () => {
+describe('toLf', () => {
   it('macht jedes Zeilenende zu LF', () => {
-    expect(normalizeLineEndings('a\r\nb\rc\nd')).toBe('a\nb\nc\nd')
+    expect(toLf('a\r\nb\rc\nd')).toBe('a\nb\nc\nd')
   })
 })
 

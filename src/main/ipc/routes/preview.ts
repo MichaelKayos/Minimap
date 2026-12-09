@@ -1,26 +1,41 @@
 /** Anfragen des Bereichs Vorschau. */
 import { preview } from '../../../shared/contract/preview'
-import { autoSaveOn } from '../../auto-save'
+import type { AutoSave } from '../../auto-save'
+import type { SystemHost } from '../../system-host'
 import { openEntry } from '../../explorer/open-entry'
 import { showPreview } from '../../explorer/preview-watch'
 import { saveFile } from '../../explorer/save'
-import { windowRegistry } from '../../window-registry'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
+import type { Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
-import { environmentPathOf } from './window'
+import { environmentPathIn } from './window'
 
-export function routePreview(router: AppRouter, host: PlatformId): Disposable {
+/** Was die Routen der Vorschau brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
+interface PreviewParts {
+  host: PlatformId
+  files: EnvironmentFiles
+  registry: Pick<WindowRegistry, 'environmentOf'>
+  system: Pick<SystemHost, 'dialog' | 'shell'>
+  autoSave: Pick<AutoSave, 'autoSaveOn'>
+  log: Pick<Logger, 'error'>
+}
+
+export function routePreview(router: AppRouter, parts: PreviewParts): Disposable {
+  const { files, registry, autoSave } = parts
+  const environmentPathOf = environmentPathIn(registry)
   return disposeAll([
     router.on(preview.show, ({ slot, path }, sender) => {
-      const environment = windowRegistry().environmentOf(sender)
-      if (environment) showPreview(environment.path, slot, path, sender)
+      const environment = registry.environmentOf(sender)
+      if (environment) showPreview(files, environment.path, slot, path, sender, parts.log)
     }),
-    router.handle(preview.openFile, async (path, sender) => (await openEntry(environmentPathOf(sender), path, host, sender)) ?? null),
+    router.handle(preview.openFile, async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null),
     router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>
-      saveFile(environmentPathOf(sender), path, text, expectedHash, overwrite)
+      saveFile(files, environmentPathOf(sender), path, text, expectedHash, overwrite)
     ),
-    router.handle(preview.autoSave, () => autoSaveOn())
+    router.handle(preview.autoSave, () => autoSave.autoSaveOn())
   ])
 }

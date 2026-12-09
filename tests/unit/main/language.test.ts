@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAppData } from '../../../src/main/adapters/app-data'
 
 const electron = vi.hoisted(() => ({ userData: '', system: ['de-DE'] }))
 vi.mock('electron', () => ({
@@ -9,16 +10,13 @@ vi.mock('electron', () => ({
     getPreferredSystemLanguages: () => electron.system
   }
 }))
-vi.mock('../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
-})
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
-/** Ein frisches Modul: wie ein neuer Start der App. */
+/** Ein frisches Objekt: wie ein neuer Start der App. */
 const fresh = async () => {
-  vi.resetModules()
-  return import('../../../src/main/language')
+  const { createLanguage } = await import('../../../src/main/language')
+  return createLanguage(createAppData((name) => `${electron.userData}/${name}`), log)
 }
 
 describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {

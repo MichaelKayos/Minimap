@@ -8,45 +8,52 @@
 import * as v from 'valibot'
 import { SIDEBAR_TABS, type SidebarTab } from '../shared/contract/app'
 import { asObject } from '../shared/as-object'
-import { appData } from './app-data'
-import { logError } from './logger'
-import { APP_FILES } from './ports/app-data'
+import { APP_FILES, type AppData } from './ports/app-data'
+import type { Logger } from './ports/logger'
 
 const KEY = 'sidebarTabs'
 const tabSchema = v.picklist(SIDEBAR_TABS)
 
-let current: Record<string, SidebarTab> | undefined
+/** Die Reiter, einmal im Zusammenbau angelegt. Sie lesen die Datei erst, wenn jemand fragt. */
+export function createSidebarTabs(appData: AppData, log: Pick<Logger, 'error'>) {
+  let current: Record<string, SidebarTab> | undefined
 
-/** Die gemerkten Reiter; ungültige Einträge fallen weg. */
-function fromFile(): Record<string, SidebarTab> {
-  const stored = Object.entries(asObject(asObject(appData().read(APP_FILES.settings))[KEY]))
-  const valid = stored.filter((entry): entry is [string, SidebarTab] => v.is(tabSchema, entry[1]))
-  return Object.fromEntries(valid)
-}
+  /** Die gemerkten Reiter; ungültige Einträge fallen weg. */
+  function fromFile(): Record<string, SidebarTab> {
+    const stored = Object.entries(asObject(asObject(appData.read(APP_FILES.settings))[KEY]))
+    const valid = stored.filter((entry): entry is [string, SidebarTab] => v.is(tabSchema, entry[1]))
+    return Object.fromEntries(valid)
+  }
 
-/** Alle gemerkten Reiter, je Ordner. Ohne Wahl ist es leer. */
-export function sidebarTabs(): Record<string, SidebarTab> {
-  if (current === undefined) {
+  /** Alle gemerkten Reiter, je Ordner. Ohne Wahl ist es leer. */
+  function sidebarTabs(): Record<string, SidebarTab> {
+    if (current === undefined) {
+      try {
+        current = fromFile()
+      } catch (error) {
+        log.error('sidebar-tabs.read', error)
+        current = {}
+      }
+    }
+    return { ...current }
+  }
+
+  /** Merkt den Reiter dieses Ordners. Andere Ordner und Einstellungen bleiben. */
+  function setSidebarTab(folder: string, tab: SidebarTab): void {
+    const before = sidebarTabs()
+    if (before[folder] === tab) return
+    const next = { ...before, [folder]: tab }
+    current = next
     try {
-      current = fromFile()
+      appData.setKey(APP_FILES.settings, KEY, next)
     } catch (error) {
-      logError('sidebar-tabs.read', error)
-      current = {}
+      // Bis zum Beenden gilt die Wahl trotzdem.
+      log.error('sidebar-tabs.write', error)
     }
   }
-  return { ...current }
+
+  return { sidebarTabs, setSidebarTab }
 }
 
-/** Merkt den Reiter dieses Ordners. Andere Ordner und Einstellungen bleiben. */
-export function setSidebarTab(folder: string, tab: SidebarTab): void {
-  const before = sidebarTabs()
-  if (before[folder] === tab) return
-  const next = { ...before, [folder]: tab }
-  current = next
-  try {
-    appData().setKey(APP_FILES.settings, KEY, next)
-  } catch (error) {
-    // Bis zum Beenden gilt die Wahl trotzdem.
-    logError('sidebar-tabs.write', error)
-  }
-}
+/** Die Reiter, wie `createSidebarTabs` sie anlegt. */
+export type SidebarTabs = ReturnType<typeof createSidebarTabs>

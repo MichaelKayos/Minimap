@@ -5,10 +5,8 @@
  * Reine Logik ohne Oberfläche.
  */
 import { computed, ref, shallowRef } from 'vue'
+import { toLf } from '../../../shared/text-shape'
 import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
-
-/** Ein Textfeld kennt nur LF. Das Zeilenende der Datei stellt das Speichern wieder her. */
-export const normalizeLineEndings = (text: string): string => text.replace(/\r\n?/g, '\n')
 
 type TextPreview = Extract<FilePreview, { kind: 'text' }>
 
@@ -78,7 +76,7 @@ export function createEditModel(options: EditModelOptions) {
     }
     const current = base.value
     if (isEditable(preview)) {
-      const text = normalizeLineEndings(preview.text)
+      const text = toLf(preview.text)
       if (current && current.hash === preview.hash) {
         // Nichts hat sich geändert, auch nicht nach der eigenen Speicherung.
         notice.value = undefined
@@ -121,7 +119,7 @@ export function createEditModel(options: EditModelOptions) {
     notice.value = undefined
     if (!wanted) return
     if (isEditable(latest)) {
-      base.value = { text: normalizeLineEndings(latest.text), hash: latest.hash }
+      base.value = { text: toLf(latest.text), hash: latest.hash }
     } else if (wanted === 'missing') {
       base.value = { text: undefined, hash: null }
     } else {

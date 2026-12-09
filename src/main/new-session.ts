@@ -2,7 +2,7 @@
  * Baustein „Neue Session“: startet mit `claude --bg` eine
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
-import { stripVTControlCharacters } from 'node:util'
+import { stripVTControlCharacters } from '../shared/vt-control'
 import { Failed, failureOf } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 import type { StartSessionResult } from '../shared/session'
@@ -13,9 +13,10 @@ import { bypassDisclaimerArguments, commandNames } from './adapters/claude-cli'
 import { resolveFolder } from './folders'
 import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from './ports/claude-cli'
 import type { ClaudeData } from './ports/claude-data'
+import type { EnvironmentFiles } from './ports/environment-files'
 import type { HostPlatform } from './ports/host-platform'
 import { isAttached } from './terminals'
-import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
+import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
 import type { Page } from './ports/page'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
@@ -34,6 +35,8 @@ export interface NewSessionDependencies {
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'startInBackground'>
   data: Pick<ClaudeData, 'startedSessionId' | 'bypassDisclaimerAccepted'>
+  /** Prüft den Startordner. */
+  files: EnvironmentFiles
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
   sessionIdOf(attachId: string): Promise<string | undefined>
 }
@@ -110,8 +113,8 @@ async function start(
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined
 ): Promise<{ sessionId: string; attachId: AttachId }> {
-  const { platform, cli, data, sessionIdOf } = dependencies
-  const cwd = await resolveFolder(environmentPath, input.folder)
+  const { platform, cli, data, files, sessionIdOf } = dependencies
+  const cwd = await resolveFolder(files, environmentPath, input.folder)
   if (!cwd) {
     throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
   }

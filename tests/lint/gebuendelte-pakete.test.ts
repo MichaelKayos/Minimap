@@ -56,7 +56,8 @@ function bundledPackages(): string[] {
   return [...packages].sort()
 }
 
-describe('BUNDLED_IN_RENDERER', () => {
+// Liest den ganzen Quellbaum: Unter voller Last von `npm run check` reichen 5 s nicht.
+describe('BUNDLED_IN_RENDERER', { timeout: 30_000 }, () => {
   it('nennt genau die Pakete, die die Oberfläche zur Laufzeit importiert und die nicht in dependencies stehen', () => {
     const bundled = bundledPackages()
     const missing = bundled.filter((name) => !BUNDLED_IN_RENDERER.includes(name))

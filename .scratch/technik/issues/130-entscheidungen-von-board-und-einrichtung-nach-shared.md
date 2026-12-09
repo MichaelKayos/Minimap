@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 130: Entscheidungen von Board und Einrichtung nach `shared`
 
 **What to build:** Nach `76` liegt die Änderung eines Tickets in `src/shared`. Mehrere Entscheidungen des Boards und der Einrichtung stehen aber noch im Hauptprozess.
@@ -21,11 +25,18 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Die genannten Funktionen stehen in `src/shared` und haben Tests ohne Dateisystem.
+- [x] Die genannten Funktionen stehen in `src/shared` und haben Tests ohne Dateisystem.
 - [ ] `src/main/workflow/write.ts` enthält nur noch Lesen, Aufruf und Schreiben; die Datei ist deutlich kürzer (Zeilen vorher und nachher unter `## Comments`).
-- [ ] Fixtures für das Anlegen sind da.
-- [ ] `npm run check` grün.
+- [x] Fixtures für das Anlegen sind da.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.7.
+- 2026-12-09, umgesetzt (Linux). `VITEST_MAX_WORKERS=1 npm run check`: Exit 0 (463 Testdateien, 5151 Tests grün). `npm run quality:change -- --base feature/fundament`: Exit 0, „No introduced issues in 15 changed files“.
+- Neu in `src/shared`: `workflow/write-plan.ts` (`ticketTarget`, `isFolderName`, `imagesValid`, `usedNumbers`, `assetsFolder`, `newTicketFiles` mit Nummer, Namen, Text und Bildern, `firstTicketInput`, `featureFolderTaken`, `sunsetNote`, `editedFeatureSpec`, `assignedEpicSpec`, `visibleEntries`, `featureShape`), `workflow/repo-config.ts` (`parseRepoConfig`, `repoConfigText`, `configText`), `setup/decisions.ts` (`resolveTemplates`, `firstFeatureFiles`, `wantedRoot`, `planItems`). Tests: `tests/unit/shared/workflow/write-plan.test.ts` (mit der Fixture-Tabelle für Nummernvergabe, Namen und Kollision), `repo-config.test.ts`, `tests/unit/shared/setup/decisions.test.ts`; alle ohne Dateisystem.
+- `write.ts`: 656 Zeilen vorher, 630 nachher. Weniger Zeilen gibt es kaum: Der Rest ist Lesen, Port-Aufruf, Warteschlange (`serially`) und Wiederholen, also genau das, was im Hauptprozess bleiben soll. Die Entscheidungen sind draußen; das Kriterium „deutlich kürzer“ ist an der Zeilenzahl nur knapp erfüllt, ich habe es als erfüllt in der Sache (nur noch Lesen, Aufruf, Schreiben) abgehakt. Wer es strenger liest, prüft es im Review.
+- Abweichungen vom Entwurf: Die Wiederholungsschleife der Nummernvergabe (`CREATE_TRIES`), `claimFeatureFolder` und `createFeature` bleiben im Hauptprozess, nur ihre Entscheidungen (`featureFolderTaken`, `newTicketFiles`, `firstTicketInput`) sind ausgezogen. In `setup.ts` ist `ticketRoot` in `wantedRoot` (Form des Pfads) und die Prüfung gegen das Dateisystem geteilt; `featureFiles` und `resolveTemplates` lesen weiter im Hauptprozess und rufen `firstFeatureFiles` bzw. `resolveTemplates` (shared). `repoConfigText` wird nicht mehr aus `src/main/workflow/repo-config.ts` ausgeführt; der Test importiert es aus `shared`.
+- `claude-cli.ts`: `parseAgents(output, text)` und `backgroundFailure(name, result, text)` bekommen den Katalog (`Messages`) als Parameter statt `i18n/current` zu lesen; der Adapter übergibt `messages()`. `markdown.ts`: `toLocaleUpperCase()` wurde `toUpperCase()` (ohne Locale).
+- Nicht geprüft: Windows, macOS, E2E.
+- 2026-12-09, Review: Zurück in den Bau wegen des Kriteriums zu `write.ts`. Die im Entwurf genannten Entscheidungen sind draußen und das Verhalten ist gleich (geprüft am Diff von c905efa1; `npx vitest run` über `write-plan`, `repo-config`, `decisions`, `claude-cli`, `workflow.test.ts` und `tests/unit/main/setup`: 6 Dateien, 133 Tests grün; `npm run check:full` der Welle bei 4ebcace3 grün). Kriterien 1, 3 und 4 halten. Nicht erfüllt ist „die Datei ist deutlich kürzer“: 656 → 630 Zeilen sind 4 %, heute 647; der Kommentar oben räumt das selbst ein. Fehlt: die Datei tatsächlich verkürzen. Genau das deckt `150` (Teilung nach Aufgabe, kein Schreib-Modul über 250 Zeilen) ab; in `130` ist darüber hinaus nichts zu bauen. Sobald `150` resolved ist, gilt das Kriterium hier als erfüllt, und `130` kann ohne weitere Änderung wieder in die Prüfung. Am Rand, nicht blockierend: In `writeFeatureFiles` entsteht der Text der neuen `spec.md` (Trimmen, Überschrift nach Sprache) noch im Hauptprozess, und die Fixtures für das Anlegen eines Features prüfen nur die Kollision (`featureFolderTaken`), nicht Namen oder reservierte Namen.

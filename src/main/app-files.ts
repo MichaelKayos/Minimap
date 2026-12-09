@@ -1,7 +1,8 @@
 /**
  * Die Ordner und Angaben der App an einer Stelle: Nutzerdaten, Protokolle,
- * Ordner der App, Version, Paketstatus und Laufzeit. `app/compose.ts` setzt sie einmal beim
- * Start (`initAppFiles`); alle anderen Module fragen hier, statt Electron zu fragen.
+ * Ordner der App, Version, Paketstatus und Laufzeit. `app/compose.ts` legt sie
+ * einmal beim Start aus den Angaben der Hülle an und reicht sie weiter; kein
+ * Modul fragt dafür Electron.
  */
 import { join } from 'node:path'
 
@@ -12,35 +13,25 @@ interface AppInfo {
   runtime: string
 }
 
-interface AppFilesInit extends AppInfo {
+interface AppFolders extends AppInfo {
   userData: string
   logs: string
   /** Der Ordner der App selbst (`app.getAppPath()`), etwa für `build/icon.png` beim Entwickeln. */
   appPath: string
 }
 
-let state: AppFilesInit | undefined
-
-/** Einmal beim Start, bevor das Protokoll beginnt. Tests setzen es je Fall neu. */
-export function initAppFiles(init: AppFilesInit): void {
-  state = init
+export function createAppFiles(folders: AppFolders) {
+  const { userData, logs, appPath, version, packaged, runtime } = folders
+  return {
+    /** Der Pfad einer Datei oder eines Ordners im Nutzerdatenordner. */
+    file: (name: string): string => join(userData, name),
+    /** Der Pfad einer Datei im Ordner der App selbst. */
+    bundled: (...parts: string[]): string => join(appPath, ...parts),
+    /** Der Ordner der Protokolle. */
+    logFolder: (): string => logs,
+    info: (): AppInfo => ({ version, packaged, runtime })
+  }
 }
 
-function initialised(): AppFilesInit {
-  if (!state) throw new Error('initAppFiles fehlt.')
-  return state
-}
-
-/** Der Pfad einer Datei oder eines Ordners im Nutzerdatenordner. */
-export const appFile = (name: string): string => join(initialised().userData, name)
-
-/** Der Pfad einer Datei im Ordner der App selbst. */
-export const bundledFile = (...parts: string[]): string => join(initialised().appPath, ...parts)
-
-/** Der Ordner der Protokolle. */
-export const logFolder = (): string => initialised().logs
-
-export const appInfo = (): AppInfo => {
-  const { version, packaged, runtime } = initialised()
-  return { version, packaged, runtime }
-}
+/** Die Ordner und Angaben, wie `createAppFiles` sie anlegt. */
+export type AppFiles = ReturnType<typeof createAppFiles>

@@ -60,6 +60,31 @@ export function terminalLookFor(host: HostInfo, reducedMotion = prefersReducedMo
   }
 }
 
+/** Was `blinkFollowsMotion` von `matchMedia('(prefers-reduced-motion: reduce)')` braucht. */
+interface MotionQuery {
+  readonly matches: boolean
+  addEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
+  removeEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
+}
+
+/**
+ * `cursorBlink` liest xterm.js nur beim Anlegen. Ändert sich der Wunsch nach
+ * weniger Bewegung, während das Terminal offen ist, zieht dies die Option nach
+ * (terminal/27). Gibt zurück, was das Zuhören beendet. Ohne Fenster (Tests) nichts.
+ */
+export function blinkFollowsMotion(
+  terminal: { options: { cursorBlink?: boolean } },
+  query: MotionQuery | undefined = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined
+): () => void {
+  if (!query) return () => {}
+  const follow = ({ matches }: { matches: boolean }): void => {
+    if (terminal.options.cursorBlink !== !matches) terminal.options.cursorBlink = !matches
+  }
+  follow(query)
+  query.addEventListener('change', follow)
+  return () => query.removeEventListener('change', follow)
+}
+
 export interface TerminalDrawing {
   /**
    * Mit WebGL zeichnen. WebGL rundet die Zelle auf ganze Bildpunkte, das DOM

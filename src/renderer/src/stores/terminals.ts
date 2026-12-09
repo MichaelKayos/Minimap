@@ -20,6 +20,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { Content, Edge } from '../layout'
 import type { DropTarget } from './view'
 import * as steps from '../start-steps'
+import { exitCodeOfPty } from '../../../shared/terminal'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Session): boolean {
@@ -625,15 +626,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
       dialogs.closeSearch()
       show(sessionId)
     })
-    api.terminal.onExit(({ sessionId, exitCode, stopping }) => {
+    api.terminal.onExit(({ sessionId, exit, stopping }) => {
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
-      else if (exitCode === 0) {
+      else if (exitCodeOfPty(exit) === 0) {
         const shown = shownInPane(sessionId)
         remove(sessionId)
         if (shown) notices.showNotice(m().environment.terminal.endedHere(titleOf(known(sessionId))))
-      } else if (reconnects(exitCode, reconnectedAt.get(sessionId), Date.now())) {
+      } else if (reconnects(exit, reconnectedAt.get(sessionId), Date.now())) {
         // Der Prozess der Terminals war weg: von selbst neu anhängen (T9), höchstens einmal je Minute.
         reconnectedAt.set(sessionId, Date.now())
         if (!reconnectNoticeShown) {

@@ -5,11 +5,12 @@ import { fakeSystemHost } from '../../../fake-system-host'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { routeClipboard } from '../../../../../src/main/ipc/routes/clipboard'
 
-const focused = vi.hoisted(() => ({ contents: undefined as unknown }))
-const writeText = fakeSystemHost().clipboard.writeText
+const focused = { contents: undefined as unknown }
+const host = fakeSystemHost()
+const writeText = host.clipboard.writeText
 
-vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ focusedPage: () => focused.contents ?? null }) }))
-vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 /** Die Anfrage „schreiben“, wie sie aus einem Fenster kommt. */
 function writeRoute(): (text: string, sender: Page) => Promise<{ ok: boolean }> {
@@ -21,7 +22,7 @@ function writeRoute(): (text: string, sender: Page) => Promise<{ ok: boolean }> 
     },
     on: () => ({ dispose() {} })
   } as unknown as AppRouter
-  routeClipboard(router)
+  routeClipboard(router, host.clipboard, { focusedPage: () => (focused.contents ?? null) as Page | null }, log)
   const write = handlers.get(clipboard.writeText.channel)!
   return async (text, sender) => (await write(text, sender)) as { ok: boolean }
 }
@@ -46,4 +47,5 @@ it('meldet ok: false, wenn das System das Schreiben ablehnt', async () => {
   focused.contents = { id: 1 }
   writeText.mockRejectedValueOnce(new Error('gesperrt'))
   expect(await writeRoute()('x', { id: 1 } as Page)).toEqual({ ok: false })
+  expect(log.error).toHaveBeenCalledWith('In die Zwischenablage schreiben', expect.any(Error))
 })

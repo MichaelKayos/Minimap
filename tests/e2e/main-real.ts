@@ -5,7 +5,8 @@
 // Das Profil muss vor app.whenReady() gesetzt sein.
 import './profile'
 import { compose } from '../../src/main/app/compose'
-import { hostParts } from '../../src/main/app/host-parts'
+import { hostParts, hostShell } from '../../src/main/app/host-parts'
 import { replaceableSystemHost } from '../fakes/system-host'
 
-compose({ ...hostParts(), ...replaceableSystemHost() })
+const parts = hostParts()
+compose({ ...parts, logged: (log) => ({ ...parts.logged(log), ...replaceableSystemHost(log) }) }, hostShell)

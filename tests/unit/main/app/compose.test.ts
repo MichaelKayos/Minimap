@@ -1,0 +1,316 @@
+/**
+ * Der Zusammenbau ohne Electron (technik/123): eine falsche Hülle statt `app`,
+ * `ipcMain`, `session` und `nativeTheme`. Fenster und Menü bleiben bei Electron
+ * (`windows.ts`, `menu.ts`) und sind hier ersetzt; sie zählen nur in der
+ * Reihenfolge des Starts mit.
+ */
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AppShell, AppShellEvents } from '../../../../src/main/ports/app-shell'
+import type { ClaudeData } from '../../../../src/main/ports/claude-data'
+import type { GitFiles } from '../../../../src/main/ports/git-files'
+import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-platform'
+import type { Page } from '../../../../src/main/ports/page'
+import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
+import { app } from '../../../../src/shared/contract/app'
+import { memoryFiles } from '../../../fakes/memory-files'
+import { fakeSystemHost } from '../../fake-system-host'
+
+/** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
+const started = vi.hoisted(() => ({ order: [] as string[], pages: [] as unknown[] }))
+
+// Kein Modul darf Electron hier brauchen: Ein Zugriff schlüge fehl.
+vi.mock('electron', () => ({}))
+vi.mock('../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
+vi.mock('../../../../src/main/windows', () => {
+  const step = (name: string) => vi.fn(() => void started.order.push(name))
+  return {
+    createWindows: vi.fn(() => {
+      started.order.push('fenster.anlegen')
+      return {
+        isAppPage: () => true,
+        showStartWindow: step('fenster.start'),
+        bringAppToFront: step('fenster.nachVorn'),
+        showEnvironmentWindow: vi.fn(),
+        updateStartWindow: vi.fn(),
+        zoomPage: vi.fn(),
+        registry: {
+          pages: () => started.pages,
+          focusedPage: () => null,
+          environmentPages: () => [],
+          startPage: () => null,
+          focusPage: () => {
+            throw new Error('Fenster weg')
+          }
+        }
+      }
+    }),
+    showAppMenuOn: vi.fn(),
+    // Jede Seite im Test gehört zu einem Fenster der App (`ipc/sender.ts`).
+    hasAppWindow: () => true
+  }
+})
+vi.mock('../../../../src/main/menu', () => ({ installMenu: vi.fn(() => void started.order.push('menü')) }))
+vi.mock('../../../../src/main/language', async (original) => {
+  const { createLanguage } = await original<typeof import('../../../../src/main/language')>()
+  return {
+    createLanguage: (...given: Parameters<typeof createLanguage>) => ({
+      ...createLanguage(...given),
+      useChosenLanguage: vi.fn(() => void started.order.push('sprache'))
+    })
+  }
+})
+vi.mock('../../../../src/main/claude-check', () => ({
+  checkClaude: vi.fn(() => {
+    started.order.push('claude.prüfen')
+    return Promise.resolve({ ok: true })
+  })
+}))
+
+const { compose } = await import('../../../../src/main/app/compose')
+
+type Listener = (...args: never[]) => void
+
+/** Die Hülle als Fake: merkt sich, was angemeldet ist, und wann. */
+function fakeShell({ single = true, ready = Promise.resolve() }: { single?: boolean; ready?: Promise<void> } = {}) {
+  const { order } = started
+  const handlers = new Map<string, unknown>()
+  const listeners = new Map<string, unknown>()
+  const events = new Map<keyof AppShellEvents, Set<Listener>>()
+  const permissions = { active: 0, allows: undefined as ((permission: string) => boolean) | undefined }
+  let isReady = false
+  const shell = {
+    setAppUserModelId: vi.fn(() => void order.push('hülle.appId')),
+    requestSingleInstance: vi.fn(() => {
+      order.push('hülle.einzigeInstanz')
+      return single
+    }),
+    info: vi.fn(() => {
+      order.push('hülle.angaben')
+      return { userData: folder, logs: join(folder, 'logs'), appPath: folder, version: '1.0.0', packaged: false, runtime: '1' }
+    }),
+    whenReady: vi.fn(() => ready.then(() => {
+      isReady = true
+      order.push('hülle.bereit')
+    })),
+    isReady: () => isReady,
+    ipc: {
+      handle: (channel: string, listener: unknown) => void handlers.set(channel, listener),
+      removeHandler: (channel: string) => void handlers.delete(channel),
+      on: (channel: string, listener: unknown) => void listeners.set(channel, listener),
+      removeListener: (channel: string) => void listeners.delete(channel)
+    },
+    restrictPermissions: vi.fn((allows: (permission: string) => boolean) => {
+      order.push('hülle.rechte')
+      permissions.active++
+      permissions.allows = allows
+      return { dispose: () => void permissions.active-- }
+    }),
+    on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]) {
+      order.push(`hülle.on:${event}`)
+      const set = events.get(event) ?? new Set<Listener>()
+      events.set(event, set.add(listener))
+      return { dispose: () => void set.delete(listener) }
+    },
+    useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
+    quit: vi.fn(),
+    exit: vi.fn()
+  } satisfies AppShell<AppIpcEvent>
+  /** Löst ein Ereignis aus, wie die Hülle es täte. */
+  const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
+    (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
+  /** Was noch angemeldet ist: IPC, Ereignisse und Rechte. */
+  const registered = () => ({
+    ipc: handlers.size + listeners.size,
+    events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
+    permissions: permissions.active
+  })
+  /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
+  const send = (channel: string, page: object, ...args: unknown[]): void => {
+    const frame = { url: 'app://index.html' }
+    const sender = { isDestroyed: () => false, ...page, mainFrame: frame }
+    ;(listeners.get(channel) as (event: unknown, ...given: unknown[]) => void)({ sender, senderFrame: frame }, ...args)
+  }
+  return { shell: shell as AppShell<AppIpcEvent>, spy: shell, emit, registered, permissions, send }
+}
+
+function platformFor(id: PlatformId): HostPlatform {
+  return {
+    id,
+    findClaude: async () => ({ stdout: '/bin/claude', stderr: '', exitCode: 0 }),
+    runClaude: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
+    readsLocalSettingsAtRepositoryRoot: false,
+    shellVariables: async () => ({}),
+    managedSettingsDir: () => folder,
+    claudeDir: () => folder,
+    desktopSessionsDirs: () => [],
+    claudeInstallCommand: 'npm i -g claude'
+  } as unknown as HostPlatform
+}
+
+/** Die Teile von außen; `system` hält der Test, `logged` gibt sie dem Zusammenbau. */
+function parts(id: PlatformId = 'linux') {
+  const system = fakeSystemHost()
+  return {
+    system,
+    platform: platformFor(id),
+    files: memoryFiles({}),
+    gitFiles: {} as GitFiles,
+    logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
+  }
+}
+
+/** Bis alle Versprechen des Starts durch sind. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const processListeners = () => process.listenerCount('unhandledRejection') + process.listenerCount('uncaughtExceptionMonitor')
+
+let folder: string
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'minimap-compose-'))
+  started.order.length = 0
+  started.pages = []
+})
+
+afterEach(() => rmSync(folder, { recursive: true, force: true }))
+
+describe('compose', () => {
+  it('startet in fester Reihenfolge: erst die Instanz, dann Ordner und Ereignisse, nach „bereit“ Rechte, Routen, Menü und Fenster', async () => {
+    const { shell } = fakeShell()
+
+    const composed = compose(parts(), shell)
+    await settle()
+
+    expect(started.order).toEqual([
+      'hülle.einzigeInstanz',
+      'hülle.angaben',
+      'fenster.anlegen',
+      'hülle.dunkel',
+      'hülle.on:web-contents-created',
+      'hülle.on:before-quit',
+      'hülle.on:will-quit',
+      'hülle.on:second-instance',
+      'hülle.on:window-all-closed',
+      'hülle.bereit',
+      'hülle.rechte',
+      'sprache',
+      'menü',
+      'fenster.start',
+      // Nach dem ersten Fenster: Es lädt, während `claude` antwortet.
+      'claude.prüfen',
+      'hülle.on:activate'
+    ])
+    composed.dispose()
+  })
+
+  it('baut alles wieder ab: Danach ist kein Handler, kein Ereignis und kein Recht mehr angemeldet', async () => {
+    const before = processListeners()
+    const { shell, registered } = fakeShell()
+
+    const composed = compose(parts(), shell)
+    await settle()
+    expect(registered().ipc).toBeGreaterThan(0)
+    expect(registered().events).toHaveLength(6)
+    expect(registered().permissions).toBe(1)
+    expect(processListeners()).toBe(before + 2)
+
+    composed.dispose()
+    composed.dispose()
+
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
+    expect(processListeners()).toBe(before)
+  })
+
+  it('meldet nach einem Abbau vor „bereit“ nichts mehr an', async () => {
+    let ready = (): void => {}
+    const { shell, registered } = fakeShell({ ready: new Promise<void>((resolve) => (ready = resolve)) })
+
+    compose(parts(), shell).dispose()
+    ready()
+    await settle()
+
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
+    expect(started.order).not.toContain('fenster.start')
+  })
+
+  it('endet beim zweiten Start sofort, ohne etwas anzumelden', () => {
+    const { shell, spy, registered } = fakeShell({ single: false })
+    const host = parts()
+
+    compose(host, shell)
+
+    expect(spy.exit).toHaveBeenCalledWith(0)
+    expect(spy.info).not.toHaveBeenCalled()
+    expect(host.logged).not.toHaveBeenCalled()
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
+  })
+
+  it('setzt unter Windows zuerst die App-ID', () => {
+    const { shell, spy } = fakeShell({ single: false })
+
+    compose(parts('win32'), shell)
+
+    expect(spy.setAppUserModelId).toHaveBeenCalledWith('local.minimap')
+    expect(started.order[0]).toBe('hülle.appId')
+  })
+
+  it('zeigt einen Fehler beim Start und endet mit 1', async () => {
+    const host = parts()
+    const { shell, spy } = fakeShell({ ready: Promise.reject(new Error('kaputt')) })
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const composed = compose(host, shell)
+    await settle()
+
+    expect(host.system.dialog.fatal).toHaveBeenCalledOnce()
+    expect(spy.exit).toHaveBeenCalledWith(1)
+    expect(printed).toHaveBeenCalledWith('Start der App:', expect.any(Error))
+    printed.mockRestore()
+    composed.dispose()
+  })
+
+  it('reicht sein Protokoll an die Routen: Fehler landen in der Datei im Ordner der Protokolle (technik/147)', async () => {
+    const { shell, send } = fakeShell()
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const composed = compose(parts(), shell)
+    await settle()
+    // Die Route der App meldet einen Fehler der Oberfläche über ihr Protokoll.
+    send(app.reportError.channel, { id: 1 }, { operation: 'Board laden', type: 'TypeError', message: 'kaputt', frames: [] })
+    // Der Router protokolliert eine gescheiterte Nachricht.
+    send(app.focusWindow.channel, { id: 2 })
+    await settle()
+
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines).toContainEqual(expect.objectContaining({ operation: 'renderer: Board laden', type: 'TypeError', message: 'kaputt' }))
+    expect(lines).toContainEqual(expect.objectContaining({ operation: `Nachricht ${app.focusWindow.channel}`, message: 'Fenster weg' }))
+    printed.mockRestore()
+    composed.dispose()
+  })
+
+  it('verweigert jedes Recht und folgt dem Lebenszyklus', async () => {
+    const { shell, spy, emit, permissions } = fakeShell()
+
+    const composed = compose(parts(), shell)
+    await settle()
+    expect(permissions.allows?.('media')).toBe(false)
+
+    // Ein zweiter Start holt die App nach vorn.
+    emit('second-instance')
+    expect(started.order).toContain('fenster.nachVorn')
+    // Ohne Fenster öffnet die Aktivierung die Startseite.
+    started.order.length = 0
+    emit('activate')
+    expect(started.order).toEqual(['fenster.start'])
+    started.pages = [{ id: 1 } satisfies Pick<Page, 'id'>]
+    emit('activate')
+    expect(started.order).toEqual(['fenster.start'])
+    // Unter Linux endet die App mit dem letzten Fenster, über den Ablauf zum Beenden.
+    emit('window-all-closed')
+    expect(spy.quit).toHaveBeenCalledOnce()
+    composed.dispose()
+  })
+})

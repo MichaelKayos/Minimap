@@ -5,7 +5,7 @@
  * startet, steht in `src/main/adapters/claude-cli/`.
  */
 import { Failed } from './failure'
-import { messages } from './i18n/current'
+import type { Messages } from './i18n'
 import type { NewSessionChoices, NewSessionRequest } from './new-session'
 import { stripVTControlCharacters } from './vt-control'
 
@@ -52,9 +52,9 @@ export function attachIdFrom(value: unknown): AttachId | undefined {
 // --- Lesen der Ausgabe ------------------------------------------------------
 
 /** `claude agents --json`: eine Liste. Einträge ohne volle ID fallen weg. */
-export function parseAgents(output: string): ListedAgent[] {
+export function parseAgents(output: string, text: Messages): ListedAgent[] {
   const data: unknown = JSON.parse(output)
-  if (!Array.isArray(data)) throw new Error(messages().failures.common.agentsNoList)
+  if (!Array.isArray(data)) throw new Error(text.failures.common.agentsNoList)
   return data.flatMap((entry: unknown): ListedAgent[] => {
     if (typeof entry !== 'object' || entry === null) return []
     const { sessionId, id, cwd, name, startedAt, pid, kind, status, state, waitingFor } = entry as Record<string, unknown>
@@ -136,16 +136,16 @@ function withoutOsc(output: string): string {
 }
 
 /** Warum `claude --bg` gescheitert ist, als Fehlerart aus `shared/failure.ts`. */
-export function backgroundFailure(name: string, { exitCode, stdout, stderr }: ShellResult): Failed {
+export function backgroundFailure(name: string, { exitCode, stdout, stderr }: ShellResult, text: Messages): Failed {
   const output = stripVTControlCharacters([stderr.trim(), stdout.trim()].filter(Boolean).join('\n'))
   if (exitCode !== 0 && /^\s*Workspace not trusted\./m.test(output)) {
-    return new Failed('workspace-trust', messages().failures.newSession.workspaceTrust)
+    return new Failed('workspace-trust', text.failures.newSession.workspaceTrust)
   }
   if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
     return new Failed(
       'bypass-disclaimer',
-      messages().failures.newSession.bypassDisclaimer
+      text.failures.newSession.bypassDisclaimer
     )
   }
-  return new Failed('cli-failed', `${messages().failures.common.commandFailed(name, exitCode)}\n${output}`)
+  return new Failed('cli-failed', `${text.failures.common.commandFailed(name, exitCode)}\n${output}`)
 }

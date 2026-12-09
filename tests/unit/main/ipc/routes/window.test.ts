@@ -1,15 +1,14 @@
 import type { WebContents } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { Failed } from '../../../../../src/shared/failure'
-import { environmentPathOf } from '../../../../../src/main/ipc/routes/window'
+import { environmentPathIn } from '../../../../../src/main/ipc/routes/window'
 
-vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ environmentOf: () => null }) }))
-vi.mock('../../../../../src/main/ipc/publish', () => ({ publish: vi.fn() }))
+vi.mock('../../../../../src/main/page/publish', () => ({ publish: vi.fn() }))
 
 it('wirft „gone“ mit Text aus dem Katalog, wenn das Fenster keinen Ordner zeigt (Feinschliff 17)', () => {
   const thrown = (() => {
     try {
-      environmentPathOf({} as WebContents)
+      environmentPathIn({ environmentOf: () => null })({} as WebContents)
     } catch (error) {
       return error
     }

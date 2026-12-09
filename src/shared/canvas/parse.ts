@@ -1,7 +1,7 @@
 /** Liest den Text einer .canvas-Datei und merkt sich, wie er aussah. */
 import * as v from 'valibot'
 import { DEFAULT_LAYOUT } from './model'
-import { stripBom } from '../text-shape'
+import { crlfIfAny, stripBom } from '../text-shape'
 import type { CanvasDoc, ParseResult, TextLayout } from './model'
 
 const sides = v.picklist(['top', 'right', 'bottom', 'left'])
@@ -55,7 +55,7 @@ const doc = v.looseObject({
 /** Stil, Einrückung und Zeilenende aus dem Text ablesen. */
 function detectLayout(text: string, raw: Record<string, unknown>): TextLayout {
   const finalNewline = text.endsWith('\n')
-  const newline = text.includes('\r\n') ? '\r\n' : '\n'
+  const newline = crlfIfAny(text)
   const body = text.replace(/\r?\n$/, '')
   const rest = { newline, finalNewline, hadNodes: 'nodes' in raw, hadEdges: 'edges' in raw } as const
   const lines = body.split(/\r?\n/)

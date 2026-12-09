@@ -4,8 +4,8 @@
  * gilt sie als abgebrochen. Antwortet die Oberfläche nicht innerhalb von
  * `QUESTION_TIMEOUT_MS`, fragt stattdessen der Dialog des Systems (technik/97).
  */
-import type { Page } from './ports/page'
-import { scopeOf } from './ipc/window-scope'
+import type { Page } from '../ports/page'
+import { scopeOf } from './window-scope'
 
 /** Wie lange die Oberfläche Zeit hat, bevor die App anders fragt. */
 export const QUESTION_TIMEOUT_MS = 10_000

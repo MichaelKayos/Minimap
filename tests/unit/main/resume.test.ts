@@ -4,7 +4,8 @@ import type { Page } from '../../../src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { messages, useLanguage } from '../../../src/shared/i18n/current'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
-import { endScopeOf } from '../../../src/main/ipc/window-scope'
+import { environmentFiles } from '../../../src/main/adapters/node-files/text-files'
+import { endScopeOf } from '../../../src/main/page/window-scope'
 import {
   isResuming, releaseResume, resumeClaimFor, resumeSession, resumingWindow, type ResumeDependencies
 } from '../../../src/main/resume'
@@ -19,6 +20,7 @@ vi.mock('../../../src/main/terminals', () => ({ isAttached: (sessionId: string) 
 function dependencies(cwd: string): ResumeDependencies {
   return {
     cli: claudeCli({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }),
+    files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),
     sessionIdOf: vi.fn(async () => undefined),
@@ -66,6 +68,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
       remove: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })),
       ...cli
     },
+    files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => folder),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),

@@ -12,10 +12,9 @@
  * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`.
  */
 import { git } from '../../shared/contract/git'
-import { publish } from '../ipc/publish'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { publish } from '../page/publish'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 import type { Page } from '../ports/page'
-import { gitFilesPort } from '../git-files'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
 
@@ -26,7 +25,7 @@ const CHECK_MS = 500
 export function watchGitBranch(
   environmentPath: string,
   show: (branch: string | undefined) => void,
-  files: GitFiles = gitFilesPort(),
+  files: GitFiles,
   checkMs = CHECK_MS
 ): () => void {
   let closed = false
@@ -65,7 +64,7 @@ class BranchOfWindow implements Disposable {
 const branches = new WindowPart<BranchOfWindow>()
 
 /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-export function showGitBranch(environmentPath: string, contents: Page): void {
+export function showGitBranch(environmentPath: string, contents: Page, files: GitFiles): void {
   const scope = scopeOf(contents)
   const watcher = branches.of(scope, () => new BranchOfWindow())
   watcher.dispose()
@@ -73,5 +72,5 @@ export function showGitBranch(environmentPath: string, contents: Page): void {
   if (!scope.alive) return
   watcher.close = watchGitBranch(environmentPath, (branch) => {
     if (!contents.isDestroyed()) publish(contents, git.branch, branch ?? null)
-  })
+  }, files)
 }

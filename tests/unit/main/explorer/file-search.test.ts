@@ -4,8 +4,12 @@ import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileSearchChunk } from '../../../../src/shared/explorer'
-import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../../src/main/page/window-scope'
 import { startFileSearch, stopFileSearch } from '../../../../src/main/explorer/file-search'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 let environment: string
 let chunks: FileSearchChunk[]
@@ -40,7 +44,7 @@ describe('Dateiliste der Suche (dateien/23)', () => {
     await file('viele/unter/README.md', '# Unten')
     await file('node_modules/paket/tief-im-paket.js')
     await file('.git/HEAD', 'ref')
-    startFileSearch(environment, 7, contents)
+    startFileSearch(environmentFiles, environment, 7, contents, log)
     await done(7)
     expect(filesOf(7).toSorted()).toEqual([
       '.git/HEAD',
@@ -55,8 +59,8 @@ describe('Dateiliste der Suche (dateien/23)', () => {
 
   it('eine neue Liste beendet die frühere, deren Stücke tragen die alte Nummer nicht mehr', async () => {
     await file('a.txt')
-    startFileSearch(environment, 1, contents)
-    startFileSearch(environment, 2, contents)
+    startFileSearch(environmentFiles, environment, 1, contents, log)
+    startFileSearch(environmentFiles, environment, 2, contents, log)
     await done(2)
     expect(filesOf(2)).toEqual(['a.txt'])
     expect(chunks.filter((chunk) => chunk.searchId === 1 && chunk.done)).toEqual([])
@@ -64,7 +68,7 @@ describe('Dateiliste der Suche (dateien/23)', () => {
 
   it('nach dem Beenden kommt nichts mehr', async () => {
     await file('a.txt')
-    startFileSearch(environment, 3, contents)
+    startFileSearch(environmentFiles, environment, 3, contents, log)
     stopFileSearch(contents)
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(chunks).toEqual([])

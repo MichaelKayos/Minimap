@@ -11,9 +11,7 @@
  */
 import { vi, type Mock } from 'vitest'
 import { contract, type MinimapApi } from '../../src/shared/contract'
-import { leaveRequested } from '../../src/shared/contract/app'
 import { createApi } from '../../src/shared/contract/client'
-import { terminalData, terminalReadScreen } from '../../src/shared/contract/terminal'
 import { createFakeTransport } from '../support/fake-transport'
 import type { EventEntry } from '../../src/shared/contract/define'
 import type { HostInfo } from '../../src/shared/host'
@@ -97,11 +95,8 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   return api as unknown as FakeApi
 }
 
-/** Der Kanal zu `'<bereich>.<ereignis>'`; die Ereignisse je Session liegen nicht im Vertrag. */
+/** Der Kanal zu `'<bereich>.<ereignis>'`. */
 function channelOf(name: string): string {
-  if (name === 'terminal.data') return terminalData.channel
-  if (name === 'terminal.readScreen') return terminalReadScreen.channel
-  if (name === 'app.leaveRequested') return leaveRequested.channel
   const [section, key] = name.split('.')
   const entry = (contract as Record<string, Record<string, { channel: string }> | undefined>)[section ?? '']?.[key ?? '']
   if (!entry) throw new Error(`Unbekanntes Ereignis ${name}`)

@@ -8,25 +8,18 @@ import type { Page } from '../../../src/main/ports/page'
 import { createFakeWindow, type FakeWindow } from '../fake-window'
 import { fakeSystemHost } from '../fake-system-host'
 
-const electron = vi.hoisted(() => ({ userData: '' }))
-vi.mock('../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
-})
+const electron = { userData: '' }
 
-const windows = vi.hoisted(() => {
-  /** Die Fenster, deren Seite der Test weitergegeben hat. */
-  const known: { webContents: { id: number }; destroyed: boolean; close(): void }[] = []
-  return {
-    known,
-    showEnvironmentWindow: vi.fn(),
-    /** Was die Startseite als neue Liste bekommt. */
-    recentShown: vi.fn(),
-    /** Das Fenster-Register (technik/118): Schließen nach der `id` der Seite. */
-    closePage: (pageId: number) => known.find((window) => window.webContents.id === pageId && !window.destroyed)?.close()
-  }
-})
-vi.mock('../../../src/main/window-registry', () => ({ windowRegistry: () => ({ closePage: windows.closePage }) }))
+/** Die Fenster, deren Seite der Test weitergegeben hat. */
+const known: { webContents: { id: number }; destroyed: boolean; close(): void }[] = []
+const windows = {
+  known,
+  showEnvironmentWindow: vi.fn(),
+  /** Was die Startseite als neue Liste bekommt. */
+  recentShown: vi.fn(),
+  /** Das Fenster-Register (technik/118): Schließen nach der `id` der Seite. */
+  closePage: (pageId: number) => known.find((window) => window.webContents.id === pageId && !window.destroyed)?.close()
+}
 
 const showNotice = vi.hoisted(() => vi.fn())
 vi.mock('../../../src/main/window-notice', async (importOriginal) => ({
@@ -34,7 +27,14 @@ vi.mock('../../../src/main/window-notice', async (importOriginal) => ({
   showNotice
 }))
 
-import {
+import { createAppData } from '../../../src/main/adapters/app-data'
+import { createEnvironmentOpener } from '../../../src/main/open-environment'
+
+let root: string
+let target: FakeWindow
+const host = fakeSystemHost()
+const chooseFolder = host.dialog.chooseFolder
+const {
   chooseEnvironment,
   chooseEnvironmentBeside,
   forgetRecentEnvironment,
@@ -42,16 +42,13 @@ import {
   openRecentEnvironment,
   openRecentEnvironmentBeside,
   recentEnvironments,
-  provideEnvironmentWindows,
   restoreRecentEnvironment
-} from '../../../src/main/open-environment'
-
-provideEnvironmentWindows({ show: windows.showEnvironmentWindow, showRecent: windows.recentShown })
-
-let root: string
-let target: FakeWindow
-const host = fakeSystemHost()
-const chooseFolder = host.dialog.chooseFolder
+} = createEnvironmentOpener({
+  appData: createAppData((name) => `${electron.userData}/${name}`),
+  dialog: host.dialog,
+  registry: { closePage: windows.closePage },
+  windows: { show: windows.showEnvironmentWindow, showRecent: windows.recentShown }
+})
 
 /** Die Seite des Fensters, wie sie aus einer Anfrage kommt. */
 function pageOf(window: FakeWindow): Page {
@@ -117,7 +114,7 @@ describe('Umgebung öffnen', () => {
     await openEnvironment(join(root, 'gibt-es-nicht'), pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(origin.close).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(origin.webContents, expect.objectContaining({ message: expect.any(String), detail: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(host.dialog, origin.webContents, expect.objectContaining({ message: expect.any(String), detail: expect.any(String) }))
   })
 
   it('weist eine Datei als Ordner ab und nennt den Pfad', async () => {
@@ -125,7 +122,7 @@ describe('Umgebung öffnen', () => {
     writeFileSync(file, 'x')
     await openEnvironment(file, null)
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
-    expect(showNotice.mock.calls[0]![1].detail).toContain(file)
+    expect(showNotice.mock.calls[0]![2].detail).toContain(file)
   })
 
   it.skipIf(process.platform === 'win32')('weist einen Ordner ohne Leserechte ab', async () => {
@@ -185,7 +182,7 @@ describe('Umgebung öffnen', () => {
     await openEnvironment(folder('projekt'), pageOf(origin))
     expect(origin.close).toHaveBeenCalledOnce()
     expect(showNotice).toHaveBeenCalledOnce()
-    expect(showNotice.mock.calls[0]![0]).toBe(target.webContents)
+    expect(showNotice.mock.calls[0]![1]).toBe(target.webContents)
   })
 })
 
@@ -335,7 +332,7 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     const origin = createFakeWindow()
     await openRecentEnvironmentBeside(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(origin.webContents, expect.objectContaining({ message: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(host.dialog, origin.webContents, expect.objectContaining({ message: expect.any(String) }))
     expect(origin.close).not.toHaveBeenCalled()
   })
 

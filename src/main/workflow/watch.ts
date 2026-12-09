@@ -4,15 +4,16 @@
  * Workflow-Konfiguration im Repository und die Ordner der Session-Vorlagen.
  */
 import { join } from 'node:path'
+import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher, WatchEvent } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect, type Collector } from '../../shared/collect'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
-import { publish } from '../ipc/publish'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
-import { logError } from '../logger'
+import { publish } from '../page/publish'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import type { Logger } from '../ports/logger'
 import { readWorkflow, resolveRoot } from './read'
 import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
 
@@ -46,13 +47,13 @@ export function onTemplatesChange(localFolder: string, listener: (environmentPat
  */
 const localTemplateWatches = new Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>()
 
-function watchLocalTemplates(folder: string, changed: () => void, files: FileWatcher): TemplateFolderWatch {
+function watchLocalTemplates(folder: string, changed: () => void, watcher: FileWatcher, log: Pick<Logger, 'error'>): TemplateFolderWatch {
   let shared = localTemplateWatches.get(folder)
   if (!shared) {
     const listeners = new Set<() => void>()
     const watch = watchTemplateFolder(folder, () => {
       for (const listener of listeners) listener()
-    }, undefined, files)
+    }, log, undefined, watcher)
     shared = { watch, listeners }
     localTemplateWatches.set(folder, shared)
   }
@@ -68,8 +69,8 @@ function watchLocalTemplates(folder: string, changed: () => void, files: FileWat
 }
 
 /** `touched` und `rescan` heißen: Es kann sich etwas geändert haben. Fehler stehen nur im Protokoll. */
-const changedOn = (path: string, changed: () => void) => (event: WatchEvent): void => {
-  if (event.kind === 'error') logError(`Beobachten von ${path}`, event.message)
+const changedOn = (path: string, changed: () => void, log: Pick<Logger, 'error'>) => (event: WatchEvent): void => {
+  if (event.kind === 'error') log.error(`Beobachten von ${path}`, event.message)
   else if (event.kind !== 'ready') changed()
 }
 
@@ -95,7 +96,9 @@ class WorkflowOfWindow implements Disposable {
 
   constructor(
     private readonly contents: Page,
-    private readonly files: FileWatcher
+    private readonly files: EnvironmentFiles,
+    private readonly fileWatcher: FileWatcher,
+    private readonly log: Pick<Logger, 'error'>
   ) {}
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
@@ -126,10 +129,10 @@ class WorkflowOfWindow implements Disposable {
       { restart: true }
     )
     this.configCollector = configCollector
-    this.configWatcher = this.files.watch(
+    this.configWatcher = this.fileWatcher.watch(
       join(environmentPath, ...REPO_CONFIG_PATH.split('/')),
       { depth: 0 },
-      changedOn(`${REPO_CONFIG_PATH} in ${environmentPath}`, () => configCollector.touch())
+      changedOn(`${REPO_CONFIG_PATH} in ${environmentPath}`, () => configCollector.touch(), this.log)
     )
   }
 
@@ -143,8 +146,8 @@ class WorkflowOfWindow implements Disposable {
       if (!this.closed && !this.contents.isDestroyed()) listener(environmentPath, this.contents)
     }
     this.templateWatchers = [
-      watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, undefined, this.files),
-      watchLocalTemplates(localFolder, changed, this.files)
+      watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, this.log, undefined, this.fileWatcher),
+      watchLocalTemplates(localFolder, changed, this.fileWatcher, this.log)
     ]
   }
 
@@ -157,7 +160,7 @@ class WorkflowOfWindow implements Disposable {
 
   private async start(environmentPath: string, root: string): Promise<void> {
     const key = this.key
-    const resolved = await resolveRoot(environmentPath, root)
+    const resolved = await resolveRoot(this.files, environmentPath, root)
     if (this.closed || key !== this.key) return
     // Ohne Basisordner die Stelle, an der er liegen sollte: Entsteht er, meldet der Wächter das.
     // Nicht, wenn sie aus der Umgebung hinausführt: Dort beobachtet die App nichts.
@@ -165,7 +168,7 @@ class WorkflowOfWindow implements Disposable {
     const target = 'path' in resolved ? resolved.path : watchable ? join(environmentPath, root) : undefined
     if (target) {
       // Feature-Ordner, `issues/` und die Dateien darin.
-      this.watcher = this.files.watch(target, { depth: 2 }, changedOn(target, () => this.schedule()))
+      this.watcher = this.fileWatcher.watch(target, { depth: 2 }, changedOn(target, () => this.schedule(), this.log))
     }
     await this.read()
   }
@@ -188,9 +191,9 @@ class WorkflowOfWindow implements Disposable {
     const [environmentPath = '', root = ''] = key.split('\0')
     let snapshot: WorkflowSnapshot
     try {
-      snapshot = await readWorkflow(environmentPath, root)
+      snapshot = await readWorkflow(this.files, environmentPath, root)
     } catch (error) {
-      logError(`Workflow lesen in ${environmentPath}`, error)
+      this.log.error(`Workflow lesen in ${environmentPath}`, error)
       snapshot = { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
     }
     this.reading = false
@@ -225,8 +228,15 @@ class WorkflowOfWindow implements Disposable {
 const watchers = new WindowPart<WorkflowOfWindow>()
 
 /** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
-export function showWorkflow(environmentPath: string, root: string, contents: Page, files: FileWatcher = fileWatcher): void {
-  watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents, files)).show(environmentPath, root)
+export function showWorkflow(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  root: string,
+  contents: Page,
+  log: Pick<Logger, 'error'>,
+  watcher: FileWatcher = fileWatcher
+): void {
+  watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents, files, watcher, log)).show(environmentPath, root)
 }
 
 /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */

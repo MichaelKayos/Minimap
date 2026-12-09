@@ -14,7 +14,8 @@ it('tut nach dem Abbau nichts mehr: kein Wechsel ins andere Fenster, kein Fehler
 })
 
 it('beim Ende der Session: sauber heißt still, der Verlust der Verbindung ist keine Fehlermeldung, alles andere ein Fehler', () => {
-  expect(exitFollowUp(0, 255)).toBe('quiet')
-  expect(exitFollowUp(255, 255)).toBe('connection-lost')
-  expect(exitFollowUp(1, 255)).toBe('failed')
+  expect(exitFollowUp({ kind: 'exited', code: 0, beforeOutput: false, killed: false })).toBe('quiet')
+  expect(exitFollowUp({ kind: 'host-lost' })).toBe('connection-lost')
+  expect(exitFollowUp({ kind: 'exited', code: 255, beforeOutput: false, killed: false })).toBe('failed')
+  expect(exitFollowUp({ kind: 'start-timeout' })).toBe('failed')
 })

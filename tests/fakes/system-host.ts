@@ -8,12 +8,12 @@
 import { electronClipboard } from '../../src/main/adapters/electron/clipboard'
 import { electronDialog } from '../../src/main/adapters/electron/dialog'
 import { electronShell } from '../../src/main/adapters/electron/shell'
-import { logger } from '../../src/main/logger'
+import type { Logger } from '../../src/main/ports/logger'
 import { windowOfPage } from '../../src/main/windows'
 import type { SystemHost } from '../../src/main/system-host'
 
-export function replaceableSystemHost(): SystemHost {
-  const host: SystemHost = { dialog: { ...electronDialog(windowOfPage) }, shell: { ...electronShell }, clipboard: electronClipboard(logger) }
+export function replaceableSystemHost(log: Logger): SystemHost {
+  const host: SystemHost = { dialog: { ...electronDialog(windowOfPage) }, shell: { ...electronShell }, clipboard: electronClipboard(log) }
   ;(globalThis as { __minimapHost?: SystemHost }).__minimapHost = host
   return host
 }

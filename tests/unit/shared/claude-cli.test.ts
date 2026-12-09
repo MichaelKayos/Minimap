@@ -9,6 +9,9 @@ import {
   newSessionArguments,
   parseAgents
 } from '../../../src/shared/claude-cli'
+import { messagesFor } from '../../../src/shared/i18n'
+
+const german = messagesFor('de')
 
 // Über Vite eingelesen, weil shared keine Node-Module importiert.
 const samples = import.meta.glob<string>('../../../fixtures/claude-cli/*/*', { query: '?raw', import: 'default', eager: true })
@@ -30,12 +33,12 @@ interface RecordingCase {
 
 /** Was die Fälle in `fixtures/claude-cli/expected/<Version>.json` aufrufen. */
 const calls = {
-  parseAgents,
+  parseAgents: (output: string) => parseAgents(output, german),
   isAgentList,
   isAttachHelp,
   backgroundedAttachId,
   announcedCopy,
-  backgroundFailureKind: (stderr: string) => backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }).failure?.kind
+  backgroundFailureKind: (stderr: string) => backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure?.kind
 }
 
 // Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (technik/105).
@@ -59,16 +62,16 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
   it('macht aus dem Hinweis zu bypassPermissions die Fehlerart bypass-disclaimer', () => {
     const stderr = '--bg with bypassPermissions requires accepting the disclaimer first. ' +
       'Run `claude --dangerously-skip-permissions` once interactively.\r\n'
-    expect(backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }).failure).toMatchObject({ kind: 'bypass-disclaimer' })
+    expect(backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).failure).toMatchObject({ kind: 'bypass-disclaimer' })
   })
 
   it('meldet anderes als cli-failed mit der Ausgabe', () => {
-    const failure = backgroundFailure('claude --bg', { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 })
+    const failure = backgroundFailure('claude --bg', { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 }, german)
     expect(failure.failure).toMatchObject({ kind: 'cli-failed', message: expect.stringContaining('Could not start the daemon.') })
   })
 
   it('wirft bei einer Liste, die keine ist', () => {
-    expect(() => parseAgents('{}')).toThrow('keine Liste')
+    expect(() => parseAgents('{}', german)).toThrow('keine Liste')
     expect(isAgentList('Usage: claude agents')).toBe(false)
   })
 })

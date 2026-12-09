@@ -1,6 +1,5 @@
 /** Einträge des Explorers löschen (dateien/24): in den Papierkorb, nur auf Wunsch endgültig. */
-import type { DeleteOutcome } from '../../shared/explorer-delete'
-import { environmentFilesPort } from '../environment-files'
+import { isBlockedReason, type DeleteOutcome } from '../../shared/explorer-delete'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -12,19 +11,9 @@ type DeleteFiles = Pick<EnvironmentFiles, 'resolve' | 'remove' | 'probeMove' | '
 export interface DeleteOps {
   /** `ShellHost.trash`: verschiebt den Eintrag selbst, bei einem Verweis den Verweis. */
   trash(path: string): Promise<void>
-  /** Endgültig löschen und prüfen, ob sich ein Eintrag bewegen lässt. Ohne Angabe der Datei-Port. */
-  files?: DeleteFiles
+  /** Endgültig löschen und prüfen, ob sich ein Eintrag bewegen lässt. */
+  files: DeleteFiles
 }
-
-/**
- * Gesperrt oder keine Rechte, nach der Meldung des Papierkorbs (Text des
- * Systems, keine Codes): Daran ändert auch endgültiges Löschen nichts. Sagt es
- * die Meldung nicht, prüft `probeMove` des Ports. Erst was sich bewegen lässt
- * und trotzdem nicht in den Papierkorb ging, zählt als „kein Papierkorb“; dann
- * fragt die Oberfläche eigens.
- */
-const BLOCKED =
-  /access is denied|zugriff verweigert|permission|berechtigung|being used by another process|von einem anderen prozess verwendet|in use|locked|gesperrt|read-only|schreibgeschützt|not permitted/i
 
 /** Der Grund für die Oberfläche: `<Grund>: <Eintrag>`, wie beim Board (technik/109). */
 const reasonText = (refused: Refused & { leftAs?: string | undefined }, entry: string): string =>
@@ -59,7 +48,7 @@ async function deleteEntry(
   permanent: boolean,
   ops: DeleteOps
 ): Promise<DeleteOutcome> {
-  const files = ops.files ?? environmentFilesPort()
+  const { files } = ops
   // Auch die Umgebung selbst, auch unter anderem Namen (etwa `../UMGEBUNG` unter
   // Windows oder macOS), lehnt `resolve` ab; ein Verweis auf sie ist nur ein Verweis.
   const found = await files.resolve(environmentPath, entry)
@@ -83,7 +72,7 @@ async function deleteEntry(
 async function notTrashed(files: DeleteFiles, environmentPath: string, entry: string, reason: string): Promise<DeleteOutcome> {
   // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
   if (await isGone(files, environmentPath, entry)) return { path: entry, result: 'deleted' }
-  if (BLOCKED.test(reason)) return { path: entry, result: 'failed', reason }
+  if (isBlockedReason(reason)) return { path: entry, result: 'failed', reason }
   const probe = await files.probeMove(environmentPath, entry)
   if (probe !== 'movable') return { path: entry, result: 'failed', reason: reasonText(probe, entry) }
   return { path: entry, result: 'no-trash', reason }

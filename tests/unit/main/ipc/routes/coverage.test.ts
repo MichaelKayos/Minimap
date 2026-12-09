@@ -1,11 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { contract } from '../../../../../src/shared/contract'
-import { leaveRequested } from '../../../../../src/shared/contract/app'
+import { app } from '../../../../../src/shared/contract/app'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { routeAll, type RouteDependencies } from '../../../../../src/main/ipc/routes/all'
 
-// Die Route des Workflows legt beim Anmelden Beobachter an und liest den Nutzerdatenordner: beides hier nicht.
-vi.mock('../../../../../src/main/app-files', () => ({ appFile: (name: string) => `/profil/${name}` }))
+// Die Route des Workflows legt beim Anmelden Beobachter an: hier nicht.
 vi.mock('../../../../../src/main/workflow/watch', () => ({ onRepoConfigChange: vi.fn(), onTemplatesChange: vi.fn() }))
 
 /** Zeichnet auf, welche Kanäle einen Handler bekommen, und zählt jeden. */
@@ -35,7 +34,12 @@ describe('Jeder Eintrag des Vertrags hat genau einen Handler (A9)', () => {
       sessionIdOf: () => undefined,
       pty: {},
       sessions: {},
-      windows: {}
+      windows: {},
+      files: {},
+      system: {},
+      appFiles: { file: (name: string) => `/profil/${name}` },
+      claudeReady: {},
+      opener: {}
     } as unknown as RouteDependencies)
   })
 
@@ -47,8 +51,8 @@ describe('Jeder Eintrag des Vertrags hat genau einen Handler (A9)', () => {
   })
 
   it('nichts ist angemeldet, was der Vertrag nicht kennt; Ereignisse haben keinen Handler, auch leaveRequested', () => {
-    expect(leaveRequested.kind).toBe('event')
-    expect(handled).not.toContain(leaveRequested.channel)
+    expect(app.leaveRequested.kind).toBe('event')
+    expect(handled).not.toContain(app.leaveRequested.channel)
     expect([...registered.keys()].filter((channel) => !handled.includes(channel))).toEqual([])
   })
 })

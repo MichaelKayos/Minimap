@@ -9,6 +9,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SetupStatus } from '../../../../shared/setup/model'
+import { followValue } from '../../../../shared/contract/follow-value'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../setup-state'
@@ -24,12 +25,13 @@ const showHint = computed(() => hintShown(status.value))
 const stops: Array<() => void> = []
 onMounted(() => {
   stops.push(api.setup.onRequested(() => (open.value = true)))
-  stops.push(api.setup.onStatusChanged((latest) => (status.value = latest)))
   // Ohne Antwort kein Hinweis: Er ist nur ein Angebot.
-  api.setup.status().then((latest) => {
-    status.value ??= latest
-    offerOnce(latest)
-  }, () => undefined)
+  stops.push(
+    followValue(api.setup.onStatusChanged, api.setup.status, (latest, fromEvent) => {
+      status.value = latest
+      if (!fromEvent) offerOnce(latest)
+    })
+  )
 })
 onBeforeUnmount(() => stops.forEach((stop) => stop()))
 

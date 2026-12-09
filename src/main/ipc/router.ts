@@ -1,7 +1,8 @@
 /**
  * Nimmt Anfragen und Nachrichten der Oberfläche an. Vor dem Handler prüft der
  * Router zwei Dinge: Kommt es aus dem Hauptrahmen eines Fensters der App? Passt
- * die Eingabe zum Vertrag? Sonst läuft der Handler nicht.
+ * die Eingabe zum Vertrag? Sonst läuft der Handler nicht. Im Entwicklungs-Build
+ * prüft er auch das Ergebnis und protokolliert, was nicht passt (`./outgoing`).
  */
 import * as v from 'valibot'
 import type {
@@ -11,19 +12,9 @@ import type {
 } from '../../shared/contract/define'
 import { ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
-import type { Disposable } from './window-scope'
-
-export interface IpcEventLike {
-  readonly sender: unknown
-}
-
-/** Der Teil von `ipcMain`, den der Router braucht. */
-export interface RouterIpc<Event extends IpcEventLike> {
-  handle(channel: string, listener: (event: Event, ...args: unknown[]) => unknown): void
-  removeHandler(channel: string): void
-  on(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
-  removeListener(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
-}
+import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
+import { checkOutgoing } from '../page/outgoing'
+import type { Disposable } from '../page/window-scope'
 
 export interface Router<Event extends IpcEventLike> {
   handle<E extends RequestEntry<v.GenericSchema, unknown>>(
@@ -86,7 +77,9 @@ export function createRouter<Event extends IpcEventLike>(
           throw ipcError(error)
         }
         try {
-          return await handler(input, event.sender)
+          const output = await handler(input, event.sender)
+          checkOutgoing(entry, output, (problem) => log(`Anfrage ${channel}`, problem))
+          return output
         } catch (error) {
           // Ein Fehler mit Art behält sie über IPC (U3), jeder andere kommt als
           // `unexpected` an: Die Oberfläche liest jede Ablehnung mit `remoteFailure`.

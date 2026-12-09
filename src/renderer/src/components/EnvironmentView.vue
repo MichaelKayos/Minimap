@@ -370,6 +370,22 @@ function showGridFromTree(): void {
   void backToGrid()
 }
 
+/**
+ * Das Plus neben „Alle Sessions“: der Dialog „Neue Session“ über dem Raster, nie
+ * über den Features. Aus einer Session, die man aus den Features geöffnet hat,
+ * stünde sonst nach dem Vollbild das Feature Backlog darunter. Fragt eine Canvas
+ * mit Änderungen und man bleibt, bleibt alles, wie es war.
+ */
+async function newSessionDialogFromTree(): Promise<void> {
+  closeSidebar()
+  drag.closePicker()
+  await terminals.back()
+  if (fullscreen.value) return
+  workflow.close()
+  leaveList()
+  newSessions.openDialog()
+}
+
 /** „Features“ über dem Session-Baum, wie „Gehe zu → Features“. */
 function showFeaturesFromTree(): void {
   closeSidebar()
@@ -567,7 +583,7 @@ onMounted(() => {
   sessionMenu.follow()
   entryMenu.follow()
   workflow.follow()
-  void store.follow()
+  store.follow()
   sidebarWidth.follow()
   stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)
@@ -623,6 +639,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :place="place"
         @all-sessions="showGridFromTree"
         @features="showFeaturesFromTree"
+        @new-session-dialog="newSessionDialogFromTree"
         @new-feature="newFeatureFromTree"
 
       />

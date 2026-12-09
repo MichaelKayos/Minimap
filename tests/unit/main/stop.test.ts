@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import type { ListedNow } from '../../../src/main/sessions/activity'
-import { isStopping, runningOf, stopRunning, type StopDependencies } from '../../../src/main/stop'
-import { stopFromWindow } from '../../../src/main/stop-from-window'
+import { isStopping, runningOf, stopRunning } from '../../../src/main/stop'
+import { stopFromWindow, type StopFromWindowDependencies } from '../../../src/main/stop-from-window'
 import { askStop } from '../../../src/main/stop-question'
 import { closeTerminal, hasTerminalWork } from '../../../src/main/terminals'
 
@@ -27,8 +27,10 @@ function dependencies() {
     continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),
     pushNow: vi.fn(async () => {}),
     forgetLocation: vi.fn(),
-    schedulePush: vi.fn()
-  } satisfies StopDependencies
+    schedulePush: vi.fn(),
+    // Für Meldungen ohne Fenster (`stopFromWindow`).
+    dialog: { message: vi.fn(async () => 0) }
+  } satisfies StopFromWindowDependencies
 }
 
 describe('Session stoppen', () => {

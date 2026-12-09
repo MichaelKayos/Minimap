@@ -36,6 +36,20 @@ const hasBom = (text: string): boolean => text.startsWith(BOM)
 
 export const stripBom = (text: string): string => text.replace(/^\uFEFF/, '')
 
+/**
+ * Text in UTF-8 ohne Nullbyte, sonst `undefined`. Eine Marke am Anfang bleibt
+ * Teil des Textes, damit Schreiben sie nicht verliert. `partial`: die Bytes
+ * sind nur der Anfang einer Datei, ein halbes Zeichen am Ende fällt weg.
+ */
+export function decodeText(bytes: Uint8Array, partial = false): string | undefined {
+  if (bytes.includes(0)) return undefined
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, { stream: partial })
+  } catch {
+    return undefined
+  }
+}
+
 /** CRLF und einzelnes CR werden LF. */
 export const toLf = (text: string): string => text.replace(/\r\n?/g, '\n')
 
@@ -46,7 +60,10 @@ function firstLineEnding(text: string): LineEnding {
 }
 
 /** CRLF, wenn der Text irgendwo eines hat, sonst LF. */
-const crlfIfAny = (text: string): '\n' | '\r\n' => (text.includes('\r\n') ? '\r\n' : '\n')
+export const crlfIfAny = (text: string): '\n' | '\r\n' => (text.includes('\r\n') ? '\r\n' : '\n')
+
+/** Der Text (mit LF) mit dem Zeilenende `eol`; nur CRLF wird umgesetzt. */
+export const withEol = (text: string, eol: LineEnding): string => (eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text)
 
 /** Der Editor: Sein Text hat LF (ein CR macht er zu LF); in der Datei gilt ihr erstes Zeilenende und ihr BOM. */
 export const editorShape: ShapeRule = {
@@ -68,7 +85,7 @@ export function encodeLike(text: string, current: Uint8Array | undefined): strin
 /** Tickets und Features: bearbeitet wird der Text mit LF ohne BOM, zurück geht er in der Form der Datei. */
 export const markdownShape: ShapeRule = {
   shapeOf: (text) => ({ bom: hasBom(text), eol: crlfIfAny(text) }),
-  reshape: (text, { bom, eol }) => (bom ? BOM : '') + (eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text)
+  reshape: (text, { bom, eol }) => (bom ? BOM : '') + withEol(text, eol)
 }
 
 /** Die Einrichtung: nur CRLF und LF, ohne BOM. */

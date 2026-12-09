@@ -2,7 +2,7 @@ import * as v from 'valibot'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { contract } from '../../../../src/shared/contract'
 import { apiOf, connect, createApi, type Transport } from '../../../../src/shared/contract/client'
-import { event, message, none, request, type } from '../../../../src/shared/contract/define'
+import { event, message, none, request, nothing } from '../../../../src/shared/contract/define'
 import { createFakeTransport } from '../../../support/fake-transport'
 
 /** Ein Transport wie das Preload-Skript, ohne Electron. `emit` spielt den Hauptprozess. */
@@ -22,11 +22,11 @@ function fakeTransport() {
 }
 
 const area = {
-  list: request('area.list', { in: none, out: type<string[]>() }),
-  open: request('area.open', { in: v.string(), out: type<boolean>() }),
-  start: request('area.start', { in: v.optional(v.number()), out: type<void>() }),
+  list: request('area.list', { in: none, out: v.array(v.string()) }),
+  open: request('area.open', { in: v.string(), out: v.boolean() }),
+  start: request('area.start', { in: v.optional(v.number()), out: nothing }),
   write: message('area.write', { in: v.object({ id: v.string(), data: v.string() }) }),
-  changed: event('area.changed', type<string[]>())
+  changed: event('area.changed', v.array(v.string()))
 }
 
 

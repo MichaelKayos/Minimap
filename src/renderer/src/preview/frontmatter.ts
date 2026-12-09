@@ -4,6 +4,7 @@
  * nur einfaches YAML: Schlüssel mit Text, Zahl, Wahrheitswert oder Liste. Was
  * darüber hinausgeht, erscheint als YAML-Code, damit nichts verloren geht.
  */
+import { splitHead } from '../../../shared/frontmatter'
 
 type PropertyValue = string | number | boolean | null | string[]
 
@@ -21,15 +22,10 @@ interface Frontmatter {
   body: string
 }
 
-// Die erste Zeile ist `---`, eine spätere ebenso. Davor darf ein BOM stehen.
-const HEAD = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/
-
 /** Trennt den Kopf ab. Ohne geschlossenen Kopf: `undefined`. */
 export function splitFrontmatter(source: string): Frontmatter | undefined {
-  const match = HEAD.exec(source)
-  if (!match) return undefined
-  const yaml = match[1] ?? ''
-  return { yaml, properties: parseProperties(yaml), body: source.slice(match[0].length) }
+  const head = splitHead(source)
+  return head && { ...head, properties: parseProperties(head.yaml) }
 }
 
 const KEY_LINE = /^([^\s#\-[\]{},:&*!|>'"%@`][^:]*?|"[^"]*"|'[^']*'):(?:[ \t]+(.*))?$/

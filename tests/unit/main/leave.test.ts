@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
-import { describe, expect, it, vi } from 'vitest'
-import { leaveRequested } from '../../../src/shared/contract/app'
-import { trackWindowScopes } from '../../../src/main/ipc/window-scope'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { app as appContract } from '../../../src/shared/contract/app'
+import { trackWindowScopes } from '../../../src/main/page/window-scope'
 import { askToLeave, answerLeave } from '../../../src/main/leave'
-import { QUESTION_TIMEOUT_MS } from '../../../src/main/window-question'
+import { QUESTION_TIMEOUT_MS } from '../../../src/main/page/window-question'
 import { fakeSystemHost } from '../fake-system-host'
 import { asContents, createFakeWebContents as createContents } from '../fake-window'
 
@@ -17,6 +17,12 @@ function createFakeWebContents(): ReturnType<typeof createContents> {
   return contents
 }
 
+/** Der Dialog des Systems, je Fall neu: Er fragt, wenn die Seite nicht antwortet. */
+let host = fakeSystemHost()
+beforeEach(() => {
+  host = fakeSystemHost()
+})
+
 /** Die Listener der Seite, je Ereignis gezählt. */
 const listeners = (contents: EventEmitter): Record<string, number> =>
   Object.fromEntries(contents.eventNames().map((name) => [String(name), contents.listenerCount(name)]))
@@ -24,18 +30,18 @@ const listeners = (contents: EventEmitter): Record<string, number> =>
 /** Die Nummer der Anfrage, die das Fenster zuletzt bekommen hat. */
 function requestId(contents: ReturnType<typeof createFakeWebContents>): number {
   const [channel, id] = contents.send.mock.lastCall!
-  expect(channel).toBe(leaveRequested.channel)
+  expect(channel).toBe(appContract.leaveRequested.channel)
   return id as number
 }
 
 describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
   it('fragt die Oberfläche und gibt ihre Antwort weiter', async () => {
     const contents = createFakeWebContents()
-    const answer = askToLeave(asContents(contents))
+    const answer = askToLeave(asContents(contents), host.dialog)
     answerLeave(requestId(contents), false, asContents(contents))
     await expect(answer).resolves.toBe(false)
 
-    const again = askToLeave(asContents(contents))
+    const again = askToLeave(asContents(contents), host.dialog)
     answerLeave(requestId(contents), true, asContents(contents))
     await expect(again).resolves.toBe(true)
   })
@@ -47,13 +53,13 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
   ])('fragt nicht, wenn die Oberfläche %s ist, und erlaubt das Schließen', async (_name, state) => {
     const contents = createFakeWebContents()
     Object.assign(contents, state)
-    await expect(askToLeave(asContents(contents))).resolves.toBe(true)
+    await expect(askToLeave(asContents(contents), host.dialog)).resolves.toBe(true)
     expect(contents.send).not.toHaveBeenCalled()
   })
 
   it('erlaubt das Schließen, wenn der Inhalt untergeht, bevor er antwortet', async () => {
     const contents = createFakeWebContents()
-    const answer = askToLeave(asContents(contents))
+    const answer = askToLeave(asContents(contents), host.dialog)
     contents.destroy()
     await expect(answer).resolves.toBe(true)
   })
@@ -61,7 +67,7 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
   it('erlaubt das Schließen, wenn die Seite während der Frage neu lädt, und hinterlässt keinen Listener', async () => {
     const contents = createFakeWebContents()
     const before = listeners(contents)
-    const answer = askToLeave(asContents(contents))
+    const answer = askToLeave(asContents(contents), host.dialog)
     expect(listeners(contents)).toEqual(before)
 
     contents.emit('did-navigate')
@@ -69,7 +75,7 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
     expect(listeners(contents)).toEqual(before)
 
     // Die neue Seite kennt die Frage nicht; eine späte Antwort ändert nichts mehr.
-    const again = askToLeave(asContents(contents))
+    const again = askToLeave(asContents(contents), host.dialog)
     answerLeave(requestId(contents) - 1, false, asContents(contents))
     answerLeave(requestId(contents), false, asContents(contents))
     await expect(again).resolves.toBe(false)
@@ -77,7 +83,7 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
 
   it('erlaubt das Schließen, wenn der Renderer-Prozess ausfällt', async () => {
     const contents = createFakeWebContents()
-    const answer = askToLeave(asContents(contents))
+    const answer = askToLeave(asContents(contents), host.dialog)
     contents.emit('render-process-gone')
     await expect(answer).resolves.toBe(true)
   })
@@ -86,7 +92,7 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
     const asked = createFakeWebContents()
     const other = createFakeWebContents()
     let settled: boolean | undefined
-    const answer = askToLeave(asContents(asked)).then((allowed) => (settled = allowed))
+    const answer = askToLeave(asContents(asked), host.dialog).then((allowed) => (settled = allowed))
 
     answerLeave(requestId(asked), true, asContents(other))
     await Promise.resolve()
@@ -99,7 +105,7 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
 
   it('ignoriert eine zweite Antwort auf dieselbe Anfrage', async () => {
     const contents = createFakeWebContents()
-    const answer = askToLeave(asContents(contents))
+    const answer = askToLeave(asContents(contents), host.dialog)
     const id = requestId(contents)
     answerLeave(id, false, asContents(contents))
     answerLeave(id, true, asContents(contents))
@@ -108,11 +114,10 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
 
   it('fragt nach der Zeitgrenze mit dem Dialog des Systems, wenn die Seite nie antwortet', async () => {
     vi.useFakeTimers()
-    const host = fakeSystemHost()
     try {
       const contents = createFakeWebContents()
       host.dialog.message.mockResolvedValueOnce(0)
-      const answer = askToLeave(asContents(contents))
+      const answer = askToLeave(asContents(contents), host.dialog)
       await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS - 1)
       expect(host.dialog.message).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(1)
@@ -122,7 +127,7 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
       // Eine späte Antwort ändert nichts; die nächste Frage läuft wieder normal.
       answerLeave(requestId(contents), false, asContents(contents))
       host.dialog.message.mockResolvedValueOnce(1)
-      const again = askToLeave(asContents(contents))
+      const again = askToLeave(asContents(contents), host.dialog)
       await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS)
       await expect(again).resolves.toBe(false)
     } finally {
@@ -132,10 +137,9 @@ describe('Fenster schließen: Rückfrage an die Oberfläche', () => {
 
   it('hält die Frist nicht mehr, sobald die Seite geantwortet hat', async () => {
     vi.useFakeTimers()
-    const host = fakeSystemHost()
     try {
       const contents = createFakeWebContents()
-      const answer = askToLeave(asContents(contents))
+      const answer = askToLeave(asContents(contents), host.dialog)
       answerLeave(requestId(contents), false, asContents(contents))
       await expect(answer).resolves.toBe(false)
       await vi.advanceTimersByTimeAsync(QUESTION_TIMEOUT_MS * 2)

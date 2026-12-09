@@ -20,6 +20,9 @@ import {
   type TemplateFolderWatch
 } from '../../../../src/main/workflow/templates'
 
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 let temp: string
 let environment: string
 let localFolder: string
@@ -63,7 +66,7 @@ describe('Vorlagen lesen', () => {
     const repoText = serializeTemplate(content('Review', { entries: ['ticket'], defaults: ['ticket'], target: 'verify' }))
     await putRepo('review.md', repoText)
     await putLocal('eigene.md', serializeTemplate(content('Eigene', { entries: ['new-bug'] })))
-    const lists = await readTemplateLists(environment, localFolder)
+    const lists = await readTemplateLists(environmentFiles, environment, localFolder)
     expect(lists.repo).toEqual([
       {
         id: 'review', origin: 'repo', name: 'Review', description: 'Beschreibung Review', entries: ['ticket'], defaults: ['ticket'],
@@ -75,7 +78,7 @@ describe('Vorlagen lesen', () => {
   })
 
   it('ohne Ordner gibt es keine Vorlagen', async () => {
-    expect(await readTemplateLists(environment, localFolder)).toEqual({ repo: [], local: [], invalid: [] })
+    expect(await readTemplateLists(environmentFiles, environment, localFolder)).toEqual({ repo: [], local: [], invalid: [] })
   })
 
   it('überspringt ungültige Dateien und behält die übrigen', async () => {
@@ -85,7 +88,7 @@ describe('Vorlagen lesen', () => {
     await putRepo('notiz.txt', 'keine Vorlage')
     await writeFile(join(repoTemplatesFolder(environment), 'binaer.md'), Buffer.from([0x2d, 0, 0xff]))
     await mkdir(join(repoTemplatesFolder(environment), 'ordner.md'))
-    const lists = await readTemplateLists(environment, localFolder)
+    const lists = await readTemplateLists(environmentFiles, environment, localFolder)
     expect(lists.repo.map(({ id }) => id)).toEqual(['gut'])
     expect(lists.invalid).toEqual([
       { origin: 'repo', file: 'Gross.md' },
@@ -97,7 +100,7 @@ describe('Vorlagen lesen', () => {
   it('bei gleicher ID gilt nach dem Zusammenführen die lokale', async () => {
     await putRepo('umsetzen.md', serializeTemplate(content('Umsetzen (Repo)')))
     await putLocal('umsetzen.md', serializeTemplate(content('Umsetzen (lokal)')))
-    const lists = await readTemplateLists(environment, localFolder)
+    const lists = await readTemplateLists(environmentFiles, environment, localFolder)
     expect(mergeTemplates(lists.repo, lists.local).map(({ name, origin }) => ({ name, origin }))).toEqual([
       { name: 'Umsetzen (lokal)', origin: 'local' }
     ])
@@ -113,8 +116,8 @@ describe('Vorlagen lesen', () => {
     } catch {
       return // Ohne Recht für Verweise nicht prüfbar.
     }
-    expect((await readTemplates({ origin: 'repo', environmentPath: environment })).templates).toEqual([])
-    expect(await writeTemplate({ origin: 'repo', environmentPath: environment }, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
+    expect((await readTemplates(environmentFiles, { origin: 'repo', environmentPath: environment })).templates).toEqual([])
+    expect(await writeTemplate(environmentFiles, { origin: 'repo', environmentPath: environment }, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
     expect(await readdir(outside)).toEqual(['fremd.md'])
   })
 
@@ -136,8 +139,8 @@ describe('Vorlagen lesen', () => {
     const check = vi.spyOn(environmentFiles, 'checkReference').mockImplementation(async (at, path) => (++calls <= 2 ? path : real(at, path)))
     try {
       const store = { origin: 'repo', environmentPath: environment } as const
-      expect(await writeTemplate(store, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
-      expect(await deleteTemplate(store, 'weg')).toEqual({ kind: 'refused' })
+      expect(await writeTemplate(environmentFiles, store, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
+      expect(await deleteTemplate(environmentFiles, store, 'weg')).toEqual({ kind: 'refused' })
       expect((await readdir(outside)).sort()).toEqual(['weg.md'])
       expect(calls).toBe(3)
     } finally {
@@ -149,40 +152,40 @@ describe('Vorlagen lesen', () => {
 describe('Vorlagen schreiben', () => {
   it('legt Ordner und Datei im Repository an und liest sie gleich zurück', async () => {
     const store = { origin: 'repo' as const, environmentPath: environment }
-    const result = await writeTemplate(store, 'grilling', content('Grilling', { target: '' }), null)
+    const result = await writeTemplate(environmentFiles, store, 'grilling', content('Grilling', { target: '' }), null)
     expect(result).toMatchObject({ kind: 'saved', template: { id: 'grilling', origin: 'repo', name: 'Grilling', target: '' } })
     const text = await readFile(join(environment, '.minimap', 'templates', 'grilling.md'), 'utf8')
     expect(text).toBe(serializeTemplate(content('Grilling', { target: '' })))
     expect(result.kind === 'saved' && result.template.hash).toBe(sha256OfText(text))
-    expect((await readTemplates(store)).templates).toEqual([result.kind === 'saved' && result.template])
+    expect((await readTemplates(environmentFiles, store)).templates).toEqual([result.kind === 'saved' && result.template])
   })
 
   it('legt lokal an, auch wenn es den Ordner noch nicht gibt', async () => {
     const store = { origin: 'local' as const, folder: localFolder }
-    expect((await writeTemplate(store, 'eigene', content('Eigene'))).kind).toBe('saved')
-    expect((await readTemplates(store)).templates.map(({ id, origin }) => `${id}:${origin}`)).toEqual(['eigene:local'])
+    expect((await writeTemplate(environmentFiles, store, 'eigene', content('Eigene'))).kind).toBe('saved')
+    expect((await readTemplates(environmentFiles, store)).templates.map(({ id, origin }) => `${id}:${origin}`)).toEqual(['eigene:local'])
   })
 
   it('Anlegen überschreibt nie eine vorhandene Datei', async () => {
     await putRepo('review.md', 'von Hand')
-    const result = await writeTemplate({ origin: 'repo', environmentPath: environment }, 'review', content('Review'), null)
+    const result = await writeTemplate(environmentFiles, { origin: 'repo', environmentPath: environment }, 'review', content('Review'), null)
     expect(result).toEqual({ kind: 'exists' })
     expect(await readFile(join(repoTemplatesFolder(environment), 'review.md'), 'utf8')).toBe('von Hand')
   })
 
   it('schreibt über einen gelesenen Stand nur, wenn sich die Datei nicht geändert hat', async () => {
     const store = { origin: 'local' as const, folder: localFolder }
-    const first = await writeTemplate(store, 'a', content('A'), null)
+    const first = await writeTemplate(environmentFiles, store, 'a', content('A'), null)
     const hash = first.kind === 'saved' ? first.template.hash : undefined
-    const second = await writeTemplate(store, 'a', content('A2'), hash)
+    const second = await writeTemplate(environmentFiles, store, 'a', content('A2'), hash)
     expect(second).toMatchObject({ kind: 'saved', template: { name: 'A2' } })
     // Der alte Stand gilt nicht mehr.
-    expect(await writeTemplate(store, 'a', content('A3'), hash)).toEqual({ kind: 'changed' })
+    expect(await writeTemplate(environmentFiles, store, 'a', content('A3'), hash)).toEqual({ kind: 'changed' })
     expect(await readFile(join(localFolder, 'a.md'), 'utf8')).toContain('A2')
     // Verschwunden zählt auch als geändert.
-    expect(await writeTemplate(store, 'fehlt', content('X'), 'abc')).toEqual({ kind: 'changed' })
+    expect(await writeTemplate(environmentFiles, store, 'fehlt', content('X'), 'abc')).toEqual({ kind: 'changed' })
     // Ohne Stand wird ersetzt.
-    expect((await writeTemplate(store, 'a', content('A4'))).kind).toBe('saved')
+    expect((await writeTemplate(environmentFiles, store, 'a', content('A4'))).kind).toBe('saved')
     // Keine Temp-Dateien bleiben zurück.
     expect(await readdir(localFolder)).toEqual(['a.md'])
   })
@@ -190,8 +193,8 @@ describe('Vorlagen schreiben', () => {
   it('weist ungültige IDs ab', async () => {
     const store = { origin: 'local' as const, folder: localFolder }
     for (const id of ['../draussen', 'Gross', 'con', '']) {
-      expect(await writeTemplate(store, id, content('X'))).toEqual({ kind: 'refused' })
-      expect(await deleteTemplate(store, id)).toEqual({ kind: 'refused' })
+      expect(await writeTemplate(environmentFiles, store, id, content('X'))).toEqual({ kind: 'refused' })
+      expect(await deleteTemplate(environmentFiles, store, id)).toEqual({ kind: 'refused' })
     }
   })
 
@@ -199,10 +202,10 @@ describe('Vorlagen schreiben', () => {
     const store = { origin: 'repo' as const, environmentPath: environment }
     const text = serializeTemplate(content('Weg'))
     await putRepo('weg.md', text)
-    expect(await deleteTemplate(store, 'weg', 'anderer-stand')).toEqual({ kind: 'changed' })
-    expect(await deleteTemplate(store, 'weg', sha256OfText(text))).toEqual({ kind: 'deleted' })
-    expect(await deleteTemplate(store, 'weg')).toEqual({ kind: 'missing' })
-    expect((await readTemplates(store)).templates).toEqual([])
+    expect(await deleteTemplate(environmentFiles, store, 'weg', 'anderer-stand')).toEqual({ kind: 'changed' })
+    expect(await deleteTemplate(environmentFiles, store, 'weg', sha256OfText(text))).toEqual({ kind: 'deleted' })
+    expect(await deleteTemplate(environmentFiles, store, 'weg')).toEqual({ kind: 'missing' })
+    expect((await readTemplates(environmentFiles, store)).templates).toEqual([])
   })
 })
 
@@ -225,7 +228,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('meldet neue, geänderte und gelöschte Dateien von außen', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    watching = watchTemplateFolder(localFolder, onChange, timing, watcher)
+    watching = watchTemplateFolder(localFolder, onChange, log, timing, watcher)
     await settle(onChange)
     await writeFile(join(localFolder, 'a.md'), serializeTemplate(content('A')))
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 })
@@ -240,7 +243,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('folgt einem Ordner, den es erst später gibt, und danach den Dateien darin', async () => {
     const folder = repoTemplatesFolder(environment)
     const onChange = vi.fn()
-    watching = watchTemplateFolder(folder, onChange, timing, watcher)
+    watching = watchTemplateFolder(folder, onChange, log, timing, watcher)
     await settle(onChange)
     await mkdir(folder, { recursive: true })
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 })
@@ -252,7 +255,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('folgt dem Ordner auch, nachdem er gelöscht und neu angelegt wurde', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    watching = watchTemplateFolder(localFolder, onChange, timing, watcher)
+    watching = watchTemplateFolder(localFolder, onChange, log, timing, watcher)
     await settle(onChange)
     await rm(localFolder, { recursive: true })
     await vi.waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 5_000 })
@@ -267,7 +270,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('folgt dem Ordner, wenn er gleich nach dem Löschen neu entsteht (etwa durch git)', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    watching = watchTemplateFolder(localFolder, onChange, timing, watcher)
+    watching = watchTemplateFolder(localFolder, onChange, log, timing, watcher)
     await settle(onChange)
     await rm(localFolder, { recursive: true })
     await mkdir(localFolder, { recursive: true })
@@ -279,7 +282,7 @@ describe('Vorlagen-Ordner beobachten', () => {
   it('meldet nach dem Schließen nichts mehr', async () => {
     await mkdir(localFolder, { recursive: true })
     const onChange = vi.fn()
-    const watch = watchTemplateFolder(localFolder, onChange, timing, watcher)
+    const watch = watchTemplateFolder(localFolder, onChange, log, timing, watcher)
     await settle(onChange)
     watch.close()
     await writeFile(join(localFolder, 'a.md'), 'x')
@@ -293,18 +296,18 @@ describe('eingebauten Satz anlegen', () => {
   const repo = (): { origin: 'repo'; environmentPath: string } => ({ origin: 'repo', environmentPath: environment })
 
   it('plant ohne zu schreiben: nichts entsteht, auch kein Ordner', async () => {
-    const plan = await planBuiltinTemplates(repo(), builtin)
+    const plan = await planBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(plan).toEqual(builtin.map(({ id }) => ({ id, action: 'create' })))
     expect(await readdir(environment)).toEqual([])
-    expect(await planBuiltinTemplates({ origin: 'local', folder: localFolder }, builtin)).toEqual(plan)
+    expect(await planBuiltinTemplates(environmentFiles, { origin: 'local', folder: localFolder }, builtin)).toEqual(plan)
     expect(await readdir(join(localFolder, '..')).catch(() => [])).toEqual([])
   })
 
   it('legt alle Vorlagen an, die sich lesen lassen, und der Plan sagte es voraus', async () => {
-    const plan = await planBuiltinTemplates(repo(), builtin)
-    const done = await seedBuiltinTemplates(repo(), builtin)
+    const plan = await planBuiltinTemplates(environmentFiles, repo(), builtin)
+    const done = await seedBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(done).toEqual(plan)
-    const read = (await readTemplates(repo())).templates
+    const read = (await readTemplates(environmentFiles, repo())).templates
     expect(read.map(({ id }) => id).sort()).toEqual(builtin.map(({ id }) => id).sort())
     expect(read.find(({ id }) => id === 'umsetzen')).toMatchObject({ target: 'verify', entries: ['ticket', 'new-ticket'] })
     expect(read.find(({ id }) => id === 'umsetzen')?.prompt).toBe(builtin.find(({ id }) => id === 'umsetzen')?.prompt)
@@ -312,17 +315,17 @@ describe('eingebauten Satz anlegen', () => {
 
   it('überschreibt nichts, auch bei Wiederholung, und meldet es', async () => {
     await putRepo('review.md', 'von Hand')
-    const plan = await planBuiltinTemplates(repo(), builtin)
+    const plan = await planBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(plan.find(({ id }) => id === 'review')).toEqual({ id: 'review', action: 'skip', reason: 'exists' })
-    const done = await seedBuiltinTemplates(repo(), builtin)
+    const done = await seedBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(done).toEqual(plan)
     expect(await readFile(join(repoTemplatesFolder(environment), 'review.md'), 'utf8')).toBe('von Hand')
-    const second = await seedBuiltinTemplates(repo(), builtin)
+    const second = await seedBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(second.every(({ action, reason }) => action === 'skip' && reason === 'exists')).toBe(true)
   })
 
   it('legt lokal an, ohne das Repository zu berühren', async () => {
-    const done = await seedBuiltinTemplates({ origin: 'local', folder: localFolder }, builtin)
+    const done = await seedBuiltinTemplates(environmentFiles, { origin: 'local', folder: localFolder }, builtin)
     expect(done.every(({ action }) => action === 'create')).toBe(true)
     expect((await readdir(localFolder)).length).toBe(builtin.length)
     expect(await readdir(environment)).toEqual([])
@@ -338,8 +341,8 @@ describe('eingebauten Satz anlegen', () => {
       return // Ohne Recht für Verweise nicht prüfbar.
     }
     const expected = builtin.map(({ id }) => ({ id, action: 'skip', reason: 'refused' }))
-    expect(await planBuiltinTemplates(repo(), builtin)).toEqual(expected)
-    expect(await seedBuiltinTemplates(repo(), builtin)).toEqual(expected)
+    expect(await planBuiltinTemplates(environmentFiles, repo(), builtin)).toEqual(expected)
+    expect(await seedBuiltinTemplates(environmentFiles, repo(), builtin)).toEqual(expected)
     expect(await readdir(outside)).toEqual([])
   })
 
@@ -352,7 +355,7 @@ describe('eingebauten Satz anlegen', () => {
     } catch {
       return
     }
-    const done = await seedBuiltinTemplates(repo(), builtin)
+    const done = await seedBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(done.find(({ id }) => id === 'grilling')?.action).toBe('skip')
     expect(await readFile(outside, 'utf8')).toBe('fremd')
   })

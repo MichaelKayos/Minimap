@@ -5,20 +5,22 @@
  * Der Nutzer antwortet im Terminal, die App nimmt nichts an.
  */
 import { newSession } from '../shared/contract/new-session'
-import type { StartTerminalData, TerminalSize } from '../shared/terminal'
-import { terminalNotice } from '../shared/terminal-notice'
+import { exitCodeOfPty, type StartTerminalData, type StartTerminalExit, type TerminalSize } from '../shared/terminal'
 import { steadyCursor } from '../shared/terminal-output'
-import { publish } from './ipc/publish'
-import { scopeOf } from './ipc/window-scope'
+import { publish } from './page/publish'
+import { scopeOf } from './page/window-scope'
 import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
+import type { Logger } from './ports/logger'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { exitCodeOfPty, ptyEnvironment, terminalOutput } from './terminal-pty'
+import { endGently, ptyEnvironment, terminalOutput } from './terminal-pty'
 
 interface StartTerminal {
   owner: Page
   pty: PtyHandle
+  /** Bitten, nach 3 s hart beenden (`endGently`). */
+  end(): void
 }
 
 /**
@@ -46,14 +48,10 @@ export function resizeStartTerminal(owner: Page, requestId: number, size: Termin
   own(owner, requestId)?.pty.resize(size.cols, size.rows)
 }
 
-function kill({ pty }: StartTerminal): void {
-  pty.kill('terminate')
-}
-
 /** Das Fenster verlässt die Bestätigung: Claude Code hört auf, ohne Session. */
 export function closeStartTerminal(owner: Page, requestId: number): void {
   const terminal = own(owner, requestId)
-  if (terminal) kill(terminal)
+  terminal?.end()
 }
 
 /**
@@ -69,13 +67,14 @@ export function runInStartTerminal(
   owner: Page,
   requestId: number,
   ptyPort: PtyPort,
+  log: Pick<Logger, 'info'>,
   stop?: AbortSignal
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
   const key = keyOf(owner, requestId)
   // Eine Nummer läuft je Fenster höchstens einmal.
   const previous = running.get(key)
-  if (previous) kill(previous)
+  previous?.end()
 
   const command = platform.claudeTerminal(args)
   const pty = ptyPort.spawn({
@@ -86,7 +85,7 @@ export function runInStartTerminal(
     cols: size.cols,
     rows: size.rows
   })
-  const terminal: StartTerminal = { owner, pty }
+  const terminal: StartTerminal = { owner, pty, end: endGently(pty, 'terminate', log) }
   running.set(key, terminal)
 
   let collected = ''
@@ -106,20 +105,19 @@ export function runInStartTerminal(
 
   // Schließt, stürzt oder lädt das Fenster neu, endet sein Bereich und mit ihm der Prozess.
   const scope = scopeOf(owner)
-  const cancel = scope.own({ dispose: () => kill(terminal) })
+  const cancel = scope.own({ dispose: terminal.end })
   // Die App beendet den Prozess selbst, etwa sobald der Hinweis bestätigt ist.
-  const stopNow = (): void => kill(terminal)
+  const stopNow = terminal.end
   if (stop?.aborted) stopNow()
   else stop?.addEventListener('abort', stopNow, { once: true })
 
   return new Promise((resolve) => {
     pty.onExit((exit) => {
       stop?.removeEventListener('abort', stopNow)
-      // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal und im Ergebnis.
-      const notice = terminalNotice(exit)
-      if (notice) output.receive(notice)
       output.release()
       cursor.end()
+      // Ging es nicht wie gewohnt zu Ende, schreibt das Fenster den Grund ins Terminal.
+      if (!owner.isDestroyed()) publish(owner, newSession.terminalExit, { requestId, exit } satisfies StartTerminalExit)
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)
       resolve({ stdout: collected, stderr: '', exitCode: exitCodeOfPty(exit) })

@@ -5,6 +5,7 @@
  * wählen …“ daneben die Vorlagen für eine Session ohne Feature.
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
@@ -46,10 +47,12 @@ function continueWithTemplate(choice: TemplateChoice): void {
 }
 
 onMounted(() => {
-  stopChoices = api.newSession.onChoicesChanged((choices) => (quickChoices.value = choiceSummary(choices)))
-  api.newSession.choices()
-    .then((choices) => (quickChoices.value = choiceSummary(choices)))
-    .catch((error: unknown) => reportError('Gemerkte Wahl lesen', error))
+  stopChoices = followValue(
+    api.newSession.onChoicesChanged,
+    api.newSession.choices,
+    (choices) => (quickChoices.value = choiceSummary(choices)),
+    { onError: (error) => reportError('Gemerkte Wahl lesen', error) }
+  )
 })
 onBeforeUnmount(() => stopChoices?.())
 </script>

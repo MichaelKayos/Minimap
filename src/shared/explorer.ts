@@ -8,6 +8,17 @@ export function childPath(folder: string, name: string): string {
   return folder ? `${folder}/${name}` : name
 }
 
+/**
+ * Die Endung eines Pfads, klein, mit Punkt (`.md`); ohne Endung `''`. Wie
+ * `path.extname`, aber ohne Node und für `/` wie `\\` als Trenner: Ein Name
+ * wie `.bashrc` hat keine, `a.` die Endung `.`.
+ */
+export function extensionOf(path: string): string {
+  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
+  const dot = name.lastIndexOf('.')
+  return dot <= 0 ? '' : name.slice(dot).toLowerCase()
+}
+
 export interface ExplorerEntry {
   name: string
   /** Bei einem Verweis die Art seines Ziels. */
@@ -19,7 +30,7 @@ export interface ExplorerEntry {
   link?: 'inside' | 'outside' | 'broken'
 }
 
-/** Der Inhalt eines Ordners, Ordner vor Dateien. */
+/** Der Inhalt eines Ordners, in der Reihenfolge des Dateisystems; sortiert die Oberfläche (`sortEntries`). */
 export interface ExplorerListing {
   folder: string
   /** `undefined`: Der Ordner ließ sich nicht lesen. */
@@ -87,4 +98,37 @@ export interface FileListChunk {
 /** `searchId` ordnet das Stück seiner Suche zu. */
 export interface FileSearchChunk extends FileListChunk {
   searchId: number
+}
+
+/**
+ * Ordner vor Dateien, je nach Namen, Zahlen als Zahlen. Sortiert in der Sprache
+ * der Oberfläche (`localeOf`); der Hauptprozess liefert unsortiert und
+ * braucht dafür kein `Intl` (ein anderes Backend kann die Sortierung nicht nachbilden).
+ */
+export function sortEntries(entries: readonly ExplorerEntry[], locale: string): ExplorerEntry[] {
+  const byName = new Intl.Collator(locale, { numeric: true }).compare
+  return [...entries].sort((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name))
+}
+
+/** Die Bildarten, die die Vorschau zeigt, nach Endung. */
+const imageTypes: Readonly<Record<string, string>> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp'
+}
+
+/** Ein PDF kann als reiner Text beginnen und ist trotzdem keiner. */
+const neverText: ReadonlySet<string> = new Set(['.pdf'])
+
+/** Wie die Vorschau eine Datei liest, nach ihrer Endung: als Bild, gar nicht als Text oder als Text. */
+type PreviewClass = { kind: 'image'; mimeType: string } | { kind: 'no-text' } | { kind: 'text' }
+
+export function previewClassOf(entry: string): PreviewClass {
+  const extension = extensionOf(entry)
+  const mimeType = Object.hasOwn(imageTypes, extension) ? imageTypes[extension] : undefined
+  if (mimeType) return { kind: 'image', mimeType }
+  return neverText.has(extension) ? { kind: 'no-text' } : { kind: 'text' }
 }

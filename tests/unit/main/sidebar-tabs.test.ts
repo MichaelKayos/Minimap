@@ -2,19 +2,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAppData } from '../../../src/main/adapters/app-data'
+import { createSidebarTabs } from '../../../src/main/sidebar-tabs'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
-vi.mock('../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
-})
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Modul: wie ein neuer Start der App. */
-const fresh = async () => {
-  vi.resetModules()
-  return import('../../../src/main/sidebar-tabs')
-}
+const fresh = async () => createSidebarTabs(createAppData((name) => `${electron.userData}/${name}`), log)
 
 describe('Reiter der Seitenleiste je Ordner merken (session-baum-seitenleiste/42, technik/144)', () => {
   let file: string

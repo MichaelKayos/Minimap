@@ -1,4 +1,5 @@
 /** Schreibt eine Canvas so zurück, wie ihre Datei aussah (Stil, Einrückung, Zeilenende). */
+import { withEol } from '../text-shape'
 import type { CanvasDoc, CanvasFile } from './model'
 
 /** Nur weglassen, was in der Datei fehlte und noch leer ist. */
@@ -36,6 +37,6 @@ export function serializeCanvas(file: CanvasFile): string {
   else if (layout.style === 'pretty') text = JSON.stringify(root, null, layout.indent)
   else text = JSON.stringify(root)
   // Zeilenumbrüche in Zeichenketten sind als \n maskiert, jedes rohe \n ist also Aufbau.
-  if (layout.newline === '\r\n') text = text.replace(/\n/g, '\r\n')
+  text = withEol(text, layout.newline)
   return layout.finalNewline ? text + layout.newline : text
 }

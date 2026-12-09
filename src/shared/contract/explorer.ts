@@ -2,11 +2,28 @@
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
-import { event, message, request, type } from './define'
+import { event, message, request, schemaOf } from './define'
 import { MAX_SHOWN_FOLDERS, filledPath, path } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
 const MAX_DELETED = 10_000
+
+const listing = schemaOf<ExplorerListing>()(v.object({
+  folder: v.string(),
+  entries: v.exactOptional(v.array(v.object({
+    name: v.string(),
+    kind: v.picklist(['folder', 'file']),
+    link: v.exactOptional(v.picklist(['inside', 'outside', 'broken']))
+  })))
+}))
+
+const deleteOutcomes = schemaOf<DeleteOutcome[]>()(v.array(v.variant('result', [
+  v.object({ path: v.string(), result: v.literal('deleted') }),
+  v.object({ path: v.string(), result: v.literal('gone') }),
+  v.object({ path: v.string(), result: v.literal('refused') }),
+  v.object({ path: v.string(), result: v.literal('no-trash'), reason: v.string() }),
+  v.object({ path: v.string(), result: v.literal('failed'), reason: v.string() })
+])))
 
 export const explorer = {
   /**
@@ -15,7 +32,7 @@ export const explorer = {
    * vorher anmelden.
    */
   showFolders: message('explorer.show-folders', { in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)) }),
-  listing: event('explorer.listing', type<ExplorerListing>()),
+  listing: event('explorer.listing', listing),
   /**
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
@@ -27,27 +44,26 @@ export const explorer = {
    * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
    * Eintrag ihre Zahl.
    */
-  showMenu: request('explorer.show-menu', {
+  showMenu: message('explorer.show-menu', {
     in: v.object({
       path,
       canInsert: v.boolean(),
       canOpenBeside: v.boolean(),
       newSession: v.boolean(),
       newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
-    }),
-    out: type<void>()
+    })
   }),
-  insertChosen: event('explorer.insert-chosen', type<string>()),
-  besideChosen: event('explorer.beside-chosen', type<{ path: string; edge: 'right' | 'bottom' }>()),
-  newSessionChosen: event('explorer.new-session-chosen', type<string>()),
+  insertChosen: event('explorer.insert-chosen', v.string()),
+  besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
+  newSessionChosen: event('explorer.new-session-chosen', v.string()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
-  deleteChosen: event('explorer.delete-chosen', type<string>()),
+  deleteChosen: event('explorer.delete-chosen', v.string()),
   /**
    * Löscht die Einträge, ohne zu fragen: Gefragt hat die Oberfläche. Ohne
    * `permanent` in den Papierkorb. Das Ergebnis je Eintrag, in derselben Reihenfolge.
    */
   delete: request('explorer.delete', {
     in: v.object({ paths: v.pipe(v.array(filledPath), v.maxLength(MAX_DELETED)), permanent: v.boolean() }),
-    out: type<DeleteOutcome[]>()
+    out: deleteOutcomes
   })
 }

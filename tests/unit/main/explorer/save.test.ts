@@ -7,6 +7,7 @@ import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
 import { readPreview } from '../../../../src/main/explorer/preview'
 import { encodeLike } from '../../../../src/shared/text-shape'
 import { lineEndingOf, saveFile } from '../../../../src/main/explorer/save'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let root: string
 let environment: string
@@ -23,7 +24,7 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 /** Legt die Datei an und gibt den Stand, den ein Editor geladen hätte. */
 async function load(name: string, content: string | Uint8Array): Promise<string> {
   await writeFile(join(environment, name), content)
-  const preview = await readPreview(environment, name)
+  const preview = await readPreview(environmentFiles, environment, name)
   if (preview.kind !== 'text') throw new Error('Kein Text')
   return preview.hash
 }
@@ -50,37 +51,37 @@ describe('encodeLike', () => {
 describe('saveFile', () => {
   it('schreibt den Text und gibt den neuen Stand zurück', async () => {
     const hash = await load('a.txt', 'alt\n')
-    const result = await saveFile(environment, 'a.txt', 'neu\n', hash, false)
+    const result = await saveFile(environmentFiles, environment, 'a.txt', 'neu\n', hash, false)
     expect(await onDisk('a.txt')).toBe('neu\n')
     // Derselbe Stand, den ein Neulesen meldet.
-    const preview = await readPreview(environment, 'a.txt')
+    const preview = await readPreview(environmentFiles, environment, 'a.txt')
     expect(result).toEqual({ ok: true, hash: preview.kind === 'text' ? preview.hash : '' })
   })
 
   it('schreibt in einen Unterordner', async () => {
     const hash = await load('docs/b.txt', 'alt')
-    expect((await saveFile(environment, 'docs/b.txt', 'neu', hash, false)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'docs/b.txt', 'neu', hash, false)).ok).toBe(true)
     expect(await onDisk('docs/b.txt')).toBe('neu')
   })
 
   it('behält CRLF und den fehlenden abschließenden Zeilenumbruch', async () => {
     const hash = await load('crlf.txt', 'eins\r\nzwei')
-    await saveFile(environment, 'crlf.txt', 'eins\nzwei\ndrei', hash, false)
+    await saveFile(environmentFiles, environment, 'crlf.txt', 'eins\nzwei\ndrei', hash, false)
     expect(await onDisk('crlf.txt')).toBe('eins\r\nzwei\r\ndrei')
   })
 
   it('behält den abschließenden Zeilenumbruch und entfernt ihn, wenn der Text ihn nicht hat', async () => {
     const hash = await load('ende.txt', 'a\n')
-    const next = await saveFile(environment, 'ende.txt', 'a\nb\n', hash, false)
+    const next = await saveFile(environmentFiles, environment, 'ende.txt', 'a\nb\n', hash, false)
     expect(await onDisk('ende.txt')).toBe('a\nb\n')
     if (!next.ok) throw new Error('Speichern ging nicht')
-    await saveFile(environment, 'ende.txt', 'a\nb', next.hash, false)
+    await saveFile(environmentFiles, environment, 'ende.txt', 'a\nb', next.hash, false)
     expect(await onDisk('ende.txt')).toBe('a\nb')
   })
 
   it('behält die BOM', async () => {
     const hash = await load('bom.txt', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('Grüße')]))
-    await saveFile(environment, 'bom.txt', 'Grüße!', hash, false)
+    await saveFile(environmentFiles, environment, 'bom.txt', 'Grüße!', hash, false)
     expect([...(await readFile(join(environment, 'bom.txt'))).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     expect((await onDisk('bom.txt')).slice(1)).toBe('Grüße!')
   })
@@ -90,10 +91,10 @@ describe('saveFile', () => {
       join(environment, 'windows.txt'),
       Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('eins\r\nzwei')])
     )
-    const preview = await readPreview(environment, 'windows.txt')
+    const preview = await readPreview(environmentFiles, environment, 'windows.txt')
     if (preview.kind !== 'text') throw new Error('Kein Text')
     expect(preview.text).toBe('eins\r\nzwei')
-    await saveFile(environment, 'windows.txt', 'eins\nzwei!\ndrei', preview.hash, false)
+    await saveFile(environmentFiles, environment, 'windows.txt', 'eins\nzwei!\ndrei', preview.hash, false)
     // Das BOM als \ufeff geschrieben, damit das unsichtbare Zeichen im Quelltext nicht verloren geht.
     expect((await readFile(join(environment, 'windows.txt'))).toString('hex')).toBe(
       Buffer.from('\ufeffeins\r\nzwei!\r\ndrei').toString('hex')
@@ -103,13 +104,13 @@ describe('saveFile', () => {
   it('schreibt nichts, wenn sich die Datei inzwischen geändert hat', async () => {
     const hash = await load('konflikt.txt', 'geladen')
     await writeFile(join(environment, 'konflikt.txt'), 'von außen')
-    expect(await saveFile(environment, 'konflikt.txt', 'meine', hash, false)).toMatchObject({
+    expect(await saveFile(environmentFiles, environment, 'konflikt.txt', 'meine', hash, false)).toMatchObject({
       ok: false,
       reason: 'changed'
     })
     expect(await onDisk('konflikt.txt')).toBe('von außen')
     // Mit ausdrücklicher Zustimmung geht es.
-    expect((await saveFile(environment, 'konflikt.txt', 'meine', hash, true)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'konflikt.txt', 'meine', hash, true)).ok).toBe(true)
     expect(await onDisk('konflikt.txt')).toBe('meine')
   })
 
@@ -119,14 +120,14 @@ describe('saveFile', () => {
     const changed = Buffer.from(big)
     changed[PREVIEW_TEXT_BYTES + 2048] = 'b'.charCodeAt(0)
     await writeFile(join(environment, 'gross.txt'), changed)
-    expect(await saveFile(environment, 'gross.txt', 'klein', hash, false)).toMatchObject({ ok: false, reason: 'changed' })
+    expect(await saveFile(environmentFiles, environment, 'gross.txt', 'klein', hash, false)).toMatchObject({ ok: false, reason: 'changed' })
     expect((await readFile(join(environment, 'gross.txt'))).equals(changed)).toBe(true)
   })
 
   it.skipIf(process.platform === 'win32')('behält den Modus der Datei (dateien/25)', async () => {
     const hash = await load('skript.sh', '#!/bin/sh\n')
     await chmod(join(environment, 'skript.sh'), 0o750)
-    expect((await saveFile(environment, 'skript.sh', '#!/bin/sh\necho neu\n', hash, false)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'skript.sh', '#!/bin/sh\necho neu\n', hash, false)).ok).toBe(true)
     expect((await stat(join(environment, 'skript.sh'))).mode & 0o777).toBe(0o750)
     expect(await onDisk('skript.sh')).toBe('#!/bin/sh\necho neu\n')
   })
@@ -134,7 +135,7 @@ describe('saveFile', () => {
   it('ersetzt die Datei: ein harter Verweis behält den alten Stand (dateien/25, bewusst)', async () => {
     const hash = await load('verknuepft.txt', 'alt')
     await link(join(environment, 'verknuepft.txt'), join(environment, 'zweiter-name.txt'))
-    expect((await saveFile(environment, 'verknuepft.txt', 'neu', hash, false)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'verknuepft.txt', 'neu', hash, false)).ok).toBe(true)
     expect(await onDisk('verknuepft.txt')).toBe('neu')
     expect(await onDisk('zweiter-name.txt')).toBe('alt')
   })
@@ -142,7 +143,7 @@ describe('saveFile', () => {
   it('merkt auch, dass eine geladene Datei inzwischen leer ist', async () => {
     const hash = await load('geleert.txt', 'Inhalt')
     await writeFile(join(environment, 'geleert.txt'), '')
-    expect(await saveFile(environment, 'geleert.txt', 'neu', hash, false)).toMatchObject({
+    expect(await saveFile(environmentFiles, environment, 'geleert.txt', 'neu', hash, false)).toMatchObject({
       reason: 'changed'
     })
   })
@@ -150,19 +151,19 @@ describe('saveFile', () => {
   it('legt eine gelöschte Datei an ihrem Pfad neu an', async () => {
     const hash = await load('weg.txt', 'alt')
     await rm(join(environment, 'weg.txt'))
-    expect((await saveFile(environment, 'weg.txt', 'neu\n', hash, false)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'weg.txt', 'neu\n', hash, false)).ok).toBe(true)
     expect(await onDisk('weg.txt')).toBe('neu\n')
   })
 
   it('legt keine Datei an, wenn dort inzwischen eine liegt und nichts erwartet war', async () => {
     await load('da.txt', 'da')
-    expect(await saveFile(environment, 'da.txt', 'neu', null, false)).toMatchObject({
+    expect(await saveFile(environmentFiles, environment, 'da.txt', 'neu', null, false)).toMatchObject({
       reason: 'changed'
     })
   })
 
   it('meldet einen fehlenden Ordner', async () => {
-    expect(await saveFile(environment, 'nirgends/x.txt', 'a', 'x', false)).toMatchObject({
+    expect(await saveFile(environmentFiles, environment, 'nirgends/x.txt', 'a', 'x', false)).toMatchObject({
       ok: false,
       reason: 'failed'
     })
@@ -171,7 +172,7 @@ describe('saveFile', () => {
   it.each(['../geheim.txt', '', 'docs/../../geheim.txt', '/etc/hosts'])(
     'schreibt nicht nach %j',
     async (entry) => {
-      const result = await saveFile(environment, entry, 'x', 'x', true)
+      const result = await saveFile(environmentFiles, environment, entry, 'x', 'x', true)
       expect(result.ok).toBe(false)
       expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
     }
@@ -179,15 +180,15 @@ describe('saveFile', () => {
 
   it('folgt keinem Verweis nach außen', async () => {
     if (!(await tryFileSymlink(join(root, 'geheim.txt'), join(environment, 'nach-aussen.txt')))) return
-    const result = await saveFile(environment, 'nach-aussen.txt', 'x', 'x', true)
+    const result = await saveFile(environmentFiles, environment, 'nach-aussen.txt', 'x', 'x', true)
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
     expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
   })
 
   it('schreibt weder neu noch ersetzend durch einen Ordner-Verweis nach außen (technik/71)', async () => {
     await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
-    expect(await saveFile(environment, 'raus-ordner/geheim.txt', 'x', null, true)).toMatchObject({ ok: false, reason: 'failed' })
-    expect(await saveFile(environment, 'raus-ordner/neu.txt', 'x', null, false)).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await saveFile(environmentFiles, environment, 'raus-ordner/geheim.txt', 'x', null, true)).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await saveFile(environmentFiles, environment, 'raus-ordner/neu.txt', 'x', null, false)).toMatchObject({ ok: false, reason: 'failed' })
     expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
     await expect(lstat(join(root, 'neu.txt'))).rejects.toThrow()
   })
@@ -195,13 +196,13 @@ describe('saveFile', () => {
   it('schreibt über einen Verweis in die Umgebung ins Ziel', async () => {
     const hash = await load('ziel.txt', 'alt')
     if (!(await tryFileSymlink(join(environment, 'ziel.txt'), join(environment, 'nach-innen.txt')))) return
-    expect((await saveFile(environment, 'nach-innen.txt', 'neu', hash, false)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'nach-innen.txt', 'neu', hash, false)).ok).toBe(true)
     expect(await onDisk('ziel.txt')).toBe('neu')
   })
 
   it('schreibt keine Datei über 1 MB', async () => {
     const hash = await load('klein.txt', 'a')
-    const result = await saveFile(environment, 'klein.txt', 'a'.repeat(PREVIEW_TEXT_BYTES + 1), hash, false)
+    const result = await saveFile(environmentFiles, environment, 'klein.txt', 'a'.repeat(PREVIEW_TEXT_BYTES + 1), hash, false)
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
     expect(await onDisk('klein.txt')).toBe('a')
   })
@@ -211,7 +212,7 @@ describe('saveFile', () => {
     async () => {
       const hash = await load('schreibgeschuetzt.txt', 'alt')
       await chmod(join(environment, 'schreibgeschuetzt.txt'), 0o444)
-      expect(await saveFile(environment, 'schreibgeschuetzt.txt', 'neu', hash, false)).toEqual({
+      expect(await saveFile(environmentFiles, environment, 'schreibgeschuetzt.txt', 'neu', hash, false)).toEqual({
         ok: false,
         reason: 'failed',
         message: 'Dafür fehlen die Rechte.'
@@ -228,8 +229,8 @@ describe('saveFile', () => {
       await chmod(join(environment, 'gesperrt'), 0o555)
       try {
         const denied = { ok: false, reason: 'failed', message: 'Dafür fehlen die Rechte.' }
-        expect(await saveFile(environment, 'gesperrt/neu.txt', 'neu', null, false)).toEqual(denied)
-        expect(await saveFile(environment, 'gesperrt/da.txt', 'neu', hash, false)).toEqual(denied)
+        expect(await saveFile(environmentFiles, environment, 'gesperrt/neu.txt', 'neu', null, false)).toEqual(denied)
+        expect(await saveFile(environmentFiles, environment, 'gesperrt/da.txt', 'neu', hash, false)).toEqual(denied)
         expect(await onDisk('gesperrt/da.txt')).toBe('alt')
       } finally {
         await chmod(join(environment, 'gesperrt'), 0o755)
@@ -238,8 +239,8 @@ describe('saveFile', () => {
   )
 
   it('lehnt ungültige Eingaben ab', async () => {
-    expect(await saveFile(environment, 'a.txt', 5, 'x', false)).toMatchObject({ ok: false })
-    expect(await saveFile(environment, 5, 'x', 'x', false)).toMatchObject({ ok: false })
-    expect(await saveFile(environment, 'a.txt', 'x', 5, false)).toMatchObject({ ok: false })
+    expect(await saveFile(environmentFiles, environment, 'a.txt', 5, 'x', false)).toMatchObject({ ok: false })
+    expect(await saveFile(environmentFiles, environment, 5, 'x', 'x', false)).toMatchObject({ ok: false })
+    expect(await saveFile(environmentFiles, environment, 'a.txt', 'x', 5, false)).toMatchObject({ ok: false })
   })
 })

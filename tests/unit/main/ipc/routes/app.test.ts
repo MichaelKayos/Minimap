@@ -3,17 +3,28 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { app } from '../../../../../src/shared/contract/app'
 import { fakeSystemHost } from '../../../fake-system-host'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { routeApp } from '../../../../../src/main/ipc/routes/app'
+import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc/routes/app'
 
-const openExternal = fakeSystemHost().shell.openUrl
-vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }) }))
-vi.mock('../../../../../src/main/language', () => ({ chosenLanguage: vi.fn() }))
+const host = fakeSystemHost()
+const openExternal = host.shell.openUrl
 vi.mock('../../../../../src/main/leave', () => ({ answerLeave: vi.fn() }))
-vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn(), reportUiError: vi.fn() }))
 vi.mock('../../../../../src/main/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
-vi.mock('../../../../../src/main/sidebar-collapsed', () => ({ setSidebarCollapsed: vi.fn(), sidebarCollapsed: vi.fn() }))
-vi.mock('../../../../../src/main/sidebar-width', () => ({ setSidebarWidth: vi.fn(), sidebarWidth: vi.fn() }))
-vi.mock('../../../../../src/main/sidebar-tabs', () => ({ setSidebarTab: vi.fn(), sidebarTabs: vi.fn() }))
+
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn(), uiError: vi.fn() }
+
+/** Was der Zusammenbau den Routen gibt; hier zählen nur Links und Menü. */
+const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDependencies => ({
+  claude: { status: vi.fn(), recheck: vi.fn() },
+  windows,
+  registry: { environmentOf: vi.fn(), focusPage: vi.fn() },
+  shell: host.shell,
+  language: { chosenLanguage: vi.fn() },
+  sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },
+  sidebarCollapsed: { sidebarCollapsed: vi.fn(), setSidebarCollapsed: vi.fn() },
+  sidebarTabs: { sidebarTabs: vi.fn(), setSidebarTab: vi.fn() },
+  log
+})
 
 let lastId = 0
 /** Eine Seite; `id` nur, wenn der Test dieselbe Seite als anderes Objekt braucht. */
@@ -29,7 +40,7 @@ function openRoute(): (url: string, sender: WebContents) => void {
       return { dispose() {} }
     }
   } as unknown as AppRouter
-  routeApp(router, {} as never, { showStartPage: vi.fn(), showMenu: vi.fn() })
+  routeApp(router, dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() }))
   const open = listeners.get(app.openExternal.channel)!
   return (url, sender) => open({ url }, sender)
 }
@@ -87,7 +98,7 @@ it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (
     }
   } as unknown as AppRouter
   const shell = { showStartPage: vi.fn(), showMenu: vi.fn() }
-  routeApp(router, { status: vi.fn(), recheck: vi.fn() }, shell)
+  routeApp(router, dependencies(shell))
 
   const sender = page()
   listeners.get(app.showMenu.channel)!({ x: 6, y: 35 }, sender)

@@ -8,31 +8,25 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { createHash } from 'node:crypto'
 import { basename, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
-  DEFAULT_TICKET_ROOT,
-  SECTION_END,
-  SECTION_START,
   SETUP_PATH,
   SETUP_VERSION,
   setupTemplateIds,
   type SetupPlan,
-  type SetupPlanItem,
   type SetupFailure,
   type SetupResult,
   type SetupRootProblem,
   type SetupTemplateId
 } from '../../shared/setup/model'
-import type { FileReason } from '../ports/environment-files'
-import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemplateFile } from '../../shared/setup/templates'
+import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
+import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '../../shared/setup/decisions'
+import { userTemplateFile } from '../../shared/setup/templates'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
-import { pathProblem, relativePath } from '../../shared/workflow/paths'
-import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
+import { CONTENT_PATHS, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
 import { setupHash, stripBom } from '../../shared/text-shape'
-import { environmentFilesPort } from '../environment-files'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { checkRoot } from '../workflow/read'
@@ -61,13 +55,6 @@ export interface SetupContext {
   sessionTemplates?: SessionTemplateSeeder | undefined
 }
 
-/**
- * Das Kennzeichen eines Vorlagentextes in `setup.json` (`setupHash`). Kein
- * Stand einer Datei, darum nicht die `version` des Datei-Ports: Es steht in der
- * Datei und muss über Versionen der App gleich bleiben.
- */
-const recordHash = setupHash((text) => createHash('sha256').update(text, 'utf8').digest('hex'))
-
 /** Größer ist keine Vorlage, die ein Mensch pflegt. */
 const USER_TEMPLATE_BYTES = 1_000_000
 
@@ -81,9 +68,9 @@ class StepFailure extends Error {
 }
 
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
-export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
-  if (!(await exists(environmentPath, SETUP_PATH))) return { configured: false }
-  const read = await environmentFilesPort().readText(environmentPath, SETUP_PATH)
+export async function setupState(files: EnvironmentFiles, environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
+  if (!(await exists(files, environmentPath, SETUP_PATH))) return { configured: false }
+  const read = await files.readText(environmentPath, SETUP_PATH)
   let version: unknown
   try {
     version = 'reason' in read ? undefined : (JSON.parse(stripBom(read.text)) as { version?: unknown }).version
@@ -94,81 +81,63 @@ export async function setupState(environmentPath: string): Promise<{ configured:
 }
 
 /** Eine Benutzervorlage: erst `<id>.<sprache>.md`, dann `<id>.md`. */
-async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
+async function userTemplate(files: EnvironmentFiles, folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
-    const text = await environmentFilesPort().readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
-    if (text !== undefined) return stripBom(text)
+    const text = await files.readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
+    if (text !== undefined) return text
   }
   return undefined
 }
 
-/** Alle Vorlagen mit eingesetzten Platzhaltern; eine Benutzervorlage gilt statt der eingebauten. */
-async function resolveTemplates(context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
-  const entries = await Promise.all(setupTemplateIds.map(async (id) => {
-    const builtin = builtinTemplates[id]
-    const user = await userTemplate(context.userTemplatesFolder, id, context.language)
-    let text = fillPlaceholders(user ?? builtin.text[context.language], { project, tickets })
-    if (!text.endsWith('\n')) text += '\n'
-    // Ohne Kennzeichen fände eine spätere Einrichtung den Abschnitt nicht wieder.
-    if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`
-    return [id, { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate] as const
-  }))
-  const resolved = Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
-  // Die neue Agenten-Datei enthält den Abschnitt, wie ihn `agents-section` ergibt.
-  resolved.agents = { ...resolved.agents, text: fillSection(resolved.agents.text, resolved['agents-section'].text) }
-  return resolved
+/** Alle Vorlagen: die Benutzervorlagen gelesen, die Wahl und das Einsetzen entscheidet `resolveTemplates`. */
+async function readTemplates(files: EnvironmentFiles, context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
+  const texts = await Promise.all(setupTemplateIds.map(async (id) => [id, await userTemplate(files, context.userTemplatesFolder, id, context.language)] as const))
+  const user: Partial<Record<SetupTemplateId, string>> = {}
+  for (const [id, text] of texts) if (text !== undefined) user[id] = text
+  return resolveTemplates(user, context.language, project, tickets)
 }
 
-/**
- * Das erste Feature: nur, wenn der Ticket-Ordner noch keines hat (keinen
- * sichtbaren Unterordner außer dem eigenen eines früheren Laufs).
- */
-async function featureFiles(environmentPath: string, root: string, folder: boolean, language: Language):
+/** Das erste Feature: der Inhalt des Ticket-Ordners, wenn es ihn gibt, entscheidet `firstFeatureFiles`. */
+async function featureFiles(files: EnvironmentFiles, environmentPath: string, root: string, folder: boolean, language: Language):
   Promise<Array<readonly [string, SetupTemplateId]>> {
-  const names = firstFeature[language]
-  if (folder) {
-    const checked = await checkRoot(environmentPath, root)
-    if ('problem' in checked) return []
-    const entries = await environmentFilesPort().list(environmentPath, checked.root)
-    if (!Array.isArray(entries)) return []
-    const others = entries.filter(({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link'))
-    if (others.length) return []
-  }
-  const feature = `${root}/${names.folder}`
-  return [[`${feature}/spec.md`, 'feature-spec'], [`${feature}/issues/${names.ticket}`, 'feature-ticket']]
+  if (!folder) return firstFeatureFiles(root, 'new', language)
+  const checked = await checkRoot(files, environmentPath, root)
+  if ('problem' in checked) return []
+  const entries = await files.list(environmentPath, checked.root)
+  return firstFeatureFiles(root, Array.isArray(entries) ? entries : undefined, language)
 }
 
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
-async function probe(environmentPath: string, path: string): Promise<Probe> {
-  if ((await checkReference(environmentPath, path)) === undefined) return { kind: 'other' }
-  const read = await environmentFilesPort().readText(environmentPath, path)
+async function probe(files: EnvironmentFiles, environmentPath: string, path: string): Promise<Probe> {
+  if ((await checkReference(files, environmentPath, path)) === undefined) return { kind: 'other' }
+  const read = await files.readText(environmentPath, path)
   if ('text' in read) return { kind: 'file', text: read.text }
-  return read.reason === 'missing' && (await environmentFilesPort().kind(environmentPath, path, { follow: false })) !== 'link' ? { kind: 'missing' } : { kind: 'other' }
+  return read.reason === 'missing' && (await files.kind(environmentPath, path, { follow: false })) !== 'link' ? { kind: 'missing' } : { kind: 'other' }
 }
 
 /** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? Ein Verweis zählt, auch einer nach draußen. */
-async function exists(environmentPath: string, path: string): Promise<boolean> {
-  return typeof (await environmentFilesPort().kind(environmentPath, path, { follow: false })) === 'string'
+async function exists(files: EnvironmentFiles, environmentPath: string, path: string): Promise<boolean> {
+  return typeof (await files.kind(environmentPath, path, { follow: false })) === 'string'
 }
 
 /**
  * Der Ticket-Ordner: aus einer vorhandenen `.minimap/workflow.json` (dann fest),
  * sonst die Wahl im Dialog. Geprüft wie der Basisordner des Boards; fehlen darf er.
  */
-async function ticketRoot(environmentPath: string, wanted: string | undefined, language: Language):
+async function ticketRoot(files: EnvironmentFiles, environmentPath: string, wanted: string | undefined, language: Language):
   Promise<{ root: string; locked: boolean; folder: boolean; config: WorkflowConfig } | { problem: SetupRootProblem }> {
-  const repo = await readRepoConfig(environmentPath, language)
+  const repo = await readRepoConfig(files, environmentPath, language)
   const locked = repo.kind === 'ok'
   const defaults = workflowDefaults(language)
   const configOf = (root: string): WorkflowConfig => (repo.kind === 'ok' ? repo.config : normalizeConfig({ ...defaults, root }, defaults))
-  const value = locked ? repo.config.root : wanted ?? DEFAULT_TICKET_ROOT
-  const root = relativePath(value)
-  if (root === undefined) return { problem: value.trim() ? pathProblem(value) ?? 'invalid' : 'invalid' }
-  const checked = await checkRoot(environmentPath, root)
+  const wantedChoice = wantedRoot(repo.kind === 'ok' ? repo.config.root : undefined, wanted)
+  if ('problem' in wantedChoice) return wantedChoice
+  const { root } = wantedChoice
+  const checked = await checkRoot(files, environmentPath, root)
   if ('root' in checked) return { root, locked, folder: true, config: configOf(root) }
   if (checked.problem !== 'missing') return { problem: checked.problem }
-  if ((await checkReference(environmentPath, root)) === undefined) return { problem: 'outside' }
+  if ((await checkReference(files, environmentPath, root)) === undefined) return { problem: 'outside' }
   return { root, locked, folder: false, config: configOf(root) }
 }
 
@@ -186,15 +155,22 @@ interface FullPlan {
   initPrompt: string
 }
 
-async function fullPlan(environmentPath: string, wantedRoot: string | undefined, context: SetupContext):
+/**
+ * Das Kennzeichen eines Vorlagentextes in `setup.json` (`setupHash`). Kein
+ * Stand einer Datei, darum nicht die `version` des Datei-Ports: Es steht in der
+ * Datei und muss über Versionen der App gleich bleiben.
+ */
+const recordHash = (files: EnvironmentFiles) => setupHash(files.hash.sha256OfText)
+
+async function fullPlan(files: EnvironmentFiles, environmentPath: string, wantedRoot: string | undefined, context: SetupContext):
   Promise<FullPlan | { problem: SetupRootProblem }> {
-  const root = await ticketRoot(environmentPath, wantedRoot, context.language)
+  const root = await ticketRoot(files, environmentPath, wantedRoot, context.language)
   if ('problem' in root) return root
-  const templates = await resolveTemplates(context, basename(environmentPath), root.root)
-  const extra = await featureFiles(environmentPath, root.root, root.folder, context.language)
+  const templates = await readTemplates(files, context, basename(environmentPath), root.root)
+  const extra = await featureFiles(files, environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
-  const files = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(environmentPath, path)] as const)))
-  const { agentFile, steps } = planContent({ templates, files, hash: recordHash, extra })
+  const probes = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(files, environmentPath, path)] as const)))
+  const { agentFile, steps } = planContent({ templates, files: probes, hash: recordHash(files), extra })
   return {
     root: root.root,
     locked: root.locked,
@@ -202,38 +178,28 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
     agentFile,
     steps,
     folder: root.folder,
-    workflow: await exists(environmentPath, REPO_CONFIG_PATH),
+    workflow: await exists(files, environmentPath, REPO_CONFIG_PATH),
     templates: (await context.sessionTemplates?.plan(environmentPath, root.config)) ?? [],
     initPrompt: templates['init-session'].text
   }
 }
 
-function itemsOf(plan: FullPlan): SetupPlanItem[] {
-  return [
-    ...contentItems(plan.steps),
-    { path: plan.root, kind: 'folder', action: plan.folder ? 'skip' : 'create' },
-    ...plan.templates.map(({ path, action }): SetupPlanItem => ({ path, kind: 'template', action })),
-    { path: REPO_CONFIG_PATH, kind: 'workflow', action: plan.workflow ? 'skip' : 'create' },
-    { path: SETUP_PATH, kind: 'record', action: 'create' }
-  ]
-}
-
 /** Was die Einrichtung täte, ohne zu schreiben. `root`: die Wahl im Dialog; ohne sie `.scratch`. */
-export async function planSetup(environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupPlan> {
-  const state = await setupState(environmentPath)
+export async function planSetup(files: EnvironmentFiles, environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupPlan> {
+  const state = await setupState(files, environmentPath)
   if (state.configured) return { kind: 'configured', newer: state.newer }
-  const plan = await fullPlan(environmentPath, root, context)
+  const plan = await fullPlan(files, environmentPath, root, context)
   if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
-  return { kind: 'ready', root: plan.root, rootLocked: plan.locked, agentFile: plan.agentFile, items: itemsOf(plan) }
+  return { kind: 'ready', root: plan.root, rootLocked: plan.locked, agentFile: plan.agentFile, items: planItems(plan) }
 }
 
 /** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */
-async function createFile(environmentPath: string, path: string, text: string): Promise<boolean> {
+async function createFile(files: EnvironmentFiles, environmentPath: string, path: string, text: string): Promise<boolean> {
   return serially(join(environmentPath, ...path.split('/')), async () => {
     const parent = path.split('/').slice(0, -1).join('/')
-    const folder = parent ? await environmentFilesPort().makeFolder(environmentPath, parent, { parents: true }) : 'exists'
+    const folder = parent ? await files.makeFolder(environmentPath, parent, { parents: true }) : 'exists'
     if (typeof folder === 'object') throw failureOf(folder.reason)
-    const created = await environmentFilesPort().createExclusive(environmentPath, path, text)
+    const created = await files.createExclusive(environmentPath, path, text)
     if ('version' in created) return true
     if (created.reason === 'exists') return false
     throw failureOf(created.reason)
@@ -241,9 +207,9 @@ async function createFile(environmentPath: string, path: string, text: string): 
 }
 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
-async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
+async function appendTo(files: EnvironmentFiles, environmentPath: string, path: string, before: string, text: string): Promise<void> {
   let changed = false
-  const result = await environmentFilesPort().update(environmentPath, path, (current) => {
+  const result = await files.update(environmentPath, path, (current) => {
     changed = current !== before
     return changed ? undefined : text
   })
@@ -264,12 +230,12 @@ function failureOf(reason: FileReason): Error {
  * Richtet den Ordner ein. `root`: die Wahl im Dialog (gilt nicht, wenn es schon
  * `.minimap/workflow.json` gibt). Eine vorhandene `setup.json` bleibt, wie sie ist.
  */
-export async function runSetup(environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupResult> {
-  const state = await setupState(environmentPath)
+export async function runSetup(files: EnvironmentFiles, environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupResult> {
+  const state = await setupState(files, environmentPath)
   if (state.configured) return { kind: 'configured', newer: state.newer }
-  const plan = await fullPlan(environmentPath, root, context)
+  const plan = await fullPlan(files, environmentPath, root, context)
   if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
-  const run: SetupRun = { environmentPath, created: [], current: '' }
+  const run: SetupRun = { files, environmentPath, created: [], current: '' }
   try {
     await writeContent(run, plan.steps)
     await createRoot(run, plan)
@@ -288,6 +254,7 @@ export async function runSetup(environmentPath: string, root: string | undefined
 
 /** Ein Lauf der Einrichtung: was schon angelegt ist und an welchem Pfad er gerade ist, für die Meldung bei einem Fehler. */
 interface SetupRun {
+  readonly files: EnvironmentFiles
   readonly environmentPath: string
   readonly created: string[]
   current: string
@@ -299,18 +266,18 @@ const failedAt = (run: SetupRun, path: string, failure: string): SetupResult =>
 async function writeContent(run: SetupRun, steps: ContentStep[]): Promise<void> {
   for (const step of steps) {
     run.current = step.path
-    if (await writeStep(run.environmentPath, step)) run.created.push(step.path)
+    if (await writeStep(run.files, run.environmentPath, step)) run.created.push(step.path)
   }
 }
 
 /** `true`: Die Datei ist angelegt oder um den Abschnitt ergänzt. */
-async function writeStep(environmentPath: string, step: ContentStep): Promise<boolean> {
+async function writeStep(files: EnvironmentFiles, environmentPath: string, step: ContentStep): Promise<boolean> {
   if (step.action === 'create' && step.write !== undefined) {
-    if (!(await createFile(environmentPath, step.path, step.write))) throw new StepFailure('exists')
+    if (!(await createFile(files, environmentPath, step.path, step.write))) throw new StepFailure('exists')
     return true
   }
   if (step.action === 'section' && step.write !== undefined && step.before !== undefined) {
-    await appendTo(environmentPath, step.path, step.before, step.write)
+    await appendTo(files, environmentPath, step.path, step.before, step.write)
     return true
   }
   return false
@@ -319,7 +286,7 @@ async function writeStep(environmentPath: string, step: ContentStep): Promise<bo
 async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
   run.current = plan.root
   if (plan.folder) return
-  const made = await environmentFilesPort().makeFolder(run.environmentPath, plan.root, { parents: true })
+  const made = await run.files.makeFolder(run.environmentPath, plan.root, { parents: true })
   if (typeof made === 'object') throw failureOf(made.reason)
   run.created.push(plan.root)
 }
@@ -335,7 +302,7 @@ async function writeConfig(run: SetupRun, plan: FullPlan, context: SetupContext)
     templateFiles = seeded.filesExist
   }
   run.current = REPO_CONFIG_PATH
-  const written = await writeRepoConfig(run.environmentPath, plan.config, null, !templateFiles)
+  const written = await writeRepoConfig(run.files, run.environmentPath, plan.config, null, !templateFiles)
   if (written.kind === 'saved') run.created.push(REPO_CONFIG_PATH)
   else if (written.kind === 'refused') throw new StepFailure('outside')
   else if (written.kind === 'failed') return failedAt(run, REPO_CONFIG_PATH, written.message)
@@ -346,5 +313,5 @@ async function writeRecord(run: SetupRun, plan: FullPlan, context: SetupContext)
   run.current = SETUP_PATH
   const record = setupRecord(context.appVersion, context.language, plan.agentFile, plan.steps)
   // Eine eben von anderswo entstandene `setup.json` bleibt: Der Ordner ist dann eingerichtet.
-  if (await createFile(run.environmentPath, SETUP_PATH, setupRecordText(record))) run.created.push(SETUP_PATH)
+  if (await createFile(run.files, run.environmentPath, SETUP_PATH, setupRecordText(record))) run.created.push(SETUP_PATH)
 }

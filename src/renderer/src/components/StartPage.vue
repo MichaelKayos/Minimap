@@ -5,6 +5,7 @@ import type { RecentEnvironment } from '../../../shared/environment'
 import type { WindowNotice } from '../../../shared/contract/app'
 import type { SessionOverviews } from '../../../shared/session'
 import { api } from '../app/api'
+import { followValue } from '../../../shared/contract/follow-value'
 import { latest } from '../latest'
 import { readableError, type ReadableError } from '../readable-error'
 import { useMessages } from '../i18n'
@@ -67,37 +68,36 @@ async function loadOverviews(): Promise<void> {
   }
 }
 
-let environmentsReported = false
+let stopEnvironments: (() => void) | undefined
 
-async function loadEnvironments(): Promise<void> {
-  try {
-    const loaded = await api.environments.recent()
-    if (!environmentsReported) environments.value = loaded
-    failure.value = undefined
-  } catch (error) {
-    if (!environmentsReported) failure.value = readableError(error)
-  }
+/** Holt die Liste und folgt ihren Änderungen; ein zweiter Aufruf ersetzt den ersten. */
+function followEnvironments(): void {
+  stopEnvironments?.()
+  stopEnvironments = followValue(
+    api.environments.onRecentChanged,
+    api.environments.recent,
+    (list, fromEvent) => {
+      environments.value = list
+      failure.value = undefined
+      if (!fromEvent) return
+      // Eine neue Umgebung hat noch keine Zahl.
+      void loadOverviews()
+      void restoreFocus()
+    },
+    { onError: (error) => (failure.value = readableError(error)) }
+  )
 }
 
 /** „Erneut versuchen“ nach einer Liste, die sich nicht laden ließ. */
 function retryList(): void {
   failure.value = undefined
   environments.value = undefined
-  environmentsReported = false
-  void loadEnvironments()
+  followEnvironments()
   void loadOverviews()
 }
 
 onMounted(() => {
   unsubscribe.push(
-    api.environments.onRecentChanged((list) => {
-      environmentsReported = true
-      environments.value = list
-      failure.value = undefined
-      // Eine neue Umgebung hat noch keine Zahl.
-      void loadOverviews()
-      void restoreFocus()
-    }),
     api.sessions.onOverviewsChanged((latest) => {
       nextOverviews()
       overviews.value = latest
@@ -107,9 +107,10 @@ onMounted(() => {
   )
   // Die Zahlen der Karten kommen nach der Liste; bis dahin nennt sie der Statusbereich (app-rahmen/32).
   void useStartupStore().track('overviews', loadOverviews())
-  void loadEnvironments()
+  followEnvironments()
 })
 onUnmounted(() => {
+  stopEnvironments?.()
   unsubscribe.forEach((stop) => stop())
   clearTimeout(forgottenTimer)
 })

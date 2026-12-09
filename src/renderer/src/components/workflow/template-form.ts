@@ -6,6 +6,7 @@
  * welcher Folge geschrieben und gelöscht wird.
  */
 import {
+  cleanPrompt,
   defaultFor,
   isTemplateId,
   MAX_TEMPLATE_ID,
@@ -91,7 +92,7 @@ export function contentOf(content: TemplateContent): TemplateContent {
     entries,
     defaults: entriesOf(content.defaults).filter((entry) => entries.includes(entry)),
     ...(content.target === undefined ? {} : { target: content.target }),
-    prompt: content.prompt.replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '')
+    prompt: cleanPrompt(content.prompt)
   }
 }
 

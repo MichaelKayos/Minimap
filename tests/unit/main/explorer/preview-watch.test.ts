@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import type { FilePreview } from '../../../../src/shared/explorer'
 import type { WebContents } from 'electron'
-import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../../src/main/page/window-scope'
 import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let environment: string
 let seen: FilePreview[]
@@ -23,8 +24,11 @@ afterEach(async () => {
   await rm(environment, { recursive: true, force: true })
 })
 
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 function watch(path: string): void {
-  close = watchPreview(environment, path, (preview) => seen.push(preview), 20)
+  close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
 }
 
 /** Wartet, bis als Letztes dieser Text oder Grund kam. */
@@ -136,7 +140,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environment, 'p1', 'a.txt', contents)
+    showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     endScopeOf(contents)
@@ -154,14 +158,14 @@ describe('showPreview', () => {
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
     const slotsOf = (path: string): unknown[] =>
       send.mock.calls.filter(([, update]) => (update as { path: string }).path === path).map(([, update]) => (update as { slot: string }).slot)
-    showPreview(environment, 'p1', 'a.txt', contents)
-    showPreview(environment, 'p7', 'b.txt', contents)
+    showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, log)
+    showPreview(environmentFiles, environment, 'p7', 'b.txt', contents, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(slotsOf('a.txt')).toEqual(['p1'])
     expect(slotsOf('b.txt')).toEqual(['p7'])
 
     // Das Feld p7 schließt: Die Oberfläche meldet es ohne Pfad.
-    showPreview(environment, 'p7', undefined, contents)
+    showPreview(environmentFiles, environment, 'p7', undefined, contents, log)
     await writeFile(join(environment, 'b.txt'), 'B, länger')
     await writeFile(join(environment, 'a.txt'), 'zwei, länger')
     await vi.waitFor(() => expect(slotsOf('a.txt')).toEqual(['p1', 'p1']))

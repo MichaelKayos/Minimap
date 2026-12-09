@@ -2,77 +2,147 @@
  * Baustein „Terminal“: je offener Session ein `claude attach` in einer eigenen
  * PTY. Jede Session ist in der ganzen App höchstens einmal offen. Die Sessions
  * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet.
+ *
+ * Was wann geschieht (Besitz, Größe vor dem Start, gestuftes Beenden, Fristen)
+ * entscheidet `next` in `shared/terminal-lifecycle.ts`. Hier stehen nur die
+ * Wirkungen: PTYs, Zeitgeber und Meldungen an Fenster (technik/129).
  */
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
-import { terminalNotice } from '../shared/terminal-notice'
-import { steadyCursor } from '../shared/terminal-output'
-import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
-import type { EventEntry } from '../shared/contract/define'
-import { publish } from './ipc/publish'
+import { startFilter, steadyCursor, type OutputFilter } from '../shared/terminal-output'
+import {
+  endingOf, LOST_AFTER_MS, next, noTerminals, type LifecycleEffect, type LifecycleEvent, type LifecycleTimer
+} from '../shared/terminal-lifecycle'
+import { terminal } from '../shared/contract/terminal'
+import { publish } from './page/publish'
 import type { Page } from './ports/page'
 import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
 import { attachCommand, type AttachId } from './adapters/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
+import type { Logger } from './ports/logger'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { exitCodeOfPty, ptyEnvironment, terminalOutput } from './terminal-pty'
+import { namedTimers, ptyEnvironment } from './terminal-pty'
 import type { RenameTerminal } from './rename/rename'
-import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
-import { logInfo } from './logger'
+import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
 
-interface Attachment {
+/** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
+interface Runtime {
   pty: PtyHandle
   /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
   owner: Page
   timings: TerminalTimings
-  /** Hält Zeitgeber an, die nach dem Trennen nichts mehr zeigen dürfen. */
-  stopOutput?: () => void
+  /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
+  filter: OutputFilter
+  cursor: ReturnType<typeof steadyCursor>
+  timers: ReturnType<typeof namedTimers<LifecycleTimer>>
+  /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
+  settled: Promise<void>
+  settle(): void
+  /** Das Protokoll, das `attachTerminal` bekam. */
+  log: Pick<Logger, 'info'>
 }
 
-
-/** Die offenen Terminals, nach der ID der Session. */
-const attachments = new Map<string, Attachment>()
+/** Der Lebenszyklus aller Terminals (`next`). */
+let lifecycle = noTerminals
+/** Die PTYs, die der Lebenszyklus kennt, nach ihrer Nummer. */
+const runtimes = new Map<number, Runtime>()
 /** Die `attach`-Prozesse eines Fensters enden mit seinem Bereich. */
 const terminalsOfWindow = new WindowPart<Disposable>()
-/** Die getrennten `attach`-Prozesse, die noch nicht zu Ende sind. */
-const ending = new Map<string, Set<Promise<void>>>()
 let changed: (exitedId?: string) => void = () => {}
-/**
- * Anhängen, die noch auf ihre kurze ID warten, nach der ID der Session. Eine
- * Größe, die bis dahin kommt, gilt beim Start der PTY (T10).
- */
-const attaching = new Map<string, { owner: Page; size?: TerminalSize }>()
+
+/** Startet die PTY zur Wirkung `spawn`; nur `attachTerminal` kann sie auslösen. */
+type Spawn = (effect: Extract<LifecycleEffect, { kind: 'spawn' }>) => Runtime
+
+type Performers = {
+  [K in LifecycleEffect['kind']]: (effect: Extract<LifecycleEffect, { kind: K }>, spawn?: Spawn) => void
+}
+
+const runtime = (pty: number): Runtime | undefined => runtimes.get(pty)
+
+const perform: Performers = {
+  spawn(effect, spawn) {
+    if (spawn) runtimes.set(effect.pty, spawn(effect))
+  },
+  write: ({ pty, data }) => runtime(pty)?.pty.write(data),
+  resize({ pty, size }) {
+    const own = runtime(pty)
+    own?.timings.resized()
+    own?.pty.resize(size.cols, size.rows)
+  },
+  kill({ pty, mode }) {
+    const own = runtime(pty)
+    own?.timings.killing()
+    own?.pty.kill(mode)
+  },
+  'set-timer': ({ pty, timer, ms }) => runtime(pty)?.timers.set(timer, ms),
+  'clear-timer': ({ pty, timer }) => runtime(pty)?.timers.clear(timer),
+  show: ({ pty, data }) => runtime(pty)?.filter.receive(data),
+  'show-held': ({ pty }) => runtime(pty)?.filter.release(),
+  'end-output': ({ pty }) => runtime(pty)?.cursor.end(),
+  'report-exit'({ pty, sessionId, exit, stopping }) {
+    const owner = runtime(pty)?.owner
+    if (owner && !owner.isDestroyed()) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
+  },
+  changed: ({ exitedId }) => changed(exitedId),
+  refused() {},
+  settled: ({ pty }) => runtime(pty)?.settle(),
+  lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS })
+}
+
+/** Gilt das Ereignis und führt aus, was daraus folgt. Danach vergessene PTYs fallen heraus. */
+function dispatch(event: LifecycleEvent, spawn?: Spawn): readonly LifecycleEffect[] {
+  const step = next(lifecycle, event)
+  lifecycle = step.state
+  for (const effect of step.effects) (perform[effect.kind] as (effect: LifecycleEffect, spawn?: Spawn) => void)(effect, spawn)
+  for (const pty of runtimes.keys()) {
+    if (!isKnown(pty)) runtimes.delete(pty)
+  }
+  return step.effects
+}
+
+function isKnown(pty: number): boolean {
+  return pty in lifecycle.ending || Object.values(lifecycle.attached).some((open) => open.pty === pty)
+}
+
+/** Die PTY, die gerade das offene Terminal der Session ist. */
+function attachedRuntime(sessionId: string): Runtime | undefined {
+  const open = lifecycle.attached[sessionId]
+  return open && runtimes.get(open.pty)
+}
 
 /** Das Fenster beginnt, die Session anzuhängen. Das Ergebnis beendet es. */
 export function attachStarting(sessionId: string, owner: Page): () => void {
-  const entry = { owner }
-  attaching.set(sessionId, entry)
-  return () => {
-    if (attaching.get(sessionId) === entry) attaching.delete(sessionId)
-  }
+  dispatch({ type: 'attach-starting', sessionId, owner: owner.id })
+  const token = lifecycle.attaching[sessionId]!.token
+  return () => void dispatch({ type: 'attach-done', sessionId, token })
 }
 
 /**
  * `listener` hört, wenn eine Session in der App auf- oder zugeht. Hat sich ihr
- * `attach` von selbst beendet, bekommt er ihre ID.
+ * `attach` von selbst beendet, bekommt er ihre ID. Der Abbau nimmt ihn wieder ab.
  */
-export function onAttachmentsChanged(listener: (exitedId?: string) => void): void {
+export function onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable {
   changed = listener
+  return {
+    dispose() {
+      if (changed === listener) changed = () => {}
+    }
+  }
 }
 
 export function isAttached(sessionId: string): boolean {
-  return attachments.has(sessionId)
+  return sessionId in lifecycle.attached
 }
 
 /** Auch ein schon getrenntes `attach` kann noch im Anlaufen sein. */
 export function hasTerminalWork(sessionId: string): boolean {
-  return attachments.has(sessionId) || ending.has(sessionId)
+  return isAttached(sessionId) || endingOf(lifecycle, sessionId).length > 0
 }
 
 /** Das Fenster, in dem die Session offen ist. */
 export function terminalOwner(sessionId: string): Page | undefined {
-  return attachments.get(sessionId)?.owner
+  return attachedRuntime(sessionId)?.owner
 }
 
 /**
@@ -85,15 +155,27 @@ export function attachTerminal(
   session: { id: string; attachId: AttachId; cwd: string },
   size: TerminalSize,
   owner: Page,
-  ptyPort: PtyPort
+  ptyPort: PtyPort,
+  log: Pick<Logger, 'info'>
 ): boolean {
-  const open = attachments.get(session.id)
-  if (open) return open.owner.id === owner.id
+  const effects = dispatch(
+    { type: 'attach', sessionId: session.id, owner: owner.id, size },
+    (effect) => openPty(platform, session, effect, owner, { ptyPort, log })
+  )
+  const refused = effects.find((effect) => effect.kind === 'refused')
   // Neben einem endenden `claude attach` läuft kein neues: Der Aufrufer wartet vorher mit `terminalsEnded`.
-  if (ending.has(session.id)) throw new Failed('busy', messages().failures.stop.detachIncomplete)
-  const waiting = attaching.get(session.id)
-  if (waiting?.owner.id === owner.id && waiting.size) size = waiting.size
+  if (refused?.reason === 'ending') throw new Failed('busy', messages().failures.stop.detachIncomplete)
+  if (!refused) terminalsOfWindow.of(scopeOf(owner), () => ({ dispose: () => void dispatch({ type: 'detach-window', owner: owner.id }) }))
+  return !refused
+}
 
+function openPty(
+  platform: Pick<HostPlatform, 'claudeTerminal'>,
+  session: { id: string; attachId: AttachId; cwd: string },
+  { pty: id, size }: { pty: number; size: TerminalSize },
+  owner: Page,
+  { ptyPort, log }: { ptyPort: PtyPort; log: Pick<Logger, 'info'> }
+): Runtime {
   const command = attachCommand(platform, session.attachId)
   const pty = ptyPort.spawn({
     file: command.file,
@@ -104,66 +186,31 @@ export function attachTerminal(
     rows: size.rows
   })
   const timings = terminalTimings(pty.started)
-  const attachment: Attachment = { pty, owner, timings }
-  attachments.set(session.id, attachment)
-
-  /** `false`, sobald die App diesen Prozess selbst beendet hat. */
-  const isCurrent = (): boolean => attachments.get(session.id) === attachment
-  const send = <T>(entry: EventEntry<T>, value: T): void => {
-    if (!owner.isDestroyed()) publish(owner, entry, value)
-  }
-  // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
   const cursor = steadyCursor((data) => {
-    if (isCurrent()) send(terminalData, { sessionId: session.id, data })
+    if (!owner.isDestroyed()) publish(owner, terminal.data, { sessionId: session.id, data })
   })
-  const output = terminalOutput(command.startMarker, (data) => cursor.push(data))
-  attachment.stopOutput = () => {
-    output.stop()
-    cursor.end()
-  }
+  let settle!: () => void
+  const settled = new Promise<void>((resolve) => (settle = resolve))
+  const timers = namedTimers<LifecycleTimer>((timer) => dispatch({ type: 'timeout', pty: id, timer }))
   pty.onData((data) => {
     timings.output(data)
-    if (isCurrent()) output.receive(data)
+    dispatch({ type: 'output', pty: id, data })
   })
   pty.onExit((exit) => {
     timings.exited()
-    output.stop()
-    if (!isCurrent()) return
-    // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal.
-    const notice = terminalNotice(exit)
-    if (notice) output.receive(notice)
-    // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
-    output.release()
-    cursor.end()
-    attachments.delete(session.id)
-    send(terminal.exit, { sessionId: session.id, exitCode: exitCodeOfPty(exit) })
-    changed(session.id)
+    dispatch({ type: 'exit', pty: id, exit })
   })
-  changed()
-  terminalsOfWindow.of(scopeOf(owner), () => ({ dispose: () => detachTerminalsOf(owner) }))
-  return true
-}
-
-/** Das Terminal der Session, wenn dieses Fenster es zeigt. */
-function ownPty(sessionId: string, owner: Page): PtyHandle | undefined {
-  const attachment = attachments.get(sessionId)
-  return attachment?.owner.id === owner.id ? attachment.pty : undefined
+  void pty.started.then(() => dispatch({ type: 'started', pty: id }))
+  // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
+  return { pty, owner, timings, filter: startFilter(command.startMarker, (data) => cursor.push(data)), cursor, timers, settled, settle, log }
 }
 
 export function writeTerminal(sessionId: string, data: string, owner: Page): void {
-  ownPty(sessionId, owner)?.write(data)
+  dispatch({ type: 'write', sessionId, owner: owner.id, data })
 }
 
 export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Page): void {
-  const attachment = attachments.get(sessionId)
-  if (!attachment) {
-    const waiting = attaching.get(sessionId)
-    if (waiting?.owner.id === owner.id) waiting.size = size
-    return
-  }
-  if (attachment.owner.id !== owner.id) return
-  attachment.timings.resized()
-  attachment.pty.resize(size.cols, size.rows)
+  dispatch({ type: 'resize', sessionId, owner: owner.id, size })
 }
 
 /** So lange darf ein Fenster brauchen, um zu sagen, was ein Terminal zeigt. */
@@ -201,7 +248,7 @@ function askScreen(owner: Page, sessionId: string): Promise<TerminalScreen | und
     const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
     screenRequests.set(requestId, { owner, answer: done })
     const request: TerminalScreenRequest = { requestId, sessionId }
-    publish(owner, terminalReadScreen, request)
+    publish(owner, terminal.readScreen, request)
   })
 }
 
@@ -210,9 +257,9 @@ function askScreen(owner: Page, sessionId: string): Promise<TerminalScreen | und
  * Ist es durch ein anderes ersetzt, geschieht nichts mehr.
  */
 export function terminalForRenaming(sessionId: string): RenameTerminal | undefined {
-  const attachment = attachments.get(sessionId)
+  const attachment = attachedRuntime(sessionId)
   if (!attachment) return undefined
-  const isCurrent = (): boolean => attachments.get(sessionId) === attachment
+  const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
   return {
     screen: async () =>
       isCurrent() ? askScreen(attachment.owner, sessionId) : undefined,
@@ -224,68 +271,9 @@ export function terminalForRenaming(sessionId: string): RenameTerminal | undefin
   }
 }
 
-/** So lange darf ein `attach` zum Enden brauchen, bevor die App ihn abschießt. */
-const KILL_AFTER_MS = 3_000
-/** So lange wartet sie danach noch auf sein Ende. */
-const GIVE_UP_AFTER_MS = 1_000
-/** Nach dem harten Beenden: So lange noch, dann gilt das Terminal als verloren. */
-const LOST_AFTER_MS = 5_000
-
-function kill({ pty, timings }: Attachment, mode: 'hangup' | 'force'): void {
-  timings.killing()
-  pty.kill(mode)
-}
-
-function waitForExit(attachment: Attachment, onExit: () => void): Promise<void> {
-  return new Promise((resolve) => {
-    let timer: NodeJS.Timeout | undefined
-    let lostTimer: NodeJS.Timeout | undefined
-    let done = false
-    const schedule = (): void => {
-      if (done) return
-      timer = setTimeout(() => {
-        kill(attachment, 'force')
-        timer = setTimeout(resolve, GIVE_UP_AFTER_MS)
-        // Endet der Prozess auch nach `force` nie, bliebe `ending` sonst für immer stehen.
-        lostTimer = setTimeout(() => {
-          done = true
-          logInfo('Terminal verloren', { afterForceMs: LOST_AFTER_MS })
-          onExit()
-          resolve()
-        }, LOST_AFTER_MS)
-      }, KILL_AFTER_MS)
-    }
-    attachment.pty.onExit(() => {
-      if (done) return
-      done = true
-      clearTimeout(timer)
-      clearTimeout(lostTimer)
-      onExit()
-      resolve()
-    })
-    // Ein anlaufendes attach kann die Kill-Nachricht erst nach ConPTY-Start lesen.
-    // Vorher darf ein Stop die Session nicht beenden und dadurch wieder aufwecken.
-    void attachment.pty.started.then(schedule)
-  })
-}
-
-/** Beendet nur den `attach`-Prozess, nie die Session. */
-function detach(sessionId: string, attachment: Attachment): void {
-  attachments.delete(sessionId)
-  attachment.stopOutput?.()
-  const pending = ending.get(sessionId) ?? new Set<Promise<void>>()
-  const wait = waitForExit(attachment, () => {
-    pending.delete(wait)
-    if (!pending.size) ending.delete(sessionId)
-  })
-  pending.add(wait)
-  ending.set(sessionId, pending)
-  kill(attachment, 'hangup')
-}
-
-/** Wartet, bis ein getrenntes `attach` der Session zu Ende ist (oder als verloren gilt). */
+/** Wartet, bis ein getrenntes `attach` der Session zu Ende ist (oder die App nicht länger wartet). */
 export async function terminalsEnded(sessionId: string): Promise<void> {
-  await Promise.all(ending.get(sessionId) ?? [])
+  await Promise.all(endingOf(lifecycle, sessionId).map((pty) => runtimes.get(pty)?.settled))
 }
 
 /**
@@ -294,30 +282,15 @@ export async function terminalsEnded(sessionId: string): Promise<void> {
  * Fängt `claude attach` erst danach an, weckt es die Session wieder auf.
  */
 export async function closeTerminal(sessionId: string): Promise<void> {
-  const attachment = attachments.get(sessionId)
-  if (attachment) {
-    const { owner } = attachment
-    detach(sessionId, attachment)
-    if (!owner.isDestroyed()) {
-      publish(owner, terminal.exit, { sessionId, exitCode: 0, stopping: true })
-    }
-    changed()
-  }
-  await Promise.all(ending.get(sessionId) ?? [])
-  if (ending.has(sessionId)) throw new Failed('busy', messages().failures.stop.detachIncomplete)
-}
-
-/** Beendet die `attach`-Prozesse eines Fensters, ohne Rückfrage. */
-function detachTerminalsOf(owner: Page): void {
-  const own = [...attachments].filter(([, attachment]) => attachment.owner.id === owner.id)
-  for (const [sessionId, attachment] of own) detach(sessionId, attachment)
-  if (own.length) changed()
+  dispatch({ type: 'close', sessionId })
+  await terminalsEnded(sessionId)
+  if (endingOf(lifecycle, sessionId).length) throw new Failed('busy', messages().failures.stop.detachIncomplete)
 }
 
 export function detachAllTerminals(): void {
-  for (const [sessionId, attachment] of attachments) detach(sessionId, attachment)
+  dispatch({ type: 'detach-all' })
 }
 
 export function pendingTerminalExits(): Promise<void>[] {
-  return [...ending.values()].flatMap((pending) => [...pending])
+  return Object.keys(lifecycle.ending).flatMap((pty) => runtimes.get(Number(pty))?.settled ?? [])
 }

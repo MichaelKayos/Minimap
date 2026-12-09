@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
 import { readPreview } from '../../../../src/main/explorer/preview'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let root: string
 let environment: string
@@ -27,7 +28,7 @@ async function file(name: string, content: string | Uint8Array): Promise<string>
 
 describe('readPreview', () => {
   it('liefert Text ganz', async () => {
-    expect(await readPreview(environment, 'docs/notiz.txt')).toEqual({
+    expect(await readPreview(environmentFiles, environment, 'docs/notiz.txt')).toEqual({
       kind: 'text',
       text: 'Grüße\n',
       truncated: false,
@@ -36,7 +37,7 @@ describe('readPreview', () => {
   })
 
   it('liefert eine leere Datei als leeren Text', async () => {
-    expect(await readPreview(environment, await file('leer', ''))).toEqual({
+    expect(await readPreview(environmentFiles, environment, await file('leer', ''))).toEqual({
       kind: 'text',
       text: '',
       truncated: false,
@@ -48,7 +49,7 @@ describe('readPreview', () => {
     // Das „ü“ hat zwei Bytes und liegt genau auf der Grenze.
     const start = 'a'.repeat(PREVIEW_TEXT_BYTES - 1)
     const name = await file('gross.log', `${start}ü und mehr`)
-    expect(await readPreview(environment, name)).toEqual({
+    expect(await readPreview(environmentFiles, environment, name)).toEqual({
       kind: 'text',
       text: start,
       truncated: true,
@@ -64,7 +65,7 @@ describe('readPreview', () => {
     ['bild.svg', 'image/svg+xml'],
     ['bild.webp', 'image/webp']
   ])('liefert %s als Bild', async (name, mimeType) => {
-    const preview = await readPreview(environment, await file(name, 'inhalt'))
+    const preview = await readPreview(environmentFiles, environment, await file(name, 'inhalt'))
     expect(preview).toMatchObject({ kind: 'image', mimeType })
     expect(preview.kind === 'image' && Buffer.from(preview.data).toString()).toBe('inhalt')
   })
@@ -72,7 +73,7 @@ describe('readPreview', () => {
   it('zeigt ein riesiges Bild nicht an', async () => {
     const name = await file('riesig.png', '')
     await truncate(join(environment, name), PREVIEW_IMAGE_BYTES + 1)
-    expect(await readPreview(environment, name)).toEqual({ kind: 'none', tooLarge: true })
+    expect(await readPreview(environmentFiles, environment, name)).toEqual({ kind: 'none', tooLarge: true })
   })
 
   it.each([
@@ -80,20 +81,20 @@ describe('readPreview', () => {
     ['programm.bin', 'ab\0cd'],
     ['latin1.txt', new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65])]
   ])('hat für %s keine Vorschau', async (name, content) => {
-    expect(await readPreview(environment, await file(name, content))).toEqual({ kind: 'none' })
+    expect(await readPreview(environmentFiles, environment, await file(name, content))).toEqual({ kind: 'none' })
   })
 
   it('wartet nicht auf eine FIFO-Datei', async ({ skip }) => {
     if (process.platform === 'win32') skip('Windows kennt kein mkfifo.')
     execFileSync('mkfifo', [join(environment, 'pipe')])
-    expect(await readPreview(environment, 'pipe')).toEqual({ kind: 'none' })
+    expect(await readPreview(environmentFiles, environment, 'pipe')).toEqual({ kind: 'none' })
   })
 
   it('folgt einem Verweis innerhalb der Umgebung', async ({ skip }) => {
     if (!(await tryFileSymlink(join(environment, 'docs', 'notiz.txt'), join(environment, 'innen')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    expect(await readPreview(environment, 'innen')).toMatchObject({ text: 'Grüße\n' })
+    expect(await readPreview(environmentFiles, environment, 'innen')).toMatchObject({ text: 'Grüße\n' })
   })
 
   it('nimmt die Bildart vom Namen im Baum', async ({ skip }) => {
@@ -101,16 +102,16 @@ describe('readPreview', () => {
     if (!(await tryFileSymlink(join(environment, 'rohdaten'), join(environment, 'verweis.png')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    expect(await readPreview(environment, 'verweis.png')).toMatchObject({ mimeType: 'image/png' })
+    expect(await readPreview(environmentFiles, environment, 'verweis.png')).toMatchObject({ mimeType: 'image/png' })
   })
 
   it('liest nichts über einen Verweis nach außen', async () => {
     const fileLinked = await tryFileSymlink(join(root, 'geheim.txt'), join(environment, 'raus.txt'))
     await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
     if (fileLinked) {
-      expect(await readPreview(environment, 'raus.txt')).toEqual({ kind: 'unavailable', reason: 'outside' })
+      expect(await readPreview(environmentFiles, environment, 'raus.txt')).toEqual({ kind: 'unavailable', reason: 'outside' })
     }
-    expect(await readPreview(environment, 'raus-ordner/geheim.txt')).toEqual({
+    expect(await readPreview(environmentFiles, environment, 'raus-ordner/geheim.txt')).toEqual({
       kind: 'unavailable',
       reason: 'missing'
     })
@@ -119,7 +120,7 @@ describe('readPreview', () => {
   it.each(['../geheim.txt', 'docs/../../geheim.txt', '', 'docs', 'fehlt.txt', 42])(
     'liest nichts für den Pfad %j',
     async (path) => {
-      expect(await readPreview(environment, path)).toEqual({
+      expect(await readPreview(environmentFiles, environment, path)).toEqual({
         kind: 'unavailable',
         reason: 'missing'
       })
@@ -130,7 +131,7 @@ describe('readPreview', () => {
     if (!(await tryFileSymlink(join(environment, 'weg'), join(environment, 'kaputt')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    expect(await readPreview(environment, 'kaputt')).toEqual({
+    expect(await readPreview(environmentFiles, environment, 'kaputt')).toEqual({
       kind: 'unavailable',
       reason: 'missing'
     })

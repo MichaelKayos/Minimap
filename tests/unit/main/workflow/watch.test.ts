@@ -4,7 +4,9 @@ import type { Page } from '../../../../src/main/ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../../../src/shared/contract/workflow'
 import type { WorkflowSnapshot } from '../../../../src/shared/workflow/model'
-import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../../src/main/page/window-scope'
+import { ticket } from '../../builders'
+import { memoryFiles } from '../../../fakes/memory-files'
 
 /** Ein Wächter (Port `FileWatcher`), von Hand bedient. */
 class FakeWatcher {
@@ -27,7 +29,7 @@ const watchers: FakeWatcher[] = []
 const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
   root: '.scratch',
   features: [],
-  tickets: titles.map((title) => ({ title }) as never),
+  tickets: titles.map((title) => ticket({ title })),
   unreadable: []
 })
 let current: WorkflowSnapshot
@@ -41,14 +43,17 @@ const files: FileWatcher = {
   }
 }
 vi.mock('../../../../src/main/workflow/read', () => ({
-  resolveRoot: async (_environment: string, root: string) => (rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }),
+  resolveRoot: async (_files: unknown, _environment: string, root: string) => (rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }),
   readWorkflow: async () => current
 }))
-vi.mock('../../../../src/main/logger', () => ({ logError: vi.fn() }))
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
 
 import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
 
-const showWorkflow = (environmentPath: string, root: string, target: WebContents): void => show(environmentPath, root, target, files)
+/** Das Lesen ist ersetzt: Der Datei-Port wird nur weitergereicht. */
+const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
+  show(memoryFiles({}), environmentPath, root, target, log, files)
 
 let sent: { channel: string; value: unknown }[]
 let contents: WebContents

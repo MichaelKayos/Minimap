@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
+import type { PtyExit } from '../../../../../src/shared/terminal'
 import StartTerminal from '../../../../../src/renderer/src/components/StartTerminal.vue'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was geschieht. */
@@ -19,6 +20,7 @@ vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80
     rows = 24
+    options: { cursorBlink?: boolean } = {}
     written: string[] = []
     opened = false
     disposed = false
@@ -104,5 +106,33 @@ describe('StartTerminal', () => {
     expect(api.newSession.closeTerminal).toHaveBeenCalledWith({ requestId: 7 })
     expect(api.listeners('newSession.terminalData')).toBe(0)
     expect(xterm.instances[0]!.disposed).toBe(true)
+  })
+
+  const exited = { kind: 'exited', code: 0, beforeOutput: false, killed: false } as const
+  it.each([
+    ['de', { kind: 'open-failed', error: 'Error: EINVAL' }, 'Öffnen nicht möglich: Error: EINVAL\r\n'],
+    ['de', { kind: 'start-timeout' }, 'Zeitlimit beim Verbinden des Terminals überschritten.\r\n'],
+    ['de', { kind: 'host-lost' }, '\r\nDie Terminalverbindung ist abgebrochen.\r\n'],
+    ['de', { ...exited, code: 1, beforeOutput: true }, 'Das Terminal konnte nicht gestartet werden (Code 1).\r\n'],
+    ['en', { kind: 'open-failed', error: 'Error: EINVAL' }, 'Could not open: Error: EINVAL\r\n'],
+    ['en', { kind: 'start-timeout' }, 'Connecting the terminal took too long.\r\n'],
+    ['en', { kind: 'host-lost' }, '\r\nThe terminal connection was lost.\r\n'],
+    ['en', { ...exited, code: 1, beforeOutput: true }, 'The terminal could not be started (code 1).\r\n']
+  ] as const)('schreibt zum Ende den Hinweis in der Sprache der App (%s: %o)', async (language, exit: PtyExit, text) => {
+    const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true, language })
+    await flushPromises()
+    api.emit('newSession.terminalExit', { requestId: 8, exit })
+    expect(xterm.instances[0]!.written).toEqual([])
+    api.emit('newSession.terminalExit', { requestId: 7, exit })
+    expect(xterm.instances[0]!.written).toEqual([text])
+    wrapper.unmount()
+  })
+
+  it('schreibt bei einem gewöhnlichen Ende nichts', async () => {
+    const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })
+    await flushPromises()
+    api.emit('newSession.terminalExit', { requestId: 7, exit: exited })
+    expect(xterm.instances[0]!.written).toEqual([])
+    wrapper.unmount()
   })
 })

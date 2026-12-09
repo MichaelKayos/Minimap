@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExplorerListing } from '../../../../src/shared/explorer'
-import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../../src/main/page/window-scope'
 import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-watcher'
 
 /**
@@ -29,10 +29,14 @@ const files: FileWatcher = {
   }
 }
 
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
 
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
-  show(environmentPath, folders, target, files)
+  show(environmentFiles, environmentPath, folders, target, log, files)
 
 let environment: string
 let listings: ExplorerListing[]

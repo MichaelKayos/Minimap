@@ -121,17 +121,16 @@ interface CardState {
  */
 export function cardState(
   ticket: Ticket,
-  facts: { next: NextStart | undefined; session: Session | undefined; starting: boolean; blocked: boolean }
+  facts: { next: NextStart | undefined; session: Session | undefined; blocked: boolean }
 ): CardState {
   const done = isClosed(ticket) || isArchived(ticket)
   const session = facts.session
   const preferOpen = !done && !!session && !!facts.next?.preferOpen
   const showSession = !done && !!session
-  const starting = !done && !session && facts.starting
-  const canStart = !!facts.next?.canStart && !preferOpen && !starting
+  const canStart = !!facts.next?.canStart && !preferOpen
   const accent = facts.next?.phase === 'build' && ticket.status === 'ready-for-agent'
   const word = ticketStateWord({
-    archived: isArchived(ticket), closed: isClosed(ticket), starting, preferOpen, showSession, blocked: facts.blocked, hasStatus: !!ticket.status
+    archived: isArchived(ticket), closed: isClosed(ticket), preferOpen, showSession, blocked: facts.blocked, hasStatus: !!ticket.status
   })
   return { word, session, preferOpen, showSession, canStart, accent }
 }

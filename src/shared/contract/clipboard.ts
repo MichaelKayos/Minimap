@@ -2,7 +2,8 @@
  * Vertrag für die Zwischenablage des Terminals. Sie geht über den Hauptprozess:
  * Die Seite selbst bekommt kein Recht auf `navigator.clipboard`.
  */
-import { none, request, type } from './define'
+import * as v from 'valibot'
+import { none, request, schemaOf } from './define'
 import { terminalText } from './values'
 
 /**
@@ -15,9 +16,44 @@ export type ClipboardPaste =
   | { kind: 'files'; paths: string[] }
   | { kind: 'nothing' }
 
+const clipboardPaste = schemaOf<ClipboardPaste>()(v.variant('kind', [
+  v.object({ kind: v.literal('text'), text: v.string() }),
+  v.object({ kind: v.literal('image') }),
+  v.object({ kind: v.literal('files'), paths: v.array(v.string()) }),
+  v.object({ kind: v.literal('nothing') })
+]))
+
 export const clipboard = {
-  readText: request('clipboard.read-text', { in: none, out: type<string>() }),
-  readPaste: request('clipboard.read-paste', { in: none, out: type<ClipboardPaste>() }),
+  readText: request('clipboard.read-text', { in: none, out: v.string() }),
+  readPaste: request('clipboard.read-paste', { in: none, out: clipboardPaste }),
   /** `ok`: Es steht in der Zwischenablage. Ohne Fokus oder bei einem Fehler des Systems ist es `false`. */
-  writeText: request('clipboard.write-text', { in: terminalText, out: type<{ ok: boolean }>() })
+  writeText: request('clipboard.write-text', { in: terminalText, out: v.object({ ok: v.boolean() }) })
+}
+
+/** Was der Adapter an der Zwischenablage liest, roh. */
+interface PasteFacts {
+  text: string
+  /** Trägt ein Eintrag einen Bildtyp (`image/…`)? */
+  hasImage: boolean
+  /** Die Texte der `text/uri-list`-Einträge. */
+  uriLists: readonly string[]
+}
+
+/** Nur `file:`-Adressen, je Zeile eine; `#` leitet nach RFC 2483 Kommentare ein. */
+export function fileUrls(list: string): string[] {
+  return list
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('file:'))
+}
+
+/**
+ * Was Strg+V einfügt: Text vor Bild vor Dateien, sonst nichts. `toPath` macht
+ * aus einer `file:`-Adresse einen Pfad (`undefined`: unbrauchbar, fällt weg).
+ */
+export function decidePaste(facts: PasteFacts, toPath: (url: string) => string | undefined): ClipboardPaste {
+  if (facts.text) return { kind: 'text', text: facts.text }
+  if (facts.hasImage) return { kind: 'image' }
+  const paths = facts.uriLists.flatMap(fileUrls).flatMap((url) => toPath(url) ?? [])
+  return paths.length ? { kind: 'files', paths } : { kind: 'nothing' }
 }

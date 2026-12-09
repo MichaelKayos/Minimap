@@ -3,7 +3,7 @@
  * also auch in `.git` und `node_modules`. Gelesen werden nur Namen.
  */
 import { childPath, MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
-import type { FileReason } from '../ports/environment-files'
+import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 import { PARALLEL_READS } from '../folders'
 import { listWithLinks } from './entries'
 
@@ -21,9 +21,9 @@ interface Found {
   unreadable?: boolean
 }
 
-async function contentsOf(environmentPath: string, folder: string): Promise<Found> {
+async function contentsOf(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<Found> {
   const found: Found = { files: [], folders: [] }
-  const entries = await listWithLinks(environmentPath, folder)
+  const entries = await listWithLinks(files, environmentPath, folder)
   if (!Array.isArray(entries)) {
     found.unreadable = !GONE.has(entries.reason)
     return found
@@ -45,6 +45,7 @@ async function contentsOf(environmentPath: string, folder: string): Promise<Foun
  * Nach dem Abbrechen kommt keines mehr.
  */
 export async function listFiles(
+  files: EnvironmentFiles,
   environmentPath: string,
   report: (chunk: FileListChunk) => void,
   { limit = MAX_SEARCH_FILES, signal }: { limit?: number | undefined; signal?: AbortSignal | undefined } = {}
@@ -58,7 +59,7 @@ export async function listFiles(
     if (signal?.aborted) return
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length
-    const results = await Promise.all(batch.map((folder) => contentsOf(environmentPath, folder)))
+    const results = await Promise.all(batch.map((folder) => contentsOf(files, environmentPath, folder)))
     for (const found of results) take(tally, found, folders, limit)
     if (due()) {
       if (signal?.aborted) return

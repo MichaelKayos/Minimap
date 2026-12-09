@@ -27,7 +27,7 @@ type BackgroundStart =
 
 /**
  * Der Start einer neuen Session: aus dem Dialog, als Schnellstart oder aus dem
- * Board im Hintergrund. Den Stand der neuen Session und ihren Aufbau hält der
+ * Board. Den Stand der neuen Session und ihren Aufbau hält der
  * Terminals-Store; der Start ist aus ihm gezogen (technik/136).
  */
 export const useNewSessionStore = defineStore('newSession', () => {
@@ -113,32 +113,31 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * Startet eine Session, ohne die Ansicht zu wechseln (workflow-board/39): Das
-   * Board bleibt, die Session kommt ins Raster und nach dem Start ans Ticket.
-   * Verlangt Claude Code eine Bestätigung, kommt der Start doch ins Vollbild,
-   * weil es dort selbst fragt (`confirm`). Läuft gerade ein Start im Vollbild
-   * oder ist ein Dialog offen, bleibt es bei dem: `busy`.
+   * Startet eine Schnellstart-Session, ohne die Ansicht zu wechseln: für
+   * `startInPane`. Verlangt Claude Code eine Bestätigung, kommt der Start doch
+   * ins Vollbild, weil es dort selbst fragt (`confirm`). Läuft gerade ein Start
+   * im Vollbild oder ist ein Dialog offen, bleibt es bei dem: `busy`.
    */
-  async function startInBackground(request: NewSessionRequest | undefined, ticket?: TicketLink): Promise<BackgroundStart> {
+  async function startInBackground(): Promise<BackgroundStart> {
     const state: NewSessionState = {
-      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
+      requestId: ++requestId, request: undefined, build: steps.startBuild(performance.now(), undefined)
     }
     const result = await api.newSession
-      .start({ ...(request ? { request } : {}), requestId: state.requestId })
+      .start({ requestId: state.requestId })
       .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
     if (!result.ok) {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
-      showConfirmInTerminal(request, ticket)
+      showConfirmInTerminal(undefined, undefined)
       return { kind: 'confirm' }
     }
     terminals.builds.set(result.sessionId, steps.continueWith(state.build, terminals.builds.get(result.sessionId), performance.now()))
     terminals.add(result.sessionId)
-    if (ticket) linkTicket?.(ticket, result.sessionId)
     return { kind: 'started', sessionId: result.sessionId }
   }
 
   /**
+
    * „In Minimap bestätigen“: derselbe Start noch einmal, diesmal in einem
    * Terminal im Vollbild. Claude Code fragt dort selbst, der Nutzer antwortet.
    * Los geht es, sobald das Terminal seine Größe kennt (`startInTerminal`).
@@ -165,14 +164,13 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * „Neue Session“ im leeren Feld (app-rahmen/38): ein Schnellstart, der die
    * Anordnung stehen lässt. Die Session kommt in das Feld, sobald sie ihre ID
    * hat; ihre Schritte setzt das Terminal dort fort. Verlangt Claude Code eine
-   * Bestätigung, geht es wie beim Start aus dem Board ins Vollbild, weil es
-   * dort selbst fragt.
+   * Bestätigung, geht es ins Vollbild, weil es dort selbst fragt.
    */
   async function startInPane(pane: PaneId): Promise<void> {
     if (!startup.requireClaude() || dialogs.busy() || isStarting() || startingPanes.has(pane)) return
     if (view.contentOf(pane) !== undefined) return
     startingPanes.add(pane)
-    const started = await startInBackground(undefined)
+    const started = await startInBackground()
     startingPanes.delete(pane)
     if (started.kind === 'failed') notices.showNotice(m().environment.pane.startFailed, started.message)
     if (started.kind !== 'started') return
@@ -239,7 +237,6 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startingPanes,
     startInPane,
     startNewSession,
-    startInBackground,
     retryNewSession,
     confirmNewSession,
     startInTerminal,

@@ -14,7 +14,7 @@ import {
 import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
 import { timeOperation } from '../../shared/timing'
 import type { ClaudeData } from '../ports/claude-data'
-import { logError } from '../logger'
+import type { Logger } from '../ports/logger'
 
 const POLL_INTERVAL_MS = 2_000
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
@@ -90,7 +90,7 @@ export interface ActivityWatch {
  * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
  */
 export function watchActivity(
-  sources: { cli: Pick<ClaudeCli, 'listAgents'>; data: Pick<ClaudeData, 'readHostApp'> },
+  sources: { cli: Pick<ClaudeCli, 'listAgents'>; data: Pick<ClaudeData, 'readHostApp'>; log: Pick<Logger, 'error'> },
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
@@ -196,7 +196,7 @@ export function watchActivity(
       await pollOnce(startedAt)
     } catch (error) {
       // Ein Wurf außerhalb der Abfrage selbst, etwa beim Melden (A14).
-      logError('Status der Sessions verarbeiten', error)
+      sources.log.error('Status der Sessions verarbeiten', error)
     } finally {
       // Der nächste Lauf ist immer geplant.
       const elapsed = Date.now() - startedAt
@@ -229,7 +229,7 @@ export function watchActivity(
     } catch (error) {
       failures += 1
       // Nur der erste Fehler einer Reihe, sonst alle 2 Sekunden einer.
-      if (failures === 1) logError('Status der Sessions abfragen', error)
+      if (failures === 1) sources.log.error('Status der Sessions abfragen', error)
       if (failures >= MAX_FAILURES) sessions = undefined
       // Bis dahin bleibt der alte Stand. Die Zeit für *frei* beginnt neu.
       for (const activity of sessions?.values() ?? []) delete activity.idleSince

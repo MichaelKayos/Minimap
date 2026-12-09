@@ -3,20 +3,20 @@
  * bei ungespeicherten Änderungen nach und antwortet erst, wenn der Nutzer
  * entschieden hat.
  */
-import { leaveRequested } from '../shared/contract/app'
+import { app } from '../shared/contract/app'
 import { messages } from '../shared/i18n/current'
-import { publish } from './ipc/publish'
+import { publish } from './page/publish'
 import type { Page } from './ports/page'
-import { dialogHost } from './system-host'
-import { windowQuestions } from './window-question'
+import type { DialogHost } from './ports/host-dialog'
+import { windowQuestions } from './page/window-question'
 
 // Ein Fenster, das schließt, abstürzt oder neu lädt, hat nichts mehr zu verlieren.
 const questions = windowQuestions(true)
 
 /** Antwortet die Oberfläche nicht, fragt das System, ob das Fenster trotzdem schließen soll. */
-async function askNatively(contents: Page): Promise<boolean> {
+async function askNatively(contents: Page, dialog: Pick<DialogHost, 'message'>): Promise<boolean> {
   const text = messages().dialogs.leaveUnanswered
-  const response = await dialogHost().message(contents, {
+  const response = await dialog.message(contents, {
     kind: 'question',
     message: text.message,
     detail: text.detail,
@@ -28,12 +28,12 @@ async function askNatively(contents: Page): Promise<boolean> {
 }
 
 /** `true`: Das Fenster darf sich schließen. */
-export function askToLeave(contents: Page): Promise<boolean> {
+export function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>): Promise<boolean> {
   if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
     return Promise.resolve(true)
   }
-  return questions.ask(contents, (requestId) => publish(contents, leaveRequested, requestId), () =>
-    askNatively(contents)
+  return questions.ask(contents, (requestId) => publish(contents, app.leaveRequested, requestId), () =>
+    askNatively(contents, dialog)
   )
 }
 

@@ -4,9 +4,9 @@
  */
 import type { Page } from './ports/page'
 import { sessions } from '../shared/contract/sessions'
-import { publish } from './ipc/publish'
+import { publish } from './page/publish'
 import type { StopQuestion } from '../shared/session'
-import { windowQuestions } from './window-question'
+import { windowQuestions } from './page/window-question'
 
 const questions = windowQuestions(false)
 

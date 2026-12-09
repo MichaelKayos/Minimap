@@ -7,6 +7,7 @@ import type { Page } from './ports/page'
 import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'
 import { detailOf, showNotice } from './window-notice'
+import type { DialogHost } from './ports/host-dialog'
 
 /** Sessions, für die eine Rückfrage oder das Beenden noch läuft. */
 const requested = new Set<string>()
@@ -19,6 +20,9 @@ function confirmed(contents: Page, title: string, attached = false): Promise<boo
     detail: attached ? `${text.disconnects} ${text.canResume}` : text.canResume
   })
 }
+
+/** Wie `StopDependencies`, dazu der Dialog des Systems für Meldungen ohne Fenster. */
+export type StopFromWindowDependencies = StopDependencies & { dialog: Pick<DialogHost, 'message'> }
 
 interface StopRequest {
   deps: StopDependencies
@@ -69,7 +73,7 @@ async function stopListed({ deps, sessionId, title, contents, progress }: StopRe
 
 /** `true`: Die Session läuft nicht mehr. */
 export async function stopFromWindow(
-  deps: StopDependencies,
+  deps: StopFromWindowDependencies,
   sessionId: string,
   title: string,
   contents: Page,
@@ -83,7 +87,7 @@ export async function stopFromWindow(
     return fresh && hasTerminalWork(sessionId) ? await stopWithTerminal(request) : await stopListed(request, fresh)
   } catch (error) {
     // Im Fenster, das gefragt hat (U8). Ist es zu, als Dialog.
-    showNotice(contents, { message: messages().dialogs.stop.failed(title), detail: detailOf(error) })
+    showNotice(deps.dialog, contents, { message: messages().dialogs.stop.failed(title), detail: detailOf(error) })
     return false
   } finally {
     requested.delete(sessionId)

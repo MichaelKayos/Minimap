@@ -60,7 +60,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
-    void api.explorer.showMenu({
+    api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
       canOpenBeside,

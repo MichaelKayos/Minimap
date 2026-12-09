@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import { listFiles } from '../../../../src/main/explorer/file-list'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let root: string
 let environment: string
@@ -53,6 +54,7 @@ async function list(limit?: number, signal?: AbortSignal) {
   const files: string[] = []
   let last: { truncated: boolean; unreadable: number } | undefined
   await listFiles(
+    environmentFiles,
     environment,
     (chunk) => {
       files.push(...chunk.files)

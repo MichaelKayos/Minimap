@@ -3,11 +3,8 @@
  * Das spart einen Prozess und geht auch ohne installiertes Git.
  */
 import path from 'node:path'
-import { locateGit, type GitFiles } from '../ports/git-files'
-
-const HEADS = 'refs/heads/'
-const HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/i
-const SHORT_HASH_LENGTH = 7
+import { branchFromHead, locateGit } from '../../shared/git-location'
+import type { GitFiles } from '../ports/git-files'
 
 /**
  * Der Branch des Repos, zu dem `start` gehört. Ohne ausgecheckten Branch der
@@ -21,14 +18,8 @@ export async function readGitBranch(
   try {
     const gitDir = (await locateGit(start, files, paths))?.gitDir
     if (!gitDir) return undefined
-    const head = (await files.readText(paths.join(gitDir, 'HEAD')))?.trim()
-    if (!head) return undefined
-    const ref = head.match(/^ref:[ \t]*(.+)$/)?.[1]?.trim()
-    if (ref) {
-      const name = ref.startsWith(HEADS) ? ref.slice(HEADS.length) : ref
-      return name || undefined
-    }
-    return HASH.test(head) ? head.slice(0, SHORT_HASH_LENGTH) : undefined
+    const head = await files.readText(paths.join(gitDir, 'HEAD'))
+    return head === undefined ? undefined : branchFromHead(head)
   } catch {
     return undefined
   }

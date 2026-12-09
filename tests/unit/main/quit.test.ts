@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../../src/shared/session'
 
-const windows = vi.hoisted(() => ({
+import { fakeSystemHost } from '../fake-system-host'
+
+const windows = {
   environmentPages: vi.fn(() => [] as { page: unknown }[]),
   focusedPage: vi.fn(() => null),
   pages: vi.fn(() => [] as { id: number }[]),
   setProgress: vi.fn()
-}))
-vi.mock('../../../src/main/window-registry', () => ({ windowRegistry: () => windows }))
+}
+const host = fakeSystemHost()
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
 vi.mock('../../../src/main/leave', () => leave)
-const question = vi.hoisted(() => ({ askQuit: vi.fn(async (_count: number): Promise<'keep' | 'stop' | 'cancel'> => 'keep') }))
+const question = vi.hoisted(() => ({ askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep') }))
 vi.mock('../../../src/main/quit-question', () => question)
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
@@ -18,17 +20,19 @@ const stop = vi.hoisted(() => ({
   stopRunning: vi.fn()
 }))
 vi.mock('../../../src/main/stop', () => stop)
-vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 const { mayQuit } = await import('../../../src/main/quit')
 
 const running = (id: string, over: Partial<Session> = {}): Session =>
   ({ id, status: 'running', archived: false, location: 'background', ...over }) as unknown as Session
 
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
 const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
-  mayQuit({ openSessions } as never)
+  mayQuit({ openSessions, windows, dialog: host.dialog, log } as never)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -48,7 +52,7 @@ describe('Die Rückfrage beim Beenden der App', () => {
   it('zählt laufende Sessions im Hintergrund einmal je ID und fragt', async () => {
     sessions = [running('a'), running('a'), running('b'), running('c', { archived: true }), running('d', { status: 'idle' } as never)]
     expect(await ask()).toBe(true)
-    expect(question.askQuit).toHaveBeenCalledWith(2)
+    expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }))
   })
 
   it('bleibt bei „Abbrechen“ offen', async () => {
@@ -61,8 +65,6 @@ describe('Die Rückfrage beim Beenden der App', () => {
     sessions = [running('a')]
     question.askQuit.mockResolvedValue('stop')
     stop.runningOf.mockRejectedValue(new Error('kaputt'))
-    const { fakeSystemHost } = await import('../fake-system-host')
-    const host = fakeSystemHost()
     windows.pages.mockReturnValue([{ id: 4 }, { id: 9 }])
     expect(await ask()).toBe(false)
     expect(host.dialog.message).toHaveBeenCalledOnce()
@@ -92,5 +94,6 @@ describe('Die Rückfrage beim Beenden der App', () => {
   it('fragt ohne Stand der Sessions nicht und lässt beenden', async () => {
     expect(await ask(vi.fn().mockRejectedValue(new Error('x')))).toBe(true)
     expect(question.askQuit).not.toHaveBeenCalled()
+    expect(log.error).toHaveBeenCalledWith('Laufende Sessions vor dem Beenden lesen', expect.any(Error))
   })
 })

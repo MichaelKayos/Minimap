@@ -4,7 +4,7 @@
  * Session wieder auf. Darum trennt die App erst ihr eigenes `attach` und hängt
  * sich währenddessen nicht neu an.
  */
-import { stripVTControlCharacters } from 'node:util'
+import { stripVTControlCharacters } from '../shared/vt-control'
 import { Failed } from '../shared/failure'
 import type { StopPhase } from '../shared/session-progress'
 import { messages } from '../shared/i18n/current'

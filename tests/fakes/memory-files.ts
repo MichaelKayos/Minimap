@@ -2,8 +2,8 @@
  * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (technik/110). Nur das
  * Lesen ist ausgeführt (`kind`, `list`, `readText`); jede andere Methode wirft, damit
  * ein Test, der mehr braucht, es merkt. Einträge: Pfad relativ zur Umgebung mit `/`
- * und Inhalt als Text; Ordner ergeben sich aus den Pfaden. Setzen mit
- * `provideEnvironmentFiles(memoryFiles({ … }))`.
+ * und Inhalt als Text; Ordner ergeben sich aus den Pfaden. Übergeben wie der
+ * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
 import { createHash } from 'node:crypto'
 import type { EntryKind, EnvironmentFiles, FolderEntry, ReadTextResult, Refused } from '../../src/main/ports/environment-files'
@@ -51,6 +51,10 @@ export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
     writing: unsupported('writing'),
     resolve: unsupported('resolve'),
     readTextAt: unsupported('readTextAt'),
-    folderAt: unsupported('folderAt')
+    folderAt: unsupported('folderAt'),
+    hash: {
+      sha1OfBytes: (bytes) => createHash('sha1').update(bytes).digest('hex'),
+      sha256OfText: (text) => createHash('sha256').update(text, 'utf8').digest('hex')
+    }
   }
 }

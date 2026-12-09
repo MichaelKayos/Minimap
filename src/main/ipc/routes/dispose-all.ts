@@ -1,4 +1,4 @@
-import type { Disposable } from '../window-scope'
+import type { Disposable } from '../../page/window-scope'
 
 /** Ein `Disposable` für viele, das Jüngste zuerst. */
 export function disposeAll(all: readonly Disposable[]): Disposable {
