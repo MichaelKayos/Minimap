@@ -7,3 +7,14 @@ export function measureAfterPaint(action: string, start = performance.now()): vo
     })
   })
 }
+
+/**
+ * Die Zeit vom Beginn des Seitenladens bis zum ersten Bild nach dem Einhängen der
+ * Oberfläche. Anders als `measureAfterPaint` bleibt die Messung stehen, damit
+ * ein Trace oder `performance.getEntriesByName` sie nachher lesen kann.
+ */
+export function measureStartup(action: string): void {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => performance.measure(action, { start: 0, end: performance.now() }))
+  })
+}

@@ -13,6 +13,9 @@ import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
 
+// Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
+vi.mock('../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({ default: { render: () => null } }))
+
 /**
  * Die Kachel hat eigene Tests (`SessionTile.test.ts`). Hier steht sie nur mit
  * Titel und dem Knopf, der im Raster den Fokus trägt.

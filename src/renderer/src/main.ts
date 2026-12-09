@@ -3,6 +3,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { api } from './app/api'
 import { followLanguage } from './i18n'
+import { measureStartup } from './performance'
 import { reportError, reportUncaught, sendErrorsTo } from './report-error'
 import { loadTerminalFont } from './terminal-font'
 import { terminalDrawingFor } from './terminal-look'
@@ -20,3 +21,4 @@ api.onListenerError((error) => reportError('Abonnent eines Ereignisses', error))
 const app = createApp(App)
 app.config.errorHandler = (error, _instance, info) => reportError(`Vue: ${info}`, error)
 app.use(createPinia()).mount('#app')
+measureStartup('minimap.start.first-paint')

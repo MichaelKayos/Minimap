@@ -4,7 +4,7 @@
  * (.scratch/workflow-board/issues/03-feature-uebersicht-und-board.md). Die
  * Ticket-Details stehen neben dem Board; bei schmaler Ansicht darüber.
  */
-import { nextTick, watch } from 'vue'
+import { defineAsyncComponent, nextTick, watch } from 'vue'
 import { useWorkflowStore } from '../../stores/workflow'
 import EditFeatureDialog from './EditFeatureDialog.vue'
 import FeatureList from './FeatureList.vue'
@@ -14,8 +14,9 @@ import StartQuestionDialog from './StartQuestionDialog.vue'
 import SunsetFeatureDialog from './SunsetFeatureDialog.vue'
 import TicketDetails from './TicketDetails.vue'
 import WorkflowBoard from './WorkflowBoard.vue'
-import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
 
+// Erst beim Öffnen der Konfiguration.
+const WorkflowConfigDialog = defineAsyncComponent(() => import('./WorkflowConfigDialog.vue'))
 
 const workflow = useWorkflowStore()
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
@@ -13,6 +13,7 @@ import {
   clampSelection,
   htmlFor,
   isCanvasUsable,
+  isMarkdownName,
   isOwnUpdate,
   isRenderPending,
   isTruncated,
@@ -24,7 +25,6 @@ import {
   showsModeSwitch,
   type Rendered
 } from '../preview/file-view'
-import { languageOf } from '../preview/language'
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore } from '../stores/editing'
 import { useDialogsStore } from '../stores/dialogs'
@@ -32,7 +32,6 @@ import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
-import CanvasView from './canvas/CanvasView.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import { api } from '../app/api'
@@ -42,6 +41,9 @@ import { api } from '../app/api'
  * Editor; alles andere ist nur zum Lesen. Für jede Datei entsteht die Ansicht
  * neu. Der Inhalt ist nicht vertrauenswürdig.
  */
+// Erst beim Öffnen einer Canvas: vue-flow gehört nicht in den Start.
+const CanvasView = defineAsyncComponent(() => import('./canvas/CanvasView.vue'))
+
 const props = withDefaults(
   defineProps<{
     path: string
@@ -68,8 +70,7 @@ const edits = useEditingStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
 const pathLabel = visibleName(props.path)
-const language = languageOf(name)
-const isMarkdown = language === 'markdown'
+const isMarkdown = isMarkdownName(name)
 const isCanvas = name.toLowerCase().endsWith('.canvas')
 
 const preview = shallowRef<FilePreview>()
@@ -143,7 +144,7 @@ function received(update: FilePreview): void {
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed(() =>
-  renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, language, uiLanguage: currentLanguage() })
+  renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName: name, uiLanguage: currentLanguage() })
 )
 
 /**

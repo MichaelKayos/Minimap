@@ -90,16 +90,22 @@ export function lineNumbers(text: string | undefined): string {
   return Array.from({ length: lineCount(text) }, (_, index) => index + 1).join('\n')
 }
 
+/**
+ * Markdown erkennt die Oberfläche am Namen selbst; die Sprachtabelle von Shiki
+ * liegt im Arbeits-Thread (`language.ts`), damit sie nicht im Start steckt.
+ */
+export const isMarkdownName = (fileName: string): boolean => /\.(md|markdown)$/i.test(fileName)
+
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 export function renderJobOf(input: {
   text: string | undefined
   asMarkdown: boolean
-  language: string | undefined
+  fileName: string
   uiLanguage: Language
 }): RenderJob | undefined {
   if (input.text === undefined) return undefined
   if (input.asMarkdown) return { kind: 'markdown', text: input.text, uiLanguage: input.uiLanguage }
-  return input.language ? { kind: 'code', text: input.text, language: input.language } : undefined
+  return { kind: 'code', text: input.text, fileName: input.fileName }
 }
 
 /** Das letzte Ergebnis. */

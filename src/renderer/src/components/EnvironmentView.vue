@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onWindowNotice } from '../window-notices'
 import { appShortcut as shortcut } from '../app/shortcut'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { announce, buildAnnouncement } from '../announcer'
 import { api } from '../app/api'
@@ -36,7 +36,6 @@ import { useViewStore } from '../stores/view'
 import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
 import { useWorkflowStore } from '../stores/workflow'
-import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
 import { useViewHistory } from '../use-view-history'
@@ -58,6 +57,9 @@ import SessionTile from './SessionTile.vue'
 import SplitDivider from './SplitDivider.vue'
 import TerminalHalf from './TerminalHalf.vue'
 import TerminalPane from './TerminalPane.vue'
+
+// Erst beim Öffnen des Boards.
+const WorkflowView = defineAsyncComponent(() => import('./workflow/WorkflowView.vue'))
 
 defineProps<{ environment: Environment }>()
 
