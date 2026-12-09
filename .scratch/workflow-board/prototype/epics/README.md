@@ -1,4 +1,4 @@
-# Epics ausprobieren
+# Feature Backlog mit Epics ausprobieren
 
 [Clickdummy öffnen](clickdummy.html). Die Datei läuft direkt in einem Desktop-Browser und nutzt die Farben, Schriften, Karten, Dialoge und das Kontextmenü der App (`App.vue`, `FeatureRow.vue`, `WorkflowDialog.vue`, `ContextMenu.vue`). Grundlage sind die Entscheidungen in [`../../spec.md`](../../spec.md) unter „Epics (Ticket 48)“ und die Tickets [49](../../issues/49-epic-karten-in-der-feature-uebersicht.md) und [50](../../issues/50-epics-anlegen-und-features-zuordnen.md).
 
@@ -6,7 +6,7 @@ Die Bereiche und Ticketzahlen stammen aus diesem Repo (Stand 9. Dezember 2026). 
 
 Zum Durchklicken:
 
-1. Übersicht: Abschnitt „Epics“ mit Behälter-Karten (Stand des Epics, darunter seine Features mit eigenem Balken), dann „Weitere Features“. „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
+1. Übersicht: Abschnitt „Epics“ mit Behälter-Karten (Stand des Epics, darunter seine Features mit eigenem Balken), dann „Weitere Features“. Beide klappen über ihre Überschrift ein (im Browser gemerkt). „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
 2. Eine Epic-Karte öffnen, dann ein Feature: „← Epic“ führt zurück, Alt+← geht eine Ebene hoch. Im Epic: „Features zuordnen …“.
 3. Suche „planen“ oder „terminal“: Die Übersicht wird flach, Features in Epics tragen „in …“.
 4. ⋯ oder Rechtsklick an einer Feature-Karte: „Epic …“, im geöffneten Epic auch „Aus Epic entfernen“.
@@ -14,4 +14,4 @@ Zum Durchklicken:
 
 Die Leiste **Prototyp** oben rechts zeigt, was in `spec.md` und `workflow.json` geschrieben würde, schaltet „Ohne Epics (wie heute)“ und „Planen ganz eingestellt“ und setzt alles zurück.
 
-Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `&panel` öffnet die Leiste.
+Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#collapsed=epics`, `#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `&panel` öffnet die Leiste.
