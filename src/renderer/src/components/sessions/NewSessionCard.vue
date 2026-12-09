@@ -108,6 +108,8 @@ onBeforeUnmount(() => stopChoices?.())
   justify-content: center;
   gap: 7px;
   min-height: 178px;
+  /* Die Knopfzeile hält Abstand zum Rand, auch wenn die schmale Kachel knapp wird. */
+  padding-bottom: 16px;
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-l);
   background: var(--inset);
