@@ -4655,16 +4655,16 @@ ${before}`)
       await release()
       await expect(find('.file-preview')).toBeVisible()
       await expect(divider()).toBeVisible()
-
-      // Teiler auf 30 %: Die Session links schmaler, die Datei rechts breiter.
-      await dragDivider(0.3)
+      // Teiler auf 35 %: Die Session links schmaler, die Datei rechts breiter. 35 % bleiben auch im
+      // kleinen Fenster der Canvas-Fälle (1008 px) über der Mindestbreite von 240 px.
+      await dragDivider(0.35)
       await waitUntil(async () => {
         const { session, content } = await rects()
-        return share(session, content) === 30
+        return share(session, content) === 35
       })
       let now = await rects()
-      expect(share(now.previews[0], now.content)).toBe(70)
-      expect(Math.abs(now.previews[0].x - (now.content.x + now.content.width * 0.3))).toBeLessThanOrEqual(2)
+      expect(share(now.previews[0], now.content)).toBe(65)
+      expect(Math.abs(now.previews[0].x - (now.content.x + now.content.width * 0.35))).toBeLessThanOrEqual(2)
       // Das Terminal passt seine Größe an. Rahmen und Innenabstand nehmen 42px.
       await waitUntil(async () => {
         const { terminal, session } = await rects()
@@ -4761,10 +4761,8 @@ ${before}`)
       await pointer.moveTo(row)
       await pointer.down()
       await pointer.moveBy(12, 0)
+      // Gleich die erste Bewegung an den Rand trifft den Streifen, auch beim ersten Ziehen.
       await pointer.move(Math.round(at[0]), Math.round(at[1]))
-      // Der äußere Rand lädt beim ersten Ziehen nach; erst die nächste Bewegung erreicht ihn.
-      await expect(find('.outer-edges')).toBeAttached()
-      await pointer.moveBy(side === 'right' ? 2 : 0, side === 'bottom' ? 2 : 0)
       await pause(150)
     }
 

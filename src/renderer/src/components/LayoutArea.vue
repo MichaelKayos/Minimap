@@ -17,8 +17,13 @@ import { useViewStore } from '../stores/view'
 import LayoutPane from './LayoutPane.vue'
 import SplitDivider from './SplitDivider.vue'
 
-/** Der äußere Rand lädt beim ersten Ziehen (Budget für den Einstieg, technik/142). */
-const EdgeDropZones = defineAsyncComponent(() => import('./EdgeDropZones.vue'))
+/**
+ * Der äußere Rand liegt nicht im Einstieg (Budget, technik/142). Er lädt schon,
+ * sobald die Anordnung steht: Sonst griffe beim ersten Ziehen an den Rand noch
+ * die Randzone des Feldes darunter.
+ */
+const loadEdgeDropZones = (): Promise<typeof import('./EdgeDropZones.vue')> => import('./EdgeDropZones.vue')
+const EdgeDropZones = defineAsyncComponent(loadEdgeDropZones)
 
 defineProps<{ sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
@@ -39,6 +44,7 @@ function measure(): void {
 
 let observer: ResizeObserver | undefined
 onMounted(() => {
+  void loadEdgeDropZones()
   measure()
   observer = new ResizeObserver(measure)
   if (scroller.value) observer.observe(scroller.value)

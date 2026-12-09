@@ -110,7 +110,7 @@ export const environment: EnvironmentMessages = {
       (waiting ? ` · ${needsYou(waiting)}` : ''),
     activeCount: (count) => `${count} active`,
     current: 'Current',
-    beside: 'Open in the other half',
+    beside: 'Open in another field',
     empty: 'No active sessions in this folder.'
   },
   picker: {
