@@ -39,6 +39,65 @@ export function afterMarker(marker: string, forward: (data: string) => void): Ou
 /** Ohne Shell beginnt die Ausgabe direkt beim Programm. */
 export const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
 
+const HIDE_CURSOR = '\x1b[?25l'
+/** Nur die beiden Folgen mit genau dem Parameter 25. */
+// oxlint-disable-next-line no-control-regex -- Es sind Steuerfolgen.
+const CURSOR_VISIBILITY = /\x1b\[\?25([lh])/g
+/** So lange darf die Schreibmarke verborgen sein, ohne dass man es sieht. Claude Code zeigt sie nach 100 ms wieder. */
+const HIDE_AFTER_MS = 150
+
+/**
+ * Eine ruhige Schreibmarke (terminal/26): Claude Code verbirgt sie bei jedem
+ * Bild und zeigt sie erst 100 ms später wieder. Das sah aus wie ein
+ * unregelmäßiges Blinken, und beim Tippen kam die Marke erst nach dem Zeichen.
+ * Ein Verbergen geht darum erst weiter, wenn nach `HIDE_AFTER_MS` kein Zeigen
+ * kam; kommt es vorher, fallen beide weg. Alles andere geht sofort weiter.
+ * Eine Folge, die über zwei Stücke geteilt ist, geht unverändert durch.
+ */
+export function steadyCursor(send: (data: string) => void, timers: BatchTimers = globalTimers): OutputBatcher {
+  /** Was das Terminal zuletzt bekommen hat. */
+  let shown = true
+  /** Ein zurückgehaltenes Verbergen. */
+  let timer: unknown
+  let held = false
+
+  const release = (): void => {
+    held = false
+    shown = false
+    send(HIDE_CURSOR)
+  }
+
+  function replace(sequence: string, kind: string): string {
+    if (kind === 'l') {
+      if (!shown) return sequence
+      if (!held) {
+        held = true
+        timer = timers.set(release, HIDE_AFTER_MS)
+      }
+      return ''
+    }
+    if (held) {
+      held = false
+      timers.clear(timer)
+      return ''
+    }
+    shown = true
+    return sequence
+  }
+
+  return {
+    push(data) {
+      const out = data.includes('\x1b[?25') ? data.replace(CURSOR_VISIBILITY, replace) : data
+      if (out) send(out)
+    },
+    end() {
+      if (!held) return
+      timers.clear(timer)
+      release()
+    }
+  }
+}
+
 /** Zeitgeber für den Bündler; Tests geben eigene. */
 export interface BatchTimers {
   set(run: () => void, milliseconds: number): unknown
