@@ -217,6 +217,9 @@ button, input, select, textarea { font: inherit; }
 .path { overflow: hidden; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); white-space: nowrap; text-overflow: ellipsis; }
 .feature-row:hover .path, .feature-row.needs-you .path { color: var(--muted); }
 .in-epic { color: var(--muted); font-size: var(--text-s); }
+.needs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 6px 0 0; font-size: var(--text-s); }
+.needs-line .names { color: var(--text); }
+.needs-line .in { color: var(--muted); }
 .in-epic b { color: var(--text); font-weight: 600; }
 
 .progress { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
@@ -756,12 +759,17 @@ function overviewPage() {
         `<p class="section-note" title="Ein Epic fasst thematisch verwandte Features zusammen. Es ist nur eine Ansicht: Die Zuordnung steht als epic: in der spec.md des Features, die Ordner bleiben, wie sie sind.">Thematisch zusammengehörige Features. Ein Klick öffnet das Epic mit allen seinen Features.</p>
         <ul class="feature-list">${epics.map((e) => epicRow(e)).join('')}</ul>`)}
       ${loose.length ? section('loose', 'Weitere Features', loose.length, sums(loose),
-        `<p class="section-note">Features ohne Epic. Über ⋯ › „Epic …“ ordnest du sie zu.</p>
-        <ul class="feature-list">${loose.map((f) => featureRow(f)).join('')}</ul>`) : ''}`
+        `<ul class="feature-list">${loose.map((f) => featureRow(f)).join('')}</ul>`) : ''}`
   } else {
     list = `<ul class="feature-list">${visible.slice().sort(byAttention).map((f) => featureRow(f)).join('')}</ul>`
   }
   const epicCount = epicsActive() ? shownEpics().length : 0
+  // Ruhige Zeile: wer dich braucht, mit Epic in Klammern; feste Reihenfolge der Karten bleibt.
+  const needy = q ? [] : visible.filter((f) => f.needsYou).sort(byAttention)
+  const needsLine = needy.length
+    ? `<p class="needs-line"><span class="chip status-needs-you"><span class="dot" aria-hidden="true"></span><span class="status-word">${needy.length === 1 ? '1 Feature braucht dich:' : `${needy.length} Features brauchen dich:`}</span></span>
+        <span class="names">${needy.map((f) => `${esc(f.title)}${f.epic && epicsActive() ? ` <span class="in">(${esc(epicTitle(f.epic))})</span>` : ''}`).join(', ')}</span></p>`
+    : ''
   return `<section class="workflow-page" aria-labelledby="page-title">
     <header>
       <div class="title-row">
@@ -771,6 +779,7 @@ function overviewPage() {
             ${epicCount ? `<span>${plural(epicCount, 'Epic', 'Epics')}</span><span aria-hidden="true">·</span>` : ''}
             <span>${plural(visible.length, 'Feature', 'Features')}</span><span aria-hidden="true">·</span>
             <span>${plural(openTotal, 'offenes Ticket', 'offene Tickets')}</span></p>
+          ${needsLine}
         </div>
         <div class="actions">
           <button type="button" class="button quiet" data-action="noop" title="Nicht Teil des Clickdummys">${icon('settings')} Workflow konfigurieren</button>

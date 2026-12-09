@@ -20,7 +20,7 @@ Gewünscht ist die Gruppierung als Ansicht, nicht als Ordnerebene: Features blei
 
 ## Entscheidungen
 
-Das Grilling vom 9. Dezember 2026 hat alle offenen Fragen entschieden; die 19 Entscheidungen stehen in [`../spec.md`](../spec.md) unter „Epics (Ticket 48)“. Die Arbeit ist geteilt (Entscheidung 16):
+Das Grilling vom 9. Dezember 2026 hat alle offenen Fragen entschieden; die 20 Entscheidungen stehen in [`../spec.md`](../spec.md) unter „Epics (Ticket 48)“. Die Arbeit ist geteilt (Entscheidung 16):
 
 - **48** (dieses Ticket): Daten und Doku, Entscheidungen 1–4 und 17.
 - [49](49-epic-karten-in-der-feature-uebersicht.md): Epic-Karten in der Feature-Übersicht.
