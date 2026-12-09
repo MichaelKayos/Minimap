@@ -367,13 +367,14 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     ])
   })
 
-  it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
+  it('mit Wächter lässt sich auf das Schließen warten; stimmt er zu, geht das Feld', async () => {
     store.showFile('a.canvas')
-    guards.registerLeaveGuard('p1', () => Promise.resolve(true))
-    await store.back()
-    expect(mainView.activeFile).toBeUndefined()
     await store.showFile('b.md')
-    expect(mainView.activeFile).toBe('b.md')
+    const guard = vi.fn(() => Promise.resolve(true))
+    guards.registerLeaveGuard('p1', guard)
+    await store.closePane('p1')
+    expect(guard).toHaveBeenCalled()
+    expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'b.md' }])
   })
 
   it('lehnt der Wächter ab, endet das Warten, und die Canvas bleibt in ihrem Feld', async () => {
