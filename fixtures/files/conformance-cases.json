@@ -276,6 +276,20 @@
       ]
     },
     {
+      "name": "createExclusive legt ganz oder gar nicht an (Temp-Datei und harter Verweis, dateien/28) und lässt nichts daneben liegen, auch nicht bei Vorhandenem",
+      "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
+      "steps": [
+        { "call": "createExclusive", "args": ["neu.md", "zwei"], "result": { "version": "$v" } },
+        { "call": "createExclusive", "args": ["neu.md", "drei"], "result": { "reason": "exists" } },
+        { "call": "createExclusive", "args": ["a.md", { "bytes": [1] }], "result": { "reason": "exists" } },
+        { "call": "createExclusive", "args": ["fehlt/neu.md", "x"], "result": { "reason": "missing" } }
+      ],
+      "after": [
+        { "path": "env/a.md", "kind": "file", "text": "eins" },
+        { "path": "env/neu.md", "kind": "file", "text": "zwei" }
+      ]
+    },
+    {
       "name": "makeFolder legt die letzte Stufe an, meldet Vorhandenes, mit `parents` auch die Ordner darüber",
       "tree": [{ "path": "env/a.md", "kind": "file", "text": "eins" }],
       "steps": [

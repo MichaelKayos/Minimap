@@ -140,8 +140,12 @@ async function replaceWith(
  */
 const NO_HARD_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EMLINK'])
 
+/** Text als UTF-8, Bytes wie sie sind. */
+const encodingOf = (data: string | Uint8Array): { encoding?: 'utf8' } =>
+  typeof data === 'string' ? { encoding: 'utf8' } : {}
+
 /** `'absent'`: Anlegen und Prüfen in einem Schritt; `link` scheitert an allem, was dort liegt, mit `EEXIST`. */
-async function createFrom(temp: string, target: string, text: string): Promise<'saved' | 'exists'> {
+async function createFrom(temp: string, target: string, data: string | Uint8Array): Promise<'saved' | 'exists'> {
   try {
     await link(temp, target)
     return 'saved'
@@ -151,7 +155,7 @@ async function createFrom(temp: string, target: string, text: string): Promise<'
     if (!NO_HARD_LINKS.has(code ?? '')) throw error
   }
   try {
-    await writeFile(target, text, { encoding: 'utf8', flag: 'wx', flush: true })
+    await writeFile(target, data, { ...encodingOf(data), flag: 'wx', flush: true })
     return 'saved'
   } catch (error) {
     if (codeOf(error) === 'EEXIST') return 'exists'
@@ -177,6 +181,10 @@ const STALE_MS = 60 * 60 * 1000
 const tempName = (name: string, id: string): string => `.${name}.minimap-${id}.tmp`
 const isTempOf = (name: string, entry: string): boolean =>
   entry.startsWith(`.${name}.minimap-`) && /^[0-9a-f]{12}\.tmp$/.test(entry.slice(name.length + 10))
+
+/** Ein frischer Name für die Temp-Datei neben `target`. */
+const newTemp = (target: string): string =>
+  join(dirname(target), tempName(basename(target), randomBytes(6).toString('hex')))
 
 /** Räumt Temp-Dateien desselben Ziels weg, die ein Absturz vor über einer Stunde liegen ließ. */
 async function sweep(target: string): Promise<void> {
@@ -223,7 +231,7 @@ export function writeUnlocked(
 ): Promise<'saved' | 'changed' | 'exists'> {
   return marked(target, async () => {
     await sweep(target)
-    const temp = join(dirname(target), tempName(basename(target), randomBytes(6).toString('hex')))
+    const temp = newTemp(target)
     try {
       // `flush`: Die Bytes liegen auf der Platte, bevor die Temp-Datei das Ziel ersetzt.
       await writeFile(temp, text, { encoding: 'utf8', flag: 'wx', flush: true })
@@ -244,15 +252,20 @@ export const writeTextAt = (
   expect: TargetExpectation
 ): Promise<'saved' | 'changed' | 'exists'> => locked(target, () => writeUnlocked(target, text, expect))
 
-/** Legt eine Datei an, nie über eine vorhandene (`wx`). Text als UTF-8. */
+/**
+ * Legt eine Datei an, nie über eine vorhandene, und zwar ganz oder gar nicht:
+ * Die Bytes liegen erst in einer Temp-Datei (`fsync`), dann legt `link` sie
+ * unter dem Namen des Ziels an (wie `writeTextAt` mit `'absent'`). Text als UTF-8.
+ */
 export function createExclusiveAt(target: string, data: string | Uint8Array): Promise<'created' | 'exists'> {
   return marked(target, async () => {
+    await sweep(target)
+    const temp = newTemp(target)
     try {
-      await writeFile(target, data, typeof data === 'string' ? { encoding: 'utf8', flag: 'wx' } : { flag: 'wx' })
-      return 'created'
-    } catch (error) {
-      if (codeOf(error) === 'EEXIST') return 'exists'
-      throw error
+      await writeFile(temp, data, { ...encodingOf(data), flag: 'wx', flush: true })
+      return (await createFrom(temp, target, data)) === 'saved' ? 'created' : 'exists'
+    } finally {
+      await rm(temp, { force: true }).catch(() => undefined)
     }
   })
 }
