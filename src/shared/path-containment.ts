@@ -34,23 +34,43 @@ function resolveSegments(parts: string[]): string[] {
   return segments
 }
 
+/**
+ * Faltet nur A bis Z (technik/113). NTFS vergleicht mit seiner eigenen
+ * Großbuchstaben-Tabelle, nicht mit Unicode: `toLowerCase` machte etwa `K`
+ * (U+212A, Kelvin) und `k` oder `ẞ` und `ß` gleich, NTFS nicht. Nur ASCII zu
+ * falten irrt nur in die sichere Richtung: `Ä` und `ä` gelten hier als zwei
+ * Ordner, für NTFS als einer.
+ */
+const foldAscii = (text: string): string => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+
+/**
+ * Namen, die Win32 beim Öffnen anders liest als hier: `:` (ein Datenstrom am
+ * Namen davor) und ein Punkt oder Leerzeichen am Ende (fällt weg, `.. ` kann
+ * zu `..` werden). Solche Pfade liegen nirgends drin.
+ */
+const AMBIGUOUS_SEGMENT = /:|[ .]$/
+
+function windowsPath(root: string, rest: string): ParsedPath | undefined {
+  const segments = resolveSegments(rest.split('\\'))
+  return segments.some((segment) => AMBIGUOUS_SEGMENT.test(segment)) ? undefined : { root, segments }
+}
+
 function parseWindows(path: string): ParsedPath | undefined {
-  let text = path.replaceAll('/', '\\').toLowerCase()
+  let text = foldAscii(path.replaceAll('/', '\\'))
   // `\\?\` schaltet nur die Längengrenze ab, der Pfad bleibt derselbe.
   if (text.startsWith('\\\\?\\unc\\')) text = `\\\\${text.slice('\\\\?\\unc\\'.length)}`
   else if (text.startsWith('\\\\?\\')) text = text.slice('\\\\?\\'.length)
-  if (/^[a-z]:\\/.test(text)) {
-    return { root: text.slice(0, 2), segments: resolveSegments(text.slice(3).split('\\')) }
-  }
+  if (/^[a-z]:\\/.test(text)) return windowsPath(text.slice(0, 2), text.slice(3))
+  // Ein Laufwerk ohne Buchstaben (`\\?\Volume{…}\`): dieselbe Kennung ist dasselbe Laufwerk.
+  const volume = /^volume\{[0-9a-f-]+\}(?:\\|$)/.exec(text)?.[0]
+  if (volume !== undefined) return windowsPath(volume.replace(/\\$/, ''), text.slice(volume.length))
   const unc = /^\\\\([^\\]+)\\([^\\]+)(?:\\|$)/.exec(text)
   const [whole, server, share] = unc ?? []
   if (whole !== undefined && server !== undefined && share !== undefined && server !== '?' && server !== '.') {
-    return {
-      root: `\\\\${server}\\${share}`,
-      segments: resolveSegments(text.slice(whole.length).split('\\'))
-    }
+    return windowsPath(`\\\\${server}\\${share}`, text.slice(whole.length))
   }
-  // Relativ oder nur relativ zum Laufwerk (`c:ordner`): ohne Prozess nicht zu klären.
+  // Relativ, nur relativ zum Laufwerk (`c:ordner`, `c:`) oder ein Gerätepfad
+  // (`\\.\`): ohne Prozess und Dateisystem nicht zu klären.
   return undefined
 }
 
@@ -64,9 +84,17 @@ function parse(path: string, platform: PathPlatform): ParsedPath | undefined {
 
 /**
  * Ob `candidate` gleich `root` ist oder darin liegt, nach den Regeln des
- * Systems: posix exakt, macOS mit NFC, Windows ohne Groß-/Kleinschreibung,
- * mit `/` und `\`, Laufwerk, UNC und `\\?\`. Für kanonische, absolute Pfade
- * (etwa aus `realpath`); relative Pfade liegen nirgends drin.
+ * Systems: posix exakt, macOS mit NFC, Windows mit A bis Z ohne Groß-/
+ * Kleinschreibung, mit `/` und `\`, Laufwerk, UNC, `\\?\` und
+ * `\\?\Volume{…}`. Für kanonische, absolute Pfade (etwa aus `realpath`);
+ * relative Pfade liegen nirgends drin.
+ *
+ * Was nicht ohne Dateisystem geht, gilt als draußen: ein Laufwerk ohne
+ * Buchstaben gegen eines mit, Kurznamen (8.3; `realpath` liefert die langen).
+ * Ein Ordner, in dem Windows Groß- und Kleinschreibung unterscheidet
+ * (`fsutil file setCaseSensitiveInfo`), wird nicht erkannt: Dort gelten `Env`
+ * und `env` hier als derselbe Ordner. macOS bleibt exakt in der Schreibung,
+ * auch wenn APFS meist nicht unterscheidet: Das irrt nur in die sichere Richtung.
  */
 export function containsPath(root: string, candidate: string, platform: PathPlatform): boolean {
   const outer = parse(root, platform)
@@ -79,8 +107,15 @@ export function containsPath(root: string, candidate: string, platform: PathPlat
 /**
  * Ob der Arbeitsordner einer Session zur Umgebung gehört. Nachsichtig: Das
  * Agent SDK liefert Pfade in NFC, die Festplatte nicht unbedingt, darum gilt
- * NFC auf jedem System. Keine Sicherheitsprüfung, dafür `containsPath`.
+ * NFC auf jedem System. Unter macOS zählt auch die Schreibung von A bis Z
+ * nicht (technik/113): APFS unterscheidet sie meist nicht, und eine Session in
+ * `~/Projekte/app`, gestartet als `~/projekte/app`, soll nicht fehlen. Keine
+ * Sicherheitsprüfung, dafür `containsPath`.
  */
 export function cwdMatches(environment: string, cwd: string, platform: PathPlatform): boolean {
-  return containsPath(environment.normalize('NFC'), cwd.normalize('NFC'), platform)
+  const lenient = (path: string): string => {
+    const text = path.normalize('NFC')
+    return platform === 'darwin' ? foldAscii(text) : text
+  }
+  return containsPath(lenient(environment), lenient(cwd), platform)
 }

@@ -10,7 +10,7 @@
 import { lstat, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
-import { relativePath } from '../../../shared/workflow/paths'
+import { entryNamesAllowed, relativePath } from '../../../shared/workflow/paths'
 import type { LinkTarget, Resolved } from '../../ports/environment-files'
 import { pathPlatform } from '../platform'
 
@@ -27,10 +27,12 @@ const inside = (environmentPath: string, path: string): boolean => containsPath(
 /**
  * Der Kern: Erst der Pfad, wie er dasteht (kein `..` hinaus, nicht die Umgebung
  * selbst), dann sein Ordner nach dem Auflösen aller Verweise, zuletzt das Ziel
- * des Eintrags. Das letzte Glied selbst wird nicht aufgelöst.
+ * des Eintrags. Das letzte Glied selbst wird nicht aufgelöst. Vorher die
+ * Namensregeln des Systems für jeden Eintrag (technik/113): Unter Windows
+ * gilt etwa `a.md:x` als draußen, sonst schriebe man in einen Datenstrom.
  */
 export async function resolve(environmentPath: string, entry: unknown): Promise<Resolved> {
-  if (typeof entry !== 'string') return { kind: 'outside' }
+  if (typeof entry !== 'string' || !entryNamesAllowed(entry, pathPlatform)) return { kind: 'outside' }
   const full = join(environmentPath, entry)
   if (full === join(environmentPath) || !inside(environmentPath, full)) return { kind: 'outside' }
   let folder: string
