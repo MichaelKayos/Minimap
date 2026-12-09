@@ -1,0 +1,33 @@
+---
+stage: build
+---
+# 158: Einstieg der Oberfläche als eigene Schicht statt Unterdrückung
+
+**What to build:** `143` hat in `eslint.config.js` Schichten für die Oberfläche eingeführt: `renderer-pure` (Zeile 69) umfasst jede `*.ts` in `src/renderer/src`, die nicht unter `stores/`, `composables/` oder `components/` liegt, und reine Module dürfen weder `vue` noch `pinia` noch einen Store importieren (Zeilen 122–127). `src/renderer/src/main.ts` fällt darunter, obwohl es der Einstieg ist: Es baut die App mit `createApp` und `createPinia` auf, und das ist seine Aufgabe. Heute stehen dafür zwei Einträge für `boundaries/dependencies` in `eslint-suppressions.json` (Zeile 142), und `tests/lint/unterdrueckungen.test.ts` führt den Schlüssel (Zeile 45). Eine Unterdrückung sagt „das gehört weg“; beim Einstieg stimmt das nicht. Danach ist der Einstieg eine eigene Schicht mit eigener Regel, und die beiden Einträge sind weg.
+
+**Type:** task
+
+**Status:** ready-for-agent
+
+**Blocked by:** 143
+
+Bezug: [143](143-schichtbrueche-in-der-oberflaeche.md), Lint-Regel der Schichten; [157](157-reaktive-module-in-ihre-schicht.md), Hinweis zu `main.ts` im Entwurf. Plan: [Fundament](../specs/fundament.md), Welle 4 (Nacharbeit).
+
+## Entwurf
+
+- In `eslint.config.js` ein Element `renderer-entry` nur für `src/renderer/src/main.ts`, vor `renderer-pure` eingeordnet, damit die Datei nicht mehr als rein gilt. Der Einstieg darf `vue`, `pinia`, Stores, Composables, Komponenten und reine Module importieren; niemand importiert den Einstieg.
+- Gibt es weitere Einstiege der Oberfläche mit derselben Rolle (etwa den Einstieg eines Workers wie `render.worker`), prüfen und unter `## Comments` festhalten, ob sie dazugehören; aufgenommen wird nur, was wirklich ein Einstieg ist.
+- Die Grenzen in `.fallowrc.jsonc` kennen die Schicht nur, wenn sie dort heute schon nach Schichten unterscheiden; sonst bleibt fallow unverändert.
+- Beispiele im Lint-Test der Schichten (`tests/lint/schichten-der-oberflaeche.test.ts`): Der Einstieg darf `pinia` importieren; ein reines Modul darf es weiter nicht; ein Modul, das den Einstieg importiert, wird gemeldet.
+- Keine andere Regel wird gelockert; die Ausnahme gilt für genau diese Datei, nicht für ein Muster wie `*.ts` im Wurzelordner.
+- Nicht Teil davon: die anderen Einträge der Schichtregel (`157`).
+
+## Abnahmekriterien
+
+- [ ] `eslint-suppressions.json` enthält keinen Eintrag mehr für `src/renderer/src/main.ts`; `tests/lint/unterdrueckungen.test.ts` ist entsprechend gekürzt.
+- [ ] Der Lint-Test der Schichten zeigt: Der Einstieg darf `vue` und `pinia` importieren, ein reines Modul weiterhin nicht, und den Einstieg importiert niemand.
+- [ ] `npm run check` grün.
+
+## Comments
+
+- 2026-12-09, angelegt aus `143`/`157` (der Einstieg `main.ts` steht als Unterdrückung in der Liste der Schichtregel).
