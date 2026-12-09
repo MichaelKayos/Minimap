@@ -33,8 +33,28 @@ export interface ExplorerEntry {
 /** Der Inhalt eines Ordners, in der Reihenfolge des Dateisystems; sortiert die Oberfläche (`sortEntries`). */
 export interface ExplorerListing {
   folder: string
+  /** Zählt je Fenster hoch, wenn ein Stand eines Ordners hinausgeht; ein größerer Wert ist neuer (technik/149). */
+  revision: number
   /** `undefined`: Der Ordner ließ sich nicht lesen. */
   entries?: ExplorerEntry[]
+}
+
+/**
+ * Ob zwei Stände desselben Ordners gleich sind, unabhängig von der Reihenfolge der
+ * Einträge (das Dateisystem liest sie mal so, mal so) und ohne `revision`. Die
+ * Einträge ordnet sie nach Name (Code-Einheiten), ohne `Intl` und ohne Sprache; Namen sind im Ordner einmalig.
+ */
+export function sameListing(a: Omit<ExplorerListing, 'revision'>, b: Omit<ExplorerListing, 'revision'>): boolean {
+  if (a.folder !== b.folder) return false
+  if (!a.entries || !b.entries) return a.entries === b.entries
+  if (a.entries.length !== b.entries.length) return false
+  const byName = (x: ExplorerEntry, y: ExplorerEntry): number => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)
+  const left = a.entries.toSorted(byName)
+  const right = b.entries.toSorted(byName)
+  return left.every((entry, i) => {
+    const other = right[i]!
+    return entry.name === other.name && entry.kind === other.kind && entry.link === other.link
+  })
 }
 
 /** Von größeren Dateien liest die Vorschau nur den Anfang. */

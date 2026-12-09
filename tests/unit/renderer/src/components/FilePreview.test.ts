@@ -5,7 +5,7 @@ import { mountWithApp } from '../../../mount'
 import type { FilePreview as Preview } from '../../../../../src/shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from '../../../../../src/renderer/src/preview/auto-saver'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
-import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useOverlaysStore } from '../../../../../src/renderer/src/stores/overlays'
 import FilePreview from '../../../../../src/renderer/src/components/FilePreview.vue'
 
 // Der Arbeits-Thread färbt nur ein; ohne ihn zeigt der Editor den Text ungefärbt.
@@ -138,7 +138,7 @@ describe('FilePreview', () => {
 
     it('überlässt Esc einem offenen Dialog', async () => {
       const { wrapper, pinia } = await open(text('x'))
-      useDialogsStore(pinia).dialogOpen = true
+      useOverlaysStore(pinia).open('dialog')
       press('Escape')
       expect(wrapper.emitted('back')).toBeUndefined()
     })

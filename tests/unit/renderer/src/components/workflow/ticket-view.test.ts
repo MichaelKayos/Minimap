@@ -16,7 +16,7 @@ import {
   statusComment,
   ticketAccess
 } from '../../../../../../src/renderer/src/components/workflow/ticket-view'
-import { ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { ticket } from './workflow-fixture'
 
 const text = messagesFor('de').workflow
 const start = (fields: Partial<NextStart> = {}): NextStart => ({ phase: 'build', canStart: true, preferOpen: false, ...fields })

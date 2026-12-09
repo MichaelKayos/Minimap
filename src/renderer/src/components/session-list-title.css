@@ -1,0 +1,11 @@
+/* Der Knopf `.title` je Eintrag in „Archiv“ und „Beendet“: gleiche Schrift, Farbe und Fläche; Maße und Abstand setzt jede Liste selbst. */
+.archive .title,
+.ended .title {
+  font: inherit;
+  font-weight: 630;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

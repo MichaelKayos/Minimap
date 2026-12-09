@@ -6,7 +6,7 @@ import { mountWithApp } from '../../../../mount'
 import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
-import { openBoard, standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
 const stubs = { TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 const archived = ticket('04', { title: 'Vier', status: 'archived', archivedFrom: 'ready-for-agent' })

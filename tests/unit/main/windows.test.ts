@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../fake-window'
 import { session } from '../builders'
 import type { AppData } from '../../../src/main/ports/app-data'
@@ -65,6 +66,9 @@ let windows: Windows
 let quitting = false
 const appData = {} as AppData
 const dialog = { message: vi.fn() }
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
@@ -82,6 +86,7 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       appData,
       language: { chosenLanguage: () => 'de' },
       dialog,
+      scopeOf: scopes.scopeOf,
       log,
       quitting: () => quitting
     })
@@ -254,7 +259,7 @@ describe('Rückfrage beim Schließen', () => {
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(leave.askToLeave).toHaveBeenCalledWith(window.webContents, dialog)
+    expect(leave.askToLeave).toHaveBeenCalledWith(window.webContents, dialog, scopes.scopeOf)
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
     // Das erneute close geht ohne Rückfrage durch.
     expect(leave.askToLeave).toHaveBeenCalledOnce()

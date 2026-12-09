@@ -1,5 +1,5 @@
 /** Der Hinweis über der Canvas: welcher Text, welche Art; rein, ohne Oberfläche. */
-import type { CanvasNotice } from './document'
+import type { CanvasNotice } from '../composables/use-canvas-document'
 import { conflictLabel } from './interaction'
 
 export interface NoticeTexts {

@@ -1,19 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
-import { useMessages } from '../i18n'
-import { useSessionOf } from '../session-of'
+import { useMessages } from '../composables/use-i18n'
+import { useSessionOf } from '../composables/use-session-of'
 import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
 import type { PaneId } from '../../../shared/pane'
-import { renameBlock } from '../../../shared/session'
 import { originTitle, originWord, statusClass, statusHint } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
-import { useDialogsStore } from '../stores/dialogs'
-import { useNoticesStore } from '../stores/notices'
-import { useSessionMenuStore } from '../stores/session-menu'
 import AppIcon from './AppIcon.vue'
-import type { MenuItem } from './ContextMenu.vue'
 import TicketLink from './workflow/TicketLink.vue'
 import PaneMenu from './PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
@@ -39,11 +34,6 @@ defineEmits<{ 'take-over': [] }>()
 const terminals = useTerminalsStore()
 
 const mainView = useViewStore()
-
-const notices = useNoticesStore()
-
-const sessionMenu = useSessionMenuStore()
-const dialogs = useDialogsStore()
 const t = useMessages()
 const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
@@ -82,24 +72,6 @@ const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
 /** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
 const active = computed(() => mainView.isSplit && props.pane !== undefined && mainView.activePane === props.pane)
-/** Im ⋯-Menü vor dem, was jedes Feld kann: Umbenennen und Beenden der Session. */
-const ownItems = computed<MenuItem[]>(() => {
-  const own: MenuItem[] = []
-  const shown = session.value
-  if (shown) {
-    const blocked = renameBlock(shown, t.value)
-    own.push({ label: t.value.environment.pane.rename, run: () => dialogs.openRename(shown), disabled: !!blocked, title: blocked })
-  }
-  if (shown && stoppable.value) {
-    own.push({
-      label: t.value.environment.sessionHeader.stop,
-      run: () => void sessionMenu.stop(shown),
-      disabled: notices.pendingStops.has(shown.id),
-      danger: true
-    })
-  }
-  return own
-})
 </script>
 
 <template>
@@ -149,7 +121,7 @@ const ownItems = computed<MenuItem[]>(() => {
         >
           <AppIcon name="more" />
         </button>
-        <PaneMenu v-else-if="pane !== undefined || session" :pane="pane" :before="ownItems" :popup="!!sessionId" />
+        <PaneMenu v-else-if="pane !== undefined || session" :pane="pane" :session="session" :stoppable="stoppable" :popup="!!sessionId" />
         <button
           v-if="mainView.isSplit"
           type="button"

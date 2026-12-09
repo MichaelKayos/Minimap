@@ -5,7 +5,7 @@
  * und Inhalt als Text; Ordner ergeben sich aus den Pfaden. Übergeben wie der
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
-import { createHash } from 'node:crypto'
+import { sha1OfBytes, sha256OfText } from '../../src/main/adapters/node-hash'
 import type { EntryKind, EnvironmentFiles, FolderEntry, ReadTextResult, Refused } from '../../src/main/ports/environment-files'
 
 export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
@@ -37,7 +37,7 @@ export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
     async readText(_environment, entry): Promise<ReadTextResult> {
       const text = entries[entry]
       if (text === undefined) return missing
-      return { text, version: createHash('sha256').update(text).digest('hex') }
+      return { text, version: sha256OfText(text) }
     },
     readBytes: unsupported('readBytes'),
     writeText: unsupported('writeText'),
@@ -52,9 +52,6 @@ export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
     resolve: unsupported('resolve'),
     readTextAt: unsupported('readTextAt'),
     folderAt: unsupported('folderAt'),
-    hash: {
-      sha1OfBytes: (bytes) => createHash('sha1').update(bytes).digest('hex'),
-      sha256OfText: (text) => createHash('sha256').update(text, 'utf8').digest('hex')
-    }
+    hash: { sha1OfBytes, sha256OfText }
   }
 }

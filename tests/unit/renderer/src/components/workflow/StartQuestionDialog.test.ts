@@ -3,7 +3,7 @@ import { session, ticket } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sessions'
 import StartQuestionDialog from '../../../../../../src/renderer/src/components/workflow/StartQuestionDialog.vue'
-import { seedWorkflow } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow } from './test-support'
 
 const path = '.scratch/alpha/issues/02-zwei.md'
 

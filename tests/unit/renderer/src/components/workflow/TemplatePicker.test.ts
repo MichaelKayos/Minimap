@@ -3,7 +3,7 @@ import { mountWithApp } from '../../../../mount'
 import { ticket } from '../../../../builders'
 import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
 import TemplatePicker from '../../../../../../src/renderer/src/components/workflow/TemplatePicker.vue'
-import { seedWorkflow, templateFile } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, templateFile } from './test-support'
 
 const bauen = templateFile('bauen', { name: 'Bauen', entries: ['ticket'], defaults: ['ticket'], prompt: 'BAUEN {{file}}', target: 'verify' })
 const bleiben = templateFile('bleiben', { name: 'Bleiben', description: 'Ohne Wandern', entries: ['ticket'], prompt: 'BLEIBEN {{file}}', target: '' })

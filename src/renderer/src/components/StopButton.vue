@@ -5,7 +5,7 @@ import { stopBlockReason } from '../session-actions'
 import { stopOption } from '../stores/terminals'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
 
 /**

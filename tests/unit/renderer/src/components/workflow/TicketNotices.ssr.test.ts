@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import { useMessages } from '../../../../../../src/renderer/src/i18n'
+import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
 import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'

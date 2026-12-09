@@ -46,7 +46,7 @@ async function view() {
   const mainView = useViewStore()
   const { wrapper } = mountWithApp(EnvironmentView, {
     props: { environment },
-    api: { sessions: { list: () => Promise.resolve([]) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
+    api: { sessions: { list: () => Promise.resolve({ revision: 1, sessions: [] }) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
     pinia,
     stubs,
     attach: true

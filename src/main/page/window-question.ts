@@ -5,7 +5,7 @@
  * `QUESTION_TIMEOUT_MS`, fragt stattdessen der Dialog des Systems (technik/97).
  */
 import type { Page } from '../ports/page'
-import { scopeOf } from './window-scope'
+import type { ScopeOf } from './window-scope'
 
 /** Wie lange die Oberfläche Zeit hat, bevor die App anders fragt. */
 export const QUESTION_TIMEOUT_MS = 10_000
@@ -16,7 +16,7 @@ interface WindowQuestions<T> {
    * Antwort aus, gilt die der `unanswered`-Frage, etwa einer Meldung des Systems;
    * ohne sie wartet die Frage ohne Grenze.
    */
-  ask(owner: Page, send: (requestId: number) => void, unanswered?: () => Promise<T>): Promise<T>
+  ask(owner: Page, scopeOf: ScopeOf, send: (requestId: number) => void, unanswered?: () => Promise<T>): Promise<T>
   /** Nur das Fenster, das gefragt wurde, darf antworten; es gilt nach `page.id`. */
   answer(requestId: number, value: T, from: Pick<Page, 'id'>): void
 }
@@ -30,7 +30,7 @@ export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
       const question = open.get(requestId)
       if (question?.ownerId === from.id) question.answer(value)
     },
-    ask(owner, send, unanswered) {
+    ask(owner, scopeOf, send, unanswered) {
       if (owner.isDestroyed()) return Promise.resolve(cancelled)
       const requestId = ++last
       return new Promise((resolve) => {

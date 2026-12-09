@@ -2,7 +2,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import TicketStatusMenu from '../../../../../../src/renderer/src/components/workflow/TicketStatusMenu.vue'
-import { openBoard, standardTickets } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, standardTickets } from './workflow-fixture'
 
 const three = '.scratch/alpha/issues/03-t.md'
 const mounted: VueWrapper[] = []

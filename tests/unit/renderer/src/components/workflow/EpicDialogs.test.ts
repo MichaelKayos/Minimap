@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { WorkflowConfig, WorkflowConfigState } from '../../../../../../src/shared/workflow/model'
 import EpicDialogs from '../../../../../../src/renderer/src/components/workflow/EpicDialogs.vue'
-import { seedWorkflow, settle } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, settle } from './test-support'
 import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { feature } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'

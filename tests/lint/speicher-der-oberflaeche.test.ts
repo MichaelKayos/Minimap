@@ -13,6 +13,9 @@ async function storageUses(filePath: string, code: string): Promise<string[]> {
 
 const renderer = 'src/renderer/src/components/Probe.ts'
 
+// Zeitlimit über der Vorgabe (5 s): Der erste Fall baut die ESLint-Konfiguration
+// kalt auf (rund 0,6 s allein, unter Last mehr); die Fälle danach sind kurz
+// (technik/152).
 describe('Kein Speicher des Webview in der Oberfläche (technik/144)', { timeout: 30_000 }, () => {
   it.each([
     "localStorage.getItem('a')",
@@ -32,9 +35,9 @@ describe('Kein Speicher des Webview in der Oberfläche (technik/144)', { timeout
 
   it('steht in der Oberfläche kein Aufruf mehr', async () => {
     const files = ['src/renderer/src/components/SidePanel.vue', 'src/renderer/src/stores/sidebar.ts']
-    for (const file of files) {
-      const [result] = await eslint.lintFiles([file])
-      expect((result?.messages ?? []).filter((message) => /Speicher des Webview/.test(message.message))).toEqual([])
-    }
+    // Ein Aufruf für alle Dateien statt einer je Datei.
+    const results = await eslint.lintFiles(files)
+    const found = results.flatMap((result) => result.messages).filter((message) => /Speicher des Webview/.test(message.message))
+    expect(found).toEqual([])
   })
 })

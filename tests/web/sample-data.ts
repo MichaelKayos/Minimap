@@ -106,6 +106,8 @@ export function createSampleTransport(view: WebView): FakeTransport {
   const { answer, emit } = fake
   const { app, environments, sessions: sessionRoutes, newSession, terminal, explorer, preview, setup, workflow, clipboard } = contract
   const same = <T>(value: T) => () => value
+  /** Der Zähler der Stände, wie ihn der Hauptprozess mitgibt (technik/149). */
+  let revision = 0
   answer(app.claudeStatus, same({ state: 'ok' }))
   answer(app.recheckClaude, same({ state: 'ok' }))
   answer(clipboard.writeText, same({ ok: true }))
@@ -113,7 +115,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(app.language, same('de'))
   answer(app.sidebarWidth, same(null))
   answer(environments.recent, same(recent))
-  answer(sessionRoutes.list, same(view === 'start' ? [] : sessions))
+  answer(sessionRoutes.list, () => ({ revision: ++revision, sessions: view === 'start' ? [] : sessions }))
   answer(
     sessionRoutes.overviews,
     same({ [environment.path]: { count: sessions.length, status: 'needs-you' }, '/beispiel/werkstatt': { count: 0 } })
@@ -137,7 +139,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
 
   answer(explorer.showFolders, (folders) => {
     for (const path of folders) {
-      const listing: ExplorerListing = { folder: path, entries: tree[path] ?? [] }
+      const listing: ExplorerListing = { folder: path, revision: ++revision, entries: tree[path] ?? [] }
       later(() => emit(explorer.listing, listing))
     }
   })
@@ -148,6 +150,6 @@ export function createSampleTransport(view: WebView): FakeTransport {
     const update: PreviewUpdate['preview'] = text === undefined ? { kind: 'none' } : { kind: 'text', text, truncated: false, hash: path }
     later(() => emit(preview.update, { slot, path, preview: update }))
   })
-  answer(workflow.show, () => later(() => emit(workflow.snapshot, snapshot)))
+  answer(workflow.show, () => later(() => emit(workflow.snapshot, { ...snapshot, revision: ++revision })))
   return fake
 }

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExplorerListing } from '../../../../src/shared/explorer'
-import { endScopeOf } from '../../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
 import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-watcher'
 
 /**
@@ -33,10 +34,12 @@ import { environmentFiles } from '../../../../src/main/adapters/node-files/text-
 import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
-  show(environmentFiles, environmentPath, folders, target, log, files)
+  show(environmentFiles, environmentPath, folders, target, scopes.scopeOf, log, files)
 
 let environment: string
 let listings: ExplorerListing[]
@@ -53,7 +56,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  endScopeOf(contents)
+  scopes.endScopeOf(contents)
   await rm(environment, { recursive: true, force: true })
 })
 
@@ -86,6 +89,48 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     touched(fake.watchers[0], 'Konzept.md')
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(listings).toHaveLength(count)
+  })
+
+  it('gibt aufeinanderfolgenden Ständen steigende revision, auch einem wieder aufgeklappten Ordner (technik/149)', async () => {
+    await mkdir(join(environment, 'docs'))
+    showExplorerFolders(environment, ['', 'docs'], contents)
+    await vi.waitFor(() => expect(listings).toHaveLength(2))
+    await writeFile(join(environment, 'docs', 'neu.md'), '')
+    touched(fake.watchers.find((watcher) => watcher.path === join(environment, 'docs')), 'neu.md')
+    await vi.waitFor(() => expect(lastNames('docs')).toEqual(['neu.md']))
+    // Zugeklappt und wieder aufgeklappt: Der Ordner beginnt neu, der Zähler nicht.
+    showExplorerFolders(environment, [''], contents)
+    showExplorerFolders(environment, ['', 'docs'], contents)
+    await vi.waitFor(() => expect(listings).toHaveLength(4))
+
+    expect(listings.map(({ revision }) => revision)).toEqual([1, 2, 3, 4])
+    expect(listings.map(({ folder }) => folder).slice(2)).toEqual(['docs', 'docs'])
+  })
+
+  it('schickt dasselbe Listing in anderer Lesereihenfolge nicht noch einmal, ein geändertes schon (technik/155)', async () => {
+    await writeFile(join(environment, 'a.md'), '')
+    await writeFile(join(environment, 'b.md'), '')
+    // Das Dateisystem liefert den Ordner beim zweiten Lesen umgekehrt.
+    let reads = 0
+    const reversing: EnvironmentFiles = {
+      ...environmentFiles,
+      list: async (...args) => {
+        const found = await environmentFiles.list(...args)
+        return Array.isArray(found) && ++reads % 2 === 0 ? found.toReversed() : found
+      }
+    }
+    show(reversing, environment, [''], contents, scopes.scopeOf, log, files)
+    await vi.waitFor(() => expect(listings).toHaveLength(1))
+    const watcher = fake.watchers[0]
+    touched(watcher, 'a.md')
+    await vi.waitFor(() => expect(reads).toBe(2))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(listings).toHaveLength(1)
+
+    await writeFile(join(environment, 'c.md'), '')
+    touched(watcher, 'c.md')
+    await vi.waitFor(() => expect(listings).toHaveLength(2))
+    expect(listings.map(({ revision }) => revision)).toEqual([1, 2])
   })
 
   it('beobachtet nur die gezeigten Ordner und beendet den Wächter eines zugeklappten', async () => {
@@ -123,12 +168,12 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
 
   it('meldet einen Ordner, der sich nicht lesen lässt, ohne Einträge', async () => {
     showExplorerFolders(environment, ['fehlt'], contents)
-    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'fehlt' }]))
+    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'fehlt', revision: 1 }]))
   })
 
   it('beobachtet einen fehlenden Ordner an seiner Stelle und liest ihn, sobald der Wächter ihn meldet', async () => {
     showExplorerFolders(environment, ['später'], contents)
-    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'später' }]))
+    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'später', revision: 1 }]))
     const waiting = fake.watchers.find((watcher) => watcher.path === join(environment, 'später'))
     expect(waiting?.closed).toBe(false)
 
@@ -142,7 +187,7 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     await mkdir(join(environment, 'docs'))
     showExplorerFolders(environment, ['docs'], contents)
     await vi.waitFor(() => expect(fake.watchers).toHaveLength(1))
-    endScopeOf(contents)
+    scopes.endScopeOf(contents)
     expect(fake.watchers[0]!.closed).toBe(true)
   })
 })

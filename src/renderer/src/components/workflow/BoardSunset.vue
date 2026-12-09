@@ -5,7 +5,7 @@
  * „samt Tickets“ bleibt dabei bis zum Wechsel des Features stehen.
  */
 import { computed, ref, watch } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 
 const workflow = useWorkflowStore()

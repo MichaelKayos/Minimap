@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AttentionCounts } from '../../../../../../src/shared/workflow/board'
 import { feature, snapshot } from '../../../../builders'
 import { featureStats, isSearchKey, openTotal, rootNotices, shownFeatures, sunsetCount, visibleFeatures } from '../../../../../../src/renderer/src/components/workflow/feature-list'
-import { standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { standardTickets, ticket } from './workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })
 const beta = feature({ id: 'beta', title: 'Beta', path: '.scratch/beta' })
@@ -62,19 +62,18 @@ describe('isSearchKey', () => {
   const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, altKey: false, shiftKey: false, defaultPrevented: false, ...fields })
 
   it('Strg/Cmd+F, auch groß', () => {
-    expect(isSearchKey(press('f'), true, false)).toBe(true)
-    expect(isSearchKey(press('F'), true, false)).toBe(true)
+    expect(isSearchKey(press('f'), true)).toBe(true)
+    expect(isSearchKey(press('F'), true)).toBe(true)
   })
 
-  it('nicht ohne Modifikator, mit Alt oder Umschalt, nicht unter einem Dialog', () => {
-    expect(isSearchKey(press('f'), false, false)).toBe(false)
-    expect(isSearchKey(press('f', { altKey: true }), true, false)).toBe(false)
-    expect(isSearchKey(press('f', { shiftKey: true }), true, false)).toBe(false)
-    expect(isSearchKey(press('f'), true, true)).toBe(false)
-    expect(isSearchKey(press('g'), true, false)).toBe(false)
+  it('nicht ohne Modifikator, mit Alt oder Umschalt', () => {
+    expect(isSearchKey(press('f'), false)).toBe(false)
+    expect(isSearchKey(press('f', { altKey: true }), true)).toBe(false)
+    expect(isSearchKey(press('f', { shiftKey: true }), true)).toBe(false)
+    expect(isSearchKey(press('g'), true)).toBe(false)
   })
 
   it('nicht, wenn die Taste schon behandelt ist (Session-Suche der Seitenleiste)', () => {
-    expect(isSearchKey(press('f', { defaultPrevented: true }), true, false)).toBe(false)
+    expect(isSearchKey(press('f', { defaultPrevented: true }), true)).toBe(false)
   })
 })

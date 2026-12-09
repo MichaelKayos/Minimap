@@ -4,7 +4,7 @@
  * ein durchsichtiges Textfeld genau über der Darstellung. Die Wurzel ist `.numbered` der Vorschau.
  */
 import { computed, useTemplateRef } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { lineNumbers } from '../preview/file-view'
 import { editorLines, lineDigits, longestLine } from '../preview/line-count'
 

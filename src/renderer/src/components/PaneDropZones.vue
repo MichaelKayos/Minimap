@@ -10,7 +10,7 @@
 import { computed } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import { droppedTarget, isEdgeDrag } from '../file-drag'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import type { Edge } from '../layout'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'

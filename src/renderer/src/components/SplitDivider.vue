@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { dividerKeyTarget, dividerShareAt } from '../divider-keys'
 import { minSize, type LayoutNode } from '../layout'
 import type { DividerBox } from '../split-view'

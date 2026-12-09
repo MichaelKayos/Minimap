@@ -8,11 +8,14 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { menuEntries, featureMenuCommands, type FeatureMenuState } from '../../../../shared/commands'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
+import { toMenuItems, type MenuItem } from '../../menu-items'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import ContextMenu, { type MenuItem } from '../ContextMenu.vue'
+import ContextMenu from '../ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from './feature-list'
 import FeatureRow from './FeatureRow.vue'
 
@@ -76,28 +79,23 @@ const menuItems = computed<MenuItem[]>(() => {
   const feature = menu.value?.feature
   if (!feature) return []
   const words = t.value.workflow.features.menu
-  const startBlocked = feature.sunset ? words.sunset : startup.sessionBlockText
   // Im geöffneten Epic gehört „Aus Epic entfernen“ dazu (workflow-board/50).
   const inOpenEpic = workflow.view === 'features' && !!workflow.epicId && feature.epic === workflow.epicId
-  return [
-    { label: words.open, run: () => workflow.showBoard(feature.id) },
-    {
-      label: words.startSession,
-      run: () => void workflow.startBoardSession(feature.id),
-      disabled: !!startBlocked || !workflow.config,
-      title: startBlocked
+  const state: FeatureMenuState = {
+    configured: !!workflow.config,
+    startBlocked: feature.sunset ? words.sunset : startup.sessionBlockText,
+    inOpenEpic
+  }
+  return toMenuItems(menuEntries(featureMenuCommands, t.value, state, api.host.id), {
+    'feature-open': () => workflow.showBoard(feature.id),
+    'feature-start-session': () => void workflow.startBoardSession(feature.id),
+    'feature-edit': () => workflow.editFeature(feature.id),
+    'feature-epic': () => {
+      if (inOpenEpic) planFocus(feature)
+      workflow.epicDialog = { kind: 'pick', feature: feature.id }
     },
-    { label: words.edit, run: () => workflow.editFeature(feature.id), separated: true },
-    {
-      label: words.epic,
-      run: () => {
-        if (inOpenEpic) planFocus(feature)
-        workflow.epicDialog = { kind: 'pick', feature: feature.id }
-      },
-      disabled: !workflow.config
-    },
-    ...(inOpenEpic ? [{ label: words.removeFromEpic, run: () => void removeFromEpic(feature) }] : [])
-  ]
+    'feature-remove-from-epic': () => void removeFromEpic(feature)
+  })
 })
 
 /** „Aus Epic entfernen“: nur die Zeile `epic:` der `spec.md` verschwindet. */

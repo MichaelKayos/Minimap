@@ -6,7 +6,8 @@
  * falschen Hülle. Kein anderes Modul holt sich ein fertiges Plattform-Objekt.
  *
  * Was der Zusammenbau anmeldet, gibt er beim Abbau wieder frei (technik/123):
- * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer.
+ * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer, dazu die
+ * Zuhörer des Menüs, die Zeitgeber der Sessions und den PTY-Helfer (technik/148).
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import { createAppFiles } from '../app-files'
@@ -39,6 +40,7 @@ import { terminalDrain } from './quit-drain'
 import { appQuitSteps, quitFlow } from './quit-flow'
 import { followWindowLifecycle } from './window-lifecycle'
 import { folderLog, logUncaught } from '../logger'
+import { createStartReport, processStartClock, type StartClock } from '../start-report'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
 import { checkClaude } from '../claude-check'
@@ -58,7 +60,7 @@ import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../window-notice'
-import { trackWindowScopes, type Disposable } from '../page/window-scope'
+import { createWindowScopes, type Disposable } from '../page/window-scope'
 import { disposeAll } from '../ipc/routes/dispose-all'
 import { createBacklogSections } from '../workflow/backlog-sections'
 import { createBoardPreferences } from '../workflow/preferences'
@@ -73,6 +75,8 @@ export interface AppParts {
    * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (technik/147).
    */
   logged(log: Logger): LoggedParts
+  /** Die Uhr für die Zeile `start`; nur Tests geben eine andere (technik/151). */
+  startClock?: StartClock
 }
 
 /** Was `AppParts.logged` mit dem Protokoll baut. */
@@ -93,7 +97,7 @@ const QUIT_STEP_LIMIT_MS = 10_000
  * Prozess; der Abbau gibt frei, was der Zusammenbau angemeldet hat.
  */
 export function compose(
-  { platform, files, gitFiles, logged }: AppParts,
+  { platform, files, gitFiles, logged, startClock = processStartClock }: AppParts,
   shell: AppShell<AppIpcEvent>
 ): Disposable {
   const owned: Disposable[] = []
@@ -130,6 +134,11 @@ export function compose(
   own(logUncaught(process, log))
   const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
   const appData = createAppData(appFiles.file, log)
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
+  const scopes = createWindowScopes(log.error)
+  own(scopes)
+  const { scopeOf } = scopes
+  const startReport = createStartReport(log, startClock)
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -141,6 +150,7 @@ export function compose(
     appData,
     language,
     dialog,
+    scopeOf,
     log,
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
     quitting: () => quitting.isQuitting()
@@ -172,6 +182,7 @@ export function compose(
     recentEnvironments: opener.recentEnvironments,
     log
   })
+  own(sessions)
   const { continuationOf, environmentSessions, forgetLocation, invalidateSessionMetadata, listedAfresh, schedulePush, sessionIdOfAttachId } = sessions
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
@@ -194,7 +205,8 @@ export function compose(
     whereabouts: sessions.whereabouts,
     cwdInEnvironment: sessions.cwdInEnvironment,
     sessionIdOf: sessionIdOfAttachId,
-    continuationOf
+    continuationOf,
+    scopeOf
   }
 
   const stopDependencies: StopDependencies = {
@@ -222,6 +234,9 @@ export function compose(
   // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
   // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal.
   const pty = ptyPortFor(platform.id, { windows: windowsPty(log), unix: unixPty(log) })
+  // Der Abbau beendet den Helfer und jedes Terminal darin, wie der letzte Schritt
+  // beim Beenden. Hat das Beenden ihn schon beendet, ist das ohne Wirkung.
+  own({ dispose: () => pty.shutdown() })
 
   function handleRequests(): void {
     own(routeAll(router, {
@@ -233,7 +248,7 @@ export function compose(
       pty,
       sessions: {
         resume: resumeDependencies,
-        stop: { ...stopDependencies, dialog },
+        stop: { ...stopDependencies, dialog, scopeOf },
         rename: renameDependencies,
         archive: {
           sessionsOf: (path) => environmentSessions(path, { fresh: true }),
@@ -248,6 +263,7 @@ export function compose(
       gitFiles,
       files,
       registry,
+      scopes,
       system,
       appData,
       appFiles,
@@ -261,7 +277,8 @@ export function compose(
       sidebarTabs: createSidebarTabs(appData, log),
       backlog: createBacklogSections(appData, log),
       preferences: createBoardPreferences({ appData, broadcast, log }),
-      log
+      log,
+      startReport
     }))
   }
 
@@ -277,7 +294,7 @@ export function compose(
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
-  trackWindowScopes(events, log.error)
+  own(scopes.track(shell))
   // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
   const terminals = terminalDrain({
     pty,
@@ -286,7 +303,7 @@ export function compose(
     waitMs: QUIT_WAIT_MS
   })
   const quitting = quitFlow({ on: events.on, quit: shell.quit.bind(shell) }, {
-    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, scopeOf, log }),
     steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
     log,
     stepLimitMs: QUIT_STEP_LIMIT_MS
@@ -307,6 +324,7 @@ export function compose(
   shell.whenReady().then(() => {
     // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
     if (disposed) return
+    startReport.ready()
     // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
     own(shell.restrictPermissions(allowsPermission))
     language.useChosenLanguage()
@@ -314,7 +332,8 @@ export function compose(
     pty.warmUp()
     handleRequests()
     followAttachments()
-    installMenu({
+    own(installMenu({
+      shell,
       platform,
       appFiles,
       autoSave,
@@ -328,8 +347,9 @@ export function compose(
       claudeReady,
       sidebar: sidebarCollapsed,
       log
-    })
+    }))
     windows.showStartWindow()
+    startReport.window(registry.startPage()?.id)
     // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
     claudeStatus.start()
     followWindowLifecycle(events, 'activate', lifecycle)

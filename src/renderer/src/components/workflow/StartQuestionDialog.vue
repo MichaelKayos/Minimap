@@ -7,7 +7,7 @@
  * ist, und gibt den Fokus dem Knopf zurück, der fragte.
  */
 import { computed, nextTick } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
@@ -27,12 +27,8 @@ const id = computed(() => questionId(workflow.tickets, props.question.path))
 
 // Beim Aufbau gemerkt, bevor der Rahmen den Fokus in den Dialog setzt.
 const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
-/** Jede Frage wird genau einmal beantwortet; ein spätes `close` des Rahmens zählt nicht mehr. */
-let answered = false
-
+/** Jede Frage wird genau einmal beantwortet (`once`): Ein spätes `close` des Rahmens zählt nicht mehr. */
 function answer(kind: 'open' | 'new' | 'cancel'): void {
-  if (answered) return
-  answered = true
   workflow.answerStart(kind)
   // Erst wenn der modale Dialog weg ist: Solange er offen ist, nimmt nichts dahinter den Fokus.
   if (kind === 'cancel') void nextTick(() => opener?.isConnected && opener.focus())
@@ -40,11 +36,11 @@ function answer(kind: 'open' | 'new' | 'cancel'): void {
 </script>
 
 <template>
-  <WorkflowDialog :title="words.title(id)" @close="answer('cancel')" @submit="answer('open')">
+  <WorkflowDialog once :title="words.title(id)" @close="answer('cancel')" @submit="answer('open')">
     <p class="start-question-text">{{ words.text(titleOf(session), sessionStatusWord(session?.status)) }}</p>
-    <template #actions="{ keys }">
-      <button type="button" class="button quiet" @click="answer('cancel')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button type="button" class="button start-new" @click="answer('new')">
+    <template #actions="{ keys, answer: once }">
+      <button type="button" class="button quiet" @click="once(() => answer('cancel'))">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button start-new" @click="once(() => answer('new'))">
         <AppIcon name="play" /> {{ words.startNew }}
       </button>
       <button type="submit" class="button primary" autofocus>

@@ -6,7 +6,7 @@
  * geändert), ist der Eintrag trotzdem entfernt, und der Hinweis nennt das Feature.
  */
 import { computed, nextTick, ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from './WorkflowDialog.vue'
 

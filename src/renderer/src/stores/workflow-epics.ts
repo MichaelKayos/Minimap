@@ -8,7 +8,7 @@ import type { EpicAssignment, Feature, WorkflowConfig, WorkflowEpic } from '../.
 import { isEpicId, MAX_EPICS } from '../../../shared/workflow/config'
 import { newEpicId, unlistedEpicIds } from '../../../shared/workflow/epics'
 import { api } from '../app/api'
-import { m } from '../i18n'
+import { m } from '../composables/use-i18n'
 import { errorText } from '../readable-error'
 
 type ConfigOutcome =

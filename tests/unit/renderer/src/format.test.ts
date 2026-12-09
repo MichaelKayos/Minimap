@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { formatTime, formatWhen } from '../../../../src/renderer/src/format'
-import { setLanguage } from '../../../../src/renderer/src/i18n'
+import { setLanguage } from '../../../../src/renderer/src/composables/use-i18n'
 import { attachBuild, reach, stepDuration } from '../../../../src/renderer/src/start-steps'
 
 describe('Formate in der Sprache der App', () => {

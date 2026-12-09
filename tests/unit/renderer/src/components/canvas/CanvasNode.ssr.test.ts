@@ -2,7 +2,7 @@ import { defineComponent, h, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { CanvasNode } from '../../../../../../src/shared/canvas/model'
 import type { FilePreview } from '../../../../../../src/shared/explorer'
-import { canvasContextKey, type CanvasContext } from '../../../../../../src/renderer/src/canvas/context'
+import { canvasContextKey, type CanvasContext } from '../../../../../../src/renderer/src/composables/use-canvas-context'
 import { renderHtml } from '../render.testutil'
 import CanvasNodeView from '../../../../../../src/renderer/src/components/canvas/CanvasNode.vue'
 

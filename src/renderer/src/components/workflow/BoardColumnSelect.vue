@@ -2,7 +2,7 @@
 /** In der Liste: die Spalte eines Tickets als Auswahl, nur mit den erlaubten Zielen. */
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import { columnChoices } from './board-view'
 

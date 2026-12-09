@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Die Meldung des Boards, etwa nach einem abgelehnten Verschieben, mit ihrer Aktion und „Schließen“. Ohne Meldung nichts. */
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 

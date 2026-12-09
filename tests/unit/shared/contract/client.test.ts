@@ -274,8 +274,8 @@ describe('createApi', () => {
   it('bekommt bei asynchronem Anmelden ein Ereignis, das der Hauptprozess direkt nach der ersten Anfrage sendet', async () => {
     const fake = createFakeTransport({ asyncListen: true })
     fake.answer(contract.sessions.list, () => {
-      fake.emit(contract.sessions.changed, [])
-      return []
+      fake.emit(contract.sessions.changed, { revision: 2, sessions: [] })
+      return { revision: 1, sessions: [] }
     })
     const api = createApi(fake.transport)
     const changed = vi.fn()

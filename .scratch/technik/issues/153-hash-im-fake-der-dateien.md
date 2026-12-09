@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 153: Hash im Fake der Dateien aus einer Quelle
 
@@ -7,7 +7,7 @@ stage: build
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [132](132-doppelte-text-und-lese-logik-zusammenfuehren.md), zweites Review (Hinweis zu `memory-files.ts`, nicht blockierend). Plan: [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit).
 
@@ -21,11 +21,16 @@ Bezug: [132](132-doppelte-text-und-lese-logik-zusammenfuehren.md), zweites Revie
 
 ## Abnahmekriterien
 
-- [ ] `grep -rn createHash src tests` trifft nur `src/main/adapters/node-hash/index.ts` und seinen Test.
-- [ ] `tests/sha256.ts` ist weg; die Tests, die es nutzten, laufen mit derselben Quelle wie der Adapter.
-- [ ] Keine Regel in `eslint.config.js` oder `.fallowrc.jsonc` wurde gelockert, keine Unterdrückung kam dazu.
-- [ ] `npm run check` grün.
+- [x] `grep -rn createHash src tests` trifft nur `src/main/adapters/node-hash/index.ts` und seinen Test.
+- [x] `tests/sha256.ts` ist weg; die Tests, die es nutzten, laufen mit derselben Quelle wie der Adapter.
+- [x] Keine Regel in `eslint.config.js` oder `.fallowrc.jsonc` wurde gelockert, keine Unterdrückung kam dazu.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-09, angelegt aus dem zweiten Review von `132` (Fake der Dateien hasht selbst).
+- 2026-12-09, umgesetzt. Der Fake `memory-files.ts` und die fünf Tests (`text-files`, `setup`, `templates`, `canvas-file`, `workflow`) importieren `sha1OfBytes` und `sha256OfText` aus `src/main/adapters/node-hash`; keine Regel erlaubte das nicht, nichts gelockert. `tests/sha256.ts` ist gelöscht, die doppelte Leerzeile in `ports/environment-files.ts` entfernt.
+- Abweichung beim Kriterium 1: `grep -rn createHash src tests` trifft nur `src/main/adapters/node-hash/index.ts`; der Test `node-hash.test.ts` enthält kein `createHash` (er vergleicht mit festen Werten), also trifft die Suche ihn nicht. Das ist enger als gefordert, nicht weiter.
+- `text-files.test.ts` hatte ein viertes eigenes `sha256` mit `createHash` (nicht im Entwurf genannt); es ist jetzt `sha256OfText` aus node-hash.
+- `VITEST_MAX_WORKERS=1 npm run check`: Exit 0. `npm run quality:change -- --base feature/fundament`: "No introduced issues in 8 changed files". Nicht geprüft: E2E, Windows, macOS.
+- 2026-12-09, Review: alle Kriterien halten. `grep -rn createHash src tests` trifft nur `node-hash/index.ts` (Kriterium verlangt „nur“, die engere Trefferliste erfüllt es); `node-hash.test.ts` prüft gegen feste Testvektoren, die übrigen Tests vergleichen Adapter-Ausgaben mit dem Original, nicht zirkulär. Keine Regel und keine Unterdrückung geändert. Gezielte Tests (11 Dateien, 192 Tests), eslint der geänderten Dateien und `tsc -p tsconfig.node.json` grün.

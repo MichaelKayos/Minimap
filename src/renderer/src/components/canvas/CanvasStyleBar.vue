@@ -8,7 +8,7 @@ import type { Patch } from '../../../../shared/canvas/edit'
 import type { CanvasEdge, CanvasNode } from '../../../../shared/canvas/model'
 import { edgeBarState, nodeBarState } from '../../canvas/style-bar'
 import { edgeChoices, edgeLabelField, groupNameField, nodeChoices, type StyleChange } from '../../canvas/style-choices'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import CanvasStyleSection from './CanvasStyleSection.vue'
 
 const props = defineProps<{ nodes: CanvasNode[]; edges: CanvasEdge[] }>()

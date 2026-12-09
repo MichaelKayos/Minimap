@@ -8,7 +8,7 @@
  * geändert ist, fragt ein Hinweis: neu laden (verwirft) oder weiter bearbeiten.
  */
 import { computed, ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'

@@ -4,7 +4,7 @@ import type { Session } from '../../../shared/session'
 import { resumeView } from '../session-actions'
 import { useStartupStore } from '../stores/startup'
 import { useTerminalsStore } from '../stores/terminals'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
 
 /** „Fortsetzen“. Es steht nur bei einer Session da, die nirgends läuft. */

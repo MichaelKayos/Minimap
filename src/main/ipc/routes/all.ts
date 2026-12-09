@@ -12,6 +12,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { FolderLog } from '../../logger'
+import type { StartReporter } from '../../start-report'
 import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
@@ -22,7 +23,7 @@ import type { SystemHost } from '../../system-host'
 import type { BacklogSections } from '../../workflow/backlog-sections'
 import type { BoardPreferencesStore } from '../../workflow/preferences'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../../page/window-scope'
+import type { Disposable, WindowScopes } from '../../page/window-scope'
 import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
@@ -51,6 +52,8 @@ export interface RouteDependencies {
   gitFiles: GitFiles
   files: EnvironmentFiles
   registry: WindowRegistry
+  /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
+  scopes: WindowScopes
   system: SystemHost
   appData: AppData
   appFiles: AppFiles
@@ -66,25 +69,28 @@ export interface RouteDependencies {
   preferences: BoardPreferencesStore
   /** Das Protokoll des Prozesses (technik/147). */
   log: FolderLog
+  /** Die Zeile `start` im Protokoll (technik/151). */
+  startReport: StartReporter
 }
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */
 export function routeAll(router: AppRouter, parts: RouteDependencies): Disposable {
-  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list, log } = parts
+  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list, log, scopes } = parts
+  const { scopeOf } = scopes
   const host = platform.id
   return disposeAll([
     routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
     routeClipboard(router, system.clipboard, registry, log),
     routeEnvironments(router, parts.opener),
-    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, log }),
-    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, log }),
-    routeGit(router, gitFiles, registry),
-    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, log }),
-    routeCanvas(router, files, registry, log),
-    routeSearch(router, files, registry, log),
-    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences, log }),
+    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
+    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
+    routeGit(router, gitFiles, registry, scopeOf),
+    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
+    routeCanvas(router, files, registry, scopeOf, log),
+    routeSearch(router, files, registry, scopeOf, log),
+    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences, scopeOf, log }),
     routeSetup(router, { files, appData, appFiles, registry, log }),
-    routeTerminal(router, { platform, data, pty, sessions: list, registry, log }),
+    routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
     routeSessions(router, { ...sessions, list, registry, log })
   ])
 }

@@ -5,12 +5,11 @@
  * Session dich braucht, stehen oben und tragen den gelben Rahmen der Kachel.
  * Was gezeigt wird und wohin eine Karte darf, entscheidet `board-view.ts`.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { countTickets } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
-import { useDialogsStore } from '../../stores/dialogs'
-import { useDragStore } from '../../stores/drag'
+import { useMessages } from '../../composables/use-i18n'
+import { useWindowKey } from '../../composables/use-window-key'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import BoardActions from './BoardActions.vue'
@@ -35,8 +34,6 @@ import {
 } from './board-view'
 
 const workflow = useWorkflowStore()
-const dialogs = useDialogsStore()
-const drag = useDragStore()
 const t = useMessages()
 
 const page = ref<HTMLElement>()
@@ -123,9 +120,8 @@ watch(() => workflow.ticketPath, async (path) => {
   title?.closest('.card, tr')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
 })
 
-/** Liegt das Board vorn: kein Dialog und keine Suche darüber, und es ist zu sehen. */
-const overlayOpen = (): boolean => !!document.querySelector('dialog:modal') || dialogs.dialogOpen || dialogs.searchOpen || drag.pickerOpen
-const boardInFront = (): boolean => !overlayOpen() && !!page.value && page.value.offsetParent !== null
+/** Liegt das Board vorn: Es ist zu sehen. Unter einem Overlay kommt die Taste gar nicht an (`useWindowKey`). */
+const boardInFront = (): boolean => !!page.value && page.value.offsetParent !== null
 
 /* Tasten im Board: N legt ein Ticket an, / springt in die Suche (Regeln in `boardShortcut`). */
 function onKeydown(event: KeyboardEvent): void {
@@ -136,8 +132,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (shortcut === 'search') filters.value?.focus()
   else workflow.newTicketOpen = true
 }
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+useWindowKey(onKeydown)
 </script>
 
 <template>

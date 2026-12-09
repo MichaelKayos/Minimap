@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PaneId } from '../../../shared/pane'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useDragStore } from '../stores/drag'
 
 /**

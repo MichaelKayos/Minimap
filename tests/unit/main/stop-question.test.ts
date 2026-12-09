@@ -1,9 +1,12 @@
 import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { StopQuestion } from '../../../src/shared/session'
-import { endScopeOf } from '../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import { askStop, stopAnswerReceived } from '../../../src/main/stop-question'
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 
 let lastId = 0
 
@@ -24,7 +27,7 @@ describe('Rückfrage vor dem Beenden in der Oberfläche', () => {
   it('zeigt die Frage im Fenster und nimmt nur dessen Antwort an', async () => {
     const asking = window()
     const other = window()
-    const answer = askStop(asking.owner, question)
+    const answer = askStop(asking.owner, scopes.scopeOf, question)
     const [sent] = asking.sent
     expect(sent).toMatchObject(question)
 
@@ -32,13 +35,13 @@ describe('Rückfrage vor dem Beenden in der Oberfläche', () => {
     stopAnswerReceived(sent!.requestId, true, asking.owner)
     await expect(answer).resolves.toBe(true)
     // Beantwortet, hält der Bereich des Fensters sie nicht mehr.
-    endScopeOf(asking.owner)
+    scopes.endScopeOf(asking.owner)
   })
 
   it('bricht ab, wenn der Bereich des Fensters endet (Schließen, Absturz, Neuladen)', async () => {
     const { owner, sent } = window()
-    const answer = askStop(owner, question)
-    endScopeOf(owner)
+    const answer = askStop(owner, scopes.scopeOf, question)
+    scopes.endScopeOf(owner)
     await expect(answer).resolves.toBe(false)
     // Eine späte Antwort ändert nichts mehr.
     stopAnswerReceived(sent[0]!.requestId, true, owner)
@@ -48,7 +51,7 @@ describe('Rückfrage vor dem Beenden in der Oberfläche', () => {
   it('fragt ein geschlossenes Fenster nicht', async () => {
     const { owner, sent } = window()
     owner.isDestroyed = () => true
-    await expect(askStop(owner, question)).resolves.toBe(false)
+    await expect(askStop(owner, scopes.scopeOf, question)).resolves.toBe(false)
     expect(sent).toEqual([])
   })
 })

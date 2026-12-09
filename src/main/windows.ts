@@ -22,6 +22,7 @@ import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
 import { askToLeave } from './leave'
 import type { Page } from './ports/page'
+import type { ScopeOf } from './page/window-scope'
 import type { WindowRegistry } from './ports/window-registry'
 import { showAttention } from './attention-window'
 import { forgetTitle, setTitleProgress } from './window-title'
@@ -84,6 +85,7 @@ interface WindowParts {
   appData: AppData
   language: Pick<AppLanguage, 'chosenLanguage'>
   dialog: Pick<DialogHost, 'message'>
+  scopeOf: ScopeOf
   log: Logger
   /**
    * Ob die App sich beendet. Dann fragen die Fenster nicht mehr, das tat die
@@ -93,7 +95,7 @@ interface WindowParts {
   quitting(): boolean
 }
 
-export function createWindows({ host, appFiles, appData, language, dialog, log, quitting }: WindowParts) {
+export function createWindows({ host, appFiles, appData, language, dialog, scopeOf, log, quitting }: WindowParts) {
   let startWindow: BrowserWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
@@ -111,7 +113,7 @@ export function createWindows({ host, appFiles, appData, language, dialog, log, 
       event.preventDefault()
       if (asking) return
       asking = true
-      void askToLeave(window.webContents, dialog)
+      void askToLeave(window.webContents, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
           confirmed = true

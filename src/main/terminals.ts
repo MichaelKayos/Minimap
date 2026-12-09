@@ -23,7 +23,7 @@ import type { Logger } from './ports/logger'
 import type { PtyHandle, PtyPort } from './ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import type { RenameTerminal } from './rename/rename'
-import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from './page/window-scope'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
@@ -156,7 +156,8 @@ export function attachTerminal(
   size: TerminalSize,
   owner: Page,
   ptyPort: PtyPort,
-  log: Pick<Logger, 'info'>
+  log: Pick<Logger, 'info'>,
+  scopeOf: ScopeOf
 ): boolean {
   const effects = dispatch(
     { type: 'attach', sessionId: session.id, owner: owner.id, size },

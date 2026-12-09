@@ -8,8 +8,8 @@
  */
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
-import { announce, buildAnnouncement } from '../announcer'
-import { useMessages } from '../i18n'
+import { announce, buildAnnouncement } from '../composables/use-announcer'
+import { useMessages } from '../composables/use-i18n'
 import type { Pane } from '../layout'
 import { fileOf, readingOf, terminalOf } from '../main-view'
 import { boxStyle, type Box } from '../split-view'

@@ -2,7 +2,7 @@
 /** Die kleine Leiste zum Anlegen von Knoten: Text, Datei, Link, Gruppe. Der Link fragt seine Adresse hier ab. */
 import { nextTick, ref } from 'vue'
 import { parseLinkUrl } from '../../canvas/interaction'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{ disabled: boolean }>()
 const emit = defineEmits<{ text: []; file: []; link: [url: string]; group: [] }>()

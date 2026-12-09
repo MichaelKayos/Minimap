@@ -20,8 +20,9 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { altAlone } from '../alt-alone'
 import { api } from '../app/api'
+import { useWindowKey } from '../composables/use-window-key'
 import { historyShortcut } from '../history-keys'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useDrawerStore } from '../stores/drawer'
 import { useSidebarStore } from '../stores/sidebar'
 import { useViewHistoryStore } from '../stores/view-history'
@@ -57,11 +58,14 @@ function rememberToggle(element: unknown): void {
 }
 
 // Alt allein öffnet das Menü, auch mit dem Fokus im Terminal: Dort schickt Alt
-// allein nichts an `claude`. Im Erfassen, damit kein Element es vorher schluckt.
+// allein nichts an `claude`. Im Erfassen, damit kein Element es vorher schluckt,
+// und auch unter einem Overlay (`always`), wie bisher.
 const alt = altAlone()
-const onKeydown = (event: KeyboardEvent): void => alt.keydown(event)
-const onKeyup = (event: KeyboardEvent): void => {
-  if (alt.keyup(event)) openMenu()
+if (!mac) {
+  useWindowKey((event) => alt.keydown(event), { capture: true, always: true })
+  useWindowKey((event) => {
+    if (alt.keyup(event)) openMenu()
+  }, { capture: true, always: true, type: 'keyup' })
 }
 const cancelAlt = (): void => alt.cancel()
 const onFocus = (): void => {
@@ -77,16 +81,12 @@ onMounted(() => {
   window.addEventListener('focus', onFocus)
   window.addEventListener('blur', onBlur)
   if (mac) return
-  window.addEventListener('keydown', onKeydown, true)
-  window.addEventListener('keyup', onKeyup, true)
   window.addEventListener('pointerdown', cancelAlt, true)
   window.addEventListener('wheel', cancelAlt, { capture: true, passive: true })
 })
 onBeforeUnmount(() => {
   window.removeEventListener('focus', onFocus)
   window.removeEventListener('blur', onBlur)
-  window.removeEventListener('keydown', onKeydown, true)
-  window.removeEventListener('keyup', onKeyup, true)
   window.removeEventListener('pointerdown', cancelAlt, true)
   window.removeEventListener('wheel', cancelAlt, { capture: true })
 })

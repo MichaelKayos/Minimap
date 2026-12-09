@@ -213,6 +213,9 @@ export interface WorkflowSnapshot {
   unreadable: string[]
 }
 
+/** Ein Stand, wie er ans Fenster geht: `revision` zählt je Fenster hoch, ein größerer Wert ist neuer (technik/149). */
+export type PublishedWorkflowSnapshot = WorkflowSnapshot & { revision: number }
+
 /** Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. */
 export type TicketChange =
   | { kind: 'stage'; stage: string }

@@ -2,7 +2,7 @@
 /** Die Kommentare eines Tickets in den Details: eingeklappt, nur lesen. Ohne Kommentare kein Abschnitt. */
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { commentItems } from '../../workflow-notices'
 
 const props = defineProps<{ ticket: Ticket }>()

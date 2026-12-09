@@ -280,22 +280,22 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
 
   it('bei einer Session im Terminal steht der Grund im Eintrag, und er ist aus', () => {
     sessionMenu.showMenu(session('t', 'terminal'))
-    expect(entries()).toContainEqual({ action: 'rename', label: 'Umbenennen: Im Terminal /rename tippen.', enabled: false })
+    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen: Im Terminal /rename tippen.', enabled: false })
   })
 
   it('bei einer Session in einer anderen App nennt der Grund die App', () => {
     sessionMenu.showMenu(session('t', 'terminal', { hostApp: 'vscode' }))
-    expect(entries()).toContainEqual({ action: 'rename', label: 'Umbenennen: Läuft in VS Code, dort umbenennen.', enabled: false })
+    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen: Läuft in VS Code, dort umbenennen.', enabled: false })
   })
 
   it('bei einer freien Session mit der App angehängt geht er', () => {
     sessionMenu.showMenu(session('f', 'app', { status: 'free' }))
-    expect(entries()).toContainEqual({ action: 'rename', label: 'Umbenennen', enabled: true })
+    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen …', enabled: true })
   })
 
   it('bei einer beendeten Session geht er auch', () => {
     sessionMenu.showMenu(session('e', 'nowhere'))
-    expect(entries()).toContainEqual({ action: 'rename', label: 'Umbenennen', enabled: true })
+    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen …', enabled: true })
   })
 
   it('gewählt öffnet er den Dialog nur, wenn das gerade geht', () => {
@@ -303,9 +303,9 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
     const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: { sessionId: string; action: string }) => void
     store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
 
-    chosen({ sessionId: 't', action: 'rename' })
+    chosen({ sessionId: 't', action: 'session-rename' })
     expect(dialogs.renameId).toBeUndefined()
-    chosen({ sessionId: 'f', action: 'rename' })
+    chosen({ sessionId: 'f', action: 'session-rename' })
     expect(dialogs.renameId).toBe('f')
   })
 })

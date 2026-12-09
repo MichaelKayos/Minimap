@@ -5,21 +5,20 @@
  * „Ordner öffnen …“ und „Startseite“. Ein anderer Ordner öffnet sich in seinem
  * Fenster; dieses bleibt offen und fragt nichts.
  *
- * Das Menü ist Teil der Oberfläche, kein App-Menü des Systems. Tastatur wie bei
- * den kleinen Menüs im Board: Enter, Leertaste und Pfeil runter öffnen, Pfeile,
- * Pos1 und Ende laufen im Kreis, Esc schließt und gibt den Fokus an den Knopf.
+ * Das Menü ist Teil der Oberfläche, kein App-Menü des Systems; Tastatur und
+ * Schließen kommen aus `usePopupMenu`, die Einträge aus dem Register.
  */
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { commandTitle, type UiCommandId } from '../../../shared/commands'
 import type { Environment, RecentEnvironment } from '../../../shared/environment'
 import { api } from '../app/api'
 import { appShortcut } from '../app/shortcut'
-import { useMessages } from '../i18n'
-import { usePopupMenu } from '../popup-menu'
+import { useMessages } from '../composables/use-i18n'
+import { usePopupMenu } from '../composables/use-popup-menu'
 import { useGitBranchStore } from '../stores/git-branch'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
-import { menuKey, menuToggleKey } from './workflow/menu-keys'
 
 const props = defineProps<{ environment: Environment }>()
 
@@ -27,6 +26,7 @@ const t = useMessages()
 const texts = computed(() => t.value.environment.titleBar.folder)
 const menuId = useId()
 const folderShortcut = appShortcut.command('openFolder')
+const title = (id: UiCommandId): string => commandTitle(t.value, id)
 
 const store = useGitBranchStore()
 const { branch } = storeToRefs(store)
@@ -39,7 +39,7 @@ onBeforeUnmount(() => release?.())
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
-const { open, hide } = usePopupMenu(root, toggle)
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, { items, show: (focus) => void show(focus) })
 
 /** Die zuletzt geöffneten Ordner; der aktuelle steht immer darin. */
 const recent = ref<RecentEnvironment[]>([])
@@ -66,39 +66,15 @@ function focusItem(index: number): void {
   items()[index]?.focus()
 }
 
-/** Beim Öffnen mit der Tastatur steht der Fokus auf dem aktuellen Ordner. */
-async function show(focusMenu: boolean): Promise<void> {
+/** Von der Tastatur: Fokus auf dem aktuellen Ordner (Pfeil hoch: letzter Eintrag). */
+async function show(focus: 'current' | 'last' | undefined): Promise<void> {
   open.value = true
   await load()
   await nextTick()
-  if (!focusMenu || !open.value) return
-  const current = items().findIndex((item) => item.getAttribute('aria-checked') === 'true')
-  focusItem(Math.max(0, current))
-}
-
-function onToggleKey(event: KeyboardEvent): void {
-  if (menuToggleKey(event.key) !== 'current') return
-  event.preventDefault()
-  void show(true)
-}
-
-function onMenuKey(event: KeyboardEvent): void {
+  if (!focus || !open.value) return
   const all = items()
-  const action = menuKey(
-    event,
-    all.indexOf(document.activeElement as HTMLElement),
-    all.length,
-    all.map((item) => item.textContent?.trim() ?? '')
-  )
-  if (!action) return
-  if (action.kind === 'leave') return hide(false)
-  event.preventDefault()
-  if (action.kind === 'close') {
-    event.stopPropagation()
-    hide(true)
-  } else {
-    focusItem(action.index)
-  }
+  const current = all.findIndex((item) => item.getAttribute('aria-checked') === 'true')
+  focusItem(focus === 'last' ? all.length - 1 : Math.max(0, current))
 }
 
 function openRecent(entry: Environment): void {
@@ -128,7 +104,7 @@ function showStartPage(): void {
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
-      @click="open ? hide(false) : show(false)"
+      @click="open ? hide(false) : show(undefined)"
       @keydown="onToggleKey"
     >
       <BrandLogo />
@@ -137,13 +113,14 @@ function showStartPage(): void {
       <AppIcon name="right" class="chevron" />
     </button>
     <div v-if="open" :id="menuId" ref="menu" class="menu" role="menu" :aria-label="texts.menu" @keydown="onMenuKey">
-      <div class="label" aria-hidden="true">{{ texts.recent }}</div>
+      <div class="label" aria-hidden="true">{{ title('folder-recent') }}</div>
       <button
         v-for="entry in entries"
         :key="entry.path"
         type="button"
         class="item"
         role="menuitemradio"
+        data-command="folder-recent"
         tabindex="-1"
         :aria-checked="entry.path === environment.path"
         :title="entry.path"
@@ -156,14 +133,14 @@ function showStartPage(): void {
         </span>
       </button>
       <hr />
-      <button type="button" class="item" role="menuitem" tabindex="-1" @click="chooseFolder">
+      <button type="button" class="item" role="menuitem" tabindex="-1" data-command="folder-choose" @click="chooseFolder">
         <AppIcon name="folder" class="icon" />
-        <span class="text">{{ texts.openFolder }}</span>
+        <span class="text">{{ title('folder-choose') }}</span>
         <kbd aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
-      <button type="button" class="item" role="menuitem" tabindex="-1" @click="showStartPage">
+      <button type="button" class="item" role="menuitem" tabindex="-1" data-command="folder-start-page" @click="showStartPage">
         <AppIcon name="back" class="icon" />
-        <span class="text">{{ texts.startPage }}</span>
+        <span class="text">{{ title('folder-start-page') }}</span>
       </button>
     </div>
   </div>

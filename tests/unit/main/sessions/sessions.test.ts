@@ -1,0 +1,105 @@
+/**
+ * Der Abbau der Sessions-Daten (technik/148): Nach `dispose()` ist kein Zeitgeber
+ * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
+ */
+import { afterEach, expect, it, vi } from 'vitest'
+import { createSessions } from '../../../../src/main/sessions'
+import type { AppData } from '../../../../src/main/ports/app-data'
+import type { ClaudeData, TranscriptChange, TranscriptIndex } from '../../../../src/main/ports/claude-data'
+import type { WindowRegistry } from '../../../../src/main/ports/window-registry'
+import type { Page } from '../../../../src/main/ports/page'
+import type { SessionList } from '../../../../src/shared/session'
+import { sessions as contract } from '../../../../src/shared/contract/sessions'
+
+type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
+  let transcriptChanged: (change?: TranscriptChange) => void = () => {}
+  const transcripts = { summaryOf: async () => ({}), neighboursOf: () => [], close: vi.fn() } as unknown as TranscriptIndex
+  const archive = { isArchived: () => false, close: vi.fn() }
+  const listAgents = vi.fn(async () => [])
+  const data = {
+    listSessions: async () => [],
+    watchTranscripts: async (changed: (change?: TranscriptChange) => void) => {
+      transcriptChanged = changed
+      return transcripts
+    },
+    watchDesktopArchive: async () => archive
+  } as unknown as ClaudeData
+  const sessions = createSessions({
+    // Unter Windows gibt es auch den Zeitgeber für die Titel.
+    platform: { id: 'win32' },
+    cli: { listAgents },
+    data,
+    appData: { read: () => undefined, setKey: vi.fn() } as unknown as AppData,
+    registry: { startPage: () => null, environmentPages, showAttention: vi.fn() },
+    isAttached: () => false,
+    isStopping: () => false,
+    recentEnvironments: () => [],
+    log: { error: vi.fn() }
+  })
+  return { sessions, transcripts, archive, listAgents, changed: (change?: TranscriptChange) => transcriptChanged(change) }
+}
+
+it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Titel', async () => {
+  vi.useFakeTimers()
+  const { sessions, transcripts, archive, listAgents, changed } = sessionsWithFakes()
+  // Startet die Abfrage des Status und die Wächter.
+  await sessions.continuationOf('s1')
+  await sessions.sessionOverviews()
+  changed('append')
+  await vi.advanceTimersByTimeAsync(0)
+  // Abfrage, Melden und Titel: drei Zeitgeber.
+  expect(vi.getTimerCount()).toBe(3)
+
+  sessions.dispose()
+  sessions.schedulePush()
+  changed('append')
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(vi.getTimerCount()).toBe(0)
+  expect(transcripts.close).toHaveBeenCalledOnce()
+  expect(archive.close).toHaveBeenCalledOnce()
+  const queried = listAgents.mock.calls.length
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(listAgents).toHaveBeenCalledTimes(queried)
+})
+
+it('eine Abfrage, die erst nach dem Abbau verlangt wird, fragt nicht laufend ab', async () => {
+  vi.useFakeTimers()
+  const { sessions, listAgents } = sessionsWithFakes()
+
+  sessions.dispose()
+  sessions.forgetLocation('s1')
+  await vi.advanceTimersByTimeAsync(10_000)
+
+  expect(vi.getTimerCount()).toBe(0)
+  expect(listAgents.mock.calls.length).toBeLessThanOrEqual(1)
+})
+
+it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antworten (technik/149)', async () => {
+  vi.useFakeTimers()
+  const sent: SessionList[] = []
+  const page = {
+    id: 1,
+    send: (channel: string, value: SessionList) => {
+      if (channel === contract.changed.channel) sent.push(value)
+    },
+    isDestroyed: () => false
+  } as unknown as Page
+  const environment = { path: '/projekte/nordlicht', name: 'nordlicht' }
+  const { sessions } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
+
+  await sessions.pushNow()
+  const answered = await sessions.environmentList(environment.path)
+  await sessions.pushNow()
+  sessions.dispose()
+
+  const revisions = [sent[0]?.revision, answered.revision, sent[1]?.revision]
+  expect(revisions).toEqual([1, 2, 3])
+  expect(sent[1]?.sessions).toEqual([])
+})

@@ -9,7 +9,7 @@ import {
   type PermissionMode
 } from '../../../shared/new-session'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { differsFromStandard, newSessionOptions } from '../new-session-options'
 import { isStartShortcut, optionSummary as summarize, startRequest, ticketLinkFor } from '../new-session-form'
 import { readableError, type ReadableError } from '../readable-error'
@@ -17,11 +17,12 @@ import { shortcutsFor } from '../shortcuts'
 import AppIcon from './AppIcon.vue'
 import ErrorDetails from './ErrorDetails.vue'
 import FolderSearch from './FolderSearch.vue'
+import ModalDialog from './ModalDialog.vue'
 import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
 import { useEnvironmentStore } from '../stores/environment'
 import { useStartupStore } from '../stores/startup'
-import type { DialogPreset, TicketLink } from '../stores/dialogs'
+import type { DialogPreset, TicketLink } from '../dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
@@ -30,7 +31,6 @@ import type { DialogPreset, TicketLink } from '../stores/dialogs'
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: TicketLink] }>()
 
-const dialog = useTemplateRef('dialog')
 const folderSearch = useTemplateRef('folderSearch')
 
 /** `''` steht in jeder Auswahl für „Standard“. */
@@ -99,7 +99,6 @@ async function load(): Promise<void> {
 }
 
 onMounted(() => {
-  dialog.value!.showModal()
   load().catch((error: unknown) => (failure.value = readableError(error)))
   api
     .newSession.folders()
@@ -153,11 +152,9 @@ function keydown(event: KeyboardEvent): void {
     Esc löst „cancel“ aus. Schließt der Browser ohne dieses Ereignis, zählt
     „close“. Ein Klick daneben schließt nicht, sonst ginge der Text verloren.
   -->
-  <dialog
-    ref="dialog"
+  <ModalDialog
     class="modal-dialog simple-dialog new-session-dialog"
     aria-labelledby="new-session-title"
-    @cancel.prevent="$emit('cancel')"
     @close="$emit('cancel')"
     @keydown="keydown"
   >
@@ -283,7 +280,7 @@ function keydown(event: KeyboardEvent): void {
         {{ t.sessionDialogs.newSession.start }} <kbd>{{ shortcut.label('Enter') }}</kbd>
       </button>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

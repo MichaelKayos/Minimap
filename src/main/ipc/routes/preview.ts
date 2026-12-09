@@ -10,7 +10,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../../page/window-scope'
+import type { Disposable, ScopeOf } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathIn } from './window'
 
@@ -21,6 +21,7 @@ interface PreviewParts {
   registry: Pick<WindowRegistry, 'environmentOf'>
   system: Pick<SystemHost, 'dialog' | 'shell'>
   autoSave: Pick<AutoSave, 'autoSaveOn'>
+  scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
 }
 
@@ -30,7 +31,7 @@ export function routePreview(router: AppRouter, parts: PreviewParts): Disposable
   return disposeAll([
     router.on(preview.show, ({ slot, path }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showPreview(files, environment.path, slot, path, sender, parts.log)
+      if (environment) showPreview(files, environment.path, slot, path, sender, parts.scopeOf, parts.log)
     }),
     router.handle(preview.openFile, async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null),
     router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>

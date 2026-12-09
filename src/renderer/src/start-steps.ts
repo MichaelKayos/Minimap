@@ -6,7 +6,7 @@
 import type { HostInfo } from '../../shared/host'
 import type { SessionStatus } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
-import { currentLocale, m } from './i18n'
+import { currentLocale, m } from './composables/use-i18n'
 
 type StepKey = 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
 export type StepState = 'open' | 'running' | 'done' | 'failed'

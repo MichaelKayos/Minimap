@@ -1,7 +1,7 @@
 // Links in Vorlagen von .vue öffnen im Hauptprozess keinen Tab: Die App lässt
 // kein Fenster zu (windows.ts, `setWindowOpenHandler`), `target="_blank"` tut
 // also nichts. Links gehen über `api.app.openExternal` (app-rahmen/33).
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { eslintWithoutTypes } from './ohne-typen'
@@ -22,6 +22,9 @@ function vueFiles(directory: string): string[] {
   })
 }
 
+// Zeitlimit über der Vorgabe (5 s): Der letzte Fall lintet alle Vorlagen unter
+// src/renderer in einem Aufruf (allein rund 3 s), und ESLint startet je Datei kalt.
+// Das Limit lässt Platz für einen Lauf neben anderen (technik/152).
 describe('Links in der Oberfläche (app-rahmen/33)', { timeout: 30_000 }, () => {
   it('meldet target="_blank" in einer .vue-Datei', async () => {
     const found = await targetFindings('src/renderer/src/components/Probe.vue', '<template>\n  <a href="https://example.org" target="_blank">Hilfe</a>\n</template>\n')
@@ -38,11 +41,12 @@ describe('Links in der Oberfläche (app-rahmen/33)', { timeout: 30_000 }, () => 
 
   it('hat keine Vorlage in src/renderer mit target="_blank"', async () => {
     const root = process.cwd()
-    const offending: string[] = []
-    for (const path of vueFiles(join(root, 'src/renderer'))) {
-      const relativePath = relative(root, path).split(sep).join('/')
-      if ((await targetFindings(relativePath, readFileSync(path, 'utf8'))).length > 0) offending.push(relativePath)
-    }
+    // Eine ESLint-Instanz (oben) und ein Aufruf für alle Vorlagen statt einer je Datei.
+    const files = vueFiles(join(root, 'src/renderer'))
+    const results = await eslint.lintFiles(files)
+    const offending = results
+      .filter((result) => result.messages.some((message) => message.ruleId === 'vue/no-restricted-static-attribute'))
+      .map((result) => relative(root, result.filePath).split(sep).join('/'))
 
     expect(offending).toEqual([])
   })

@@ -4,7 +4,7 @@
  * verweisen darauf mit `url(#…)`.
  */
 import { ARROWS } from '../../../../shared/canvas/model'
-import { colorKey, markerId } from '../../canvas/context'
+import { colorKey, markerId } from '../../canvas/marker-id'
 import { markerRefX, markerTip } from '../../canvas/marker-shapes'
 
 defineProps<{

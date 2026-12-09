@@ -7,7 +7,7 @@
  * `spec.md` an. Beim Bearbeiten steht links „Epic löschen …“.
  */
 import { computed, ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import { oneLine } from '../../stores/workflow-epics'
 import AppIcon from '../AppIcon.vue'

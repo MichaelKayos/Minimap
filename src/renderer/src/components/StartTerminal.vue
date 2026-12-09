@@ -6,8 +6,8 @@ import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 import type { TerminalSize } from '../../../shared/terminal'
 import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
-import { m } from '../i18n'
-import { loadTerminalFont } from '../terminal-font'
+import { m } from '../composables/use-i18n'
+import { loadTerminalFont } from '../composables/use-terminal-font'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal-look'
 
 /**
@@ -22,9 +22,7 @@ const host = useTemplateRef('host')
 const terminal = new Terminal(terminalLookFor(api.host))
 const fitAddon = new FitAddon()
 terminal.loadAddon(fitAddon)
-const cleanups: (() => void)[] = []
-// Die Schreibmarke folgt dem Wunsch nach weniger Bewegung, auch wenn er sich ändert (terminal/27).
-cleanups.push(blinkFollowsMotion(terminal))
+const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
 
 function fit(): void {
   if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()

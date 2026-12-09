@@ -1,21 +1,33 @@
 import { defineStore } from 'pinia'
 import type { SessionProgress } from '../../../shared/session-progress'
-import { renameBlock, type Session, type SessionMenuChoice, type SessionMenuEntry } from '../../../shared/session'
+import { menuEntries, sessionMenuCommands, type MenuEntry, type SessionMenuCommandId, type SessionMenuState } from '../../../shared/commands'
+import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
-import { m } from '../i18n'
+import { m } from '../composables/use-i18n'
 import { titleOf } from '../status'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore, type PendingStop } from './notices'
-import { canOpen, stopOption, useTerminalsStore } from './terminals'
+import { useStartupStore } from './startup'
+import { stopOption, useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
+import { useWorkflowStore } from './workflow'
+import { canOpen } from '../session-facts'
+import { canOpenBeside } from '../session-tree'
 
 /**
  * Das Rechtsklick-Menü einer Session und was daraus folgt: Beenden mit seinen
  * Hinweisen, Umbenennen, Fortsetzen. Aus dem Terminals-Store gezogen (technik/136).
+ * Kachel (natives Menü) und Session-Baum (`ContextMenu.vue`) zeigen dasselbe
+ * Menü aus dem Register (`sessionMenuCommands`, technik/140); den Zustand dafür
+ * trägt `entries` hier zusammen.
  */
 export const useSessionMenuStore = defineStore('sessionMenu', () => {
   const terminals = useTerminalsStore()
   const notices = useNoticesStore()
   const dialogs = useDialogsStore()
+  const startup = useStartupStore()
+  const workflow = useWorkflowStore()
+  const view = useViewStore()
   let requestId = 0
 
   /** Rückfrage und Meldungen kommen vom Hauptprozess. */
@@ -44,34 +56,49 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     if (sessionId) void terminals.resume(sessionId)
   }
 
-  /** Zeigt das Rechtsklick-Menü der Kachel, nur mit dem, was gerade geht. */
-  function showMenu(session: Session): void {
-    const entries: SessionMenuEntry[] = []
-    const add = (action: SessionMenuEntry['action'], label: string, enabled = true): void => {
-      entries.push({ action, label, enabled })
-    }
-    const words = m().environment.sessionMenu
-    if (canOpen(session) || terminals.openIds.includes(session.id)) add('open', words.open)
-    // Wie ✎: gesperrt steht der Grund dabei.
-    const blocked = renameBlock(session, m())
-    add('rename', blocked ? words.renameBlocked(blocked) : words.rename, !blocked)
-    if (session.location === 'nowhere') add('resume', words.resume, !terminals.resuming.has(session.id))
-    const stoppable = stopOption(session)
-    if (stoppable) add('stop', stoppable.blocked ?? words.stop, !stoppable.blocked && !notices.pendingStops.has(session.id))
-    api.sessions.showMenu({ sessionId: session.id, entries })
+  /** Das Ticket, das sie nennt. */
+  function ticketOf(session: Session): string | undefined {
+    const ids = [session.id, ...(session.replaces ?? [])]
+    return workflow.tickets.find(({ sessions }) => ids.some((id) => sessions.includes(id)))?.path
   }
 
-  /** Führt aus, was im Menü gewählt wurde, nach dem heutigen Stand. */
+  /** Das Menü einer Session nach dem heutigen Stand. */
+  function entries(session: Session, place: SessionMenuState['place']): MenuEntry<SessionMenuCommandId>[] {
+    const state: SessionMenuState = {
+      place,
+      openable: canOpen(session) || terminals.openIds.includes(session.id),
+      // Nur, was in keinem Feld steht (app-rahmen/39).
+      canOpenBeside: canOpenBeside({ openable: canOpen(session), inField: view.sessionsInPanes.has(session.id) }),
+      renameBlocked: renameBlock(session, m()),
+      ended: session.location === 'nowhere',
+      resuming: terminals.resuming.has(session.id),
+      startBlocked: startup.sessionBlockText,
+      stop: stopOption(session),
+      stopping: notices.pendingStops.has(session.id),
+      ticket: !!ticketOf(session)
+    }
+    return menuEntries(sessionMenuCommands, m(), state, api.host.id)
+  }
+
+  /** Das native Menü der Kachel; ohne Tooltip steht der Grund im Eintrag. */
+  function showMenu(session: Session): void {
+    api.sessions.showMenu({
+      sessionId: session.id,
+      entries: entries(session, 'tile').map(({ id, plainLabel, enabled }) => ({ action: id, label: plainLabel, enabled }))
+    })
+  }
+
+  /** Führt die Wahl im Menü der Kachel aus. */
   function choose({ sessionId, action }: SessionMenuChoice): void {
     const session = terminals.known(sessionId)
     if (!session) return
-    if (action === 'stop') void stop(session)
-    else if (action === 'rename') dialogs.openRename(session)
-    else if (action === 'resume') {
+    if (action === 'session-stop') void stop(session)
+    else if (action === 'session-rename') dialogs.openRename(session)
+    else if (action === 'session-resume') {
       // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
       terminals.read(sessionId)
       void terminals.resume(sessionId)
-    } else void terminals.openSession(session)
+    } else if (action === 'session-open') void terminals.openSession(session)
   }
 
   function showProgress(progress: SessionProgress): void {
@@ -91,5 +118,5 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     api.sessions.onProgress(showProgress)
   }
 
-  return { stop, undoStop, showMenu, choose, follow }
+  return { stop, undoStop, ticketOf, entries, showMenu, choose, follow }
 })

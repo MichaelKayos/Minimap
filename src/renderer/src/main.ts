@@ -2,10 +2,9 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { api } from './app/api'
-import { followLanguage } from './i18n'
-import { measureStartup } from './performance'
+import { followLanguage } from './composables/use-i18n'
 import { reportError, reportUncaught, sendErrorsTo } from './report-error'
-import { loadTerminalFont } from './terminal-font'
+import { loadTerminalFont } from './composables/use-terminal-font'
 import { terminalDrawingFor } from './terminal-look'
 import './status.css'
 import './dialog.css'
@@ -20,5 +19,5 @@ reportUncaught(window)
 api.onListenerError((error) => reportError('Abonnent eines Ereignisses', error))
 const app = createApp(App)
 app.config.errorHandler = (error, _instance, info) => reportError(`Vue: ${info}`, error)
+// Das erste Bild misst `App.vue` gleich nach dem Einhängen (`minimap.start.first-paint`, technik/151).
 app.use(createPinia()).mount('#app')
-measureStartup('minimap.start.first-paint')

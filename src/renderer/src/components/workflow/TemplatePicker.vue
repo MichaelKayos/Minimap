@@ -27,7 +27,7 @@
 import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { closesPicker, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint, type TemplateChip } from './template-picker'

@@ -3,7 +3,7 @@ import { mountWithApp } from '../../../../mount'
 import type { SeedEntry, SessionTemplate, TemplateFileOrigin } from '../../../../../../src/shared/workflow/templates'
 import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import ConfigTemplatesTab from '../../../../../../src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
-import { seedWorkflow, settle, templateFile } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, settle, templateFile } from './test-support'
 
 type Workflow = ReturnType<typeof seedWorkflow>['workflow']
 

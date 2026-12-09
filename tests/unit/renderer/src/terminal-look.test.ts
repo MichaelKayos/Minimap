@@ -49,11 +49,14 @@ function motionQuery(reduce: boolean) {
   }
 }
 
+/** Die Attrappe kann nur, was `blinkFollowsMotion` von einer `MediaQueryList` braucht. */
+const asMediaQuery = (query: ReturnType<typeof motionQuery>): MediaQueryList => query as unknown as MediaQueryList
+
 describe('Schreibmarke und weniger Bewegung (terminal/27)', () => {
   it('hört auf zu blinken, wenn das System danach weniger Bewegung will, und blinkt wieder ohne den Wunsch', () => {
     const query = motionQuery(false)
     const terminal = { options: { cursorBlink: true } }
-    blinkFollowsMotion(terminal, query)
+    blinkFollowsMotion(terminal, asMediaQuery(query))
     query.set(true)
     expect(terminal.options.cursorBlink).toBe(false)
     query.set(false)
@@ -63,7 +66,7 @@ describe('Schreibmarke und weniger Bewegung (terminal/27)', () => {
   it('gleicht beim Anmelden an den Stand der Abfrage an und hört nach dem Abmelden nicht mehr zu', () => {
     const query = motionQuery(true)
     const terminal = { options: { cursorBlink: true } }
-    const stop = blinkFollowsMotion(terminal, query)
+    const stop = blinkFollowsMotion(terminal, asMediaQuery(query))
     expect(terminal.options.cursorBlink).toBe(false)
     stop()
     expect(query.listening).toBe(0)

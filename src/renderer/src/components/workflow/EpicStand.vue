@@ -5,7 +5,7 @@
  * eines Features (`FeatureRow.vue`). Ohne Tickets steht „Keine Tickets“.
  */
 import type { Sums } from '../../../../shared/workflow/backlog'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../AppIcon.vue'
 
 defineProps<{ sums: Sums }>()

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import type { Ticket, WorkflowSnapshot } from '../../../../../src/shared/workflow/model'
+import type { PublishedWorkflowSnapshot, Ticket } from '../../../../../src/shared/workflow/model'
 import type { SessionTemplate } from '../../../../../src/shared/workflow/templates'
 import { feature, session, snapshot, ticket as buildTicket } from '../../../builders'
 import { fakeApi } from '../../../api-module'
@@ -58,6 +58,17 @@ describe('Lesen des Workflows scheitert (technik/98)', () => {
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
 
+describe('Zähler des Stands (technik/149)', () => {
+  it('ein Stand mit älterer revision, der nach einem neueren ankommt, ändert nichts', () => {
+    workflow.follow()
+    const deliver = fakeApi().workflow.onSnapshot.mock.calls[0]![0] as (next: PublishedWorkflowSnapshot) => void
+    deliver({ ...snapshot({ tickets: [ticket('05')] }), revision: 2 })
+    deliver({ ...snapshot({ tickets: [ticket('04')] }), revision: 1 })
+
+    expect(workflow.tickets.map(({ number }) => number)).toEqual(['05'])
+  })
+})
+
 describe('Start an der Karte', () => {
   it('startet mit einem Klick die Standard-Vorlage und stellt das Ticket in ihre Zielspalte', async () => {
     workflow.startSession('.scratch/alpha/issues/01-t.md')
@@ -107,8 +118,8 @@ describe('Start nach „Neues Ticket“', () => {
     workflow.openCreated(path, 'angelegt', { entry: 'new-ticket', choice: { template: chosen } })
     await flush()
     expect(started).not.toHaveBeenCalled()
-    const deliver = fakeApi().workflow.onSnapshot.mock.calls[0]![0] as (next: WorkflowSnapshot) => void
-    deliver({ ...workflow.snapshot!, tickets: [...workflow.snapshot!.tickets, ticket('09', { status: 'needs-triage' })] })
+    const deliver = fakeApi().workflow.onSnapshot.mock.calls[0]![0] as (next: PublishedWorkflowSnapshot) => void
+    deliver({ ...workflow.snapshot!, revision: 1, tickets: [...workflow.snapshot!.tickets, ticket('09', { status: 'needs-triage' })] })
     await flush()
     expect(started).toHaveBeenCalledWith(expect.objectContaining({ prompt: `BAUEN ${path}` }), { path, stage: undefined })
     expect(workflow.ticketPath).toBe(path)

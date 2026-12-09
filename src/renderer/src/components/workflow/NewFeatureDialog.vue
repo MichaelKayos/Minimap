@@ -9,11 +9,11 @@
 import { computed, ref } from 'vue'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
-import { currentLanguage, useMessages } from '../../i18n'
+import { useCreateStart } from '../../composables/use-create-start'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { createAltSubmit } from './alt-submit'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
 import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from './epic-field'
 import EpicField from './EpicField.vue'
@@ -21,7 +21,6 @@ import {
   canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath as pathOf, shownSlug as slugOf, slugProblemOf, typedAnything
 } from './new-feature-form'
 import StartSessionToggle from './StartSessionToggle.vue'
-import { useStartupStore } from '../../stores/startup'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -48,9 +47,7 @@ const madeEpic = ref<string>()
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
 const startSession = ref(!!workflow.config?.featureSession)
-/** Was gilt: Ohne bereites Claude Code startet keine Session (app-rahmen/32). */
-const startup = useStartupStore()
-const startNow = computed(() => startSession.value && !startup.sessionBlock)
+const { startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart('new-feature', startSession)
 
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
 const confirming = ref(false)
@@ -76,13 +73,9 @@ const slugProblem = computed(() => {
   return found && (found === 'invalid' ? t.value.workflow.newFeature.invalidName : t.value.workflow.newFeature.reserved)
 })
 
-const template = computed(() => workflow.defaultTemplate('new-feature'))
 const canCreate = computed(() => canCreateFeature(fields.value, busy.value))
 const slugHint = computed(() => slugProblem.value ?? t.value.workflow.newFeature.slugHint)
 const sessionHint = computed(() => (startNow.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint))
-// Mit Haken und Standard-Vorlage ist der Knopf „Anlegen + <Vorlage>“.
-const withTemplate = computed(() => startNow.value && !!template.value)
-const picker = computed(() => t.value.workflow.templates.picker)
 const templateName = computed(() => template.value?.name ?? '')
 /** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
 const subject = (): PromptSubject => featureSubject(root.value, fields.value, firstTickets[currentLanguage()].title)
@@ -110,10 +103,8 @@ function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
  * die Standard-Vorlage. Ein unveränderter Text wird erst mit den wirklichen
  * Pfaden gefüllt, ein geänderter gilt wörtlich.
  */
-/** Alt+Klick auf „Anlegen + …“ (session-templates/11): wie in „Neues Ticket“, siehe dort. */
-const alt = createAltSubmit()
 async function create(complete = false, picked?: TemplateChoice): Promise<void> {
-  const choice = picked ?? (alt.take() ? workflow.optionsChoice('new-feature') : undefined)
+  const choice = choiceOf(picked)
   if (!canCreate.value) return
   if (!epicChoiceReady(epic.value)) {
     epicInvalid.value = true

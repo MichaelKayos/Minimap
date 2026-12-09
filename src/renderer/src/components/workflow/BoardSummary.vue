@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import type { countTickets } from '../../../../shared/workflow/board'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { attentionItems as attentionItemsOf, closedHidden as closedHiddenOf, type Attention } from './board-view'

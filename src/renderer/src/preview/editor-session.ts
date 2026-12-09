@@ -4,9 +4,9 @@
  * ruft nur noch auf, was der Nutzer tut. Reine Logik ohne Oberfläche.
  */
 import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
-import type { EditGuard } from '../stores/editing'
+import { createEditModel } from '../composables/use-edit-model'
 import { createAutoSaver } from './auto-saver'
-import { createEditModel } from './edit-model'
+import type { EditGuard } from '../edit-guard'
 
 interface SaveRequest {
   path: string

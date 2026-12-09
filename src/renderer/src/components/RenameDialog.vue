@@ -4,8 +4,9 @@ import { unexpected } from '../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../shared/session'
 import { cleanSessionName } from '../../../shared/session-name'
 import { canRename } from '../session-actions'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
+import ModalDialog from './ModalDialog.vue'
 import { errorText } from '../readable-error'
 import { useSessionsStore } from '../stores/sessions'
 
@@ -26,13 +27,9 @@ const possible = computed(() =>
   canRename({ found: !!session.value, pending: pending.value, blocked: blocked.value, cleanName: cleanSessionName(name.value) })
 )
 
-const dialog = useTemplateRef('dialog')
 const field = useTemplateRef('field')
 
-onMounted(() => {
-  dialog.value!.showModal()
-  field.value!.select()
-})
+onMounted(() => field.value!.select())
 
 // Die Session ist verschwunden. Ein laufendes Umbenennen meldet selbst, und
 // seine Meldung bleibt stehen.
@@ -63,21 +60,15 @@ async function submit(): Promise<void> {
 function cancel(): void {
   if (!pending.value) emit('close')
 }
-
-/** Der Browser schloss ihn trotzdem, etwa nach zweimal Esc. */
-function closed(): void {
-  if (pending.value) dialog.value?.showModal()
-  else emit('close')
-}
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <!-- Während des Umbenennens (`busy`) bleibt der Dialog, auch wenn der Browser ihn schließt. -->
+  <ModalDialog
     class="modal-dialog simple-dialog rename-dialog"
     aria-labelledby="rename-title"
-    @cancel.prevent="cancel"
-    @close="closed"
+    :busy="pending"
+    @close="cancel"
   >
     <header class="dialog-heading">
       <h1 id="rename-title">{{ t.sessionDialogs.rename.title }}</h1>
@@ -119,7 +110,7 @@ function closed(): void {
         </button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

@@ -56,13 +56,13 @@ import {
 import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
-import { currentLanguage, m } from '../i18n'
+import { currentLanguage, m } from '../composables/use-i18n'
 import { errorText } from '../readable-error'
 import { reportError } from '../report-error'
 import { noticeTone } from '../workflow-notices'
 import { useSessionsStore } from './sessions'
 import { viaOf } from '../main-view'
-import type { TicketLink } from './dialogs'
+import type { TicketLink } from '../dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
 import { useTerminalsStore } from './terminals'
@@ -455,7 +455,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function follow(): void {
     if (following) return
     following = true
+    // Der Stand kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
+    // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
+    let seenRevision = -1
     api.workflow.onSnapshot((next) => {
+      if (next.revision <= seenRevision) return
+      seenRevision = next.revision
       if (__MINIMAP_E2E__ && e2eHold.on) {
         e2eHold.held = next
         return

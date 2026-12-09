@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { presetColor } from '../../canvas/colors'
 import { COLOR_PRESETS } from '../../canvas/style-bar'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 /** `''` heißt keine Farbe, `undefined` verschiedene. */
 defineProps<{ value: string | undefined }>()

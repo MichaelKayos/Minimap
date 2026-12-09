@@ -6,7 +6,7 @@ import { mountWithApp } from '../../../../mount'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import TicketLink from '../../../../../../src/renderer/src/components/workflow/TicketLink.vue'
-import { openBoard, standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
 let pinia: Pinia
 beforeEach(() => {

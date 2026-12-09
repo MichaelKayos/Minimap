@@ -10,15 +10,15 @@
  * (`workflow.requestStart`, session-templates/11). Alt+Klick öffnet statt
  * des Starts den Dialog „Neue Session“ mit der Standard-Vorlage.
  */
-import { computed } from 'vue'
+import { computed, toRef } from 'vue'
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../status'
-import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { cardState, nextSession } from './ticket-view'
+import { useNextSession } from './ticket-next-step'
+import { cardState } from './ticket-view'
 import TicketBlocker from './TicketBlocker.vue'
 import TicketStateActions from './TicketStateActions.vue'
 
@@ -29,14 +29,13 @@ const props = defineProps<{
 }>()
 
 const workflow = useWorkflowStore()
-const sessions = useSessionsStore()
 const t = useMessages()
 
-const next = computed(() => workflow.nextStart(props.ticket))
+const { next, session: linked } = useNextSession(toRef(props, 'ticket'))
 /** Wort, Session und Knöpfe der Karte (`cardState`, das Wort aus `ticketStateWord`); die Session ist die dringendste verknüpfte. */
 const state = computed(() => cardState(props.ticket, {
   next: next.value,
-  session: nextSession(next.value, sessions.sessions),
+  session: linked.value,
   blocked: props.blockers.length > 0
 }))
 const word = computed(() => state.value.word)

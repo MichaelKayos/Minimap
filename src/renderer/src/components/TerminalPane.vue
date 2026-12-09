@@ -11,14 +11,14 @@ import { exitCodeOfPty, type PtyExit } from '../../../shared/terminal'
 import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
 import { droppedMention, terminalTakesDrop } from '../file-drag'
-import { m } from '../i18n'
+import { m } from '../composables/use-i18n'
 import { errorText } from '../readable-error'
 import { useTerminalsStore } from '../stores/terminals'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useViewStore } from '../stores/view'
-import { loadTerminalFont } from '../terminal-font'
+import { loadTerminalFont } from '../composables/use-terminal-font'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
 import {
@@ -99,9 +99,7 @@ const terminal = new Terminal({
 const fitAddon = new FitAddon()
 /** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
 const keys = terminalKeysFor(api.host)
-const cleanups: (() => void)[] = []
-// Die Schreibmarke folgt dem Wunsch nach weniger Bewegung, auch wenn er sich ändert (terminal/27).
-cleanups.push(blinkFollowsMotion(terminal))
+const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
 
 /** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
 const toBottomLine = '\x1b[0m\x1b[999;1H\r\n'

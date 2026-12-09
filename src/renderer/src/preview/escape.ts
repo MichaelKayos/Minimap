@@ -1,19 +1,12 @@
 /**
  * Wann Esc eine Ansicht verlässt. Gemeinsam für die Dateivorschau und die
- * Leseansicht: Esc gehört zuerst dem, was darüber liegt.
+ * Leseansicht. Was darüber liegt, nimmt Esc vorher: Die Ansicht hört über
+ * `useWindowKey` und bekommt die Taste unter einem Overlay gar nicht (technik/137).
  */
 
-/**
- * `true`: Diese Ansicht verlässt sich. `blocked` wird nur gefragt, wenn es sonst
- * so weit käme (es kann das Dokument durchsuchen).
- */
-export function handlesEscape(
-  event: { key: string; defaultPrevented: boolean },
-  active: boolean,
-  blocked: () => boolean
-): boolean {
-  if (event.key !== 'Escape' || event.defaultPrevented || !active) return false
-  return !blocked()
+/** `true`: Diese Ansicht verlässt sich. */
+export function handlesEscape(event: { key: string; defaultPrevented: boolean }, active: boolean): boolean {
+  return event.key === 'Escape' && !event.defaultPrevented && active
 }
 
 /** In der geteilten Ansicht schließt Esc nur diese Hälfte, sonst geht es zurück. */

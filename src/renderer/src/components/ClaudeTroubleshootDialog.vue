@@ -5,16 +5,16 @@
  * die Meldung und „Erneut prüfen“. Die Warnung im Statusbereich unten rechts
  * öffnet es, ebenso jeder Versuch, ohne Claude Code eine Session zu starten.
  */
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, ref } from 'vue'
 import type { ClaudeProblem } from '../../../shared/claude-check'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
+import ModalDialog from './ModalDialog.vue'
 
 const props = defineProps<{ problem: ClaudeProblem; checking: boolean }>()
 const emit = defineEmits<{ retry: []; close: [] }>()
 const t = useMessages()
-const dialog = useTemplateRef('dialog')
 /** Wo der Befehl hingehört: unter Windows PowerShell, sonst das Terminal (U18). */
 const howTo = computed(() => {
   const texts = t.value.sessionDialogs.startupHint
@@ -36,16 +36,13 @@ async function copy(): Promise<void> {
   clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => (copied.value = false), 2000)
 }
-
-onMounted(() => dialog.value!.showModal())
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <ModalDialog
     class="modal-dialog simple-dialog claude-troubleshoot"
     aria-labelledby="claude-troubleshoot-title"
-    @cancel.prevent="emit('close')"
+    @close="emit('close')"
   >
     <header class="dialog-heading">
       <h1 id="claude-troubleshoot-title">{{ t.sessionDialogs.startupHint.title }}</h1>
@@ -81,7 +78,7 @@ onMounted(() => dialog.value!.showModal())
         {{ checking ? t.sessionDialogs.startupHint.checking : t.sessionDialogs.startupHint.retry }}
       </button>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

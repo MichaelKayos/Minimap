@@ -11,12 +11,12 @@ import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect } from '../../shared/collect'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../page/publish'
-import { childPath, type ExplorerListing } from '../../shared/explorer'
+import { childPath, sameListing, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
 import type { Logger } from '../ports/logger'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -40,7 +40,7 @@ class FolderView {
   private closed = false
   private readMs = 0
   /** Der zuletzt gemeldete Stand. */
-  private sentState?: string
+  private sent?: Omit<ExplorerListing, 'revision'>
 
   constructor(
     private readonly files: EnvironmentFiles,
@@ -49,6 +49,8 @@ class FolderView {
     private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     private readonly entryTouched: (folder: string, name: string) => void,
+    /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
+    private readonly nextRevision: () => number,
     private readonly fileWatcher: FileWatcher,
     private readonly log: Pick<Logger, 'error'>
   ) {
@@ -106,7 +108,7 @@ class FolderView {
     }
     this.reading = true
     const startedAt = performance.now()
-    const listing: ExplorerListing = { folder: this.folder }
+    const listing: Omit<ExplorerListing, 'revision'> = { folder: this.folder }
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
       await timeOperation('explorer.read-folder', async () => {
@@ -115,17 +117,16 @@ class FolderView {
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
-      if (!this.sentState) {
+      if (!this.sent) {
         this.log.error(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
     this.readMs = performance.now() - startedAt
     this.reading = false
     if (this.closed) return
-    const state = JSON.stringify(listing)
-    if (state !== this.sentState) {
-      this.sentState = state
-      publish(this.contents, explorer.listing, listing)
+    if (!this.sent || !sameListing(this.sent, listing)) {
+      this.sent = listing
+      publish(this.contents, explorer.listing, { ...listing, revision: this.nextRevision() })
     }
     if (this.stale) {
       this.stale = false
@@ -143,6 +144,13 @@ class FolderView {
 /** Die Ordner, die ein Fenster gerade zeigt. Sie enden mit ihm. */
 class ExplorerOfWindow implements Disposable {
   readonly views = new Map<string, FolderView>()
+  /**
+   * Ein Zähler für alle Ordner des Fensters, nicht je Ordner: So wächst er auch für
+   * einen Ordner, der zugeklappt und wieder aufgeklappt wird und dabei neu beginnt.
+   */
+  private revision = 0
+
+  readonly nextRevision = (): number => ++this.revision
 
   dispose(): void {
     for (const view of this.views.values()) view.close()
@@ -161,10 +169,11 @@ export function showExplorerFolders(
   environmentPath: string,
   folders: readonly string[],
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>,
   watcher: FileWatcher = fileWatcher
 ): void {
-  const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
+  const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.
   const entryTouched = (folder: string, name: string): void => {
     const touched = childPath(folder, name)
@@ -180,6 +189,6 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, watcher, log))
+    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log))
   }
 }

@@ -5,20 +5,27 @@
  * Knopf der Ansicht; bei offenen Details gibt er das Licht ab (One Light).
  */
 import { nextTick, ref, useId, watch } from 'vue'
-import { useMessages } from '../../i18n'
-import { usePopupMenu } from '../../popup-menu'
+import { commandKeys } from '../../../../shared/commands'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
+import { usePopupMenu } from '../../composables/use-popup-menu'
 import AppIcon from '../AppIcon.vue'
-import { menuKey, menuToggleKey } from './menu-keys'
 
 const props = defineProps<{ light: boolean; disabled: boolean }>()
 const emit = defineEmits<{ ticket: []; bug: [] }>()
 const t = useMessages()
 const menuId = useId()
+const newTicketKey = commandKeys(api.host.id, 'board-new-ticket')
 
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
 const item = ref<HTMLButtonElement>()
-const { open, hide } = usePopupMenu(root, toggle)
+// Ein Eintrag: Buchstaben springen nicht.
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
+  items: () => (item.value ? [item.value] : []),
+  show: () => void show(true),
+  letters: false
+})
 
 async function show(focusFirst: boolean): Promise<void> {
   open.value = true
@@ -31,25 +38,6 @@ function choose(): void {
   emit('bug')
 }
 
-/* Am Knopf öffnen Pfeil runter, Enter und Leertaste beim Eintrag; Pfeil hoch tut hier nichts. */
-function onToggleKey(event: KeyboardEvent): void {
-  if (menuToggleKey(event.key) !== 'current') return
-  event.preventDefault()
-  void show(true)
-}
-
-function onMenuKey(event: KeyboardEvent): void {
-  const action = menuKey(event, 0, 1)
-  if (!action) return
-  if (action.kind === 'leave') return hide(false)
-  // Ein Eintrag: Pfeile, Pos1 und Ende lassen ihm den Fokus.
-  event.preventDefault()
-  if (action.kind === 'close') {
-    event.stopPropagation()
-    hide(true)
-  }
-}
-
 watch(() => props.disabled, (now) => now && hide(false))
 </script>
 
@@ -60,8 +48,9 @@ watch(() => props.disabled, (now) => now && hide(false))
       class="button main"
       :class="{ primary: light }"
       :disabled="disabled"
-      :title="t.workflow.board.shortcut(t.workflow.board.newTicket, 'N')"
-      aria-keyshortcuts="N"
+      :title="t.workflow.board.shortcut(t.workflow.board.newTicket, newTicketKey)"
+      :aria-keyshortcuts="newTicketKey"
+      data-command="board-new-ticket"
       @click="emit('ticket')"
     >
       <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
@@ -83,7 +72,7 @@ watch(() => props.disabled, (now) => now && hide(false))
       <AppIcon name="right" class="chevron" />
     </button>
     <div v-if="open" :id="menuId" class="menu" role="menu" @keydown="onMenuKey">
-      <button ref="item" type="button" role="menuitem" class="menu-item" @click="choose">
+      <button ref="item" type="button" role="menuitem" class="menu-item" data-command="board-new-bug" @click="choose">
         <AppIcon name="bug" /> {{ t.workflow.board.newBug }}
       </button>
     </div>

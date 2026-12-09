@@ -6,7 +6,7 @@ import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
 import { listFiles } from './file-list'
 import type { Logger } from '../ports/logger'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */
@@ -21,7 +21,7 @@ class SearchOfWindow implements Disposable {
 
 const searches = new WindowPart<SearchOfWindow>()
 
-export function stopFileSearch(contents: Page): void {
+export function stopFileSearch(contents: Page, scopeOf: ScopeOf): void {
   searches.find(scopeOf(contents))?.dispose()
 }
 
@@ -31,6 +31,7 @@ export function startFileSearch(
   environmentPath: string,
   searchId: number,
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>
 ): void {
   const search = searches.of(scopeOf(contents), () => new SearchOfWindow())

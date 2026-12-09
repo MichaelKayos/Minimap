@@ -30,7 +30,7 @@ import {
   runInput,
   shouldStartSession
 } from '../../setup-state'
-import { currentLanguage, useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { latest } from '../../latest'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'

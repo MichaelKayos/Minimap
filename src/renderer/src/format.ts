@@ -1,5 +1,5 @@
 /** Formate in der Sprache der App. Je Sprache einmal angelegt. */
-import { currentLocale } from './i18n'
+import { currentLocale } from './composables/use-i18n'
 
 const timeFormats = new Map<string, Intl.DateTimeFormat>()
 

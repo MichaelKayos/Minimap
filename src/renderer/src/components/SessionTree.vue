@@ -6,14 +6,16 @@
  * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { renameBlock, type Session } from '../../../shared/session'
-import { m, useMessages } from '../i18n'
-import { useNow } from '../now'
+import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../shared/commands'
+import type { Session } from '../../../shared/session'
+import { api } from '../app/api'
+import { toMenuItems, type MenuItem } from '../menu-items'
+import { useMessages } from '../composables/use-i18n'
+import { useNow } from '../composables/use-now'
 import { reportError } from '../report-error'
 import { readableError } from '../readable-error'
 import {
   ancestorKeys,
-  canOpenBeside,
   carriedKeys,
   firstSession,
   renamedKeys,
@@ -30,7 +32,8 @@ import { TypedWord } from '../typed-word'
 import { sessionStatusWord, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useStartupStore } from '../stores/startup'
-import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
+import { useTerminalsStore } from '../stores/terminals'
+import { canOpen } from '../session-facts'
 import { useDialogsStore } from '../stores/dialogs'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
@@ -42,7 +45,7 @@ import AppIcon from './AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
-import ContextMenu, { type MenuItem } from './ContextMenu.vue'
+import ContextMenu from './ContextMenu.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
@@ -470,58 +473,43 @@ watch(menuView, (view) => {
   if (menu.value && !view) closeMenu(true)
 })
 
+/** Wie auf der Kachel (`sessionMenu.entries`), mit allen Einträgen. */
 function sessionItems(session: Session, title: string): MenuItem[] {
-  const words = t.value.sidebar.menu
-  const blocked = renameBlock(session, m())
-  const stoppable = stopOption(session)
-  const ticket = workflow.tickets.find(({ sessions }) => sessions.includes(session.id) ||
-    (session.replaces ?? []).some((id) => sessions.includes(id)))
-  const ended = session.location === 'nowhere'
-  return [
-    { label: words.open, run: () => openSession(session), key: 'Enter' },
-    { label: words.beside, run: () => emit('open-beside', session), disabled: !canOpenBeside({ openable: canOpen(session), inField: inField(session) }) },
-    { label: words.rename, run: () => {
+  const ticket = sessionMenu.ticketOf(session)
+  return toMenuItems(sessionMenu.entries(session, 'tree'), {
+    'session-open': () => openSession(session),
+    'session-beside': () => emit('open-beside', session),
+    'session-rename': () => {
       // Der Dialog gibt den Fokus beim Schließen dorthin zurück, wo er beim Öffnen stand: auf die Zeile.
       rowElement(`s:${session.id}`)?.focus()
       dialogs.openRename(session)
-    }, disabled: !!blocked, title: blocked, separated: true },
-    { label: words.archive, run: () => void archive(session, title) },
-    ...(ticket ? [{ label: words.openTicket, run: () => emit('open-ticket', ticket.path) }] : []),
-    ended
-      ? { label: words.resume, run: () => resume(session), separated: true, disabled: !!startup.sessionBlock, title: startup.sessionBlockText }
-      : {
-          label: words.stop,
-          run: () => void sessionMenu.stop(session),
-          disabled: !stoppable || !!stoppable.blocked || notices.pendingStops.has(session.id),
-          title: stoppable?.blocked,
-          danger: true,
-          separated: true
-        }
-  ]
+    },
+    'session-archive': () => void archive(session, title),
+    'session-ticket': () => ticket && emit('open-ticket', ticket),
+    'session-resume': () => resume(session),
+    'session-stop': () => void sessionMenu.stop(session)
+  })
 }
 
 function headingItems(row: TreeRow): MenuItem[] {
-  const words = t.value.sidebar.menu
-  const fold: MenuItem = {
-    label: row.expanded ? words.collapse : words.expand,
-    run: () => toggle(row),
-    disabled: row.expanded === undefined || searching.value
+  const { node } = row
+  const fold = node.kind === 'fold' ? node : undefined
+  const sessions = fold ? sessionsUnder(fold) : []
+  const ticket = node.kind === 'ticket' ? node.ticket.path : undefined
+  const state: TreeHeadingState = {
+    kind: fold ? 'fold' : ticket ? 'ticket' : 'other',
+    expanded: row.expanded,
+    searching: searching.value,
+    count: sessions.length,
+    archiving: !!fold && archivingFolds.value.has(fold.key),
+    startBlocked: startup.sessionBlockText
   }
-  if (row.node.kind === 'fold') {
-    const { key } = row.node
-    const sessions = sessionsUnder(row.node)
-    return [
-      { label: words.archiveAll(sessions.length), run: () => void archiveAll(key, sessions), disabled: archivingFolds.value.has(key) },
-      { ...fold, separated: true }
-    ]
-  }
-  if (row.node.kind !== 'ticket') return [fold]
-  const { path } = row.node.ticket
-  return [
-    { label: words.openTicket, run: () => emit('open-ticket', path) },
-    { label: words.newSession, run: () => emit('new-ticket-session', path), disabled: !!startup.sessionBlock, title: startup.sessionBlockText },
-    { ...fold, separated: true }
-  ]
+  return toMenuItems(menuEntries(treeHeadingCommands, t.value, state, api.host.id), {
+    'tree-archive-all': () => fold && void archiveAll(fold.key, sessions),
+    'ticket-open': () => ticket && emit('open-ticket', ticket),
+    'ticket-new-session': () => ticket && emit('new-ticket-session', ticket),
+    'tree-toggle': () => toggle(row)
+  })
 }
 
 function showMenu(row: TreeRow, x: number, y: number): void {
@@ -546,7 +534,7 @@ function closeMenu(restoreFocus: boolean): void {
 }
 
 function resume(session: Session): void {
-  void sessionMenu.choose({ sessionId: session.id, action: 'resume' })
+  void sessionMenu.choose({ sessionId: session.id, action: 'session-resume' })
 }
 
 /** Archiviert eine Session; gibt den Grund zurück, wenn es nicht ging. */

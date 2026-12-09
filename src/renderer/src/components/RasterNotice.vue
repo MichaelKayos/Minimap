@@ -5,7 +5,7 @@
  * der nächste Schritt (L7, U4).
  */
 import { computed } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useSessionsStore } from '../stores/sessions'
 import ErrorDetails from './ErrorDetails.vue'
 import LoadingNotice from './LoadingNotice.vue'

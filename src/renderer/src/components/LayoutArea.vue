@@ -10,7 +10,7 @@
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { arrange } from '../split-view'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'

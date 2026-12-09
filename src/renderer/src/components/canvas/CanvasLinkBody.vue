@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { CanvasNode } from '../../../../shared/canvas/model'
 import { api } from '../../app/api'
 import { linkHost } from '../../canvas/node-view'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 const props = defineProps<{ node: CanvasNode }>()
 const t = useMessages()

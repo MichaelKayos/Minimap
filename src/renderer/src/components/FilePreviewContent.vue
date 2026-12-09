@@ -5,7 +5,7 @@
  */
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../shared/explorer'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { canOpenExternally, isImageShown, nothingOf } from '../preview/file-view'
 import FilePreviewCode from './FilePreviewCode.vue'
 import LoadingNotice from './LoadingNotice.vue'

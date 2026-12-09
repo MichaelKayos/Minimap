@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useNewSessionStore } from '../stores/new-session'

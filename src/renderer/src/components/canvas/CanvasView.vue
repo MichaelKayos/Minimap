@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die Canvas-Datei einer Hälfte. Der Zustand liegt in `canvas/document.ts`; hier kommen Wächter,
+ * Die Canvas-Datei einer Hälfte. Der Zustand liegt in `composables/use-canvas-document.ts`; hier kommen Wächter,
  * Dateiknoten und Markdown dazu, Vue Flow zeichnet, und das Bearbeiten (Ziehen, Größe, Kanten,
  * Textfeld, Leisten, Tasten) ruft nur die Schritte aus `shared/canvas/edit.ts` auf. Der Ausschnitt
  * passt sich nur beim ersten Stand an.
@@ -36,9 +36,10 @@ import type { PaneId } from '../../../../shared/pane'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
 import { canvasSlots } from '../../pane-slots'
+import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
-import { canvasContextKey, type CanvasContext } from '../../canvas/context'
-import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
+import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
+import { createCanvasDocument, type CanvasMode } from '../../composables/use-canvas-document'
 import { createConnector, type ConnectAction } from '../../canvas/connect'
 import { createDragSession, type DragEvent } from '../../canvas/drag'
 import { createPendingFileFixes } from '../../canvas/file-fix'
@@ -75,12 +76,10 @@ import {
 import { canLeave, flushWithRetries } from '../../canvas/leave'
 import { noticeActions, noticeView, type NoticeAction } from '../../canvas/notice'
 import { markdownSources, markerColors as colorsOfEdges } from '../../canvas/sources'
-import { createTextEdit } from '../../canvas/text-edit'
+import { createTextEdit } from '../../composables/use-text-edit'
 import { createWatchReporter } from '../../canvas/watch-files'
-import { currentLanguage, useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { useEditingStore } from '../../stores/editing'
-import { useDialogsStore } from '../../stores/dialogs'
-import { useDragStore } from '../../stores/drag'
 import { useLeaveGuardsStore } from '../../stores/leave-guards'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
@@ -102,8 +101,6 @@ const props = defineProps<{
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
-const dialogs = useDialogsStore()
-const drag = useDragStore()
 const guards = useLeaveGuardsStore()
 const editing = useEditingStore()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
@@ -502,12 +499,13 @@ function dragStop(event: DragEvent): void {
 }
 
 // --- Tasten ---
-/** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Felder haben Vorrang. */
+/**
+ * Gehört die Taste dieser Canvas? Ein Overlay darüber (etwa die Dateisuche) hat
+ * Vorrang; dann kommt sie gar nicht an (`useWindowKey`). Andere Felder auch.
+ */
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
-  // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
-  if (document.querySelector('dialog:modal') || drag.pickerOpen || dialogs.dialogOpen || dialogs.searchOpen) return false
-  // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
+  // Nur, wenn der Fokus in diesem Feld liegt oder nirgends (Baum, Teiler, Leisten anderer Felder gehören sich selbst).
   const element = root.value
   if (!element || element.getClientRects().length === 0) return false
   const scope = element.parentElement ?? element
@@ -611,9 +609,9 @@ function onUnload(): void {
 
 // --- Wächter ---
 const unsubscribe: (() => void)[] = []
+// Im Erfassen, vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht das Feld.
+useWindowKey(onKeydown, { capture: true })
 onMounted(() => {
-  // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht das Feld.
-  window.addEventListener('keydown', onKeydown, true)
   window.addEventListener('beforeunload', onUnload)
   guards.registerLeaveGuard(props.pane, confirmLeave, hasUnsaved)
   unsubscribe.push(
@@ -632,7 +630,6 @@ onMounted(() => {
   sendWatched(true)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown, true)
   window.removeEventListener('beforeunload', onUnload)
   guards.unregisterLeaveGuard(props.pane, confirmLeave)
   for (const off of unsubscribe) off()

@@ -6,7 +6,7 @@
 import { mount, type ComponentMountingOptions, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { Component } from 'vue'
-import { setLanguage } from '../../src/renderer/src/i18n'
+import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
 import type { Language } from '../../src/shared/i18n'
 import { useFakeApi } from './api-module'
 import { createFakeApi, type FakeApi, type FakeApiOverrides } from './fake-api'

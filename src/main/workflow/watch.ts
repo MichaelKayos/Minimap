@@ -12,7 +12,7 @@ import { collect, type Collector } from '../../shared/collect'
 import { workflow } from '../../shared/contract/workflow'
 import { REPO_CONFIG_PATH, type WorkflowSnapshot } from '../../shared/workflow/model'
 import { publish } from '../page/publish'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { Logger } from '../ports/logger'
 import { readWorkflow, resolveRoot } from './read'
 import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
@@ -93,6 +93,8 @@ class WorkflowOfWindow implements Disposable {
   private changes = 0
   /** Wann zuletzt ein Stand ging. Ändert sich ständig etwas, geht spätestens nach `HOLD_MS` doch einer. */
   private sentAt = 0
+  /** Der Zähler der Stände dieses Fensters; jeder Stand, der hinausgeht, bekommt den nächsten (technik/149). */
+  private revision = 0
 
   constructor(
     private readonly contents: Page,
@@ -206,7 +208,7 @@ class WorkflowOfWindow implements Disposable {
       if (state !== this.sent && !this.contents.isDestroyed()) {
         this.sent = state
         this.sentAt = Date.now()
-        publish(this.contents, workflow.snapshot, snapshot)
+        publish(this.contents, workflow.snapshot, { ...snapshot, revision: ++this.revision })
       }
     }
     if (this.stale) {
@@ -233,6 +235,7 @@ export function showWorkflow(
   environmentPath: string,
   root: string,
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>,
   watcher: FileWatcher = fileWatcher
 ): void {
@@ -240,6 +243,6 @@ export function showWorkflow(
 }
 
 /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
-export function refreshWorkflow(contents: Page): void {
+export function refreshWorkflow(contents: Page, scopeOf: ScopeOf): void {
   watchers.find(scopeOf(contents))?.schedule()
 }

@@ -13,7 +13,7 @@ vi.mock('@xterm/xterm', () => ({
     rows = 24
     options: { cursorBlink?: boolean } = {}
     written: string[] = []
-    buffer ={ active: { length: 0, getLine: () => undefined } }
+    buffer = { active: { length: 0, getLine: () => undefined } }
     constructor() {
       xterm.instances.push(this)
     }
@@ -43,7 +43,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { readonly fit = (): void =
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
 vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../src/renderer/src/terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
+vi.mock('../../../../../src/renderer/src/composables/use-terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
 
 beforeEach(() => {
   xterm.instances.length = 0

@@ -202,13 +202,12 @@ export const environment = {
     blockedByHostApp: (hostApp: HostApp) => `Läuft ${hostApps[hostApp]}, dort beenden`,
     takeOverFirst: 'Erst übernehmen, dann beenden'
   },
-  /** Rechtsklick auf eine Kachel. */
+  /**
+   * Rechtsklick auf eine Kachel: Die Einträge heißen wie im Session-Baum
+   * (`sidebar.menu`); das native Menü hat keinen Tooltip, darum steht der Grund im Eintrag.
+   */
   sessionMenu: {
-    open: 'Öffnen',
-    rename: 'Umbenennen',
-    renameBlocked: (reason: string) => `Umbenennen: ${reason}`,
-    resume: 'Fortsetzen',
-    stop: 'Beenden'
+    renameBlocked: (reason: string) => `Umbenennen: ${reason}`
   }
 }
 

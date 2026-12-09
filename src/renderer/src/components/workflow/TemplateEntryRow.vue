@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import type { TemplateEntry } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import TemplateChip from './TemplateChip.vue'
 
 const props = defineProps<{

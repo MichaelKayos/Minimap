@@ -3,8 +3,8 @@ import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-wa
 import type { Page } from '../../../../src/main/ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../../../src/shared/contract/workflow'
-import type { WorkflowSnapshot } from '../../../../src/shared/workflow/model'
-import { endScopeOf } from '../../../../src/main/page/window-scope'
+import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '../../../../src/shared/workflow/model'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { ticket } from '../../builders'
 import { memoryFiles } from '../../../fakes/memory-files'
 
@@ -47,13 +47,15 @@ vi.mock('../../../../src/main/workflow/read', () => ({
   readWorkflow: async () => current
 }))
 /** Das Protokoll, das die Route sonst reicht. */
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
 
 /** Das Lesen ist ersetzt: Der Datei-Port wird nur weitergereicht. */
 const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
-  show(memoryFiles({}), environmentPath, root, target, log, files)
+  show(memoryFiles({}), environmentPath, root, target, scopes.scopeOf, log, files)
 
 let sent: { channel: string; value: unknown }[]
 let contents: WebContents
@@ -62,7 +64,10 @@ const COLLECT = 120
 const slashed = (path: string): string => path.replace(/[\\]/g, '/')
 const configWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path).endsWith('.minimap/workflow.json'))!
 const folderWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path) === '/env/.scratch')!
-const snapshots = (): unknown[] => sent.filter((message) => message.channel === workflow.snapshot.channel).map((message) => message.value)
+const published = (): PublishedWorkflowSnapshot[] =>
+  sent.filter((message) => message.channel === workflow.snapshot.channel).map((message) => message.value as PublishedWorkflowSnapshot)
+/** Die Stände ohne ihren Zähler; den prüft ein eigener Test. */
+const snapshots = (): WorkflowSnapshot[] => published().map(({ revision: _revision, ...snapshot }) => snapshot)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -77,7 +82,7 @@ beforeEach(() => {
   } as unknown as WebContents
 })
 afterEach(() => {
-  endScopeOf(contents)
+  scopes.endScopeOf(contents)
   onRepoConfigChange(() => undefined)
   vi.useRealTimers()
 })
@@ -117,10 +122,23 @@ describe('Wächter des Workflow-Boards', () => {
     expect(config.closed).toBe(false)
 
     config.touch()
-    endScopeOf(contents)
+    scopes.endScopeOf(contents)
     await vi.advanceTimersByTimeAsync(COLLECT * 2)
     expect(heard).toEqual([])
     expect(config.closed).toBe(true)
+  })
+
+  it('gibt aufeinanderfolgenden Ständen eines Fensters steigende revision, auch nach einem Wechsel des Basisordners (technik/149)', async () => {
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    current = snapshotOf('eins', 'zwei')
+    folderWatcher().touch()
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    current = snapshotOf('drei')
+    showWorkflow('/env', 'tickets', contents)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(published().map(({ revision }) => revision)).toEqual([1, 2, 3])
   })
 
   it('liest nach einer Änderung im Ordner neu und meldet nur einen geänderten Stand', async () => {
@@ -142,7 +160,7 @@ describe('Wächter des Workflow-Boards', () => {
     showWorkflow('/env', '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('neu')
-    refreshWorkflow(contents)
+    refreshWorkflow(contents, scopes.scopeOf)
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots().at(-1)).toEqual(current)
   })
@@ -185,9 +203,9 @@ describe('Wächter des Workflow-Boards', () => {
       ['/env2', other]
     ])
 
-    endScopeOf(first)
+    scopes.endScopeOf(first)
     expect(local[0]!.closed).toBe(false)
-    endScopeOf(other)
+    scopes.endScopeOf(other)
     expect(local[0]!.closed).toBe(true)
   })
 })

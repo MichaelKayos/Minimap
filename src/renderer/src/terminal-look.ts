@@ -34,17 +34,16 @@ const theme = {
 type TerminalLook = Required<Pick<ITerminalOptions, 'fontFamily' | 'fontSize' | 'cursorBlink'>> &
   Pick<ITerminalOptions, 'windowsPty'> & { theme: typeof theme }
 
-/** Wie das System Bewegung will. Ohne Fenster (Tests) wie ohne Wunsch. */
-function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+/** Der Wunsch nach weniger Bewegung, ohne Fenster (Tests) keiner. */
+const motion = (): MediaQueryList | undefined =>
+  typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined
 
 /**
  * So sehen alle Terminals der App aus. Die Zeichenbreite der Schrift bestimmt
  * die Spaltenzahl: Menlo gibt es unter Windows nicht. Die Schreibmarke blinkt
  * gleichmäßig (terminal/26), außer das System will weniger Bewegung.
  */
-export function terminalLookFor(host: HostInfo, reducedMotion = prefersReducedMotion()): TerminalLook {
+export function terminalLookFor(host: HostInfo, reducedMotion = !!motion()?.matches): TerminalLook {
   const base = { fontSize: 13, cursorBlink: !reducedMotion, theme }
   if (host.id === 'darwin') return { ...base, fontFamily: 'Menlo, monospace' }
   // Linux: Menlo gibt es nicht, die mitgelieferte Schrift schon (`terminalDrawingFor`).
@@ -60,29 +59,14 @@ export function terminalLookFor(host: HostInfo, reducedMotion = prefersReducedMo
   }
 }
 
-/** Was `blinkFollowsMotion` von `matchMedia('(prefers-reduced-motion: reduce)')` braucht. */
-interface MotionQuery {
-  readonly matches: boolean
-  addEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
-  removeEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
-}
-
-/**
- * `cursorBlink` liest xterm.js nur beim Anlegen. Ändert sich der Wunsch nach
- * weniger Bewegung, während das Terminal offen ist, zieht dies die Option nach
- * (terminal/27). Gibt zurück, was das Zuhören beendet. Ohne Fenster (Tests) nichts.
- */
-export function blinkFollowsMotion(
-  terminal: { options: { cursorBlink?: boolean } },
-  query: MotionQuery | undefined = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined
-): () => void {
-  if (!query) return () => {}
+/** Zieht `cursorBlink` nach, das xterm.js nur beim Anlegen liest (terminal/27). Gibt das Abmelden zurück. */
+export function blinkFollowsMotion(terminal: { options: ITerminalOptions }, query = motion()): () => void {
   const follow = ({ matches }: { matches: boolean }): void => {
-    if (terminal.options.cursorBlink !== !matches) terminal.options.cursorBlink = !matches
+    terminal.options.cursorBlink = !matches
   }
-  follow(query)
-  query.addEventListener('change', follow)
-  return () => query.removeEventListener('change', follow)
+  if (query) follow(query)
+  query?.addEventListener('change', follow)
+  return () => query?.removeEventListener('change', follow)
 }
 
 export interface TerminalDrawing {

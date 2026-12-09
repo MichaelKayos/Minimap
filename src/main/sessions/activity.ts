@@ -81,6 +81,11 @@ export interface ActivityWatch {
    * altem Stand neu an.
    */
   forgetLocation(sessionId: string): void
+  /**
+   * Beendet die Abfrage mit dem Abbau (technik/148): Der geplante Lauf entfällt,
+   * und ein laufender plant danach keinen neuen und meldet nichts mehr.
+   */
+  dispose(): void
 }
 
 
@@ -114,6 +119,10 @@ export function watchActivity(
 
   /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
   let attachQuery: Promise<Map<string, TrackedActivity>> | undefined
+  /** Der geplante nächste Lauf von `poll`. */
+  let nextPoll: NodeJS.Timeout | undefined
+  /** Nach `dispose`: keine Abfrage und keine Meldung mehr. */
+  let disposed = false
 
   /** Klärt, was diese Abfrage neu weiß. `true`, wenn etwas davon veraltet war. */
   function settle(startedAt: number): boolean {
@@ -198,12 +207,12 @@ export function watchActivity(
       // Ein Wurf außerhalb der Abfrage selbst, etwa beim Melden (A14).
       sources.log.error('Status der Sessions verarbeiten', error)
     } finally {
-      // Der nächste Lauf ist immer geplant.
+      // Der nächste Lauf ist immer geplant, bis zum Abbau.
       const elapsed = Date.now() - startedAt
       // Nach langsamen Starts bekommt die CLI eine Pause. Sonst laufen auf Windows
       // bei Abfragen über dem Intervall ständig neue Prozesse direkt hintereinander.
       const rest = Math.min(POLL_INTERVAL_MS, Math.ceil(elapsed / 3))
-      setTimeout(() => void poll(), Math.max(POLL_INTERVAL_MS - elapsed, rest))
+      if (!disposed) nextPoll = setTimeout(() => void poll(), Math.max(POLL_INTERVAL_MS - elapsed, rest))
     }
   }
 
@@ -215,8 +224,8 @@ export function watchActivity(
       forgotten.clear()
     } else {
       const settled = await refresh(startedAt)
-      // Auch bei gleichem Stand: Der vergessene Ort gilt wieder.
-      if (settled || visibleState(sessions) !== before) changed()
+      // Auch bei gleichem Stand: Der vergessene Ort gilt wieder. Nach dem Abbau hört niemand mehr.
+      if (!disposed && (settled || visibleState(sessions) !== before)) changed()
     }
   }
 
@@ -295,6 +304,10 @@ export function watchActivity(
       // Auch das Anhängen danach darf keine ältere Abfrage mitbenutzen.
       attachQuery = undefined
       forgotten.set(sessionId, Date.now())
+    },
+    dispose() {
+      disposed = true
+      clearTimeout(nextPoll)
     }
   }
 }

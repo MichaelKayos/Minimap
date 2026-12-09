@@ -3,13 +3,14 @@ import { onWindowNotice } from '../window-notices'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
-import { announce, buildAnnouncement } from '../announcer'
+import { announce, buildAnnouncement } from '../composables/use-announcer'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { measureAfterPaint } from '../performance'
 import { rasterTiles, tileAction, type RasterTile } from '../raster-tiles'
 import { gridKeyOf, nextTile } from '../grid-navigation'
-import { clearsFilterOn, countsShown, statusCounts, useStatusFilter } from '../status-filter'
+import { useStatusFilter } from '../composables/use-status-filter'
+import { clearsFilterOn, countsShown, statusCounts } from '../status-filter'
 import {
   closesDrawerOn,
   isFullscreen,
@@ -26,7 +27,8 @@ import { useDrawerStore } from '../stores/drawer'
 import { drawerWidth } from '../sidebar-width'
 import type { SidebarTab } from '../../../shared/contract/app'
 import type { Session } from '../../../shared/session'
-import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { useTerminalsStore } from '../stores/terminals'
+import { canOpen } from '../session-facts'
 import { useDialogsStore } from '../stores/dialogs'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useSessionMenuStore } from '../stores/session-menu'
@@ -35,9 +37,11 @@ import { useViewStore } from '../stores/view'
 import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
 import { useWorkflowStore } from '../stores/workflow'
+import { useOverlaysStore } from '../stores/overlays'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
-import { useViewHistory } from '../use-view-history'
+import { useViewHistory } from '../composables/use-view-history'
+import { useWindowKey } from '../composables/use-window-key'
 import ArchiveList from './ArchiveList.vue'
 import EndedList from './EndedList.vue'
 import EnvironmentDialogs from './EnvironmentDialogs.vue'
@@ -71,6 +75,7 @@ const newSessions = useNewSessionStore()
 const notices = useNoticesStore()
 const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
+const overlays = useOverlaysStore()
 const t = useMessages()
 const edits = useEditingStore()
 const deleting = useDeletingStore()
@@ -227,8 +232,8 @@ function openNextNeedingYou(next: Session): void {
 
 const sidePanel = ref<InstanceType<typeof SidePanel>>()
 
-/** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum; im schmalen Fenster in der Schublade. */
-async function showSidebarTab(tab: SidebarTab): Promise<void> {
+/** Zeigt die Seitenleiste oder die Schublade. */
+async function revealSidebar(): Promise<void> {
   if (drawer.narrow && !drawerVisible.value) {
     drawer.open = true
     await nextTick()
@@ -236,18 +241,17 @@ async function showSidebarTab(tab: SidebarTab): Promise<void> {
     sidebarWidth.setCollapsed(false)
     await nextTick()
   }
+}
+
+/** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum. */
+async function showSidebarTab(tab: SidebarTab): Promise<void> {
+  await revealSidebar()
   await sidePanel.value?.show(tab, true)
 }
 
-/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht; im schmalen Fenster in der Schublade. */
+/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht. */
 async function searchSessions(): Promise<void> {
-  if (drawer.narrow && !drawerVisible.value) {
-    drawer.open = true
-    await nextTick()
-  } else if (sidebarClosed.value) {
-    sidebarWidth.setCollapsed(false)
-    await nextTick()
-  }
+  await revealSidebar()
   await sidePanel.value?.searchSessions()
 }
 
@@ -257,7 +261,6 @@ async function searchSessions(): Promise<void> {
  */
 function searchesSessions(event: KeyboardEvent): boolean {
   if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
-  if (document.querySelector('dialog:modal')) return false
   const inSidebar = event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
   return inSidebar || workflow.view !== 'features'
 }
@@ -311,9 +314,8 @@ function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
 /** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
 function goTo(command: GoCommand): void {
   const plan = planGo(command, {
-    dialogOpen: dialogs.dialogOpen,
-    searchOpen: dialogs.searchOpen,
-    renameId: dialogs.renameId,
+    // Die Dateisuche lädt nach und steht bis dahin nicht im Stapel.
+    covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
     hasLayout: !!mainView.layout,
     sessions: tiles.value.map(({ session }) => session),
     currentId: activeContextSessionId.value,
@@ -453,6 +455,7 @@ function updateDrawerLayout(event: MediaQueryListEvent): void {
   if (!event.matches) drawer.open = false
 }
 
+/** Strg+F und Esc für die Schublade, im Erfassen; unter einem Overlay kommen sie nicht an (`useWindowKey`). */
 function onKeydown(event: KeyboardEvent): void {
   if (searchesSessions(event)) {
     event.preventDefault()
@@ -460,13 +463,7 @@ function onKeydown(event: KeyboardEvent): void {
     void searchSessions()
     return
   }
-  const closes = closesDrawerOn(event, {
-    drawerVisible: drawerVisible.value,
-    searchOpen: dialogs.searchOpen,
-    pickerOpen: drag.pickerOpen,
-    modalOpen: () => !!document.querySelector('dialog:modal')
-  })
-  if (!closes) return
+  if (!closesDrawerOn(event, drawerVisible.value)) return
   event.preventDefault()
   closeSidebar(true)
 }
@@ -554,13 +551,13 @@ watch(
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
 // solange keine Randzonen da sind.
 const endFileDrag = (): void => drag.fileDragEnded()
+useWindowKey(onKeydown, { capture: true })
 let stopToggle: (() => void) | undefined
 onMounted(() => {
   stopToggle = drawer.handleToggle(toggleSidebar)
   drawerLayout.addEventListener('change', updateDrawerLayout)
   window.addEventListener('dragend', endFileDrag)
   window.addEventListener('drop', endFileDrag)
-  window.addEventListener('keydown', onKeydown, true)
 })
 onBeforeUnmount(() => {
   stopToggle?.()
@@ -568,7 +565,6 @@ onBeforeUnmount(() => {
   drawerLayout.removeEventListener('change', updateDrawerLayout)
   window.removeEventListener('dragend', endFileDrag)
   window.removeEventListener('drop', endFileDrag)
-  window.removeEventListener('keydown', onKeydown, true)
 })
 
 let stopGo: (() => void) | undefined

@@ -17,7 +17,7 @@ import type { AttachId, ClaudeCli } from './ports/claude-cli'
 import type { EnvironmentFiles } from './ports/environment-files'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
-import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from './page/window-scope'
 import type { Page } from './ports/page'
 
 export interface ResumeDependencies {
@@ -30,6 +30,8 @@ export interface ResumeDependencies {
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: string): Promise<string | undefined>
+  /** Der Bereich des Fensters, dem das Fortsetzen gehört (`page/window-scope.ts`). */
+  scopeOf: ScopeOf
 }
 
 /** Was beim Anhängen nach dem Fortsetzen gilt. */
@@ -84,7 +86,7 @@ export function resumeSession(
   )
   const claim: Claim = { owner, result, pending: true }
   claims.set(sessionId, claim)
-  claimsOfWindow.of(scopeOf(owner), () => ({ dispose: () => releaseResumesOf(owner) }))
+  claimsOfWindow.of(deps.scopeOf(owner), () => ({ dispose: () => releaseResumesOf(owner) }))
   return result
 }
 

@@ -19,7 +19,7 @@ describe('Vertrag Sessions', () => {
   })
 
   it('nimmt nur bekannte Aktionen ins Menü', () => {
-    const entry = { action: 'stop', label: 'Beenden', enabled: true }
+    const entry = { action: 'session-stop', label: 'Beenden …', enabled: true }
     expect(accepts(sessions.showMenu.input, { sessionId: 'abc', entries: [entry] })).toBe(true)
     expect(
       accepts(sessions.showMenu.input, { sessionId: 'abc', entries: [{ ...entry, action: 'delete' }] })

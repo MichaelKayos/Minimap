@@ -5,7 +5,7 @@ import { mountWithApp, type MountOptions } from '../../mount'
 import type { ClaudeStatus } from '../../../../src/shared/claude-check'
 import type { Environment } from '../../../../src/shared/environment'
 import { de } from '../../../../src/shared/i18n/de'
-import { announce } from '../../../../src/renderer/src/announcer'
+import { announce } from '../../../../src/renderer/src/composables/use-announcer'
 import App from '../../../../src/renderer/src/App.vue'
 import StartPage from '../../../../src/renderer/src/components/StartPage.vue'
 

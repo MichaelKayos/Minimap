@@ -4,7 +4,7 @@
  * der Workflow-Dialoge statt `window.confirm`. Esc und „Abbrechen“ lassen
  * alles, wie es ist; der Knopf zum Bestätigen hat den Fokus.
  */
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 

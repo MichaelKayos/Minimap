@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
 import TemplateSplitButton from '../../../../../../src/renderer/src/components/workflow/TemplateSplitButton.vue'
-import { seedWorkflow, templateFile } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, templateFile } from './test-support'
 
 const subject: PromptSubject = { kind: 'feature', feature: { title: 'Beta', path: '.scratch/beta', description: '', ticket: '.scratch/beta/issues/01-x.md' } }
 const lists = { repo: [templateFile('feature', { name: 'Feature', entries: ['new-feature'], defaults: ['new-feature'], prompt: 'F {{name}}' })] }

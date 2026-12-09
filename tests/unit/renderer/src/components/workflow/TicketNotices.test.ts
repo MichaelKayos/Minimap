@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { PendingChange } from '../../../../../../src/renderer/src/components/workflow/ticket-view'
 import TicketNotices from '../../../../../../src/renderer/src/components/workflow/TicketNotices.vue'
-import { openBoard, standardTickets } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, standardTickets } from './workflow-fixture'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 
 const two = standardTickets()[1]!

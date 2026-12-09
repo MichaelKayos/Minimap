@@ -5,7 +5,7 @@
  * Solange die Maus darauf liegt, bleiben die Hinweise stehen.
  */
 import { computed } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { stopPhaseLabel } from '../status'
 import { useStartupStore } from '../stores/startup'
 import { useNoticesStore } from '../stores/notices'

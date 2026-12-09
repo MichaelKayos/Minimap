@@ -77,9 +77,9 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * Jedes Fenster mit ungespeicherten Änderungen fragt selbst nach, eines nach
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
-async function noUnsavedChanges({ dialog, windows }: QuitDependencies): Promise<boolean> {
+async function noUnsavedChanges({ dialog, windows, scopeOf }: QuitDependencies): Promise<boolean> {
   for (const { page } of windows.environmentPages()) {
-    if (!(await askToLeave(page, dialog))) return false
+    if (!(await askToLeave(page, dialog, scopeOf))) return false
   }
   return true
 }

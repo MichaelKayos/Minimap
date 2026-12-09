@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import { REPO_TEMPLATES_PATH, templateFileName, type SeedEntry, type TemplateFileOrigin } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { hasSomethingToSeed } from './template-tab'
 
 const props = defineProps<{

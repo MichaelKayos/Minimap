@@ -4,11 +4,11 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
 import type { PaneId } from '../../../shared/pane'
 import { previewSlots } from '../pane-slots'
-import { currentLanguage, useMessages } from '../i18n'
+import { currentLanguage, useMessages } from '../composables/use-i18n'
 import { fileMention, visibleName } from '../mention'
-import type { CanvasMode } from '../canvas/document'
+import type { CanvasMode } from '../composables/use-canvas-document'
 import { createEditorSession } from '../preview/editor-session'
-import type { Notice } from '../preview/edit-model'
+import type { Notice } from '../composables/use-edit-model'
 import { handlesEscape, leaveKind } from '../preview/escape'
 import {
   canvasBannerKey,
@@ -29,14 +29,13 @@ import {
 } from '../preview/file-view'
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore } from '../stores/editing'
-import { useDialogsStore } from '../stores/dialogs'
-import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import { api } from '../app/api'
+import { useWindowKey } from '../composables/use-window-key'
 
 /**
  * Eine Datei der Umgebung. Text, den die Vorschau ganz lesen kann, ist selbst der
@@ -61,10 +60,6 @@ const props = withDefaults(
   { split: false, active: true }
 )
 const emit = defineEmits<{ back: []; close: [] }>()
-
-const dialogs = useDialogsStore()
-
-const drag = useDragStore()
 
 const entryMenu = useEntryMenuStore()
 const t = useMessages()
@@ -186,10 +181,9 @@ function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm. In der geteilten
-  // Ansicht schließt Esc nur dieses Feld.
-  const blocked = () => dialogs.dialogOpen || drag.pickerOpen || !!document.querySelector('dialog:modal')
-  if (!handlesEscape(event, props.active, blocked)) return
+  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). In
+  // der geteilten Ansicht schließt Esc nur dieses Feld.
+  if (!handlesEscape(event, props.active)) return
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
   leave()
@@ -201,8 +195,8 @@ if (held) model.restore(held)
 
 let unsubscribe: (() => void) | undefined
 let unsubscribeSave: (() => void) | undefined
+useWindowKey(onKeydown)
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
   edits.register(props.pane, guard)
   unsubscribe = api.preview.onUpdate((update) => {
     // Kann noch zur vorigen Datei gehören oder zu einem anderen Feld.
@@ -218,7 +212,6 @@ onMounted(() => {
 })
 // Vor der nächsten Vorschau, sonst beendete diese deren Beobachtung.
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
   unsubscribe?.()
   unsubscribeSave?.()
   session.dispose()

@@ -186,7 +186,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   it.each(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])('verbietet Board und Einrichtung %s ganz (technik/57, technik/71)', async (module) => {
-    const files = ['src/main/workflow/write.ts', 'src/main/workflow/read.ts', 'src/main/setup/setup.ts']
+    const files = ['src/main/workflow/write-ticket.ts', 'src/main/workflow/read.ts', 'src/main/setup/setup.ts']
     for (const name of ['rename', 'writeFile', 'rm', 'readdir', 'mkdir', 'lstat', 'realpath', 'open', 'constants']) {
       const code = `import { ${name} } from '${module}'\nexport const x = ${name}\n`
       for (const file of files) {
@@ -201,7 +201,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const type = `import type { Dirent } from '${module}'\nexport type X = Dirent\n`
     expect(await findings(real('src/main/setup/setup.ts'), type)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
     const sdk = "import { listSessions } from '@anthropic-ai/claude-agent-sdk'\nexport const x = listSessions\n"
-    expect(await findings(real('src/main/workflow/write.ts'), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
+    expect(await findings(real('src/main/workflow/write-ticket.ts'), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
   })
 
   it('verbietet Board und Einrichtung Importe aus dem Explorer (technik/71)', async () => {
@@ -306,7 +306,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     it.each([
       'src/main/folders.ts',
       'src/main/page/publish.ts',
-      'src/main/workflow/write.ts',
+      'src/main/workflow/write-ticket.ts',
       'src/main/adapters/platform/win32.ts',
       'src/main/adapters/claude-data/history.ts'
     ])('verbietet %s den Import, auch als Typ', async (file) => {
@@ -320,7 +320,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       const platform = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
       const write = "import { writeFile } from 'node:fs/promises'\nexport const x = writeFile\n"
 
-      for (const file of ['src/main/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write.ts']) {
+      for (const file of ['src/main/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write-ticket.ts']) {
         expect(await findings(real(file), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
       }
       expect(await findings(real('src/main/folders.ts'), platform)).toEqual([
@@ -330,7 +330,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       expect(await findings(real('src/main/adapters/claude-data/history.ts'), platform)).toEqual([
         expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
       ])
-      expect(await findings(real('src/main/workflow/write.ts'), write)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
+      expect(await findings(real('src/main/workflow/write-ticket.ts'), write)).toEqual([expect.stringMatching(/^no-restricted-imports: .*environmentFiles/)])
     })
 
     it('erlaubt den Import im Zusammenbau, im Electron-Adapter und in Tests', async () => {

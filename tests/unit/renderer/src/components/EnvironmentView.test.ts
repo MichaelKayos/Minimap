@@ -71,7 +71,7 @@ async function view(sessions: Session[] = [review, finished, live]) {
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
     api: {
-      sessions: { list: () => Promise.resolve(sessions) },
+      sessions: { list: () => Promise.resolve({ revision: 1, sessions }) },
       newSession: { choices: () => Promise.resolve({ folder: '' }) }
     },
     pinia,
@@ -188,7 +188,7 @@ describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
   it('hat keine Session mehr den Status, zeigt das Raster wieder alle', async () => {
     const { wrapper, api } = await view()
     await counter(wrapper, 'braucht dich').trigger('click')
-    api.emit('sessions.changed', [{ ...review, status: 'running' }, finished, live])
+    api.emit('sessions.changed', { revision: 2, sessions: [{ ...review, status: 'running' }, finished, live] })
     await flushPromises()
     // Jetzt „0 brauchen dich“: aus und nicht mehr gedrückt.
     const needsYou = wrapper.get('.counts .status-needs-you .count-filter')

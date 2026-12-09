@@ -4,7 +4,7 @@
  * sie gibt, „Löschen“ mit Rückfrage. Ob gerade gefragt wird, hält der Reiter.
  */
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{
   path: string

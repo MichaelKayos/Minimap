@@ -4,7 +4,7 @@
  * führt und wann Esc die Seitenleiste schließt. Reine Funktionen über den
  * Stand der Stores.
  */
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 import { isComplete, type Build } from './start-steps'
 
 /**
@@ -48,14 +48,9 @@ export function fileSessionContext(paths: readonly string[]): string {
 }
 
 /**
- * Esc schließt die offene Seitenleiste im schmalen Fenster, außer ein Dialog,
- * die Suche oder die Auswahl liegt darüber und nimmt Esc selbst.
+ * Esc schließt die offene Seitenleiste im schmalen Fenster. Liegt ein Overlay
+ * darüber, nimmt es Esc selbst; die Taste kommt dann gar nicht an (`useWindowKey`).
  */
-export function closesDrawerOn(
-  event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>,
-  state: { drawerVisible: boolean; searchOpen: boolean; pickerOpen: boolean; modalOpen: () => boolean }
-): boolean {
-  if (event.key !== 'Escape' || event.defaultPrevented || !state.drawerVisible) return false
-  // Erst hier nach einem offenen Dialog sehen: Die Prüfung läuft bei jeder Taste.
-  return !state.searchOpen && !state.pickerOpen && !state.modalOpen()
+export function closesDrawerOn(event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>, drawerVisible: boolean): boolean {
+  return event.key === 'Escape' && !event.defaultPrevented && drawerVisible
 }

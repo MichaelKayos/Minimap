@@ -24,7 +24,7 @@ import {
   type TemplateFileOrigin,
   type TemplateWriteResult
 } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'

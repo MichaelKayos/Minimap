@@ -6,7 +6,7 @@
  * Spalte. Eine Spalte, die es nicht mehr gibt, steht als eigene Wahl da.
  */
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import ConfigColumnOptions from './ConfigColumnOptions.vue'
 import { targetValue, unknownTargetOf, WORKFLOW_TARGET } from './template-tab'

@@ -3,7 +3,7 @@ import { feature, ticket } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 import type { Feature, FeatureEditResult } from '../../../../../../src/shared/workflow/model'
 import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
-import { seedWorkflow, settle } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, settle } from './test-support'
 
 function mountDialog(fields: Partial<Feature> = {}, editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })) {
   const seeded = seedWorkflow({

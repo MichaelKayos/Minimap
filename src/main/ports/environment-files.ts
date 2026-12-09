@@ -35,7 +35,6 @@
  */
 import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
 
-
 /**
  * Warum ein Aufruf nicht ging:
  * - `missing`: Es gibt den Eintrag (oder seinen Ordner) nicht, oder ein Verweis zeigt ins Leere.

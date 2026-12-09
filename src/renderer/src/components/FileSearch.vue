@@ -11,7 +11,7 @@ import {
 } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../shared/explorer'
 import { queryPieces } from '../fuzzy'
-import { currentLocale, useMessages } from '../i18n'
+import { currentLocale, useMessages } from '../composables/use-i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import {
@@ -32,6 +32,7 @@ import type { SearchRequest, SearchState } from '../search/search-messages'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import LoadingNotice from './LoadingNotice.vue'
+import ModalDialog from './ModalDialog.vue'
 import { reportError } from '../report-error'
 import { api } from '../app/api'
 
@@ -71,7 +72,6 @@ const countText = computed(() => {
 let enterPending = false
 let queryStartedAt: number | undefined
 
-const dialog = useTemplateRef('dialog')
 const field = useTemplateRef('field')
 const list = useTemplateRef('list')
 
@@ -149,7 +149,7 @@ function pressed(event: MouseEvent): void {
 
 /** Ein Klick neben das Fenster trifft den Dialog selbst. */
 function clicked(event: MouseEvent): void {
-  if (event.target === dialog.value) emit('close')
+  if (event.target === event.currentTarget) emit('close')
 }
 
 let unsubscribe: (() => void) | undefined
@@ -157,7 +157,6 @@ let unsubscribe: (() => void) | undefined
 const searchId = Date.now()
 
 onMounted(() => {
-  dialog.value!.showModal()
   field.value!.focus()
   worker = new Worker(new URL('../search/search.worker.ts', import.meta.url), { type: 'module' })
   worker.onmessage = ({ data }: MessageEvent<SearchState>) => received(data)
@@ -176,8 +175,6 @@ onBeforeUnmount(() => {
   api.search.stop()
   unsubscribe?.()
   worker?.terminate()
-  // Gibt den Fokus dorthin zurück, wo er vorher war.
-  dialog.value?.close()
 })
 </script>
 
@@ -186,11 +183,13 @@ onBeforeUnmount(() => {
     Ein modales <dialog>: Was dahinter liegt, ist so lange nicht bedienbar, auch
     das Terminal.
   -->
-  <dialog
-    ref="dialog"
+  <!-- `return-focus`: Beim Schließen geht der Fokus dorthin zurück, wo er vorher war. -->
+  <ModalDialog
+    kind="search"
+    return-focus
     class="file-search"
     :aria-label="t.files.fileSearch.label"
-    @cancel.prevent="$emit('close')"
+    @close="$emit('close')"
     @mousedown="pressed"
     @click="clicked"
     @keydown="keydown"
@@ -259,7 +258,7 @@ onBeforeUnmount(() => {
         <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} · <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span>
       </footer>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

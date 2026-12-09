@@ -8,11 +8,13 @@ import LoadingNotice from './components/LoadingNotice.vue'
 import QuitQuestionDialog from './components/QuitQuestionDialog.vue'
 import StartPage from './components/StartPage.vue'
 import TitleBar from './components/TitleBar.vue'
-import { liveText } from './announcer'
+import { liveText } from './composables/use-announcer'
 import { appView } from './app-view'
-import { useMessages } from './i18n'
+import { useMessages } from './composables/use-i18n'
 import { api } from './app/api'
+import { measureStartup } from './performance'
 import { useEnvironmentStore } from './stores/environment'
+import { useStartReportStore } from './stores/start-report'
 import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './window-notices'
 
@@ -36,7 +38,10 @@ function answerQuit(requestId: number, choice: QuitChoice): void {
   api.app.answerQuit({ requestId, choice })
 }
 
+// Das erste Bild nach dem Einhängen: User Timing für Traces und der Zeitpunkt für die Zeile `start` (technik/151).
+const startReport = useStartReportStore()
 onMounted(async () => {
+  measureStartup('minimap.start.first-paint', () => startReport.markFirstPaint())
   await environments.load()
 })
 </script>

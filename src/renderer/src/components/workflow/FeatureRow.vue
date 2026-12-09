@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import type { FeatureStats } from './feature-list'

@@ -1,5 +1,5 @@
 import type { Session } from '../../shared/session'
-import { canOpen } from './stores/terminals'
+import { canOpen } from './session-facts'
 
 /** Jede Session ist höchstens einmal offen: die Sessions aller Felder, ohne Leeres. */
 export function openHereIds(ids: Iterable<string | null | undefined>): Set<string> {

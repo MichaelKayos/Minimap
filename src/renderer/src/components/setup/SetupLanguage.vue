@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LANGUAGES, languageNames, type Language } from '../../../../shared/i18n'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 /** Die Sprache der Dateien in „Projekt einrichten“ (setup-onboarding/05), als Segmente. */
 defineProps<{ language: Language; disabled: boolean }>()

@@ -5,7 +5,7 @@
  * ID, die daraus entsteht und danach fest bleibt.
  */
 import { computed, useId, useTemplateRef } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 
 const title = defineModel<string>('title', { required: true })

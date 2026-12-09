@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /** Werkzeugleiste des Boards: Suche, „Nur offene“, „Archiv zeigen“ und Board oder Liste. `focus` springt in die Suche. */
 import { ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { commandKeys } from '../../../../shared/commands'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 
@@ -9,6 +11,7 @@ import AppIcon from '../AppIcon.vue'
 defineProps<{ archived: number }>()
 const workflow = useWorkflowStore()
 const t = useMessages()
+const filterKey = commandKeys(api.host.id, 'board-filter')
 
 const search = ref<HTMLInputElement>()
 defineExpose({ focus: () => search.value?.focus() })
@@ -23,8 +26,9 @@ defineExpose({ focus: () => search.value?.focus() })
       class="search"
       :placeholder="t.workflow.board.search"
       :aria-label="t.workflow.board.search"
-      :title="t.workflow.board.shortcut(t.workflow.board.search, '/')"
-      aria-keyshortcuts="/"
+      :title="t.workflow.board.shortcut(t.workflow.board.search, filterKey)"
+      :aria-keyshortcuts="filterKey"
+      data-command="board-filter"
     />
     <label class="toggle"><input :checked="workflow.openOnly" type="checkbox" @change="workflow.setOpenOnly(($event.target as HTMLInputElement).checked)" /> {{ t.workflow.board.openOnly }}</label>
     <label v-if="archived" class="toggle"><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label>

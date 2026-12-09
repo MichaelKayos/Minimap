@@ -5,8 +5,8 @@
  * Fragen beim Bearbeiten und die Dateisuche. Jeder ist ein `<dialog>` in der
  * obersten Ebene; darum stehen sie ohne Hülle nebeneinander.
  */
-import { computed } from 'vue'
-import { useMessages } from '../i18n'
+import { computed, defineAsyncComponent } from 'vue'
+import { useMessages } from '../composables/use-i18n'
 import { useEditingStore } from '../stores/editing'
 import { useSessionsStore } from '../stores/sessions'
 import { useDialogsStore } from '../stores/dialogs'
@@ -14,11 +14,13 @@ import { useNewSessionStore } from '../stores/new-session'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import { fileSessionContext } from '../workspace-view'
 import AskDialog from './AskDialog.vue'
-import FileSearch from './FileSearch.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
 import StopQuestionDialog from './StopQuestionDialog.vue'
 import TemplatePicker from './workflow/TemplatePicker.vue'
+
+// Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
+const FileSearch = defineAsyncComponent(() => import('./FileSearch.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 

@@ -1,9 +1,12 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuitQuestion } from '../../../src/shared/contract/app'
-import { endScopeOf } from '../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import type { Page } from '../../../src/main/ports/page'
 import type { QuitQuestionHost } from '../../../src/main/quit-question'
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 
 const electron = vi.hoisted(() => ({
   focused: null as unknown,
@@ -15,6 +18,7 @@ const electron = vi.hoisted(() => ({
 }))
 /** Dialog des Systems und Fenster, wie der Zusammenbau sie der Rückfrage gibt. */
 const host = {
+  scopeOf: scopes.scopeOf,
   dialog: {
     message: (_page: unknown, message: unknown) => {
       electron.nativeCalls.push(message)
@@ -108,7 +112,7 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
     quitAnswerReceived(sent!.requestId, 'keep', project)
     await expect(answer).resolves.toBe('keep')
     expect(electron.nativeCalls).toEqual([])
-    endScopeOf(project)
+    scopes.endScopeOf(project)
   })
 
   it('nimmt die Antwort eines anderen Objekts mit derselben id an', async () => {
@@ -121,7 +125,7 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
     quitAnswerReceived(project.sent[0]!.requestId, 'stop', sameId)
 
     await expect(answer).resolves.toBe('stop')
-    endScopeOf(project)
+    scopes.endScopeOf(project)
   })
 
   it('bricht ab, wenn das Fenster schließt, abstürzt oder neu lädt', async () => {
@@ -129,7 +133,7 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
     electron.focused = project
     electron.all = [project]
     const answer = askQuit(1, host)
-    endScopeOf(project)
+    scopes.endScopeOf(project)
     await expect(answer).resolves.toBe('cancel')
     // Eine späte Antwort ändert nichts mehr.
     quitAnswerReceived(project.sent[0]!.requestId, 'stop', project)
@@ -164,7 +168,7 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
       quitAnswerReceived(project.sent[0]!.requestId, 'stop', project)
     } finally {
       vi.useRealTimers()
-      endScopeOf(window())
+      scopes.endScopeOf(window())
     }
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TemplateLists } from '../../../../../../src/shared/workflow/templates'
-import { templateFile } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { templateFile } from './test-support'
 import { entryState, type TemplateDraft } from '../../../../../../src/renderer/src/components/workflow/template-form'
 import {
   canSaveDraft, draftToOpen, entryRowOf, hasSomethingToSeed, newDraft, originOf, reasonOf, renamed, seedCounts, shadowKind, targetValue, unknownTargetOf,

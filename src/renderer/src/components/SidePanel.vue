@@ -11,10 +11,14 @@
 import { computed, nextTick, useTemplateRef } from 'vue'
 import type { SidebarTab } from '../../../shared/contract/app'
 import type { Session } from '../../../shared/session'
+import { ariaKeys } from '../../../shared/commands'
+import { acceleratorOf } from '../../../shared/menu-keys'
+import { api } from '../app/api'
 import { appShortcut as shortcut } from '../app/shortcut'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useExplorerStore } from '../stores/explorer'
 import { useSidebarStore } from '../stores/sidebar'
+import AppIcon from './AppIcon.vue'
 import FileExplorer from './FileExplorer.vue'
 import SessionTree from './SessionTree.vue'
 import SidebarResizer from './SidebarResizer.vue'
@@ -124,7 +128,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           :aria-controls="`sidebar-panel-${one}`"
           :tabindex="tab === one ? 0 : -1"
           :title="shortcut.titled(t.sidebar[one], one)"
-          :aria-keyshortcuts="shortcut.command(one).replace('Ctrl', 'Control').replace('Cmd', 'Meta')"
+          :aria-keyshortcuts="ariaKeys(acceleratorOf(api.host.id, one))"
           @click="show(one)"
         >
           {{ t.sidebar[one] }}
@@ -141,9 +145,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
         <template #beside-search>
           <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
-            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
-            </svg>
+            <AppIcon name="collapseAll" />
           </button>
         </template>
       </FileExplorer>
@@ -166,9 +168,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
       >
         <template #beside-search>
           <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
-            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4" />
-            </svg>
+            <AppIcon name="collapseAll" />
           </button>
         </template>
         <template #above-tree>
@@ -267,16 +267,6 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
 .collapse:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-
-.icon {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .tab-panel {

@@ -5,13 +5,15 @@ import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { unexpected, type Failure } from '../../../shared/failure'
-import { m } from '../i18n'
+import { m } from '../composables/use-i18n'
 import { latest } from '../latest'
 import { readingOf } from '../main-view'
 import { errorText } from '../readable-error'
 import { reconnects } from '../reconnect'
+import { canOpen } from '../session-facts'
 import { titleOf } from '../status'
-import { useDialogsStore, type TicketLink } from './dialogs'
+import type { TicketLink } from '../dialog-preset'
+import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
 import { useLeaveGuardsStore } from './leave-guards'
 import { useStartupStore } from './startup'
@@ -21,11 +23,6 @@ import type { Content, Edge } from '../layout'
 import type { DropTarget } from './view'
 import * as steps from '../start-steps'
 import { exitCodeOfPty } from '../../../shared/terminal'
-
-/** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
-export function canOpen(session: Session): boolean {
-  return session.location !== undefined
-}
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
 export function isReadOnly(session: Session): boolean {

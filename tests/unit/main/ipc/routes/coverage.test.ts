@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { contract } from '../../../../../src/shared/contract'
 import { app } from '../../../../../src/shared/contract/app'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
+import { createWindowScopes } from '../../../../../src/main/page/window-scope'
 import { routeAll, type RouteDependencies } from '../../../../../src/main/ipc/routes/all'
 
 // Die Route des Workflows legt beim Anmelden Beobachter an: hier nicht.
@@ -36,6 +37,7 @@ describe('Jeder Eintrag des Vertrags hat genau einen Handler (A9)', () => {
       sessions: {},
       windows: {},
       files: {},
+      scopes: createWindowScopes(() => {}),
       system: {},
       appFiles: { file: (name: string) => `/profil/${name}` },
       claudeReady: {},

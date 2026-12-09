@@ -8,10 +8,13 @@
  */
 import { computed, nextTick, ref } from 'vue'
 import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
-import { useMessages } from '../../i18n'
+import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../shared/commands'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
+import { toMenuItems, type MenuItem } from '../../menu-items'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import ContextMenu, { type MenuItem } from '../ContextMenu.vue'
+import ContextMenu from '../ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
@@ -25,19 +28,16 @@ let menuOpener: HTMLElement | undefined
 
 const label = computed(() => t.value.workflow.features.epics.menu.label(props.card.title))
 const items = computed<MenuItem[]>(() => {
-  const words = t.value.workflow.features.epics.menu
   const id = props.card.id
-  const open = { label: words.open, run: () => workflow.showEpic(id) }
-  if (!props.card.listed) {
-    return [open, { label: words.register, run: () => (workflow.epicDialog = { kind: 'register', id }), disabled: !workflow.config, separated: true }]
-  }
-  return [
-    open,
-    { label: words.newFeature, run: () => workflow.openNewFeature(id), disabled: !workflow.config },
-    { label: words.assign, run: () => (workflow.epicDialog = { kind: 'assign', id }), disabled: !workflow.config },
-    { label: words.edit, run: () => (workflow.epicDialog = { kind: 'edit', id }), disabled: !workflow.config, separated: true },
-    { label: words.delete, run: () => (workflow.epicDialog = { kind: 'delete', id }), disabled: !workflow.config, danger: true }
-  ]
+  const state: EpicMenuState = { configured: !!workflow.config, listed: props.card.listed }
+  return toMenuItems(menuEntries(epicMenuCommands, t.value, state, api.host.id), {
+    'epic-open': () => workflow.showEpic(id),
+    'epic-register': () => (workflow.epicDialog = { kind: 'register', id }),
+    'epic-new-feature': () => workflow.openNewFeature(id),
+    'epic-assign': () => (workflow.epicDialog = { kind: 'assign', id }),
+    'epic-edit': () => (workflow.epicDialog = { kind: 'edit', id }),
+    'epic-delete': () => (workflow.epicDialog = { kind: 'delete', id })
+  })
 })
 
 function show(x: number, y: number, opener: EventTarget | null): void {

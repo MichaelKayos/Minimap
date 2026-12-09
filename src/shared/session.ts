@@ -1,3 +1,4 @@
+import type { SessionMenuCommandId } from './commands'
 import type { Failure } from './failure'
 import type { Messages } from './i18n'
 
@@ -58,6 +59,15 @@ export interface SessionOverview {
 
 /** Nach dem Pfad der Umgebung. */
 export type SessionOverviews = Record<string, SessionOverview>
+
+/**
+ * Die Sessions einer Umgebung, wie sie ans Fenster gehen. `revision` zählt die
+ * Sessions-Daten des Hauptprozesses je Stand hoch; ein größerer Wert ist neuer (technik/149).
+ */
+export interface SessionList {
+  revision: number
+  sessions: Session[]
+}
 
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
@@ -136,7 +146,8 @@ export interface StopQuestion {
   detail: string
 }
 
-type SessionMenuAction = 'open' | 'rename' | 'resume' | 'stop'
+/** Die Kennung im Register (`sessionMenuCommands`). */
+type SessionMenuAction = SessionMenuCommandId
 
 /** Ein Eintrag im Rechtsklick-Menü einer Kachel. */
 export interface SessionMenuEntry {

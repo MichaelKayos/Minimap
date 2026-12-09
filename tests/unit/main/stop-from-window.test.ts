@@ -1,5 +1,6 @@
 import type { Page } from '../../../src/main/ports/page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import type { ListedNow } from '../../../src/main/sessions/activity'
@@ -11,6 +12,9 @@ import { showNotice } from '../../../src/main/window-notice'
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
 const pageId = (): number => ++lastPageId
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('../../../src/main/stop-question', () => ({ askStop: vi.fn() }))
@@ -36,7 +40,8 @@ function dependencies(host: 'win32' | 'darwin') {
     pushNow: vi.fn(async () => {}),
     forgetLocation: vi.fn(),
     schedulePush: vi.fn(),
-    dialog
+    dialog,
+    scopeOf: scopes.scopeOf
   } satisfies StopFromWindowDependencies
 }
 
@@ -52,7 +57,7 @@ describe('Beenden aus einem Fenster', () => {
     const progress = vi.fn()
 
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
-    expect(vi.mocked(askStop).mock.calls.map(([, question]) => question)).toEqual([
+    expect(vi.mocked(askStop).mock.calls.map(([, , question]) => question)).toEqual([
       { message: '„Entwurf“ läuft noch. Beenden?', detail: 'Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.' }
     ])
     expect(deps.listedNow.mock.calls.flat()).toEqual([id, id])

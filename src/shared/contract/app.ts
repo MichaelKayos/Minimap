@@ -17,6 +17,14 @@ const uiErrorReportSchema = v.object({
 
 export type UiErrorReport = v.InferOutput<typeof uiErrorReportSchema>
 
+/** Zeitpunkte in Millisekunden seit 1970; der Hauptprozess rechnet sie auf seine Zeitachse um. */
+const startTime = v.pipe(v.number(), v.minValue(0), v.maxValue(8.64e15))
+
+/** Die Startzeiten der Oberfläche für die Zeile `start` im Protokoll (technik/151). */
+const startReportSchema = v.object({ firstPaint: startTime, usable: startTime })
+
+export type StartReport = v.InferOutput<typeof startReportSchema>
+
 /** Die Antworten auf die Rückfrage beim Beenden, in der Reihenfolge der Knöpfe. */
 export const QUIT_CHOICES = ['keep', 'stop', 'cancel'] as const
 export type QuitChoice = (typeof QUIT_CHOICES)[number]
@@ -115,6 +123,12 @@ export const app = {
   notice: event('app.notice', schemaOf<WindowNotice>()(v.object({ message: v.string(), detail: v.exactOptional(v.string()) }))),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
+  /**
+   * Das erste Bild und die bedienbare Oberfläche, einmal je Seitenladen. Der
+   * Hauptprozess schreibt daraus die Zeile `start` (technik/151). Eine Nachricht:
+   * Ginge sie verloren, fehlte nur die Zeile.
+   */
+  reportStart: message('app.report-start', { in: startReportSchema }),
   /**
    * Der Hauptprozess will das Fenster schließen oder die App beenden und fragt,
    * ob das geht. Der Wert ist die ID der Frage; die Antwort kommt mit

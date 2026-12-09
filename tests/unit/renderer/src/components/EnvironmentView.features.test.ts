@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import { openView } from '../../../builders'
 import type { Environment } from '../../../../../src/shared/environment'
-import { useEditingStore, type EditGuard } from '../../../../../src/renderer/src/stores/editing'
+import type { EditGuard } from '../../../../../src/renderer/src/edit-guard'
+import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
@@ -37,7 +38,7 @@ async function view() {
   const mainView = useViewStore()
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
-    api: { sessions: { list: () => Promise.resolve([]) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
+    api: { sessions: { list: () => Promise.resolve({ revision: 1, sessions: [] }) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
     pinia,
     stubs,
     attach: true

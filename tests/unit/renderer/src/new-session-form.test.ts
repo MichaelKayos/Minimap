@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DialogPreset } from '../../../../src/renderer/src/stores/dialogs'
+import type { DialogPreset } from '../../../../src/renderer/src/dialog-preset'
 import { isStartShortcut, optionSummary, startRequest, ticketLinkFor, type NewSessionInput } from '../../../../src/renderer/src/new-session-form'
 
 const input = (fields: Partial<NewSessionInput> = {}): NewSessionInput => ({

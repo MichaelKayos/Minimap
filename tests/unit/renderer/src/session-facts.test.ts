@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { session } from '../../builders'
 import type { Subagent } from '../../../../src/shared/session'
 import {
+  canOpen,
   hasFailed,
   isStarting,
   pulseDelay,
@@ -188,5 +189,14 @@ describe('Subagents in der Kopfzeile', () => {
       '<img src=x onerror="document.title=1"> · fertig',
       'Subagent · unbekannt'
     ].join('\n'))
+  })
+})
+
+describe('canOpen (technik/143)', () => {
+  it('geht auf, sobald der Ort der Session bekannt ist, als Terminal, Leseansicht oder nirgends', () => {
+    expect(canOpen(session({ location: 'app' }))).toBe(true)
+    expect(canOpen(session({ location: 'terminal' }))).toBe(true)
+    expect(canOpen(session({ location: 'nowhere' }))).toBe(true)
+    expect(canOpen(session({ location: undefined }))).toBe(false)
   })
 })

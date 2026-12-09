@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { attachBuild, fail, finish } from '../../../../src/renderer/src/start-steps'
 import {
   closesDrawerOn,
@@ -57,24 +57,14 @@ describe('fileSessionContext', () => {
 })
 
 describe('closesDrawerOn', () => {
-  const state = { drawerVisible: true, searchOpen: false, pickerOpen: false, modalOpen: () => false }
   const esc = { key: 'Escape', defaultPrevented: false }
   it('Esc schließt die offene Seitenleiste', () => {
-    expect(closesDrawerOn(esc, state)).toBe(true)
+    expect(closesDrawerOn(esc, true)).toBe(true)
   })
 
   it('nicht ohne Seitenleiste, mit anderer Taste oder wenn Esc schon behandelt ist', () => {
-    const modalOpen = vi.fn(() => false)
-    expect(closesDrawerOn(esc, { ...state, drawerVisible: false, modalOpen })).toBe(false)
-    expect(closesDrawerOn({ key: 'a', defaultPrevented: false }, { ...state, modalOpen })).toBe(false)
-    expect(closesDrawerOn({ ...esc, defaultPrevented: true }, { ...state, modalOpen })).toBe(false)
-    // Der Blick nach einem offenen Dialog kostet; er geschieht erst, wenn er zählt.
-    expect(modalOpen).not.toHaveBeenCalled()
-  })
-
-  it('Dialog, Suche oder Auswahl nehmen Esc selbst', () => {
-    expect(closesDrawerOn(esc, { ...state, modalOpen: () => true })).toBe(false)
-    expect(closesDrawerOn(esc, { ...state, searchOpen: true })).toBe(false)
-    expect(closesDrawerOn(esc, { ...state, pickerOpen: true })).toBe(false)
+    expect(closesDrawerOn(esc, false)).toBe(false)
+    expect(closesDrawerOn({ key: 'a', defaultPrevented: false }, true)).toBe(false)
+    expect(closesDrawerOn({ ...esc, defaultPrevented: true }, true)).toBe(false)
   })
 })

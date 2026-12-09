@@ -75,8 +75,8 @@ describe('Fake-Transport gegen den Vertrag', () => {
     const seen: unknown[] = []
     fake.transport.on(contract.sessions.changed.channel, (value) => seen.push(value))
 
-    expect(() => fake.emitChannel(contract.sessions.changed.channel, [{ id: 'a' }])).toThrow(
-      `Ereignis ${contract.sessions.changed.channel} passt nicht zum Vertrag: 0.cwd`
+    expect(() => fake.emitChannel(contract.sessions.changed.channel, { revision: 1, sessions: [{ id: 'a' }] })).toThrow(
+      `Ereignis ${contract.sessions.changed.channel} passt nicht zum Vertrag: sessions.0.cwd`
     )
     expect(() => fake.emitChannel(contract.app.sidebarWidthChanged.channel, '240')).toThrow('erwartet number')
     expect(seen).toEqual([])

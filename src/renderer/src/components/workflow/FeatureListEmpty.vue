@@ -3,7 +3,7 @@
  * Anstelle der Feature-Liste, wenn sie leer ist: kein Treffer für die Suche,
  * alle Features eingestellt, oder noch gar keins (mit dem Weg hinein).
  */
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 

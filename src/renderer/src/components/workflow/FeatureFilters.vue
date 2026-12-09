@@ -5,8 +5,9 @@
  * Fokus von außen in die Suche (Strg/Cmd+F).
  */
 import { computed, useTemplateRef } from 'vue'
-import { appShortcut as shortcut } from '../../app/shortcut'
-import { useMessages } from '../../i18n'
+import { ariaKeys, commandKeys, keyLabel } from '../../../../shared/commands'
+import { api } from '../../app/api'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 
 const props = defineProps<{ sunsetCount: number; placeholder?: string | undefined }>()
@@ -17,8 +18,8 @@ const t = useMessages()
 const input = useTemplateRef('input')
 
 const label = computed(() => props.placeholder ?? t.value.workflow.features.search)
-const searchKey = computed(() => shortcut.label('F'))
-const searchKeyShortcuts = shortcut.modifier === 'metaKey' ? 'Meta+F' : 'Control+F'
+const searchKey = keyLabel(commandKeys(api.host.id, 'features-search'))
+const searchKeyShortcuts = ariaKeys(commandKeys(api.host.id, 'features-search'))
 
 defineExpose({
   focus: (): void => input.value?.focus(),

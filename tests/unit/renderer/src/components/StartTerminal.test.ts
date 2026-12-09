@@ -61,7 +61,7 @@ vi.mock('@xterm/xterm', () => ({
 }))
 vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit(): void {} } }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../src/renderer/src/terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
+vi.mock('../../../../../src/renderer/src/composables/use-terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
 
 beforeEach(() => {
   xterm.instances.length = 0

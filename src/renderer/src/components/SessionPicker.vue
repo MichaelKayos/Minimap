@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
+import { useOverlay } from '../composables/use-overlay'
+import { useWindowKey } from '../composables/use-window-key'
 import { startSessionDrag } from '../file-drag'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../status'
 import { cardTitle as titleFor, isUnavailable, openHereIds } from '../session-picker'
 import { useTerminalsStore } from '../stores/terminals'
@@ -113,12 +115,12 @@ function onKeydown(event: KeyboardEvent): void {
   event.preventDefault()
   void dismiss()
 }
+// Die Tasten gehören dem Popup, solange es oben liegt (technik/137).
+useWindowKey(onKeydown, { owner: useOverlay('picker') })
 onMounted(() => {
   if (document.activeElement instanceof HTMLElement) opener = document.activeElement
   popup.value?.focus({ preventScroll: true })
-  window.addEventListener('keydown', onKeydown)
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>

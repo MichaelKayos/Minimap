@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { QuitChoice, QuitQuestion } from '../../../shared/contract/app'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
+import ModalDialog from './ModalDialog.vue'
 
 /**
  * Die Rückfrage beim Beenden der App, solange Sessions laufen (app-rahmen/27),
@@ -14,28 +14,19 @@ const props = defineProps<{ question: QuitQuestion }>()
 const emit = defineEmits<{ answer: [requestId: number, choice: QuitChoice] }>()
 const t = useMessages()
 
-const dialog = useTemplateRef('dialog')
-let answered = false
-
-function answer(choice: QuitChoice): void {
-  if (answered) return
-  answered = true
-  emit('answer', props.question.requestId, choice)
-}
-
-onMounted(() => dialog.value!.showModal())
-onBeforeUnmount(() => answer('cancel'))
+const reply = (choice: QuitChoice): void => emit('answer', props.question.requestId, choice)
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
+  <ModalDialog
+    v-slot="{ close, answer }"
+    once
+    required
     class="modal-dialog simple-dialog question-dialog quit-question"
     role="alertdialog"
     aria-labelledby="quit-question-title"
     aria-describedby="quit-question-detail"
-    @cancel.prevent="answer('cancel')"
-    @close="answer('cancel')"
+    @close="reply('cancel')"
   >
     <header class="dialog-heading">
       <h1 id="quit-question-title">{{ props.question.message }}</h1>
@@ -43,7 +34,7 @@ onBeforeUnmount(() => answer('cancel'))
         type="button"
         class="button quiet close"
         :aria-label="t.sessionDialogs.closeDialog"
-        @click="answer('cancel')"
+        @click="close"
       >
         <AppIcon name="close" />
       </button>
@@ -54,15 +45,15 @@ onBeforeUnmount(() => answer('cancel'))
       Hintergrund weiterlaufen. Das Beenden steht abgesetzt links.
     -->
     <div class="actions">
-      <button type="button" class="button danger stop" @click="answer('stop')">{{ props.question.stop }}</button>
-      <button type="button" class="button quiet cancel" @click="answer('cancel')">
+      <button type="button" class="button danger stop" @click="answer(() => reply('stop'))">{{ props.question.stop }}</button>
+      <button type="button" class="button quiet cancel" @click="close">
         {{ props.question.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button primary keep" autofocus @click="answer('keep')">
+      <button type="button" class="button primary keep" autofocus @click="answer(() => reply('keep'))">
         {{ props.question.keep }}
       </button>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>
 
 <style scoped>

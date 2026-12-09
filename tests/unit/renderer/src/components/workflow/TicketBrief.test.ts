@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import TicketBrief from '../../../../../../src/renderer/src/components/workflow/TicketBrief.vue'
-import { ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { ticket } from './workflow-fixture'
 
 const TicketImageView = { name: 'TicketImageView', props: ['ticketPath', 'src', 'alt', 'index'], template: '<img class="stub" :alt="alt" />' }
 

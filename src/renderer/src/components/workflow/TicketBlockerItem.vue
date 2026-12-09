@@ -5,7 +5,7 @@
  * wenn es das Ticket nicht gibt.
  */
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 

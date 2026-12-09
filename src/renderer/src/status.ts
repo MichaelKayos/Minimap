@@ -6,7 +6,7 @@
 import type { Origin, Session, SessionStatus, Subagent, SubagentStatus } from '../../shared/session'
 import type { StopPhase } from '../../shared/session-progress'
 import { sessionTitle } from '../../shared/session-title'
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 
 export function stopPhaseLabel(phase: StopPhase): string {
   return m().status.stopPhase[phase]

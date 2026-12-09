@@ -3,13 +3,14 @@ import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
 import { event, message, request, schemaOf } from './define'
-import { MAX_SHOWN_FOLDERS, filledPath, path } from './values'
+import { MAX_SHOWN_FOLDERS, filledPath, path, revision } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
 const MAX_DELETED = 10_000
 
 const listing = schemaOf<ExplorerListing>()(v.object({
   folder: v.string(),
+  revision,
   entries: v.exactOptional(v.array(v.object({
     name: v.string(),
     kind: v.picklist(['folder', 'file']),

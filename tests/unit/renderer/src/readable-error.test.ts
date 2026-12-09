@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { Failed, ipcError } from '../../../../src/shared/failure'
-import { setLanguage } from '../../../../src/renderer/src/i18n'
+import { setLanguage } from '../../../../src/renderer/src/composables/use-i18n'
 import { readableError } from '../../../../src/renderer/src/readable-error'
 
 /** So kommt eine abgelehnte Anfrage vom Transport an: markiert, ohne Vorsatz. */

@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { useEditingStore, type EditGuard } from '../../../../../src/renderer/src/stores/editing'
+import type { EditGuard } from '../../../../../src/renderer/src/edit-guard'
+import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 
 /** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
 const api = vi.hoisted(() => ({ app: { focusWindow: vi.fn() } }))

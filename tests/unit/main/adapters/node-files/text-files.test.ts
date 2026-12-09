@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixture from '../../../../../fixtures/files/text-files.json'
+import { sha256OfText } from '../../../../../src/main/adapters/node-hash'
 import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
 import { writeTextAt } from '../../../../../src/main/adapters/node-files/write'
 
@@ -17,7 +17,7 @@ vi.mock('node:fs/promises', async (original) => {
 const fs = await import('node:fs/promises')
 const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
 
-const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
+const sha256 = sha256OfText
 const busy = (code: string): NodeJS.ErrnoException => Object.assign(new Error(`${code}: busy`), { code })
 
 let temp: string

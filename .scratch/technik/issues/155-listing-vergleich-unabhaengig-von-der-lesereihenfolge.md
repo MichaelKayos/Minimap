@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 155: Ein Listing gilt unabhängig von der Lesereihenfolge als gleich
 
@@ -7,7 +7,7 @@ stage: build
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [131](131-entscheidungen-von-explorer-und-adaptern-nach-shared.md), Kommentar der Umsetzung und beide Reviews (Hinweis „vor dem Vergleich nach Codepunkt sortieren“, nicht blockierend). Plan: [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit).
 
@@ -20,10 +20,11 @@ Bezug: [131](131-entscheidungen-von-explorer-und-adaptern-nach-shared.md), Komme
 
 ## Abnahmekriterien
 
-- [ ] Ein Test zeigt: Derselbe Inhalt in anderer Lesereihenfolge schickt kein zweites Listing; ein geänderter Inhalt schickt eins. Er schlug vor der Änderung fehl.
-- [ ] Die Entscheidung liegt als reine Funktion in `src/shared` und hat eine Tabelle von Fällen.
-- [ ] `npm run check` grün.
+- [x] Ein Test zeigt: Derselbe Inhalt in anderer Lesereihenfolge schickt kein zweites Listing; ein geänderter Inhalt schickt eins. Er schlug vor der Änderung fehl.
+- [x] Die Entscheidung liegt als reine Funktion in `src/shared` und hat eine Tabelle von Fällen.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-09, angelegt aus `131` (Vergleich der Listings per `JSON.stringify`, seit die Einträge unsortiert kommen).
+- 2026-12-09, umgesetzt: `sameListing(a, b)` in `src/shared/explorer.ts` (rein, ohne `Intl`, ordnet die Einträge nach Name in Code-Einheiten, ignoriert `revision`); `FolderView` in `watch.ts` hält den zuletzt gesendeten Stand als Objekt statt als JSON-Text und ruft sie. `revision` zählt weiter nur in `publish`, also nur für ein Listing, das wirklich hinausgeht. Tabelle der Fälle in `tests/unit/shared/explorer-decisions.test.ts`; der Test mit umgekehrter Lesereihenfolge (Hülle um `environmentFiles.list`) in `tests/unit/main/explorer/watch.test.ts` schlug vor der Änderung fehl (zwei Listings). `VITEST_MAX_WORKERS=1 npm run check` Exit 0; `npm run quality:change -- --base feature/fundament`: „No issues in 4 changed files“. Abweichung: „Codepunkt“ im Entwurf ist hier Reihenfolge der UTF-16-Code-Einheiten (`<`); für den Vergleich genügt jede feste Ordnung. Nur unter Linux geprüft, nichts für Windows oder macOS, kein E2E.

@@ -5,7 +5,9 @@ import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien).
+ * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien); die Dateien der
+ * Schichten der Oberfläche gingen mit technik/137 und technik/157 in ihre Schicht, der Einstieg
+ * main.ts mit technik/158 in eine eigene.
  * Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden Verstoß
  * auf: Ohne diesen Deckel wüchse sie unbemerkt. Eine Datei, die ihren Eintrag verliert,
  * streicht man hier ebenfalls. Eine neue Datei kommt nicht hinzu: Der Verstoß wird

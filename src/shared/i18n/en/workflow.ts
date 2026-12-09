@@ -190,6 +190,8 @@ export const workflow: Messages['workflow'] = {
     openShort: 'Open',
     dropHint: 'Drag cards here',
     moveEdge: (id) => `${id} cannot move further in this direction.`,
+    moveBack: 'Move Ticket One Column Back',
+    moveForward: 'Move Ticket One Column Forward',
     moveRefused: (id, reason) => `${id}: ${reason}`,
     resetFilters: 'Reset filters',
     emptyHint: (column) => `New tickets and bugs land in "${column}".`,
