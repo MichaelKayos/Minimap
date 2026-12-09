@@ -112,7 +112,9 @@ export async function watchTranscripts(
    * die Meldung danach, fragt das Fenster nicht noch einmal (technik/159).
    * Nur die zuletzt gelesenen bleiben (A10): Ein Verlauf kann viele MB groß sein.
    */
-  const histories = new RecentCache<string, { mark: string | undefined; history: Promise<HistoryEntry[]> }>(HISTORIES_KEPT)
+  const histories = new RecentCache<string, { mark: string | undefined; history: Promise<HistoryEntry[]> }>(
+    HISTORIES_KEPT
+  )
   /** Die Dateien der Subagents mit dem, was zuletzt zu lesen war, nach der ID der Session. */
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
