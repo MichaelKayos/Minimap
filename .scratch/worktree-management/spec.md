@@ -58,14 +58,15 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 
 ### Anzeige und Verwaltung
 
-- **Session-Karte** (Q11): Name des Worktrees und sein Zustand als Wort: „sauber“, „ungespeicherte Änderungen“, „n Commits voraus“, „zusammengeführt“, „fehlt“ (Ordner außerhalb gelöscht).
+- **Session-Karte** (Q11, geändert durch Q27): nur der Name des Worktrees, mit Zeichen, in der Zeile der Angaben direkt nach dem Status („läuft · ⑂ name … Modell · Zeit“). Kein Zustand und kein „Aufräumen“ auf der Karte: Die Fußzeile trägt schon Herkunft, Subagents und Ticket und soll nicht voller werden.
+- **Zustand als Wort** (Q11) in der Kopfzeile der Session und im Reiter „Worktrees“: „sauber“, „ungespeicherte Änderungen“, „n Commits voraus“, „zusammengeführt“, „fehlt“ (Ordner außerhalb gelöscht).
 - **Reiter „Worktrees“** in der Seitenleiste neben „Sessions“ und „Explorer“ (Q11): jeder Worktree mit Besitzer, Branch, Zustand und Sessions; Aktionen: im Explorer öffnen, im Terminal öffnen, zusammenführen, aufräumen.
 
 ### Zusammenführen und Aufräumen
 
 - **Minimap merged nie selbst** (Q4). Der Agent committet auf seinem Branch; zusammenführen (lokal oder per PR) tut der Nutzer oder eine Session, die er dafür startet.
 - **„Zusammenführen …“** (Q16) im Reiter „Worktrees“ öffnet die Vorlagenauswahl mit der neuen eingebauten Vorlage „Worktree zusammenführen“. Diese Session arbeitet im Worktree: Stand des Basis-Branches übernehmen, Konflikte lösen, prüfen, dann lokal mergen oder einen PR öffnen, je nachdem, was die Agenten-Datei des Projekts vorsieht.
-- **Aufräumen anbieten** (Q4, Q17): nur wenn der Worktree „zusammengeführt“ und sauber ist und keine Session darin läuft. Das Angebot ist ein Knopf im Reiter und auf der Karte, keine Benachrichtigung. Aufräumen löscht Worktree und Branch nach einer Rückfrage. Ein Worktree mit ungespeicherter Arbeit wird nie gelöscht. Wird ein Ticket geschlossen, während sein Worktree noch nicht zusammengeführte Commits hat, steht das als Zustand auf der Karte. Minimap löscht nichts von selbst und fragt nicht von selbst nach.
+- **Aufräumen anbieten** (Q4, Q17): nur wenn der Worktree „zusammengeführt“ und sauber ist und keine Session darin läuft. Das Angebot ist ein Knopf im Reiter „Worktrees“ (und im Menü ⋯ dort), nicht auf der Session-Karte (Q27), keine Benachrichtigung. Aufräumen löscht Worktree und Branch nach einer Rückfrage. Ein Worktree mit ungespeicherter Arbeit wird nie gelöscht. Wird ein Ticket geschlossen, während sein Worktree noch nicht zusammengeführte Commits hat, steht das als Zustand im Reiter. Minimap löscht nichts von selbst und fragt nicht von selbst nach.
 - **Ablauf des Aufräumens** (Q25): Die Rückfrage nennt auch die ignorierten Dateien, die verloren gehen (etwa `.env`). Dann `git worktree remove` ohne `--force` und `git branch -d` (löscht nur zusammengeführte Branches). Keine Höchstzahl an Worktrees; der Reiter zeigt die Anzahl.
 - **Sessions eines aufgeräumten Worktrees** (Q18): Die Rückfrage nennt sie („2 Sessions lassen sich danach nicht mehr fortsetzen“). Danach stehen sie im Session-Baum unter „n beendet“, nur lesbar, mit dem Ort „Worktree entfernt“.
 

@@ -14,7 +14,7 @@ Plan: [spec.md](../spec.md).
 - [x] Dialog „Neue Session“ mit Worktree-Auswahl (vorhandener des Tickets/Features vorausgewählt, neuer, keiner), Basis-Branch, Warnung „Ungespeicherte Änderungen bleiben im Hauptordner“ und dem ausgegrauten Zustand „Kein Git“.
 - [x] Der Schalter in den Ticket-Details (nicht auf der Ticket-Karte, entschieden 2026-12-10), am Feature und an „Neue Session“ im Raster.
 - [x] Aufbau mit „Worktree wird angelegt“, „Dateien werden kopiert“, „Worktree wird vorbereitet“, aufklappbarer Ausgabe und einem gescheiterten Schritt mit „Trotzdem starten“ / „Abbrechen“.
-- [x] Session-Karte mit Name des Worktrees und jedem Zustand als Wort: sauber, ungespeicherte Änderungen, n Commits voraus, zusammengeführt, fehlt.
+- [x] Session-Karte mit dem Namen des Worktrees in der Zeile der Angaben (Runde 2, Q27); jeder Zustand als Wort in Kopfzeile und Reiter: sauber, ungespeicherte Änderungen, n Commits voraus, zusammengeführt, fehlt.
 - [x] Reiter „Worktrees“ neben „Sessions“ und „Explorer“ mit Besitzer, Branch, Zustand, Sessions, Anzahl und den Aktionen Explorer, Terminal, Zusammenführen …, Aufräumen.
 - [x] Board-Karte mit dem Hinweis „im Worktree <Name>“.
 - [x] Rückfrage beim Aufräumen mit den Sessions, die danach nicht mehr fortsetzbar sind, und den ignorierten Dateien, die verloren gehen.
@@ -33,3 +33,5 @@ Plan: [spec.md](../spec.md).
   > Budget für den Einstieg (fallow list --entry-weight)
   src/renderer/src/main.ts: 1258929 Bytes laden vor dem ersten Bild, erlaubt sind 1258600 (1198667 plus 5 %). Größere Teile per import() nachladen oder, wenn der Zuwachs gewollt ist, scripts/quality/entry-budget.json anheben.
   ```
+
+**2026-12-10, Runde 2:** Auf der Session-Karte steht nur noch der Name des Worktrees, in der Zeile der Angaben direkt nach dem Status. Zustand und „Aufräumen“ sind von der Karte genommen, weil die Fußzeile mit Herkunft, Subagents und Ticket schon voll ist (Spec Q27). Zum Vergleich zeigt die Fußzeile im Clickdummy jetzt dieselben Angaben wie in der App.

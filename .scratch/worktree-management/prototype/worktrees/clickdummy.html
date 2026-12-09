@@ -203,6 +203,10 @@ button, input, select, textarea { font: inherit; }
 .open-session { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; color: inherit; text-align: left; background: transparent; border: 0; outline: 0; cursor: pointer; font-weight: inherit; min-width: 0; }
 .session:has(.open-session:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+/* Neu (Runde 2): Der Worktree steht in der Zeile der Angaben, direkt nach dem Status, nur mit Namen; Zustand und
+   Aufräumen stehen nicht auf der Kachel (Q27). Die Spalte bleibt leer, wenn die Session im Hauptordner arbeitet. */
+.session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; }
+.session .facts .wt-fact { overflow: hidden; }
 .facts .status-word { display: inline-flex; gap: 5px; align-items: center; }
 .facts .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
 .facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
@@ -212,6 +216,10 @@ button, input, select, textarea { font: inherit; }
 .live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); }
 .tile-meta { display: flex; flex-shrink: 0; min-height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
 .tile-meta .ticket { margin-left: auto; font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+/* Fußzeile wie SessionTile.vue: Herkunft, Subagents (kompakt), Ticket. */
+.tile-meta .location { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin: 0; }
+.tile-meta .location .ui-icon { width: 13px; height: 13px; }
+.tile-meta .subagents { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session.status-ended .live { opacity: .72; }
 
 /* Angedeutetes Terminalbild in der Kachel */
@@ -521,8 +529,8 @@ const SCREENS = {
 
 function baseSessions() {
   return [
-    { id: 's1', title: 'Worktree anlegen', status: 'running', wt: 'w1', feature: 'worktree-management', ticket: '04', model: 'Opus 5.5', time: 'vor 2 Min.', message: 'Schreibe Tests für die Basis …', screen: 'running' },
-    { id: 's3', title: 'Fallow-Befunde abbauen', status: 'needs-you', wt: 'w3', feature: 'codebase-quality', ticket: null, model: 'Sonnet 5.5', time: 'vor 5 Min.', message: 'Darf ich npm run quality:change ausführen?', screen: 'needs' },
+    { id: 's1', origin: 'App', subagents: '2 Subagents · 1 läuft', title: 'Worktree anlegen', status: 'running', wt: 'w1', feature: 'worktree-management', ticket: '04', model: 'Opus 5.5', time: 'vor 2 Min.', message: 'Schreibe Tests für die Basis …', screen: 'running' },
+    { id: 's3', origin: 'CLI · Hintergrund', subagents: '1 Subagent', title: 'Fallow-Befunde abbauen', status: 'needs-you', wt: 'w3', feature: 'codebase-quality', ticket: null, model: 'Sonnet 5.5', time: 'vor 5 Min.', message: 'Darf ich npm run quality:change ausführen?', screen: 'needs' },
     { id: 's6', title: 'Spec Worktrees schärfen', status: 'free', wt: null, feature: 'worktree-management', ticket: null, model: 'Opus 5.5', time: 'vor 12 Min.', message: 'Fertig. Die Spec ist aktualisiert.', screen: 'free' },
     { id: 's2', title: 'Neues Feld darunter', status: 'ended', wt: 'w2', feature: 'terminal', ticket: '35', model: 'Opus 5.5', time: 'gestern', message: 'Committet. Bereit zum Zusammenführen.', screen: 'ended' },
     { id: 's4', title: 'Review: Neues Feld', status: 'ended', wt: 'w2', feature: 'terminal', ticket: '35', model: 'Sonnet 5.5', time: 'gestern', message: 'Alle Kriterien erfüllt.', screen: 'ended' },
@@ -1033,16 +1041,18 @@ function gridHtml() {
 
 function tileHtml(s) {
   const wt = s.wt ? wtById(s.wt) : null
-  let wtMeta = ''
-  if (wt) wtMeta = wtFact(wt) + (canClean(wt) ? `<button type="button" class="button small" data-cleanup="${wt.id}">Aufräumen</button>` : '')
-  else if (s.removed) wtMeta = `<span class="wt-fact">${icon('branch')}<span class="wt-state removed">Worktree entfernt</span></span>`
+  let wtText = '<span></span>'
+  if (wt) wtText = `<span class="wt-fact" title="Worktree ${esc(wt.name)} · ${esc(stateWord(wt))}">${icon('branch')}<span class="wt-name">${esc(wt.name)}</span></span>`
+  else if (s.removed) wtText = `<span class="wt-fact">${icon('branch')}<span class="wt-name">Worktree entfernt</span></span>`
   const ticket = s.ticket ? `<span class="ticket">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''
+  const origin = `<p class="location">${s.origin && s.origin.startsWith('CLI') ? icon('terminal') : ''}${esc(s.origin || 'App')}</p>`
+  const subagents = s.subagents ? `<p class="subagents">${esc(s.subagents)}</p>` : ''
   return `<article class="session status-${s.status}" data-open="${s.id}">
     <div class="heading"><h2 class="title"><button type="button" class="open-session" data-open="${s.id}"><span class="text">${esc(s.title)}</span></button></h2></div>
-    <p class="facts"><span class="status-word">${STATUS[s.status]}</span><span class="model">${esc(s.model)}</span><time>${esc(s.time)}</time></p>
+    <p class="facts"><span class="status-word">${STATUS[s.status]}</span>${wtText}<span class="model">${esc(s.model)}</span><time>${esc(s.time)}</time></p>
     <p class="message">${esc(s.message)}</p>
     <div class="live"><pre class="screen">${(SCREENS[s.screen] || []).join('\n')}</pre></div>
-    <div class="tile-meta">${wtMeta}${ticket}</div>
+    <div class="tile-meta">${origin}${subagents}${ticket}</div>
   </article>`
 }
 
