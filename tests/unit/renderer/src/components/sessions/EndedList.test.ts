@@ -84,15 +84,17 @@ describe('EndedList', () => {
 
   it('zeigt die Meldung eines gescheiterten Fortsetzens unter dem Eintrag', async () => {
     const { wrapper, terminals } = mountList([ended('a')])
-    terminals.resumeFailures.set('a', 'Kein Platz.')
+    terminals.resumeFailures.set('a', { kind: 'cli-failed', message: 'Kein Platz.' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.failure').text()).toBe('Fortsetzen nicht möglich: Kein Platz.')
     expect(wrapper.get('.failure').attributes('role')).toBe('alert')
+    // Die Art steht am Element, für Tests über das echte IPC (technik/164).
+    expect(wrapper.get('.failure').attributes('data-failure-kind')).toBe('cli-failed')
   })
 
   it('verwirft die Meldungen, wenn man die Liste verlässt', () => {
     const { wrapper, terminals } = mountList([ended('a')])
-    terminals.resumeFailures.set('a', 'Kein Platz.')
+    terminals.resumeFailures.set('a', { kind: 'cli-failed', message: 'Kein Platz.' })
     wrapper.unmount()
     expect(terminals.resumeFailures.has('a')).toBe(false)
   })

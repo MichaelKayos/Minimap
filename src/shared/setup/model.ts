@@ -5,6 +5,7 @@
  * an, nie über Vorhandenes. Zuletzt entsteht `.minimap/setup.json`; ist sie
  * da, gilt der Ordner als eingerichtet. Pfade sind relativ zum Ordner, mit `/`.
  */
+import type { FileReason } from '../file-problem'
 import type { Language } from '../i18n'
 
 /** Das Kennzeichen der Einrichtung im Ordner. */
@@ -105,9 +106,18 @@ export type SetupResult =
   | { kind: 'invalid'; problem: SetupRootProblem }
   /**
    * Ein Schritt schlug fehl. `created`: was schon angelegt ist. Es gibt keine
-   * `setup.json`. `message` nur bei `error`: der Text des Systems.
+   * `setup.json`. Bei `error` entweder `fileReason`, der Grund des Datei-Ports
+   * (die Oberfläche übersetzt ihn), oder `message`, der Text eines unerwarteten
+   * Fehlers (steht auch im Protokoll).
    */
-  | { kind: 'failed'; path: string; reason: SetupFailure; message?: string | undefined; created: string[] }
+  | {
+      kind: 'failed'
+      path: string
+      reason: SetupFailure
+      fileReason?: FileReason | undefined
+      message?: string | undefined
+      created: string[]
+    }
 
 /** Für den Hinweis: Ist der Ordner eingerichtet, und hat der Nutzer den Hinweis für ihn ausgeblendet? */
 export interface SetupStatus {

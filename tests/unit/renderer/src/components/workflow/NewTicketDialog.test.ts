@@ -112,7 +112,10 @@ describe('NewTicketDialog: Ticket', () => {
     [{ kind: 'invalid', reason: 'sunset' }, 'eingestellt'],
     [{ kind: 'invalid', reason: 'root' }, 'Basisordner'],
     [{ kind: 'invalid', reason: 'name' }, 'Dateiname'],
-    [{ kind: 'failed', message: 'Platte voll', created: [] }, 'Platte voll']
+    [
+      { kind: 'failed', reason: 'no-space', entry: '.scratch/alpha/issues', created: [] },
+      'Es ist kein Speicherplatz mehr frei.'
+    ]
   ] as [CreateResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
     const { wrapper, opened } = mountDialog({ createTicket: () => Promise.resolve(result) })
     await titleInput(wrapper).setValue('Vier')

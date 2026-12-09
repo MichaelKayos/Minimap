@@ -53,7 +53,7 @@ export interface SessionTemplateSeeder {
     config: WorkflowConfig
   ): Promise<
     | { kind: 'done'; created: string[]; filesExist: boolean }
-    | { kind: 'failed'; path: string; message: string; created: string[]; filesExist: boolean }
+    | { kind: 'failed'; path: string; fileReason: FileReason; created: string[]; filesExist: boolean }
   >
 }
 
@@ -77,6 +77,15 @@ class StepFailure extends Error {
   constructor(reason: Exclude<SetupFailure, 'error'>) {
     super(reason)
     this.reason = reason
+  }
+}
+
+/** Ein Schritt scheitert aus einem Grund des Datei-Ports, den die Oberfläche übersetzt (technik/164). */
+class FileFailure extends Error {
+  readonly fileReason: FileReason
+  constructor(fileReason: FileReason) {
+    super(fileReason)
+    this.fileReason = fileReason
   }
 }
 
@@ -292,7 +301,7 @@ const STEP_FAILURES: Partial<Record<FileReason, Exclude<SetupFailure, 'error'>>>
 /** Der Fehler eines Schritts zu einem Grund des Datei-Ports. */
 function failureOf(reason: FileReason): Error {
   const failure = STEP_FAILURES[reason]
-  return failure ? new StepFailure(failure) : new Error(reason)
+  return failure ? new StepFailure(failure) : new FileFailure(reason)
 }
 
 /**
@@ -322,9 +331,10 @@ export async function runSetup(
     )?.path
     return { kind: 'done', created: run.created, initPrompt: plan.initPrompt, ...(ticket ? { ticket } : {}) }
   } catch (error) {
-    return error instanceof StepFailure
-      ? { kind: 'failed', path: run.current, reason: error.reason, created: run.created }
-      : { kind: 'failed', path: run.current, reason: 'error', message: message(error), created: run.created }
+    if (error instanceof StepFailure)
+      return { kind: 'failed', path: run.current, reason: error.reason, created: run.created }
+    if (error instanceof FileFailure) return failedAt(run, run.current, error.fileReason)
+    return { kind: 'failed', path: run.current, reason: 'error', message: message(error), created: run.created }
   }
 }
 
@@ -336,11 +346,11 @@ interface SetupRun {
   current: string
 }
 
-const failedAt = (run: SetupRun, path: string, failure: string): SetupResult => ({
+const failedAt = (run: SetupRun, path: string, fileReason: FileReason): SetupResult => ({
   kind: 'failed',
   path,
   reason: 'error',
-  message: failure,
+  fileReason,
   created: run.created
 })
 
@@ -379,14 +389,14 @@ async function writeConfig(run: SetupRun, plan: FullPlan, context: SetupContext)
   if (context.sessionTemplates) {
     const seeded = await context.sessionTemplates.seed(run.environmentPath, plan.config)
     run.created.push(...seeded.created)
-    if (seeded.kind === 'failed') return failedAt(run, seeded.path, seeded.message)
+    if (seeded.kind === 'failed') return failedAt(run, seeded.path, seeded.fileReason)
     templateFiles = seeded.filesExist
   }
   run.current = REPO_CONFIG_PATH
   const written = await writeRepoConfig(run.files, run.environmentPath, plan.config, null, !templateFiles)
   if (written.kind === 'saved') run.created.push(REPO_CONFIG_PATH)
   else if (written.kind === 'refused') throw new StepFailure('outside')
-  else if (written.kind === 'failed') return failedAt(run, REPO_CONFIG_PATH, written.message)
+  else if (written.kind === 'failed') return failedAt(run, REPO_CONFIG_PATH, written.reason)
   return undefined
 }
 

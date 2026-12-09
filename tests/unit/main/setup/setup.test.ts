@@ -230,12 +230,18 @@ describe('Abbruch und Fortsetzen', () => {
       seed: () =>
         Promise.resolve(
           fail
-            ? { kind: 'failed', path: '.minimap/templates/a.md', message: 'kaputt', created: [], filesExist: false }
+            ? { kind: 'failed', path: '.minimap/templates/a.md', fileReason: 'denied', created: [], filesExist: false }
             : { kind: 'done', created: ['.minimap/templates/a.md'], filesExist: true }
         )
     }
     const first = await runSetup(environmentFiles, environment, undefined, { ...context, sessionTemplates: seeder })
-    expect(first).toMatchObject({ kind: 'failed', path: '.minimap/templates/a.md', reason: 'error', message: 'kaputt' })
+    expect(first).toMatchObject({
+      kind: 'failed',
+      path: '.minimap/templates/a.md',
+      reason: 'error',
+      fileReason: 'denied'
+    })
+    expect(first).not.toHaveProperty('message')
     expect(first.kind === 'failed' && first.created).toContain('AGENTS.md')
     expect(await setupState(environmentFiles, environment)).toEqual({ configured: false })
 

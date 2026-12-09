@@ -2,6 +2,7 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
+import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
 export const triageStatuses = [
@@ -260,7 +261,7 @@ export type TicketWriteResult =
         | 'limit'
         | 'sunset'
     }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /**
  * Ergebnis von Einstellen und Wiederbeleben eines Features. `tickets`: beim
@@ -275,7 +276,7 @@ export type SunsetResult =
    * unverändert. Wiederbeleben: `spec.md` ist wieder aktiv, `tickets` sind
    * schon zurückgesetzt.
    */
-  | { kind: 'failed'; message: string; tickets: number }
+  | ({ kind: 'failed'; tickets: number } & FileProblem)
 
 /** Ergebnis von „Feature bearbeiten“. */
 export type FeatureEditResult =
@@ -283,7 +284,7 @@ export type FeatureEditResult =
   /** `spec.md` hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
   | { kind: 'changed' }
   | { kind: 'refused'; reason: 'outside' | 'gone' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Ergebnis von „Features zuordnen“: je Feature, was mit seiner `spec.md` geschah. */
 export interface EpicAssignment {
@@ -298,7 +299,7 @@ export type CreateResult =
   /** `image`: Ein Bild hat einen Typ, den der Inhalt nicht trägt, oder hängt an keinem Bug (workflow-board/42). */
   | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' | 'image' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */
-  | { kind: 'failed'; message: string; created: string[] }
+  | ({ kind: 'failed'; created: string[] } & FileProblem)
 
 /**
  * Ein Bild für ein neues Bug-Ticket, etwa ein Screenshot aus der

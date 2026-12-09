@@ -6,7 +6,7 @@
  */
 import * as v from 'valibot'
 import type { MessageEntry, OutputOf, RequestEntry } from '../../shared/contract/define'
-import { ipcError } from '../../shared/failure'
+import { failureOf, ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
 import { checkOutgoing } from '../page/outgoing'
@@ -40,7 +40,7 @@ function checked<In extends v.GenericSchema>(channel: string, schema: In, args: 
   return result.output
 }
 
-/** `log` bekommt jede abgewiesene Anfrage. Die Eingabe selbst steht nicht darin. */
+/** `log` bekommt jede abgewiesene Anfrage und jeden Fehler eines Handlers ohne Art. Die Eingabe selbst steht nicht darin. */
 export function createRouter<Event extends IpcEventLike>(
   ipc: RouterIpc<Event>,
   isAppFrame: (event: Event) => boolean,
@@ -77,6 +77,9 @@ export function createRouter<Event extends IpcEventLike>(
         } catch (error) {
           // Ein Fehler mit Art behält sie über IPC (U3), jeder andere kommt als
           // `unexpected` an: Die Oberfläche liest jede Ablehnung mit `remoteFailure`.
+          // Einen ohne Art protokolliert der Router (technik/164); die Oberfläche
+          // zeigt dafür einen allgemeinen Satz und den rohen Text nur unter „Details“.
+          if (failureOf(error).kind === 'unexpected') log(`Anfrage ${channel}`, error)
           throw ipcError(error)
         }
       })

@@ -375,7 +375,7 @@ describe('Dokument einer Canvas', () => {
 
   it('merkt beim Schreiben, dass die Datei fehlt', async () => {
     const { canvas, calls, results, advance } = setup(doc(node('a')))
-    results.push({ kind: 'failed', reason: 'missing', message: 'missing: a.canvas' })
+    results.push({ kind: 'failed', reason: 'missing', entry: 'a.canvas' })
     canvas.apply(patch('a', { x: 10 }))
     await advance(500)
     expect(canvas.notice.value).toEqual({ kind: 'deleted' })
@@ -386,10 +386,13 @@ describe('Dokument einer Canvas', () => {
 
   it('meldet ein gescheitertes Schreiben und versucht es bei der nächsten Änderung erneut', async () => {
     const { canvas, calls, results, advance } = setup(doc(node('a')))
-    results.push({ kind: 'failed', reason: 'locked', message: 'EBUSY' })
+    results.push({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
     canvas.apply(patch('a', { x: 10 }))
     await advance(500)
-    expect(canvas.notice.value).toEqual({ kind: 'saveFailed', message: 'EBUSY' })
+    expect(canvas.notice.value).toEqual({
+      kind: 'saveFailed',
+      message: 'a.canvas: Ein anderes Programm hält die Datei.'
+    })
     expect(canvas.dirty.value).toBe(true)
     await advance(2000)
     expect(calls).toHaveLength(1)
@@ -485,7 +488,7 @@ describe('Dokument einer Canvas', () => {
     await advance(2000)
     expect(calls).toHaveLength(1)
 
-    results.push({ kind: 'failed', reason: 'locked', message: 'EBUSY' })
+    results.push({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
     canvas.apply(patch('a', { x: 20 }))
     expect(await canvas.flush()).toBe(false)
   })

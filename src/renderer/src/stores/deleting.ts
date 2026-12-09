@@ -9,6 +9,7 @@ import {
   sensitiveIn,
   type DeleteOutcome
 } from '../../../shared/explorer-delete'
+import { fileReasonText } from '../../../shared/file-problem'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import type { Half } from '../sessions/split-view'
@@ -27,6 +28,13 @@ interface DeleteRun {
 }
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (technik/164). */
+function failureText({ reason, leftAs }: Extract<DeleteOutcome, { result: 'failed' }>): string {
+  const text = m().failures.file
+  const problem = fileReasonText(reason, text)
+  return leftAs === undefined ? problem : text.leftAs(problem, leftAs)
+}
 
 /** Ist der Eintrag jetzt fort, gelöscht oder schon vorher? */
 const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted' || outcome.result === 'gone'
@@ -97,7 +105,7 @@ export const useDeletingStore = defineStore('deleting', () => {
   function reportFailures(outcomes: DeleteOutcome[]): void {
     const text = m().files.deleting
     const lines = outcomes.flatMap((outcome) => {
-      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, outcome.reason)]
+      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, failureText(outcome))]
       if (outcome.result === 'refused') return [text.failedEntry(outcome.path, text.refused)]
       return []
     })

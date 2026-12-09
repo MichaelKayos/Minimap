@@ -44,7 +44,11 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         )
       ),
       router.handle(explorer.delete, ({ paths, permanent }, sender) =>
-        deleteEntries(environmentPathOf(sender), paths, permanent, { trash: (path) => system.shell.trash(path), files })
+        deleteEntries(environmentPathOf(sender), paths, permanent, {
+          trash: (path) => system.shell.trash(path),
+          files,
+          log: parts.log
+        })
       )
     ],
     parts.log

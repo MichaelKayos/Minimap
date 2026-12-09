@@ -158,8 +158,8 @@ describe('Neues Ticket: Meldung, wenn es nicht entsteht', () => {
   const workflow = messagesFor('de').workflow
 
   it('nennt den Fehler beim Schreiben', () => {
-    expect(createProblem({ kind: 'failed', message: 'EACCES', created: [] }, workflow)).toBe(
-      workflow.ticket.writeFailed('EACCES')
+    expect(createProblem({ kind: 'failed', reason: 'denied', entry: 'a/issues', created: [] }, workflow)).toBe(
+      workflow.ticket.writeFailed('a/issues: Dafür fehlen die Rechte.')
     )
   })
 

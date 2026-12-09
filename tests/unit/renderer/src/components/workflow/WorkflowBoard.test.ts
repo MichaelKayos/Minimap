@@ -133,7 +133,11 @@ describe('WorkflowBoard', () => {
 
   it('verschiebt aus der Liste und stellt die Auswahl zurück, wenn das Schreiben scheitert', async () => {
     const { wrapper, api } = await mountBoard()
-    api.workflow.update.mockResolvedValue({ kind: 'failed', message: 'EACCES' } as never)
+    api.workflow.update.mockResolvedValue({
+      kind: 'failed',
+      reason: 'denied',
+      entry: '.scratch/alpha/issues/02-t.md'
+    } as never)
     useWorkflowStore().layout = 'list'
     await flushPromises()
     const select = wrapper.get('select[aria-label="Spalte von #02"]')
@@ -263,11 +267,16 @@ describe('WorkflowBoard', () => {
 
   it('zeigt den Fehler beim Wiederbeleben im Hinweis', async () => {
     const { wrapper, api } = await mountBoard({ features: [feature({ sunset: true })] })
-    api.workflow.sunsetFeature.mockResolvedValue({ kind: 'failed', message: 'EACCES', tickets: 0 } as never)
+    api.workflow.sunsetFeature.mockResolvedValue({
+      kind: 'failed',
+      reason: 'denied',
+      entry: '.scratch/alpha/spec.md',
+      tickets: 0
+    } as never)
     await wrapper.get('.sunset-actions button').trigger('click')
     await flushPromises()
     expect(wrapper.get('.sunset-error').attributes('role')).toBe('alert')
-    expect(wrapper.get('.sunset-error').text()).toContain('EACCES')
+    expect(wrapper.get('.sunset-error').text()).toContain('Dafür fehlen die Rechte.')
   })
 
   it('ohne Tickets: kein Filter, dafür der Weg zum ersten Ticket', async () => {

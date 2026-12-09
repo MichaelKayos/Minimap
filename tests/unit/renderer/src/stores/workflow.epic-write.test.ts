@@ -110,10 +110,14 @@ describe('Epics anlegen (workflow-board/50)', () => {
   })
 
   it('meldet einen Fehler beim Speichern der Konfiguration', async () => {
-    fakeApi().workflow.saveConfig.mockResolvedValue({ kind: 'failed', message: 'Platte voll' })
+    fakeApi().workflow.saveConfig.mockResolvedValue({
+      kind: 'failed',
+      reason: 'no-space',
+      entry: '.minimap/workflow.json'
+    })
     expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({
       ok: false,
-      message: expect.stringContaining('Platte voll')
+      message: expect.stringContaining('.minimap/workflow.json: Es ist kein Speicherplatz mehr frei.')
     })
     fakeApi().workflow.saveConfig.mockRejectedValue(new Error('Verbindung weg'))
     expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({
@@ -162,7 +166,7 @@ describe('Features zuordnen und Epic löschen (workflow-board/50)', () => {
     fakeApi().workflow.assignEpic.mockResolvedValue([
       { feature: 'gamepad', result: { kind: 'saved' } },
       { feature: 'zuschauer', result: { kind: 'changed' } },
-      { feature: 'tastatur', result: { kind: 'failed', message: 'gesperrt' } }
+      { feature: 'tastatur', result: { kind: 'failed', reason: 'locked', entry: 'tastatur/spec.md' } }
     ])
     expect(await workflow.epicWork.removeEpic('steuerung')).toEqual({
       ok: true,

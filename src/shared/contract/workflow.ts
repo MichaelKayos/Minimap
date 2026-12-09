@@ -1,5 +1,6 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
+import type { FileProblem } from '../file-problem'
 import { BACKLOG_SECTIONS, type BacklogSection } from '../workflow/backlog'
 import {
   isEpicId,
@@ -45,7 +46,7 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, filledPath, MAX_NAME, path, revision, sessionId } from './values'
+import { bytes, fileProblemFields, filledPath, MAX_NAME, path, revision, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -200,7 +201,7 @@ const configState = schemaOf<WorkflowConfigState>()(
   })
 )
 
-const failed = v.object({ kind: v.literal('failed'), message: v.string() })
+const failed = v.object({ kind: v.literal('failed'), ...fileProblemFields })
 
 const boardPreferences = schemaOf<BoardPreferences>()(
   v.object({
@@ -239,7 +240,7 @@ const createResult = schemaOf<CreateResult>()(
     v.object({ kind: v.literal('created'), path: v.string(), ticket: v.optional(v.string()) }),
     v.object({ kind: v.literal('exists'), path: v.string() }),
     v.object({ kind: v.literal('invalid'), reason: v.picklist(['name', 'reserved', 'root', 'sunset', 'image']) }),
-    v.object({ kind: v.literal('failed'), message: v.string(), created: v.array(v.string()) })
+    v.object({ kind: v.literal('failed'), ...fileProblemFields, created: v.array(v.string()) })
   ])
 )
 
@@ -263,7 +264,7 @@ const sunsetResult = schemaOf<SunsetResult>()(
   v.variant('kind', [
     v.object({ kind: v.literal('saved'), tickets: v.number() }),
     v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
-    v.object({ kind: v.literal('failed'), message: v.string(), tickets: v.number() })
+    v.object({ kind: v.literal('failed'), ...fileProblemFields, tickets: v.number() })
   ])
 )
 
@@ -315,7 +316,7 @@ const seedEntries = schemaOf<SeedEntry[]>()(
       id: v.string(),
       action: v.picklist(['create', 'skip']),
       reason: v.exactOptional(v.picklist(['exists', 'refused', 'failed'])),
-      message: v.exactOptional(v.string())
+      problem: v.exactOptional(v.object(fileProblemFields))
     })
   )
 )
@@ -335,7 +336,7 @@ export type SaveConfigResult =
    * entstanden oder verschwunden. Nichts ist geschrieben; `state` ist der neue Stand.
    */
   | { kind: 'changed'; state: WorkflowConfigState }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Ergebnis von „Im Repository speichern“. */
 type StoreInRepoResult =
@@ -344,7 +345,7 @@ type StoreInRepoResult =
   | { kind: 'exists'; state: WorkflowConfigState }
   /** `.scratch` führt über einen Verweis aus dem Ordner hinaus. */
   | { kind: 'refused' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 const pendingLinks = schemaOf<PendingLink[]>()(
   v.array(v.object({ sessionId: v.string(), path: v.string(), stage: v.optional(v.string()) }))

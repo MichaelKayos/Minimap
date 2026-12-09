@@ -77,7 +77,10 @@ describe('EditFeatureDialog', () => {
     [{ kind: 'changed' }, 'spec.md hat sich inzwischen geändert'],
     [{ kind: 'refused', reason: 'gone' }, 'Dieses Feature gibt es nicht mehr.'],
     [{ kind: 'refused', reason: 'outside' }, 'Der Feature-Ordner liegt nicht im Ticket-Ordner.'],
-    [{ kind: 'failed', message: 'Platte voll' }, 'Platte voll']
+    [
+      { kind: 'failed', reason: 'no-space', entry: '.scratch/alpha/spec.md' },
+      '.scratch/alpha/spec.md: Es ist kein Speicherplatz mehr frei.'
+    ]
   ] as [FeatureEditResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
     const { wrapper } = mountDialog({}, () => Promise.resolve(result))
     await name(wrapper).setValue('Anders')

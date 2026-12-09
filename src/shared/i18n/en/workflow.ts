@@ -560,7 +560,7 @@ export const workflow: Messages['workflow'] = {
         ? 'The feature has been sunset.'
         : `The feature has been sunset; ${count === 1 ? '1 ticket is' : `${count} tickets are`} now wontfix.`,
     failed: (message, count) =>
-      `Sunsetting failed: ${message}. ${count === 1 ? '1 ticket is' : `${count} tickets are`} already wontfix; spec.md is unchanged.`,
+      `Sunsetting failed: ${message.replace(/\.$/u, '')}. ${count === 1 ? '1 ticket is' : `${count} tickets are`} already wontfix; spec.md is unchanged.`,
     gone: 'This feature no longer exists.',
     outside: 'The feature folder is not inside the ticket folder.',
     newTicket: 'This feature has been sunset: no new tickets here.'
@@ -661,7 +661,7 @@ export const workflow: Messages['workflow'] = {
     confirm: 'Revive',
     busy: 'Reviving …',
     failed: (message, count) =>
-      `Reviving only partly worked: ${message}. The feature is active again; ${count === 1 ? '1 ticket is' : `${count} tickets are`} already set back. Trying again continues.`
+      `Reviving only partly worked: ${message.replace(/\.$/u, '')}. The feature is active again; ${count === 1 ? '1 ticket is' : `${count} tickets are`} already set back. Trying again continues.`
   },
   needsYou: {
     word: 'needs you',

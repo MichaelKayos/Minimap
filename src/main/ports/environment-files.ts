@@ -33,6 +33,7 @@
  *
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
+import type { FileReason } from '../../shared/file-problem'
 import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
 
 /**
@@ -50,20 +51,10 @@ import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
  * - `read-only`: Das Laufwerk ist nur lesbar.
  * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
  * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
+ * Die Liste steht in `shared/file-problem.ts`: Über den Vertrag geht ein Grund
+ * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (technik/164).
  */
-export type FileReason =
-  | 'missing'
-  | 'not-a-file'
-  | 'outside'
-  | 'too-large'
-  | 'not-text'
-  | 'locked'
-  | 'changed'
-  | 'exists'
-  | 'denied'
-  | 'no-space'
-  | 'read-only'
-  | 'failed'
+export type { FileReason }
 
 /** Ein gescheiterter Aufruf mit einem der Gründe `R`. */
 export interface Refused<R extends FileReason = FileReason> {

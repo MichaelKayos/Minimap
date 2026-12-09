@@ -3,6 +3,7 @@
  * Datei, die entstehen wird, die Anfrage an den Hauptprozess und was ein
  * Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt. Ohne Seiteneffekte.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import type { Messages } from '../../../../shared/i18n'
 import { nextNumber } from '../../../../shared/workflow/board'
 import { folderSlug } from '../../../../shared/workflow/markdown'
@@ -78,7 +79,7 @@ export function createProblem(
   result: Exclude<CreateResult, { kind: 'created' }>,
   workflow: Messages['workflow']
 ): string {
-  if (result.kind === 'failed') return workflow.ticket.writeFailed(result.message)
+  if (result.kind === 'failed') return workflow.ticket.writeFailed(fileProblemMessage(result))
   const reasons: Partial<Record<Extract<CreateResult, { kind: 'invalid' }>['reason'], string>> = {
     sunset: workflow.sunset.newTicket,
     image: workflow.images.invalid,

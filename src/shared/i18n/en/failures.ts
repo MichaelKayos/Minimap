@@ -9,6 +9,7 @@ const hostApps: Record<HostApp, string> = {
 export const failures: FailuresMessages = {
   common: {
     unknown: 'Unknown error.',
+    unexpected: 'That did not work. The log has details.',
     details: 'Details',
     unexpectedId: (id) => `Unexpected ID: ${id}`,
     notInBackground: 'The session is not running in the background.',
@@ -111,6 +112,22 @@ export const failures: FailuresMessages = {
     notAFile: 'This is not a regular file.',
     changed: 'The file was changed outside the app.',
     tooLarge: 'The file would be larger than 1 MB. The app does not edit files that large.'
+  },
+  file: {
+    missing: 'The entry or its folder does not exist.',
+    notAFile: 'Something else is there, such as a folder instead of a file.',
+    outside: 'The path is not inside the folder.',
+    tooLarge: 'The file is too large.',
+    notText: 'The file is not text.',
+    locked: 'Another program is holding the file.',
+    changed: 'The file has changed in the meantime.',
+    exists: 'Something already exists there.',
+    denied: 'You do not have permission to do this.',
+    noSpace: 'There is no free space left.',
+    readOnly: 'The drive is read-only.',
+    failed: 'That did not work.',
+    at: (entry, problem) => `${entry}: ${problem}`,
+    leftAs: (problem, name) => `${problem} It is now named "${name}".`
   },
   router: {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,

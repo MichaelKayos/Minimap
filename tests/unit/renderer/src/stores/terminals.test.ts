@@ -295,7 +295,7 @@ describe('Beenden und Fortsetzen', () => {
     await store.resume('a')
     expect(mainView.activeId).toBeUndefined()
     expect(mainView.readingId).toBe('a')
-    expect(store.resumeFailures.get('a')).toBe('weg')
+    expect(store.resumeFailures.get('a')?.message).toBe('weg')
     expect(store.resuming.has('a')).toBe(false)
   })
 
@@ -311,7 +311,7 @@ describe('Beenden und Fortsetzen', () => {
   it('wirft die Brücke, gilt das als gescheitert', async () => {
     api.sessions.resume.mockRejectedValue(new Error('Brücke kaputt'))
     await store.resume('a')
-    expect(store.resumeFailures.get('a')).toContain('Brücke kaputt')
+    expect(store.resumeFailures.get('a')).toEqual({ kind: 'unexpected', message: 'Brücke kaputt' })
   })
 
   it('endet das Terminal beim Beenden aus einem anderen Fenster, zeigt dieses die Leseansicht', async () => {

@@ -107,7 +107,10 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
         const environmentPath = environmentPathOf(sender)
         const result = await runSetup(files, environmentPath, root, context(parts, language))
         if (result.kind === 'failed')
-          parts.log.error('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
+          parts.log.error(
+            'setup.run',
+            new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
+          )
         await publishStatus(parts, environmentPath)
         return result
       }),

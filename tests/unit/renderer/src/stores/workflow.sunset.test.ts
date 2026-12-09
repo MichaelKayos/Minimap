@@ -81,10 +81,16 @@ describe('setSunset: Feature einstellen und wiederbeleben', () => {
     fakeApi().workflow.sunsetFeature.mockResolvedValue({ kind: 'refused', reason: 'gone' })
     expect(await workflow.setSunset('alpha', 'x')).toEqual({ ok: false, message: 'Dieses Feature gibt es nicht mehr.' })
 
-    fakeApi().workflow.sunsetFeature.mockResolvedValue({ kind: 'failed', message: 'EACCES', tickets: 1 })
+    fakeApi().workflow.sunsetFeature.mockResolvedValue({
+      kind: 'failed',
+      reason: 'denied',
+      entry: 'alpha/spec.md',
+      tickets: 1
+    })
     expect(await workflow.setSunset('alpha', 'x')).toEqual({
       ok: false,
-      message: 'Einstellen ist gescheitert: EACCES. 1 Ticket ist schon wontfix; spec.md ist unverändert.'
+      message:
+        'Einstellen ist gescheitert: alpha/spec.md: Dafür fehlen die Rechte. 1 Ticket ist schon wontfix; spec.md ist unverändert.'
     })
     expect(await workflow.revive('alpha', { restoreTickets: false })).toMatchObject({ ok: false })
     expect(workflow.boardNotice).toBeUndefined()
@@ -127,8 +133,11 @@ describe('storeConfigInRepo: Im Repository speichern', () => {
     expect(refused.ok).toBe(false)
     expect(workflow.configSource).not.toBe('repo')
 
-    fakeApi().workflow.storeConfigInRepo.mockResolvedValue({ kind: 'failed', message: 'EACCES' })
-    expect(await workflow.storeConfigInRepo()).toEqual({ ok: false, message: 'Speichern gescheitert: EACCES' })
+    fakeApi().workflow.storeConfigInRepo.mockResolvedValue({ kind: 'failed', reason: 'denied', entry: '.minimap' })
+    expect(await workflow.storeConfigInRepo()).toEqual({
+      ok: false,
+      message: 'Speichern gescheitert: .minimap: Dafür fehlen die Rechte.'
+    })
     expect(workflow.configSource).not.toBe('repo')
   })
 

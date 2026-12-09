@@ -145,7 +145,7 @@ describe('NewFeatureDialog: Anlegen', () => {
   it('bietet nach einem Teilzustand „Fehlendes ergänzen“ an und schickt dann `complete`', async () => {
     const createFeature = vi
       .fn<() => Promise<CreateResult>>()
-      .mockResolvedValueOnce({ kind: 'failed', message: 'Platte voll', created: ['spec.md'] })
+      .mockResolvedValueOnce({ kind: 'failed', reason: 'no-space', entry: 'spec.md', created: ['spec.md'] })
       .mockResolvedValueOnce({ kind: 'created', path: '.scratch/beta' })
     const { wrapper, api } = mountDialog({}, createFeature)
     await name(wrapper).setValue('Beta')

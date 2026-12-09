@@ -2,6 +2,7 @@
  * Schreibt neue Features des Boards: den Ordner mit `spec.md` und `issues/`
  * und das erste Ticket.
  */
+import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import { featureSpecMarkdown, setSpecEpic } from '../../shared/workflow/epics'
 import { type CreateResult, type WorkflowConfig } from '../../shared/workflow/model'
@@ -10,7 +11,7 @@ import { fileHeadings } from '../../shared/workflow/prompt'
 import { featureFolderTaken, firstTicketInput } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { checkRoot } from './read'
-import { namesIn, queueKey, readEntry, reasonText, serially } from './write-queue'
+import { namesIn, queueKey, readEntry, serially } from './write-queue'
 import { writeSpec } from './write-spec'
 import { createTicket } from './write-ticket'
 
@@ -58,7 +59,7 @@ export async function createFeature(
   const refusal = await claimFeatureFolder(files, environmentPath, config.root, input, folder, created)
   if (refusal) return refusal
   const problem = await writeFeatureFiles(files, environmentPath, folder, input, created, language)
-  if (problem) return { kind: 'failed', message: problem, created }
+  if (problem) return { kind: 'failed', ...problem, created }
   return {
     kind: 'created',
     path: folder,
@@ -102,7 +103,7 @@ async function ensureRoot(
   if (typeof made === 'object') {
     return made.reason === 'outside'
       ? { kind: 'invalid', reason: 'root' }
-      : { kind: 'failed', message: reasonText(made.reason, rootPath), created }
+      : { kind: 'failed', ...fileProblem(made.reason, rootPath), created }
   }
   created.push(rootPath)
   return 'problem' in (await checkRoot(files, environmentPath, rootPath))
@@ -123,12 +124,12 @@ async function claimFeatureFolder(
   created: string[]
 ): Promise<CreateResult | undefined> {
   const names = await namesIn(files, environmentPath, rootPath)
-  if (!Array.isArray(names)) return { kind: 'failed', message: reasonText(names.reason, rootPath), created }
+  if (!Array.isArray(names)) return { kind: 'failed', ...fileProblem(names.reason, rootPath), created }
   if (!featureFolderTaken(names, input.slug)) {
     const made = await files.makeFolder(environmentPath, folder)
     if (made === 'exists' || (typeof made === 'object' && made.reason === 'exists'))
       return { kind: 'exists', path: folder }
-    if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, folder), created }
+    if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, folder), created }
     created.push(folder)
     return undefined
   }
@@ -137,7 +138,7 @@ async function claimFeatureFolder(
   return undefined
 }
 
-/** Schreibt `spec.md` und legt `issues/` an. Mit `complete` bleibt eine vorhandene `spec.md` stehen. Die Meldung, wenn es scheitert. */
+/** Schreibt `spec.md` und legt `issues/` an. Mit `complete` bleibt eine vorhandene `spec.md` stehen. Warum es scheiterte, wenn es scheitert. */
 async function writeFeatureFiles(
   files: EnvironmentFiles,
   environmentPath: string,
@@ -145,7 +146,7 @@ async function writeFeatureFiles(
   input: NewFeature,
   created: string[],
   language: Language
-): Promise<string | undefined> {
+): Promise<FileProblem | undefined> {
   const spec = joinPath(folder, 'spec.md')
   const text = featureSpecMarkdown({
     title: input.title.trim(),
@@ -155,14 +156,14 @@ async function writeFeatureFiles(
   })
   const made = await files.createExclusive(environmentPath, spec, text)
   if ('version' in made) created.push(spec)
-  else if (made.reason !== 'exists' || !input.complete) return reasonText(made.reason, spec)
+  else if (made.reason !== 'exists' || !input.complete) return fileProblem(made.reason, spec)
   else if (input.epic) {
     const problem = await setExistingSpecEpic(files, environmentPath, spec, input.epic)
     if (problem) return problem
   }
   const issues = joinPath(folder, 'issues')
   const folderMade = await files.makeFolder(environmentPath, issues)
-  if (typeof folderMade === 'object') return reasonText(folderMade.reason, issues)
+  if (typeof folderMade === 'object') return fileProblem(folderMade.reason, issues)
   if (folderMade === 'created') created.push(issues)
   return undefined
 }
@@ -178,7 +179,7 @@ function setExistingSpecEpic(
   environmentPath: string,
   spec: string,
   epic: string
-): Promise<string | undefined> {
+): Promise<FileProblem | undefined> {
   return serially(queueKey(environmentPath, spec), async () => {
     const current = await readEntry(files, environmentPath, spec)
     if (current === undefined) return undefined
@@ -186,6 +187,6 @@ function setExistingSpecEpic(
     if (next === current.text) return undefined
     const written = await writeSpec(files, environmentPath, spec, current, next)
     if (written === 'saved') return undefined
-    return written === 'changed' ? reasonText('changed', spec) : written.problem
+    return written === 'changed' ? fileProblem('changed', spec) : written.problem
   })
 }

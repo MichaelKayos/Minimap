@@ -215,7 +215,10 @@ describe('Ergebnisse', () => {
     expect(reasonOf({ kind: 'changed' })).toEqual({ kind: 'changed' })
     expect(reasonOf({ kind: 'exists' })).toEqual({ kind: 'exists' })
     expect(reasonOf({ kind: 'refused' })).toEqual({ kind: 'refused' })
-    expect(reasonOf({ kind: 'failed', message: 'x' })).toEqual({ kind: 'failed', message: 'x' })
+    expect(reasonOf({ kind: 'failed', reason: 'exists', entry: 'a.md' })).toEqual({
+      kind: 'failed',
+      message: 'a.md: Dort gibt es schon etwas.'
+    })
     expect(reasonOf({ kind: 'deleted' })).toEqual({ kind: 'none' })
     expect(reasonOf({ kind: 'missing' })).toEqual({ kind: 'none' })
   })

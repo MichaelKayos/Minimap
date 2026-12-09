@@ -63,7 +63,7 @@ import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../composables/use-i18n'
-import { errorText } from '../shell/readable-error'
+import { errorText, fileProblemMessage } from '../shell/readable-error'
 import { reportError } from '../shell/report-error'
 import { noticeTone } from '../workflow/workflow-notices'
 import { useSessionsStore } from './sessions'
@@ -93,6 +93,12 @@ export interface TemplateChoice {
   text?: string | undefined
   withOptions?: boolean | undefined
 }
+
+/**
+ * Eine Anfrage an Vorlagen, die selbst scheiterte: Der Router hat den Fehler
+ * protokolliert, die Oberfläche sagt nur, dass es nicht ging (technik/164).
+ */
+const requestFailed = { kind: 'failed', reason: 'failed', entry: '' } as const
 
 /** Die Rückfrage vor einem neuen Start an einem Ticket, dessen Session noch läuft (session-templates/11). */
 export interface StartQuestion {
@@ -590,7 +596,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
         ...(configHash.value ? { hash: configHash.value } : {})
       })
       if (result.kind === 'invalid') return result
-      if (result.kind === 'failed') return { kind: 'failed', message: text.ticket.writeFailed(result.message) }
+      if (result.kind === 'failed')
+        return { kind: 'failed', message: text.ticket.writeFailed(fileProblemMessage(result)) }
       useConfigState(result.state)
       return result.kind === 'saved' ? { kind: 'saved' } : { kind: 'changed', message: text.configSource.changed }
     } catch (error) {
@@ -608,7 +615,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     try {
       const result = await api.workflow.storeConfigInRepo()
       if (result.kind === 'refused') return { ok: false, message: text.refused }
-      if (result.kind === 'failed') return { ok: false, message: m().workflow.ticket.writeFailed(result.message) }
+      if (result.kind === 'failed') {
+        return { ok: false, message: m().workflow.ticket.writeFailed(fileProblemMessage(result)) }
+      }
       useConfigState(result.state)
       return result.kind === 'saved' ? { ok: true, message: text.stored } : { ok: false, message: text.exists }
     } catch (error) {
@@ -629,8 +638,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   ): Promise<TemplateWriteResult> {
     try {
       return await api.workflow.saveTemplate({ origin, id, template, ...(hash === undefined ? {} : { hash }) })
-    } catch (error) {
-      return { kind: 'failed', message: errorText(error) }
+    } catch {
+      // Die Anfrage selbst scheiterte; der Router hat den Fehler protokolliert.
+      return requestFailed
     }
   }
 
@@ -665,8 +675,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   async function deleteTemplate(origin: TemplateFileOrigin, id: string, hash?: string): Promise<TemplateDeleteResult> {
     try {
       return await api.workflow.deleteTemplate({ origin, id, ...(hash === undefined ? {} : { hash }) })
-    } catch (error) {
-      return { kind: 'failed', message: errorText(error) }
+    } catch {
+      // Die Anfrage selbst scheiterte; der Router hat den Fehler protokolliert.
+      return requestFailed
     }
   }
 
@@ -960,7 +971,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         change,
         reason: 'failed',
         description: description(),
-        message: result.message
+        message: fileProblemMessage(result)
       }
       setPending(path, waiting)
       reportPending(waiting)
@@ -1380,8 +1391,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return {
         ok: false,
         message: reviving
-          ? text.restore.failed(result.message, result.tickets)
-          : text.sunset.failed(result.message, result.tickets)
+          ? text.restore.failed(fileProblemMessage(result), result.tickets)
+          : text.sunset.failed(fileProblemMessage(result), result.tickets)
       }
     } catch (error) {
       reportError(reviving ? 'Feature wiederbeleben' : 'Feature einstellen', error)
