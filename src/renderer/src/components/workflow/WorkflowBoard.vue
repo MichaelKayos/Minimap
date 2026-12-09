@@ -183,7 +183,7 @@ useWindowKey(onKeydown)
 <style scoped>
 /*
  * Board und Liste eines Features. Abstände nach der Skala 4 / 6 / 8 / 12 / 16 / 24,
- * Farben nur aus den Variablen in App.vue. Spalten tragen ihren Stufen-Ton nur
+ * Farben nur aus den Variablen in styles/tokens.css. Spalten tragen ihren Stufen-Ton nur
  * als Punkt; Gelb nur, wo eine Session dich braucht.
  */
 .board-page {

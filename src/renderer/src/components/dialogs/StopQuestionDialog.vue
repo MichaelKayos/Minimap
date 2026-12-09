@@ -51,7 +51,7 @@ const t = useMessages()
 </template>
 
 <style scoped>
-/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in dialog.css. */
+/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in styles/dialogs.css. */
 .stop-question {
   width: min(430px, calc(100vw - 24px));
 }

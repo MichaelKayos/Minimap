@@ -84,7 +84,7 @@ function ticketClicked(event: MouseEvent): void {
 </template>
 
 <style scoped>
-/* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
+/* Die Zeile wie im Explorer: gemeinsame Regel in styles/components.css. Hier nur die feste Höhe. */
 .row {
   height: 30px;
 }

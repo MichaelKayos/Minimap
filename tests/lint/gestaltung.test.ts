@@ -1,4 +1,4 @@
-// Farben, Schriften und Größen der Oberfläche stehen als Variablen in App.vue
+// Farben, Schriften und Größen der Oberfläche stehen als Variablen in styles/tokens.css
 // (Feinschliff 17, U22 und U25). Dieser Wächter findet, was daran vorbeigeht.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -9,7 +9,7 @@ const renderer = join(root, 'src/renderer/src')
 
 /** Hier dürfen feste Werte stehen, mit Grund. */
 const owners: Record<string, string> = {
-  'src/renderer/src/App.vue': 'Hier stehen die Variablen.',
+  'src/renderer/src/styles/tokens.css': 'Das Design-System: Hier stehen die Variablen.',
   'src/renderer/src/canvas/colors.ts': 'Die sechs Presets der Canvas sind Daten der Datei, nicht der Gestaltung der App.',
   'src/renderer/src/terminal/terminal-look.ts': 'Farben und Schrift von xterm.js, das keine CSS-Variablen liest.',
   'src/renderer/src/preview/diagram.ts': 'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
@@ -19,7 +19,7 @@ function files(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name)
     if (entry.isDirectory()) return files(path)
-    return /\.(ts|vue)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [path] : []
+    return /\.(ts|vue|css)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [path] : []
   })
 }
 
@@ -46,7 +46,7 @@ export function fixedValues(file: string, text: string): string[] {
     .map(({ line, code }) => `${file}:${line}: ${code.trim()}`)
 }
 
-/** Jede Schriftgröße in px unter 12, auch in App.vue. */
+/** Jede Schriftgröße in px unter 12, auch in styles/tokens.css. */
 export function smallFonts(file: string, text: string): string[] {
   return lines(text).flatMap(({ line, code }) =>
     [...code.matchAll(/(?:font-size:\s*|--text-[\w-]+:\s*|font:\s*(?:\d{3}\s+)?)([\d.]+)px/g)]
@@ -55,7 +55,7 @@ export function smallFonts(file: string, text: string): string[] {
 }
 
 describe('Gestaltungs-Werte der Oberfläche', () => {
-  it('keine feste Farbe und keine feste Schrift außerhalb von App.vue', () => {
+  it('keine feste Farbe und keine feste Schrift außerhalb von styles/tokens.css', () => {
     expect(sources.flatMap(({ file, text }) => fixedValues(file, text))).toEqual([])
   })
 

@@ -57,7 +57,7 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
 </template>
 
 <style scoped>
-/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in dialog.css. */
+/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in styles/dialogs.css. */
 .quit-question {
   /* Breiter als 528px: Die drei langen Antworten passen so auf eine Zeile. */
   width: min(640px, calc(100vw - 24px));

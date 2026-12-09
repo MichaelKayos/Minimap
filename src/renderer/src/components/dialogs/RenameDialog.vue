@@ -114,7 +114,7 @@ function cancel(): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
 .rename-dialog {
   width: min(470px, calc(100vw - 24px));
   overflow: auto;

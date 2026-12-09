@@ -3,11 +3,11 @@ import type { HostInfo } from '../../../shared/host'
 import cascadiaMono from '../assets/fonts/CascadiaMono.woff2?url'
 
 /**
- * Die Farben der Terminals, abgestimmt auf die der App (`App.vue`). Alle stehen
+ * Die Farben der Terminals, abgestimmt auf die der App (`styles/tokens.css`). Alle stehen
  * hier, damit nichts von den Vorgaben von xterm.js abhängt.
  */
 const theme = {
-  // Wie `--base` in App.vue: Das Terminal geht ohne Kante in die Fläche drumherum über.
+  // Wie `--base` in styles/tokens.css: Das Terminal geht ohne Kante in die Fläche drumherum über.
   background: '#111419',
   foreground: '#ebeff5',
   cursor: '#ebeff5',

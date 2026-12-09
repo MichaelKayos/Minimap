@@ -284,7 +284,7 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
   overflow: auto;

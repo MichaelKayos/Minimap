@@ -533,7 +533,7 @@ ul {
   list-style: none;
 }
 
-/* Die Zeile selbst gestaltet App.vue für beide Bäume der Seitenleiste. */
+/* Die Zeile selbst gestaltet styles/components.css für beide Bäume der Seitenleiste. */
 .row:hover {
   background: var(--hover);
 }

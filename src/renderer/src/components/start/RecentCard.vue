@@ -207,7 +207,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   color: var(--accent);
 }
 
-/* Der Kreis selbst: `.spinner` in App.vue. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .spinner {
   width: 14px;
   height: 14px;
