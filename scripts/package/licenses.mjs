@@ -3,12 +3,12 @@
 // Paket stecken. Das sind die Laufzeit-Pakete des Hauptprozesses und die, die
 // Vite in die Oberfläche bündelt, jeweils samt ihren Abhängigkeiten.
 //
-// `node scripts/licenses.mjs`
+// `node scripts/package/licenses.mjs`
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { BUNDLED_IN_RENDERER } from './bundled-in-renderer.mjs'
+import { BUNDLED_IN_RENDERER } from '../quality/bundled-in-renderer.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+const root = resolve(import.meta.dirname, '..', '..')
 const target = join(root, 'build', 'licenses')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
@@ -45,7 +45,7 @@ const sections = [...found]
 
 const out = [
   `Lizenzen der Pakete in ${manifest.productName ?? 'Minimap'} ${manifest.version}`,
-  `Erzeugt von scripts/licenses.mjs, ${sections.length} Pakete.`,
+  `Erzeugt von scripts/package/licenses.mjs, ${sections.length} Pakete.`,
   '',
   ...sections.flatMap(({ name, version, license, text }) => [
     '='.repeat(78),

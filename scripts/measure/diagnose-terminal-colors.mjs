@@ -5,7 +5,7 @@
 // hängt sich wie Minimap über node-pty an, schreibt die rohe Ausgabe mit und
 // zählt Farbfolgen. Danach werden die Sessions beendet (nicht gelöscht).
 //
-// Aufruf: node scripts/diagnose-terminal-colors.mjs <vertrauter Ordner> [Ausgabeordner]
+// Aufruf: node scripts/measure/diagnose-terminal-colors.mjs <vertrauter Ordner> [Ausgabeordner]
 // Der Ordner muss in Claude Code schon vertraut sein („Workspace not trusted“ sonst).
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,17 +14,17 @@ import { homedir, release, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 // Dieselbe Suche nach `claude` (auch `claude.cmd` von npm) und dieselbe Umgebung
 // wie die App. Node lädt die TypeScript-Datei direkt; sie hängt nur an `node:*`.
-import { claudeEnvironment, findClaudeLaunch } from '../src/main/adapters/platform/win32-launch.ts'
-import { runChild } from './lib/run-child.mjs'
+import { claudeEnvironment, findClaudeLaunch } from '../../src/main/adapters/platform/win32-launch.ts'
+import { runChild } from '../lib/run-child.mjs'
 
 const [folder, outArg] = process.argv.slice(2)
 if (!folder) {
-  console.error('Aufruf: node scripts/diagnose-terminal-colors.mjs <vertrauter Ordner> [Ausgabeordner]')
+  console.error('Aufruf: node scripts/measure/diagnose-terminal-colors.mjs <vertrauter Ordner> [Ausgabeordner]')
   process.exit(2)
 }
 const outDir = resolve(outArg ?? join(tmpdir(), `minimap-d0-${Date.now()}`))
 mkdirSync(outDir, { recursive: true })
-const require = createRequire(join(import.meta.dirname, '..', 'package.json'))
+const require = createRequire(join(import.meta.dirname, '..', '..', 'package.json'))
 const pty = require('node-pty')
 
 const launch = findClaudeLaunch(process.env.PATH ?? '', homedir())

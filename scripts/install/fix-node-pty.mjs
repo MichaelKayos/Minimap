@@ -3,7 +3,7 @@
 import { chmodSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-const prebuilds = resolve(import.meta.dirname, '../node_modules/node-pty/prebuilds')
+const prebuilds = resolve(import.meta.dirname, '../../node_modules/node-pty/prebuilds')
 
 for (const platform of ['darwin-arm64', 'darwin-x64']) {
   const helper = join(prebuilds, platform, 'spawn-helper')

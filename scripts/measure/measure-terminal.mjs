@@ -9,7 +9,7 @@
 // Beantwortet DA1 (`ESC[c`) wie xterm.js, sonst wartet das mitgelieferte ConPTY 3 s.
 // Gibt nur Zeiten, Zähler und Bytes aus, keine Inhalte.
 //
-// Aufruf: node scripts/measure-terminal.mjs <vertrauter Ordner>
+// Aufruf: node scripts/measure/measure-terminal.mjs <vertrauter Ordner>
 // Der Ordner muss in Claude Code schon vertraut sein („Workspace not trusted“ sonst).
 // Mit `--suchen` statt des Ordners nennt es nur, welches `claude` es starten würde.
 import { execFileSync } from 'node:child_process'
@@ -19,12 +19,12 @@ import { homedir, release } from 'node:os'
 import { dirname, join } from 'node:path'
 // Dieselbe Suche nach `claude` (auch `claude.cmd` von npm) und dieselbe Umgebung
 // wie die App. Node lädt die TypeScript-Datei direkt; sie hängt nur an `node:*`.
-import { claudeEnvironment, findClaudeLaunch } from '../src/main/adapters/platform/win32-launch.ts'
-import { runChild } from './lib/run-child.mjs'
+import { claudeEnvironment, findClaudeLaunch } from '../../src/main/adapters/platform/win32-launch.ts'
+import { runChild } from '../lib/run-child.mjs'
 
 const [folder] = process.argv.slice(2)
 if (!folder || process.platform !== 'win32') {
-  console.error('Aufruf unter Windows: node scripts/measure-terminal.mjs <vertrauter Ordner>|--suchen')
+  console.error('Aufruf unter Windows: node scripts/measure/measure-terminal.mjs <vertrauter Ordner>|--suchen')
   process.exit(2)
 }
 const launch = findClaudeLaunch(process.env.PATH ?? '', homedir())
@@ -38,7 +38,7 @@ if (folder === '--suchen') {
   console.log(JSON.stringify(launch, null, 2))
   process.exit(0)
 }
-const require = createRequire(join(import.meta.dirname, '..', 'package.json'))
+const require = createRequire(join(import.meta.dirname, '..', '..', 'package.json'))
 const pty = require('node-pty')
 
 /** Bis hierhin ohne neue Ausgabe gilt der Aufbau als fertig. */

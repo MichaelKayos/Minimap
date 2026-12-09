@@ -1,6 +1,6 @@
 // Pakete, die Vite in out/renderer bündelt: Sie stehen in devDependencies, damit
 // electron-builder sie nicht ein zweites Mal einpackt, landen aber im Paket. Ihre
-// Lizenzen schreibt scripts/licenses.mjs mit in die Lizenzdatei.
+// Lizenzen schreibt scripts/package/licenses.mjs mit in die Lizenzdatei.
 //
 // Eigene Datei, damit tests/lint/gebuendelte-pakete.test.ts die Liste lesen kann,
 // ohne dass licenses.mjs beim Laden Dateien schreibt. Der Test hält sie im

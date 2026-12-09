@@ -1,4 +1,4 @@
-// Das Budget für den Einstieg der Oberfläche (scripts/entry-budget.json, technik/142):
+// Das Budget für den Einstieg der Oberfläche (scripts/quality/entry-budget.json, technik/142):
 // die Prüfung selbst, ohne fallow zu starten.
 import { describe, expect, it } from 'vitest'
 import { entryBudgetProblems, type EntryBudget } from '../../scripts/lib/entry-budget.mjs'

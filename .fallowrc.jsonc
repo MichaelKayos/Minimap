@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  // Ab 3.34 trifft ein einzelnes * nur eine Ordnerebene; ohne diese Angabe warnt fallow bei "scripts/*.mjs".
+  // Ab 3.34 trifft ein einzelnes * nur eine Ordnerebene; ohne diese Angabe warnt fallow bei "scripts/*.mjs" (heute "scripts/package/*.mjs" usw.).
   "minimumVersion": "3.54.0",
   // Einstiegspunkte, die kein Plugin und kein package.json-Feld verrät.
   // Main (src/main/index.ts), Vitest-Tests und die E2E-Build-Konfigurationen erkennt fallow selbst.
@@ -10,7 +10,11 @@
     // Renderer: index.html lädt main.ts per <script>, das fallow in der HTML-Datei nicht verfolgt.
     "src/renderer/src/main.ts",
     // Skripte laufen direkt mit node, von Hand oder aus package.json.
-    "scripts/*.mjs",
+    // Nur die Ordner nach Aufgabe, nicht scripts/lib: Dessen Dateien erreichen die Skripte über Importe.
+    "scripts/package/*.mjs",
+    "scripts/measure/*.mjs",
+    "scripts/quality/*.mjs",
+    "scripts/install/*.mjs",
     // E2E: Läufer, Playwright-Spezifikationen (testMatch steht in einer Variablen, die das
     // Playwright-Plugin nicht liest), Einstiege der E2E-Builds und die Programme, die die Tests
     // als Kindprozess starten. playwright.config.mjs liegt nicht im Wurzelordner, darum findet
@@ -36,7 +40,7 @@
   // unter toolingDependencies nimmt nur diese Meldung weg; ungenutzt würden sie weiter gemeldet
   // (anders als bei ignoreDependencies). Weder rules noch overrides taugen dafür: Die Regel gilt für das
   // ganze Projekt und schaltet sich nur für alle Pakete zugleich ab.
-  // Die Liste steht auch in scripts/bundled-in-renderer.mjs (BUNDLED_IN_RENDERER); tests/lint/gebuendelte-pakete.test.ts
+  // Die Liste steht auch in scripts/quality/bundled-in-renderer.mjs (BUNDLED_IN_RENDERER); tests/lint/gebuendelte-pakete.test.ts
   // hält beide im Gleichschritt.
   "framework": [
     {
@@ -81,9 +85,9 @@
     // erreicht sie nicht, ihr CRAP-Wert bliebe darum immer geschätzt. Sie zählen für Komplexität und CRAP nicht.
     "ignore": [
       "tests/e2e/**",
-      "scripts/measure-pty-start.mjs",
-      "scripts/measure-terminal.mjs",
-      "scripts/smoke-win-package.mjs"
+      "scripts/measure/measure-pty-start.mjs",
+      "scripts/measure/measure-terminal.mjs",
+      "scripts/package/smoke-win-package.mjs"
     ]
   },
   // Grenzen der Architektur (codebase-quality/63). Zonen und Richtungen nach docs/review/spec.md, 2.1.

@@ -3,18 +3,18 @@
 // ein Terminal anhängen, eine Zeile Ausgabe lesen, beenden, prüfen, dass kein
 // Prozess bleibt. Der Ablauf steht in lib/smoke.mjs, gemeinsam mit Linux.
 //
-// `node scripts/smoke-win-package.mjs [--break-terminal] [Ordner der entpackten App]`
+// `node scripts/package/smoke-win-package.mjs [--break-terminal] [Ordner der entpackten App]`
 //   --break-terminal  das nachgebaute `claude attach` endet sofort: Der Lauf muss scheitern.
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import { fuseProblems } from './lib/fuses.mjs'
-import { attachAndClose, fail, fakeClaude, finish, workFolders } from './lib/smoke.mjs'
+import { fuseProblems } from '../lib/fuses.mjs'
+import { attachAndClose, fail, fakeClaude, finish, workFolders } from '../lib/smoke.mjs'
 
 const args = process.argv.slice(2)
 const breakTerminal = args.includes('--break-terminal')
-const root = resolve(import.meta.dirname, '..')
+const root = resolve(import.meta.dirname, '..', '..')
 const unpacked = resolve(args.find((arg) => !arg.startsWith('--')) ?? join(root, 'dist', 'win-unpacked'))
 const exe = join(unpacked, 'Minimap.exe')
 if (!existsSync(exe)) fail(`${exe} fehlt. Erst „npm run build:win“.`)

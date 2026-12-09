@@ -2,7 +2,7 @@
 //   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
 //   `fallow architecture --cycles` (Import-Zyklen) und `fallow architecture --boundaries` (Grenzen
 //   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc); ein Befund beendet das Skript mit Exit 1.
-//   Dazu das Budget für den Einstieg der Oberfläche (scripts/entry-budget.json, technik/142):
+//   Dazu das Budget für den Einstieg der Oberfläche (scripts/quality/entry-budget.json, technik/142):
 //   `fallow list --entry-weight` darf über der Toleranz nicht wachsen, und Pakete wie vue-flow
 //   und shiki laden nicht vor dem ersten Bild.
 //   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
@@ -25,10 +25,10 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { entryBudgetProblems } from './lib/entry-budget.mjs'
+import { entryBudgetProblems } from '../lib/entry-budget.mjs'
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
-const coverage = fileURLToPath(new URL('../coverage/coverage-final.json', import.meta.url))
+const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
 const args = process.argv.slice(2)
 const env = { ...process.env }
 

@@ -16,7 +16,7 @@ export function entryBudgetProblems(report, budget) {
     problems.push(
       `${budget.entry}: ${entry.eager_bytes} Bytes laden vor dem ersten Bild, erlaubt sind ${limit} ` +
         `(${budget.eagerBytes} plus ${budget.tolerance * 100} %). Größere Teile per import() nachladen ` +
-        'oder, wenn der Zuwachs gewollt ist, scripts/entry-budget.json anheben.'
+        'oder, wenn der Zuwachs gewollt ist, scripts/quality/entry-budget.json anheben.'
     )
   }
   const eager = new Set(entry.eager_packages.map((pack) => pack.name))

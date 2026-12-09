@@ -10,19 +10,19 @@
 // Ausgabe mit einem einzigen `kill`. Zum Schluss `claude stop`.
 // Gibt nur Zeiten aus, keine Inhalte.
 //
-// Aufruf: node scripts/measure-pty-start.mjs <vertrauter Ordner> [runs]
+// Aufruf: node scripts/measure/measure-pty-start.mjs <vertrauter Ordner> [runs]
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { runChild } from './lib/run-child.mjs'
+import { runChild } from '../lib/run-child.mjs'
 
 const [folder, runsArg = '10'] = process.argv.slice(2)
 if (!folder || process.platform !== 'win32') {
-  console.error('Aufruf unter Windows: node scripts/measure-pty-start.mjs <vertrauter Ordner> [runs]')
+  console.error('Aufruf unter Windows: node scripts/measure/measure-pty-start.mjs <vertrauter Ordner> [runs]')
   process.exit(2)
 }
-const require = createRequire(join(import.meta.dirname, '..', 'package.json'))
+const require = createRequire(join(import.meta.dirname, '..', '..', 'package.json'))
 const pty = require('node-pty')
 const version = require('node-pty/package.json').version
 

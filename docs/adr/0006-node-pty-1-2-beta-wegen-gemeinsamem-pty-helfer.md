@@ -11,7 +11,7 @@ Was das kostet: Eine Beta gilt auch unter macOS. Die Namen der genutzten Schnitt
 **Offen: der Weg zurück auf eine stabile Fassung.** Sobald node-pty 1.2.0 (oder eine spätere stabile Fassung mit microsoft/node-pty#922) erscheint:
 
 1. In `package.json` und in `allowScripts` genau diese Fassung eintragen, `npm install`, danach `npm ls node-pty` ohne Fehler.
-2. `npm run check:full` unter Windows, E2E dreimal hintereinander. `scripts/check-win-package.mjs` vergleicht die Fassung im Paket mit `package.json`.
+2. `npm run check:full` unter Windows, E2E dreimal hintereinander. `scripts/package/check-win-package.mjs` vergleicht die Fassung im Paket mit `package.json`.
 3. Den Nachstell-Lauf von oben wiederholen (32 Terminals zugleich beenden, mehrere Runden) und den Vorspann vor dem Programm prüfen: Der Helfer hält genau `ESC[1t`, `ESC[c ESC[?1004h ESC[?9001h` zurück. Ändert die stabile Fassung den Vorspann, kommt die Wartezeit von 3 s zurück.
 4. Auf einem Mac `npm run check` und `npm run test:e2e`.
 5. Diese ADR als ersetzt markieren.

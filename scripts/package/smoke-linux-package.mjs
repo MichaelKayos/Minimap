@@ -11,19 +11,19 @@
 // Braucht eine Anzeige (DISPLAY oder WAYLAND_DISPLAY); ohne sie startet der Lauf
 // sich unter `xvfb-run`, wenn es das gibt.
 //
-// `node scripts/smoke-linux-package.mjs [--break-terminal] [Ordner der entpackten App]`
+// `node scripts/package/smoke-linux-package.mjs [--break-terminal] [Ordner der entpackten App]`
 //   --break-terminal  das nachgebaute `claude attach` endet sofort: Der Lauf muss scheitern.
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import { emptyLoginHome } from './lib/login-home.mjs'
-import { fuseProblems } from './lib/fuses.mjs'
-import { attachAndClose, fail, fakeClaude, finish, workFolders } from './lib/smoke.mjs'
+import { emptyLoginHome } from '../lib/login-home.mjs'
+import { fuseProblems } from '../lib/fuses.mjs'
+import { attachAndClose, fail, fakeClaude, finish, workFolders } from '../lib/smoke.mjs'
 
 const args = process.argv.slice(2)
 const breakTerminal = args.includes('--break-terminal')
-const root = resolve(import.meta.dirname, '..')
+const root = resolve(import.meta.dirname, '..', '..')
 
 if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
   // Ohne Anzeige noch einmal unter einem virtuellen X-Server.

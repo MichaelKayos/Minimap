@@ -1,12 +1,12 @@
 // Was Vite in die Oberfläche bündelt und nicht in `dependencies` steht, muss in
 // BUNDLED_IN_RENDERER stehen, sonst fehlt seine Lizenz in der Lizenzdatei
-// (scripts/licenses.mjs; codebase-quality/08). Dieser Wächter vergleicht die Liste mit
+// (scripts/package/licenses.mjs; codebase-quality/08). Dieser Wächter vergleicht die Liste mit
 // den Paketen, die Code unter src/renderer und src/shared zur Laufzeit importiert.
 // Typ-Importe und Tests zählen nicht.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BUNDLED_IN_RENDERER } from '../../scripts/bundled-in-renderer.mjs'
+import { BUNDLED_IN_RENDERER } from '../../scripts/quality/bundled-in-renderer.mjs'
 
 const root = process.cwd()
 
@@ -62,8 +62,8 @@ describe('BUNDLED_IN_RENDERER', { timeout: 30_000 }, () => {
     const bundled = bundledPackages()
     const missing = bundled.filter((name) => !BUNDLED_IN_RENDERER.includes(name))
     const extra = BUNDLED_IN_RENDERER.filter((name) => !bundled.includes(name))
-    expect(missing, `fehlt in scripts/bundled-in-renderer.mjs: ${missing.join(', ')}`).toEqual([])
-    expect(extra, `steht in scripts/bundled-in-renderer.mjs, wird aber nicht gebündelt: ${extra.join(', ')}`).toEqual([])
+    expect(missing, `fehlt in scripts/quality/bundled-in-renderer.mjs: ${missing.join(', ')}`).toEqual([])
+    expect(extra, `steht in scripts/quality/bundled-in-renderer.mjs, wird aber nicht gebündelt: ${extra.join(', ')}`).toEqual([])
   })
 
   it('steht in .fallowrc.jsonc unter toolingDependencies, damit fallow sie nicht als "devDependency in Produktion" meldet', () => {

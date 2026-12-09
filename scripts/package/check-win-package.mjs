@@ -2,12 +2,12 @@
 // node-pty enthält: dieselbe Version wie in package.json, das native Modul und
 // das mitgelieferte ConPTY. Ohne ConPTY laufen Terminals mit dem eingebauten.
 //
-// `node scripts/check-win-package.mjs [Ordner der entpackten App]`
+// `node scripts/package/check-win-package.mjs [Ordner der entpackten App]`
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { fuseProblems } from './lib/fuses.mjs'
+import { fuseProblems } from '../lib/fuses.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+const root = resolve(import.meta.dirname, '..', '..')
 const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'win-unpacked'))
 const nodePty = join(unpacked, 'resources', 'app.asar.unpacked', 'node_modules', 'node-pty')
 const prebuilds = join(nodePty, 'prebuilds', 'win32-x64')

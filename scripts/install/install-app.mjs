@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-const built = resolve(import.meta.dirname, '../dist/mac-arm64/Minimap.app')
+const built = resolve(import.meta.dirname, '../../dist/mac-arm64/Minimap.app')
 const target = join('/Applications', 'Minimap.app')
 const staging = `${target}.neu`
 

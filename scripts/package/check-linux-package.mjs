@@ -3,12 +3,12 @@
 // Modul für linux-x64 außerhalb des asar-Archivs, keine Binärdateien fremder
 // Systeme, das ausführbare Programm samt Electron-Fuses (technik/102), die Lizenzen und das AppImage.
 //
-// `node scripts/check-linux-package.mjs [Ordner der entpackten App]`
+// `node scripts/package/check-linux-package.mjs [Ordner der entpackten App]`
 import { accessSync, constants, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fuseProblems } from './lib/fuses.mjs'
+import { fuseProblems } from '../lib/fuses.mjs'
 
-const root = resolve(import.meta.dirname, '..')
+const root = resolve(import.meta.dirname, '..', '..')
 const unpacked = resolve(process.argv[2] ?? join(root, 'dist', 'linux-unpacked'))
 const resources = join(unpacked, 'resources')
 const nodePty = join(resources, 'app.asar.unpacked', 'node_modules', 'node-pty')

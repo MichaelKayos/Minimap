@@ -7,7 +7,7 @@
 // PTY und hängt sich danach mit `claude attach` an. Schreibt die Ausgabe
 // beider Schritte mit Zeitstempeln als JSON, stoppt die Session zum Schluss.
 //
-// Aufruf: node scripts/record-cold-start.mjs <vertrauter Ordner> <Ausgabe.json>
+// Aufruf: node scripts/measure/record-cold-start.mjs <vertrauter Ordner> <Ausgabe.json>
 import { spawn as spawnChild } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -16,10 +16,10 @@ import { delimiter, join } from 'node:path'
 
 const [folder, target] = process.argv.slice(2)
 if (!folder || !target || process.platform !== 'win32') {
-  console.error('Aufruf unter Windows: node scripts/record-cold-start.mjs <vertrauter Ordner> <Ausgabe.json>')
+  console.error('Aufruf unter Windows: node scripts/measure/record-cold-start.mjs <vertrauter Ordner> <Ausgabe.json>')
   process.exit(2)
 }
-const require = createRequire(join(import.meta.dirname, '..', 'package.json'))
+const require = createRequire(join(import.meta.dirname, '..', '..', 'package.json'))
 const pty = require('node-pty')
 const claude = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
   .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe')).find((file) => existsSync(file))
