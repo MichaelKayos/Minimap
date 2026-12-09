@@ -241,6 +241,35 @@ describe('CanvasView', () => {
     })
   })
 
+  describe('Vorschauen der Dateiknoten', () => {
+    it('behält die Vorschau einer Datei, wenn das Ereignis der nächsten eintrifft (technik/122)', async () => {
+      const text = JSON.stringify({
+        nodes: [
+          { id: 'f1', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' },
+          { id: 'f2', type: 'file', x: 0, y: 100, width: 100, height: 50, file: 'b.txt' }
+        ],
+        edges: []
+      })
+      const { wrapper, api } = await open({ text })
+      // `files` ist der Stand, aus dem `canvasContextKey.file` den Knoten ihre Vorschau gibt.
+      const shown = () => (wrapper.vm as unknown as { files: Record<string, unknown> }).files
+      api.emit('canvas.files', { slot: 'primary', files: { 'a.md': { path: 'a.md', preview: { kind: 'none' } } } })
+      await flushPromises()
+      expect(shown()).toEqual({ 'a.md': { path: 'a.md', preview: { kind: 'none' } } })
+      api.emit('canvas.files', { slot: 'primary', files: { 'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } } } })
+      await flushPromises()
+      // Beide stehen da; die frühere wurde nicht verdrängt.
+      expect(shown()).toEqual({
+        'a.md': { path: 'a.md', preview: { kind: 'none' } },
+        'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } }
+      })
+      // Ein späteres Ereignis derselben Datei ersetzt nur deren Eintrag.
+      api.emit('canvas.files', { slot: 'primary', files: { 'a.md': { path: 'neu/a.md', preview: { kind: 'none' } } } })
+      await flushPromises()
+      expect(shown()).toMatchObject({ 'a.md': { path: 'neu/a.md' }, 'b.txt': { preview: { tooLarge: true } } })
+    })
+  })
+
   describe('Stilleiste und Auswahl', () => {
     it('zeigt die Stilleiste nur bei einer Auswahl und meldet Änderungen an das Dokument', async () => {
       vi.useFakeTimers()

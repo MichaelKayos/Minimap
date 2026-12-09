@@ -3047,6 +3047,29 @@ ${before}`)
     }
   })
 
+  test('Canvas: mehrere Dateiknoten zeigen alle ihre Vorschau (technik/122)', async () => {
+    const board = join(project, 'vorschau.canvas')
+    const names = ['vorschau-1.md', 'vorschau-2.md', 'vorschau-3.md']
+    const node = (index) => `{"id":"f${index + 1}","type":"file","file":"${names[index]}","x":${index * 420},"y":0,"width":400,"height":300}`
+    try {
+      await Promise.all(names.map((name, index) => writeFile(join(project, name), `Inhalt der Vorschau ${index + 1}\n`)))
+      await writeFile(board, `{"nodes":[${names.map((_, index) => node(index)).join(',')}],"edges":[]}`)
+      await openProject()
+      await host.window.resizeContent(projectName, 1008, 655)
+      await explorerRow('vorschau.canvas').click()
+      await expect(find('.canvas-view')).toBeVisible()
+      await expect(find('.vue-flow__node[data-id="f3"]')).toBeVisible()
+      // Das erste Einpassen läuft nach dem Zeichnen; gemeldet werden die Dateien im Ausschnitt.
+      await pause(1000)
+      // Der Hauptprozess meldet je Datei ein eigenes Ereignis; am Ende zeigt jeder Knoten seine Vorschau.
+      for (const [index] of names.entries()) {
+        await expect(find(`.vue-flow__node[data-id="f${index + 1}"] .file-body`)).toHaveText(`Inhalt der Vorschau ${index + 1}`, innerText)
+      }
+    } finally {
+      for (const file of [board, ...names.map((name) => join(project, name))]) await rm(file, { force: true })
+    }
+  })
+
   test('Canvas: Doppelklick legt einen Textknoten mit Fokus an, Ziehen vom Griff legt eine Kante an', async () => {
     try {
       await openCanvas()

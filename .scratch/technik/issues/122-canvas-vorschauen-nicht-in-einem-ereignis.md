@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 122: Vorschauen der Canvas nicht mehr in einem Ereignis
 
@@ -20,7 +20,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.8. Plan:
 ## Abnahmekriterien
 
 - [x] Test: 50 Dateien an der Größengrenze ergeben kein Ereignis über der Byte-Grenze.
-- [ ] Die Canvas zeigt weiter alle Vorschauen (Komponententest und E2E-Stufe `fake`).
+- [x] Die Canvas zeigt weiter alle Vorschauen (Komponententest und E2E-Stufe `fake`).
 - [x] `npm run check` grün.
 
 ## Comments
@@ -32,3 +32,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.8. Plan:
 - `preview.update` sendet weiter bis zu 20 MiB je Änderung: unverändert, gehört zu `87`.
 - 2026-12-09, Review: Die Umsetzung im Hauptprozess hält. `watchCanvasFiles` ruft `show` je Datei gleich nach dem Lesen auf, es entsteht keine Sammlung aller Vorschauen mehr; eine Nachricht trägt höchstens eine Vorschau (bis `PREVIEW_IMAGE_BYTES`, 20 MiB). Der Entwurf lässt "ein Ereignis je Datei" ausdrücklich zu, die Grenze von 20 MiB je Ereignis ist damit annehmbar. `CanvasView.vue` führt je Ereignis zusammen (`{ ...files.value, ...update.files }`), ohne Verlust bei mehreren Ereignissen. `canvas-watch.test.ts` und `CanvasView.test.ts` grün (40 Tests). Gegenprobe: Mit der alten Sammlung in einem Ereignis schlagen drei Tests fehl, darunter der neue Test mit 50 Bildern; danach zurückgesetzt. Keine Änderung außerhalb des Tickets, keine gelockerten Regeln oder neuen Unterdrückungen. Erstes und drittes Kriterium halten (`npm run check` am Wellenende `5b1443a` grün).
   Offen ist das zweite Kriterium, und es braucht weder Windows noch macOS: (1) Komponententest fehlt. `CanvasView.test.ts` sendet `canvas.files` nur einmal mit einer Datei und prüft nicht, dass mehrere Ereignisse nacheinander alle Vorschauen zeigen. Nötig ist ein Test mit mindestens zwei Dateiknoten und zwei Ereignissen mit je einer Datei, der danach beide Vorschauen in der Canvas findet (und dass ein späteres Ereignis die frühere Vorschau nicht verdrängt). (2) E2E-Stufe `fake`: Sie lief am Wellenende grün, deckt aber keine Vorschau ab. `plan.canvas` in `tests/e2e/fixtures.mjs` hat nur Textknoten, und kein Fall öffnet eine Canvas mit Dateiknoten. Nötig ist ein Fall (oder eine erweiterte Fixture) mit mehreren Dateiknoten, der alle Vorschauen sichtbar prüft.
+- 2026-12-09, Nacharbeit nach dem Review: (1) Komponententest in `CanvasView.test.ts` ("Vorschauen der Dateiknoten"): zwei Dateiknoten, zwei Ereignisse `canvas.files` mit je einer Datei; nach dem zweiten stehen beide Einträge im Stand, die frühere ist nicht verdrängt, ein drittes Ereignis ersetzt nur den Eintrag seiner Datei. (2) E2E-Fall "Canvas: mehrere Dateiknoten zeigen alle ihre Vorschau (technik/122)" in `tests/e2e/minimap.e2e.mjs`: eine Canvas mit drei Markdown-Dateiknoten, jeder zeigt seinen Inhalt; Fixtures unverändert (Datei und Canvas legt der Fall selbst an und räumt sie weg). Lauf: `MINIMAP_E2E_GREP='mehrere Dateiknoten zeigen alle' npm run test:e2e -- --stage=fake` auf Linux, 1 Fall bestanden. `VITEST_MAX_WORKERS=1 npm run check` grün und `npm run quality:change -- --base feature/fundament` ohne Befund (Linux). Windows und macOS nicht geprüft; die übrigen E2E-Fälle liefen nicht (die Koordination führt sie je Welle aus).
