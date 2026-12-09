@@ -6,7 +6,7 @@
 
 **Blocked by:** 97
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan: [Fundament](../specs/fundament.md), Welle 2.
 
@@ -22,7 +22,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 - [x] `app.quit()` steht an genau einer Stelle in `src/main` (Lint-Test).
 - [x] Tests: zweites Beenden während der Frage, während des Abbaus und nach einem Abbruch; ein hängender Schritt läuft in seine Grenze.
 - [x] Der Test nutzt die exportierte Schrittliste.
-- [ ] E2E-Stufe `fake` ist grün (Fälle zum Beenden).
+- [x] E2E-Stufe `fake` ist grün (Fälle zum Beenden).
 - [x] `npm run check` grün.
 
 ## Comments
@@ -41,3 +41,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 - Tests: `quit-flow.test.ts` mit falschem `app` (erst `before-quit`, dann `will-quit`, wie Electron): zweites Beenden während der Frage (nach „Abbrechen“ neue Frage, nach „weiterlaufen“ keine), während des Abbaus (keine zweite Frage, Schritte nicht doppelt), nach einem Abbruch (fragt wieder), werfende Frage, `request`, hängender Schritt in seiner Grenze (falsche Zeitgeber), werfende Schritte, und die exportierte Schrittliste gegen `fakePtyPort` (macOS/Linux und Windows). `quit.test.ts` prüft `mayQuit` direkt.
 - `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0, 434 Testdateien; fallow berichtend). Ein erster Lauf scheiterte an `fallow dead-code`: „Unused type exports: src/main/app/quit-flow.ts :40 QuitFlow“; Export entfernt, danach grün. `npm run quality:change -- --base feature/fundament`: „No issues in 16 changed files“. Nach dem Rebase auf `feature/fundament` (technik/139, Reviews 109 und 114) beide Läufe wiederholt: `npm run check` grün (434 Testdateien), `quality:change` „No issues in 17 changed files“.
 - Offen: E2E-Stufe `fake` (Fälle zum Beenden) nicht selbst laufen lassen, das macht die Koordination je Welle; Kriterium bleibt darum offen, `stage` unverändert.
+- 2026-12-09, Review: hält. Ein `app.quit()` in `src` (nur `main/app/quit-flow.ts`); der Lint-Test in `tests/lint/grenzen.test.ts` scheitert bei einem zweiten (Mutation in `menu.ts` geprüft, zurückgesetzt). Zustand nur noch in `quit-flow.ts` (`phase`, `again`); `quit.ts` ohne Zustand, `windows.ts` fragt den Ablauf über `closeWithoutAskingWhen`, das `confirmed`/`asking` dort gehört zum einzelnen Fenster. Alle Fälle aus `quit-pipeline.test.ts` (ohne wartenden Schritt, zwei wartende Schritte mit zweitem Beenden, werfende Schritte, Zeitgrenze, Schrittliste macOS/Linux und Windows) haben ihr Gegenstück in `quit-flow.test.ts`, dazu die Fälle der Frage aus `quit.test.ts` (zweites Beenden während der Frage, nach Abbruch, werfende Frage); `window-all-closed` geht über `requestQuit`. `npx vitest run tests/unit/main/app tests/unit/main/quit.test.ts tests/unit/main/windows.test.ts tests/lint`: 25 Dateien, 236 Tests grün. Wellenlauf bei 5b1443a (enthält 3053a05): `npm run check` und `npm run test:e2e` grün (Stufe `fake` 100 bestanden, 6 übersprungen; `real`, `sprache`, `englisch` grün), nur Linux. Keine neuen Unterdrückungen; der Eintrag für `src/main/quit.ts` ist gestrichen, die Liste in `unterdrueckungen.test.ts` nur kürzer.
