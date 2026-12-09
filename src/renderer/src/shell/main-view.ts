@@ -188,18 +188,6 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
   }
 }
 
-/**
- * `after` ersetzt `before`, etwa bei Zurück und Vor. Ist schon dieselbe
- * Teilung offen, bleiben ihre Anteile, wie sie sind; sonst gelten die von
- * `after` (aus dem Verlauf: gleich verteilt).
- */
-export function keepShares(before: View, after: View): View {
-  const now = layoutOf(before)
-  if (after.kind !== 'open' || !now) return after
-  const layout = layouts.withSharesOf(after.layout, now)
-  return layout === after.layout ? after : { ...after, layout }
-}
-
 /** Die Session im Terminal eines Feldes, nicht in der Leseansicht. */
 export function terminalOf(content: Content | undefined): string | undefined {
   return content?.kind === 'session' && !content.reading ? content.id : undefined

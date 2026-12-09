@@ -95,12 +95,16 @@ function filesOf(node: StoredNode): string[] {
 }
 
 /** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
-export async function missingFiles(
+export function missingFiles(files: Pick<EnvironmentFiles, 'kind'>, environmentPath: string, layout: StoredLayout): Promise<string[]> {
+  return missingPaths(files, environmentPath, filesOf(layout.root))
+}
+
+/** Die Pfade, die es in der Umgebung nicht mehr als Datei gibt (Zurück und Vor, app-rahmen/44). */
+export async function missingPaths(
   files: Pick<EnvironmentFiles, 'kind'>,
   environmentPath: string,
-  layout: StoredLayout
+  paths: readonly string[]
 ): Promise<string[]> {
-  const paths = filesOf(layout.root)
   const kinds = await Promise.all(paths.map((path) => files.kind(environmentPath, path).catch(() => undefined)))
   return paths.filter((_path, at) => kinds[at] !== 'file')
 }

@@ -16,7 +16,7 @@ import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../windo
 import type { AppRouter } from '../sender'
 import { WindowPart, type Disposable, type WindowScopes } from '../../page/window-scope'
 import type { EnvironmentFiles } from '../../ports/environment-files'
-import { missingFiles, type LayoutStore, type LayoutWriter } from '../../windows/layout-store'
+import { missingFiles, missingPaths, type LayoutStore, type LayoutWriter } from '../../windows/layout-store'
 import { disposeAll } from './dispose-all'
 
 /**
@@ -77,6 +77,10 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
       const environment = registry.environmentOf(sender)
       const layout = environment && layouts.remembered(environment.path)
       return environment && layout ? { layout, missing: await missingFiles(files, environment.path, layout) } : null
+    }),
+    router.handle(app.missingFiles, (paths, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? missingPaths(files, environment.path, paths) : [...paths]
     }),
     router.on(app.setLayout, (layout, sender) => {
       const environment = registry.environmentOf(sender)

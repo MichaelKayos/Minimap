@@ -6,6 +6,7 @@ import {
   go,
   MAX_ENTRIES,
   push,
+  replaceCurrent,
   viewKey,
   contentsOf,
   historyView,
@@ -13,6 +14,7 @@ import {
   type View
 } from '../../../../../src/renderer/src/shell/view-history'
 import { setShare, single } from '../../../../../src/renderer/src/shell/layout'
+import { next, type ViewEvent } from '../../../../../src/renderer/src/shell/main-view'
 import { openView } from '../../../builders'
 
 const grid: View = { kind: 'grid' }
@@ -110,5 +112,84 @@ describe('historyView', () => {
     expect(viewKey(renumbered)).toBe(viewKey(openView(file)))
     expect(contentsOf(split)).toEqual([file, file])
     expect(contentsOf({ kind: 'grid' })).toEqual([])
+  })
+})
+
+describe('Einträge mit Anordnungen (app-rahmen/44)', () => {
+  const file = (path: string) => ({ kind: 'file', path }) as const
+  let count = 1
+  /** Die Ansicht nach dem Ereignis, wie der Store sie setzt: mit neuer ID für ein neues Feld. */
+  const after = (view: View, event: ViewEvent): View => next(view, event, `p${++count}`)
+  const recorded = (views: View[]): History => views.reduce((history, view) => push(history, view), empty)
+
+  it('Teilen, Schließen, Verschieben und Ersetzen ergeben je einen Eintrag; Zurück bringt die vorige Anordnung mit ihrem aktiven Feld', () => {
+    count = 1
+    const start = openView(file('a.md'))
+    const split = after(start, { type: 'split', edge: 'right', content: file('b.md') })
+    const splitAgain = after(split, { type: 'split', edge: 'bottom', pane: 'p1', content: file('c.md') })
+    const activated = after(splitAgain, { type: 'activate', pane: 'p1' })
+    const moved = after(activated, { type: 'move', pane: 'p3', target: 'root', edge: 'left' })
+    const replaced = after(moved, { type: 'replace', pane: 'p2', content: file('d.md') })
+    const closed = after(replaced, { type: 'close', pane: 'p1' })
+    const history = recorded([start, split, splitAgain, activated, moved, replaced, closed])
+    // Das Aktivieren ergab keinen eigenen Eintrag.
+    expect(history.entries).toEqual([start, split, activated, moved, replaced, closed])
+
+    const back = go(history, -1, all)!
+    expect(back.view).toEqual(replaced)
+    const twice = go(back.history, -1, all)!
+    expect(twice.view).toEqual(moved)
+    const thrice = go(twice.history, -1, all)!
+    // Die Teilung kommt mit dem Feld zurück, das zuletzt aktiv war.
+    expect(thrice.view).toEqual(activated)
+    expect(thrice.view.kind === 'open' && thrice.view.layout.active).toBe('p1')
+  })
+
+  it('ein Wechsel des aktiven Feldes aktualisiert den aktuellen Eintrag und lässt das „Vor“ stehen', () => {
+    count = 1
+    const start = openView(file('a.md'))
+    const split = after(start, { type: 'split', edge: 'right', content: file('b.md') })
+    const third = after(split, { type: 'split', edge: 'bottom', content: file('c.md') })
+    const back = go(recorded([start, split, third]), -1, all)!
+    const activated = after(back.view, { type: 'activate', pane: 'p1' })
+    const now = push(back.history, activated)
+    expect(now.entries).toEqual([start, activated, third])
+    expect(now.index).toBe(1)
+    expect(canForward(now, all)).toBe(true)
+    // Dieselbe Ansicht noch einmal ändert nichts.
+    expect(push(now, activated)).toBe(now)
+  })
+
+  it('Ziehen eines Teilers ergibt keinen Eintrag', () => {
+    const split = openView(file('a.md'), { side: 'right', content: file('b.md') })
+    const history = recorded([{ kind: 'grid' }, split])
+    const dragged = historyView({ ...split, layout: setShare(split.layout, [], 0, 25) })!
+    expect(push(history, dragged)).toBe(history)
+  })
+
+  it('die Grenze von 50 Einträgen bleibt, auch mit Anordnungen', () => {
+    count = 1
+    let view: View = openView(file('a.md'))
+    let history = push(empty, view)
+    for (let n = 0; n < MAX_ENTRIES + 5; n++) {
+      view = after(view, { type: 'replace', pane: 'p1', content: file(`${n}.md`) })
+      history = push(history, view)
+    }
+    expect(history.entries).toHaveLength(MAX_ENTRIES)
+    expect(history.index).toBe(MAX_ENTRIES - 1)
+  })
+})
+
+describe('replaceCurrent (app-rahmen/44)', () => {
+  const file = (path: string) => ({ kind: 'file', path }) as const
+  it('der Eintrag hält, was zu sehen ist; gleicht er danach seinem Nachbarn, bleibt nur einer', () => {
+    const one = openView(file('a.md'))
+    const two = openView(file('a.md'), { side: 'right', content: file('weg.md') })
+    const three = openView(file('a.md'), { side: 'right', content: file('c.md') })
+    const back = go(pushed(grid, one, two, three), -1, all)!.history
+    const settled = replaceCurrent(back, one)
+    expect(settled.entries).toEqual([grid, one, three])
+    expect(settled.index).toBe(1)
+    expect(replaceCurrent(empty, one)).toBe(empty)
   })
 })

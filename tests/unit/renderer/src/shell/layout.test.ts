@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   activate,
+  adoptIds,
   close,
   evenShares,
   findPane,
   followSession,
   insertRoot,
   layoutKey,
+  leavingPanes,
   minSize,
   move,
   neighbour,
@@ -21,6 +23,7 @@ import {
   setShares,
   single,
   split,
+  structureKey,
   withSharesOf,
   type Content,
   type Layout
@@ -412,5 +415,34 @@ describe('move: ein Feld verschieben (app-rahmen/40)', () => {
     expect(move(two, 'p2', 'p1', 'right')).toBe(two)
     expect(move(two, 'p2', 'root', 'right')).toBe(two)
     expect(move(two, 'p1', 'root', 'left')).toBe(two)
+  })
+})
+
+describe('Anordnungen aus dem Verlauf (app-rahmen/44)', () => {
+  const f = (path: string): Content => ({ kind: 'file', path })
+  const s = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
+  const now = split(single('p4', f('a.md')), 'p4', 'right', 'p5', s('x'))
+  const entry = split(single('p1', s('x', true)), 'p1', 'bottom', 'p2', f('b.md'))
+
+  it('structureKey: dasselbe Aufgebaute, gleich, welches Feld aktiv ist', () => {
+    expect(structureKey(activate(now, 'p4'))).toBe(structureKey(now))
+    expect(layoutKey(activate(now, 'p4'))).not.toBe(layoutKey(now))
+    expect(structureKey(replace(now, 'p4', f('c.md')))).not.toBe(structureKey(now))
+  })
+
+  it('adoptIds: Was schon in einem Feld steht, behält dessen ID, auch als Leseansicht; anderes bekommt eine neue', () => {
+    let next = 10
+    const adopted = adoptIds(entry, now, () => `p${next++}`)
+    expect(panes(adopted).map(({ id, content }) => [id, content])).toEqual([['p5', s('x', true)], ['p10', f('b.md')]])
+    expect(adopted.active).toBe('p10')
+    const none = adoptIds(entry, undefined, () => `p${next++}`)
+    expect(panes(none).map(({ id }) => id)).toEqual(['p11', 'p12'])
+  })
+
+  it('leavingPanes: die Felder, deren Inhalt nicht mehr vorkommt', () => {
+    expect(leavingPanes(now, entry)).toEqual(['p4'])
+    expect(leavingPanes(now, now)).toEqual([])
+    expect(leavingPanes(undefined, entry)).toEqual([])
+    expect(leavingPanes(split(now, 'p5', 'bottom', 'p6'), now)).toEqual(['p6'])
   })
 })

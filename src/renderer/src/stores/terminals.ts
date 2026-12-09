@@ -366,16 +366,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return Promise.resolve()
   }
 
-  /**
-   * Die behaltene Anordnung geht ganz, etwa weil Zurück und Vor eine andere
-   * zeigen: Ungespeichertes darin fragt vorher, einzeln. `false`: „Abbrechen“,
-   * alles bleibt.
-   */
-  async function dropArrangement(): Promise<boolean> {
-    if (!view.parked) return true
-    if (!(await guards.confirmAll())) return false
-    view.dropParked()
-    return true
+  /** Was bei Zurück und Vor seine Felder verlassen hat, verwirft seine Meldungen (app-rahmen/44). */
+  function releaseLeft(left: readonly (Content | undefined)[]): void {
+    left.forEach(forgetLeft)
   }
 
   /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
@@ -744,7 +737,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     retryAttach,
     open: guards.guardedAsync(open),
     back: backToGrid,
-    dropArrangement,
+    releaseLeft,
     fail,
     follow,
     syncWithSessions,

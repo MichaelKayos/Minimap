@@ -125,6 +125,15 @@ export const app = {
     out: v.nullable(v.object({ layout: storedLayout, missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)) }))
   }),
   /**
+   * Welche dieser Pfade es in der Umgebung dieses Fensters nicht mehr als Datei
+   * gibt, etwa bevor Zurück und Vor eine Anordnung wiederherstellen (app-rahmen/44).
+   * Ohne Umgebung alle.
+   */
+  missingFiles: request('app.missing-files', {
+    in: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+    out: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES))
+  }),
+  /**
    * Die Anordnung der Umgebung dieses Fensters hat sich geändert; `null`: Es
    * gibt keine mehr. Der Hauptprozess schreibt gedrosselt und beim Schließen
    * des Fensters (`main/windows/layout-store.ts`).

@@ -155,10 +155,36 @@ describe('was der Hauptbereich zeigt', () => {
     expect(sharesOf(view.layout)).toEqual([50, 50])
   })
 
-  it('vergibt nach einer Anordnung von außen nur neue Feld-IDs', () => {
-    view.set({ kind: 'open', layout: { root: { kind: 'pane', id: 'p9', content: file('x.md') }, active: 'p9' } })
+  it('Zurück und Vor: Was schon in einem Feld steht, bleibt in diesem Feld; alles andere bekommt eine neue ID (app-rahmen/44)', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    // Der Eintrag kennt alte IDs: p1 zeigt dort etwas anderes, p9 gibt es nicht.
+    view.set({
+      kind: 'open',
+      layout: {
+        root: { kind: 'split', direction: 'column', shares: [50, 50], children: [{ kind: 'pane', id: 'p1', content: file('b.md') }, { kind: 'pane', id: 'p9', content: file('c.md') }] },
+        active: 'p9'
+      }
+    })
+    expect(ids()).toEqual(['p2', 'p3'])
+    expect(view.contentOf('p2')).toEqual(file('b.md'))
+    expect(view.activePane).toBe('p3')
+    expect(view.restorations).toBe(1)
     view.dispatch({ type: 'split', edge: 'right', content: file('y.md') })
-    expect(ids()).toEqual(['p9', 'p10'])
+    expect(ids()).toEqual(['p2', 'p3', 'p4'])
+  })
+
+  it('Zurück und Vor aus der Anordnung heraus behalten sie wie Zurück zum Raster; zurück kommt sie mit denselben Feldern (app-rahmen/44)', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    view.moveDivider([], 0, 30, () => 0)
+    const shown = view.layout
+    view.set({ kind: 'grid' })
+    expect(view.view).toEqual({ kind: 'grid' })
+    expect(view.parked).toBe(shown)
+    view.set(openView(file('a.md'), { side: 'right', content: file('b.md'), active: 'base' }))
+    expect(view.parked).toBeUndefined()
+    expect(ids()).toEqual(['p1', 'p2'])
+    expect(view.activePane).toBe('p1')
+    expect(sharesOf(view.layout)).toEqual([30, 70])
   })
 
   it('keine Grenze für die Zahl der Felder', () => {

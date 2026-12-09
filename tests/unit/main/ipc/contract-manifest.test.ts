@@ -4,11 +4,11 @@ import { contractEntries, contractManifest } from '../../../support/contract-man
 
 describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
   // 131 zur Zeit des Reviews; seitdem kamen fünf Anfragen (Epics, workflow-board/50; technik/144), zwei Ereignisse (technik/128, app-rahmen/39) und eine Nachricht (technik/151) dazu.
-  it('entsteht für alle 141 Einträge, jeder Kanal einmal', () => {
+  it('entsteht für alle 142 Einträge, jeder Kanal einmal', () => {
     const manifest = contractManifest()
 
-    expect(contractEntries()).toHaveLength(141)
-    expect(Object.keys(manifest)).toHaveLength(141)
+    expect(contractEntries()).toHaveLength(142)
+    expect(Object.keys(manifest)).toHaveLength(142)
     for (const [channel, entry] of Object.entries(manifest)) {
       expect.soft(entry.kind === 'event' ? entry.input : entry.input?.$schema, channel).toBe(entry.kind === 'event' ? undefined : 'http://json-schema.org/draft-07/schema#')
       expect.soft(entry.kind === 'message' ? entry.output : entry.output?.$schema, channel).toBe(entry.kind === 'message' ? undefined : 'http://json-schema.org/draft-07/schema#')

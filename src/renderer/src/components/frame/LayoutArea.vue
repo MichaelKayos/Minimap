@@ -81,9 +81,9 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-/** Ein neues oder aktiv gewordenes Feld kommt ins Bild, falls der Hauptbereich rollt. */
+/** Ein neues, aktiv gewordenes oder mit Zurück und Vor wiederhergestelltes Feld (app-rahmen/44) kommt ins Bild, falls der Hauptbereich rollt. */
 watch(
-  () => [mainView.activePane, mainView.panes.length] as const,
+  () => [mainView.activePane, mainView.panes.length, mainView.restorations] as const,
   async ([pane]) => {
     if (pane === undefined) return
     await nextTick()

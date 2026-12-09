@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../../../../../src/renderer/src/shell/main-view'
-import { insertRoot, panes, setShare, single, split as splitLayout, type Content } from '../../../../../src/renderer/src/shell/layout'
+import { activePaneOf, fileOf, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../../../../../src/renderer/src/shell/main-view'
+import { insertRoot, panes, single, split as splitLayout, type Content } from '../../../../../src/renderer/src/shell/layout'
 import type { View } from '../../../../../src/renderer/src/shell/view-history'
 import { openView } from '../../../builders'
 
@@ -184,17 +184,5 @@ describe('was eine Ansicht zeigt', () => {
     expect(viaOf(open(file('x'), viaFeatures))).toEqual({ kind: 'features' })
     expect(viaOf(grid)).toBeUndefined()
     expect(viaOf({ kind: 'board', feature: 'f', epic: 'welt' })).toEqual({ kind: 'board', feature: 'f', epic: 'welt' })
-  })
-
-  it('keepShares: dieselbe Teilung behält ihre Anteile, eine neue beginnt, wie sie kommt', () => {
-    const moved = split(file('x'), file('y')) as OpenView
-    const now: View = { ...moved, layout: setShare(layoutOf(moved)!, [], 0, 30) }
-    const restored = keepShares(now, split(file('a'), file('b')))
-    expect(layoutOf(restored)?.root).toMatchObject({ shares: [30, 70] })
-    expect(layoutOf(keepShares(open(file('x')), moved))?.root).toMatchObject({ shares: [50, 50] })
-    expect(keepShares(grid, moved)).toBe(moved)
-    expect(keepShares(now, grid)).toBe(grid)
-    const one = open(file('x'))
-    expect(keepShares(open(file('y')), one)).toEqual(one)
   })
 })

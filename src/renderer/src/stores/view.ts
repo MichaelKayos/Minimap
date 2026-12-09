@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { followSession, neighbour, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { paneIdOf, type PaneId } from '../../../shared/pane'
+import { adoptIds, followSession, neighbour, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, withSharesOf, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
-import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
+import { activePaneOf, fileOf, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
 import type { View } from '../shell/view-history'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
@@ -42,6 +42,11 @@ export const useViewStore = defineStore('view', () => {
    * (`layout`) oder behalten (`parked`).
    */
   const parked = shallowRef<Layout>()
+  /**
+   * Zählt jedes Wiederherstellen durch Zurück und Vor (app-rahmen/44): Danach
+   * rollt der Hauptbereich das aktive Feld ins Bild, auch wenn es dieselbe ID hat.
+   */
+  const restorations = ref(0)
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
 
@@ -54,13 +59,26 @@ export const useViewStore = defineStore('view', () => {
     if (maximized.value !== undefined && (!layout || layout.active !== maximized.value)) maximized.value = undefined
   }
 
-  /** Die Ansicht wechselt, etwa bei Zurück und Vor. Eine schon offene Teilung behält ihre Anteile. */
+  /**
+   * Zurück und Vor setzen die Ansicht (app-rahmen/44). Eine Anordnung aus dem
+   * Verlauf wird die Anordnung des Fensters: Was darin schon in einem Feld
+   * steht, gezeigt oder behalten, bleibt in diesem Feld (`adoptIds`), alles
+   * andere bekommt ein neues. Ist schon dieselbe Teilung da, behält sie ihre
+   * Anteile; sonst stehen die Teiler in der Mitte. Führt der Schritt zu Raster,
+   * Liste oder Board, bleibt die gezeigte Anordnung behalten wie bei Zurück zum
+   * Raster. Das Vergrößern endet.
+   */
   function set(after: View): void {
     maximized.value = undefined
-    // Kommt eine Anordnung von außen, vergibt das Fenster danach nur höhere IDs.
-    const restored = layoutOf(after)
-    if (restored) paneCount = Math.max(paneCount, ...panesOf(restored).map(({ id }) => paneNumber(id)))
-    apply(keepShares(view.value, after))
+    if (after.kind !== 'open') {
+      if (layout.value) parked.value = layout.value
+      apply(after)
+      return
+    }
+    const before = arrangement.value
+    const adopted = adoptIds(after.layout, before, () => paneIdOf(++paneCount))
+    apply({ ...after, layout: before ? withSharesOf(adopted, before) : adopted })
+    restorations.value += 1
   }
 
   function dispatch(event: ViewEvent): void {
@@ -102,11 +120,6 @@ export const useViewStore = defineStore('view', () => {
   function unpark(): void {
     const kept = parked.value
     if (kept && !layoutOf(view.value)) dispatch({ type: 'arrange', layout: kept })
-  }
-
-  /** Die behaltene Anordnung geht ganz, etwa bevor Zurück und Vor eine andere zeigen. */
-  function dropParked(): void {
-    parked.value = undefined
   }
 
   /** Die behaltene Anordnung auf dem Stand von heute (`refresh`): Was es nicht mehr gibt, fällt weg. */
@@ -245,6 +258,7 @@ export const useViewStore = defineStore('view', () => {
   return {
     view,
     set,
+    restorations,
     dispatch,
     layout,
     parked,
@@ -253,7 +267,6 @@ export const useViewStore = defineStore('view', () => {
     sessionsInArrangement,
     park,
     unpark,
-    dropParked,
     refreshParked,
     offerRemembered,
     panes,

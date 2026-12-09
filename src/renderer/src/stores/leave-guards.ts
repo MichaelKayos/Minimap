@@ -71,10 +71,13 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
     }
   }
 
-  /** Alle Felder gehen: erst jede Canvas, dann jede Datei mit Änderungen, einzeln. `false`: „Abbrechen“. */
-  async function confirmAll(): Promise<boolean> {
-    return (await mayLeave('all')) && (await editing.confirmLeave('all'))
+  /**
+   * Die Felder `panes` gehen, etwa bei Zurück und Vor (app-rahmen/44): erst jede
+   * Canvas, dann jede Datei mit Änderungen, einzeln. `false`: „Abbrechen“.
+   */
+  async function confirm(panes: PaneScope): Promise<boolean> {
+    return (await mayLeave(panes)) && (await editing.confirmLeave(panes))
   }
 
-  return { leaving, confirmAll, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
+  return { leaving, confirm, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
 })
