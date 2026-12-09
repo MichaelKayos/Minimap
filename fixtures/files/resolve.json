@@ -1,5 +1,5 @@
 {
-  "$comment": "Ein Baum mit Verweisen nach innen, nach außen und ins Leere (technik/71). Pfade relativ zum Temp-Ordner, `env` ist die Umgebung. Je Fall das Ergebnis von `resolve` und von `checkReference` (`null`: abgelehnt). `skipOn`: Systeme, auf denen der Fall nicht gilt.",
+  "$comment": "Ein Baum mit Verweisen nach innen, nach außen und ins Leere (technik/71). Pfade relativ zum Temp-Ordner, `env` ist die Umgebung. Je Fall das Ergebnis von `resolve` und von `checkReference` (`null`: abgelehnt). Ein Weg über einen Verweis nach draußen und zurück (`link-out/back/a.ts`) gilt, wenn der aufgelöste Ordner in der Umgebung liegt (technik/112): Benutzt wird genau das aufgelöste Ziel, nicht der Pfad, den der Aufrufer nannte; abgelehnt wird dagegen jedes `..`, das den Pfad, wie er dasteht, hinausführt. `skipOn`: Systeme, auf denen der Fall nicht gilt.",
   "tree": [
     { "path": "env/src/a.ts", "kind": "file" },
     { "path": "env/src/tief", "kind": "folder" },
