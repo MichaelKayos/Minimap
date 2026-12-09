@@ -9,7 +9,7 @@ stage: build
 
 **Status:** ready-for-agent
 
-Bezug: [26](26-erste-taste-nach-dem-neuladen-geht-im-baum-verloren.md), Comments (Diagnose und Entscheidung der Triage); [23](23-springen-im-baum-per-tippen.md) für die Suche per Tippen.
+Bezug: [26](26-erste-taste-nach-dem-neuladen-geht-im-baum-verloren.md), Comments (Diagnose und Entscheidung der Triage); [23](23-explorer-ueberarbeitet.md) für die Suche per Tippen.
 
 ## Was passiert
 
