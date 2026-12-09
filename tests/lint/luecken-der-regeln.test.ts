@@ -4,10 +4,10 @@
 // in shared und ein Alias für `app`. Jeder Fall prüft den Text, als stünde er in
 // der genannten echten Datei, auch in einer .vue-Datei.
 import { existsSync } from 'node:fs'
-import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
+import { eslintWithoutTypes } from './ohne-typen'
 
-const eslint = new ESLint({ cwd: process.cwd() })
+const eslint = eslintWithoutTypes()
 
 async function findings(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath })

@@ -58,6 +58,7 @@ function describe(error: unknown): string {
       return text.isFolder
     case 'EEXIST':
       return text.existsNow
+    case undefined:
     default:
       return error instanceof Error ? error.message : String(error)
   }
@@ -76,6 +77,8 @@ async function currentOf(path: string, exists: boolean): Promise<Uint8Array | 'a
       return { problem: text.isFolder }
     case 'notFile':
       return { problem: text.notAFile }
+    case 'tooLarge':
+    case 'unreadable':
     default:
       return { problem: text.noPermission }
   }

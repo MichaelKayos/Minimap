@@ -65,6 +65,17 @@ export function factsNeeded(change: Change): { reference?: string; board?: true;
       return { board: true }
     case 'status':
       return { sunset: true }
+    case 'addCriterion':
+    case 'archive':
+    case 'criterion':
+    case 'linkSession':
+    case 'removeCriterion':
+    case 'removeReference':
+    case 'reopen':
+    case 'restore':
+    case 'revive':
+    case 'stage':
+    case 'wontfix':
     default:
       return {}
   }

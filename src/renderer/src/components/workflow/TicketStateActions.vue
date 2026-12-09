@@ -49,7 +49,7 @@ const startTitle = computed(() => {
 })
 
 function openSession(): void {
-  if (props.session && canOpen(props.session)) terminals.openSession(props.session)
+  if (props.session && canOpen(props.session)) void terminals.openSession(props.session)
 }
 </script>
 

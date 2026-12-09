@@ -343,6 +343,21 @@ export default tseslint.config(
     languageOptions: { parserOptions: { parser: tseslint.parser } }
   },
   {
+    // Typbasierte Regeln für den Quelltext (codebase-quality/65): vergessene Promises,
+    // Promises an Stellen, die keins erwarten, und `switch` ohne alle Fälle einer Vereinigung.
+    // oxlint kann sie nur mit dem Zusatzpaket oxlint-tsgolint; darum laufen sie hier.
+    // Das Projekt jeder Datei findet projectService über tsconfig.json, das auf
+    // tsconfig.node.json und tsconfig.web.json verweist. Eine Datei, die keins kennt,
+    // meldet ESLint als Fehler beim Lesen (Tests: tests/lint/ohne-typen.ts).
+    files: ['src/**/*.{ts,vue}'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] } },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error'
+    }
+  },
+  {
     languageOptions: { globals: { ...globals.node } },
     rules: {
       // Ein führender Unterstrich markiert absichtlich ungenutzte Namen.

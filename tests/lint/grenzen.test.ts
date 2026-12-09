@@ -4,10 +4,10 @@
 // Phase 3; dort sind die Dateinamen ausgedacht.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
-import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
+import { eslintWithoutTypes } from './ohne-typen'
 
-const eslint = new ESLint({ cwd: process.cwd() })
+const eslint = eslintWithoutTypes()
 
 /** Die Befunde, nach Regel sortiert: So bleibt die Reihenfolge fest, wenn eine Zeile zwei Regeln trifft. */
 async function findings(filePath: string, code: string, linter = eslint): Promise<string[]> {
@@ -295,7 +295,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     })
 
     it('lässt die Dateien der Ausnahmeliste so, wie sie sind, aber nicht mit einem Import mehr', async () => {
-      const ratchet = new ESLint({ cwd: process.cwd(), applySuppressions: true })
+      const ratchet = eslintWithoutTypes({ applySuppressions: true })
       const file = real('src/main/windows.ts')
       const today = readFileSync(file, 'utf8')
 

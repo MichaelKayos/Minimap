@@ -638,7 +638,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function openTicketOfSession(sessionId: string): void {
     const found = ticketOfSession(tickets.value, sessionId)
     if (!found) return
-    terminals.back()
+    void terminals.back()
     openTicket(found.path)
   }
 

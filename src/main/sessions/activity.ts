@@ -176,7 +176,7 @@ export function watchActivity(
       // Nach langsamen Starts bekommt die CLI eine Pause. Sonst laufen auf Windows
       // bei Abfragen über dem Intervall ständig neue Prozesse direkt hintereinander.
       const rest = Math.min(POLL_INTERVAL_MS, Math.ceil(elapsed / 3))
-      setTimeout(poll, Math.max(POLL_INTERVAL_MS - elapsed, rest))
+      setTimeout(() => void poll(), Math.max(POLL_INTERVAL_MS - elapsed, rest))
     }
   }
 

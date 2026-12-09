@@ -224,7 +224,7 @@ export async function sessionOverviews(): Promise<SessionOverviews> {
 // schreibt, käme sonst nie in der Oberfläche an.
 export function schedulePush(): void {
   if (pushing) changedAgain = true
-  else pushTimer ??= setTimeout(startPush, PUSH_DELAY_MS)
+  else pushTimer ??= setTimeout(() => void startPush(), PUSH_DELAY_MS)
 }
 
 /** Änderungen am Inventar, nicht bloß an Status oder Terminal. */

@@ -3,10 +3,10 @@
 // also nichts. Links gehen über `api.app.openExternal` (app-rahmen/33).
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
+import { eslintWithoutTypes } from './ohne-typen'
 
-const eslint = new ESLint({ cwd: process.cwd() })
+const eslint = eslintWithoutTypes()
 
 /** Die Befunde einer Vorlage, nur die Regel für `target`. */
 async function targetFindings(filePath: string, code: string): Promise<string[]> {

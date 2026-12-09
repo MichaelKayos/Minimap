@@ -549,7 +549,7 @@ const noticeButtons = computed(() => {
   const buttons: Record<NoticeAction, { label: string; run: () => void }> = {
     undoOverwritten: { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
     dismiss: { label: texts.dismiss, run: () => { canvas.notice.value = undefined } },
-    restore: { label: texts.restore, run: () => canvas.restore() },
+    restore: { label: texts.restore, run: () => void canvas.restore() },
     close: { label: texts.close, run: () => emit('close') },
     retry: { label: texts.retry, run: () => void canvas.flush() }
   }

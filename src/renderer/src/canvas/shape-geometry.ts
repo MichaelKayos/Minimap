@@ -39,6 +39,7 @@ export function shapeGeometry(shape: (typeof SHAPES)[number], width: number, hei
         d: `M 1 ${ry} A ${rx} ${ry} 0 0 1 ${W - 1} ${ry} V ${H - ry} A ${rx} ${ry} 0 0 1 1 ${H - ry} Z M 1 ${ry} A ${rx} ${ry} 0 0 0 ${W - 1} ${ry}`
       }
     }
+    case 'rectangle':
     default:
       return { kind: 'rect', rx: 8 }
   }

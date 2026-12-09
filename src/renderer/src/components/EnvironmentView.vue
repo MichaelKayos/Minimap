@@ -194,7 +194,7 @@ function openTile(tile: RasterTile): void {
   const action = tileAction(tile)
   if (action === 'starting') terminals.showStarting()
   else if (action === 'show') terminals.show(tile.session.id)
-  else terminals.openSession(tile.session)
+  else void terminals.openSession(tile.session)
 }
 
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
@@ -249,7 +249,7 @@ async function openById(sessionId: string): Promise<void> {
 function openNextNeedingYou(next: Session): void {
   list.value = undefined
   if (fullscreen.value) void openById(next.id)
-  else terminals.openSession(next)
+  else void terminals.openSession(next)
   sidePanel.value?.reveal(next.id)
 }
 
@@ -294,7 +294,7 @@ function searchesSessions(event: KeyboardEvent): boolean {
 function openFromTree(session: Session): void {
   list.value = undefined
   if (fullscreen.value) void openById(session.id)
-  else terminals.openSession(session)
+  else void terminals.openSession(session)
   closeSidebarForSession()
 }
 

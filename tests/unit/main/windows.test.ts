@@ -34,8 +34,8 @@ vi.mock('electron', async () => {
           this.minimized = false
         }),
         maximize: vi.fn(),
-        loadURL: vi.fn(),
-        loadFile: vi.fn(),
+        loadURL: vi.fn(() => Promise.resolve()),
+        loadFile: vi.fn(() => Promise.resolve()),
         setTitleBarOverlay: vi.fn()
       })
       Object.assign(window.webContents, { getZoomFactor: () => electron.zoomFactor })

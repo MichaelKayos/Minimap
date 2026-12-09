@@ -95,7 +95,7 @@ export function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): Re
     case 'exists': return { kind: 'exists' }
     case 'refused': return { kind: 'refused' }
     case 'failed': return { kind: 'failed', message: result.message }
-    default: return { kind: 'none' }
+    case 'deleted': case 'missing': case 'saved': default: return { kind: 'none' }
   }
 }
 
