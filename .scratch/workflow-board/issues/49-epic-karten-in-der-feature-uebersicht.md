@@ -6,7 +6,7 @@
 
 **Blocked by:** 48
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Entscheidungen 5–9, 12, 13, 15 und 18–20 in [`../spec.md`](../spec.md), „Epics (Ticket 48)“.
 
