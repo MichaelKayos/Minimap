@@ -119,7 +119,7 @@ Quelle: [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md) (Variante
 - **Ein Fenster pro Umgebung.**
 - **Keine Tabs.** Mehrere Sessions laufen über das Raster und die Wechsel-Kästchen.
 
-> **Geplant, ersetzt die geteilte Ansicht:** [Felder im Hauptbereich](../../app-rahmen/specs/felder.md). Der Hauptbereich lässt sich beliebig oft neben- und untereinander in Felder teilen, die Anordnung wird je Umgebung gemerkt. „Keine Tabs“ bleibt. Die Abschnitte 5.3, 5.4, 7.2, 8.2, 8.4, 9.1 und 10 werden mit den Tickets 38, 39, 41 und 43 angepasst; bis dahin gilt der Text hier.
+> **Geplant, ersetzt die geteilte Ansicht:** [Felder im Hauptbereich](../../app-rahmen/specs/felder.md). Der Hauptbereich lässt sich beliebig oft neben- und untereinander in Felder teilen, die Anordnung wird je Umgebung gemerkt. „Keine Tabs“ bleibt. Die Abschnitte 5.3, 5.4, 7.2, 8.2, 8.4, 9.1 und 10 werden mit den Tickets 38, 39, 41 und 43 angepasst; 5.3, 7.2 und 9.1 sind mit 39 angepasst (jede Session und Datei nur in einem Feld), für die übrigen gilt bis dahin der Text hier.
 
 ### 5.1 Startseite
 
@@ -162,6 +162,7 @@ Von oben nach unten:
 
 - Öffnet ein Fenster eine Umgebung, hängt sich die App an **jede laufende Session mit Ort *Hintergrund*** an (`claude attach <id>`). Neue Sessions sind ohnehin angehängt (Abschnitt 7.1).
 - In der Kachel kann man **nur zusehen, nicht tippen.** Ein Klick öffnet das Vollbild; dort bedient man die Session wie im Terminal.
+- **Mit Feldern** ([Plan](../../app-rahmen/specs/felder.md), app-rahmen/39): Eine Session steht in höchstens einem Feld. Ihr Klick auf eine Kachel öffnet bis app-rahmen/43 weiter das Vollbild; die Anordnung übersteht das Raster erst mit 43.
 - Das Terminal läuft **immer in voller Größe**. Die Kachel zeigt davon nur die unteren Zeilen in kleiner, lesbarer Schrift, rechts abgeschnitten. Beim Wechsel ins Vollbild baut sich nichts neu auf.
 - **Keine Obergrenze** für angehängte Sessions. Ein `claude attach` kostet etwa 135 MB und im Leerlauf keine CPU; die Session selbst kostet etwa 415 MB. Zehn angehängte Sessions brauchen also etwa 1,35 GB zusätzlich. Gemessen in [Wie viel Speicher kostet es, an jede Session angehängt zu bleiben?](../../terminal/issues/02-speicher-beim-anhaengen-messen.md). Wird es später knapp, lässt sich eine Grenze nachrüsten.
 - Hängt eine Session schon woanders (zum Beispiel `claude attach` in iTerm), hängt sich die App trotzdem an.
@@ -273,7 +274,7 @@ Damit verhalten sich Trennen und „Beenden“ wie bei übernommenen Sessions. B
 | Alt+Klick oder Cmd+Shift+N | öffnet den Dialog |
 
 - Der Dialog erscheint als Fenster über dem Raster. Cmd+Enter startet, Esc bricht ab.
-- Die neue Session öffnet sich **sofort im Vollbild**. Ihre Kachel steht im Raster an der Stelle, die ihr Status vorgibt (Abschnitt 5.2).
+- Die neue Session öffnet sich **sofort im aktiven Feld, ohne Anordnung im Vollbild** ([Plan](../../app-rahmen/specs/felder.md), Abschnitt „Öffnen und Ersetzen“, app-rahmen/39): Sie ersetzt das aktive Feld, hat es ungespeicherte Änderungen, fragt es zuerst. Der Dialog lässt die Anordnung stehen. Ihre Kachel steht im Raster an der Stelle, die ihr Status vorgibt (Abschnitt 5.2).
 
 ### 7.3 Felder
 
@@ -433,10 +434,10 @@ Quelle: [Regeln für fremde, laufende Sessions](../issues/03-uebernahme-regeln.m
 
 | Ort | Wirkung |
 |---|---|
-| *App* | springt ins Vollbild der offenen Session |
-| *Hintergrund* | springt ins Vollbild; die App hängt sich beim Öffnen der Umgebung ohnehin an (Abschnitt 5.3). Ist sie noch nicht angehängt, sofort `claude attach <id>`, ohne Zwischendialog |
-| *Terminal* | Leseansicht mit Knopf „Übernehmen“ |
-| *nirgends* | Leseansicht mit Knopf „Fortsetzen“ |
+| *App* | springt ins Vollbild der offenen Session; steht sie schon in einem Feld, wird dieses aktiv, sonst ersetzt sie das aktive Feld, ohne Anordnung steht sie im Vollbild (app-rahmen/39, [Plan](../../app-rahmen/specs/felder.md)) |
+| *Hintergrund* | springt ins Vollbild, im aktiven Feld wie bei *App*; die App hängt sich beim Öffnen der Umgebung ohnehin an (Abschnitt 5.3). Ist sie noch nicht angehängt, sofort `claude attach <id>`, ohne Zwischendialog |
+| *Terminal* | Leseansicht mit Knopf „Übernehmen“, im aktiven Feld wie bei *App* |
+| *nirgends* | Leseansicht mit Knopf „Fortsetzen“, im aktiven Feld wie bei *App* |
 
 ### 9.2 Übernehmen (Ort *Terminal*)
 

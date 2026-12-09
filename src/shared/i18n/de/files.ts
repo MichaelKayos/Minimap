@@ -11,6 +11,9 @@ export const files = {
     link: 'Verweis',
     linkOutside: 'Verweis auf ein Ziel außerhalb des Ordners',
     linkBroken: 'Verweis ohne Ziel',
+    /** Hinter dem Namen einer Datei, die schon in einem Feld steht (app-rahmen/39). */
+    inField: 'im Feld',
+    inFieldHint: 'Steht schon in einem Feld. Klick macht dieses Feld aktiv.',
     noMention: 'Der Name lässt sich nicht ans Terminal übergeben.',
     /** Im Hinweis einer zurückgenommenen Zeile. */
     hidden: 'Versteckt: Der Name oder ein Ordner darüber beginnt mit einem Punkt.'

@@ -11,6 +11,9 @@ export const files: FilesMessages = {
     link: 'Link',
     linkOutside: 'Link to a target outside the folder',
     linkBroken: 'Link without a target',
+    /** After the name of a file that already stands in a pane (app-rahmen/39). */
+    inField: 'in a pane',
+    inFieldHint: 'Already in a pane. A click activates that pane.',
     noMention: 'This name cannot be passed to the terminal.',
     hidden: 'Hidden: the name or a folder above it starts with a dot.'
   },

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { paneById, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../layout'
+import { paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../layout'
 import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../main-view'
 import type { View } from '../view-history'
 
@@ -85,6 +85,16 @@ export const useViewStore = defineStore('view', () => {
     return layout.value && findSessionPane(layout.value, sessionId)?.id
   }
 
+  /** Das Feld mit der Datei, relativ zur Umgebung. */
+  function paneOfFile(path: string): PaneId | undefined {
+    return layout.value && findFilePane(layout.value, path)?.id
+  }
+
+  /** Die Sessions, die in einem Feld stehen, als Terminal oder Leseansicht: Sie lassen sich nicht noch einmal öffnen. */
+  const sessionsInPanes = computed(() => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : []))))
+  /** Die Dateien, die in einem Feld stehen. */
+  const filesInPanes = computed(() => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'file' ? content.path : []))))
+
   /** Das Feld mit dem Terminal der Session. */
   function paneOfTerminal(sessionId: string): PaneId | undefined {
     return panes.value.find(({ content }) => terminalOf(content) === sessionId)?.id
@@ -151,6 +161,9 @@ export const useViewStore = defineStore('view', () => {
     hovering,
     contentOf,
     paneOfSession,
+    paneOfFile,
+    sessionsInPanes,
+    filesInPanes,
     paneOfTerminal,
     hasKeys,
     activate,

@@ -18,6 +18,8 @@ const props = defineProps<{
   /** Trägt den wandernden Tabindex. */
   active: boolean
   current: boolean
+  /** Die Session steht schon in einem Feld (app-rahmen/39): ausgegraut, nicht ziehbar, ein Klick macht ihr Feld aktiv. */
+  inField?: boolean
 }>()
 const emit = defineEmits<{ 'open-ticket': [path: string] }>()
 
@@ -27,7 +29,7 @@ const node = computed(() => props.row.node)
 const kindClass = computed(() => [
   `kind-${node.value.kind}`,
   node.value.kind === 'session' && statusClass(node.value.session.status),
-  { current: props.current }
+  { current: props.current, 'in-field': props.inField }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
@@ -60,6 +62,7 @@ function ticketClicked(event: MouseEvent): void {
     :aria-posinset="row.position"
     :aria-expanded="row.expanded"
     :aria-current="current ? 'true' : undefined"
+    :aria-disabled="inField || undefined"
     :data-key="node.key"
     :style="{ '--depth': row.depth }"
   >
@@ -69,7 +72,10 @@ function ticketClicked(event: MouseEvent): void {
       </svg>
     </span>
     <span class="title" :title="headingTitle(node)">
-      <MarkedText v-if="node.kind === 'session'" :text="node.title" :query="query" />
+      <template v-if="node.kind === 'session'">
+        <MarkedText :text="node.title" :query="query" />
+        <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
+      </template>
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
         <span class="number">{{ node.ticket.number }}</span>
@@ -155,6 +161,28 @@ function ticketClicked(event: MouseEvent): void {
 .kind-fold {
   color: var(--hidden);
   font-size: var(--text-s);
+}
+
+.row.in-field {
+  color: var(--muted);
+  cursor: default;
+}
+
+.row.in-field:hover {
+  background: none;
+}
+
+.row.in-field.current {
+  background: var(--selected);
+}
+
+.in-field .dot {
+  opacity: 0.6;
+}
+
+.in-field-label {
+  color: var(--hidden);
+  white-space: nowrap;
 }
 
 .status-ended .title {

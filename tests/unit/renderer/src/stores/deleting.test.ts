@@ -19,7 +19,7 @@ const api = vi.hoisted(() => {
     explorer: {
       showMenu: vi.fn(),
       onInsertChosen: listen(),
-      onBesideChosen: listen(),
+      onBesideChosen: listen(), onActivateChosen: listen(),
       onDeleteChosen: listen(),
       delete: vi.fn()
     },

@@ -28,7 +28,7 @@ const api = vi.hoisted(() => {
     explorer: {
       showMenu: vi.fn(),
       onInsertChosen: listen(),
-      onBesideChosen: listen(),
+      onBesideChosen: listen(), onActivateChosen: listen(),
       onNewSessionChosen: listen(),
       onDeleteChosen: listen(),
       delete: vi.fn()
@@ -236,14 +236,16 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
     expect(api.newSession.start).toHaveBeenCalledOnce()
   })
 
-  it('der Dialog „Neue Session“ öffnet erst nach der Antwort', async () => {
+  it('der Dialog „Neue Session“ lässt die Anordnung stehen; erst der Start fragt (app-rahmen/39)', async () => {
     newSessions.openDialog()
+    expect(dialogs.dialogOpen).toBe(true)
+    expect(asked()).toBe(false)
+    expect(besidePath()).toBe('d.txt')
+    newSessions.submitDialog({ prompt: 'los' } as never)
     await answer('cancel')
     await settle()
-    expect(dialogs.dialogOpen).toBe(false)
-    newSessions.openDialog()
-    await answer('discard')
-    await vi.waitFor(() => expect(dialogs.dialogOpen).toBe(true))
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(besidePath()).toBe('d.txt')
   })
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {

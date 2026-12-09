@@ -17,7 +17,7 @@ const api = vi.hoisted(() => {
     newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
     search: { onRequested: listen() },
     explorer: {
-      showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen(), onNewSessionChosen: listen(),
+      showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen(), onActivateChosen: listen(), onNewSessionChosen: listen(),
       onDeleteChosen: listen(), delete: vi.fn()
     },
     clipboard: { readText: vi.fn() },

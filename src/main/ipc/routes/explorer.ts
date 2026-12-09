@@ -31,8 +31,8 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
       const environment = registry.environmentOf(sender)
       if (environment) showExplorerFolders(files, environment.path, folders, sender, parts.log)
     }),
-    router.on(explorer.showMenu, ({ path, canInsert, canOpenBeside, newSession, newSessionFiles = 1 }, sender) =>
-      showEntryMenu(parts, environmentPathOf(sender), path, { canInsert, canOpenBeside, newSession, newSessionFiles }, sender)
+    router.on(explorer.showMenu, ({ path, canInsert, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 }, sender) =>
+      showEntryMenu(parts, environmentPathOf(sender), path, { canInsert, canOpenBeside, inPane, newSession, newSessionFiles }, sender)
     ),
     router.handle(explorer.delete, ({ paths, permanent }, sender) =>
       deleteEntries(environmentPathOf(sender), paths, permanent, { trash: (path) => system.shell.trash(path), files })

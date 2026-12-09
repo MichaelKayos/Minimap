@@ -18,6 +18,8 @@ export const sidebar: SidebarMessages = {
   needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),
   ticket: (number, title) => `Ticket ${number} ${title}`,
   subagents: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
+  /** After the title of a session that already stands in a pane of the arrangement (app-rahmen/39). */
+  inField: 'in a pane',
   tipHint: 'Click opens full screen · right-click for more',
   cannotOpen: 'Can’t open: Minimap doesn’t know yet where the session runs.',
   retry: 'Try again',

@@ -107,7 +107,8 @@ function withRoot(layout: Layout, root: LayoutNode): Layout {
   return root === layout.root ? layout : { ...layout, root }
 }
 
-const sameContent = (a: Content | undefined, b: Content | undefined): boolean => JSON.stringify(a) === JSON.stringify(b)
+/** Ob zwei Felder dasselbe zeigen; zwei leere auch. */
+export const sameContent = (a: Content | undefined, b: Content | undefined): boolean => JSON.stringify(a) === JSON.stringify(b)
 
 /** Das Feld zeigt `content`, ohne `content` ist es leer. */
 export function replace(layout: Layout, id: PaneId, content: Content | undefined): Layout {

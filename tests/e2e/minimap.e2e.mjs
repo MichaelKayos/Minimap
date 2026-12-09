@@ -84,7 +84,8 @@ async function lockTicket(file) {
 const insertLabel = 'In Session einfügen'
 async function menuOf(row) {
   await host.contextMenu.capture()
-  await row.click({ button: 'right' })
+  // Eine ausgegraute Zeile (aria-disabled) lässt Playwright sonst nicht anklicken; die Maus kann es.
+  await row.click({ button: 'right', force: true })
   await waitUntil(() => host.contextMenu.captured())
   return host.contextMenu.items()
 }
@@ -498,11 +499,12 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
 
-      await explorerRow('README.md').click()
+      // Eine Datei im Feld ist ausgegraut (aria-disabled): Playwright klickt sie nur mit `force`, die Maus kann es (app-rahmen/39).
+      await explorerRow('README.md').click({ force: true })
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
       await toggle().click()
-      await explorerRow('README.md').click()
+      await explorerRow('README.md').click({ force: true })
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
 
@@ -852,7 +854,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
       await keys(Key.Escape)
       await waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md')
-      await row('loeschen-2.md').click()
+      await row('loeschen-2.md').click({ force: true })
       // Umschalt+Pfeil erweitert per Tastatur, Strg/Cmd-Klick schaltet einzelne um.
       await keys(Key.Shift, Key.ArrowDown)
       await waitUntil(async () =>
@@ -4125,7 +4127,7 @@ ${before}`)
       const form = find('dialog.new-session-dialog')
       try {
         await expect(fileRow(extra)).toBeVisible()
-        await fileRow('README.md').click()
+        await fileRow('README.md').click({ force: true })
         // Klick mit gedrückter Taste, wie ihn das System schickt.
         await fileRow(spaced).click({ modifiers: [toggleKey] })
         await fileRow('docs').click({ modifiers: [toggleKey] })
@@ -4169,8 +4171,8 @@ ${before}`)
       } finally {
         await rm(join(project, extra), { force: true })
         await restoreMenus()
-        // Ein Klick ohne Taste hebt die Auswahl auf.
-        await fileRow('README.md').click()
+        // Ein Klick ohne Taste hebt die Auswahl auf (die Datei steht im Feld: ausgegraut, daher `force`).
+        await fileRow('README.md').click({ force: true })
       }
     })
 
@@ -5072,6 +5074,174 @@ ${before}`)
       }
     })
   })
+  test.describe('Jede Session und Datei nur in einem Feld (app-rahmen/39)', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) =>
+      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
+    const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
+    const fields = () => findAll('section.field')
+    const zone = (side) => find(`[data-zone="${side}"]`)
+    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
+    const second = 'einmal-zwei.md'
+    const third = 'einmal-drei.md'
+    let agents
+
+    /** Die Sessions 1 und 3 laufen im Hintergrund, 2 bleibt in einem fremden Terminal. */
+    async function runInBackground() {
+      const background = (number, id) => ({
+        sessionId: idOf(number),
+        id,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      })
+      const others = JSON.parse(agents).filter(
+        ({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3)
+      )
+      await writeFile(
+        agentsFile,
+        JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')])
+      )
+    }
+
+    const attachStarted = (attachId) =>
+      waitUntil(() => received(attachId).then(() => true, () => false))
+
+    /** Beginnt, `row` zu ziehen, und bleibt über der Randzone des Feldes am Rand stehen. */
+    async function dragToEdge(row, side) {
+      const content = await inPage(() => {
+        const { x, width } = document.querySelector('.content').getBoundingClientRect()
+        return { x: Math.round(x), width: Math.round(width) }
+      })
+      const x = side === 'left' ? content.x + 80 : content.x + content.width - 80
+      await pointer.moveTo(row)
+      await pointer.down()
+      await pointer.moveBy(12, 0)
+      await pointer.move(x, 300)
+      await pause(100)
+    }
+
+    /** Beginnt, `row` zu ziehen, und bleibt über dem äußeren Rand unten stehen. */
+    async function dragToOuterBottom(row) {
+      const area = await inPage(() => {
+        const { x, y, width, height } = document.querySelector('.arrangement').getBoundingClientRect()
+        return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) }
+      })
+      await pointer.moveTo(row)
+      await pointer.down()
+      await pointer.moveBy(12, 0)
+      await pointer.move(Math.round(area.x + area.width / 2), Math.round(area.y + area.height - 10))
+      await pause(150)
+    }
+
+    test.beforeAll(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+      await writeFile(join(project, second), 'zwei')
+      await writeFile(join(project, third), 'drei')
+    })
+
+    test.afterAll(async () => {
+      await writeFile(agentsFile, agents)
+      await rm(join(project, second), { force: true })
+      await rm(join(project, third), { force: true })
+    })
+
+    test('Explorer: Eine Datei im Feld ist ausgegraut, nicht ziehbar und öffnet sich nicht zweimal', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await expect(fields()).toHaveCount(1)
+      // Eine Datei im Vollbild steht schon in einem Feld: ausgegraut, mit dem Wort dazu.
+      await expect(fileRow('README.md')).toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow('README.md')).toHaveAttribute('draggable', 'false')
+      await expect(fileRow('README.md')).toContainText('· im Feld', innerText)
+      await expect(fileRow(second)).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow(second)).toHaveAttribute('draggable', 'true')
+      try {
+        await menuOf(fileRow(second))
+        await chooseInEntryMenu('Rechts daneben öffnen')
+        await expect(fields()).toHaveCount(2)
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+        await expect(fileRow(second)).toHaveAttribute('aria-disabled', 'true')
+
+        // Ein Klick auf die Datei im ersten Feld macht dieses Feld aktiv: kein drittes Feld, kein Ersetzen.
+        await fileRow('README.md').click({ force: true })
+        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        await expect(fields()).toHaveCount(2)
+        await expect(find('section.field:nth-of-type(2) .file-preview h1')).toContainText(second, innerText)
+
+        // Im Menü: „Feld aktivieren“, „daneben“ und „darunter“ aus, Einfügen und Pfad kopieren bleiben.
+        const items = await menuOf(fileRow(second))
+        expect(items.find(([label]) => label === 'Feld aktivieren')?.[1]).not.toBe(false)
+        expect(items.find(([label]) => label === 'Rechts daneben öffnen')?.[1]).toBe(false)
+        expect(items.find(([label]) => label === 'Darunter öffnen')?.[1]).toBe(false)
+        expect(items.map(([label]) => label)).toEqual(expect.arrayContaining(['In Session einfügen', 'Pfad kopieren']))
+        await chooseInEntryMenu('Feld aktivieren')
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+        await expect(fields()).toHaveCount(2)
+
+        // Eine Datei, die in keinem Feld steht: kein „Feld aktivieren“; ihr Klick ersetzt das aktive Feld.
+        expect((await menuOf(fileRow(third))).map(([label]) => label)).not.toContain('Feld aktivieren')
+      } finally {
+        await restoreMenus()
+      }
+      await fileRow(third).click()
+      await expect(fields()).toHaveCount(2)
+      await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
+      await expect(find('section.field:nth-of-type(1) .file-preview h1')).toContainText('README', innerText)
+      await expect(fileRow(second)).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow(third)).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test('Session-Baum: Eine Session im Feld ist ausgegraut; freie Sessions lassen sich an den Rand ziehen', async () => {
+      await runInBackground()
+      await openProject()
+      await tileOf(sessionTitles.finished).click()
+      await expect(find('.pane:not(.preview) .host')).toBeVisible()
+      await attachStarted('popup03')
+      await sidebarTab('sessions').click()
+      try {
+        const inField = treeRow(sessionTitles.finished)
+        await expect(inField).toHaveAttribute('aria-disabled', 'true')
+        await expect(inField).toHaveAttribute('draggable', 'false')
+        await expect(inField).toContainText('· im Feld', innerText)
+        // Das Statuswort bleibt im Namen der Zeile.
+        await expect(inField).toHaveAttribute('aria-label', /^Startseite entwerfen, .+, im Feld$/)
+        const free = treeRow(sessionTitles.review)
+        await expect(free).not.toHaveAttribute('aria-disabled', 'true')
+        await expect(free).toHaveAttribute('draggable', 'true')
+
+        // Eine freie Session an den Rand des Feldes ziehen: Vorschau erst darüber, geteilt wird beim Loslassen.
+        await dragToEdge(free, 'right')
+        await expect(zone('right')).toBeVisible()
+        await expect(find('.zone-target[data-target="right"]')).toBeVisible()
+        await expect(fields()).toHaveCount(1)
+        await releaseInput()
+        await expect(fields()).toHaveCount(2)
+        await attachStarted('popup01')
+        await expect(free).toHaveAttribute('aria-disabled', 'true')
+        await expect(free).toContainText('· im Feld', innerText)
+
+        // Ein Klick auf die Session im Feld macht ihr Feld aktiv, statt sie zu ersetzen oder zu verdoppeln.
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+        await inField.click({ force: true })
+        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        await expect(fields()).toHaveCount(2)
+
+        // Die Session aus dem fremden Terminal an den äußeren Rand: eine neue Zeile über die ganze Breite.
+        const reading = treeRow(sessionTitles.active)
+        await dragToOuterBottom(reading)
+        await expect(find('.outer[data-outer="bottom"]')).toBeAttached()
+        await releaseInput()
+        await expect(fields()).toHaveCount(3)
+        await expect(find('.reading')).toBeVisible()
+      } finally {
+        await sidebarTab('explorer').click()
+      }
+    })
+  })
+
   test.describe('Session aus dem Raster-Popup daneben ziehen', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>
@@ -5203,7 +5373,7 @@ ${before}`)
       // Die bereits daneben geöffnete Session bleibt in ihrem Feld: Ihr Klick im Session-Baum aktiviert sie dort.
       await sidebarTab('sessions').click()
       try {
-        await treeRow(sessionTitles.finished).click()
+        await treeRow(sessionTitles.finished).click({ force: true })
         await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
         expect(await rects()).toEqual(split)

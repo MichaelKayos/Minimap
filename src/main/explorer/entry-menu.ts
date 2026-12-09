@@ -22,12 +22,18 @@ export interface EntryMenuOffer {
   canStartSession?: boolean | undefined
   /** So viele markierte Dateien nimmt „Neue Session mit Datei…“ mit; ab zwei nennt der Eintrag ihre Zahl (session-templates/10). */
   newSessionFiles: number
+  /**
+   * Die Datei steht schon in einem Feld (app-rahmen/39): „Feld aktivieren“ steht im Menü, „Rechts daneben öffnen“ und
+   * „Darunter öffnen“ sind aus.
+   */
+  inPane?: boolean | undefined
   /** „Im Standardprogramm öffnen“ ist wählbar: Es gibt ein Ziel in der Umgebung. */
   canOpenDefault: boolean
 }
 
 interface EntryMenuActions {
   insert(): void
+  activate(): void
   newSession(): void
   openBeside(): void
   openBelow(): void
@@ -56,8 +62,9 @@ export function entryMenuItems(
         }]
       : []),
     // Der zweite Weg neben dem Ziehen an eine Randzone (U20): ein neues Feld neben dem aktiven (app-rahmen/38).
-    { label: text.openBeside, enabled: offer.canOpenBeside, click: actions.openBeside },
-    { label: text.openBelow, enabled: offer.canOpenBeside, click: actions.openBelow },
+    ...(offer.inPane ? [{ label: text.activatePane, click: actions.activate }] : []),
+    { label: text.openBeside, enabled: offer.canOpenBeside && !offer.inPane, click: actions.openBeside },
+    { label: text.openBelow, enabled: offer.canOpenBeside && !offer.inPane, click: actions.openBelow },
     // Das Ziel eines Verweises nach außen öffnet die App nicht.
     { label: text.openDefault, enabled: offer.canOpenDefault, click: actions.openDefault },
     { label: text.showInFolder[host], click: actions.showInFolder },

@@ -22,7 +22,7 @@ export async function showEntryMenu(
   parts: EntryMenuParts,
   environmentPath: string,
   entry: string,
-  { canInsert, canOpenBeside, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
+  { canInsert, canOpenBeside, inPane, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
   contents: Page
 ): Promise<void> {
   const { files, host, system } = parts
@@ -42,6 +42,8 @@ export async function showEntryMenu(
     void withEntry(() => {
       if (!contents.isDestroyed()) publish(contents, channel, entry)
     })
+  /** „Feld aktivieren“: derselbe Weg. */
+  const activate = (): void => answer(explorer.activateChosen)
   /** Ebenso für „Rechts daneben öffnen“ und „Darunter öffnen“, mit der Seite des neuen Feldes. */
   const beside = (edge: 'right' | 'bottom'): void =>
     void withEntry(() => {
@@ -52,12 +54,14 @@ export async function showEntryMenu(
   popupMenuOn(contents, Menu.buildFromTemplate(entryMenuItems(text, host, {
     canInsert,
     canOpenBeside,
+    inPane,
     newSession,
     newSessionFiles,
     canStartSession: parts.claudeReady(),
     canOpenDefault: !!found.target
   }, {
     insert: () => answer(explorer.insertChosen),
+    activate,
     newSession: () => answer(explorer.newSessionChosen),
     openBeside: () => beside('right'),
     openBelow: () => beside('bottom'),

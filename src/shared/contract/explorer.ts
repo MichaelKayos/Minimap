@@ -42,18 +42,22 @@ export const explorer = {
    * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
    * über `newSessionChosen`. `newSessionFiles`: so viele markierte Dateien
    * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
-   * Eintrag ihre Zahl.
+   * Eintrag ihre Zahl. `inPane`: Die Datei steht schon in einem Feld (app-rahmen/39): „Feld aktivieren“ erscheint
+   * und kommt über `activateChosen` zurück, die beiden „daneben“-Einträge sind aus.
    */
   showMenu: message('explorer.show-menu', {
     in: v.object({
       path,
       canInsert: v.boolean(),
       canOpenBeside: v.boolean(),
+      inPane: v.optional(v.boolean()),
       newSession: v.boolean(),
       newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
     })
   }),
   insertChosen: event('explorer.insert-chosen', v.string()),
+  /** „Feld aktivieren“: Die Datei steht schon in einem Feld (`inPane`). */
+  activateChosen: event('explorer.activate-chosen', v.string()),
   besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
   newSessionChosen: event('explorer.new-session-chosen', v.string()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */

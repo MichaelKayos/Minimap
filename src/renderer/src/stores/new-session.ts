@@ -14,6 +14,7 @@ import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
 import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
+import { sameContent } from '../layout'
 import { useViewStore } from './view'
 
 /** Ergebnis von `startInBackground`. */
@@ -64,6 +65,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     if (!startup.requireClaude()) return Promise.resolve()
+    // Eine offene Anordnung bleibt: Die neue Session ersetzt das aktive Feld (app-rahmen/39).
+    if (view.layout && view.activePane !== undefined) return startInActivePane(view.activePane, request, ticket)
     return new Promise((resolve) => {
       guards.leaving('all', () => resolve(startNewSessionNow(request, ticket)))
     })
@@ -118,17 +121,18 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * ins Vollbild, weil es dort selbst fragt (`confirm`). Läuft gerade ein Start
    * im Vollbild oder ist ein Dialog offen, bleibt es bei dem: `busy`.
    */
-  async function startInBackground(): Promise<BackgroundStart> {
+  async function startInBackground(request?: NewSessionRequest, ticket?: TicketLink): Promise<BackgroundStart> {
     const state: NewSessionState = {
-      requestId: ++requestId, request: undefined, build: steps.startBuild(performance.now(), undefined)
+      requestId: ++requestId, request, build: steps.startBuild(performance.now(), request)
     }
     const result = await api.newSession
-      .start({ requestId: state.requestId })
+      .start({ request, requestId: state.requestId })
       .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
     if (!result.ok) {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
-      showConfirmInTerminal(undefined, undefined)
+      // Das Vollbild löst die Anordnung auf: Ungespeichertes fragt vorher.
+      guards.leaving('all', () => showConfirmInTerminal(request, ticket))
       return { kind: 'confirm' }
     }
     terminals.builds.set(result.sessionId, steps.continueWith(state.build, terminals.builds.get(result.sessionId), performance.now()))
@@ -169,15 +173,34 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function startInPane(pane: PaneId): Promise<void> {
     if (!startup.requireClaude() || dialogs.busy() || isStarting() || startingPanes.has(pane)) return
     if (view.contentOf(pane) !== undefined) return
+    await startInto(pane)
+  }
+
+  /**
+   * Eine neue Session (Schnellstart oder Dialog) ersetzt das aktive Feld,
+   * ohne die Anordnung aufzulösen (app-rahmen/39). Hat das Feld ungespeicherte
+   * Änderungen, fragt es zuerst; „Abbrechen“ startet nichts.
+   */
+  function startInActivePane(pane: PaneId, request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
+    if (dialogs.busy() || startingPanes.has(pane)) return Promise.resolve()
+    dialogs.closeSearch()
+    if (isStarting()) return Promise.resolve(showNewSession(terminals.newSession!))
+    return new Promise((resolve) => guards.leaving([pane], () => resolve(startInto(pane, request, ticket))))
+  }
+
+  /** Startet im Hintergrund; das Feld zeigt die Session, sobald sie ihre ID hat. */
+  async function startInto(pane: PaneId, request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
+    const before = view.contentOf(pane)
     startingPanes.add(pane)
-    const started = await startInBackground()
+    const started = await startInBackground(request, ticket)
     startingPanes.delete(pane)
     if (started.kind === 'failed') notices.showNotice(m().environment.pane.startFailed, started.message)
     if (started.kind !== 'started') return
-    // Nur wenn das Feld noch da und leer ist; sonst bleibt die Session im Raster.
-    if (view.panes.some(({ id, content }) => id === pane && !content)) {
-      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: started.sessionId, reading: false } })
-      view.activate(pane)
+    // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
+    if (ticket) linkTicket?.(ticket, started.sessionId)
+    // Nur wenn das Feld noch da ist und zeigt, was es beim Start zeigte; sonst läuft die Session weiter, ohne ein Feld zu nehmen.
+    if (view.panes.some(({ id }) => id === pane) && sameContent(view.contentOf(pane), before)) {
+      terminals.replaceWithSession(pane, started.sessionId)
     }
   }
 
@@ -197,6 +220,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
    */
   function openDialog(preset?: DialogPreset): void {
     if (dialogs.busy() || dialogs.stopQuestion || !startup.requireClaude()) return
+    // Mit offener Anordnung bleibt sie stehen; erst der Start ersetzt das aktive Feld und fragt dort.
+    if (view.layout) return openDialogNow(preset)
     guards.leaving('all', () => openDialogNow(preset))
   }
 
@@ -204,7 +229,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (dialogs.busy() || dialogs.stopQuestion) return
     dialogs.closeSearch()
     if (isStarting()) return showNewSession(terminals.newSession!)
-    terminals.leave()
+    if (!view.layout) terminals.leave()
     dialogs.showDialog(preset)
   }
 

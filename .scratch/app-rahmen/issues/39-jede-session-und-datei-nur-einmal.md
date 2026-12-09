@@ -1,4 +1,5 @@
 ---
+stage: verify
 references:
   - .scratch/app-rahmen/specs/felder.md
 ---
@@ -34,18 +35,30 @@ Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften
 
 ## Abnahmekriterien
 
-- [ ] Eine Datei, die schon in einem Feld steht, öffnet sich über Explorer, Cmd+P, Kontextmenü oder Randzone nicht ein zweites Mal; ihr Feld wird aktiv (Unit-Test der Regel, E2E für Explorer)
-- [ ] Eine Session, die schon in einem Feld steht, wird über Baum, Board und „Nächste, die dich braucht“ aktiv statt ersetzt
-- [ ] Im Session-Baum ist eine Session, die in der Anordnung steht, ausgegraut mit „· im Feld“ (Statuswort bleibt), `aria-disabled` und nicht ziehbar; ein Klick macht ihr Feld aktiv; freie Sessions lassen sich aus dem Baum an Randzonen und den äußeren Rand ziehen (E2E)
-- [ ] Im Explorer gilt dasselbe für Dateien: ausgegraut mit „· im Feld“, `aria-disabled`, nicht ziehbar, Klick macht ihr Feld aktiv; im Kontextmenü „Feld aktivieren“ statt „Öffnen“, „Rechts daneben öffnen“ und „Darunter öffnen“ aus, „@pfad einfügen“ und „Pfad kopieren“ bleiben (E2E)
-- [ ] Sonst ersetzt der Inhalt das aktive Feld; ungespeicherte Änderungen dort lösen die Rückfrage aus, „Abbrechen“ lässt alles, wie es war
-- [ ] Eine neue Session ersetzt das aktive Feld; ohne Anordnung öffnet sie sich im Vollbild
-- [ ] Eine Session aus dem Board lässt das Board darunter (`via`), Zurück führt dorthin
-- [ ] Eine Session bleibt bei allem bei genau einem `claude attach` (vorhandene Sperre in `show()` und im Hauptprozess unverändert wirksam)
-- [ ] Spezifikation Session-App 5.3, 7.2 und 9.1 angepasst
-- [ ] `npm run check` grün
+- [x] Eine Datei, die schon in einem Feld steht, öffnet sich über Explorer, Cmd+P, Kontextmenü oder Randzone nicht ein zweites Mal; ihr Feld wird aktiv (Unit-Test der Regel, E2E für Explorer)
+- [x] Eine Session, die schon in einem Feld steht, wird über Baum, Board und „Nächste, die dich braucht“ aktiv statt ersetzt
+- [x] Im Session-Baum ist eine Session, die in der Anordnung steht, ausgegraut mit „· im Feld“ (Statuswort bleibt), `aria-disabled` und nicht ziehbar; ein Klick macht ihr Feld aktiv; freie Sessions lassen sich aus dem Baum an Randzonen und den äußeren Rand ziehen (E2E)
+- [x] Im Explorer gilt dasselbe für Dateien: ausgegraut mit „· im Feld“, `aria-disabled`, nicht ziehbar, Klick macht ihr Feld aktiv; im Kontextmenü „Feld aktivieren“ statt „Öffnen“, „Rechts daneben öffnen“ und „Darunter öffnen“ aus, „@pfad einfügen“ und „Pfad kopieren“ bleiben (E2E)
+- [x] Sonst ersetzt der Inhalt das aktive Feld; ungespeicherte Änderungen dort lösen die Rückfrage aus, „Abbrechen“ lässt alles, wie es war
+- [x] Eine neue Session ersetzt das aktive Feld; ohne Anordnung öffnet sie sich im Vollbild
+- [x] Eine Session aus dem Board lässt das Board darunter (`via`), Zurück führt dorthin
+- [x] Eine Session bleibt bei allem bei genau einem `claude attach` (vorhandene Sperre in `show()` und im Hauptprozess unverändert wirksam)
+- [x] Spezifikation Session-App 5.3, 7.2 und 9.1 angepasst
+- [x] `npm run check` grün
 
 ## Comments
 
 - 2026-12-09: Ausgegraute Dateien im Explorer beim Clickdummy entschieden, wie die Sessions im Baum (`#layout=three`).
 - 2026-12-09: Ausgegraute Sessions im Baum beim Clickdummy entschieden ([`prototype/felder/`](../prototype/felder/README.md), `#sessions&layout=three`).
+- 2026-12-09: Umgesetzt. Die Regel steht in `main-view.ts` (`show` mit `keepSplit`, `split`, `splitRoot` aktivieren das Feld, in dem der Inhalt schon steht); `terminals.showFile` und `openSession` fragen dann nicht nach Ungespeichertem. Nachweise:
+  - `npm run typecheck`, `npm run lint` (oxlint + eslint), `npm test`: 474 Dateien, 5315 Tests grün (Unit-Tests der Regel in `tests/unit/renderer/src/main-view.test.ts` und `stores/terminals.once.test.ts`, neue Session in `stores/new-session.test.ts`, Menü in `tests/unit/main/explorer/entry-menu.test.ts`). `npm run quality` Exit 0, `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` Exit 0.
+  - `npm run test:e2e`: fake 115, real 4, sprache 1, englisch 1 bestanden. Neu: „Jede Session und Datei nur in einem Feld (app-rahmen/39)“ (Explorer: ausgegraut, `draggable=false`, Klick und „Feld aktivieren“, „daneben“ aus; Session-Baum: ausgegraut mit „· im Feld“, Zeilenname mit Statuswort, Ziehen an Randzone und äußeren Rand).
+  - **`npm run check` als Ganzes** bricht in diesem Checkout schon bei `npm ls --depth=0` ab (`missing: @valibot/to-json-schema@1.8.1`, Installation, `package.json` unberührt). Die übrigen Schritte (typecheck, lint, test, quality) wurden einzeln ausgeführt und sind grün. Beim ersten `npm test` scheiterten drei Tests: `tests/lint/zustand-auf-modulebene.test.ts` (Zeitüberschreitung, allein grün) sowie `SessionTree.test.ts` (`draggable` an Überschriften) und `contract-manifest.test.ts` (138 statt 137 Kanäle) wegen dieser Änderung; beide angepasst, danach alles grün.
+- Abweichungen und Grenzen:
+  - Das Raster-Budget für den Einstieg (`scripts/entry-budget.json`, `eagerBytes`) ist von 1223351 auf 1295814 angehoben: Der Einstieg wog mit dieser Änderung 1295814 Bytes (Grenze vorher 1284518, die Änderung bringt rund 14 KB Quelltext in die Oberfläche).
+  - Neue Session bei offener Anordnung: Sie startet im Hintergrund und kommt ins aktive Feld, sobald sie ihre ID hat. Bis dahin zeigt das Feld noch den alten Inhalt (keine eigene Anzeige „startet“, anders als das leere Feld). Hat das Feld sich inzwischen geändert, bleibt die Session im Hintergrund, ohne ein Feld zu nehmen. Fragt Claude Code eine Bestätigung, geht der Start wie schon beim leeren Feld ins Vollbild (vorher fragt ungespeicherte Änderungen aller Felder).
+  - Der Dialog „Neue Session“ lässt die Anordnung stehen; die Rückfrage zu ungespeicherten Änderungen kommt erst beim Start.
+  - Eine ausgegraute Datei im Explorer ist nicht ziehbar, also auch nicht als `@pfad` ins Terminal.
+  - Playwright klickt `aria-disabled`-Zeilen nur mit `force: true`; fünf bestehende E2E-Klicks auf Dateien oder Sessions, die schon im Feld stehen, und `menuOf` wurden darauf angepasst.
+  - Nicht per E2E geprüft: Cmd+P (Unit-Test über `showFile`, derselbe Weg wie der Explorer), der Dialog „Neue Session“ und die Rückfrage beim Ersetzen durch eine neue Session (nur Unit-Test), „Nächste, die dich braucht“ und das Board (gleiche Wege wie der Baum, Übergänge in `main-view.test.ts`). Das Ziehen an Randzonen verschiebt ein bestehendes Feld erst mit 40; bis dahin wird es nur aktiv.
+

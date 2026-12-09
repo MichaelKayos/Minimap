@@ -140,3 +140,52 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
     expect(terminals.newSession?.inTerminal).toBe(true)
   })
 })
+
+describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
+  })
+
+  it('der Schnellstart ersetzt das aktive Feld; die Anordnung und das andere Feld bleiben', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('open')
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(mainView.activePane).toBe('p2')
+  })
+
+  it('aus dem Dialog: mit der Eingabe, und das Ticket wird danach verknüpft', async () => {
+    const link = vi.fn()
+    newSessions.onTicketSessionStarted(link)
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession({ name: 'Neu' } as never, ticket)
+    expect(api.newSession.start).toHaveBeenCalledWith({ request: { name: 'Neu' }, requestId: expect.any(Number) })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(link).toHaveBeenCalledWith(ticket, 'neu')
+  })
+
+  it('ohne Anordnung öffnet sie sich im Vollbild', async () => {
+    mainView.dispatch({ type: 'leave' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(1)
+    expect(mainView.activeTerminal).toBe('neu')
+  })
+
+  it('ist das Feld inzwischen ein anderes, bleibt die Session im Hintergrund', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startNewSession()
+    mainView.dispatch({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'c.md' } })
+    await started
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'c.md' })
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('der Dialog lässt die Anordnung stehen', () => {
+    newSessions.openDialog()
+    expect(useDialogsStore().dialogOpen).toBe(true)
+    expect(mainView.panes).toHaveLength(2)
+  })
+})

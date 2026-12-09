@@ -171,6 +171,9 @@ function mentionOf(row: EntryRow): string | undefined {
   return entryMention(row.link, row.path)
 }
 
+/** Die Datei steht schon in einem Feld: Sie bleibt dort, ein Klick macht das Feld aktiv. */
+const inField = (row: EntryRow): boolean => row.kind === 'file' && mainView.filesInPanes.has(row.path)
+
 const titleOf = (row: EntryRow): string => rowTitle(row, t.value.files.explorer)
 
 /** Die Zeile unter dem Cursor für Screenreader. */
@@ -187,12 +190,12 @@ function expandedState(row: EntryRow): boolean | undefined {
 }
 
 function isDraggable(row: EntryRow): boolean {
-  return mentionOf(row) !== undefined
+  return mentionOf(row) !== undefined && !inField(row)
 }
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention === undefined || !event.dataTransfer) return
+  if (mention === undefined || inField(row) || !event.dataTransfer) return event.preventDefault()
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
   // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
   if (row.kind === 'file') drag.fileDragStarted()
@@ -352,7 +355,8 @@ function showMenu(row: EntryRow): void {
   const selectedRows = store.rows.filter((entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path))
   entryMenu.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
     targets,
-    sessionFiles: sessionFiles(row, selectedRows)
+    sessionFiles: sessionFiles(row, selectedRows),
+    inPane: inField(row)
   })
 }
 </script>
@@ -414,6 +418,8 @@ function showMenu(row: EntryRow): void {
             :aria-posinset="places[first + offset]?.position"
             :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
+            :aria-disabled="inField(row) || undefined"
+            :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
             :draggable="isDraggable(row)"
@@ -422,6 +428,7 @@ function showMenu(row: EntryRow): void {
             :expandable="row.expandable"
             :expanded="row.expanded"
             :link="row.link"
+            :in-field="inField(row)"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"

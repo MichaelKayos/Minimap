@@ -4,6 +4,7 @@ import { entryMenuItems, type EntryMenuOffer } from '../../../../src/main/explor
 
 const actions = {
   insert: vi.fn(),
+  activate: vi.fn(),
   newSession: vi.fn(),
   openBeside: vi.fn(),
   openBelow: vi.fn(),
@@ -66,5 +67,22 @@ describe('Rechtsklick-Menü eines Eintrags', () => {
     expect(actions.openBeside).toHaveBeenCalledOnce()
     expect(actions.openBelow).toHaveBeenCalledOnce()
     expect(labels({}, 'en')).toEqual(expect.arrayContaining(['Open to the Right', 'Open Below']))
+  })
+
+  it('zeigt bei einer Datei, die schon in einem Feld steht, „Feld aktivieren“ und sperrt „daneben“ (app-rahmen/39)', () => {
+    const items = entryMenuItems(messagesFor('de').dialogs.entryMenu, 'win32', offer({ inPane: true }), actions)
+    expect(items.map(({ label }) => label)).toEqual(['In Session einfügen', 'Feld aktivieren', 'Rechts daneben öffnen',
+      'Darunter öffnen', 'Im Standardprogramm öffnen', 'Im Datei-Explorer zeigen', 'Pfad kopieren', undefined, 'Löschen …'])
+    const enabled = (label: string): boolean | undefined => items.find((item) => item.label === label)!.enabled
+    expect(enabled('Rechts daneben öffnen')).toBe(false)
+    expect(enabled('Darunter öffnen')).toBe(false)
+    // „@pfad einfügen“ und „Pfad kopieren“ bleiben.
+    expect(enabled('In Session einfügen')).toBe(true)
+    expect(enabled('Pfad kopieren')).toBeUndefined()
+    ;(items.find(({ label }) => label === 'Feld aktivieren')!.click as () => void)()
+    expect(actions.activate).toHaveBeenCalledOnce()
+    // Sonst gibt es den Eintrag nicht.
+    expect(labels({})).not.toContain('Feld aktivieren')
+    expect(labels({ inPane: true }, 'en')).toContain('Activate Pane')
   })
 })

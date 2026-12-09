@@ -94,9 +94,32 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
   return layout === view.layout ? view : { ...view, layout }
 }
 
+/**
+ * Das Feld, in dem `content` schon steht: dieselbe Datei oder dieselbe Session,
+ * als Terminal oder Leseansicht. Jede Session und jede Datei steht in höchstens
+ * einem Feld (app-rahmen/39).
+ */
+function paneWith(layout: Layout, content: Content): Pane | undefined {
+  return content.kind === 'file' ? layouts.paneOfFile(layout, content.path) : layouts.paneOfSession(layout, content.id)
+}
+
+/** Das Feld der offenen Ansicht, in dem `content` schon steht. */
+function paneIn(view: View, content: Content): Pane | undefined {
+  const layout = layoutOf(view)
+  return layout && paneWith(layout, content)
+}
+
+/** Das Feld mit `content` wird aktiv; zeigt es die Session anders (Terminal statt Leseansicht), wechselt es. */
+function activateExisting(layout: Layout, pane: Pane, content: Content): Layout {
+  return layouts.activate(layouts.replace(layout, pane.id, content), pane.id)
+}
+
 /** Das aktive Feld zeigt `content`; ohne Anordnung entsteht eine mit dem Feld `id`. */
 function show(view: View, content: Content, keepSplit: boolean, id: PaneId): View {
   const active = activePaneOf(view)
+  // Steht der Inhalt schon in einem Feld, wird dieses aktiv, statt das aktive zu ersetzen.
+  const existing = keepSplit ? paneIn(view, content) : undefined
+  if (existing) return inLayout(view, (layout) => activateExisting(layout, existing, content))
   if (active && keepSplit && view.kind === 'open') return { ...view, layout: layouts.replace(view.layout, active.id, content) }
   return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content) }, viaOf(view))
 }
@@ -120,9 +143,16 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'starting':
       return withVia({ kind: 'starting' }, viaOf(view))
     case 'split':
-      return inLayout(view, (layout) => layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content))
+      return inLayout(view, (layout) => {
+        // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (bis app-rahmen/40 es verschiebt).
+        const existing = event.content && paneWith(layout, event.content)
+        return existing ? layouts.activate(layout, existing.id) : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
+      })
     case 'splitRoot':
-      return inLayout(view, (layout) => layouts.insertRoot(layout, event.edge, id, event.content))
+      return inLayout(view, (layout) => {
+        const existing = paneWith(layout, event.content)
+        return existing ? layouts.activate(layout, existing.id) : layouts.insertRoot(layout, event.edge, id, event.content)
+      })
     case 'replace':
       return inLayout(view, (layout) => layouts.replace(layout, event.pane, event.content))
     case 'activate':

@@ -57,13 +57,14 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     path: string,
     mention: string | undefined,
     canOpenBeside: boolean,
-    { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
+    { targets = [path], sessionFiles = [], inPane = false }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[]; inPane?: boolean } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
     api.explorer.showMenu({
       path,
       canInsert: mention !== undefined && insertTargetId.value !== undefined,
       canOpenBeside,
+      ...(inPane ? { inPane } : {}),
       newSession: sessionFiles.length > 0,
       ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
     })
@@ -103,6 +104,13 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     terminals.showFileBeside(path, edge)
   }
 
+  /** „Feld aktivieren“: das Feld der Datei wird aktiv. */
+  function entryActivateChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    void terminals.showFile(path)
+  }
+
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
   let following = false
   function follow(): void {
@@ -110,6 +118,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     following = true
     api.explorer.onInsertChosen(entryInsertChosen)
     api.explorer.onBesideChosen(entryBesideChosen)
+    api.explorer.onActivateChosen(entryActivateChosen)
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
   }
 

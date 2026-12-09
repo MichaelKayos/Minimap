@@ -52,6 +52,11 @@ export const useDragStore = defineStore('drag', () => {
     }, 0)
   }
 
+  /** Eine Session aus dem Session-Baum wird gezogen (app-rahmen/39): Die Randzonen zeigen sich wie bei einer Datei. */
+  function treeSessionDragStarted(): void {
+    dragTimer = setTimeout(() => (dragging.value = 'session'), 0)
+  }
+
   function fileDragEnded(): void {
     clearTimeout(dragTimer)
     dragging.value = undefined
@@ -112,6 +117,7 @@ export const useDragStore = defineStore('drag', () => {
     pickerOpen,
     zonesShown,
     fileDragStarted,
+    treeSessionDragStarted,
     sessionDragStarted,
     fileDragEnded,
     openPicker,
