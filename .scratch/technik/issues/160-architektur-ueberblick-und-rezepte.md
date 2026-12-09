@@ -23,3 +23,28 @@ Bezug: Review 7 (Docs) und 4. **Was:** `docs/architecture.md`, eine Seite: Schic
 ## Comments
 
 - 2026-12-09, angelegt aus dem Plan Politur, Welle 0.
+
+### 2026-12-09, Umsetzung (Unteragent, ein Commit; nichts abgehakt)
+
+**Angelegt:** `docs/architecture.md` (97 Zeilen), `docs/howto/README.md` (Übersicht) und acht Rezepte: `anfrage-oder-ereignis.md`, `port-mit-adapter.md`, `ansicht-im-hauptbereich.md`, `gespeicherte-einstellung.md`, `menuebefehl-mit-kuerzel.md`, `dialog.md`, `e2e-fall.md`, `feld-am-ticket.md` (je 23 bis 37 Zeilen).
+
+**Geändert:** `CLAUDE.md` (Block „Conventions“ mit Verweisen auf beide, englisch wie die übrige Datei); `docs/review/spec.md` 2.2 als überholt gekennzeichnet, Verweis auf Ticket 135 und den Überblick; `README.md`, `README.de.md` (fallow blockiert bei totem Code, Zyklen, Grenzen und Budget; drei Vitest-Projekte; sechs Bilder statt vier); `docs/electron-testing.md` (fallow blockiert, auch in CI; drei Vitest-Projekte mit `ssr`; Fixtures unter `fixtures/<Bereich>/` statt neben dem Modul; `tests/unit/scripts/` gab es nicht, die Prüfungen der Skripte stehen in `tests/lint/`).
+
+**Dateien je Änderung, nachgezählt (ohne Tests) gegen den Review, Abschnitt 4.** Gezählt am Code und an den genannten Commits; Abweichungen mit Grund:
+
+| Rezept | Review | gezählt | Abweichung |
+|---|---|---|---|
+| Anfrage mit Ein- und Ausgabe | 4 bis 9 | 4 bis 10 | 10, wenn die Komponente selbst ruft: Store fällt weg, beide Erlaubnislisten (`eslint.config.js`, `tests/lint/komponenten-ohne-schreiben.test.ts`) kommen dazu. Der Zähler in `contract-manifest.test.ts` ist mitgezählt. |
+| Port mit Adapter | 7 bis 9 | 4 bis 10 | 4 für Weg B (Import in `compose.ts`), 6 für `AppParts`, 8 mit Route, 10 mit Lint-Regel für die Bibliothek. `GitFiles` heute: 9. |
+| Ansicht im Hauptbereich | 6 bis 8, mit „Gehe zu“ etwa 13 | 5 bis 8, mit „Gehe zu“ 12 bis 15 | Spanne genauer; dazu die feste Liste in `tests/unit/main/menu/menu-template.test.ts`. |
+| Gespeicherte Einstellung | 6 bis 7 | 8 bis 9 | Seit technik/123 und 124 entsteht das Modul in `compose.ts` und geht über `RouteDependencies` (`all.ts`) an `routes/app.ts`: zwei Dateien mehr. Zähler im Manifest mitgezählt. |
+| Menübefehl mit Kürzel | 8 | 8, dazu 1 bis 2 Tests mit festen Listen | Quelltext stimmt; der Review zählt die festen Listen in `menu-template.test.ts` (Aktionen, `ENVIRONMENT_ONLY`) und den Zähler des Vertrags nicht. |
+| Dialog mit Kürzel und Menü | 10 bis 12 | 12, dazu 2 Tests mit festen Listen | ohne Menü 4 bis 6. |
+| E2E-Fall | – | 1 bis 7 | nicht im Review. |
+| Feld am Ticket | 8 bis 10, keine im Hauptprozess | 6 bis 10, dazu bis zu 17 Dateien mit Testdaten | Nur lesen und zeigen braucht 6; ändern bis 10. Ein Pflichtfeld bricht die Typprüfung in `tests/unit/builders.ts`, `tests/web/sample-data.ts` und 15 Testdateien mit vollständigen Tickets. Hauptprozess: bestätigt keine. |
+
+**Pfadprüfung:** Skript im Scratchpad (nicht im Repo): jede Angabe in Backticks mit `/` oder Dateiendung, relativ zur Wurzel, und jeder relative Markdown-Link, relativ zur Datei, mit `test -e`. Platzhalter mit `<…>`, `*` oder `…` ausgenommen. Ergebnis für `docs/architecture.md` und `docs/howto/*.md`: 349 Angaben geprüft, 0 fehlen.
+
+**Nicht ausgeführt:** `npm run check` und `npm test` (Auftrag, Speicher). `npm run format` scheitert im Arbeitsbaum, weil `oxfmt` im gemeinsamen `node_modules` des Hauptbaums fehlt (`sh: oxfmt: not found`; nach codebase-quality/71 dort noch kein `npm install`). Geändert sind nur Markdown-Dateien, die oxfmt nicht formatiert. `npm run lint` entfällt, kein Code geändert.
+
+**Offen:** Kriterium 1 (Probe ohne Vorwissen) macht der Koordinator.
