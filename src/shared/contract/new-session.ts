@@ -11,7 +11,7 @@ import {
   type NewSessionRequest
 } from '../new-session'
 import type { StartSessionResult } from '../session'
-import type { StartTerminalData } from '../terminal'
+import type { StartTerminalData, StartTerminalExit } from '../terminal'
 import { event, message, none, request, type } from './define'
 import { name, path, prompt, requestId, size, terminalText } from './values'
 
@@ -59,6 +59,8 @@ export const newSession = {
   }),
   /** Die Ausgabe des Terminals eines Starts. */
   terminalData: event('new-session.terminal-data', type<StartTerminalData>()),
+  /** Das Ende des Prozesses im Terminal eines Starts; den Hinweis dazu schreibt das Fenster. */
+  terminalExit: event('new-session.terminal-exit', type<StartTerminalExit>()),
   /** Eingabe in das Terminal eines Starts. */
   writeTerminal: message('new-session.write-terminal', { in: v.object({ requestId, data: terminalText }) }),
   resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }) }),

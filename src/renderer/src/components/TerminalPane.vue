@@ -7,7 +7,8 @@ import { Terminal, type IBufferRange } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { isPlaceholderLine, SETTLE_GIVE_UP_MS, settleDetector } from '../../../shared/screen-settle'
-import { CONNECTION_LOST_EXIT_CODE } from '../../../shared/terminal'
+import { exitCodeOfPty, type PtyExit } from '../../../shared/terminal'
+import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
 import { droppedMention, terminalTakesDrop } from '../file-drag'
 import { m } from '../i18n'
@@ -350,21 +351,24 @@ function listen(sessionId: string): void {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
-      ended(exit.exitCode)
+      // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.
+      const notice = terminalNotice(exit.exit, m().failures.terminal)
+      if (notice) terminal.write(notice)
+      ended(exit.exit)
     })
   )
 }
 
 /** Nach dem Ende der Session: Bei Fehler zeigt das Banner den Weg weiter. */
-function ended(exitCode: number): void {
-  const followUp = exitFollowUp(exitCode, CONNECTION_LOST_EXIT_CODE)
+function ended(exit: PtyExit): void {
+  const followUp = exitFollowUp(exit)
   if (followUp === 'quiet') return
   // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
   if (followUp === 'connection-lost') {
     connectionLost.value = true
     return failBeforeShown(m().environment.terminal.connectionLost)
   }
-  const message = m().environment.terminal.attachEnded(exitCode)
+  const message = m().environment.terminal.attachEnded(exitCodeOfPty(exit))
   // Jedes Ende mit Fehler hat einen Weg weiter: das Banner mit „Neu verbinden“ (T9).
   endedWith.value = message
   failWithScreen(message)

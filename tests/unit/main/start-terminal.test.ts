@@ -11,7 +11,6 @@ import {
   writeStartTerminal
 } from '../../../src/main/start-terminal'
 import { fakePtyPort } from '../../fakes/pty'
-import { CONNECTION_LOST_EXIT_CODE } from '../../../src/shared/terminal'
 import { SHOW_ALL_AFTER_MS } from '../../../src/main/terminal-pty'
 
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
@@ -41,6 +40,7 @@ const platform = {
   })
 }
 const size = { cols: 100, rows: 30 }
+const ok = { kind: 'exited', code: 0, beforeOutput: false, killed: false }
 
 describe('claude --bg im Terminal des Fensters', () => {
   it('zeigt die Ausgabe nur diesem Fenster und liefert sie am Ende zurück', async () => {
@@ -66,7 +66,8 @@ describe('claude --bg im Terminal des Fensters', () => {
     await expect(run).resolves.toEqual({ stdout: 'Trust this folder?backgrounded · abc', stderr: '', exitCode: 0 })
     expect(sent).toEqual([
       { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'Trust this folder?' } },
-      { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'backgrounded · abc' } }
+      { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'backgrounded · abc' } },
+      { channel: newSession.terminalExit.channel, value: { requestId: 7, exit: ok } }
     ])
     expect(owner.eventNames()).toEqual([])
   })
@@ -83,7 +84,10 @@ describe('claude --bg im Terminal des Fensters', () => {
       pty.output('\x1b[?25h')
       pty.exit({ code: 0 })
       await expect(run).resolves.toMatchObject({ stdout: '\x1b[?25lTrust?\x1b[?25h' })
-      expect(sent).toEqual([{ channel: newSession.terminalData.channel, value: { requestId: 8, data: 'Trust?' } }])
+      expect(sent).toEqual([
+        { channel: newSession.terminalData.channel, value: { requestId: 8, data: 'Trust?' } },
+        { channel: newSession.terminalExit.channel, value: { requestId: 8, exit: ok } }
+      ])
     } finally {
       vi.useRealTimers()
     }
@@ -134,7 +138,7 @@ describe('claude --bg im Terminal des Fensters', () => {
     expect(stdout.endsWith('backgrounded · abc')).toBe(true)
   })
 
-  it('meldet ein Signal wie die Shell und eine verlorene Verbindung mit ihrem eigenen Code', async () => {
+  it('meldet ein Signal wie die Shell und eine verlorene Verbindung mit 1', async () => {
     const { owner } = window()
     const ptys = fakePorts()
     const signalled = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 3, ptys.port)
@@ -142,17 +146,17 @@ describe('claude --bg im Terminal des Fensters', () => {
     await expect(signalled).resolves.toMatchObject({ exitCode: 143 })
     const lost = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 4, ptys.port)
     ptys.last().exit({ kind: 'host-lost' })
-    await expect(lost).resolves.toMatchObject({ exitCode: CONNECTION_LOST_EXIT_CODE })
+    await expect(lost).resolves.toMatchObject({ exitCode: 1 })
   })
 
-  it('schreibt den Hinweis zu einem gescheiterten Start ins Terminal und ins Ergebnis', async () => {
+  it('meldet das Ende dem Fenster als Tatsache; den Hinweis schreibt das Fenster', async () => {
     const { owner, sent } = window()
     const ptys = fakePorts()
     const run = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 5, ptys.port)
     ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
-    await expect(run).resolves.toEqual({ stdout: 'Öffnen nicht möglich: Error: EINVAL\r\n', stderr: '', exitCode: 1 })
+    await expect(run).resolves.toEqual({ stdout: '', stderr: '', exitCode: 1 })
     expect(sent).toEqual([
-      { channel: newSession.terminalData.channel, value: { requestId: 5, data: 'Öffnen nicht möglich: Error: EINVAL\r\n' } }
+      { channel: newSession.terminalExit.channel, value: { requestId: 5, exit: { kind: 'open-failed', error: 'Error: EINVAL' } } }
     ])
   })
 })

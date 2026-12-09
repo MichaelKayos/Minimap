@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CONNECTION_LOST_EXIT_CODE, type TerminalExit } from '../../../../../src/shared/terminal'
+import type { TerminalExit } from '../../../../../src/shared/terminal'
 import { RECONNECT_AGAIN_AFTER_MS } from '../../../../../src/renderer/src/reconnect'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
@@ -40,7 +40,7 @@ beforeEach(() => {
   exit = api.terminal.onExit.mock.calls[0]![0] as typeof exit
 })
 
-const lost = (sessionId: string): TerminalExit => ({ sessionId, exitCode: CONNECTION_LOST_EXIT_CODE, stopping: false })
+const lost = (sessionId: string): TerminalExit => ({ sessionId, exit: { kind: 'host-lost' }, stopping: false })
 
 describe('Absturz des ConPTY-Helfers', () => {
   it('zeigt den Hinweis einmal, auch wenn mehrere Terminals zugleich verloren gehen', () => {

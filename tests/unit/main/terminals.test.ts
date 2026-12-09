@@ -4,7 +4,6 @@ import { checkedAttachId } from '../../../src/main/adapters/claude-cli'
 import { endScopeOf } from '../../../src/main/ipc/window-scope'
 import { collectTimings, type TimedOperation } from '../../../src/shared/timing'
 import { terminal, terminalData } from '../../../src/shared/contract/terminal'
-import { CONNECTION_LOST_EXIT_CODE } from '../../../src/shared/terminal'
 import { fakePtyPort } from '../../fakes/pty'
 import {
   attachStarting, attachTerminal, closeTerminal, hasTerminalWork, isAttached, onAttachmentsChanged, resizeTerminal,
@@ -140,15 +139,15 @@ it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () 
     .toEqual([{ cols: 120, rows: 40 }, { cols: 80, rows: 24 }])
 })
 
-it('meldet eine verlorene Verbindung mit ihrem eigenen Exit-Code', () => {
+it('meldet eine verlorene Verbindung als PtyExit', () => {
   const ptys = fakePtyPort()
   const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
   attachTerminal(platform, { id: 'verloren-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
   ptys.last().exit({ kind: 'host-lost' })
-  expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, { sessionId: 'verloren-test', exitCode: CONNECTION_LOST_EXIT_CODE })
+  expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, { sessionId: 'verloren-test', exit: { kind: 'host-lost' } })
 })
 
-it('schreibt den Hinweis zum Ende vor dem Ende ins Terminal, wie früher der Windows-Helfer', () => {
+it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', () => {
   const ptys = fakePtyPort()
   const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
   attachTerminal(platform, { id: 'hinweis-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
@@ -156,8 +155,7 @@ it('schreibt den Hinweis zum Ende vor dem Ende ins Terminal, wie früher der Win
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send.mock.calls.map(([channel, value]) => [channel, value])).toEqual([
     [terminalData.channel, { sessionId: 'hinweis-test', data: 'Hallo' }],
-    [terminalData.channel, { sessionId: 'hinweis-test', data: '\r\nDie Terminalverbindung ist abgebrochen.\r\n' }],
-    [terminal.exit.channel, { sessionId: 'hinweis-test', exitCode: CONNECTION_LOST_EXIT_CODE }]
+    [terminal.exit.channel, { sessionId: 'hinweis-test', exit: { kind: 'host-lost' } }]
   ])
 })
 
@@ -247,7 +245,7 @@ describe('Wem ein Terminal gehört', () => {
 
       expect(owner.send.mock.calls).toEqual([
         [terminalData.channel, { sessionId: 'ende-test', data: 'Hallo' }],
-        [terminal.exit.channel, { sessionId: 'ende-test', exitCode: 3 }]
+        [terminal.exit.channel, { sessionId: 'ende-test', exit: { kind: 'exited', code: 3, beforeOutput: false, killed: false } }]
       ])
       // Erst geöffnet, dann von selbst beendet: mit der ID.
       expect(changes).toEqual([undefined, 'ende-test'])
@@ -271,7 +269,7 @@ describe('Wem ein Terminal gehört', () => {
     const closed = closeTerminal('getrennt-test')
     // Die App sagt dem Fenster selbst, dass das Terminal zum Beenden ging.
     expect(owner.send.mock.calls).toEqual([
-      [terminal.exit.channel, { sessionId: 'getrennt-test', exitCode: 0, stopping: true }]
+      [terminal.exit.channel, { sessionId: 'getrennt-test', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true }]
     ])
     ptys.last().output('spät')
     ptys.last().exit({ code: 1 })

@@ -4,7 +4,9 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 import type { TerminalSize } from '../../../shared/terminal'
+import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
+import { m } from '../i18n'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 
@@ -35,6 +37,11 @@ onMounted(async () => {
   cleanups.push(
     api.newSession.onTerminalData(({ requestId, data }) => {
       if (requestId === props.requestId) terminal.write(data)
+    }),
+    // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.
+    api.newSession.onTerminalExit(({ requestId, exit }) => {
+      const notice = requestId === props.requestId ? terminalNotice(exit, m().failures.terminal) : undefined
+      if (notice) terminal.write(notice)
     })
   )
   const input = terminal.onData((data) => api.newSession.writeTerminal({ requestId: props.requestId, data }))

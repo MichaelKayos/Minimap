@@ -1,16 +1,5 @@
 /** Was Terminal und Start-Terminal gleich an den PTY-Port geben und von ihm lesen. */
-import { CONNECTION_LOST_EXIT_CODE, exitCodeOf } from '../shared/terminal'
 import { startFilter, type OutputFilter } from '../shared/terminal-output'
-import type { PtyExit } from './ports/pty'
-
-/**
- * Der Exit-Code für die Oberfläche. Verlor die App die Verbindung zum Terminal,
- * ist es `CONNECTION_LOST_EXIT_CODE`; ging es nie auf, 1.
- */
-export function exitCodeOfPty(exit: PtyExit): number {
-  if (exit.kind === 'exited') return exitCodeOf({ exitCode: exit.code, signal: exit.signal })
-  return exit.kind === 'host-lost' ? CONNECTION_LOST_EXIT_CODE : 1
-}
 
 /** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
 export const SHOW_ALL_AFTER_MS = 10_000

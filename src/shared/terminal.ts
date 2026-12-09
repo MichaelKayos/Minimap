@@ -19,15 +19,8 @@ export interface TerminalData {
   data: string
 }
 
-/**
- * Exit-Code, wenn die Verbindung zum Terminal abbrach, nicht `claude attach`
- * selbst endete: Der Prozess, der die Terminals hält, ist abgestürzt. Die
- * Session läuft weiter.
- */
-export const CONNECTION_LOST_EXIT_CODE = -1000
-
 /** Nach einem Signal meldet node-pty den Code 0. Gezählt wird wie in der Shell. */
-export function exitCodeOf(exit: { exitCode: number; signal?: number | undefined }): number {
+function exitCodeOf(exit: { exitCode: number; signal?: number | undefined }): number {
   return exit.signal ? 128 + exit.signal : exit.exitCode
 }
 
@@ -46,10 +39,28 @@ export type PtyExit =
   /** Der Helfer oder die Laufzeit, die die PTY hält, ist weg. */
   | { kind: 'host-lost' }
 
-/** Das Terminal einer Session hat keinen `attach`-Prozess mehr. */
+/**
+ * Das Ende eines Prozesses als Zahl, für die Oberfläche und für Aufrufe über
+ * Pipes: der Exit-Code; was nie lief oder dessen Verbindung abbrach, zählt als 1.
+ */
+export function exitCodeOfPty(exit: PtyExit): number {
+  return exit.kind === 'exited' ? exitCodeOf({ exitCode: exit.code, signal: exit.signal }) : 1
+}
+
+/** Das Ende des Starts einer neuen Session in ihrem Terminal. `requestId` ist die des Starts. */
+export interface StartTerminalExit {
+  requestId: number
+  exit: PtyExit
+}
+
+/**
+ * Das Terminal einer Session hat keinen `attach`-Prozess mehr. `exit.kind`
+ * `host-lost`: Der Prozess, der die Terminals hält, ist abgestürzt; die
+ * Session läuft weiter. Den Hinweis dazu schreibt die Oberfläche (`terminalNotice`).
+ */
 export interface TerminalExit {
   sessionId: string
-  exitCode: number
+  exit: PtyExit
   /** Die App hat es selbst beendet, weil sie die Session beendet. */
   stopping?: boolean
 }

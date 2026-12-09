@@ -1,3 +1,5 @@
+import { exitCodeOfPty, type PtyExit } from '../../shared/terminal'
+
 /**
  * Was ein Terminal nach `terminal.attach` tut. Ist es inzwischen weg (etwa nach
  * „Neu verbinden“, das ein neues baut), tut es nichts mehr: Sonst führte ein altes
@@ -18,7 +20,7 @@ export function attachFollowUp(outcome: AttachOutcome, unmounted: boolean): Atta
  * Was das Ende der Session im Terminal auslöst: nichts (sauberes Ende), den Verlust der Verbindung
  * (die Session läuft weiter, die Meldung kam schon als Ausgabe) oder ein Ende mit Fehler.
  */
-export function exitFollowUp(exitCode: number, connectionLostCode: number): 'quiet' | 'connection-lost' | 'failed' {
-  if (exitCode === 0) return 'quiet'
-  return exitCode === connectionLostCode ? 'connection-lost' : 'failed'
+export function exitFollowUp(exit: PtyExit): 'quiet' | 'connection-lost' | 'failed' {
+  if (exit.kind === 'host-lost') return 'connection-lost'
+  return exitCodeOfPty(exit) === 0 ? 'quiet' : 'failed'
 }

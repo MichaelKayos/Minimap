@@ -1,0 +1,85 @@
+import { flushPromises } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { mountWithApp } from '../../../mount'
+import type { PtyExit } from '../../../../../src/shared/terminal'
+import TerminalPane from '../../../../../src/renderer/src/components/TerminalPane.vue'
+
+/** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal geschrieben wird. */
+const xterm = vi.hoisted(() => ({ instances: [] as { written: string[] }[] }))
+
+vi.mock('@xterm/xterm', () => ({
+  Terminal: class {
+    cols = 80
+    rows = 24
+    written: string[] = []
+    buffer = { active: { length: 0, getLine: () => undefined } }
+    constructor() {
+      xterm.instances.push(this)
+    }
+    loadAddon(): void {}
+    open(): void {}
+    write(data: string, done?: () => void): void {
+      if (data) this.written.push(data)
+      done?.()
+    }
+    focus(): void {}
+    blur(): void {}
+    dispose(): void {}
+    paste(): void {}
+    hasSelection(): boolean {
+      return false
+    }
+    attachCustomKeyEventHandler(): void {}
+    onData() {
+      return { dispose(): void {} }
+    }
+    onResize() {
+      return { dispose(): void {} }
+    }
+  }
+}))
+vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { readonly fit = (): void => undefined } }))
+vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
+vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
+vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
+vi.mock('../../../../../src/renderer/src/terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
+
+beforeEach(() => {
+  xterm.instances.length = 0
+  // happy-dom kennt `document.fonts` nicht; das Terminal wartet darauf vor dem Anhängen.
+  Object.defineProperty(document, 'fonts', { value: { ready: Promise.resolve() }, configurable: true })
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0))
+})
+
+const exited = { kind: 'exited', code: 0, beforeOutput: false, killed: false } as const
+
+describe('TerminalPane: Hinweis zum Ende', () => {
+  async function mounted(language: 'de' | 'en') {
+    const result = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true, language })
+    await flushPromises()
+    return { ...result, terminal: xterm.instances[0]! }
+  }
+
+  it.each([
+    ['de', { kind: 'open-failed', error: 'Error: EINVAL' }, 'Öffnen nicht möglich: Error: EINVAL\r\n'],
+    ['de', { kind: 'start-timeout' }, 'Zeitlimit beim Verbinden des Terminals überschritten.\r\n'],
+    ['de', { kind: 'host-lost' }, '\r\nDie Terminalverbindung ist abgebrochen.\r\n'],
+    ['de', { ...exited, code: 1, beforeOutput: true }, 'Das Terminal konnte nicht gestartet werden (Code 1).\r\n'],
+    ['en', { kind: 'open-failed', error: 'Error: EINVAL' }, 'Could not open: Error: EINVAL\r\n'],
+    ['en', { kind: 'start-timeout' }, 'Connecting the terminal took too long.\r\n'],
+    ['en', { kind: 'host-lost' }, '\r\nThe terminal connection was lost.\r\n'],
+    ['en', { ...exited, code: 1, beforeOutput: true }, 'The terminal could not be started (code 1).\r\n']
+  ] as const)('zeigt es in der Sprache der App (%s: %o)', async (language, exit: PtyExit, text) => {
+    const { wrapper, api, terminal } = await mounted(language)
+    api.emitFor('terminal.exit', 'a', { sessionId: 'a', exit })
+    expect(terminal.written[0]).toBe(text)
+    wrapper.unmount()
+  })
+
+  it('schreibt zu einem gewöhnlichen Ende keinen Hinweis', async () => {
+    const { wrapper, api, terminal } = await mounted('de')
+    api.emitFor('terminal.exit', 'a', { sessionId: 'a', exit: exited })
+    expect(terminal.written).toEqual([])
+    wrapper.unmount()
+  })
+})

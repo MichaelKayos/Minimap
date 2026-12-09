@@ -318,7 +318,7 @@ describe('Beenden und Fortsetzen', () => {
     store.follow()
     const onExit = api.terminal.onExit.mock.calls[0]![0] as (exit: TerminalExit) => void
     await store.open('a')
-    onExit({ sessionId: 'a', exitCode: 0, stopping: true })
+    onExit({ sessionId: 'a', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true })
     expect(mainView.readingId).toBe('a')
     expect(store.openIds).toEqual([])
     expect(notices.notice).toBeUndefined()

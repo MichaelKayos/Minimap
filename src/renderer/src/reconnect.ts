@@ -1,4 +1,4 @@
-import { CONNECTION_LOST_EXIT_CODE } from '../../shared/terminal'
+import type { PtyExit } from '../../shared/terminal'
 
 /**
  * So lange nach dem letzten Mal verbindet ein Terminal nicht wieder von selbst.
@@ -12,7 +12,7 @@ export const RECONNECT_AGAIN_AFTER_MS = 60_000
  * Windows), hängt die App jedes verlorene Terminal von selbst neu an, aber
  * höchstens einmal je Minute. Sonst bleibt der Fehler mit „Erneut versuchen“ stehen.
  */
-export function reconnects(exitCode: number, lastTriedAt: number | undefined, now: number): boolean {
-  if (exitCode !== CONNECTION_LOST_EXIT_CODE) return false
+export function reconnects(exit: PtyExit, lastTriedAt: number | undefined, now: number): boolean {
+  if (exit.kind !== 'host-lost') return false
   return lastTriedAt === undefined || now - lastTriedAt >= RECONNECT_AGAIN_AFTER_MS
 }

@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResumeSessionResult, Session } from '../../../../../src/shared/session'
+import type { TerminalExit } from '../../../../../src/shared/terminal'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
@@ -129,8 +130,8 @@ describe('/clear gibt der Session eine neue ID', () => {
     await store.open('a')
     store.syncWithSessions([cleared()])
 
-    const exited = api.terminal.onExit.mock.calls.at(-1)![0] as (exit: { sessionId: string; exitCode: number }) => void
-    exited({ sessionId: 'a', exitCode: 0 })
+    const exited = api.terminal.onExit.mock.calls.at(-1)![0] as (exit: TerminalExit) => void
+    exited({ sessionId: 'a', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: false } })
     expect(mainView.activeId).toBe('a2')
     expect(notices.notice).toBeUndefined()
   })

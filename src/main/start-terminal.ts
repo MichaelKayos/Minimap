@@ -5,8 +5,7 @@
  * Der Nutzer antwortet im Terminal, die App nimmt nichts an.
  */
 import { newSession } from '../shared/contract/new-session'
-import type { StartTerminalData, TerminalSize } from '../shared/terminal'
-import { terminalNotice } from '../shared/terminal-notice'
+import { exitCodeOfPty, type StartTerminalData, type StartTerminalExit, type TerminalSize } from '../shared/terminal'
 import { steadyCursor } from '../shared/terminal-output'
 import { publish } from './ipc/publish'
 import { scopeOf } from './ipc/window-scope'
@@ -14,7 +13,7 @@ import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { exitCodeOfPty, ptyEnvironment, terminalOutput } from './terminal-pty'
+import { ptyEnvironment, terminalOutput } from './terminal-pty'
 
 interface StartTerminal {
   owner: Page
@@ -115,11 +114,10 @@ export function runInStartTerminal(
   return new Promise((resolve) => {
     pty.onExit((exit) => {
       stop?.removeEventListener('abort', stopNow)
-      // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal und im Ergebnis.
-      const notice = terminalNotice(exit)
-      if (notice) output.receive(notice)
       output.release()
       cursor.end()
+      // Ging es nicht wie gewohnt zu Ende, schreibt das Fenster den Grund ins Terminal.
+      if (!owner.isDestroyed()) publish(owner, newSession.terminalExit, { requestId, exit } satisfies StartTerminalExit)
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)
       resolve({ stdout: collected, stderr: '', exitCode: exitCodeOfPty(exit) })

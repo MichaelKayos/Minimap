@@ -5,7 +5,6 @@
  */
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
-import { terminalNotice } from '../shared/terminal-notice'
 import { steadyCursor } from '../shared/terminal-output'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
@@ -15,7 +14,7 @@ import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../sha
 import { attachCommand, type AttachId } from './adapters/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { exitCodeOfPty, ptyEnvironment, terminalOutput } from './terminal-pty'
+import { ptyEnvironment, terminalOutput } from './terminal-pty'
 import type { RenameTerminal } from './rename/rename'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 import { logInfo } from './logger'
@@ -134,14 +133,11 @@ export function attachTerminal(
     timings.exited()
     output.stop()
     if (!isCurrent()) return
-    // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal.
-    const notice = terminalNotice(exit)
-    if (notice) output.receive(notice)
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
     cursor.end()
     attachments.delete(session.id)
-    send(terminal.exit, { sessionId: session.id, exitCode: exitCodeOfPty(exit) })
+    send(terminal.exit, { sessionId: session.id, exit })
     changed(session.id)
   })
   changed()
@@ -304,7 +300,7 @@ export async function closeTerminal(sessionId: string): Promise<void> {
     const { owner } = attachment
     detach(sessionId, attachment)
     if (!owner.isDestroyed()) {
-      publish(owner, terminal.exit, { sessionId, exitCode: 0, stopping: true })
+      publish(owner, terminal.exit, { sessionId, exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true })
     }
     changed()
   }
