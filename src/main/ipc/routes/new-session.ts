@@ -16,12 +16,8 @@ import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
-import {
-  closeStartTerminal,
-  resizeStartTerminal,
-  runInStartTerminal,
-  writeStartTerminal
-} from '../../terminal/start-terminal'
+import { runInStartTerminal } from '../../terminal/start-terminal'
+import { closeStartTerminal, resizeStartTerminal, writeStartTerminal } from '../../terminal/terminals'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
