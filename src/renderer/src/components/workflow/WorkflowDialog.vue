@@ -83,67 +83,6 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style>
-/*
- * Felder und Symbolknöpfe der Dialoge: hier, nicht in `WorkflowView`. Das Board
- * lädt erst beim Öffnen; ein Dialog aus dem Raster stünde sonst ohne sie da.
- */
-.workflow-dialog .icon-button {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.workflow-dialog .icon-button:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.workflow-dialog .icon-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* Eingabefelder wie im Dialog „Neue Session“, statt der Browser-Vorgabe. */
-.workflow-dialog :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
-}
-
-.workflow-dialog :is(input, select, textarea)::placeholder {
-  color: var(--muted);
-}
-
-.workflow-dialog :is(input, select, textarea):disabled {
-  opacity: 0.6;
-}
-
-.workflow-dialog :is(input, select, textarea)[aria-invalid='true'] {
-  border-color: var(--red);
-}
-
-.workflow-dialog textarea {
-  resize: vertical;
-}
-
-.workflow-dialog :is(input[type='checkbox'], input[type='radio']) {
-  accent-color: var(--accent);
-}
-
 /* Rahmen und Schleier: `modal-dialog` in styles/dialogs.css. */
 .workflow-dialog {
   width: min(528px, calc(100vw - 24px));

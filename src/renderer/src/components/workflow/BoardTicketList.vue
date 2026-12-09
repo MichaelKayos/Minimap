@@ -219,7 +219,9 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   min-inline-size: 8em;
   max-inline-size: 10.5em;
   min-height: 30px;
-  padding: 2px 6px;
+  /* Rechts Platz für den Pfeil (styles/fields.css). */
+  padding: 2px 26px 2px 6px;
+  background-position: right 14px center, right 8px center;
   font-size: var(--text-s);
   border-radius: var(--radius-m);
 }

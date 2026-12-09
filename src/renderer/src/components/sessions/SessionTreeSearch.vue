@@ -84,7 +84,10 @@ defineExpose({
 .search-field input {
   flex: 1;
   min-width: 0;
+  /* Ohne den Rahmen der Felder (styles/fields.css): Die Zeile ist das Feld. */
+  min-height: 0;
   padding: 0;
+  border-radius: 0;
   color: var(--text);
   background: transparent;
   border: 0;

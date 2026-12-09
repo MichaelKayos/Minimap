@@ -133,16 +133,9 @@ function cancel(): void {
   font-size: var(--text-s);
 }
 
+/* Aussehen des Felds: styles/fields.css. */
 input {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 34px;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
 }
 
 .notice,
