@@ -41,15 +41,21 @@ Reihenfolge: 37 baut nur um. Danach können 38 und 39 parallel laufen, dann 42 (
 - Eine Session steht in höchstens einem Feld, ebenso eine Datei. Öffnet man sie erneut, wird ihr Feld aktiv. So bleibt es bei einem `claude attach` je Session und bei einem Stand ungespeicherter Änderungen je Datei.
 - Ein weiteres Feld kostet kein weiteres `attach`: Jede Session hat im Fenster genau ein xterm, das zwischen Kachel und Feld nur umgehängt wird (`<Teleport>` in `TerminalPane.vue`).
 
-### Öffnen und Ersetzen
+### Öffnen
 
-| Weg | Steht schon in einem Feld | Sonst |
-|---|---|---|
-| Klick auf eine Kachel, Session aus Baum oder Board | Anordnung öffnet sich, ihr Feld wird aktiv | ersetzt das aktive Feld |
-| Neue Session (Schnellstart, Dialog) | – | ersetzt das aktive Feld |
-| Normaler Klick im Explorer, Cmd+P | ihr Feld wird aktiv | ersetzt das aktive Feld, auch eine Session |
+Was geöffnet wird, ersetzt nie das aktive Feld (geändert mit `terminal/35`, Plan `terminal/specs/shell.md`, Entscheidung 22):
 
-Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Board bleibt das Board darunter (`via`), so dass Zurück wie heute dorthin führt.
+| Weg | Steht schon in einem Feld | Aktives Feld ist leer | Sonst |
+|---|---|---|---|
+| Klick auf eine Kachel, Session aus Baum oder Board | Anordnung öffnet sich, ihr Feld wird aktiv | wird gefüllt | neues Feld rechts neben dem aktiven |
+| Neue Session (Schnellstart, Dialog) | – | wird gefüllt | neues Feld rechts neben dem aktiven; es zeigt den Start |
+| Normaler Klick im Explorer, Cmd+P | ihr Feld wird aktiv | wird gefüllt | neues Feld rechts neben dem aktiven |
+
+- Das neue Feld entsteht wie beim „Rechts teilen“ am aktiven Feld, nur mit dem Geöffneten statt leer, und wird aktiv. Das bisherige Feld bleibt, wie es war; nichts verlässt ein Feld, also fragt auch nichts, weder eine Datei mit ungespeicherten Änderungen noch eine Canvas.
+- Ist das aktive Feld schmaler als zwei Felder der Mindestbreite (2 × 240 px), kommt das neue Feld darunter, auch wenn dort ebenfalls kein Platz ist: Dann rollt die Anordnung wie unter „Mindestgröße“.
+- Scheitert eine neue Session, geht ihr neues Feld wieder, solange es leer ist.
+- Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Ist eine Anordnung hinter dem Raster behalten, öffnet sie sich und bekommt das neue Feld. Aus dem Board bleibt das Board darunter (`via`), so dass Zurück wie heute dorthin führt.
+- Ersetzt wird nur, was im Feld selbst gewählt wird (die Auswahl im leeren Feld) oder was einer Session folgt (neue ID nach `/clear`, Leseansicht wird Terminal und umgekehrt).
 
 ### Teilen
 
@@ -61,7 +67,7 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 - **Raster-Popup:** Der Knopf in der Kopfzeile (`SplitSessionButton.vue`, sessions/24) steht in jedem Feld mit Session oder Datei und ist immer bedienbar, weil es immer Platz gibt (siehe Mindestgröße). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut.
 - **Session-Baum in der Seitenleiste** (Entscheidung beim Clickdummy, 2026-12-09): Sessions lassen sich auch aus dem Baum an eine Randzone oder den äußeren Rand ziehen. Steht eine Session schon in der Anordnung, ist ihre Zeile ausgegraut (Statuswort bleibt lesbar, dazu „· im Feld“) und lässt sich nicht ziehen; ein Klick macht ihr Feld aktiv.
 - **Explorer** (Entscheidung beim Clickdummy, 2026-12-09): Für Dateien gilt dasselbe. Eine Datei in der Anordnung ist ausgegraut mit „· im Feld“ und lässt sich nicht ziehen; ein Klick macht ihr Feld aktiv. Im Kontextmenü heißt „Öffnen“ dann „Feld aktivieren“, „Rechts daneben öffnen“ und „Darunter öffnen“ sind aus; „@pfad einfügen“ und „Pfad kopieren“ bleiben.
-- **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ (bisher „Daneben öffnen“). Die Datei öffnet sich im neuen Feld neben dem aktiven Feld.
+- **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ (bisher „Daneben öffnen“). Die Datei öffnet sich im neuen Feld neben dem aktiven Feld, auf der gewählten Seite, auch wenn das aktive Feld leer ist. Der normale Klick tut seit `terminal/35` fast dasselbe (siehe „Öffnen“); das Menü bleibt für die Wahl der Seite.
 - **Kürzel:** Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und zeigt die Auswahl.
 - **Leeres Feld:** zeigt „Session wählen“, „Neue Session“ und „Datei wählen“. Es bleibt leer, bis man wählt oder es schließt, und wird nicht gemerkt.
 - **Platz:** Randzonen, Menüpunkte und Kürzel zum Teilen gibt es immer. Wie die Mindestgröße gehalten wird, steht unter „Modell“.
@@ -117,13 +123,13 @@ Entscheidung beim Clickdummy, 2026-12-09:
 ### Zurück zum Raster und ungespeicherte Änderungen
 
 - Zurück zum Raster (Cmd/Ctrl+Shift+G, „Alle Sessions“, Esc) verlässt die Anordnung **ohne Rückfrage**. Sie bleibt mit allen ungespeicherten Änderungen erhalten, solange das Fenster offen ist, und kommt über „Anordnung öffnen“, eine Kachel oder den Explorer zurück.
-- Gefragt wird (Speichern, Verwerfen, Abbrechen), wenn eine Datei mit ungespeicherten Änderungen ihr Feld wirklich verlässt: ersetzt, geschlossen (✕, Kürzel), beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q. Bei mehreren Dateien einzeln, eine nach der anderen; „Abbrechen“ bei einer lässt alles offen. Mit Autospeichern wie heute ohne Rückfrage.
+- Gefragt wird (Speichern, Verwerfen, Abbrechen), wenn eine Datei mit ungespeicherten Änderungen ihr Feld wirklich verlässt: geschlossen (✕, Kürzel), beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q. Bei mehreren Dateien einzeln, eine nach der anderen; „Abbrechen“ bei einer lässt alles offen. Mit Autospeichern wie heute ohne Rückfrage.
 
 ### Merken je Umgebung
 
 - Gemerkt werden die Felder mit ihrem Inhalt, die Anteile der Teiler und das aktive Feld. Nicht gemerkt werden leere Felder, das vorübergehende Vollbild und ungespeicherte Änderungen.
 - Ort: `layouts.json` im Benutzerdatenordner, ein Eintrag je Pfad der Umgebung, atomar über `AppData` (wie `window-state.json`). Geschrieben wird gedrosselt nach jeder Änderung und beim Schließen des Fensters. Nicht im Repository.
-- Beim Öffnen einer Umgebung erscheint das Raster. Die gemerkte Anordnung steht bereit; ein Klick auf eine Kachel oder Datei führt in sie (Regeln unter „Öffnen und Ersetzen“).
+- Beim Öffnen einer Umgebung erscheint das Raster. Die gemerkte Anordnung steht bereit; ein Klick auf eine Kachel oder Datei führt in sie (Regeln unter „Öffnen“).
 - **„Anordnung öffnen“ auf der Übersicht** (Entscheidung beim Clickdummy, 2026-12-09):
   - Gibt es eine gemerkte Anordnung, steht im Kopf der Übersicht „Sessions“ vor „Beendet“ und „Archiv“ der Knopf „Anordnung öffnen · n Felder“, mit einer Miniatur der Anordnung (aktives Feld gefüllt).
   - Ein Klick öffnet die Anordnung unverändert, mit dem zuletzt aktiven Feld. Ohne Anordnung gibt es den Knopf nicht.
@@ -152,8 +158,9 @@ Entscheidung beim Clickdummy, 2026-12-09:
 | „Daneben öffnen“ (Cmd/Ctrl+Shift+D) öffnet den Picker, ist schon geteilt, ersetzt die Datei die zweite Hälfte | 17 | Kontextmenü „Rechts daneben öffnen“ / „Darunter öffnen“ öffnet die Datei im neuen Feld; das Kürzel teilt das aktive Feld in ein leeres Feld |
 | Esc in einer geteilten Datei oder Leseansicht schließt die Hälfte | dateien/06, Vorschau | Esc schließt nie ein Feld |
 | Zurück zum Raster fragt nach ungespeicherten Änderungen | Spezifikation Session-App, 8.2 | fragt nicht; gefragt wird nur, wenn eine Datei ihr Feld verlässt |
-| Die neue Session öffnet sich sofort im Vollbild | Spezifikation Session-App, 7.2 | ersetzt das aktive Feld; ohne Anordnung Vollbild |
-| Ein Klick auf eine Kachel öffnet das Vollbild | Spezifikation Session-App, 5.3 und 9.1 | öffnet die Anordnung mit dem Feld der Session oder ersetzt das aktive Feld |
+| Die neue Session öffnet sich sofort im Vollbild | Spezifikation Session-App, 7.2 | neues Feld rechts neben dem aktiven (oder darunter), ein leeres aktives wird gefüllt; ohne Anordnung Vollbild (`terminal/35`, Entscheidung 22) |
+| Ein Klick auf eine Kachel öffnet das Vollbild | Spezifikation Session-App, 5.3 und 9.1 | öffnet die Anordnung mit dem Feld der Session oder ein neues Feld neben dem aktiven, ein leeres aktives wird gefüllt (`terminal/35`, Entscheidung 22) |
+| Ein Klick auf eine Datei im Explorer ersetzt die Vorschau | dateien, Vorschau | ihr Feld wird aktiv oder ein neues neben dem aktiven, ein leeres aktives wird gefüllt (`terminal/35`, Entscheidung 22) |
 | Eintrag im Verlauf mit `primary` und `second` | 30 | Eintrag mit dem Baum der Anordnung |
 | Dieselbe Datei kann in beiden Hälften offen sein (nicht verhindert, Entwürfe kollidieren) | Code (`showFileBeside`) | höchstens ein Feld je Datei |
 | Ctrl+Alt geht immer an claude durch | Ticket 17, `terminal-keys.ts` | Ctrl+Alt+Pfeil gehört der App |
