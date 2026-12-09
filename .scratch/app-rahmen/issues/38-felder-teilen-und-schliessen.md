@@ -21,7 +21,11 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 
 1. **Rekursive Darstellung:** Teilungen und Felder, beliebig verschachtelt.
    - Eine Feld-Komponente ersetzt `TerminalHalf.vue` und `SecondHalf.vue`.
-   - Jedes Feld hat eine eigene Kopfzeile mit ✕: bei einer Session Titel und Status als Wort, bei einer Datei Name und Pfad.
+   - Jedes Feld hat eine eigene Kopfzeile, eine Zeile von 32 px (Plan, „Kopfzeile eines Feldes“):
+     - bei einer Session Titel und Status als Wort, bei einer Datei Name und Pfad;
+     - rechts die Knöpfe Raster-Popup, Vergrößern (sobald 42 da ist), ⋯ und ✕;
+     - Model, Subagents, Umbenennen und Beenden stehen im ⋯-Menü statt in der großen Kopfzeile von heute (`SessionHeader.vue`).
+   - Vorlage für Aussehen und Verhalten ist der Clickdummy [`prototype/felder/`](../prototype/felder/README.md).
 2. **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup zeigt jedes Feld vier Randzonen, auch wenn schon geteilt ist.
    - Über einer Zone teilt sich das Feld als Vorschau.
    - Loslassen öffnet den Inhalt im neuen Feld; Abbruch oder Verlassen stellt den Stand vorher her.
@@ -54,7 +58,7 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 - [ ] Cmd/Ctrl+Shift+D und Cmd/Ctrl+Shift+U teilen das aktive Feld in ein leeres, aktives Feld mit „Session wählen“, „Neue Session“ und „Datei wählen“
 - [ ] Kein Feld wird kleiner als 240 × 160 px: weder durch Teilen noch durch einen Teiler noch durch Verkleinern des Fensters (dann schrumpfen die Felder bis zur Grenze und der Hauptbereich scrollt nicht, sondern schneidet ab); ohne Platz keine Zone, Menüpunkt ausgegraut
 - [ ] ✕ gibt den Platz an den Nachbarn im selben Strang; verschachtelte Teilungen lösen sich richtig auf (Unit-Test im Modell, E2E mit drei Feldern)
-- [ ] Jedes Feld hat eine Kopfzeile mit Status als Wort oder Name und Pfad
+- [ ] Jedes Feld hat eine Kopfzeile von 32 px mit Status als Wort oder Name und Pfad; Model, Subagents, Umbenennen und Beenden stehen im ⋯-Menü; das Statuswort wird nie gekürzt
 - [ ] Terminals passen ihre Größe beim Teilen, Schließen und Ziehen eines Teilers an, gedrosselt wie in 05
 - [ ] Von Hand: acht Terminal-Felder gleichzeitig laufen ohne verlorene WebGL-Darstellung (oder fallen sauber auf den DOM-Renderer zurück); Ergebnis unter Comments
 - [ ] Spezifikation Session-App: Hinweise in 5.4, 8.2 und 8.4, „Hälfte“ durch „Feld“ ersetzt
@@ -62,3 +66,5 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 - [ ] `npm run check` grün
 
 ## Comments
+
+- 2026-12-09: Clickdummy unter [`prototype/felder/`](../prototype/felder/README.md). Offen als Vorschlag, nicht entschieden: In Feldern unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü (siehe README).

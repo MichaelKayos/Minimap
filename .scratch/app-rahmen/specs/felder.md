@@ -4,6 +4,7 @@ Der Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie i
 
 - Entschieden im Grilling: [36](../issues/36-mehrere-files-und-terminals-in-einer-vie.md), Abschnitt „Grilling-Stand“, Fragen 1 bis 24 (2026-12-09).
 - Begriffe: **Feld** und **Anordnung** in [`GLOSSARY.md`](../../../GLOSSARY.md).
+- Clickdummy: [`prototype/felder/`](../prototype/felder/README.md).
 
 ## Tickets
 
@@ -56,6 +57,17 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 - **Leeres Feld:** zeigt „Session wählen“, „Neue Session“ und „Datei wählen“. Es bleibt leer, bis man wählt oder es schließt, und wird nicht gemerkt.
 - **Kein Platz:** Würde ein Feld durch das Teilen kleiner als die Mindestgröße, zeigt es keine Randzone in dieser Richtung, und Menüpunkt wie Kürzel sind ausgegraut beziehungsweise tun nichts.
 - Ein neues Feld teilt sich den Platz mit dem geteilten Feld je zur Hälfte.
+
+### Kopfzeile eines Feldes
+
+Entscheidung beim Clickdummy, 2026-12-09:
+
+- **Eine Zeile, 32 px, gleich für jedes Feld.** Sie enthält:
+  - Symbol und Titel.
+  - Bei einer Session das Statuswort mit Punkt; bei einer Datei der Pfad und „ungespeichert“, wenn das zutrifft.
+  - Rechts die Knöpfe: Raster-Popup, Vergrößern, ⋯ und ✕.
+- **Das ⋯-Menü** enthält, was heute in der großen Kopfzeile des Vollbilds steht: Model, Subagents, Umbenennen, Beenden oder Fortsetzen; bei einer Datei Speichern. Dazu Rechts teilen, Unten teilen, Vergrößern und Feld schließen.
+- **Das aktive Feld** hat die Fläche `--accent-bg` mit der Linie oben wie heute `.bar.active-half`, dazu einen Rahmen in `--line-accent`.
 
 ### Schließen und Verschieben
 
@@ -129,6 +141,7 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 | Eintrag im Verlauf mit `primary` und `second` | 30 | Eintrag mit dem Baum der Anordnung |
 | Dieselbe Datei kann in beiden Hälften offen sein (nicht verhindert, Entwürfe kollidieren) | Code (`showFileBeside`) | höchstens ein Feld je Datei |
 | Ctrl+Alt geht immer an claude durch | Ticket 17, `terminal-keys.ts` | Ctrl+Alt+Pfeil gehört der App |
+| Große Kopfzeile des Vollbilds (62 px) mit Model, Subagents, Umbenennen und Beenden | `SessionHeader.vue`, Spezifikation Session-App 5.4 | eine Zeile von 32 px für jedes Feld, der Rest im ⋯-Menü |
 
 Bleibt: „Keine Tabs“, eine Session nur einmal, Loslassen in der Mitte eines Terminals fügt `@pfad` ein, Esc im Terminal gehört claude, Cmd/Ctrl+W schließt das Fenster.
 
