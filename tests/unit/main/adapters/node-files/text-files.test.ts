@@ -238,6 +238,42 @@ describe('createExclusive, makeFolder, remove, list', () => {
     expect(await files.createExclusive(folder, '../c.md', 'x')).toEqual({ reason: 'outside' })
   })
 
+  it.for([
+    ['Text', 'erste Hälfte, zweite Hälfte'],
+    ['Bytes', new Uint8Array([1, 2, 3, 4, 5, 6])]
+  ] as const)(
+    'legt %s ganz oder gar nicht an: Ein Leser sieht nie einen halben Stand (dateien/28)',
+    async ([, data]) => {
+      const target = join(folder, 'neu.md')
+      const whole = typeof data === 'string' ? Buffer.from(data) : Buffer.from(data)
+      const seen: (Buffer | undefined)[] = []
+      // Jeden Schreibvorgang in zwei Hälften teilen und dazwischen lesen, was am Ziel liegt.
+      vi.mocked(fs.writeFile).mockImplementation(async (path, content, options) => {
+        const bytes = Buffer.from(content as string | Uint8Array)
+        const half = Math.ceil(bytes.length / 2)
+        await actual.writeFile(path, bytes.subarray(0, half), { flag: 'wx' })
+        seen.push(await readFile(target).catch(() => undefined))
+        await actual.writeFile(path, bytes.subarray(half), {
+          ...(typeof options === 'object' ? options : {}),
+          flag: 'a'
+        })
+      })
+      expect(await files.createExclusive(folder, 'neu.md', data)).toMatchObject({ version: expect.any(String) })
+      expect(seen.length).toBeGreaterThan(0)
+      for (const one of seen) expect(one === undefined || one.equals(whole)).toBe(true)
+      expect(await readFile(target)).toEqual(whole)
+      expect(await readdir(folder)).toEqual(['neu.md'])
+    }
+  )
+
+  it('legt ohne harte Verweise mit `wx` an und räumt die Temp-Datei weg', async () => {
+    vi.mocked(fs.link).mockRejectedValue(busy('EPERM'))
+    expect(await files.createExclusive(folder, 'neu.md', 'eins')).toEqual({ version: sha256('eins') })
+    expect(await files.createExclusive(folder, 'neu.md', 'zwei')).toEqual({ reason: 'exists' })
+    expect(await readFile(join(folder, 'neu.md'), 'utf8')).toBe('eins')
+    expect(await readdir(folder)).toEqual(['neu.md'])
+  })
+
   it('legt einen Ordner an und meldet einen vorhandenen', async () => {
     expect(await files.makeFolder(folder, 'x')).toBe('created')
     expect(await files.makeFolder(folder, 'x')).toBe('exists')
