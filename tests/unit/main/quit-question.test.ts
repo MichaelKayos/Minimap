@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuitQuestion } from '../../../src/shared/contract/app'
-import { endScopeOf } from '../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../src/main/page/window-scope'
 import type { Page } from '../../../src/main/ports/page'
 import type { QuitQuestionHost } from '../../../src/main/quit-question'
 
@@ -30,7 +30,7 @@ const host = {
 } as unknown as QuitQuestionHost
 
 const { askQuit, questionPage, quitAnswerReceived } = await import('../../../src/main/quit-question')
-const { QUESTION_TIMEOUT_MS } = await import('../../../src/main/window-question')
+const { QUESTION_TIMEOUT_MS } = await import('../../../src/main/page/window-question')
 
 type FakePage = Page & EventEmitter & { sent: QuitQuestion[] }
 

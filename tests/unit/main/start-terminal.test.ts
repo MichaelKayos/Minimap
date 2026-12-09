@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { Page } from '../../../src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { newSession } from '../../../src/shared/contract/new-session'
-import { endScopeOf } from '../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../src/main/page/window-scope'
 import {
   COLLECTED_LIMIT,
   closeStartTerminal,

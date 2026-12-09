@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { endScopeOf, rateLimitPerPage, scopeOf, trackWindowScopes, WindowPart, WindowScope } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf, rateLimitPerPage, scopeOf, trackWindowScopes, WindowPart, WindowScope } from '../../../../src/main/page/window-scope'
 
 const resource = (name: string, order: string[] = []) => ({
   dispose: vi.fn(() => void order.push(name))

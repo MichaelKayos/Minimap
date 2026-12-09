@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
 import type { FilePreview } from '../../../../src/shared/explorer'
 import type { WebContents } from 'electron'
-import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../../src/main/page/window-scope'
 import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 

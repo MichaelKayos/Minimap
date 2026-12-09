@@ -11,12 +11,12 @@
  */
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
 import { readPreview } from './preview'
 import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** So oft sieht die App nach der Datei. */

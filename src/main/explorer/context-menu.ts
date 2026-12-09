@@ -2,7 +2,7 @@
 import { join, relative } from 'node:path'
 import { Menu } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import { showNotice } from '../window-notice'
 import type { SystemHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'

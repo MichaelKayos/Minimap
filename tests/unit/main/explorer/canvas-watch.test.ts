@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CanvasState } from '../../../../src/shared/canvas/model'
 import type { CanvasFilePreview } from '../../../../src/shared/contract/canvas'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../src/shared/explorer'
-import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../../src/main/page/window-scope'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import {
   canvasFilesOf,

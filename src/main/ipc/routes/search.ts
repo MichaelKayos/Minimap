@@ -4,7 +4,7 @@ import { startFileSearch, stopFileSearch } from '../../explorer/file-search'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
+import type { Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 export function routeSearch(router: AppRouter, files: EnvironmentFiles, registry: Pick<WindowRegistry, 'environmentOf'>): Disposable {

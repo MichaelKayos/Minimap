@@ -7,7 +7,7 @@
 import { app as appContract } from '../shared/contract/app'
 import { asObject } from '../shared/as-object'
 import { APP_FILES, type AppData } from './ports/app-data'
-import type { Broadcast } from './ipc/publish'
+import type { Broadcast } from './page/publish'
 import { logError } from './logger'
 
 const KEY = 'sidebarCollapsed'

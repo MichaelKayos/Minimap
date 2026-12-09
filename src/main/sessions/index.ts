@@ -1,6 +1,6 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { sessions as contract } from '../../shared/contract/sessions'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
 import { cwdMatches } from '../../shared/path-containment'
 import { pathPlatform } from '../adapters/platform'

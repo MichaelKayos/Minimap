@@ -5,7 +5,7 @@ import type { SessionProgress } from '../../../shared/session-progress'
 import { messages } from '../../../shared/i18n/current'
 import type { Page } from '../../ports/page'
 import type { WindowRegistry } from '../../ports/window-registry'
-import { publish } from '../publish'
+import { publish } from '../../page/publish'
 
 export function environmentPathIn(registry: Pick<WindowRegistry, 'environmentOf'>): (contents: Pick<Page, 'id'>) => string {
   return (contents) => {

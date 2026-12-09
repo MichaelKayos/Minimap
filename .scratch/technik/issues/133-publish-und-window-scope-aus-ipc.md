@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 133: `publish` und `window-scope` aus `ipc/` herausziehen
 
 **What to build:** 17 flache Dateien und die Ordner `explorer`, `git`, `workflow` und `sessions` importieren `ipc/publish.ts` oder `ipc/window-scope.ts`, während `ipc/routes` sie zurück importiert. Beide Module sind keine IPC-Schicht, sondern das, was der Hauptprozess von einer Seite weiß.
@@ -16,10 +19,13 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Außerhalb von `src/main/ipc/` und `src/main/app/` importiert nichts aus `src/main/ipc/` (Lint mit Test).
-- [ ] Die gespiegelten Tests liegen unter `tests/unit/main/page/`.
-- [ ] `npm run check` grün.
+- [x] Außerhalb von `src/main/ipc/` und `src/main/app/` importiert nichts aus `src/main/ipc/` (Lint mit Test).
+- [x] Die gespiegelten Tests liegen unter `tests/unit/main/page/`.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.3.
+- 2026-12-09, umgesetzt (nach technik/124 auf `feature/fundament` neu aufgesetzt). `publish.ts`, `window-scope.ts`, `outgoing.ts`, `page-health.ts` und `window-question.ts` liegen unter `src/main/page/`, die Tests von `publish`, `window-scope` und `page-health` unter `tests/unit/main/page/`. Importe, Pfade in `tests/lint`, im ADR 0014 und in Kommentaren angepasst; kein Verhalten geändert.
+- Abweichung vom Entwurf: Auch `outgoing.ts` zog um (von `publish` und vom Router genutzt; sonst bliebe ein Import aus `ipc/`). Die Zone `main-mit-ipc` in `.fallowrc.jsonc` ist gestrichen: `main` importiert `ipc` nicht mehr, fallow prüft es. Für ESLint kommt eine Regel in `policies` (`boundaries/dependencies`, `main` -> `main-ipc` verboten) mit Test in `tests/lint/grenzen.test.ts`; das Muster `main` gilt auch für gespiegelte Tests unter `tests/unit/main`.
+- Geprüft auf Linux: `VITEST_MAX_WORKERS=1 npm run check` Exit 0; `npm run quality:change -- --base feature/fundament` Exit 0, "No introduced issues".

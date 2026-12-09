@@ -12,8 +12,8 @@
  * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`.
  */
 import { git } from '../../shared/contract/git'
-import { publish } from '../ipc/publish'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { publish } from '../page/publish'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'

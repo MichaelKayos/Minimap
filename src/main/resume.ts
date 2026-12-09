@@ -17,7 +17,7 @@ import type { AttachId, ClaudeCli } from './ports/claude-cli'
 import type { EnvironmentFiles } from './ports/environment-files'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
-import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
+import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
 import type { Page } from './ports/page'
 
 export interface ResumeDependencies {

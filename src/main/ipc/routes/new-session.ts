@@ -15,8 +15,8 @@ import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStart
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
-import { publish } from '../publish'
-import type { Disposable } from '../window-scope'
+import { publish } from '../../page/publish'
+import type { Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathIn, reportSessionProgress } from './window'
 

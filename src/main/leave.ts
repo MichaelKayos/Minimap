@@ -5,10 +5,10 @@
  */
 import { leaveRequested } from '../shared/contract/app'
 import { messages } from '../shared/i18n/current'
-import { publish } from './ipc/publish'
+import { publish } from './page/publish'
 import type { Page } from './ports/page'
 import type { DialogHost } from './ports/host-dialog'
-import { windowQuestions } from './window-question'
+import { windowQuestions } from './page/window-question'
 
 // Ein Fenster, das schließt, abstürzt oder neu lädt, hat nichts mehr zu verlieren.
 const questions = windowQuestions(true)

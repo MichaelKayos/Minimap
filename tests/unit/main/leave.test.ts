@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { leaveRequested } from '../../../src/shared/contract/app'
-import { trackWindowScopes } from '../../../src/main/ipc/window-scope'
+import { trackWindowScopes } from '../../../src/main/page/window-scope'
 import { askToLeave, answerLeave } from '../../../src/main/leave'
-import { QUESTION_TIMEOUT_MS } from '../../../src/main/window-question'
+import { QUESTION_TIMEOUT_MS } from '../../../src/main/page/window-question'
 import { fakeSystemHost } from '../fake-system-host'
 import { asContents, createFakeWebContents as createContents } from '../fake-window'
 

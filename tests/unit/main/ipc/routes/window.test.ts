@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { Failed } from '../../../../../src/shared/failure'
 import { environmentPathIn } from '../../../../../src/main/ipc/routes/window'
 
-vi.mock('../../../../../src/main/ipc/publish', () => ({ publish: vi.fn() }))
+vi.mock('../../../../../src/main/page/publish', () => ({ publish: vi.fn() }))
 
 it('wirft „gone“ mit Text aus dem Katalog, wenn das Fenster keinen Ordner zeigt (Feinschliff 17)', () => {
   const thrown = (() => {

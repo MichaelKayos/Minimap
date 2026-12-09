@@ -5,7 +5,7 @@ import { showCanvas, watchFilesOf } from '../../explorer/canvas-watch'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
+import type { Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathIn } from './window'
 

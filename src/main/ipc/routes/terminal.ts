@@ -24,9 +24,9 @@ import {
   writeTerminal
 } from '../../terminals'
 import type { WindowRegistry } from '../../ports/window-registry'
-import { publish } from '../publish'
+import { publish } from '../../page/publish'
 import type { AppRouter } from '../sender'
-import { scopeOf, type Disposable, type WindowScope } from '../window-scope'
+import { scopeOf, type Disposable, type WindowScope } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 /**

@@ -26,7 +26,7 @@ export interface RouterIpc<Event extends IpcEventLike> {
   removeListener(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
 }
 
-/** Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich (`ipc/window-scope.ts`). */
+/** Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich (`page/window-scope.ts`). */
 interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
 }

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { messages, useLanguage } from '../../../src/shared/i18n/current'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
 import { environmentFiles } from '../../../src/main/adapters/node-files/text-files'
-import { endScopeOf } from '../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../src/main/page/window-scope'
 import {
   isResuming, releaseResume, resumeClaimFor, resumeSession, resumingWindow, type ResumeDependencies
 } from '../../../src/main/resume'

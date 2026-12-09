@@ -5,9 +5,9 @@ import { Failed } from '../../../../../src/shared/failure'
 import { mayAttach } from '../../../../../src/main/new-session'
 import { releaseResume, resumeClaimFor } from '../../../../../src/main/resume'
 import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminals'
-import { publish } from '../../../../../src/main/ipc/publish'
+import { publish } from '../../../../../src/main/page/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { endScopeOf, scopeOf } from '../../../../../src/main/ipc/window-scope'
+import { endScopeOf, scopeOf } from '../../../../../src/main/page/window-scope'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '../../../../../src/main/ipc/routes/terminal'
 import { fakePtyPort } from '../../../../fakes/pty'
 
@@ -31,7 +31,7 @@ vi.mock('../../../../../src/main/terminals', () => ({
 }))
 const environmentOf = vi.fn<(page: { id: number }) => { path: string; name: string } | null>()
 const focusPage = vi.fn<(pageId: number) => void>()
-vi.mock('../../../../../src/main/ipc/publish', () => ({ publish: vi.fn() }))
+vi.mock('../../../../../src/main/page/publish', () => ({ publish: vi.fn() }))
 
 const done = vi.fn()
 const liveJobAttachId = vi.fn()

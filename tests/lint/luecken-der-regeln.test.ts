@@ -164,7 +164,7 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
       ['Klammern', "import { app } from 'electron'\nexport const x = app['isPackaged']"],
       ['Destrukturieren', "import { app } from 'electron'\nconst { getPath } = app\nexport const x = getPath('logs')"]
     ])('meldet %s außerhalb des Zusammenbaus', async (_name, code) => {
-      expect(await findings(real('src/main/ipc/publish.ts'), `${code}\n`)).toContainEqual(expect.stringMatching(found))
+      expect(await findings(real('src/main/page/publish.ts'), `${code}\n`)).toContainEqual(expect.stringMatching(found))
       expect(await findings(main, `${code}\n`)).toContainEqual(expect.stringMatching(found))
     })
 

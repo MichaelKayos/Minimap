@@ -339,7 +339,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
         await host.viewport.clear()
         await host.media.emulate({ reducedMotion: null })
-        // Neu laden beendet, was die Seite im Hauptprozess hielt (`ipc/window-scope.ts`), und
+        // Neu laden beendet, was die Seite im Hauptprozess hielt (`page/window-scope.ts`), und
         // Canvas schreibt Offenes weg, wie beim Schließen. Vor dem nächsten Fall, nicht in ihm.
         await keptWindow.reload()
         // Auch wenn `agents.json` jetzt wie vorher ist: Ein Fall kann sie geändert und im

@@ -4,7 +4,7 @@
  */
 import { Menu } from 'electron'
 import { sessions } from '../shared/contract/sessions'
-import { publish } from './ipc/publish'
+import { publish } from './page/publish'
 import type { Page } from './ports/page'
 import { popupMenuOn } from './windows'
 import type { SessionMenuChoice, SessionMenuEntry } from '../shared/session'

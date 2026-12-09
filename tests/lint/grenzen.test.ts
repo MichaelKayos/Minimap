@@ -240,7 +240,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       expect(await findings('src/main/sessions/probe.ts', code)).toEqual([nodeMessage])
       expect(await findings('src/main/probe.ts', code)).toEqual([nodeMessage])
       expect(await findings('src/main/workflow/probe.ts', code)).toHaveLength(1)
-      expect(await findings(real('src/main/ipc/publish.ts'), code)).toEqual([nodeMessage])
+      expect(await findings(real('src/main/page/publish.ts'), code)).toEqual([nodeMessage])
       expect(await findings('src/main/adapters/node-files/probe.ts', code)).toEqual([])
       expect(await findings('src/main/app/probe.ts', code)).toEqual([])
       expect(await findings('src/main/sessions/probe.test.ts', code)).toEqual([])
@@ -274,6 +274,28 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings('src/main/probe.test.ts', code)).toEqual([])
   })
 
+  describe('src/main/ipc nur aus app/ und ipc/ (technik/133)', () => {
+    const boundary = expect.stringMatching(/^boundaries\/dependencies: Nur src\/main\/app und src\/main\/ipc importieren aus src\/main\/ipc/)
+    const importFrom = (from: string): string => `import { createRouter } from '${from}'\nexport const x = createRouter\n`
+
+    it('verbietet dem übrigen Hauptprozess und seinen Tests den Import aus ipc/', async () => {
+      const files = {
+        'src/main/terminals.ts': './ipc/router',
+        'src/main/page/publish.ts': '../ipc/router',
+        'src/main/explorer/watch.ts': '../ipc/router',
+        'tests/unit/main/page/publish.test.ts': '../../../../src/main/ipc/router'
+      }
+      for (const [file, from] of Object.entries(files)) {
+        expect(await findings(real(file), importFrom(from))).toEqual([boundary])
+      }
+    })
+
+    it('lässt app/ und ipc/ importieren', async () => {
+      expect(await findings(real('src/main/app/compose.ts'), importFrom('../ipc/router'))).toEqual([])
+      expect(await findings(real('src/main/ipc/routes/app.ts'), importFrom('../router'))).toEqual([])
+    })
+  })
+
   describe('electron im Hauptprozess nur in app/ und adapters/electron/ (technik/65)', () => {
     const imports = [
       "import { app } from 'electron'\nexport const x = app\n",
@@ -283,7 +305,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
     it.each([
       'src/main/folders.ts',
-      'src/main/ipc/publish.ts',
+      'src/main/page/publish.ts',
       'src/main/workflow/write.ts',
       'src/main/adapters/platform/win32.ts',
       'src/main/adapters/claude-data/history.ts'
@@ -333,9 +355,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
     it('führt die Dateien, die der Page-Port frei gemacht hat, nicht als Ausnahme', () => {
       const free = [
-        'src/main/ipc/publish.ts',
-        'src/main/ipc/window-scope.ts',
-        'src/main/window-question.ts',
+        'src/main/page/publish.ts',
+        'src/main/page/window-scope.ts',
+        'src/main/page/window-question.ts',
         'src/main/stop-question.ts',
         'src/main/leave.ts',
         'src/main/explorer/canvas-watch.ts',

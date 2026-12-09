@@ -34,7 +34,7 @@ import { messages } from '../../shared/i18n/current'
 import { createWindows, showAppMenuOn } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../open-environment'
-import { broadcaster } from '../ipc/publish'
+import { broadcaster } from '../page/publish'
 import { terminalDrain } from './quit-drain'
 import { appQuitSteps, quitFlow } from './quit-flow'
 import { followWindowLifecycle } from './window-lifecycle'
@@ -57,7 +57,7 @@ import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../window-notice'
-import { trackWindowScopes, type Disposable } from '../ipc/window-scope'
+import { trackWindowScopes, type Disposable } from '../page/window-scope'
 import { disposeAll } from '../ipc/routes/dispose-all'
 import { createBacklogSections } from '../workflow/backlog-sections'
 import { createBoardPreferences } from '../workflow/preferences'
@@ -261,7 +261,7 @@ export function compose(
 
   shell.useDarkTheme()
 
-  // Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
+  // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
   trackWindowScopes(events, logError)
   // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
   const terminals = terminalDrain({

@@ -1,12 +1,12 @@
 /** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
 import type { Page } from '../ports/page'
 import { search as contract } from '../../shared/contract/search'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
 import { listFiles } from './file-list'
 import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */

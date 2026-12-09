@@ -5,7 +5,7 @@ import type { Page } from '../../ports/page'
 import type { ClipboardHost } from '../../ports/host-clipboard'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
+import type { Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 export function routeClipboard(

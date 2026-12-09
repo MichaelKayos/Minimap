@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
 import { describe, expect, it } from 'vitest'
 import type { StopQuestion } from '../../../src/shared/session'
-import { endScopeOf } from '../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../src/main/page/window-scope'
 import { askStop, stopAnswerReceived } from '../../../src/main/stop-question'
 
 let lastId = 0

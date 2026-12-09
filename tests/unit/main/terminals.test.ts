@@ -1,7 +1,7 @@
 import type { Page } from '../../../src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { checkedAttachId } from '../../../src/main/adapters/claude-cli'
-import { endScopeOf } from '../../../src/main/ipc/window-scope'
+import { endScopeOf } from '../../../src/main/page/window-scope'
 import { collectTimings, type TimedOperation } from '../../../src/shared/timing'
 import { terminal, terminalData } from '../../../src/shared/contract/terminal'
 import { fakePtyPort } from '../../fakes/pty'

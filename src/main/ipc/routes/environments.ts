@@ -2,7 +2,7 @@
 import { environments } from '../../../shared/contract/environments'
 import type { EnvironmentOpener } from '../../open-environment'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../window-scope'
+import type { Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 export function routeEnvironments(router: AppRouter, opener: EnvironmentOpener): Disposable {

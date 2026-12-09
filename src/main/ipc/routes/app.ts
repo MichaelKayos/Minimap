@@ -13,7 +13,7 @@ import type { SidebarWidth } from '../../sidebar-width'
 import type { SidebarTabs } from '../../sidebar-tabs'
 import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../window-guards'
 import type { AppRouter } from '../sender'
-import { rateLimitPerPage, type Disposable } from '../window-scope'
+import { rateLimitPerPage, type Disposable } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 /**

@@ -103,6 +103,12 @@ const policies = [
     from: { element: { type: 'feature' } },
     allow: { to: { element: { type: 'feature', fileInternalPath: 'index.ts' } } }
   },
+  // Was der Hauptprozess von einer Seite weiß, steht in src/main/page, nicht in ipc/ (technik/133).
+  {
+    from: { element: { type: 'main' } },
+    disallow: { to: { element: { type: 'main-ipc' } } },
+    message: 'Nur src/main/app und src/main/ipc importieren aus src/main/ipc. Was eine Seite betrifft (publish, window-scope), steht in src/main/page.'
+  },
   {
     from: { element: { type: 'adapters' } },
     disallow: { to: { element: { type: ['feature', 'main-app', 'main-ipc', 'main'] } } },

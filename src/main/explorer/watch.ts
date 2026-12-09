@@ -10,13 +10,13 @@ import type { Page } from '../ports/page'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect } from '../../shared/collect'
 import { explorer } from '../../shared/contract/explorer'
-import { publish } from '../ipc/publish'
+import { publish } from '../page/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
 import { logError } from '../logger'
-import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50

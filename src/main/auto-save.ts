@@ -2,7 +2,7 @@
 import { preview } from '../shared/contract/preview'
 import { asObject } from '../shared/as-object'
 import { APP_FILES, type AppData } from './ports/app-data'
-import type { Broadcast } from './ipc/publish'
+import type { Broadcast } from './page/publish'
 import { logError } from './logger'
 
 /** Der Schalter, einmal im Zusammenbau angelegt. Er liest die Datei erst, wenn jemand fragt. */
