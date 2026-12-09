@@ -18,6 +18,7 @@ import {
   firstSession,
   renamedKeys,
   sessionTree,
+  sessionsUnder,
   typeAheadIndex,
   visibleRows,
   type TreeNode as AnyTreeNode,
@@ -505,6 +506,14 @@ function headingItems(row: TreeRow): MenuItem[] {
     run: () => toggle(row),
     disabled: row.expanded === undefined || searching.value
   }
+  if (row.node.kind === 'fold') {
+    const { key } = row.node
+    const sessions = sessionsUnder(row.node)
+    return [
+      { label: words.archiveAll(sessions.length), run: () => void archiveAll(key, sessions), disabled: archivingFolds.value.has(key) },
+      { ...fold, separated: true }
+    ]
+  }
   if (row.node.kind !== 'ticket') return [fold]
   const { path } = row.node.ticket
   return [
@@ -539,14 +548,41 @@ function resume(session: Session): void {
   void terminals.choose({ sessionId: session.id, action: 'resume' })
 }
 
-async function archive(session: Session, title: string): Promise<void> {
+/** Archiviert eine Session; gibt den Grund zurück, wenn es nicht ging. */
+async function archiveOne(sessionId: string): Promise<string | undefined> {
   try {
-    const result = await api.sessions.archive(session.id)
-    if (!result.ok) terminals.showNotice(t.value.sidebar.archiveFailed(result.failure.message), title)
+    const result = await api.sessions.archive(sessionId)
+    return result.ok ? undefined : result.failure.message
   } catch (error) {
     reportError('Session archivieren', error)
-    terminals.showNotice(t.value.sidebar.archiveFailed(readableError(error).text), title)
+    return readableError(error).text
   }
+}
+
+async function archive(session: Session, title: string): Promise<void> {
+  const reason = await archiveOne(session.id)
+  if (reason) terminals.showNotice(t.value.sidebar.archiveFailed(reason), title)
+}
+
+/** „n beendet“, deren Sessions gerade archiviert werden: Ihr Eintrag ist so lange gesperrt. */
+const archivingFolds = ref(new Set<string>())
+
+/** „Alle archivieren“ auf „n beendet“: eine nach der anderen, am Ende höchstens ein Hinweis. */
+async function archiveAll(key: string, sessions: readonly Session[]): Promise<void> {
+  archivingFolds.value = new Set([...archivingFolds.value, key])
+  const reasons: string[] = []
+  try {
+    for (const session of sessions) {
+      const reason = await archiveOne(session.id)
+      if (reason) reasons.push(reason)
+    }
+  } finally {
+    archivingFolds.value = new Set([...archivingFolds.value].filter((one) => one !== key))
+  }
+  const [reason] = reasons
+  if (!reason) return
+  const words = t.value.sidebar
+  terminals.showNotice(sessions.length === 1 ? words.archiveFailed(reason) : words.archiveSomeFailed(reasons.length, sessions.length, reason))
 }
 
 defineExpose({ focusTree, focusSearch, collapseAll, reveal })

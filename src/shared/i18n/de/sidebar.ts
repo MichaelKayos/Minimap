@@ -28,6 +28,7 @@ export const sidebar = {
     beside: 'Daneben öffnen',
     rename: 'Umbenennen …',
     archive: 'Archivieren',
+    archiveAll: (count: number) => (count === 1 ? '1 Session archivieren' : `Alle ${count} archivieren`),
     openTicket: 'Ticket öffnen',
     stop: 'Beenden …',
     resume: 'Fortsetzen',
@@ -36,6 +37,8 @@ export const sidebar = {
     collapse: 'Zuklappen'
   },
   archiveFailed: (reason: string) => `Archivieren ging nicht: ${reason}`,
+  archiveSomeFailed: (failed: number, total: number, reason: string) =>
+    `${failed} von ${total} Sessions ließen sich nicht archivieren: ${reason}`,
   resizer: {
     label: 'Breite der Seitenleiste',
     title: 'Ziehen ändert die Breite, Doppelklick setzt zurück',
