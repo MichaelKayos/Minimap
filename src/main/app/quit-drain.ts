@@ -7,6 +7,7 @@
  * Fenster zurück.
  */
 import type { PtyPort } from '../ports/pty'
+import type { Shutdown } from './lifecycle'
 
 interface QuitDrainDependencies {
   /** Unter macOS und Linux wartet nichts: Der Port hält keinen eigenen Prozess. */
@@ -18,7 +19,7 @@ interface QuitDrainDependencies {
   wait?: (milliseconds: number) => Promise<void>
 }
 
-export interface TerminalDrain {
+interface TerminalDrain {
   /** Trennt alle Terminals; die Wartezeit läuft ab hier. */
   detach(): void
   /** Ein Versprechen, solange auf Terminals zu warten ist, sonst nichts. */
@@ -37,4 +38,20 @@ export function terminalDrain(deps: QuitDrainDependencies): TerminalDrain {
     },
     settled: () => settled
   }
+}
+
+/**
+ * Meldet die Terminals beim Beenden in der Liste an (`lifecycle.ts`). Die
+ * Schritte laufen vom jüngsten Eintrag zum ältesten: zuerst `terminals.detach`,
+ * dann `meanwhile` der Reihe nach (etwa die Aufzeichnung speichern), zuletzt
+ * `terminals.settle`. So läuft die Wartezeit ab dem Trennen, auch während `meanwhile`.
+ */
+export function ownTerminalDrain(
+  own: (resource: Shutdown) => unknown,
+  drain: TerminalDrain,
+  meanwhile: readonly Shutdown[]
+): void {
+  own({ name: 'terminals.settle', shutdown: () => drain.settled() })
+  for (const resource of [...meanwhile].reverse()) own(resource)
+  own({ name: 'terminals.detach', shutdown: () => drain.detach() })
 }

@@ -13,7 +13,8 @@
  */
 import { git } from '../../shared/contract/git'
 import { publish } from '../page/publish'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'

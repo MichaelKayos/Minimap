@@ -5,6 +5,9 @@
  * der Zustand liegt nur hier. Hier steht das einzige `app.quit()` im
  * Hauptprozess; wer die App beenden will, ruft `request`.
  *
+ * Welche Schritte es gibt, weiß der Ablauf nicht: Sie entstehen beim Beenden
+ * aus der Liste der Ressourcen (`lifecycle.ts`, technik/163).
+ *
  * Ein Schritt gibt ein Versprechen zurück, wenn das Beenden auf ihn warten
  * muss, sonst nichts. Bleiben alle ohne Versprechen, hält `will-quit` nichts an
  * (so endet die App unter macOS und Linux ohne Aufzeichnung sofort). Wirft ein
@@ -12,8 +15,6 @@
  * kommt dran.
  */
 import type { Logger } from '../ports/logger'
-import type { PtyPort } from '../ports/pty'
-import type { TerminalDrain } from './quit-drain'
 
 export interface QuitStep {
   /** Steht im Protokoll, wenn der Schritt scheitert, etwa `diagnostics.stop`. */
@@ -30,8 +31,8 @@ interface QuitApp {
 interface QuitFlowOptions {
   /** Schritt 1, die Rückfrage: `true`, wenn die App enden darf; `false` bricht ab. */
   ask(): Promise<boolean>
-  /** Die Schritte nach der Rückfrage, siehe `appQuitSteps`. */
-  steps: readonly QuitStep[]
+  /** Die Schritte nach der Rückfrage, erst bei `will-quit` gefragt (`Lifecycle.quitSteps`). */
+  steps(): readonly QuitStep[]
   log: Pick<Logger, 'error'>
   /** So lange darf ein Schritt höchstens dauern. */
   stepLimitMs: number
@@ -50,28 +51,6 @@ interface QuitFlow {
  * `done`: das nächste `will-quit` beendet die App.
  */
 type Phase = 'idle' | 'asking' | 'allowed' | 'running' | 'done'
-
-/** Was die Schritte der App brauchen; `compose.ts` gibt die echten, Tests falsche. */
-interface AppQuitParts {
-  terminals: TerminalDrain
-  /** Speichert eine laufende Aufzeichnung (`finishDiagnostics`). */
-  finishRecording(): Promise<void> | void
-  pty: Pick<PtyPort, 'shutdown'>
-}
-
-/**
- * Die Schritte der App nach der Rückfrage. Die Terminals trennt der erste
- * Schritt, ihre Wartezeit läuft ab da, auch während die Aufzeichnung
- * gespeichert wird. Der PTY-Port schließt erst nach den Terminals.
- */
-export function appQuitSteps({ terminals, finishRecording, pty }: AppQuitParts): QuitStep[] {
-  return [
-    { name: 'terminals.detach', run: () => terminals.detach() },
-    { name: 'diagnostics.stop', run: finishRecording },
-    { name: 'terminals.settle', run: () => terminals.settled() },
-    { name: 'pty.shutdown', run: () => pty.shutdown() }
-  ]
-}
 
 /** Führt die Schritte aus, jeden höchstens `stepLimitMs` lang. */
 function stepRunner(steps: readonly QuitStep[], { log, stepLimitMs }: Pick<QuitFlowOptions, 'log' | 'stepLimitMs'>) {
@@ -117,7 +96,6 @@ export function quitFlow(app: QuitApp, { ask, steps, log, stepLimitMs }: QuitFlo
   let phase: Phase = 'idle'
   /** Ein Beenden kam, während die Rückfrage offen war: Endet sie ohne Beenden, kommt sie noch einmal. */
   let again = false
-  const runAll = stepRunner(steps, { log, stepLimitMs })
 
   /** Das einzige `app.quit()` im Hauptprozess (Lint-Test in `tests/lint/grenzen.test.ts`). */
   const quit = (): void => app.quit()
@@ -154,7 +132,7 @@ export function quitFlow(app: QuitApp, { ask, steps, log, stepLimitMs }: QuitFlo
     if (phase === 'done') return
     // Ein weiteres Beenden, während die Schritte laufen: weiter anhalten, nichts doppelt.
     if (phase === 'running') return event.preventDefault()
-    const waiting = runAll()
+    const waiting = stepRunner(steps(), { log, stepLimitMs })()
     if (!waiting) {
       phase = 'done'
       return

@@ -10,7 +10,7 @@ import { ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
 import { checkOutgoing } from '../page/outgoing'
-import type { Disposable } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
 
 export interface Router<Event extends IpcEventLike> {
   handle<E extends RequestEntry<v.GenericSchema, unknown>>(

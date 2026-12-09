@@ -13,10 +13,11 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | Ordner | Was hinein gehört | Darf importieren |
 |---|---|---|
 | `src/main/index.ts` | Einstieg: `compose(hostParts(), hostShell)` | alles (Zone app) |
-| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`, gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts`, Lebenszyklus von Fenster und Beenden | alles |
-| `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` | shared |
+| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`, gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts`, Lebenszyklus von Fenster und Beenden. Was der Zusammenbau anmeldet, geht über `own()` in die eine Liste `src/main/app/lifecycle.ts`; Abbau und Schritte beim Beenden entstehen daraus (technik/163) | alles |
+| `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` (einmal definiert in `src/main/ports/disposable.ts`) | shared |
 | `src/main/adapters/` | Umsetzung je Port, ein Ordner je Bibliothek, etwa `src/main/adapters/electron/`, `src/main/adapters/node-files/`, `src/main/adapters/node-pty/`, `src/main/adapters/chokidar/` | ports, shared |
 | `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/`, gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |
+| `src/main/lifecycle/` | `disposeAll` in `src/main/lifecycle/dispose-all.ts`: gibt viele frei, das Jüngste zuerst; fängt je Eintrag und protokolliert | wie Funktionen |
 | `src/main/page/` | Was der Hauptprozess von einer Seite weiß: `src/main/page/publish.ts` (`publish` an eine Seite, `broadcaster` an alle), `src/main/page/window-scope.ts` (Bereich je Fenster) | wie Funktionen |
 | Funktionen: alle übrigen Ordner, etwa `src/main/sessions/`, `src/main/explorer/`, `src/main/workflow/`, `src/main/sidebar/`, `src/main/menu/`, `src/main/windows/` | Lesen, Schreiben, Beobachten, Starten über Ports; Zustand als Objekt aus einer Funktion `create…`, die der Zusammenbau aufruft | ports, shared; Adapter nur als Typ; nichts aus `src/main/ipc/` |
 

@@ -16,7 +16,8 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
 import { isAttached } from '../terminal/terminals'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat, und seiner Umgebung. */

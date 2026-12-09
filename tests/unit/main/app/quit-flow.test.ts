@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
-import { terminalDrain } from '../../../../src/main/app/quit-drain'
-import { appQuitSteps, quitFlow, type QuitStep } from '../../../../src/main/app/quit-flow'
+import { createLifecycle } from '../../../../src/main/app/lifecycle'
+import { ownTerminalDrain, terminalDrain } from '../../../../src/main/app/quit-drain'
+import { quitFlow, type QuitStep } from '../../../../src/main/app/quit-flow'
 
 type QuitEvent = 'before-quit' | 'will-quit'
 
@@ -60,7 +61,8 @@ function waitingStep(name: string, log: string[]) {
 /** Ein Ablauf mit falschem `app`; ohne `ask` darf die App sofort enden. */
 function setup(steps: (log: string[]) => readonly QuitStep[], ask: () => Promise<boolean> = async () => true) {
   const fake = fakeApp()
-  const options = { ask: vi.fn(ask), steps: steps(fake.log), log: { error: vi.fn() }, stepLimitMs: 10_000 }
+  const list = steps(fake.log)
+  const options = { ask: vi.fn(ask), steps: () => list, log: { error: vi.fn() }, stepLimitMs: 10_000 }
   const flow = quitFlow(fake.app, options)
   return { ...fake, flow, options }
 }
@@ -249,22 +251,22 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
   })
 })
 
-describe('Die Schritte der App (appQuitSteps): Terminals, Aufzeichnung, PTY-Port', () => {
-  /** Die exportierte Schrittliste aus `compose.ts`, mit falschem Port und falscher Aufzeichnung. */
+describe('Die Schritte aus der Liste (lifecycle.ts): Terminals, Aufzeichnung, PTY-Port', () => {
+  /** Die Liste wie in `compose.ts`: der Port vor den Terminals, mit falschem Port und falscher Aufzeichnung. */
   function appSteps(options: { waitsForExitsOnQuit: boolean; exits: Promise<void>[]; recording?: Promise<void> }) {
     const pty = fakePtyPort({ waitsForExitsOnQuit: options.waitsForExitsOnQuit })
-    const fake = setup((log) =>
-      appQuitSteps({
-        terminals: terminalDrain({
-          pty: pty.port,
-          detachAll: () => void log.push('trennen'),
-          pendingExits: () => options.exits,
-          waitMs: 5_000
-        }),
-        finishRecording: () => options.recording,
-        pty: pty.port
+    const fake = setup((log) => {
+      const lifecycle = createLifecycle({ error: vi.fn() })
+      lifecycle.own({ dispose: () => pty.port.shutdown() })
+      const terminals = terminalDrain({
+        pty: pty.port,
+        detachAll: () => void log.push('trennen'),
+        pendingExits: () => options.exits,
+        waitMs: 5_000
       })
-    )
+      ownTerminalDrain(lifecycle.own, terminals, [{ name: 'diagnostics.stop', shutdown: () => options.recording }])
+      return lifecycle.quitSteps()
+    })
     return { ...fake, shutdowns: () => pty.calls.shutdown }
   }
 

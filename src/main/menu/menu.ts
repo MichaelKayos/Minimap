@@ -26,7 +26,7 @@ import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE, syncSidebarItem } from '.
 import { app as appContract } from '../../shared/contract/app'
 import type { SidebarCollapsed } from '../sidebar/sidebar-collapsed'
 import type { AppShell } from '../ports/app-shell'
-import type { Disposable } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(page: Page | null, entry: EventEntry<void>): void {
