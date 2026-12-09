@@ -389,6 +389,14 @@ textarea,
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
+
+  /*
+   * Die Schreibmarke im DOM-Zeichner von xterm.js (Windows) blinkt als CSS-Animation.
+   * `cursorBlink` folgt dem Wunsch erst mit dem nächsten Bild (`blinkFollowsMotion`), CSS
+   * sofort: Ein Terminal, das dazwischen den Fokus bekommt, blinkte sonst (technik/159).
+   * `!important`, weil xterm.js die Animation mit sechs Klassen setzt.
+   */
+  .xterm .xterm-cursor.xterm-cursor-blink { animation: none !important; }
 }
 
 .checking {

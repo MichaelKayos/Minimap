@@ -21,12 +21,13 @@ export const defaultTimeout = 10_000
 // ---------------------------------------------------------------------------
 // App und Fenster
 
-/** Zustand der laufenden App dieses Workers. */
-const session = { app: undefined, current: undefined }
+/** Zustand der laufenden App dieses Workers. `launchedAt`: wann das Gerüst sie gestartet hat. */
+const session = { app: undefined, current: undefined, launchedAt: undefined }
 
 /** Startet Minimap mit dem Testprofil, wie zuvor der Electron-Dienst von WebdriverIO. */
 async function launch() {
   const entry = resolve(import.meta.dirname, `../../../${real ? 'out-e2e-real' : 'out-e2e'}/main/index.js`)
+  session.launchedAt = Date.now()
   const app = await _electron.launch({
     args: [entry, `--user-data-dir=${join(root, 'profile')}`, '--force-device-scale-factor=1'],
     env: { ...process.env },
@@ -154,6 +155,13 @@ export async function clickClosingWindow(locator) {
     if (!closing.isClosed() || !/has been closed/.test(error.message)) throw error
   }
 }
+
+/**
+ * Wann die laufende App gestartet wurde, in ms seit 1970. Ihr Profil und ihre
+ * Protokolle teilt sie mit den Apps davor: Nach einem gescheiterten Fall startet
+ * Playwright sie neu (technik/159).
+ */
+export const launchedAt = () => session.launchedAt
 
 /** Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`). */
 export async function restartApp() {

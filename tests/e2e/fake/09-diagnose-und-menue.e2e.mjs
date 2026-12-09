@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
-import { expect, find, inPage, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, inPage, launchedAt, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project, sessionHeading, switchToNewWindow, showStartPage, withDialogs, waitForCalls, recordDiagnostics, saveDiagnostics } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
@@ -21,9 +21,13 @@ nordlicht(({ openProject }) => {
 
   test('schreibt beim Start genau eine Zeile start mit den Abschnitten ins Protokoll (technik/151)', async () => {
     const logs = await host.paths.logs()
+    // Nur die Zeilen dieser App: Nach einem gescheiterten Fall davor startet Playwright sie neu,
+    // und main.log enthält auch die Zeilen start der Apps davor (technik/159).
+    const since = launchedAt()
     const starts = async () => {
       const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
-      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.operation === 'start')
+      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+        .filter((entry) => entry.operation === 'start' && Date.parse(entry.at) >= since)
     }
     await waitUntil(async () => (await starts()).length > 0, { timeoutMsg: 'Die Zeile start fehlt in main.log.' })
     const lines = await starts()
