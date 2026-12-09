@@ -7,7 +7,7 @@ stage: build
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [126](126-follow-value-und-stand-zaehler.md), Kommentar "Abweichung vom Entwurf"; [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan: [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit).
 
@@ -24,7 +24,7 @@ Bezug: [126](126-follow-value-und-stand-zaehler.md), Kommentar "Abweichung vom E
 - [x] Je Quelle ein Test im Hauptprozess: aufeinanderfolgende Stände haben steigende `revision`.
 - [x] Je Store ein Test: ein Stand mit älterer `revision`, der nach einem neueren ankommt, ändert nichts.
 - [x] `tests/lint/zustand-auf-modulebene.test.ts` zählt nicht mehr als vorher.
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -39,4 +39,4 @@ Bezug: [126](126-follow-value-und-stand-zaehler.md), Kommentar "Abweichung vom E
 - Fakes: `tests/support/fake-transport.ts` brauchte keine Änderung (er prüft nur gegen den Vertrag); `tests/web/sample-data.ts` und die Tests, die die drei Stände senden, liefern den Zähler. E2E: `tests/e2e/minimap.e2e.mjs` liest `sessions.list()` nun über `.sessions` (zwei Stellen); weitere E2E-Fixtures tragen keinen dieser Stände.
 - Läufe (Linux): `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (482 Testdateien, 5302 Tests); `npm run test:pty` Exit 0; `npm run quality:change -- --base feature/fundament` Exit 0, „No introduced issues in 29 changed files“.
 - Offen: Kriterium „E2E-Stufe `fake` ist grün“ nicht geprüft; E2E läuft beim Koordinator nach dem Merge. Darum bleibt das Ticket in `build`. Nichts für Windows oder macOS geprüft.
-
+- 2026-12-09, Review: Alle Kriterien halten. Vertrag, Schemas und Manifest tragen `revision` (`contract-manifest.test.ts`); je Quelle ein Test mit steigender `revision` (Sessions über `push` und `environmentList`, Board je Fenster auch nach Wechsel des Basisordners, Explorer je Fenster auch nach Zu- und Aufklappen); je Store ein Test, der ältere Stände verwirft. Gegenprobe: Ohne die Prüfung in `stores/workflow.ts` bzw. `stores/explorer.ts` schlägt der jeweilige neue Test fehl. Lint-Test bleibt bei 24, keine Zähler auf Modulebene, keine neuen Unterdrückungen, keine abgeschwächten Tests. Die gezielten Tests (8 Dateien, 49 Tests) sind grün. E2E: Lauf des Koordinators an 37891c2c, `npm run test:e2e` Exit 0, Stufe `fake` 103 bestanden, 6 übersprungen; damit ist das E2E-Kriterium abgehakt. Die Abweichung (Board und Explorer ohne `followValue`, eigene Prüfung im Store, weil es keine Anfrage mit Anfangswert gibt) ist begründet und erfüllt die Kriterien, die nur das Verwerfen älterer Stände verlangen; der Entwurfssatz zu `followValue` gilt nur für Sessions. Ein Bereich beginnt im Hauptprozess nur mit einer neu geladenen Seite neu (`endScopeOf` hat keine Aufrufer), sodass der Zähler im Store nie gegen einen zurückgesetzten Zähler steht.
