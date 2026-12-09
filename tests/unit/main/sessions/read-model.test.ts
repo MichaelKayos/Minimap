@@ -26,6 +26,7 @@ const listed: LocatedSession[] = [
 const ended = {
   inBackground: () => [],
   firstStartOf: () => undefined,
+  clearedFrom: () => undefined,
   activityOf: () => ({ status: 'ended', location: 'nowhere' })
 } as unknown as ActivityWatch
 
@@ -81,6 +82,17 @@ describe('Lesemodell aus Beispieldateien', () => {
     }
 
     const sessions = await sessionsOf(environment, all, cleared, desktop, ended)
+
+    expect(sessions.map((session) => session.id)).toEqual([archived])
+    expect(sessions[0]).toMatchObject({ replaces: [drafted] })
+  })
+
+  it('zeigt eine Session im Hintergrund nach /clear als dieselbe, wie die Abfragen es sahen', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    // Im Hintergrund nennt kein Transkript die alte ID. Die Abfragen sahen den Wechsel.
+    const watched = { ...ended, clearedFrom: (sessionId: string) => (sessionId === archived ? drafted : undefined) }
+
+    const sessions = await sessionsOf(environment, all, transcripts, desktop, watched)
 
     expect(sessions.map((session) => session.id)).toEqual([archived])
     expect(sessions[0]).toMatchObject({ replaces: [drafted] })
