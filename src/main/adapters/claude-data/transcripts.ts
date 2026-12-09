@@ -4,6 +4,7 @@
  * gefunden hat. Bei der Archiv-Marke meldet es nur die Änderung; auswerten tut
  * sie das Agent SDK.
  */
+import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { HistoryEntry } from '../../../shared/session'
 import { readHistoryFile } from './history'
@@ -105,10 +106,13 @@ export async function watchTranscripts(
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /**
-   * Der Verlauf, nach Pfad des Transkripts. Eine Änderung der Datei verwirft ihn.
+   * Der Verlauf, nach Pfad des Transkripts, mit dem Stand der Datei beim Lesen.
+   * Eine Änderung der Datei verwirft ihn, auch bevor der Wächter sie meldet: Die
+   * Liste der Sessions sieht die neue Änderungszeit schon über das SDK, und kommt
+   * die Meldung danach, fragt das Fenster nicht noch einmal (technik/159).
    * Nur die zuletzt gelesenen bleiben (A10): Ein Verlauf kann viele MB groß sein.
    */
-  const histories = new RecentCache<string, Promise<HistoryEntry[]>>(HISTORIES_KEPT)
+  const histories = new RecentCache<string, { mark: string | undefined; history: Promise<HistoryEntry[]> }>(HISTORIES_KEPT)
   /** Die Dateien der Subagents mit dem, was zuletzt zu lesen war, nach der ID der Session. */
   const subagents = new Map<string, Map<string, SubagentFile>>()
   /** Liest die Gegenprobe aus einem Transkript nach, nach dessen Pfad. */
@@ -239,11 +243,12 @@ export async function watchTranscripts(
     async historyOf(sessionId) {
       const file = files.get(sessionId)
       if (!file) return []
-      let history = histories.get(file)
-      if (!history) {
-        history = readHistoryFile(file)
-        histories.set(file, history)
-      }
+      const stats = await stat(file).catch(() => undefined)
+      const mark = stats && `${stats.dev}:${stats.ino}:${stats.size}:${stats.mtimeMs}`
+      const cached = histories.get(file)
+      if (cached && cached.mark === mark) return cached.history
+      const history = readHistoryFile(file)
+      histories.set(file, { mark, history })
       return history
     },
     async summaryOf(sessionId) {
