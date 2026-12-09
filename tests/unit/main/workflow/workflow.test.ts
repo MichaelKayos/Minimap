@@ -17,7 +17,11 @@ import { readTicketImage } from '../../../../src/main/workflow/images'
 import { readRepoConfig, workflowConfigState, writeRepoConfig } from '../../../../src/main/workflow/repo-config'
 import { repoConfigText } from '../../../../src/shared/workflow/repo-config'
 import { readWorkflow, resolveRoot } from '../../../../src/main/workflow/read'
-import { assignEpic, checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../../../src/main/workflow/write'
+import { checkReference } from '../../../../src/main/workflow/write-queue'
+import { createFeature } from '../../../../src/main/workflow/write-feature'
+import { assignEpic, editFeature } from '../../../../src/main/workflow/write-spec'
+import { setFeatureSunset } from '../../../../src/main/workflow/write-sunset'
+import { createTicket, updateTicket } from '../../../../src/main/workflow/write-ticket'
 
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }

@@ -40,9 +40,11 @@ vi.mock('../../../../../src/main/workflow/config-store', () => ({ saveWorkflowCo
 vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
 vi.mock('../../../../../src/shared/workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/write', () => ({
-  assignEpic: vi.fn(), checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()
-}))
+vi.mock('../../../../../src/main/workflow/write-queue', () => ({ checkReference: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/write-feature', () => ({ createFeature: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/write-spec', () => ({ assignEpic: vi.fn(), editFeature: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/write-sunset', () => ({ setFeatureSunset: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/write-ticket', () => ({ createTicket: vi.fn(), updateTicket: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/repo-config', () => ({ workflowConfigState: mocks.workflowConfigState, writeRepoConfig: mocks.writeRepoConfig }))
 vi.mock('../../../../../src/main/workflow/templates', () => ({
   readTemplateLists: mocks.readTemplateLists,

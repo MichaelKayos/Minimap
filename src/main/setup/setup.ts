@@ -30,7 +30,7 @@ import { setupHash, stripBom } from '../../shared/text-shape'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { checkRoot } from '../workflow/read'
-import { checkReference, serially } from '../workflow/write'
+import { checkReference, serially } from '../workflow/write-queue'
 
 /**
  * Das Anlegen der Startvorlagen für Sessions (session-templates/04). `plan`
