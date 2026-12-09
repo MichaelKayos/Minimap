@@ -120,6 +120,8 @@ onMounted(async () => {
   --frame-green: #5a8872;
   --checker-light: #3a3a3a;
   --checker-dark: #2a2a2a;
+  /* Grund einer gerenderten HTML-Datei ohne eigenen Hintergrund, weiß wie im Browser. */
+  --page-paper: #fff;
   --logo-ground: #1e2530;
   --logo-line: #5a6578;
   /* Dateisymbole in Explorer, Suche und Vorschau. */

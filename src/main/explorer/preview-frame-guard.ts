@@ -30,7 +30,8 @@ interface FramedPage extends Pick<Page, 'send'> {
 
 /** Was eine verhinderte Navigation der Oberfläche meldet; `undefined`: nichts. */
 export function linkRequestOf(tickets: Pick<PreviewTickets, 'targetOf'>, frameUrl: string, address: string): PreviewLinkRequest | undefined {
-  const ticket = ticketOf(frameUrl)
+  // Nach einem Sprung in der Seite trägt der Rahmen `#abschnitt` an seiner Adresse.
+  const ticket = ticketOf(frameUrl.split('#')[0] ?? '')
   const target = ticket === undefined ? undefined : tickets.targetOf(ticket)
   return target && { slot: target.slot, path: target.entry, address }
 }

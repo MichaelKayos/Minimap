@@ -15,6 +15,7 @@ export const megabytes = (bytes: number): string => `${bytes / (1024 * 1024)} MB
 /** Die Texte für „Keine Vorschau“. */
 interface NothingTexts {
   imageTooLarge(size: string): string
+  htmlTooLarge(size: string): string
   missing: string
   outside: string
   unreadable: string
@@ -28,10 +29,13 @@ export function nothingOf(input: {
   editable: boolean
   imageBroken: boolean
   imageLimit: number
+  /** Eine HTML-Datei ist zu groß für den Rahmen (`htmlMode`); ihr Quelltext ist hinter dem Umschalter. */
+  htmlLimit?: number | undefined
   texts: NothingTexts
 }): { reason?: string } | undefined {
   if (input.editable) return undefined
   const { preview, texts } = input
+  if (input.htmlLimit !== undefined) return { reason: texts.htmlTooLarge(megabytes(input.htmlLimit)) }
   if (preview?.kind === 'none') {
     return { reason: preview.tooLarge ? texts.imageTooLarge(megabytes(input.imageLimit)) : '' }
   }
@@ -65,13 +69,14 @@ export const isCanvasUsable = (mode: CanvasMode): boolean =>
 export const showsCanvas = (isCanvas: boolean, showSource: boolean, mode: CanvasMode): boolean =>
   isCanvas && !showSource && isCanvasUsable(mode)
 
-/** Der Umschalter Gerendert/Quelltext: bei Markdown mit Text und bei einer brauchbaren Canvas. */
+/** Der Umschalter Gerendert/Quelltext: bei Markdown oder HTML mit Text und bei einer brauchbaren Canvas. */
 export const showsModeSwitch = (input: {
-  isMarkdown: boolean
+  /** Markdown oder HTML: Text, den die Vorschau auch gerendert zeigt. */
+  rendersText: boolean
   hasText: boolean
   isCanvas: boolean
   canvasUsable: boolean
-}): boolean => (input.isMarkdown && input.hasText) || (input.isCanvas && input.canvasUsable)
+}): boolean => (input.rendersText && input.hasText) || (input.isCanvas && input.canvasUsable)
 
 /** Der Hinweis über der Canvas, wenn sie ihre Datei nicht darstellt. */
 export function canvasBannerKey(

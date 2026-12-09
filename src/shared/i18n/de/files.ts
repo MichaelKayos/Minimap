@@ -68,7 +68,12 @@ export const files = {
     missing: 'Diese Datei gibt es nicht (mehr).',
     outside: 'Der Verweis führt zu einem Ziel außerhalb des Ordners.',
     unreadable: 'Die Datei ließ sich nicht lesen.',
-    imageBroken: 'Das Bild ließ sich nicht anzeigen.'
+    imageBroken: 'Das Bild ließ sich nicht anzeigen.',
+    frameTitle: (name: string) => `Gerenderte Seite ${name}`,
+    htmlTooLarge: (size: string) => `Die Datei ist größer als ${size}.`,
+    linkRequest: (address: string) => `Die Seite möchte ${address} öffnen.`,
+    openInBrowser: 'Im Browser öffnen',
+    dismissLink: 'Schließen'
   },
   /** Die Canvas-Ansicht (`components/canvas`). */
   canvas: {

@@ -4,7 +4,7 @@
  * Zeilennummern. Die Wurzel liegt direkt in `.body` der Vorschau.
  */
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../shared/explorer'
+import { PREVIEW_HTML_BYTES, PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { useMessages } from '../../composables/use-i18n'
 import { canOpenExternally, isImageShown, nothingOf } from '../../preview/file-view'
 import FilePreviewCode from './FilePreviewCode.vue'
@@ -24,6 +24,8 @@ const props = defineProps<{
   html: string | undefined
   /** Die Darstellung steht noch aus. */
   pending: boolean
+  /** Eine HTML-Datei ist zu groß für die gerenderte Ansicht: „Keine Vorschau“ mit Grund. */
+  htmlTooLarge?: boolean
 }>()
 const emit = defineEmits<{ open: []; input: [text: string] }>()
 
@@ -61,6 +63,7 @@ const nothing = computed(() =>
     editable: props.editable,
     imageBroken: imageBroken.value,
     imageLimit: PREVIEW_IMAGE_BYTES,
+    htmlLimit: props.htmlTooLarge ? PREVIEW_HTML_BYTES : undefined,
     texts: t.value.files.preview
   })
 )

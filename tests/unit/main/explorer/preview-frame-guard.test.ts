@@ -17,6 +17,14 @@ describe('linkRequestOf', () => {
     })
   })
 
+  it('erkennt den Rahmen auch nach einem Sprung in der Seite (`#abschnitt`)', () => {
+    expect(linkRequestOf(tickets, `${frameUrl(ticket, 2)}#unten`, 'https://example.com/')).toEqual({
+      slot: 'secondary',
+      path: 'docs/Seite.html',
+      address: 'https://example.com/'
+    })
+  })
+
   it('meldet nichts, wenn der Rahmen kein gültiges Ticket trägt', () => {
     expect(linkRequestOf(tickets, frameUrl(unknown, 2), 'https://example.com/')).toBeUndefined()
     expect(linkRequestOf(tickets, 'about:blank', 'https://example.com/')).toBeUndefined()

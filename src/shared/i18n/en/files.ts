@@ -65,7 +65,12 @@ export const files: FilesMessages = {
     missing: 'This file does not exist or was removed.',
     outside: 'The link points to a target outside the folder.',
     unreadable: 'Could not read the file.',
-    imageBroken: 'Could not display the image.'
+    imageBroken: 'Could not display the image.',
+    frameTitle: (name) => `Rendered page ${name}`,
+    htmlTooLarge: (size) => `The file is larger than ${size}.`,
+    linkRequest: (address) => `The page wants to open ${address}.`,
+    openInBrowser: 'Open in browser',
+    dismissLink: 'Dismiss'
   },
   /** The canvas view (`components/canvas`). */
   canvas: {
