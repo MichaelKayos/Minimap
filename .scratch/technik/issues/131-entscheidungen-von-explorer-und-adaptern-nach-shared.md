@@ -1,5 +1,5 @@
 ---
-stage: verify
+stage: build
 ---
 # 131: Entscheidungen von Explorer und Adaptern nach `shared`
 
@@ -39,3 +39,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 - Zur Zwischenablage: Der Adapter liest `text/uri-list`-Einträge jetzt auch bei einem Bild, vorher erst danach (kein Unterschied im Ergebnis, ein `getType` mehr). Mit Text liest er wie bisher nichts weiter.
 - Zu den Entwurfsstellen: `describe` und `BLOCKED` standen nicht mehr an den genannten Zeilen (`save.ts` hat `problemTexts`, `delete.ts` `BLOCKED` ohne Zeilenbezug); gemeint war jeweils die Entscheidung dahinter.
 - Nicht geprüft: Verhalten in der gestarteten App, Windows und macOS (Pfadtrenner in `repositoryRootOf`, nur mit `\`-Fällen im Unit-Test), E2E.
+- 2026-12-09, Review: zurück in den Bau. Die vier Kriterien halten (geprüft: kein `Intl.Collator` in `src/main`, die Entscheidungen mit Tabellen in `src/shared`, die drei Adapter lesen nur noch und reichen weiter; gezielte Tests und Lint der geänderten Dateien grün, `npm run check:full` der Welle bei 4ebcace3 mit Exit 0). Die Sortierung in der Sprache der App verlangt der Entwurf selbst (und das Review, Abschnitt 4.7), sie liegt im Umfang. Offen:
+  - `tests/unit/main/explorer/entries.test.ts`: Aus `toEqual([...])` wurde `toEqual(expect.arrayContaining([...]))`. Damit prüft der Test nicht mehr, dass `readEntries` nichts zusätzlich liefert (doppelte oder ausgenommene Einträge fielen nicht auf). Nur die Reihenfolge sollte wegfallen, nicht die Vollständigkeit: z. B. das Ergebnis vor dem Vergleich nach Namen sortieren oder `toHaveLength` dazu.
+  - `.scratch/app-rahmen/specs/i18n.md`, Abschnitt 4.5, sagt weiter „Die Sortierung von Dateinamen bleibt beim Collator `de` … ein Wechsel würde die Reihenfolge im Explorer beim Umschalten springen lassen“. Das gilt nach diesem Ticket nicht mehr (der Kommentar oben sagt es selbst); die Spezifikation im selben Zug nachziehen.
+  - Nicht blockierend: `sortEntries` baut je Ordner und je Neuberechnung des Baums einen neuen `Intl.Collator`; einer je Sprache zwischengespeichert reicht. Der Hauptprozess vergleicht unsortierte Listen per `JSON.stringify` (`explorer/watch.ts`); eine billige Sortierung nach Codepunkten ohne `Intl` im Hauptprozess würde zusätzliche Listings bei bloß anderer Lesereihenfolge ausschließen, ist aber kein Muss.
