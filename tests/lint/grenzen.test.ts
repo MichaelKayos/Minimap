@@ -1,12 +1,13 @@
-// Die Grenzen aus docs/review/spec.md, Abschnitt 2.1. ESLint prüft den Text so, als stünde er in
-// einer ausgedachten Datei (`probe` aus ./proben, geteilt mit luecken-der-regeln): Ein Umzug unter
-// src/ bricht keinen Fall. Die Suchen über den Quelltext vergleichen Muster, keine Dateinamen.
+// Die Listen erlaubter Module und Aufrufe aus docs/review/spec.md, Abschnitt 2.1 (`allowedModules` in
+// eslint.config.js). ESLint prüft den Text so, als stünde er in einer ausgedachten Datei (`probe` aus
+// ./proben): Ein Umzug unter src/ bricht keinen Fall. Die Suchen über den Quelltext vergleichen Muster,
+// keine Dateinamen. Die Richtungen zwischen den Zonen prüft fallow (richtungen.test.ts).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, matchesGlob, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { eslintWithoutTypes } from './ohne-typen'
-import { appShellAdapter } from '../../eslint.config.js'
-import { findings, importPath, probe } from './proben'
+import { appShellAdapter, platformChoice } from '../../eslint.config.js'
+import { findings, probe } from './proben'
 
 /** `electron` im Hauptprozess außerhalb von app/ und adapters/electron/ (technik/65). */
 const electronImport = expect.stringMatching(
@@ -23,7 +24,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     for (const file of [probe.main, probe.app, probe.platformAdapter]) {
       for (const text of [code, type]) {
         expect(await findings(file, text)).toEqual([
-          expect.stringMatching(/^boundaries\/dependencies: node-pty steht nur in src\/main\/adapters\/node-pty/)
+          expect.stringMatching(/^no-restricted-imports: .*node-pty steht nur in src\/main\/adapters\/node-pty/)
         ])
       }
     }
@@ -42,7 +43,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       'tests/unit/main/workflow/probe.test.ts'
     ]) {
       expect(await findings(file, code)).toEqual([
-        expect.stringMatching(/^boundaries\/dependencies: chokidar steht nur in src\/main\/adapters\/chokidar/)
+        expect.stringMatching(/^no-restricted-imports: .*chokidar steht nur in src\/main\/adapters\/chokidar/)
       ])
     }
     expect(await findings(probe.chokidarAdapter, code)).toEqual([])
@@ -106,15 +107,6 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(found).toEqual([])
   })
 
-  it('verbietet shared den Import aus main', async () => {
-    const found = await findings(
-      probe.shared,
-      "import { platformFor } from '../main/adapters/platform'\nexport const x = platformFor\n"
-    )
-
-    expect(found).toEqual([expect.stringMatching(/^boundaries\/dependencies: shared importiert nichts/)])
-  })
-
   it('lässt process.platform nur in der Auswahl der Plattform zu', async () => {
     const code = 'export const x = process.platform\n'
 
@@ -123,7 +115,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         expect.stringMatching(/^no-restricted-properties: .*src\/main\/adapters\/platform\/index\.ts/)
       ])
     }
-    expect(await findings('src/main/adapters/platform/index.ts', code)).toEqual([])
+    expect(await findings(platformChoice, code)).toEqual([])
   })
 
   it('lässt das Agent SDK und die Leser der Claude-Dateien nur hinter ClaudeData zu', async () => {
@@ -153,22 +145,6 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.app, code)).toEqual([])
   })
 
-  it('verbietet Oberfläche und Preload den Import aus src/main', async () => {
-    const target = (from: string): string =>
-      `import { isInside } from '${importPath(from, 'src/main/environment/*.ts')}'\nexport const x = isInside\n`
-    const code = target(probe.renderer)
-    const fromPreload = target(probe.preload)
-    const shared = "import { models } from '../shared/new-session'\nexport const x = models\n"
-
-    expect(await findings(probe.renderer, code)).toEqual([
-      expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
-    ])
-    expect(await findings(probe.preload, fromPreload)).toEqual([
-      expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
-    ])
-    expect(await findings(probe.preload, shared)).toEqual([])
-  })
-
   it.each([
     [probe.shared, 'electron'],
     [probe.shared, 'node-pty'],
@@ -176,19 +152,16 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     [probe.ports, 'node-pty']
   ])('verbietet %s den Import von %s', async (file, module) => {
     const found = await findings(file, `import * as x from '${module}'\nexport const y = x\n`)
-    const boundary = expect.stringMatching(
-      new RegExp(`^boundaries/dependencies: shared und ports importieren ${module} nicht`)
-    )
 
-    expect(found).toEqual(
-      file.startsWith('src/main/') && module === 'electron' ? [boundary, electronImport] : [boundary]
-    )
+    expect(found).toEqual([
+      module === 'electron' ? electronImport : expect.stringMatching(/^no-restricted-imports: .*node-pty steht nur/)
+    ])
   })
 
   it.each([probe.shared, probe.ports])('verbietet %s die Node-Module', async (file) => {
     for (const module of ['node:fs', 'node:path']) {
       expect(await findings(file, `import * as x from '${module}'\nexport const y = x\n`)).toEqual([
-        expect.stringMatching(/^boundaries\/dependencies: shared und ports importieren keine Node-Module/)
+        expect.stringMatching(/^no-restricted-imports: .*Node-Module .* kennen nur der Hauptprozess/)
       ])
     }
     expect(await findings(probe.filesAdapter, "import * as x from 'node:fs'\nexport const y = x\n")).toEqual([])
@@ -325,26 +298,6 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   )
 
-  describe('src/main/ipc nur aus app/ und ipc/ (technik/133)', () => {
-    const boundary = expect.stringMatching(
-      /^boundaries\/dependencies: Nur src\/main\/app und src\/main\/ipc importieren aus src\/main\/ipc/
-    )
-    const importFrom = (from: string): string =>
-      `import { createRouter } from '${from}'\nexport const x = createRouter\n`
-
-    it('verbietet dem übrigen Hauptprozess und seinen Tests den Import aus ipc/', async () => {
-      const files = [probe.main, probe.page, probe.explorer, probe.unitTest]
-      for (const file of files) {
-        expect(await findings(file, importFrom(importPath(file, 'src/main/ipc/*.ts')))).toEqual([boundary])
-      }
-    })
-
-    it('lässt app/ und ipc/ importieren', async () => {
-      expect(await findings(probe.app, importFrom(importPath(probe.app, 'src/main/ipc/*.ts')))).toEqual([])
-      expect(await findings(probe.ipcRoute, importFrom(importPath(probe.ipcRoute, 'src/main/ipc/*.ts')))).toEqual([])
-    })
-  })
-
   describe('electron im Hauptprozess nur in app/ und adapters/electron/ (technik/65)', () => {
     const imports = [
       "import { app } from 'electron'\nexport const x = app\n",
@@ -447,7 +400,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     it.each(['electron', 'electron/main', 'node:fs', 'node:path'])('verbietet den Import von %s', async (module) => {
       const found = await findings(file, `import * as x from '${module}'\nexport const y = x\n`)
 
-      expect(found).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Die Oberfläche importiert/))
+      expect(found).toContainEqual(
+        expect.stringMatching(/^no-restricted-imports: .*(Die Oberfläche importiert electron nicht|Node-Module)/)
+      )
     })
 
     it('behält in der Oberfläche die Grenzen zu ClaudeData und Plattform-Objekt', async () => {

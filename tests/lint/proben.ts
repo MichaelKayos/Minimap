@@ -1,8 +1,12 @@
-// Die Fälle, die `grenzen` und `luecken-der-regeln` teilen: ausgedachte Dateien (`probe.ts`) je Ort,
-// an denen ESLint den Text prüft, als stünde er dort. Es sind keine Dateien des Quelltexts: Ein Umzug
-// unter src/ bricht sie nicht (codebase-quality/74). Nur die Ordner zählen, die die Regeln nennen.
-import { globSync } from 'node:fs'
-import { dirname, relative, sep } from 'node:path'
+// Die Fälle, die die Lint-Tests teilen: ausgedachte Dateien (`probe.ts`) je Ort, an denen ESLint den
+// Text prüft, als stünde er dort, und an denen fallow die Richtungen in einem ausgedachten Baum prüft.
+// Es sind keine Dateien des Quelltexts: Ein Umzug unter src/ bricht sie nicht (codebase-quality/74).
+// Nur die Ordner zählen, die die Regeln nennen.
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, sep } from 'node:path'
 import { eslintWithoutTypes } from './ohne-typen'
 
 export const probe = {
@@ -36,7 +40,12 @@ export const probe = {
   rendererTest: 'src/renderer/src/probe/probe.test.ts',
   rendererApi: 'src/renderer/src/app/probe.ts',
   vue: 'src/renderer/src/components/Probe.vue',
-  unitTest: 'tests/unit/main/probe.test.ts'
+  store: 'src/renderer/src/stores/probe.ts',
+  composable: 'src/renderer/src/composables/use-probe.ts',
+  unitTest: 'tests/unit/main/probe.test.ts',
+  sharedTest: 'tests/unit/shared/probe.test.ts',
+  rendererUnitTest: 'tests/unit/renderer/src/components/probe.test.ts',
+  testHelper: 'tests/unit/probe-builders.ts'
 }
 
 const eslint = eslintWithoutTypes()
@@ -54,14 +63,44 @@ export function source(file: string, line: string): string {
     : `${line}\n`
 }
 
-/**
- * Der Importpfad von `from` zu einer Datei, die es gibt und auf das Muster passt: Eine Regel der Grenzen
- * (boundaries) liest den Ort des Ziels, ein ausgedachtes Ziel kennt sie nicht. Das Muster nennt den Ordner,
- * nicht die Datei, damit ein Umzug innerhalb des Ordners nichts bricht.
- */
-export function importPath(from: string, glob: string): string {
-  const target = globSync(glob).find((file) => /\.(ts|vue)$/.test(file) && !/\.(test|d)\.ts$/.test(file))
-  if (target === undefined) throw new Error(`Keine Datei für ${glob}: Der Ordner, den eine Regel nennt, fehlt.`)
-  const path = relative(dirname(from), target.replace(/\.ts$/, '')).split(sep).join('/')
+/** Der relative Importpfad von `from` nach `to`, ohne `.ts`. */
+function importPath(from: string, to: string): string {
+  const path = relative(dirname(from), to.replace(/\.ts$/, '')).split(sep).join('/')
   return path.startsWith('.') ? path : `./${path}`
+}
+
+const fallow = createRequire(import.meta.url).resolve('fallow/bin/fallow')
+
+/**
+ * Die Richtungen zwischen den Zonen, die fallow meldet (`from → to`), für einen ausgedachten Baum mit der
+ * echten .fallowrc.jsonc: Jede Datei aus `imports` importiert jede ihrer Zieldateien; jede Zieldatei gibt es.
+ */
+export function boundaryViolations(imports: Record<string, string[]>): string[] {
+  const root = mkdtempSync(join(tmpdir(), 'minimap-grenzen-'))
+  const write = (file: string, text: string): void => {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    writeFileSync(join(root, file), text)
+  }
+  try {
+    write('.fallowrc.jsonc', readFileSync('.fallowrc.jsonc', 'utf8'))
+    write('package.json', '{ "name": "probe", "private": true }\n')
+    const files = new Map(
+      [...Object.values(imports).flat(), ...Object.keys(imports)].map((file) => [file, [] as string[]])
+    )
+    for (const [from, targets] of Object.entries(imports)) files.set(from, targets)
+    for (const [file, targets] of files) {
+      const lines = targets.map((to, index) => `import { probe as p${index} } from '${importPath(file, to)}'`)
+      const code = `${lines.join('\n')}\nexport const probe = [${targets.map((_, index) => `p${index}`).join(', ')}]\n`
+      write(file, file.endsWith('.vue') ? `<script lang="ts">\n${code}</script>\n` : code)
+    }
+    const run = spawnSync(process.execPath, [fallow, 'architecture', '--boundaries', '--format', 'json'], {
+      cwd: root,
+      encoding: 'utf8'
+    })
+    if (run.status !== 0 && run.status !== 1) throw new Error(`fallow endete mit ${run.status}: ${run.stderr}`)
+    const result = JSON.parse(run.stdout) as { boundary_violations: { from_path: string; to_path: string }[] }
+    return result.boundary_violations.map(({ from_path, to_path }) => `${from_path} → ${to_path}`).sort()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 }

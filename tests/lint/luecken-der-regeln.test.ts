@@ -4,7 +4,7 @@
 // in shared und ein Alias für `app`. Jeder Fall prüft den Text, als stünde er in
 // der genannten echten Datei, auch in einer .vue-Datei.
 import { describe, expect, it } from 'vitest'
-import { nodeGlobalNames, rendererImports } from '../../eslint.config.js'
+import { allowedModules, nodeGlobalNames } from '../../eslint.config.js'
 import { findings, probe, source } from './proben'
 
 const main = probe.environment
@@ -15,10 +15,10 @@ const shared = probe.shared
 const syntax = (re: RegExp): RegExp => new RegExp(`^no-restricted-syntax: .*${re.source}`)
 const globalRule = (re: RegExp): RegExp => new RegExp(`^no-restricted-globals: .*${re.source}`)
 
-// Die bloßen Node-Module, die die Oberfläche nicht importiert (rendererImports in eslint.config.js).
-const nodeModules = rendererImports.paths
-  .map(({ name }) => name)
-  .filter((name) => /^(fs|path|child_process)(\/promises)?$/.test(name))
+// Bloße Node-Module, die die Oberfläche nicht importiert (allowedModules.node in eslint.config.js).
+const nodeModules = (allowedModules.node.paths ?? []).filter((name) =>
+  /^(fs|path|child_process)(\/promises)?$/.test(name)
+)
 
 describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeout: 30_000 }, () => {
   describe('import() und Typimporte', () => {
@@ -77,7 +77,7 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
         const found = await findings(file, source(file, `import * as x from '${module}'\nexport const y = x`))
 
         expect(found).toContainEqual(
-          expect.stringMatching(/^no-restricted-imports: .*Die Oberfläche importiert keine Node-Module/)
+          expect.stringMatching(/^no-restricted-imports: .*Node-Module .* die Oberfläche laufen ohne Node/)
         )
       }
     })

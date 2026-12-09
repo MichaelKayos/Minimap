@@ -30,9 +30,6 @@
     "tests/e2e/fixtures/*.cjs",
     "tests/fake-claude/claude.cjs"
   ],
-  // Pakete, die nur über einen Namen in einer Konfiguration geladen werden, nie per import:
-  // eslint-plugin-import löst den Resolver 'typescript' in eslint.config.js selbst auf.
-  "ignoreDependencies": ["eslint-import-resolver-typescript"],
   // Pakete, die Vite in out/renderer bündelt und die darum in devDependencies stehen (electron-builder soll
   // sie nicht doppelt einpacken). fallow meldet sie sonst als "devDependency in Produktion". Der Eintrag
   // unter toolingDependencies nimmt nur diese Meldung weg; ungenutzt würden sie weiter gemeldet
@@ -88,16 +85,18 @@
       "scripts/package/smoke-win-package.mjs"
     ]
   },
-  // Grenzen der Architektur (codebase-quality/63). Zonen und Richtungen nach docs/review/spec.md, 2.1.
-  // Die erste passende Zone gewinnt; darum stehen die genaueren vor "main" und "renderer".
-  // Gilt für src/. Tests (tests/unit/**) liegen in keiner Zone und sind unbeschränkt; für sie bleibt
-  // eslint-plugin-boundaries zuständig.
+  // Grenzen der Architektur (codebase-quality/63, 75): Zonen und Richtungen nach docs/review/spec.md, 2.1.
+  // fallow besitzt jede Richtung zwischen Zonen allein; ESLint prüft nur noch, welche Module (electron, node:fs,
+  // node-pty, vue …) wo stehen dürfen (Tabelle allowedModules in eslint.config.js, docs/architecture.md).
+  // Die erste passende Zone gewinnt; darum stehen die genaueren vorn. Importe innerhalb einer Zone sind frei.
   //
-  // Arbeitsteilung mit ESLint (codebase-quality/63, Entscheidung): Die Richtungen zwischen den Zonen und
-  // die Schichten der Oberfläche prüft fallow über den ganzen Importgraphen. Die Regeln für Importe aus
-  // den Adaptern und für node:fs im Hauptprozess (codebase-quality/67) bleiben bei ESLint, weil dort die
-  // Ratsche in eslint-suppressions.json pro Datei und Zeile zählt, was eine Zonenliste nicht kann.
-  // Darum darf "main" hier Adapter importieren: Das ist keine Freigabe, sondern die Stelle von 67.
+  // Ausnahme Hauptprozess: Dass Funktionen Adapter nur als Typ importieren (codebase-quality/67) und Board und
+  // Einrichtung nichts aus dem Explorer, prüft ESLint, weil die Ratsche in eslint-suppressions.json pro Datei
+  // zählt, was eine Zonenliste nicht kann. Darum darf "main" hier Adapter importieren: Das ist keine Freigabe.
+  //
+  // Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92) und erben die Richtungen
+  // ihres Ordners: Ein Test unter tests/unit/shared kennt kein main. Dazu dürfen sie Testhilfen (Zone "tests").
+  // Der Quelltext darf keine Zone unter tests/ importieren.
   "boundaries": {
     "zones": [
       { "name": "shared", "patterns": ["src/shared/**"] },
@@ -110,24 +109,30 @@
       // wissen, steht in src/main/page (technik/133).
       { "name": "main", "patterns": ["src/main/**"] },
       { "name": "preload", "patterns": ["src/preload/**"] },
+      // Die Oberfläche in Schichten (technik/143): Einstieg, API-Zugang, Stores, Composables, Komponenten
+      // und reine Module. Der Einstieg main.ts ist die Wurzel der Importe: Keine Zone darf ihn importieren.
+      // index.html lädt ihn per <script>.
+      { "name": "renderer-entry", "patterns": ["src/renderer/index.html", "src/renderer/src/main.ts"] },
+      // App.vue setzt die Oberfläche zusammen.
+      { "name": "renderer-shell", "patterns": ["src/renderer/src/App.vue"] },
       { "name": "renderer-app", "patterns": ["src/renderer/src/app/**"] },
       { "name": "renderer-stores", "patterns": ["src/renderer/src/stores/**"] },
-      {
-        "name": "renderer-components",
-        "patterns": [
-          "src/renderer/src/components/**",
-          "src/renderer/src/canvas/**",
-          "src/renderer/src/preview/**",
-          "src/renderer/src/search/**"
-        ]
-      },
-      // index.html, App.vue und main.ts setzen die Oberfläche zusammen.
-      {
-        "name": "renderer-shell",
-        "patterns": ["src/renderer/index.html", "src/renderer/src/App.vue", "src/renderer/src/main.ts"]
-      },
-      // Die flachen Hilfsdateien direkt unter src/renderer/src.
-      { "name": "renderer", "patterns": ["src/renderer/**"] }
+      { "name": "renderer-composables", "patterns": ["src/renderer/src/composables/**"] },
+      { "name": "renderer-components", "patterns": ["src/renderer/src/components/**"] },
+      // Reine Module: alle übrigen Ordner (canvas, preview, search, shell, sessions …). Ohne vue und pinia
+      // (das prüft ESLint, es sind Module), ohne Store und Komponente.
+      { "name": "renderer", "patterns": ["src/renderer/**"] },
+      // Die Spiegel unter tests/unit/ (technik/92).
+      { "name": "test-shared", "patterns": ["tests/unit/shared/**"] },
+      { "name": "test-ports", "patterns": ["tests/unit/main/ports/**"] },
+      { "name": "test-adapters", "patterns": ["tests/unit/main/adapters/**"] },
+      { "name": "test-ipc", "patterns": ["tests/unit/main/ipc/**"] },
+      { "name": "test-app", "patterns": ["tests/unit/main/app/**"] },
+      { "name": "test-main", "patterns": ["tests/unit/main/**"] },
+      { "name": "test-preload", "patterns": ["tests/unit/preload/**"] },
+      { "name": "test-renderer", "patterns": ["tests/unit/renderer/**"] },
+      // Testhilfen und übrige Tests (E2E, Lint, Skripte): ohne Regel, darum unbeschränkt.
+      { "name": "tests", "patterns": ["tests/**"] }
     ],
     "rules": [
       { "from": "shared", "allow": [] },
@@ -137,18 +142,96 @@
       { "from": "app", "allow": ["main", "ipc", "ports", "adapters", "shared"] },
       { "from": "main", "allow": ["ports", "adapters", "shared"] },
       { "from": "preload", "allow": ["shared"] },
-      // Der API-Zugang kennt nur die flachen Hilfsdateien und shared, keine Speicher und keine Komponenten.
-      { "from": "renderer-app", "allow": ["renderer", "shared"] },
-      { "from": "renderer-stores", "allow": ["renderer-app", "renderer", "shared"] },
       {
-        "from": "renderer-components",
-        "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"]
+        "from": "renderer-entry",
+        "allow": [
+          "renderer-shell",
+          "renderer-app",
+          "renderer-stores",
+          "renderer-composables",
+          "renderer-components",
+          "renderer",
+          "shared"
+        ]
       },
       {
         "from": "renderer-shell",
-        "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"]
+        "allow": [
+          "renderer-app",
+          "renderer-stores",
+          "renderer-composables",
+          "renderer-components",
+          "renderer",
+          "shared"
+        ]
       },
-      { "from": "renderer", "allow": ["renderer-app", "renderer-stores", "renderer", "shared"] }
+      // Der API-Zugang kennt nur reine Module und shared, keine Stores und keine Komponenten.
+      { "from": "renderer-app", "allow": ["renderer", "shared"] },
+      // Ein Store importiert keine Komponente: Die Schichten gehen von der Komponente zum Store.
+      { "from": "renderer-stores", "allow": ["renderer-app", "renderer-composables", "renderer", "shared"] },
+      { "from": "renderer-composables", "allow": ["renderer-app", "renderer-stores", "renderer", "shared"] },
+      {
+        "from": "renderer-components",
+        "allow": ["renderer-app", "renderer-stores", "renderer-composables", "renderer", "shared"]
+      },
+      // Ein reines Modul kennt keinen Store: Eine reine Funktion, die ein Store braucht, zieht in ein reines Modul.
+      { "from": "renderer", "allow": ["renderer-app", "renderer-composables", "shared"] },
+      // Tests: was ihr Ordner darf, dazu die Tests derselben Zonen und die Testhilfen.
+      { "from": "test-shared", "allow": ["shared", "tests"] },
+      { "from": "test-ports", "allow": ["ports", "shared", "test-shared", "tests"] },
+      { "from": "test-adapters", "allow": ["adapters", "ports", "shared", "test-ports", "test-shared", "tests"] },
+      // Tests der IPC-Schicht bauen Routen mit echten Adaptern auf.
+      {
+        "from": "test-ipc",
+        "allow": [
+          "ipc",
+          "main",
+          "ports",
+          "adapters",
+          "shared",
+          "test-main",
+          "test-ports",
+          "test-adapters",
+          "test-shared",
+          "tests"
+        ]
+      },
+      {
+        "from": "test-app",
+        "allow": [
+          "app",
+          "main",
+          "ipc",
+          "ports",
+          "adapters",
+          "shared",
+          "test-main",
+          "test-ipc",
+          "test-ports",
+          "test-adapters",
+          "test-shared",
+          "tests"
+        ]
+      },
+      {
+        "from": "test-main",
+        "allow": ["main", "ports", "adapters", "shared", "test-ports", "test-adapters", "test-shared", "tests"]
+      },
+      { "from": "test-preload", "allow": ["preload", "shared", "test-shared", "tests"] },
+      {
+        "from": "test-renderer",
+        "allow": [
+          "renderer-shell",
+          "renderer-app",
+          "renderer-stores",
+          "renderer-composables",
+          "renderer-components",
+          "renderer",
+          "shared",
+          "test-shared",
+          "tests"
+        ]
+      }
     ]
   },
   // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
