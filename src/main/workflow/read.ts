@@ -6,6 +6,7 @@
 import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markdown'
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { joinPath, relativePath } from '../../shared/workflow/paths'
+import { featureShape, visibleEntries } from '../../shared/workflow/write-plan'
 import type { TextVersion } from '../ports/environment-files'
 import { environmentFilesPort } from '../environment-files'
 
@@ -64,12 +65,7 @@ export async function resolveRoot(environmentPath: string, root: string): Promis
 async function entriesOf(environmentPath: string, folder: string): Promise<{ folders: string[]; files: string[] } | undefined> {
   const entries = await environmentFilesPort().list(environmentPath, folder)
   if (!Array.isArray(entries)) return undefined
-  const visible = entries.filter(({ name }) => !name.startsWith('.'))
-  return {
-    // Verweise prüft der Port beim Lesen der Dateien darin.
-    folders: visible.filter(({ kind }) => kind === 'folder' || kind === 'link').map(({ name }) => name).sort(),
-    files: visible.filter(({ kind }) => kind === 'file' || kind === 'link').map(({ name }) => name).sort()
-  }
+  return visibleEntries(entries)
 }
 
 /** Liest ein Feature in `snapshot`. Ein Ordner ohne `spec.md`, `map.md` und `issues/` ist keines. */
@@ -100,10 +96,7 @@ async function featureContents(
   const entries = await entriesOf(environmentPath, folder)
   if (!entries) return undefined
   const issueEntries = entries.folders.includes('issues') ? await entriesOf(environmentPath, joinPath(folder, 'issues')) : undefined
-  const hasSpec = entries.files.includes('spec.md')
-  const hasMap = entries.files.includes('map.md')
-  if (!hasSpec && !hasMap && !issueEntries) return undefined
-  return { hasSpec, hasMap, issueEntries }
+  return featureShape(entries, issueEntries)
 }
 
 /** Der Text von `spec.md`; ist sie nicht lesbar, steht sie in `snapshot.unreadable`. */

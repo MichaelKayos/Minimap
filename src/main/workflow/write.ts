@@ -7,14 +7,11 @@
  */
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
-import { applyTicketChange, factsNeeded, newTicketText, type Change, type ChangeFacts, type NewTicket } from '../../shared/workflow/apply-change'
-import { isOpenWork, nextNumber, restorableTickets } from '../../shared/workflow/board'
+import { applyTicketChange, factsNeeded, type Change, type ChangeFacts, type NewTicket } from '../../shared/workflow/apply-change'
+import { isOpenWork, restorableTickets } from '../../shared/workflow/board'
 import { featureSpecMarkdown, setSpecEpic } from '../../shared/workflow/epics'
-import { editFeatureSpec, featureInfo, featureMarkdown, folderSlug, ISSUE_FILE, readTicket, setSunset, ticketLocation } from '../../shared/workflow/markdown'
-import { sniffImageType, TICKET_ASSETS, ticketImageName } from '../../shared/workflow/images'
+import { featureInfo, featureMarkdown, folderSlug, readTicket, setSunset } from '../../shared/workflow/markdown'
 import {
-  MAX_TICKET_IMAGE_BYTES,
-  MAX_TICKET_IMAGES,
   type CreateResult,
   type EpicAssignment,
   type Feature,
@@ -26,8 +23,20 @@ import {
   type TicketWriteResult,
   type WorkflowConfig
 } from '../../shared/workflow/model'
-import { FEATURE_SLUG, isReservedName, joinPath, relativePath } from '../../shared/workflow/paths'
-import { fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
+import { FEATURE_SLUG, isReservedName, joinPath } from '../../shared/workflow/paths'
+import { fileHeadings } from '../../shared/workflow/prompt'
+import {
+  assetsFolder,
+  assignedEpicSpec,
+  editedFeatureSpec,
+  featureFolderTaken,
+  firstTicketInput,
+  imagesValid,
+  isFolderName,
+  newTicketFiles,
+  sunsetNote,
+  ticketTarget
+} from '../../shared/workflow/write-plan'
 import type { FileReason, Refused, TextVersion } from '../ports/environment-files'
 import { environmentFilesPort } from '../environment-files'
 import { checkRoot, readWorkflow } from './read'
@@ -63,14 +72,6 @@ export function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
     if (queues.get(key) === tail) queues.delete(key)
   })
   return result
-}
-
-/** Ein Ticket im Basisordner, relativ zur Umgebung; `undefined`, wenn `path` keines ist. */
-function ticketEntry(config: WorkflowConfig, path: string): string | undefined {
-  const relative = relativePath(path)
-  if (!relative || !relative.startsWith(`${config.root}/`) || !ticketLocation(relative)) return undefined
-  if (relative.split('/').length !== config.root.split('/').length + 3) return undefined
-  return relative
 }
 
 /** Der Schlüssel für `serially`: ein Eintrag einer Umgebung. */
@@ -124,7 +125,7 @@ export async function updateTicket(
   change: TicketChange,
   language: Language
 ): Promise<TicketWriteResult> {
-  const entry = ticketEntry(config, path)
+  const entry = ticketTarget(config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
   return serially(queueKey(environmentPath, entry), () => writeTicket(environmentPath, config, entry, hash, change, language))
 }
@@ -156,14 +157,6 @@ async function writeTicket(
   return { kind: 'changed', ticket: current && readTicket(path, current.text, current.version) }
 }
 
-/** Taugen die Bilder? Nur an einem Bug, höchstens `MAX_TICKET_IMAGES`, und der Inhalt trägt den genannten Typ. */
-function imagesValid(input: NewTicket): boolean {
-  const images = input.images ?? []
-  if (!images.length) return true
-  if (!input.bug || images.length > MAX_TICKET_IMAGES) return false
-  return images.every(({ type, data }) => data.byteLength > 0 && data.byteLength <= MAX_TICKET_IMAGE_BYTES && sniffImageType(data) === type)
-}
-
 /**
  * Legt ein Ticket mit der nächsten freien Nummer an. Legt jemand gleichzeitig
  * eine Datei mit demselben Namen an, nimmt die App die nächste Nummer. Ein
@@ -180,9 +173,7 @@ export async function createTicket(
   input: NewTicket,
   language: Language
 ): Promise<CreateResult> {
-  if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
-    return { kind: 'invalid', reason: 'name' }
-  }
+  if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await checkRoot(environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
@@ -207,13 +198,12 @@ async function prepareAssets(environmentPath: string, assets: string, created: s
   return (await environmentFilesPort().kind(environmentPath, assets, { follow: false })) === 'folder' ? undefined : reasonText('not-a-file', assets)
 }
 
-/** Die vergebenen Nummern in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
-async function usedNumbers(environmentPath: string, issues: string, assets: string | undefined): Promise<string[] | Refused> {
+/** Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
+async function namesFor(environmentPath: string, issues: string, assets: string | undefined): Promise<{ issues: string[]; assets: string[] } | Refused> {
   const names = await namesIn(environmentPath, issues)
   if (!Array.isArray(names)) return names
   const more = assets ? await namesIn(environmentPath, assets) : []
-  if (!Array.isArray(more)) return more
-  return [...names, ...more].map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0')
+  return Array.isArray(more) ? { issues: names, assets: more } : more
 }
 
 /**
@@ -249,20 +239,16 @@ async function writeNewTicket(
   language: Language
 ): Promise<CreateResult> {
   const slug = folderSlug(input.title) || 'ticket'
-  const images = input.images ?? []
-  const assets = images.length ? joinPath(issues, TICKET_ASSETS) : undefined
+  const assets = assetsFolder(issues, input)
   const failed = (problem: string): CreateResult => ({ kind: 'failed', message: problem, created })
   const assetsProblem = assets && await prepareAssets(environmentPath, assets, created)
   if (assetsProblem) return failed(assetsProblem)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
-    const used = await usedNumbers(environmentPath, issues, assets)
-    if (!Array.isArray(used)) return failed(reasonText(used.reason, issues))
-    const number = nextNumber(used)
-    const name = `${number}-${slug}.md`
-    const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
-    const files = images.map(({ data }, index) => ({ file: joinPath(assets!, imageNames[index]!), data }))
-    const result = await writeTicketFiles(environmentPath, joinPath(issues, name), newTicketText(input, number, imageNames, language), files)
-    if (result === 'written') return { kind: 'created', path: joinPath(issues, name) }
+    const names = await namesFor(environmentPath, issues, assets)
+    if (!('issues' in names)) return failed(reasonText(names.reason, issues))
+    const ticket = newTicketFiles(input, slug, issues, assets, names, language)
+    const result = await writeTicketFiles(environmentPath, ticket.path, ticket.text, ticket.images)
+    if (result === 'written') return { kind: 'created', path: ticket.path }
     if (result !== 'taken') return failed(result.problem)
   }
   return failed(reasonText('exists', issues))
@@ -281,11 +267,10 @@ async function firstTicket(
   language: Language,
   startSession: boolean
 ): Promise<string | undefined> {
-  if (!startSession) return undefined
   const names = await namesIn(environmentPath, joinPath(config.root, feature, 'issues'))
-  if (!Array.isArray(names) || names.some((name) => ISSUE_FILE.test(name))) return undefined
-  const text = firstTickets[language]
-  const result = await createTicket(environmentPath, config, { feature, type: 'grilling', ...text }, language)
+  const input = firstTicketInput(feature, Array.isArray(names) ? names : undefined, startSession, language)
+  if (!input) return undefined
+  const result = await createTicket(environmentPath, config, input, language)
   return result.kind === 'created' ? result.path : undefined
 }
 
@@ -356,9 +341,7 @@ async function claimFeatureFolder(
 ): Promise<CreateResult | undefined> {
   const names = await namesIn(environmentPath, rootPath)
   if (!Array.isArray(names)) return { kind: 'failed', message: reasonText(names.reason, rootPath), created }
-  // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
-  const taken = names.some((name) => name.toLowerCase() === input.slug)
-  if (!taken) {
+  if (!featureFolderTaken(names, input.slug)) {
     const made = await environmentFilesPort().makeFolder(environmentPath, folder)
     if (made === 'exists' || (typeof made === 'object' && made.reason === 'exists')) return { kind: 'exists', path: folder }
     if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, folder), created }
@@ -461,7 +444,7 @@ export async function setFeatureSunset(
   input: { feature: string; reason?: string | undefined; restoreTickets?: boolean | undefined },
   language: Language
 ): Promise<SunsetResult> {
-  if (relativePath(input.feature) !== input.feature || input.feature.includes('/')) return { kind: 'refused', reason: 'outside' }
+  if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(environmentPath, config, input.feature)
   if ('kind' in found) return found
   const sunset = { environmentPath, config, language, ...found }
@@ -489,7 +472,7 @@ async function sunsetTickets({ environmentPath, config, language, feature, ticke
   const date = today()
   let done = 0
   for (const ticket of tickets.filter((one) => one.feature === feature.id && isOpenWork(one))) {
-    const note = sunsetNotes[language](date, ticket.status, reason.replace(/\s+/g, ' ').trim())
+    const note = sunsetNote(language, date, ticket.status, reason)
     const result = await wontfix(environmentPath, config, ticket.path, note, language)
     if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: done }
     if (result.kind === 'saved') done++
@@ -555,7 +538,7 @@ async function rewrite(
   language: Language,
   changed: (ticket: Ticket) => boolean
 ): Promise<{ kind: 'saved' | 'skipped' } | { kind: 'failed'; message: string }> {
-  const entry = ticketEntry(config, path)
+  const entry = ticketTarget(config.root, path)
   if (!entry || typeof (await environmentFilesPort().kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
   for (let attempt = 0; attempt < SUNSET_TRIES; attempt++) {
     const read = await readEntry(environmentPath, entry)
@@ -581,19 +564,12 @@ export async function editFeature(
   input: { feature: string; hash: string; title: string; description: string; epic?: string | undefined },
   language: Language
 ): Promise<FeatureEditResult> {
-  if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
-    return { kind: 'refused', reason: 'outside' }
-  }
+  if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(environmentPath, config, input.feature)
   if ('kind' in found) return found
   const { feature } = found
-  return writeFeatureSpec(environmentPath, joinPath(feature.path, 'spec.md'), input.hash, (current) => {
-    if (current === undefined) {
-      return featureSpecMarkdown({ title: input.title, description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
-    }
-    const edited = editFeatureSpec(current, { title: feature.title }, { title: input.title, description: input.description })
-    return input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined)
-  })
+  return writeFeatureSpec(environmentPath, joinPath(feature.path, 'spec.md'), input.hash, (current) =>
+    editedFeatureSpec(current, feature, input, language))
 }
 
 /**
@@ -649,8 +625,6 @@ async function assignEpicTo(
 ): Promise<FeatureEditResult> {
   if (!feature) return { kind: 'refused', reason: 'gone' }
   if (typeof (await environmentFilesPort().kind(environmentPath, feature.path)) === 'object') return { kind: 'refused', reason: 'outside' }
-  return writeFeatureSpec(environmentPath, joinPath(feature.path, 'spec.md'), hash, (current) => {
-    if (current !== undefined) return setSpecEpic(current, epic || undefined)
-    return epic ? featureSpecMarkdown({ title: feature.title, description: feature.description, epic, ticketsHeading: fileHeadings[language].tickets }) : undefined
-  })
+  return writeFeatureSpec(environmentPath, joinPath(feature.path, 'spec.md'), hash, (current) =>
+    assignedEpicSpec(current, feature, epic, language))
 }

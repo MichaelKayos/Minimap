@@ -12,25 +12,21 @@ import { createHash } from 'node:crypto'
 import { basename, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
-  DEFAULT_TICKET_ROOT,
-  SECTION_END,
-  SECTION_START,
   SETUP_PATH,
   SETUP_VERSION,
   setupTemplateIds,
   type SetupPlan,
-  type SetupPlanItem,
   type SetupFailure,
   type SetupResult,
   type SetupRootProblem,
   type SetupTemplateId
 } from '../../shared/setup/model'
 import type { FileReason } from '../ports/environment-files'
-import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemplateFile } from '../../shared/setup/templates'
+import { firstFeatureFiles, planItems, resolveTemplates, wantedRoot } from '../../shared/setup/decisions'
+import { userTemplateFile } from '../../shared/setup/templates'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
-import { pathProblem, relativePath } from '../../shared/workflow/paths'
-import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
+import { CONTENT_PATHS, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
 import { setupHash, stripBom } from '../../shared/text-shape'
 import { environmentFilesPort } from '../environment-files'
 import { workflowDefaults } from '../workflow/config-store'
@@ -98,45 +94,27 @@ async function userTemplate(folder: string, id: SetupTemplateId, language: Langu
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
     const text = await environmentFilesPort().readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
-    if (text !== undefined) return stripBom(text)
+    if (text !== undefined) return text
   }
   return undefined
 }
 
-/** Alle Vorlagen mit eingesetzten Platzhaltern; eine Benutzervorlage gilt statt der eingebauten. */
-async function resolveTemplates(context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
-  const entries = await Promise.all(setupTemplateIds.map(async (id) => {
-    const builtin = builtinTemplates[id]
-    const user = await userTemplate(context.userTemplatesFolder, id, context.language)
-    let text = fillPlaceholders(user ?? builtin.text[context.language], { project, tickets })
-    if (!text.endsWith('\n')) text += '\n'
-    // Ohne Kennzeichen fände eine spätere Einrichtung den Abschnitt nicht wieder.
-    if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`
-    return [id, { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate] as const
-  }))
-  const resolved = Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
-  // Die neue Agenten-Datei enthält den Abschnitt, wie ihn `agents-section` ergibt.
-  resolved.agents = { ...resolved.agents, text: fillSection(resolved.agents.text, resolved['agents-section'].text) }
-  return resolved
+/** Alle Vorlagen: die Benutzervorlagen gelesen, die Wahl und das Einsetzen entscheidet `resolveTemplates`. */
+async function readTemplates(context: SetupContext, project: string, tickets: string): Promise<Record<SetupTemplateId, ResolvedTemplate>> {
+  const texts = await Promise.all(setupTemplateIds.map(async (id) => [id, await userTemplate(context.userTemplatesFolder, id, context.language)] as const))
+  const user: Partial<Record<SetupTemplateId, string>> = {}
+  for (const [id, text] of texts) if (text !== undefined) user[id] = text
+  return resolveTemplates(user, context.language, project, tickets)
 }
 
-/**
- * Das erste Feature: nur, wenn der Ticket-Ordner noch keines hat (keinen
- * sichtbaren Unterordner außer dem eigenen eines früheren Laufs).
- */
+/** Das erste Feature: der Inhalt des Ticket-Ordners, wenn es ihn gibt, entscheidet `firstFeatureFiles`. */
 async function featureFiles(environmentPath: string, root: string, folder: boolean, language: Language):
   Promise<Array<readonly [string, SetupTemplateId]>> {
-  const names = firstFeature[language]
-  if (folder) {
-    const checked = await checkRoot(environmentPath, root)
-    if ('problem' in checked) return []
-    const entries = await environmentFilesPort().list(environmentPath, checked.root)
-    if (!Array.isArray(entries)) return []
-    const others = entries.filter(({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link'))
-    if (others.length) return []
-  }
-  const feature = `${root}/${names.folder}`
-  return [[`${feature}/spec.md`, 'feature-spec'], [`${feature}/issues/${names.ticket}`, 'feature-ticket']]
+  if (!folder) return firstFeatureFiles(root, 'new', language)
+  const checked = await checkRoot(environmentPath, root)
+  if ('problem' in checked) return []
+  const entries = await environmentFilesPort().list(environmentPath, checked.root)
+  return firstFeatureFiles(root, Array.isArray(entries) ? entries : undefined, language)
 }
 
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
@@ -162,9 +140,9 @@ async function ticketRoot(environmentPath: string, wanted: string | undefined, l
   const locked = repo.kind === 'ok'
   const defaults = workflowDefaults(language)
   const configOf = (root: string): WorkflowConfig => (repo.kind === 'ok' ? repo.config : normalizeConfig({ ...defaults, root }, defaults))
-  const value = locked ? repo.config.root : wanted ?? DEFAULT_TICKET_ROOT
-  const root = relativePath(value)
-  if (root === undefined) return { problem: value.trim() ? pathProblem(value) ?? 'invalid' : 'invalid' }
+  const wantedChoice = wantedRoot(repo.kind === 'ok' ? repo.config.root : undefined, wanted)
+  if ('problem' in wantedChoice) return wantedChoice
+  const { root } = wantedChoice
   const checked = await checkRoot(environmentPath, root)
   if ('root' in checked) return { root, locked, folder: true, config: configOf(root) }
   if (checked.problem !== 'missing') return { problem: checked.problem }
@@ -190,7 +168,7 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
   Promise<FullPlan | { problem: SetupRootProblem }> {
   const root = await ticketRoot(environmentPath, wantedRoot, context.language)
   if ('problem' in root) return root
-  const templates = await resolveTemplates(context, basename(environmentPath), root.root)
+  const templates = await readTemplates(context, basename(environmentPath), root.root)
   const extra = await featureFiles(environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
   const files = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(environmentPath, path)] as const)))
@@ -208,23 +186,13 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
   }
 }
 
-function itemsOf(plan: FullPlan): SetupPlanItem[] {
-  return [
-    ...contentItems(plan.steps),
-    { path: plan.root, kind: 'folder', action: plan.folder ? 'skip' : 'create' },
-    ...plan.templates.map(({ path, action }): SetupPlanItem => ({ path, kind: 'template', action })),
-    { path: REPO_CONFIG_PATH, kind: 'workflow', action: plan.workflow ? 'skip' : 'create' },
-    { path: SETUP_PATH, kind: 'record', action: 'create' }
-  ]
-}
-
 /** Was die Einrichtung täte, ohne zu schreiben. `root`: die Wahl im Dialog; ohne sie `.scratch`. */
 export async function planSetup(environmentPath: string, root: string | undefined, context: SetupContext): Promise<SetupPlan> {
   const state = await setupState(environmentPath)
   if (state.configured) return { kind: 'configured', newer: state.newer }
   const plan = await fullPlan(environmentPath, root, context)
   if ('problem' in plan) return { kind: 'invalid', problem: plan.problem }
-  return { kind: 'ready', root: plan.root, rootLocked: plan.locked, agentFile: plan.agentFile, items: itemsOf(plan) }
+  return { kind: 'ready', root: plan.root, rootLocked: plan.locked, agentFile: plan.agentFile, items: planItems(plan) }
 }
 
 /** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */

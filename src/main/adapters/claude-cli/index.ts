@@ -49,7 +49,7 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
       // Ohne die Ausgabe: Sie kann Pfade, Namen oder Zugangsdaten enthalten und landet im Protokoll (A15).
       throw new Error(messages().failures.common.commandFailed(commandNames.list, result.exitCode))
     }
-    return parseAgents(result.stdout)
+    return parseAgents(result.stdout, messages())
   }
 
   return {
@@ -89,6 +89,6 @@ async function runInBackground(
   const result = await platform.runClaude(args, { cwd, timing: 'bg' })
   const output = stripVTControlCharacters([result.stderr.trim(), result.stdout.trim()].filter(Boolean).join('\n'))
   const attachId = result.exitCode === 0 ? backgroundedAttachId(result.stdout) : undefined
-  if (!attachId) throw backgroundFailure(name, result)
+  if (!attachId) throw backgroundFailure(name, result, messages())
   return { attachId, output }
 }

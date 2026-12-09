@@ -1,0 +1,139 @@
+/**
+ * Die Entscheidungen beim Schreiben des Boards, ohne Dateisystem: Fakten
+ * hinein (Namen in einem Ordner, Texte), Entscheidung heraus (Zielname, neuer
+ * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
+ * Funktionen und schreibt (`src/main/workflow/write.ts`, `read.ts`).
+ */
+import type { Language } from '../i18n'
+import { newTicketText, type NewTicket } from './apply-change'
+import { nextNumber } from './board'
+import { featureSpecMarkdown, setSpecEpic } from './epics'
+import { sniffImageType, TICKET_ASSETS, ticketImageName } from './images'
+import { editFeatureSpec, ISSUE_FILE, ticketLocation } from './markdown'
+import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from './model'
+import { joinPath, relativePath } from './paths'
+import { fileHeadings, firstTickets, sunsetNotes } from './prompt'
+
+/** Ein Ticket im Basisordner, relativ zur Umgebung; `undefined`, wenn `path` keines ist. */
+export function ticketTarget(root: string, path: string): string | undefined {
+  const relative = relativePath(path)
+  if (!relative || !relative.startsWith(`${root}/`) || !ticketLocation(relative)) return undefined
+  if (relative.split('/').length !== root.split('/').length + 3) return undefined
+  return relative
+}
+
+/** Ist `name` ein einzelner Ordnername, wie er im Basisordner liegt (kein Pfad)? */
+export const isFolderName = (name: string): boolean => relativePath(name) === name && !name.includes('/')
+
+/** Taugen die Bilder? Nur an einem Bug, höchstens `MAX_TICKET_IMAGES`, und der Inhalt trägt den genannten Typ. */
+export function imagesValid(input: Pick<NewTicket, 'bug' | 'images'>): boolean {
+  const images = input.images ?? []
+  if (!images.length) return true
+  if (!input.bug || images.length > MAX_TICKET_IMAGES) return false
+  return images.every(({ type, data }) => data.byteLength > 0 && data.byteLength <= MAX_TICKET_IMAGE_BYTES && sniffImageType(data) === type)
+}
+
+/** Die vergebenen Nummern aus den Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
+export function usedNumbers(issueNames: readonly string[], assetNames: readonly string[]): string[] {
+  return [...issueNames, ...assetNames].map((name) => ISSUE_FILE.exec(name)?.[1] ?? /^(\d+)-/.exec(name)?.[1] ?? '0')
+}
+
+/** Der Ordner der Bilder eines neuen Tickets; `undefined` ohne Bilder. */
+export const assetsFolder = (issues: string, input: Pick<NewTicket, 'images'>): string | undefined =>
+  input.images?.length ? joinPath(issues, TICKET_ASSETS) : undefined
+
+/** Was ein neues Ticket schreibt: Pfad, Text und Bilder, alle relativ zur Umgebung. */
+interface NewTicketFiles {
+  path: string
+  text: string
+  images: { file: string; data: TicketImage['data'] }[]
+}
+
+/**
+ * Das Ticket mit der nächsten freien Nummer zu den Namen, die es schon gibt.
+ * `assets`: der Ordner der Bilder (`assetsFolder`).
+ */
+export function newTicketFiles(
+  input: NewTicket,
+  slug: string,
+  issues: string,
+  assets: string | undefined,
+  names: { issues: readonly string[]; assets: readonly string[] },
+  language: Language
+): NewTicketFiles {
+  const number = nextNumber(usedNumbers(names.issues, names.assets))
+  const images = input.images ?? []
+  const imageNames = images.map(({ type }, index) => ticketImageName(number, slug, index + 1, type))
+  return {
+    path: joinPath(issues, `${number}-${slug}.md`),
+    text: newTicketText(input, number, imageNames, language),
+    images: images.map(({ data }, index) => ({ file: joinPath(assets!, imageNames[index]!), data }))
+  }
+}
+
+/**
+ * Das Ticket „Erstes Konzept“ eines neuen Features, nur mit `startSession` und
+ * nur in einen `issues/`-Ordner ohne Ticket: Beim Ergänzen eines Teilzustands
+ * entsteht kein zweites. `names`: die Namen dort, `undefined`, wenn sie sich nicht lesen lassen.
+ */
+export function firstTicketInput(feature: string, names: readonly string[] | undefined, startSession: boolean, language: Language): NewTicket | undefined {
+  if (!startSession || !names || names.some((name) => ISSUE_FILE.test(name))) return undefined
+  return { feature, type: 'grilling', ...firstTickets[language] }
+}
+
+/** Gibt es den Feature-Ordner schon? Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen. */
+export const featureFolderTaken = (names: readonly string[], slug: string): boolean => names.some((name) => name.toLowerCase() === slug)
+
+/** Der Vermerk, den „Feature einstellen“ in ein offenes Ticket schreibt. */
+export function sunsetNote(language: Language, date: string, previousStatus: string, reason: string): string {
+  return sunsetNotes[language](date, previousStatus, reason.replace(/\s+/g, ' ').trim())
+}
+
+/** Die neue `spec.md` für „Feature bearbeiten“; `current`: der Text der Datei, `undefined` ohne sie. */
+export function editedFeatureSpec(
+  current: string | undefined,
+  feature: { title: string },
+  input: { title: string; description: string; epic?: string | undefined },
+  language: Language
+): string {
+  if (current === undefined) {
+    return featureSpecMarkdown({ title: input.title, description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
+  }
+  const edited = editFeatureSpec(current, { title: feature.title }, { title: input.title, description: input.description })
+  return input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined)
+}
+
+/**
+ * Die neue `spec.md` beim Zuordnen eines Epics (`epic` leer: entfernen). Ohne
+ * Datei entsteht eine mit Titel, Beschreibung und Epic; beim Entfernen gibt es
+ * dort nichts zu tun (`undefined`).
+ */
+export function assignedEpicSpec(
+  current: string | undefined,
+  feature: { title: string; description: string },
+  epic: string,
+  language: Language
+): string | undefined {
+  if (current !== undefined) return setSpecEpic(current, epic || undefined)
+  return epic ? featureSpecMarkdown({ title: feature.title, description: feature.description, epic, ticketsHeading: fileHeadings[language].tickets }) : undefined
+}
+
+/** Unterordner und Dateien eines Ordners, ohne versteckte Einträge; Verweise zählen zu beiden (der Port prüft sie beim Lesen). */
+export function visibleEntries(entries: readonly { name: string; kind: string }[]): { folders: string[]; files: string[] } {
+  const visible = entries.filter(({ name }) => !name.startsWith('.'))
+  return {
+    folders: visible.filter(({ kind }) => kind === 'folder' || kind === 'link').map(({ name }) => name).sort(),
+    files: visible.filter(({ kind }) => kind === 'file' || kind === 'link').map(({ name }) => name).sort()
+  }
+}
+
+/** Was im Feature-Ordner liegt; `undefined`, wenn er kein Feature ist (ohne `spec.md`, `map.md` und `issues/`). */
+export function featureShape(
+  entries: { folders: readonly string[]; files: readonly string[] },
+  issueEntries: { files: string[] } | undefined
+): { hasSpec: boolean; hasMap: boolean; issueEntries: { files: string[] } | undefined } | undefined {
+  const hasSpec = entries.files.includes('spec.md')
+  const hasMap = entries.files.includes('map.md')
+  if (!hasSpec && !hasMap && !issueEntries) return undefined
+  return { hasSpec, hasMap, issueEntries }
+}
