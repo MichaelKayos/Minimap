@@ -23,7 +23,8 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },
   sidebarCollapsed: { sidebarCollapsed: vi.fn(), setSidebarCollapsed: vi.fn() },
   sidebarTabs: { sidebarTabs: vi.fn(), setSidebarTab: vi.fn() },
-  log
+  log,
+  startReport: { rendered: vi.fn() }
 })
 
 let lastId = 0

@@ -4,6 +4,7 @@ import { mountWithApp } from '../../../mount'
 import type { RecentEnvironment } from '../../../../../src/shared/environment'
 import { de } from '../../../../../src/shared/i18n/de'
 import { receiveNotice } from '../../../../../src/renderer/src/window-notices'
+import { useStartReportStore } from '../../../../../src/renderer/src/stores/start-report'
 import StartPage from '../../../../../src/renderer/src/components/StartPage.vue'
 
 const env = (name: string, extra: Partial<RecentEnvironment> = {}): RecentEnvironment => ({
@@ -48,6 +49,26 @@ describe('StartPage', () => {
     expect(cards[0]!.get('.status-word').text()).toBe(de.status.session.running)
     // Ohne Übersicht keine Zahl (L3).
     expect(cards[1]!.get('.card-details').text()).not.toContain('Session')
+    wrapper.unmount()
+  })
+
+  it('meldet „bedienbar“ erst nach dem Laden der Liste, nicht davor (technik/151)', async () => {
+    let load: (list: RecentEnvironment[]) => void = () => undefined
+    const recent = new Promise<RecentEnvironment[]>((resolve) => (load = resolve))
+    const { wrapper, pinia } = mountWithApp(StartPage, {
+      attach: true,
+      api: { environments: { recent: () => recent }, sessions: { overviews: () => Promise.resolve({}) } }
+    })
+    const store = useStartReportStore(pinia)
+    const usable = vi.spyOn(store, 'markUsable')
+    await flushPromises()
+    expect(usable).not.toHaveBeenCalled()
+
+    load([env('Nordlicht')])
+    await flushPromises()
+
+    expect(usable).toHaveBeenCalledOnce()
+    expect(wrapper.findAll('button.card')).toHaveLength(1)
     wrapper.unmount()
   })
 

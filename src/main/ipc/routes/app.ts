@@ -5,6 +5,7 @@ import type { AppLanguage } from '../../language'
 import { answerLeave } from '../../leave'
 import { uiErrorReporter, type FolderLog } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
+import type { StartReporter } from '../../start-report'
 import type { Page } from '../../ports/page'
 import type { ShellHost } from '../../ports/host-shell'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -38,6 +39,8 @@ export interface AppRouteDependencies {
   sidebarTabs: SidebarTabs
   /** Das Protokoll des Prozesses; dort landen auch die Fehler der Oberfläche (A15). */
   log: Pick<FolderLog, 'info' | 'uiError'>
+  /** Schreibt die Zeile `start` (technik/151). */
+  startReport: Pick<StartReporter, 'rendered'>
 }
 
 export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
@@ -60,6 +63,7 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     router.handle(app.sidebarTabs, () => sidebarTabs.sidebarTabs()),
     router.on(app.setSidebarTab, ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab)),
     router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
+    router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.openExternal, ({ url }, sender) =>
       openOutside(url, (address) => void shell.openUrl(address), () => linksOf(sender).take(Date.now()).allowed)

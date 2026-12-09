@@ -20,6 +20,7 @@ import {
   startCards,
   UNDO_MS
 } from '../start-page'
+import { useStartReportStore } from '../stores/start-report'
 import { useStartupStore } from '../stores/startup'
 import AppIcon from './AppIcon.vue'
 import BrandLogo from './BrandLogo.vue'
@@ -79,6 +80,8 @@ function followEnvironments(): void {
     (list, fromEvent) => {
       environments.value = list
       failure.value = undefined
+      // Bedienbar ist die Startseite, wenn die Liste da und gezeichnet ist (stores/start-report.ts).
+      void nextTick(() => useStartReportStore().markUsable())
       if (!fromEvent) return
       // Eine neue Umgebung hat noch keine Zahl.
       void loadOverviews()

@@ -291,6 +291,24 @@ describe('compose', () => {
     composed.dispose()
   })
 
+  it('schreibt eine Zeile „start“ mit den Abschnitten, sobald die Oberfläche bedienbar ist (technik/151)', async () => {
+    const { shell, send } = fakeShell()
+    let at = 5_000
+    const startClock = { origin: 5_000, now: () => (at += 40) }
+
+    const composed = compose({ ...parts(), startClock }, shell)
+    await settle()
+    send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_300, usable: 5_450 })
+    send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_500, usable: 5_900 })
+    await settle()
+
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines.filter((line) => line['operation'] === 'start')).toEqual([
+      expect.objectContaining({ level: 'info', ready: 40, window: 80, 'first-paint': 300, usable: 450 })
+    ])
+    composed.dispose()
+  })
+
   it('verweigert jedes Recht und folgt dem Lebenszyklus', async () => {
     const { shell, spy, emit, permissions } = fakeShell()
 

@@ -4,7 +4,7 @@ import { useMessages } from '../i18n'
 import { measureAfterPaint } from '../performance'
 import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../file-drag'
 import {
   isDeleteKey,
@@ -35,6 +35,7 @@ import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
+import { useStartReportStore } from '../stores/start-report'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
@@ -47,6 +48,7 @@ defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
+const startReport = useStartReportStore()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
 const drag = useDragStore()
@@ -153,6 +155,11 @@ watch(
     if (path !== store.revealPath) store.endReveal()
   }
 )
+
+// Der Baum ist gelesen und gezeichnet: Das Fenster einer Umgebung ist bedienbar (stores/start-report.ts).
+watch(() => store.complete, (complete) => {
+  if (complete) void nextTick(() => startReport.markUsable())
+}, { immediate: true })
 
 let resizes: ResizeObserver | undefined
 onMounted(() => {

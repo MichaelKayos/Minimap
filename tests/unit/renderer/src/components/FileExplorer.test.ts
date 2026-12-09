@@ -9,6 +9,7 @@ import { useExplorerStore } from '../../../../../src/renderer/src/stores/explore
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
+import { useStartReportStore } from '../../../../../src/renderer/src/stores/start-report'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import FileExplorer from '../../../../../src/renderer/src/components/FileExplorer.vue'
 
@@ -82,6 +83,18 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 }
 
 describe('FileExplorer: Baum', () => {
+  it('meldet „bedienbar“ erst, wenn der Baum gelesen ist (technik/151)', async () => {
+    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Beispielprojekt' } })
+    const usable = vi.spyOn(useStartReportStore(mounted.pinia), 'markUsable')
+    await flushPromises()
+    expect(usable).not.toHaveBeenCalled()
+
+    mounted.api.emit('explorer.listing', { folder: '', entries: ROOT })
+    await flushPromises()
+
+    expect(usable).toHaveBeenCalledOnce()
+  })
+
   it('zeigt die Zeilen als Baum mit Ebene, Verweisen und dem Namen der Umgebung', async () => {
     const { wrapper } = await mountTree([folder('docs'), file('a.md', 'inside'), file('b.md')])
     // Den Ordner trägt die Titelzeile (app-rahmen/31); „Datei suchen“ steht wieder hier, wie „Session suchen“ im anderen Reiter.

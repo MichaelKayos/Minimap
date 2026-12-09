@@ -39,6 +39,7 @@ import { terminalDrain } from './quit-drain'
 import { appQuitSteps, quitFlow } from './quit-flow'
 import { followWindowLifecycle } from './window-lifecycle'
 import { folderLog, logUncaught } from '../logger'
+import { createStartReport, processStartClock, type StartClock } from '../start-report'
 import { allowsPermission } from '../permissions'
 import { claudeCli } from '../adapters/claude-cli'
 import { checkClaude } from '../claude-check'
@@ -73,6 +74,8 @@ export interface AppParts {
    * die Hülle; `compose` legt das Protokoll an und baut damit diese Teile (technik/147).
    */
   logged(log: Logger): LoggedParts
+  /** Die Uhr für die Zeile `start`; nur Tests geben eine andere (technik/151). */
+  startClock?: StartClock
 }
 
 /** Was `AppParts.logged` mit dem Protokoll baut. */
@@ -93,7 +96,7 @@ const QUIT_STEP_LIMIT_MS = 10_000
  * Prozess; der Abbau gibt frei, was der Zusammenbau angemeldet hat.
  */
 export function compose(
-  { platform, files, gitFiles, logged }: AppParts,
+  { platform, files, gitFiles, logged, startClock = processStartClock }: AppParts,
   shell: AppShell<AppIpcEvent>
 ): Disposable {
   const owned: Disposable[] = []
@@ -130,6 +133,7 @@ export function compose(
   own(logUncaught(process, log))
   const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
   const appData = createAppData(appFiles.file, log)
+  const startReport = createStartReport(log, startClock)
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -261,7 +265,8 @@ export function compose(
       sidebarTabs: createSidebarTabs(appData, log),
       backlog: createBacklogSections(appData, log),
       preferences: createBoardPreferences({ appData, broadcast, log }),
-      log
+      log,
+      startReport
     }))
   }
 
@@ -307,6 +312,7 @@ export function compose(
   shell.whenReady().then(() => {
     // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
     if (disposed) return
+    startReport.ready()
     // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
     own(shell.restrictPermissions(allowsPermission))
     language.useChosenLanguage()
@@ -330,6 +336,7 @@ export function compose(
       log
     })
     windows.showStartWindow()
+    startReport.window(registry.startPage()?.id)
     // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
     claudeStatus.start()
     followWindowLifecycle(events, 'activate', lifecycle)

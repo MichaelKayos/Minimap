@@ -12,6 +12,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { FolderLog } from '../../logger'
+import type { StartReporter } from '../../start-report'
 import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
@@ -66,6 +67,8 @@ export interface RouteDependencies {
   preferences: BoardPreferencesStore
   /** Das Protokoll des Prozesses (technik/147). */
   log: FolderLog
+  /** Die Zeile `start` im Protokoll (technik/151). */
+  startReport: StartReporter
 }
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */

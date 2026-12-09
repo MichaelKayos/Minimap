@@ -3273,6 +3273,22 @@ ${before}`)
     expect(chromium[0]).toBe(0x0a)
   })
 
+  test('schreibt beim Start genau eine Zeile start mit den Abschnitten ins Protokoll (technik/151)', async () => {
+    const logs = await host.paths.logs()
+    const starts = async () => {
+      const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
+      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.operation === 'start')
+    }
+    await waitUntil(async () => (await starts()).length > 0, { timeoutMsg: 'Die Zeile start fehlt in main.log.' })
+    const lines = await starts()
+    expect(lines).toHaveLength(1)
+    for (const section of ['ready', 'window', 'first-paint', 'usable']) {
+      expect(Number.isFinite(lines[0][section]), section).toBe(true)
+      expect(lines[0][section], section).toBeGreaterThanOrEqual(0)
+    }
+    expect(lines[0].window).toBeGreaterThanOrEqual(lines[0].ready)
+  })
+
   test('protokolliert Fehler der Oberfläche und bietet nach einem Absturz „Neu laden“ (Feinschliff 19)', async () => {
     const logs = await host.paths.logs()
     const entries = async () => {
