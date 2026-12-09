@@ -1,32 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../mount'
-import { drop, whole } from '../../../../../src/renderer/src/split-view'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import type { View } from '../../../../../src/renderer/src/view-history'
+import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import SplitSessionButton from '../../../../../src/renderer/src/components/SplitSessionButton.vue'
+
+const primary: View = { kind: 'open', primary: { kind: 'session', id: 'a', reading: false } }
 
 function mountButton(props: { disabled?: boolean } = {}) {
   const mounted = mountWithApp(SplitSessionButton, { props })
-  const terminals = useTerminalsStore()
-  terminals.activeId = 'a'
-  return { ...mounted, terminals }
+  const drag = useDragStore()
+  const mainView = useViewStore()
+  mainView.set(primary)
+  return { ...mounted, drag, mainView }
 }
 
 describe('SplitSessionButton', () => {
   it('öffnet das Popup mit dem Raster', async () => {
-    const { wrapper, terminals } = mountButton()
+    const { wrapper, drag } = mountButton()
     const button = wrapper.get('button')
     expect(button.attributes('aria-label')).toBe('Daneben')
     expect(button.attributes('aria-haspopup')).toBe('dialog')
     expect(button.attributes('aria-expanded')).toBe('false')
     expect(button.attributes('aria-disabled')).toBeUndefined()
     await button.trigger('click')
-    expect(terminals.picker).toBe('open')
+    expect(drag.picker).toBe('open')
     expect(wrapper.get('button').attributes('aria-expanded')).toBe('true')
   })
 
   it('ist bei zwei Hälften nur „aria-disabled“ und nennt den Grund', async () => {
-    const { wrapper, terminals } = mountButton()
-    terminals.splitView = drop(whole, 'right', { kind: 'file', path: 'a.md' })
+    const { wrapper, mainView } = mountButton()
+    mainView.dispatch({ type: 'split', side: 'right', content: { kind: 'file', path: 'a.md' } })
     await wrapper.vm.$nextTick()
     const button = wrapper.get('button')
     expect(button.attributes('aria-disabled')).toBe('true')
@@ -38,11 +42,11 @@ describe('SplitSessionButton', () => {
   })
 
   it('öffnet bei zwei Hälften kein Popup', async () => {
-    const { wrapper, terminals } = mountButton()
-    terminals.splitView = drop(whole, 'right', { kind: 'file', path: 'a.md' })
+    const { wrapper, drag, mainView } = mountButton()
+    mainView.dispatch({ type: 'split', side: 'right', content: { kind: 'file', path: 'a.md' } })
     await wrapper.vm.$nextTick()
     await wrapper.get('button').trigger('click')
-    expect(terminals.picker).toBe('closed')
+    expect(drag.picker).toBe('closed')
   })
 
   it('ist ohne Session ausgegraut', () => {

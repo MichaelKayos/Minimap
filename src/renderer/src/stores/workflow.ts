@@ -60,7 +60,12 @@ import { errorText } from '../readable-error'
 import { reportError } from '../report-error'
 import { noticeTone } from '../workflow-notices'
 import { useSessionsStore } from './sessions'
-import { useTerminalsStore, type TicketLink } from './terminals'
+import { viaOf } from '../main-view'
+import type { TicketLink } from './dialogs'
+import { useNewSessionStore } from './new-session'
+import { useNoticesStore } from './notices'
+import { useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
 
 type WorkflowView = 'features' | 'board'
 
@@ -192,6 +197,9 @@ function phaseExplain(phase: SessionPhase): string {
 
 export const useWorkflowStore = defineStore('workflow', () => {
   const terminals = useTerminalsStore()
+  const newSessions = useNewSessionStore()
+  const notices = useNoticesStore()
+  const mainView = useViewStore()
   const sessionsStore = useSessionsStore()
 
   const snapshot = shallowRef<WorkflowSnapshot>()
@@ -202,7 +210,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const configHash = ref<string>()
   /** Es gibt `.minimap/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
   const configProblem = ref<WorkflowConfigState['problem']>()
-  const view = ref<WorkflowView>()
+  /** Features oder Board, auch unter einem Vollbild: aus der Ansicht des Hauptbereichs (technik/136). */
+  const view = computed<WorkflowView | undefined>(() => mainView.workflowView)
   const featureId = ref<string>()
   const ticketPath = ref<string>()
   const query = ref('')
@@ -462,7 +471,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       useSnapshot({ root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] })
     })
     // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
-    terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
+    newSessions.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
   }
 
   function useConfigState(next: WorkflowConfigState): void {
@@ -577,11 +586,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openWhenRead = undefined
   }
 
-  function showFeatures(): void {
+  /** Was aus dem Board geht, räumt auf: das eben Angelegte, das offene Ticket, in der Übersicht den Hinweis. */
+  function leaveBoard(now: WorkflowView | undefined): void {
     forgetWaiting()
-    showNotice('board', undefined)
-    view.value = 'features'
+    if (now === 'features') showNotice('board', undefined)
     ticketPath.value = undefined
+  }
+
+  function showFeatures(): void {
+    leaveBoard('features')
+    mainView.dispatch({ type: 'features' })
   }
 
   function setOpenOnly(value: boolean): void {
@@ -607,7 +621,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function showBoard(id: string): void {
     selectFeature(id)
-    view.value = 'board'
+    mainView.dispatch({ type: 'board', feature: id })
   }
 
   /** „Feature bearbeiten“ aus der Übersicht: wählt das Feature, ohne die Ansicht zu wechseln. */
@@ -617,10 +631,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   function close(): void {
-    forgetWaiting()
-    view.value = undefined
-    ticketPath.value = undefined
+    leaveBoard(undefined)
+    mainView.dispatch({ type: 'closeBoard' })
   }
+
+  // Zurück und Vor setzen die Ansicht selbst (technik/136): Das Board folgt ihr.
+  const boardFeature = computed(() => {
+    const via = viaOf(mainView.view)
+    return via?.kind === 'board' ? via.feature : undefined
+  })
+  watch(boardFeature, (id) => {
+    if (id !== undefined) selectFeature(id)
+  }, { flush: 'sync' })
+  watch(view, (now) => {
+    if (now !== 'board') leaveBoard(now)
+  }, { flush: 'sync' })
 
   function openTicket(path: string): void {
     const found = tickets.value.find((one) => one.path === path)
@@ -720,7 +745,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       notifyBoard(text.elsewhere(id, waiting.description), true,
         action('board', 'openTicket', text.openTicket, () => openTicket(waiting.path)))
     } else {
-      terminals.showNotice(text.elsewhere(id, waiting.description))
+      notices.showNotice(text.elsewhere(id, waiting.description))
     }
   }
 
@@ -729,7 +754,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const notice: WorkflowNotice = { text, error, ...(hint ? { hint } : {}) }
     if (path === ticketPath.value) showNotice('ticket', notice)
     else if (view.value === 'board') showNotice('board', notice)
-    else terminals.showNotice(text)
+    else notices.showNotice(text)
   }
 
   /**
@@ -891,7 +916,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function ticketDialog(found: Ticket, template: SessionTemplate, prompt: string): void {
     const target = moveOf(found, template)
     const phase = phaseOf(found)
-    terminals.openDialog({
+    newSessions.openDialog({
       name: sessionName(found),
       prompt,
       ticket: {
@@ -937,10 +962,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const { choices } = await api.newSession.form()
       const request = { ...choices, folder: '', name: sessionName(found), prompt }
       if (!options.stay) {
-        await terminals.startNewSession(request, { path, stage })
+        await newSessions.startNewSession(request, { path, stage })
         return
       }
-      const started = await terminals.startInBackground(request, { path, stage })
+      const started = await newSessions.startInBackground(request, { path, stage })
       // Gestartet: Die Verknüpfung beendet „Session startet …“ (`follow`).
       if (started.kind === 'started') return
       setStarting(path, false)
@@ -950,7 +975,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setStarting(path, false)
       reportError('Session zum Ticket starten', error)
       if (options.stay) reportStartFailure(path, errorText(error), options)
-      else terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
+      else notices.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
     }
   }
 
@@ -964,7 +989,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const where = path === ticketPath.value ? 'ticket' : view.value === 'board' ? 'board' : undefined
     const text = words.failed(found ? `#${found.number}` : path, message)
     if (!where) {
-      terminals.showNotice(text)
+      notices.showNotice(text)
       return
     }
     const again = { entry: start.entry, choice: start.choice, stay: true }
@@ -980,7 +1005,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   async function startSetupSession(start: { prompt: string; name: string; ticket?: string | undefined }, wait = 5000): Promise<void> {
     const linked = start.ticket !== undefined && (await ticketRead(start.ticket, wait))
     const { choices } = await api.newSession.form()
-    await terminals.startNewSession({ ...choices, folder: '', name: start.name, prompt: start.prompt }, linked ? { path: start.ticket! } : undefined)
+    await newSessions.startNewSession({ ...choices, folder: '', name: start.name, prompt: start.prompt }, linked ? { path: start.ticket! } : undefined)
   }
 
   /** Wartet, bis das Board das Ticket kennt. `false` nach `wait` ms. */
@@ -1027,11 +1052,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const { title, path, description } = feature
       const prompt = promptOf(feature.choice ?? { template }, { kind: 'feature', feature: { title, path, description, ticket: feature.ticket } })
       // „Mit Optionen…“: derselbe Prompt und dieselbe Verknüpfung, Ordner und Modell im Dialog.
-      if (feature.choice?.withOptions) return terminals.openDialog({ name: feature.title, prompt, link: ticket })
-      await terminals.startNewSession({ ...choices, folder: '', name: feature.title, prompt }, ticket)
+      if (feature.choice?.withOptions) return newSessions.openDialog({ name: feature.title, prompt, link: ticket })
+      await newSessions.startNewSession({ ...choices, folder: '', name: feature.title, prompt }, ticket)
     } catch (error) {
       reportError('Session zum Feature starten', error)
-      terminals.showNotice(m().workflow.newFeature.sessionFailed(errorText(error)))
+      notices.showNotice(m().workflow.newFeature.sessionFailed(errorText(error)))
     }
   }
 
@@ -1047,12 +1072,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (!owner || owner.sunset || !settings || !template) return
     try {
       const prompt = promptOf(choice ?? { template }, { kind: 'board', feature: owner })
-      if (choice?.withOptions) return terminals.openDialog({ name: owner.title, prompt })
+      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt })
       const { choices } = await api.newSession.form()
-      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
+      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
     } catch (error) {
       reportError('Session im Feature starten', error)
-      terminals.showNotice(m().workflow.board.sessionFailed(errorText(error)))
+      notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
     }
   }
 
@@ -1075,7 +1100,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           api.workflow.forgetLink({ sessionId: link.sessionId })
         }
         // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
-        if (terminals.notice?.text === m().workflow.ticket.linkFailed) terminals.closeNotice()
+        if (notices.notice?.text === m().workflow.ticket.linkFailed) notices.closeNotice()
         return true
       }
       if (result?.kind !== 'changed' || !result.ticket) break
@@ -1084,7 +1109,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const remembered: PendingLink = { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
-    terminals.showNotice(m().workflow.ticket.linkFailed)
+    notices.showNotice(m().workflow.ticket.linkFailed)
     return false
   }
 

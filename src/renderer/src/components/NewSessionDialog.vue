@@ -20,7 +20,7 @@ import FolderSearch from './FolderSearch.vue'
 import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
 import { useStartupStore } from '../stores/startup'
-import type { DialogPreset, TicketLink } from '../stores/terminals'
+import type { DialogPreset, TicketLink } from '../stores/dialogs'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein

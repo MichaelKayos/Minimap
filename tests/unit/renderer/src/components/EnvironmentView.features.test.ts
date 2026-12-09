@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import type { Environment } from '../../../../../src/shared/environment'
 import { useEditingStore, type EditGuard } from '../../../../../src/renderer/src/stores/editing'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
 
@@ -30,7 +30,7 @@ async function view() {
   const workflow = useWorkflowStore()
   vi.spyOn(workflow, 'follow').mockImplementation(() => {})
   const showFeatures = vi.spyOn(workflow, 'showFeatures')
-  const terminals = useTerminalsStore()
+  const mainView = useViewStore()
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
     api: { sessions: { list: () => Promise.resolve([]) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
@@ -40,7 +40,7 @@ async function view() {
   })
   mounted = wrapper
   await flushPromises()
-  return { api, terminals, workflow, showFeatures, edits: useEditingStore() }
+  return { api, mainView, workflow, showFeatures, edits: useEditingStore() }
 }
 
 const dirtyGuard = (): EditGuard => ({
@@ -58,31 +58,31 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
   })
 
   it('führt aus dem Vollbild zurück und zeigt die Features', async () => {
-    const { api, terminals, showFeatures, workflow } = await view()
-    terminals.previewPath = 'notiz.txt'
-    expect(terminals.previewPath).toBe('notiz.txt')
+    const { api, mainView, showFeatures, workflow } = await view()
+    mainView.set({ kind: 'open', primary: { kind: 'file', path: 'notiz.txt' } })
+    expect(mainView.previewPath).toBe('notiz.txt')
     api.emit('go.requested', 'features')
     await flushPromises()
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
     expect(showFeatures).toHaveBeenCalledOnce()
     expect(workflow.view).toBe('features')
   })
 
   it('bleibt im Vollbild und zeigt die Features nicht, solange eine Datei mit Änderungen fragt', async () => {
-    const { api, terminals, edits, showFeatures, workflow } = await view()
-    terminals.previewPath = 'notiz.txt'
+    const { api, mainView, edits, showFeatures, workflow } = await view()
+    mainView.set({ kind: 'open', primary: { kind: 'file', path: 'notiz.txt' } })
     edits.register('primary', dirtyGuard())
     api.emit('go.requested', 'features')
     await flushPromises()
     // Das Zurück wartet auf die Antwort der Rückfrage: Die Vorschau bleibt.
     expect(edits.asking).toBeDefined()
-    expect(terminals.previewPath).toBe('notiz.txt')
+    expect(mainView.previewPath).toBe('notiz.txt')
     expect(showFeatures).not.toHaveBeenCalled()
     expect(workflow.view).not.toBe('features')
     // Mit „Abbrechen“ bleibt alles, wie es war.
     edits.asking!.resolve('cancel')
     await flushPromises()
-    expect(terminals.previewPath).toBe('notiz.txt')
+    expect(mainView.previewPath).toBe('notiz.txt')
     expect(showFeatures).not.toHaveBeenCalled()
   })
 })

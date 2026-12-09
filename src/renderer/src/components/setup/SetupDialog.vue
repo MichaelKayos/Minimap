@@ -31,7 +31,7 @@ import {
   shouldStartSession
 } from '../../setup-state'
 import { currentLanguage, useMessages } from '../../i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
@@ -44,7 +44,7 @@ import SetupPlanView from './SetupPlanView.vue'
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
-const terminals = useTerminalsStore()
+const notices = useNoticesStore()
 const workflow = useWorkflowStore()
 /** Nach dem Einrichten eine Einrichtungs-Session starten; vorbelegt. */
 const startSession = ref(true)
@@ -153,12 +153,12 @@ async function submit(): Promise<void> {
  */
 async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): Promise<void> {
   emit('close')
-  terminals.showNotice(t.value.setup.dialog.done(done.created.length))
+  notices.showNotice(t.value.setup.dialog.done(done.created.length))
   try {
     // Am Ticket „Einrichtung prüfen“, wenn es dazugehört.
     await workflow.startSetupSession({ prompt: done.initPrompt, name: t.value.setup.dialog.sessionName, ticket: done.ticket })
   } catch (error) {
-    terminals.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
+    notices.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
   }
 }
 </script>

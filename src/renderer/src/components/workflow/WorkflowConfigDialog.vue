@@ -22,7 +22,7 @@ import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfi
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
@@ -43,7 +43,7 @@ import WorkflowDialog from './WorkflowDialog.vue'
 const emit = defineEmits<{ close: [] }>()
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
+const notices = useNoticesStore()
 const t = useMessages()
 
 const draft = shallowRef<WorkflowConfig | undefined>(workflow.config && structuredClone(workflow.config))
@@ -213,7 +213,7 @@ async function save(): Promise<void> {
       failure.value = effect.message
       return
     }
-    terminals.showNotice(t.value.workflow.config.saved)
+    notices.showNotice(t.value.workflow.config.saved)
     emit('close')
   } catch (error) {
     failure.value = t.value.workflow.ticket.writeFailed(errorText(error))

@@ -9,7 +9,8 @@ import { computed } from 'vue'
 import { useMessages } from '../i18n'
 import { useEditingStore } from '../stores/editing'
 import { useSessionsStore } from '../stores/sessions'
-import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useNewSessionStore } from '../stores/new-session'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import { fileSessionContext } from '../workspace-view'
 import AskDialog from './AskDialog.vue'
@@ -22,7 +23,8 @@ import TemplatePicker from './workflow/TemplatePicker.vue'
 const emit = defineEmits<{ openFound: [path: string] }>()
 
 const store = useSessionsStore()
-const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
 const edits = useEditingStore()
 const t = useMessages()
@@ -36,48 +38,48 @@ const sessions = computed(() => store.sessions ?? [])
  * Der Satz unter dem Titel der Auswahl kommt aus `fileSessionContext`.
  */
 function continueWithFile(choice: TemplateChoice): void {
-  const file = terminals.fileSession?.mention
-  terminals.closeFileSession()
-  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session', file }) })
+  const file = dialogs.fileSession?.mention
+  dialogs.closeFileSession()
+  newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session', file }) })
 }
 </script>
 
 <template>
   <TemplatePicker
-    v-if="terminals.fileSession"
+    v-if="dialogs.fileSession"
     entry="session"
     none
-    :subject="{ kind: 'session', file: terminals.fileSession.mention }"
-    :files="terminals.fileSession.paths.length"
+    :subject="{ kind: 'session', file: dialogs.fileSession.mention }"
+    :files="dialogs.fileSession.paths.length"
     :title="t.workflow.templates.picker.sessionTitle"
-    :context="fileSessionContext(terminals.fileSession.paths)"
+    :context="fileSessionContext(dialogs.fileSession.paths)"
     :start-label="t.workflow.templates.picker.continue"
-    @close="terminals.closeFileSession"
+    @close="dialogs.closeFileSession"
     @start="continueWithFile"
   />
   <NewSessionDialog
-    v-if="terminals.dialogOpen"
-    :preset="terminals.dialogPreset"
-    @cancel="terminals.closeDialog"
-    @start="terminals.submitDialog"
+    v-if="dialogs.dialogOpen"
+    :preset="dialogs.dialogPreset"
+    @cancel="dialogs.closeDialog"
+    @start="newSessions.submitDialog"
   />
   <RenameDialog
-    v-if="terminals.renameId"
-    :key="terminals.renameId"
-    :session-id="terminals.renameId"
+    v-if="dialogs.renameId"
+    :key="dialogs.renameId"
+    :session-id="dialogs.renameId"
     :sessions="sessions"
-    @close="terminals.closeRename"
+    @close="dialogs.closeRename"
   />
   <StopQuestionDialog
-    v-if="terminals.stopQuestion"
-    :key="terminals.stopQuestion.requestId"
-    :question="terminals.stopQuestion"
-    @answer="terminals.answerStop"
+    v-if="dialogs.stopQuestion"
+    :key="dialogs.stopQuestion.requestId"
+    :question="dialogs.stopQuestion"
+    @answer="dialogs.answerStop"
   />
   <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
   <FileSearch
-    v-if="terminals.searchOpen"
-    @close="terminals.closeSearch"
+    v-if="dialogs.searchOpen"
+    @close="dialogs.closeSearch"
     @open="(path) => emit('openFound', path)"
   />
 </template>

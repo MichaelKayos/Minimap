@@ -7,6 +7,9 @@ import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, suba
 import { isActiveHalf, type Half } from '../split-view'
 import { originTitle, originWord, statusClass, statusHint } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
+import { useViewStore } from '../stores/view'
+import { useNoticesStore } from '../stores/notices'
+import { useSessionMenuStore } from '../stores/session-menu'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
@@ -26,6 +29,12 @@ const props = defineProps<{
 defineEmits<{ 'take-over': [] }>()
 
 const terminals = useTerminalsStore()
+
+const mainView = useViewStore()
+
+const notices = useNoticesStore()
+
+const sessionMenu = useSessionMenuStore()
 const t = useMessages()
 const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
@@ -62,7 +71,7 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
-const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?? 'primary'))
+const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ?? 'primary'))
 </script>
 
 <template>
@@ -121,8 +130,8 @@ const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?
           class="button stop"
           :title="t.environment.sessionHeader.stop"
           :aria-label="t.environment.sessionHeader.stop"
-          :disabled="terminals.pendingStops.has(session!.id)"
-          @click="terminals.stop(session!)"
+          :disabled="notices.pendingStops.has(session!.id)"
+          @click="sessionMenu.stop(session!)"
         >
           <AppIcon name="stop" />
           <span>{{ t.environment.sessionHeader.stop }}</span>
@@ -130,7 +139,7 @@ const activeHalf = computed(() => isActiveHalf(terminals.splitView, props.half ?
         <ResumeButton :session="session" />
         <SplitSessionButton v-if="sessionId || placeholderButtons" :disabled="!sessionId" />
         <button
-          v-if="terminals.splitView.second"
+          v-if="mainView.splitView.second"
           type="button"
           class="button close-half"
           :title="t.environment.sessionHeader.closeHalf"

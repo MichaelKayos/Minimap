@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 
 /** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
 const api = vi.hoisted(() => {
@@ -25,13 +26,15 @@ const api = vi.hoisted(() => {
 })
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
-let store: ReturnType<typeof useTerminalsStore>
+let dialogs: ReturnType<typeof useDialogsStore>
+let newSessions: ReturnType<typeof useNewSessionStore>
 /** Ein modaler Dialog steht im Dokument, den dieser Stand nicht kennt. */
 let modalOpen: boolean
 beforeEach(() => {
   vi.clearAllMocks()
   setActivePinia(createPinia())
-  store = useTerminalsStore()
+  dialogs = useDialogsStore()
+  newSessions = useNewSessionStore()
   modalOpen = false
   // Im Node-Test gibt es kein Dokument: Es antwortet nur auf die Frage nach einem modalen Dialog.
   vi.stubGlobal('document', { querySelector: (selector: string) => (selector === 'dialog:modal' && modalOpen ? {} : null) })
@@ -40,40 +43,40 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('Datei suchen über Dialogen (dateien/23)', () => {
   it('öffnet sich ohne Dialog', () => {
-    store.openSearch()
-    expect(store.searchOpen).toBe(true)
-    store.closeSearch()
-    expect(store.searchOpen).toBe(false)
+    dialogs.openSearch()
+    expect(dialogs.searchOpen).toBe(true)
+    dialogs.closeSearch()
+    expect(dialogs.searchOpen).toBe(false)
   })
 
   it('öffnet sich nicht über dem Dialog „Neue Session“', () => {
-    store.openDialog()
-    expect(store.dialogOpen).toBe(true)
-    store.openSearch()
-    expect(store.searchOpen).toBe(false)
+    newSessions.openDialog()
+    expect(dialogs.dialogOpen).toBe(true)
+    dialogs.openSearch()
+    expect(dialogs.searchOpen).toBe(false)
   })
 
   it('öffnet sich nicht über einem Dialog, den der Store nicht kennt', () => {
     modalOpen = true
-    store.openSearch()
-    expect(store.searchOpen).toBe(false)
+    dialogs.openSearch()
+    expect(dialogs.searchOpen).toBe(false)
   })
 
   it('„Datei suchen“ aus dem Menü des Hauptprozesses folgt derselben Regel', () => {
-    store.follow()
+    dialogs.follow()
     const request = api.search.onRequested.mock.calls[0]![0] as () => void
-    store.openDialog()
+    newSessions.openDialog()
     request()
-    expect(store.searchOpen).toBe(false)
-    store.closeDialog()
+    expect(dialogs.searchOpen).toBe(false)
+    dialogs.closeDialog()
     request()
-    expect(store.searchOpen).toBe(true)
+    expect(dialogs.searchOpen).toBe(true)
   })
 
   it('„Neue Session“ schließt eine offene Suche', () => {
-    store.openSearch()
-    store.openDialog()
-    expect(store.searchOpen).toBe(false)
-    expect(store.dialogOpen).toBe(true)
+    dialogs.openSearch()
+    newSessions.openDialog()
+    expect(dialogs.searchOpen).toBe(false)
+    expect(dialogs.dialogOpen).toBe(true)
   })
 })

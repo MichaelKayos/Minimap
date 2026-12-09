@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
 import { mountWithApp } from '../../../mount'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import StopButton from '../../../../../src/renderer/src/components/StopButton.vue'
 
 function mountButton(fields: Parameters<typeof session>[0]) {
   const mounted = mountWithApp(StopButton, { props: { session: session({ id: 's1', ...fields }) } })
-  return { ...mounted, terminals: useTerminalsStore() }
+  return { ...mounted, notices: useNoticesStore() }
 }
 
 describe('StopButton', () => {
@@ -35,8 +35,8 @@ describe('StopButton', () => {
   })
 
   it('ist gesperrt, solange das Beenden läuft', async () => {
-    const { wrapper, terminals } = mountButton({ location: 'background' })
-    terminals.pendingStops.set('s1', { requestId: 1, title: 'x', phase: 'checking' })
+    const { wrapper, notices } = mountButton({ location: 'background' })
+    notices.pendingStops.set('s1', { requestId: 1, title: 'x', phase: 'checking' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('button').attributes('aria-disabled')).toBe('true')
   })

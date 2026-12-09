@@ -1,3 +1,4 @@
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
@@ -50,9 +51,9 @@ describe('ArchiveList', () => {
   })
 
   it('öffnet einen Eintrag in der Leseansicht', async () => {
-    const { wrapper, terminals } = mountList([archived('a')])
+    const { wrapper } = mountList([archived('a')])
     await wrapper.get('button.title').trigger('click')
-    expect(terminals.readingId).toBe('a')
+    expect(useViewStore().readingId).toBe('a')
   })
 
   it('meldet „back“ mit dem Zurück-Knopf', async () => {

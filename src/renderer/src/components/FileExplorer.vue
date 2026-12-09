@@ -35,6 +35,10 @@ import { nextFocus, rangeOf } from '../../../shared/explorer-delete'
 import { useDeletingStore } from '../stores/deleting'
 import { useExplorerStore, type ExplorerRow } from '../stores/explorer'
 import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useDragStore } from '../stores/drag'
+import { useEntryMenuStore } from '../stores/entry-menu'
+import { useViewStore } from '../stores/view'
 import { treeMove } from '../explorer-keys'
 import ExplorerEntryRow from './ExplorerEntryRow.vue'
 
@@ -44,12 +48,16 @@ const emit = defineEmits<{ 'open-file': [path: string] }>()
 
 const store = useExplorerStore()
 const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+const drag = useDragStore()
+const entryMenu = useEntryMenuStore()
+const mainView = useViewStore()
 const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
 const searchShortcut = shortcutsFor(api.host).command('fileSearch')
-const activeFile = computed(() => terminals.primaryHasKeys ? terminals.previewPath : terminals.secondPath)
+const activeFile = computed(() => mainView.primaryHasKeys ? mainView.previewPath : mainView.secondPath)
 
 const scroller = useTemplateRef('scroller')
 const tree = useTemplateRef('tree')
@@ -185,7 +193,7 @@ function dragStarted(event: DragEvent, row: EntryRow): void {
   if (mention === undefined || !event.dataTransfer) return
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
   // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
-  if (row.kind === 'file') terminals.fileDragStarted()
+  if (row.kind === 'file') drag.fileDragStarted()
 }
 
 /** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */
@@ -328,7 +336,7 @@ function showMenu(row: EntryRow): void {
   // „Neue Session mit Datei…“ für ihre Dateien (session-templates/10).
   const targets = menuTargets(selected.value, orderedSelection(), row.path)
   const selectedRows = store.rows.filter((entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path))
-  terminals.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
+  entryMenu.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
     targets,
     sessionFiles: sessionFiles(row, selectedRows)
   })
@@ -339,7 +347,7 @@ function showMenu(row: EntryRow): void {
   <header>
     <!-- Wie „Session suchen“ im anderen Reiter: öffnet die Dateisuche (Strg+P). -->
     <div class="search-row">
-    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="terminals.openSearch">
+    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="dialogs.openSearch">
       <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="8.5" cy="8.5" r="4.7" />
         <path d="m12 12 4 4" />
@@ -399,7 +407,7 @@ function showMenu(row: EntryRow): void {
             :expanded="row.expanded"
             :link="row.link"
             @dragstart="dragStarted($event, row)"
-            @dragend="terminals.fileDragEnded"
+            @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"
             @contextmenu.prevent="showMenu(row)"
           />

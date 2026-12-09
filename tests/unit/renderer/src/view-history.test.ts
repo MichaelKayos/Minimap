@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import * as split from '../../../../src/renderer/src/split-view'
 import {
   canBack,
   canForward,
@@ -8,10 +7,9 @@ import {
   MAX_ENTRIES,
   push,
   viewKey,
-  viewOf,
+  historyView,
   type History,
-  type View,
-  type ViewState
+  type View
 } from '../../../../src/renderer/src/view-history'
 
 const grid: View = { kind: 'grid' }
@@ -87,62 +85,15 @@ describe('Verlauf der Ansichten (app-rahmen/30)', () => {
   })
 })
 
-const base: ViewState = {
-  list: undefined,
-  workflowView: undefined,
-  feature: undefined,
-  activeId: undefined,
-  readingId: undefined,
-  previewPath: undefined,
-  newSessionShown: false,
-  split: split.whole
-}
-
-describe('viewOf', () => {
-  it('Raster, Archiv, Beendete', () => {
-    expect(viewOf(base)).toEqual(grid)
-    expect(viewOf({ ...base, list: 'archive' })).toEqual({ kind: 'archive' })
-    expect(viewOf({ ...base, list: 'ended' })).toEqual({ kind: 'ended' })
-  })
-
-  it('Features und Board eines Features', () => {
-    expect(viewOf({ ...base, workflowView: 'features' })).toEqual({ kind: 'features' })
-    expect(viewOf({ ...base, workflowView: 'board', feature: 'f' })).toEqual(board('f'))
-    expect(viewOf({ ...base, workflowView: 'board' })).toBeUndefined()
-  })
-
-  it('Session, Leseansicht und Datei im Vollbild, mit dem Board darunter', () => {
-    expect(viewOf({ ...base, activeId: 'a' })).toEqual(session('a'))
-    expect(viewOf({ ...base, readingId: 'r' })).toEqual({
-      kind: 'open',
-      primary: { kind: 'session', id: 'r', reading: true }
-    })
-    expect(viewOf({ ...base, previewPath: 'a.md' })).toEqual({ kind: 'open', primary: { kind: 'file', path: 'a.md' } })
-    expect(viewOf({ ...base, activeId: 'a', workflowView: 'board', feature: 'f' })).toEqual({
-      ...session('a'),
-      via: { kind: 'board', feature: 'f' }
-    })
+describe('historyView', () => {
+  it('die neue Session beim Start ist keine Ansicht des Verlaufs', () => {
+    expect(historyView({ kind: 'starting' })).toBeUndefined()
+    expect(historyView({ kind: 'starting', via: { kind: 'features' } })).toBeUndefined()
+    expect(historyView(session('a'))).toEqual(session('a'))
   })
 
   it('Session ohne Board darunter unterscheidet sich von der aus dem Board', () => {
-    const plain = viewOf({ ...base, activeId: 'a' })!
-    const fromBoard = viewOf({ ...base, activeId: 'a', workflowView: 'features' })!
-    expect(viewKey(plain)).not.toBe(viewKey(fromBoard))
-  })
-
-  it('geteilt: die zweite Hälfte mit Seite und aktiver Hälfte', () => {
-    const view = viewOf({
-      ...base,
-      activeId: 'a',
-      split: split.drop(split.whole, 'right', { kind: 'file', path: 'b.md' })
-    })
-    expect(view).toEqual({
-      ...session('a'),
-      second: { side: 'right', content: { kind: 'file', path: 'b.md' }, active: 'secondary' }
-    })
-  })
-
-  it('die neue Session beim Start ist keine Ansicht des Verlaufs', () => {
-    expect(viewOf({ ...base, newSessionShown: true })).toBeUndefined()
+    const fromFeatures: View = { kind: 'open', primary: { kind: 'session', id: 'a', reading: false }, via: { kind: 'features' } }
+    expect(viewKey(session('a'))).not.toBe(viewKey(fromFeatures))
   })
 })

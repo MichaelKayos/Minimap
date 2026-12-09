@@ -5,7 +5,7 @@ import { mountWithApp, type MountOptions } from '../../../../mount'
 import { de } from '../../../../../../src/shared/i18n/de'
 import { en } from '../../../../../../src/shared/i18n/en'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../../../src/shared/setup/model'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import SetupDialog from '../../../../../../src/renderer/src/components/setup/SetupDialog.vue'
 
@@ -196,7 +196,7 @@ describe('SetupDialog', () => {
         }
       })
       const start = vi.spyOn(useWorkflowStore(mounted.pinia), 'startSetupSession').mockResolvedValue()
-      const notice = vi.spyOn(useTerminalsStore(mounted.pinia), 'showNotice')
+      const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
       await flushPromises()
       await mounted.wrapper.get('form').trigger('submit')
       await flushPromises()
@@ -213,7 +213,7 @@ describe('SetupDialog', () => {
         api: { setup: { plan: () => Promise.resolve(ready()), run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' } as SetupResult) } }
       })
       vi.spyOn(useWorkflowStore(mounted.pinia), 'startSetupSession').mockRejectedValue(new Error('kein claude'))
-      const notice = vi.spyOn(useTerminalsStore(mounted.pinia), 'showNotice')
+      const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
       await flushPromises()
       await mounted.wrapper.get('form').trigger('submit')
       await flushPromises()

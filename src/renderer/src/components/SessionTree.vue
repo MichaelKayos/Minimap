@@ -27,6 +27,9 @@ import { sessionStatusWord, titleOf, waitingWord } from '../status'
 import { useSessionsStore } from '../stores/sessions'
 import { useStartupStore } from '../stores/startup'
 import { canOpen, stopOption, useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useNoticesStore } from '../stores/notices'
+import { useSessionMenuStore } from '../stores/session-menu'
 import { useWorkflowStore } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
@@ -49,6 +52,9 @@ const emit = defineEmits<{
 
 const store = useSessionsStore()
 const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+const notices = useNoticesStore()
+const sessionMenu = useSessionMenuStore()
 /** Neue Session und Fortsetzen sind aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
 const workflow = useWorkflowStore()
@@ -481,7 +487,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
     { label: words.rename, run: () => {
       // Der Dialog gibt den Fokus beim Schließen dorthin zurück, wo er beim Öffnen stand: auf die Zeile.
       rowElement(`s:${session.id}`)?.focus()
-      terminals.openRename(session)
+      dialogs.openRename(session)
     }, disabled: !!blocked, title: blocked, separated: true },
     { label: words.archive, run: () => void archive(session, title) },
     ...(ticket ? [{ label: words.openTicket, run: () => emit('open-ticket', ticket.path) }] : []),
@@ -489,8 +495,8 @@ function sessionItems(session: Session, title: string): MenuItem[] {
       ? { label: words.resume, run: () => resume(session), separated: true, disabled: !!startup.sessionBlock, title: startup.sessionBlockText }
       : {
           label: words.stop,
-          run: () => void terminals.stop(session),
-          disabled: !stoppable || !!stoppable.blocked || terminals.pendingStops.has(session.id),
+          run: () => void sessionMenu.stop(session),
+          disabled: !stoppable || !!stoppable.blocked || notices.pendingStops.has(session.id),
           title: stoppable?.blocked,
           danger: true,
           separated: true
@@ -536,16 +542,16 @@ function closeMenu(restoreFocus: boolean): void {
 }
 
 function resume(session: Session): void {
-  void terminals.choose({ sessionId: session.id, action: 'resume' })
+  void sessionMenu.choose({ sessionId: session.id, action: 'resume' })
 }
 
 async function archive(session: Session, title: string): Promise<void> {
   try {
     const result = await api.sessions.archive(session.id)
-    if (!result.ok) terminals.showNotice(t.value.sidebar.archiveFailed(result.failure.message), title)
+    if (!result.ok) notices.showNotice(t.value.sidebar.archiveFailed(result.failure.message), title)
   } catch (error) {
     reportError('Session archivieren', error)
-    terminals.showNotice(t.value.sidebar.archiveFailed(readableError(error).text), title)
+    notices.showNotice(t.value.sidebar.archiveFailed(readableError(error).text), title)
   }
 }
 

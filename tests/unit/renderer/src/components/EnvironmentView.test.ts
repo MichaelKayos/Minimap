@@ -9,6 +9,7 @@ import type { Session } from '../../../../../src/shared/session'
 import { useDrawerStore } from '../../../../../src/renderer/src/stores/drawer'
 import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
 
@@ -40,7 +41,8 @@ const stubs = {
   TerminalPane: true, StartTerminal: true, FileExplorer: true, ProjectSetup: true, WorkflowView: true,
   TemplatePicker: true, TemplateSplitButton: true, SessionPicker: true,
   NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
-  ArchiveList: true, EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
+  ArchiveList: defineComponent({ setup: () => () => h('section', { class: 'archive' }, [h('h1', 'Archiv')]) }),
+  EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
   AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: SidePanelStub
 }
 
@@ -347,7 +349,7 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
   it('lässt Strg+F in der Feature-Übersicht deren Suche, außer der Fokus steht in der Seitenleiste', async () => {
     searchSessions.mockClear()
     const { wrapper } = await view()
-    useWorkflowStore().view = 'features'
+    useWorkflowStore().showFeatures()
     await nextTick()
     ctrlF()
     await flushPromises()
@@ -369,5 +371,24 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
     await flushPromises()
     expect(workflow.view).toBeUndefined()
     expect(panel.attributes('place')).toBe('grid')
+  })
+})
+
+describe('EnvironmentView: Listen statt des Rasters', () => {
+  it('die gezeigte Liste bekommt mit ihrer Überschrift den Fokus, auch per Zurück und Vor', async () => {
+    const { wrapper } = await view()
+    useViewStore().dispatch({ type: 'list', kind: 'archive' })
+    await flushPromises()
+    const heading = wrapper.get<HTMLHeadingElement>('.archive h1').element
+    expect(document.activeElement).toBe(heading)
+    expect(heading.tabIndex).toBe(-1)
+    // Im Vollbild bleibt der Fokus, wo er ist.
+    heading.blur()
+    useViewStore().dispatch({ type: 'grid' })
+    await flushPromises()
+    useViewStore().dispatch({ type: 'list', kind: 'archive' })
+    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    await flushPromises()
+    expect(document.activeElement).not.toBe(heading)
   })
 })

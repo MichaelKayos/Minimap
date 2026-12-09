@@ -13,7 +13,11 @@ import { api } from '../app/api'
 import { m } from '../i18n'
 import type { Half } from '../split-view'
 import { useEditingStore } from './editing'
+import { useEntryMenuStore } from './entry-menu'
+import { useLeaveGuardsStore } from './leave-guards'
+import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
 
 /** Ein Löschen, von der Rückfrage bis zum Ergebnis. Der Explorer setzt danach Fokus und Auswahl. */
 interface DeleteRun {
@@ -30,18 +34,22 @@ const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted'
 export const useDeletingStore = defineStore('deleting', () => {
   const editing = useEditingStore()
   const terminals = useTerminalsStore()
+  const mainView = useViewStore()
+  const guards = useLeaveGuardsStore()
+  const notices = useNoticesStore()
+  const entryMenu = useEntryMenuStore()
   const current = shallowRef<DeleteRun>()
   let following = false
 
   /** Die Dateien der Hälften, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
   function openFiles(targets: string[]): { path: string; half: Half; unsaved: boolean }[] {
     const halves: [Half, string | undefined][] = [
-      ['primary', terminals.previewPath],
-      ['secondary', terminals.secondPath]
+      ['primary', mainView.previewPath],
+      ['secondary', mainView.secondPath]
     ]
     return halves.flatMap(([half, path]) =>
       path !== undefined && affectedBy([path], targets).length
-        ? [{ path, half, unsaved: editing.hasUnsaved([half]) || terminals.hasGuardedUnsaved(half) }]
+        ? [{ path, half, unsaved: editing.hasUnsaved([half]) || guards.hasGuardedUnsaved(half) }]
         : []
     )
   }
@@ -93,7 +101,7 @@ export const useDeletingStore = defineStore('deleting', () => {
       if (outcome.result === 'refused') return [text.failedEntry(outcome.path, text.refused)]
       return []
     })
-    if (lines.length) terminals.showNotice(text.failed(lines.length), lines.join('\n'))
+    if (lines.length) notices.showNotice(text.failed(lines.length), lines.join('\n'))
   }
 
   /**
@@ -141,7 +149,7 @@ export const useDeletingStore = defineStore('deleting', () => {
     if (following) return
     following = true
     api.explorer.onDeleteChosen((path) => {
-      const targets = terminals.entryMenuTargets(path)
+      const targets = entryMenu.entryMenuTargets(path)
       if (targets) void remove(targets)
     })
   }

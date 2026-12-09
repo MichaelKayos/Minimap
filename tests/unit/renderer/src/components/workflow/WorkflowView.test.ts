@@ -19,7 +19,7 @@ const stubs = {
 describe('WorkflowView', () => {
   it('zeigt die Übersicht', async () => {
     const { wrapper } = mountWithApp(WorkflowView, { stubs })
-    useWorkflowStore().view = 'features'
+    useWorkflowStore().showFeatures()
     await flushPromises()
     expect(wrapper.find('.feature-list-stub').exists()).toBe(true)
     expect(wrapper.find('.board-stub').exists()).toBe(false)
@@ -28,7 +28,7 @@ describe('WorkflowView', () => {
   it('zeigt Board und Details nebeneinander, mit offenem Ticket breiter', async () => {
     const { wrapper } = mountWithApp(WorkflowView, { stubs })
     const workflow = useWorkflowStore()
-    workflow.view = 'board'
+    workflow.showBoard('alpha')
     await flushPromises()
     expect(wrapper.find('.board-stub').exists()).toBe(true)
     expect(wrapper.find('.details-stub').exists()).toBe(true)

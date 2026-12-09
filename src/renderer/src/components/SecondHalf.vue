@@ -9,6 +9,7 @@ import { computed, useTemplateRef, type ClassValue } from 'vue'
 import type { Session } from '../../../shared/session'
 import type { Build } from '../start-steps'
 import { useTerminalsStore } from '../stores/terminals'
+import { useViewStore } from '../stores/view'
 import FilePreview from './FilePreview.vue'
 import ReadingView from './ReadingView.vue'
 import TerminalHalf from './TerminalHalf.vue'
@@ -25,12 +26,14 @@ defineProps<{
 const emit = defineEmits<{ back: [] }>()
 
 const terminals = useTerminalsStore()
+
+const mainView = useViewStore()
 const terminal = useTemplateRef('terminal')
 
 /** Die Session in der zweiten Hälfte, wenn sie ein Terminal zeigt. */
-const terminalId = computed(() => terminals.secondTerminalId)
+const terminalId = computed(() => mainView.secondTerminalId)
 /** Die Session in der zweiten Hälfte, wenn sie als Leseansicht offen ist. */
-const readingId = computed(() => (terminals.secondSession?.reading ? terminals.secondSession.id : undefined))
+const readingId = computed(() => (mainView.secondSession?.reading ? mainView.secondSession.id : undefined))
 
 function retry(): void {
   terminals.retryAttach(terminalId.value!)
@@ -47,17 +50,17 @@ defineExpose({ stage: computed(() => terminal.value?.stage ?? undefined) })
 
 <template>
   <FilePreview
-    v-if="terminals.secondPath"
-    :key="`second:${terminals.secondPath}`"
-    :path="terminals.secondPath"
+    v-if="mainView.secondPath"
+    :key="`second:${mainView.secondPath}`"
+    :path="mainView.secondPath"
     half="secondary"
     :class="placement"
     :style="placementStyle"
     split
-    :active="!terminals.primaryHasKeys"
+    :active="!mainView.primaryHasKeys"
     shared-toolbar
-    @pointerdown.capture="terminals.activateHalf('secondary')"
-    @focusin="terminals.activateHalf('secondary')"
+    @pointerdown.capture="mainView.activateHalf('secondary')"
+    @focusin="mainView.activateHalf('secondary')"
     @back="emit('back')"
     @close="terminals.closeHalf('secondary')"
   />
@@ -72,8 +75,8 @@ defineExpose({ stage: computed(() => terminal.value?.stage ?? undefined) })
     half="secondary"
     :build="build"
     :fade="fade"
-    @pointerdown.capture="terminals.activateHalf('secondary')"
-    @focusin="terminals.activateHalf('secondary')"
+    @pointerdown.capture="mainView.activateHalf('secondary')"
+    @focusin="mainView.activateHalf('secondary')"
     @retry="retry"
     @key="typeAhead"
   />
@@ -84,11 +87,11 @@ defineExpose({ stage: computed(() => terminal.value?.stage ?? undefined) })
     :sessions="sessions"
     secondary
     split
-    :active="!terminals.primaryHasKeys"
+    :active="!mainView.primaryHasKeys"
     :class="placement"
     :style="placementStyle"
-    @pointerdown.capture="terminals.activateHalf('secondary')"
-    @focusin="terminals.activateHalf('secondary')"
+    @pointerdown.capture="mainView.activateHalf('secondary')"
+    @focusin="mainView.activateHalf('secondary')"
     @back="emit('back')"
     @close="terminals.closeHalf('secondary')"
   />

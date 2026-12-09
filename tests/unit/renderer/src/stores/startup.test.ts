@@ -8,6 +8,8 @@ import { liveText } from '../../../../../src/renderer/src/announcer'
 import { setLanguage } from '../../../../../src/renderer/src/i18n'
 import { useStartupStore } from '../../../../../src/renderer/src/stores/startup'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' }
 
@@ -37,12 +39,16 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     expect(startup.troubleshooting).toBe(false)
 
     const terminals = useTerminalsStore()
-    await terminals.startNewSession()
-    terminals.openDialog()
+
+    const dialogs = useDialogsStore()
+
+    const newSessions = useNewSessionStore()
+    await newSessions.startNewSession()
+    newSessions.openDialog()
     await terminals.resume('s1')
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(terminals.dialogOpen).toBe(false)
+    expect(dialogs.dialogOpen).toBe(false)
 
     api.emit('app.claudeStatusChanged', { state: 'ok' })
     expect(startup.claudePending).toBe(false)
@@ -116,13 +122,15 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     startup.follow()
     await flushPromises()
     const terminals = useTerminalsStore()
+    const newSessions = useNewSessionStore()
+    const dialogs = useDialogsStore()
 
-    await terminals.startNewSession()
-    terminals.openDialog()
+    await newSessions.startNewSession()
+    newSessions.openDialog()
     await terminals.resume('s1')
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(terminals.dialogOpen).toBe(false)
+    expect(dialogs.dialogOpen).toBe(false)
     expect(startup.troubleshooting).toBe(true)
   })
 })

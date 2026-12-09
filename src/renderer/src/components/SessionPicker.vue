@@ -6,6 +6,8 @@ import { useMessages } from '../i18n'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../status'
 import { cardTitle as titleFor, isUnavailable, openHereIds } from '../session-picker'
 import { useTerminalsStore } from '../stores/terminals'
+import { useDragStore } from '../stores/drag'
+import { useViewStore } from '../stores/view'
 import type { Side } from '../split-view'
 
 /**
@@ -15,6 +17,8 @@ import type { Side } from '../split-view'
  */
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
+const drag = useDragStore()
+const mainView = useViewStore()
 const t = useMessages()
 const popup = useTemplateRef('popup')
 const openLeft = useTemplateRef('openLeft')
@@ -22,7 +26,7 @@ const selectedId = ref<string>()
 let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen. */
-const openHere = computed(() => openHereIds(terminals.activeId ?? terminals.readingId, terminals.secondSession?.id))
+const openHere = computed(() => openHereIds(mainView.activeId ?? mainView.readingId, mainView.secondSession?.id))
 const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
 const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 
@@ -34,7 +38,7 @@ function cardTitle(session: Session): string {
 function dragStart(event: DragEvent, session: Session): void {
   if (unavailable(session) || !event.dataTransfer) return event.preventDefault()
   startSessionDrag(event.dataTransfer, session.id)
-  terminals.sessionDragStarted()
+  drag.sessionDragStarted()
 }
 
 async function select(session: Session): Promise<void> {
@@ -46,18 +50,18 @@ async function select(session: Session): Promise<void> {
 
 function choose(side: Side): void {
   if (selected.value && !unavailable(selected.value)) {
-    terminals.chooseSessionAtEdge(side, selected.value.id)
+    drag.chooseSessionAtEdge(side, selected.value.id)
   }
 }
 
 async function dismiss(): Promise<void> {
-  terminals.closePicker()
+  drag.closePicker()
   await nextTick()
-  if (!terminals.pickerOpen && opener?.isConnected) opener.focus({ preventScroll: true })
+  if (!drag.pickerOpen && opener?.isConnected) opener.focus({ preventScroll: true })
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.key !== 'Escape' || terminals.picker !== 'open') return
+  if (event.defaultPrevented || event.key !== 'Escape' || drag.picker !== 'open') return
   event.preventDefault()
   void dismiss()
 }
@@ -72,7 +76,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <div
     class="backdrop"
-    :class="{ dragging: terminals.picker === 'dragging' }"
+    :class="{ dragging: drag.picker === 'dragging' }"
     @click.self="dismiss"
   >
     <div ref="popup" class="popup" role="dialog" :aria-label="t.environment.picker.title" tabindex="-1">
@@ -96,7 +100,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           @keydown.space.prevent
           @keyup.space.prevent="select(session)"
           @dragstart="dragStart($event, session)"
-          @dragend="terminals.fileDragEnded()"
+          @dragend="drag.fileDragEnded()"
         >
           <h3 class="title">{{ titleOf(session) }}</h3>
           <p class="facts">

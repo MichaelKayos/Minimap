@@ -2,7 +2,8 @@
 import { droppedTarget, isEdgeDrag } from '../file-drag'
 import { useMessages } from '../i18n'
 import type { Side } from '../split-view'
-import { useTerminalsStore } from '../stores/terminals'
+import { useDragStore } from '../stores/drag'
+import { useViewStore } from '../stores/view'
 
 /**
  * Die Randzonen links und rechts im Hauptbereich. Sie gibt es nur, während man
@@ -10,7 +11,8 @@ import { useTerminalsStore } from '../stores/terminals'
  * Zone selbst wird zur freien Hälfte, die das Ziel markiert. Sie nehmen nur den
  * Zug aus diesem Fenster an und melden Pfad oder Session, was darin offen ist, kennen sie nicht.
  */
-const terminals = useTerminalsStore()
+const drag = useDragStore()
+const mainView = useViewStore()
 const t = useMessages()
 const sides: Side[] = ['left', 'right']
 
@@ -18,13 +20,13 @@ const sides: Side[] = ['left', 'right']
 function over(event: DragEvent, side: Side): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  event.dataTransfer!.dropEffect = terminals.dragging === 'session' ? 'move' : 'copy'
-  terminals.hoverEdge(side)
+  event.dataTransfer!.dropEffect = drag.dragging === 'session' ? 'move' : 'copy'
+  drag.hoverEdge(side)
 }
 
 function leave(event: DragEvent, side: Side): void {
-  if (isEdgeDrag(event.dataTransfer) && terminals.splitView.hovering === side) {
-    terminals.hoverEdge(undefined)
+  if (isEdgeDrag(event.dataTransfer) && mainView.splitView.hovering === side) {
+    drag.hoverEdge(undefined)
   }
 }
 
@@ -32,8 +34,8 @@ function dropped(event: DragEvent, side: Side): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
   const target = droppedTarget(event.dataTransfer)
-  if (target === undefined) return terminals.fileDragEnded()
-  terminals.dropAtEdge(side, target)
+  if (target === undefined) return drag.fileDragEnded()
+  drag.dropAtEdge(side, target)
 }
 
 </script>
@@ -44,14 +46,14 @@ function dropped(event: DragEvent, side: Side): void {
       v-for="side in sides"
       :key="side"
       class="zone"
-      :class="[side, { target: terminals.splitView.hovering === side }]"
+      :class="[side, { target: mainView.splitView.hovering === side }]"
       :data-zone="side"
       @dragenter="over($event, side)"
       @dragover="over($event, side)"
       @dragleave="leave($event, side)"
       @drop="dropped($event, side)"
     >
-      <span v-if="terminals.splitView.hovering === side" class="label">{{ t.environment.split.openHere }}</span>
+      <span v-if="mainView.splitView.hovering === side" class="label">{{ t.environment.split.openHere }}</span>
     </div>
   </div>
 </template>

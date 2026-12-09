@@ -1,0 +1,128 @@
+import { defineStore } from 'pinia'
+import { computed, shallowReactive } from 'vue'
+import { api } from '../app/api'
+import { insertTarget } from '../insert-target'
+import { useDialogsStore } from './dialogs'
+import { useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
+
+/**
+ * Das Menü einer Datei oder eines Ordners und „In Session einfügen“. Aus dem
+ * Terminals-Store gezogen (technik/136).
+ */
+export const useEntryMenuStore = defineStore('entryMenu', () => {
+  const view = useViewStore()
+  const dialogs = useDialogsStore()
+  const terminals = useTerminalsStore()
+  /**
+   * Die Terminals, die gerade Eingaben annehmen: im Vollbild, mit laufendem
+   * `claude attach`. Nach der ID der Session, wie sie Text einfügen.
+   */
+  const insertables = shallowReactive(new Map<string, (text: string) => void>())
+  /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
+  const insertTargetId = computed(() =>
+    insertTarget(
+      view.splitView,
+      { primary: view.activeId, secondary: view.secondTerminalId },
+      new Set(insertables.keys())
+    )
+  )
+  /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
+  function insertText(text: string): boolean {
+    const id = insertTargetId.value
+    const insert = id === undefined ? undefined : insertables.get(id)
+    if (!insert) return false
+    insert(text)
+    return true
+  }
+  /** Das Terminal der Session nimmt Eingaben an. */
+  function setInsertable(sessionId: string, insert: (text: string) => void): void {
+    insertables.set(sessionId, insert)
+  }
+  /** Es nimmt keine mehr an. Nur wenn noch `insert` eingetragen ist, nicht das eines anderen. */
+  function clearInsertable(sessionId: string, insert: (text: string) => void): void {
+    if (insertables.get(sessionId) === insert) insertables.delete(sessionId)
+  }
+
+  /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
+  let entryMenu:
+    | { path: string; mention: string | undefined; targets: string[]; sessionFiles: { path: string; mention: string }[] }
+    | undefined
+
+  /**
+   * Das Menü einer Datei oder eines Ordners, aus dem Explorer oder der Kopfzeile
+   * der Vorschau. `mention`: was „In Session einfügen“ einfügt; fehlt es, ist
+   * der Eintrag aus. `targets`: was „Löschen …“ löscht, ohne Angabe nur der
+   * Eintrag (dateien/24). `sessionFiles`: was „Neue Session mit Datei…“
+   * erwähnt (`sessionFiles` in `mention.ts`); ohne Angabe oder leer fehlt
+   * der Eintrag (session-templates/08 und 10).
+   */
+  function showEntryMenu(
+    path: string,
+    mention: string | undefined,
+    canOpenBeside: boolean,
+    { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
+  ): void {
+    entryMenu = { path, mention, targets, sessionFiles }
+    void api.explorer.showMenu({
+      path,
+      canInsert: mention !== undefined && insertTargetId.value !== undefined,
+      canOpenBeside,
+      newSession: sessionFiles.length > 0,
+      ...(sessionFiles.length > 0 ? { newSessionFiles: sessionFiles.length } : {})
+    })
+  }
+
+  /**
+   * Liest die Dateien selbst aus dem Menü, nicht über `entryMenuTargets`: Die
+   * Ziele von „Löschen …“ enthalten auch Ordner (session-templates/10).
+   */
+  function entryNewSessionChosen(path: string): void {
+    if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
+    const files = entryMenu.sessionFiles
+    entryMenu = undefined
+    dialogs.openFileSession(files.map((file) => file.path), files.map((file) => file.mention).join(' '))
+  }
+
+  /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
+  function entryInsertChosen(path: string): void {
+    if (entryMenu?.path !== path || entryMenu.mention === undefined) return
+    const { mention } = entryMenu
+    entryMenu = undefined
+    insertText(`${mention} `)
+  }
+
+  /** Was „Löschen …“ im zuletzt gezeigten Menü löscht, falls es das Menü zu `path` war. */
+  function entryMenuTargets(path: string): string[] | undefined {
+    if (entryMenu?.path !== path) return undefined
+    const { targets } = entryMenu
+    entryMenu = undefined
+    return targets
+  }
+
+  function entryBesideChosen(path: string): void {
+    if (entryMenu?.path !== path) return
+    entryMenu = undefined
+    terminals.showFileBeside(path)
+  }
+
+  /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
+  let following = false
+  function follow(): void {
+    if (following) return
+    following = true
+    api.explorer.onInsertChosen(entryInsertChosen)
+    api.explorer.onBesideChosen(entryBesideChosen)
+    api.explorer.onNewSessionChosen(entryNewSessionChosen)
+  }
+
+  return {
+    insertText,
+    setInsertable,
+    clearInsertable,
+    showEntryMenu,
+    entryNewSessionChosen,
+    entryMenuTargets,
+    follow
+  }
+})

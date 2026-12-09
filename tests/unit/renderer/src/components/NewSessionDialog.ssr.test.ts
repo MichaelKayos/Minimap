@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import NewSessionDialog from '../../../../../src/renderer/src/components/NewSessionDialog.vue'
 import { renderHtml } from './render.testutil'
-import type { DialogPreset } from '../../../../../src/renderer/src/stores/terminals'
+import type { DialogPreset } from '../../../../../src/renderer/src/stores/dialogs'
 
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 

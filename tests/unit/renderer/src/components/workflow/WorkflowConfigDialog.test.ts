@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ticket } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 import type { RootProblem, WorkflowConfig } from '../../../../../../src/shared/workflow/model'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { seedWorkflow, settle } from '../../../../../../src/renderer/src/components/workflow/test-support'
 import WorkflowConfigDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
 
@@ -14,7 +14,7 @@ interface Options {
 
 async function mountDialog({ checkRoot, saveConfig, tickets = [] }: Options = {}) {
   const seeded = seedWorkflow({ snapshot: { tickets: tickets.map((fields) => ticket(fields)) } })
-  const notice = vi.spyOn(useTerminalsStore(seeded.pinia), 'showNotice').mockImplementation(() => undefined)
+  const notice = vi.spyOn(useNoticesStore(seeded.pinia), 'showNotice').mockImplementation(() => undefined)
   const mounted = mountWithApp(WorkflowConfigDialog, {
     pinia: seeded.pinia,
     api: {

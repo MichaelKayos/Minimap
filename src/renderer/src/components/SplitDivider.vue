@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useMessages } from '../i18n'
 import { dividerKeyTarget, dividerShareAt } from '../divider-keys'
 import { minShare } from '../split-view'
-import { useTerminalsStore } from '../stores/terminals'
+import { useViewStore } from '../stores/view'
 
 /**
  * Der Teiler zwischen den Hälften, nur bei echter Teilung. Zieht man ihn, ändert
@@ -11,7 +11,7 @@ import { useTerminalsStore } from '../stores/terminals'
  * keiner Hälfte: Ziehen macht keine aktiv und lässt der aktiven die Tastatur,
  * darum verhindert `mousedown.prevent`, dass der Klick den Fokus nimmt.
  */
-const terminals = useTerminalsStore()
+const mainView = useViewStore()
 const t = useMessages()
 const handle = ref<HTMLElement>()
 const stacked = matchMedia('(max-width: 560px)')
@@ -22,24 +22,24 @@ function start(event: PointerEvent): void {
   // Ctrl+Klick öffnet auf dem Mac das Kontextmenü, kein Ziehen.
   if (event.button !== 0 || event.ctrlKey) return
   handle.value!.setPointerCapture(event.pointerId)
-  terminals.setDividerMoving(true)
+  mainView.setDividerMoving(true)
 }
 
 function move(event: PointerEvent): void {
-  if (!terminals.dividerMoving) return
+  if (!mainView.dividerMoving) return
   // Gemessen am Hauptbereich ohne Explorer.
   const area = handle.value!.parentElement!.getBoundingClientRect()
-  terminals.moveDivider(dividerShareAt({ x: event.clientX, y: event.clientY }, area, verticalDivider.value))
+  mainView.moveDivider(dividerShareAt({ x: event.clientX, y: event.clientY }, area, verticalDivider.value))
 }
 
 function end(): void {
-  if (terminals.dividerMoving) terminals.setDividerMoving(false)
+  if (mainView.dividerMoving) mainView.setDividerMoving(false)
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  const target = dividerKeyTarget(event.key, verticalDivider.value, terminals.shares.left)
+  const target = dividerKeyTarget(event.key, verticalDivider.value, mainView.shares.left)
   if (target === undefined) return
-  terminals.moveDivider(target)
+  mainView.moveDivider(target)
   event.preventDefault()
 }
 
@@ -55,13 +55,13 @@ onBeforeUnmount(() => {
   <div
     ref="handle"
     class="divider"
-    :class="{ moving: terminals.dividerMoving }"
-    :style="{ '--divider-position': `${terminals.shares.left}%` }"
+    :class="{ moving: mainView.dividerMoving }"
+    :style="{ '--divider-position': `${mainView.shares.left}%` }"
     role="separator"
     tabindex="0"
     :aria-orientation="verticalDivider ? 'vertical' : 'horizontal'"
     :aria-label="t.environment.split.divider"
-    :aria-valuenow="Math.round(terminals.shares.left)"
+    :aria-valuenow="Math.round(mainView.shares.left)"
     :aria-valuemin="minShare"
     :aria-valuemax="100 - minShare"
     @pointerdown="start"
@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
     @keydown="onKeydown"
   ></div>
   <!-- Beim Ziehen über Vorschau und Terminal: Der Mauszeiger bleibt der Teiler. -->
-  <div v-if="terminals.dividerMoving" class="shield"></div>
+  <div v-if="mainView.dividerMoving" class="shield"></div>
 </template>
 
 <style scoped>

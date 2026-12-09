@@ -1,8 +1,14 @@
+import type { Content } from '../../../../../src/renderer/src/split-view'
+import type { View } from '../../../../../src/renderer/src/view-history'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../../../../src/shared/session'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
 import { renderHtml } from './render.testutil'
 
@@ -29,6 +35,9 @@ const squeeze = (html: string): string => html.replace(/\s+/g, ' ')
 const sortClasses = (html: string): string =>
   html.replace(/class="([^"]*)"/g, (_match, names: string) => `class="${names.split(' ').filter(Boolean).sort().join(' ')}"`)
 const render = async (): Promise<string> => sortClasses(squeeze(await renderHtml(EnvironmentView, { environment })))
+
+/** Session, Leseansicht oder Datei im Vollbild. */
+const open = (primary: Content): Extract<View, { kind: 'open' }> => ({ kind: 'open', primary })
 
 describe('EnvironmentView', () => {
   beforeEach(() => {
@@ -100,7 +109,7 @@ describe('EnvironmentView', () => {
   it('zeigt im Vollbild keine Leiste oben: zurück geht es über die Seitenleiste', async () => {
     useSessionsStore().sessions = [session('a')]
     const terminals = useTerminalsStore()
-    terminals.activeId = 'a'
+    useViewStore().set(open({ kind: 'session', id: 'a', reading: false }))
     terminals.openIds = ['a']
     const html = await render()
     expect(html).toMatch(/<main class="workspace" aria-label="[^"]+"> <div class="content"> <div class="hidden overview">/)
@@ -113,21 +122,23 @@ describe('EnvironmentView', () => {
   it('teilt den Hauptbereich: Hälften mit Lage, Anteil, aktiver Hälfte, Aufbau und Teiler', async () => {
     useSessionsStore().sessions = [session('a'), session('b', { location: 'terminal' })]
     const terminals = useTerminalsStore()
-    terminals.activeId = 'a'
+    const mainView = useViewStore()
+    const a = { kind: 'session', id: 'a', reading: false } as const
+    mainView.set(open(a))
     terminals.openIds = ['a', 'b']
     const running = { steps: [{ key: 'connecting' as const, state: 'running' as const }], startedAt: 0, fresh: false, waking: false, typed: '' }
     terminals.builds.set('a', running)
     let html = await render()
     expect(html).toMatch(/<div class="fullscreen" style=""> <header class="bar status-running">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
 
-    terminals.splitView = { active: 'secondary', second: { side: 'right', content: { kind: 'session', id: 'b', reading: false } } }
+    mainView.set({ ...open(a), second: { side: 'right', content: { kind: 'session', id: 'b', reading: false }, active: 'secondary' } })
     terminals.builds.set('b', running)
     html = await render()
     expect(html).toMatch(/<div class="at-left fullscreen half" style="--main-share:50%;"> <header class="bar status-running">/)
     expect(html).toMatch(/<div class="at-right current fullscreen half second-half" style="--main-share:50%;"> <header class="active-half bar status-running">.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
     expect(html).toContain('<div class="divider" style="--divider-position:50%;" role="separator"')
 
-    terminals.splitView = { active: 'primary', second: { side: 'left', content: { kind: 'session', id: 'b', reading: true } } }
+    mainView.set({ ...open(a), second: { side: 'left', content: { kind: 'session', id: 'b', reading: true }, active: 'primary' } })
     html = await render()
     expect(html).toContain('<div class="at-right current fullscreen half" style="--main-share:50%;">')
     expect(html).toContain('<div class="at-left half reading" style="--main-share:50%;">')
@@ -136,9 +147,8 @@ describe('EnvironmentView', () => {
 
   it('zeigt Leseansicht, Vorschau und darüber Dialog oder Auswahl', async () => {
     useSessionsStore().sessions = [session('a', { location: 'terminal' })]
-    const terminals = useTerminalsStore()
-    terminals.readingId = 'a'
-    terminals.renameId = 'a'
+    useViewStore().set(open({ kind: 'session', id: 'a', reading: true }))
+    useDialogsStore().renameId = 'a'
     let html = await render()
     expect(html).toMatch(/<div class="fullscreen hidden" style="">/)
     expect(html).toContain('<div class="reading" style="">')
@@ -146,19 +156,18 @@ describe('EnvironmentView', () => {
 
     setActivePinia(createPinia())
     useSessionsStore().sessions = [session('a')]
-    const preview = useTerminalsStore()
-    preview.previewPath = 'C:/arbeit/projekt/x.md'
-    preview.openPicker()
+    useViewStore().set(open({ kind: 'file', path: 'C:/arbeit/projekt/x.md' }))
+    useDragStore().openPicker()
     html = await render()
     expect(html).toContain('<div class="file-preview" style="">')
     expect(html).toContain('<div class="backdrop"')
   })
 
   it('stapelt Hinweise unten rechts', async () => {
-    const terminals = useTerminalsStore()
-    terminals.notice = { text: 'Erledigt', detail: 'a\nb' }
-    terminals.stopNotice = { sessionId: 'a', title: 'Titel a', success: true }
-    terminals.pendingStops.set('b', { requestId: 1, title: 'Titel b', phase: 'stopping' })
+    const notices = useNoticesStore()
+    notices.notice = { text: 'Erledigt', detail: 'a\nb' }
+    notices.stopNotice = { sessionId: 'a', title: 'Titel a', success: true }
+    notices.pendingStops.set('b', { requestId: 1, title: 'Titel b', phase: 'stopping' })
     const html = await render()
     expect(html).toMatch(/<\/section> <section class="operation"> <strong>Titel b<\/strong> <p class="loading-notice" role="status">.*?<\/p> <\/section> <section class="operation" role="status">/)
     expect(html).toMatch(/<aside class="operation-stack" aria-label="[^"]+"> <section class="operation window-notice" role="status"> <p>Erledigt<\/p> <p class="notice-detail">a b<\/p> <button type="button" class="button quiet">[^<]+<\/button> <\/section> <section class="operation">.*?<section class="operation" role="status"> <strong>Titel a<\/strong> <p>[^<]+<\/p> <button type="button" class="button quiet undo-stop"> <svg/)

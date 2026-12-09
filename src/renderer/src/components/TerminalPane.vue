@@ -13,6 +13,10 @@ import { droppedMention, terminalTakesDrop } from '../file-drag'
 import { m } from '../i18n'
 import { errorText } from '../readable-error'
 import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useDragStore } from '../stores/drag'
+import { useEntryMenuStore } from '../stores/entry-menu'
+import { useViewStore } from '../stores/view'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
@@ -44,6 +48,10 @@ const props = defineProps<{
   target?: HTMLElement | undefined
 }>()
 const store = useTerminalsStore()
+const dialogs = useDialogsStore()
+const drag = useDragStore()
+const entryMenu = useEntryMenuStore()
+const mainView = useViewStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
 
@@ -173,8 +181,8 @@ function setAttachState(state: typeof attachState.value): void {
  */
 function syncInsertable(): void {
   const takesInput = !unmounted && terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })
-  if (takesInput) store.setInsertable(props.sessionId, paste)
-  else store.clearInsertable(props.sessionId, paste)
+  if (takesInput) entryMenu.setInsertable(props.sessionId, paste)
+  else entryMenu.clearInsertable(props.sessionId, paste)
 }
 
 /** Fügt den Text ein wie aus der Zwischenablage, danach hat das Terminal die Tastatur. */
@@ -259,7 +267,7 @@ const fits = fitScheduler(fit, sizing)
 
 /** Die Größe änderte sich. Beim Ziehen am Teiler erst etwas später, sonst nach `fits`. */
 function resized(): void {
-  if (!store.dividerMoving) return fits.request(props.fullscreen)
+  if (!mainView.dividerMoving) return fits.request(props.fullscreen)
   resizedWhileMoving = true
   fitTimer ??= setTimeout(() => {
     fitTimer = undefined
@@ -269,7 +277,7 @@ function resized(): void {
 
 // Nach dem Loslassen stimmt die Größe sofort.
 watch(
-  () => store.dividerMoving,
+  () => mainView.dividerMoving,
   (moving) => {
     if (moving || !resizedWhileMoving) return
     resizedWhileMoving = false
@@ -403,7 +411,7 @@ function activate(): void {
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
-  if (!store.hasKeys(props.sessionId)) return terminal.blur()
+  if (!mainView.hasKeys(props.sessionId)) return terminal.blur()
   // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
   // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
@@ -412,7 +420,7 @@ function activate(): void {
   // fertig anhängt, nimmt ihr die Tastatur nicht weg. Öffnet Enter dort eine Session, gibt die Suche
   // den Fokus vorher ab (SessionTree.vue).
   if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
+  if (!dialogs.renameId && !dialogs.searchOpen && !drag.pickerOpen) terminal.focus()
 }
 
 /**
@@ -510,10 +518,10 @@ watch(
   [
     () => props.fullscreen,
     () => props.target,
-    () => store.renameId,
-    () => store.searchOpen,
-    () => store.pickerOpen,
-    () => store.hasKeys(props.sessionId)
+    () => dialogs.renameId,
+    () => dialogs.searchOpen,
+    () => drag.pickerOpen,
+    () => mainView.hasKeys(props.sessionId)
   ],
   async () => {
     await nextTick()
@@ -523,7 +531,7 @@ watch(
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(() => store.dragging, (dragging) => {
+watch(() => drag.dragging, (dragging) => {
   if (!dragging) dragOverTerminal.value = false
 })
 

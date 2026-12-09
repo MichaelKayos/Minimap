@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import type { Environment } from '../../../../../src/shared/environment'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useViewHistoryStore } from '../../../../../src/renderer/src/stores/view-history'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
@@ -37,6 +38,7 @@ async function view() {
   const workflow = useWorkflowStore()
   vi.spyOn(workflow, 'follow').mockImplementation(() => {})
   const terminals = useTerminalsStore()
+  const mainView = useViewStore()
   const { wrapper } = mountWithApp(EnvironmentView, {
     props: { environment },
     api: { sessions: { list: () => Promise.resolve([]) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
@@ -46,12 +48,12 @@ async function view() {
   })
   mounted = wrapper
   await settle()
-  return { terminals, workflow, history: useViewHistoryStore() }
+  return { terminals, mainView, workflow, history: useViewHistoryStore() }
 }
 
 describe('EnvironmentView: Verlauf der Ansichten', () => {
   it('Raster → Datei → Features; Zurück, Zurück, Vor, Vor', async () => {
-    const { terminals, workflow, history } = await view()
+    const { terminals, mainView, workflow, history } = await view()
     expect(history.hasBack).toBe(false)
 
     await terminals.showFile('notiz.md')
@@ -65,22 +67,22 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
 
     await history.back()
     await settle()
-    expect(terminals.previewPath).toBe('notiz.md')
+    expect(mainView.previewPath).toBe('notiz.md')
     expect(workflow.view).toBeUndefined()
     expect(history.hasForward).toBe(true)
 
     await history.back()
     await settle()
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
     expect(workflow.view).toBeUndefined()
     expect(history.hasBack).toBe(false)
 
     await history.forward()
     await settle()
-    expect(terminals.previewPath).toBe('notiz.md')
+    expect(mainView.previewPath).toBe('notiz.md')
     await history.forward()
     await settle()
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
     expect(workflow.view).toBe('features')
     expect(history.hasForward).toBe(false)
   })

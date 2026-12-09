@@ -27,7 +27,9 @@ import {
 import { languageOf } from '../preview/language'
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore } from '../stores/editing'
-import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useDragStore } from '../stores/drag'
+import { useEntryMenuStore } from '../stores/entry-menu'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import CanvasView from './canvas/CanvasView.vue'
@@ -56,7 +58,11 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
-const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+
+const drag = useDragStore()
+
+const entryMenu = useEntryMenuStore()
 const t = useMessages()
 const edits = useEditingStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
@@ -179,7 +185,7 @@ function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm. In der geteilten
   // Ansicht schließt Esc nur diese Hälfte.
-  const blocked = () => terminals.dialogOpen || terminals.pickerOpen || !!document.querySelector('dialog:modal')
+  const blocked = () => dialogs.dialogOpen || drag.pickerOpen || !!document.querySelector('dialog:modal')
   if (!handlesEscape(event, props.active, blocked)) return
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
@@ -254,7 +260,7 @@ onBeforeUnmount(() => {
           :title="t.files.preview.more"
           :aria-label="t.files.preview.more"
           aria-haspopup="menu"
-          @click="terminals.showEntryMenu(path, fileMention(path), false)"
+          @click="entryMenu.showEntryMenu(path, fileMention(path), false)"
         >
           <AppIcon name="more" />
         </button>

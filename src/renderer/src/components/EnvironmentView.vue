@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onWindowNotice } from '../window-notices'
 import { appShortcut as shortcut } from '../app/shortcut'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
 import { announce, buildAnnouncement } from '../announcer'
 import { api } from '../app/api'
@@ -28,6 +28,13 @@ import { useDrawerStore } from '../stores/drawer'
 import { drawerWidth } from '../sidebar-width'
 import type { Session } from '../../../shared/session'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useEntryMenuStore } from '../stores/entry-menu'
+import { useSessionMenuStore } from '../stores/session-menu'
+import { useDragStore } from '../stores/drag'
+import { useViewStore } from '../stores/view'
+import { useNewSessionStore } from '../stores/new-session'
+import { useNoticesStore } from '../stores/notices'
 import { useWorkflowStore } from '../stores/workflow'
 import WorkflowView from './workflow/WorkflowView.vue'
 import type { GoCommand } from '../../../shared/contract/go'
@@ -57,6 +64,13 @@ defineProps<{ environment: Environment }>()
 const store = useSessionsStore()
 const sidebarWidth = useSidebarStore()
 const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+const entryMenu = useEntryMenuStore()
+const sessionMenu = useSessionMenuStore()
+const drag = useDragStore()
+const mainView = useViewStore()
+const newSessions = useNewSessionStore()
+const notices = useNoticesStore()
 const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
@@ -75,19 +89,26 @@ const overview = ref<HTMLElement>()
 const overviewTop = useTemplateRef('overviewTop')
 let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
-const list = ref<'archive' | 'ended'>()
+const list = computed(() => mainView.list)
 /** Die Hälfte für das Terminal im Vollbild. */
 const primaryHalf = useTemplateRef('primaryHalf')
 /** Die zweite Hälfte, mit der Stelle für ihr Terminal. */
 const secondHalf = useTemplateRef('secondHalf')
-const secondSessionShown = computed(() => terminals.secondTerminalId)
+const secondSessionShown = computed(() => mainView.secondTerminalId)
 const sessions = computed(() => store.sessions ?? [])
 const rasterSessions = computed(() => store.inRaster ?? [])
 
+/** Nach der ID der Session die Stelle auf ihrer Kachel für das Terminal (`SessionTile.vue`). */
+const tileSlots = shallowReactive(new Map<string, HTMLElement>())
+function setTileSlot(sessionId: string, slot: HTMLElement | undefined): void {
+  if (slot) tileSlots.set(sessionId, slot)
+  else tileSlots.delete(sessionId)
+}
+
 function targetOf(sessionId: string): HTMLElement | undefined {
-  if (sessionId === terminals.activeId) return primaryHalf.value?.stage ?? undefined
+  if (sessionId === mainView.activeId) return primaryHalf.value?.stage ?? undefined
   if (sessionId === secondSessionShown.value) return secondHalf.value?.stage ?? undefined
-  return terminals.tileSlots.get(sessionId)
+  return tileSlots.get(sessionId)
 }
 
 /** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
@@ -97,14 +118,14 @@ function terminalKey(sessionId: string): string {
 
 /** Das Terminal steht in einer Hälfte des Hauptbereichs, nicht als Vorschau auf der Kachel. */
 function inHalf(sessionId: string): boolean {
-  return sessionId === terminals.activeId || sessionId === secondSessionShown.value
+  return sessionId === mainView.activeId || sessionId === secondSessionShown.value
 }
 
 // Auch beim Verlassen des Vollbilds: Ein gescheitertes Terminal ist dann weg,
 // und die App versucht es einmal neu. Erst nach dem Zeichnen, sonst behielte
 // Vue das alte Terminal ohne Prozess.
 watch(
-  [() => store.sessions, () => terminals.activeId],
+  [() => store.sessions, () => mainView.activeId],
   ([sessions]) => {
     if (sessions) terminals.syncWithSessions(sessions)
   },
@@ -115,21 +136,21 @@ watch(
 watch(() => (store.inRaster ?? []).map(({ id }) => id), (ids) => terminals.setTileOrder(ids), { immediate: true })
 
 /** Wohin die Hälften rücken, ob sie die aktive sind und ihr Anteil am Hauptbereich. */
-const primaryClass = computed(() => halfClass(terminals.splitView, 'primary'))
-const secondaryClass = computed(() => halfClass(terminals.splitView, 'secondary'))
-const primaryStyle = computed(() => shareStyle(terminals.splitView, 'primary'))
-const secondaryStyle = computed(() => shareStyle(terminals.splitView, 'secondary'))
+const primaryClass = computed(() => halfClass(mainView.splitView, 'primary'))
+const secondaryClass = computed(() => halfClass(mainView.splitView, 'secondary'))
+const primaryStyle = computed(() => shareStyle(mainView.splitView, 'primary'))
+const secondaryStyle = computed(() => shareStyle(mainView.splitView, 'secondary'))
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
-const fullscreen = computed(() => isFullscreen(terminals))
+const fullscreen = computed(() => isFullscreen(mainView))
 /** Nur unsichtbar statt ausgeblendet, siehe Template. */
 const overviewHidden = computed(() => fullscreen.value || !!list.value || !!workflow.view)
 /** Die erste Hälfte zeigt eine Session, auch die neue ohne ID. */
-const primaryTerminal = computed(() => !!terminals.activeId || terminals.newSessionShown)
+const primaryTerminal = computed(() => !!mainView.activeId || mainView.newSessionShown)
 /** Der Aufbau der ersten Hälfte: der ihrer Session, ohne ID der des Starts. */
-const primaryShownBuild = computed(() => terminals.activeId
-  ? terminals.builds.get(terminals.activeId)
-  : terminals.newSessionShown ? terminals.newSession?.build : undefined)
+const primaryShownBuild = computed(() => mainView.activeId
+  ? terminals.builds.get(mainView.activeId)
+  : mainView.newSessionShown ? terminals.newSession?.build : undefined)
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
 const primaryBuild = computed(() => unfinishedBuild(primaryShownBuild.value))
 const secondBuild = computed(() =>
@@ -138,7 +159,7 @@ const secondBuild = computed(() =>
 const primaryPlacement = computed(() => [{ hidden: !primaryTerminal.value }, primaryTerminal.value && primaryClass.value])
 const primaryPlacementStyle = computed(() => (primaryTerminal.value ? primaryStyle.value : undefined))
 /** Geteilt: Leseansicht und Vorschau zeigen das in ihrer Leiste. */
-const split = computed(() => !!terminals.splitView.second)
+const split = computed(() => !!mainView.splitView.second)
 
 // Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
 watch(primaryShownBuild, (next, previous) => announce(buildAnnouncement(previous, next, t.value)))
@@ -163,7 +184,7 @@ function fadeOnlyWithin(sessionId: () => string | undefined): () => string {
   }, { flush: 'pre' })
   return () => (fade.value ? 'steps' : 'steps-switch')
 }
-const primaryFade = fadeOnlyWithin(() => terminals.activeId)
+const primaryFade = fadeOnlyWithin(() => mainView.activeId)
 const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
 
 /** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
@@ -192,43 +213,44 @@ function moveInRaster(event: KeyboardEvent): void {
 
 function openTile(tile: RasterTile): void {
   const action = tileAction(tile)
-  if (action === 'starting') terminals.showStarting()
+  if (action === 'starting') newSessions.showStarting()
   else if (action === 'show') terminals.show(tile.session.id)
   else void terminals.openSession(tile.session)
 }
 
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
-const startsInTerminal = computed(() => startsInAppTerminal(terminals))
+const startsInTerminal = computed(() =>
+  startsInAppTerminal({ activeId: mainView.activeId, newSessionShown: mainView.newSessionShown, newSession: terminals.newSession }))
 /** Die Anfrage des Starts im Terminal der App; sonst keine. */
 const startRequestId = computed(() => (startsInTerminal.value ? terminals.newSession!.requestId : undefined))
 /** Startet die neue Session im Terminal der App, zeigt das Terminal statt der Schritte. */
 const primarySteps = computed(() => (startsInTerminal.value ? undefined : primaryBuild.value))
 /** Ein Fehler beim Start der neuen Session; die Schritte einer vorhandenen Session kennen ihn selbst. */
-const primaryFailure = computed(() => (terminals.activeId ? undefined : terminals.newSession?.failure))
+const primaryFailure = computed(() => (mainView.activeId ? undefined : terminals.newSession?.failure))
 
 /** „Erneut versuchen“ am gescheiterten Schritt: Start oder Verbinden. */
 function retryPrimary(): void {
-  if (terminals.activeId) terminals.retryAttach(terminals.activeId)
-  else void terminals.retryNewSession()
+  if (mainView.activeId) terminals.retryAttach(mainView.activeId)
+  else void newSessions.retryNewSession()
 }
 
 /** Tasten während des Aufbaus gehen an das Terminal, sobald es steht. */
 function typeAheadPrimary(event: KeyboardEvent): void {
-  terminals.typeAhead(event, terminals.activeId)
+  terminals.typeAhead(event, mainView.activeId)
 }
 /** Die Session der Hälfte mit der Tastatur, im Session-Baum hervorgehoben. */
 const contextIds = computed(() => contextSessionIds({
-  activeId: terminals.activeId,
-  readingId: terminals.readingId,
-  secondId: terminals.secondSession?.id,
-  split: !!terminals.splitView.second,
-  primaryHasKeys: terminals.primaryHasKeys
+  activeId: mainView.activeId,
+  readingId: mainView.readingId,
+  secondId: mainView.secondSession?.id,
+  split: !!mainView.splitView.second,
+  primaryHasKeys: mainView.primaryHasKeys
 }))
 const activeContextSessionId = computed(() => contextIds.value.active)
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
-  terminals.closeSearch()
+  dialogs.closeSearch()
   // Eine Canvas mit Änderungen fragt erst; der Fokus folgt der neuen Vorschau.
   await terminals.showFile(path)
   explorer.reveal(path)
@@ -247,7 +269,7 @@ async function openById(sessionId: string): Promise<void> {
 
 /** „Nächste Session, die dich braucht“ (aus `planGo`): öffnen und im Baum aufdecken. */
 function openNextNeedingYou(next: Session): void {
-  list.value = undefined
+  leaveList()
   if (fullscreen.value) void openById(next.id)
   else void terminals.openSession(next)
   sidePanel.value?.reveal(next.id)
@@ -292,7 +314,7 @@ function searchesSessions(event: KeyboardEvent): boolean {
 
 /** Ein Klick im Session-Baum: die Session im Vollbild, aus jeder Ansicht. */
 function openFromTree(session: Session): void {
-  list.value = undefined
+  leaveList()
   if (fullscreen.value) void openById(session.id)
   else void terminals.openSession(session)
   closeSidebarForSession()
@@ -300,14 +322,14 @@ function openFromTree(session: Session): void {
 
 /** „Daneben öffnen“ im Baum: neben dem, was offen ist; ohne Vollbild wie ein Klick. */
 function openBesideFromTree(session: Session): void {
-  if (!fullscreen.value || terminals.splitView.second) return openFromTree(session)
+  if (!fullscreen.value || mainView.splitView.second) return openFromTree(session)
   terminals.openSessionAtEdge('right', session.id)
   closeSidebarForSession()
 }
 
 /** Ein Ticket aus dem Baum im Board, auch aus dem Vollbild. */
 async function openTicketFromTree(path: string): Promise<void> {
-  list.value = undefined
+  leaveList()
   await terminals.back()
   workflow.openTicket(path)
   closeSidebar()
@@ -328,23 +350,23 @@ const sidebarStyle = computed(() => ({
 /** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
 function newSessionFromTree(): void {
   closeSidebar()
-  void terminals.startNewSession()
+  void newSessions.startNewSession()
 }
 
 /** „Nächste Session, die dich braucht“ und „Daneben öffnen …“ ohne Ziel: ein Hinweis. */
 function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
-  terminals.showNotice(t.value.environment.view[notice])
+  notices.showNotice(t.value.environment.view[notice])
 }
 
 /** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
 function goTo(command: GoCommand): void {
   const plan = planGo(command, {
-    dialogOpen: terminals.dialogOpen,
-    searchOpen: terminals.searchOpen,
-    renameId: terminals.renameId,
-    activeId: terminals.activeId,
-    readingId: terminals.readingId,
-    previewPath: terminals.previewPath,
+    dialogOpen: dialogs.dialogOpen,
+    searchOpen: dialogs.searchOpen,
+    renameId: dialogs.renameId,
+    activeId: mainView.activeId,
+    readingId: mainView.readingId,
+    previewPath: mainView.previewPath,
     sessions: tiles.value.map(({ session }) => session),
     currentId: activeContextSessionId.value,
     canOpen
@@ -353,7 +375,7 @@ function goTo(command: GoCommand): void {
     case 'nothing':
       return
     case 'backToGrid':
-      terminals.closePicker()
+      drag.closePicker()
       void backToGrid()
       return
     case 'features':
@@ -369,16 +391,15 @@ function goTo(command: GoCommand): void {
       showGoNotice(plan.notice)
       return
     case 'openPicker':
-      terminals.openPicker()
+      drag.openPicker()
   }
 }
 
 /** „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst. */
 async function showFeaturesFromMenu(): Promise<void> {
-  terminals.closePicker()
+  drag.closePicker()
   await terminals.back()
-  if (!showsFeaturesAfterBack(terminals)) return
-  list.value = undefined
+  if (!showsFeaturesAfterBack(mainView)) return
   workflow.showFeatures()
 }
 
@@ -441,7 +462,7 @@ function closeSidebarForSession(): void {
   if (!drawerVisible.value) return
   closeSidebar()
   void nextTick(() => {
-    const half = terminals.primaryHasKeys ? ':not(.second-half)' : '.second-half'
+    const half = mainView.primaryHasKeys ? ':not(.second-half)' : '.second-half'
     const field = content.value?.querySelector<HTMLElement>(`.fullscreen${half} .xterm-helper-textarea`)
     // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
     if (field) field.focus({ preventScroll: true })
@@ -463,8 +484,8 @@ function onKeydown(event: KeyboardEvent): void {
   }
   const closes = closesDrawerOn(event, {
     drawerVisible: drawerVisible.value,
-    searchOpen: terminals.searchOpen,
-    pickerOpen: terminals.pickerOpen,
+    searchOpen: dialogs.searchOpen,
+    pickerOpen: drag.pickerOpen,
     modalOpen: () => !!document.querySelector('dialog:modal')
   })
   if (!closes) return
@@ -489,9 +510,19 @@ function rememberOverviewFocus(event: FocusEvent): void {
   if (event.target instanceof HTMLElement) overviewFocus = event.target
 }
 
-async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
+/** Statt der Liste das Raster, falls eine Liste zu sehen ist. */
+function leaveList(): void {
+  if (list.value) mainView.dispatch({ type: 'grid' })
+}
+
+function showSessionList(kind: 'archive' | 'ended'): void {
   workflow.close()
-  list.value = kind
+  mainView.dispatch({ type: 'list', kind })
+}
+
+/** Zeigt sich eine Liste, auch per Zurück und Vor, bekommt ihre Überschrift den Fokus. */
+watch(list, async (kind) => {
+  if (!kind) return
   await nextTick()
   if (list.value !== kind || fullscreen.value) return
   const heading = content.value?.querySelector<HTMLHeadingElement>(`.${kind} h1`)
@@ -499,37 +530,32 @@ async function showSessionList(kind: 'archive' | 'ended'): Promise<void> {
     heading.tabIndex = -1
     heading.focus({ preventScroll: true })
   }
-}
+})
 
 async function backToGrid(): Promise<void> {
   // Aus dem Vollbild zurück dorthin, wo es geöffnet wurde, etwa ins Board.
   // Vom Board selbst zurück ins Raster.
-  if (!fullscreen.value) workflow.close()
-  list.value = undefined
+  if (!fullscreen.value) {
+    workflow.close()
+    leaveList()
+  }
   // Eine Canvas mit Änderungen schreibt erst; der Fokus kommt zurück, wenn das Raster da ist.
   await terminals.back()
   await nextTick()
-  if (fullscreen.value || list.value || workflow.view || terminals.dialogOpen || drawerVisible.value) return
+  if (fullscreen.value || list.value || workflow.view || dialogs.dialogOpen || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
   } else overviewTop.value?.focusHeading()
 }
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
-useViewHistory({ list, showSessionList })
-
-// Aus dem Vollbild führt „◀ Raster“ immer ins Raster, auch wenn es von außerhalb
-// des Rasters kam, während das Archiv zu sehen war: aus einem anderen Fenster
-// oder über Cmd+N.
-watch(fullscreen, (shown) => {
-  if (shown) list.value = undefined
-})
+useViewHistory()
 
 // Der Dialog liegt über dem Raster.
 watch(
-  () => terminals.dialogOpen,
+  () => dialogs.dialogOpen,
   (open) => {
-    if (open) list.value = undefined
+    if (open) leaveList()
   }
 )
 
@@ -550,7 +576,7 @@ watch(
 // Vollbild. Das Ende meldet der Browser an der Quelle; verschwindet sie, kommt es
 // nicht an. Darum auch am Fenster, und zwar immer: Sonst bliebe das Ziehen hängen,
 // solange keine Randzonen da sind.
-const endFileDrag = (): void => terminals.fileDragEnded()
+const endFileDrag = (): void => drag.fileDragEnded()
 let stopToggle: (() => void) | undefined
 onMounted(() => {
   stopToggle = drawer.handleToggle(toggleSidebar)
@@ -575,13 +601,17 @@ onMounted(() => {
   edits.follow()
   deleting.follow()
   terminals.follow()
+  newSessions.follow()
+  dialogs.follow()
+  sessionMenu.follow()
+  entryMenu.follow()
   workflow.follow()
   void store.follow()
   sidebarWidth.follow()
   stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
-  stopNotices = onWindowNotice(({ message, detail }) => terminals.showNotice(message, detail))
+  stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
 })
 onBeforeUnmount(() => {
   stopGo?.()
@@ -665,6 +695,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             :session="tile.session"
             :provisional="tile.provisional"
             @open="openTile(tile)"
+            @slot="setTileSlot"
           />
         </div>
       </div>
@@ -676,44 +707,44 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :placement="primaryPlacement"
         :placement-style="primaryPlacementStyle"
         :headed="primaryTerminal"
-        :session-id="terminals.activeId"
+        :session-id="mainView.activeId"
         :sessions="sessions"
         :build="primarySteps"
         :fade="primaryFade()"
         :failure="primaryFailure"
-        :takes-keys="!terminals.activeId"
+        :takes-keys="!mainView.activeId"
         :start-request-id="startRequestId"
-        @pointerdown.capture="terminals.activateHalf('primary')"
-        @focusin="terminals.activateHalf('primary')"
-        @ready="terminals.startInTerminal"
+        @pointerdown.capture="mainView.activateHalf('primary')"
+        @focusin="mainView.activateHalf('primary')"
+        @ready="newSessions.startInTerminal"
         @retry="retryPrimary"
-        @confirm="terminals.confirmNewSession"
+        @confirm="newSessions.confirmNewSession"
         @key="typeAheadPrimary"
       />
       <ReadingView
-        v-if="terminals.readingId"
-        :session-id="terminals.readingId"
+        v-if="mainView.readingId"
+        :session-id="mainView.readingId"
         :sessions="sessions"
         :class="primaryClass"
         :style="primaryStyle"
         :split="split"
-        :active="terminals.primaryHasKeys"
-        @pointerdown.capture="terminals.activateHalf('primary')"
-        @focusin="terminals.activateHalf('primary')"
+        :active="mainView.primaryHasKeys"
+        @pointerdown.capture="mainView.activateHalf('primary')"
+        @focusin="mainView.activateHalf('primary')"
         @back="backToGrid"
         @close="terminals.closeHalf('primary')"
       />
       <FilePreview
-        v-if="terminals.previewPath"
-        :key="terminals.previewPath"
-        :path="terminals.previewPath"
+        v-if="mainView.previewPath"
+        :key="mainView.previewPath"
+        :path="mainView.previewPath"
         :class="primaryClass"
         :style="primaryStyle"
         :split="split"
-        :active="terminals.primaryHasKeys"
+        :active="mainView.primaryHasKeys"
         shared-toolbar
-        @pointerdown.capture="terminals.activateHalf('primary')"
-        @focusin="terminals.activateHalf('primary')"
+        @pointerdown.capture="mainView.activateHalf('primary')"
+        @focusin="mainView.activateHalf('primary')"
         @back="backToGrid"
         @close="terminals.closeHalf('primary')"
       />
@@ -726,9 +757,9 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :fade="secondFade()"
         @back="backToGrid"
       />
-      <SplitDivider v-if="terminals.splitView.second" />
-      <EdgeDropZones v-if="terminals.zonesShown" />
-      <SessionPicker v-if="terminals.pickerOpen" :sessions="rasterSessions" />
+      <SplitDivider v-if="mainView.splitView.second" />
+      <EdgeDropZones v-if="drag.zonesShown" />
+      <SessionPicker v-if="drag.pickerOpen" :sessions="rasterSessions" />
       <EnvironmentDialogs @open-found="openFound" />
       <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
       <div class="parking" inert>

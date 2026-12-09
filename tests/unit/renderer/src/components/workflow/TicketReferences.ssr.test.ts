@@ -2,7 +2,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { useMessages } from '../../../../../../src/renderer/src/i18n'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
 import { renderHtml } from '../render.testutil'
 import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
 
@@ -62,7 +62,7 @@ describe('TicketReferences', () => {
   })
 
   it('macht den Abschnitt bereit, solange eine Datei gezogen wird, nur zum Bearbeiten', async () => {
-    useTerminalsStore().dragging = 'file'
+    useDragStore().dragging = 'file'
     expect(await render([])).toMatch(/<section class="section references-section armed"/)
     expect(await render([], true)).toMatch(/<section class="section references-section" /)
   })

@@ -1,11 +1,11 @@
 /**
  * Der Verlauf der Ansichten eines Fensters (app-rahmen/30): Zurück und Vor in
  * der Titelzeile, wie in einem Browser. Reine Logik ohne Vue: Der Verlauf ist
- * ein unveränderlicher Stand, jede Funktion liefert den nächsten. Was die
- * Ansicht gerade zeigt und wie sie einen Eintrag wiederherstellt, wissen
- * `EnvironmentView.vue` und `stores/view-history.ts`.
+ * ein unveränderlicher Stand, jede Funktion liefert den nächsten. Die gezeigte
+ * Ansicht hält `stores/view.ts`; Zurück und Vor setzen sie dort
+ * (`use-view-history.ts`, technik/136).
  */
-import type { Content, Half, Side, SplitView } from './split-view'
+import type { Content, Half, Side } from './split-view'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
 type Via = { kind: 'features' } | { kind: 'board'; feature: string }
@@ -13,7 +13,8 @@ type Via = { kind: 'features' } | { kind: 'board'; feature: string }
 /**
  * Eine Ansicht des Hauptbereichs. `open`: Session, Leseansicht oder Datei im
  * Vollbild, auch geteilt; `via` merkt sich das Board darunter, damit „◀“ dorthin
- * führt wie vorher.
+ * führt wie vorher. `starting`: die neue Session ohne ID im Vollbild; der
+ * Verlauf kennt sie nicht (`historyView`).
  */
 export type View =
   | { kind: 'grid' }
@@ -27,6 +28,7 @@ export type View =
       second?: { side: Side; content: Content; active: Half }
       via?: Via
     }
+  | { kind: 'starting'; via?: Via }
 
 /** Wie viele Ansichten der Verlauf behält; die ältesten fallen heraus. */
 export const MAX_ENTRIES = 50
@@ -90,44 +92,11 @@ export function go(
   return { history: { ...history, index }, view: history.entries[index]! }
 }
 
-/** Was die Umgebung über ihren Hauptbereich weiß; `viewOf` macht daraus die Ansicht. */
-export interface ViewState {
-  list: 'archive' | 'ended' | undefined
-  workflowView: 'features' | 'board' | undefined
-  feature: string | undefined
-  activeId: string | undefined
-  readingId: string | undefined
-  previewPath: string | undefined
-  newSessionShown: boolean
-  split: SplitView
-}
-
 /**
- * Die Ansicht, die der Hauptbereich gerade zeigt. `undefined`: etwas, das der
+ * Die Ansicht, wie der Verlauf sie sich merkt. `undefined`: etwas, das der
  * Verlauf nicht kennt, etwa die neue Session beim Start; dann bleibt der
  * letzte Eintrag, wie er ist.
  */
-export function viewOf(state: ViewState): View | undefined {
-  const via: Via | undefined =
-    state.workflowView === 'board' && state.feature
-      ? { kind: 'board', feature: state.feature }
-      : state.workflowView === 'features' ? { kind: 'features' } : undefined
-  const primary: Content | undefined = state.activeId
-    ? { kind: 'session', id: state.activeId, reading: false }
-    : state.readingId
-      ? { kind: 'session', id: state.readingId, reading: true }
-      : state.previewPath ? { kind: 'file', path: state.previewPath } : undefined
-  if (primary) {
-    const { second } = state.split
-    return {
-      kind: 'open',
-      primary,
-      ...(second ? { second: { side: second.side, content: second.content, active: state.split.active } } : {}),
-      ...(via ? { via } : {})
-    }
-  }
-  if (state.newSessionShown) return undefined
-  if (via) return via.kind === 'board' ? { kind: 'board', feature: via.feature } : { kind: 'features' }
-  if (state.workflowView) return undefined
-  return state.list ? { kind: state.list } : { kind: 'grid' }
+export function historyView(view: View): View | undefined {
+  return view.kind === 'starting' ? undefined : view
 }

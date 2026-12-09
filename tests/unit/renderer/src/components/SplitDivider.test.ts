@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../mount'
-import { drop, whole } from '../../../../../src/renderer/src/split-view'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import SplitDivider from '../../../../../src/renderer/src/components/SplitDivider.vue'
 
 function mountDivider(left: number) {
   const mounted = mountWithApp(SplitDivider)
-  const terminals = useTerminalsStore()
-  terminals.splitView = { ...drop(whole, 'right', { kind: 'file', path: 'a.md' }), divider: left }
-  return { ...mounted, terminals }
+  const mainView = useViewStore()
+  mainView.set({
+    kind: 'open',
+    primary: { kind: 'file', path: 'b.md' },
+    second: { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'secondary' }
+  })
+  mainView.moveDivider(left)
+  return { ...mounted, mainView }
 }
 
 describe('SplitDivider', () => {
@@ -33,32 +37,32 @@ describe('SplitDivider', () => {
   })
 
   it('bewegt sich mit den Pfeilen um 3 Prozent und nimmt der Taste nicht den Standard, wenn sie nichts tut', async () => {
-    const { wrapper, terminals } = mountDivider(50)
+    const { wrapper, mainView } = mountDivider(50)
     const separator = wrapper.get('[role="separator"]')
     await separator.trigger('keydown', { key: 'ArrowRight' })
-    expect(terminals.shares.left).toBe(53)
+    expect(mainView.shares.left).toBe(53)
     await separator.trigger('keydown', { key: 'ArrowLeft' })
     await separator.trigger('keydown', { key: 'ArrowLeft' })
-    expect(terminals.shares.left).toBe(47)
+    expect(mainView.shares.left).toBe(47)
     expect(wrapper.get('[role="separator"]').attributes('aria-valuenow')).toBe('47')
 
     const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })
     separator.element.dispatchEvent(tab)
     expect(tab.defaultPrevented).toBe(false)
-    expect(terminals.shares.left).toBe(47)
+    expect(mainView.shares.left).toBe(47)
   })
 
   it('springt mit Home und End an die Grenzen und bleibt dort', async () => {
-    const { wrapper, terminals } = mountDivider(50)
+    const { wrapper, mainView } = mountDivider(50)
     const separator = wrapper.get('[role="separator"]')
     await separator.trigger('keydown', { key: 'Home' })
-    expect(terminals.shares.left).toBe(15)
+    expect(mainView.shares.left).toBe(15)
     await separator.trigger('keydown', { key: 'ArrowLeft' })
-    expect(terminals.shares.left).toBe(15)
+    expect(mainView.shares.left).toBe(15)
     await separator.trigger('keydown', { key: 'End' })
-    expect(terminals.shares.left).toBe(85)
+    expect(mainView.shares.left).toBe(85)
     await separator.trigger('keydown', { key: 'ArrowRight' })
-    expect(terminals.shares.left).toBe(85)
+    expect(mainView.shares.left).toBe(85)
     expect(wrapper.get('[role="separator"]').attributes('aria-valuenow')).toBe('85')
   })
 
@@ -77,21 +81,21 @@ describe('SplitDivider', () => {
   })
 
   it('zeigt beim Ziehen den Schild und die Klasse „moving“, und das Loslassen beendet es', async () => {
-    const { wrapper, terminals } = mountDivider(50)
+    const { wrapper, mainView } = mountDivider(50)
     expect(wrapper.find('.shield').exists()).toBe(false)
-    terminals.setDividerMoving(true)
+    mainView.setDividerMoving(true)
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.shield').exists()).toBe(true)
     expect(wrapper.get('[role="separator"]').classes()).toContain('moving')
     await wrapper.get('[role="separator"]').trigger('pointerup')
-    expect(terminals.dividerMoving).toBe(false)
+    expect(mainView.dividerMoving).toBe(false)
     expect(wrapper.find('.shield').exists()).toBe(false)
   })
 
   it('beendet das Ziehen, wenn die Teilung mitten darin endet', async () => {
-    const { wrapper, terminals } = mountDivider(50)
-    terminals.setDividerMoving(true)
+    const { wrapper, mainView } = mountDivider(50)
+    mainView.setDividerMoving(true)
     wrapper.unmount()
-    expect(terminals.dividerMoving).toBe(false)
+    expect(mainView.dividerMoving).toBe(false)
   })
 })

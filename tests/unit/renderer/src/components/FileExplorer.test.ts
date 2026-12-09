@@ -6,6 +6,9 @@ import type { ExplorerEntry } from '../../../../../src/shared/explorer'
 import { useDeletingStore } from '../../../../../src/renderer/src/stores/deleting'
 import { useExplorerStore } from '../../../../../src/renderer/src/stores/explorer'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import FileExplorer from '../../../../../src/renderer/src/components/FileExplorer.vue'
 
 const file = (name: string, link?: ExplorerEntry['link']): ExplorerEntry => ({ name, kind: 'file', ...(link ? { link } : {}) })
@@ -50,7 +53,7 @@ async function mountTree(
   })
   mounted.api.emit('explorer.listing', { folder: '', entries: root })
   await flushPromises()
-  return { ...mounted, terminals: useTerminalsStore(), deleting: useDeletingStore() }
+  return { ...mounted, terminals: useTerminalsStore(), deleting: useDeletingStore(), entryMenu: useEntryMenuStore(), dialogs: useDialogsStore() }
 }
 
 const titleOf = (row: DOMWrapper<Element>): string => (row.attributes('title') ?? '').split('\n')[0]!
@@ -171,8 +174,8 @@ describe('FileExplorer: Baum', () => {
   })
 
   it('hebt die Datei in der Vorschau hervor', async () => {
-    const { wrapper, terminals } = await mountTree()
-    terminals.previewPath = 'start.txt'
+    const { wrapper } = await mountTree()
+    useViewStore().set({ kind: 'open', primary: { kind: 'file', path: 'start.txt' } })
     await flushPromises()
     expect(selected(wrapper)).toEqual(['start.txt'])
     expect(row(wrapper, 'start.txt').classes()).toContain('selected')
@@ -186,7 +189,7 @@ describe('FileExplorer: Suche und Ziehen (dateien/23)', () => {
   })
 
   it('öffnet über „Datei suchen“ die Suche, mit dem Kürzel im Tooltip', async () => {
-    const { wrapper, terminals } = await mountTree()
+    const { wrapper, dialogs } = await mountTree()
     const trigger = wrapper.get('button.search-trigger')
     expect(trigger.attributes('aria-label')).toBe('Datei suchen')
     expect(trigger.attributes('title')).toBe('Datei suchen (Ctrl+P)')
@@ -194,7 +197,7 @@ describe('FileExplorer: Suche und Ziehen (dateien/23)', () => {
     // Oben, über dem Baum.
     expect(wrapper.html().indexOf('search-trigger')).toBeLessThan(wrapper.html().indexOf('role="tree"'))
     await trigger.trigger('click')
-    expect(terminals.searchOpen).toBe(true)
+    expect(dialogs.searchOpen).toBe(true)
   })
 
   it('schreibt das Kürzel unter macOS mit Cmd', async () => {
@@ -415,7 +418,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
   }
 
   it('nimmt alle markierten Dateien in Baumreihenfolge mit, den Ordner nicht', async () => {
-    const { wrapper, api, terminals } = await mountTree([
+    const { dialogs, entryMenu, wrapper, api, terminals } = await mountTree([
       folder('docs'), file('plan.canvas'), file('README.md'), file('mit Leerzeichen.md'), file('start.txt')
     ])
     vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
@@ -433,32 +436,32 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
       newSession: true,
       newSessionFiles: 2
     })
-    terminals.entryNewSessionChosen('README.md')
-    expect(terminals.fileSession).toEqual({
+    entryMenu.entryNewSessionChosen('README.md')
+    expect(dialogs.fileSession).toEqual({
       paths: ['README.md', 'mit Leerzeichen.md'],
       mention: '@README.md @"mit Leerzeichen.md"'
     })
   })
 
   it('bietet für eine Datei außerhalb der Auswahl nur sie an, und für einen Ordner nichts', async () => {
-    const { wrapper, api, terminals } = await mountTree()
+    const { dialogs, entryMenu, wrapper, api, terminals } = await mountTree()
     vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'plan.canvas').trigger('click', { ctrlKey: true })
 
     expect(await menuOf(wrapper, api, 'start.txt')).toMatchObject({ newSession: true, newSessionFiles: 1 })
-    terminals.entryNewSessionChosen('start.txt')
-    expect(terminals.fileSession).toEqual({ paths: ['start.txt'], mention: '@start.txt' })
+    entryMenu.entryNewSessionChosen('start.txt')
+    expect(dialogs.fileSession).toEqual({ paths: ['start.txt'], mention: '@start.txt' })
 
     expect(await menuOf(wrapper, api, 'docs')).toMatchObject({ newSession: false, canOpenBeside: false })
   })
 
   it('gibt „Löschen …“ im Menü die ganze Auswahl mit den Ordnern, in Baumreihenfolge', async () => {
-    const { wrapper, api, terminals } = await mountTree()
+    const { entryMenu, wrapper, api, terminals } = await mountTree()
     vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
     await row(wrapper, 'README.md').trigger('click')
     await row(wrapper, 'docs').trigger('click', { ctrlKey: true })
     await menuOf(wrapper, api, 'README.md')
-    expect(terminals.entryMenuTargets('README.md')).toEqual(['docs', 'README.md'])
+    expect(entryMenu.entryMenuTargets('README.md')).toEqual(['docs', 'README.md'])
   })
 })

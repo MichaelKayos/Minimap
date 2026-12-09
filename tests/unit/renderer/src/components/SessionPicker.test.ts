@@ -2,7 +2,8 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { session } from '../../../builders'
 import { mountWithApp } from '../../../mount'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import SessionPicker from '../../../../../src/renderer/src/components/SessionPicker.vue'
 
 const sessions = [
@@ -13,11 +14,11 @@ const sessions = [
 
 function mountPicker(list = sessions) {
   const pinia = createPinia()
-  const terminals = useTerminalsStore(pinia)
-  terminals.activeId = 'here'
-  terminals.openPicker()
+  useViewStore(pinia).set({ kind: 'open', primary: { kind: 'session', id: 'here', reading: false } })
+  const drag = useDragStore(pinia)
+  drag.openPicker()
   const mounted = mountWithApp(SessionPicker, { props: { sessions: list }, pinia, attach: true })
-  return { ...mounted, terminals }
+  return { ...mounted, drag }
 }
 
 const card = (wrapper: ReturnType<typeof mountPicker>['wrapper'], id: string) => wrapper.get(`[data-session="${id}"]`)
@@ -93,8 +94,8 @@ describe('SessionPicker', () => {
   })
 
   it('öffnet die gewählte Session links oder rechts', async () => {
-    const { wrapper, terminals } = mountPicker()
-    const open = vi.spyOn(terminals, 'chooseSessionAtEdge')
+    const { wrapper } = mountPicker()
+    const open = vi.spyOn(useDragStore(), 'chooseSessionAtEdge')
     await card(wrapper, 'other').trigger('click')
     await sideButtons(wrapper)[1]!.trigger('click')
     expect(open).toHaveBeenCalledWith('right', 'other')
@@ -110,22 +111,22 @@ describe('SessionPicker', () => {
       (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('.backdrop').trigger('click')
     ]
     for (const close of closes) {
-      const { wrapper, terminals } = mountPicker()
-      expect(terminals.picker).toBe('open')
+      const { wrapper, drag } = mountPicker()
+      expect(drag.picker).toBe('open')
       await wrapper.get('.popup').trigger('click')
-      expect(terminals.picker).toBe('open')
+      expect(drag.picker).toBe('open')
       await close(wrapper)
-      expect(terminals.picker).toBe('closed')
+      expect(drag.picker).toBe('closed')
       wrapper.unmount()
     }
   })
 
   it('nimmt Esc den Standard, damit er nicht an die Session geht', () => {
-    const { wrapper, terminals } = mountPicker()
+    const { wrapper, drag } = mountPicker()
     const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })
     window.dispatchEvent(escape)
     expect(escape.defaultPrevented).toBe(true)
-    expect(terminals.picker).toBe('closed')
+    expect(drag.picker).toBe('closed')
     wrapper.unmount()
   })
 
@@ -156,8 +157,8 @@ describe('SessionPicker', () => {
   })
 
   it('wird beim Ziehen unsichtbar, bleibt aber im Dokument', async () => {
-    const { wrapper, terminals } = mountPicker()
-    terminals.picker = 'dragging'
+    const { wrapper, drag } = mountPicker()
+    drag.picker = 'dragging'
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.backdrop').classes()).toContain('dragging')
     wrapper.unmount()
