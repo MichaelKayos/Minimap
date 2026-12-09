@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 125: Ausgaben und Ereignisse als Schemas; ADR 0002 neu fassen
 
@@ -27,7 +27,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan:
 - [x] Kein `type<…>()` mehr in `src/shared/contract/`.
 - [x] Der Fake-Transport weist eine Ausgabe oder ein Ereignis ab, die nicht zum Schema passen (Test).
 - [x] Das Manifest entsteht für alle 131 Einträge.
-- [ ] Der neue ADR ist geschrieben, ADR 0002 verweist darauf.
+- [x] Der neue ADR ist geschrieben, ADR 0002 verweist darauf.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -46,3 +46,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan:
   - Neuer Eintrag in der Ausnahmeliste von `tests/lint/feste-texte.test.ts` für die Diagnose „passt nicht zum Vertrag“ (nie in der Oberfläche).
   - Geprüft unter Linux: `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0), `npm run test:web` grün (10 Tests), `npm run quality:change -- --base feature/fundament`: „No issues in 37 changed files“, keine neuen Befunde (Stand nach dem Rebase auf feature/fundament 5d412c6e). E2E nicht gelaufen (läuft nach dem Merge); Windows und macOS nicht geprüft.
 - 2026-12-09, Review: zurück in den Bau. `workflow.setBacklogCollapsed` (`src/shared/contract/workflow.ts:354`) nutzt weiter `v.strictObject`, schon im Commit 57c4cb33 selbst. ADR 0014 entscheidet „`v.strictObject` nirgends“ und nennt diese Stelle ausdrücklich als umgestellt; Entscheidung und Code passen also nicht zusammen. Zu tun: dort `v.object`, und ein Test wie der zu app-rahmen/28, dass ein weiteres Feld nicht beim Handler ankommt. Übrige Kriterien nachgeprüft und erfüllt: kein `type<…>()` in `src/shared/contract/`; Fake-Transport weist falsches Ergebnis und Ereignis ab (`tests/unit/support/fake-transport.test.ts`); Manifest für alle 137 Einträge (`contract-manifest.test.ts`, die Abweichung von 131 ist begründet); `@valibot/to-json-schema` 1.8.1 exakt gepinnt als devDependency, wie im Entwurf vorgesehen; ADR 0002 verweist auf 0014. Gezielte Tests grün (21 Dateien, 113 Tests), `npm run check:full` der Welle bei 4ebcace3 mit Exit 0.
+- 2026-12-09, Nacharbeit nach dem Review: `workflow.setBacklogCollapsed` (`src/shared/contract/workflow.ts`) nimmt die Eingabe jetzt mit `v.object` statt `v.strictObject`, wie ADR 0014 entscheidet; `grep -rn strictObject src` findet nichts mehr. Neuer Test `tests/unit/shared/contract/workflow.test.ts` (wie der zu app-rahmen/28): Ein weiteres Feld kommt nicht beim Handler an. Geprüft unter Linux nach dem Rebase auf feature/fundament (019fe5cc): `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0; zwei frühere Läufe wurden wegen Speichermangel auf der Maschine abgebrochen bzw. ein Lint-Test lief dabei in die Zeitgrenze, nicht wegen der Änderung), `npm run quality:change -- --base feature/fundament`: „No issues in 3 changed files“. Kriterium zum ADR wieder angehakt.

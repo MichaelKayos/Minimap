@@ -351,7 +351,7 @@ export const workflow = {
   backlogCollapsed: request('workflow.backlog-collapsed', { in: none, out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS)))) }),
   /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
   setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
-    in: v.strictObject({
+    in: v.object({
       environment: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)),
       sections: v.pipe(v.array(v.picklist(BACKLOG_SECTIONS)), v.maxLength(BACKLOG_SECTIONS.length))
     })
