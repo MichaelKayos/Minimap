@@ -1,6 +1,8 @@
 /**
  * Was die Einträge unter „Gehe zu“ tun, auch über ihr Kürzel aus dem Terminal.
  * Reine Entscheidung ohne Vue: `planGo` nennt den Schritt, die Ansicht führt ihn aus.
+ * Titel, Kürzel und wann sie wählbar sind, stehen im Register (`go-…` in
+ * `shared/commands.ts`, technik/140).
  */
 import type { GoCommand } from '../../shared/contract/go'
 import type { Session } from '../../shared/session'
@@ -21,9 +23,8 @@ type GoPlan =
   | { do: 'openPicker' }
 
 export interface GoState {
-  dialogOpen: boolean
-  searchOpen: boolean
-  renameId: string | undefined
+  /** Dialog oder Dateisuche liegt darüber (technik/137). */
+  covered: boolean
   /** Was im Hauptbereich steht: Session im Vollbild, Leseansicht oder Datei. */
   activeId: string | undefined
   readingId: string | undefined
@@ -32,7 +33,7 @@ export interface GoState {
   sessions: Session[]
   /** Die Session, die gerade im Vordergrund ist, falls es eine gibt. */
   currentId: string | undefined
-  /** Ob die Session aufgeht, sobald ihr Ort bekannt ist (`canOpen` im Store). */
+  /** Ob die Session aufgeht, sobald ihr Ort bekannt ist (`canOpen` in `session-facts.ts`). */
   canOpen: (session: Session) => boolean
 }
 
@@ -49,7 +50,7 @@ export function nextNeedingYou(
 }
 
 export function planGo(command: GoCommand, state: GoState): GoPlan {
-  if (state.dialogOpen || state.searchOpen || state.renameId) return { do: 'nothing' }
+  if (state.covered) return { do: 'nothing' }
   switch (command) {
     case 'backToGrid':
       return { do: 'backToGrid' }

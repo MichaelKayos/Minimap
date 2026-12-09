@@ -1,20 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 import { messagesFor } from '../../../../src/shared/i18n'
-import { entryMenuItems, type EntryMenuOffer } from '../../../../src/main/explorer/entry-menu'
+import type { EntryMenuOffer } from '../../../../src/shared/entry-menu-commands'
+import { entryMenuItems } from '../../../../src/main/explorer/entry-menu'
 
 const actions = {
-  insert: vi.fn(),
-  newSession: vi.fn(),
-  openBeside: vi.fn(),
-  openDefault: vi.fn(),
-  showInFolder: vi.fn(),
-  copyPath: vi.fn(),
-  delete: vi.fn()
+  'entry-insert': vi.fn(),
+  'entry-new-session': vi.fn(),
+  'entry-beside': vi.fn(),
+  'entry-open-default': vi.fn(),
+  'entry-show-in-folder': vi.fn(),
+  'entry-copy-path': vi.fn(),
+  'entry-delete': vi.fn()
 }
 const offer = (fields: Partial<EntryMenuOffer> = {}): EntryMenuOffer =>
   ({ canInsert: true, canOpenBeside: true, newSession: false, newSessionFiles: 1, canOpenDefault: true, ...fields })
 const labels = (fields: Partial<EntryMenuOffer>, language: 'de' | 'en' = 'de'): (string | undefined)[] =>
-  entryMenuItems(messagesFor(language).dialogs.entryMenu, 'win32', offer(fields), actions)
+  entryMenuItems(messagesFor(language), 'win32', offer(fields), actions)
     .map(({ label, type }) => type === 'separator' ? '' : label)
 
 describe('Rechtsklick-Menü eines Eintrags', () => {
@@ -37,24 +38,27 @@ describe('Rechtsklick-Menü eines Eintrags', () => {
 
   it('„Neue Session mit Datei…“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32)', () => {
     const item = (canStartSession?: boolean) =>
-      entryMenuItems(messagesFor('de').dialogs.entryMenu, 'win32', offer({ newSession: true, canStartSession }), actions)
+      entryMenuItems(messagesFor('de'), 'win32', offer({ newSession: true, canStartSession }), actions)
         .find(({ label }) => label === 'Neue Session mit Datei…')!
     expect(item(false).enabled).toBe(false)
     expect(item(true).enabled).toBe(true)
   })
 
   it('ruft beim Wählen die Aktion des Eintrags auf', () => {
-    const items = entryMenuItems(messagesFor('de').dialogs.entryMenu, 'win32', offer({ newSession: true }), actions)
+    const items = entryMenuItems(messagesFor('de'), 'win32', offer({ newSession: true }), actions)
     const item = items.find(({ label }) => label === 'Neue Session mit Datei…')!
     expect(item.enabled).not.toBe(false)
     ;(item.click as () => void)()
-    expect(actions.newSession).toHaveBeenCalledOnce()
-    expect(actions.insert).not.toHaveBeenCalled()
+    expect(actions['entry-new-session']).toHaveBeenCalledOnce()
+    expect(actions['entry-insert']).not.toHaveBeenCalled()
   })
 
   it('sperrt Einfügen, Daneben und Standardprogramm nach den Angaben', () => {
-    const items = entryMenuItems(messagesFor('de').dialogs.entryMenu, 'win32',
+    const items = entryMenuItems(messagesFor('de'), 'win32',
       offer({ canInsert: false, canOpenBeside: false, canOpenDefault: false }), actions)
-    expect(items.map(({ enabled }) => enabled)).toEqual([false, false, false, undefined, undefined, undefined, undefined])
+    // Jeder Eintrag trägt seine Kennung aus dem Register (technik/140).
+    expect(items.map(({ id }) => id)).toEqual(['entry-insert', 'entry-beside', 'entry-open-default',
+      'entry-show-in-folder', 'entry-copy-path', undefined, 'entry-delete'])
+    expect(items.map(({ enabled }) => enabled)).toEqual([false, false, false, true, true, undefined, true])
   })
 })

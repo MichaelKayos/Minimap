@@ -1,26 +1,17 @@
 <script setup lang="ts">
 /**
  * Das Kontextmenü im Session-Baum (sessions/42) und in der Featureliste. In der Oberfläche statt nativ:
- * So geht es mit Pfeiltasten, Pos1/Ende und Buchstaben, und Esc wie Tab geben
+ * So geht es mit Pfeiltasten, Pos1/Ende und Buchstaben (`menuKey`, wie die
+ * Menüs an einem Knopf), und Esc wie Tab geben
  * den Fokus an die Zeile zurück, aus der es kam. Gesperrte Einträge bleiben
  * erreichbar (`aria-disabled`), damit auch Tastatur und Vorleser den Grund
  * erfahren. Solange es offen ist, liegt es im Stapel der Overlays (technik/137).
+ * Die Einträge kommen aus dem Register (`menu-items.ts`, technik/140).
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useOverlay } from '../composables/use-overlay'
-
-export interface MenuItem {
-  label: string
-  run: () => void
-  disabled?: boolean | undefined
-  /** Warum der Eintrag gesperrt ist, als Tooltip und Beschreibung. */
-  title?: string | undefined
-  danger?: boolean | undefined
-  /** Ein Strich davor. */
-  separated?: boolean | undefined
-  /** Das Kürzel daneben, nur zur Anzeige. */
-  key?: string | undefined
-}
+import type { MenuItem } from '../menu-items'
+import { menuKey } from '../menu-keyboard'
 
 const props = defineProps<{ items: MenuItem[]; x: number; y: number; label: string }>()
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>()
@@ -38,39 +29,16 @@ function choose(item: MenuItem): void {
   item.run()
 }
 
-function move(event: KeyboardEvent, to: (at: number, count: number) => number): void {
-  const list = entries()
-  if (!list.length) return
-  event.preventDefault()
-  const at = list.indexOf(document.activeElement as HTMLButtonElement)
-  list[(to(at, list.length) + list.length) % list.length]?.focus()
-}
-
-function jump(event: KeyboardEvent): void {
-  const list = entries()
-  const at = list.indexOf(document.activeElement as HTMLButtonElement)
-  const letter = event.key.toLocaleLowerCase()
-  const order = [...list.slice(at + 1), ...list.slice(0, at + 1)]
-  const found = order.find((entry) => entry.textContent?.trim().toLocaleLowerCase().startsWith(letter))
-  if (!found) return
-  event.preventDefault()
-  found.focus()
-}
-
-const keys: Record<string, (event: KeyboardEvent) => void> = {
-  ArrowDown: (event) => move(event, (at) => at + 1),
-  ArrowUp: (event) => move(event, (at, count) => (at < 0 ? count - 1 : at - 1)),
-  Home: (event) => move(event, () => 0),
-  End: (event) => move(event, (_at, count) => count - 1)
-}
-
+/** `menuKey`; Esc und Tab geben den Fokus zurück. */
 function onKeydown(event: KeyboardEvent): void {
   event.stopPropagation()
-  if (event.key === 'Escape' || event.key === 'Tab') {
-    event.preventDefault()
-    emit('close', true)
-  } else if (keys[event.key]) keys[event.key]!(event)
-  else if ([...event.key].length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) jump(event)
+  const list = entries()
+  const at = list.indexOf(document.activeElement as HTMLButtonElement)
+  const action = menuKey(event, at, list.length, list.map((entry) => entry.textContent?.trim() ?? ''))
+  if (!action) return
+  event.preventDefault()
+  if (action.kind === 'focus') list[action.index]?.focus()
+  else emit('close', true)
 }
 
 /** Ein Klick daneben schließt es, ohne den Fokus zurückzuholen. */
@@ -112,6 +80,7 @@ function closeQuietly(): void {
         type="button"
         role="menuitem"
         tabindex="-1"
+        :data-command="item.id"
         :class="{ danger: item.danger }"
         :aria-disabled="item.disabled ? 'true' : undefined"
         :title="item.title"

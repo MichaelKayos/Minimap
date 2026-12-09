@@ -6,6 +6,7 @@
  * Wortsprünge der Eingabezeile, und die gehört der Eingabe. Dort wirken nur die
  * Knöpfe und die Maustasten.
  */
+import { commandKeys, keyLabel } from '../../shared/commands'
 import type { HostInfo } from '../../shared/host'
 
 type Direction = 'back' | 'forward'
@@ -14,10 +15,9 @@ type HistoryKey = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'shiftKey' 
   getModifierState?: (key: string) => boolean
 }
 
-/** Das Kürzel, so wie es im Tooltip steht. */
+/** Das Kürzel aus dem Register, wie im Tooltip. */
 export function historyShortcut(host: Pick<HostInfo, 'id'>, direction: Direction): string {
-  if (host.id === 'darwin') return direction === 'back' ? 'Cmd+[' : 'Cmd+]'
-  return direction === 'back' ? 'Alt+←' : 'Alt+→'
+  return keyLabel(commandKeys(host.id, `history-${direction}`))
 }
 
 /** Welche Richtung eine Taste meint. AltGr (Strg+Alt) und Eingabe-Editoren bleiben unberührt. */

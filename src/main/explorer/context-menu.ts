@@ -8,7 +8,8 @@ import type { SystemHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import { popupMenuOn } from '../windows'
-import { entryMenuItems, type EntryMenuOffer } from './entry-menu'
+import type { EntryMenuOffer } from '../../shared/entry-menu-commands'
+import { entryMenuItems } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry, type OpenEntryParts } from './open-entry'
 
@@ -44,7 +45,7 @@ export async function showEntryMenu(
     })
 
   const text = messages().dialogs.entryMenu
-  popupMenuOn(contents, Menu.buildFromTemplate(entryMenuItems(text, host, {
+  popupMenuOn(contents, Menu.buildFromTemplate(entryMenuItems(messages(), host, {
     canInsert,
     canOpenBeside,
     newSession,
@@ -52,18 +53,18 @@ export async function showEntryMenu(
     canStartSession: parts.claudeReady(),
     canOpenDefault: !!found.target
   }, {
-    insert: () => answer(explorer.insertChosen),
-    newSession: () => answer(explorer.newSessionChosen),
-    openBeside: () => answer(explorer.besideChosen),
-    openDefault: () =>
+    'entry-insert': () => answer(explorer.insertChosen),
+    'entry-new-session': () => answer(explorer.newSessionChosen),
+    'entry-beside': () => answer(explorer.besideChosen),
+    'entry-open-default': () =>
       void withEntry(async () => {
         const failure = await openEntry(parts, environmentPath, entry, contents)
         if (failure) showError(text.openFailed(failure))
       }),
-    showInFolder: () => void withEntry(({ path }) => system.shell.reveal(path)),
+    'entry-show-in-folder': () => void withEntry(({ path }) => system.shell.reveal(path)),
     // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-    copyPath: () => void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
+    'entry-copy-path': () => void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
     // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
-    delete: () => answer(explorer.deleteChosen)
+    'entry-delete': () => answer(explorer.deleteChosen)
   })))
 }

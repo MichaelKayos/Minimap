@@ -66,7 +66,7 @@ function mountLayer(kind: Kind | 'Leseansicht'): Layer {
     return layer(wrapper, () => wrapper.get('dialog').element, 'answer')
   }
   if (kind === 'Menü') {
-    const items = [{ label: 'Umbenennen', run: () => undefined }]
+    const items = [{ id: 'session-rename' as const, label: 'Umbenennen', run: () => undefined }]
     const { wrapper } = mountWithApp(ContextMenu, { ...options, props: { items, x: 0, y: 0, label: 'Session' } })
     return layer(wrapper, () => wrapper.get('[role="menuitem"]').element, 'close')
   }

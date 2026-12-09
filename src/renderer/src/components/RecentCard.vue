@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { commandKeys } from '../../../shared/commands'
 import type { RecentEnvironment } from '../../../shared/environment'
 import type { SessionOverview } from '../../../shared/session'
+import { api } from '../app/api'
 import { formatTime, formatWhen } from '../format'
 import { useMessages } from '../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../status'
@@ -16,6 +18,7 @@ defineProps<{
 }>()
 defineEmits<{ open: []; forget: [] }>()
 const t = useMessages()
+const forgetKey = commandKeys(api.host.id, 'recent-forget')
 </script>
 
 <template>
@@ -43,7 +46,7 @@ const t = useMessages()
         :class="statusClass(overview?.status)"
         :disabled="opening !== undefined"
         :aria-busy="opening === environment.path"
-        aria-keyshortcuts="Delete"
+        :aria-keyshortcuts="forgetKey"
         data-entry
         @click="$emit('open')"
         @keydown.delete.prevent="$emit('forget')"

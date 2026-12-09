@@ -1,4 +1,5 @@
 /** Vertrag für den Bereich Sessions. */
+import { sessionMenuCommandIds } from '../commands'
 import * as v from 'valibot'
 import {
   sessionStatuses,
@@ -17,7 +18,7 @@ import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
 import { failure, name, requestId, revision, sessionId } from './values'
 
-const menuAction = v.picklist(['open', 'rename', 'resume', 'stop'])
+const menuAction = v.picklist(sessionMenuCommandIds)
 
 const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.pipe(v.array(
   v.object({

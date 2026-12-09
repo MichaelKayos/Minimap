@@ -30,6 +30,8 @@ const paths = {
   check: 'm4.5 10 3.7 3.6 7.3-7.3',
   settings: 'M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4',
   left: 'm12 5-5 5 5 5',
+  // „Alle zuklappen“ über Explorer und Session-Baum.
+  collapseAll: 'M6 4h9a1 1 0 0 1 1 1v9M4 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm2 5h4',
   arrow: 'M4 10h11m-5-5 5 5-5 5',
   list: 'M7.5 5.5h9m-9 4.5h9m-9 4.5h9M3.5 5.5h.5m-.5 4.5h.5m-.5 4.5h.5',
   // Statusbereich unten rechts: Claude Code nicht verfügbar (app-rahmen/32).

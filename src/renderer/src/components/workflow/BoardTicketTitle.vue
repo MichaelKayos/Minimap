@@ -4,14 +4,17 @@
  * verschiebt es; die Taste behandelt das Board (`keydown` fällt auf den Knopf durch).
  */
 import { computed } from 'vue'
+import { ariaKeys, commandKeys } from '../../../../shared/commands'
 import type { Ticket } from '../../../../shared/workflow/model'
+import { api } from '../../app/api'
 import { useWorkflowStore } from '../../stores/workflow'
 import { canWorkOn } from './board-view'
 
 const props = defineProps<{ ticket: Ticket }>()
 const workflow = useWorkflowStore()
 const current = computed(() => props.ticket.path === workflow.ticketPath || undefined)
-const shortcuts = computed(() => (canWorkOn(props.ticket, workflow.feature) ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined))
+const moveKeys = (['ticket-move-back', 'ticket-move-forward'] as const).map((id) => ariaKeys(commandKeys(api.host.id, id))).join(' ')
+const shortcuts = computed(() => (canWorkOn(props.ticket, workflow.feature) ? moveKeys : undefined))
 </script>
 
 <template>

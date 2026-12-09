@@ -5,16 +5,16 @@
  * SessionTree.vue; es bekommt jedes `keydown` des Felds.
  */
 import { useTemplateRef } from 'vue'
+import { ariaKeys, commandKeys, keyLabel } from '../../../shared/commands'
 import { api } from '../app/api'
 import { useMessages } from '../composables/use-i18n'
-import { shortcutsFor } from '../shortcuts'
 
 const query = defineModel<string>({ required: true })
 const emit = defineEmits<{ keydown: [event: KeyboardEvent] }>()
 
 const t = useMessages()
-const searchKey = shortcutsFor(api.host).label('F')
-const keyShortcut = api.host.id === 'darwin' ? 'Meta+F' : 'Control+F'
+const searchKey = keyLabel(commandKeys(api.host.id, 'sessions-search'))
+const keyShortcut = ariaKeys(commandKeys(api.host.id, 'sessions-search'))
 const input = useTemplateRef('input')
 
 defineExpose({

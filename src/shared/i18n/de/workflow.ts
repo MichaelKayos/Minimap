@@ -197,6 +197,9 @@ export const workflow = {
     openShort: 'Öffnen',
     dropHint: 'Karten hierher ziehen',
     moveEdge: (id: string) => `${id} lässt sich in diese Richtung nicht weiter verschieben.`,
+    /** Alt+← und Alt+→ auf einer Karte; nur als Titel im Befehls-Register (technik/140). */
+    moveBack: 'Ticket eine Spalte zurück',
+    moveForward: 'Ticket eine Spalte weiter',
     moveRefused: (id: string, reason: string) => `${id}: ${reason}`,
     resetFilters: 'Filter zurücksetzen',
     emptyHint: (column: string) => `Neue Tickets und Bugs landen in „${column}“.`,

@@ -2,13 +2,16 @@
  * Das Menü der App, je Sprache und Plattform. Das App-Menü gibt es nur unter
  * macOS; unter Windows beendet „Datei → Beenden“ die App.
  *
- * Die Standard-Einträge kommen über ihre `role`, damit Kurzbefehle und
- * Verhalten von Electron bleiben. Nur der Name kommt aus dem Katalog.
+ * Die Befehle kommen aus dem Register (`shared/commands.ts`, technik/140):
+ * Kennung, Titel, Kürzel und ob sie wählbar sind. Die Standard-Einträge kommen
+ * über ihre `role`, damit Kurzbefehle und Verhalten von Electron bleiben; nur
+ * der Name kommt aus dem Katalog.
  */
 import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '../shared/i18n'
 import type { GoCommand } from '../shared/contract/go'
-import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
+import { appMenuCommands, type AppMenuCommandId, type AppMenuState } from '../shared/app-menu-commands'
+import type { Command } from '../shared/commands'
 import type { Page } from './ports/page'
 import type { PlatformId } from './ports/host-platform'
 import type { ZoomStep } from './title-bar'
@@ -69,11 +72,18 @@ export function syncSidebarItem(menu: SidebarItemLookup | null, collapsed: boole
   if (item) item.checked = !collapsed
 }
 
-/** Was eine neue Session startet: aus, bis Claude Code bereit ist (app-rahmen/32). */
-export const NEEDS_CLAUDE: readonly string[] = ['new-session', 'new-session-dialog']
+const ready: AppMenuState = { host: 'linux', inEnvironment: true, claudeReady: true, recording: false }
+const commandOf = (id: AppMenuCommandId): Command<AppMenuState> => appMenuCommands[id]
+const enabledIn = (id: AppMenuCommandId, state: AppMenuState): boolean => commandOf(id).enabled?.(state) ?? true
+const appMenuIds = Object.keys(appMenuCommands) as AppMenuCommandId[]
+/** Was nur geht, solange der Zustand `change` nicht gilt; aus dem Register abgeleitet. */
+const offWhen = (change: Partial<AppMenuState>): readonly AppMenuCommandId[] =>
+  appMenuIds.filter((id) => enabledIn(id, ready) && !enabledIn(id, { ...ready, ...change }))
 
-export const ENVIRONMENT_ONLY = [SIDEBAR_MENU_ID, 'new-session', 'new-session-dialog', 'file-search', 'project-setup', 'save', 'go-backToGrid',
-  'go-features', 'go-explorer', 'go-sessions', 'go-nextNeedsYou', 'go-openBeside'] as const
+/** Was eine neue Session startet: aus, bis Claude Code bereit ist (app-rahmen/32). */
+export const NEEDS_CLAUDE: readonly string[] = offWhen({ claudeReady: false })
+
+export const ENVIRONMENT_ONLY: readonly string[] = offWhen({ inEnvironment: false })
 
 /** Was das Menü außer den Befehlen braucht. */
 export interface MenuState {
@@ -99,8 +109,29 @@ export function menuTemplate(
   { messages, language, recording, inEnvironment, packaged, autoSave, sidebarCollapsed }: MenuState
 ): MenuItemConstructorOptions[] {
   const mac = host === 'darwin'
-  const key = (command: MenuCommand): string => acceleratorOf(host, command)
   const m = messages.menu
+  // Claude Code schaltet `menu.ts` nach (NEEDS_CLAUDE); das Menü entsteht wie bisher mit diesen Einträgen an.
+  const state: AppMenuState = { host, inEnvironment, claudeReady: true, recording }
+  const onPage = (run: (page: Page | null) => void): MenuItemConstructorOptions['click'] =>
+    (_item, window) => run(actions.pageOf(window))
+  /** Ein Eintrag aus dem Register; ausgeblendete fallen weg. */
+  const item = (
+    id: AppMenuCommandId,
+    click: MenuItemConstructorOptions['click'] | undefined,
+    extra: MenuItemConstructorOptions = {}
+  ): MenuItemConstructorOptions[] => {
+    const entry = commandOf(id)
+    if (entry.visible && !entry.visible(state)) return []
+    const accelerator = entry.keys?.(host)
+    return [{
+      id,
+      label: entry.title(messages, state),
+      ...(accelerator ? { accelerator } : {}),
+      enabled: enabledIn(id, state),
+      ...(click ? { click } : {}),
+      ...extra
+    }]
+  }
   const appMenu: MenuItemConstructorOptions = {
     role: 'appMenu',
     label: 'Minimap',
@@ -121,75 +152,31 @@ export function menuTemplate(
   const file: MenuItemConstructorOptions = {
     label: m.file.label,
     submenu: [
-      {
-        id: 'new-session',
-        label: m.file.newSession,
-        accelerator: key('newSession'),
-        enabled: inEnvironment,
-        click: (_item, window) => actions.newSession(actions.pageOf(window))
-      },
-      {
-        id: 'new-session-dialog',
-        label: m.file.newSessionDialog,
-        accelerator: key('newSessionDialog'),
-        enabled: inEnvironment,
-        click: (_item, window) => actions.newSessionDialog(actions.pageOf(window))
-      },
-      {
-        id: 'file-search',
-        label: m.file.fileSearch,
-        accelerator: key('fileSearch'),
-        enabled: inEnvironment,
-        click: (_item, window) => actions.fileSearch(actions.pageOf(window))
-      },
-      {
-        label: m.file.openFolder,
-        accelerator: key('openFolder'),
-        click: (_item, window) => actions.openFolder(actions.pageOf(window))
-      },
-      {
-        id: 'project-setup',
-        label: m.file.setup,
-        enabled: inEnvironment,
-        click: (_item, window) => actions.setup(actions.pageOf(window))
-      },
-      {
-        id: 'save',
-        label: m.file.save,
-        accelerator: key('save'),
-        enabled: inEnvironment,
-        click: (_item, window) => actions.save(actions.pageOf(window))
-      },
-      {
-        id: 'auto-save',
-        label: m.file.autoSave,
-        type: 'checkbox',
-        checked: autoSave,
-        click: (item) => actions.setAutoSave(item.checked)
-      },
-      { label: m.file.startPage, click: () => actions.startPage() },
+      ...item('new-session', onPage(actions.newSession)),
+      ...item('new-session-dialog', onPage(actions.newSessionDialog)),
+      ...item('file-search', onPage(actions.fileSearch)),
+      ...item('open-folder', onPage(actions.openFolder)),
+      ...item('project-setup', onPage(actions.setup)),
+      ...item('save', onPage(actions.save)),
+      ...item('auto-save', (item) => actions.setAutoSave(item.checked), { type: 'checkbox', checked: autoSave }),
+      ...item('start-page', () => actions.startPage()),
       separator,
       { role: 'close', label: m.file.close },
       ...(mac ? [] : [{ role: 'quit', label: m.file.quit } satisfies MenuItemConstructorOptions])
     ]
   }
-  const goItem = (command: GoCommand): MenuItemConstructorOptions => ({
-    id: `go-${command}`,
-    label: m.go[command],
-    accelerator: key(command),
-    enabled: inEnvironment,
-    click: (_item, window) => actions.go(actions.pageOf(window), command)
-  })
+  const goItem = (command: GoCommand): MenuItemConstructorOptions[] =>
+    item(`go-${command}`, onPage((page) => actions.go(page, command)))
   const go: MenuItemConstructorOptions = {
     label: m.go.label,
     submenu: [
-      goItem('backToGrid'),
-      goItem('features'),
-      goItem('explorer'),
-      goItem('sessions'),
-      goItem('nextNeedsYou'),
+      ...goItem('backToGrid'),
+      ...goItem('features'),
+      ...goItem('explorer'),
+      ...goItem('sessions'),
+      ...goItem('nextNeedsYou'),
       separator,
-      goItem('openBeside')
+      ...goItem('openBeside')
     ]
   }
   const edit: MenuItemConstructorOptions = {
@@ -216,48 +203,40 @@ export function menuTemplate(
     label: m.view.label[host],
     submenu: [
       ...developer,
-      {
-        id: SIDEBAR_MENU_ID,
-        label: m.view.sidebar,
-        type: 'checkbox',
-        checked: !sidebarCollapsed,
-        enabled: inEnvironment,
-        // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu.ts`).
-        click: (_item, window) => actions.toggleSidebar(actions.pageOf(window))
-      },
+      // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu.ts`).
+      ...item('sidebar-toggle', onPage(actions.toggleSidebar), { type: 'checkbox', checked: !sidebarCollapsed }),
       separator,
-      // Dieselben Kürzel wie die Rollen `resetZoom`, `zoomIn` und `zoomOut`.
-      { id: 'zoom-reset', label: m.view.resetZoom, accelerator: 'CommandOrControl+0', click: (_item, window) => actions.zoom(actions.pageOf(window), 'reset') },
-      { id: 'zoom-in', label: m.view.zoomIn, accelerator: 'CommandOrControl+Plus', click: (_item, window) => actions.zoom(actions.pageOf(window), 'in') },
-      { id: 'zoom-out', label: m.view.zoomOut, accelerator: 'CommandOrControl+-', click: (_item, window) => actions.zoom(actions.pageOf(window), 'out') },
+      // Nicht über die Rollen: Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
+      ...item('zoom-reset', onPage((page) => actions.zoom(page, 'reset'))),
+      ...item('zoom-in', onPage((page) => actions.zoom(page, 'in'))),
+      ...item('zoom-out', onPage((page) => actions.zoom(page, 'out'))),
       separator,
       { role: 'togglefullscreen', label: m.view.fullScreen },
       separator,
-      {
-        label: messages.language.menu,
+      ...item('language', undefined, {
         submenu: (['system', ...LANGUAGES] as const).map((setting) => ({
+          id: `language-${setting}`,
           type: 'radio',
           label: setting === 'system' ? messages.language.system : languageNames[setting],
           checked: setting === language,
           click: () => actions.setLanguage(setting)
         }))
-      }
+      })
     ]
   }
-  // Unter macOS steht „Über Minimap“ im App-Menü.
-  const about: MenuItemConstructorOptions[] = mac
-    ? []
-    : [{ label: m.help.about, click: (_item, window) => actions.about(actions.pageOf(window)) }, separator]
+  // Unter macOS steht „Über Minimap“ im App-Menü (`visible` im Register).
+  const about = item('about', onPage(actions.about))
   const help: MenuItemConstructorOptions = {
     role: 'help',
     label: m.help.label,
     submenu: [
       ...about,
-      { label: m.help.logFolder, click: () => actions.openLogFolder() },
+      ...(about.length ? [separator] : []),
+      ...item('log-folder', () => actions.openLogFolder()),
       separator,
-      { id: 'diagnostics-start', label: m.diagnostics.start, enabled: !recording, click: () => actions.startDiagnostics() },
-      { id: 'diagnostics-stop', label: m.diagnostics.stop, enabled: recording, click: () => actions.stopDiagnostics() },
-      { label: m.diagnostics.openFolder, click: () => actions.openDiagnosticFolder() }
+      ...item('diagnostics-start', () => actions.startDiagnostics()),
+      ...item('diagnostics-stop', () => actions.stopDiagnostics()),
+      ...item('diagnostics-folder', () => actions.openDiagnosticFolder())
     ]
   }
   const window: MenuItemConstructorOptions = {

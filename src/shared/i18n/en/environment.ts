@@ -155,10 +155,6 @@ export const environment: EnvironmentMessages = {
     takeOverFirst: 'Take it over first, then end it.'
   },
   sessionMenu: {
-    open: 'Open',
-    rename: 'Rename',
-    renameBlocked: (reason) => `Rename: ${reason}`,
-    resume: 'Resume',
-    stop: 'End'
+    renameBlocked: (reason) => `Rename: ${reason}`
   }
 }

@@ -1,7 +1,8 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { messagesFor, type Language } from '../../../src/shared/i18n'
-import { menuTemplate, SIDEBAR_MENU_ID, syncSidebarItem, type MenuActions, type MenuState } from '../../../src/main/menu-template'
+import { appMenuCommands } from '../../../src/shared/app-menu-commands'
+import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE, SIDEBAR_MENU_ID, syncSidebarItem, type MenuActions, type MenuState } from '../../../src/main/menu-template'
 import type { Page } from '../../../src/main/ports/page'
 
 /** Die Seite des Fensters, in dem geklickt wurde; ohne Fenster keine. */
@@ -245,5 +246,43 @@ describe('Häkchen „Ansicht → Seitenleiste“ (app-rahmen/31)', () => {
   it('tut nichts ohne Menü oder ohne den Eintrag', () => {
     expect(() => syncSidebarItem(null, true)).not.toThrow()
     expect(() => syncSidebarItem(menuWith(null), true)).not.toThrow()
+  })
+})
+
+describe('Menü aus dem Befehls-Register (technik/140)', () => {
+  /** Alle Einträge mit Untermenüs, ohne Striche. */
+  const flat = (items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] =>
+    items.flatMap((item) => [item, ...(Array.isArray(item.submenu) ? flat(item.submenu) : [])])
+      .filter(({ type }) => type !== 'separator')
+
+  it('jeder Eintrag ohne Rolle von Electron hat eine Kennung im Register, auf jedem System', () => {
+    for (const host of ['darwin', 'win32', 'linux'] as const) {
+      const items = flat(menuTemplate(host, actions, state('de')))
+      // Die Menüs oben (Datei, Gehe zu …) tragen nur einen Namen; die Sprachen sind Werte von `language`.
+      const commands = items.filter(({ role, submenu, id }) => !role && !submenu && !id?.startsWith('language-'))
+      expect(commands.length).toBeGreaterThan(20)
+      for (const { id, label } of commands) expect(appMenuCommands, label).toHaveProperty([id!])
+      expect(items.find(({ id }) => id === 'language')?.submenu).toHaveLength(3)
+    }
+  })
+
+  it('nimmt Titel und Kürzel aus dem Register', () => {
+    const items = flat(menuTemplate('win32', actions, state('en')))
+    const goFeatures = items.find(({ id }) => id === 'go-features')!
+    expect(goFeatures.label).toBe(messagesFor('en').menu.go.features)
+    expect(goFeatures.accelerator).toBe('Control+Shift+F')
+    expect(items.find(({ id }) => id === 'open-folder')?.accelerator).toBe('Control+Shift+O')
+    expect(flat(menuTemplate('darwin', actions, state('de'))).find(({ id }) => id === 'open-folder')?.accelerator).toBe('Command+O')
+  })
+
+  it('„Über Minimap“ steht unter macOS nur als Rolle im App-Menü', () => {
+    expect(flat(menuTemplate('darwin', actions, state('de'))).some(({ id }) => id === 'about')).toBe(false)
+    expect(flat(menuTemplate('win32', actions, state('de'))).some(({ id }) => id === 'about')).toBe(true)
+  })
+
+  it('leitet die Einträge für Umgebung und Claude Code aus `enabled` im Register ab', () => {
+    expect([...ENVIRONMENT_ONLY].sort()).toEqual(['file-search', 'go-backToGrid', 'go-explorer', 'go-features', 'go-nextNeedsYou',
+      'go-openBeside', 'go-sessions', 'new-session', 'new-session-dialog', 'project-setup', 'save', 'sidebar-toggle'])
+    expect([...NEEDS_CLAUDE].sort()).toEqual(['new-session', 'new-session-dialog'])
   })
 })

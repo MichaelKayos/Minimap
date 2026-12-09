@@ -11,13 +11,13 @@
  * nächsten Wort mit diesem Anfang.
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { commandTitle } from '../../../../shared/commands'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
 import { placeWithoutAnchor } from '../../anchor-placement'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { menuKey, menuToggleKey } from './menu-keys'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
 const workflow = useWorkflowStore()
@@ -29,9 +29,9 @@ const anchor = `--status-menu-${menuId.replace(/[^a-zA-Z0-9_-]/g, '')}`
 
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
-const { open, hide } = usePopupMenu(root, toggle)
 const menu = ref<HTMLElement>()
 const items = ref<HTMLButtonElement[]>([])
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, { items: () => items.value, show: (focus) => void show(focus) })
 
 const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
 const choices = computed(() => manualStatuses.map((status) => ({ status, word: workflow.statusLabel(status), title: workflow.statusTitle(status) })))
@@ -53,26 +53,6 @@ async function choose(status: ManualStatus): Promise<void> {
   await nextTick()
   if (!toggle.value?.isConnected) return
   if (document.activeElement === document.body) toggle.value.focus()
-}
-
-function onToggleKey(event: KeyboardEvent): void {
-  const focus = menuToggleKey(event.key)
-  if (!focus) return
-  event.preventDefault()
-  void show(focus)
-}
-
-/* Tasten im Menü (`menuKey`): Esc, Tab, Pfeile, Pos1/Ende und der Anfangsbuchstabe. */
-function onMenuKey(event: KeyboardEvent): void {
-  const at = items.value.findIndex((item) => item === document.activeElement)
-  const action = menuKey(event, at, items.value.length, choices.value.map(({ word }) => word))
-  if (!action) return
-  if (action.kind === 'leave') return hide(false)
-  event.preventDefault()
-  if (action.kind === 'close') {
-    event.stopPropagation()
-    hide(true)
-  } else items.value[action.index]?.focus()
 }
 
 watch(() => props.busy, (now) => now && hide(false))
@@ -100,13 +80,14 @@ watch(() => props.path, () => hide(false))
     </button>
     <!-- Der Hinweis steht unter dem Menü, nicht darin: Ein Menü enthält nur Einträge. -->
     <div v-if="open" ref="menu" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
-      <div :id="menuId" class="menu-items" role="menu" :aria-label="t.workflow.statusMenu.label" :aria-describedby="hintId">
+      <div :id="menuId" class="menu-items" role="menu" :aria-label="commandTitle(t, 'ticket-status')" :aria-describedby="hintId">
         <button
           v-for="choice in choices"
           :key="choice.status"
           ref="items"
           type="button"
           role="menuitemradio"
+          data-command="ticket-status"
           class="menu-item"
           :aria-checked="choice.status === status"
           :title="choice.title"

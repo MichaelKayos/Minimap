@@ -39,6 +39,7 @@ import { useViewStore } from '../stores/view'
 import { useNewSessionStore } from '../stores/new-session'
 import { useNoticesStore } from '../stores/notices'
 import { useWorkflowStore } from '../stores/workflow'
+import { useOverlaysStore } from '../stores/overlays'
 import type { GoCommand } from '../../../shared/contract/go'
 import { planGo } from '../go-commands'
 import { useViewHistory } from '../composables/use-view-history'
@@ -79,6 +80,7 @@ const newSessions = useNewSessionStore()
 const notices = useNoticesStore()
 const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
+const overlays = useOverlaysStore()
 const t = useMessages()
 const edits = useEditingStore()
 const deleting = useDeletingStore()
@@ -284,8 +286,8 @@ function openNextNeedingYou(next: Session): void {
 
 const sidePanel = ref<InstanceType<typeof SidePanel>>()
 
-/** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum; im schmalen Fenster in der Schublade. */
-async function showSidebarTab(tab: SidebarTab): Promise<void> {
+/** Zeigt die Seitenleiste oder die Schublade. */
+async function revealSidebar(): Promise<void> {
   if (drawer.narrow && !drawerVisible.value) {
     drawer.open = true
     await nextTick()
@@ -293,18 +295,17 @@ async function showSidebarTab(tab: SidebarTab): Promise<void> {
     sidebarWidth.setCollapsed(false)
     await nextTick()
   }
+}
+
+/** Strg+Umschalt+E und Strg+Umschalt+S: der Reiter, mit dem Fokus in seinem Baum. */
+async function showSidebarTab(tab: SidebarTab): Promise<void> {
+  await revealSidebar()
   await sidePanel.value?.show(tab, true)
 }
 
-/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht; im schmalen Fenster in der Schublade. */
+/** Strg+F: die Session-Suche der Seitenleiste, aus jeder Ansicht. */
 async function searchSessions(): Promise<void> {
-  if (drawer.narrow && !drawerVisible.value) {
-    drawer.open = true
-    await nextTick()
-  } else if (sidebarClosed.value) {
-    sidebarWidth.setCollapsed(false)
-    await nextTick()
-  }
+  await revealSidebar()
   await sidePanel.value?.searchSessions()
 }
 
@@ -367,9 +368,8 @@ function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
 /** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
 function goTo(command: GoCommand): void {
   const plan = planGo(command, {
-    dialogOpen: dialogs.dialogOpen,
-    searchOpen: dialogs.searchOpen,
-    renameId: dialogs.renameId,
+    // Die Dateisuche lädt nach und steht bis dahin nicht im Stapel.
+    covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
     activeId: mainView.activeId,
     readingId: mainView.readingId,
     previewPath: mainView.previewPath,

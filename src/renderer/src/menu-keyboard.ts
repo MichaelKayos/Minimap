@@ -1,6 +1,7 @@
 /**
- * Tastatur der kleinen Menüs im Board („Neues Ticket ▾“, Statuswort in den
- * Details), ohne Oberfläche: was eine Taste am Knopf und im offenen Menü tut.
+ * Tastatur der Menüs der Oberfläche, ohne Oberfläche: was eine Taste am Knopf
+ * und im offenen Menü tut. Es gilt für die Menüs an einem Knopf
+ * (`usePopupMenu`) und für die Kontextmenüs (`ContextMenu.vue`).
  */
 
 type Keys = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>
@@ -26,7 +27,8 @@ export function menuKey(event: Keys, at: number, count: number, words?: readonly
     case 'Escape': return { kind: 'close' }
     case 'Tab': return { kind: 'leave' }
     case 'ArrowDown': return { kind: 'focus', index: wrap(at + 1) }
-    case 'ArrowUp': return { kind: 'focus', index: wrap(at - 1) }
+    // Ohne Fokus im Menü (`at` ist -1) beim letzten Eintrag.
+    case 'ArrowUp': return { kind: 'focus', index: wrap(at < 0 ? -1 : at - 1) }
     case 'Home': return { kind: 'focus', index: 0 }
     case 'End': return { kind: 'focus', index: wrap(-1) }
   }

@@ -8,9 +8,7 @@ const session = (id: string, status: Session['status'] = 'free', location: Sessi
 const canOpen = (candidate: Session): boolean => candidate.location !== undefined
 
 const state = (more: Partial<GoState> = {}): GoState => ({
-  dialogOpen: false,
-  searchOpen: false,
-  renameId: undefined,
+  covered: false,
   activeId: 'a',
   readingId: undefined,
   previewPath: undefined,
@@ -28,11 +26,9 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
     expect(planGo('sessions', state())).toEqual({ do: 'sidebarTab', tab: 'sessions' })
   })
 
-  it('ein Dialog, die Suche oder das Umbenennen behält die Tastatur: nichts geschieht', () => {
+  it('ein Dialog oder die Suche behält die Tastatur: nichts geschieht', () => {
     for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'openBeside'] as const) {
-      expect(planGo(command, state({ dialogOpen: true }))).toEqual({ do: 'nothing' })
-      expect(planGo(command, state({ searchOpen: true }))).toEqual({ do: 'nothing' })
-      expect(planGo(command, state({ renameId: 'a' }))).toEqual({ do: 'nothing' })
+      expect(planGo(command, state({ covered: true }))).toEqual({ do: 'nothing' })
     }
   })
 
