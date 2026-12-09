@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 74: Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket
 
 **What to build:** Die Tests unter `tests/lint/` brechen nicht mehr bei einem reinen Umzug: Deckel als Zahl, keine festen Pfade, das Einstiegsbudget misst den gebauten Einstieg.
@@ -29,9 +33,9 @@ Bezug: Review 7 und 1. **Was:** Urteile je Datei in `tests/lint/`:
 
 ## Abnahmekriterien
 
-- [ ] Probe: In einem Arbeitsbaum wird eine beliebige Datei unter `src/main` und eine unter `src/renderer/src` umbenannt und ihre Importe angepasst; `npx vitest run --project lint` und `npm run quality` bleiben ohne weitere Änderung grün. Die Probe wird verworfen.
-- [ ] Kein Test unter `tests/lint/` enthält ein Literal eines Pfads unter `src/`, außer als Glob oder als erfundene Datei für einen Regeltest.
-- [ ] Das Budget für den Einstieg schlägt an, wenn `@xyflow/vue` oder `shiki` im Einstieg landet oder der gebaute Einstieg über der Toleranz wächst (je ein Test).
+- [x] Probe: In einem Arbeitsbaum wird eine beliebige Datei unter `src/main` und eine unter `src/renderer/src` umbenannt und ihre Importe angepasst; `npx vitest run --project lint` und `npm run quality` bleiben ohne weitere Änderung grün. Die Probe wird verworfen.
+- [x] Kein Test unter `tests/lint/` enthält ein Literal eines Pfads unter `src/`, außer als Glob oder als erfundene Datei für einen Regeltest.
+- [x] Das Budget für den Einstieg schlägt an, wenn `@xyflow/vue` oder `shiki` im Einstieg landet oder der gebaute Einstieg über der Toleranz wächst (je ein Test).
 
 ## Comments
 
@@ -66,3 +70,4 @@ Bezug: Review 7 und 1. **Was:** Urteile je Datei in `tests/lint/`:
   - `npm run typecheck`, `npm run lint`, `npm run quality` grün; `npm run budget` nach `npm run build` Exit 0. `npm run check` und `npm test` nicht ausgeführt (Speicher).
 - 2026-12-09, Koordinator, Nachtrag nach dem Merge: (1) Die globale Regel für „weniger Bewegung“ in `src/renderer/src/App.vue` setzt Dauern jetzt auf `0s` statt `0.01ms` (2da0da89). Mit `0.01ms` war der E2E-Fall `05-raster-und-terminal:424` rot, er erwartet `transitionDuration` `0s` (gefunden bei technik/162). (2) `.github/workflows/checks.yml` bekam im Merge f0640499 die Schritte `npm run build` und `npm run budget`, sonst prüfte CI das Budget nicht mehr. (3) Probe 1 lief damals mit `--project node`, weil es das Projekt `lint` (codebase-quality/73) noch nicht gab; Wiederholung siehe unten.
 - 2026-12-09, Koordinator, Probe 1 wiederholt auf dem Stand nach Welle 0 (nach 73, 75 und 76): `src/main/environment/folders.ts` → `src/main/explorer/folders.ts`, `src/renderer/src/shell/format.ts` → `src/renderer/src/sessions/format.ts`, nur Importe angepasst. Typprüfung grün, `npx vitest run --project lint` 16 Dateien, 210 Tests grün, `npm run quality` Exit 0. Arbeitsbaum gelöscht.
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.

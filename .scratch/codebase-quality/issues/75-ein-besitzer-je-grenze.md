@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 75: Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen
 
 **What to build:** Richtungen zwischen Zonen prüft nur fallow, ESLint nur noch die Listen erlaubter Module aus einer Tabelle; `eslint.config.js` unter 450 Zeilen.
@@ -16,9 +20,9 @@ Bezug: Review 7 und 5.2. **Was:** Die Richtungen zwischen den Zonen prüft nur n
 
 ## Abnahmekriterien
 
-- [ ] Jede Richtung steht in genau einem Werkzeug; eine Tabelle in `docs/architecture.md` sagt, welches.
-- [ ] Je Richtung ein Test, der einen Verstoß in einer erfundenen Datei findet.
-- [ ] `eslint.config.js` hat unter 450 Zeilen; die Meldungen von `npm run lint` für die echten Dateien sind vorher und nachher gleich (Vergleich im Ticket).
+- [x] Jede Richtung steht in genau einem Werkzeug; eine Tabelle in `docs/architecture.md` sagt, welches.
+- [x] Je Richtung ein Test, der einen Verstoß in einer erfundenen Datei findet.
+- [x] `eslint.config.js` hat unter 450 Zeilen; die Meldungen von `npm run lint` für die echten Dateien sind vorher und nachher gleich (Vergleich im Ticket).
 
 ## Comments
 
@@ -44,3 +48,4 @@ Bezug: Review 7 und 5.2. **Was:** Die Richtungen zwischen den Zonen prüft nur n
   **Tests** (`npx vitest run --project lint`): vorher 179 in 15 Dateien, nachher 207 in 16. `grenzen` 59 → 55 (vier Richtungsfälle nach `richtungen`), `schichten-der-oberflaeche` 8 → 5 (nur noch `vue`/`pinia`; die Richtungen nach `richtungen`), `richtungen` neu 35. `npm run typecheck`, `npm run lint`, `npm run quality` grün; `npm run check` und volles `npm test` nicht ausgeführt (Speicher).
 
   **Abweichungen, bewusst**: Tests sind von den Modul-Listen frei außer SDK, Claude-Dateien, Plattform-Objekt und `chokidar` (wie bisher); `electron`, `node-pty` und Node-Module in `tests/unit/shared` meldete vorher boundaries, jetzt niemand (kein echter Fall). Hinweis: `npm uninstall --package-lock-only` hat im geteilten `node_modules` die versteckte Datei `.package-lock.json` neu geschrieben; die Pakete liegen noch da, `npm ls --depth=0` im Hauptbaum endet mit 0.
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.

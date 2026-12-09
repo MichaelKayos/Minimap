@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 160: Überblick über die Architektur und Rezepte für häufige Änderungen
 
 **What to build:** `docs/architecture.md` auf einer Seite und `docs/howto/` mit Rezepten für häufige Änderungen, dazu ein Block „Konventionen“ in CLAUDE.md und veraltete Doku richtiggestellt.
@@ -16,9 +20,9 @@ Bezug: Review 7 (Docs) und 4. **Was:** `docs/architecture.md`, eine Seite: Schic
 
 ## Abnahmekriterien
 
-- [ ] Ein Unteragent ohne Vorwissen fügt nur mit `docs/architecture.md` und dem Rezept eine Probe-Anfrage hinzu (Arbeitsbaum, wird verworfen) und meldet, was fehlte; die Lücken sind geschlossen.
-- [ ] Jede Pfadangabe in den neuen Dateien zeigt auf eine vorhandene Datei (Skript oder Test).
-- [ ] CLAUDE.md verweist auf beide; es bleibt kurz.
+- [x] Ein Unteragent ohne Vorwissen fügt nur mit `docs/architecture.md` und dem Rezept eine Probe-Anfrage hinzu (Arbeitsbaum, wird verworfen) und meldet, was fehlte; die Lücken sind geschlossen.
+- [x] Jede Pfadangabe in den neuen Dateien zeigt auf eine vorhandene Datei (Skript oder Test).
+- [x] CLAUDE.md verweist auf beide; es bleibt kurz.
 
 ## Comments
 
@@ -49,3 +53,4 @@ Bezug: Review 7 (Docs) und 4. **Was:** `docs/architecture.md`, eine Seite: Schic
 
 **Offen:** Kriterium 1 (Probe ohne Vorwissen) macht der Koordinator.
 - 2026-12-09, Probe ohne Vorwissen (Kriterium 1), durch den Koordinator: Ein frischer Agent (sonnet) bekam nur `docs/architecture.md` und `docs/howto/anfrage-oder-ereignis.md` und fügte in einem Wegwerf-Arbeitsbaum die Anfrage `app.windowCount` hinzu (Vertrag, Route, Store, Zähler; dazu zwei Tests). Typprüfung, Lint, die betroffenen Tests und das Projekt `lint` waren grün; 4 Dateien ohne Tests, in der Spanne des Rezepts. Gemeldete Lücken, im Rezept behoben: Schlüssel camelCase gegen Kanal kebab-case; vorhandenes Teil hinter einem `Pick<…>` der Route samt Fake im Test; welcher Store; Zähler „um 1 erhöhen“; Beispiel für einen Router-Fake mit `handle`; Store-Tests nutzen `vi.mock` auf `app/api` (13 von 13), nicht die Fake-API (das Rezept war hier falsch). Der Arbeitsbaum ist gelöscht.
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.

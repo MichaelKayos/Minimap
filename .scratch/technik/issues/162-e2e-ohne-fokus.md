@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 162: E2E nimmt dem Entwickler nicht den Fokus
 
 **What to build:** Die Fenster der E2E-Läufe erscheinen nicht auf dem Bildschirm des Entwicklers und nehmen ihm nicht den Fokus; unter Linux läuft `npm run test:e2e` ohne sichtbares Fenster.
@@ -16,7 +20,7 @@ Bezug: Review 8.3. **Was:** Prüfen, ob die Fenster der E2E-Läufe auf dem Bilds
 
 ## Abnahmekriterien
 
-- [ ] Im Ticket steht je System, was heute geschieht; unter Linux läuft `npm run test:e2e` ohne sichtbares Fenster.
+- [x] Im Ticket steht je System, was heute geschieht; unter Linux läuft `npm run test:e2e` ohne sichtbares Fenster.
 
 ## Comments
 
@@ -34,3 +38,4 @@ Bezug: Review 8.3. **Was:** Prüfen, ob die Fenster der E2E-Läufe auf dem Bilds
 
   **E2E-Lauf** (Linux, unter `xvfb-run`, je allein): Stufe fake 102 grün, 1 rot (`05-raster-und-terminal:424`, „weniger Bewegung“: „Überblenden .host“), 6 übersprungen, 5 min 16 s. Die rote Probe scheitert reproduzierbar auch mit `MINIMAP_E2E_DISPLAY=host` auf diesem Rechner; sie hat also nichts mit xvfb oder dieser Änderung zu tun (nicht weiter verfolgt). Danach einzeln: real 3 grün (1 übersprungen), sprache 1 grün, englisch 1 grün. Der Lauf in einem Zug brach nach der Stufe fake ab, weil sie rot war.
 - 2026-12-09, Koordinator: Der rote Fall `05-raster-und-terminal:424` kam aus codebase-quality/74 (globale Regel mit `0.01ms` statt `0s`), behoben in 2da0da89; einzeln wieder grün. Mit der Änderung an `run.mjs` hat er nichts zu tun.
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.
