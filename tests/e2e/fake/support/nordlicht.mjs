@@ -1,7 +1,7 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../../fixtures/fixtures.mjs'
-import { clickClosingWindow, closeCurrentWindow, ensureClaude, exists, expect, find, inPage, page, switchTo, test, waitUntil, windows } from '../../support/harness.mjs'
+import { clickClosingWindow, closeCurrentWindow, ensureClaude, exists, expect, find, inPage, switchTo, test, waitUntil, windows } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 import { projectCard, startTitle, windowTitles, expectWindows, switchToNewWindow, environmentReady, showStartPage } from './shared.mjs'
 
@@ -30,7 +30,6 @@ export function nordlicht(define) {
       // Jede Datei beginnt hier neu: Die Datei davor ließ eine Umgebung oder die Startseite offen.
       await showOnlyStartPage()
       await expect(find('h1=Startseite')).toBeVisible()
-      startWindow = page()
     })
 
     async function findStartWindow() {

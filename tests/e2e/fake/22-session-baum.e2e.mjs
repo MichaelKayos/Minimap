@@ -1,6 +1,6 @@
 // Seitenleiste mit Session-Baum (sessions/42): Reiter, Baum, Suche, Ticket-Überschriften,
 // „gestartet aus“ und die Breite. Eigene App, eigenes Fenster; die Logik des Baums prüft
-// tests/unit/renderer/src/session-tree.test.ts, hier nur die Wege durch die echte Oberfläche.
+// tests/unit/renderer/src/sessions/session-tree.test.ts, hier nur die Wege durch die echte Oberfläche.
 import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
