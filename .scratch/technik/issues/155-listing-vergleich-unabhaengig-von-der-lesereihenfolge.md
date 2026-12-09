@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [131](131-entscheidungen-von-explorer-und-adaptern-nach-shared.md), Kommentar der Umsetzung und beide Reviews (Hinweis „vor dem Vergleich nach Codepunkt sortieren“, nicht blockierend). Plan: [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit).
 
