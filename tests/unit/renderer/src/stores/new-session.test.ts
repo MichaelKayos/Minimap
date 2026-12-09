@@ -35,36 +35,25 @@ beforeEach(() => {
   mainView = useViewStore()
 })
 
-describe('Start im Hintergrund (workflow-board/39)', () => {
-  it('startet, ohne die Ansicht zu wechseln, und verknüpft das Ticket', async () => {
+describe('Start an einem Ticket (workflow-board/53)', () => {
+  it('zeigt die Session im Vollbild und verknüpft danach das Ticket', async () => {
     const link = vi.fn()
     newSessions.onTicketSessionStarted(link)
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
-    await expect(newSessions.startInBackground({ name: 'Neu' } as never, ticket)).resolves.toEqual({ kind: 'started', sessionId: 'neu' })
-    expect(mainView.view).toEqual({ kind: 'grid' })
+    await newSessions.startNewSession({ name: 'Neu' } as never, ticket)
+    expect(mainView.view).toMatchObject({ kind: 'open' })
     expect(terminals.openIds).toEqual(['neu'])
-    expect(terminals.builds.has('neu')).toBe(true)
     expect(link).toHaveBeenCalledWith(ticket, 'neu')
   })
 
-  it('meldet einen Fehler, der keine Bestätigung ist', async () => {
+  it('zeigt einen Fehler im Vollbild und lässt das Ticket, wie es ist', async () => {
+    const link = vi.fn()
+    newSessions.onTicketSessionStarted(link)
     api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
-    await expect(newSessions.startInBackground({} as never)).resolves.toEqual({ kind: 'failed', message: 'geht nicht' })
-    expect(mainView.view).toEqual({ kind: 'grid' })
-  })
-
-  it('will Claude Code eine Bestätigung, kommt der Start ins Vollbild', async () => {
-    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
-    await expect(newSessions.startInBackground({} as never)).resolves.toEqual({ kind: 'confirm' })
+    await newSessions.startNewSession({ name: 'Neu' } as never, ticket)
     expect(mainView.view.kind).toBe('starting')
-    expect(terminals.newSession?.inTerminal).toBe(true)
-  })
-
-  it('bleibt bei einem offenen Dialog', async () => {
-    useDialogsStore().showDialog(undefined)
-    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
-    await expect(newSessions.startInBackground({} as never)).resolves.toEqual({ kind: 'busy' })
-    expect(terminals.newSession).toBeUndefined()
+    expect(terminals.newSession?.failure?.message).toBe('geht nicht')
+    expect(link).not.toHaveBeenCalled()
   })
 })
 

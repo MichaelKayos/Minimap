@@ -1,7 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../mount'
-import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
 import SidePanel from '../../../../../src/renderer/src/components/SidePanel.vue'
 
@@ -27,14 +26,12 @@ async function panel() {
 }
 
 describe('SidePanel: Plus am Ende von „Alle Sessions“', () => {
-  it('öffnet den Dialog „Neue Session“ mit Optionen, ohne ins Raster zu wechseln', async () => {
+  it('meldet „Neue Session mit Optionen“, nicht „Alle Sessions“', async () => {
     const wrapper = await panel()
-    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
     const add = wrapper.get('#sidebar-panel-sessions nav.views .view-line .add-session')
     expect(add.attributes('aria-label')).toBe('Neue Session mit Optionen …')
     await add.trigger('click')
-    expect(openDialog).toHaveBeenCalledOnce()
-    expect(openDialog).toHaveBeenCalledWith()
+    expect(wrapper.emitted('new-session-dialog')).toHaveLength(1)
     expect(wrapper.emitted('all-sessions')).toBeUndefined()
   })
 })

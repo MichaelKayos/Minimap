@@ -28,6 +28,7 @@ export const sidebar: SidebarMessages = {
     beside: 'Open beside',
     rename: 'Rename …',
     archive: 'Archive',
+    archiveAll: (count) => (count === 1 ? 'Archive 1 session' : `Archive all ${count}`),
     openTicket: 'Open ticket',
     stop: 'Stop …',
     resume: 'Resume',
@@ -36,6 +37,7 @@ export const sidebar: SidebarMessages = {
     collapse: 'Collapse'
   },
   archiveFailed: (reason) => `Couldn’t archive: ${reason}`,
+  archiveSomeFailed: (failed, total, reason) => `Couldn’t archive ${failed} of ${total} sessions: ${reason}`,
   resizer: {
     label: 'Sidebar width',
     title: 'Drag to change the width, double-click to reset',

@@ -2,17 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { ticketStateWord, type TicketStateFacts } from '../../../../../../src/renderer/src/components/workflow/ticket-state'
 
 const facts = (patch: Partial<TicketStateFacts> = {}): TicketStateFacts => ({
-  archived: false, closed: false, starting: false, preferOpen: false, showSession: false, blocked: false, hasStatus: false, ...patch
+  archived: false, closed: false, preferOpen: false, showSession: false, blocked: false, hasStatus: false, ...patch
 })
 
 describe('Wort im Stand eines Tickets', () => {
   it('zeigt Archiv und Abschluss vor allem anderen', () => {
     expect(ticketStateWord(facts({ archived: true, closed: true, blocked: true, hasStatus: true }))).toBe('archived')
-    expect(ticketStateWord(facts({ closed: true, starting: true, hasStatus: true }))).toBe('closed')
-  })
-
-  it('zeigt einen Start im Hintergrund vor der Session', () => {
-    expect(ticketStateWord(facts({ starting: true, preferOpen: true, showSession: true }))).toBe('starting')
+    expect(ticketStateWord(facts({ closed: true, preferOpen: true, hasStatus: true }))).toBe('closed')
   })
 
   it('zeigt eine Session, die dich braucht, vor den Abhängigkeiten, eine andere erst danach', () => {

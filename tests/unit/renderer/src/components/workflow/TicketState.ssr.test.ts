@@ -72,14 +72,6 @@ describe('TicketState: das Wort', () => {
     expect(html).not.toContain('state-actions')
   })
 
-  it('zeigt „Session startet …“ statt eines Starts', async () => {
-    workflow.startingSessions = new Set(['.scratch/alpha/issues/01-t.md'])
-    const html = await render(ticket('01'))
-    expect(html).toContain('<span class="state starting">')
-    expect(html).toContain(t.value.workflow.startingSession.label)
-    expect(html).not.toContain('state-actions')
-  })
-
   it('listet offene Abhängigkeiten, vorhandene als Knopf, fehlende als Text, mit Komma dazwischen', async () => {
     const other = ticket('02', { title: 'Vorher' })
     const html = await render(ticket('01', { blockedBy: ['02', '09'] }), [blocker('02', other), blocker('09')])

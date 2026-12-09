@@ -146,11 +146,15 @@ export async function readText(environment: string, entry: string, options: Text
 }
 
 /** Das Ergebnis eines Schreibens an `target`: die `version` von `text` oder der Grund. */
-async function written(run: () => Promise<'saved' | 'changed' | 'exists'>, text: string): Promise<WriteTextResult> {
+async function written(target: string, run: () => Promise<'saved' | 'changed' | 'exists'>, text: string): Promise<WriteTextResult> {
   const result = await caught(run)
+  // Unter Windows scheitert das Ersetzen eines Ordners mit `EPERM`, nicht mit `EISDIR`.
+  if (typeof result === 'object' && result.reason === 'locked' && (await isFolder(target))) return { reason: 'not-a-file' }
   if (typeof result === 'object') return result as WriteTextResult
   return result === 'saved' ? { version: sha256OfText(text) } : { reason: result }
 }
+
+const isFolder = (path: string): Promise<boolean> => lstat(path).then((found) => found.isDirectory(), () => false)
 
 const asTarget = (expect: WriteExpectation): 'absent' | 'any' | { sha256: string } =>
   typeof expect === 'string' ? expect : { sha256: expect.version }
@@ -158,7 +162,7 @@ const asTarget = (expect: WriteExpectation): 'absent' | 'any' | { sha256: string
 export async function writeText(environment: string, entry: string, text: string, expect: WriteExpectation): Promise<WriteTextResult> {
   const found = await place(environment, entry)
   if ('reason' in found) return found
-  return locked(found.target, () => written(() => writeUnlocked(found.target, text, asTarget(expect)), text))
+  return locked(found.target, () => written(found.target, () => writeUnlocked(found.target, text, asTarget(expect)), text))
 }
 
 export async function update(
@@ -177,7 +181,7 @@ export async function update(
       if ('reason' in current) return current
       const next = change(current.text)
       if (next === undefined || next === current.text) return { ...current, written: false }
-      const result = await written(() => writeUnlocked(target, next, { sha256: current.version }), next)
+      const result = await written(target, () => writeUnlocked(target, next, { sha256: current.version }), next)
       if ('version' in result) return { text: next, version: result.version, written: true }
       if (result.reason !== 'changed') return result
     }

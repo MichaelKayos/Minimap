@@ -112,7 +112,7 @@ async function create(picked?: TemplateChoice): Promise<void> {
     if (result.kind === 'created') {
       emit('close')
       // Der Hinweis steht im Ticket, nicht in der Ecke: Dort läge er über „Session starten“.
-      // Mit Haken startet gleich eine Session am neuen Ticket, im Hintergrund: Das Board bleibt.
+      // Mit Haken startet gleich eine Session am neuen Ticket und kommt ins Vollbild (workflow-board/53).
       workflow.openCreated(result.path, text.value.created(result.path), startNow.value ? { entry, choice } : undefined)
       return
     }

@@ -877,11 +877,5 @@ export const workflow: Messages['workflow'] = {
     tooLargeToShow: (max: string) => `The image is larger than ${max} and is therefore not shown.`,
     open: (label: string) => `Open ${label} large in the preview`
   },
-  startingSession: {
-    label: 'Session starting …',
-    failed: (id: string, message: string) => `The session for ${id} could not be started: ${message}`,
-    restart: 'Start again',
-    busy: 'Another start is running or a dialog is open.'
-  },
   cancel: 'Cancel'
 }

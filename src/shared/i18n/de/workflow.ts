@@ -935,12 +935,5 @@ export const workflow = {
     /** Klick aufs Bild in den Details: öffnet es in der Vorschau. */
     open: (label: string) => `${label} groß in der Vorschau öffnen`
   },
-  // Eine Session, die aus „Neues Ticket“ oder „Neuer Bug“ startet, während das Board bleibt (workflow-board/39).
-  startingSession: {
-    label: 'Session startet …',
-    failed: (id: string, message: string) => `Die Session an ${id} ließ sich nicht starten: ${message}`,
-    restart: 'Erneut starten',
-    busy: 'Gerade läuft ein anderer Start oder ein Dialog ist offen.'
-  },
   cancel: 'Abbrechen'
 }
