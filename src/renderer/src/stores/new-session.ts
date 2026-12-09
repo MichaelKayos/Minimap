@@ -49,8 +49,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
     linkTicket = link
   }
 
+  /**
+   * Die neue Session im Vollbild. Eine gezeigte Anordnung bleibt behalten wie
+   * bei Zurück zum Raster (app-rahmen/43): Ihre Felder samt ungespeicherten
+   * Änderungen gehen nicht verloren, auch nicht in `layouts.json`.
+   */
   function showNewSession(state: NewSessionState): void {
-    terminals.leave()
+    if (view.layout) view.park()
+    else terminals.leave()
     terminals.newSession = state
     view.dispatch({ type: 'starting' })
   }
@@ -146,8 +152,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (!result.ok) {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
-      // Das Vollbild löst die Anordnung auf: Ungespeichertes fragt vorher.
-      guards.leaving('all', () => showConfirmInTerminal(request, ticket))
+      // Das Vollbild legt die Anordnung nur beiseite: Es verlässt kein Feld, also fragt nichts.
+      showConfirmInTerminal(request, ticket)
       return { kind: 'confirm' }
     }
     terminals.builds.set(

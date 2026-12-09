@@ -145,6 +145,14 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
     expect(mainView.view.kind).toBe('starting')
     expect(terminals.newSession?.inTerminal).toBe(true)
   })
+
+  it('auch dann bleibt die Anordnung behalten und kommt mit „Anordnung öffnen“ zurück', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
+    const before = mainView.panes.map(({ id }) => id)
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(mainView.parked && mainView.arrangementPanes.map(({ id }) => id)).toEqual(before)
+  })
 })
 
 describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
@@ -187,6 +195,23 @@ describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
     await started
     expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'c.md' })
     expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('scheitert ein Start, nachdem die Anordnung wieder geöffnet wurde, bleibt sie behalten', async () => {
+    mainView.park()
+    let fail: (value: unknown) => void = () => {}
+    api.newSession.start.mockReturnValue(new Promise((resolve) => (fail = resolve)) as never)
+    const started = newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    mainView.unpark()
+    expect(mainView.panes).toHaveLength(2)
+    fail({ ok: false, failure: { kind: 'unexpected', message: 'kaputt' } })
+    await started
+    expect(terminals.newSession?.failure).toBeDefined()
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' },
+      { kind: 'file', path: 'b.md' }
+    ])
   })
 
   it('der Dialog lässt die Anordnung stehen', () => {
