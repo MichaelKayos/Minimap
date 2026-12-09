@@ -4,7 +4,7 @@
 
 **Type:** grilling
 
-**Status:** ready-for-human — Entscheidung
+**Status:** ready-for-agent — entschieden am 9. Dezember 2026: kein Umzug; Umsetzung in Politur 0.4, 0.5 und 2.8
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -23,3 +23,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 7.
+- 2026-12-09, **Entscheidung (Luis, in der Befragung zum Plan [Politur](../specs/politur.md)): kein Umzug nach `features/`**, weder im Hauptprozess noch in der Oberfläche. Stattdessen werden die vorhandenen Ordner unter `src/main` Funktionen mit einer Einstiegsdatei, geprüft durch fallow (Politur 2.8). Die Oberfläche bekommt eine geschriebene Ordnerregel (Politur 3.10, Ausblick). Die ruhenden Regeln für `src/main/features/*` entfallen mit Politur 0.4; `docs/review/spec.md` Abschnitt 2.2 wird mit Politur 0.5 als überholt gekennzeichnet. Damit sind die beiden Kriterien abgedeckt; abgehakt werden sie, wenn diese Pakete fertig sind.
