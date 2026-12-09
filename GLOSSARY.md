@@ -98,7 +98,7 @@ _Avoid_: Gruppe, Themenfeld, Vorhaben, Projekt; Epic als Ordner unter `.scratch/
 _English_: Epic
 
 **Feature Backlog**:
-Die Seite mit allen Features und Epics eines Ordners, erreichbar über den gleichnamigen Reiter der Seitenleiste. Sie zeigt die Abschnitte **Epics** (Epic-Karten mit ihren Features) und **Weitere Features** (Features ohne Epic), beide einklappbar; ein Klick auf ein Feature öffnet sein *Workflow-Board*. Früher hieß die Seite „Features“.
+Die Seite mit allen Features und Epics eines Ordners, erreichbar über den gleichnamigen Reiter der Seitenleiste. Sie zeigt die Abschnitte **Epics** (je Epic eine Karte mit Stand und den Features, die dich brauchen oder laufen) und **Weitere Features** (Features ohne Epic), beide einklappbar; ein Klick auf ein Feature öffnet sein *Workflow-Board*. Früher hieß die Seite „Features“.
 _Avoid_: Features (als Name der Seite), Übersicht (im sichtbaren Text), Backlog (allein)
 _English_: Feature Backlog
 

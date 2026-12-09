@@ -6,12 +6,12 @@ Die Bereiche und Ticketzahlen stammen aus diesem Repo (Stand 9. Dezember 2026). 
 
 Zum Durchklicken:
 
-1. Übersicht: Abschnitt „Epics“ mit Behälter-Karten (Stand des Epics, darunter seine Features mit eigenem Balken), dann „Weitere Features“. Beide klappen über ihre Überschrift ein (im Browser gemerkt). „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
+1. Übersicht: Abschnitt „Epics“ mit Epic-Karten (Stand des Epics, darunter eine Zeile, wer dich braucht oder läuft), dann „Weitere Features“. Beide klappen über ihre Überschrift ein (im Browser gemerkt). „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
 2. Eine Epic-Karte öffnen, dann ein Feature: „← Epic“ führt zurück, Alt+← geht eine Ebene hoch. Im Epic: „Features zuordnen …“.
 3. Suche „planen“ oder „terminal“: Die Übersicht wird flach, Features in Epics tragen „in …“.
 4. ⋯ oder Rechtsklick an einer Feature-Karte: „Epic …“, im geöffneten Epic auch „Aus Epic entfernen“.
 5. „Neues Epic“, „Neues Feature“ (im Epic vorbelegt), Stift neben dem Epic-Titel: „Epic bearbeiten“, darin „Epic löschen …“.
 
-Die Leiste **Prototyp** oben rechts zeigt, was in `spec.md` und `workflow.json` geschrieben würde, schaltet „Ohne Epics (wie heute)“ und „Planen ganz eingestellt“ und setzt alles zurück.
+Die Leiste **Prototyp** oben rechts zeigt, was in `spec.md` und `workflow.json` geschrieben würde, schaltet „Ohne Epics (wie heute)“, „Planen ganz eingestellt“ und „Viele Features“ (erfundenes Repo nach Muster des Spiel-Repos: 7 Epics, 47 Features, eines mit 12) und setzt alles zurück.
 
-Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#collapsed=epics`, `#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `&panel` öffnet die Leiste.
+Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#game` (viele Features), `#collapsed=epics`, `#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `&panel` öffnet die Leiste.

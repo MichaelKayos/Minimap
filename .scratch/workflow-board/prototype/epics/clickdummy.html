@@ -247,8 +247,9 @@ button, input, select, textarea { font: inherit; }
 
 /*
  * Epic-Karte: ein Behälter, keine Feature-Karte mit Lücke. Kopf wie eine
- * Feature-Zeile (Titel, Fortschritt über alle Tickets, Zähler), darunter in
- * einer eingelassenen Fläche die Features darin, je mit eigenem Balken.
+ * Feature-Zeile (Titel, Fortschritt über alle Tickets, Zähler), darunter eine
+ * Zeile, welche Features darin dich brauchen oder laufen. Die Höhe hängt nicht
+ * von der Zahl der Features ab; alle Features zeigt das geöffnete Epic.
  */
 .epic-card {
   display: block; width: 100%; padding: 14px 48px 12px 16px; font: inherit; color: inherit; text-align: left;
@@ -274,29 +275,17 @@ button, input, select, textarea { font: inherit; }
 .epic-title .id { font-family: var(--mono); font-size: var(--text-base); font-weight: 400; color: var(--text); }
 .epic-title .kind { color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
 .epic-card .description { -webkit-line-clamp: 1; line-clamp: 1; }
+.epic-card .label { min-width: 0; }
 .epic-card:hover .go, .epic-card:focus-visible .go { color: var(--accent); transform: translateX(2px); }
 .epic-state { color: var(--muted); font-size: var(--text-s); text-align: end; }
 .epic-note { color: var(--muted); }
 
-/* Die Features darin: eine eingelassene Fläche mit kompakten Zeilen. */
-.members {
-  display: grid; margin: 12px 0 0 52px; padding: 2px 12px; list-style: none;
-  background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m);
-}
-.member {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto 72px minmax(132px, auto); align-items: center; gap: 4px 14px;
-  min-height: 32px; font-size: var(--text-m);
-}
-.member + .member { border-top: 1px solid var(--line); }
-.member .m-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.member .m-name.sunset { color: var(--muted); }
-.member .chip { justify-self: end; }
-.member .bar { height: 3px; }
-.member .m-counts { color: var(--muted); font-size: var(--text-s); text-align: end; white-space: nowrap; }
-.member .m-counts strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.member .m-counts .zero, .member .m-counts .zero strong { color: var(--hidden); }
-.member.more { color: var(--muted); font-size: var(--text-s); grid-template-columns: 1fr; }
-.members.empty-well { padding: 8px 12px; color: var(--muted); font-size: var(--text-s); }
+/* Wer im Epic dich braucht oder läuft: eine Zeile, Namen gekappt, nie abgeschnitten mitten in einer Gruppe. */
+.epic-attention { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; font-size: var(--text-s); }
+.epic-attention .grp { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.epic-attention .chip { flex: none; }
+.epic-attention .names { color: var(--text); }
+.epic-attention .more { color: var(--muted); }
 
 /* Abschnitte der Übersicht */
 .section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 4px; }
@@ -418,10 +407,6 @@ button, input, select, textarea { font: inherit; }
   .feature-row { grid-template-columns: minmax(0, 1fr) 16px; padding: 12px 44px 12px 12px; }
   .epic-head { grid-template-columns: 36px minmax(0, 1fr) 16px; }
   .epic-head .progress { grid-row: 2; grid-column: 1 / -1; }
-  .members { margin-left: 0; }
-  .member { grid-template-columns: minmax(0, 1fr) auto; }
-  .member .bar { grid-column: 1; }
-  .member .m-counts { grid-column: 2; }
   .epic-card { padding-right: 44px; padding-left: 12px; }
   .go { grid-row: 1; grid-column: -2; align-self: start; margin-top: 2px; }
   .progress { grid-row: 2; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -480,6 +465,7 @@ button, input, select, textarea { font: inherit; }
     <div class="proto-row">
       <label class="toggle"><input type="checkbox" id="opt-noepics"> Ohne Epics (wie heute)</label>
       <label class="toggle"><input type="checkbox" id="opt-sunset"> „Planen“ ganz eingestellt</label>
+      <label class="toggle"><input type="checkbox" id="opt-game"> Viele Features (Spiel-Repo-Muster)</label>
     </div>
     <div class="proto-row">
       <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
@@ -518,6 +504,36 @@ const EPICS0 = [
   { id: 'teamarbeit', title: 'Teamarbeit', description: 'Sessions, Backlog und Entscheidungen im Team teilen.' }
 ]
 
+// Zweiter Datensatz, erfunden nach dem Muster des Spiel-Repos: viele kleine Features, sieben Epics, eines mit 12 Features.
+const GAME_EPICS = [
+  { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder, Tiere, Handel und Geld.', names: ['Felder', 'Bewässerung', 'Saatgut', 'Ernte', 'Tiere', 'Stall', 'Markt', 'Preise', 'Lager', 'Werkzeuge', 'Jahreszeiten', 'Wetter'] },
+  { id: 'welt', title: 'Welt', description: 'Karte, Orte, Tag und Nacht.', names: ['Karte', 'Dorf', 'Wald', 'Fluss', 'Tag und Nacht', 'Wege'] },
+  { id: 'charaktere', title: 'Charaktere', description: 'Figuren, Beziehungen und Dialoge.', names: ['Spielerfigur', 'Nachbarn', 'Beziehungen', 'Dialoge', 'Haustiere', 'Kleidung', 'Animationen', 'Stimmen'] },
+  { id: 'geschichte', title: 'Geschichte', description: 'Kapitel, Aufgaben und Ereignisse.', names: ['Kapitel', 'Quests', 'Feste', 'Tagebuch'] },
+  { id: 'zuschauer', title: 'Zuschauer und Steuerung', description: 'Stream, Chat und Eingaben.', names: ['Chat-Befehle', 'Abstimmungen', 'Spenden', 'Overlay', 'Gamepad'] },
+  { id: 'darstellung', title: 'Darstellung', description: 'Grafik, Licht und Oberfläche.', names: ['Licht', 'Schatten', 'Partikel', 'HUD', 'Menüs', 'Schriften', 'Kamera'] },
+  { id: 'plattform', title: 'Plattform', description: 'Build, Speichern und Leistung.', names: ['Speicherstände', 'Build', 'Leistung'] }
+]
+function gameData() {
+  let n = 0
+  const rnd = () => ((n = (n * 9301 + 49297) % 233280) / 233280)
+  const features = []
+  for (const e of GAME_EPICS) {
+    for (const name of e.names) {
+      const total = 2 + Math.floor(rnd() * 18)
+      const closed = Math.floor(total * rnd())
+      const f = { id: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-'), title: name, description: '', open: total - closed, closed, blocked: rnd() > 0.8 ? 1 + Math.floor(rnd() * 2) : 0, epic: e.id }
+      const r = rnd()
+      if (r > 0.93) f.needsYou = 1
+      else if (r > 0.82) f.running = 1
+      features.push(f)
+    }
+  }
+  features.push({ id: 'ideen', title: 'Ideen', description: 'Sammelstelle für Einfälle ohne Platz.', open: 7, closed: 0, blocked: 0, epic: null, needsYou: 1 })
+  features.push({ id: 'werkzeuge-intern', title: 'Interne Werkzeuge', description: 'Editor und Debug-Ansichten.', open: 3, closed: 2, blocked: 0, epic: null })
+  return { features, epics: GAME_EPICS.map(({ names, ...e }) => e) }
+}
+
 const clone = (v) => JSON.parse(JSON.stringify(v))
 // Eingeklappte Abschnitte je Umgebung (in der App: app-data, Schlüssel = Pfad der Umgebung).
 const ENV = 'C:/Projects/Minimap'
@@ -533,10 +549,10 @@ function saveCollapsed(list) {
   } catch { /* ohne Speicher: gilt nur bis zum Neuladen */ }
 }
 let S
+let DATASET = new URLSearchParams(location.hash.slice(1)).has('game') ? 'game' : 'minimap'
 function reset() {
   S = {
-    features: clone(FEATURES0),
-    epics: clone(EPICS0),
+    ...(DATASET === 'game' ? gameData() : { features: clone(FEATURES0), epics: clone(EPICS0) }),
     view: { name: 'overview' }, // overview | epic {id} | board {id, from}
     query: '',
     showSunset: false,
@@ -646,35 +662,29 @@ function bar(s, cls = '') {
   return `<span class="bar ${cls}" aria-hidden="true"><span class="done" style="width:${done}%"></span><span class="stuck" style="width:${stuck}%"></span></span>`
 }
 
-const MEMBER_ROWS = 5
-function memberRows(members, all) {
-  if (!all.length) return '<span class="members empty-well">Noch keine Features. Öffnen, um eines anzulegen oder zuzuordnen.</span>'
-  if (!members.length) return `<span class="members empty-well">${plural(all.length, 'Feature', 'Features')}, alle eingestellt.</span>`
+const NAMES_PER_GROUP = 2
+/** Eine Zeile: „braucht dich Wege, Kamera +1 · läuft Dorf“. Nur wenn etwas los ist. */
+function attentionLine(members) {
+  const group = (list, cls, word) => {
+    if (!list.length) return ''
+    const names = list.slice(0, NAMES_PER_GROUP).map((f) => esc(f.title)).join(', ')
+    const more = list.length > NAMES_PER_GROUP ? ` <span class="more">+${list.length - NAMES_PER_GROUP}</span>` : ''
+    return `<span class="grp"><span class="chip ${cls}"><span class="dot" aria-hidden="true"></span><span class="status-word">${word}</span></span><span class="names">${names}</span>${more}</span>`
+  }
   const sorted = members.slice().sort(byAttention)
-  const rows = sorted.slice(0, MEMBER_ROWS).map((f) => {
-    const status = f.needsYou
-      ? `<span class="chip status-needs-you"><span class="dot" aria-hidden="true"></span><span class="status-word">braucht dich</span></span>`
-      : f.running ? `<span class="chip status-running"><span class="dot" aria-hidden="true"></span><span class="status-word">läuft</span></span>` : '<span></span>'
-    const total = f.open + f.closed
-    return `<span class="member">
-      <span class="m-name ${isSunset(f) ? 'sunset' : ''}">${esc(f.title)}${isSunset(f) ? ' (eingestellt)' : ''}</span>
-      ${status}
-      ${total ? bar(f) : '<span></span>'}
-      <span class="m-counts">${total ? `<span class="${f.open ? '' : 'zero'}"><strong>${f.open}</strong> offen</span> · <span class="${f.closed ? '' : 'zero'}"><strong>${f.closed}</strong> geschl.</span>` : 'Keine Tickets'}</span>
-    </span>`
-  }).join('')
-  const rest = sorted.length - MEMBER_ROWS
-  return `<span class="members">${rows}${rest > 0 ? `<span class="member more">und ${rest} weitere</span>` : ''}</span>`
+  const needs = group(sorted.filter((f) => f.needsYou), 'status-needs-you', 'braucht dich:')
+  const runs = group(sorted.filter((f) => f.running && !f.needsYou), 'status-running', 'läuft:')
+  return needs || runs ? `<span class="epic-attention">${needs}${runs}</span>` : ''
 }
 
 function epicRow(e, { compact = false } = {}) {
   const all = S.features.filter((f) => f.epic === e.id)
   const members = all.filter((f) => S.showSunset || !isSunset(f))
   const s = sums(members)
-  // Leer oder ganz eingestellt: Das sagt die Fläche darunter, rechts bleibt es ruhig (in der Suche ohne Fläche steht es rechts).
-  let right = `${attentionChips(s)}${bar(s)}${counts(s)}`
-  if (!all.length) right = compact ? '<span class="epic-state">Noch keine Features</span>' : ''
-  else if (!members.length) right = compact ? '<span class="epic-state">Alle Features eingestellt</span>' : ''
+  // Mit Aufmerksamkeitszeile stehen „braucht dich“/„läuft“ dort, mit Namen; rechts nur der Stand der Tickets.
+  let right = `${compact ? attentionChips(s) : ''}${bar(s)}${counts(s)}`
+  if (!all.length) right = '<span class="epic-state">Noch keine Features</span>'
+  else if (!members.length) right = '<span class="epic-state">Alle Features eingestellt</span>'
   const kind = `Epic · ${plural(all.length, 'Feature', 'Features')}`
   const title = e.known
     ? `<strong>${esc(e.title)}</strong><span class="kind">${kind}</span>`
@@ -686,11 +696,10 @@ function epicRow(e, { compact = false } = {}) {
     <button type="button" class="epic-card ${s.needsYou ? 'needs-you' : ''}" data-open-epic="${e.id}" data-menu-epic="${e.id}">
       <span class="epic-head">
         <span class="epic-glyph ${e.known ? '' : 'unknown'}" aria-hidden="true">${icon(e.known ? 'layers' : 'warning')}</span>
-        <span class="label"><span class="epic-title">${title}</span>${desc}</span>
+        <span class="label"><span class="epic-title">${title}</span>${desc}${compact ? '' : attentionLine(members)}</span>
         <span class="progress">${right}</span>
         ${icon('arrow', 'go')}
       </span>
-      ${compact ? '' : memberRows(members, all)}
       <span class="visually-hidden">, Epic öffnen</span>
     </button>
     <button type="button" class="row-more" data-more-epic="${e.id}" aria-haspopup="menu" aria-label="Aktionen für Epic ${esc(e.title)}" title="Aktionen für Epic ${esc(e.title)}">${icon('more')}</button>
@@ -744,7 +753,7 @@ function overviewPage() {
     const epics = shownEpics()
     const epicFeatures = visible.filter((f) => f.epic)
     list = `${section('epics', 'Epics', epics.length, sums(epicFeatures),
-        `<p class="section-note" title="Ein Epic fasst thematisch verwandte Features zusammen. Es ist nur eine Ansicht: Die Zuordnung steht als epic: in der spec.md des Features, die Ordner bleiben, wie sie sind.">Thematische Gruppen von Features, nur als Ansicht: Die Zuordnung steht als <code>epic:</code> in der spec.md.</p>
+        `<p class="section-note" title="Ein Epic fasst thematisch verwandte Features zusammen. Es ist nur eine Ansicht: Die Zuordnung steht als epic: in der spec.md des Features, die Ordner bleiben, wie sie sind.">Thematisch zusammengehörige Features. Ein Klick öffnet das Epic mit allen seinen Features.</p>
         <ul class="feature-list">${epics.map((e) => epicRow(e)).join('')}</ul>`)}
       ${loose.length ? section('loose', 'Weitere Features', loose.length, sums(loose),
         `<p class="section-note">Features ohne Epic. Über ⋯ › „Epic …“ ordnest du sie zu.</p>
@@ -1335,6 +1344,14 @@ toggleBtn.addEventListener('click', () => setPanel(panel.hidden))
 document.getElementById('proto-close').addEventListener('click', () => setPanel(false))
 document.getElementById('opt-noepics').addEventListener('change', (ev) => { S.noEpics = ev.target.checked; S.status = ''; render() })
 document.getElementById('opt-sunset').addEventListener('change', (ev) => { S.planSunset = ev.target.checked; render() })
+document.getElementById('opt-game').checked = DATASET === 'game'
+document.getElementById('opt-game').addEventListener('change', (ev) => {
+  DATASET = ev.target.checked ? 'game' : 'minimap'
+  const keep = S.collapsed
+  reset()
+  S.collapsed = keep
+  renderLog(); render({ focusTitle: true })
+})
 document.getElementById('proto-reset').addEventListener('click', () => {
   saveCollapsed([])
   reset()
