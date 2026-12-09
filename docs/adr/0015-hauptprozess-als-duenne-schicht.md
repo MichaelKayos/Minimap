@@ -13,7 +13,7 @@ Entscheidung aus dem [Review](../review/foundation-review.md), Abschnitt 8 (Leit
 
 **Was in `src/shared` gehört und was nicht.** `src/shared` läuft auch in der Oberfläche und ohne Electron. Dort gilt:
 
-- keine Zeit: kein `Date.now` und kein `setTimeout`; ein Zeitgeber ist eine Wirkung, sein Ablauf kommt als Ereignis herein;
+- keine Zeit in den Entscheidungen: Die Funktionen, die entscheiden (etwa [`terminal-lifecycle.ts`](../../src/shared/terminal-lifecycle.ts) und [`workflow/write-plan.ts`](../../src/shared/workflow/write-plan.ts)), lesen keine Uhr und setzen keinen Zeitgeber; die Zeit kommt als Parameter herein, ein Zeitgeber ist eine Wirkung, sein Ablauf ein Ereignis. Ausnahmen sind die Zeit-Helfer in `shared`: [`collect.ts`](../../src/shared/collect.ts), [`screen-settle.ts`](../../src/shared/screen-settle.ts) und [`terminal-output.ts`](../../src/shared/terminal-output.ts) (`setTimeout`) und [`timing.ts`](../../src/shared/timing.ts) (`Date.now`). Kein Werkzeug prüft diese Regel;
 - keine Umgebung: kein Dateisystem, keine Pfade auf der Platte; der Aufrufer legt die Fakten als Werte vor (Namen, Texte);
 - kein Node und kein Electron: ESLint verbietet beides in `shared` und in den Ports, und `fallow` prüft die Importrichtung (`.fallowrc.jsonc`).
 
@@ -27,9 +27,9 @@ Was dort nicht hingehört: Lesen, Schreiben, Starten, Warten auf das System, Anz
 - Jeder neue Zugang zum System bekommt einen Port, den der Zusammenbau als Teil entgegennimmt. Tests ersetzen ihn durch ein Ersatzteil, nicht durch einen Setter.
 - Die Grenzen prüfen Werkzeuge (ESLint, fallow, die Tests in `tests/lint/`), nicht nur die Gewohnheit der Beteiligten.
 
-**Stand.** Umgesetzt sind der Zusammenbau mit `Disposable` (technik/123), der Verzicht auf Setter auf Modulebene (technik/124), die Entscheidungen des Lebenszyklus der Terminals, des Schreibens am Board und der Einrichtung in `src/shared` (technik/129, 130), der Port der Dateien (technik/110, 111), dessen Adapter nur `host-parts.ts` und der E2E-Einstieg einsetzen, und die Regel, dass Seiten-Themen in `src/main/page/` liegen und `src/main/ipc/` nur aus `app/` und `ipc/` importiert wird (technik/133).
+**Stand.** Umgesetzt sind der Zusammenbau mit `Disposable` (technik/123), der Verzicht auf Setter auf Modulebene (technik/124), die Entscheidungen des Lebenszyklus der Terminals, des Schreibens am Board und der Einrichtung in `src/shared` (technik/129, 130), die Sortierung der Einträge des Explorers als `sortEntries` in [`src/shared/explorer.ts`](../../src/shared/explorer.ts) (technik/131), die reinen Hilfen für Frontmatter und Textform in [`frontmatter.ts`](../../src/shared/frontmatter.ts) und [`text-shape.ts`](../../src/shared/text-shape.ts) (technik/132), der Port der Dateien (technik/110, 111), dessen Adapter nur `host-parts.ts` und der E2E-Einstieg einsetzen, und die Regel, dass Seiten-Themen in `src/main/page/` liegen und `src/main/ipc/` nur aus `app/` und `ipc/` importiert wird (technik/133).
 
-Noch nicht in `src/shared`: `readRepoConfig` und `workflowConfigState` in [`src/main/workflow/repo-config.ts`](../../src/main/workflow/repo-config.ts), und die Sortierung der Einträge des Explorers mit `Intl.Collator` in [`src/main/explorer/entries.ts`](../../src/main/explorer/entries.ts). Die Review nennt weitere Stellen (Abschnitt 4.7); sie stehen auf dem Plan für Welle 3.
+Noch nicht in `src/shared`: `readRepoConfig` und `workflowConfigState` in [`src/main/workflow/repo-config.ts`](../../src/main/workflow/repo-config.ts). Die Review nennt weitere Stellen (Abschnitt 4.7); sie stehen auf dem Plan für Welle 3.
 
 Das Schema des Vertrags folgt derselben Richtung und steht in [ADR 0014](0014-ausgaben-und-ereignisse-als-schemas.md).
 
