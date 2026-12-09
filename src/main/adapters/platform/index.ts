@@ -18,5 +18,5 @@ export function platformFor(id: string): HostPlatform {
 
 export const platform: HostPlatform = platformFor(process.platform)
 
-/** Wie das laufende System Pfade vergleicht (`folders.isInside`, Abgleich der Sessions). */
+/** Wie das laufende System Pfade vergleicht (Datei-Port, Abgleich der Sessions). */
 export const pathPlatform: PathPlatform = pathPlatformFor(process.platform)

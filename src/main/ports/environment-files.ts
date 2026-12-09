@@ -18,9 +18,18 @@
  * Fehler kommen als geschlossene Menge von Gründen (`FileReason`), nie als
  * Ausnahme, Text oder Code des Systems.
  *
- * Mit absoluten Pfaden arbeiten nur noch `resolve`, `resolveEntry`, `readBytes`,
- * `readTextAt` und `writeTextAt`: für den Explorer bis technik/111 und für
- * Dateien außerhalb der Umgebung.
+ * Zwei Funktionen lösen auf, beide gegen die Umgebung, wie der Aufrufer sie
+ * nennt (beim Öffnen schon aufgelöst, `open-environment.ts`); eine Umgebung
+ * hinter einem Verweis liegt also nicht in sich selbst:
+ * - `resolve`: ein Eintrag, den es geben soll, mit seinem Pfad. Benutzt von
+ *   allen Methoden mit Umgebung und Eintrag und von Aufrufern, die einen
+ *   absoluten Pfad weitergeben (Papierkorb, Öffnen, Wächter).
+ * - `checkReference`: ein Pfad, der noch nicht ganz existieren muss (Verweise
+ *   in Tickets, `makeFolder` mit `parents`). Es zählt der tiefste vorhandene
+ *   Teil; kein Pfad, nur der bereinigte relative Pfad.
+ *
+ * Mit absoluten Pfaden arbeiten nur `readTextAt` und `folderAt`, für Dateien
+ * und Ordner außerhalb der Umgebung (Benutzervorlagen, Arbeitsordner einer Session).
  *
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
@@ -73,10 +82,11 @@ export type UpdateResult = (TextVersion & { written: boolean }) | Refused
 /** Was ein Eintrag ist. `link`: ein Verweis, ohne ihm zu folgen. */
 export type EntryKind = 'file' | 'folder' | 'link' | 'other'
 
-/** Ein Eintrag eines Ordners. */
+/** Ein Eintrag eines Ordners. `link` nur bei einem Verweis und nur mit `list(…, { links: true })`. */
 export interface FolderEntry {
   name: string
   kind: EntryKind
+  link?: LinkTarget | undefined
 }
 
 export interface TextOptions {
@@ -103,38 +113,35 @@ export type Resolved =
   | { kind: 'outside' }
   | { kind: 'unreachable'; reason: 'missing' | 'failed' }
 
-/** Ein vorhandener Eintrag: er selbst (bei einem Verweis der Verweis) und, wenn es in der Umgebung liegt, sein Ziel. */
-export interface EntryPaths {
-  path: string
-  target?: string | undefined
+/** Wohin ein Verweis zeigt: auf eine Datei oder einen Ordner drinnen oder draußen, oder ins Leere. */
+export type LinkTarget = { kind: 'file' | 'folder'; where: 'inside' | 'outside' } | 'broken'
+
+/** Bytes vom Anfang einer Datei. `size`: ihre Größe beim Öffnen; `version` nur, wenn `data` die ganze Datei ist. */
+export interface FileBytes {
+  data: Uint8Array
+  size: number
+  version?: string | undefined
 }
+
+/** Warum `readBytes` keine Bytes liefert. */
+export type BytesRefusal = Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'failed'>
 
 /**
- * Was beim Lesen herauskommt. `bytes`: höchstens so viele, wie verlangt;
- * `size` ist die Größe beim Öffnen. Sonst: es fehlt (`missing`), ist ein Ordner
- * (`folder`), keine normale Datei (`notFile`, etwa eine Pipe oder ein Verweis
- * ohne `follow`), zu groß (`tooLarge`, nur bei `whole`) oder nicht lesbar.
+ * Was über einen vorhandenen Eintrag bekannt ist, nach seinem Verweis:
+ * - `kind`: `file`, `folder` oder `other` (eine Pipe, ein Gerät).
+ * - `identity`: gleich, solange an dieser Stelle dasselbe liegt (nicht ersetzt).
+ * - `stamp`: ändert sich mit Inhalt, Größe, Rechten oder einem Ersetzen.
+ * - `executable`: Ein Ausführungsrecht ist gesetzt.
+ * - `writable`: Die App darf die Datei selbst ändern (nicht nur ihren Ordner).
+ * `identity` und `stamp` sind undurchsichtig, nur zum Vergleichen.
  */
-export type ReadResult =
-  | { kind: 'bytes'; data: Uint8Array; size: number }
-  | { kind: 'missing' | 'folder' | 'notFile' | 'tooLarge' | 'unreadable' }
-
-export interface ReadOptions {
-  /**
-   * `whole` (Vorgabe): die ganze Datei, sonst `tooLarge`. `start`: höchstens
-   * `maxBytes` vom Anfang, auch wenn die Datei größer ist.
-   */
-  mode?: 'whole' | 'start'
-  /**
-   * Einem Verweis am letzten Glied folgen. Ohne (Vorgabe) öffnet das Lesen
-   * einen Verweis nicht: Das Ziel ist schon aufgelöst, und wird es jetzt zum
-   * Verweis, könnte er nach außen führen. Nur für Dateien außerhalb der Umgebung.
-   */
-  follow?: boolean
+export interface EntryStat {
+  kind: Exclude<EntryKind, 'link'>
+  identity: string
+  stamp: string
+  executable: boolean
+  writable: boolean
 }
-
-/** Unter welcher Bedingung `writeTextAt` ersetzt: wie `WriteExpectation`, mit dem SHA-256 der Bytes. */
-export type TargetExpectation = { sha256: string } | 'absent' | 'any'
 
 export interface EnvironmentFiles {
   /**
@@ -143,8 +150,18 @@ export interface EnvironmentFiles {
    * das Lesen, solange sein Ziel in der Umgebung liegt.
    */
   readText(environment: string, entry: string, options?: TextOptions): Promise<ReadTextResult>
-  /** Die Bytes der Datei `entry`, ganz, höchstens `maxBytes` (sonst `too-large`). Verweisen folgt es wie `readText`. */
-  readData(environment: string, entry: string, maxBytes: number): Promise<{ data: Uint8Array } | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'failed'>>
+  /**
+   * Die Bytes der Datei `entry`. `whole` (Vorgabe): ganz, höchstens `limit`
+   * Bytes, sonst `too-large`. `start`: höchstens `limit` Bytes vom Anfang, auch
+   * wenn die Datei größer ist. Verweisen folgt es wie `readText`; aus einer
+   * Pipe oder einem Gerät liest es nicht (`not-a-file`, wie bei einem Ordner).
+   */
+  readBytes(
+    environment: string,
+    entry: string,
+    limit: number,
+    options?: { mode?: 'whole' | 'start' }
+  ): Promise<FileBytes | BytesRefusal>
   /**
    * Schreibt `text` (UTF-8, so wie er ist: Zeilenenden und BOM bestimmt der
    * Aufrufer) erst in eine Temp-Datei im selben Ordner, prüft dann `expect` und
@@ -170,20 +187,37 @@ export interface EnvironmentFiles {
    * solange der vorhandene Teil des Pfads in der Umgebung liegt.
    */
   makeFolder(environment: string, entry: string, options?: { parents?: boolean }): Promise<'created' | 'exists' | Refused>
-  /** Löscht eine Datei; bei einem Verweis den Verweis, nie sein Ziel. */
-  remove(environment: string, entry: string): Promise<'removed' | Refused>
-  /** Die Einträge eines Ordners, ohne ihren Verweisen zu folgen. */
-  list(environment: string, folder: string): Promise<FolderEntry[] | Refused>
   /**
-   * Was `entry` ist. Ohne `follow: false` folgt es einem Verweis, solange sein
-   * Ziel in der Umgebung liegt; mit beschreibt es den Verweis selbst (`link`).
+   * Löscht eine Datei endgültig; bei einem Verweis (auch einer Junction unter
+   * Windows) den Verweis, nie sein Ziel. Mit `recursive` auch einen Ordner mit
+   * allem darin, ohne Verweisen darin zu folgen. `locked`: Ein anderes Programm
+   * hält ihn. Den Papierkorb kennt der Port nicht (`ShellHost.trash`).
+   */
+  remove(environment: string, entry: string, options?: { recursive?: boolean }): Promise<'removed' | Refused>
+  /**
+   * Ließe sich `entry` bewegen (in den Papierkorb)? Benennt ihn kurz um und
+   * zurück. `locked` oder `failed`, wenn nicht; ging das Zurückbenennen schief,
+   * liegt er unter `leftAs` (Name im selben Ordner).
+   */
+  probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string | undefined })>
+  /**
+   * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
+   * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt.
+   */
+  list(environment: string, folder: string, options?: { links?: boolean }): Promise<FolderEntry[] | Refused>
+  /**
+   * Was `entry` ist; `''` ist die Umgebung selbst. Ohne `follow: false` folgt
+   * es einem Verweis, solange sein Ziel in der Umgebung liegt; mit beschreibt
+   * es den Verweis selbst (`link`).
    */
   kind(environment: string, entry: string, options?: { follow?: boolean }): Promise<EntryKind | Refused>
+  /** Was über `entry` bekannt ist, siehe `EntryStat`; `''` ist die Umgebung selbst. Verweisen folgt es wie `kind`. */
+  stat(environment: string, entry: string): Promise<EntryStat | Refused>
   /**
    * Ein relativer Pfad (ohne `..`, siehe `relativePath`), dessen tiefster
    * vorhandener Teil nach dem Auflösen in der Umgebung liegt; der Rest darf
    * fehlen. Ein Verweis ohne Ziel am Ende zählt nicht. Der bereinigte Pfad,
-   * sonst `undefined`.
+   * sonst `undefined`. Geprüft gegen die Umgebung, wie sie dasteht, wie bei `resolve`.
    */
   checkReference(environment: string, path: string): Promise<string | undefined>
   /**
@@ -197,22 +231,12 @@ export interface EnvironmentFiles {
   /**
    * Löst `entry` (relativ zur Umgebung) auf, siehe `Resolved`. Die
    * Sicherheitsprüfung ist `containsPath` nach den Regeln des Systems, gegen
-   * die Umgebung, wie sie dasteht.
+   * die Umgebung, wie sie dasteht. Die eine Auflösung für vorhandene Einträge;
+   * zum Unterschied zu `checkReference` siehe oben.
    */
   resolve(environment: string, entry: unknown): Promise<Resolved>
-  /**
-   * Ein vorhandener Eintrag in der Umgebung; `undefined` sonst. Ein Verweis
-   * zählt, sein Ziel steht nur in `target`, wenn es in der Umgebung liegt.
-   */
-  resolveEntry(environment: string, entry: unknown): Promise<EntryPaths | undefined>
-  /** Liest Bytes an einem aufgelösten Pfad, siehe `ReadResult` und `ReadOptions`. */
-  readBytes(target: string, maxBytes: number, options?: ReadOptions): Promise<ReadResult>
-  /** Wie `readText`, an einem aufgelösten Pfad oder außerhalb der Umgebung; `undefined` statt eines Grunds. */
-  readTextAt(target: string, maxBytes: number, options?: Pick<ReadOptions, 'follow'>): Promise<string | undefined>
-  /**
-   * Wie `writeText`, an einem aufgelösten Pfad. `changed`: Der Stand passt
-   * nicht mehr (`{ sha256 }`), `exists`: Es gibt das Ziel (`'absent'`). Fehler
-   * gehen weiter, die Temp-Datei nicht.
-   */
-  writeTextAt(target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'>
+  /** Wie `readText` an einem Pfad außerhalb der Umgebung (Benutzervorlagen); `undefined` statt eines Grunds. Mit `follow` folgt es einem Verweis am Ende. */
+  readTextAt(target: string, maxBytes: number, options?: { follow?: boolean }): Promise<string | undefined>
+  /** Ob an einem Pfad außerhalb der Umgebung ein Ordner liegt, auch über einen Verweis (Arbeitsordner einer Session). */
+  folderAt(path: string): Promise<boolean>
 }

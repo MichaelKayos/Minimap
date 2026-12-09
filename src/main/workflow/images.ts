@@ -16,7 +16,7 @@ export async function readTicketImage(environmentPath: string, ticketPath: strin
   const asset = ticketAssetPath(ticket, src)
   const expected = asset ? imageTypeOfPath(asset) : undefined
   if (!asset || !expected || relativePath(asset) !== asset) return { kind: 'refused' }
-  const read = await files.readData(environmentPath, asset, MAX_TICKET_IMAGE_BYTES)
+  const read = await files.readBytes(environmentPath, asset, MAX_TICKET_IMAGE_BYTES)
   if ('reason' in read) {
     switch (read.reason) {
       case 'missing':

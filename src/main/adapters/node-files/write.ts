@@ -6,13 +6,15 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { constants, realpathSync } from 'node:fs'
-import { chmod, link, lstat, mkdir, readdir, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { chmod, link, lstat, mkdir, readdir, rename, rm, rmdir, unlink, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
 import type { Sha256OfText } from '../../../shared/text-shape'
-import type { TargetExpectation } from '../../ports/environment-files'
 import { pathPlatform, platform } from '../platform'
 import { openNoFollow } from './no-follow'
+
+/** Unter welcher Bedingung `writeTextAt` ersetzt: wie `WriteExpectation` im Port, mit dem SHA-256 der Bytes. */
+type TargetExpectation = { sha256: string } | 'absent' | 'any'
 
 /** Je Umgebung, nach der jemand gefragt hat: wie viele Schreibvorgänge laufen, und eine Marke. */
 interface Writing {
@@ -45,7 +47,7 @@ export function writing(environment: string): { busy: boolean; stamp: number } {
 }
 
 /** Merkt, wann die App selbst nach `target` schreibt (`writing`), in jeder Umgebung, die es enthält. */
-async function marked<T>(target: string, run: () => Promise<T>): Promise<T> {
+export async function marked<T>(target: string, run: () => Promise<T>): Promise<T> {
   const touched = [...environments.values()].filter(({ paths }) => paths.some((path) => containsPath(path, target, pathPlatform)))
   for (const one of touched) {
     one.active++
@@ -197,7 +199,11 @@ export function locked<T>(target: string, run: () => Promise<T>): Promise<T> {
   return result
 }
 
-/** Schreibt `text` nach `target`, siehe `writeTextAt` im Port. Ohne Sperre: Der Aufrufer hält sie (`locked`). */
+/**
+ * Schreibt `text` nach `target`, siehe `writeText` im Port. `changed`: Der Stand
+ * passt nicht mehr (`{ sha256 }`), `exists`: Es gibt das Ziel (`'absent'`). Fehler
+ * gehen weiter, die Temp-Datei nicht. Ohne Sperre: Der Aufrufer hält sie (`locked`).
+ */
 export function writeUnlocked(target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'> {
   return marked(target, async () => {
     await sweep(target)
@@ -215,6 +221,7 @@ export function writeUnlocked(target: string, text: string, expect: TargetExpect
   })
 }
 
+/** `writeUnlocked` unter der Sperre des Ziels. Der Port nimmt dafür `writeText`; die Fälle aus `fixtures/files/text-files.json` prüfen es hier. */
 export const writeTextAt = (target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'> =>
   locked(target, () => writeUnlocked(target, text, expect))
 
@@ -245,11 +252,28 @@ export function makeFolderAt(target: string, parents: boolean): Promise<'created
   })
 }
 
-/** Löscht eine Datei oder einen Verweis. */
-export function removeAt(target: string): Promise<'removed' | 'missing'> {
+/** Löscht einen Verweis, nie sein Ziel. */
+async function removeLink(path: string): Promise<void> {
+  try {
+    await unlink(path)
+  } catch (error) {
+    // Eine Junction oder ein Verweis auf einen Ordner unter Windows: `rmdir` löscht
+    // nur den Verweis, nie den Inhalt des Ziels. Anderswo scheitert es, dann zählt der erste Fehler.
+    await rmdir(path).catch(() => {
+      throw error
+    })
+  }
+}
+
+/**
+ * Löscht eine Datei oder einen Verweis, mit `recursive` auch einen Ordner mit
+ * allem darin. `rm` folgt Verweisen darin nicht, es löscht nur sie selbst.
+ */
+export function removeAt(target: string, recursive: boolean): Promise<'removed' | 'missing'> {
   return marked(target, async () => {
     try {
-      await rm(target)
+      if ((await lstat(target)).isSymbolicLink()) await removeLink(target)
+      else await rm(target, { recursive })
       return 'removed'
     } catch (error) {
       if (codeOf(error) === 'ENOENT') return 'missing'

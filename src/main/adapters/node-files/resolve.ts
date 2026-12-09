@@ -7,11 +7,11 @@
  * Die Prüfung ist `containsPath` nach den Regeln des Systems, nie der
  * nachsichtige `cwdMatches`.
  */
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
 import { relativePath } from '../../../shared/workflow/paths'
-import type { EntryPaths, Resolved } from '../../ports/environment-files'
+import type { LinkTarget, Resolved } from '../../ports/environment-files'
 import { pathPlatform } from '../platform'
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
@@ -58,22 +58,34 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   return { kind: 'entry', path, target }
 }
 
-export async function resolveEntry(environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> {
-  const found = await resolve(environmentPath, entry)
-  if (found.kind === 'entry') return { path: found.path, target: found.target }
-  if (found.kind === 'link') return { path: found.path, target: undefined }
-  return undefined
+/**
+ * Wohin der Verweis `path` zeigt. Wie bei `resolve` zählt die Umgebung, wie
+ * sie dasteht. Die Art des Ziels steht auch für eines draußen da: Der Baum
+ * zeigt einen Verweis auf einen Ordner als Ordner.
+ */
+export async function linkTarget(environmentPath: string, path: string): Promise<LinkTarget> {
+  try {
+    const target = await realpath(path)
+    const kind = (await stat(target)).isDirectory() ? 'folder' : 'file'
+    return { kind, where: inside(environmentPath, target) ? 'inside' : 'outside' }
+  } catch {
+    return 'broken'
+  }
 }
 
+/**
+ * Wie `resolve` gegen die Umgebung, wie sie dasteht (technik/111): Vorher
+ * löste `checkReference` die Umgebung selbst noch einmal auf und nahm damit
+ * auch eine Umgebung hinter einem Verweis, die `resolve` ablehnt.
+ */
 export async function checkReference(environmentPath: string, path: string): Promise<string | undefined> {
   const relative = relativePath(path)
   if (!relative) return undefined
   const parts = relative.split('/')
-  const environmentReal = await realpath(environmentPath).catch(() => environmentPath)
   // Der tiefste vorhandene Teil des Pfads muss nach dem Auflösen drinnen liegen.
   for (let depth = parts.length; depth >= 0; depth--) {
     const real = await realpath(join(environmentPath, ...parts.slice(0, depth))).catch(() => undefined)
-    if (real !== undefined) return inside(environmentReal, real) ? relative : undefined
+    if (real !== undefined) return inside(environmentPath, real) ? relative : undefined
     // Ein Verweis ohne Ziel: Die Datei fehlt nur, wenn er auf etwas Fehlendes zeigt.
     if (depth === parts.length && (await lstat(join(environmentPath, ...parts)).then(() => true, () => false))) {
       return undefined

@@ -3,13 +3,11 @@
  * Datei. Anders als ein Wächter merkt sie so auch, wenn die Datei ersetzt wird,
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
  */
-import { realpath, stat } from 'node:fs/promises'
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../ipc/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
-import { resolveEntry } from './entries'
 import { readPreview } from './preview'
 import { logError } from '../logger'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
@@ -18,21 +16,13 @@ import { environmentFiles } from '../adapters/node-files/text-files'
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
 
-/** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
+/**
+ * Ändert sich, sobald sich ändert, was die Vorschau zeigt: der Stand der Datei
+ * (`EntryStat.stamp`), sonst der Grund, warum es keinen gibt (fehlt, nach außen).
+ */
 export async function stateOf(environmentPath: string, entry: string): Promise<string> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (!found) return 'fehlt'
-  if (!found.target) {
-    // Nach außen oder ins Leere: Die Vorschau nennt verschiedene Gründe.
-    const outside = await realpath(found.path).catch(() => undefined)
-    return outside === undefined ? 'ohne Ziel' : 'nach außen'
-  }
-  try {
-    const { dev, ino, mode, size, mtimeNs, ctimeNs } = await stat(found.target, { bigint: true })
-    return [found.target, dev, ino, mode, size, mtimeNs, ctimeNs].join(':')
-  } catch {
-    return 'fehlt'
-  }
+  const found = await environmentFiles.stat(environmentPath, entry)
+  return 'reason' in found ? found.reason : found.stamp
 }
 
 /**

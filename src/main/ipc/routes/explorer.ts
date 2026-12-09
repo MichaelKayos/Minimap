@@ -1,7 +1,7 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
 import { showEntryMenu } from '../../explorer/context-menu'
-import { deleteEntries, removeEntry } from '../../explorer/delete'
+import { deleteEntries } from '../../explorer/delete'
 import { showExplorerFolders } from '../../explorer/watch'
 import { shellHost } from '../../system-host'
 import { windowRegistry } from '../../window-registry'
@@ -21,10 +21,7 @@ export function routeExplorer(router: AppRouter, host: PlatformId): Disposable {
       showEntryMenu(environmentPathOf(sender), path, { canInsert, canOpenBeside, newSession, newSessionFiles }, sender, host)
     ),
     router.handle(explorer.delete, ({ paths, permanent }, sender) =>
-      deleteEntries(environmentPathOf(sender), paths, permanent, {
-        trash: (path) => shellHost().trash(path),
-        remove: removeEntry
-      })
+      deleteEntries(environmentPathOf(sender), paths, permanent, { trash: (path) => shellHost().trash(path) })
     )
   ])
 }

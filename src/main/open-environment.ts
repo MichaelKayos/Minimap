@@ -2,11 +2,10 @@
  * Eine Umgebung öffnen: Ordner prüfen, Fenster zeigen, Öffnen merken und das
  * Fenster schließen, von dem man kommt.
  */
-import { constants } from 'node:fs'
+import { constants, statSync } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import type { Environment, RecentEnvironment } from '../shared/environment'
 import { appData } from './app-data'
-import { isFolderNow } from './folders'
 import { detailOf, showNotice } from './window-notice'
 import { dialogHost } from './system-host'
 import { messages } from '../shared/i18n/current'
@@ -50,6 +49,19 @@ const showEnvironmentWindow = (environment: Environment): { page: Page; opened: 
   environmentWindows().show(environment)
 
 const updateStartWindow = (environments: RecentEnvironment[]): void => environmentWindows().showRecent(environments)
+
+/**
+ * Ob es den Ordner einer Umgebung gibt, auch über einen Verweis, sofort: Die
+ * Liste der Startseite entsteht ohne Warten. Er gehört zu keiner Umgebung,
+ * darum nicht über den Datei-Port (technik/111).
+ */
+function isFolderNow(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
 
 /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {

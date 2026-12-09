@@ -4,21 +4,27 @@
  * dass er in der Umgebung liegt, und benutzt genau dieses Ziel. Fehler werden
  * hier zu Gründen (`FileReason`); Codes und Meldungen des Systems bleiben hier.
  */
-import { lstat, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { constants } from 'node:fs'
+import { access, lstat, rename, stat as statOf } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import type {
+  BytesRefusal,
   EntryKind,
+  EntryStat,
+  FileBytes,
   FolderEntry,
   ReadTextResult,
   Refused,
   TextOptions,
   UpdateResult,
   WriteExpectation,
+  Resolved,
   WriteTextResult
 } from '../../ports/environment-files'
-import { decodeText, kindOf, readBytes, readDir } from './read'
+import { decodeText, kindOf, readBytesAt, readDir, type ReadResult } from './read'
 import { checkReference, resolve } from './resolve'
-import { codeOf, createExclusiveAt, locked, makeFolderAt, removeAt, sha256OfBytes, sha256OfText, writeUnlocked } from './write'
+import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, sha256OfBytes, sha256OfText, writeUnlocked } from './write'
 
 /** So groß darf ein Text ohne `maxBytes` sein. */
 const TEXT_BYTES = 1_000_000
@@ -55,8 +61,18 @@ async function caught<T>(run: () => Promise<T>): Promise<T | Refused> {
   }
 }
 
+/** Der Grund zu einem Ergebnis von `resolve` ohne vorhandenen Eintrag. */
+function notThere(found: Exclude<Resolved, { kind: 'entry' | 'link' }>): Refused<'missing' | 'outside' | 'failed'> {
+  if (found.kind === 'absent') return { reason: 'missing' }
+  return found.kind === 'outside' ? { reason: 'outside' } : { reason: found.reason }
+}
+
 /** Wo `entry` liegt: das aufgelöste Ziel, wenn es ihn gibt, sonst sein Pfad (`absent`); oder warum keines. */
 type Place = { target: string; exists: boolean } | Refused<'missing' | 'outside' | 'failed'>
+
+/** Wie `place`, aber `''` ist die Umgebung selbst: für Aufrufe, die nur nachsehen (`list`, `kind`, `stat`). */
+const placeOrRoot = (environment: string, entry: string): Promise<Place> =>
+  entry === '' ? Promise.resolve({ target: environment, exists: true }) : place(environment, entry)
 
 async function place(environment: string, entry: string): Promise<Place> {
   const found = await resolve(environment, entry)
@@ -74,14 +90,9 @@ async function place(environment: string, entry: string): Promise<Place> {
   }
 }
 
-/** Liest den Text an einem aufgelösten Ziel. */
-async function readAt(target: string, maxBytes: number): Promise<ReadTextResult> {
-  const read = await readBytes(target, maxBytes)
-  switch (read.kind) {
-    case 'bytes': {
-      const text = decodeText(read.data)
-      return text === undefined ? { reason: 'not-text' } : { text, version: sha256OfBytes(read.data) }
-    }
+/** Der Grund zu einem Lesen ohne Bytes. */
+function readRefusal(kind: Exclude<ReadResult['kind'], 'bytes'>): Refused<'missing' | 'not-a-file' | 'too-large' | 'failed'> {
+  switch (kind) {
     case 'missing':
       return { reason: 'missing' }
     case 'folder':
@@ -94,28 +105,28 @@ async function readAt(target: string, maxBytes: number): Promise<ReadTextResult>
   }
 }
 
-export async function readData(
+/** Liest den Text an einem aufgelösten Ziel. */
+async function readAt(target: string, maxBytes: number): Promise<ReadTextResult> {
+  const read = await readBytesAt(target, maxBytes)
+  if (read.kind !== 'bytes') return readRefusal(read.kind)
+  const text = decodeText(read.data)
+  return text === undefined ? { reason: 'not-text' } : { text, version: sha256OfBytes(read.data) }
+}
+
+export async function readBytes(
   environment: string,
   entry: string,
-  maxBytes: number
-): Promise<{ data: Uint8Array } | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'failed'>> {
+  limit: number,
+  options: { mode?: 'whole' | 'start' } = {}
+): Promise<FileBytes | BytesRefusal> {
   const found = await place(environment, entry)
   if ('reason' in found) return found
   if (!found.exists) return { reason: 'missing' }
-  const read = await readBytes(found.target, maxBytes)
-  switch (read.kind) {
-    case 'bytes':
-      return { data: read.data }
-    case 'missing':
-      return { reason: 'missing' }
-    case 'folder':
-    case 'notFile':
-      return { reason: 'not-a-file' }
-    case 'tooLarge':
-      return { reason: 'too-large' }
-    case 'unreadable':
-      return { reason: 'failed' }
-  }
+  const read = await readBytesAt(found.target, limit, { mode: options.mode })
+  if (read.kind !== 'bytes') return readRefusal(read.kind)
+  // Vom Anfang gelesen ist es die ganze Datei nur, wenn vor der Grenze Schluss war.
+  const whole = options.mode !== 'start' || read.data.length < limit
+  return { data: read.data, size: read.size, version: whole ? sha256OfBytes(read.data) : undefined }
 }
 
 export async function readText(environment: string, entry: string, options: TextOptions = {}): Promise<ReadTextResult> {
@@ -190,43 +201,75 @@ export async function makeFolder(environment: string, entry: string, options: { 
   return caught(() => makeFolderAt(found.target, false))
 }
 
-export async function remove(environment: string, entry: string): Promise<'removed' | Refused> {
+export async function remove(environment: string, entry: string, options: { recursive?: boolean } = {}): Promise<'removed' | Refused> {
   const found = await resolve(environment, entry)
-  switch (found.kind) {
-    case 'entry':
-    case 'link': {
-      // Der Eintrag selbst, bei einem Verweis der Verweis.
-      const result = await caught(() => removeAt(found.path))
-      return result === 'missing' ? { reason: 'missing' } : result
-    }
-    case 'absent':
-      return { reason: 'missing' }
-    case 'outside':
-      return { reason: 'outside' }
-    case 'unreachable':
-      return { reason: found.reason }
-  }
+  if (found.kind !== 'entry' && found.kind !== 'link') return notThere(found)
+  // Der Eintrag selbst, bei einem Verweis der Verweis.
+  const result = await caught(() => removeAt(found.path, options.recursive ?? false))
+  return result === 'missing' ? { reason: 'missing' } : result
 }
 
-export async function list(environment: string, folder: string): Promise<FolderEntry[] | Refused> {
-  const found = await place(environment, folder)
+/** Benennt `path` kurz um und zurück, siehe `probeMove` im Port. */
+function probeAt(path: string): Promise<'movable' | (Refused & { leftAs?: string })> {
+  return marked(path, async () => {
+    const probe = join(dirname(path), `.${basename(path)}.minimap-${randomBytes(6).toString('hex')}.probe`)
+    try {
+      await rename(path, probe)
+    } catch (error) {
+      return reasonOf(error)
+    }
+    try {
+      await rename(probe, path)
+      return 'movable'
+    } catch (error) {
+      return { ...reasonOf(error), leftAs: basename(probe) }
+    }
+  })
+}
+
+export async function probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string })> {
+  const found = await resolve(environment, entry)
+  return found.kind === 'entry' || found.kind === 'link' ? probeAt(found.path) : notThere(found)
+}
+
+export async function list(environment: string, folder: string, options: { links?: boolean } = {}): Promise<FolderEntry[] | Refused> {
+  const found = await placeOrRoot(environment, folder)
   if ('reason' in found) return found
   if (!found.exists) return { reason: 'missing' }
-  return caught(() => readDir(found.target))
+  return caught(() => readDir(found.target, options.links ? environment : undefined))
 }
 
 export async function kind(environment: string, entry: string, options: { follow?: boolean } = {}): Promise<EntryKind | Refused> {
+  if (entry === '') return caught(async () => kindOf(await statOf(environment)))
   const found = await resolve(environment, entry)
   switch (found.kind) {
     case 'entry':
-      return caught(async () => kindOf(await (options.follow === false ? lstat(found.path) : stat(found.target))))
+      return caught(async () => kindOf(await (options.follow === false ? lstat(found.path) : statOf(found.target))))
     case 'link':
       return options.follow === false ? 'link' : { reason: found.to }
     case 'absent':
-      return { reason: 'missing' }
     case 'outside':
-      return { reason: 'outside' }
     case 'unreachable':
-      return { reason: found.reason }
+      return notThere(found)
   }
+}
+
+export async function stat(environment: string, entry: string): Promise<EntryStat | Refused> {
+  const found = await placeOrRoot(environment, entry)
+  if ('reason' in found) return found
+  if (!found.exists) return { reason: 'missing' }
+  return caught(async (): Promise<EntryStat> => {
+    const info = await statOf(found.target, { bigint: true })
+    const { dev, ino, mode, size, mtimeNs, ctimeNs } = info
+    // `rename` beim Schreiben fragt nur nach den Rechten des Ordners; die Datei selbst zählt hier.
+    const writable = await access(found.target, constants.W_OK).then(() => true, () => false)
+    return {
+      // `stat` folgt dem Verweis: Ein Verweis ist es hier nie.
+      kind: kindOf(info) as EntryStat['kind'],
+      identity: `${dev}:${ino}`,
+      stamp: [dev, ino, mode, size, mtimeNs, ctimeNs].join(':'),
+      executable: (mode & 0o111n) !== 0n,
+      writable
+    }
+  })
 }

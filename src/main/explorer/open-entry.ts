@@ -1,10 +1,9 @@
-import { stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { dialogHost, shellHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
-import { resolveEntry } from './entries'
+import { resolveEntry, statOfEntry } from './entries'
 
 /**
  * Endungen, die „Im Standardprogramm öffnen“ ohne Rückfrage öffnet (A11): Dokumente,
@@ -51,11 +50,6 @@ export function startsProgram(host: PlatformId, ...targets: (OpenTarget | undefi
   })
 }
 
-async function describe(path: string): Promise<OpenTarget> {
-  const info = await stat(path)
-  return { path, folder: info.isDirectory(), executable: (info.mode & 0o111) !== 0 }
-}
-
 /** Die Antworten der Rückfrage, in der Reihenfolge der Knöpfe. „Im Ordner zeigen“ ist die Vorgabe. */
 const SHOW_IN_FOLDER = 0
 const OPEN = 1
@@ -73,10 +67,12 @@ export async function openEntry(
   host: PlatformId,
   asking: Page | null
 ): Promise<string | undefined> {
+  if (typeof entry !== 'string') return messages().failures.explorer.outside
   const found = await resolveEntry(environmentPath, entry)
   const target = found?.target
-  if (!found || !target) return messages().failures.explorer.outside
-  const opened = await describe(target)
+  const info = target === undefined ? undefined : await statOfEntry(environmentPath, entry)
+  if (!found || !target || !info || 'reason' in info) return messages().failures.explorer.outside
+  const opened: OpenTarget = { path: target, folder: info.kind === 'folder', executable: info.executable }
   // Der Verweis selbst zählt mit seiner Endung, Art und Rechte sind die des Ziels.
   if (startsProgram(host, { ...opened, path: found.path }, opened)) {
     const text = messages().dialogs.runProgram

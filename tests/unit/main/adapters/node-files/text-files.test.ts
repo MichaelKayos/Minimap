@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixture from '../../../../../fixtures/files/text-files.json'
 import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
+import { writeTextAt } from '../../../../../src/main/adapters/node-files/write'
 
 // Ersetzen und Temp-Datei lassen sich so scheitern oder dazwischenfunken lassen,
 // ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
@@ -96,7 +97,7 @@ describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => 
     await arrange(target, example)
     const { expect: condition, text, times = 1 } = example.call
     const expectation = typeof condition === 'string' ? condition : { sha256: sha256(condition.sha256Of) }
-    const calls = Promise.all(Array.from({ length: times }, () => files.writeTextAt(target, text, expectation)))
+    const calls = Promise.all(Array.from({ length: times }, () => writeTextAt(target, text, expectation)))
     if (Array.isArray(example.result)) expect((await calls).sort()).toEqual(example.result)
     else await expect(calls).rejects.toMatchObject({ code: example.result.error })
     await verify(target, example)

@@ -5,7 +5,7 @@ import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Schlüssel von eslint-suppressions.json, Stand codebase-quality/66 (39 Dateien).
+ * Die Schlüssel von eslint-suppressions.json, Stand technik/111 (37 Dateien).
  * Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden Verstoß
  * auf: Ohne diesen Deckel wüchse sie unbemerkt. Eine Datei, die ihren Eintrag verliert,
  * streicht man hier ebenfalls. Eine neue Datei kommt nicht hinzu: Der Verstoß wird
@@ -22,8 +22,6 @@ const allowedKeys = [
   'src/main/explorer/delete.ts',
   'src/main/explorer/entries.ts',
   'src/main/explorer/entry-menu.ts',
-  'src/main/explorer/file-list.ts',
-  'src/main/explorer/open-entry.ts',
   'src/main/explorer/preview-watch.ts',
   'src/main/explorer/preview.ts',
   'src/main/explorer/save.ts',

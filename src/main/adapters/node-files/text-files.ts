@@ -5,26 +5,26 @@
  * zusammen.
  */
 import type { EnvironmentFiles } from '../../ports/environment-files'
-import { createExclusive, kind, list, makeFolder, readData, readText, remove, update, writeText } from './entries'
-import { readBytes, readTextAt } from './read'
-import { checkReference, resolve, resolveEntry } from './resolve'
-import { writeTextAt, writing } from './write'
+import { createExclusive, kind, list, makeFolder, probeMove, readBytes, readText, remove, stat, update, writeText } from './entries'
+import { folderAt, readTextAt } from './read'
+import { checkReference, resolve } from './resolve'
+import { writing } from './write'
 
 export const environmentFiles: EnvironmentFiles = {
   readText,
-  readData,
+  readBytes,
   writeText,
   update,
   createExclusive,
   makeFolder,
   remove,
+  probeMove,
   list,
   kind,
+  stat,
   checkReference,
   writing,
   resolve,
-  resolveEntry,
-  readBytes,
   readTextAt,
-  writeTextAt
+  folderAt
 }

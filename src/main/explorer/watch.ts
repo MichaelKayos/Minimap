@@ -3,7 +3,6 @@
  * ohne seine Unterordner. Mehr wird weder gelesen noch beobachtet, darum bleibt
  * auch `node_modules` flüssig.
  */
-import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
@@ -14,7 +13,7 @@ import { publish } from '../ipc/publish'
 import { childPath, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
-import { readEntries } from './entries'
+import { readEntries, statOfEntry } from './entries'
 import { logError } from '../logger'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 
@@ -63,7 +62,8 @@ class FolderView {
    */
   private async follow(path: string | undefined): Promise<void> {
     const target = path ?? join(this.environmentPath, this.folder)
-    const key = path ? `${(await stat(path)).ino}:${path}` : `?:${target}`
+    const found = path ? await statOfEntry(this.environmentPath, this.folder) : undefined
+    const key = path && found && !('reason' in found) ? `${found.identity}:${path}` : `?:${target}`
     if (this.closed || key === this.watchedKey) return
     this.watcher?.close()
     this.watchedKey = key
@@ -104,7 +104,7 @@ class FolderView {
       await timeOperation('explorer.read-folder', async () => {
         const path = await resolveFolder(this.environmentPath, this.folder)
         await this.follow(path)
-        if (path) listing.entries = await readEntries(this.environmentPath, path)
+        if (path) listing.entries = await readEntries(this.environmentPath, this.folder)
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.

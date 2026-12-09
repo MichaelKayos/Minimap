@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../../file-symlink'
 import fixture from '../../../../../fixtures/files/resolve.json'
-import { checkReference, resolve, resolveEntry } from '../../../../../src/main/adapters/node-files/resolve'
+import { checkReference, resolve } from '../../../../../src/main/adapters/node-files/resolve'
 
 let root: string
 let env: string
@@ -51,26 +51,25 @@ describe('Auflösen über den Datei-Port (technik/71)', () => {
       if (skip()) context.skip()
       expect((await checkReference(env, example.entry)) ?? null).toBe(example.reference)
     })
-
-    it('resolveEntry passt zu resolve', async (context) => {
-      if (skip()) context.skip()
-      const found = example.resolve
-      const entry = await resolveEntry(env, example.entry)
-      if (found.kind === 'entry') expect(entry).toEqual({ path: onDisk(found.path!), target: onDisk(found.target!) })
-      else if (found.kind === 'link') expect(entry).toEqual({ path: onDisk(found.path!), target: undefined })
-      else expect(entry).toBeUndefined()
-    })
   })
 
   it('lehnt einen Pfad ab, der kein Text ist', async () => {
     expect(await resolve(env, 42)).toEqual({ kind: 'outside' })
-    expect(await resolveEntry(env, undefined)).toBeUndefined()
+    expect(await resolve(env, undefined)).toEqual({ kind: 'outside' })
+  })
+
+  // Beide prüfen gegen die Umgebung, wie sie dasteht (technik/111): Hinter einem Verweis liegt sie nicht in sich selbst.
+  it('nimmt die Umgebung bei resolve und checkReference, wie sie dasteht', async () => {
+    const alias = join(root, 'env-verweis')
+    await symlink(env, alias, process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await resolve(alias, 'src')).toEqual({ kind: 'outside' })
+    expect(await checkReference(alias, 'src')).toBeUndefined()
+    expect(await checkReference(env, 'src')).toBe('src')
   })
 
   // Unter Windows ist `../ENV` die Umgebung selbst (containsPath faltet die Schreibung), anderswo liegt es draußen.
   it('lehnt die Umgebung selbst ab, auch unter anderem Namen', async () => {
     expect(await resolve(env, '../env')).toEqual({ kind: 'outside' })
     expect(await resolve(env, '../ENV')).toEqual({ kind: 'outside' })
-    expect(await resolveEntry(env, '../ENV')).toBeUndefined()
   })
 })

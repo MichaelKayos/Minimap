@@ -4,7 +4,7 @@ import { extname } from 'node:path'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, type FilePreview } from '../../shared/explorer'
 import type { Sha1OfBytes } from '../../shared/text-shape'
 import { environmentFiles as files } from '../adapters/node-files/text-files'
-import type { ReadResult } from '../ports/environment-files'
+import type { BytesRefusal } from '../ports/environment-files'
 
 const imageTypes: Record<string, string> = {
   '.png': 'image/png',
@@ -35,44 +35,47 @@ function decodeText(bytes: Uint8Array, truncated: boolean): string | undefined {
   }
 }
 
-/** Was die Vorschau aus einem Ergebnis von `readBytes` zeigt, das keine Bytes hat. */
-function withoutBytes(kind: Exclude<ReadResult['kind'], 'bytes'>): FilePreview {
-  if (kind === 'missing' || kind === 'folder') return missing
-  if (kind === 'unreadable') return { kind: 'unavailable', reason: 'unreadable' }
-  // Aus einer Pipe oder einem Gerät liest die App nicht.
-  return kind === 'tooLarge' ? { kind: 'none', tooLarge: true } : noPreview
-}
-
-/** Liest das aufgelöste Ziel; `extension` ist die des Namens im Baum. */
-async function previewOf(target: string, extension: string): Promise<FilePreview> {
-  const mimeType = imageTypes[extension]
-  if (mimeType) {
-    const read = await files.readBytes(target, PREVIEW_IMAGE_BYTES)
-    return read.kind === 'bytes' ? { kind: 'image', mimeType, data: read.data } : withoutBytes(read.kind)
+/** Was die Vorschau zeigt, wenn `readBytes` keine Bytes liefert. */
+async function withoutBytes(environmentPath: string, entry: string, reason: BytesRefusal['reason']): Promise<FilePreview> {
+  switch (reason) {
+    case 'missing':
+      return missing
+    // Nur ein Verweis nach außen heißt so; ein Pfad hinaus findet nichts.
+    case 'outside':
+      return (await files.kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
+    // Ein Ordner fehlt als Datei; aus einer Pipe oder einem Gerät liest die App nicht.
+    case 'not-a-file':
+      return (await files.kind(environmentPath, entry)) === 'folder' ? missing : noPreview
+    case 'too-large':
+      return { kind: 'none', tooLarge: true }
+    case 'failed':
+      return { kind: 'unavailable', reason: 'unreadable' }
   }
-  if (neverText.has(extension)) {
-    // Nichts zu lesen, aber ob es sie gibt, zählt.
-    const read = await files.readBytes(target, 0, { mode: 'start' })
-    return read.kind === 'bytes' ? noPreview : withoutBytes(read.kind)
-  }
-  // Eins mehr: Die Datei kann inzwischen gewachsen sein.
-  const read = await files.readBytes(target, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
-  if (read.kind !== 'bytes') return withoutBytes(read.kind)
-  const bytes = read.data
-  const cut = read.size > PREVIEW_TEXT_BYTES || bytes.length > PREVIEW_TEXT_BYTES
-  const text = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
-  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: sha1OfBytes(bytes) }
 }
 
 /**
  * Der Pfad kommt aus der Oberfläche. Gelesen wird nur eine Datei, deren
- * aufgelöstes Ziel in der Umgebung liegt.
+ * aufgelöstes Ziel in der Umgebung liegt; wird es dabei zum Verweis, öffnet
+ * die App es nicht. Die Art bestimmt der Name im Baum, nicht der des Ziels.
  */
 export async function readPreview(environmentPath: string, entry: unknown): Promise<FilePreview> {
-  const found = await files.resolve(environmentPath, entry)
-  if (found.kind === 'link' && found.to === 'outside') return { kind: 'unavailable', reason: 'outside' }
-  if (found.kind !== 'entry') return missing
-  // Das Ziel ist aufgelöst: Wird es jetzt zum Verweis, öffnet die App es nicht.
-  // Die Art bestimmt der Name im Baum, nicht der des Ziels.
-  return previewOf(found.target, extname(found.path).toLowerCase())
+  if (typeof entry !== 'string') return missing
+  const extension = extname(entry).toLowerCase()
+  const mimeType = imageTypes[extension]
+  if (mimeType) {
+    const read = await files.readBytes(environmentPath, entry, PREVIEW_IMAGE_BYTES)
+    return 'reason' in read ? withoutBytes(environmentPath, entry, read.reason) : { kind: 'image', mimeType, data: read.data }
+  }
+  if (neverText.has(extension)) {
+    // Nichts zu lesen, aber ob es sie gibt, zählt.
+    const read = await files.readBytes(environmentPath, entry, 0, { mode: 'start' })
+    return 'reason' in read ? withoutBytes(environmentPath, entry, read.reason) : noPreview
+  }
+  // Eins mehr: Die Datei kann inzwischen gewachsen sein.
+  const read = await files.readBytes(environmentPath, entry, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
+  if ('reason' in read) return withoutBytes(environmentPath, entry, read.reason)
+  const bytes = read.data
+  const cut = read.size > PREVIEW_TEXT_BYTES || bytes.length > PREVIEW_TEXT_BYTES
+  const text = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
+  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: sha1OfBytes(bytes) }
 }

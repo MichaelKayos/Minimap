@@ -1,6 +1,4 @@
 /** Liest und schreibt die Datei einer Canvas. */
-import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import type { FileReason } from '../ports/environment-files'
 import { environmentFiles as files } from '../adapters/node-files/text-files'
@@ -66,11 +64,6 @@ export async function saveCanvas(
   return again.reason === 'exists' ? { kind: 'changed', state: await readCanvas(environmentPath, entry) } : failed(again.reason, entry)
 }
 
-/** Ist das ein Ordner? */
-async function isFolder(path: string): Promise<boolean> {
-  return (await stat(path).catch(() => undefined))?.isDirectory() ?? false
-}
-
 /**
  * Der Vault einer Canvas: der nächste Ordner mit `.obsidian` von ihrem Ordner
  * aufwärts bis zur Umgebung. Relativ zur Umgebung mit `/`, leer für die
@@ -81,7 +74,7 @@ export async function vaultRootOf(environmentPath: string, canvasEntry: string):
   parts.pop()
   for (let depth = parts.length; depth >= 0; depth--) {
     const folder = parts.slice(0, depth)
-    if (await isFolder(join(environmentPath, ...folder, '.obsidian'))) return folder.join('/')
+    if ((await files.kind(environmentPath, [...folder, '.obsidian'].join('/'))) === 'folder') return folder.join('/')
   }
   return ''
 }

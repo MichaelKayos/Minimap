@@ -1,65 +1,54 @@
 /** Die Einträge einer Umgebung: auflisten und Pfade aus der Oberfläche prüfen. */
-import type { Dirent } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { ExplorerEntry } from '../../shared/explorer'
 import { environmentFiles as files } from '../adapters/node-files/text-files'
-import type { EntryPaths } from '../ports/environment-files'
-import { isInside } from '../folders'
-
-/** So viele Verweise eines Ordners prüft die App gleichzeitig. */
-const PARALLEL_LINKS = 32
+import type { EntryStat, FolderEntry, Refused } from '../ports/environment-files'
 
 // Bewusst `de` in beiden Sprachen: Für Dateinamen sortiert es gleich gut, und der
 // Baum springt beim Wechsel der Sprache nicht (.scratch/app-rahmen/specs/i18n.md, Abschnitt 4.5).
 const byName = new Intl.Collator('de', { numeric: true }).compare
 
-async function linkEntry(
-  environmentPath: string,
-  folder: string,
-  name: string
-): Promise<ExplorerEntry> {
-  try {
-    const target = await realpath(join(folder, name))
-    const kind = (await stat(target)).isDirectory() ? 'folder' : 'file'
-    return { name, kind, link: isInside(environmentPath, target) ? 'inside' : 'outside' }
-  } catch {
-    return { name, kind: 'file', link: 'broken' }
-  }
+/** Wie der Baum einen Eintrag zeigt: Ein Verweis hat die Art seines Ziels, einer ins Leere gilt als Datei. */
+function shown({ name, kind, link }: FolderEntry): ExplorerEntry {
+  if (kind !== 'link') return { name, kind: kind === 'folder' ? 'folder' : 'file' }
+  if (link === undefined || link === 'broken') return { name, kind: 'file', link: 'broken' }
+  return { name, kind: link.kind, link: link.where }
 }
+
+/** Die Einträge eines Ordners (`''`: die Umgebung), bei Verweisen mit ihrem Ziel (`EnvironmentFiles.list` mit `links`). */
+export const listWithLinks = (environmentPath: string, folder: string): Promise<FolderEntry[] | Refused> =>
+  files.list(environmentPath, folder, { links: true })
 
 /**
- * Alles in diesem Ordner, ohne Ausnahmen und ohne Unterordner zu lesen:
- * Ordner vor Dateien, je nach Namen. `folder` ist ein geprüfter, voller Pfad.
+ * Alles im Ordner `folder` (relativ zur Umgebung, `''` für sie selbst), ohne
+ * Ausnahmen und ohne Unterordner zu lesen: Ordner vor Dateien, je nach Namen.
+ * Lässt er sich nicht lesen, wirft es mit dem Grund.
  */
-export async function readEntries(
-  environmentPath: string,
-  folder: string
-): Promise<ExplorerEntry[]> {
-  const found = await readdir(folder, { withFileTypes: true })
-  const entries: ExplorerEntry[] = []
-  const links: Dirent[] = []
-  for (const entry of found) {
-    if (entry.isSymbolicLink()) links.push(entry)
-    else entries.push({ name: entry.name, kind: entry.isDirectory() ? 'folder' : 'file' })
-  }
-  for (let next = 0; next < links.length; next += PARALLEL_LINKS) {
-    const batch = links.slice(next, next + PARALLEL_LINKS)
-    entries.push(
-      ...(await Promise.all(batch.map((link) => linkEntry(environmentPath, folder, link.name))))
-    )
-  }
-  return entries.sort(
-    (a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name)
-  )
+export async function readEntries(environmentPath: string, folder: string): Promise<ExplorerEntry[]> {
+  const found = await listWithLinks(environmentPath, folder)
+  if (!Array.isArray(found)) throw new Error(`${found.reason}: ${folder}`)
+  return found
+    .map(shown)
+    .sort((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name))
 }
 
-export type { EntryPaths }
+/** Ein vorhandener Eintrag: er selbst (bei einem Verweis der Verweis) und, wenn es in der Umgebung liegt, sein Ziel. */
+export interface EntryPaths {
+  path: string
+  target?: string | undefined
+}
 
 /**
  * Prüft den Pfad eines Eintrags, den die Oberfläche schickt. `undefined`, wenn
  * der Eintrag nicht in der Umgebung liegt, auch über einen Verweis, wenn er die
- * Umgebung selbst ist oder wenn es ihn nicht gibt. Siehe `EnvironmentFiles.resolveEntry`.
+ * Umgebung selbst ist oder wenn es ihn nicht gibt. Ein Verweis zählt, sein Ziel
+ * steht nur in `target`, wenn es in der Umgebung liegt (`EnvironmentFiles.resolve`).
  */
-export const resolveEntry = (environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> =>
-  files.resolveEntry(environmentPath, entry)
+export async function resolveEntry(environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> {
+  const found = await files.resolve(environmentPath, entry)
+  if (found.kind === 'entry') return { path: found.path, target: found.target }
+  if (found.kind === 'link') return { path: found.path, target: undefined }
+  return undefined
+}
+
+/** Was über einen Eintrag bekannt ist (`EnvironmentFiles.stat`); `''` ist die Umgebung selbst. */
+export const statOfEntry = (environmentPath: string, entry: string): Promise<EntryStat | Refused> => files.stat(environmentPath, entry)
