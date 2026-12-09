@@ -9,6 +9,7 @@ import {
   attachStarting,
   attachTerminal,
   closeTerminal,
+  detachTerminal,
   hasTerminalWork,
   isAttached,
   onAttachmentsChanged,
@@ -557,6 +558,34 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
       expect(
         attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
       ).toBe(true)
+      scopes.endScopeOf(window)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('nach /clear: Die Kachel baut das alte Terminal ab, das Anhängen der neuen ID wartet auf sein Ende (terminal/28)', async () => {
+    vi.useFakeTimers()
+    const ptys = fakePtyPort()
+    const window = owner()
+    try {
+      attachTerminal(platform, session('clear-alt'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
+      detachTerminal('clear-alt', owner(), 'clear-neu')
+      expect(ptys.last().kills).toEqual([])
+      detachTerminal('clear-alt', window, 'clear-neu')
+      expect(ptys.last().kills).toEqual(['hangup'])
+      expect(isAttached('clear-alt')).toBe(false)
+      expect(hasTerminalWork('clear-neu')).toBe(true)
+      expect(() =>
+        attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
+      ).toThrow()
+      ptys.last().exit()
+      await terminalsEnded('clear-neu')
+      expect(
+        attachTerminal(platform, session('clear-neu'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
+      ).toBe(true)
+      expect(ptys.spawned).toHaveLength(2)
+      expect(hasTerminalWork('clear-alt')).toBe(false)
       scopes.endScopeOf(window)
     } finally {
       vi.useRealTimers()

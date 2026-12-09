@@ -407,6 +407,8 @@ async function attach(): Promise<void> {
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
     resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
     const attached = await api.terminal.attach({ sessionId, size })
+    // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
+    if (attached && unmounted && !store.openIds.includes(sessionId)) store.detach(sessionId)
     if (!attached) store.attachDone(turn)
     await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
   } catch (error) {
@@ -559,6 +561,8 @@ watch(
 
 onUnmounted(() => {
   unmounted = true
+  // Mit dem Terminal endet sein `claude attach` (terminal/28).
+  store.detach(props.sessionId)
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)

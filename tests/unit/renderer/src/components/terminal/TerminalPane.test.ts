@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { PtyExit } from '../../../../../../src/shared/terminal'
 import TerminalPane from '../../../../../../src/renderer/src/components/terminal/TerminalPane.vue'
+import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { session } from '../../../../builders'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal geschrieben wird. */
 const xterm = vi.hoisted(() => ({ instances: [] as { written: string[] }[] }))
@@ -88,5 +90,24 @@ describe('TerminalPane: Hinweis zum Ende', () => {
     api.emitFor('terminal.exit', 'a', { sessionId: 'a', exit: exited })
     expect(terminal.written).toEqual([])
     wrapper.unmount()
+  })
+})
+
+describe('TerminalPane: Abbau (terminal/28)', () => {
+  it('meldet beim Abbau das Ende seines attach', async () => {
+    const { wrapper, api } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true })
+    await flushPromises()
+    wrapper.unmount()
+    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a' })
+  })
+
+  it('zog es nach /clear zur neuen ID, nennt es diese', async () => {
+    const { wrapper, api } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true })
+    await flushPromises()
+    const store = useTerminalsStore()
+    store.add('a')
+    store.syncWithSessions([session({ id: 'b', replaces: ['a'], location: 'background' })])
+    wrapper.unmount()
+    expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', movedTo: 'b' })
   })
 })

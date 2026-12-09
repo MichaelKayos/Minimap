@@ -83,6 +83,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const builds = shallowReactive(new Map<string, steps.Build>())
   /** Nach der ID: wie oft das Terminal neu verbunden wurde. Ein neuer Wert baut es neu. */
   const attempts = shallowReactive(new Map<string, number>())
+  /** Nach der alten ID: die neue, zu der das Terminal zog (`followRenamed`). */
+  const movedTo = new Map<string, string>()
   /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
   const reconnectedAt = new Map<string, number>()
   let reconnectNoticeShown = false
@@ -273,7 +275,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /**
    * Hält offene Terminals bei ihrer Session, wenn diese eine neue ID bekommt,
    * etwa nach `/clear`. Kachel, Vollbild und Hälfte gehen an die neue ID über.
-   * Deren `attach` löst das alte ab. Dessen Ende zählt dann nicht mehr.
+   * Claude Code beendet das alte `attach` nicht (terminal/28): Das alte Terminal
+   * meldet beim Abbau die neue ID, und deren `attach` wartet auf sein Ende.
    */
   function followRenamed(sessions: Session[]): void {
     for (const old of openIds.value) {
@@ -284,6 +287,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   function moveTerminal(old: string, next: string): void {
     const ids = openIds.value
+    movedTo.set(old, next)
     openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
     failed.delete(old)
     const content: Content = { kind: 'session', id: next, reading: false }
@@ -585,6 +589,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
     attempts.set(sessionId, (attempts.get(sessionId) ?? 0) + 1)
   }
 
+  /**
+   * Das Terminal der Session ist abgebaut: Sein `claude attach` endet, die Session
+   * läuft weiter. Zog es zu einer neuen ID (nach `/clear`), nennt die Meldung diese;
+   * deren Anhängen wartet auf das Ende (terminal/28).
+   */
+  function detach(sessionId: string): void {
+    const next = movedTo.get(sessionId)
+    movedTo.delete(sessionId)
+    api.terminal.detach({ sessionId, ...(next !== undefined && { movedTo: next }) })
+  }
+
   function fail(sessionId: string): void {
     failed.add(sessionId)
   }
@@ -647,6 +662,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     typeEarly,
     buildEnded,
     retryAttach,
+    detach,
     open: guards.guardedAsync(open),
     back: guards.guarded(backToGrid),
     fail,
