@@ -6,8 +6,8 @@ Die Bereiche und Ticketzahlen stammen aus diesem Repo (Stand 9. Dezember 2026). 
 
 Zum Durchklicken:
 
-1. Übersicht: oben die Epic-Karten, darunter die Features ohne Epic. „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
-2. Eine Epic-Karte öffnen, dann ein Feature: der Pfad „Features › Epic“ führt zurück.
+1. Übersicht: Abschnitt „Epics“ mit Behälter-Karten (Stand des Epics, darunter seine Features mit eigenem Balken), dann „Weitere Features“. „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
+2. Eine Epic-Karte öffnen, dann ein Feature: „← Epic“ führt zurück, Alt+← geht eine Ebene hoch. Im Epic: „Features zuordnen …“.
 3. Suche „planen“ oder „terminal“: Die Übersicht wird flach, Features in Epics tragen „in …“.
 4. ⋯ oder Rechtsklick an einer Feature-Karte: „Epic …“, im geöffneten Epic auch „Aus Epic entfernen“.
 5. „Neues Epic“, „Neues Feature“ (im Epic vorbelegt), Stift neben dem Epic-Titel: „Epic bearbeiten“, darin „Epic löschen …“.
