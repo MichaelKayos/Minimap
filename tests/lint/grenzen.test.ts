@@ -245,7 +245,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const code = `import { app } from 'electron'\nexport const x = ${expression}\n`
 
     for (const file of ['src/main/windows.ts', 'src/main/ipc/router.ts', 'src/main/sessions/index.ts']) {
-      expect(await findings(real(file), code)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getVersion/)])
+      expect(await findings(real(file), code)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getAppPath, app\.getVersion/)])
     }
     expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
     expect(await findings('src/main/probe.test.ts', code)).toEqual([])
@@ -354,7 +354,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const code = 'export const x = window.minimap\n'
 
     expect(await findings('src/renderer/src/features/sessions/probe.ts', code)).toEqual([
-      expect.stringMatching(/^no-restricted-properties: .*API-Zugang/)
+      expect.stringMatching(/^no-restricted-globals: .*API-Zugang/)
     ])
     expect(await findings('src/renderer/src/app/probe.ts', code)).toEqual([])
   })
@@ -363,8 +363,8 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const file = real('src/renderer/src/format.ts')
 
     it.each([
-      ['window.open', "window.open('https://example.com/')", /^no-restricted-properties: .*api\.app\.openExternal/],
-      ['window.confirm', "window.confirm('Sicher?')", /^no-restricted-properties: .*window\.confirm/],
+      ['window.open', "window.open('https://example.com/')", /^no-restricted-globals: .*api\.app\.openExternal/],
+      ['window.confirm', "window.confirm('Sicher?')", /^no-restricted-globals: .*window\.confirm/],
       ['navigator.clipboard', "navigator.clipboard.writeText('x')", /^no-restricted-properties: .*api\.clipboard/],
       ['process.platform', 'process.platform', /^no-restricted-properties: .*process\.platform steht nur/],
       ['open()', "open('https://example.com/')", /^no-restricted-globals: .*open\(\) ist window\.open/],
@@ -384,7 +384,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
     it('verbietet weiter window.minimap außerhalb des API-Zugangs', async () => {
       expect(await findings(file, 'export const x = window.minimap\n')).toEqual([
-        expect.stringMatching(/^no-restricted-properties: .*API-Zugang/)
+        expect.stringMatching(/^no-restricted-globals: .*API-Zugang/)
       ])
     })
 

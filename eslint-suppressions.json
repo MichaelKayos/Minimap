@@ -89,11 +89,6 @@
       "count": 2
     }
   },
-  "src/main/index.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/ipc/sender.ts": {
     "no-restricted-imports": {
       "count": 1

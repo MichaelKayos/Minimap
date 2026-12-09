@@ -68,6 +68,9 @@ export interface AppParts extends SystemHost {
   claudeData: ClaudeData
 }
 
+/** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
+const APP_USER_MODEL_ID = 'local.minimap'
+
 /** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
 const QUIT_WAIT_MS = 5_000
 /** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-pipeline.ts`). */
@@ -75,6 +78,8 @@ const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
 export function compose({ platform, claudeData, dialog, shell, clipboard }: AppParts): void {
+  // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
+  if (platform.id === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID)
   // Vor jedem Fenster: Der Rahmen hängt vom System ab (app-rahmen/28).
   setWindowHost(platform.id)
   // Nur eine Instanz je Profil: Zwei schrieben dieselben Dateien und öffneten
