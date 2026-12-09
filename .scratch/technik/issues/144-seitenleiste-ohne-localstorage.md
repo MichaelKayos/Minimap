@@ -1,4 +1,5 @@
 ---
+stage: verify
 ---
 
 # 144: Zustand der Seitenleiste aus `localStorage` in die App-Daten
