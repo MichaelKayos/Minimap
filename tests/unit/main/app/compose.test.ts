@@ -5,7 +5,7 @@
  * echte (`menu.ts`) über einem nachgebauten `Menu`; der PTY-Helfer unter Windows
  * läuft über einen nachgebauten `utilityProcess` (technik/148).
  */
-import type { EventEmitter } from 'node:events'
+import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,6 +16,7 @@ import type { GitFiles } from '../../../../src/main/ports/git-files'
 import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-platform'
 import type { Page } from '../../../../src/main/ports/page'
 import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
+import type { WindowScopes } from '../../../../src/main/page/window-scope'
 import { app } from '../../../../src/shared/contract/app'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
@@ -23,7 +24,7 @@ import { fakeSystemHost } from '../../fake-system-host'
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
 const started = vi.hoisted(() => ({ order: [] as string[], pages: [] as unknown[] }))
 /** Die gestarteten PTY-Helfer und die Zuhörer, die `onAttachmentsChanged` gerade hält. */
-const host = vi.hoisted(() => ({ helpers: [] as { kill: () => void }[], attachmentListeners: 0, languageListeners: 0 }))
+const host = vi.hoisted(() => ({ helpers: [] as { kill: () => void }[], attachmentListeners: 0, languageListeners: 0, scopes: undefined as WindowScopes | undefined }))
 
 // Nur Menü und PTY-Helfer brauchen Electron, beide nachgebaut; jeder andere Zugriff schlüge fehl.
 vi.mock('electron', async () => {
@@ -88,6 +89,14 @@ vi.mock('../../../../src/main/terminals', async (original) => {
         }
       }
     }
+  }
+})
+// Hält die Bereiche fest, die der Zusammenbau baut (technik/156).
+vi.mock('../../../../src/main/page/window-scope', async (original) => {
+  const scope = await original<typeof import('../../../../src/main/page/window-scope')>()
+  return {
+    ...scope,
+    createWindowScopes: (...given: Parameters<typeof scope.createWindowScopes>) => (host.scopes = scope.createWindowScopes(...given))
   }
 })
 vi.mock('../../../../src/main/language', async (original) => {
@@ -279,6 +288,35 @@ describe('compose', () => {
     // Auch das Menü hört nicht mehr auf die Sprache.
     expect(host.languageListeners).toBe(0)
     expect(processListeners()).toBe(before)
+  })
+
+  it('hängt die Bereiche der Fenster an den Abbau: Fehler im Bereich landen im Protokoll, danach hört niemand mehr auf neue Seiten (technik/156)', async () => {
+    const { shell, emit, registered } = fakeShell()
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const composed = compose(parts(), shell)
+    await settle()
+    expect(registered().events).toContain('web-contents-created')
+
+    // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
+    const page = Object.assign(new EventEmitter(), { id: 4711, isDestroyed: () => false })
+    emit('web-contents-created', {}, page)
+    host.scopes!.scopeOf(page).own({
+      dispose: () => {
+        throw new Error('Bereich kaputt')
+      }
+    })
+    page.emit('destroyed')
+
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines).toContainEqual(expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' }))
+
+    const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
+    const held = { dispose: vi.fn() }
+    host.scopes!.scopeOf(later).own(held)
+    composed.dispose()
+    expect(registered().events).not.toContain('web-contents-created')
+    expect(held.dispose).toHaveBeenCalledOnce()
+    printed.mockRestore()
   })
 
   it('beendet unter Windows mit dem Abbau den PTY-Helfer, und er startet nicht neu (technik/148)', async () => {

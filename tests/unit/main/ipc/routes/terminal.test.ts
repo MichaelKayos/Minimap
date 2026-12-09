@@ -7,7 +7,7 @@ import { releaseResume, resumeClaimFor } from '../../../../../src/main/resume'
 import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminals'
 import { publish } from '../../../../../src/main/page/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { endScopeOf, scopeOf } from '../../../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../../../src/main/page/window-scope'
 import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '../../../../../src/main/ipc/routes/terminal'
 import { fakePtyPort } from '../../../../fakes/pty'
 
@@ -16,6 +16,9 @@ let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
 vi.mock('electron', () => ({}))
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 vi.mock('../../../../../src/main/new-session', () => ({ mayAttach: vi.fn() }))
@@ -74,6 +77,7 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
     pty,
     sessions,
     registry,
+    scopeOf: scopes.scopeOf,
     log
   } as unknown as TerminalDependencies
   routeTerminal(router, dependencies)
@@ -142,7 +146,7 @@ describe('Entscheidungen beim Anhängen', () => {
     const sender = window()
     expect(await attachRoute()('s', sender)).toBe(true)
     expect(attachTerminal).toHaveBeenCalledWith(
-      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, pty, log
+      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, pty, log, scopes.scopeOf
     )
     expect(releaseResume).toHaveBeenCalledWith('s', sender)
     expect(done).toHaveBeenCalledOnce()
@@ -174,10 +178,10 @@ describe('Entscheidungen beim Anhängen', () => {
 
   it('startet keine PTY für einen Seitenaufruf, der beim Warten neu geladen wurde (terminal/23)', async () => {
     const sender = window()
-    scopeOf(sender)
+    scopes.scopeOf(sender)
     // Das Neuladen beendet den Bereich der Seite, das Fenster selbst lebt weiter.
     vi.mocked(listedNow).mockImplementation(async () => {
-      endScopeOf(sender)
+      scopes.endScopeOf(sender)
       return { attachId: 'kurz' } as never
     })
     expect(await attachRoute()('s', sender)).toBe(false)

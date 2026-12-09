@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { messages, useLanguage } from '../../../src/shared/i18n/current'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
 import { environmentFiles } from '../../../src/main/adapters/node-files/text-files'
-import { endScopeOf } from '../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import {
   isResuming, releaseResume, resumeClaimFor, resumeSession, resumingWindow, type ResumeDependencies
 } from '../../../src/main/resume'
@@ -17,6 +17,9 @@ const pageId = (): number => ++lastPageId
 const attached = vi.hoisted(() => new Set<string>())
 vi.mock('../../../src/main/terminals', () => ({ isAttached: (sessionId: string) => attached.has(sessionId) }))
 
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
 function dependencies(cwd: string): ResumeDependencies {
   return {
     cli: claudeCli({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }),
@@ -24,7 +27,8 @@ function dependencies(cwd: string): ResumeDependencies {
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),
     sessionIdOf: vi.fn(async () => undefined),
-    continuationOf: vi.fn(async () => undefined)
+    continuationOf: vi.fn(async () => undefined),
+    scopeOf: scopes.scopeOf
   } as unknown as ResumeDependencies
 }
 
@@ -73,6 +77,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
     cwdInEnvironment: vi.fn(async () => folder),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),
     continuationOf: vi.fn(async () => undefined as string | undefined),
+    scopeOf: scopes.scopeOf,
     ...overrides
   }
   return deps as typeof deps & ResumeDependencies
@@ -89,7 +94,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(result).toEqual(failed('gone', messages().failures.resume.noHistory))
     expect(deps.cwdInEnvironment).not.toHaveBeenCalled()
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('ohne Verlauf in der Umgebung: „gone“', async () => {
@@ -97,7 +102,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     const owner = window()
     expect(await resumeSession(deps, '/umgebung', 'ohne-verlauf', owner))
       .toEqual(failed('gone', messages().failures.resume.noHistory))
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('läuft sie schon im Hintergrund, genügt das Anhängen', async () => {
@@ -107,7 +112,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
     expect(await resumeClaimFor('im-hintergrund', owner)).toEqual({ attachId: undefined })
     releaseResume('im-hintergrund', owner)
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('läuft sie in einem Terminal oder anderswo, lehnt es ab', async () => {
@@ -120,7 +125,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
       .toEqual(failed('elsewhere', messages().failures.resume.elsewhere))
     expect(inTerminal.cli.resumeInBackground).not.toHaveBeenCalled()
     expect(unknown.cli.resumeInBackground).not.toHaveBeenCalled()
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('läuft sie nach /bg unter einer neuen ID, entsteht keine zweite', async () => {
@@ -133,7 +138,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(await resumeSession(deps, '/umgebung', 'alt', owner))
       .toEqual(failed('elsewhere', messages().failures.resume.newId))
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('eine Schleife der Nachfolger endet ohne Ablehnung', async () => {
@@ -145,7 +150,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     const owner = window()
     expect(await resumeSession(deps, '/umgebung', 'kreis', owner)).toEqual({ outcome: 'resumed' })
     releaseResume('kreis', owner)
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('eine im Hintergrund gestoppte weckt erst das Anhängen, mit ihrer kurzen ID', async () => {
@@ -155,7 +160,7 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
     expect(await resumeClaimFor('gestoppte', owner)).toEqual({ attachId: 'gestoppt' })
     releaseResume('gestoppte', owner)
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 })
 
@@ -168,7 +173,7 @@ describe('Fortsetzen im Hintergrund', () => {
     expect(deps.sessionIdOf).toHaveBeenCalledWith('kurz')
     expect(deps.cli.stop).not.toHaveBeenCalled()
     releaseResume('gestartet', owner)
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('räumt eine Kopie weg, wenn claude sie meldet oder die ID eine andere ist', async () => {
@@ -187,7 +192,7 @@ describe('Fortsetzen im Hintergrund', () => {
       failed('cli-failed', `${messages().failures.resume.copy('kurz', true)}\nAusgabe`)
     )
     expect(isResuming('andere-id')).toBe(false)
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('sagt, wenn sich die Kopie nicht wegräumen ließ', async () => {
@@ -199,7 +204,7 @@ describe('Fortsetzen im Hintergrund', () => {
       failed('cli-failed', `${messages().failures.resume.copy('kurz', false)}\nAusgabe`)
     )
     expect(deps.cli.remove).not.toHaveBeenCalled()
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('ist die gestartete nicht gelistet oder scheitert die Abfrage, steht die Ausgabe dabei', async () => {
@@ -211,7 +216,7 @@ describe('Fortsetzen im Hintergrund', () => {
     expect(await resumeSession(broken, '/umgebung', 'abfrage-kaputt', owner)).toEqual(
       failed('cli-failed', `${messages().failures.resume.listFailed('kurz', 'Error: kaputt')}\nAusgabe`)
     )
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 })
 
@@ -241,7 +246,7 @@ describe('Je Session ein Fortsetzen', () => {
     releaseResume('doppelt', owner)
     expect(isResuming('doppelt')).toBe(false)
     expect(await resumeClaimFor('doppelt', other)).toEqual({})
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
@@ -253,7 +258,7 @@ describe('Je Session ein Fortsetzen', () => {
     expect(await resumeClaimFor('gleiche-id', same)).toEqual({ attachId: undefined })
     releaseResume('gleiche-id', same)
     expect(isResuming('gleiche-id')).toBe(false)
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
   })
 
   it('ist sie schon angehängt, wenn das Fortsetzen fertig ist, bleibt nichts reserviert', async () => {
@@ -263,7 +268,7 @@ describe('Je Session ein Fortsetzen', () => {
       const deps = fake({ sessionIdOf: vi.fn(async () => 'schon-da') })
       expect(await resumeSession(deps, '/umgebung', 'schon-da', owner)).toEqual({ outcome: 'resumed' })
       expect(isResuming('schon-da')).toBe(false)
-      endScopeOf(owner)
+      scopes.endScopeOf(owner)
     } finally {
       attached.delete('schon-da')
     }
@@ -279,7 +284,7 @@ describe('Je Session ein Fortsetzen', () => {
     const running = resumeSession(deps, '/umgebung', 'laeuft', owner)
     await vi.waitFor(() => expect(deps.sessionIdOf).toHaveBeenCalled())
 
-    endScopeOf(owner)
+    scopes.endScopeOf(owner)
     expect(isResuming('fertig')).toBe(false)
     // Das laufende bleibt reserviert, bis es fertig ist: Sonst begänne ein zweites.
     expect(isResuming('laeuft')).toBe(true)

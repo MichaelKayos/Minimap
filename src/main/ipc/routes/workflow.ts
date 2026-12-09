@@ -24,7 +24,7 @@ import { deleteTemplate, planBuiltinTemplates, readTemplateLists, seedBuiltinTem
 import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
 import { assignEpic, checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../../page/window-scope'
+import type { Disposable, ScopeOf } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 import { environmentPathIn } from './window'
 
@@ -36,6 +36,7 @@ export interface WorkflowParts {
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
   backlog: BacklogSections
   preferences: BoardPreferencesStore
+  scopeOf: ScopeOf
   log: Logger
 }
 
@@ -99,7 +100,7 @@ function publishConfig(parts: WorkflowParts, environmentPath: string, state: Wor
 function publishConfigTo(parts: WorkflowParts, contents: Page, environmentPath: string, state: WorkflowConfigState): void {
   if (contents.isDestroyed()) return
   publish(contents, workflow.configChanged, state)
-  showWorkflow(parts.files, environmentPath, state.config.root, contents, parts.log)
+  showWorkflow(parts.files, environmentPath, state.config.root, contents, parts.scopeOf, parts.log)
 }
 
 /** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
@@ -123,7 +124,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
   return disposeAll([
     router.handle(workflow.show, async (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showWorkflow(files, environment.path, (await configOf(parts, environment.path)).root, sender, parts.log)
+      if (environment) showWorkflow(files, environment.path, (await configOf(parts, environment.path)).root, sender, parts.scopeOf, parts.log)
     }),
     router.handle(workflow.config, (_input, sender) => stateOf(parts, environmentPathOf(sender))),
     router.handle(workflow.preferences, () => preferences.boardPreferences()),
@@ -184,13 +185,13 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
     router.handle(workflow.update, async ({ path, hash, change }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await updateTicket(files, environmentPath, await configOf(parts, environmentPath), path, hash, change, processLanguage())
-      refreshWorkflow(sender)
+      refreshWorkflow(sender, parts.scopeOf)
       return result
     }),
     router.handle(workflow.createTicket, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await createTicket(files, environmentPath, await configOf(parts, environmentPath), input, processLanguage())
-      refreshWorkflow(sender)
+      refreshWorkflow(sender, parts.scopeOf)
       return result
     }),
     router.handle(workflow.createFeature, async (input, sender) => {
@@ -198,26 +199,26 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       const config = await configOf(parts, environmentPath)
       const result = await createFeature(files, environmentPath, config, input, processLanguage())
       // Ein eben angelegter Basisordner braucht einen Wächter.
-      showWorkflow(files, environmentPath, config.root, sender, parts.log)
-      refreshWorkflow(sender)
+      showWorkflow(files, environmentPath, config.root, sender, parts.scopeOf, parts.log)
+      refreshWorkflow(sender, parts.scopeOf)
       return result
     }),
     router.handle(workflow.editFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await editFeature(files, environmentPath, await configOf(parts, environmentPath), input, processLanguage())
-      refreshWorkflow(sender)
+      refreshWorkflow(sender, parts.scopeOf)
       return result
     }),
     router.handle(workflow.assignEpic, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await assignEpic(files, environmentPath, await configOf(parts, environmentPath), input, processLanguage())
-      refreshWorkflow(sender)
+      refreshWorkflow(sender, parts.scopeOf)
       return result
     }),
     router.handle(workflow.sunsetFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await setFeatureSunset(files, environmentPath, await configOf(parts, environmentPath), input, processLanguage())
-      refreshWorkflow(sender)
+      refreshWorkflow(sender, parts.scopeOf)
       return result
     }),
     router.handle(workflow.templates, (_input, sender) => readTemplateLists(files, environmentPathOf(sender), localTemplatesFolder(parts))),

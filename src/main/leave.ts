@@ -9,6 +9,7 @@ import { publish } from './page/publish'
 import type { Page } from './ports/page'
 import type { DialogHost } from './ports/host-dialog'
 import { windowQuestions } from './page/window-question'
+import type { ScopeOf } from './page/window-scope'
 
 // Ein Fenster, das schließt, abstürzt oder neu lädt, hat nichts mehr zu verlieren.
 const questions = windowQuestions(true)
@@ -28,11 +29,11 @@ async function askNatively(contents: Page, dialog: Pick<DialogHost, 'message'>):
 }
 
 /** `true`: Das Fenster darf sich schließen. */
-export function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>): Promise<boolean> {
+export function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>, scopeOf: ScopeOf): Promise<boolean> {
   if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
     return Promise.resolve(true)
   }
-  return questions.ask(contents, (requestId) => publish(contents, app.leaveRequested, requestId), () =>
+  return questions.ask(contents, scopeOf, (requestId) => publish(contents, app.leaveRequested, requestId), () =>
     askNatively(contents, dialog)
   )
 }

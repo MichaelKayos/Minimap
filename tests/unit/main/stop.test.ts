@@ -1,5 +1,6 @@
 import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import type { ListedNow } from '../../../src/main/sessions/activity'
@@ -7,6 +8,9 @@ import { isStopping, runningOf, stopRunning } from '../../../src/main/stop'
 import { stopFromWindow, type StopFromWindowDependencies } from '../../../src/main/stop-from-window'
 import { askStop } from '../../../src/main/stop-question'
 import { closeTerminal, hasTerminalWork } from '../../../src/main/terminals'
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('../../../src/main/stop-question', () => ({ askStop: vi.fn() }))
@@ -29,7 +33,8 @@ function dependencies() {
     forgetLocation: vi.fn(),
     schedulePush: vi.fn(),
     // Für Meldungen ohne Fenster (`stopFromWindow`).
-    dialog: { message: vi.fn(async () => 0) }
+    dialog: { message: vi.fn(async () => 0) },
+    scopeOf: scopes.scopeOf
   } satisfies StopFromWindowDependencies
 }
 
@@ -127,7 +132,7 @@ describe('Session stoppen', () => {
         useLanguage('de')
       }
 
-      expect(vi.mocked(askStop).mock.calls.map(([, question]) => question)).toEqual([
+      expect(vi.mocked(askStop).mock.calls.map(([, , question]) => question)).toEqual([
         {
           message: '„Entwurf“ beenden?',
           detail: 'Die Terminalverbindung wird getrennt. Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'

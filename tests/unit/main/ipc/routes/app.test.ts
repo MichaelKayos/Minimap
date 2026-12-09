@@ -3,12 +3,16 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { app } from '../../../../../src/shared/contract/app'
 import { fakeSystemHost } from '../../../fake-system-host'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
+import { createWindowScopes } from '../../../../../src/main/page/window-scope'
 import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc/routes/app'
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
 vi.mock('../../../../../src/main/leave', () => ({ answerLeave: vi.fn() }))
 vi.mock('../../../../../src/main/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn(), uiError: vi.fn() }
@@ -18,6 +22,7 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   claude: { status: vi.fn(), recheck: vi.fn() },
   windows,
   registry: { environmentOf: vi.fn(), focusPage: vi.fn() },
+  scopes,
   shell: host.shell,
   language: { chosenLanguage: vi.fn() },
   sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CanvasState } from '../../../../src/shared/canvas/model'
 import type { CanvasFilePreview } from '../../../../src/shared/contract/canvas'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../src/shared/explorer'
-import { endScopeOf } from '../../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import {
   canvasFilesOf,
@@ -18,6 +18,8 @@ import {
 } from '../../../../src/main/explorer/canvas-watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 let environment: string
@@ -172,10 +174,10 @@ describe('showCanvas', () => {
   it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     const { contents, send } = page()
-    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents, log)
+    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
-    endScopeOf(contents)
+    scopes.endScopeOf(contents)
     await writeFile(join(environment, 'a.canvas'), 'zwei, länger')
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(1)
@@ -185,21 +187,21 @@ describe('showCanvas', () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     await writeFile(join(environment, 'n.md'), 'N')
     const { contents, send } = page()
-    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents, log)
-    watchFilesOf(environmentFiles, environment, 'primary', 'andere.canvas', ['n.md'], contents, log)
+    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents, scopes.scopeOf, log)
+    watchFilesOf(environmentFiles, environment, 'primary', 'andere.canvas', ['n.md'], contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(1)
 
-    watchFilesOf(environmentFiles, environment, 'primary', 'a.canvas', ['n.md'], contents, log)
+    watchFilesOf(environmentFiles, environment, 'primary', 'a.canvas', ['n.md'], contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(send.mock.calls[1]?.[0]).toBe('canvas.files')
 
-    showCanvas(environmentFiles, environment, 'primary', undefined, contents, log)
+    showCanvas(environmentFiles, environment, 'primary', undefined, contents, scopes.scopeOf, log)
     await writeFile(join(environment, 'n.md'), 'N, länger')
     await writeFile(join(environment, 'a.canvas'), 'drei, länger')
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(2)
-    endScopeOf(contents)
+    scopes.endScopeOf(contents)
   })
 })

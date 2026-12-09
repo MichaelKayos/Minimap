@@ -16,7 +16,7 @@ import type { ClaudeData } from './ports/claude-data'
 import type { EnvironmentFiles } from './ports/environment-files'
 import type { HostPlatform } from './ports/host-platform'
 import { isAttached } from './terminals'
-import { scopeOf, WindowPart, type Disposable } from './page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from './page/window-scope'
 import type { Page } from './ports/page'
 
 /** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
@@ -39,6 +39,8 @@ export interface NewSessionDependencies {
   files: EnvironmentFiles
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
   sessionIdOf(attachId: string): Promise<string | undefined>
+  /** Der Bereich des Fensters, dem die Reservierung gehört (`page/window-scope.ts`). */
+  scopeOf: ScopeOf
 }
 
 /**
@@ -159,7 +161,7 @@ export function startNewSession(
         // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
         if (!owner.isDestroyed() && !isAttached(sessionId)) {
           reserved.set(sessionId, { owner, attachId })
-          reservedOfWindow.of(scopeOf(owner), () => ({ dispose: () => releaseNewSessionsOf(owner) }))
+          reservedOfWindow.of(dependencies.scopeOf(owner), () => ({ dispose: () => releaseNewSessionsOf(owner) }))
         }
         return { ok: true, sessionId }
       },

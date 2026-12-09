@@ -8,24 +8,25 @@ import { askStop } from './stop-question'
 import { hasTerminalWork } from './terminals'
 import { detailOf, showNotice } from './window-notice'
 import type { DialogHost } from './ports/host-dialog'
+import type { ScopeOf } from './page/window-scope'
 
 /** Sessions, für die eine Rückfrage oder das Beenden noch läuft. */
 const requested = new Set<string>()
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
-function confirmed(contents: Page, title: string, attached = false): Promise<boolean> {
+function confirmed(contents: Page, scopeOf: ScopeOf, title: string, attached = false): Promise<boolean> {
   const text = messages().dialogs.stop
-  return askStop(contents, {
+  return askStop(contents, scopeOf, {
     message: attached ? text.question(title) : text.stillRunning(title),
     detail: attached ? `${text.disconnects} ${text.canResume}` : text.canResume
   })
 }
 
-/** Wie `StopDependencies`, dazu der Dialog des Systems für Meldungen ohne Fenster. */
-export type StopFromWindowDependencies = StopDependencies & { dialog: Pick<DialogHost, 'message'> }
+/** Wie `StopDependencies`, dazu der Dialog des Systems für Meldungen ohne Fenster und der Bereich der Fenster. */
+export type StopFromWindowDependencies = StopDependencies & { dialog: Pick<DialogHost, 'message'>; scopeOf: ScopeOf }
 
 interface StopRequest {
-  deps: StopDependencies
+  deps: StopFromWindowDependencies
   sessionId: string
   title: string
   contents: Page
@@ -42,7 +43,7 @@ const lookup = (deps: StopDependencies, sessionId: string, fresh: boolean) =>
  */
 async function stopWithTerminal({ deps, sessionId, title, contents, progress }: StopRequest): Promise<boolean> {
   progress('confirming')
-  if (!(await confirmed(contents, title, true))) return false
+  if (!(await confirmed(contents, deps.scopeOf, title, true))) return false
   if (await stopRunning(deps, sessionId, progress)) return true
   // Ist die bisherige ID verschwunden, kann /bg sie weitergeführt haben.
   const continuation = await deps.continuationOf(sessionId)
@@ -60,7 +61,7 @@ async function stopListed({ deps, sessionId, title, contents, progress }: StopRe
   // Rückfrage nur bei Status *läuft*.
   if (running?.status === 'running') {
     progress('confirming')
-    if (!(await confirmed(contents, title))) return false
+    if (!(await confirmed(contents, deps.scopeOf, title))) return false
     // Während der Rückfrage kann `/bg` ihr eine neue ID gegeben haben.
     progress('checking')
     running = await lookup(deps, sessionId, fresh)

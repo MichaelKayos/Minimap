@@ -67,59 +67,80 @@ export class WindowPart<D extends Disposable> {
 }
 
 /**
- * Was `trackWindowScopes` von einer Seite braucht. `WebContents` passt. Die
- * Ereignisse bleiben hier: Sie gehören zum Zusammenbau, nicht zum Port.
+ * Was `track` von einer Seite braucht. `WebContents` passt. Die Ereignisse
+ * bleiben hier: Sie gehören zum Zusammenbau, nicht zum Port.
  */
 interface ScopedPage extends Pick<Page, 'id' | 'isDestroyed'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
 }
 
-/** Nach `page.id`, nicht nach Objekt; der Eintrag endet mit dem Bereich (`endScopeOf`). */
-const scopes = new Map<number, WindowScope>()
-/** Bis `trackWindowScopes` das Protokoll des Prozesses bringt, nur die Konsole. */
-let logScopeError: (operation: string, error: unknown) => void = (operation, error) => console.error(`${operation}:`, error)
-
-/** Der Bereich der Seite, wie sie gerade ist. */
-export function scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope {
-  const known = scopes.get(page.id)
-  if (known?.alive) return known
-  const scope = new WindowScope(logScopeError)
-  // Eine Seite, die schon weg ist, bekommt nichts mehr: Was sie hält, endet sofort,
-  // und niemand würde den Eintrag je wieder entfernen.
-  if (page.isDestroyed()) scope.dispose()
-  else scopes.set(page.id, scope)
-  return scope
+/** Die Hülle der App, soweit `track` sie braucht: `on` gibt den Abbau des Zuhörers zurück. */
+interface ScopedApp {
+  on(event: 'web-contents-created', listener: (event: unknown, page: ScopedPage) => void): Disposable
 }
 
-export function endScopeOf(page: Pick<Page, 'id'>): void {
-  scopes.get(page.id)?.dispose()
-  scopes.delete(page.id)
+/** Die Bereiche aller Seiten eines Prozesses; `compose` baut sie einmal und gibt sie weiter. */
+export interface WindowScopes extends Disposable {
+  /** Der Bereich der Seite, wie sie gerade ist. */
+  scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope
+  endScopeOf(page: Pick<Page, 'id'>): void
+  /**
+   * Eine eigene Grenze je Seite (etwa Links je Fenster); sie endet mit dem
+   * Bereich der Seite und zählt nach dem Neuladen von vorn.
+   */
+  rateLimitPerPage(
+    limit: number,
+    windowMs: number
+  ): (page: Pick<Page, 'id' | 'isDestroyed'>) => ReturnType<typeof rateLimit>
+  /** Beendet den Bereich jeder Seite, sobald sie weg ist oder eine neue Seite lädt. */
+  track(app: ScopedApp): Disposable
 }
 
-/**
- * Eine eigene Grenze je Seite (etwa Links je Fenster); sie endet mit dem
- * Bereich der Seite und zählt nach dem Neuladen von vorn.
- */
-export function rateLimitPerPage(
-  limit: number,
-  windowMs: number
-): (page: Pick<Page, 'id' | 'isDestroyed'>) => ReturnType<typeof rateLimit> {
-  const limits = new WindowPart<ReturnType<typeof rateLimit> & Disposable>()
-  return (page) => limits.of(scopeOf(page), () => ({ ...rateLimit(limit, windowMs), dispose() {} }))
-}
+/** Wer nur den Bereich einer Seite braucht. */
+export type ScopeOf = WindowScopes['scopeOf']
 
-/** Beendet den Bereich jeder Seite, sobald sie weg ist oder eine neue Seite lädt. */
-export function trackWindowScopes(
-  app: { on(event: 'web-contents-created', listener: (event: unknown, page: ScopedPage) => void): unknown },
-  log: (operation: string, error: unknown) => void
-): void {
-  logScopeError = log
-  app.on('web-contents-created', (_event, page) => {
-    const end = (): void => endScopeOf(page)
-    page.on('destroyed', end)
-    page.on('render-process-gone', end)
-    // Erst wenn wirklich eine neue Seite da ist. `did-start-navigation` käme auch
-    // bei einer Navigation, die das Fenster gleich verhindert.
-    page.on('did-navigate', end)
-  })
+/** `log` bekommt jeder Bereich für Fehler beim Beenden. */
+export function createWindowScopes(log: (operation: string, error: unknown) => void): WindowScopes {
+  /** Nach `page.id`, nicht nach Objekt; der Eintrag endet mit dem Bereich (`endScopeOf`). */
+  const scopes = new Map<number, WindowScope>()
+
+  function scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope {
+    const known = scopes.get(page.id)
+    if (known?.alive) return known
+    const scope = new WindowScope(log)
+    // Eine Seite, die schon weg ist, bekommt nichts mehr: Was sie hält, endet sofort,
+    // und niemand würde den Eintrag je wieder entfernen.
+    if (page.isDestroyed()) scope.dispose()
+    else scopes.set(page.id, scope)
+    return scope
+  }
+
+  function endScopeOf(page: Pick<Page, 'id'>): void {
+    scopes.get(page.id)?.dispose()
+    scopes.delete(page.id)
+  }
+
+  return {
+    scopeOf,
+    endScopeOf,
+    rateLimitPerPage(limit, windowMs) {
+      const limits = new WindowPart<ReturnType<typeof rateLimit> & Disposable>()
+      return (page) => limits.of(scopeOf(page), () => ({ ...rateLimit(limit, windowMs), dispose() {} }))
+    },
+    track(app) {
+      return app.on('web-contents-created', (_event, page) => {
+        const end = (): void => endScopeOf(page)
+        page.on('destroyed', end)
+        page.on('render-process-gone', end)
+        // Erst wenn wirklich eine neue Seite da ist. `did-start-navigation` käme auch
+        // bei einer Navigation, die das Fenster gleich verhindert.
+        page.on('did-navigate', end)
+      })
+    },
+    dispose() {
+      const all = [...scopes.values()]
+      scopes.clear()
+      for (const scope of all) scope.dispose()
+    }
+  }
 }

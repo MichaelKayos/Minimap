@@ -12,7 +12,7 @@ import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
 import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
 import type { FilePreview, PreviewSlot } from '../../shared/explorer'
 import { publish } from '../page/publish'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { Logger } from '../ports/logger'
 import { readCanvas, vaultRootOf } from './canvas-file'
 import { readPreview } from './preview'
@@ -186,6 +186,7 @@ export function showCanvas(
   slot: PreviewSlot,
   entry: string | undefined,
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>
 ): void {
   const part = canvases.of(scopeOf(contents), () => new CanvasesOfWindow())
@@ -211,6 +212,7 @@ export function watchFilesOf(
   canvasPath: string,
   paths: readonly string[],
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>
 ): void {
   const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)

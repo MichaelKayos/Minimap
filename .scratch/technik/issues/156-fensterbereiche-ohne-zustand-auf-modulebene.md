@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 156: Bereiche der Fenster ohne Zustand auf Modulebene
 
@@ -24,12 +24,18 @@ Bezug: [147](147-logger-als-parameter.md), Kommentar zur Abweichung `logScopeErr
 
 ## Abnahmekriterien
 
-- [ ] `src/main/page/window-scope.ts` hat keine `let`, `Map` oder `Set` auf Modulebene mehr; die Obergrenze im Lint-Test ist um zwei gesenkt.
-- [ ] Kein Modul außer `src/main/app/` importiert `scopeOf`, `endScopeOf` oder `rateLimitPerPage` als Wert aus `page/window-scope`.
-- [ ] Ein Test zeigt: Nach dem Abbau der App hängt kein Listener für `web-contents-created` mehr an der App, und ein Fehler in einem Bereich landet im Protokoll aus `compose`.
+- [x] `src/main/page/window-scope.ts` hat keine `let`, `Map` oder `Set` auf Modulebene mehr; die Obergrenze im Lint-Test ist um zwei gesenkt.
+- [x] Kein Modul außer `src/main/app/` importiert `scopeOf`, `endScopeOf` oder `rateLimitPerPage` als Wert aus `page/window-scope`.
+- [x] Ein Test zeigt: Nach dem Abbau der App hängt kein Listener für `web-contents-created` mehr an der App, und ein Fehler in einem Bereich landet im Protokoll aus `compose`.
 - [ ] E2E-Stufe `fake` ist grün.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-09, angelegt aus `147` (Tabelle und `logScopeError` in `window-scope.ts` blieben Zustand auf Modulebene).
+- 2026-12-09, umgesetzt. `createWindowScopes(log)` liefert `{ scopeOf, endScopeOf, rateLimitPerPage, track(app), dispose() }` (`WindowScopes`, dazu der Typ `ScopeOf`); `track` nimmt die Hülle (`on` gibt ein `Disposable` zurück) und gibt den Zuhörer für `web-contents-created` als `Disposable` zurück. `compose` baut das Objekt direkt nach `appData`, besitzt es (`own(scopes)`, `own(scopes.track(shell))`) und gibt weiter: `scopeOf` an `createWindows`, `ResumeDependencies`, `StopFromWindowDependencies`, `mayQuit` (Rückfragen) und die Routen; `scopes` selbst über `RouteDependencies` (für `routeApp`: `rateLimitPerPage`). Obergrenze im Lint-Test von 26 auf 24.
+- Abweichung vom Entwurf: Die Module, die sich ihren Bereich holten, bekommen `scopeOf` als Parameter oder als Feld ihrer Abhängigkeiten, nicht das ganze Objekt. Neue Parameter: `attachTerminal(…, log, scopeOf)`, `runInStartTerminal(…, log, scopeOf, stop?)`, `showExplorerFolders`/`showPreview`/`showCanvas`/`watchFilesOf`/`startFileSearch`/`showWorkflow` (`contents, scopeOf, log`), `stopFileSearch`/`refreshWorkflow(contents, scopeOf)`, `showGitBranch(path, contents, scopeOf, files)`, `askToLeave(contents, dialog, scopeOf)`, `askStop(owner, scopeOf, question)`, `windowQuestions().ask(owner, scopeOf, send, unanswered?)`; Felder `scopeOf` in `NewSessionDependencies`, `ResumeDependencies`, `StopFromWindowDependencies`, `QuitQuestionHost`, `WindowParts` und den Teilen der Routen. `routeGit`, `routeSearch`, `routeCanvas` nehmen `scopeOf` als Parameter. Reine Typ-Importe (`Disposable`, `ScopeOf`) aus `page/window-scope` bleiben in vielen Modulen; als Wert importiert nur noch `app/compose.ts` (`createWindowScopes`).
+- Tests bauen sich je Datei ein eigenes `createWindowScopes(vi.fn())`. Neu: `window-scope.test.ts` (Abbau meldet den Zuhörer ab und beendet offene Bereiche; keine geteilte Tabelle; Fehler beim Beenden landet im Protokoll des Objekts), `compose.test.ts` (Fehler in einem Bereich landet im Protokoll aus `compose`; nach dem Abbau hängt kein `web-contents-created`-Zuhörer mehr an der Hülle und offene Bereiche sind beendet).
+- Geprüft (Linux): `VITEST_MAX_WORKERS=1 npm run check` Exit 0; `npm run test:pty` Exit 0; `npm run quality:change -- --base feature/fundament`: „No introduced issues in 50 changed files“ (ein geerbter Befund ausgenommen). Nichts davon für Windows oder macOS.
+- E2E-Stufe `fake` nicht gelaufen (laut Auftrag führt der Koordinator sie nach dem Merge aus); das Kriterium bleibt offen.
+- Nebenbei gesehen, nicht Teil des Tickets: `workflow/watch.ts` hält mit `onRepoConfigChange`/`onTemplatesChange` weiter Zuhörer auf Modulebene (`watchers`-Tabelle und Listener-Felder); `terminals.ts`, `resume.ts`, `new-session.ts` und `start-terminal.ts` halten weiter ihre Tabellen auf Modulebene.

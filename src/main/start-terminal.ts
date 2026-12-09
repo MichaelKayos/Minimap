@@ -8,7 +8,7 @@ import { newSession } from '../shared/contract/new-session'
 import { exitCodeOfPty, type StartTerminalData, type StartTerminalExit, type TerminalSize } from '../shared/terminal'
 import { steadyCursor } from '../shared/terminal-output'
 import { publish } from './page/publish'
-import { scopeOf } from './page/window-scope'
+import type { ScopeOf } from './page/window-scope'
 import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
@@ -68,6 +68,7 @@ export function runInStartTerminal(
   requestId: number,
   ptyPort: PtyPort,
   log: Pick<Logger, 'info'>,
+  scopeOf: ScopeOf,
   stop?: AbortSignal
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })

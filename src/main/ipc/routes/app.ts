@@ -14,7 +14,7 @@ import type { SidebarWidth } from '../../sidebar-width'
 import type { SidebarTabs } from '../../sidebar-tabs'
 import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../window-guards'
 import type { AppRouter } from '../sender'
-import { rateLimitPerPage, type Disposable } from '../../page/window-scope'
+import type { Disposable, WindowScopes } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 /**
@@ -32,6 +32,8 @@ export interface AppRouteDependencies {
   claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>
   windows: AppWindowShell
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  /** Die Grenzen je Fenster (`page/window-scope.ts`). */
+  scopes: Pick<WindowScopes, 'rateLimitPerPage'>
   shell: Pick<ShellHost, 'openUrl'>
   language: Pick<AppLanguage, 'chosenLanguage'>
   sidebarWidth: SidebarWidth
@@ -46,8 +48,8 @@ export interface AppRouteDependencies {
 export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
   const { claude, windows, registry, shell, language, sidebarWidth, sidebarCollapsed, sidebarTabs } = dependencies
   // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
-  const linksOf = rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
-  const errorsOf = rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
+  const linksOf = dependencies.scopes.rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
+  const errorsOf = dependencies.scopes.rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
   const reportUiError = uiErrorReporter(dependencies.log)
 
   return disposeAll([

@@ -26,7 +26,7 @@ import {
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { AppRouter } from '../sender'
-import { scopeOf, type Disposable, type WindowScope } from '../../page/window-scope'
+import type { Disposable, ScopeOf, WindowScope } from '../../page/window-scope'
 import { disposeAll } from './dispose-all'
 
 /**
@@ -59,7 +59,7 @@ async function attach(
   // Größen, die während des Wartens kommen, gelten beim Start der PTY.
   const done = attachStarting(sessionId, asking)
   // Der Seitenaufruf, der fragt: Lädt die Seite beim Warten neu, ist er zu Ende (terminal/23).
-  const scope = scopeOf(asking)
+  const scope = dependencies.scopeOf(asking)
   try {
     const started = await mayAttach(sessionId, asking)
     if (!started) return false
@@ -121,7 +121,7 @@ async function attachNow(
   // Eine neu geladene Seite fragt selbst noch einmal: Für den alten Aufruf startet keine PTY.
   if (!scope.alive) return false
   const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty, dependencies.log)
+  return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty, dependencies.log, dependencies.scopeOf)
 }
 
 export interface TerminalDependencies {
@@ -130,6 +130,7 @@ export interface TerminalDependencies {
   pty: PtyPort
   sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  scopeOf: ScopeOf
   log: Logger
 }
 

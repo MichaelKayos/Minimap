@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { endScopeOf, rateLimitPerPage, scopeOf, trackWindowScopes, WindowPart, WindowScope } from '../../../../src/main/page/window-scope'
+import { createWindowScopes, WindowPart, WindowScope } from '../../../../src/main/page/window-scope'
 
 const resource = (name: string, order: string[] = []) => ({
   dispose: vi.fn(() => void order.push(name))
@@ -74,6 +74,8 @@ describe('WindowPart', () => {
 })
 
 describe('Grenze je Seite', () => {
+  const { endScopeOf, rateLimitPerPage } = createWindowScopes(vi.fn())
+
   it('zählt je Seite für sich und nach id, nicht nach Objekt', () => {
     const limit = rateLimitPerPage(1, 1000)
     const first = new FakeContents()
@@ -99,9 +101,21 @@ class FakeContents extends EventEmitter {
 }
 
 describe('Fenster-Bereich je Seite', () => {
+  const log = vi.fn()
+  const scopes = createWindowScopes(log)
+  const { endScopeOf, rateLimitPerPage, scopeOf } = scopes
+
+  /** Wie die Hülle der App: `on` gibt zurück, was den Zuhörer wieder abmeldet. */
+  const shellOf = (app: EventEmitter) => ({
+    on: (event: 'web-contents-created', listener: (event: unknown, page: FakeContents) => void) => {
+      app.on(event, listener)
+      return { dispose: () => void app.off(event, listener) }
+    }
+  })
+
   it.each(['destroyed', 'render-process-gone', 'did-navigate'])('endet bei %s', (event) => {
     const app = new EventEmitter()
-    trackWindowScopes(app, vi.fn())
+    scopes.track(shellOf(app))
     const contents = new FakeContents()
     app.emit('web-contents-created', {}, contents)
     const held = scopeOf(contents).own(resource('terminal'))
@@ -156,5 +170,42 @@ describe('Fenster-Bereich je Seite', () => {
     const late = scopeOf(contents).own(resource('spät'))
 
     expect(late.dispose).toHaveBeenCalled()
+  })
+
+  it('hängt nach dem Abbau keinen Zuhörer mehr an die App und beendet jeden offenen Bereich', () => {
+    const app = new EventEmitter()
+    const owned = createWindowScopes(vi.fn())
+    const tracking = owned.track(shellOf(app))
+    const contents = new FakeContents()
+    const held = owned.scopeOf(contents).own(resource('terminal'))
+    expect(app.listenerCount('web-contents-created')).toBe(1)
+
+    tracking.dispose()
+    owned.dispose()
+
+    expect(app.listenerCount('web-contents-created')).toBe(0)
+    expect(held.dispose).toHaveBeenCalled()
+    expect(owned.scopeOf(contents).alive).toBe(true)
+  })
+
+  it('teilt keine Tabelle mit einem anderen Objekt', () => {
+    const contents = new FakeContents()
+    const mine = scopeOf(contents)
+
+    expect(createWindowScopes(vi.fn()).scopeOf(contents)).not.toBe(mine)
+    expect(mine.alive).toBe(true)
+  })
+
+  it('meldet einen Fehler beim Beenden dem Protokoll, das das Objekt bekam', () => {
+    const contents = new FakeContents()
+    scopeOf(contents).own({
+      dispose: () => {
+        throw new Error('kaputt')
+      }
+    })
+
+    endScopeOf(contents)
+
+    expect(log).toHaveBeenCalledWith('Fenster-Bereich beenden', expect.any(Error))
   })
 })

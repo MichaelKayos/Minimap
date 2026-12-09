@@ -16,7 +16,7 @@ import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
 import type { Logger } from '../ports/logger'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -161,6 +161,7 @@ export function showExplorerFolders(
   environmentPath: string,
   folders: readonly string[],
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>,
   watcher: FileWatcher = fileWatcher
 ): void {

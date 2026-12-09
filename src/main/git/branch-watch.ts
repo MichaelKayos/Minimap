@@ -13,7 +13,7 @@
  */
 import { git } from '../../shared/contract/git'
 import { publish } from '../page/publish'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
@@ -64,7 +64,7 @@ class BranchOfWindow implements Disposable {
 const branches = new WindowPart<BranchOfWindow>()
 
 /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-export function showGitBranch(environmentPath: string, contents: Page, files: GitFiles): void {
+export function showGitBranch(environmentPath: string, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
   const scope = scopeOf(contents)
   const watcher = branches.of(scope, () => new BranchOfWindow())
   watcher.dispose()

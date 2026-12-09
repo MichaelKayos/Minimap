@@ -11,6 +11,7 @@ import type { Page } from './ports/page'
 import type { DialogHost } from './ports/host-dialog'
 import type { WindowRegistry } from './ports/window-registry'
 import { windowQuestions } from './page/window-question'
+import type { ScopeOf } from './page/window-scope'
 
 const questions = windowQuestions<QuitChoice>('cancel')
 
@@ -65,15 +66,17 @@ async function askNatively(question: Omit<QuitQuestion, 'requestId'>, dialog: Pi
 export interface QuitQuestionHost {
   dialog: Pick<DialogHost, 'message'>
   windows: Pick<WindowRegistry, 'focusedPage' | 'pages' | 'environmentOf' | 'focusPage'>
+  scopeOf: ScopeOf
 }
 
-export function askQuit(count: number, { dialog, windows }: QuitQuestionHost): Promise<QuitChoice> {
+export function askQuit(count: number, { dialog, windows, scopeOf }: QuitQuestionHost): Promise<QuitChoice> {
   const question = questionText(count)
   const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
   if (!page) return askNatively(question, dialog)
   windows.focusPage(page.id)
   return questions.ask(
     page,
+    scopeOf,
     (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),
     // Die Oberfläche antwortet nicht: Das System fragt.
     () => askNatively(question, dialog)

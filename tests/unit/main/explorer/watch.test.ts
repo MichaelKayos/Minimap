@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExplorerListing } from '../../../../src/shared/explorer'
-import { endScopeOf } from '../../../../src/main/page/window-scope'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-watcher'
 
 /**
@@ -33,10 +33,12 @@ import { environmentFiles } from '../../../../src/main/adapters/node-files/text-
 import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
 
 /** Das Protokoll, das die Route sonst reicht. */
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
-  show(environmentFiles, environmentPath, folders, target, log, files)
+  show(environmentFiles, environmentPath, folders, target, scopes.scopeOf, log, files)
 
 let environment: string
 let listings: ExplorerListing[]
@@ -53,7 +55,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  endScopeOf(contents)
+  scopes.endScopeOf(contents)
   await rm(environment, { recursive: true, force: true })
 })
 
@@ -142,7 +144,7 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     await mkdir(join(environment, 'docs'))
     showExplorerFolders(environment, ['docs'], contents)
     await vi.waitFor(() => expect(fake.watchers).toHaveLength(1))
-    endScopeOf(contents)
+    scopes.endScopeOf(contents)
     expect(fake.watchers[0]!.closed).toBe(true)
   })
 })

@@ -16,7 +16,7 @@ import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explo
 import { timeOperation } from '../../shared/timing'
 import { readPreview } from './preview'
 import type { Logger } from '../ports/logger'
-import { scopeOf, WindowPart, type Disposable } from '../page/window-scope'
+import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** So oft sieht die App nach der Datei. */
@@ -102,6 +102,7 @@ export function showPreview(
   slot: PreviewSlot,
   entry: string | undefined,
   contents: Page,
+  scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>
 ): void {
   const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())

@@ -8,11 +8,15 @@ import { claudeCli } from '../../../src/main/adapters/claude-cli'
 import { claudeData } from '../../../src/main/adapters/claude-data'
 import { environmentFiles } from '../../../src/main/adapters/node-files/text-files'
 import { mayAttach, releaseNewSessionsOf, startNewSession, type NewSessionDependencies } from '../../../src/main/new-session'
+import { createWindowScopes } from '../../../src/main/page/window-scope'
 import type { ClaudeProcess } from '../../../src/main/ports/claude-cli'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
 const pageId = (): number => ++lastPageId
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
 
 /** Wie auf dem System, auf dem der Test läuft. */
 const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
@@ -29,7 +33,7 @@ function dependencies(
     managedSettingsDir: () => claudeDir,
     readsLocalSettingsAtRepositoryRoot: false
   }
-  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn(), info: vi.fn() }), files: environmentFiles, sessionIdOf }
+  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn(), info: vi.fn() }), files: environmentFiles, sessionIdOf, scopeOf: scopes.scopeOf }
 }
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {

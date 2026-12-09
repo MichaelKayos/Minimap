@@ -60,7 +60,7 @@ import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../window-notice'
-import { trackWindowScopes, type Disposable } from '../page/window-scope'
+import { createWindowScopes, type Disposable } from '../page/window-scope'
 import { disposeAll } from '../ipc/routes/dispose-all'
 import { createBacklogSections } from '../workflow/backlog-sections'
 import { createBoardPreferences } from '../workflow/preferences'
@@ -134,6 +134,10 @@ export function compose(
   own(logUncaught(process, log))
   const { claudeData, dialog, shell: systemShell, clipboard } = logged(log)
   const appData = createAppData(appFiles.file, log)
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
+  const scopes = createWindowScopes(log.error)
+  own(scopes)
+  const { scopeOf } = scopes
   const startReport = createStartReport(log, startClock)
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
@@ -146,6 +150,7 @@ export function compose(
     appData,
     language,
     dialog,
+    scopeOf,
     log,
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
     quitting: () => quitting.isQuitting()
@@ -200,7 +205,8 @@ export function compose(
     whereabouts: sessions.whereabouts,
     cwdInEnvironment: sessions.cwdInEnvironment,
     sessionIdOf: sessionIdOfAttachId,
-    continuationOf
+    continuationOf,
+    scopeOf
   }
 
   const stopDependencies: StopDependencies = {
@@ -242,7 +248,7 @@ export function compose(
       pty,
       sessions: {
         resume: resumeDependencies,
-        stop: { ...stopDependencies, dialog },
+        stop: { ...stopDependencies, dialog, scopeOf },
         rename: renameDependencies,
         archive: {
           sessionsOf: (path) => environmentSessions(path, { fresh: true }),
@@ -257,6 +263,7 @@ export function compose(
       gitFiles,
       files,
       registry,
+      scopes,
       system,
       appData,
       appFiles,
@@ -287,7 +294,7 @@ export function compose(
   shell.useDarkTheme()
 
   // Was eine Seite belegt, endet mit ihr: siehe `page/window-scope.ts`.
-  trackWindowScopes(events, log.error)
+  own(scopes.track(shell))
   // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
   const terminals = terminalDrain({
     pty,
@@ -296,7 +303,7 @@ export function compose(
     waitMs: QUIT_WAIT_MS
   })
   const quitting = quitFlow({ on: events.on, quit: shell.quit.bind(shell) }, {
-    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, scopeOf, log }),
     steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
     log,
     stepLimitMs: QUIT_STEP_LIMIT_MS
