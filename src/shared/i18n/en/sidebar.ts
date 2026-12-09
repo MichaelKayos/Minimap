@@ -5,7 +5,7 @@ export const sidebar: SidebarMessages = {
   label: 'Sidebar',
   explorer: 'Explorer',
   sessions: 'Sessions',
-  nav: { label: 'Views', allSessions: 'All sessions', features: 'Features' },
+  nav: { label: 'Views', allSessions: 'All sessions', features: 'Features', newSessionWithOptions: 'New session with options …' },
   collapseAll: 'Collapse all',
   search: 'Search sessions',
   noMatch: (query) => `No session matches “${query}”.`,
