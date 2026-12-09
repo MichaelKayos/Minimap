@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.3. Plan: [Fundament](../specs/fundament.md), Welle 1.
 
@@ -34,3 +34,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.3. Plan:
 - Nicht geprüft: Windows (`check-win-package.mjs`, `smoke-win-package.mjs` mit Fuse-Prüfung sind geschrieben, nie gelaufen; das Programm heißt dort `Minimap.exe`). Das Kriterium "Windows und macOS" ist deshalb nur insoweit abgehakt, als hier festgehalten ist, was fehlt; kein Wert für Windows oder macOS wurde gemessen. E2E nicht gelaufen.
 - macOS offen: Die asar-Prüfung (`enableEmbeddedAsarIntegrityValidation`) hängt an der Signatur und dem Digest im `Info.plist`; das Paket ist nur ad hoc signiert und wird nicht geprüft (`technik/45`). Ob die Fuses dort gesetzt werden und die App mit ihnen startet, ist ungeprüft; auf einem Mac neu bauen und `electron-fuses read` sowie einen Start prüfen. `check-package.mjs` überspringt macOS.
 - `npm run check` war beim ersten Versuch durch Speichermangel beendet ("Killed"), der zweite Lauf war grün (fallow berichtet nur).
+- 2026-12-09, Review: alle Kriterien halten. `npm run build:linux` neu gebaut; `electron-fuses read` auf `dist/linux-unpacked/minimap` zeigt die fünf Werte, `check-linux-package.mjs` Exit 0, `smoke-linux-package.mjs` startete die App mit Terminal, kein Prozess übrig. `fuseProblems` meldet beim ungesetzten `node_modules/electron/dist/electron` alle fünf Abweichungen und bei fehlender Datei einen Lesefehler. `@electron/fuses` über `app-builder-lib` ist vertretbar: dasselbe Paket setzt die Fuses beim Bau, die Version liegt im Lockfile fest, und fehlt es, scheitert die Prüfung laut. `npm run check` grün auf 14b702b (enthält diesen Commit). Offen bleiben wie notiert Windows (Skripte nie gelaufen) und macOS (`technik/45`).
