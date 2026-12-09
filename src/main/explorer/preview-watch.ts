@@ -2,6 +2,12 @@
  * Hält die offene Vorschau aktuell. Die App sieht regelmäßig nach dieser einen
  * Datei. Anders als ein Wächter merkt sie so auch, wenn die Datei ersetzt wird,
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
+ *
+ * Bewusst nicht über den Port `FileWatcher` (technik/121): Der folgt einem
+ * Verweis auf dem Weg zur Datei nicht, solange sich an ihr nichts tut, und
+ * die Vorschau muss ohnehin das eigene Schreiben der App abwarten. Der
+ * Zeitgeber läuft nur, solange eine Vorschau offen ist (höchstens zwei je
+ * Fenster), und fragt je Durchgang nur den Stand dieser einen Datei ab.
  */
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'

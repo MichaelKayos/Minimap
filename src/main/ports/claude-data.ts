@@ -96,10 +96,14 @@ export interface TranscriptIndex {
   neighboursOf(sessionIds: string[]): string[]
   /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
   historyOf(sessionId: string): Promise<HistoryEntry[]>
+  /** Beendet das Beobachten. Die App beobachtet, solange sie läuft; Tests beenden es. */
+  close(): void
 }
 
 export interface DesktopArchive {
   isArchived(sessionId: string): boolean
+  /** Beendet das Beobachten, wie bei `TranscriptIndex`. */
+  close(): void
 }
 
 export interface ClaudeData {

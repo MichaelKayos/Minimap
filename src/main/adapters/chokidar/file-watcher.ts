@@ -5,16 +5,17 @@
  * chokidar folgt einer Wurzel nicht verlässlich, die erst später entsteht,
  * verschwindet oder ersetzt wird (geprüft mit chokidar 6.0.0: Bei Tiefe 0 meldet
  * ein Wächter im neu angelegten Ordner nichts mehr). Darum sieht der Adapter
- * selbst nach der Wurzel: bei jedem Ereignis, das sie betreffen kann, und
- * sonst alle `checkMs`. Hat sie sich geändert, beobachtet ein neuer Wächter, und
- * es kommt `rescan`.
+ * selbst nach der Wurzel: bei jedem Ereignis, das sie betreffen kann, und alle
+ * `checkMs`, aber nur, solange sie fehlt oder ein Fehler anliegt. Im Leerlauf
+ * fragt er das Dateisystem nicht (technik/121). Hat sich die Wurzel geändert
+ * oder gab es einen Fehler, beobachtet ein neuer Wächter, und es kommt `rescan`.
  */
 import { realpath, stat } from 'node:fs/promises'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import { watch as watchWithChokidar, type FSWatcher } from 'chokidar'
 import { ruleKeeps, type FileWatcher, type WatchEvent } from '../../ports/file-watcher'
 
-/** So oft sieht der Adapter nach, ob die Wurzel noch dieselbe ist. */
+/** So oft sieht der Adapter nach der Wurzel, solange sie fehlt oder ein Fehler anlag. */
 const CHECK_MS = 2_000
 
 /** Was die Wurzel gerade ist. Ändert sich `key`, ist es eine andere. */
@@ -46,6 +47,10 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
       let watcher: FSWatcher | undefined
       let checking = false
       let checkAgain = false
+      /** Der Wächter meldete einen Fehler: beim nächsten Nachsehen neu anhängen. */
+      let failed = false
+      /** Läuft nur, solange die Wurzel fehlt oder ein Fehler anliegt. */
+      let timer: NodeJS.Timeout | undefined
 
       const emit = (event: WatchEvent): void => {
         if (!closed) on(event)
@@ -57,9 +62,18 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
         if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined
         return rel.split(sep)
       }
+      /** Später noch einmal nachsehen; ein Zeitgeber zur Zeit. */
+      const later = (): void => {
+        if (closed || timer) return
+        timer = setTimeout(() => {
+          timer = undefined
+          void check()
+        }, checkMs)
+      }
 
       function start(next: RootState): void {
         void watcher?.close()
+        failed = false
         const base = next.real ?? root
         /** chokidar meldet Pfade unter `base`; die Aufrufer kennen sie unter `root`. */
         const toRoot = (path: string): string =>
@@ -92,8 +106,18 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
           // Auch die rohen Ereignisse: Wird etwa eine Datei rasch durch einen
           // gleichnamigen Ordner ersetzt, meldet chokidar sonst nichts.
           .on('raw', (_event, name, details) => {
+            if (!live()) return
             const watched = (details as { watchedPath?: unknown } | undefined)?.watchedPath
-            if (typeof name === 'string' && typeof watched === 'string') seen(join(watched, name))
+            if (typeof name !== 'string' || name === '' || typeof watched !== 'string') {
+              // Ohne Namen ist offen, was sich getan hat: Ereignisse können verloren sein.
+              emit({ kind: 'rescan' })
+              void check()
+              return
+            }
+            // Unter Linux kommt so ein Ereignis am beobachteten Ordner selbst, etwa
+            // wenn ein anderer Ordner an seine Stelle umbenannt wird.
+            if (watched === base && name === basename(base)) void check()
+            seen(join(watched, name))
           })
           .on('ready', () => {
             if (!live()) return
@@ -101,7 +125,12 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
             readySent = true
           })
           .on('error', (error) => {
-            if (live()) emit({ kind: 'error', message: messageOf(error) })
+            if (!live()) return
+            emit({ kind: 'error', message: messageOf(error) })
+            // Was der Wächter danach noch meldet, ist ungewiss: neu anhängen,
+            // nicht sofort, damit ein bleibender Fehler nicht im Kreis läuft.
+            failed = true
+            later()
           })
       }
 
@@ -117,7 +146,7 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
             checkAgain = false
             const next = await rootState(root)
             if (closed) return
-            if (next.key !== state?.key) {
+            if (next.key !== state?.key || failed) {
               state = next
               start(next)
             }
@@ -125,14 +154,16 @@ export function chokidarFileWatcher({ checkMs = CHECK_MS }: { checkMs?: number }
         } finally {
           checking = false
         }
+        // Fehlt die Wurzel, meldet chokidar nicht verlässlich, wenn sie entsteht.
+        if (state?.key === 'missing') later()
       }
 
       void check()
-      const timer = setInterval(() => void check(), checkMs)
       return {
         close() {
           closed = true
-          clearInterval(timer)
+          clearTimeout(timer)
+          timer = undefined
           void watcher?.close()
           watcher = undefined
         }

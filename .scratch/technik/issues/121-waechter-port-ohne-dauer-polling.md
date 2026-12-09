@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 121: Wächter-Port: kein Dauer-Polling, `rescan` bei verlorenen Ereignissen
 
 **What to build:** Jeder `watch()` startet seit `80` einen eigenen Zeitgeber, der alle 2 s `realpath` und `stat` ruft. Der Explorer öffnet je gezeigtem Ordner einen Wächter (Grenze 10 000): Die App fragt im Leerlauf ständig das Dateisystem. Verlorene Ereignisse meldet der Port nicht, und nach einem Fehler hängt nichts neu an.
@@ -20,12 +23,24 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.5. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Test mit falschen Zeitgebern: Ein Wächter auf einen vorhandenen Ordner ruft im Leerlauf über 10 s kein `stat` und kein `realpath`.
-- [ ] Test: Ein Fehler des Wächters führt zu `rescan` und zu einem neuen Anhängen.
-- [ ] Der Explorer hält keinen eigenen Inode-Vergleich mehr.
-- [ ] Die Konformitätssuite nimmt eine Fabrik.
-- [ ] `npm run check` grün.
+- [x] Test mit falschen Zeitgebern: Ein Wächter auf einen vorhandenen Ordner ruft im Leerlauf über 10 s kein `stat` und kein `realpath`.
+- [x] Test: Ein Fehler des Wächters führt zu `rescan` und zu einem neuen Anhängen.
+- [x] Der Explorer hält keinen eigenen Inode-Vergleich mehr.
+- [x] Die Konformitätssuite nimmt eine Fabrik.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.5.
+- 2026-12-09, umgesetzt (Agent). Was geschah und wo es vom Entwurf abweicht:
+  - Adapter (`adapters/chokidar/file-watcher.ts`): kein `setInterval` mehr. Ein einmaliger Zeitgeber sieht nur nach, solange die Wurzel fehlt oder nach einem `error`; nach `error` hängt der Adapter nach `checkMs` neu an (nicht sofort, damit ein bleibender Fehler nicht im Kreis läuft), der neue Wächter meldet `rescan`. Ein rohes Ereignis ohne Namen meldet `rescan` und sieht nach der Wurzel. Neu: Ein rohes Ereignis am beobachteten Ordner mit seinem eigenen Namen (so meldet Linux, wenn ein anderer Ordner an seine Stelle umbenannt wird) lässt nach der Wurzel sehen; ohne das fiel der neue Konformitätsfall dazu durch (geprüft, indem die Zeile abgeschaltet wurde). Entschieden für „nur im Fehlerzustand“, nicht für den gemeinsamen Zeitgeber: Der fragte weiter je Wächter das Dateisystem ab.
+  - Port (`ports/file-watcher.ts`): `rescan` heißt jetzt „Ereignisse können verloren sein“ (Wurzel gewechselt, nach Fehler neu angehängt, Ereignis ohne Namen), `error` sagt das neue Anhängen zu, `watch` sagt zu, im Leerlauf nicht zu fragen.
+  - Bekannte Grenze, im Port vermerkt: Zeigt ein Verweis auf dem Weg zur Wurzel woanders hin, ohne dass sich an der Wurzel etwas tut, merkt der Adapter das nicht mehr (früher fand es der 2-s-Zeitgeber). Der Explorer fängt das ab: Meldet der Wächter eines gezeigten Ordners eine Änderung am Eintrag eines gezeigten Ordners darunter (oder eines Ordners auf dem Weg dorthin), hängt dessen Wächter neu an (`FolderView.reattach`) und liest neu. Ein Verweis auf die Umgebung selbst oder auf einen Ordner, dessen Elternordner nicht gezeigt ist, bleibt bis zum nächsten Ereignis auf dem alten Ziel; das Board beobachtet den aufgelösten Basisordner, dort stellt sich die Frage nicht.
+  - Explorer (`explorer/watch.ts`): beobachtet `join(umgebung, ordner)` vom Anlegen an; `follow`, `watchedKey` und der Aufruf von `statOfEntry` sind weg. `resolveFolder` beim Lesen bleibt (entscheidet, ob Einträge gelesen werden).
+  - Board (`workflow/watch.ts`): Der lokale Vorlagenordner hat einen Wächter je Prozess und Ordner, gezählt nach Fenstern; er endet mit dem letzten Fenster. Die Repo-Vorlagen bleiben je Fenster.
+  - `watch-folder.ts`: behält den Griff, `watchFolder` liefert ihn (`Promise<FileWatch>`); nach `close()` liest und meldet es nichts mehr. Ein Abbau fehlte bisher ganz: `TranscriptIndex` und `DesktopArchive` (Port `claude-data`) haben dafür `close()` bekommen. Die App ruft es nicht, sie beobachtet, solange sie läuft (`sessions/index.ts` unverändert).
+  - Die drei 500-ms-Schleifen (`preview-watch.ts`, `canvas-watch.ts`, `git/branch-watch.ts`) bleiben und sind am Ort begründet (Kopfkommentar): Verweise auf dem Weg, eigenes Schreiben, verstreute Dateiknoten, `.git` in jedem Ordner darüber und als Datei mit Ziel anderswo. Sie laufen nur, solange Vorschau, Canvas oder Fenster offen sind.
+  - Konformität: Fälle nach `tests/file-watcher/conformance.ts` als `fileWatcherConformance(name, fabrik)`, wie bei der PTY-Suite; `tests/unit/main/adapters/chokidar/file-watcher.test.ts` ruft sie mit `chokidarFileWatcher({ checkMs: 100 })`. Zwei neue Fälle: ein Ordner wird an die Stelle der Wurzel umbenannt; eine Datei als Wurzel wird atomar ersetzt und danach weiter gemeldet. Die Fälle laufen weiter gegen echte Ordner mit echter Zeit (wie bisher).
+  - Neue deterministische Tests in `tests/unit/main/adapters/chokidar/file-watcher-timers.test.ts`: chokidar und `realpath`/`stat` nachgebaut, falsche Zeitgeber; 10 s Leerlauf ohne `stat`/`realpath` und ohne offenen Zeitgeber, Nachsehen nur bei fehlender Wurzel, Fehler → `error`, neues Anhängen nach `checkMs`, `rescan`; rohes Ereignis ohne Namen → `rescan`; nach `close` nichts mehr.
+  - Prüfung: `VITEST_MAX_WORKERS=1 npm run check` grün (437 Testdateien, 4764 Tests, 15 übersprungen). `npm run quality:change -- --base feature/fundament`: Exit 0, tote Stellen 0, Duplikate 0; eine Komplexitätswarnung zu `check` in `explorer/canvas-watch.ts:105` (zyklomatisch 10, CRAP geschätzt 31,6). Die Funktion ist unverändert; die Datei steht nur wegen des neuen Kopfkommentars im Umfang des Audits. Ein neuer Befund aus dieser Änderung ist es nicht.
+  - Nur unter Linux geprüft. Nicht geprüft: Windows und macOS (Verhalten von `fs.watch` beim Ersetzen der Wurzel und bei Ereignissen ohne Namen), E2E und die gestartete App.

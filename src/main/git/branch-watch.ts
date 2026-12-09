@@ -4,6 +4,12 @@
  * merkt sie auch, wenn ein Repo entsteht oder verschwindet, und beobachtet nicht
  * das ganze Repo. Eine kurze Folge von Änderungen, etwa bei einem Rebase,
  * ergibt nur den Stand, den die Anzeige beim nächsten Nachsehen vorfindet.
+ *
+ * Bewusst nicht über den Port `FileWatcher` (technik/121): `.git` kann in jedem
+ * Ordner über der Umgebung entstehen und als Datei auf einen Ordner anderswo
+ * zeigen (Worktree, Submodul). Ein Wächter müsste jeden Ordner darüber und das
+ * Ziel beobachten und bei jeder Änderung neu anhängen. Ein Zeitgeber je
+ * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`.
  */
 import { git } from '../../shared/contract/git'
 import { publish } from '../ipc/publish'

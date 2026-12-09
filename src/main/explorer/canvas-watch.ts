@@ -1,7 +1,10 @@
 /**
  * Hält die offene Canvas und ihre Dateiknoten aktuell. Wie bei der Vorschau
  * sieht die App regelmäßig nach, damit sie auch Ersetzen, Löschen und Verweise
- * bemerkt.
+ * bemerkt. Bewusst nicht über den Port `FileWatcher`, aus denselben Gründen wie
+ * dort (technik/121); dazu lägen die Dateiknoten verstreut im Vault, je einer
+ * bräuchte einen eigenen Wächter. Die Zeitgeber laufen nur, solange die Canvas
+ * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab.
  */
 import type { Page } from '../ports/page'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'

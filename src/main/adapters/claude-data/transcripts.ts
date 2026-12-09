@@ -211,7 +211,7 @@ export async function watchTranscripts(
     return merged
   }
 
-  await watchFolder(
+  const watching = await watchFolder(
     join(claudeDir, 'projects'),
     { rule: watchedFiles, update },
     changed,
@@ -219,6 +219,7 @@ export async function watchTranscripts(
   )
 
   return {
+    close: () => watching.close(),
     modifiedAt(sessionId) {
       const file = files.get(sessionId)
       const stats = file ? fileStats.get(file) : undefined
