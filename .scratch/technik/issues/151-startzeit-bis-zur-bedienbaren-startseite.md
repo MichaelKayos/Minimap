@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 151: Startzeit vom Prozess bis zur bedienbaren Startseite, im Protokoll
 
@@ -7,7 +7,7 @@ stage: build
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 147
 
@@ -31,7 +31,7 @@ Bezug: [142](142-nachladen-startzeit-und-budget.md), Kommentar "Abweichung vom E
 - [x] Der Renderer meldet `first-paint` und `usable` je einmal; ein Komponententest prüft den Zeitpunkt von `usable` (nach dem Laden der Umgebungen).
 - [x] Der neue Eintrag im Vertrag hat ein Schema und steht im Manifest.
 - [x] Werte unter Linux (fünf Läufe, Median) unter `## Comments`.
-- [ ] E2E-Stufe `fake` ist grün und findet die Zeile im Protokoll.
+- [x] E2E-Stufe `fake` ist grün und findet die Zeile im Protokoll.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -48,3 +48,4 @@ Bezug: [142](142-nachladen-startzeit-und-budget.md), Kommentar "Abweichung vom E
 - Geprüft: `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (nach dem Rebase auf `feature/fundament` `f3a9244f`), `npm run test:pty` Exit 0, `npm run quality:change -- --base feature/fundament` Exit 0 „No issues in 18 changed files“ (nur berichtende Hinweise zu `App.vue`-Stilen, ererbt von `feature/fundament`). Keine neue Unterdrückung, kein neues Paket, die Grenze in `tests/lint/zustand-auf-modulebene.test.ts` blieb.
 - Hinweis: `158` (Einstieg der Oberfläche als eigene Schicht) berührt `main.ts`; hier ist dort nur der Aufruf von `measureStartup` entfallen, ersetzt durch einen Kommentar.
 - 2026-12-09, auf Bitte des Koordinators: neuer E2E-Fall „schreibt beim Start genau eine Zeile start mit den Abschnitten ins Protokoll (technik/151)“ in `tests/e2e/minimap.e2e.mjs` (liest `main.log` im Ordner der Protokolle, erwartet genau eine Zeile `start` mit endlichen `ready`, `window`, `first-paint`, `usable` und `window` >= `ready`). Nicht ausgeführt (E2E fährt der Koordinator nach dem Merge); das Kriterium bleibt offen, bis der Lauf grün ist.
+- 2026-12-09, Review: alle Kriterien halten, resolved. Geprüft am Commit `02507f54`: `start-report.ts` (eine Zeile, nur erste Meldung der Seite des ersten Fensters, Werte nie unter 0), Route `app.reportStart`, Schema `{ firstPaint, usable }` im Vertrag und im Manifest (138 Einträge). Gezielte Tests grün (`npx vitest run` für `main/start-report`, `compose`, `contract-manifest`, `routes/app`, `stores/start-report`, `StartPage`, `FileExplorer`: 7 Dateien, 81 Tests). Der Komponententest der Startseite hält `markUsable` vor dem Laden der Liste zurück und erwartet es danach genau einmal; ebenso der Baum in `FileExplorer`. „Bedienbar“ ohne Fokus ist vertretbar und im Code beschrieben: `StartPage.vue` setzt beim Start keinen Fokus (nur nach dem Entfernen einer Karte und bei Pfeiltasten). E2E-Kriterium abgehakt nach dem Lauf des Koordinators am selben Commit (`npm run build:e2e && node tests/e2e/run.mjs --stage=fake`, Exit 0, 103 bestanden, 6 übersprungen), darin der neue Fall „schreibt beim Start genau eine Zeile start mit den Abschnitten ins Protokoll (technik/151)“ grün; er erwartet genau eine Zeile `start` in `main.log` mit endlichen Werten ab 0 für alle vier Abschnitte und `window` >= `ready`. Keine neue Unterdrückung, kein abgeschwächter Test. Kleinigkeit ohne Rücksendung: Der Kopfkommentar in `src/renderer/src/stores/start-report.ts` nennt für das erste Bild noch `main.ts`; der Aufruf steht jetzt in `App.vue` (`onMounted`). Lässt sich mit `158` mitnehmen.
