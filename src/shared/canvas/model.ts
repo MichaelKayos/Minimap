@@ -4,6 +4,7 @@
  */
 
 import type { PreviewSlot } from '../explorer'
+import type { FileProblem } from '../file-problem'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 type End = 'none' | 'arrow'
@@ -131,4 +132,5 @@ export type CanvasSaveResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei weicht von `baseHash` ab; nichts wurde geschrieben. */
   | { kind: 'changed'; state: CanvasState }
-  | { kind: 'failed'; reason: 'missing' | 'outside' | 'unreadable' | 'locked'; message: string }
+  /** Warum nicht, als Daten (technik/164); `missing`: Die Datei ist fort. */
+  | ({ kind: 'failed' } & FileProblem)

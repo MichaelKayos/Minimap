@@ -161,7 +161,7 @@ describe('ReadingView', () => {
 
     it('zeigt, warum sich die Session nicht fortsetzen ließ', async () => {
       const { wrapper, pinia } = await open(history)
-      useTerminalsStore(pinia).resumeFailures.set('s1', 'Kein Platz')
+      useTerminalsStore(pinia).resumeFailures.set('s1', { kind: 'cli-failed', message: 'Kein Platz' })
       await flushPromises()
       expect(wrapper.get('p.banner[role="alert"]').text()).toBe('Fortsetzen nicht möglich: Kein Platz')
     })

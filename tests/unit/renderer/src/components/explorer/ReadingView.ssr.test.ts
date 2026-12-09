@@ -42,8 +42,8 @@ describe('ReadingView', () => {
   })
 
   it('meldet ein gescheitertes Fortsetzen', async () => {
-    useTerminalsStore().resumeFailures.set('s1', 'kaputt')
+    useTerminalsStore().resumeFailures.set('s1', { kind: 'cli-failed', message: 'kaputt' })
     const html = await renderHtml(ReadingView, { sessionId: 's1', sessions: [session()] })
-    expect(html).toMatch(/<p class="banner failure" role="alert">[^<]*kaputt/)
+    expect(html).toMatch(/<p class="banner failure" role="alert" data-failure-kind="cli-failed">[^<]*kaputt/)
   })
 })

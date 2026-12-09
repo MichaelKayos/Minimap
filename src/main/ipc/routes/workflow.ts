@@ -199,7 +199,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
             !(await hasFileTemplates(parts, environmentPath))
           )
           const after = await stateOf(parts, environmentPath)
-          if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
+          if (written.kind === 'failed') return written
           if (written.kind !== 'saved') {
             publishConfig(parts, environmentPath, after)
             return { kind: 'changed' as const, state: after }
@@ -228,7 +228,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         )
         const after = await stateOf(parts, environmentPath)
         if (written.kind === 'refused') return { kind: 'refused' as const }
-        if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
+        if (written.kind === 'failed') return written
         publishConfig(parts, environmentPath, after)
         return written.kind === 'saved'
           ? { kind: 'saved' as const, state: after }

@@ -33,7 +33,7 @@ export function sessionTemplateSeeder(files: EnvironmentFiles, language: Languag
         ? {
             kind: 'failed',
             path: pathOf(failed.id),
-            message: failed.message ?? '',
+            fileReason: failed.problem?.reason ?? 'failed',
             created,
             filesExist: filesExist(entries)
           }

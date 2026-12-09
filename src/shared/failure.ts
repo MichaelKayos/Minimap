@@ -121,3 +121,18 @@ export function remoteFailure(error: unknown): Failure | undefined {
 export function failureOf(error: unknown): Failure {
   return error instanceof Failed ? error.failure : unexpected(error)
 }
+
+/**
+ * Der Fehler als Ergebnis, mit seiner Art (technik/164): eine markierte
+ * Ablehnung aus dem Hauptprozess (`remoteFailure`) oder ein `Failed` behält
+ * sie, alles andere ist `unexpected`. Ist eine Ablehnung ohne Art,
+ * ersetzt `unexpectedText` ihren rohen Text, etwa durch einen allgemeinen
+ * Satz: Den rohen Text hat der Router protokolliert.
+ */
+export function failureFrom(error: unknown, unexpectedText?: string): Failure {
+  const remote = remoteFailure(error)
+  if (!remote) return failureOf(error)
+  return remote.kind === 'unexpected' && unexpectedText !== undefined
+    ? { kind: 'unexpected', message: unexpectedText }
+    : remote
+}

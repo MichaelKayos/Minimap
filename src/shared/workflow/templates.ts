@@ -8,6 +8,7 @@
  * Funktionen: Lesen und Schreiben des Textes, Zusammenführen, Standard und
  * Zielspalte je Einstieg.
  */
+import type { FileProblem } from '../file-problem'
 import { toLf } from '../text-shape'
 import { MAX_PROMPT_TEMPLATE } from './config'
 import { frontmatterField, normalize, readList, scalar, splitMarkdown } from './markdown'
@@ -121,7 +122,7 @@ export type TemplateWriteResult =
   | { kind: 'exists' }
   /** Der Ort führt über einen Verweis aus dem Ordner hinaus, oder die ID taugt nicht. */
   | { kind: 'refused' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Ergebnis beim Löschen einer Vorlagen-Datei. */
 export type TemplateDeleteResult =
@@ -129,7 +130,7 @@ export type TemplateDeleteResult =
   | { kind: 'missing' }
   | { kind: 'changed' }
   | { kind: 'refused' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Was beim Anlegen des eingebauten Satzes mit einer Vorlage geschieht oder geschehen würde. */
 export interface SeedEntry {
@@ -142,8 +143,8 @@ export interface SeedEntry {
    * ID taugt nicht) oder `failed` (Schreiben scheiterte, nur bei `seed…`).
    */
   reason?: 'exists' | 'refused' | 'failed'
-  /** Bei `failed`: die Fehlermeldung. */
-  message?: string
+  /** Bei `failed`: warum das Schreiben scheiterte. */
+  problem?: FileProblem
 }
 
 /** Taugt der Text als ID (und damit als Dateiname)? */

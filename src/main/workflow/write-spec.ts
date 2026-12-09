@@ -2,6 +2,7 @@
  * Schreibt `spec.md` der Features: bearbeiten und Epics zuordnen. Jede
  * Änderung gilt nur für den gelesenen Stand der Datei.
  */
+import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import {
   type EpicAssignment,
@@ -14,7 +15,7 @@ import { joinPath } from '../../shared/workflow/paths'
 import { assignedEpicSpec, editedFeatureSpec, isFolderName } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
 import { readWorkflow } from './read'
-import { queueKey, readEntry, reasonText, serially } from './write-queue'
+import { queueKey, readEntry, serially } from './write-queue'
 
 /** Das Feature samt allen Tickets, oder warum es nicht geht. */
 export async function findFeature(
@@ -42,7 +43,7 @@ export async function writeSpec(
   spec: string,
   current: TextVersion | undefined,
   next: string
-): Promise<'saved' | 'changed' | { problem: string }> {
+): Promise<'saved' | 'changed' | { problem: FileProblem }> {
   const written =
     current === undefined
       ? await files.createExclusive(environmentPath, spec, next)
@@ -50,7 +51,7 @@ export async function writeSpec(
   if ('version' in written) return 'saved'
   return written.reason === 'changed' || written.reason === 'exists'
     ? 'changed'
-    : { problem: reasonText(written.reason, spec) }
+    : { problem: fileProblem(written.reason, spec) }
 }
 
 /**
@@ -92,7 +93,7 @@ function writeFeatureSpec(
     const text = next(current?.text)
     if (text === undefined || text === current?.text) return { kind: 'saved' }
     const written = await writeSpec(files, environmentPath, spec, current, text)
-    return typeof written === 'string' ? { kind: written } : { kind: 'failed', message: written.problem }
+    return typeof written === 'string' ? { kind: written } : { kind: 'failed', ...written.problem }
   })
 }
 

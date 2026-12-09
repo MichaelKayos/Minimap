@@ -2,6 +2,7 @@
  * Schreibt Tickets des Boards: ändern und anlegen (mit Bildern). Die
  * Warteschlange und das Lesen eines Eintrags liegen in `write-queue.ts`.
  */
+import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import {
   applyTicketChange,
@@ -23,7 +24,7 @@ import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { checkRoot, readWorkflow } from './read'
-import { checkReference, namesIn, queueKey, readEntry, reasonText, serially } from './write-queue'
+import { checkReference, namesIn, queueKey, readEntry, serially } from './write-queue'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
@@ -99,7 +100,7 @@ export async function writeTicket(
 
   const written = await files.writeText(environmentPath, path, applied.text, { version: hash })
   if ('version' in written) return { kind: 'saved', ticket: readTicket(path, applied.text, written.version)! }
-  if (written.reason !== 'changed') return { kind: 'failed', message: reasonText(written.reason, path) }
+  if (written.reason !== 'changed') return { kind: 'failed', ...fileProblem(written.reason, path) }
   const current = await readEntry(files, environmentPath, path)
   return { kind: 'changed', ticket: current && readTicket(path, current.text, current.version) }
 }
@@ -132,27 +133,27 @@ export async function createTicket(
   const issues = joinPath(feature, 'issues')
   const created: string[] = []
   const made = await files.makeFolder(environmentPath, issues)
-  if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, issues), created }
+  if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
   return serially(queueKey(environmentPath, issues), () =>
     writeNewTicket(files, environmentPath, input, issues, created, language)
   )
 }
 
-/** Legt `issues/assets` an, wenn es fehlt. Die Meldung, wenn es nicht geht oder dort kein Ordner ist. */
+/** Legt `issues/assets` an, wenn es fehlt. Warum nicht, wenn es nicht geht oder dort kein Ordner ist. */
 async function prepareAssets(
   files: EnvironmentFiles,
   environmentPath: string,
   assets: string,
   created: string[]
-): Promise<string | undefined> {
+): Promise<FileProblem | undefined> {
   const made = await files.makeFolder(environmentPath, assets)
-  if (typeof made === 'object') return reasonText(made.reason, assets)
+  if (typeof made === 'object') return fileProblem(made.reason, assets)
   if (made === 'created') created.push(assets)
   // Ein Verweis an dieser Stelle könnte nach draußen führen.
   return (await files.kind(environmentPath, assets, { follow: false })) === 'folder'
     ? undefined
-    : reasonText('not-a-file', assets)
+    : fileProblem('not-a-file', assets)
 }
 
 /** Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
@@ -179,14 +180,14 @@ async function writeTicketFiles(
   ticket: string,
   text: string,
   images: readonly { file: string; data: TicketImage['data'] }[]
-): Promise<'written' | 'taken' | { problem: string }> {
+): Promise<'written' | 'taken' | { problem: FileProblem }> {
   const written: string[] = []
   const rollBack = (): Promise<unknown> => Promise.all(written.map((file) => files.remove(environmentPath, file)))
   for (const { file, data } of [...images, { file: ticket, data: text }]) {
     const made = await files.createExclusive(environmentPath, file, data)
     if ('reason' in made) {
       await rollBack()
-      return made.reason === 'exists' ? 'taken' : { problem: reasonText(made.reason, file) }
+      return made.reason === 'exists' ? 'taken' : { problem: fileProblem(made.reason, file) }
     }
     written.push(file)
   }
@@ -204,16 +205,16 @@ async function writeNewTicket(
 ): Promise<CreateResult> {
   const slug = folderSlug(input.title) || 'ticket'
   const assets = assetsFolder(issues, input)
-  const failed = (problem: string): CreateResult => ({ kind: 'failed', message: problem, created })
+  const failed = (problem: FileProblem): CreateResult => ({ kind: 'failed', ...problem, created })
   const assetsProblem = assets && (await prepareAssets(files, environmentPath, assets, created))
   if (assetsProblem) return failed(assetsProblem)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
     const names = await namesFor(files, environmentPath, issues, assets)
-    if (!('issues' in names)) return failed(reasonText(names.reason, issues))
+    if (!('issues' in names)) return failed(fileProblem(names.reason, issues))
     const ticket = newTicketFiles(input, slug, issues, assets, names, language)
     const result = await writeTicketFiles(files, environmentPath, ticket.path, ticket.text, ticket.images)
     if (result === 'written') return { kind: 'created', path: ticket.path }
     if (result !== 'taken') return failed(result.problem)
   }
-  return failed(reasonText('exists', issues))
+  return failed(fileProblem('exists', issues))
 }

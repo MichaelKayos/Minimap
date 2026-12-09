@@ -53,7 +53,10 @@ describe('Knöpfe', () => {
 describe('editEffect', () => {
   it('ordnet jedes Ergebnis zu', () => {
     expect(editEffect({ kind: 'saved' })).toEqual({ kind: 'saved' })
-    expect(editEffect({ kind: 'failed', message: 'x' })).toEqual({ kind: 'writeFailed', message: 'x' })
+    expect(editEffect({ kind: 'failed', reason: 'locked', entry: 'a/spec.md' })).toEqual({
+      kind: 'writeFailed',
+      message: 'a/spec.md: Ein anderes Programm hält die Datei.'
+    })
     expect(editEffect({ kind: 'changed' })).toEqual({ kind: 'changed' })
     expect(editEffect({ kind: 'refused', reason: 'outside' })).toEqual({ kind: 'outside' })
     expect(editEffect({ kind: 'refused', reason: 'gone' })).toEqual({ kind: 'gone' })

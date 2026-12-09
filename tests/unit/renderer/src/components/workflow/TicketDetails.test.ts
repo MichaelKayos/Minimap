@@ -102,13 +102,17 @@ describe('TicketDetails', () => {
 
   it('scheitert das Speichern, nennt es den Grund und zeigt wieder die Spalte aus der Datei', async () => {
     const { wrapper, api } = await openDetails('02')
-    api.workflow.update.mockResolvedValue({ kind: 'failed', message: 'EACCES: permission denied' } as never)
+    api.workflow.update.mockResolvedValue({
+      kind: 'failed',
+      reason: 'denied',
+      entry: '.scratch/alpha/issues/02-t.md'
+    } as never)
     await wrapper.get('#ticket-column').setValue('verify')
     await flushPromises()
     const notice = wrapper.get('.ticket-notice.error')
     expect(notice.attributes('role')).toBe('alert')
     expect(notice.text()).toContain('Speichern gescheitert')
-    expect(notice.text()).toContain('EACCES')
+    expect(notice.text()).toContain('Dafür fehlen die Rechte.')
     expect(select(wrapper).value).toBe('ready')
     // Erneut versuchen schreibt dieselbe Änderung.
     api.workflow.update.mockClear()

@@ -168,7 +168,7 @@ describe('saveCanvas', () => {
     expect(await saveCanvas(environmentFiles, environment, 42, sha256OfText(''), '{}', true)).toEqual({
       kind: 'failed',
       reason: 'missing',
-      message: 'missing: no path'
+      entry: ''
     })
     expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
   })

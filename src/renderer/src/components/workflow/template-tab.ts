@@ -5,6 +5,7 @@
  * Einstieg, der Hinweis bei verdeckten Vorlagen, was ein Ergebnis des
  * Schreibens heißt und wie viele Vorgaben angelegt wurden.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import type {
   SeedEntry,
   SessionTemplate,
@@ -135,7 +136,7 @@ export function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): Re
     case 'refused':
       return { kind: 'refused' }
     case 'failed':
-      return { kind: 'failed', message: result.message }
+      return { kind: 'failed', message: fileProblemMessage(result) }
     case 'deleted':
     case 'missing':
     case 'saved':

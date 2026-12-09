@@ -52,6 +52,7 @@ const filesWith = (overrides: Partial<NonNullable<DeleteOps['files']>> = {}): No
 const ops = (overrides: Partial<DeleteOps> = {}): DeleteOps & { files: NonNullable<DeleteOps['files']> } => ({
   trash: vi.fn(removeEntry),
   files: filesWith(),
+  log: { error: vi.fn() },
   ...overrides
 })
 
@@ -92,22 +93,27 @@ describe('deleteEntries', () => {
     expect(await deleteEntries(env, ['weg.md'], false, ops())).toEqual([{ path: 'weg.md', result: 'gone' }])
   })
 
-  it('löscht die übrigen, wenn einer gesperrt ist, und nennt den Grund', async () => {
+  it('löscht die übrigen, wenn einer gesperrt ist, und nennt den Grund des Ports, nicht die Meldung des Systems', async () => {
     const trash = vi.fn(async (path: string) => {
-      if (path.endsWith('a.md')) throw new Error('EBUSY: resource busy or locked')
+      if (path.endsWith('a.md')) throw new Error(`EBUSY: resource busy or locked, ${path}`)
       await removeEntry(path)
     })
-    const outcomes = await deleteEntries(env, ['a.md', 'b.md'], false, ops({ trash }))
+    const probeMove = vi.fn().mockResolvedValue({ reason: 'locked' })
+    const used = ops({ trash, files: filesWith({ probeMove }) })
+    const outcomes = await deleteEntries(env, ['a.md', 'b.md'], false, used)
     expect(outcomes).toEqual([
-      { path: 'a.md', result: 'failed', reason: 'EBUSY: resource busy or locked' },
+      { path: 'a.md', result: 'failed', reason: 'locked' },
       { path: 'b.md', result: 'deleted' }
     ])
+    // Die Meldung des Systems mit dem absoluten Pfad steht nur im Protokoll (technik/164).
+    expect(used.log.error).toHaveBeenCalledWith('In den Papierkorb: a.md', expect.any(Error))
+    expect(JSON.stringify(outcomes)).not.toContain(env)
   })
 
   it('löscht ohne Papierkorb nichts endgültig, sondern meldet es zur Rückfrage', async () => {
     const used = ops({ trash: vi.fn().mockRejectedValue(new Error('Unable to find or create trash directory')) })
     const outcomes = await deleteEntries(env, ['a.md'], false, used)
-    expect(outcomes).toEqual([{ path: 'a.md', result: 'no-trash', reason: 'Unable to find or create trash directory' }])
+    expect(outcomes).toEqual([{ path: 'a.md', result: 'no-trash' }])
     expect(used.files.remove).not.toHaveBeenCalled()
     expect(await readFile(join(env, 'a.md'), 'utf8')).toBe('a')
   })
@@ -117,7 +123,7 @@ describe('deleteEntries', () => {
     const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
     const used = ops({ trash, files: filesWith({ probeMove: vi.fn().mockResolvedValue({ reason: 'locked' }) }) })
     expect(await deleteEntries(env, ['a.md'], false, used)).toEqual([
-      { path: 'a.md', result: 'failed', reason: 'locked: a.md' }
+      { path: 'a.md', result: 'failed', reason: 'locked' }
     ])
     expect(used.files.remove).not.toHaveBeenCalled()
   })
@@ -126,7 +132,7 @@ describe('deleteEntries', () => {
     const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
     const probeMove = vi.fn().mockResolvedValue({ reason: 'locked', leftAs: '.a.md.minimap-0123456789ab.probe' })
     expect(await deleteEntries(env, ['a.md'], false, ops({ trash, files: filesWith({ probeMove }) }))).toEqual([
-      { path: 'a.md', result: 'failed', reason: 'locked: a.md (.a.md.minimap-0123456789ab.probe)' }
+      { path: 'a.md', result: 'failed', reason: 'locked', leftAs: '.a.md.minimap-0123456789ab.probe' }
     ])
   })
 
@@ -146,7 +152,7 @@ describe('deleteEntries', () => {
     expect(await deleteEntries(env, ['a.md'], true, ops())).toEqual([{ path: 'a.md', result: 'deleted' }])
     const remove = vi.fn().mockResolvedValue({ reason: 'failed' })
     expect(await deleteEntries(env, ['b.md'], true, ops({ files: filesWith({ remove }) }))).toEqual([
-      { path: 'b.md', result: 'failed', reason: 'failed: b.md' }
+      { path: 'b.md', result: 'failed', reason: 'failed' }
     ])
   })
 

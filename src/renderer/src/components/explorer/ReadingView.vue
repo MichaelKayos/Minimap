@@ -202,8 +202,8 @@ onUnmounted(() => renderer.close())
     />
     <SubagentStrip :subagents="session?.subagents" />
     <HandoverPanel v-if="handoverShown && session" ref="handover" :session="session" />
-    <p v-if="resumeFailure" class="banner failure" role="alert">
-      {{ t.files.reading.resumeFailed(resumeFailure) }}
+    <p v-if="resumeFailure" class="banner failure" role="alert" :data-failure-kind="resumeFailure.kind">
+      {{ t.files.reading.resumeFailed(resumeFailure.message) }}
     </p>
     <div class="chat-frame">
       <div ref="scroller" class="chat" tabindex="0" :aria-label="t.files.reading.history" @scroll.passive="onScroll">

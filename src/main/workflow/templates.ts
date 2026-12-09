@@ -6,6 +6,7 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
+import { fileProblem } from '../../shared/file-problem'
 import { basename, dirname, join } from 'node:path'
 import type { FileWatcher } from '../ports/file-watcher'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
@@ -28,7 +29,7 @@ import {
 } from '../../shared/workflow/templates'
 import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import { checkReference, reasonText, serially, writeOutcome } from './write-queue'
+import { checkReference, serially, writeOutcome } from './write-queue'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
 export type TemplateStore = { origin: 'repo'; environmentPath: string } | { origin: 'local'; folder: string }
@@ -192,7 +193,7 @@ export async function deleteTemplate(
     if (removed.reason === 'changed') return { kind: 'changed' }
     return removed.reason === 'outside'
       ? { kind: 'refused' }
-      : { kind: 'failed', message: reasonText(removed.reason, entry) }
+      : { kind: 'failed', ...fileProblem(removed.reason, entry) }
   })
 }
 
@@ -239,7 +240,8 @@ export async function seedBuiltinTemplates(
     const result = await writeTemplate(files, store, id, { name, description, entries, defaults, target, prompt }, null)
     if (result.kind === 'saved') done.push({ id, action: 'create' })
     else if (result.kind === 'refused') done.push({ id, action: 'skip', reason: 'refused' })
-    else if (result.kind === 'failed') done.push({ id, action: 'skip', reason: 'failed', message: result.message })
+    else if (result.kind === 'failed')
+      done.push({ id, action: 'skip', reason: 'failed', problem: fileProblem(result.reason, result.entry) })
     else done.push({ id, action: 'skip', reason: 'exists' })
   }
   return done

@@ -2,6 +2,7 @@
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
+import { FILE_REASONS } from '../file-problem'
 import { event, message, request, schemaOf } from './define'
 import { MAX_SHOWN_FOLDERS, filledPath, path, revision } from './values'
 
@@ -30,8 +31,13 @@ const deleteOutcomes = schemaOf<DeleteOutcome[]>()(
       v.object({ path: v.string(), result: v.literal('deleted') }),
       v.object({ path: v.string(), result: v.literal('gone') }),
       v.object({ path: v.string(), result: v.literal('refused') }),
-      v.object({ path: v.string(), result: v.literal('no-trash'), reason: v.string() }),
-      v.object({ path: v.string(), result: v.literal('failed'), reason: v.string() })
+      v.object({ path: v.string(), result: v.literal('no-trash') }),
+      v.object({
+        path: v.string(),
+        result: v.literal('failed'),
+        reason: v.picklist(FILE_REASONS),
+        leftAs: v.optional(v.string())
+      })
     ])
   )
 )

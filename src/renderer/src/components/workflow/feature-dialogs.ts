@@ -4,6 +4,7 @@
  * was ein Ergebnis dem Dialog sagt und wie die Liste der betroffenen Tickets
  * gekürzt wird.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import { isOpenWork } from '../../../../shared/workflow/board'
 import type { Feature, FeatureEditResult, Ticket } from '../../../../shared/workflow/model'
 
@@ -39,7 +40,7 @@ type EditEffect =
 
 export function editEffect(result: FeatureEditResult): EditEffect {
   if (result.kind === 'saved') return { kind: 'saved' }
-  if (result.kind === 'failed') return { kind: 'writeFailed', message: result.message }
+  if (result.kind === 'failed') return { kind: 'writeFailed', message: fileProblemMessage(result) }
   if (result.kind === 'changed') return { kind: 'changed' }
   return { kind: result.reason }
 }

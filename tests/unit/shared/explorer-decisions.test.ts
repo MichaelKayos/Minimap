@@ -7,7 +7,6 @@ import {
   type ExplorerEntry,
   type ExplorerListing
 } from '../../../src/shared/explorer'
-import { isBlockedReason } from '../../../src/shared/explorer-delete'
 import { saveProblemText } from '../../../src/shared/explorer/save-problem'
 import { messagesFor } from '../../../src/shared/i18n'
 
@@ -49,16 +48,6 @@ describe('previewClassOf', () => {
     ['LICENSE', { kind: 'text' }],
     ['constructor', { kind: 'text' }]
   ])('%s', (entry, expected) => expect(previewClassOf(entry)).toEqual(expected))
-})
-
-describe('isBlockedReason', () => {
-  it.each([
-    ['Access is denied.', true],
-    ['Zugriff verweigert', true],
-    ['EPERM: operation not permitted', true],
-    ['Datei wird von einem anderen Prozess verwendet', true],
-    ['No trash available', false]
-  ])('%s', (reason, blocked) => expect(isBlockedReason(reason)).toBe(blocked))
 })
 
 describe('saveProblemText', () => {

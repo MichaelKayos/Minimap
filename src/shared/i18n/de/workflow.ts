@@ -589,7 +589,7 @@ export const workflow = {
         ? 'Das Feature ist eingestellt.'
         : `Das Feature ist eingestellt, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} jetzt wontfix.`,
     failed: (message: string, count: number) =>
-      `Einstellen ist gescheitert: ${message}. ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon wontfix; spec.md ist unverändert.`,
+      `Einstellen ist gescheitert: ${message.replace(/\.$/u, '')}. ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon wontfix; spec.md ist unverändert.`,
     gone: 'Dieses Feature gibt es nicht mehr.',
     outside: 'Der Feature-Ordner liegt nicht im Ticket-Ordner.',
     newTicket: 'Das Feature ist eingestellt: Neue Tickets gehen hier nicht.'
@@ -699,7 +699,7 @@ export const workflow = {
     confirm: 'Wiederbeleben',
     busy: 'Wird wiederbelebt …',
     failed: (message: string, count: number) =>
-      `Wiederbeleben ist nur teilweise gelungen: ${message}. Das Feature ist wieder aktiv, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon zurückgesetzt. Ein zweiter Versuch macht weiter.`
+      `Wiederbeleben ist nur teilweise gelungen: ${message.replace(/\.$/u, '')}. Das Feature ist wieder aktiv, ${count === 1 ? '1 Ticket ist' : `${count} Tickets sind`} schon zurückgesetzt. Ein zweiter Versuch macht weiter.`
   },
   // Was dich braucht: Zähler für Features, Board und den Knopf „Features“.
   needsYou: {

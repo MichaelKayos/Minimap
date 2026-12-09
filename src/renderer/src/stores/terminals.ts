@@ -4,11 +4,11 @@ import { attachLimitFor, attachQueue, type AttachRank } from '../sessions/attach
 import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
-import { unexpected, type Failure } from '../../../shared/failure'
+import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { latest } from '../shell/latest'
 import { primaryOf, readingOf, terminalOf } from '../shell/main-view'
-import { errorText } from '../shell/readable-error'
+import { readableFailure } from '../shell/readable-error'
 import { reconnects } from '../sessions/reconnect'
 import { canOpen } from '../sessions/session-facts'
 import { titleOf } from '../sessions/status'
@@ -147,8 +147,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const failed = new Set<string>()
   /** Sessions, die gerade fortgesetzt werden. */
   const resuming = shallowReactive(new Set<string>())
-  /** Nach der ID der Session, warum das Fortsetzen scheiterte. */
-  const resumeFailures = shallowReactive(new Map<string, string>())
+  /** Nach der ID der Session, warum das Fortsetzen scheiterte, mit der Art (technik/164). */
+  const resumeFailures = shallowReactive(new Map<string, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
   let following = false
@@ -465,13 +465,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resumeFailures.delete(sessionId)
     const result = await api.sessions
       .resume(sessionId)
-      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: unexpected(errorText(error)) }))
+      .catch((error: unknown) => ({ outcome: 'failed' as const, failure: readableFailure(error) }))
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
       // Das Vollbild hat für die Meldung keinen Platz.
       if (view.activeId === sessionId) read(sessionId, true)
-      resumeFailures.set(sessionId, result.failure.message)
+      resumeFailures.set(sessionId, result.failure)
       return
     }
     const secondReading = view.secondSession?.reading && view.secondSession.id === sessionId
