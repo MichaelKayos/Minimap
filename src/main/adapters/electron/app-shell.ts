@@ -1,5 +1,5 @@
-/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme` und `session` von Electron (technik/123). */
-import { app, ipcMain, nativeTheme, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+/** Port `AppShell` mit `app`, `ipcMain`, `nativeTheme`, `protocol` und `session` von Electron (technik/123). */
+import { app, ipcMain, nativeTheme, protocol, session, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { AppShell } from '../../ports/app-shell'
 
 /** Ohne Rechte: nach dem Abbau. Ohne Handler gäbe Electron jedes Recht. */
@@ -33,6 +33,10 @@ export const electronAppShell: AppShell<IpcMainEvent | IpcMainInvokeEvent> = {
     const emitter: NodeJS.EventEmitter = app
     emitter.on(event, listener)
     return { dispose: () => void emitter.removeListener(event, listener) }
+  },
+  handleScheme(scheme, respond) {
+    protocol.handle(scheme, (request) => respond(request.url))
+    return { dispose: () => protocol.unhandle(scheme) }
   },
   useDarkTheme: () => {
     nativeTheme.themeSource = 'dark'

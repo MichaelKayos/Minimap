@@ -1,5 +1,6 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
-import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
+import { PREVIEW_HTML_BYTES, PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
+import { isHtmlFile } from '../../shared/preview-frame'
 import { decodeText, stripBom } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
 
@@ -49,5 +50,7 @@ export async function readPreview(files: EnvironmentFiles, environmentPath: stri
   // Die Vorschau zeigt den Text ohne Marke am Anfang.
   const decoded = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
   const text = decoded === undefined ? undefined : stripBom(decoded)
-  return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: files.hash.sha1OfBytes(bytes) }
+  if (text === undefined) return noPreview
+  const shown: FilePreview = { kind: 'text', text, truncated: cut, hash: files.hash.sha1OfBytes(bytes) }
+  return isHtmlFile(entry) && read.size > PREVIEW_HTML_BYTES ? { ...shown, tooLargeToRender: true } : shown
 }

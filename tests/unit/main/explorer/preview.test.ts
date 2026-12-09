@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
+import { PREVIEW_HTML_BYTES, PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
 import { readPreview } from '../../../../src/main/explorer/preview'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
@@ -74,6 +74,31 @@ describe('readPreview', () => {
     const name = await file('riesig.png', '')
     await truncate(join(environment, name), PREVIEW_IMAGE_BYTES + 1)
     expect(await readPreview(environmentFiles, environment, name)).toEqual({ kind: 'none', tooLarge: true })
+  })
+
+  /** Eine Datei mit Text am Anfang, auf `size` Bytes verlängert. */
+  async function large(name: string, size: number): Promise<string> {
+    await file(name, 'a'.repeat(PREVIEW_TEXT_BYTES + 10))
+    await truncate(join(environment, name), size)
+    return name
+  }
+
+  it('meldet eine HTML-Datei über der Grenze als zu groß zum Rendern', async () => {
+    const name = await large('riesig.html', PREVIEW_HTML_BYTES + 1)
+    expect(await readPreview(environmentFiles, environment, name)).toMatchObject({
+      kind: 'text',
+      truncated: true,
+      tooLargeToRender: true
+    })
+  })
+
+  it.each([
+    ['klein.html', 'eine kleine HTML-Datei', 100],
+    ['riesig.txt', 'eine große Textdatei', PREVIEW_HTML_BYTES + 1]
+  ])('setzt kein tooLargeToRender für %s (%s)', async (name, _case, size) => {
+    const preview = await readPreview(environmentFiles, environment, size > PREVIEW_TEXT_BYTES ? await large(name, size) : await file(name, '<p>hallo</p>'))
+    expect(preview.kind).toBe('text')
+    expect(preview).not.toHaveProperty('tooLargeToRender')
   })
 
   it.each([

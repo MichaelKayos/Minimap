@@ -20,6 +20,7 @@ import type { SidebarCollapsed } from '../../sidebar/sidebar-collapsed'
 import type { SidebarTabs } from '../../sidebar/sidebar-tabs'
 import type { SidebarWidth } from '../../sidebar/sidebar-width'
 import type { SystemHost } from '../../host/system-host'
+import type { PreviewTickets } from '../../explorer/preview-tickets'
 import type { BacklogSections } from '../../workflow/backlog-sections'
 import type { BoardPreferencesStore } from '../../workflow/preferences'
 import type { AppRouter } from '../sender'
@@ -67,6 +68,8 @@ export interface RouteDependencies {
   sidebarTabs: SidebarTabs
   backlog: BacklogSections
   preferences: BoardPreferencesStore
+  /** Die Tickets der HTML-Vorschau, dieselben wie beim Schema `minimap-preview:`. */
+  previewTickets: PreviewTickets
   /** Das Protokoll des Prozesses (technik/147). */
   log: FolderLog
   /** Die Zeile `start` im Protokoll (technik/151). */
@@ -85,7 +88,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
     routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
     routeGit(router, gitFiles, registry, scopeOf),
-    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
+    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log, tickets: parts.previewTickets }),
     routeCanvas(router, files, registry, scopeOf, log),
     routeSearch(router, files, registry, scopeOf, log),
     routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences, scopeOf, log }),

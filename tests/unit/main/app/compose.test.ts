@@ -138,6 +138,7 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
   const listeners = new Map<string, unknown>()
   const events = new Map<keyof AppShellEvents, Set<Listener>>()
   const permissions = { active: 0, allows: undefined as ((permission: string) => boolean) | undefined }
+  const schemes = new Set<string>()
   let isReady = false
   const shell = {
     setAppUserModelId: vi.fn(() => void order.push('hülle.appId')),
@@ -172,6 +173,11 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
       events.set(event, set.add(listener))
       return { dispose: () => void set.delete(listener) }
     },
+    handleScheme: vi.fn((scheme: string) => {
+      order.push(`hülle.schema:${scheme}`)
+      schemes.add(scheme)
+      return { dispose: () => void schemes.delete(scheme) }
+    }),
     useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
     quit: vi.fn(),
     exit: vi.fn()
@@ -179,11 +185,12 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
   /** Löst ein Ereignis aus, wie die Hülle es täte. */
   const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
     (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
-  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und die Zuhörer an den Terminals. */
+  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte, Schemata und die Zuhörer an den Terminals. */
   const registered = () => ({
     ipc: handlers.size + listeners.size,
     events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
     permissions: permissions.active,
+    schemes: [...schemes],
     attachments: host.attachmentListeners
   })
   /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
@@ -256,6 +263,7 @@ describe('compose', () => {
       'hülle.on:window-all-closed',
       'hülle.bereit',
       'hülle.rechte',
+      'hülle.schema:minimap-preview',
       'sprache',
       'menü',
       'hülle.on:browser-window-focus',
@@ -277,6 +285,7 @@ describe('compose', () => {
     expect(registered().events).toHaveLength(7)
     expect(registered().events).toContain('browser-window-focus')
     expect(registered().permissions).toBe(1)
+    expect(registered().schemes).toEqual(['minimap-preview'])
     expect(registered().attachments).toBe(1)
     expect(host.languageListeners).toBe(1)
     expect(processListeners()).toBe(before + 2)
@@ -284,7 +293,7 @@ describe('compose', () => {
     composed.dispose()
     composed.dispose()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], attachments: 0 })
     // Auch das Menü hört nicht mehr auf die Sprache.
     expect(host.languageListeners).toBe(0)
     expect(processListeners()).toBe(before)
@@ -343,7 +352,7 @@ describe('compose', () => {
     ready()
     await settle()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], attachments: 0 })
     expect(started.order).not.toContain('fenster.start')
   })
 
@@ -356,7 +365,7 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(0)
     expect(spy.info).not.toHaveBeenCalled()
     expect(host.logged).not.toHaveBeenCalled()
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, schemes: [], attachments: 0 })
   })
 
   it('setzt unter Windows zuerst die App-ID', () => {

@@ -28,6 +28,17 @@ describe('Vertrag Vorschau', () => {
     expect(save({ text: 'x'.repeat(PREVIEW_TEXT_BYTES + 1) })).toBe(true)
     expect(save({ text: 'x'.repeat(2 * PREVIEW_TEXT_BYTES + 1) })).toBe(false)
   })
+
+  it('reicht bei HTML die Adresse des Rahmens und „zu groß zum Rendern“ durch', () => {
+    const text = { kind: 'text', text: '<p>', truncated: false, hash: 'abc' }
+    const update = (shown: Record<string, unknown>) => v.safeParse(preview.update.value, { slot: 'primary', path: 'a.html', preview: shown })
+    const framed = update({ ...text, frameUrl: `minimap-preview://${'a'.repeat(64)}/?v=1` })
+    expect(framed.success && framed.output.preview).toHaveProperty('frameUrl', `minimap-preview://${'a'.repeat(64)}/?v=1`)
+    const large = update({ ...text, truncated: true, tooLargeToRender: true })
+    expect(large.success && large.output.preview).toHaveProperty('tooLargeToRender', true)
+    expect(update({ ...text, frameUrl: 3 }).success).toBe(false)
+    expect(update(text).success).toBe(true)
+  })
 })
 
 describe('Vertrag Verlassen', () => {

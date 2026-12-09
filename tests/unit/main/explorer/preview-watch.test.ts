@@ -6,7 +6,9 @@ import { tryFileSymlink } from '../../../file-symlink'
 import type { FilePreview } from '../../../../src/shared/explorer'
 import type { WebContents } from 'electron'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
+import { framedUpdates, showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
+import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
+import { frameUrl, ticketOf } from '../../../../src/shared/preview-frame'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let environment: string
@@ -28,6 +30,8 @@ afterEach(async () => {
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
+const tickets = createPreviewTickets()
+const { targetOf } = tickets
 
 function watch(path: string): void {
   close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), log, 20)
@@ -142,7 +146,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environmentFiles, environment, 'primary', 'a.txt', contents, scopes.scopeOf, log)
+    showPreview(environmentFiles, environment, 'primary', 'a.txt', contents, scopes.scopeOf, log, tickets)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     scopes.endScopeOf(contents)
@@ -151,5 +155,63 @@ describe('showPreview', () => {
     await new Promise((done) => setTimeout(done, 700))
 
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  /** Die Adresse des Rahmens im letzten Update an die Seite. */
+  function lastFrameUrl(send: ReturnType<typeof vi.fn>): string | undefined {
+    const update = send.mock.calls.at(-1)?.[1] as { preview: FilePreview } | undefined
+    return update?.preview.kind === 'text' ? update.preview.frameUrl : undefined
+  }
+
+  it('beendet das Ticket einer HTML-Datei mit dem Wechsel der Datei und mit dem Fenster-Bereich', async () => {
+    await writeFile(join(environment, 'a.html'), '<p>a</p>')
+    await writeFile(join(environment, 'b.html'), '<p>b</p>')
+    const send = vi.fn()
+    const contents = { isDestroyed: () => false, send } as unknown as WebContents
+
+    showPreview(environmentFiles, environment, 'primary', 'a.html', contents, scopes.scopeOf, log, tickets)
+    await vi.waitFor(() => expect(lastFrameUrl(send)).toBeDefined())
+    const first = ticketOf(lastFrameUrl(send)!)!
+    expect(targetOf(first)).toEqual({ environmentPath: environment, slot: 'primary', entry: 'a.html' })
+
+    showPreview(environmentFiles, environment, 'primary', 'b.html', contents, scopes.scopeOf, log, tickets)
+    expect(targetOf(first)).toBeUndefined()
+    await vi.waitFor(() => expect(lastFrameUrl(send)).not.toContain(first))
+    const second = ticketOf(lastFrameUrl(send)!)!
+    expect(targetOf(second)?.entry).toBe('b.html')
+
+    scopes.endScopeOf(contents)
+    expect(targetOf(second)).toBeUndefined()
+  })
+})
+
+describe('framedUpdates', () => {
+  const text = (body: string): FilePreview => ({ kind: 'text', text: body, truncated: false, hash: body })
+
+  it('gibt Updates einer HTML-Datei mit derselben Adresse und steigender Version weiter', () => {
+    const shown: FilePreview[] = []
+    const updates = framedUpdates(tickets, { environmentPath: environment, slot: 'primary', entry: 'seite.html' }, (preview) => shown.push(preview))
+    updates.show(text('eins'))
+    updates.show({ kind: 'unavailable', reason: 'missing' })
+    updates.show(text('zwei'))
+
+    const [first, gone, again] = shown
+    const urlOf = (preview: FilePreview | undefined): string | undefined => (preview?.kind === 'text' ? preview.frameUrl : undefined)
+    const ticket = ticketOf(urlOf(first)!)!
+    expect(urlOf(first)).toBe(frameUrl(ticket, 1))
+    expect(gone).toEqual({ kind: 'unavailable', reason: 'missing' })
+    expect(urlOf(again)).toBe(frameUrl(ticket, 3))
+    expect(targetOf(ticket)?.entry).toBe('seite.html')
+
+    updates.dispose()
+    expect(targetOf(ticket)).toBeUndefined()
+  })
+
+  it('gibt Updates anderer Dateien unverändert weiter', () => {
+    const shown: FilePreview[] = []
+    const updates = framedUpdates(tickets, { environmentPath: environment, slot: 'primary', entry: 'notiz.md' }, (preview) => shown.push(preview))
+    updates.show(text('# Notiz'))
+    expect(shown).toEqual([text('# Notiz')])
+    updates.dispose()
   })
 })

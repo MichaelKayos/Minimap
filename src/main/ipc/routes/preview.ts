@@ -4,6 +4,7 @@ import type { AutoSave } from '../../explorer/auto-save'
 import type { SystemHost } from '../../host/system-host'
 import { openEntry } from '../../explorer/open-entry'
 import { showPreview } from '../../explorer/preview-watch'
+import type { PreviewTickets } from '../../explorer/preview-tickets'
 import { saveFile } from '../../explorer/save'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
@@ -23,6 +24,8 @@ interface PreviewParts {
   autoSave: Pick<AutoSave, 'autoSaveOn'>
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
+  /** Die Tickets der HTML-Vorschau; dieselben, die das Schema kennt. */
+  tickets: Pick<PreviewTickets, 'issueTicket'>
 }
 
 export function routePreview(router: AppRouter, parts: PreviewParts): Disposable {
@@ -31,7 +34,7 @@ export function routePreview(router: AppRouter, parts: PreviewParts): Disposable
   return disposeAll([
     router.on(preview.show, ({ slot, path }, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showPreview(files, environment.path, slot, path, sender, parts.scopeOf, parts.log)
+      if (environment) showPreview(files, environment.path, slot, path, sender, parts.scopeOf, parts.log, parts.tickets)
     }),
     router.handle(preview.openFile, async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null),
     router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>

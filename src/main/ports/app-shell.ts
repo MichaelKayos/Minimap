@@ -79,6 +79,12 @@ export interface AppShell<IpcEvent extends IpcEventLike = IpcEventLike> {
    */
   restrictPermissions(allows: (permission: string) => boolean): Disposable
   on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): Disposable
+  /**
+   * Beantwortet Anfragen an ein eigenes Schema der Standard-Session, erst nach
+   * „bereit“; `respond` bekommt die Adresse. Ohne Sonderrechte für das Schema.
+   * Nach dem Abbau antwortet niemand mehr.
+   */
+  handleScheme(scheme: string, respond: (url: string) => Promise<Response>): Disposable
   /** Die Oberfläche ist dunkel, unabhängig vom System. */
   useDarkTheme(): void
   /** Nur über den Ablauf zum Beenden (`app/quit-flow.ts`). */

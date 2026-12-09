@@ -64,6 +64,8 @@ import { createWindowScopes, type Disposable } from '../page/window-scope'
 import { disposeAll } from '../ipc/routes/dispose-all'
 import { createBacklogSections } from '../workflow/backlog-sections'
 import { createBoardPreferences } from '../workflow/preferences'
+import { handlePreviewScheme } from '../explorer/preview-frame'
+import { createPreviewTickets } from '../explorer/preview-tickets'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -238,6 +240,9 @@ export function compose(
   // beim Beenden. Hat das Beenden ihn schon beendet, ist das ohne Wirkung.
   own({ dispose: () => pty.shutdown() })
 
+  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst sie ein.
+  const previewTickets = createPreviewTickets()
+
   function handleRequests(): void {
     own(routeAll(router, {
       platform,
@@ -277,6 +282,7 @@ export function compose(
       sidebarTabs: createSidebarTabs(appData, log),
       backlog: createBacklogSections(appData, log),
       preferences: createBoardPreferences({ appData, broadcast, log }),
+      previewTickets,
       log,
       startReport
     }))
@@ -327,6 +333,8 @@ export function compose(
     startReport.ready()
     // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
     own(shell.restrictPermissions(allowsPermission))
+    // Vor dem ersten Fenster: Die Vorschau zeigt HTML über dieses Schema.
+    own(handlePreviewScheme(shell, files, previewTickets))
     language.useChosenLanguage()
     // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
     pty.warmUp()

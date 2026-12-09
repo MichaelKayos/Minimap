@@ -59,6 +59,8 @@ export function sameListing(a: Omit<ExplorerListing, 'revision'>, b: Omit<Explor
 export const PREVIEW_TEXT_BYTES = 1024 * 1024
 /** Ein Bild lässt sich nicht anreißen. Bis zu dieser Größe zeigt die App es ganz. */
 export const PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024
+/** Bis zu dieser Größe zeigt die Vorschau eine HTML-Datei gerendert (Spec `html-vorschau` 4.1). */
+export const PREVIEW_HTML_BYTES = 20 * 1024 * 1024
 
 /** Was die Vorschau von einer Datei zeigt. */
 export type FilePreview =
@@ -66,8 +68,10 @@ export type FilePreview =
    * `truncated`: Das ist nur der Anfang, und der Text lässt sich nicht
    * bearbeiten. `hash` kennzeichnet die gelesenen Bytes: Beim Speichern prüft
    * die App damit, ob sich die Datei seitdem geändert hat.
+   * Nur bei `.html`/`.htm`: `frameUrl` ist die Adresse der gerenderten Ansicht,
+   * `tooLargeToRender` heißt, die Datei ist größer als `PREVIEW_HTML_BYTES`.
    */
-  | { kind: 'text'; text: string; truncated: boolean; hash: string }
+  | { kind: 'text'; text: string; truncated: boolean; hash: string; frameUrl?: string; tooLargeToRender?: boolean }
   | { kind: 'image'; mimeType: string; data: Uint8Array }
   /** „Keine Vorschau“; das Standardprogramm kann die Datei trotzdem öffnen. */
   | { kind: 'none'; tooLarge?: boolean }

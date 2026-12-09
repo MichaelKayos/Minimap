@@ -15,6 +15,9 @@ import { publish } from '../page/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../../shared/util/timing'
 import { readPreview } from './preview'
+import { framed } from './preview-frame'
+import type { PreviewTickets, TicketTarget } from './preview-tickets'
+import { frameUrl, isHtmlFile } from '../../shared/preview-frame'
 import type { Logger } from '../ports/logger'
 import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -80,6 +83,25 @@ export function watchPreview(
   }
 }
 
+/**
+ * Gibt Updates einer HTML-Datei mit Adresse weiter; alle anderen unverändert
+ * und ohne Ticket. Ein Ticket gilt für die ganze Zeit, die diese Hälfte diese
+ * Datei zeigt; die Version steigt mit jedem Update, damit der Rahmen neu lädt.
+ */
+export function framedUpdates(
+  tickets: Pick<PreviewTickets, 'issueTicket'>,
+  target: TicketTarget,
+  show: (preview: FilePreview) => void
+): { show(preview: FilePreview): void; dispose(): void } {
+  if (!isHtmlFile(target.entry)) return { show, dispose: () => undefined }
+  const issued = tickets.issueTicket(target)
+  let version = 0
+  return {
+    show: (preview) => show(framed(preview, frameUrl(issued.ticket, ++version))),
+    dispose: () => issued.dispose()
+  }
+}
+
 /** Je Fenster und Hälfte läuft höchstens ein Wächter. Sie enden mit dem Fenster. */
 class PreviewsOfWindow implements Disposable {
   readonly slots = new Map<PreviewSlot, () => void>()
@@ -103,17 +125,21 @@ export function showPreview(
   entry: string | undefined,
   contents: Page,
   scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>
+  log: Pick<Logger, 'error'>,
+  tickets: Pick<PreviewTickets, 'issueTicket'>
 ): void {
   const { slots } = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
   slots.get(slot)?.()
   slots.delete(slot)
   if (entry === undefined) return
-  slots.set(
-    slot,
-    watchPreview(files, environmentPath, entry, (preview) => {
-      const update: PreviewUpdate = { slot, path: entry, preview }
-      publish(contents, contract.update, update)
-    }, log)
-  )
+  const updates = framedUpdates(tickets, { environmentPath, slot, entry }, (preview) => {
+    const update: PreviewUpdate = { slot, path: entry, preview }
+    publish(contents, contract.update, update)
+  })
+  const stop = watchPreview(files, environmentPath, entry, updates.show, log)
+  // Mit dem Wächter endet auch das Ticket: beim Wechsel der Datei und mit dem Fenster.
+  slots.set(slot, () => {
+    stop()
+    updates.dispose()
+  })
 }
