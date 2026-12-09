@@ -17,7 +17,7 @@ seconds per session), because every extra process costs a lot on Windows.
 """
 import glob, hashlib, json, os, re, subprocess, sys, tempfile, time, unicodedata
 
-GREEN, YELLOW, RED = "\033[32m", "\033[33m", "\033[31m"
+GREEN, YELLOW, RED, CYAN, MAG = "\033[32m", "\033[33m", "\033[31m", "\033[36m", "\033[35m"
 BOLD, DIM, RST = "\033[1m", "\033[2m", "\033[0m"
 BAR = f" {DIM}│{RST} "
 MID = f" {DIM}·{RST} "
@@ -91,7 +91,7 @@ def gauge(p):
     fill = "█" * full + ("", "▏", "▎", "▍", "▌", "▋", "▊", "▉")[part]
     empty = "░" * (12 - full - (1 if part else 0))
     c = level_color(n)
-    return f"{c}{fill}{RST}{DIM}{empty}{RST} {c}{n:3d}%{RST}"
+    return f"{c}{fill}{RST}{DIM}{empty}{RST} {c}{BOLD}{n:3d}%{RST}"
 
 
 def tokens(t):
@@ -362,9 +362,7 @@ class Limit:
         r = f" {DIM}({rate * self.unit:.0f}%/{self.unit_name}){RST}" if with_rate else ""
         if eta is None:
             return f"{GREEN}✓ lasts{RST}{r}"
-        if eta < 1800 or self.p > 80:
-            return f"{RED}{BOLD}⚠ runs out in {dur(eta)}{RST}{r}"
-        return f"{YELLOW}⚠ runs out in {dur(eta)}{RST}{r}"
+        return f"{RED}{BOLD}⚠ runs out in {dur(eta)}{RST}{r}"
 
     def row_notes(self):
         """From richest to sparsest; the forecast and burn rate go last."""
@@ -399,7 +397,7 @@ def render(d, cols):
     l1 = []
     model = s("model", "display_name")
     if model:
-        bits = [f"{BOLD}{model}{RST}", s("effort", "level")]
+        bits = [f"{BOLD}{CYAN}{model}{RST}", s("effort", "level")]
         if g("fast_mode") is True:
             bits.append("fast")
         if g("thinking", "enabled") is False:
@@ -419,25 +417,25 @@ def render(d, cols):
         if st:
             branch, changed, ahead, behind = st
             branch = cut(branch, max(16, min(48, cols // 4)))
-            state = [f"{changed} uncommitted" if changed else f"{GREEN}clean{RST}"]
+            state = [f"{YELLOW}{changed} uncommitted{RST}" if changed else f"{GREEN}clean{RST}"]
             if ahead:
-                state.append(f"↑{ahead} to push")
+                state.append(f"{CYAN}↑{ahead} to push{RST}")
             if behind:
-                state.append(f"{YELLOW}↓{behind} to pull{RST}")
+                state.append(f"{MAG}↓{behind} to pull{RST}")
             where += f" {label('on')} {branch} {label('(')}{', '.join(state)}{label(')')}"
         l1.append((0, where))
         wt = s("worktree", "name") or s("workspace", "git_worktree")
         if wt:
-            l1.append((4, f"{label('worktree')} {wt}"))
+            l1.append((4, f"{label('worktree')} {MAG}{wt}{RST}"))
     pr_num = s("pr", "number")
     if pr_num:
         is_mr = s("pr", "kind") == "mr"
         tag = link(s("pr", "url"), f"{'MR !' if is_mr else 'PR #'}{pr_num}")
         state = {
             "approved": f"{GREEN}✓ approved{RST}",
-            "changes_requested": f"{YELLOW}✗ changes requested{RST}",
-            "pending": "awaiting review",
-            "draft": f"{DIM}draft{RST}",
+            "changes_requested": f"{RED}✗ changes requested{RST}",
+            "pending": f"{YELLOW}awaiting review{RST}",
+            "draft": f"{YELLOW}draft{RST}",
         }.get(s("pr", "review_state").lower(), s("pr", "review_state").replace("_", " "))
         l1.append((1, join(" ", [tag, state])))
 
@@ -489,14 +487,14 @@ def render(d, cols):
                 l2.append((1, f"{label('board')} {GREEN}✓ nothing to review{RST}"))
             else:
                 more = f" {YELLOW}+{new} new{RST}" if new else ""
-                l2.append((1, f"{label('board')} {n} to review{more}"))
+                l2.append((1, f"{label('board')} {YELLOW}{BOLD}{n}{RST}{YELLOW} to review{RST}{more}"))
 
     cost, dur_ms = num(g("cost", "total_cost_usd")), num(g("cost", "total_duration_ms"))
     added, removed = s("cost", "total_lines_added"), s("cost", "total_lines_removed")
     if cost is not None:
         l2.append((3, f"${cost:.2f}"))
     if added or removed:
-        l2.append((4, f"+{added or 0} −{removed or 0}"))
+        l2.append((4, f"{GREEN}+{added or 0}{RST} {RED}−{removed or 0}{RST}"))
     if dur_ms is not None:
         l2.append((5, dur(dur_ms // 1000)))
 

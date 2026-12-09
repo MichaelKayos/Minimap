@@ -14,13 +14,13 @@ Context        ██████████▍░  86%  125k tokens · auto-co
 - **Line 2, what is going on:** the prompt cache, the board's review queue, and this session's cost, changed lines and time.
 - **Gauge rows:** the 5-hour session limit, the weekly limit, the spend limit of a gateway if there is one, and the context window. Each limit shows its reset time, its burn rate and whether it lasts until the reset at that rate.
 
-### Colour and words
+### Colours
 
-Colour means state only, as in the app: green is fine, yellow needs you soon, red needs you now. Every colour comes with a word or a number. Bars are green below 50 %, yellow from 50 to 80 % and red above 80 %. A forecast that a limit runs out is yellow, and red only when it runs out within 30 minutes or the limit is above 80 %. The burn rate and forecast start after the first thirtieth of the window (10 minutes for the session limit).
+Bars and their percentages are green below 50 %, yellow from 50 to 80 % and red above 80 %. A forecast that a limit runs out is red, one that lasts is green. Line 1 marks the model in cyan, uncommitted files in yellow, commits to push in cyan, commits to pull and the worktree in magenta. Every colour comes with a word or a number. The burn rate and forecast start after the first thirtieth of the window (10 minutes for the session limit).
 
 - **Context:** the percentage is measured against the window up to auto-compact, as Claude Code reports it. The token count comes from the last request.
 - **Prompt cache:** "warm" with the time left, "cools in …" in the last minute, "cold" after it expired. A request against a cold cache costs more.
-- **Board:** the number stays neutral. "+3 new" in yellow means that more tickets wait for review than when the session started.
+- **Board:** "+3 new" means that more tickets wait for review than when the session started.
 
 ### Width
 
