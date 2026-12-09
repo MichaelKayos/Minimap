@@ -9,7 +9,7 @@ stage: verify
 
 **Blocked by:** 114, codebase-quality/64
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan: [Fundament](../specs/fundament.md), Welle 2.
 
@@ -42,3 +42,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
   - Abweichungen vom Entwurf: `conformance-cases.json` liegt jetzt unter `fixtures/pty/` (Ort für sprachneutrale Fixtures, technik/105) statt `tests/pty/`; `docs/electron-testing.md` nennt Pfad, Treiber und Fälle. `unopenable` (PTY lässt sich nicht anlegen) ist unter Unix nachgestellt: node-pty wirft dort praktisch nie (fehlende Datei, fehlender Ordner, `cols: 0` enden alle als `exited`), der Treiber lässt `spawn` werfen. `cut` auf echtem node-pty teilt die UTF-8-Bytes mitten im Zeichen; eine einzelne Surrogat-Hälfte als String gibt es dort nicht. Die 30 s Startfrist im Windows-Treiber vergehen über `vi.useFakeTimers({ shouldAdvanceTime: true })`.
   - Nicht ausgeführt: Windows (echtes ConPTY; technik/91 bleibt die Abnahme) und macOS. Der Windows-Adapter lief nur gegen die Schleife unter Linux.
   - `VITEST_MAX_WORKERS=1 npm run check` grün (436 Dateien, 4772 bestanden, 15 übersprungen); `npm run test:pty` grün (28 bestanden, 1 übersprungen); `npm run quality:change -- --base feature/fundament`: „No issues in 12 changed files“, nach dem Rebase auf feature/fundament (5376676) erneut alle drei grün, dort „No issues in 13 changed files“ (ein erster Lauf meldete drei Komplexitätsbefunde in Testdateien, `command`, `run`, `script`; behoben mit Tabellen je Programmart, `byKind` in `programs.ts`).
+- 2026-12-09, Review: Alle Kriterien gehalten. `npx vitest run tests/unit/main/adapters/node-pty` grün (8 Dateien, 153 Tests; Fake 28, Unix-Schleife 28, Windows-Schleife 30 Fälle mit echtem `unixPty`/`windowsPty` und `ptyHost`), `npm run test:pty` grün (28 bestanden, 1 übersprungen). Die 15 alten Fälle sind alle in `fixtures/pty/`, 14 unverändert, „Ende nach der letzten Ausgabe“ strenger (`whole` statt `contains`), „Programm fehlt“ erlaubt zusätzlich `open-failed` mit `started: false` (vom Entwurf und Review 4.6 so verlangt; `exited` braucht jetzt zusätzlich `started: true`). Mutationen, je danach zurückgesetzt: `batch.end()` in `unix.ts` weg → 1 MB und zwei Terminals scheitern; „je Art einmal“ in `handle.ts` weg → Kill-Fall scheitert in beiden Schleifen; Zeichenhälfte in `terminal-output.ts` nicht zurückgehalten → Surrogat-Fall scheitert in beiden; doppeltes Ende in `handle.ts` → shutdown-Fall scheitert. Keine Änderungen an `src/`, keine neuen Lint-/fallow-Ausnahmen. `npm run check` am Wellenende 5b1443a (enthält 8270eee) grün. Echtes ConPTY bleibt bei technik/91.
