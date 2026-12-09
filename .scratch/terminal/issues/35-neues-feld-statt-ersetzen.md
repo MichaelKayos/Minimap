@@ -22,14 +22,14 @@ Plan: [Shell](../specs/shell.md), Entscheidung 22. Ändert im Plan `app-rahmen/s
 ## Abnahmekriterien
 
 - [ ] „Neue Session“ (Schnellstart und Dialog) öffnet in einem neuen Feld rechts neben dem aktiven; das neue Feld wird aktiv, das bisherige bleibt unverändert.
-- [ ] Ein Klick auf eine Kachel oder Zeile im Baum, deren Session oder Shell in keinem Feld steht, öffnet sie ebenso in einem neuen Feld.
+- [ ] Ein Klick auf eine Kachel oder Zeile im Baum, deren Session in keinem Feld steht (Shells mit Ticket 29), öffnet sie ebenso in einem neuen Feld.
 - [ ] Dateien (normaler Klick im Explorer, `Cmd/Strg+P`) öffnen ebenso in einem neuen Feld; eine Datei mit ungespeicherten Änderungen verlässt dabei kein Feld, es gibt also keine Rückfrage.
 - [ ] Ist rechts kein Platz für zwei Felder der Mindestgröße, öffnet das neue Feld unter dem aktiven (Test).
 - [ ] Ist auch darunter kein Platz, öffnet es trotzdem darunter; nichts wird ersetzt, die Anordnung rollt (Test).
 - [ ] Ein leeres aktives Feld wird gefüllt, statt ein weiteres anzulegen.
 - [ ] Ohne Anordnung öffnet es im Vollbild; eine geparkte Anordnung öffnet sich mit dem neuen Feld.
 - [ ] Der Plan `app-rahmen/specs/felder.md` ist an die neue Regel angepasst (Tabelle „Öffnen“, Kontextmenü „Rechts daneben öffnen“, Zeilen zu 5.3, 7.2, 9.1 und Datei-Klick).
-- [ ] Tests für die drei Fälle (schon im Feld, leeres aktives Feld, neues Feld), je für Session, Shell und Datei.
+- [ ] Tests für die drei Fälle (schon im Feld, leeres aktives Feld, neues Feld), je für Session und Datei (Shell mit Ticket 29).
 - [ ] `npm run check` und `npm run quality:change` grün.
 
 ## Comments
