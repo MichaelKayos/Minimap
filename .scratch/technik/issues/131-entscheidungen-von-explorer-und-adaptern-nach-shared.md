@@ -9,7 +9,7 @@ stage: verify
 
 **Blocked by:** 111
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -44,3 +44,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
   - `.scratch/app-rahmen/specs/i18n.md`, Abschnitt 4.5, sagt weiter „Die Sortierung von Dateinamen bleibt beim Collator `de` … ein Wechsel würde die Reihenfolge im Explorer beim Umschalten springen lassen“. Das gilt nach diesem Ticket nicht mehr (der Kommentar oben sagt es selbst); die Spezifikation im selben Zug nachziehen.
   - Nicht blockierend: `sortEntries` baut je Ordner und je Neuberechnung des Baums einen neuen `Intl.Collator`; einer je Sprache zwischengespeichert reicht. Der Hauptprozess vergleicht unsortierte Listen per `JSON.stringify` (`explorer/watch.ts`); eine billige Sortierung nach Codepunkten ohne `Intl` im Hauptprozess würde zusätzliche Listings bei bloß anderer Lesereihenfolge ausschließen, ist aber kein Muss.
 - 2026-12-09, Review-Befunde behoben: `entries.test.ts` vergleicht wieder mit `toEqual([...])` auf die vollständige Liste, nur nach Name (Codepunkte) geordnet, damit zusätzliche oder doppelte Einträge auffallen. `specs/i18n.md` 4.5 beschreibt jetzt die Sortierung in der Sprache der App (`sortEntries(entries, currentLocale())`, Neuberechnung beim Sprachwechsel). Die nicht blockierenden Hinweise bleiben unberührt.
+- 2026-12-09, Review: resolved. Beide Befunde behoben: `entries.test.ts` vergleicht mit `toEqual([...])` auf die vollständige, nach Codepunkten geordnete Liste (zusätzliche oder doppelte Einträge fallen auf); `specs/i18n.md` 4.5 stimmt mit dem Code überein (`tree` in `stores/explorer.ts` ist `computed` und liest `currentLocale()` aus dem Sprach-`ref`, sortiert also beim Wechsel neu). Gezielt geprüft: `npx vitest run tests/unit/main/explorer/entries.test.ts tests/unit/shared/explorer-decisions.test.ts` grün (35 Tests), ESLint der Testdatei ohne Befund, kein `Intl.Collator` in `src/main`; `npm run check:full` der Welle bei 4ebcace3 mit Exit 0. Die nicht blockierenden Hinweise (ein `Intl.Collator` je Sprache zwischenspeichern, Codepunkt-Sortierung vor `JSON.stringify` in `explorer/watch.ts`) bleiben als Möglichkeit offen.
