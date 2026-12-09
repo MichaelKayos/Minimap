@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../../../../../src/shared/timing'
+import { startFilter } from '../../../../../src/shared/terminal-output'
 import { ClaudeNotStarted, createWindowsPlatform, readableWorkerFailure, windowsPlatform } from '../../../../../src/main/adapters/platform/win32'
 import { claudeEnvironment } from '../../../../../src/main/adapters/platform/win32-launch'
 
@@ -188,7 +189,7 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     const command = windowsPlatform.claudeTerminal(['-e', 'console.log(process.cwd())'])
     const pty = spawn(command.file, command.args, { cwd: project, env: command.env, cols: 160 })
     let output = ''
-    const filter = command.outputFilter((data) => (output += data))
+    const filter = startFilter(command.startMarker, (data) => (output += data))
     pty.onData(filter.receive)
     const { exitCode } = await new Promise<{ exitCode: number }>((resolve, reject) => {
       const timeout = setTimeout(() => {

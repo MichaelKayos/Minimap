@@ -15,8 +15,22 @@ export interface OutputFilter {
   release(): void
 }
 
+/**
+ * So viel hält der Filter vor der Marke höchstens zurück, das Ende davon: Darin
+ * steht, was die Shell zuletzt sagte, etwa ein Fehler oder eine Rückfrage.
+ */
+export const HELD_LIMIT = 64 * 1024
+
+/** Das Ende von `text`, höchstens `limit` Einheiten, ohne halbes Zeichen am Anfang. */
+function tail(text: string, limit: number): string {
+  if (text.length <= limit) return text
+  const rest = text.slice(-limit)
+  const first = rest.charCodeAt(0)
+  return first >= 0xdc00 && first <= 0xdfff ? rest.slice(1) : rest
+}
+
 /** Hält die Ausgabe zurück, bis die Marke kommt, und verwirft alles bis dahin. */
-export function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
+function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
   /** `undefined`, sobald nichts mehr zurückgehalten wird. */
   let held: string | undefined = ''
   return {
@@ -24,7 +38,10 @@ export function afterMarker(marker: string, forward: (data: string) => void): Ou
       if (held === undefined) return forward(data)
       held += data
       const start = held.indexOf(marker)
-      if (start < 0) return
+      if (start < 0) {
+        held = tail(held, HELD_LIMIT)
+        return
+      }
       const rest = held.slice(start + marker.length)
       held = undefined
       if (rest) forward(rest)
@@ -37,7 +54,18 @@ export function afterMarker(marker: string, forward: (data: string) => void): Ou
 }
 
 /** Ohne Shell beginnt die Ausgabe direkt beim Programm. */
-export const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
+const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
+
+/**
+ * Der Filter zu einem Terminal-Befehl: Mit Startmarke (Start über die
+ * Login-Shell) fällt alles davor weg, ohne geht alles durch.
+ */
+export function startFilter(startMarker: string | null, forward: (data: string) => void): OutputFilter {
+  return startMarker === null ? passThrough(forward) : afterMarker(startMarker, forward)
+}
+
+/** Takt des Bündlers auf allen Systemen (Feinschliff 08). */
+export const OUTPUT_BATCH_MS = 5
 
 /** Zeitgeber für den Bündler; Tests geben eigene. */
 export interface BatchTimers {

@@ -16,7 +16,7 @@ let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
 const platform = {
-  claudeTerminal: () => ({ file: 'claude', args: [], env: {}, outputFilter: (receive: (data: string) => void) => ({ receive, release() {} }) })
+  claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null })
 }
 
 it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
@@ -313,20 +313,14 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
   it('zeigt nach dem Trennen keine zurückgehaltene Ausgabe mehr', async () => {
     vi.useFakeTimers()
     const ptys = fakePtyPort()
-    const release = vi.fn()
-    const holding = {
-      claudeTerminal: () => ({
-        file: 'claude', args: [], env: {},
-        outputFilter: (receive: (data: string) => void) => ({ receive, release })
-      })
-    }
+    const holding = { claudeTerminal: () => ({ file: 'zsh', args: [], env: {}, startMarker: 'MARKE' }) }
+    const page = window()
     try {
-      attachTerminal(holding, session('zeitgeber-test'), { cols: 80, rows: 24 }, owner(), ptys.port)
+      attachTerminal(holding, session('zeitgeber-test'), { cols: 80, rows: 24 }, page, ptys.port)
+      ptys.last().output('Startdateien der Shell')
       void closeTerminal('zeitgeber-test').catch(() => {})
-      await vi.advanceTimersByTimeAsync(9_000)
-      release.mockClear()
-      await vi.advanceTimersByTimeAsync(2_000)
-      expect(release).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(page.send).not.toHaveBeenCalledWith(terminalData.channel, expect.anything())
       ptys.last().exit()
     } finally {
       vi.useRealTimers()

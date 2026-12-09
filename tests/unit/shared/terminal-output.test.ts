@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterMarker, outputBatcher, passThrough, type BatchTimers } from '../../../src/shared/terminal-output'
+import { HELD_LIMIT, outputBatcher, startFilter, type BatchTimers } from '../../../src/shared/terminal-output'
 
 /** Zeitgeber von Hand: `advance` lässt die Zeit laufen. */
 function manualTimers() {
@@ -110,7 +110,7 @@ describe('Filter vor der Startmarke', () => {
     { name: 'release nach der Marke zeigt nichts doppelt', chunks: ['MARKEda'], release: true, forwarded: ['da'] }
   ])('$name', ({ chunks, release, forwarded }) => {
     const out: string[] = []
-    const filter = afterMarker('MARKE', (data) => out.push(data))
+    const filter = startFilter('MARKE', (data) => out.push(data))
     for (const chunk of chunks) filter.receive(chunk)
     if (release) filter.release()
     expect(out).toEqual(forwarded)
@@ -118,9 +118,34 @@ describe('Filter vor der Startmarke', () => {
 
   it('ohne Shell geht alles durch', () => {
     const out: string[] = []
-    const filter = passThrough((data) => out.push(data))
+    const filter = startFilter(null, (data) => out.push(data))
     filter.receive('a')
     filter.release()
     expect(out).toEqual(['a'])
+  })
+
+  it('hält vor der Marke höchstens HELD_LIMIT zurück, das Ende davon', () => {
+    const out: string[] = []
+    const filter = startFilter('MARKE', (data) => out.push(data))
+    for (let index = 0; index < 100; index++) filter.receive('x'.repeat(HELD_LIMIT / 10))
+    filter.receive('Rückfrage der Shell')
+    filter.release()
+    expect(out).toHaveLength(1)
+    expect(out[0]).toHaveLength(HELD_LIMIT)
+    expect(out[0]?.endsWith('Rückfrage der Shell')).toBe(true)
+  })
+
+  it('schneidet beim Kürzen kein Zeichen entzwei und findet eine Marke über die Grenze hinweg', () => {
+    const out: string[] = []
+    const filter = startFilter('MARKE', (data) => out.push(data))
+    // Das Ende liegt eine Einheit versetzt: Die Grenze fiele mitten in das erste Zeichen.
+    filter.receive(`a${'🦀'.repeat(HELD_LIMIT / 2)}z`)
+    filter.release()
+    expect(out).toEqual([`${'🦀'.repeat(HELD_LIMIT / 2 - 1)}z`])
+    const marked: string[] = []
+    const again = startFilter('MARKE', (data) => marked.push(data))
+    again.receive(`${'x'.repeat(HELD_LIMIT * 2)}MA`)
+    again.receive('RKEda')
+    expect(marked).toEqual(['da'])
   })
 })

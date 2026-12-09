@@ -15,7 +15,7 @@ import { utilityProcess, type UtilityProcess } from 'electron'
 import { timeOperation } from '../../../../shared/timing'
 import type { Logger } from '../../../ports/logger'
 import type { PtyExit, PtyPort } from '../../../ports/pty'
-import { ptyHandle } from '../handle'
+import { openFailedPty, ptyHandle } from '../handle'
 import helperPath from './process?modulePath'
 import type { PtyMessage, PtyRequest } from './host'
 
@@ -117,6 +117,14 @@ export function windowsPty(log: Logger): PtyPort {
     }
   }
 
+  /** Beendet jedes Terminal des Helfers mit `exit`, genau einmal. */
+  function finishAll(current: Helper, exit: PtyExit): number {
+    const lost = [...current.terminals.values()]
+    current.terminals.clear()
+    for (const terminal of lost) terminal.finish(exit)
+    return lost.length
+  }
+
   function runningHelper(): Helper {
     if (helper) return helper
     stopping = false
@@ -135,12 +143,10 @@ export function windowsPty(log: Logger): PtyPort {
       if (helper === current) helper = undefined
       // Alle Terminals dieses Helfers enden. Die Sessions gehören Claude Code und laufen weiter.
       // Kein Herzschlag nötig: `utilityProcess` meldet sein Ende.
-      const lost = [...current.terminals.values()]
-      current.terminals.clear()
-      for (const terminal of lost) terminal.finish({ kind: 'host-lost' })
+      const lost = finishAll(current, { kind: 'host-lost' })
       if (stopping) return
       const tail = stderr.trim()
-      log.error('ConPTY-Helfer unerwartet beendet', `Code ${code}, ${lost.length} Terminals${tail ? `, stderr: ${tail}` : ''}`)
+      log.error('ConPTY-Helfer unerwartet beendet', `Code ${code}, ${lost} Terminals${tail ? `, stderr: ${tail}` : ''}`)
       if (Date.now() - startedAt >= RESTART_COOLDOWN_MS) runningHelper()
     })
     return current
@@ -148,7 +154,13 @@ export function windowsPty(log: Logger): PtyPort {
 
   return {
     spawn(request) {
-      const { child, terminals } = runningHelper()
+      let current: Helper
+      try {
+        current = runningHelper()
+      } catch (error) {
+        return openFailedPty(error, log)
+      }
+      const { child, terminals } = current
       const id = ++nextId
       const data = slot<string>()
       const exits = slot<PtyExit>()
@@ -185,24 +197,9 @@ export function windowsPty(log: Logger): PtyPort {
         if (!terminal.exited) child.postMessage(message)
       }
 
-      try {
-        // process.env ist ein spezielles Node-Objekt und nicht per IPC klonbar.
-        send({
-          kind: 'start',
-          id,
-          file: request.file,
-          args: [...request.args],
-          options: { name: 'xterm-256color', cols: request.cols, rows: request.rows, cwd: request.cwd, env: { ...request.env } }
-        })
-      } catch (error) {
-        terminals.delete(id)
-        clearTimeout(starting)
-        markStarted(false)
-        throw error
-      }
-
       let closed = false
-      return ptyHandle(
+      // Erst der Handle, dann der Start: So hört er schon, wenn der Start scheitert.
+      const { handle } = ptyHandle(
         {
           write: (text) => send({ kind: 'write', id, data: text }),
           resize: (cols, rows) => send({ kind: 'resize', id, cols, rows }),
@@ -224,15 +221,35 @@ export function windowsPty(log: Logger): PtyPort {
           log
         }
       )
+
+      try {
+        // process.env ist ein spezielles Node-Objekt und nicht per IPC klonbar.
+        send({
+          kind: 'start',
+          id,
+          file: request.file,
+          args: [...request.args],
+          options: { name: 'xterm-256color', cols: request.cols, rows: request.rows, cwd: request.cwd, env: { ...request.env } }
+        })
+      } catch (error) {
+        log.error('Terminal öffnen', error)
+        terminal.finish({ kind: 'open-failed', error: String(error) })
+      }
+      return handle
     },
     /** Die App ruft das beim Start, damit das erste Terminal nicht auf den Helfer wartet. */
     warmUp() {
       runningHelper()
     },
     waitsForExitsOnQuit: true,
-    /** Beim Beenden der App, nachdem die Terminals geendet haben. Der Helfer startet nicht neu. */
+    /**
+     * Beim Beenden der App, nachdem die Terminals geendet haben. Wer noch lebt,
+     * endet hier mit `host-lost`, nicht erst mit dem Ende des Helfers. Der Helfer
+     * startet nicht neu.
+     */
     shutdown() {
       stopping = true
+      if (helper) finishAll(helper, { kind: 'host-lost' })
       helper?.child.kill()
       helper = undefined
     }

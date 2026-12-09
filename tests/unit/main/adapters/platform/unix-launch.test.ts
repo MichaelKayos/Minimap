@@ -58,6 +58,8 @@ describe('Unix-Start: das Terminal', () => {
     expect({ file: terminal.file, args: terminal.args.map((arg) => (marker ? arg.replace(marker, '<Marke>') : arg)) })
       .toEqual({ file: expected.file, args: expected.args })
     expect(terminal.env).toMatchObject(expected.env)
+    // Die Marke als Daten ist dieselbe, die die Shell ausgibt; ohne Shell gibt es keine.
+    expect(terminal.startMarker).toBe(marker ?? null)
     for (const name of expected.absent ?? []) expect(terminal.env[name]).toBeUndefined()
   })
 })

@@ -16,11 +16,16 @@ type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force' | 's
 
 /** Nachrichten vom Helfer. */
 export type PtyMessage =
+  /**
+   * `spawn` kam zurück: Der Prozess ist angelegt, wie `started` im Port. Scheitert
+   * das Programm danach noch, kommt das als `exit` mit `beforeOutput`.
+   */
   | { kind: 'started'; id: number }
   | { kind: 'data'; id: number; data: string }
   /**
    * `beforeOutput`: Der Prozess endete vor seiner ersten Ausgabe (der Vorspann des
-   * ConPTY zählt nicht). `killed`: Der Helfer hat die PTY beendet. Die Beta von
+   * ConPTY zählt nicht). `killed`: Der Hauptprozess hat das Ende verlangt (`kill`
+   * oder `force`); ein Fehler an der Leitung zählt nicht. Die Beta von
    * node-pty startet asynchron: Ein gescheiterter Start kommt nicht als Wurf, sondern so.
    */
   | { kind: 'exit'; id: number; exitCode: number; signal?: number; beforeOutput: boolean; killed: boolean; swallowed?: SwallowedErrors }
@@ -55,23 +60,22 @@ interface PtyHostDependencies {
   /** Ob das mitgelieferte ConPTY da ist. */
   conpty(): { present: boolean; path: string }
   killProcess(pid: number): void
-  /**
-   * Bündeln (Feinschliff 08, `outputBatcher`): so viele ms je Terminal. Ohne
-   * Wert geht jede Ausgabe sofort.
-   */
-  batchMs?: number
+  /** Bündeln (Feinschliff 08, `outputBatcher`): so viele ms je Terminal. */
+  batchMs: number
 }
 
 interface Running {
   pty: FakeablePty
+  /** Der Hauptprozess hat das Ende verlangt. */
   killed: boolean
+  /** Das eine `kill` der PTY ist geschehen, verlangt oder nach einem Fehler an der Leitung. */
+  closed: boolean
   /** Vorspann des ConPTY, zurückgehalten bis zur ersten Ausgabe des Programms. */
   prologue: string
   /** Ausgabe des Programms selbst, nicht nur die Abfrage des ConPTY. */
   output: boolean
   swallowed: SwallowedErrors
-  /** Ohne `batchMs` keiner: Dann geht jedes Stück sofort. */
-  batch: OutputBatcher | undefined
+  batch: OutputBatcher
 }
 
 /**
@@ -102,8 +106,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       data = terminal.prologue + data
       terminal.prologue = ''
     }
-    if (terminal.batch) terminal.batch.push(data)
-    else send({ kind: 'data', id, data })
+    terminal.batch.push(data)
   }
 
   function start(request: Extract<PtyRequest, { kind: 'start' }>): void {
@@ -116,9 +119,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       // Das eingebaute ConPTY sortiert Ausgabe um, verschluckt Abfragen und
       // zeichnet bei jeder Größenänderung alles neu. VS Code nimmt auch das mitgelieferte.
       const pty = dependencies.spawn(request.file, request.args, { ...request.options, useConptyDll: conpty.present })
-      const { batchMs } = dependencies
-      const batch = batchMs === undefined ? undefined : outputBatcher((data) => send({ kind: 'data', id, data }), batchMs)
-      const terminal: Running = { pty, killed: false, prologue: '', output: false, swallowed: {}, batch }
+      const batch = outputBatcher((data) => send({ kind: 'data', id, data }), dependencies.batchMs)
+      const terminal: Running = { pty, killed: false, closed: false, prologue: '', output: false, swallowed: {}, batch }
       running.set(id, terminal)
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
@@ -129,7 +131,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       pty.onExit((exit) => {
         running.delete(id)
         // Das letzte Stück geht sofort, vor dem Ende.
-        terminal.batch?.end()
+        terminal.batch.end()
         const swallowed = Object.keys(terminal.swallowed).length ? { swallowed: terminal.swallowed } : {}
         send({ kind: 'exit', id, ...exit, beforeOutput: !terminal.output, killed: terminal.killed, ...swallowed })
       })
@@ -142,8 +144,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
 
   /** Das eine `kill` der PTY. Ein zweites ließe den Helfer abstürzen (#983). */
   function killOnce(terminal: Running): void {
-    if (terminal.killed) return
-    terminal.killed = true
+    if (terminal.closed) return
+    terminal.closed = true
     terminal.pty.kill()
   }
 
@@ -155,11 +157,14 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       try {
         if (request.kind === 'write') terminal.pty.write(request.data)
         else if (request.kind === 'resize') terminal.pty.resize(request.cols, request.rows)
-        else if (request.kind === 'kill') killOnce(terminal)
-        // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
-        // träfe den Helfer selbst und mit ihm alle Terminals.
-        else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
-        else killOnce(terminal)
+        else {
+          terminal.killed = true
+          if (request.kind === 'kill') killOnce(terminal)
+          // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
+          // träfe den Helfer selbst und mit ihm alle Terminals.
+          else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
+          else killOnce(terminal)
+        }
       } catch {
         // Der Prozess kann zwischen Nachricht und Verarbeitung beendet worden sein.
         terminal.swallowed[request.kind] = (terminal.swallowed[request.kind] ?? 0) + 1

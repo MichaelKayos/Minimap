@@ -12,6 +12,7 @@ import {
 } from '../../../src/main/start-terminal'
 import { fakePtyPort } from '../../fakes/pty'
 import { CONNECTION_LOST_EXIT_CODE } from '../../../src/shared/terminal'
+import { SHOW_ALL_AFTER_MS } from '../../../src/main/terminal-pty'
 
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
 
@@ -36,7 +37,7 @@ const platform = {
     file: 'claude',
     args: [...args],
     env: {},
-    outputFilter: (forward: (data: string) => void) => ({ receive: forward, release() {} })
+    startMarker: null
   })
 }
 const size = { cols: 100, rows: 30 }
@@ -135,6 +136,44 @@ describe('claude --bg im Terminal des Fensters', () => {
     expect(sent).toEqual([
       { channel: newSession.terminalData.channel, value: { requestId: 5, data: 'Öffnen nicht möglich: Error: EINVAL\r\n' } }
     ])
+  })
+})
+
+describe('Start-Terminal über die Login-Shell: Startmarke', () => {
+  const shell = { claudeTerminal: (args: readonly string[]) => ({ file: 'zsh', args: [...args], env: {}, startMarker: 'MARKE' }) }
+  const data = (sent: { channel: string; value: unknown }[]) =>
+    sent.filter(({ channel }) => channel === newSession.terminalData.channel).map(({ value }) => (value as { data: string }).data)
+
+  it('verwirft die Startdateien bis zur Marke', async () => {
+    const { owner, sent } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(shell, ['--bg'], '/tmp', size, owner, 8, ptys.port)
+    ptys.last().output('Gruß aus .zshrc\r\nMARKE')
+    ptys.last().output('Trust this folder?')
+    ptys.last().exit({ code: 0 })
+    await expect(run).resolves.toMatchObject({ stdout: 'Trust this folder?' })
+    expect(data(sent)).toEqual(['Trust this folder?'])
+  })
+
+  it('kommt die Marke nicht, zeigt es nach derselben Zeit wie das Anhängen alles', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner, sent } = window()
+      const ptys = fakePorts()
+      const run = runInStartTerminal(shell, ['--bg'], '/tmp', size, owner, 9, ptys.port)
+      ptys.last().output('zsh: Rückfrage der Shell? ')
+      await vi.advanceTimersByTimeAsync(SHOW_ALL_AFTER_MS - 1)
+      expect(data(sent)).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(data(sent)).toEqual(['zsh: Rückfrage der Shell? '])
+      ptys.last().output('j')
+      expect(data(sent)).toEqual(['zsh: Rückfrage der Shell? ', 'j'])
+      ptys.last().exit({ code: 0 })
+      await run
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

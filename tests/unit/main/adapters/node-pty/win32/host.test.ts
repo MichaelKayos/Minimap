@@ -26,7 +26,7 @@ function fakePty(pid: number) {
   return pty satisfies FakeablePty & object
 }
 
-function setup(pid = (index: number) => 100 + index, batchMs?: number) {
+function setup(pid = (index: number) => 100 + index) {
   const sent: PtyMessage[] = []
   const ptys: ReturnType<typeof fakePty>[] = []
   const killProcess = vi.fn()
@@ -39,14 +39,14 @@ function setup(pid = (index: number) => 100 + index, batchMs?: number) {
     },
     conpty: () => ({ present: true, path: 'conpty.dll' }),
     killProcess,
-    ...(batchMs === undefined ? {} : { batchMs })
+    batchMs: 5
   })
   const start = (id: number) => host.handle({ kind: 'start', id, file: 'claude', args: ['attach'], options: {} })
   return { host, sent, ptys, start, killProcess }
 }
 
 describe('Ein Helfer für viele Terminals', () => {
-  it('ein Fehler an der Leitung eines Terminals beendet nur dieses, nicht den Helfer', () => {
+  it('ein Fehler an der Leitung eines Terminals beendet nur dieses, nicht den Helfer; killed bleibt false', () => {
     const { sent, ptys, start } = setup()
     start(1)
     start(2)
@@ -54,7 +54,8 @@ describe('Ein Helfer für viele Terminals', () => {
     expect(ptys[0]!.kill).toHaveBeenCalledTimes(1)
     expect(ptys[1]!.kill).not.toHaveBeenCalled()
     ptys[0]!.end(1)
-    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, beforeOutput: true, killed: true, swallowed: { socket: 1 } })
+    // Das Ende hat nicht die App verlangt (Zusage `killed` am Port).
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, beforeOutput: true, killed: false, swallowed: { socket: 1 } })
     ptys[1]!.output('weiter da')
     expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter da' })
   })
@@ -119,7 +120,8 @@ describe('Ein Helfer für viele Terminals', () => {
       send: (message) => sent.push(message),
       spawn: () => { throw new Error('kaputt') },
       conpty: () => ({ present: true, path: 'conpty.dll' }),
-      killProcess: vi.fn()
+      killProcess: vi.fn(),
+      batchMs: 5
     })
     host.handle({ kind: 'start', id: 7, file: 'claude', args: [], options: {} })
     expect(sent).toEqual([
@@ -134,7 +136,8 @@ describe('Ein Helfer für viele Terminals', () => {
       send: (message) => sent.push(message),
       spawn: () => fakePty(1),
       conpty: () => ({ present: false, path: 'fehlt.dll' }),
-      killProcess: vi.fn()
+      killProcess: vi.fn(),
+      batchMs: 5
     })
     host.handle({ kind: 'start', id: 1, file: 'claude', args: [], options: {} })
     host.handle({ kind: 'start', id: 2, file: 'claude', args: [], options: {} })
@@ -199,12 +202,31 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
   })
 
   it('eine spätere Abfrage geht wie jede Ausgabe an die Oberfläche', () => {
-    const { sent, ptys, start } = setup()
+    vi.useFakeTimers()
+    try {
+      const { sent, ptys, start } = setup()
+      start(1)
+      ptys[0]!.output('Hallo')
+      ptys[0]!.output('\u001b[c')
+      vi.advanceTimersByTime(5)
+      expect(ptys[0]!.write).not.toHaveBeenCalled()
+      expect(sent.filter(({ kind }) => kind === 'data').map((message) => message.kind === 'data' && message.data)).toEqual(['Hallo', '\u001b[c'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('killed heißt: die App hat das Ende verlangt, mit kill oder force', () => {
+    const { host, sent, ptys, start } = setup()
     start(1)
-    ptys[0]!.output('Hallo')
-    ptys[0]!.output('\u001b[c')
-    expect(ptys[0]!.write).not.toHaveBeenCalled()
-    expect(sent.filter(({ kind }) => kind === 'data').map((message) => message.kind === 'data' && message.data)).toEqual(['Hallo', '\u001b[c'])
+    start(2)
+    host.handle({ kind: 'force', id: 1 })
+    ptys[0]!.end(1)
+    ptys[1]!.end(1)
+    expect(sent.filter(({ kind }) => kind === 'exit')).toEqual([
+      { kind: 'exit', id: 1, exitCode: 1, beforeOutput: true, killed: true },
+      { kind: 'exit', id: 2, exitCode: 1, beforeOutput: true, killed: false }
+    ])
   })
 
   it('zählt verschluckte Fehler und nennt sie mit dem Ende', () => {
@@ -225,7 +247,7 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
   it('das erste Stück nach einer Pause sofort, was danach kommt, 5 ms gesammelt, in der Reihenfolge', () => {
     vi.useFakeTimers()
     try {
-      const { sent, ptys, start } = setup(undefined, 5)
+      const { sent, ptys, start } = setup()
       start(1)
       start(2)
       // Ein Tastendruck kommt ohne Wartezeit zurück.
@@ -258,7 +280,7 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
   it('schickt das letzte Stück sofort vor dem Ende', () => {
     vi.useFakeTimers()
     try {
-      const { sent, ptys, start } = setup(undefined, 5)
+      const { sent, ptys, start } = setup()
       start(1)
       ptys[0]!.output('Tschüss')
       ptys[0]!.end(0)
@@ -276,7 +298,7 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
   it('ein Zeichen aus zwei Hälften bleibt ganz, auch über die Grenze eines Stücks', () => {
     vi.useFakeTimers()
     try {
-      const { sent, ptys, start } = setup(undefined, 5)
+      const { sent, ptys, start } = setup()
       start(1)
       const crab = '🦀'
       ptys[0]!.output(`a${crab[0]}`)
@@ -292,7 +314,7 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
   it('läuft nicht leer weiter, solange nur eine Zeichenhälfte wartet (Nachlauf 02)', () => {
     vi.useFakeTimers()
     try {
-      const { sent, ptys, start } = setup(undefined, 5)
+      const { sent, ptys, start } = setup()
       start(1)
       const crab = '🦀'
       ptys[0]!.output(`a${crab[0]}`)
@@ -305,14 +327,6 @@ describe('Bündeln der Ausgabe (Feinschliff 08)', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('ohne Wert geht jede Ausgabe sofort', () => {
-    const { sent, ptys, start } = setup()
-    start(1)
-    ptys[0]!.output('a')
-    ptys[0]!.output('b')
-    expect(data(sent)).toHaveLength(2)
   })
 })
 

@@ -5,9 +5,15 @@ import type { PtyExit, PtyHandle, PtyPort } from '../../../../../../src/main/por
 type Helper = EventEmitter & { postMessage: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn>; stderr: EventEmitter }
 const forks = vi.hoisted(() => [] as unknown[])
 const forkOptions = vi.hoisted(() => [] as unknown[])
+/** Lässt den nächsten Start des Helfers scheitern. */
+const forkFails = vi.hoisted(() => ({ next: false }))
 vi.mock('electron', () => ({
   utilityProcess: {
     fork: (_path: string, _args: string[], options: unknown) => {
+      if (forkFails.next) {
+        forkFails.next = false
+        throw new Error('fork kaputt')
+      }
       forkOptions.push(options)
       const process = Object.assign(new EventEmitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new EventEmitter() })
       forks.push(process)
@@ -282,5 +288,55 @@ describe('Grund und Grenzen des Helfers (Feinschliff 02)', () => {
     pty.kill('terminate')
     expect(terminal.output).toEqual(['Hallo'])
     expect(helper().postMessage.mock.calls.map(([message]) => (message as { kind: string }).kind)).toEqual(['start', 'write', 'resize'])
+  })
+})
+
+describe('Zusagen des PTY-Ports unter Windows', () => {
+  it('spawn wirft nie: scheitert der Start des Helfers, ist started false und das Ende open-failed', async () => {
+    forkFails.next = true
+    let pty: PtyHandle | undefined
+    expect(() => (pty = spawn())).not.toThrow()
+    const terminal = watch(pty!)
+    await expect(pty!.started).resolves.toBe(false)
+    await settle()
+    expect(terminal.exits).toEqual([{ kind: 'open-failed', error: 'Error: fork kaputt' }])
+  })
+
+  it('spawn wirft nie: scheitert das Senden an den Helfer, ist started false und das Ende open-failed', async () => {
+    port.warmUp()
+    helper().postMessage.mockImplementationOnce(() => { throw new Error('Kanal zu') })
+    const pty = spawn()
+    const terminal = watch(pty)
+    await expect(pty.started).resolves.toBe(false)
+    await settle()
+    expect(terminal.exits).toEqual([{ kind: 'open-failed', error: 'Error: Kanal zu' }])
+    expect(log.error).toHaveBeenCalledWith('Terminal öffnen', expect.any(Error))
+  })
+
+  it('open-failed vom Helfer: started ist false', async () => {
+    const pty = spawn()
+    helper().emit('message', { kind: 'open-failed', id: lastId(), error: 'EINVAL' })
+    await expect(pty.started).resolves.toBe(false)
+  })
+
+  it('wer sich nach dem Ende anmeldet, bekommt es nachgeliefert', async () => {
+    const pty = spawn()
+    helper().emit('message', { id: lastId(), ...exited(2) })
+    const terminal = watch(pty)
+    expect(terminal.exits).toEqual([])
+    await settle()
+    expect(terminal.exits).toEqual([{ kind: 'exited', code: 2, beforeOutput: false, killed: false }])
+  })
+
+  it('shutdown: jedes lebende Terminal endet genau einmal mit host-lost, noch während des Aufrufs', () => {
+    const ended = watch(spawn())
+    helper().emit('message', { id: lastId(), ...exited(0) })
+    const living = watch(spawn())
+    port.shutdown()
+    expect(ended.exits).toEqual([{ kind: 'exited', code: 0, beforeOutput: false, killed: false }])
+    expect(living.exits).toEqual([{ kind: 'host-lost' }])
+    // Das Ende des Helfers danach meldet nichts ein zweites Mal.
+    helper().emit('exit', 0)
+    expect(living.exits).toHaveLength(1)
   })
 })

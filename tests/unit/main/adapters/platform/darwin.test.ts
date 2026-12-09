@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMacPlatform, type DirectRun, type LoginShell } from '../../../../../src/main/adapters/platform/darwin'
 import { RESOLVE_SCRIPT } from '../../../../../src/main/adapters/platform/darwin-runtime'
+import { startFilter } from '../../../../../src/shared/terminal-output'
 
 const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0 })
 const env = 'PATH=/opt/homebrew/bin:/usr/bin\0HOME=/Users/alice\0ANTHROPIC_MODEL=opus\0'
@@ -40,16 +41,14 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
 
     expect(terminal).toMatchObject({ file: '/Users/alice/.local/bin/claude', args: ['attach', 'abc12345'] })
     expect(terminal.env).toMatchObject({ PATH: '/opt/homebrew/bin:/usr/bin', COLORTERM: 'truecolor' })
-    const forwarded: string[] = []
-    terminal.outputFilter((data) => forwarded.push(data)).receive('sofort')
-    expect(forwarded).toEqual(['sofort'])
+    expect(terminal.startMarker).toBeNull()
   })
 
   it('reicht unter macOS jede Ausgabe unverändert durch, auch die Zwischentexte eines Kaltstarts', async () => {
     const platform = createMacPlatform(loginShell('command'), vi.fn())
     await platform.findClaude()
     const forwarded: string[] = []
-    const filter = platform.claudeTerminal(['attach', 'abc12345']).outputFilter((data) => forwarded.push(data))
+    const filter = startFilter(platform.claudeTerminal(['attach', 'abc12345']).startMarker, (data) => forwarded.push(data))
     const chunks = ['\u001b[1t\u001b[c', 'Starting background service…\r\n', '  \u001b[2mAttaching…\u001b[0m\r\n']
     for (const chunk of chunks) filter.receive(chunk)
     expect(forwarded).toEqual(chunks)
