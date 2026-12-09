@@ -480,16 +480,18 @@ async function centerOf(locator) {
 // Testgerüst: eine App je Worker, Fehlerbild und gesehene Texte je Fall
 
 export const test = base.extend(/** @type {*} */ ({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-  minimapApp: [async ({}, use) => {
+  minimapApp: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
+    async ({}, use) => {
     await launch()
     await use(session)
     await shutdown()
   }, { scope: 'worker', auto: true, timeout: 60_000 }],
   // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
   // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
-  // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-  minimapTest: [async ({}, use, testInfo) => {
+  minimapTest: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
+    async ({}, use, testInfo) => {
     if (process.env.MINIMAP_E2E_SEEN) await watchTexts().catch(() => {})
     await use()
     if (process.env.MINIMAP_E2E_SEEN) await saveTexts(testInfo.title).catch(() => {})

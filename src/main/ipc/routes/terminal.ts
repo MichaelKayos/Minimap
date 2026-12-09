@@ -104,10 +104,11 @@ async function attachNow(
   if (owner && owner.id !== asking.id) return false
   if (!environment || !attachId) {
     // Mit dem, was die App dazu wusste: Der Fehler lässt sich sonst nicht nachvollziehen.
-    dependencies.log.error('Session anhängen', new Error(
+    const reason = new Error(
       `Keine kurze ID für ${sessionId} (Umgebung: ${!!environment}, ` +
         `vom Fortsetzen: ${!!claim.attachId}, vom Start: ${!!startedAttachId}).`
-    ))
+    )
+    dependencies.log.error('Session anhängen', reason)
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   // Was dieses Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner
