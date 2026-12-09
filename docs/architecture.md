@@ -32,12 +32,12 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 
 | Ordner | Was hinein gehört | Darf importieren |
 |---|---|---|
-| `src/renderer/src/main.ts`, `src/renderer/src/App.vue` | Einstieg; niemand importiert die Datei `src/renderer/src/main.ts` | alles der Oberfläche |
+| `src/renderer/src/main.ts`, `src/renderer/src/App.vue` | Einstieg; niemand importiert die Datei `src/renderer/src/main.ts` (Zone renderer-entry, nur `index.html` lädt sie) | alles der Oberfläche außer dem Einstieg |
 | `src/renderer/src/app/` | `src/renderer/src/app/api.ts`: einziger Zugriff auf `window.minimap` | reine Module, shared |
-| `src/renderer/src/stores/` | Pinia: Zustand, `api.*`-Aufrufe, die Daten ändern, `follow()` für Ereignisse | app, reine Module, shared |
-| `src/renderer/src/composables/` | `use-…` für Komponenten, etwa `src/renderer/src/composables/use-overlay.ts` | wie reine Module (fallow hat keine eigene Zone) |
-| `src/renderer/src/components/` | `.vue` je Bereich, etwa `src/renderer/src/components/frame/`, `src/renderer/src/components/dialogs/`; `api.*` nur nach Erlaubnisliste | alles der Oberfläche |
-| reine Module: `src/renderer/src/shell/`, `src/renderer/src/sessions/`, `src/renderer/src/explorer/`, `src/renderer/src/preview/`, `src/renderer/src/search/`, `src/renderer/src/canvas/`, `src/renderer/src/terminal/`, `src/renderer/src/start/`, `src/renderer/src/workflow/` | TypeScript ohne `vue`, `pinia` und Store: Entscheidungen der Oberfläche | app, stores, shared |
+| `src/renderer/src/stores/` | Pinia: Zustand, `api.*`-Aufrufe, die Daten ändern, `follow()` für Ereignisse | app, composables, reine Module, shared; keine Komponente |
+| `src/renderer/src/composables/` | `use-…` für Komponenten, etwa `src/renderer/src/composables/use-overlay.ts` | app, stores, reine Module, shared; keine Komponente |
+| `src/renderer/src/components/` | `.vue` je Bereich, etwa `src/renderer/src/components/frame/`, `src/renderer/src/components/dialogs/`; `api.*` nur nach Erlaubnisliste | app, stores, composables, reine Module, shared |
+| reine Module: `src/renderer/src/shell/`, `src/renderer/src/sessions/`, `src/renderer/src/explorer/`, `src/renderer/src/preview/`, `src/renderer/src/search/`, `src/renderer/src/canvas/`, `src/renderer/src/terminal/`, `src/renderer/src/start/`, `src/renderer/src/workflow/` | TypeScript ohne `vue`, `pinia` und Store: Entscheidungen der Oberfläche | app, composables, shared |
 
 ## Was wohin gehört
 
@@ -52,33 +52,36 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 
 ## Richtung → Werkzeug
 
-Heutiger Stand. Paket 0.4 im Plan `.scratch/technik/specs/politur.md` legt fest, welches Werkzeug welche Richtung besitzt; dann ändert sich diese Tabelle. Heute prüfen fallow (`.fallowrc.jsonc`, `boundaries`) und ESLint (`eslint.config.js`) viele Richtungen doppelt. Die Tests stehen unter `tests/lint/`.
+Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries` in `.fallowrc.jsonc`) besitzt die Richtungen zwischen den Zonen: wer welche Datei importiert. Die Unit-Tests unter `tests/unit/` liegen in Spiegelzonen (`test-main`, `test-shared` …) und erben die Richtungen ihres Ordners. **ESLint** (`eslint.config.js`) besitzt die Listen erlaubter Module und Aufrufe: `allowedModules` (Modul → erlaubte Globs, für `no-restricted-imports` und `import()`) und `allowedCalls` (für `no-restricted-syntax`); daraus entsteht je Ort ein Block. Zwei Richtungen im Hauptprozess bleiben bei ESLint, weil ihre Ratsche in `eslint-suppressions.json` je Datei zählt, was eine Zone nicht kann: Adapter nur als Typ und Board und Einrichtung ohne Explorer.
 
-| Regel | fallow | ESLint | Test |
-|---|---|---|---|
-| shared importiert nichts aus main, preload, Oberfläche | ja | ja | `tests/lint/grenzen.test.ts` |
-| shared und ports ohne Node, `electron`, `node-pty` | – | ja | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
-| ports nur shared; adapters nur ports und shared | ja | ja | `tests/lint/grenzen.test.ts` |
-| Nur app und ipc importieren aus `src/main/ipc/` | ja | ja | `tests/lint/grenzen.test.ts` |
-| Funktionen importieren Adapter nur als Typ | nein (Zone main darf adapters) | ja, Ratsche `eslint-suppressions.json` | `tests/lint/unterdrueckungen.test.ts` |
-| `node:fs`, `node:child_process` nur in adapters und app; Board und Einrichtung nur über den Port `environmentFiles` | – | ja | `tests/lint/grenzen.test.ts` |
-| `electron` nur in `src/main/app/` und `src/main/adapters/electron/` | – | ja, Ratsche `eslint-suppressions.json` | `tests/lint/grenzen.test.ts` |
-| `node-pty`, `chokidar`, Agent SDK, `process.platform`, `ipcMain` nur in ihrem Adapter | – | ja | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
-| Preload und Oberfläche importieren nichts aus `src/main/` | ja | ja | `tests/lint/grenzen.test.ts` |
-| Store importiert keine Komponente | ja | ja | `tests/lint/schichten-der-oberflaeche.test.ts` |
-| Reine Module ohne `vue`, `pinia`, Store | nein: fallow zählt canvas, preview, search zu den Komponenten | ja | `tests/lint/schichten-der-oberflaeche.test.ts` |
-| `src/` importiert nichts aus `tests/` | – | ja | `tests/lint/schichten-der-oberflaeche.test.ts` |
-| Komponente ändert nichts am Backend | – | ja | `tests/lint/komponenten-ohne-schreiben.test.ts` |
-| Oberfläche ohne `localStorage`, eigenes `keydown` am Fenster, `target="_blank"` | – | ja | `tests/lint/speicher-der-oberflaeche.test.ts`, `tests/lint/fenster-tasten.test.ts`, `tests/lint/oberflaeche-links.test.ts` |
-| Zustand auf Modulebene im Hauptprozess gedeckelt, kein `provide…`/`init…` | – | – | `tests/lint/zustand-auf-modulebene.test.ts` |
-| Text der Oberfläche aus dem Katalog | – | – | `tests/lint/feste-texte.test.ts` |
-| Fixtures unter `fixtures/`, Unit-Tests unter `tests/unit/` | – | – | `tests/lint/fixtures-ort.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
-| E2E-Fälle greifen nur über den Treiber in den Hauptprozess | – | – | `tests/lint/e2e-treiber.test.ts` |
-| Toter Code, Import-Zyklen, Budget des Einstiegs | ja, blockiert | – | `tests/lint/einstiegsbudget.test.ts` |
+| Regel | Werkzeug | Test |
+|---|---|---|
+| shared importiert nichts aus main, preload, Oberfläche | fallow | `tests/lint/richtungen.test.ts` |
+| ports nur shared; adapters nur ports und shared | fallow | `tests/lint/richtungen.test.ts` |
+| Nur app und ipc importieren aus `src/main/ipc/`; nur der Einstieg kennt app | fallow | `tests/lint/richtungen.test.ts` |
+| Preload und Oberfläche importieren nichts aus `src/main/` | fallow | `tests/lint/richtungen.test.ts` |
+| Schichten der Oberfläche: Store und Composable ohne Komponente, reines Modul ohne Store und Komponente, API-Zugang ohne Store, niemand importiert den Einstieg | fallow | `tests/lint/richtungen.test.ts` |
+| `src/` importiert nichts aus `tests/`; Unit-Tests wie ihr Ordner | fallow | `tests/lint/richtungen.test.ts` |
+| Funktionen importieren Adapter nur als Typ | ESLint (`allowedModules.adapters`), Ratsche | `tests/lint/grenzen.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
+| Board und Einrichtung importieren nichts aus dem Explorer | ESLint (`allowedModules.explorer`) | `tests/lint/grenzen.test.ts` |
+| `electron` nur in `src/main/app/`, `src/main/adapters/electron/` und `src/preload/` | ESLint (`allowedModules.electron`), Ratsche | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| Node-Module nicht in shared, ports und Oberfläche; `node:fs`, `node:child_process` nur in adapters und app; Board und Einrichtung nur über den Port `environmentFiles` | ESLint (`node`, `fs`, `childProcess`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| `node-pty`, `chokidar`, Agent SDK, Claude-Dateien, Plattform-Objekt nur in ihrem Adapter bzw. im Zusammenbau | ESLint (`allowedModules`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| Reine Module der Oberfläche ohne `vue`, `pinia` | ESLint (`allowedModules.vue`) | `tests/lint/schichten-der-oberflaeche.test.ts` |
+| `ipcMain`, `app.getPath` und Verwandte nur im Zusammenbau (und ipc bzw. der Hülle der App) | ESLint (`allowedCalls`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| `process.platform` nur in der Auswahl der Plattform | ESLint (`no-restricted-properties`) | `tests/lint/grenzen.test.ts` |
+| Komponente ändert nichts am Backend | ESLint (`allowedCalls.componentApi`) | `tests/lint/komponenten-ohne-schreiben.test.ts` |
+| Oberfläche ohne Host-APIs, `localStorage`, eigenes `keydown` am Fenster, `target="_blank"` | ESLint | `tests/lint/grenzen.test.ts`, `tests/lint/speicher-der-oberflaeche.test.ts`, `tests/lint/fenster-tasten.test.ts` |
+| E2E-Fälle greifen nur über den Treiber in den Hauptprozess | ESLint | – |
+| Zustand auf Modulebene im Hauptprozess gedeckelt, kein `provide…`/`init…` | Test | `tests/lint/zustand-auf-modulebene.test.ts` |
+| Text der Oberfläche aus dem Katalog | Test | `tests/lint/feste-texte.test.ts` |
+| Fixtures unter `fixtures/`, Unit-Tests unter `tests/unit/` | Test | `tests/lint/fixtures-ort.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
+| Toter Code, Import-Zyklen | fallow, blockiert | – |
+| Budget des Einstiegs | `npm run budget` nach `npm run build` | `tests/unit/scripts/entry-budget.test.ts` |
 
-`npm run quality` (`scripts/quality/quality.mjs`) blockiert bei totem Code, Zyklen, Grenzen und dem Budget des Einstiegs; Duplikate, Komplexität und CRAP berichtet es nur (bis codebase-quality/06). `npm run quality:change` blockiert jeden neuen Befund gegenüber der Basis.
+`npm run quality` (`scripts/quality/quality.mjs`) blockiert bei totem Code, Zyklen und Grenzen; Duplikate, Komplexität und CRAP berichtet es nur (bis codebase-quality/06). `npm run quality:change` blockiert jeden neuen Befund gegenüber der Basis.
 
-Vor dem Verschieben einer Datei: Mehrere Lint-Tests nennen echte Dateien (`real(…)` in `tests/lint/grenzen.test.ts` und `tests/lint/komponenten-ohne-schreiben.test.ts`), und `eslint-suppressions.json` zählt je Datei. Ein Umzug bricht beides.
+Vor dem Verschieben einer Datei: `eslint-suppressions.json` zählt je Datei; ein Umzug einer Datei mit Ausnahme bricht die Ratsche. Die Lint-Tests nennen keine echten Dateien unter `src/` (codebase-quality/74).
 
 ## Fehler und Ergebnisse
 

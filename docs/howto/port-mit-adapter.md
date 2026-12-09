@@ -22,7 +22,7 @@ So heute `createAppData`, `claudeCli`, `unixPty`, `windowsPty` in `src/main/app/
 
 ## Je nach Fall
 
-- Bibliothek nur im Adapter erlauben (wie `chokidar`, `node-pty`): Regel in `policies` in `eslint.config.js`, Fall in `tests/lint/grenzen.test.ts`.
+- Bibliothek nur im Adapter erlauben (wie `chokidar`, `node-pty`): Zeile in `allowedModules` in `eslint.config.js` (Modul → erlaubte Globs), Fall in `tests/lint/grenzen.test.ts`.
 - E2E soll den Port ersetzen (wie Dialog und Shell): Ersatz in `tests/fakes/system-host.ts`, Aufrufe in `tests/e2e/support/driver.mjs` und Typ in `tests/e2e/support/host.d.ts`.
 - Zweite Umsetzung denkbar (Rust): Konformitätssuite wie `tests/files/conformance.ts`, Fälle als JSON unter `fixtures/`, Ordner nach Port (etwa `fixtures/files/`).
 
