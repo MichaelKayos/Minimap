@@ -47,7 +47,7 @@ describe('Absturz des ConPTY-Helfers', () => {
     for (const id of ['a', 'b', 'c']) exit(lost(id))
     expect(notices.notice?.text).toContain('Verbindung zu den Terminals')
     const first = notices.notice
-    notices.closeNotice()
+    notices.closeKind('window')
     exit(lost('d'))
     expect(first).toBeDefined()
     expect(notices.notice).toBeUndefined()

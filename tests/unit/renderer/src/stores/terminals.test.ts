@@ -330,9 +330,9 @@ describe('Hinweise unter der Maus (Nachlauf 02)', () => {
     vi.useFakeTimers()
     try {
       notices.showNotice('erster')
-      notices.holdNotices(true)
+      notices.hold('pointer', true)
       // Der Klick schließt ihn; die Leiste verschwindet ohne `mouseleave`.
-      notices.closeNotice()
+      notices.closeKind('window')
       notices.showNotice('zweiter')
       vi.advanceTimersByTime(10_000)
       expect(notices.notice).toBeUndefined()

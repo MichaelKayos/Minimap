@@ -29,13 +29,15 @@ const stopResult = computed(() => (notices.stopNotice?.success ? t.value.environ
     v-if="shown"
     class="operation-stack"
     :aria-label="t.environment.view.operations"
-    @mouseenter="notices.holdNotices(true)"
-    @mouseleave="notices.holdNotices(false)"
+    @mouseenter="notices.hold('pointer', true)"
+    @mouseleave="notices.hold('pointer', false)"
+    @focusin="notices.hold('focus', true)"
+    @focusout="notices.hold('focus', false)"
   >
     <section v-if="notices.notice" class="operation window-notice" role="status">
       <p>{{ notices.notice.text }}</p>
       <p v-if="notices.notice.detail" class="notice-detail">{{ notices.notice.detail }}</p>
-      <button type="button" class="button quiet" @click="notices.closeNotice">{{ t.environment.view.closeNotice }}</button>
+      <button type="button" class="button quiet" @click="notices.closeKind('window')">{{ t.environment.view.closeNotice }}</button>
     </section>
     <section v-for="[id, pending] in notices.pendingStops" :key="id" class="operation">
       <strong>{{ pending.title }}</strong>

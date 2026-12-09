@@ -63,7 +63,7 @@ import { useSessionsStore } from './sessions'
 import { viaOf } from '../main-view'
 import type { TicketLink } from './dialogs'
 import { useNewSessionStore } from './new-session'
-import { useNoticesStore } from './notices'
+import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
 import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 
@@ -132,12 +132,6 @@ type SaveConfigOutcome =
   | Extract<SaveConfigResult, { kind: 'invalid' }>
   | { kind: 'changed' | 'failed'; message: string }
 
-interface NoticeAction {
-  kind: NoticeActionKind
-  label: string
-  run: () => void
-}
-
 /** Ein Hinweis in den Ticket-Details oder unter dem Kopf des Boards. */
 interface WorkflowNotice {
   text: string
@@ -150,10 +144,6 @@ interface WorkflowNotice {
   hint?: boolean | undefined
   action?: NoticeAction | undefined
 }
-
-/** So lange bleibt ein Erfolg stehen; mit einer Aktion (etwa „Rückgängig“) etwas länger. Fehler bleiben. */
-const NOTICE_MS = 6_000
-const NOTICE_ACTION_MS = 10_000
 
 /** Die Änderung in Worten, für Hinweise zu nicht Gespeichertem. */
 function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
@@ -238,7 +228,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Eingestellte Features in der Übersicht zeigen. */
   const showSunset = ref(false)
   /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
-  const ticketNotice = shallowRef<WorkflowNotice>()
   /** Nicht gespeicherte Änderungen, je Ticket. */
   const pending = shallowRef(new Map<string, PendingChange>())
   /**
@@ -298,7 +287,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * anderen Tickets, unter dem Kopf des Boards: Eine Ecke läge über den
    * Ticket-Details.
    */
-  const boardNotice = shallowRef<WorkflowNotice>()
   /** Tickets, an denen gerade geschrieben wird: keine zweite Änderung am selben Ticket. */
   const saving = ref(new Set<string>())
   const isBusy = (path: string): boolean => saving.value.has(path)
@@ -311,19 +299,29 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Die gescheiterten Verknüpfungen eines Tickets. */
   const failedLinksOf = (path: string): PendingLink[] => failedLinks.value.filter((link) => link.path === path)
 
-  let ticketTimer: ReturnType<typeof setTimeout> | undefined
-  let boardTimer: ReturnType<typeof setTimeout> | undefined
+  /** Der Hinweis einer Art, wie die Oberfläche ihn kennt. */
+  function workflowNoticeOf(kind: 'ticket' | 'board'): WorkflowNotice | undefined {
+    const item = notices.ofKind(kind)
+    if (!item) return undefined
+    return { text: item.text, error: item.tone !== 'success', ...(item.tone === 'hint' ? { hint: true } : {}), action: item.action }
+  }
+  /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
+  const ticketNotice = computed(() => workflowNoticeOf('ticket'))
+  /**
+   * Ergebnis von Einstellen und Wiederbeleben, Verschieben und Hinweise zu
+   * anderen Tickets, unter dem Kopf des Boards: Eine Ecke läge über den
+   * Ticket-Details.
+   */
+  const boardNotice = computed(() => workflowNoticeOf('board'))
+
   /** Setzt einen Hinweis. Ein Erfolg verschwindet nach einer Weile von selbst, ein Fehler bleibt. */
   function showNotice(where: 'ticket' | 'board', notice: WorkflowNotice | undefined): void {
-    const target = where === 'ticket' ? ticketNotice : boardNotice
-    clearTimeout(where === 'ticket' ? ticketTimer : boardTimer)
-    target.value = notice
-    if (!notice || notice.error) return
-    const timer = setTimeout(() => {
-      if (target.value === notice) target.value = undefined
-    }, notice.action ? NOTICE_ACTION_MS : NOTICE_MS)
-    if (where === 'ticket') ticketTimer = timer
-    else boardTimer = timer
+    if (!notice) {
+      notices.closeKind(where)
+      return
+    }
+    const ttl = notice.error ? NOTICE_TTL.stays : notice.action ? NOTICE_TTL.withAction : NOTICE_TTL.success
+    notices.show({ kind: where, tone: noticeTone(notice), text: notice.text, action: notice.action, ttl })
   }
 
   /** Eine Aktion, nach der der Hinweis verschwindet. */
@@ -715,6 +713,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /** Blendet den Hinweis der Ticket-Details aus. */
+  /** „Schließen“ am Hinweis unter dem Kopf des Boards. */
+  function dismissBoardNotice(): void {
+    showNotice('board', undefined)
+  }
+
   function dismissNotice(): void {
     showNotice('ticket', undefined)
   }
@@ -1115,7 +1118,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           api.workflow.forgetLink({ sessionId: link.sessionId })
         }
         // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
-        if (notices.notice?.text === m().workflow.ticket.linkFailed) notices.closeNotice()
+        notices.closeKind('link-failed')
         return true
       }
       if (result?.kind !== 'changed' || !result.ticket) break
@@ -1124,7 +1127,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const remembered: PendingLink = { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
-    notices.showNotice(m().workflow.ticket.linkFailed)
+    notices.show({ kind: 'link-failed', tone: 'error', text: m().workflow.ticket.linkFailed, ttl: NOTICE_TTL.window })
     return false
   }
 
@@ -1324,6 +1327,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     notify,
     notifyHint,
     dismissNotice,
+    dismissBoardNotice,
     notifyBoard,
     update,
     reapply,

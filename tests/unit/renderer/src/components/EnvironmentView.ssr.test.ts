@@ -165,8 +165,8 @@ describe('EnvironmentView', () => {
 
   it('stapelt Hinweise unten rechts', async () => {
     const notices = useNoticesStore()
-    notices.notice = { text: 'Erledigt', detail: 'a\nb' }
-    notices.stopNotice = { sessionId: 'a', title: 'Titel a', success: true }
+    notices.showNotice('Erledigt', 'a\nb')
+    notices.showStopped('a', 'Titel a', true)
     notices.pendingStops.set('b', { requestId: 1, title: 'Titel b', phase: 'stopping' })
     const html = await render()
     expect(html).toMatch(/<\/section> <section class="operation"> <strong>Titel b<\/strong> <p class="loading-notice" role="status">.*?<\/p> <\/section> <section class="operation" role="status">/)

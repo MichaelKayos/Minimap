@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 139: Ein Modul für Hinweise
 
 **What to build:** Die Oberfläche hat drei Systeme für Hinweise mit je eigenen Zeitgebern. Eines schließt einen Hinweis, indem es seinen übersetzten Text mit einem Katalogeintrag vergleicht.
@@ -16,10 +20,14 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 
 ## Abnahmekriterien
 
-- [ ] Ein Modul, drei Nutzer; kein Vergleich von Hinweistext mit Katalogtext.
-- [ ] Test: Halten beim Überfahren, Ablauf, Schließen nach `kind`.
-- [ ] `npm run check` grün.
+- [x] Ein Modul, drei Nutzer; kein Vergleich von Hinweistext mit Katalogtext.
+- [x] Test: Halten beim Überfahren, Ablauf, Schließen nach `kind`.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 7.
+- 2026-12-09, umgesetzt. `npm run check` grün (Typen, Lint, 425 Testdateien, fallow blockierend ohne Befund; Health meldet nur). `npm run quality:change -- --base feature/fundament`: "No introduced issues in 11 changed files". Nur unter Linux geprüft; E2E und die gestartete App nicht (läuft in der Welle).
+- Umbau: `stores/notices.ts` ist das eine Modul (`show`, `close` nach ID, `closeKind` nach Art, `hold('pointer' | 'focus', …)`, Ablauf je Hinweis über `ttl`). Nutzer: Fenster-Hinweise und „Session beendet“ (`OperationStack.vue`), `ticket`/`board` in `stores/workflow.ts` (`ticketNotice`/`boardNotice` sind nun `computed` über das Modul, `dismissBoardNotice` ersetzt das Zuweisen in `BoardNotice.vue`), die gescheiterte Verknüpfung (Art `link-failed`, geschlossen nach Art statt über den Textvergleich mit `linkFailed`). Halten beim Überfahren und mit Fokus gilt nun auch an `BoardNotice.vue` und dem Hinweis in `TicketNotices.vue`; vorher hielten dort nur die Fenster-Hinweise.
+- Abweichung vom Entwurf: Dateinamen angepasst (`stores/notices.ts` statt `terminals.ts`, nach technik/136). `window-notices.ts` bleibt: Es puffert nur Meldungen des Hauptprozesses, bis eine Ansicht zuhört, und hat keinen Zeitgeber. Die Ansage bleibt an den Rollen `status`/`alert` der Elemente, nicht über `announcer.ts`: Dessen Live-Bereich ist höflich und würde Fehler abschwächen, zusammen mit den Rollen käme doppelte Ansage. Der Ton steht weiter als Klasse (Farbe) neben dem Text, ein eigenes Wort dazu gibt es nicht. Beides ist nicht Teil der Abnahmekriterien; als eigenes Ticket sinnvoll.
+- Tests angepasst, wo sie `notices.notice`/`stopNotice`/`ticketNotice` zuwiesen oder `holdNotices`/`closeNotice` riefen; neu `tests/unit/renderer/src/stores/notices.test.ts` (Halten mit Maus und Fokus, Ablauf, Ablösen, Schließen nach ID und Art).

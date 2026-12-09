@@ -279,7 +279,7 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
     await sessionMenu.stop(session('a'))
     expect(notices.stopNotice).toMatchObject({ sessionId: 'a', success: true })
 
-    notices.holdNotices(true)
+    notices.hold('pointer', true)
     vi.advanceTimersByTime(5_600)
     expect(notices.stopNotice).toBeDefined()
 
@@ -293,11 +293,11 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
     api.sessions.stop.mockResolvedValue(true)
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    notices.holdNotices(true)
+    notices.hold('pointer', true)
     vi.advanceTimersByTime(20_000)
     expect(notices.stopNotice).toBeDefined()
 
-    notices.holdNotices(false)
+    notices.hold('pointer', false)
     vi.advanceTimersByTime(4_900)
     expect(notices.stopNotice).toBeDefined()
     vi.advanceTimersByTime(200)
