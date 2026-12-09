@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.3. Plan: [Fundament](../specs/fundament.md), Welle 1.
 
@@ -39,3 +39,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.3. Plan:
 - `npm run quality:change -- --base feature/fundament` meldet 4 Warnungen `weakened-tests` (`history`, `jsonl-reader`, `subagents`, `claude-cli`: Testfälle 13→9, 25→21, 18→12, 13→8). Das ist die statische Zählung: Die Fälle sind jetzt Zeilen in JSON-Tabellen, die `it.each` zur Laufzeit ausführt, die Gesamtzahl der Fälle steigt (4380 → 4458). Kein Fall ist weggefallen. Bitte beim Prüfen ansehen; ein Eintrag in einer Ausnahmeliste wurde nicht angelegt.
 - Nach dem Rebase auf codebase-quality/66 erneut `npm run check` grün: 418 Dateien, 4509 bestanden, 15 übersprungen (die Mehrzahl kommt aus 66).
 - Nicht in diesem Ticket: Die Lese- und Schreib-Konformitätstests mit `vi.mock` (Review 6.3) bleiben; die Tickets `technik/62`, `76`, `61` u. a. nennen in ihren Texten noch die alten Pfade (Verlauf, nicht angefasst).
+- 2026-12-09, Review: Alle Kriterien selbst geprüft. Unter `src/**/fixtures` liegt nichts mehr, `tests/lint/fixtures-ort.test.ts` läuft. Jede alte Zusicherung aus `claude-cli`, `history`, `jsonl-reader` und `subagents` steht als Zeile in `expected/*.json`: 15, 8, 4 und 12 Fälle, die Werte stimmen mit den alten überein und sind jetzt ganze Objekte. Die vier Warnungen `weakened-tests` zählen nur die `it`-Aufrufe statisch; es ist kein Fall weggefallen. `config.json` gleicht `defaultConfig(...)` (geprüft), die alten Fälle der Änderungen sind unverändert, je Art kamen ein Fall mit CRLF und einer mit BOM hinzu. Die Tabellen `unix-launch.json` und `rule-keeps.json` laufen. Die geänderten Tests: 22 Dateien, 571 bestanden, 5 übersprungen. `npm run check` der Welle grün (14b702b). Keine neuen Ausnahmen für Lint oder fallow.
