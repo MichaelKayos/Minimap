@@ -370,3 +370,8 @@ export function typeAheadIndex(texts: readonly (readonly string[])[], typed: str
   }
   return undefined
 }
+
+/** „Daneben öffnen“: nur für eine öffnbare Session, die in keinem Feld steht (app-rahmen/39). */
+export function canOpenBeside(session: { openable: boolean; inField: boolean }): boolean {
+  return session.openable && !session.inField
+}

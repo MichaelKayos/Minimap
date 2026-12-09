@@ -48,10 +48,12 @@ function over(event: DragEvent): void {
   if (hovered.value !== edge) drag.hoverEdge({ pane: 'root', edge })
 }
 
+const inOuterStrip = (target: EventTarget | null): boolean => target instanceof Element && !!target.closest('.outer')
+
 function leave(event: DragEvent): void {
   if (!isEdgeDrag(event.dataTransfer) || !hovered.value) return
   // Geht es nur in den Nachbarstreifen der Ecke, kommt dort gleich `dragover`.
-  if (!(event.relatedTarget instanceof Element && event.relatedTarget.closest('.outer'))) drag.hoverEdge(undefined)
+  if (!inOuterStrip(event.relatedTarget)) drag.hoverEdge(undefined)
 }
 
 function dropped(event: DragEvent): void {

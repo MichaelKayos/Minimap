@@ -13,6 +13,7 @@ import { reportError } from '../report-error'
 import { readableError } from '../readable-error'
 import {
   ancestorKeys,
+  canOpenBeside,
   carriedKeys,
   firstSession,
   renamedKeys,
@@ -478,7 +479,7 @@ function sessionItems(session: Session, title: string): MenuItem[] {
   const ended = session.location === 'nowhere'
   return [
     { label: words.open, run: () => openSession(session), key: 'Enter' },
-    { label: words.beside, run: () => emit('open-beside', session), disabled: !canOpen(session) || inField(session) },
+    { label: words.beside, run: () => emit('open-beside', session), disabled: !canOpenBeside({ openable: canOpen(session), inField: inField(session) }) },
     { label: words.rename, run: () => {
       // Der Dialog gibt den Fokus beim Schließen dorthin zurück, wo er beim Öffnen stand: auf die Zeile.
       rowElement(`s:${session.id}`)?.focus()
