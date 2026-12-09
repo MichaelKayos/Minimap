@@ -1,5 +1,4 @@
 ---
-stage: verify
 ---
 
 # 144: Zustand der Seitenleiste aus `localStorage` in die App-Daten
@@ -8,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.3. Plan: [Fundament](../specs/fundament.md), Welle 4.
 
@@ -46,3 +45,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.3. Plan:
   - Der tote Reset `localStorage.removeItem('minimap.sidebar.tab')` samt falschem Kommentar in `showOnlyStartPage` (`tests/e2e/minimap.e2e.mjs`) ist entfernt. Ein Reset über den Vertrag war nicht nötig: Der Fall, der den Reiter wechselt, stellt den Explorer am Ende wieder ein.
   - Ergebnisse (Linux): `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0; 443 Dateien, 4858 Tests bestanden, 15 übersprungen; fallow berichtet nur). `npm run quality:change -- --base feature/fundament`: „No issues in 2 changed files“. E2E mit Filter `--stage=fake`: „merkt den Reiter“ 1/1 bestanden, „öffnet die Umgebung einmal“ 1/1 bestanden (je nach Lauf vor und nach dem Rebase).
   - Nicht geprüft: die vollständige E2E-Stufe `fake` und die Stufe `real`, Windows, macOS, CI. Ob jeder andere Fall den Reiter so hinterlässt, dass der nächste beim Explorer beginnt, ist nur für die zwei oben geänderten Fälle belegt.
+- 2026-12-09, Review (Nacharbeit 49c0fac): Das erste Review hat sich bei Kriterium 2 geirrt. Der Fall „wechselt per Klick, Menü und Tastatur … merkt den Reiter“ in `tests/e2e/session-baum.e2e.mjs` stammt aus cfa26a5 (sessions/42, vor der Umsetzung c6efd99), ruft `restartApp()` auf (`tests/e2e/support/harness.mjs`: `shutdown()` und `launch()`, neuer Prozess, gleiches Profil) und prüft danach, dass der Reiter Sessions ausgewählt und `#session-tree` sichtbar ist. Damit gilt Kriterium 2 für den E2E-Teil. Der tote Reset samt falschem Kommentar in `showOnlyStartPage` ist entfernt; in `tests/e2e` bleibt kein Verweis auf `minimap.sidebar.tab` oder `removeItem`. Der Fall stellt am Ende den Explorer wieder ein; der andere Fall in `minimap.e2e.mjs` (Zeilen 4786 bis 4791) endet ebenfalls beim Explorer. Die vollständige E2E-Bestätigung kommt vom Lauf des Koordinators am Ende der Welle.
