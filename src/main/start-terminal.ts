@@ -13,11 +13,13 @@ import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { ptyEnvironment, terminalOutput } from './terminal-pty'
+import { endGently, ptyEnvironment, terminalOutput } from './terminal-pty'
 
 interface StartTerminal {
   owner: Page
   pty: PtyHandle
+  /** Bitten, nach 3 s hart beenden (`endGently`). */
+  end(): void
 }
 
 /**
@@ -45,14 +47,10 @@ export function resizeStartTerminal(owner: Page, requestId: number, size: Termin
   own(owner, requestId)?.pty.resize(size.cols, size.rows)
 }
 
-function kill({ pty }: StartTerminal): void {
-  pty.kill('terminate')
-}
-
 /** Das Fenster verlässt die Bestätigung: Claude Code hört auf, ohne Session. */
 export function closeStartTerminal(owner: Page, requestId: number): void {
   const terminal = own(owner, requestId)
-  if (terminal) kill(terminal)
+  terminal?.end()
 }
 
 /**
@@ -74,7 +72,7 @@ export function runInStartTerminal(
   const key = keyOf(owner, requestId)
   // Eine Nummer läuft je Fenster höchstens einmal.
   const previous = running.get(key)
-  if (previous) kill(previous)
+  previous?.end()
 
   const command = platform.claudeTerminal(args)
   const pty = ptyPort.spawn({
@@ -85,7 +83,7 @@ export function runInStartTerminal(
     cols: size.cols,
     rows: size.rows
   })
-  const terminal: StartTerminal = { owner, pty }
+  const terminal: StartTerminal = { owner, pty, end: endGently(pty, 'terminate') }
   running.set(key, terminal)
 
   let collected = ''
@@ -105,9 +103,9 @@ export function runInStartTerminal(
 
   // Schließt, stürzt oder lädt das Fenster neu, endet sein Bereich und mit ihm der Prozess.
   const scope = scopeOf(owner)
-  const cancel = scope.own({ dispose: () => kill(terminal) })
+  const cancel = scope.own({ dispose: terminal.end })
   // Die App beendet den Prozess selbst, etwa sobald der Hinweis bestätigt ist.
-  const stopNow = (): void => kill(terminal)
+  const stopNow = terminal.end
   if (stop?.aborted) stopNow()
   else stop?.addEventListener('abort', stopNow, { once: true })
 

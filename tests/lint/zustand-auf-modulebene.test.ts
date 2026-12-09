@@ -8,10 +8,10 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Vor technik/124 waren es 71 in 35 Dateien, danach 30 in 16 (gezählt wie hier). Fällt die Zahl,
+ * Vor technik/124 waren es 71 in 35 Dateien, danach 30 in 16, nach technik/129 29 (gezählt wie hier). Fällt die Zahl,
  * sinkt auch diese Grenze; steigen darf sie nicht.
  */
-const MODULE_STATE_LIMIT = 30
+const MODULE_STATE_LIMIT = 29
 
 const MAIN = 'src/main'
 

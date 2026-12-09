@@ -11,7 +11,7 @@ import {
   writeStartTerminal
 } from '../../../src/main/start-terminal'
 import { fakePtyPort } from '../../fakes/pty'
-import { SHOW_ALL_AFTER_MS } from '../../../src/main/terminal-pty'
+import { SHOW_ALL_AFTER_MS } from '../../../src/shared/terminal-lifecycle'
 
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
 
@@ -210,5 +210,28 @@ describe('Start-Terminal: die App beendet den Prozess selbst', () => {
     expect(ptys.last().kills).toEqual(['terminate'])
     expect(await run).toMatchObject({ exitCode: 1 })
     endScopeOf(owner)
+  })
+})
+
+describe('Start-Terminal: endet der Prozess auf die Bitte nicht (technik/129)', () => {
+  it('beendet ihn nach 3 s hart und liefert dann sein Ende', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner } = window()
+      // Ein Prozess, der `terminate` überhört und erst auf `force` endet.
+      const ptys = fakePtyPort({ onKill: (pty, mode) => mode === 'force' && pty.exit({ code: 137 }) })
+      const run = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 1, ptys.port)
+      await vi.advanceTimersByTimeAsync(0)
+      closeStartTerminal(owner, 1)
+      expect(ptys.last().kills).toEqual(['terminate'])
+      await vi.advanceTimersByTimeAsync(2_999)
+      expect(ptys.last().kills).toEqual(['terminate'])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(ptys.last().kills).toEqual(['terminate', 'force'])
+      await expect(run).resolves.toMatchObject({ exitCode: 137 })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

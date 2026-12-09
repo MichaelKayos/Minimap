@@ -1,8 +1,8 @@
 /** Was Terminal und Start-Terminal gleich an den PTY-Port geben und von ihm lesen. */
 import { startFilter, type OutputFilter } from '../shared/terminal-output'
-
-/** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
-export const SHOW_ALL_AFTER_MS = 10_000
+import { beginEnding, SHOW_ALL_AFTER_MS, stepEnding, type Ending, type EndingEffect, type EndingEvent, type EndingTimer } from '../shared/terminal-lifecycle'
+import type { PtyHandle } from './ports/pty'
+import { logInfo } from './logger'
 
 interface TerminalOutput extends OutputFilter {
   /** Hält den Zeitgeber an: Danach zeigt er nichts mehr. */
@@ -31,4 +31,59 @@ export function ptyEnvironment(env: Record<string, string | undefined>): Record<
   return Object.fromEntries(
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
+}
+
+/** Zeitgeber nach Namen: Ein neuer ersetzt den alten gleichen Namens, der Ablauf ruft `fire`. */
+export function namedTimers<T extends string>(fire: (name: T) => void): { set(name: T, ms: number): void; clear(name: T): void } {
+  const running = new Map<T, ReturnType<typeof setTimeout>>()
+  const clear = (name: T): void => {
+    clearTimeout(running.get(name))
+    running.delete(name)
+  }
+  return {
+    set(name, ms) {
+      clear(name)
+      running.set(name, setTimeout(() => {
+        running.delete(name)
+        fire(name)
+      }, ms))
+    },
+    clear
+  }
+}
+
+/**
+ * Bitten, nach `FORCE_AFTER_MS` hart beenden (`stepEnding`), für eine PTY ohne
+ * Lebenszyklus drumherum, das Start-Terminal. Das Ergebnis beginnt das Beenden;
+ * jeder weitere Aufruf ist ohne Wirkung.
+ */
+export function endGently(pty: PtyHandle, ask: 'hangup' | 'terminate'): () => void {
+  let started = false
+  let ending: Ending | undefined
+  const timers = namedTimers<EndingTimer>((timer) => step({ type: 'timeout', timer }))
+  const perform = (effects: readonly EndingEffect[]): void => {
+    for (const effect of effects) {
+      if (effect.kind === 'kill') pty.kill(effect.mode)
+      else if (effect.kind === 'set-timer') timers.set(effect.timer, effect.ms)
+      else if (effect.kind === 'clear-timer') timers.clear(effect.timer)
+      else if (effect.kind === 'lost') logInfo('Terminal verloren', { ask })
+    }
+  }
+  function step(event: EndingEvent): void {
+    if (!ending) return
+    const result = stepEnding(ending, event)
+    ending = result.ending
+    perform(result.effects)
+  }
+  void pty.started.then(() => {
+    started = true
+    step({ type: 'started' })
+  })
+  pty.onExit(() => step({ type: 'exit' }))
+  return () => {
+    if (ending) return
+    const result = beginEnding(ask, started)
+    ending = result.ending
+    perform(result.effects)
+  }
 }
