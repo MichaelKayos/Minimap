@@ -169,6 +169,7 @@ const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
 /** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
 const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
   sessions: store.inRaster,
+  all: store.sessions ?? [],
   newSession: terminals.newSession,
   builds: terminals.builds
 }))
