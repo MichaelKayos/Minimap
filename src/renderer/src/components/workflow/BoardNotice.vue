@@ -14,7 +14,9 @@ function runAction(): void {
 </script>
 
 <template>
-  <p v-if="workflow.boardNotice" class="notice board-notice result"
+  <p
+    v-if="workflow.boardNotice"
+    class="notice board-notice result"
     :class="{ error: workflow.boardNotice.error }"
     @mouseenter="notices.hold('pointer', true)"
     @mouseleave="notices.hold('pointer', false)"
@@ -22,13 +24,12 @@ function runAction(): void {
     @focusout="notices.hold('focus', false)"
   >
     <span class="notice-text">{{ workflow.boardNotice.text }}</span>
-    <button
-      v-if="workflow.boardNotice.action"
-      type="button"
-      class="text-button notice-action"
-      @click="runAction"
-    >{{ workflow.boardNotice.action.label }}</button>
-    <button type="button" class="text-button dismiss" @click="workflow.dismissBoardNotice">{{ t.workflow.board.closeNotice }}</button>
+    <button v-if="workflow.boardNotice.action" type="button" class="text-button notice-action" @click="runAction">
+      {{ workflow.boardNotice.action.label }}
+    </button>
+    <button type="button" class="text-button dismiss" @click="workflow.dismissBoardNotice">
+      {{ t.workflow.board.closeNotice }}
+    </button>
   </p>
 </template>
 

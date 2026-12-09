@@ -13,7 +13,11 @@ import { useStartReportStore } from '../../../../../../src/renderer/src/stores/s
 import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import FileExplorer from '../../../../../../src/renderer/src/components/explorer/FileExplorer.vue'
 
-const file = (name: string, link?: ExplorerEntry['link']): ExplorerEntry => ({ name, kind: 'file', ...(link ? { link } : {}) })
+const file = (name: string, link?: ExplorerEntry['link']): ExplorerEntry => ({
+  name,
+  kind: 'file',
+  ...(link ? { link } : {})
+})
 const folder = (name: string): ExplorerEntry => ({ name, kind: 'folder' })
 
 /** Der Baum des Beispielprojekts, flach: Ordner vor Dateien. */
@@ -48,17 +52,20 @@ afterEach(() => {
 
 type Wrapper = VueWrapper
 
-async function mountTree(
-  root: ExplorerEntry[] = ROOT,
-  options: { host?: 'win32' | 'darwin' } = {}
-) {
+async function mountTree(root: ExplorerEntry[] = ROOT, options: { host?: 'win32' | 'darwin' } = {}) {
   const mounted = mountWithApp(FileExplorer, {
     props: { environmentName: 'Beispielprojekt' },
     ...(options.host ? { api: { host: { id: options.host } } } : {})
   })
   mounted.api.emit('explorer.listing', { revision: ++listingRevision, folder: '', entries: root })
   await flushPromises()
-  return { ...mounted, terminals: useTerminalsStore(), deleting: useDeletingStore(), entryMenu: useEntryMenuStore(), dialogs: useDialogsStore() }
+  return {
+    ...mounted,
+    terminals: useTerminalsStore(),
+    deleting: useDeletingStore(),
+    entryMenu: useEntryMenuStore(),
+    dialogs: useDialogsStore()
+  }
 }
 
 const titleOf = (row: DOMWrapper<Element>): string => (row.attributes('title') ?? '').split('\n')[0]!
@@ -70,7 +77,9 @@ const row = (wrapper: Wrapper, path: string): DOMWrapper<Element> => {
   return found
 }
 const selected = (wrapper: Wrapper): string[] =>
-  rows(wrapper).filter((item) => item.attributes('aria-selected') === 'true').map(titleOf)
+  rows(wrapper)
+    .filter((item) => item.attributes('aria-selected') === 'true')
+    .map(titleOf)
 const cursor = (wrapper: Wrapper): string | undefined => {
   const found = rows(wrapper).find((item) => item.classes('cursor'))
   return found && titleOf(found)
@@ -114,7 +123,8 @@ describe('FileExplorer: Baum', () => {
   it('nennt je Zeile Stelle und Zahl der Geschwister aus dem ganzen Baum, auch im gescrollten Ausschnitt', async () => {
     const many = Array.from({ length: 40 }, (_, index) => file(`f${String(index).padStart(2, '0')}.md`))
     const { wrapper, api } = await mountTree([folder('docs'), ...many])
-    const place = (item: DOMWrapper<Element>): string => `${item.attributes('aria-posinset')}/${item.attributes('aria-setsize')}`
+    const place = (item: DOMWrapper<Element>): string =>
+      `${item.attributes('aria-posinset')}/${item.attributes('aria-setsize')}`
     expect(place(row(wrapper, 'docs'))).toBe('1/41')
     expect(place(row(wrapper, 'f00.md'))).toBe('2/41')
     await open(wrapper, api, 'docs', [file('a.md'), file('b.md')])
@@ -192,7 +202,12 @@ describe('FileExplorer: Baum', () => {
   })
 
   it('nennt im Tooltip auch Verweise und Namen, die sich nicht ans Terminal geben lassen', async () => {
-    const { wrapper } = await mountTree([file('ziel', 'outside'), file('kaputt', 'broken'), file('mit\nUmbruch'), file('gut.md')])
+    const { wrapper } = await mountTree([
+      file('ziel', 'outside'),
+      file('kaputt', 'broken'),
+      file('mit\nUmbruch'),
+      file('gut.md')
+    ])
     expect(row(wrapper, 'ziel').attributes('title')).toBe('ziel\nVerweis auf ein Ziel außerhalb des Ordners')
     expect(row(wrapper, 'kaputt').attributes('title')).toBe('kaputt\nVerweis ohne Ziel')
     expect(rows(wrapper)[2]!.attributes('title')).toContain('Der Name lässt sich nicht ans Terminal übergeben.')
@@ -455,7 +470,11 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 
   it('nimmt alle markierten Dateien in Baumreihenfolge mit, den Ordner nicht', async () => {
     const { dialogs, entryMenu, wrapper, api, terminals } = await mountTree([
-      folder('docs'), file('plan.canvas'), file('README.md'), file('mit Leerzeichen.md'), file('start.txt')
+      folder('docs'),
+      file('plan.canvas'),
+      file('README.md'),
+      file('mit Leerzeichen.md'),
+      file('start.txt')
     ])
     vi.spyOn(terminals, 'showFile').mockResolvedValue(undefined as never)
     // Gewählt wird andersherum, als der Baum steht.
@@ -505,10 +524,13 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 describe('FileExplorer: erste Taste vor der ersten Messung (dateien/27)', () => {
   it('springt auch dann, wenn der ResizeObserver noch nicht gemeldet hat', async () => {
     // Der Beobachter meldet nie: Höhe und Cursor sind im Baum noch nicht berechnet, das Element ist es schon.
-    vi.stubGlobal('ResizeObserver', class {
-      observe(): void {}
-      disconnect(): void {}
-    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      }
+    )
     const { wrapper } = await mountTree()
     expect(paths(wrapper).length).toBeGreaterThan(0)
     await press(wrapper, 'p')

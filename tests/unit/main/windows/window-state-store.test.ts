@@ -12,11 +12,15 @@ vi.mock('electron', () => ({
 const log = { error: vi.fn(), info: vi.fn() }
 
 import { createAppData } from '../../../../src/main/adapters/app-data'
-import { rememberWindowState as remember, windowStateOf as stateOf } from '../../../../src/main/windows/window-state-store'
+import {
+  rememberWindowState as remember,
+  windowStateOf as stateOf
+} from '../../../../src/main/windows/window-state-store'
 
 const appData = createAppData((name) => `${electron.userData}/${name}`)
 const windowStateOf = (path: string) => stateOf(appData, path, log)
-const rememberWindowState = (path: string, window: Parameters<typeof remember>[2]) => remember(appData, path, window, log)
+const rememberWindowState = (path: string, window: Parameters<typeof remember>[2]) =>
+  remember(appData, path, window, log)
 
 const file = () => join(electron.userData, 'window-state.json')
 

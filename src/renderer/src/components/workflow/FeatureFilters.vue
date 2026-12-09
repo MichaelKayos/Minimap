@@ -41,9 +41,13 @@ defineExpose({
         aria-controls="feature-list"
         @keydown.enter.prevent="emit('submit')"
       />
-      <kbd v-if="!workflow.featureQuery" aria-hidden="true" :title="t.workflow.features.searchShortcut(searchKey)">{{ searchKey }}</kbd>
+      <kbd v-if="!workflow.featureQuery" aria-hidden="true" :title="t.workflow.features.searchShortcut(searchKey)">{{
+        searchKey
+      }}</kbd>
     </span>
-    <label v-if="sunsetCount" class="toggle"><input v-model="workflow.showSunset" type="checkbox" /> {{ t.workflow.features.showSunset(sunsetCount) }}</label>
+    <label v-if="sunsetCount" class="toggle"
+      ><input v-model="workflow.showSunset" type="checkbox" /> {{ t.workflow.features.showSunset(sunsetCount) }}</label
+    >
   </div>
 </template>
 

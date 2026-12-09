@@ -44,9 +44,9 @@ export function unexpected(error: unknown): Failure {
  * Bestätigung, die über Pipes fehlt.
  */
 export function confirmsInTerminal(failure: Failure): boolean {
-  return failure.kind === 'workspace-trust' ||
-    failure.kind === 'bypass-disclaimer' ||
-    failure.kind === 'ended-in-terminal'
+  return (
+    failure.kind === 'workspace-trust' || failure.kind === 'bypass-disclaimer' || failure.kind === 'ended-in-terminal'
+  )
 }
 
 /** Ein Fehler, dessen Art feststeht. `failureOf` macht daraus ein Ergebnis. */
@@ -54,9 +54,7 @@ export class Failed extends Error {
   readonly failure: Failure
 
   constructor(kindOrFailure: FailureKind | Failure, message?: string) {
-    const failure = typeof kindOrFailure === 'string'
-      ? { kind: kindOrFailure, message: message ?? '' }
-      : kindOrFailure
+    const failure = typeof kindOrFailure === 'string' ? { kind: kindOrFailure, message: message ?? '' } : kindOrFailure
     super(failure.message)
     this.failure = failure
   }
@@ -103,8 +101,15 @@ export function remoteFailure(error: unknown): Failure | undefined {
   if (message === undefined || !message.startsWith(FAILURE_MARK)) return undefined
   try {
     const failure: unknown = JSON.parse(message.slice(FAILURE_MARK.length))
-    if (typeof failure === 'object' && failure !== null && 'kind' in failure && 'message' in failure &&
-      typeof failure.kind === 'string' && isFailureKind(failure.kind) && typeof failure.message === 'string') {
+    if (
+      typeof failure === 'object' &&
+      failure !== null &&
+      'kind' in failure &&
+      'message' in failure &&
+      typeof failure.kind === 'string' &&
+      isFailureKind(failure.kind) &&
+      typeof failure.message === 'string'
+    ) {
       return { kind: failure.kind, message: failure.message }
     }
   } catch {

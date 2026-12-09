@@ -31,7 +31,12 @@ interface StatefulWindow {
 }
 
 /** Merkt sich die Lage, wenn das Fenster zugeht. Maximiert zählt die Lage davor. */
-export function rememberWindowState(appData: AppData, path: string, window: StatefulWindow, log: Pick<Logger, 'error'>): void {
+export function rememberWindowState(
+  appData: AppData,
+  path: string,
+  window: StatefulWindow,
+  log: Pick<Logger, 'error'>
+): void {
   window.on('close', () => {
     const bounds = window.getNormalBounds()
     try {

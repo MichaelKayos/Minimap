@@ -35,7 +35,11 @@ describe('AskDialog', () => {
     const first = mountWithApp(AskDialog, { props: { ask: ask() } }).wrapper
     expect(first.findAll('button').map((b) => (b.element as HTMLButtonElement).autofocus)).toEqual([true, false, false])
     const chosen = mountWithApp(AskDialog, { props: { ask: ask({ defaultId: 'cancel' }) } }).wrapper
-    expect(chosen.findAll('button').map((b) => (b.element as HTMLButtonElement).autofocus)).toEqual([false, false, true])
+    expect(chosen.findAll('button').map((b) => (b.element as HTMLButtonElement).autofocus)).toEqual([
+      false,
+      false,
+      true
+    ])
   })
 
   it('meldet die Wahl, und Esc wählt `cancelId`', async () => {

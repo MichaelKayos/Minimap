@@ -69,7 +69,10 @@ export function watchFolder<Change>(
           if (!ruleKeeps(rule, partsOf(path))) return []
           // Ein Verweis zählt wie sein Ziel. Die Tiefe der Regel begrenzt auch Ringe.
           const isFolder = entry.isSymbolicLink()
-            ? await stat(path).then((info) => info.isDirectory(), () => false)
+            ? await stat(path).then(
+                (info) => info.isDirectory(),
+                () => false
+              )
             : entry.isDirectory()
           if (isFolder) return filesUnder(path)
           return entry.isFile() || entry.isSymbolicLink() ? [path] : []

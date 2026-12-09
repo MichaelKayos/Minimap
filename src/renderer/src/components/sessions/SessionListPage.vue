@@ -32,7 +32,12 @@ const state = computed(() => listState(!!store.failure, props.sessions))
 <template>
   <div class="session-list">
     <header>
-      <button type="button" class="button quiet back" :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')" @click="$emit('back')">
+      <button
+        type="button"
+        class="button quiet back"
+        :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')"
+        @click="$emit('back')"
+      >
         <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
       <h1>{{ title }}</h1>

@@ -31,7 +31,9 @@ const kindClass = computed(() => [
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
-const headingNeedsYou = computed(() => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou)
+const headingNeedsYou = computed(
+  () => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou
+)
 
 /** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
 function headingTitle(node: TreeNode<Session>): string | undefined {
@@ -73,7 +75,10 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
         <span class="number">{{ node.ticket.number }}</span>
-        {{ ' ' }}<span class="ticket-title" @click="ticketClicked"><MarkedText :text="node.ticket.title" :query="query" /></span>
+        {{ ' '
+        }}<span class="ticket-title" @click="ticketClicked"
+          ><MarkedText :text="node.ticket.title" :query="query"
+        /></span>
       </template>
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>

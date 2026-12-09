@@ -7,13 +7,9 @@ defineProps<{ hint: Hint }>()
 </script>
 
 <template>
-  <span
-    class="hint"
-    :class="{ done: hint.done }"
-    role="img"
-    :aria-label="hint.label"
-    :title="hint.label"
-  ><AppIcon :name="hint.icon" />{{ hint.text }}</span>
+  <span class="hint" :class="{ done: hint.done }" role="img" :aria-label="hint.label" :title="hint.label"
+    ><AppIcon :name="hint.icon" />{{ hint.text }}</span
+  >
 </template>
 
 <style scoped>

@@ -42,7 +42,12 @@ const api = vi.hoisted(() => {
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const running = (id: string): Session => ({
-  id, cwd: '/umgebung', lastActivity: 0, archived: false, location: 'background', title: `Titel ${id}`
+  id,
+  cwd: '/umgebung',
+  lastActivity: 0,
+  archived: false,
+  location: 'background',
+  title: `Titel ${id}`
 })
 const ended = (id: string): Session => ({ ...running(id), location: 'nowhere' })
 

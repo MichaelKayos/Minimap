@@ -25,17 +25,26 @@ export const start: StartMessages = {
   overviewFailed: 'Could not update the session overview.',
   steps: {
     label: 'Starting the session',
-    folder: { running: 'Checking start folder', done: 'Start folder checked', failed: 'Could not check the start folder' },
+    folder: {
+      running: 'Checking start folder',
+      done: 'Start folder checked',
+      failed: 'Could not check the start folder'
+    },
     started: { running: 'Starting session', done: 'Session started', failed: 'Could not start the session' },
     found: { running: 'Looking for the session', done: 'Session found', failed: 'Could not find the session' },
-    connecting: { running: 'Connecting terminal', done: 'Terminal connected', failed: 'Could not connect the terminal' },
+    connecting: {
+      running: 'Connecting terminal',
+      done: 'Terminal connected',
+      failed: 'Could not connect the terminal'
+    },
     drawing: { running: 'Loading Claude Code', done: 'Ready', failed: 'Could not load Claude Code' },
     waking: 'Waking the session',
     service: 'Starting background service',
     typed: 'Your first message',
     slow: 'This is taking longer than usual.',
     confirmTitle: 'Confirm in Minimap',
-    confirmText: 'Minimap starts the session again in a terminal in this window. Claude Code then asks you directly, for example whether you trust the folder or want it to work without asking. Answer there, and the session starts on its own.',
+    confirmText:
+      'Minimap starts the session again in a terminal in this window. Claude Code then asks you directly, for example whether you trust the folder or want it to work without asking. Answer there, and the session starts on its own.',
     retry: 'Try again',
     state: { open: 'pending', running: 'in progress', done: 'done', failed: 'failed' },
     ready: 'Session ready'

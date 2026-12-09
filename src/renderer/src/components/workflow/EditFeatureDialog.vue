@@ -51,8 +51,12 @@ const sunsetBlocked = computed(() => !canSunset(dirty.value, busy.value))
 const sunsetTitle = computed(() => (dirty.value ? t.value.workflow.editFeature.saveFirst : undefined))
 const saveBlocked = computed(() => !canSaveEdit(title.value, dirty.value, busy.value))
 const saveTitle = computed(() => (dirty.value ? undefined : t.value.workflow.editFeature.unchanged))
-const saveLabel = computed(() => (working.value === 'save' ? t.value.workflow.editFeature.busy : t.value.workflow.editFeature.save))
-const reviveLabel = computed(() => (working.value === 'revive' ? t.value.workflow.restore.busy : t.value.workflow.restore.confirm))
+const saveLabel = computed(() =>
+  working.value === 'save' ? t.value.workflow.editFeature.busy : t.value.workflow.editFeature.save
+)
+const reviveLabel = computed(() =>
+  working.value === 'revive' ? t.value.workflow.restore.busy : t.value.workflow.restore.confirm
+)
 
 /* Einstellen und Wiederbeleben gehören zum Feature, nicht ins Board. */
 function sunset(): void {
@@ -67,7 +71,9 @@ async function revive(): Promise<void> {
   working.value = 'revive'
   reviveProblem.value = undefined
   try {
-    const result = await workflow.revive(id, { restoreTickets: restoresTickets(restorable.value, restoreTickets.value) })
+    const result = await workflow.revive(id, {
+      restoreTickets: restoresTickets(restorable.value, restoreTickets.value)
+    })
     if (result.ok) emit('close')
     else reviveProblem.value = result.message
   } finally {
@@ -114,7 +120,8 @@ async function save(): Promise<void> {
       emit('close')
       return
     }
-    problem.value = effect.kind === 'writeFailed' ? t.value.workflow.ticket.writeFailed(effect.message) : text[effect.kind]
+    problem.value =
+      effect.kind === 'writeFailed' ? t.value.workflow.ticket.writeFailed(effect.message) : text[effect.kind]
   } catch (error) {
     problem.value = t.value.workflow.ticket.writeFailed(errorText(error))
   } finally {
@@ -130,7 +137,9 @@ async function save(): Promise<void> {
       <input v-model="title" type="text" maxlength="80" required autofocus />
     </label>
     <label class="field">
-      <span class="caption">{{ t.workflow.editFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+      <span class="caption"
+        >{{ t.workflow.editFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span
+      >
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
     <EpicField v-if="workflow.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
@@ -143,7 +152,9 @@ async function save(): Promise<void> {
 
     <!-- Ein eingestelltes Feature: Zustand, Grund und der Weg zurück, mit den Tickets. -->
     <section v-if="workflow.feature?.sunset" class="revive" aria-labelledby="edit-feature-sunset">
-      <p id="edit-feature-sunset" class="state">{{ t.workflow.editFeature.sunsetState(workflow.feature.sunsetReason) }}</p>
+      <p id="edit-feature-sunset" class="state">
+        {{ t.workflow.editFeature.sunsetState(workflow.feature.sunsetReason) }}
+      </p>
       <label v-if="restorable > 0" class="toggle">
         <input v-model="restoreTickets" type="checkbox" aria-describedby="edit-feature-restore-hint" />
         {{ t.workflow.restore.option(restorable) }}
@@ -157,7 +168,9 @@ async function save(): Promise<void> {
       </div>
       <div v-if="reviveProblem" class="error-row">
         <p class="error" role="alert">{{ reviveProblem }}</p>
-        <button type="button" class="button quiet" :disabled="busy" @click="revive">{{ t.workflow.sunset.retry }}</button>
+        <button type="button" class="button quiet" :disabled="busy" @click="revive">
+          {{ t.workflow.sunset.retry }}
+        </button>
       </div>
     </section>
 
@@ -172,13 +185,10 @@ async function save(): Promise<void> {
       >
         <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
       </button>
-      <button type="button" class="button quiet" :disabled="busy" @click="leave">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button
-        type="submit"
-        class="button primary"
-        :disabled="saveBlocked"
-        :title="saveTitle"
-      >
+      <button type="button" class="button quiet" :disabled="busy" @click="leave">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
+      <button type="submit" class="button primary" :disabled="saveBlocked" :title="saveTitle">
         <AppIcon name="check" /> {{ saveLabel }} <kbd v-if="working !== 'save'">{{ keys.submit }}</kbd>
       </button>
     </template>

@@ -10,7 +10,9 @@ export async function until(probe, ok, timeout) {
     try {
       const value = await probe()
       if (ok(value)) return value
-    } catch { /* noch nicht bereit */ }
+    } catch {
+      /* noch nicht bereit */
+    }
     await pause(250)
   }
   return undefined
@@ -35,7 +37,10 @@ export function devtools(port) {
   async function connect(target) {
     if (connections.has(target.id)) return connections.get(target.id)
     const socket = new WebSocket(target.webSocketDebuggerUrl)
-    await new Promise((done, broke) => { socket.onopen = done; socket.onerror = broke })
+    await new Promise((done, broke) => {
+      socket.onopen = done
+      socket.onerror = broke
+    })
     let id = 0
     const pending = new Map()
     socket.onmessage = (event) => {
@@ -52,9 +57,16 @@ export function devtools(port) {
           // Eine Seite, die gerade schließt, antwortet nie.
           setTimeout(() => broke(new Error('Keine Antwort der Seite.')), 5_000).unref()
         })
-        socket.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }))
+        socket.send(
+          JSON.stringify({
+            id: n,
+            method: 'Runtime.evaluate',
+            params: { expression, returnByValue: true, awaitPromise: true }
+          })
+        )
         const { result } = await answer
-        if (result?.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
+        if (result?.exceptionDetails)
+          throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
         return result?.result?.value
       }
     }

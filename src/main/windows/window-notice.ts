@@ -17,7 +17,11 @@ export function showNotice(
     publish(page, contract.notice, notice)
     return
   }
-  void dialog.message(null, { kind: 'error', message: notice.message, ...(notice.detail ? { detail: notice.detail } : {}) })
+  void dialog.message(null, {
+    kind: 'error',
+    message: notice.message,
+    ...(notice.detail ? { detail: notice.detail } : {})
+  })
 }
 
 /** Der Text eines Fehlers für `detail`. */

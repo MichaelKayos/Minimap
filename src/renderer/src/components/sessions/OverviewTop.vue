@@ -38,21 +38,11 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
     <div class="overview-title">
       <h1 ref="heading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
       <div class="list-buttons">
-        <button
-          type="button"
-          class="button"
-          :disabled="!ended"
-          @click="emit('list', 'ended')"
-        >
+        <button type="button" class="button" :disabled="!ended" @click="emit('list', 'ended')">
           <AppIcon name="history" /> {{ t.environment.view.ended(ended) }}
         </button>
         <!-- Wie „Beendet“: mit Zahl, bei 0 aus (U13). -->
-        <button
-          type="button"
-          class="button"
-          :disabled="!archived"
-          @click="emit('list', 'archive')"
-        >
+        <button type="button" class="button" :disabled="!archived" @click="emit('list', 'archive')">
           <AppIcon name="archive" /> {{ t.environment.view.archive(archived) }}
         </button>
       </div>
@@ -82,7 +72,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
   margin: 0;
   font-size: var(--text-display);
   font-weight: 690;
-  letter-spacing: -.035em;
+  letter-spacing: -0.035em;
   line-height: 1.2;
 }
 

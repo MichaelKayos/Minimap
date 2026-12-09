@@ -8,9 +8,7 @@ export type Side = 'left' | 'right'
 export type Half = 'primary' | 'secondary'
 
 /** Was eine Hälfte zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
-export type Content =
-  | { kind: 'file'; path: string }
-  | { kind: 'session'; id: string; reading: boolean }
+export type Content = { kind: 'file'; path: string } | { kind: 'session'; id: string; reading: boolean }
 
 export interface SplitView {
   /** Über dieser Randzone schwebt gerade eine Datei. Noch ist nichts geöffnet. */

@@ -16,10 +16,13 @@ const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(wo
 const restoreTickets = ref(true)
 const reviving = ref(false)
 const reviveError = ref<string>()
-watch(() => workflow.featureId, () => {
-  restoreTickets.value = true
-  reviveError.value = undefined
-})
+watch(
+  () => workflow.featureId,
+  () => {
+    restoreTickets.value = true
+    reviveError.value = undefined
+  }
+)
 async function revive(): Promise<void> {
   const id = workflow.featureId
   if (!id || reviving.value) return
@@ -33,13 +36,24 @@ async function revive(): Promise<void> {
 
 <template>
   <section v-if="sunset" class="board-notice sunset" aria-labelledby="sunset-title">
-    <p id="sunset-title" class="sunset-title">{{ t.workflow.board.sunsetNotice(workflow.feature?.sunsetReason ?? '') }}</p>
+    <p id="sunset-title" class="sunset-title">
+      {{ t.workflow.board.sunsetNotice(workflow.feature?.sunsetReason ?? '') }}
+    </p>
     <p class="sunset-hint">{{ t.workflow.board.sunsetHint }}</p>
     <div class="sunset-actions">
-      <button type="button" class="button" :class="{ primary: !workflow.ticketPath }" :disabled="reviving" @click="revive">
+      <button
+        type="button"
+        class="button"
+        :class="{ primary: !workflow.ticketPath }"
+        :disabled="reviving"
+        @click="revive"
+      >
         {{ reviving ? t.workflow.restore.busy : t.workflow.board.revive }}
       </button>
-      <label v-if="restorable" class="check"><input v-model="restoreTickets" type="checkbox" :disabled="reviving" /> {{ t.workflow.restore.option(restorable) }}</label>
+      <label v-if="restorable" class="check"
+        ><input v-model="restoreTickets" type="checkbox" :disabled="reviving" />
+        {{ t.workflow.restore.option(restorable) }}</label
+      >
     </div>
     <p v-if="reviveError" class="sunset-error" role="alert">{{ reviveError }}</p>
   </section>

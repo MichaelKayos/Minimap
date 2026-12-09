@@ -3,7 +3,16 @@ import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
 import { expect, find, inPage, launchedAt, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, sessionHeading, switchToNewWindow, showStartPage, withDialogs, waitForCalls, recordDiagnostics, saveDiagnostics } from './support/shared.mjs'
+import {
+  project,
+  sessionHeading,
+  switchToNewWindow,
+  showStartPage,
+  withDialogs,
+  waitForCalls,
+  recordDiagnostics,
+  saveDiagnostics
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -12,8 +21,8 @@ nordlicht(({ openProject }) => {
     await openProject()
     await expect(sessionHeading(sessionTitles.review)).toBeVisible()
     const { trace, events } = await saveDiagnostics(directory)
-    expect(events.some(event => event.kind === 'sample' && event.processes.length > 0)).toBe(true)
-    expect(events.some(event => event.kind === 'span' && event.operation === 'sessions:list')).toBe(true)
+    expect(events.some((event) => event.kind === 'sample' && event.processes.length > 0)).toBe(true)
+    expect(events.some((event) => event.kind === 'span' && event.operation === 'sessions:list')).toBe(true)
     const chromium = await readFile(join(trace, 'chromium.pftrace'))
     expect(chromium.length).toBeGreaterThan(100)
     expect(chromium[0]).toBe(0x0a)
@@ -26,7 +35,11 @@ nordlicht(({ openProject }) => {
     const since = launchedAt()
     const starts = async () => {
       const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
-      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+      return text
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
         .filter((entry) => entry.operation === 'start' && Date.parse(entry.at) >= since)
     }
     await waitUntil(async () => (await starts()).length > 0, { timeoutMsg: 'Die Zeile start fehlt in main.log.' })
@@ -43,15 +56,29 @@ nordlicht(({ openProject }) => {
     const logs = await host.paths.logs()
     const entries = async () => {
       const text = await readFile(join(logs, 'main.log'), 'utf8').catch(() => '')
-      return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+      return text
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
     }
     // Eine Session im Hintergrund, damit eine Kachel ein Terminal zeigt.
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
-    await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
-      sessionId: '00000000-0000-4000-8000-000000000019', id: 'echo19', kind: 'background',
-      status: 'idle', cwd: project, startedAt: Date.now()
-    }]))
+    await writeFile(
+      agentsFile,
+      JSON.stringify([
+        ...JSON.parse(agents),
+        {
+          sessionId: '00000000-0000-4000-8000-000000000019',
+          id: 'echo19',
+          kind: 'background',
+          status: 'idle',
+          cwd: project,
+          startedAt: Date.now()
+        }
+      ])
+    )
     try {
       await withDialogs(async ({ message }) => {
         await openProject()
@@ -62,14 +89,20 @@ nordlicht(({ openProject }) => {
         // nicht (gemessen), Inline-Skripte sperrt die CSP. Darum löst der Fall die Ereignisse
         // selbst aus, wie Chromium es bei einem Fehler der App täte: Weg ab dem Listener.
         await inPage(() => {
-          window.dispatchEvent(new ErrorEvent('error', { error: new Error('Probe der Oberfläche'), message: 'Probe der Oberfläche' }))
+          window.dispatchEvent(
+            new ErrorEvent('error', { error: new Error('Probe der Oberfläche'), message: 'Probe der Oberfläche' })
+          )
           const promise = Promise.reject(new Error('Probe einer Ablehnung'))
           promise.catch(() => {})
-          window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise, reason: new Error('Probe einer Ablehnung') }))
+          window.dispatchEvent(
+            new PromiseRejectionEvent('unhandledrejection', { promise, reason: new Error('Probe einer Ablehnung') })
+          )
         })
         const logged = (message) => async () => (await entries()).find((entry) => entry.message === message)
         await waitUntil(logged('Probe der Oberfläche'), { timeoutMsg: 'Der Fehler der Oberfläche fehlt in main.log.' })
-        await waitUntil(logged('Probe einer Ablehnung'), { timeoutMsg: 'Die Ablehnung der Oberfläche fehlt in main.log.' })
+        await waitUntil(logged('Probe einer Ablehnung'), {
+          timeoutMsg: 'Die Ablehnung der Oberfläche fehlt in main.log.'
+        })
         const reported = await logged('Probe der Oberfläche')()
         expect(reported.operation).toBe('renderer: Nicht abgefangener Fehler')
         expect(reported.frames.length).toBeGreaterThan(0)
@@ -92,8 +125,12 @@ nordlicht(({ openProject }) => {
         })
 
         // Die neu geladene Seite liest der Fall über den Hauptprozess, der Treiber bleibt auf der Startseite.
-        const terminalText = () => host.window.evaluateCrashed("(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()")
-          .catch(() => '')
+        const terminalText = () =>
+          host.window
+            .evaluateCrashed(
+              "(() => { const t = document.querySelector('article.has-live .host')?.minimapTerminal; if (!t) return ''; const b = t.buffer.active; let s = ''; for (let r = 0; r < b.length; r += 1) s += (b.getLine(r)?.translateToString(true) ?? '') + '\\n'; return s })()"
+            )
+            .catch(() => '')
         await waitUntil(async () => (await terminalText()).includes('Echo bereit.'), {
           timeout: 20_000,
           timeoutMsg: 'Nach dem Neuladen zeigt das Terminal nichts.'
@@ -107,9 +144,11 @@ nordlicht(({ openProject }) => {
   test('hat ein deutsches Menü, feste Rechte und lässt nur das Kopieren zu', async () => {
     const menu = await host.menu.labels()
     // Feinschliff 15: Wörter je System, die Diagnose steht unter „Hilfe“.
-    expect(menu).toEqual(process.platform === 'darwin'
-      ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe']
-      : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
+    expect(menu).toEqual(
+      process.platform === 'darwin'
+        ? ['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe']
+        : ['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe']
+    )
 
     const preferences = await host.window.webPreferences()
     expect(preferences).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false })
@@ -123,10 +162,15 @@ nordlicht(({ openProject }) => {
         const button = document.createElement('button')
         button.id = 'probe-kopieren'
         button.textContent = 'Probe kopieren'
-        button.onclick = () => /** @type {*} */ (navigator).clipboard.writeText('Probe Zwischenablage').then(
-          () => { button.dataset.result = 'ok' },
-          (error) => { button.dataset.result = String(error) }
-        )
+        button.onclick = () =>
+          /** @type {*} */ (navigator).clipboard.writeText('Probe Zwischenablage').then(
+            () => {
+              button.dataset.result = 'ok'
+            },
+            (error) => {
+              button.dataset.result = String(error)
+            }
+          )
         document.body.append(button)
       })
       await find('#probe-kopieren').click()

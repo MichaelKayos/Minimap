@@ -20,23 +20,35 @@ export function matchesTicket(ticket: Pick<Ticket, 'number' | 'title'>, words: s
  * Je Feature, das nicht eingestellt ist, seine offenen Tickets nach Nummer,
  * ohne die, die schon an der Session hängen. Der Filter trifft Ticket oder Feature.
  */
-export function linkGroups(features: readonly Feature[], tickets: readonly Ticket[], sessionId: string, query: string): LinkGroup[] {
+export function linkGroups(
+  features: readonly Feature[],
+  tickets: readonly Ticket[],
+  sessionId: string,
+  query: string
+): LinkGroup[] {
   const words = query.trim().toLowerCase()
   return features
     .filter((feature) => !feature.sunset)
     .map((feature) => ({
       feature,
       tickets: tickets
-        .filter((ticket) => ticket.feature === feature.id && isOpenWork(ticket) &&
-          !ticket.sessions.includes(sessionId) &&
-          (matchesTicket(ticket, words) || feature.title.toLowerCase().includes(words)))
+        .filter(
+          (ticket) =>
+            ticket.feature === feature.id &&
+            isOpenWork(ticket) &&
+            !ticket.sessions.includes(sessionId) &&
+            (matchesTicket(ticket, words) || feature.title.toLowerCase().includes(words))
+        )
         .sort((a, b) => Number(a.number) - Number(b.number))
     }))
     .filter(({ tickets: found }) => found.length > 0)
 }
 
 /** Gibt es überhaupt ein offenes Ticket in einem Feature, das nicht eingestellt ist? Sonst steht „keine“ statt eines Filters. */
-export function anyOpenTicket(features: readonly Pick<Feature, 'id' | 'sunset'>[], tickets: readonly Ticket[]): boolean {
+export function anyOpenTicket(
+  features: readonly Pick<Feature, 'id' | 'sunset'>[],
+  tickets: readonly Ticket[]
+): boolean {
   return tickets.some((ticket) => isOpenWork(ticket) && !features.find(({ id }) => id === ticket.feature)?.sunset)
 }
 

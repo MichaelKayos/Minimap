@@ -28,7 +28,7 @@ const node = v.looseObject({
   collapsed: v.optional(v.boolean()),
   dynamicHeight: v.optional(v.boolean()),
   ratio: v.optional(v.number()),
-  styleAttributes: v.optional(styleAttributes),
+  styleAttributes: v.optional(styleAttributes)
 })
 
 const edge = v.looseObject({
@@ -43,13 +43,13 @@ const edge = v.looseObject({
   toFloating: v.optional(v.boolean()),
   color: v.optional(v.string()),
   label: v.optional(v.string()),
-  styleAttributes: v.optional(styleAttributes),
+  styleAttributes: v.optional(styleAttributes)
 })
 
 const doc = v.looseObject({
   nodes: v.optional(v.array(node)),
   edges: v.optional(v.array(edge)),
-  metadata: v.optional(v.looseObject({ version: v.optional(v.string()) })),
+  metadata: v.optional(v.looseObject({ version: v.optional(v.string()) }))
 })
 
 /** Stil, Einrückung und Zeilenende aus dem Text ablesen. */

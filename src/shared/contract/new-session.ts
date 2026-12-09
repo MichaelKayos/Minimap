@@ -27,17 +27,21 @@ const newSessionRequest: v.GenericSchema<NewSessionRequest> = v.object({
   prompt
 })
 
-const choices = schemaOf<NewSessionChoices>()(v.object({
-  folder: v.string(),
-  model,
-  effort: v.optional(v.picklist(efforts)),
-  permissionMode: v.optional(v.picklist(permissionModes))
-}))
+const choices = schemaOf<NewSessionChoices>()(
+  v.object({
+    folder: v.string(),
+    model,
+    effort: v.optional(v.picklist(efforts)),
+    permissionMode: v.optional(v.picklist(permissionModes))
+  })
+)
 
-const startResult = schemaOf<StartSessionResult>()(v.variant('ok', [
-  v.object({ ok: v.literal(true), sessionId: v.string() }),
-  v.object({ ok: v.literal(false), failure })
-]))
+const startResult = schemaOf<StartSessionResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), sessionId: v.string() }),
+    v.object({ ok: v.literal(false), failure })
+  ])
+)
 
 export const newSession = {
   /**
@@ -61,23 +65,34 @@ export const newSession = {
   /** Die gemerkte Wahl hat sich geändert, durch einen Start aus dem Dialog oder „Zurücksetzen“. */
   choicesChanged: event('new-session.choices-changed', choices),
   /** Die wählbaren Startordner der Umgebung. */
-  folders: request('new-session.folders', { in: none, out: schemaOf<FolderList>()(v.object({ folders: v.array(v.string()), truncated: v.boolean() })) }),
+  folders: request('new-session.folders', {
+    in: none,
+    out: schemaOf<FolderList>()(v.object({ folders: v.array(v.string()), truncated: v.boolean() }))
+  }),
   /**
    * Was bei diesem Startordner ohne Schalter nach den Claude-Einstellungen
    * gälte. `model` ist die Wahl im Dialog: Der Effort kann davon abhängen.
    */
   claudeDefaults: request('new-session.claude-defaults', {
     in: v.object({ folder: path, model }),
-    out: schemaOf<ClaudeDefaults>()(v.object({
-      model: v.optional(v.string()),
-      effort: v.optional(v.string()),
-      permissionMode: v.optional(v.string())
-    }))
+    out: schemaOf<ClaudeDefaults>()(
+      v.object({
+        model: v.optional(v.string()),
+        effort: v.optional(v.string()),
+        permissionMode: v.optional(v.string())
+      })
+    )
   }),
   /** Die Ausgabe des Terminals eines Starts. */
-  terminalData: event('new-session.terminal-data', schemaOf<StartTerminalData>()(v.object({ requestId: v.number(), data: v.string() }))),
+  terminalData: event(
+    'new-session.terminal-data',
+    schemaOf<StartTerminalData>()(v.object({ requestId: v.number(), data: v.string() }))
+  ),
   /** Das Ende des Prozesses im Terminal eines Starts; den Hinweis dazu schreibt das Fenster. */
-  terminalExit: event('new-session.terminal-exit', schemaOf<StartTerminalExit>()(v.object({ requestId: v.number(), exit: ptyExit }))),
+  terminalExit: event(
+    'new-session.terminal-exit',
+    schemaOf<StartTerminalExit>()(v.object({ requestId: v.number(), exit: ptyExit }))
+  ),
   /** Eingabe in das Terminal eines Starts. */
   writeTerminal: message('new-session.write-terminal', { in: v.object({ requestId, data: terminalText }) }),
   resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }) }),

@@ -25,6 +25,10 @@ describe('SubagentStrip', () => {
       props: { subagents: [...subagents, { id: 'd', name: 'x', status: 'unknown' }] }
     })
     expect(mixed.wrapper.get('.others summary').text()).toBe('3 weitere')
-    expect(mountWithApp(SubagentStrip, { props: { subagents: [] } }).wrapper.find('.strip').exists()).toBe(false)
+    expect(
+      mountWithApp(SubagentStrip, { props: { subagents: [] } })
+        .wrapper.find('.strip')
+        .exists()
+    ).toBe(false)
   })
 })

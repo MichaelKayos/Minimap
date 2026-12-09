@@ -63,9 +63,12 @@ function rememberToggle(element: unknown): void {
 const alt = altAlone()
 if (!mac) {
   useWindowKey((event) => alt.keydown(event), { capture: true, always: true })
-  useWindowKey((event) => {
-    if (alt.keyup(event)) openMenu()
-  }, { capture: true, always: true, type: 'keyup' })
+  useWindowKey(
+    (event) => {
+      if (alt.keyup(event)) openMenu()
+    },
+    { capture: true, always: true, type: 'keyup' }
+  )
 }
 const cancelAlt = (): void => alt.cancel()
 const onFocus = (): void => {
@@ -218,7 +221,7 @@ onBeforeUnmount(() => {
 
 /* Zurück und Vor ohne Ziel: da, aber zurückgenommen. */
 .bar-button:disabled {
-  opacity: .38;
+  opacity: 0.38;
   cursor: default;
 }
 

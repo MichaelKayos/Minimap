@@ -60,7 +60,8 @@ afterEach(async () => {
   await rm(environment, { recursive: true, force: true })
 })
 
-const names = (listing: ExplorerListing | undefined): string[] | undefined => listing?.entries?.map((entry) => entry.name)
+const names = (listing: ExplorerListing | undefined): string[] | undefined =>
+  listing?.entries?.map((entry) => entry.name)
 const lastNames = (folder: string): string[] | undefined =>
   names(listings.findLast((listing) => listing.folder === folder))
 /** Der Wächter hat etwas bemerkt. */
@@ -96,7 +97,10 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     showExplorerFolders(environment, ['', 'docs'], contents)
     await vi.waitFor(() => expect(listings).toHaveLength(2))
     await writeFile(join(environment, 'docs', 'neu.md'), '')
-    touched(fake.watchers.find((watcher) => watcher.path === join(environment, 'docs')), 'neu.md')
+    touched(
+      fake.watchers.find((watcher) => watcher.path === join(environment, 'docs')),
+      'neu.md'
+    )
     await vi.waitFor(() => expect(lastNames('docs')).toEqual(['neu.md']))
     // Zugeklappt und wieder aufgeklappt: Der Ordner beginnt neu, der Zähler nicht.
     showExplorerFolders(environment, [''], contents)
@@ -156,7 +160,10 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     await vi.waitFor(() => expect(fake.watchers).toHaveLength(2))
     await writeFile(join(environment, 'a', 'b', 'y.txt'), '')
     // Das Ereignis kam in der Umgebung für den Eintrag `a`: Auch `a/b` darunter ist davon betroffen.
-    touched(fake.watchers.find((watcher) => watcher.path === environment), 'a')
+    touched(
+      fake.watchers.find((watcher) => watcher.path === environment),
+      'a'
+    )
     await vi.waitFor(() => expect(lastNames('a/b')).toEqual(['x.txt', 'y.txt']))
     // Ein Verweis auf dem Weg kann nun woanders hinzeigen: `a/b` wird neu beobachtet, an derselben Stelle.
     expect(fake.watchers.map(({ path, closed }) => [path, closed])).toEqual([

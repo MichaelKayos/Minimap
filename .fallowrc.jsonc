@@ -32,9 +32,7 @@
   ],
   // Pakete, die nur über einen Namen in einer Konfiguration geladen werden, nie per import:
   // eslint-plugin-import löst den Resolver 'typescript' in eslint.config.js selbst auf.
-  "ignoreDependencies": [
-    "eslint-import-resolver-typescript"
-  ],
+  "ignoreDependencies": ["eslint-import-resolver-typescript"],
   // Pakete, die Vite in out/renderer bündelt und die darum in devDependencies stehen (electron-builder soll
   // sie nicht doppelt einpacken). fallow meldet sie sonst als "devDependency in Produktion". Der Eintrag
   // unter toolingDependencies nimmt nur diese Meldung weg; ungenutzt würden sie weiter gemeldet
@@ -114,9 +112,20 @@
       { "name": "preload", "patterns": ["src/preload/**"] },
       { "name": "renderer-app", "patterns": ["src/renderer/src/app/**"] },
       { "name": "renderer-stores", "patterns": ["src/renderer/src/stores/**"] },
-      { "name": "renderer-components", "patterns": ["src/renderer/src/components/**", "src/renderer/src/canvas/**", "src/renderer/src/preview/**", "src/renderer/src/search/**"] },
+      {
+        "name": "renderer-components",
+        "patterns": [
+          "src/renderer/src/components/**",
+          "src/renderer/src/canvas/**",
+          "src/renderer/src/preview/**",
+          "src/renderer/src/search/**"
+        ]
+      },
       // index.html, App.vue und main.ts setzen die Oberfläche zusammen.
-      { "name": "renderer-shell", "patterns": ["src/renderer/index.html", "src/renderer/src/App.vue", "src/renderer/src/main.ts"] },
+      {
+        "name": "renderer-shell",
+        "patterns": ["src/renderer/index.html", "src/renderer/src/App.vue", "src/renderer/src/main.ts"]
+      },
       // Die flachen Hilfsdateien direkt unter src/renderer/src.
       { "name": "renderer", "patterns": ["src/renderer/**"] }
     ],
@@ -131,15 +140,19 @@
       // Der API-Zugang kennt nur die flachen Hilfsdateien und shared, keine Speicher und keine Komponenten.
       { "from": "renderer-app", "allow": ["renderer", "shared"] },
       { "from": "renderer-stores", "allow": ["renderer-app", "renderer", "shared"] },
-      { "from": "renderer-components", "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"] },
-      { "from": "renderer-shell", "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"] },
+      {
+        "from": "renderer-components",
+        "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"]
+      },
+      {
+        "from": "renderer-shell",
+        "allow": ["renderer-app", "renderer-stores", "renderer-components", "renderer", "shared"]
+      },
       { "from": "renderer", "allow": ["renderer-app", "renderer-stores", "renderer", "shared"] }
     ]
   },
   // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
-  "ignoreBinaries": [
-    "xvfb-run"
-  ],
+  "ignoreBinaries": ["xvfb-run"],
   // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür
   // meldet es als überflüssig. Ergänzt wird nur, was Git nicht ausschließt.
   "ignorePatterns": [

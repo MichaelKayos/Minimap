@@ -57,7 +57,9 @@ function plain(value: unknown): unknown {
       : items
   }
   if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => (item === undefined ? [] : [[key, plain(item)]])))
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([key, item]) => (item === undefined ? [] : [[key, plain(item)]]))
+    )
   }
   return value
 }
@@ -98,7 +100,12 @@ function expected(want: unknown, actual: unknown, vars: Map<string, unknown>): u
 }
 
 /** Führt einen Aufruf aus und liefert, was der Port zurückgab, als JSON (kein Ergebnis: `null`). */
-async function run(files: EnvironmentFiles, environment: string, step: Step, vars: Map<string, unknown>): Promise<{ result: unknown; changeCalls: number }> {
+async function run(
+  files: EnvironmentFiles,
+  environment: string,
+  step: Step,
+  vars: Map<string, unknown>
+): Promise<{ result: unknown; changeCalls: number }> {
   const args = (step.args ?? []).map((arg) => arrange(arg, vars))
   let changeCalls = 0
   if (step.change) {
@@ -126,7 +133,10 @@ const fileLinks = await fileLinksWork()
 /** Braucht der Fall einen Verweis auf eine Datei, den es hier nicht gibt? Mit `entry` nur, wenn der Eintrag über ihn geht. */
 const lacksFileLink = (nodes: readonly TreeNode[], entry?: string): boolean =>
   !fileLinks &&
-  nodes.some((node) => node.kind === 'link' && node.type === 'file' && (entry === undefined || `env/${entry}`.startsWith(node.path)))
+  nodes.some(
+    (node) =>
+      node.kind === 'link' && node.type === 'file' && (entry === undefined || `env/${entry}`.startsWith(node.path))
+  )
 
 /** Ein Fall: Baum anlegen, Aufrufe der Reihe nach prüfen, Baum danach vergleichen. */
 async function play(example: ConformanceCase, nodes: TreeNode[], files: EnvironmentFiles, root: string): Promise<void> {
@@ -151,7 +161,12 @@ async function arrangeTree(base: string, name: string, nodes: readonly TreeNode[
 
 /** Ein erwartetes Ergebnis von `resolve` mit Pfaden auf der Platte. */
 const onPlatform = (root: string, result: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(Object.entries(result).map(([key, value]) => [key, key === 'path' || key === 'target' ? onDisk(root, value) : value]))
+  Object.fromEntries(
+    Object.entries(result).map(([key, value]) => [
+      key,
+      key === 'path' || key === 'target' ? onDisk(root, value) : value
+    ])
+  )
 
 export function environmentFilesConformance(name: string, create: () => EnvironmentFiles): void {
   describe(`EnvironmentFiles (${name})`, () => {
@@ -164,7 +179,8 @@ export function environmentFilesConformance(name: string, create: () => Environm
     afterAll(() => rm(base, { recursive: true, force: true }))
 
     const trees = cases.trees as unknown as Record<string, TreeNode[]>
-    const treeOf = (example: ConformanceCase): TreeNode[] => (typeof example.tree === 'string' ? trees[example.tree] : example.tree) ?? []
+    const treeOf = (example: ConformanceCase): TreeNode[] =>
+      (typeof example.tree === 'string' ? trees[example.tree] : example.tree) ?? []
 
     describe('Aufrufe und Bäume (conformance-cases.json)', () => {
       const here = (cases.cases as unknown as ConformanceCase[]).filter(
@@ -184,7 +200,8 @@ export function environmentFilesConformance(name: string, create: () => Environm
         root = await arrangeTree(base, 'resolve', tree)
       })
       const here = resolveCases.cases.filter(
-        (example) => !('skipOn' in example && example.skipOn.includes(process.platform)) && !lacksFileLink(tree, example.entry)
+        (example) =>
+          !('skipOn' in example && example.skipOn.includes(process.platform)) && !lacksFileLink(tree, example.entry)
       )
 
       describe.each(here)('$entry', (example) => {

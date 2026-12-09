@@ -82,11 +82,20 @@ export const DEFAULT_LAYOUT: TextLayout = {
   newline: '\n',
   finalNewline: false,
   hadNodes: true,
-  hadEdges: true,
+  hadEdges: true
 }
 
 // Bekannte Werte aus Advanced Canvas, Standard jeweils zuerst. Fremde Werte bleiben als Text erhalten.
-export const SHAPES = ['rectangle', 'pill', 'diamond', 'parallelogram', 'circle', 'predefined-process', 'document', 'database'] as const
+export const SHAPES = [
+  'rectangle',
+  'pill',
+  'diamond',
+  'parallelogram',
+  'circle',
+  'predefined-process',
+  'document',
+  'database'
+] as const
 export const BORDERS = ['solid', 'dashed', 'dotted', 'invisible'] as const
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const
 export const PATHS = ['solid', 'long-dashed', 'short-dashed', 'dotted'] as const
@@ -99,7 +108,7 @@ export const ARROWS = [
   'diamond-outline',
   'circle',
   'circle-outline',
-  'blunt',
+  'blunt'
 ] as const
 export const PATHFINDING = ['bezier', 'direct', 'square', 'a-star'] as const
 

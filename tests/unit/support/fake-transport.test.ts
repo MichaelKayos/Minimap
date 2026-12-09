@@ -27,7 +27,9 @@ describe('Fake-Transport gegen den Vertrag', () => {
     const fake = createFakeTransport()
 
     await expect(fake.transport.invoke('gibt.es.nicht', undefined)).rejects.toThrow()
-    expect(remoteFailure(await fake.transport.invoke('gibt.es.nicht', undefined).catch((error: unknown) => error))?.kind).toBe('unexpected')
+    expect(
+      remoteFailure(await fake.transport.invoke('gibt.es.nicht', undefined).catch((error: unknown) => error))?.kind
+    ).toBe('unexpected')
     expect(() => fake.transport.send('gibt.es.nicht', undefined)).toThrow('gibt.es.nicht')
     expect(() => fake.transport.on('gibt.es.nicht', () => {})).toThrow('gibt.es.nicht')
     expect(() => fake.answerChannel('gibt.es.nicht', () => undefined)).toThrow('gibt.es.nicht')
@@ -39,7 +41,9 @@ describe('Fake-Transport gegen den Vertrag', () => {
     const received: unknown[] = []
     fake.answer(contract.preview.show, (input) => void received.push(input))
 
-    const error: unknown = await fake.transport.invoke(contract.preview.show.channel, { slot: 'kein-slot' }).catch((e: unknown) => e)
+    const error: unknown = await fake.transport
+      .invoke(contract.preview.show.channel, { slot: 'kein-slot' })
+      .catch((e: unknown) => e)
 
     expect(remoteFailure(error)?.message).toContain(contract.preview.show.channel)
     expect(received).toEqual([])
@@ -65,9 +69,13 @@ describe('Fake-Transport gegen den Vertrag', () => {
     const fake = createFakeTransport()
     fake.answerChannel(contract.app.claudeStatus.channel, () => ({ state: 'unbekannt' }))
 
-    const error: unknown = await fake.transport.invoke(contract.app.claudeStatus.channel, undefined).catch((e: unknown) => e)
+    const error: unknown = await fake.transport
+      .invoke(contract.app.claudeStatus.channel, undefined)
+      .catch((e: unknown) => e)
 
-    expect(remoteFailure(error)?.message).toContain(`Ergebnis ${contract.app.claudeStatus.channel} passt nicht zum Vertrag`)
+    expect(remoteFailure(error)?.message).toContain(
+      `Ergebnis ${contract.app.claudeStatus.channel} passt nicht zum Vertrag`
+    )
   })
 
   it('wirft bei einem Ereignis, dessen Wert nicht zum Schema passt, und meldet es nicht (technik/125)', () => {
@@ -89,8 +97,15 @@ describe('Fake-Transport gegen den Vertrag', () => {
     fake.answer(contract.workflow.ticketImage, () => ({ kind: 'image', mimeType: 'image/png', data }))
     fake.transport.on(contract.preview.update.channel, (value) => seen.push(value))
 
-    const image = await fake.transport.invoke(contract.workflow.ticketImage.channel, { ticket: 'a/issues/01.md', src: 'x.png' })
-    fake.emit(contract.preview.update, { slot: 'primary', path: 'a.png', preview: { kind: 'image', mimeType: 'image/png', data } })
+    const image = await fake.transport.invoke(contract.workflow.ticketImage.channel, {
+      ticket: 'a/issues/01.md',
+      src: 'x.png'
+    })
+    fake.emit(contract.preview.update, {
+      slot: 'primary',
+      path: 'a.png',
+      preview: { kind: 'image', mimeType: 'image/png', data }
+    })
 
     expect(image).toEqual({ kind: 'image', mimeType: 'image/png', data })
     expect(seen).toHaveLength(1)

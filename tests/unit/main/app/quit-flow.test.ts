@@ -83,7 +83,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   it('ein zweites Beenden während der Frage geht nicht verloren: Nach „Abbrechen“ fragt sie noch einmal', async () => {
     const answers = [pending<boolean>(), pending<boolean>()]
     let asked = 0
-    const { app, requestQuit, quitted, flow, options } = setup(() => [], () => answers[asked++]!.promise)
+    const { app, requestQuit, quitted, flow, options } = setup(
+      () => [],
+      () => answers[asked++]!.promise
+    )
     requestQuit()
     expect(flow.isQuitting()).toBe(false)
     requestQuit()
@@ -99,7 +102,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
 
   it('ein zweites Beenden während der Frage fragt nach „weiterlaufen“ nicht noch einmal', async () => {
     const answer = pending<boolean>()
-    const { app, requestQuit, quitted, options } = setup(() => [], () => answer.promise)
+    const { app, requestQuit, quitted, options } = setup(
+      () => [],
+      () => answer.promise
+    )
     requestQuit()
     requestQuit()
     answer.resolve(true)
@@ -128,7 +134,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   })
 
   it('eine Frage, die wirft, steht im Protokoll und lässt die App offen', async () => {
-    const { app, requestQuit, flow, options } = setup(() => [], () => Promise.reject(new Error('kaputt')))
+    const { app, requestQuit, flow, options } = setup(
+      () => [],
+      () => Promise.reject(new Error('kaputt'))
+    )
     requestQuit()
     await vi.waitFor(() => expect(options.log.error).toHaveBeenCalledWith('App beenden', new Error('kaputt')))
     expect(app.quit).not.toHaveBeenCalled()
@@ -137,7 +146,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
 
   it('request geht wie jedes Beenden durch die Frage, etwa nach dem letzten Fenster', async () => {
     const answer = pending<boolean>()
-    const { app, log, requestQuit, quitted, flow, options } = setup(() => [], () => answer.promise)
+    const { app, log, requestQuit, quitted, flow, options } = setup(
+      () => [],
+      () => answer.promise
+    )
     flow.request()
     expect(app.quit).toHaveBeenCalledOnce()
     expect(options.ask).toHaveBeenCalledOnce()
@@ -180,12 +192,18 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
 
     expect(log).toEqual([
       'before-quit angehalten',
-      'app.quit', 'trennen', 'Diagnose beginnt', 'will-quit angehalten',
+      'app.quit',
+      'trennen',
+      'Diagnose beginnt',
       'will-quit angehalten',
-      'Diagnose fertig', 'Terminals beginnt',
       'will-quit angehalten',
-      'Terminals fertig', 'PTY schließen',
-      'app.quit', 'beendet'
+      'Diagnose fertig',
+      'Terminals beginnt',
+      'will-quit angehalten',
+      'Terminals fertig',
+      'PTY schließen',
+      'app.quit',
+      'beendet'
     ])
     expect(options.ask).toHaveBeenCalledOnce()
     expect(app.quit).toHaveBeenCalledTimes(2)
@@ -193,7 +211,12 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
 
   it('ein Schritt, der wirft, hält das Beenden nicht auf; der Fehler steht im Protokoll', async () => {
     const { log, requestQuit, quitted, options } = setup((log) => [
-      { name: 'wirft sofort', run: () => { throw new Error('kaputt') } },
+      {
+        name: 'wirft sofort',
+        run: () => {
+          throw new Error('kaputt')
+        }
+      },
       { name: 'lehnt ab', run: () => Promise.reject(new Error('später kaputt')) },
       { name: 'danach', run: () => void log.push('danach') }
     ])
@@ -230,21 +253,26 @@ describe('Die Schritte der App (appQuitSteps): Terminals, Aufzeichnung, PTY-Port
   /** Die exportierte Schrittliste aus `compose.ts`, mit falschem Port und falscher Aufzeichnung. */
   function appSteps(options: { waitsForExitsOnQuit: boolean; exits: Promise<void>[]; recording?: Promise<void> }) {
     const pty = fakePtyPort({ waitsForExitsOnQuit: options.waitsForExitsOnQuit })
-    const fake = setup((log) => appQuitSteps({
-      terminals: terminalDrain({
-        pty: pty.port,
-        detachAll: () => void log.push('trennen'),
-        pendingExits: () => options.exits,
-        waitMs: 5_000
-      }),
-      finishRecording: () => options.recording,
-      pty: pty.port
-    }))
+    const fake = setup((log) =>
+      appQuitSteps({
+        terminals: terminalDrain({
+          pty: pty.port,
+          detachAll: () => void log.push('trennen'),
+          pendingExits: () => options.exits,
+          waitMs: 5_000
+        }),
+        finishRecording: () => options.recording,
+        pty: pty.port
+      })
+    )
     return { ...fake, shutdowns: () => pty.calls.shutdown }
   }
 
   it('macOS und Linux ohne Aufzeichnung: trennen, Port schließen, sofort beendet', async () => {
-    const { log, requestQuit, quitted, shutdowns, app } = appSteps({ waitsForExitsOnQuit: false, exits: [new Promise(() => {})] })
+    const { log, requestQuit, quitted, shutdowns, app } = appSteps({
+      waitsForExitsOnQuit: false,
+      exits: [new Promise(() => {})]
+    })
     requestQuit()
     await vi.waitFor(() => expect(quitted()).toBe(true))
     expect(log).toEqual(['before-quit angehalten', 'app.quit', 'trennen', 'beendet'])
@@ -270,9 +298,12 @@ describe('Die Schritte der App (appQuitSteps): Terminals, Aufzeichnung, PTY-Port
     await vi.waitFor(() => expect(quitted()).toBe(true))
     expect(log).toEqual([
       'before-quit angehalten',
-      'app.quit', 'trennen', 'will-quit angehalten',
+      'app.quit',
+      'trennen',
       'will-quit angehalten',
-      'app.quit', 'beendet'
+      'will-quit angehalten',
+      'app.quit',
+      'beendet'
     ])
     expect(shutdowns()).toBe(1)
     expect(app.quit).toHaveBeenCalledTimes(2)

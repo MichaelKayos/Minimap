@@ -8,7 +8,14 @@ import { explorer } from '../../../../src/shared/contract/explorer'
 import { newSession } from '../../../../src/shared/contract/new-session'
 import { sessions } from '../../../../src/shared/contract/sessions'
 import { terminal } from '../../../../src/shared/contract/terminal'
-import { MAX_NAME, MAX_PROMPT, MAX_SHOWN_FOLDERS, MAX_TERMINAL_TEXT, size, terminalText } from '../../../../src/shared/contract/values'
+import {
+  MAX_NAME,
+  MAX_PROMPT,
+  MAX_SHOWN_FOLDERS,
+  MAX_TERMINAL_TEXT,
+  size,
+  terminalText
+} from '../../../../src/shared/contract/values'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
@@ -22,15 +29,31 @@ describe('Obergrenzen im Vertrag (A13)', () => {
 
   it('weist zu lange erste Nachricht und zu lange Namen ab', () => {
     const request = { folder: '', name: '', prompt: '' }
-    expect(accepts(newSession.start.input, { requestId: 1, request: { ...request, prompt: 'x'.repeat(MAX_PROMPT) } })).toBe(true)
-    expect(accepts(newSession.start.input, { requestId: 1, request: { ...request, prompt: 'x'.repeat(MAX_PROMPT + 1) } })).toBe(false)
-    expect(accepts(newSession.start.input, { requestId: 1, request: { ...request, name: 'x'.repeat(MAX_NAME + 1) } })).toBe(false)
+    expect(
+      accepts(newSession.start.input, { requestId: 1, request: { ...request, prompt: 'x'.repeat(MAX_PROMPT) } })
+    ).toBe(true)
+    expect(
+      accepts(newSession.start.input, { requestId: 1, request: { ...request, prompt: 'x'.repeat(MAX_PROMPT + 1) } })
+    ).toBe(false)
+    expect(
+      accepts(newSession.start.input, { requestId: 1, request: { ...request, name: 'x'.repeat(MAX_NAME + 1) } })
+    ).toBe(false)
     expect(accepts(sessions.rename.input, { sessionId: 'a', name: 'x'.repeat(MAX_NAME + 1) })).toBe(false)
   })
 
   it('weist zu viele Ordner für den Explorer ab', () => {
-    expect(accepts(explorer.showFolders.input, Array.from({ length: MAX_SHOWN_FOLDERS }, () => 'src'))).toBe(true)
-    expect(accepts(explorer.showFolders.input, Array.from({ length: MAX_SHOWN_FOLDERS + 1 }, () => 'src'))).toBe(false)
+    expect(
+      accepts(
+        explorer.showFolders.input,
+        Array.from({ length: MAX_SHOWN_FOLDERS }, () => 'src')
+      )
+    ).toBe(true)
+    expect(
+      accepts(
+        explorer.showFolders.input,
+        Array.from({ length: MAX_SHOWN_FOLDERS + 1 }, () => 'src')
+      )
+    ).toBe(false)
   })
 
   it('weist riesige Terminals ab', () => {
@@ -41,7 +64,9 @@ describe('Obergrenzen im Vertrag (A13)', () => {
   it('Typ und Schema weichen nicht ab', () => {
     expectTypeOf<v.InferOutput<typeof size>>().toEqualTypeOf<TerminalSize>()
     expectTypeOf<v.InferOutput<typeof terminalText>>().toEqualTypeOf<string>()
-    expectTypeOf<NonNullable<v.InferOutput<typeof newSession.start.input>['request']>>().toEqualTypeOf<NewSessionRequest>()
+    expectTypeOf<
+      NonNullable<v.InferOutput<typeof newSession.start.input>['request']>
+    >().toEqualTypeOf<NewSessionRequest>()
     expectTypeOf<v.InferOutput<typeof terminal.sendScreen.input>['screen']>().toEqualTypeOf<TerminalScreen>()
     expectTypeOf<v.InferOutput<typeof terminal.resize.input>['size']>().toEqualTypeOf<TerminalSize>()
   })

@@ -18,7 +18,13 @@
 import * as v from 'valibot'
 import { contract } from '../../src/shared/contract'
 import type { Transport } from '../../src/shared/contract/client'
-import { outgoingProblem, type EventEntry, type MessageEntry, type RequestEntry, type ValueOf } from '../../src/shared/contract/define'
+import {
+  outgoingProblem,
+  type EventEntry,
+  type MessageEntry,
+  type RequestEntry,
+  type ValueOf
+} from '../../src/shared/contract/define'
 import { ipcError } from '../../src/shared/failure'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
@@ -83,7 +89,9 @@ export function createFakeTransport(options: FakeTransportOptions = {}): FakeTra
     if (entry.kind === 'event') throw new Error(`${channel} ist ein Ereignis, keine Anfrage und keine Nachricht.`)
     const result = v.safeParse(entry.input, structuredClone(input))
     if (!result.success) {
-      const issues = result.issues.map((item) => `${v.getDotPath(item) ?? 'Eingabe'}: erwartet ${item.expected ?? item.type}`)
+      const issues = result.issues.map(
+        (item) => `${v.getDotPath(item) ?? 'Eingabe'}: erwartet ${item.expected ?? item.type}`
+      )
       throw new Error(`Ungültige Eingabe für ${channel}: ${issues.join('; ')}`)
     }
     return result.output
@@ -107,7 +115,8 @@ export function createFakeTransport(options: FakeTransportOptions = {}): FakeTra
   }
 
   return {
-    answer: (entry: FakeEntry, handler: (input: never) => unknown) => answerChannel(entry.channel, handler as (input: unknown) => unknown),
+    answer: (entry: FakeEntry, handler: (input: never) => unknown) =>
+      answerChannel(entry.channel, handler as (input: unknown) => unknown),
     emit: (entry, value) => emitChannel(entry.channel, value),
     answerChannel,
     emitChannel,

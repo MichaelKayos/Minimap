@@ -30,17 +30,21 @@ const t = useMessages()
 /* Welche Referenzen es als Datei gibt. */
 const existing = ref<Record<string, boolean>>({})
 let existingRequest = 0
-watch(() => props.ticket.references.join('\n'), async () => {
-  const references = props.ticket.references
-  const mine = ++existingRequest
-  if (!references.length) return
-  const found = await api.workflow.existing(references).catch((error: unknown) => {
-    reportError('Referenzen prüfen', error)
-    return {}
-  })
-  // Eine ältere Antwort überschreibt keine neuere.
-  if (mine === existingRequest) existing.value = found
-}, { immediate: true })
+watch(
+  () => props.ticket.references.join('\n'),
+  async () => {
+    const references = props.ticket.references
+    const mine = ++existingRequest
+    if (!references.length) return
+    const found = await api.workflow.existing(references).catch((error: unknown) => {
+      reportError('Referenzen prüfen', error)
+      return {}
+    })
+    // Eine ältere Antwort überschreibt keine neuere.
+    if (mine === existingRequest) existing.value = found
+  },
+  { immediate: true }
+)
 
 function addReference(path: string): void {
   const text = t.value.workflow.ticket
@@ -54,18 +58,22 @@ function addReference(path: string): void {
 /** Entfernen schreibt sofort; der Hinweis danach bietet „Rückgängig“ an. */
 function removeReference(path: string): void {
   const ticketPath = props.ticket.path
-  void workflow.update(ticketPath, { kind: 'removeReference', path }, {
-    text: t.value.workflow.ticketDetails.removedReference(path),
-    error: false,
-    action: {
-      kind: 'undoRemove',
-      label: t.value.workflow.undo.action,
-      run: () => {
-        workflow.dismissNotice()
-        void workflow.update(ticketPath, { kind: 'addReference', path }, t.value.workflow.ticket.linked)
+  void workflow.update(
+    ticketPath,
+    { kind: 'removeReference', path },
+    {
+      text: t.value.workflow.ticketDetails.removedReference(path),
+      error: false,
+      action: {
+        kind: 'undoRemove',
+        label: t.value.workflow.undo.action,
+        run: () => {
+          workflow.dismissNotice()
+          void workflow.update(ticketPath, { kind: 'addReference', path }, t.value.workflow.ticket.linked)
+        }
       }
     }
-  })
+  )
 }
 
 /* Ziehen aus dem Explorer, auf den ganzen Abschnitt. */
@@ -116,10 +124,13 @@ function pathKeydown(event: KeyboardEvent): void {
   event.preventDefault()
   typing.value = false
 }
-watch(() => props.ticket.path, () => {
-  typing.value = false
-  manualPath.value = ''
-})
+watch(
+  () => props.ticket.path,
+  () => {
+    typing.value = false
+    manualPath.value = ''
+  }
+)
 
 /** Der Abschnitt zeigt, dass er eine gezogene Datei annimmt. */
 const armed = computed(() => !props.readOnly && drag.dragging === 'file')
@@ -143,7 +154,12 @@ const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
     </div>
     <ul v-if="ticket.references.length" class="rows references">
       <li v-for="path in ticket.references" :key="path" :class="{ missing: existing[path] === false }">
-        <button type="button" class="text-button reference" :title="t.workflow.ticket.openReference(path)" @click="terminals.showFile(path)">
+        <button
+          type="button"
+          class="text-button reference"
+          :title="t.workflow.ticket.openReference(path)"
+          @click="terminals.showFile(path)"
+        >
           <AppIcon name="file" /> <span class="mono">{{ path }}</span>
           <small v-if="existing[path] === false" class="missing-tag">{{ t.workflow.ticket.missingFile }}</small>
         </button>
@@ -163,8 +179,12 @@ const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
     <div v-if="!readOnly" class="dropzone" :class="{ active: dropping }">
       <p class="drop-text"><AppIcon name="link" /> <span>{{ dropText }}</span></p>
       <div class="drop-actions">
-        <button type="button" class="button" @click="choosing = true"><AppIcon name="file" /> {{ t.workflow.ticket.chooseFile }}</button>
-        <button v-if="!typing" type="button" class="button quiet" @click="startTyping">{{ t.workflow.ticket.enterPathToggle }}</button>
+        <button type="button" class="button" @click="choosing = true">
+          <AppIcon name="file" /> {{ t.workflow.ticket.chooseFile }}
+        </button>
+        <button v-if="!typing" type="button" class="button quiet" @click="startTyping">
+          {{ t.workflow.ticket.enterPathToggle }}
+        </button>
       </div>
       <form v-if="typing" class="manual" @submit.prevent="addManual">
         <label class="visually-hidden" for="ticket-reference-path">{{ t.workflow.ticket.pathLabel }}</label>
@@ -178,7 +198,9 @@ const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
           :placeholder="t.workflow.ticket.enterPath"
           @keydown="pathKeydown"
         />
-        <button type="submit" class="button" :disabled="cannotAdd"><AppIcon name="plus" /> {{ t.workflow.ticket.add }}</button>
+        <button type="submit" class="button" :disabled="cannotAdd">
+          <AppIcon name="plus" /> {{ t.workflow.ticket.add }}
+        </button>
       </form>
     </div>
     <FileSearch v-if="choosing" @close="choosing = false" @open="chosen" />
@@ -216,7 +238,10 @@ const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
   font-size: var(--text-m);
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-m);
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .drop-text {

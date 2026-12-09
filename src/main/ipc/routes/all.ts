@@ -75,7 +75,24 @@ export interface RouteDependencies {
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */
 export function routeAll(router: AppRouter, parts: RouteDependencies): Disposable {
-  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list, log, scopes } = parts
+  const {
+    platform,
+    cli,
+    claudeStatus,
+    data,
+    sessionIdOf,
+    pty,
+    sessions,
+    gitFiles,
+    files,
+    registry,
+    system,
+    appData,
+    appFiles,
+    list,
+    log,
+    scopes
+  } = parts
   const { scopeOf } = scopes
   const host = platform.id
   return disposeAll([
@@ -88,7 +105,16 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
     routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
     routeCanvas(router, files, registry, scopeOf, log),
     routeSearch(router, files, registry, scopeOf, log),
-    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences, scopeOf, log }),
+    routeWorkflow(router, {
+      files,
+      appData,
+      appFiles,
+      registry,
+      backlog: parts.backlog,
+      preferences: parts.preferences,
+      scopeOf,
+      log
+    }),
     routeSetup(router, { files, appData, appFiles, registry, log }),
     routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
     routeSessions(router, { ...sessions, list, registry, log })

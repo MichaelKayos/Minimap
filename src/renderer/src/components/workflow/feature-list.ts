@@ -17,8 +17,15 @@ export function sunsetCount(features: readonly Feature[]): number {
 }
 
 /** Die Treffer der Suche; wo eine Session dich braucht, oben, dann die mit laufender Session. */
-export function shownFeatures(visible: readonly Feature[], query: string, attentionOf: (id: string) => AttentionCounts): Feature[] {
-  return byAttention(visible.filter((feature) => matchesFeature(feature, query)), attentionOf)
+export function shownFeatures(
+  visible: readonly Feature[],
+  query: string,
+  attentionOf: (id: string) => AttentionCounts
+): Feature[] {
+  return byAttention(
+    visible.filter((feature) => matchesFeature(feature, query)),
+    attentionOf
+  )
 }
 
 /**
@@ -62,7 +69,10 @@ const UNREADABLE_SHOWN = 3
  * Hinweise zum Basisordner. Fehler stehen gerahmt in Rot; ein fehlender Ordner
  * ruhig, und ohne Features nur im leeren Zustand (`missingInEmpty`).
  */
-export function rootNotices(snapshot: WorkflowSnapshot | undefined, featureCount: number): {
+export function rootNotices(
+  snapshot: WorkflowSnapshot | undefined,
+  featureCount: number
+): {
   problem: RootProblem | undefined
   missingInEmpty: boolean
   unreadable: string[]
@@ -83,6 +93,9 @@ export function rootNotices(snapshot: WorkflowSnapshot | undefined, featureCount
  * kommt die Taste gar nicht an (`useWindowKey`). Hat schon jemand die Taste
  * behandelt (die Session-Suche der Seitenleiste, sessions/42), bleibt sie dort.
  */
-export function isSearchKey(event: Pick<KeyboardEvent, 'key' | 'altKey' | 'shiftKey' | 'defaultPrevented'>, modifier: boolean): boolean {
+export function isSearchKey(
+  event: Pick<KeyboardEvent, 'key' | 'altKey' | 'shiftKey' | 'defaultPrevented'>,
+  modifier: boolean
+): boolean {
   return modifier && !event.altKey && !event.shiftKey && !event.defaultPrevented && event.key.toLowerCase() === 'f'
 }

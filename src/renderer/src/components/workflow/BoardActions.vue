@@ -20,8 +20,13 @@ const picker = computed(() => t.value.workflow.templates.picker)
 const context = computed(() => picker.value.forFeature(workflow.feature?.title ?? ''))
 /** Solange Claude Code nicht bereit ist, ist der Start aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
-const sessionTitle = computed(() => startup.sessionBlockText ??
-  [picker.value.startWith(boardTemplate.value?.name ?? ''), boardTemplate.value?.description, picker.value.altHint].filter(Boolean).join('. '))
+const sessionTitle = computed(
+  () =>
+    startup.sessionBlockText ??
+    [picker.value.startWith(boardTemplate.value?.name ?? ''), boardTemplate.value?.description, picker.value.altHint]
+      .filter(Boolean)
+      .join('. ')
+)
 
 const subject = () => workflow.feature && { kind: 'board' as const, feature: workflow.feature }
 
@@ -89,7 +94,12 @@ function startFromButton(event: MouseEvent): void {
 }
 
 @container board (max-width: 520px) {
-  .new-session .label { display: none; }
-  .new-session { width: 34px; padding: 0; }
+  .new-session .label {
+    display: none;
+  }
+  .new-session {
+    width: 34px;
+    padding: 0;
+  }
 }
 </style>

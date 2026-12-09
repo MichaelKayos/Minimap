@@ -40,7 +40,13 @@ const tests = ['**/*.test.ts', 'tests/**']
  */
 const mirrored = (globs) => [
   ...globs,
-  ...globs.filter((glob) => glob.startsWith('src/')).map((glob) => (glob.startsWith('src/**') ? `tests/unit/{main,preload,shared,renderer}/${glob.slice(4)}` : `tests/unit/${glob.slice(4)}`))
+  ...globs
+    .filter((glob) => glob.startsWith('src/'))
+    .map((glob) =>
+      glob.startsWith('src/**')
+        ? `tests/unit/{main,preload,shared,renderer}/${glob.slice(4)}`
+        : `tests/unit/${glob.slice(4)}`
+    )
 ]
 
 /** Elemente der Zielarchitektur. Die genaueren Muster stehen vorn. */
@@ -95,7 +101,8 @@ const policies = [
   {
     from: { element: { type: ['shared', 'ports'] } },
     disallow: { to: { module: { origin: 'core' } } },
-    message: 'shared und ports importieren keine Node-Module ({{ to.module.source }}): shared läuft auch in der Oberfläche.'
+    message:
+      'shared und ports importieren keine Node-Module ({{ to.module.source }}): shared läuft auch in der Oberfläche.'
   },
   // Die nächsten fünf Regeln betreffen src/main/features/* und gelten ab Phase 3.
   {
@@ -124,16 +131,19 @@ const policies = [
   {
     from: { element: { type: 'renderer-pure', fileInternalPath: '**/*.ts' } },
     disallow: { to: { module: { origin: 'external', source: ['vue', 'pinia'] } } },
-    message: 'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/).'
+    message:
+      'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/).'
   },
   {
     from: { element: { type: 'renderer-pure', fileInternalPath: '**/*.ts' } },
     disallow: { to: { element: { type: 'renderer-store' } } },
-    message: 'Reine Module der Oberfläche importieren keinen Store: Eine reine Funktion, die ein Store braucht, zieht in ein reines Modul.'
+    message:
+      'Reine Module der Oberfläche importieren keinen Store: Eine reine Funktion, die ein Store braucht, zieht in ein reines Modul.'
   },
   {
     disallow: { to: { element: { type: 'renderer-entry' } } },
-    message: 'Niemand importiert den Einstieg der Oberfläche (main.ts): Er baut die App auf und ist die Wurzel der Importe.'
+    message:
+      'Niemand importiert den Einstieg der Oberfläche (main.ts): Er baut die App auf und ist die Wurzel der Importe.'
   },
   {
     from: { element: { type: 'renderer-store' } },
@@ -150,7 +160,8 @@ const policies = [
   {
     from: { element: { type: 'main' } },
     disallow: { to: { element: { type: 'main-ipc' } } },
-    message: 'Nur src/main/app und src/main/ipc importieren aus src/main/ipc. Was eine Seite betrifft (publish, window-scope), steht in src/main/page.'
+    message:
+      'Nur src/main/app und src/main/ipc importieren aus src/main/ipc. Was eine Seite betrifft (publish, window-scope), steht in src/main/page.'
   },
   {
     from: { element: { type: 'adapters' } },
@@ -175,7 +186,11 @@ const policies = [
   },
   // chokidar nur im Adapter des Ports FileWatcher (technik/80), auch in Tests.
   {
-    from: { element: { type: ['shared', 'ports', 'feature', 'main-app', 'main-ipc', 'adapters', 'main', 'preload', ...rendererTypes] } },
+    from: {
+      element: {
+        type: ['shared', 'ports', 'feature', 'main-app', 'main-ipc', 'adapters', 'main', 'preload', ...rendererTypes]
+      }
+    },
     disallow: { to: { module: { origin: 'external', source: 'chokidar' } } },
     message: 'chokidar steht nur in src/main/adapters/chokidar. Sonst gilt der Port ports/file-watcher.ts.'
   },
@@ -209,7 +224,8 @@ const platformObjectRestriction = {
  * `electron` im Hauptprozess nur im Zusammenbau und in seinem Adapter, auch als
  * Typ (technik/65). Tests dürfen. Heutige Dateien stehen in eslint-suppressions.json.
  */
-const electronMessage = 'electron steht im Hauptprozess nur in src/main/app und src/main/adapters/electron. Sonst gilt ein Port aus src/main/ports, etwa Page statt WebContents.'
+const electronMessage =
+  'electron steht im Hauptprozess nur in src/main/app und src/main/adapters/electron. Sonst gilt ein Port aus src/main/ports, etwa Page statt WebContents.'
 const electronRestriction = { name: 'electron', message: electronMessage }
 const electronPattern = { group: ['electron/*'], message: electronMessage }
 const electronAllowed = ['src/main/app/**', 'src/main/adapters/electron/**', ...tests]
@@ -220,7 +236,8 @@ const electronAllowed = ['src/main/app/**', 'src/main/adapters/electron/**', ...
  */
 const environmentFileRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].map((name) => ({
   name,
-  message: 'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
+  message:
+    'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
 }))
 
 /**
@@ -233,10 +250,19 @@ const environmentFileRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/pr
 const adapterRestriction = {
   group: ['**/adapters', '**/adapters/**'],
   allowTypeImports: true,
-  message: 'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
+  message:
+    'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
 }
-const nodeSystemMessage = 'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
-const nodeSystemRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises', 'node:child_process', 'child_process'].map((name) => ({
+const nodeSystemMessage =
+  'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
+const nodeSystemRestrictions = [
+  'node:fs',
+  'node:fs/promises',
+  'fs',
+  'fs/promises',
+  'node:child_process',
+  'child_process'
+].map((name) => ({
   name,
   message: nodeSystemMessage
 }))
@@ -244,7 +270,8 @@ const nodeSystemRestrictions = ['node:fs', 'node:fs/promises', 'fs', 'fs/promise
 /** Board und Einrichtung greifen nicht in den Explorer (technik/71). */
 const explorerRestriction = {
   group: ['**/explorer/*', '**/explorer'],
-  message: 'Board und Einrichtung importieren nichts aus src/main/explorer. Auflösen und Lesen gehen über den Port environmentFiles.'
+  message:
+    'Board und Einrichtung importieren nichts aus src/main/explorer. Auflösen und Lesen gehen über den Port environmentFiles.'
 }
 
 /** `process.platform` steht nur in der Auswahl der Plattform. Eigener Wert, weil ihn auch der Renderer-Block wiederholen muss. */
@@ -275,11 +302,15 @@ const ipcMainRestrictions = [
  * `electron.app.getPath`, ein Alias (`const a = app`) und `getAppPath` nicht durch.
  */
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
-const appInfoMessage = 'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
+const appInfoMessage =
+  'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
 const appInfoRestrictions = [
   { selector: `MemberExpression[property.name=${appInfoMembers}]`, message: appInfoMessage },
   { selector: `MemberExpression[computed=true][property.value=${appInfoMembers}]`, message: appInfoMessage },
-  { selector: `VariableDeclarator[init.name='app'] > ObjectPattern > Property[key.name=${appInfoMembers}]`, message: appInfoMessage }
+  {
+    selector: `VariableDeclarator[init.name='app'] > ObjectPattern > Property[key.name=${appInfoMembers}]`,
+    message: appInfoMessage
+  }
 ]
 
 /**
@@ -296,7 +327,8 @@ const importSources = {
   },
   node: {
     pattern: '^(node:|(fs|path|child_process)([^\\w-]|$))',
-    message: 'Node-Module (node:*, fs, path, child_process) kennen nur der Hauptprozess und die Skripte; shared, ports und die Oberfläche laufen ohne Node.'
+    message:
+      'Node-Module (node:*, fs, path, child_process) kennen nur der Hauptprozess und die Skripte; shared, ports und die Oberfläche laufen ohne Node.'
   },
   pty: {
     pattern: '^node-pty$',
@@ -323,7 +355,8 @@ const importSyntax = (names) =>
 /** Die Zwischenablage über `navigator` ohne `window.`; `navigator.clipboard` trifft `no-restricted-properties`. */
 const clipboardSyntax = [
   {
-    selector: "MemberExpression[property.name='clipboard'][object.type='MemberExpression'][object.property.name='navigator']",
+    selector:
+      "MemberExpression[property.name='clipboard'][object.type='MemberExpression'][object.property.name='navigator']",
     message: 'Die Zwischenablage geht über api.clipboard.'
   }
 ]
@@ -378,7 +411,8 @@ const componentApiSelector =
 const componentApiSyntax = [
   {
     selector: componentApiSelector,
-    message: 'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
+    message:
+      'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
   }
 ]
 
@@ -388,14 +422,18 @@ const componentApiSyntax = [
  * `window`, `document`, `globalThis` und `self`, auch ohne Objekt davor.
  */
 const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
-const windowKeyMessage = 'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
-const windowKeyEvent = "[arguments.0.value=/^key(down|up|press)$/]"
+const windowKeyMessage =
+  'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
+const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 const windowKeySyntax = [
   {
     selector: `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]${windowKeyEvent}`,
     message: windowKeyMessage
   },
-  { selector: `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`, message: windowKeyMessage }
+  {
+    selector: `CallExpression[callee.type='Identifier'][callee.name='addEventListener']${windowKeyEvent}`,
+    message: windowKeyMessage
+  }
 ]
 
 /** Node-Globals, die die Oberfläche nicht kennt; `globals.browser` kennt dieselben Namen nur teils. */
@@ -415,7 +453,17 @@ const rendererProperties = [
   platformProperty,
   { object: 'navigator', property: 'clipboard', message: 'Die Zwischenablage geht über api.clipboard.' }
 ]
-const nodeGlobalNames = ['process', 'Buffer', 'require', 'module', '__dirname', '__filename', 'global', 'setImmediate', 'clearImmediate']
+const nodeGlobalNames = [
+  'process',
+  'Buffer',
+  'require',
+  'module',
+  '__dirname',
+  '__filename',
+  'global',
+  'setImmediate',
+  'clearImmediate'
+]
 const nodeGlobals = nodeGlobalNames.map((name) => ({
   name,
   message: `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
@@ -441,11 +489,17 @@ const rendererGlobals = {
     ...nodeGlobals
   ]
 }
-const minimapGlobal = { name: 'minimap', message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.' }
+const minimapGlobal = {
+  name: 'minimap',
+  message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
+}
 const rendererImports = {
   paths: [
     claudeDataRestrictions.sdk,
-    { name: 'electron', message: 'Die Oberfläche importiert electron nicht: Zugang über api.* (Vertrag in src/shared/contract).' },
+    {
+      name: 'electron',
+      message: 'Die Oberfläche importiert electron nicht: Zugang über api.* (Vertrag in src/shared/contract).'
+    },
     ...['fs', 'fs/promises', 'path', 'path/posix', 'path/win32', 'child_process'].map((name) => ({
       name,
       message: 'Die Oberfläche importiert keine Node-Module: Zugang über api.*.'
@@ -461,7 +515,17 @@ const rendererImports = {
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'out-e2e/**', 'out-e2e-real/**', 'dist/**', 'release/**', 'artifacts/**', 'coverage/**', '.scratch/**', '.claude/worktrees/**']
+    ignores: [
+      'out/**',
+      'out-e2e/**',
+      'out-e2e-real/**',
+      'dist/**',
+      'release/**',
+      'artifacts/**',
+      'coverage/**',
+      '.scratch/**',
+      '.claude/worktrees/**'
+    ]
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -478,7 +542,9 @@ export default tseslint.config(
     // tsconfig.node.json und tsconfig.web.json verweist. Eine Datei, die keins kennt,
     // meldet ESLint als Fehler beim Lesen (Tests: tests/lint/ohne-typen.ts).
     files: ['src/**/*.{ts,vue}'],
-    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] } },
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] }
+    },
     rules: {
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
@@ -520,7 +586,9 @@ export default tseslint.config(
         { pattern: 'tests/**', category: 'tests' }
       ],
       'boundaries/legacy-templates': false,
-      'import/resolver': { typescript: { project: ['tsconfig.node.json', 'tsconfig.web.json'], noWarnOnMultipleProjects: true } }
+      'import/resolver': {
+        typescript: { project: ['tsconfig.node.json', 'tsconfig.web.json'], noWarnOnMultipleProjects: true }
+      }
     },
     rules: {
       'boundaries/dependencies': ['error', { default: 'allow', checkAllOrigins: true, policies }]
@@ -540,16 +608,22 @@ export default tseslint.config(
     files: mirrored(['src/**/*.{ts,vue}']),
     ignores: mirrored(['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', 'src/main/app/**']),
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction]
-      }]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [claudeDataRestrictions.sdk],
+          patterns: [claudeDataRestrictions.files, platformObjectRestriction]
+        }
+      ]
     }
   },
   {
     files: mirrored(['src/main/app/**/*.ts', 'src/main/adapters/platform/**/*.ts']),
     rules: {
-      'no-restricted-imports': ['error', { paths: [claudeDataRestrictions.sdk], patterns: [claudeDataRestrictions.files] }]
+      'no-restricted-imports': [
+        'error',
+        { paths: [claudeDataRestrictions.sdk], patterns: [claudeDataRestrictions.files] }
+      ]
     }
   },
   {
@@ -563,39 +637,59 @@ export default tseslint.config(
     files: ['src/main/**/*.ts'],
     ignores: ['src/main/adapters/claude-data/**', 'src/main/adapters/platform/**', ...electronAllowed],
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, electronRestriction],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
-      }]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [claudeDataRestrictions.sdk, electronRestriction],
+          patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
+        }
+      ]
     }
   },
   {
     files: ['src/main/adapters/platform/**/*.ts'],
     ignores: tests,
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, electronRestriction],
-        patterns: [claudeDataRestrictions.files, electronPattern]
-      }]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [claudeDataRestrictions.sdk, electronRestriction],
+          patterns: [claudeDataRestrictions.files, electronPattern]
+        }
+      ]
     }
   },
   {
     files: ['src/main/adapters/claude-data/**/*.ts'],
     ignores: tests,
     rules: {
-      'no-restricted-imports': ['error', { paths: [electronRestriction], patterns: [platformObjectRestriction, electronPattern] }]
+      'no-restricted-imports': [
+        'error',
+        { paths: [electronRestriction], patterns: [platformObjectRestriction, electronPattern] }
+      ]
     }
   },
   {
     // Der Rest des Hauptprozesses: Adapter nur als Typ, kein node:fs, kein node:child_process.
     // Board und Einrichtung stehen im nächsten Block; er wiederholt diese Einschränkungen.
     files: ['src/main/**/*.ts'],
-    ignores: ['src/main/adapters/**', 'src/main/app/**', 'src/main/ipc/**', 'src/main/ports/**', 'src/main/workflow/**', 'src/main/setup/**', ...tests],
+    ignores: [
+      'src/main/adapters/**',
+      'src/main/app/**',
+      'src/main/ipc/**',
+      'src/main/ports/**',
+      'src/main/workflow/**',
+      'src/main/setup/**',
+      ...tests
+    ],
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, electronRestriction, ...nodeSystemRestrictions],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, adapterRestriction]
-      }]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [claudeDataRestrictions.sdk, electronRestriction, ...nodeSystemRestrictions],
+          patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, adapterRestriction]
+        }
+      ]
     }
   },
   {
@@ -604,10 +698,13 @@ export default tseslint.config(
     files: ['src/main/ipc/**/*.ts'],
     ignores: tests,
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, electronRestriction, ...nodeSystemRestrictions],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
-      }]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [claudeDataRestrictions.sdk, electronRestriction, ...nodeSystemRestrictions],
+          patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
+        }
+      ]
     }
   },
   {
@@ -615,10 +712,24 @@ export default tseslint.config(
     files: ['src/main/workflow/**/*.ts', 'src/main/setup/**/*.ts'],
     ignores: tests,
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [claudeDataRestrictions.sdk, ...environmentFileRestrictions, ...nodeSystemRestrictions.slice(4), electronRestriction],
-        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern, explorerRestriction, adapterRestriction]
-      }]
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            claudeDataRestrictions.sdk,
+            ...environmentFileRestrictions,
+            ...nodeSystemRestrictions.slice(4),
+            electronRestriction
+          ],
+          patterns: [
+            claudeDataRestrictions.files,
+            platformObjectRestriction,
+            electronPattern,
+            explorerRestriction,
+            adapterRestriction
+          ]
+        }
+      ]
     }
   },
   // `no-restricted-syntax`: ein Eintrag je Datei, darum je Ordner ein eigener Block mit allen
@@ -661,13 +772,22 @@ export default tseslint.config(
     {
       // Die übrigen Adapter (node-files, …) haben keine Ausnahme.
       files: ['src/main/adapters/**/*.ts'],
-      ignores: [...['electron', 'node-pty', 'chokidar', 'claude-data', 'platform'].map((adapter) => `src/main/adapters/${adapter}/**`), ...tests],
+      ignores: [
+        ...['electron', 'node-pty', 'chokidar', 'claude-data', 'platform'].map(
+          (adapter) => `src/main/adapters/${adapter}/**`
+        ),
+        ...tests
+      ],
       rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...importSyntax(['electron', 'pty', 'chokidar', 'sdk'])]
     },
     {
       files: ['src/main/ports/**/*.ts', 'src/shared/**/*.ts'],
       ignores: tests,
-      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])]
+      rules: [
+        ...ipcMainRestrictions,
+        ...appInfoRestrictions,
+        ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])
+      ]
     },
     {
       // Das Preload-Skript braucht electron.
@@ -678,18 +798,36 @@ export default tseslint.config(
     {
       files: ['src/renderer/**/*.{ts,vue}'],
       ignores: ['src/renderer/src/components/**', windowKeyFile, ...tests],
-      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...windowKeySyntax]
+      rules: [
+        ...ipcMainRestrictions,
+        ...appInfoRestrictions,
+        ...clipboardSyntax,
+        ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']),
+        ...windowKeySyntax
+      ]
     },
     {
       // useWindowKey selbst meldet am Fenster an (technik/137).
       files: [windowKeyFile],
-      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])]
+      rules: [
+        ...ipcMainRestrictions,
+        ...appInfoRestrictions,
+        ...clipboardSyntax,
+        ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])
+      ]
     },
     {
       // Komponenten: dazu keine ändernden Aufrufe von `api` (technik/138).
       files: ['src/renderer/src/components/**/*.{ts,vue}'],
       ignores: tests,
-      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...componentApiSyntax, ...windowKeySyntax]
+      rules: [
+        ...ipcMainRestrictions,
+        ...appInfoRestrictions,
+        ...clipboardSyntax,
+        ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']),
+        ...componentApiSyntax,
+        ...windowKeySyntax
+      ]
     }
   ].map(({ rules, ...block }) => ({ ...block, rules: { 'no-restricted-syntax': ['error', ...rules] } })),
   {
@@ -722,7 +860,11 @@ export default tseslint.config(
     rules: {
       'vue/no-restricted-static-attribute': [
         'error',
-        { key: 'target', value: '_blank', message: 'Links öffnen über api.app.openExternal({ url }), nicht über target="_blank" (app-rahmen/33).' }
+        {
+          key: 'target',
+          value: '_blank',
+          message: 'Links öffnen über api.app.openExternal({ url }), nicht über target="_blank" (app-rahmen/33).'
+        }
       ]
     }
   },

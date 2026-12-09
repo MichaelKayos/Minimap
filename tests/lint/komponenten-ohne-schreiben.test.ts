@@ -21,25 +21,58 @@ async function flagged(filePath: string, expression: string): Promise<boolean> {
     ? `<script setup lang="ts">\nexport const x = ${expression}\n</script>\n<template><span /></template>\n`
     : `export const x = ${expression}\n`
   const [result] = await eslint.lintText(code, { filePath })
-  return (result?.messages ?? []).some((message) => message.ruleId === 'no-restricted-syntax' && /ändert nichts am Backend/.test(message.message))
+  return (result?.messages ?? []).some(
+    (message) => message.ruleId === 'no-restricted-syntax' && /ändert nichts am Backend/.test(message.message)
+  )
 }
 
 /** Einzelne Einträge, die in einer Komponente bleiben dürfen: Lesen, Fenster, eigene Fläche. Keine Bereiche. */
 const allowed = [
-  'app.openExternal', 'app.showMenu', 'app.showStartPage',
-  'environments.recent', 'environments.choose', 'environments.open', 'environments.openBeside', 'environments.chooseBeside',
-  'newSession.form', 'newSession.choices', 'newSession.folders', 'newSession.claudeDefaults',
-  'newSession.writeTerminal', 'newSession.resizeTerminal', 'newSession.closeTerminal',
-  'clipboard.readText', 'clipboard.readPaste', 'clipboard.writeText',
-  'terminal.attach', 'terminal.write', 'terminal.resize', 'terminal.sendScreen',
-  'preview.show', 'preview.openFile', 'canvas.show', 'canvas.watchFiles',
-  'search.start', 'search.stop', 'setup.status', 'setup.plan',
-  'sessions.overviews', 'sessions.history', 'workflow.checkRoot', 'workflow.existing'
+  'app.openExternal',
+  'app.showMenu',
+  'app.showStartPage',
+  'environments.recent',
+  'environments.choose',
+  'environments.open',
+  'environments.openBeside',
+  'environments.chooseBeside',
+  'newSession.form',
+  'newSession.choices',
+  'newSession.folders',
+  'newSession.claudeDefaults',
+  'newSession.writeTerminal',
+  'newSession.resizeTerminal',
+  'newSession.closeTerminal',
+  'clipboard.readText',
+  'clipboard.readPaste',
+  'clipboard.writeText',
+  'terminal.attach',
+  'terminal.write',
+  'terminal.resize',
+  'terminal.sendScreen',
+  'preview.show',
+  'preview.openFile',
+  'canvas.show',
+  'canvas.watchFiles',
+  'search.start',
+  'search.stop',
+  'setup.status',
+  'setup.plan',
+  'sessions.overviews',
+  'sessions.history',
+  'workflow.checkRoot',
+  'workflow.existing'
 ]
 /** Vorläufig: ändern Daten und stehen noch in Komponenten (technik/146). Die Liste wird nur kürzer. */
 const temporary = [
-  'preview.save', 'canvas.save', 'setup.run', 'setup.markOffered', 'setup.dismissHint',
-  'environments.forget', 'environments.restore', 'newSession.resetChoices'
+  'preview.save',
+  'canvas.save',
+  'setup.run',
+  'setup.markOffered',
+  'setup.dismissHint',
+  'environments.forget',
+  'environments.restore',
+  'newSession.resetChoices'
 ]
 const tolerated = [...allowed, ...temporary]
 
@@ -63,7 +96,12 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
   })
 
   it('meldet einen neuen Eintrag auch in einem Bereich, aus dem schon etwas erlaubt ist', async () => {
-    for (const call of ['api.preview.delete()', 'api.setup.reset()', 'api.app.setSidebarWidth(1)', 'api.newSession.start({})']) {
+    for (const call of [
+      'api.preview.delete()',
+      'api.setup.reset()',
+      'api.app.setSidebarWidth(1)',
+      'api.newSession.start({})'
+    ]) {
       expect([call, await flagged(component, call)]).toEqual([call, true])
     }
   })
@@ -79,7 +117,12 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
       const call = `api.${entry}()`
       expect([call, await flagged(component, call)]).toEqual([call, false])
     }
-    for (const call of ['api.workflow.onSnapshot(() => {})', 'api.sessions.onChanged(() => {})', 'api.host.id', 'api.language']) {
+    for (const call of [
+      'api.workflow.onSnapshot(() => {})',
+      'api.sessions.onChanged(() => {})',
+      'api.host.id',
+      'api.language'
+    ]) {
       expect([call, await flagged(component, call)]).toEqual([call, false])
     }
   })

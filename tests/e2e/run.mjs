@@ -33,7 +33,12 @@ async function virtualDisplay() {
   if (process.platform !== 'linux' || process.env.MINIMAP_E2E_DISPLAY === 'host') return undefined
   for (const folder of (process.env.PATH ?? '').split(delimiter).filter(Boolean)) {
     const candidate = join(folder, 'xvfb-run')
-    if (await access(candidate).then(() => true, () => false)) {
+    if (
+      await access(candidate).then(
+        () => true,
+        () => false
+      )
+    ) {
       // `-a`: freie Anzeigenummer, damit Stufen und parallele Läufe sich nicht stören.
       return [candidate, '-a', '-s', '-screen 0 2560x1600x24']
     }
@@ -43,7 +48,11 @@ async function virtualDisplay() {
 
 const display = await virtualDisplay()
 if (process.platform === 'linux') {
-  console.log(display ? 'E2E auf virtueller Anzeige (xvfb-run).' : 'E2E auf dem echten Bildschirm (ohne xvfb-run, oder MINIMAP_E2E_DISPLAY=host).')
+  console.log(
+    display
+      ? 'E2E auf virtueller Anzeige (xvfb-run).'
+      : 'E2E auf dem echten Bildschirm (ohne xvfb-run, oder MINIMAP_E2E_DISPLAY=host).'
+  )
 }
 
 /**
@@ -59,7 +68,12 @@ const minimumFor = (stage) => (process.env.MINIMAP_E2E_GREP ? 1 : (minimumPassed
 async function runStage(stage, prepare) {
   if (only && only !== stage) return
   const root = await realpath(await mkdtemp(join(tmpdir(), `minimap-e2e-${stage}-`)))
-  const env = { ...process.env, MINIMAP_E2E_ROOT: root, MINIMAP_E2E_STAGE: stage, CLAUDE_CONFIG_DIR: join(root, 'claude') }
+  const env = {
+    ...process.env,
+    MINIMAP_E2E_ROOT: root,
+    MINIMAP_E2E_STAGE: stage,
+    CLAUDE_CONFIG_DIR: join(root, 'claude')
+  }
   try {
     const after = await prepare(root, env)
     const cli = fileURLToPath(import.meta.resolve('@playwright/test/cli'))
@@ -74,7 +88,9 @@ async function runStage(stage, prepare) {
     const passed = stats?.expected ?? 0
     const failed = (stats?.unexpected ?? 0) + (stats?.flaky ?? 0)
     if (exitCode !== 0 || passed < minimumFor(stage) || failed !== 0) {
-      throw new Error(`E2E (${stage}) fehlgeschlagen (${passed} Fälle bestanden, mindestens ${minimumFor(stage)} erwartet, ${failed} fehlgeschlagen, ${signal ?? `Exit-Code ${exitCode}`}).`)
+      throw new Error(
+        `E2E (${stage}) fehlgeschlagen (${passed} Fälle bestanden, mindestens ${minimumFor(stage)} erwartet, ${failed} fehlgeschlagen, ${signal ?? `Exit-Code ${exitCode}`}).`
+      )
     }
     console.log(`E2E (${stage}) abgeschlossen: ${passed} Fälle bestanden, ${stats.skipped} übersprungen.`)
     await after?.()
@@ -100,22 +116,26 @@ if (!realOnly) {
 
 // Zweite Stufe: echte Plattform, nur `claude` ist nachgebaut und liegt vorn im PATH.
 // Für die Bilder des README braucht es sie nicht.
-if (!screenshots) await runStage('real', async (root, env) => {
-  const project = join(root, 'Polarstern')
-  await mkdir(project, { recursive: true })
-  await mkdir(join(root, 'claude'), { recursive: true })
-  await mkdir(join(root, 'profile'), { recursive: true })
-  await writeFile(join(root, 'profile', 'environments.json'), JSON.stringify([{ path: project, openedAt: Date.now() }]))
-  await writeFile(join(root, 'profile', 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
-  const bin = await installFakeClaude(root)
-  const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
-  env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
-  // Unter Linux und macOS sucht die App `claude` über eine Login-Shell. Mit den Profilen
-  // des Nutzers stünde dort sein echtes `claude` (etwa aus ~/.local/bin) vor dem
-  // nachgebauten (technik/46). Windows kennt keine Login-Shell.
-  if (process.platform !== 'win32') Object.assign(env, emptyLoginHome(join(root, 'home')))
-  return undefined
-})
+if (!screenshots)
+  await runStage('real', async (root, env) => {
+    const project = join(root, 'Polarstern')
+    await mkdir(project, { recursive: true })
+    await mkdir(join(root, 'claude'), { recursive: true })
+    await mkdir(join(root, 'profile'), { recursive: true })
+    await writeFile(
+      join(root, 'profile', 'environments.json'),
+      JSON.stringify([{ path: project, openedAt: Date.now() }])
+    )
+    await writeFile(join(root, 'profile', 'settings.json'), JSON.stringify({ setupAutoOffer: false }))
+    const bin = await installFakeClaude(root)
+    const pathKey = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
+    env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter)
+    // Unter Linux und macOS sucht die App `claude` über eine Login-Shell. Mit den Profilen
+    // des Nutzers stünde dort sein echtes `claude` (etwa aus ~/.local/bin) vor dem
+    // nachgebauten (technik/46). Windows kennt keine Login-Shell.
+    if (process.platform !== 'win32') Object.assign(env, emptyLoginHome(join(root, 'home')))
+    return undefined
+  })
 
 // Dritte Stufe: Sprache ohne MINIMAP_LANGUAGE, gewählt im Menü und nach dem Neustart noch da.
 // Vierte Stufe: Start mit MINIMAP_LANGUAGE=en. Beide mit nachgebauter Plattform.
@@ -137,10 +157,17 @@ if (!screenshots && !realOnly) {
 
 /** Für `npm run screenshots`: aus dem Profil der ersten Stufe, bevor es gelöscht wird. */
 async function copyScreenshots(staging) {
-  const files = ['startseite.png', 'session-raster.png', 'leseansicht.png', 'neue-session.png', 'workflow-features.png', 'workflow-ticket.png']
+  const files = [
+    'startseite.png',
+    'session-raster.png',
+    'leseansicht.png',
+    'neue-session.png',
+    'workflow-features.png',
+    'workflow-ticket.png'
+  ]
   await Promise.all(files.map((file) => access(join(staging, file))))
-  const destination = process.env.MINIMAP_SCREENSHOT_OUTPUT_DIR
-    ?? resolve(import.meta.dirname, '../../docs/screenshots')
+  const destination =
+    process.env.MINIMAP_SCREENSHOT_OUTPUT_DIR ?? resolve(import.meta.dirname, '../../docs/screenshots')
   await mkdir(destination, { recursive: true })
   await Promise.all(files.map((file) => copyFile(join(staging, file), join(destination, file))))
   console.log(`README-Screenshots: ${destination}`)

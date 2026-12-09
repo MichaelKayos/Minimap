@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../../app/shortcut'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { fileMention, visibleName } from '../../terminal/mention'
@@ -114,15 +124,16 @@ const noticeText = computed(() => {
 })
 
 // Wird es eingeschaltet, während es Änderungen gibt, speichert es auch diese.
-watch(() => edits.autoSave, (on) => session.autoSaveChanged(on))
+watch(
+  () => edits.autoSave,
+  (on) => session.autoSaveChanged(on)
+)
 
 /** Der Hauptprozess meldet jeden neuen Stand der Datei. */
 function received(update: FilePreview): void {
   const field = content.value?.area
   const caret =
-    field && document.activeElement === field
-      ? { start: field.selectionStart, end: field.selectionEnd }
-      : undefined
+    field && document.activeElement === field ? { start: field.selectionStart, end: field.selectionEnd } : undefined
   model.accept(update)
   // Auch wenn der Editor den Stand nicht übernimmt: Bis hier war nichts zu sehen.
   if (!preview.value) preview.value = update
@@ -221,7 +232,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="file-preview">
     <header class="bar">
-      <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="leave('back')">
+      <button
+        v-if="!sharedToolbar"
+        type="button"
+        class="button back"
+        :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')"
+        @click="leave('back')"
+      >
         {{ t.files.preview.back }}
       </button>
       <div class="file-label">

@@ -28,7 +28,10 @@ describe('isMarkdownPath', () => {
 
 describe('nodeColors', () => {
   it('nimmt ohne Farbe die Linie des Themas und eine flache Füllung', () => {
-    expect(nodeColors(undefined, false)).toEqual({ '--node-line': 'var(--line-strong)', '--node-fill': 'var(--surface)' })
+    expect(nodeColors(undefined, false)).toEqual({
+      '--node-line': 'var(--line-strong)',
+      '--node-fill': 'var(--surface)'
+    })
   })
   it('mischt die Farbe in die Füllung, bei Gruppen blasser und durchsichtig', () => {
     expect(nodeColors('#f00', false)['--node-fill']).toBe('color-mix(in srgb, #f00 14%, var(--surface))')
@@ -109,7 +112,10 @@ describe('groupBackgroundStyle', () => {
     })
   })
   it('passt bei ratio ein und füllt sonst', () => {
-    expect(groupBackgroundStyle('b', 'ratio')).toMatchObject({ backgroundRepeat: 'no-repeat', backgroundSize: 'contain' })
+    expect(groupBackgroundStyle('b', 'ratio')).toMatchObject({
+      backgroundRepeat: 'no-repeat',
+      backgroundSize: 'contain'
+    })
     expect(groupBackgroundStyle('b', 'cover')).toMatchObject({ backgroundSize: 'cover' })
     expect(groupBackgroundStyle('b', undefined)).toMatchObject({ backgroundSize: 'cover' })
   })

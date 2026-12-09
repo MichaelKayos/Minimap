@@ -160,7 +160,10 @@ describe('restoreEnvironment (U19)', () => {
 
 describe('markMissing (U19)', () => {
   it('markiert nur Einträge, deren Ordner fehlt', () => {
-    const list = [{ path: '/da', name: 'da', openedAt: 2 }, { path: '/weg', name: 'weg', openedAt: 1 }]
+    const list = [
+      { path: '/da', name: 'da', openedAt: 2 },
+      { path: '/weg', name: 'weg', openedAt: 1 }
+    ]
 
     expect(markMissing(list, (path) => path === '/da')).toEqual([
       { path: '/da', name: 'da', openedAt: 2 },

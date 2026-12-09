@@ -36,7 +36,10 @@ import { disposeAll } from './dispose-all'
 export async function showTerminalElsewhere(
   sessionId: string,
   asking: Page,
-  { sessions, registry }: { sessions: Pick<Sessions, 'sessionInEnvironment'>; registry: TerminalDependencies['registry'] }
+  {
+    sessions,
+    registry
+  }: { sessions: Pick<Sessions, 'sessionInEnvironment'>; registry: TerminalDependencies['registry'] }
 ): Promise<boolean> {
   const owner = terminalOwner(sessionId)
   if (!owner || owner.id === asking.id) return false
@@ -122,7 +125,15 @@ async function attachNow(
   // Eine neu geladene Seite fragt selbst noch einmal: Für den alten Aufruf startet keine PTY.
   if (!scope.alive) return false
   const session = { id: sessionId, attachId, cwd: environment.path }
-  return attachTerminal(dependencies.platform, session, size, asking, dependencies.pty, dependencies.log, dependencies.scopeOf)
+  return attachTerminal(
+    dependencies.platform,
+    session,
+    size,
+    asking,
+    dependencies.pty,
+    dependencies.log,
+    dependencies.scopeOf
+  )
 }
 
 export interface TerminalDependencies {
@@ -137,14 +148,14 @@ export interface TerminalDependencies {
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {
   return disposeAll([
-    router.handle(terminal.showElsewhere, (sessionId, sender) => showTerminalElsewhere(sessionId, sender, dependencies)),
+    router.handle(terminal.showElsewhere, (sessionId, sender) =>
+      showTerminalElsewhere(sessionId, sender, dependencies)
+    ),
     router.handle(terminal.attach, ({ sessionId, size }, sender) =>
       timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies))
     ),
     router.on(terminal.write, ({ sessionId, data }, sender) => writeTerminal(sessionId, data, sender)),
     router.on(terminal.resize, ({ sessionId, size }, sender) => resizeTerminal(sessionId, size, sender)),
-    router.on(terminal.sendScreen, ({ requestId, screen }, sender) =>
-      terminalScreenReceived(requestId, screen, sender)
-    )
+    router.on(terminal.sendScreen, ({ requestId, screen }, sender) => terminalScreenReceived(requestId, screen, sender))
   ])
 }

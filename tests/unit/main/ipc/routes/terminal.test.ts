@@ -8,7 +8,11 @@ import { attachStarting, attachTerminal, terminalOwner } from '../../../../../sr
 import { publish } from '../../../../../src/main/page/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '../../../../../src/main/ipc/routes/terminal'
+import {
+  routeTerminal,
+  showTerminalElsewhere,
+  type TerminalDependencies
+} from '../../../../../src/main/ipc/routes/terminal'
 import { fakePtyPort } from '../../../../fakes/pty'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
@@ -146,7 +150,13 @@ describe('Entscheidungen beim Anhängen', () => {
     const sender = window()
     expect(await attachRoute()('s', sender)).toBe(true)
     expect(attachTerminal).toHaveBeenCalledWith(
-      {}, { id: 's', attachId: 'kurz', cwd: '/umgebung' }, { cols: 80, rows: 24 }, sender, pty, log, scopes.scopeOf
+      {},
+      { id: 's', attachId: 'kurz', cwd: '/umgebung' },
+      { cols: 80, rows: 24 },
+      sender,
+      pty,
+      log,
+      scopes.scopeOf
     )
     expect(releaseResume).toHaveBeenCalledWith('s', sender)
     expect(done).toHaveBeenCalledOnce()

@@ -4,13 +4,15 @@ import * as v from 'valibot'
 import { event, message, none, nothing, schemaOf } from './define'
 import { requestId } from './values'
 
-const fileSearchChunk = schemaOf<FileSearchChunk>()(v.object({
-  searchId: v.number(),
-  files: v.array(v.string()),
-  done: v.boolean(),
-  truncated: v.boolean(),
-  unreadable: v.number()
-}))
+const fileSearchChunk = schemaOf<FileSearchChunk>()(
+  v.object({
+    searchId: v.number(),
+    files: v.array(v.string()),
+    done: v.boolean(),
+    truncated: v.boolean(),
+    unreadable: v.number()
+  })
+)
 
 export const search = {
   /** Im Menü wurde „Datei suchen“ gewählt, auch mit dem Kürzel. */

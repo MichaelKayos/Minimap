@@ -45,7 +45,8 @@ beforeEach(() => {
   editing = useEditingStore()
   deleting = useDeletingStore()
   api.explorer.delete.mockImplementation(({ paths }: { paths: string[] }) =>
-    Promise.resolve(paths.map((path) => ({ path, result: 'deleted' }))))
+    Promise.resolve(paths.map((path) => ({ path, result: 'deleted' })))
+  )
 })
 
 /** Wartet auf die Rückfrage und gibt sie zurück. */
@@ -57,7 +58,11 @@ async function question() {
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
     terminals.showFile('plan.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true), () => true)
+    guards.registerLeaveGuard(
+      'primary',
+      () => Promise.resolve(true),
+      () => true
+    )
     const run = deleting.remove(['plan.canvas'])
     const ask = await question()
     expect(ask.detail).toContain('Ungespeicherte Änderungen gehen verloren: plan.canvas')
@@ -71,7 +76,11 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
     terminals.showFile('plan.canvas')
-    guards.registerLeaveGuard('primary', () => Promise.resolve(true), () => false)
+    guards.registerLeaveGuard(
+      'primary',
+      () => Promise.resolve(true),
+      () => false
+    )
     const run = deleting.remove(['plan.canvas'])
     const ask = await question()
     expect(ask.detail).toContain('Offen in Minimap')
@@ -96,7 +105,8 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
   /** Das Ergebnis des Hauptprozesses je Pfad, solange es nicht „deleted“ ist. */
   function outcomes(result: (path: string, permanent: boolean) => string, reason = 'EACCES: permission denied'): void {
     api.explorer.delete.mockImplementation(({ paths, permanent }: { paths: string[]; permanent: boolean }) =>
-      Promise.resolve(paths.map((path) => ({ path, result: result(path, permanent), reason }))))
+      Promise.resolve(paths.map((path) => ({ path, result: result(path, permanent), reason })))
+    )
   }
 
   it('ein Ordner mit offener Datei: eine Rückfrage, die sie nennt; danach ist die Ansicht zu', async () => {
@@ -150,7 +160,10 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
     ask.resolve('delete')
     // Schlägt es fehl, nennt ein Hinweis den Eintrag und den Grund; nichts wird endgültig gelöscht.
     expect(await run).toEqual([])
-    expect(notices.notice).toEqual({ text: 'Ein Eintrag ließ sich nicht löschen.', detail: '.minimap: EACCES: permission denied' })
+    expect(notices.notice).toEqual({
+      text: 'Ein Eintrag ließ sich nicht löschen.',
+      detail: '.minimap: EACCES: permission denied'
+    })
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
   })
 
@@ -174,10 +187,15 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
   /** Antwortet je Pfad mit dem Ergebnis aus `trash` bzw. `permanent`; sonst „gelöscht“. */
   function answers(trash: Record<string, string>, permanent: Record<string, string> = {}): void {
     api.explorer.delete.mockImplementation(({ paths, permanent: final }: { paths: string[]; permanent: boolean }) =>
-      Promise.resolve(paths.map((path): Outcome => {
-        const result = (final ? permanent : trash)[path] ?? 'deleted'
-        return result === 'failed' || result === 'no-trash' ? { path, result, reason: `Grund ${path}` } : { path, result }
-      })))
+      Promise.resolve(
+        paths.map((path): Outcome => {
+          const result = (final ? permanent : trash)[path] ?? 'deleted'
+          return result === 'failed' || result === 'no-trash'
+            ? { path, result, reason: `Grund ${path}` }
+            : { path, result }
+        })
+      )
+    )
   }
 
   /** Wartet auf die zweite Rückfrage, die nach endgültigem Löschen. */
@@ -205,7 +223,10 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
   })
 
   it('fragt ohne Papierkorb eigens und löscht dann endgültig; Fehler dabei kommen zu den anderen', async () => {
-    answers({ 'a.md': 'no-trash', 'b.md': 'no-trash', 'c.md': 'failed', 'd.md': 'deleted' }, { 'a.md': 'deleted', 'b.md': 'failed' })
+    answers(
+      { 'a.md': 'no-trash', 'b.md': 'no-trash', 'c.md': 'failed', 'd.md': 'deleted' },
+      { 'a.md': 'deleted', 'b.md': 'failed' }
+    )
     const run = deleting.remove(['a.md', 'b.md', 'c.md', 'd.md'])
     ;(await question()).resolve('delete')
     const ask = await permanentQuestion()
@@ -229,7 +250,10 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
   it('hält fest, was bis zu einem Fehler gelöscht war', async () => {
     answers({ 'a.md': 'no-trash', 'd.md': 'deleted' })
     api.explorer.delete.mockImplementationOnce(({ paths }: { paths: string[] }) =>
-      Promise.resolve(paths.map((path) => (path === 'a.md' ? { path, result: 'no-trash', reason: 'x' } : { path, result: 'deleted' }))))
+      Promise.resolve(
+        paths.map((path) => (path === 'a.md' ? { path, result: 'no-trash', reason: 'x' } : { path, result: 'deleted' }))
+      )
+    )
     api.explorer.delete.mockImplementationOnce(() => Promise.reject(new Error('weg')))
     const run = deleting.remove(['a.md', 'd.md'])
     ;(await question()).resolve('delete')

@@ -9,7 +9,14 @@ import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/work
 import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
 import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const mounted: VueWrapper[] = []
 
 afterEach(() => {
@@ -98,7 +105,12 @@ describe('FeatureList mit Epics: Bedienung', () => {
   it('zeigt eingeklappt die Chips „braucht dich“ und „läuft“ des Abschnitts', async () => {
     const { wrapper, workflow } = await mountList()
     // Ein Ticket mit wartender Session in einem Epic: den Zustand liefert die Sitzungsabfrage des Stores.
-    workflow.attentionOf = (id: string) => (id === 'gamepad' ? { needsYou: 2, running: 0 } : id === 'dorf' ? { needsYou: 0, running: 1 } : { needsYou: 0, running: 0 })
+    workflow.attentionOf = (id: string) =>
+      id === 'gamepad'
+        ? { needsYou: 2, running: 0 }
+        : id === 'dorf'
+          ? { needsYou: 0, running: 1 }
+          : { needsYou: 0, running: 0 }
     await toggle(wrapper, 'epics').trigger('click')
     await flushPromises()
     const head = wrapper.get('#section-epics').element.closest('.section-head')!

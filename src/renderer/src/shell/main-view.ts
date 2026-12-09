@@ -44,7 +44,8 @@ export function viaOf(view: View): Via | undefined {
   return undefined
 }
 
-const withEpic = <T extends object>(view: T, epic: string | undefined): T & { epic?: string } => (epic ? { ...view, epic } : view)
+const withEpic = <T extends object>(view: T, epic: string | undefined): T & { epic?: string } =>
+  epic ? { ...view, epic } : view
 
 const withVia = <T extends object>(view: T, via: Via | undefined): T & { via?: Via } => (via ? { ...view, via } : view)
 
@@ -87,10 +88,12 @@ export function next(view: View, event: ViewEvent): View {
       return inSplit(view, (open, second) => ({ ...open, second: { ...second, content: event.content } }))
     case 'activate':
       return inSplit(view, (open, second) =>
-        second.active === event.half ? view : { ...open, second: { ...second, active: event.half } })
+        second.active === event.half ? view : { ...open, second: { ...second, active: event.half } }
+      )
     case 'close':
       return inSplit(view, ({ second: _second, ...open }, second) =>
-        event.half === 'primary' ? { ...open, primary: second.content } : open)
+        event.half === 'primary' ? { ...open, primary: second.content } : open
+      )
     case 'grid':
       return { kind: 'grid' }
     case 'list':

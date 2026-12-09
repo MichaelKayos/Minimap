@@ -3,7 +3,13 @@ import { createStartReport } from '../../../../src/main/diagnostics/start-report
 
 /** Eine Uhr, die der Test vorstellt: Beginn bei 1000, „jetzt“ nach Wahl. */
 function setup() {
-  const clock = { origin: 1_000, at: 1_000, now() { return this.at } }
+  const clock = {
+    origin: 1_000,
+    at: 1_000,
+    now() {
+      return this.at
+    }
+  }
   const log = { info: vi.fn() }
   return { clock, log, report: createStartReport(log, clock) }
 }

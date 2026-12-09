@@ -10,9 +10,11 @@ const renderer = join(root, 'src/renderer/src')
 /** Hier dürfen feste Werte stehen, mit Grund. */
 const owners: Record<string, string> = {
   'src/renderer/src/App.vue': 'Hier stehen die Variablen.',
-  'src/renderer/src/canvas/colors.ts': 'Die sechs Presets der Canvas sind Daten der Datei, nicht der Gestaltung der App.',
+  'src/renderer/src/canvas/colors.ts':
+    'Die sechs Presets der Canvas sind Daten der Datei, nicht der Gestaltung der App.',
   'src/renderer/src/terminal/terminal-look.ts': 'Farben und Schrift von xterm.js, das keine CSS-Variablen liest.',
-  'src/renderer/src/preview/diagram.ts': 'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
+  'src/renderer/src/preview/diagram.ts':
+    'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
 }
 
 function files(directory: string): string[] {
@@ -29,7 +31,8 @@ const sources = files(renderer).map((path) => ({
 }))
 
 const FIXED_COLOR = /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/
-const FIXED_FONT = /\b(Menlo|Consolas|Cascadia|Segoe|Helvetica|Arial)\b|(?<![-\w])(monospace|sans-serif|serif|system-ui)\b/
+const FIXED_FONT =
+  /\b(Menlo|Consolas|Cascadia|Segoe|Helvetica|Arial)\b|(?<![-\w])(monospace|sans-serif|serif|system-ui)\b/
 
 /** Zeilen mit Nummer, ohne Kommentare in CSS, HTML und TS. Grob, aber genug. */
 function lines(text: string): { line: number; code: string }[] {
@@ -51,7 +54,8 @@ export function smallFonts(file: string, text: string): string[] {
   return lines(text).flatMap(({ line, code }) =>
     [...code.matchAll(/(?:font-size:\s*|--text-[\w-]+:\s*|font:\s*(?:\d{3}\s+)?)([\d.]+)px/g)]
       .filter((match) => Number(match[1]) < 12)
-      .map(() => `${file}:${line}: ${code.trim()}`))
+      .map(() => `${file}:${line}: ${code.trim()}`)
+  )
 }
 
 describe('Gestaltungs-Werte der Oberfläche', () => {
@@ -64,12 +68,14 @@ describe('Gestaltungs-Werte der Oberfläche', () => {
   })
 
   it('erkennt feste Werte und kleine Schrift', () => {
-    const probe = '<style>\n.a { color: #4daafc; }\n.b { font-family: Menlo, monospace; }\n.c { color: var(--accent); }\n</style>\n'
+    const probe =
+      '<style>\n.a { color: #4daafc; }\n.b { font-family: Menlo, monospace; }\n.c { color: var(--accent); }\n</style>\n'
     expect(fixedValues('src/renderer/src/components/Probe.vue', probe)).toEqual([
       'src/renderer/src/components/Probe.vue:2: .a { color: #4daafc; }',
       'src/renderer/src/components/Probe.vue:3: .b { font-family: Menlo, monospace; }'
     ])
-    expect(smallFonts('x.vue', '.a { font-size: 11px; }\n.b { font: 400 11.5px var(--mono); }\n.c { font-size: 12px; }\n'))
-      .toEqual(['x.vue:1: .a { font-size: 11px; }', 'x.vue:2: .b { font: 400 11.5px var(--mono); }'])
+    expect(
+      smallFonts('x.vue', '.a { font-size: 11px; }\n.b { font: 400 11.5px var(--mono); }\n.c { font-size: 12px; }\n')
+    ).toEqual(['x.vue:1: .a { font-size: 11px; }', 'x.vue:2: .b { font: 400 11.5px var(--mono); }'])
   })
 })

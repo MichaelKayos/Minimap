@@ -24,7 +24,10 @@ const keyOf = (row: SetupRow): string => (row.kind === 'item' ? rowKey(row.item)
     <li v-if="templates.length" class="templates">
       <details>
         <summary>
-          <code><AppIcon name="right" class="disclosure" /><span class="dir">.minimap/</span><span class="name">templates/</span></code>
+          <code
+            ><AppIcon name="right" class="disclosure" /><span class="dir">.minimap/</span
+            ><span class="name">templates/</span></code
+          >
           <span class="action">{{ t.setup.dialog.templates(templates.length) }}</span>
         </summary>
         <ul class="template-names">

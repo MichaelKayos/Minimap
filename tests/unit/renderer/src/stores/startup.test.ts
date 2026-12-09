@@ -11,7 +11,12 @@ import { useTerminalsStore } from '../../../../../src/renderer/src/stores/termin
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 
-const failed: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' }
+const failed: ClaudeStatus = {
+  state: 'failed',
+  missing: 'Claude Code fehlt.',
+  fix: { kind: 'install', command: 'x' },
+  details: ''
+}
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -71,7 +76,11 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     // Das Problem bleibt dazwischen, gesperrt bleibt es auch; angesagt wird nichts neu.
     liveText.value = ''
     api.emit('app.claudeStatusChanged', { state: 'checking' })
-    expect(startup.problem).toEqual({ missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'x' }, details: '' })
+    expect(startup.problem).toEqual({
+      missing: 'Claude Code fehlt.',
+      fix: { kind: 'install', command: 'x' },
+      details: ''
+    })
     expect(startup.claudeUnavailable).toBe(true)
     expect(startup.running).toEqual(['claude'])
     expect(startup.troubleshooting).toBe(true)

@@ -93,13 +93,17 @@ function confirmed(): void {
 }
 
 // Ein anderes Ticket: oben anfangen, Fokus auf die Überschrift (workflow-board/25: Sie steht im Kopf, nicht im Inhalt).
-watch(() => workflow.ticketPath, async (path) => {
-  if (!path) return
-  confirming.value = undefined
-  await nextTick()
-  panel.value?.scrollTo({ top: 0 })
-  heading.value?.focus({ preventScroll: true })
-}, { immediate: true })
+watch(
+  () => workflow.ticketPath,
+  async (path) => {
+    if (!path) return
+    confirming.value = undefined
+    await nextTick()
+    panel.value?.scrollTo({ top: 0 })
+    heading.value?.focus({ preventScroll: true })
+  },
+  { immediate: true }
+)
 
 /* Tastatur: Esc blendet aus, Strg/Cmd+Enter startet. */
 const choosing = ref(false)
@@ -134,7 +138,13 @@ function keydown(event: KeyboardEvent): void {
         <h2 ref="heading" tabindex="-1"><span class="number">#{{ ticket.number }}</span> {{ ticket.title }}</h2>
       </div>
       <div class="head-actions">
-        <button type="button" class="icon-button" :aria-label="t.workflow.ticket.close" :title="t.workflow.ticket.close" @click="workflow.closeTicket()">
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t.workflow.ticket.close"
+          :title="t.workflow.ticket.close"
+          @click="workflow.closeTicket()"
+        >
           <AppIcon name="close" />
         </button>
       </div>
@@ -142,11 +152,19 @@ function keydown(event: KeyboardEvent): void {
 
     <p v-if="readOnlyReason" class="read-only">
       <AppIcon name="lock" />
-      <span><strong>{{ t.workflow.ticketDetails.readOnly }}</strong> {{ t.workflow.ticketDetails.readOnlyReason[readOnlyReason] }}</span>
+      <span
+        ><strong>{{ t.workflow.ticketDetails.readOnly }}</strong>
+        {{ t.workflow.ticketDetails.readOnlyReason[readOnlyReason] }}</span
+      >
     </p>
 
     <div class="tools">
-      <button type="button" class="button quiet open-file" :title="t.workflow.ticket.openFile(ticket.path)" @click="terminals.showFile(ticket.path)">
+      <button
+        type="button"
+        class="button quiet open-file"
+        :title="t.workflow.ticket.openFile(ticket.path)"
+        @click="terminals.showFile(ticket.path)"
+      >
         <AppIcon name="file" /> {{ t.workflow.ticket.openAsFile }}
       </button>
     </div>
@@ -154,19 +172,26 @@ function keydown(event: KeyboardEvent): void {
     <TicketNotices :ticket="ticket" :busy="busy" />
 
     <div ref="panel" class="panel-body">
-        <!-- Was als Nächstes zu entscheiden ist: Spalte, Status, Blocker, Sessions. -->
-        <TicketFields :ticket="ticket" :read-only="closed" :busy="busy" />
+      <!-- Was als Nächstes zu entscheiden ist: Spalte, Status, Blocker, Sessions. -->
+      <TicketFields :ticket="ticket" :read-only="closed" :busy="busy" />
 
-        <TicketBrief :ticket="ticket" />
+      <TicketBrief :ticket="ticket" />
 
-        <TicketCriteria v-model:draft="newCriterion" :ticket="ticket" :read-only="closed" :busy="busy" />
+      <TicketCriteria v-model:draft="newCriterion" :ticket="ticket" :read-only="closed" :busy="busy" />
 
-        <TicketReferences v-model:choosing="choosing" :ticket="ticket" :read-only="closed" :busy="busy" />
+      <TicketReferences v-model:choosing="choosing" :ticket="ticket" :read-only="closed" :busy="busy" />
 
-        <TicketComments :ticket="ticket" />
+      <TicketComments :ticket="ticket" />
     </div>
 
-    <TicketFooter :ticket="ticket" :busy="busy" :archived="archived" :closed="closed" :reopenable="reopenable" @ask="ask" />
+    <TicketFooter
+      :ticket="ticket"
+      :busy="busy"
+      :archived="archived"
+      :closed="closed"
+      :reopenable="reopenable"
+      @ask="ask"
+    />
     <TicketConfirmDialog
       v-if="confirming === 'resolve'"
       :title="t.workflow.ticket.resolveDialog.title(`#${ticket.number}`)"
@@ -189,7 +214,13 @@ function keydown(event: KeyboardEvent): void {
   <aside v-else-if="workflow.ticketPath" class="ticket-details" :aria-label="t.workflow.ticket.label">
     <header class="head gone">
       <p class="muted">{{ t.workflow.ticket.gone }}</p>
-      <button type="button" class="icon-button close" :aria-label="t.workflow.ticket.close" :title="t.workflow.ticket.close" @click="workflow.closeTicket()">
+      <button
+        type="button"
+        class="icon-button close"
+        :aria-label="t.workflow.ticket.close"
+        :title="t.workflow.ticket.close"
+        @click="workflow.closeTicket()"
+      >
         <AppIcon name="close" />
       </button>
     </header>

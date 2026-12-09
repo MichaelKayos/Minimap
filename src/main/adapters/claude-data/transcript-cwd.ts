@@ -39,7 +39,7 @@ export async function readTranscriptCwd(file: string, maxBytes = MAX_BYTES): Pro
     const chunk = Buffer.alloc(CHUNK_BYTES)
     // Das Ende des vorigen Stücks, falls die Marke über die Grenze reicht.
     let carry = Buffer.alloc(0)
-    for (let position = 0; position < maxBytes; ) {
+    for (let position = 0; position < maxBytes;) {
       const length = Math.min(chunk.length, maxBytes - position)
       const { bytesRead } = await handle.read(chunk, 0, length, position)
       if (!bytesRead) return undefined

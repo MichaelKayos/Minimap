@@ -29,7 +29,13 @@ const files: FileWatcher = {
 }
 
 /** Tiefe 0 die Projekte, darin nur `.jsonl` und der Ordner `keep`. */
-const rule: WatchRule = { depth: 1, keep: [{ depth: 1, suffix: '.jsonl' }, { depth: 1, name: 'keep' }] }
+const rule: WatchRule = {
+  depth: 1,
+  keep: [
+    { depth: 1, suffix: '.jsonl' },
+    { depth: 1, name: 'keep' }
+  ]
+}
 
 const start = (): Promise<FileWatch> =>
   watchFolder(

@@ -49,9 +49,7 @@ function rememberCommands(entry: Json, scan: StartScan): void {
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
-  return content
-    .map((part) => (isObject(part) && typeof part['text'] === 'string' ? part['text'] : ''))
-    .join('\n')
+  return content.map((part) => (isObject(part) && typeof part['text'] === 'string' ? part['text'] : '')).join('\n')
 }
 
 function attachIdsIn(text: string): string[] {

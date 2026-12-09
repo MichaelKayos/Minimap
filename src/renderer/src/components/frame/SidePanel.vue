@@ -144,7 +144,13 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
     >
       <FileExplorer :environment-name="environmentName" @open-file="emit('open-file', $event)">
         <template #beside-search>
-          <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+          <button
+            class="collapse"
+            type="button"
+            :aria-label="t.sidebar.collapseAll"
+            :title="t.sidebar.collapseAll"
+            @click="collapseAll"
+          >
             <AppIcon name="collapseAll" />
           </button>
         </template>
@@ -167,7 +173,13 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         @new-session="emit('new-session')"
       >
         <template #beside-search>
-          <button class="collapse" type="button" :aria-label="t.sidebar.collapseAll" :title="t.sidebar.collapseAll" @click="collapseAll">
+          <button
+            class="collapse"
+            type="button"
+            :aria-label="t.sidebar.collapseAll"
+            :title="t.sidebar.collapseAll"
+            @click="collapseAll"
+          >
             <AppIcon name="collapseAll" />
           </button>
         </template>

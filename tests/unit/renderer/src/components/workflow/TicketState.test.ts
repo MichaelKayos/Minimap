@@ -21,8 +21,16 @@ beforeEach(() => {
 
 async function mountState(one: Ticket, tickets: Ticket[] = [...standardTickets(), one]) {
   const workflow = openBoard({ tickets })
-  workflow.templateLists = { repo: [template('bauen', { name: 'Bauen', entries: ['ticket'], defaults: ['ticket'], prompt: 'B' })], local: [], invalid: [] }
-  const mounted = mountWithApp(TicketState, { props: { ticket: one, blockers: openBlockers(one, tickets) }, stubs, pinia })
+  workflow.templateLists = {
+    repo: [template('bauen', { name: 'Bauen', entries: ['ticket'], defaults: ['ticket'], prompt: 'B' })],
+    local: [],
+    invalid: []
+  }
+  const mounted = mountWithApp(TicketState, {
+    props: { ticket: one, blockers: openBlockers(one, tickets) },
+    stubs,
+    pinia
+  })
   await flushPromises()
   return { ...mounted, workflow }
 }

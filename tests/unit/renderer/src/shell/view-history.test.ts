@@ -93,7 +93,11 @@ describe('historyView', () => {
   })
 
   it('Session ohne Board darunter unterscheidet sich von der aus dem Board', () => {
-    const fromFeatures: View = { kind: 'open', primary: { kind: 'session', id: 'a', reading: false }, via: { kind: 'features' } }
+    const fromFeatures: View = {
+      kind: 'open',
+      primary: { kind: 'session', id: 'a', reading: false },
+      via: { kind: 'features' }
+    }
     expect(viewKey(session('a'))).not.toBe(viewKey(fromFeatures))
   })
 })

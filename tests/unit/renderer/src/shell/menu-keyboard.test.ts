@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { menuKey, menuToggleKey } from '../../../../../src/renderer/src/shell/menu-keyboard'
 
-const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...fields })
+const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  ...fields
+})
 const words = ['ungeklärt', 'wartet auf Angaben', 'bereit für Agent', 'für Menschen', 'verworfen']
 
 describe('menuToggleKey', () => {

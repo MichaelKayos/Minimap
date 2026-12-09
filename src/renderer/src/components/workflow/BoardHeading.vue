@@ -33,7 +33,15 @@ function showIssues(): void {
         <AppIcon name="rename" />
       </button>
     </div>
-    <button v-if="workflow.feature" type="button" class="path" :title="t.workflow.board.showInExplorer" @click="showIssues">{{ issuesFolder }}/</button>
+    <button
+      v-if="workflow.feature"
+      type="button"
+      class="path"
+      :title="t.workflow.board.showInExplorer"
+      @click="showIssues"
+    >
+      {{ issuesFolder }}/
+    </button>
   </div>
 </template>
 

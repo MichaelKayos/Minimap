@@ -33,7 +33,9 @@ interface EpicOption {
 export function epicOptions(epics: readonly WorkflowEpic[], features: readonly Pick<Feature, 'epic'>[]): EpicOption[] {
   return [
     ...epics.map(({ id, title }) => ({ id, title, listed: true })),
-    ...unlistedEpicIds(features, epics).filter((id) => isEpicId(id)).map((id) => ({ id, title: id, listed: false }))
+    ...unlistedEpicIds(features, epics)
+      .filter((id) => isEpicId(id))
+      .map((id) => ({ id, title: id, listed: false }))
   ]
 }
 
@@ -51,7 +53,8 @@ export const epicChoiceReady = (choice: EpicChoice): boolean => choice.value !==
 export const isNewEpic = (choice: EpicChoice): boolean => choice.value === NEW_EPIC
 
 /** Hat sich das Epic gegenüber `current` (die ID aus `epic:`, leer: keins) geändert? */
-export const epicChanged = (choice: EpicChoice, current: string): boolean => isNewEpic(choice) || choice.value !== current
+export const epicChanged = (choice: EpicChoice, current: string): boolean =>
+  isNewEpic(choice) || choice.value !== current
 
 /** Die Anzahl der Features je Epic, für „3 Features“ in der Auswahl. */
 export function featureCountOf(features: readonly Pick<Feature, 'epic'>[], id: string): number {

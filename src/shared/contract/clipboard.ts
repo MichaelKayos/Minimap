@@ -16,12 +16,14 @@ export type ClipboardPaste =
   | { kind: 'files'; paths: string[] }
   | { kind: 'nothing' }
 
-const clipboardPaste = schemaOf<ClipboardPaste>()(v.variant('kind', [
-  v.object({ kind: v.literal('text'), text: v.string() }),
-  v.object({ kind: v.literal('image') }),
-  v.object({ kind: v.literal('files'), paths: v.array(v.string()) }),
-  v.object({ kind: v.literal('nothing') })
-]))
+const clipboardPaste = schemaOf<ClipboardPaste>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('text'), text: v.string() }),
+    v.object({ kind: v.literal('image') }),
+    v.object({ kind: v.literal('files'), paths: v.array(v.string()) }),
+    v.object({ kind: v.literal('nothing') })
+  ])
+)
 
 export const clipboard = {
   readText: request('clipboard.read-text', { in: none, out: v.string() }),

@@ -6,7 +6,14 @@
  * mit seiner Zeitmessung stehen in `src/main/sessions/session-list.ts`.
  */
 import { cwdMatches, type PathPlatform } from '../path-containment'
-import { sessionStatuses, type Origin, type SessionLocation, type SessionOverview, type SessionStatus, type Subagent } from '../session'
+import {
+  sessionStatuses,
+  type Origin,
+  type SessionLocation,
+  type SessionOverview,
+  type SessionStatus,
+  type Subagent
+} from '../session'
 import type { ListedDetails } from './listed-activity'
 import { subagentStatus } from './subagent-status'
 
@@ -50,7 +57,10 @@ export function sessionsInside(
 }
 
 /** Eine der beiden Quellen genügt, auch wenn die andere widerspricht. */
-export function isArchived(info: Pick<ListedSession, 'sessionId' | 'archived'>, desktop: { isArchived(sessionId: string): boolean }): boolean {
+export function isArchived(
+  info: Pick<ListedSession, 'sessionId' | 'archived'>,
+  desktop: { isArchived(sessionId: string): boolean }
+): boolean {
   return info.archived === true || desktop.isArchived(info.sessionId)
 }
 
@@ -98,7 +108,10 @@ interface SummaryOfTranscript {
  * `earlier` unter den früheren. Direkt nach `/bg` steht unter der neuen ID
  * noch keine Nachricht. Dann gilt, was unter der früheren steht.
  */
-export function summaryAcrossIds(own: SummaryOfTranscript, earlier: readonly SummaryOfTranscript[]): Omit<SummaryOfTranscript, 'continuedIn'> {
+export function summaryAcrossIds(
+  own: SummaryOfTranscript,
+  earlier: readonly SummaryOfTranscript[]
+): Omit<SummaryOfTranscript, 'continuedIn'> {
   const { continuedIn: _own, ...summary } = own
   // Die Herkunft gilt über alle IDs, auch wenn die neue schon Nachrichten hat.
   const origin = summary.origin ?? earlier.find((found) => found.origin)?.origin
@@ -114,7 +127,11 @@ export function summaryAcrossIds(own: SummaryOfTranscript, earlier: readonly Sum
  * `src/main/ports/claude-data.ts`.
  */
 export function subagentsWithStatus(
-  found: readonly { id: string; meta: { name: string; ended: boolean }; ending?: { at: number; ended: boolean } | undefined }[],
+  found: readonly {
+    id: string
+    meta: { name: string; ended: boolean }
+    ending?: { at: number; ended: boolean } | undefined
+  }[],
   location: SessionLocation | undefined
 ): Subagent[] {
   const parentRuns = location !== undefined && location !== 'nowhere'
@@ -123,7 +140,5 @@ export function subagentsWithStatus(
     name: meta.name,
     status: subagentStatus(meta, ending, parentRuns)
   }))
-  return subagents.sort(
-    (a, b) => Number(b.status === 'running') - Number(a.status === 'running')
-  )
+  return subagents.sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running'))
 }

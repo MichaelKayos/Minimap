@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import { codeParts, firstLine, footerNote, isDirty, keepReason } from '../../../../../../src/renderer/src/components/workflow/config-form'
+import {
+  codeParts,
+  firstLine,
+  footerNote,
+  isDirty,
+  keepReason
+} from '../../../../../../src/renderer/src/components/workflow/config-form'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const config = defaultConfig(titles, 'a', 'b', 'c')
 
 describe('keepReason', () => {

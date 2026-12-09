@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { forgetChoices, rememberChoices, rememberedChoices, startChoices, toChoices } from '../../../../src/main/sessions/new-session-choices'
+import {
+  forgetChoices,
+  rememberChoices,
+  rememberedChoices,
+  startChoices,
+  toChoices
+} from '../../../../src/main/sessions/new-session-choices'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import type { AppData } from '../../../../src/main/ports/app-data'
@@ -29,9 +35,12 @@ const stored = () => JSON.parse(readFileSync(file, 'utf8'))
 
 describe('toChoices', () => {
   it('übernimmt nur, was der Dialog anbietet', () => {
-    expect(
-      toChoices({ folder: 'app', model: 'gpt', effort: 'max', permissionMode: 'yolo', name: 'x' })
-    ).toEqual({ folder: 'app', model: undefined, effort: 'max', permissionMode: undefined })
+    expect(toChoices({ folder: 'app', model: 'gpt', effort: 'max', permissionMode: 'yolo', name: 'x' })).toEqual({
+      folder: 'app',
+      model: undefined,
+      effort: 'max',
+      permissionMode: undefined
+    })
   })
 
   it('nimmt für Unbrauchbares die Umgebung und „Standard“', () => {
@@ -51,7 +60,10 @@ describe('rememberedChoices', () => {
   })
 
   it('übergeht bypassPermissions auch beim Lesen, weil sich die Datei von Hand ändern lässt', () => {
-    writeFileSync(file, JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } }))
+    writeFileSync(
+      file,
+      JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } })
+    )
 
     expect(rememberedChoices(data, environment)).toEqual({
       folder: 'app',

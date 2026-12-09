@@ -3,13 +3,26 @@ import type { CanvasDoc, CanvasNode } from '../../../../../src/shared/canvas/mod
 import type { CanvasFilePreview } from '../../../../../src/shared/contract/canvas'
 import { markdownSources, markerColors } from '../../../../../src/renderer/src/canvas/sources'
 
-const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({ id, type: 'text', x: 0, y: 0, width: 10, height: 10, ...extra })
-const textFile = (text: string): CanvasFilePreview => ({ path: 'x', preview: { kind: 'text', text, truncated: false, hash: 'h' } }) as CanvasFilePreview
+const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
+  id,
+  type: 'text',
+  x: 0,
+  y: 0,
+  width: 10,
+  height: 10,
+  ...extra
+})
+const textFile = (text: string): CanvasFilePreview =>
+  ({ path: 'x', preview: { kind: 'text', text, truncated: false, hash: 'h' } }) as CanvasFilePreview
 
 describe('markdownSources', () => {
   it('sammelt Textknoten und Markdown-Dateien mit Quelltext', () => {
     const doc: CanvasDoc = {
-      nodes: [node('a', { text: 'Hallo' }), node('f', { type: 'file', file: 'n/x.md' }), node('o', { type: 'file', file: 'n/x.txt' })],
+      nodes: [
+        node('a', { text: 'Hallo' }),
+        node('f', { type: 'file', file: 'n/x.md' }),
+        node('o', { type: 'file', file: 'n/x.txt' })
+      ],
       edges: []
     }
     const files = { 'n/x.md': textFile('# Titel'), 'n/x.txt': textFile('roh') }
@@ -23,7 +36,11 @@ describe('markdownSources', () => {
   })
   it('lässt Versteckte und Dateien ohne gelesenen Text aus', () => {
     const doc: CanvasDoc = {
-      nodes: [node('a', { text: 'x' }), node('f', { type: 'file', file: 'a.md' }), node('g', { type: 'file', file: 'b.md' })],
+      nodes: [
+        node('a', { text: 'x' }),
+        node('f', { type: 'file', file: 'a.md' }),
+        node('g', { type: 'file', file: 'b.md' })
+      ],
       edges: []
     }
     const files = { 'b.md': { path: 'b', preview: { kind: 'none' } } as CanvasFilePreview }

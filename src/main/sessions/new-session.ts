@@ -134,10 +134,11 @@ async function start(
     )
     if (found) return { sessionId: found, attachId }
   }
-  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
-    .catch((error: unknown) => {
+  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId)).catch(
+    (error: unknown) => {
       throw new Failed('cli-failed', `${text.listFailed(attachId)}\n${String(error)}`)
-    })
+    }
+  )
   if (!sessionId) throw new Failed('cli-failed', `${text.notListed(attachId)}\n${output}`)
   return { sessionId, attachId }
 }
@@ -180,10 +181,7 @@ export function startNewSession(
  * Fensters, wartet das darauf: Erst danach steht fest, welche Session neu ist.
  * Hat `asking` sie gerade gestartet, kommt ihre kurze ID aus dem Start mit.
  */
-export async function mayAttach(
-  sessionId: string,
-  asking: Page
-): Promise<false | { attachId?: AttachId | undefined }> {
+export async function mayAttach(sessionId: string, asking: Page): Promise<false | { attachId?: AttachId | undefined }> {
   await Promise.all([...pending].filter(([, owner]) => owner.id !== asking.id).map(([result]) => result))
   const reservation = reserved.get(sessionId)
   if (reservation && reservation.owner.id !== asking.id) return false

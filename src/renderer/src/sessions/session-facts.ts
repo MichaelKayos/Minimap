@@ -54,8 +54,7 @@ export function startTitle(
   build: Build | undefined,
   isNew: boolean
 ): string {
-  return session?.title || build?.name ||
-    (isNew || build?.fresh ? m().environment.common.newSession : titleOf(session))
+  return session?.title || build?.name || (isNew || build?.fresh ? m().environment.common.newSession : titleOf(session))
 }
 
 /** Was die Terminal-Fläche der Kachel zeigt, solange es kein Bild gibt. */

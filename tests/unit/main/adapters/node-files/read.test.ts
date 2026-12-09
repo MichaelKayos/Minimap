@@ -28,7 +28,9 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     expect(await readBytesAt(at('fehlt'), 1024)).toEqual({ kind: 'missing' })
     expect(await readBytesAt(at('ordner'), 1024)).toEqual({ kind: 'folder' })
     // Unter einer Datei: `ENOTDIR` unter macOS und Linux, `ENOENT` unter Windows.
-    expect(await readBytesAt(at('text.md', 'x'), 1024)).toEqual({ kind: process.platform === 'win32' ? 'missing' : 'unreadable' })
+    expect(await readBytesAt(at('text.md', 'x'), 1024)).toEqual({
+      kind: process.platform === 'win32' ? 'missing' : 'unreadable'
+    })
   })
 
   it('liest mit `start` nur den Anfang und nennt die Größe', async () => {
@@ -39,7 +41,10 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
 
   it('liest Bytes eines Eintrags der Umgebung, mit `version` nur für die ganze Datei (technik/111)', async () => {
     expect(await files.readBytes(root, 'text.md', 100)).toMatchObject({ size: 9, version: expect.any(String) })
-    expect(await files.readBytes(root, 'text.md', 100, { mode: 'start' })).toMatchObject({ size: 9, version: expect.any(String) })
+    expect(await files.readBytes(root, 'text.md', 100, { mode: 'start' })).toMatchObject({
+      size: 9,
+      version: expect.any(String)
+    })
     const start = await files.readBytes(root, 'gross', 10, { mode: 'start' })
     expect(start).toMatchObject({ size: 2048, version: undefined })
     expect('data' in start && start.data.length).toBe(10)
@@ -58,7 +63,8 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
   })
 
   it('folgt einem Verweis am Ende nur mit `follow`', async ({ skip }) => {
-    if (!(await tryFileSymlink(at('text.md'), at('verweis.md')))) skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
+    if (!(await tryFileSymlink(at('text.md'), at('verweis.md'))))
+      skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     expect((await readBytesAt(at('verweis.md'), 100)).kind).not.toBe('bytes')
     expect(await files.readTextAt(at('verweis.md'), 100)).toBeUndefined()
     expect(await files.readTextAt(at('verweis.md'), 100, { follow: true })).toBe('﻿Hallo\n')

@@ -15,7 +15,8 @@ function watchConsole(page) {
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
   page.on('console', (message) => {
     if (message.type() === 'warning' && knownWarnings.some((known) => known.test(message.text()))) return
-    if (message.type() === 'error' || message.type() === 'warning') problems.push(`${message.type()}: ${message.text()}`)
+    if (message.type() === 'error' || message.type() === 'warning')
+      problems.push(`${message.type()}: ${message.text()}`)
   })
   return { expectQuiet: () => expect(problems).toEqual([]) }
 }

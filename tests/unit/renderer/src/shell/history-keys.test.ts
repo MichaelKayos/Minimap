@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { directionOfButton, directionOfKey, historyShortcut, keyBelongsToTerminal } from '../../../../../src/renderer/src/shell/history-keys'
+import {
+  directionOfButton,
+  directionOfKey,
+  historyShortcut,
+  keyBelongsToTerminal
+} from '../../../../../src/renderer/src/shell/history-keys'
 
 const key = (init: Partial<Parameters<typeof directionOfKey>[0]>): Parameters<typeof directionOfKey>[0] => ({
   key: '',
@@ -31,7 +36,10 @@ describe('Kürzel für Zurück und Vor (app-rahmen/30)', () => {
     expect(directionOfKey(key({ key: 'ArrowLeft', altKey: true, shiftKey: true }), win)).toBeUndefined()
     expect(directionOfKey(key({ key: 'ArrowLeft', altKey: true, isComposing: true }), win)).toBeUndefined()
     expect(
-      directionOfKey({ ...key({ key: 'ArrowLeft', altKey: true }), getModifierState: (name) => name === 'AltGraph' }, win)
+      directionOfKey(
+        { ...key({ key: 'ArrowLeft', altKey: true }), getModifierState: (name) => name === 'AltGraph' },
+        win
+      )
     ).toBeUndefined()
   })
 

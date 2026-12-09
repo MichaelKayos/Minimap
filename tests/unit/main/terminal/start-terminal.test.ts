@@ -160,15 +160,22 @@ describe('claude --bg im Terminal des Fensters', () => {
     ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
     await expect(run).resolves.toEqual({ stdout: '', stderr: '', exitCode: 1 })
     expect(sent).toEqual([
-      { channel: newSession.terminalExit.channel, value: { requestId: 5, exit: { kind: 'open-failed', error: 'Error: EINVAL' } } }
+      {
+        channel: newSession.terminalExit.channel,
+        value: { requestId: 5, exit: { kind: 'open-failed', error: 'Error: EINVAL' } }
+      }
     ])
   })
 })
 
 describe('Start-Terminal über die Login-Shell: Startmarke', () => {
-  const shell = { claudeTerminal: (args: readonly string[]) => ({ file: 'zsh', args: [...args], env: {}, startMarker: 'MARKE' }) }
+  const shell = {
+    claudeTerminal: (args: readonly string[]) => ({ file: 'zsh', args: [...args], env: {}, startMarker: 'MARKE' })
+  }
   const data = (sent: { channel: string; value: unknown }[]) =>
-    sent.filter(({ channel }) => channel === newSession.terminalData.channel).map(({ value }) => (value as { data: string }).data)
+    sent
+      .filter(({ channel }) => channel === newSession.terminalData.channel)
+      .map(({ value }) => (value as { data: string }).data)
 
   it('verwirft die Startdateien bis zur Marke', async () => {
     const { owner, sent } = window()
@@ -208,7 +215,18 @@ describe('Start-Terminal: die App beendet den Prozess selbst', () => {
     const { owner } = window()
     const ptys = fakePorts()
     const stop = new AbortController()
-    const run = runInStartTerminal(platform, ['--dangerously-skip-permissions'], '/tmp', size, owner, 1, ptys.port, log, scopes.scopeOf, stop.signal)
+    const run = runInStartTerminal(
+      platform,
+      ['--dangerously-skip-permissions'],
+      '/tmp',
+      size,
+      owner,
+      1,
+      ptys.port,
+      log,
+      scopes.scopeOf,
+      stop.signal
+    )
     expect(ptys.last().kills).toEqual([])
     stop.abort()
     expect(ptys.last().kills).toEqual(['terminate'])

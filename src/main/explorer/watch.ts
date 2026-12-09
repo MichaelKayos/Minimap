@@ -189,6 +189,9 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log))
+    views.set(
+      folder,
+      new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log)
+    )
   }
 }

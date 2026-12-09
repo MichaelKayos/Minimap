@@ -98,7 +98,8 @@ const created = (): FakeWindow[] => electron.created as FakeWindow[]
 /** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
 const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
-const openWindow = (shown: { path: string; name: string }): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
+const openWindow = (shown: { path: string; name: string }): FakeWindow =>
+  windowOf(windows.showEnvironmentWindow(shown).page)
 const registry = () => windows.registry
 
 beforeEach(async () => {
@@ -164,7 +165,11 @@ describe('Umgebungs-Fenster', () => {
     const two = openWindow({ path: '/b', name: 'b' })
     expect(registry().environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
     expect(registry().environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
-    expect(registry().environmentPages().map((entry) => entry.page)).toEqual([one.webContents, two.webContents])
+    expect(
+      registry()
+        .environmentPages()
+        .map((entry) => entry.page)
+    ).toEqual([one.webContents, two.webContents])
   })
 
   it('lässt den Titel der Seite den Namen nicht ersetzen und hält die Seite in der App', () => {

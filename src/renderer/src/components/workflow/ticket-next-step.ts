@@ -38,7 +38,9 @@ export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, bus
 
   const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
   const { next, session } = useNextSession(ticket, closed)
-  const openFirst = computed(() => (next.value?.preferOpen && session.value && canOpen(session.value) ? session.value : undefined))
+  const openFirst = computed(() =>
+    next.value?.preferOpen && session.value && canOpen(session.value) ? session.value : undefined
+  )
   /* Der Start mit der Standard-Vorlage der Karte; der Pfeil daneben wählt eine andere. */
   const entry = computed(() => (ticket.value ? ticketEntry(ticket.value) : 'ticket'))
   const template = computed(() => workflow.defaultTemplate(entry.value))

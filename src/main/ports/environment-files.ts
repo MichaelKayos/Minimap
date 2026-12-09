@@ -80,7 +80,9 @@ export interface TextVersion {
   version: string
 }
 
-export type ReadTextResult = TextVersion | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'>
+export type ReadTextResult =
+  | TextVersion
+  | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'>
 
 /**
  * Unter welcher Bedingung `writeText` ersetzt:
@@ -93,7 +95,18 @@ export type WriteExpectation = { version: string } | 'absent' | 'any'
 /** Nach dem Schreiben: die `version` des neuen Stands, oder warum nicht. */
 export type WriteTextResult =
   | { version: string }
-  | Refused<'missing' | 'not-a-file' | 'outside' | 'locked' | 'changed' | 'exists' | 'denied' | 'no-space' | 'read-only' | 'failed'>
+  | Refused<
+      | 'missing'
+      | 'not-a-file'
+      | 'outside'
+      | 'locked'
+      | 'changed'
+      | 'exists'
+      | 'denied'
+      | 'no-space'
+      | 'read-only'
+      | 'failed'
+    >
 
 /** Nach `update`: der Text danach und seine `version`; `written`, wenn er sich geändert hat. */
 export type UpdateResult = (TextVersion & { written: boolean }) | Refused
@@ -203,7 +216,12 @@ export interface EnvironmentFiles {
    * vorn, einige Male; danach `changed`. Fehlt die Datei, `missing`, ohne
    * `change` aufzurufen.
    */
-  update(environment: string, entry: string, change: (text: string) => string | undefined, options?: TextOptions): Promise<UpdateResult>
+  update(
+    environment: string,
+    entry: string,
+    change: (text: string) => string | undefined,
+    options?: TextOptions
+  ): Promise<UpdateResult>
   /** Legt eine Datei an, nie über etwas Vorhandenes (`exists`). Text als UTF-8. Die `version` des neuen Stands. */
   createExclusive(environment: string, entry: string, data: string | Uint8Array): Promise<{ version: string } | Refused>
   /**
@@ -211,7 +229,11 @@ export interface EnvironmentFiles {
    * etwas liegt. Mit `parents` auch fehlende Ordner darüber (`mkdir -p`),
    * solange der vorhandene Teil des Pfads in der Umgebung liegt.
    */
-  makeFolder(environment: string, entry: string, options?: { parents?: boolean }): Promise<'created' | 'exists' | Refused>
+  makeFolder(
+    environment: string,
+    entry: string,
+    options?: { parents?: boolean }
+  ): Promise<'created' | 'exists' | Refused>
   /**
    * Löscht eine Datei endgültig; bei einem Verweis (auch einer Junction unter
    * Windows) den Verweis, nie sein Ziel. Mit `recursive` auch einen Ordner mit

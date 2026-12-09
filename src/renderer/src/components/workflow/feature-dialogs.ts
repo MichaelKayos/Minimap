@@ -30,7 +30,12 @@ export const canSunset = (dirty: boolean, busy: boolean): boolean => !busy && !d
 export const restoresTickets = (restorable: number, checked: boolean): boolean => restorable > 0 && checked
 
 /** Was das Ergebnis des Speicherns dem Dialog sagt; der Text kommt aus dem Katalog. */
-type EditEffect = { kind: 'saved' } | { kind: 'writeFailed'; message: string } | { kind: 'changed' } | { kind: 'outside' } | { kind: 'gone' }
+type EditEffect =
+  | { kind: 'saved' }
+  | { kind: 'writeFailed'; message: string }
+  | { kind: 'changed' }
+  | { kind: 'outside' }
+  | { kind: 'gone' }
 
 export function editEffect(result: FeatureEditResult): EditEffect {
   if (result.kind === 'saved') return { kind: 'saved' }

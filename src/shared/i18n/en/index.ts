@@ -13,4 +13,17 @@ import { start } from './start'
 import { status } from './status'
 import { workflow } from './workflow'
 
-export const en: Messages = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs, workflow, setup, sidebar }
+export const en: Messages = {
+  language,
+  status,
+  start,
+  menu,
+  dialogs,
+  failures,
+  environment,
+  files,
+  sessionDialogs,
+  workflow,
+  setup,
+  sidebar
+}

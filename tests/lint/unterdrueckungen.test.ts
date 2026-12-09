@@ -50,7 +50,11 @@ describe('Liste der Unterdrückungen', () => {
 describe('Testdateien', () => {
   it('liegen nicht unter src/ oder scripts/, wo kein Lauf sie findet', () => {
     const stray = ['src', 'scripts']
-      .flatMap((folder) => readdirSync(folder, { recursive: true, encoding: 'utf8' }).map((file) => `${folder}/${file.split(sep).join('/')}`))
+      .flatMap((folder) =>
+        readdirSync(folder, { recursive: true, encoding: 'utf8' }).map(
+          (file) => `${folder}/${file.split(sep).join('/')}`
+        )
+      )
       .filter((file) => /\.(test|testutil)\.[cm]?[jt]s$/.test(file))
 
     expect(stray).toEqual([])

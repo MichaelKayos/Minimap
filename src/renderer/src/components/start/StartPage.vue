@@ -219,12 +219,16 @@ function moveFocus(event: KeyboardEvent): void {
       <div v-if="notice" class="notice window-notice" role="alert">
         <p>{{ notice.message }}</p>
         <p v-if="notice.detail" class="notice-detail">{{ notice.detail }}</p>
-        <button type="button" class="button quiet" @click="notice = undefined">{{ t.environment.view.closeNotice }}</button>
+        <button type="button" class="button quiet" @click="notice = undefined">
+          {{ t.environment.view.closeNotice }}
+        </button>
       </div>
       <div v-if="actionFailure" class="notice error" role="alert">
         <p>{{ t.start[actionFailure.action](actionFailure.error.text) }}</p>
         <ErrorDetails :error="actionFailure.error" />
-        <button type="button" class="button quiet" @click="actionFailure = undefined">{{ t.environment.view.closeNotice }}</button>
+        <button type="button" class="button quiet" @click="actionFailure = undefined">
+          {{ t.environment.view.closeNotice }}
+        </button>
       </div>
       <p v-if="forgotten" class="undo" role="status">
         <span>{{ t.start.forgotten(forgotten.name) }}</span>
@@ -283,8 +287,8 @@ header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "logo title action"
-    "intro intro intro";
+    'logo title action'
+    'intro intro intro';
   align-items: center;
   column-gap: 14px;
   row-gap: 12px;
@@ -320,9 +324,9 @@ h1 {
   header {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
-      "logo title"
-      "intro intro"
-      "action action";
+      'logo title'
+      'intro intro'
+      'action action';
   }
 
   .open {

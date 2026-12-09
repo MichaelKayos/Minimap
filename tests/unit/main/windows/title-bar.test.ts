@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { changeZoom, fitTitleBarOverlay, frameOptions, nextZoomLevel, overlayHeight, showAppMenu } from '../../../../src/main/windows/title-bar'
+import {
+  changeZoom,
+  fitTitleBarOverlay,
+  frameOptions,
+  nextZoomLevel,
+  overlayHeight,
+  showAppMenu
+} from '../../../../src/main/windows/title-bar'
 
 const menu = { popup: vi.fn() }
 
@@ -17,7 +24,14 @@ function fakeWindow(level = 0) {
       return 1.2 ** this.level
     }
   }
-  return { webContents: contents, destroyed: false, isDestroyed() { return this.destroyed }, setTitleBarOverlay: vi.fn() }
+  return {
+    webContents: contents,
+    destroyed: false,
+    isDestroyed() {
+      return this.destroyed
+    },
+    setTitleBarOverlay: vi.fn()
+  }
 }
 
 beforeEach(() => {

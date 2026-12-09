@@ -5,16 +5,32 @@ import LinkTicketDialog from '../../../../../../src/renderer/src/components/work
 import { seedWorkflow, settle } from './test-support'
 
 const t = (featureId: string, number: string, fields: Parameters<typeof ticket>[0] = {}) =>
-  ticket({ feature: featureId, number, path: `.scratch/${featureId}/issues/${number}-x.md`, title: `Titel ${number}`, ...fields })
+  ticket({
+    feature: featureId,
+    number,
+    path: `.scratch/${featureId}/issues/${number}-x.md`,
+    title: `Titel ${number}`,
+    ...fields
+  })
 
-function mountDialog(tickets = [t('alpha', '02'), t('alpha', '01', { sessions: ['s-1'] }), t('beta', '01', { status: 'needs-triage' }), t('alpha', '03', { status: 'resolved' })]) {
-  const seeded = seedWorkflow({ snapshot: { features: [feature({ id: 'alpha', title: 'Alpha' }), feature({ id: 'beta', title: 'Beta' })], tickets } })
+function mountDialog(
+  tickets = [
+    t('alpha', '02'),
+    t('alpha', '01', { sessions: ['s-1'] }),
+    t('beta', '01', { status: 'needs-triage' }),
+    t('alpha', '03', { status: 'resolved' })
+  ]
+) {
+  const seeded = seedWorkflow({
+    snapshot: { features: [feature({ id: 'alpha', title: 'Alpha' }), feature({ id: 'beta', title: 'Beta' })], tickets }
+  })
   const link = vi.spyOn(seeded.workflow, 'linkSession').mockResolvedValue(true)
   const mounted = mountWithApp(LinkTicketDialog, { props: { sessionId: 's-1' }, pinia: seeded.pinia, attach: true })
   return { ...mounted, ...seeded, link }
 }
 
-const picks = (wrapper: ReturnType<typeof mountDialog>['wrapper']) => wrapper.findAll('button.pick').map((b) => b.text())
+const picks = (wrapper: ReturnType<typeof mountDialog>['wrapper']) =>
+  wrapper.findAll('button.pick').map((b) => b.text())
 
 describe('LinkTicketDialog', () => {
   it('zeigt die offenen Tickets nach Feature gruppiert, ohne die der Session und ohne geschlossene', () => {

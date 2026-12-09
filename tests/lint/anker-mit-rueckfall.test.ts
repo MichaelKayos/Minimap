@@ -39,8 +39,18 @@ it('jede Datei mit Anker-CSS ruft placeWithoutAnchor auf', () => {
 }, 30_000)
 
 it('erkennt fehlenden Aufruf, auch bei Kommentar und bei position-anchor allein', () => {
-  expect(lacksFallback('<script>// placeWithoutAnchor\nimport { placeWithoutAnchor } from "x"</script><style>.a{ anchor-name: --a }</style>')).toBe(true)
+  expect(
+    lacksFallback(
+      '<script>// placeWithoutAnchor\nimport { placeWithoutAnchor } from "x"</script><style>.a{ anchor-name: --a }</style>'
+    )
+  ).toBe(true)
   expect(lacksFallback('<style>.m { position-anchor: --x; position-area: bottom }</style>')).toBe(true)
-  expect(lacksFallback('<style>.m { top: anchor(bottom) }</style><script>/* placeWithoutAnchor( */</script>')).toBe(true)
-  expect(lacksFallback('<style>.m { top: anchor(bottom) }</style><script>placeWithoutAnchor(a, b, { align: "start" })</script>')).toBe(false)
+  expect(lacksFallback('<style>.m { top: anchor(bottom) }</style><script>/* placeWithoutAnchor( */</script>')).toBe(
+    true
+  )
+  expect(
+    lacksFallback(
+      '<style>.m { top: anchor(bottom) }</style><script>placeWithoutAnchor(a, b, { align: "start" })</script>'
+    )
+  ).toBe(false)
 })

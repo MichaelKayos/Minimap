@@ -12,7 +12,6 @@ const root = resolve(import.meta.dirname, '..', '..')
 const target = join(root, 'build', 'licenses')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 
-
 /** Sucht ein Paket wie Node: im eigenen node_modules, dann weiter oben. */
 function packageDir(name, from) {
   for (let dir = from; ; dir = dirname(dir)) {
@@ -39,9 +38,16 @@ function licenseText(dir) {
 }
 
 const sections = [...found]
-  .map(([dir, pkg]) => ({ name: pkg.name, version: pkg.version, license: pkg.license ?? pkg.licenses?.map?.((l) => l.type).join(' OR ') ?? 'unbekannt', text: licenseText(dir) }))
+  .map(([dir, pkg]) => ({
+    name: pkg.name,
+    version: pkg.version,
+    license: pkg.license ?? pkg.licenses?.map?.((l) => l.type).join(' OR ') ?? 'unbekannt',
+    text: licenseText(dir)
+  }))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
-  .filter((item, index, all) => index === 0 || item.name !== all[index - 1].name || item.version !== all[index - 1].version)
+  .filter(
+    (item, index, all) => index === 0 || item.name !== all[index - 1].name || item.version !== all[index - 1].version
+  )
 
 const out = [
   `Lizenzen der Pakete in ${manifest.productName ?? 'Minimap'} ${manifest.version}`,
@@ -58,5 +64,8 @@ const out = [
 
 mkdirSync(target, { recursive: true })
 writeFileSync(join(target, 'THIRD-PARTY-LICENSES.txt'), out)
-copyFileSync(join(root, 'src', 'renderer', 'src', 'assets', 'fonts', 'CascadiaMono-OFL.txt'), join(target, 'CascadiaMono-OFL.txt'))
+copyFileSync(
+  join(root, 'src', 'renderer', 'src', 'assets', 'fonts', 'CascadiaMono-OFL.txt'),
+  join(target, 'CascadiaMono-OFL.txt')
+)
 console.log(`Lizenzen: ${sections.length} Pakete und Cascadia Mono nach ${target}`)

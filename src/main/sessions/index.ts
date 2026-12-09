@@ -15,13 +15,7 @@ import type {
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
-import {
-  cacheSessionList,
-  isSessionInside,
-  overviewOf,
-  sessionsOf,
-  type StartedFromSource
-} from './session-list'
+import { cacheSessionList, isSessionInside, overviewOf, sessionsOf, type StartedFromSource } from './session-list'
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
@@ -50,7 +44,17 @@ interface SessionSources {
  * Die Sessions-Daten des Hauptprozesses, einmal im Zusammenbau angelegt. Was sie
  * beobachten und zwischenspeichern, gehört zu diesem Objekt; ein Test legt sein eigenes an.
  */
-export function createSessions({ platform, cli, data, appData, registry, isAttached, isStopping, recentEnvironments, log }: SessionSources) {
+export function createSessions({
+  platform,
+  cli,
+  data,
+  appData,
+  registry,
+  isAttached,
+  isStopping,
+  recentEnvironments,
+  log
+}: SessionSources) {
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
   const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
   const sessionList = cacheSessionList(sessionListReuseMs, () => data.listSessions())
@@ -117,13 +121,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
 
   // Ohne offenes Fenster ruht die Abfrage.
   function watchedActivity(): ActivityWatch {
-    activity ??= watchActivity(
-      { cli, data, log },
-      hasOpenWindow,
-      schedulePush,
-      isAttached,
-      isStopping
-    )
+    activity ??= watchActivity({ cli, data, log }, hasOpenWindow, schedulePush, isAttached, isStopping)
     // Erst nach dem Abbau verlangt, etwa von einer laufenden Anfrage: Sie fragt nicht laufend ab.
     if (disposed) activity.dispose()
     return activity
@@ -142,10 +140,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   }
 
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  async function cwdInEnvironment(
-    environmentPath: string,
-    sessionId: string
-  ): Promise<string | undefined> {
+  async function cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
     return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
   }
@@ -190,8 +185,10 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
    */
   async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
     const liveActivity = watchedActivity()
-    return isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
+    return (
+      isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
       isSessionInside(environmentPath, sessionId, await sessionList.fresh(), liveActivity)
+    )
   }
 
   /** Die Sessions aller offenen Umgebungs-Fenster. */

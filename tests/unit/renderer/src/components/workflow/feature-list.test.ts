@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { AttentionCounts } from '../../../../../../src/shared/workflow/board'
 import { feature, snapshot } from '../../../../builders'
-import { featureStats, isSearchKey, openTotal, rootNotices, shownFeatures, sunsetCount, visibleFeatures } from '../../../../../../src/renderer/src/components/workflow/feature-list'
+import {
+  featureStats,
+  isSearchKey,
+  openTotal,
+  rootNotices,
+  shownFeatures,
+  sunsetCount,
+  visibleFeatures
+} from '../../../../../../src/renderer/src/components/workflow/feature-list'
 import { standardTickets, ticket } from './workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })
@@ -25,7 +33,12 @@ describe('shownFeatures', () => {
   })
 
   it('stellt Features, die dich brauchen, nach oben, dann laufende', () => {
-    const attention = (id: string): AttentionCounts => (id === 'beta' ? { needsYou: 1, running: 0 } : id === 'gamma' ? { needsYou: 0, running: 1 } : { needsYou: 0, running: 0 })
+    const attention = (id: string): AttentionCounts =>
+      id === 'beta'
+        ? { needsYou: 1, running: 0 }
+        : id === 'gamma'
+          ? { needsYou: 0, running: 1 }
+          : { needsYou: 0, running: 0 }
     expect(shownFeatures([alpha, gone, beta], '', attention).map(({ id }) => id)).toEqual(['beta', 'gamma', 'alpha'])
   })
 })
@@ -34,7 +47,15 @@ describe('featureStats', () => {
   it('zählt je Feature und rechnet die Anteile für den Balken', () => {
     const tickets = [...standardTickets(), ticket('04', { status: 'archived' })]
     const stats = featureStats([alpha, beta], (id) => tickets.filter(({ feature: owner }) => owner === id), tickets)
-    expect(stats.get('alpha')).toEqual({ open: 2, blocked: 1, closed: 1, archived: 1, total: 4, done: (1 / 3) * 100, stuck: (1 / 3) * 100 })
+    expect(stats.get('alpha')).toEqual({
+      open: 2,
+      blocked: 1,
+      closed: 1,
+      archived: 1,
+      total: 4,
+      done: (1 / 3) * 100,
+      stuck: (1 / 3) * 100
+    })
     expect(stats.get('beta')).toEqual({ open: 0, blocked: 0, closed: 0, archived: 0, total: 0, done: 0, stuck: 0 })
     expect(openTotal(stats)).toBe(2)
   })
@@ -42,13 +63,21 @@ describe('featureStats', () => {
 
 describe('rootNotices', () => {
   it('ohne Stand nichts', () => {
-    expect(rootNotices(undefined, 0)).toEqual({ problem: undefined, missingInEmpty: false, unreadable: [], unreadableMore: 0 })
+    expect(rootNotices(undefined, 0)).toEqual({
+      problem: undefined,
+      missingInEmpty: false,
+      unreadable: [],
+      unreadableMore: 0
+    })
   })
 
   it('ein fehlender Ordner steht ohne Features im leeren Zustand', () => {
     expect(rootNotices(snapshot({ problem: 'missing' }), 0).missingInEmpty).toBe(true)
     expect(rootNotices(snapshot({ problem: 'missing' }), 1).missingInEmpty).toBe(false)
-    expect(rootNotices(snapshot({ problem: 'unreadable' }), 0)).toMatchObject({ problem: 'unreadable', missingInEmpty: false })
+    expect(rootNotices(snapshot({ problem: 'unreadable' }), 0)).toMatchObject({
+      problem: 'unreadable',
+      missingInEmpty: false
+    })
   })
 
   it('nennt drei unlesbare Dateien und zählt den Rest', () => {
@@ -59,7 +88,13 @@ describe('rootNotices', () => {
 })
 
 describe('isSearchKey', () => {
-  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, altKey: false, shiftKey: false, defaultPrevented: false, ...fields })
+  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({
+    key,
+    altKey: false,
+    shiftKey: false,
+    defaultPrevented: false,
+    ...fields
+  })
 
   it('Strg/Cmd+F, auch groß', () => {
     expect(isSearchKey(press('f'), true)).toBe(true)

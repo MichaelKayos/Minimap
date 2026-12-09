@@ -4,14 +4,24 @@ import ErrorDetails from '../../../../../../src/renderer/src/components/frame/Er
 
 describe('ErrorDetails', () => {
   it('zeigt den ganzen Text hinter „Details“', () => {
-    const { wrapper } = mountWithApp(ErrorDetails, { props: { error: { text: 'kurz', details: 'kurz\nlang dahinter' } } })
+    const { wrapper } = mountWithApp(ErrorDetails, {
+      props: { error: { text: 'kurz', details: 'kurz\nlang dahinter' } }
+    })
     expect(wrapper.get('summary').text()).toBe('Details')
     expect(wrapper.get('pre').text()).toBe('kurz\nlang dahinter')
   })
 
   it('zeigt nichts, wenn der Satz davor schon alles sagt oder es keinen Fehler gibt', () => {
-    expect(mountWithApp(ErrorDetails, { props: { error: { text: 'kurz', details: undefined } } }).wrapper.find('details').exists()).toBe(false)
-    expect(mountWithApp(ErrorDetails, { props: { error: undefined } }).wrapper.find('details').exists()).toBe(false)
+    expect(
+      mountWithApp(ErrorDetails, { props: { error: { text: 'kurz', details: undefined } } })
+        .wrapper.find('details')
+        .exists()
+    ).toBe(false)
+    expect(
+      mountWithApp(ErrorDetails, { props: { error: undefined } })
+        .wrapper.find('details')
+        .exists()
+    ).toBe(false)
   })
 
   it('beschriftet auf Englisch mit „Details“ der englischen Texte', () => {

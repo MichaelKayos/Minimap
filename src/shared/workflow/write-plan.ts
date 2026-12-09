@@ -30,7 +30,10 @@ export function imagesValid(input: Pick<NewTicket, 'bug' | 'images'>): boolean {
   const images = input.images ?? []
   if (!images.length) return true
   if (!input.bug || images.length > MAX_TICKET_IMAGES) return false
-  return images.every(({ type, data }) => data.byteLength > 0 && data.byteLength <= MAX_TICKET_IMAGE_BYTES && sniffImageType(data) === type)
+  return images.every(
+    ({ type, data }) =>
+      data.byteLength > 0 && data.byteLength <= MAX_TICKET_IMAGE_BYTES && sniffImageType(data) === type
+  )
 }
 
 /** Die vergebenen Nummern aus den Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
@@ -76,13 +79,19 @@ export function newTicketFiles(
  * nur in einen `issues/`-Ordner ohne Ticket: Beim Ergänzen eines Teilzustands
  * entsteht kein zweites. `names`: die Namen dort, `undefined`, wenn sie sich nicht lesen lassen.
  */
-export function firstTicketInput(feature: string, names: readonly string[] | undefined, startSession: boolean, language: Language): NewTicket | undefined {
+export function firstTicketInput(
+  feature: string,
+  names: readonly string[] | undefined,
+  startSession: boolean,
+  language: Language
+): NewTicket | undefined {
   if (!startSession || !names || names.some((name) => ISSUE_FILE.test(name))) return undefined
   return { feature, type: 'grilling', ...firstTickets[language] }
 }
 
 /** Gibt es den Feature-Ordner schon? Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen. */
-export const featureFolderTaken = (names: readonly string[], slug: string): boolean => names.some((name) => name.toLowerCase() === slug)
+export const featureFolderTaken = (names: readonly string[], slug: string): boolean =>
+  names.some((name) => name.toLowerCase() === slug)
 
 /** Der Vermerk, den „Feature einstellen“ in ein offenes Ticket schreibt. */
 export function sunsetNote(language: Language, date: string, previousStatus: string, reason: string): string {
@@ -97,9 +106,18 @@ export function editedFeatureSpec(
   language: Language
 ): string {
   if (current === undefined) {
-    return featureSpecMarkdown({ title: input.title, description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
+    return featureSpecMarkdown({
+      title: input.title,
+      description: input.description.trim(),
+      epic: input.epic,
+      ticketsHeading: fileHeadings[language].tickets
+    })
   }
-  const edited = editFeatureSpec(current, { title: feature.title }, { title: input.title, description: input.description })
+  const edited = editFeatureSpec(
+    current,
+    { title: feature.title },
+    { title: input.title, description: input.description }
+  )
   return input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined)
 }
 
@@ -115,15 +133,31 @@ export function assignedEpicSpec(
   language: Language
 ): string | undefined {
   if (current !== undefined) return setSpecEpic(current, epic || undefined)
-  return epic ? featureSpecMarkdown({ title: feature.title, description: feature.description, epic, ticketsHeading: fileHeadings[language].tickets }) : undefined
+  return epic
+    ? featureSpecMarkdown({
+        title: feature.title,
+        description: feature.description,
+        epic,
+        ticketsHeading: fileHeadings[language].tickets
+      })
+    : undefined
 }
 
 /** Unterordner und Dateien eines Ordners, ohne versteckte Einträge; Verweise zählen zu beiden (der Port prüft sie beim Lesen). */
-export function visibleEntries(entries: readonly { name: string; kind: string }[]): { folders: string[]; files: string[] } {
+export function visibleEntries(entries: readonly { name: string; kind: string }[]): {
+  folders: string[]
+  files: string[]
+} {
   const visible = entries.filter(({ name }) => !name.startsWith('.'))
   return {
-    folders: visible.filter(({ kind }) => kind === 'folder' || kind === 'link').map(({ name }) => name).sort(),
-    files: visible.filter(({ kind }) => kind === 'file' || kind === 'link').map(({ name }) => name).sort()
+    folders: visible
+      .filter(({ kind }) => kind === 'folder' || kind === 'link')
+      .map(({ name }) => name)
+      .sort(),
+    files: visible
+      .filter(({ kind }) => kind === 'file' || kind === 'link')
+      .map(({ name }) => name)
+      .sort()
   }
 }
 

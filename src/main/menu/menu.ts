@@ -57,7 +57,20 @@ interface MenuParts {
  * Der Abbau nimmt jeden Zuhörer des Menüs wieder ab (technik/148).
  */
 export function installMenu(parts: MenuParts): Disposable {
-  const { platform, appFiles, autoSave, opener, broadcast, diagnostics, windows, registry, language, claudeReady, sidebar, log } = parts
+  const {
+    platform,
+    appFiles,
+    autoSave,
+    opener,
+    broadcast,
+    diagnostics,
+    windows,
+    registry,
+    language,
+    claudeReady,
+    sidebar,
+    log
+  } = parts
   const { dialog, shell } = parts.host
 
   /** Gleicht das Häkchen „Ansicht → Seitenleiste“ mit dem Stand ab (`syncSidebarItem`). */
@@ -123,11 +136,10 @@ export function installMenu(parts: MenuParts): Disposable {
 
   /** „Über Minimap“ unter Windows. Die Version von `claude` fragt es jedes Mal neu. */
   async function showAbout(page: Page | null): Promise<void> {
-    const claude = await platform.runClaude(['--version'])
-      .then(claudeVersionOf, (error: unknown) => {
-        log.error('about.claude-version', error)
-        return null
-      })
+    const claude = await platform.runClaude(['--version']).then(claudeVersionOf, (error: unknown) => {
+      log.error('about.claude-version', error)
+      return null
+    })
     const text = messages().dialogs.about
     await dialog.message(page, {
       kind: 'info',
@@ -137,52 +149,60 @@ export function installMenu(parts: MenuParts): Disposable {
   }
 
   function showDiagnosticFolder(): Promise<void> {
-    return openFolder(diagnostics.diagnosticFolder(), 'diagnostics.open-folder', messages().dialogs.diagnostics.folderFailed)
+    return openFolder(
+      diagnostics.diagnosticFolder(),
+      'diagnostics.open-folder',
+      messages().dialogs.diagnostics.folderFailed
+    )
   }
 
   function buildMenu(): void {
     const host = platform.id
     Menu.setApplicationMenu(
       Menu.buildFromTemplate(
-        menuTemplate(host, {
-          pageOf: pageOfWindow,
-          newSession: (page) => request(page, newSession.requested),
-          newSessionDialog: (page) => request(page, newSession.dialogRequested),
-          fileSearch: (page) => request(page, search.requested),
-          save: (page) => request(page, preview.saveRequested),
-          toggleSidebar: (page) => {
-            // Electron hat das Häkchen schon umgelegt; das Fenster meldet den neuen Stand, bis dahin gilt der alte.
-            syncSidebarMenuItem()
-            request(page, appContract.sidebarToggleRequested)
+        menuTemplate(
+          host,
+          {
+            pageOf: pageOfWindow,
+            newSession: (page) => request(page, newSession.requested),
+            newSessionDialog: (page) => request(page, newSession.dialogRequested),
+            fileSearch: (page) => request(page, search.requested),
+            save: (page) => request(page, preview.saveRequested),
+            toggleSidebar: (page) => {
+              // Electron hat das Häkchen schon umgelegt; das Fenster meldet den neuen Stand, bis dahin gilt der alte.
+              syncSidebarMenuItem()
+              request(page, appContract.sidebarToggleRequested)
+            },
+            setup: (page) => request(page, setup.requested),
+            setAutoSave: autoSave.setAutoSave,
+            openFolder: (page) => {
+              opener.chooseEnvironment(page).catch((error: unknown) => log.error('menu.open-folder', error))
+            },
+            go: (page, command) => {
+              if (page) publish(page, go.requested, command)
+            },
+            startPage: windows.showStartWindow,
+            startDiagnostics: () => void changeDiagnostics(host, true),
+            stopDiagnostics: () => void changeDiagnostics(host, false),
+            openDiagnosticFolder: () => void showDiagnosticFolder(),
+            about: (page) => void showAbout(page),
+            openLogFolder: () =>
+              void openFolder(appFiles.logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
+            setLanguage: language.setLanguageSetting,
+            zoom: (page, step) => {
+              if (page) windows.zoomPage(page, step)
+            }
           },
-          setup: (page) => request(page, setup.requested),
-          setAutoSave: autoSave.setAutoSave,
-          openFolder: (page) => {
-            opener.chooseEnvironment(page).catch((error: unknown) => log.error('menu.open-folder', error))
-          },
-          go: (page, command) => {
-            if (page) publish(page, go.requested, command)
-          },
-          startPage: windows.showStartWindow,
-          startDiagnostics: () => void changeDiagnostics(host, true),
-          stopDiagnostics: () => void changeDiagnostics(host, false),
-          openDiagnosticFolder: () => void showDiagnosticFolder(),
-          about: (page) => void showAbout(page),
-          openLogFolder: () =>
-            void openFolder(appFiles.logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
-          setLanguage: language.setLanguageSetting,
-          zoom: (page, step) => {
-            if (page) windows.zoomPage(page, step)
+          {
+            messages: messages(),
+            language: language.languageSetting(),
+            recording: diagnostics.diagnosticsRecording(),
+            inEnvironment: focusedIsEnvironment(),
+            packaged: appFiles.info().packaged,
+            autoSave: autoSave.autoSaveOn(),
+            sidebarCollapsed: sidebar.sidebarCollapsed()
           }
-        }, {
-          messages: messages(),
-          language: language.languageSetting(),
-          recording: diagnostics.diagnosticsRecording(),
-          inEnvironment: focusedIsEnvironment(),
-          packaged: appFiles.info().packaged,
-          autoSave: autoSave.autoSaveOn(),
-          sidebarCollapsed: sidebar.sidebarCollapsed()
-        })
+        )
       )
     )
     updateEnvironmentItems()

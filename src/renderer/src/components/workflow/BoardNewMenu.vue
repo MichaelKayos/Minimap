@@ -38,7 +38,10 @@ function choose(): void {
   emit('bug')
 }
 
-watch(() => props.disabled, (now) => now && hide(false))
+watch(
+  () => props.disabled,
+  (now) => now && hide(false)
+)
 </script>
 
 <template>

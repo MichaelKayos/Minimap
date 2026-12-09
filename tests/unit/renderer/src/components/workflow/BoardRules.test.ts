@@ -3,7 +3,14 @@ import { moveRefusal } from '../../../../../../src/shared/workflow/board'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import { columnInfo, keyboardMove } from '../../../../../../src/renderer/src/components/workflow/BoardRules'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const config = defaultConfig(titles, 'P', 'F', 'B')
 const ids = config.columns.map(({ id }) => id)
 
@@ -31,7 +38,13 @@ describe('keyboardMove', () => {
 
 describe('columnInfo', () => {
   it('erklärt die Spalten der Vorgabe', () => {
-    expect(columnInfo('inbox', config)).toEqual({ statuses: ['needs-triage', 'wontfix'], fallback: true, closed: false, target: false, phases: ['triage'] })
+    expect(columnInfo('inbox', config)).toEqual({
+      statuses: ['needs-triage', 'wontfix'],
+      fallback: true,
+      closed: false,
+      target: false,
+      phases: ['triage']
+    })
     expect(columnInfo('clarify', config).phases).toEqual(['clarify'])
     expect(columnInfo('ready', config).phases).toEqual(['build'])
     expect(columnInfo('build', config)).toMatchObject({ statuses: ['claimed'], target: true, phases: ['build'] })

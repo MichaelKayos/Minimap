@@ -6,7 +6,13 @@
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
 import { sha1OfBytes, sha256OfText } from '../../src/main/adapters/node-hash'
-import type { EntryKind, EnvironmentFiles, FolderEntry, ReadTextResult, Refused } from '../../src/main/ports/environment-files'
+import type {
+  EntryKind,
+  EnvironmentFiles,
+  FolderEntry,
+  ReadTextResult,
+  Refused
+} from '../../src/main/ports/environment-files'
 
 export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
   const missing: Refused<'missing'> = { reason: 'missing' }

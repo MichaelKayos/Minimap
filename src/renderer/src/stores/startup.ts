@@ -41,17 +41,21 @@ export const useStartupStore = defineStore('startup', () => {
   /** Die Prüfung läuft gerade, die erste oder eine erneute. */
   const checking = computed(() => claude.value?.state === 'checking' || rechecking.value)
   /** Noch nicht bereit, ohne dass schon ein Problem bekannt ist: Die Prüfung läuft oder hat noch nichts gesagt. */
-  const claudePending = computed(() =>
-    !claudeUnavailable.value && (checking.value || (following.value && claude.value === undefined)))
+  const claudePending = computed(
+    () => !claudeUnavailable.value && (checking.value || (following.value && claude.value === undefined))
+  )
   /**
    * Warum gerade keine Session starten kann, als Schlüssel der Texte unter
    * `environment.background`; `undefined`, wenn sie kann. Jeder Einstieg in eine
    * neue Session und „Fortsetzen“ sind dann aus und sagen das im Tooltip.
    */
   const sessionBlock = computed<'claudePending' | 'claudeUnavailable' | undefined>(() =>
-    claudeUnavailable.value ? 'claudeUnavailable' : claudePending.value ? 'claudePending' : undefined)
+    claudeUnavailable.value ? 'claudeUnavailable' : claudePending.value ? 'claudePending' : undefined
+  )
   /** Der Satz zu `sessionBlock`, für Tooltips. */
-  const sessionBlockText = computed(() => (sessionBlock.value ? m().environment.background[sessionBlock.value] : undefined))
+  const sessionBlockText = computed(() =>
+    sessionBlock.value ? m().environment.background[sessionBlock.value] : undefined
+  )
   /** Was gerade noch läuft, als Schlüssel der Texte. Leer: Der Statusbereich verschwindet. */
   const running = computed<BackgroundLabel[]>(() => [
     ...(checking.value ? (['claude'] as const) : []),

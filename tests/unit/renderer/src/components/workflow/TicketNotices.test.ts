@@ -22,8 +22,13 @@ async function mountNotices(setup: (workflow: ReturnType<typeof openBoard>) => v
   return { ...mounted, workflow }
 }
 
-const conflict = (reason: PendingChange['reason']): PendingChange =>
-  ({ path: two.path, change: { kind: 'criterion', index: 0, label: 'a', checked: true }, reason, description: 'Kriterium „a“ abhaken', message: 'EACCES' })
+const conflict = (reason: PendingChange['reason']): PendingChange => ({
+  path: two.path,
+  change: { kind: 'criterion', index: 0, label: 'a', checked: true },
+  reason,
+  description: 'Kriterium „a“ abhaken',
+  message: 'EACCES'
+})
 
 describe('TicketNotices', () => {
   it('ohne etwas zum Ticket kein Kasten', async () => {

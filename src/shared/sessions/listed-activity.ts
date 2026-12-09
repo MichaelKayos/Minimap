@@ -41,11 +41,7 @@ function locationOf(kind: unknown): SessionLocation | undefined {
   return undefined
 }
 
-export function track(
-  listed: ListedAgent,
-  previous: TrackedActivity | undefined,
-  now: number
-): TrackedActivity {
+export function track(listed: ListedAgent, previous: TrackedActivity | undefined, now: number): TrackedActivity {
   const { attachId } = listed
   const named = typeof listed.name === 'string' && listed.name !== attachId
   const known = {
@@ -55,7 +51,8 @@ export function track(
     runningSince: typeof listed.startedAt === 'number' ? listed.startedAt : undefined,
     name: named ? (listed.name as string) : undefined
   }
-  const waitingFor = typeof listed.waitingFor === 'string' && listed.waitingFor.trim() ? listed.waitingFor.trim() : undefined
+  const waitingFor =
+    typeof listed.waitingFor === 'string' && listed.waitingFor.trim() ? listed.waitingFor.trim() : undefined
   if (listed.status === 'waiting') return { ...known, status: 'needs-you', waitingFor }
   if (listed.status === 'busy') return { ...known, status: 'running' }
   // Im Hintergrund sagt `state` mehr: `blocked` auch ohne Prozess (der Supervisor

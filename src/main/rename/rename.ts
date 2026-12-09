@@ -85,9 +85,7 @@ async function typeRename(
   const command = `/rename ${name}`
   if (!terminal.write(command)) throw new Failed('not-running', text().gone)
   // Enter erst, wenn nichts als dieser Befehl in der Eingabe steht.
-  const typed = await appears(deps, terminal, (screen) =>
-    holdsCommand(screen, command, listed.name)
-  )
+  const typed = await appears(deps, terminal, (screen) => holdsCommand(screen, command, listed.name))
   if (!typed) throw new Failed('not-ready', text().notSent)
   if (!terminal.write('\r')) throw new Failed('not-running', text().gone)
   // Angekommen ist er erst, wenn die Eingabe wieder leer ist. Welche Session
@@ -98,10 +96,7 @@ async function typeRename(
 }
 
 /** Läuft die Session, auch unter einer neuen ID? Dann mit ihrem Stand. */
-async function runningNow(
-  deps: RenameDependencies,
-  sessionId: string
-): Promise<ListedNow | undefined> {
+async function runningNow(deps: RenameDependencies, sessionId: string): Promise<ListedNow | undefined> {
   const seen = new Set<string>()
   let current: string | undefined = sessionId
   while (current && !seen.has(current)) {
@@ -113,12 +108,7 @@ async function runningNow(
   return undefined
 }
 
-async function renameEnded(
-  deps: RenameDependencies,
-  sessionId: string,
-  folder: string,
-  name: string
-): Promise<void> {
+async function renameEnded(deps: RenameDependencies, sessionId: string, folder: string, name: string): Promise<void> {
   const running = await runningNow(deps, sessionId)
   if (running) {
     throw blockedBy(running, renameBlock(running, messages()) ?? text().runsNow)

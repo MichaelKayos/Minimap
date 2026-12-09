@@ -5,7 +5,19 @@
  * zusammen.
  */
 import type { EnvironmentFiles } from '../../ports/environment-files'
-import { createExclusive, kind, list, makeFolder, probeMove, readBytes, readText, remove, stat, update, writeText } from './entries'
+import {
+  createExclusive,
+  kind,
+  list,
+  makeFolder,
+  probeMove,
+  readBytes,
+  readText,
+  remove,
+  stat,
+  update,
+  writeText
+} from './entries'
 import { folderAt, readTextAt } from './read'
 import { sha1OfBytes, sha256OfText } from '../node-hash'
 import { checkReference, resolve } from './resolve'

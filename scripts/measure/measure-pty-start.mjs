@@ -28,7 +28,8 @@ const version = require('node-pty/package.json').version
 
 /** claude.exe im PATH oder in ~/.local/bin, wie die App ohne npm-Shim. */
 const claude = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
-  .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe')).find((file) => existsSync(file))
+  .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe'))
+  .find((file) => existsSync(file))
 if (!claude) {
   console.error('claude.exe nicht gefunden')
   process.exit(2)
@@ -44,7 +45,13 @@ const run = (args) => runChild(claude, args, { cwd: folder, windowsHide: true, s
 function attach(id) {
   return new Promise((done) => {
     const started = performance.now()
-    const term = pty.spawn(claude, ['attach', id], { cols: 120, rows: 40, cwd: folder, useConptyDll: true, env: { ...process.env, TERM: 'xterm-256color' } })
+    const term = pty.spawn(claude, ['attach', id], {
+      cols: 120,
+      rows: 40,
+      cwd: folder,
+      useConptyDll: true,
+      env: { ...process.env, TERM: 'xterm-256color' }
+    })
     let first = true
     let da1 = false
     /** Ob eine DA1-Abfrage irgendwo in der Ausgabe stand, nicht nur am Anfang. */
@@ -54,7 +61,11 @@ function attach(id) {
       if (finished) return
       finished = true
       clearTimeout(timer)
-      try { term.kill() } catch { /* schon weg */ }
+      try {
+        term.kill()
+      } catch {
+        /* schon weg */
+      }
       done(result)
     }
     const timer = setTimeout(() => finish({ firstOutputMs: undefined, da1 }), GIVE_UP_MS)
@@ -96,10 +107,17 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 500))
     const result = await attach(id)
     results.push(result)
-    console.log(`Lauf ${index + 1}: erste Ausgabe nach ${result.firstOutputMs ?? '–'} ms, DA1 im Vorspann ${result.da1 ? 'beantwortet' : 'nicht gefragt'}, DA1 gesamt ${result.da1Anywhere}`)
+    console.log(
+      `Lauf ${index + 1}: erste Ausgabe nach ${result.firstOutputMs ?? '–'} ms, DA1 im Vorspann ${result.da1 ? 'beantwortet' : 'nicht gefragt'}, DA1 gesamt ${result.da1Anywhere}`
+    )
   }
-  const times = results.map((result) => result.firstOutputMs).filter((ms) => ms !== undefined).sort((a, b) => a - b)
-  console.log(`Median ${times[Math.floor(times.length / 2)]} ms, größter Wert ${times.at(-1)} ms, ${times.length} von ${results.length} mit Ausgabe`)
+  const times = results
+    .map((result) => result.firstOutputMs)
+    .filter((ms) => ms !== undefined)
+    .sort((a, b) => a - b)
+  console.log(
+    `Median ${times[Math.floor(times.length / 2)]} ms, größter Wert ${times.at(-1)} ms, ${times.length} von ${results.length} mit Ausgabe`
+  )
 } finally {
   const stop = await run(['stop', id])
   console.log(`claude stop ${id}: Code ${stop.code}`)

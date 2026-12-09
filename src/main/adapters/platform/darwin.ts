@@ -16,9 +16,7 @@ const MAC_FLAVOR: UnixFlavor = {
   resolveScript: RESOLVE_SCRIPT,
   fallbackLocale: 'UTF-8',
   managedSettingsDir: '/Library/Application Support/ClaudeCode',
-  desktopSessionsDirs: () => [
-    join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions')
-  ]
+  desktopSessionsDirs: () => [join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions')]
 }
 
 export function createMacPlatform(shell?: LoginShell, direct?: DirectRun): HostPlatform {

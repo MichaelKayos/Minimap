@@ -16,7 +16,9 @@ onMounted(() => keep.value?.focus())
 
 <template>
   <p class="discard-question" role="alert">{{ t.workflow.config.discardQuestion }}</p>
-  <button ref="keep" type="button" class="button quiet" @click="emit('keep')">{{ t.workflow.config.keepEditing }}</button>
+  <button ref="keep" type="button" class="button quiet" @click="emit('keep')">
+    {{ t.workflow.config.keepEditing }}
+  </button>
   <button type="button" class="button danger" @click="emit('discard')">{{ t.workflow.config.discard }}</button>
 </template>
 

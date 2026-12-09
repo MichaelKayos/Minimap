@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { asSide, createConnector } from '../../../../../src/renderer/src/canvas/connect'
 
-const conn = (source: string, sourceHandle: string | null, target: string, targetHandle: string | null) => ({ source, target, sourceHandle, targetHandle })
+const conn = (source: string, sourceHandle: string | null, target: string, targetHandle: string | null) => ({
+  source,
+  target,
+  sourceHandle,
+  targetHandle
+})
 
 describe('asSide', () => {
   it('kennt die vier Seiten', () => {
@@ -16,7 +21,13 @@ describe('asSide', () => {
 describe('Kante anlegen', () => {
   it('legt eine Kante an, wenn Vue Flow verbindet', () => {
     const c = createConnector(() => true)
-    expect(c.connect(conn('a', 'right', 'b', 'left'))).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })
+    expect(c.connect(conn('a', 'right', 'b', 'left'))).toEqual({
+      kind: 'connect',
+      fromNode: 'a',
+      fromSide: 'right',
+      toNode: 'b',
+      toSide: 'left'
+    })
   })
   it('legt nichts an: nicht bearbeitbar, auf sich selbst, Anschluss ohne Seite', () => {
     expect(createConnector(() => false).connect(conn('a', 'right', 'b', 'left'))).toBeUndefined()
@@ -27,16 +38,40 @@ describe('Kante anlegen', () => {
   it('der Knoten unter dem Zeiger gewinnt gegen den nahen Anschluss eines anderen', () => {
     const c = createConnector(() => true)
     const under = () => ({ node: 'c', side: 'top' as const })
-    expect(c.connect(conn('a', 'right', 'b', 'left'), under)).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'c', toSide: 'top' })
+    expect(c.connect(conn('a', 'right', 'b', 'left'), under)).toEqual({
+      kind: 'connect',
+      fromNode: 'a',
+      fromSide: 'right',
+      toNode: 'c',
+      toSide: 'top'
+    })
     // Liegt der Zeiger auf dem Knoten, an dem Vue Flow einrastet, bleibt dessen Anschluss.
-    expect(c.connect(conn('a', 'right', 'b', 'left'), () => ({ node: 'b', side: 'top' }))).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })
+    expect(c.connect(conn('a', 'right', 'b', 'left'), () => ({ node: 'b', side: 'top' }))).toEqual({
+      kind: 'connect',
+      fromNode: 'a',
+      fromSide: 'right',
+      toNode: 'b',
+      toSide: 'left'
+    })
     // Kein Knoten unter dem Zeiger: wie Vue Flow verbindet.
-    expect(c.connect(conn('a', 'right', 'b', 'left'), () => undefined)).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })
+    expect(c.connect(conn('a', 'right', 'b', 'left'), () => undefined)).toEqual({
+      kind: 'connect',
+      fromNode: 'a',
+      fromSide: 'right',
+      toNode: 'b',
+      toSide: 'left'
+    })
   })
   it('verbindet beim Loslassen auf dem Knoten vom angefangenen Anschluss aus', () => {
     const c = createConnector(() => true)
     c.connectStart('a', 'bottom')
-    expect(c.connectEnd(() => ({ node: 'b', side: 'top' }))).toEqual({ kind: 'connect', fromNode: 'a', fromSide: 'bottom', toNode: 'b', toSide: 'top' })
+    expect(c.connectEnd(() => ({ node: 'b', side: 'top' }))).toEqual({
+      kind: 'connect',
+      fromNode: 'a',
+      fromSide: 'bottom',
+      toNode: 'b',
+      toSide: 'top'
+    })
   })
   it('fragt das Ziel nur, wenn eine Kante angefangen wurde', () => {
     const c = createConnector(() => true)
@@ -71,17 +106,35 @@ describe('Kante umhängen', () => {
   it('zieht das Ende, das nicht das feste ist', () => {
     const fromTarget = createConnector(() => true)
     fromTarget.reconnectStart('e', 'target')
-    expect(fromTarget.reconnect('e', conn('n', 'top', 'm', 'left'))).toEqual({ kind: 'reconnect', edge: 'e', end: 'from', node: 'n', side: 'top' })
+    expect(fromTarget.reconnect('e', conn('n', 'top', 'm', 'left'))).toEqual({
+      kind: 'reconnect',
+      edge: 'e',
+      end: 'from',
+      node: 'n',
+      side: 'top'
+    })
 
     const fromSource = createConnector(() => true)
     fromSource.reconnectStart('e', 'source')
-    expect(fromSource.reconnect('e', conn('n', 'top', 'm', 'left'))).toEqual({ kind: 'reconnect', edge: 'e', end: 'to', node: 'm', side: 'left' })
+    expect(fromSource.reconnect('e', conn('n', 'top', 'm', 'left'))).toEqual({
+      kind: 'reconnect',
+      edge: 'e',
+      end: 'to',
+      node: 'm',
+      side: 'left'
+    })
   })
   it('verwirft den angefangenen Anschluss, wenn das Umhängen beginnt', () => {
     const c = createConnector(() => true)
     c.connectStart('a', 'bottom')
     c.reconnectStart('e', 'source')
-    expect(c.connectEnd(() => ({ node: 'b', side: 'top' }))).toEqual({ kind: 'reconnect', edge: 'e', end: 'to', node: 'b', side: 'top' })
+    expect(c.connectEnd(() => ({ node: 'b', side: 'top' }))).toEqual({
+      kind: 'reconnect',
+      edge: 'e',
+      end: 'to',
+      node: 'b',
+      side: 'top'
+    })
   })
   it('tut nichts bei anderer Kante, ohne Beginn, ohne Seite oder wenn nicht bearbeitbar', () => {
     const c = createConnector(() => true)
@@ -100,7 +153,13 @@ describe('Kante umhängen', () => {
   it('hängt beim Loslassen auf dem Knoten um', () => {
     const c = createConnector(() => true)
     c.reconnectStart('e', 'target')
-    expect(c.connectEnd(() => ({ node: 'x', side: 'right' }))).toEqual({ kind: 'reconnect', edge: 'e', end: 'from', node: 'x', side: 'right' })
+    expect(c.connectEnd(() => ({ node: 'x', side: 'right' }))).toEqual({
+      kind: 'reconnect',
+      edge: 'e',
+      end: 'from',
+      node: 'x',
+      side: 'right'
+    })
   })
   it('vergisst das Umhängen nach `reconnectEnd`', () => {
     const c = createConnector(() => true)

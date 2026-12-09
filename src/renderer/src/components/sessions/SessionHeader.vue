@@ -3,7 +3,14 @@ import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionOf } from '../../composables/use-session-of'
-import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../../sessions/session-facts'
+import {
+  hasFailed,
+  isStarting,
+  startStatusText,
+  startTitle,
+  subagentCount,
+  subagentTooltip
+} from '../../sessions/session-facts'
 import { isActiveHalf, type Half } from '../../sessions/split-view'
 import { originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
@@ -38,20 +45,23 @@ const sessionMenu = useSessionMenuStore()
 const t = useMessages()
 const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
-const build = computed(() => props.sessionId === undefined
-  ? terminals.newSession?.build
-  : terminals.builds.get(props.sessionId))
+const build = computed(() =>
+  props.sessionId === undefined ? terminals.newSession?.build : terminals.builds.get(props.sessionId)
+)
 /**
  * Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt,
  * oder „gescheitert“. Die Kopfzeile wechselt dabei nichts (L2, L5, T7).
  */
 const starting = computed(() => props.sessionId === undefined || isStarting(build.value))
-const failed = computed(() => starting.value &&
-  hasFailed(build.value, props.sessionId === undefined && !!terminals.newSession?.failure))
-const statusText = computed(() => startStatusText(session.value?.status, build.value, {
-  starting: starting.value,
-  failed: failed.value
-}))
+const failed = computed(
+  () => starting.value && hasFailed(build.value, props.sessionId === undefined && !!terminals.newSession?.failure)
+)
+const statusText = computed(() =>
+  startStatusText(session.value?.status, build.value, {
+    starting: starting.value,
+    failed: failed.value
+  })
+)
 /** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
 const titleText = computed(() => startTitle(session.value, build.value, starting.value))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
@@ -87,11 +97,7 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
           <bdi>{{ titleText }}</bdi>
         </h1>
         <p class="facts">
-          <span
-            class="status-word"
-            :class="{ empty: !statusText }"
-            :title="statusTitle"
-          >{{ statusText }}</span>
+          <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
@@ -116,12 +122,7 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
             <span>{{ t.environment.sessionHeader.stop }}</span>
           </button>
         </template>
-        <button
-          v-if="takeOver"
-          type="button"
-          class="button"
-          @click="$emit('take-over')"
-        >
+        <button v-if="takeOver" type="button" class="button" @click="$emit('take-over')">
           {{ t.environment.sessionHeader.takeOver }}
         </button>
         <button
@@ -290,10 +291,18 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
 }
 
 @container (max-width: 390px) {
-  .bar-content { gap: 6px; }
-  .facts { overflow: hidden; }
-  .facts .fact { display: none; }
-  .actions .stop span { display: none; }
+  .bar-content {
+    gap: 6px;
+  }
+  .facts {
+    overflow: hidden;
+  }
+  .facts .fact {
+    display: none;
+  }
+  .actions .stop span {
+    display: none;
+  }
 }
 
 @container (max-width: 245px) {
@@ -308,8 +317,13 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
     align-items: baseline;
     gap: 5px;
   }
-  .title { flex: 1; font-size: var(--text-m); }
-  .facts { margin: 0; }
+  .title {
+    flex: 1;
+    font-size: var(--text-m);
+  }
+  .facts {
+    margin: 0;
+  }
   .actions {
     max-width: 100%;
     padding: 2px;

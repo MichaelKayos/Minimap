@@ -21,7 +21,11 @@ type RepoRead =
   | { kind: 'problem'; problem: 'invalid' | 'version' }
 
 /** Liest `.minimap/workflow.json`. Ein Verweis nach draußen zählt als ungültig, nicht als fehlend. */
-export async function readRepoConfig(files: EnvironmentFiles, environmentPath: string, language: Language): Promise<RepoRead> {
+export async function readRepoConfig(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  language: Language
+): Promise<RepoRead> {
   const read = await files.readText(environmentPath, REPO_CONFIG_PATH)
   if ('reason' in read) {
     // Ein Verweis an ihrer Stelle zählt als Datei, auch einer nach draußen; ein Ordner des Pfads, der hinausführt, nicht.
@@ -33,11 +37,18 @@ export async function readRepoConfig(files: EnvironmentFiles, environmentPath: s
 }
 
 /** Die Konfiguration der Umgebung: aus dem Repository, wenn es die Datei gibt und sie taugt, sonst die lokale. */
-export async function workflowConfigState(data: AppData, files: EnvironmentFiles, environmentPath: string, language: Language): Promise<WorkflowConfigState> {
+export async function workflowConfigState(
+  data: AppData,
+  files: EnvironmentFiles,
+  environmentPath: string,
+  language: Language
+): Promise<WorkflowConfigState> {
   const repo = await readRepoConfig(files, environmentPath, language)
   if (repo.kind === 'ok') return { config: repo.config, source: 'repo', hash: repo.hash }
   const local = workflowConfig(data, environmentPath, language)
-  return repo.kind === 'problem' ? { config: local, source: 'local', problem: repo.problem } : { config: local, source: 'local' }
+  return repo.kind === 'problem'
+    ? { config: local, source: 'local', problem: repo.problem }
+    : { config: local, source: 'local' }
 }
 
 type RepoWriteResult =
@@ -73,15 +84,23 @@ export async function writeRepoConfig(
     const current = await files.readText(environmentPath, REPO_CONFIG_PATH)
     if ('reason' in current && current.reason !== 'missing') return writeOutcome(current.reason, REPO_CONFIG_PATH)
     // Unbekannte Schlüssel kommen aus dem gelesenen Stand; ob es noch der erwartete ist, prüft die `version`.
-    const text = configText(config, withPrompts, 'text' in current ? parsedJson(current.text) : expected === null ? carried : undefined)
+    const text = configText(
+      config,
+      withPrompts,
+      'text' in current ? parsedJson(current.text) : expected === null ? carried : undefined
+    )
     if (expected === null) {
       if ('text' in current) return { kind: 'exists' }
       const created = await files.createExclusive(environmentPath, REPO_CONFIG_PATH, text)
-      return 'version' in created ? { kind: 'saved', hash: created.version } : writeOutcome(created.reason, REPO_CONFIG_PATH)
+      return 'version' in created
+        ? { kind: 'saved', hash: created.version }
+        : writeOutcome(created.reason, REPO_CONFIG_PATH)
     }
     if (!('text' in current) || current.version !== expected) return { kind: 'changed' }
     if (current.text === text) return { kind: 'saved', hash: expected }
     const written = await files.writeText(environmentPath, REPO_CONFIG_PATH, text, { version: expected })
-    return 'version' in written ? { kind: 'saved', hash: written.version } : writeOutcome(written.reason, REPO_CONFIG_PATH)
+    return 'version' in written
+      ? { kind: 'saved', hash: written.version }
+      : writeOutcome(written.reason, REPO_CONFIG_PATH)
   })
 }

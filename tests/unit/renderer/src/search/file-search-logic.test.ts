@@ -55,7 +55,12 @@ describe('Hervorhebung im Namen', () => {
   })
 
   it('markiert mehrere Stücke unabhängig voneinander', () => {
-    expect(parts('plan.canvas', 'pl cvs').filter((part) => part.match).map((part) => part.text).join('')).toBe('plcvs')
+    expect(
+      parts('plan.canvas', 'pl cvs')
+        .filter((part) => part.match)
+        .map((part) => part.text)
+        .join('')
+    ).toBe('plcvs')
   })
 
   it('markiert nichts, wenn ein Stück nur im Pfad passt', () => {

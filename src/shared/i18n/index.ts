@@ -50,11 +50,7 @@ export function systemLanguage(preferred: readonly string[]): Language {
  * Die Sprache der App. `override` (aus `MINIMAP_LANGUAGE`, für Tests und
  * Screenshots) gewinnt vor der Wahl im Menü, die Wahl vor dem System.
  */
-export function resolveLanguage(
-  setting: LanguageSetting,
-  preferred: readonly string[],
-  override?: string
-): Language {
+export function resolveLanguage(setting: LanguageSetting, preferred: readonly string[], override?: string): Language {
   if (isLanguage(override)) return override
   if (setting !== 'system') return setting
   return systemLanguage(preferred)

@@ -8,12 +8,18 @@ import { describe, expect, it } from 'vitest'
 
 const eslint = new ESLint({ cwd: process.cwd() })
 
-const typed = ['@typescript-eslint/no-floating-promises', '@typescript-eslint/no-misused-promises', '@typescript-eslint/switch-exhaustiveness-check']
+const typed = [
+  '@typescript-eslint/no-floating-promises',
+  '@typescript-eslint/no-misused-promises',
+  '@typescript-eslint/switch-exhaustiveness-check'
+]
 
 /** Nur die Befunde der drei Regeln; Parserfehler zählen mit, damit kein Fall still durchgeht. */
 async function findings(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath })
-  return (result?.messages ?? []).filter((message) => message.ruleId === null || typed.includes(message.ruleId)).map((message) => `${message.ruleId}`)
+  return (result?.messages ?? [])
+    .filter((message) => message.ruleId === null || typed.includes(message.ruleId))
+    .map((message) => `${message.ruleId}`)
 }
 
 function real(path: string): string {
@@ -29,7 +35,9 @@ const files = [main, shared, renderer, vue]
 
 /** Der Text als Inhalt der Datei; in .vue-Dateien steht er im Skript. */
 function source(file: string, code: string): string {
-  return file.endsWith('.vue') ? `<script setup lang="ts">\n${code}\n</script>\n<template><span /></template>\n` : `${code}\n`
+  return file.endsWith('.vue')
+    ? `<script setup lang="ts">\n${code}\n</script>\n<template><span /></template>\n`
+    : `${code}\n`
 }
 
 const job = 'async function job(): Promise<void> {}\n'
@@ -50,12 +58,14 @@ describe('Typbasierte Regeln (codebase-quality/65)', { timeout: 120_000 }, () =>
   })
 
   it.each(files)('meldet in %s ein switch über eine Vereinigung, dem ein Fall fehlt', async (file) => {
-    const code = "export function word(kind: 'a' | 'b' | 'c'): string {\n  switch (kind) {\n    case 'a': return 'A'\n    case 'b': return 'B'\n    default: return '?'\n  }\n}"
+    const code =
+      "export function word(kind: 'a' | 'b' | 'c'): string {\n  switch (kind) {\n    case 'a': return 'A'\n    case 'b': return 'B'\n    default: return '?'\n  }\n}"
     expect(await findings(file, source(file, code))).toEqual(['@typescript-eslint/switch-exhaustiveness-check'])
   })
 
   it('lässt ein switch mit allen Fällen durch', async () => {
-    const code = "export function word(kind: 'a' | 'b'): string {\n  switch (kind) {\n    case 'a': return 'A'\n    case 'b': return 'B'\n  }\n}"
+    const code =
+      "export function word(kind: 'a' | 'b'): string {\n  switch (kind) {\n    case 'a': return 'A'\n    case 'b': return 'B'\n  }\n}"
     expect(await findings(main, code)).toEqual([])
   })
 })

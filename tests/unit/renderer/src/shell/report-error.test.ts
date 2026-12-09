@@ -4,7 +4,10 @@ import { reportUncaught, uiErrorReport } from '../../../../../src/renderer/src/s
 describe('Fehler der Oberfläche fürs Protokoll (A15)', () => {
   it('schickt Art, Meldung und gekürzte Aufrufstellen', () => {
     const error = new TypeError('x ist undefined')
-    error.stack = ['TypeError: x ist undefined', ...Array.from({ length: 12 }, (_, i) => `    at f${i} (app.js:${i}:1)`)].join('\n')
+    error.stack = [
+      'TypeError: x ist undefined',
+      ...Array.from({ length: 12 }, (_, i) => `    at f${i} (app.js:${i}:1)`)
+    ].join('\n')
     expect(uiErrorReport('Vorschau darstellen', error)).toEqual({
       operation: 'Vorschau darstellen',
       type: 'TypeError',

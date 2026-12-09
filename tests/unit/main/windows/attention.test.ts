@@ -20,18 +20,26 @@ describe('Aufmerksamkeit, wenn eine Session dich braucht', () => {
   })
 
   it('nimmt den ersten Stand eines Fensters als Ausgang, ohne auszulösen', () => {
-    expect(attentionOf(undefined, [session('a', 'needs-you')], false)).toEqual({ waiting: new Set(['a']), alert: false })
+    expect(attentionOf(undefined, [session('a', 'needs-you')], false)).toEqual({
+      waiting: new Set(['a']),
+      alert: false
+    })
   })
 
   it('löst für eine weitere Session erneut aus, für eine wegfallende nicht', () => {
     const one = new Set(['a'])
     expect(attentionOf(one, [session('a', 'needs-you'), session('b', 'needs-you')], false).alert).toBe(true)
-    expect(attentionOf(new Set(['a', 'b']), [session('a', 'needs-you')], false))
-      .toEqual({ waiting: new Set(['a']), alert: false })
+    expect(attentionOf(new Set(['a', 'b']), [session('a', 'needs-you')], false)).toEqual({
+      waiting: new Set(['a']),
+      alert: false
+    })
   })
 
   it('zählt archivierte Sessions nicht', () => {
-    expect(attentionOf(new Set(), [session('a', 'needs-you', true)], false)).toEqual({ waiting: new Set(), alert: false })
+    expect(attentionOf(new Set(), [session('a', 'needs-you', true)], false)).toEqual({
+      waiting: new Set(),
+      alert: false
+    })
   })
 })
 

@@ -11,7 +11,9 @@ import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 
 /** Ein Bild zum Anzeigen, oder warum es fehlt, mit Text für die Oberfläche. */
-export type LoadedTicketImage = { url: string } | { problem: 'missing' | 'refused' | 'tooLarge' | 'failed'; text: string }
+export type LoadedTicketImage =
+  | { url: string }
+  | { problem: 'missing' | 'refused' | 'tooLarge' | 'failed'; text: string }
 
 /**
  * Lädt ein Bild aus einem Ticket. `src` wie im Markdown (`assets/03-x-1.png`),
@@ -24,7 +26,10 @@ export async function loadTicketImage(ticketPath: string, src: string): Promise<
     if (file.kind === 'image') {
       return { url: URL.createObjectURL(new Blob([file.data as Uint8Array<ArrayBuffer>], { type: file.mimeType })) }
     }
-    return { problem: file.kind, text: file.kind === 'tooLarge' ? words.tooLargeToShow(megabytes(MAX_TICKET_IMAGE_BYTES)) : words[file.kind] }
+    return {
+      problem: file.kind,
+      text: file.kind === 'tooLarge' ? words.tooLargeToShow(megabytes(MAX_TICKET_IMAGE_BYTES)) : words[file.kind]
+    }
   } catch {
     return { problem: 'failed', text: words.refused }
   }
@@ -37,11 +42,19 @@ const megabytes = (bytes: number): string => `${Math.round(bytes / (1024 * 1024)
  * fürs Anlegen, oder warum es nicht geht, mit Text für die Oberfläche.
  * `already`: so viele Bilder hat der Dialog schon.
  */
-export async function ticketImageOf(file: File, already: number): Promise<{ image: TicketImage } | { problem: TicketImageProblem; text: string }> {
+export async function ticketImageOf(
+  file: File,
+  already: number
+): Promise<{ image: TicketImage } | { problem: TicketImageProblem; text: string }> {
   const problem = ticketImageProblem(file, already)
   const words = m().workflow.images
   if (problem) {
-    const text = problem === 'type' ? words.wrongType : problem === 'size' ? words.tooBig(megabytes(MAX_TICKET_IMAGE_BYTES)) : words.tooMany(MAX_TICKET_IMAGES)
+    const text =
+      problem === 'type'
+        ? words.wrongType
+        : problem === 'size'
+          ? words.tooBig(megabytes(MAX_TICKET_IMAGE_BYTES))
+          : words.tooMany(MAX_TICKET_IMAGES)
     return { problem, text }
   }
   // `ticketImageProblem` hat den Typ geprüft.

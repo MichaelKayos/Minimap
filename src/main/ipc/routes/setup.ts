@@ -99,11 +99,14 @@ export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
   const environmentPathOf = environmentPathIn(parts.registry)
   return disposeAll([
     router.handle(setup.status, (_input, sender) => statusOf(parts, environmentPathOf(sender))),
-    router.handle(setup.plan, ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language))),
+    router.handle(setup.plan, ({ root, language }, sender) =>
+      planSetup(files, environmentPathOf(sender), root, context(parts, language))
+    ),
     router.handle(setup.run, async ({ root, language }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await runSetup(files, environmentPath, root, context(parts, language))
-      if (result.kind === 'failed') parts.log.error('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
+      if (result.kind === 'failed')
+        parts.log.error('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
       await publishStatus(parts, environmentPath)
       return result
     }),

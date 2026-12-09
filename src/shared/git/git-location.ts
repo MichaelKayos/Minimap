@@ -32,12 +32,11 @@ interface GitLocation {
  * Das Ziel aus einer `.git`-Datei. Nur Leerzeichen und Tabulatoren trennen;
  * steht nach `gitdir:` gleich das Zeilenende, gibt es kein Ziel.
  */
-export const gitdirTarget = (text: string): string | undefined =>
-  /^gitdir:[ \t]*(.+?)[ \t\r]*$/m.exec(text)?.[1]
+export const gitdirTarget = (text: string): string | undefined => /^gitdir:[ \t]*(.+?)[ \t\r]*$/m.exec(text)?.[1]
 
 /** Der nächste Ordner mit `.git`, wie bei VS Code von unten nach oben gesucht. */
 export async function locateGit(start: string, files: GitFacts, paths: GitPaths): Promise<GitLocation | undefined> {
-  for (let folder = start; ; ) {
+  for (let folder = start; ;) {
     const dotGit = paths.join(folder, '.git')
     const kind = await files.kind(dotGit)
     if (kind === 'directory') return { folder, gitDir: dotGit }

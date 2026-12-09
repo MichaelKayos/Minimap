@@ -54,7 +54,12 @@ function linkFirst(): void {
     />
     <p v-if="!anyOpen" class="empty">{{ t.workflow.links.none }}</p>
     <p v-else-if="!groups.length" class="empty">{{ t.workflow.links.noMatch(query.trim()) }}</p>
-    <section v-for="group in groups" :key="group.feature.id" class="group" :aria-labelledby="`link-feature-${group.feature.id}`">
+    <section
+      v-for="group in groups"
+      :key="group.feature.id"
+      class="group"
+      :aria-labelledby="`link-feature-${group.feature.id}`"
+    >
       <h2 :id="`link-feature-${group.feature.id}`">{{ group.feature.title }}</h2>
       <ul>
         <li v-for="ticket in group.tickets" :key="ticket.path">
@@ -67,7 +72,9 @@ function linkFirst(): void {
       </ul>
     </section>
     <template #actions>
-      <button type="button" class="button quiet" @click="emit('close')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
+      <button type="button" class="button quiet" @click="emit('close')">
+        {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+      </button>
     </template>
   </WorkflowDialog>
 </template>

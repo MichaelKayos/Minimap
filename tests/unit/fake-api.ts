@@ -98,7 +98,9 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
 /** Der Kanal zu `'<bereich>.<ereignis>'`. */
 function channelOf(name: string): string {
   const [section, key] = name.split('.')
-  const entry = (contract as Record<string, Record<string, { channel: string }> | undefined>)[section ?? '']?.[key ?? '']
+  const entry = (contract as Record<string, Record<string, { channel: string }> | undefined>)[section ?? '']?.[
+    key ?? ''
+  ]
   if (!entry) throw new Error(`Unbekanntes Ereignis ${name}`)
   return entry.channel
 }

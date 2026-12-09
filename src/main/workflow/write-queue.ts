@@ -9,10 +9,17 @@ import type { EnvironmentFiles, FileReason, Refused, TextVersion } from '../port
 export const reasonText = (reason: FileReason, entry: string): string => `${reason}: ${entry}`
 
 /** Welche Gründe beim Schreiben einer Datei der App ein eigenes Ergebnis haben; die übrigen sind `failed`. */
-const WRITE_OUTCOMES: Partial<Record<FileReason, 'refused' | 'exists' | 'changed'>> = { outside: 'refused', exists: 'exists', changed: 'changed' }
+const WRITE_OUTCOMES: Partial<Record<FileReason, 'refused' | 'exists' | 'changed'>> = {
+  outside: 'refused',
+  exists: 'exists',
+  changed: 'changed'
+}
 
 /** Das Ergebnis eines Schreibens zu einem Grund des Datei-Ports (Konfiguration und Vorlagen). */
-export function writeOutcome(reason: FileReason, entry: string): { kind: 'refused' | 'exists' | 'changed' } | { kind: 'failed'; message: string } {
+export function writeOutcome(
+  reason: FileReason,
+  entry: string
+): { kind: 'refused' | 'exists' | 'changed' } | { kind: 'failed'; message: string } {
   const kind = WRITE_OUTCOMES[reason]
   return kind ? { kind } : { kind: 'failed', message: reasonText(reason, entry) }
 }
@@ -27,7 +34,10 @@ const queues = new Map<string, Promise<unknown>>()
  */
 export function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
   const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
-  const tail = result.then(() => undefined, () => undefined)
+  const tail = result.then(
+    () => undefined,
+    () => undefined
+  )
   queues.set(key, tail)
   void tail.then(() => {
     if (queues.get(key) === tail) queues.delete(key)
@@ -39,7 +49,11 @@ export function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
 export const queueKey = (environmentPath: string, entry: string): string => join(environmentPath, ...entry.split('/'))
 
 /** Der Text eines Eintrags mit seiner Version; `undefined`, wenn er sich nicht als Text lesen lässt. */
-export async function readEntry(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<TextVersion | undefined> {
+export async function readEntry(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  entry: string
+): Promise<TextVersion | undefined> {
   const read = await files.readText(environmentPath, entry)
   return 'text' in read ? read : undefined
 }
@@ -49,12 +63,18 @@ export async function readEntry(files: EnvironmentFiles, environmentPath: string
  * Verweisen in der Umgebung liegt. Fehlen darf die Datei. Siehe
  * `EnvironmentFiles.checkReference`.
  */
-export const checkReference = (files: EnvironmentFiles, environmentPath: string, path: string): Promise<string | undefined> =>
-  files.checkReference(environmentPath, path)
+export const checkReference = (
+  files: EnvironmentFiles,
+  environmentPath: string,
+  path: string
+): Promise<string | undefined> => files.checkReference(environmentPath, path)
 
 /** Die Namen in einem Ordner der Umgebung, oder warum es sie nicht gibt. */
-export async function namesIn(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<string[] | Refused> {
+export async function namesIn(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  folder: string
+): Promise<string[] | Refused> {
   const entries = await files.list(environmentPath, folder)
   return Array.isArray(entries) ? entries.map(({ name }) => name) : entries
 }
-

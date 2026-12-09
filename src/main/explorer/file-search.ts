@@ -39,9 +39,11 @@ export function startFileSearch(
   const controller = new AbortController()
   search.running = controller
   const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
-  timeOperation('explorer.search-index', () => listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
-    signal: controller.signal
-  }))
+  timeOperation('explorer.search-index', () =>
+    listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
+      signal: controller.signal
+    })
+  )
     .catch((error: unknown) => log.error(`Dateien von ${environmentPath}`, error))
     .finally(() => {
       if (search.running === controller) search.running = undefined

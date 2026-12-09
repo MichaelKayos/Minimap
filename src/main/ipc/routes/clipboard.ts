@@ -20,7 +20,8 @@ export function routeClipboard(
   return disposeAll([
     router.handle(clipboard.readText, (_input, sender) => (hasFocus(sender) ? clipboardHost.readText() : '')),
     router.handle(clipboard.readPaste, (_input, sender) =>
-      hasFocus(sender) ? clipboardHost.readPaste() : { kind: 'nothing' as const }),
+      hasFocus(sender) ? clipboardHost.readPaste() : { kind: 'nothing' as const }
+    ),
     router.handle(clipboard.writeText, async (text, sender) => {
       if (!hasFocus(sender)) return { ok: false }
       try {

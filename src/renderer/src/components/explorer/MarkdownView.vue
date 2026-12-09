@@ -25,7 +25,8 @@ function followLink(event: MouseEvent): void {
   <article
     class="markdown-view"
     :class="{ 'line-numbers': lineNumbers }"
-    @click="followLink" @auxclick="followLink"
+    @click="followLink"
+    @auxclick="followLink"
     v-html="html"
   ></article>
 </template>
@@ -187,7 +188,9 @@ function followLink(event: MouseEvent): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .markdown-view :deep(.properties > summary::before) { transition: none; }
+  .markdown-view :deep(.properties > summary::before) {
+    transition: none;
+  }
 }
 
 .markdown-view :deep(.property-list) {

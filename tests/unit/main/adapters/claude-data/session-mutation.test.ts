@@ -31,8 +31,14 @@ describe('Umbenennen und Archivieren: Projektordner zu `dir`, sonst alle', () =>
 
   it.each([
     ['ein anderer Fehler', new Error('EACCES: permission denied')],
-    ['„nicht gefunden“ für eine andere Session', new Error(`Session bbbbbbbb-0000-4000-8000-000000000002 not found in project directory for ${dir}`)],
-    ['„nicht gefunden“ für einen anderen Ordner', new Error(`Session ${id} not found in project directory for /anderswo`)],
+    [
+      '„nicht gefunden“ für eine andere Session',
+      new Error(`Session bbbbbbbb-0000-4000-8000-000000000002 not found in project directory for ${dir}`)
+    ],
+    [
+      '„nicht gefunden“ für einen anderen Ordner',
+      new Error(`Session ${id} not found in project directory for /anderswo`)
+    ],
     ['kein Error', `Session ${id} not found in project directory for ${dir}`]
   ])('gibt %s unverändert weiter', async (_, error) => {
     const call = vi.fn(async () => {

@@ -41,8 +41,13 @@ export function columnOf(ticket: Pick<Ticket, 'status' | 'stage'>, config: Workf
 
 /** Stammt `stage` aus dem Frontmatter, oder folgt die Spalte dem Tracker-Status? */
 export function columnFromStage(ticket: Pick<Ticket, 'status' | 'stage'>, config: WorkflowConfig): boolean {
-  return !isClosed(ticket) && !inTriage(ticket) && !!ticket.stage && ticket.stage !== config.mapping.resolved &&
+  return (
+    !isClosed(ticket) &&
+    !inTriage(ticket) &&
+    !!ticket.stage &&
+    ticket.stage !== config.mapping.resolved &&
     config.columns.some(({ id }) => id === ticket.stage)
+  )
 }
 
 export interface Blocker {
@@ -71,7 +76,9 @@ export function openBlockers(ticket: Ticket, tickets: readonly Ticket[]): Blocke
         feature,
         number,
         elsewhere: feature !== ticket.feature,
-        ticket: tickets.find((other) => other.feature === feature && other.number === number && other.path !== ticket.path)
+        ticket: tickets.find(
+          (other) => other.feature === feature && other.number === number && other.path !== ticket.path
+        )
       }
     })
     .filter(({ ticket: blocker }) => !blocker || !isDone(blocker))
@@ -106,7 +113,9 @@ const indexOf = (config: WorkflowConfig, id: string): number => config.columns.f
  * neue Tickets landen. Alles rechts davon ist Arbeit an einem geklärten Ticket.
  */
 export function triageLimit(config: WorkflowConfig): number {
-  return Math.max(...[config.mapping['needs-triage'], config.mapping['needs-info'], config.fallback].map((id) => indexOf(config, id)))
+  return Math.max(
+    ...[config.mapping['needs-triage'], config.mapping['needs-info'], config.fallback].map((id) => indexOf(config, id))
+  )
 }
 
 /**
@@ -119,7 +128,11 @@ export function triageLimit(config: WorkflowConfig): number {
  */
 export type MoveRefusal = 'closed' | 'column' | 'triage'
 
-export function moveRefusal(ticket: Pick<Ticket, 'status'>, target: string, config: WorkflowConfig): MoveRefusal | undefined {
+export function moveRefusal(
+  ticket: Pick<Ticket, 'status'>,
+  target: string,
+  config: WorkflowConfig
+): MoveRefusal | undefined {
   if (isClosed(ticket) || isArchived(ticket)) return 'closed'
   if (target === config.mapping.resolved || indexOf(config, target) < 0) return 'column'
   if (inTriage(ticket) && target !== statusColumn(ticket.status, config)) return 'triage'
@@ -140,7 +153,17 @@ export function canMove(ticket: Pick<Ticket, 'status'>, target: string, config: 
  */
 export function isReviewColumn(column: string, config: WorkflowConfig): boolean {
   const { mapping } = config
-  if ([mapping.resolved, config.fallback, mapping['needs-triage'], mapping['needs-info'], mapping['ready-for-agent'], mapping.claimed].includes(column)) return false
+  if (
+    [
+      mapping.resolved,
+      config.fallback,
+      mapping['needs-triage'],
+      mapping['needs-info'],
+      mapping['ready-for-agent'],
+      mapping.claimed
+    ].includes(column)
+  )
+    return false
   const at = indexOf(config, column)
   if (at < 0) return false
   const target = config.sessionTarget ? indexOf(config, config.sessionTarget) : -1
@@ -166,11 +189,16 @@ export function reviewColumn(config: WorkflowConfig): WorkflowConfig['columns'][
  */
 export type SessionPhase = 'triage' | 'clarify' | 'human' | 'build' | 'review'
 
-export function sessionPhase(ticket: Pick<Ticket, 'status'> & { stage?: string | undefined }, config?: WorkflowConfig): SessionPhase {
+export function sessionPhase(
+  ticket: Pick<Ticket, 'status'> & { stage?: string | undefined },
+  config?: WorkflowConfig
+): SessionPhase {
   if (ticket.status === 'needs-triage') return 'triage'
   if (ticket.status === 'needs-info') return 'clarify'
   if (ticket.status === 'ready-for-human') return 'human'
-  return config && isReviewColumn(columnOf({ status: ticket.status, stage: ticket.stage ?? '' }, config), config) ? 'review' : 'build'
+  return config && isReviewColumn(columnOf({ status: ticket.status, stage: ticket.stage ?? '' }, config), config)
+    ? 'review'
+    : 'build'
 }
 
 /**
@@ -179,13 +207,20 @@ export function sessionPhase(ticket: Pick<Ticket, 'status'> & { stage?: string |
  * beim Bauen und nur nach rechts. So bleibt ein Ticket in der Triage stehen,
  * und ein Start aus „Nachprüfen“ schiebt nie zurück. `''` heißt: Es bleibt.
  */
-export function sessionMove(ticket: Pick<Ticket, 'status' | 'stage'>, config: WorkflowConfig, target = config.sessionTarget): string | undefined {
+export function sessionMove(
+  ticket: Pick<Ticket, 'status' | 'stage'>,
+  config: WorkflowConfig,
+  target = config.sessionTarget
+): string | undefined {
   if (!target || sessionPhase(ticket, config) !== 'build' || !canMove(ticket, target, config)) return undefined
   return indexOf(config, target) > indexOf(config, columnOf(ticket, config)) ? target : undefined
 }
 
 /** Schließen geht, wenn alle Kriterien geprüft und alle Abhängigkeiten aufgelöst sind. */
-export function closeRefusal(ticket: Ticket, tickets: readonly Ticket[]): 'closed' | 'criteria' | 'blocked' | undefined {
+export function closeRefusal(
+  ticket: Ticket,
+  tickets: readonly Ticket[]
+): 'closed' | 'criteria' | 'blocked' | undefined {
   if (isClosed(ticket) || isArchived(ticket)) return 'closed'
   if (!ticket.criteria.length || ticket.criteria.some(({ checked }) => !checked)) return 'criteria'
   if (openBlockers(ticket, tickets).length) return 'blocked'
@@ -228,10 +263,14 @@ export function sessionLookup<T extends LinkedSession>(sessions: readonly T[]): 
   return (id) => byId.get(id)
 }
 
-const urgency = (state: TicketSessionState): number => (state === 'none' ? sessionStatuses.length : sessionStatuses.indexOf(state))
+const urgency = (state: TicketSessionState): number =>
+  state === 'none' ? sessionStatuses.length : sessionStatuses.indexOf(state)
 
 /** Die verknüpften Sessions eines Tickets, die es noch gibt, die dringendste zuerst; jede nur einmal. */
-export function linkedSessions<T extends LinkedSession>(ticket: Pick<Ticket, 'sessions'>, find: (id: string) => T | undefined): T[] {
+export function linkedSessions<T extends LinkedSession>(
+  ticket: Pick<Ticket, 'sessions'>,
+  find: (id: string) => T | undefined
+): T[] {
   const found = new Map<string, T>()
   for (const id of ticket.sessions) {
     const session = find(id)
@@ -240,7 +279,10 @@ export function linkedSessions<T extends LinkedSession>(ticket: Pick<Ticket, 'se
   return [...found.values()].sort((a, b) => urgency(a.status ?? 'none') - urgency(b.status ?? 'none'))
 }
 
-export function ticketSessionState(ticket: Pick<Ticket, 'sessions'>, find: (id: string) => LinkedSession | undefined): TicketSessionState {
+export function ticketSessionState(
+  ticket: Pick<Ticket, 'sessions'>,
+  find: (id: string) => LinkedSession | undefined
+): TicketSessionState {
   return linkedSessions(ticket, find)[0]?.status ?? 'none'
 }
 
@@ -255,8 +297,13 @@ export function liveSession<T extends LinkedSession & Partial<Pick<Session, 'loc
   ticket: Pick<Ticket, 'sessions'>,
   find: (id: string) => T | undefined
 ): T | undefined {
-  return linkedSessions(ticket, find).find((session) =>
-    !session.archived && session.status !== 'ended' && session.location !== undefined && session.location !== 'nowhere')
+  return linkedSessions(ticket, find).find(
+    (session) =>
+      !session.archived &&
+      session.status !== 'ended' &&
+      session.location !== undefined &&
+      session.location !== 'nowhere'
+  )
 }
 
 /** Was braucht dich, was läuft: Tickets (nicht Sessions) je Zustand ihrer Sessions. */
@@ -265,7 +312,10 @@ export interface AttentionCounts {
   running: number
 }
 
-export function attentionCounts(tickets: readonly Ticket[], stateOf: (ticket: Ticket) => TicketSessionState): AttentionCounts {
+export function attentionCounts(
+  tickets: readonly Ticket[],
+  stateOf: (ticket: Ticket) => TicketSessionState
+): AttentionCounts {
   let needsYou = 0
   let running = 0
   for (const ticket of tickets) {
@@ -277,7 +327,10 @@ export function attentionCounts(tickets: readonly Ticket[], stateOf: (ticket: Ti
 }
 
 /** In einer Spalte: Karten, deren Session dich braucht, zuerst; sonst bleibt die Folge. */
-export function needsYouFirst<T extends Ticket>(tickets: readonly T[], stateOf: (ticket: T) => TicketSessionState): T[] {
+export function needsYouFirst<T extends Ticket>(
+  tickets: readonly T[],
+  stateOf: (ticket: T) => TicketSessionState
+): T[] {
   return tickets
     .map((ticket, index) => ({ ticket, index, first: stateOf(ticket) === 'needs-you' }))
     .sort((a, b) => Number(b.first) - Number(a.first) || a.index - b.index)
@@ -336,10 +389,7 @@ export function matchesQuery(ticket: Ticket, query: string, typeName: string): b
 export function matchesFeature(feature: Feature, query: string): boolean {
   const wanted = query.trim().toLocaleLowerCase()
   if (!wanted) return true
-  return [feature.title, feature.id, feature.path, feature.description]
-    .join(' ')
-    .toLocaleLowerCase()
-    .includes(wanted)
+  return [feature.title, feature.id, feature.path, feature.description].join(' ').toLocaleLowerCase().includes(wanted)
 }
 
 /** Das Ticket, mit dem eine Session verknüpft ist. */
