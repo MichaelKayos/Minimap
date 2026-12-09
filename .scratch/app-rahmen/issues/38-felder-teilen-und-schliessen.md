@@ -21,28 +21,28 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 
 1. **Rekursive Darstellung:** Teilungen und Felder, beliebig verschachtelt.
    - Eine Feld-Komponente ersetzt `TerminalHalf.vue` und `SecondHalf.vue`.
-   - Jedes Feld hat eine eigene Kopfzeile, eine Zeile von 32 px (Plan, „Kopfzeile eines Feldes“):
-     - bei einer Session Titel und Status als Wort, bei einer Datei Name und Pfad;
-     - rechts die Knöpfe Raster-Popup, Vergrößern (sobald 42 da ist), ⋯ und ✕;
-     - Model, Subagents, Umbenennen und Beenden stehen im ⋯-Menü statt in der großen Kopfzeile von heute (`SessionHeader.vue`).
+   - Jedes Feld hat die zweizeilige Kopfzeile von heute (`SessionHeader.vue`; Plan, „Kopfzeile eines Feldes“):
+     - bei einer Session Titel, darunter Status als Wort, Model, Ort, Subagents und das verknüpfte Ticket (`TicketLink.vue`) oder „Verknüpfen …“;
+     - bei einer Datei Name, darunter „ungespeichert“ und Pfad;
+     - rechts die Knöpfe Raster-Popup, Vergrößern (sobald 42 da ist), ⋯ und ✕; Umbenennen und Beenden stehen im ⋯-Menü.
    - Vorlage für Aussehen und Verhalten ist der Clickdummy [`prototype/felder/`](../prototype/felder/README.md).
 2. **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup zeigt jedes Feld vier Randzonen, auch wenn schon geteilt ist.
    - Über einer Zone teilt sich das Feld als Vorschau.
    - Loslassen öffnet den Inhalt im neuen Feld; Abbruch oder Verlassen stellt den Stand vorher her.
    - Mitte eines Terminals: `@pfad` wie heute. Ordner: keine Zonen.
 3. **Äußerer Rand:**
-   - Am linken und rechten Rand des ganzen Hauptbereichs liegt je ein Streifen von etwa 28 px, der den Randzonen der Felder vorgeht.
-   - Loslassen dort öffnet den Inhalt als neue Spalte über die ganze Höhe. Bei bestehenden Spalten bekommt sie einen gleichen Anteil, sonst die Hälfte.
-   - Ohne Platz für die Mindestgröße entsteht keine Spalte.
-4. **Raster-Popup** (`SplitSessionButton.vue`, sessions/24): Der Knopf steht in der Kopfzeile jedes Feldes mit Inhalt und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat (Grund per `aria-describedby` wie heute). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut. Ziehen einer Kachel daraus nutzt die Randzonen aller Felder.
+   - An allen vier Rändern des ganzen Hauptbereichs liegt je ein Streifen von etwa 28 px, der den Randzonen der Felder vorgeht; in einer Ecke gilt der nähere Rand.
+   - Loslassen links oder rechts öffnet den Inhalt als neue Spalte über die ganze Höhe, oben oder unten als neue Zeile über die ganze Breite. Gibt es schon Spalten beziehungsweise Zeilen, bekommt der Neue einen gleichen Anteil, sonst die Hälfte.
+4. **Raster-Popup** (`SplitSessionButton.vue`, sessions/24): Der Knopf steht in der Kopfzeile jedes Feldes mit Inhalt und ist immer bedienbar. Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut. Ziehen einer Kachel daraus nutzt die Randzonen aller Felder.
 5. **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ statt „Daneben öffnen“. Die Datei öffnet sich neben dem aktiven Feld.
 6. **Kürzel** im Menü „Gehe zu“: Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und wird aktiv.
 7. **Leeres Feld:**
    - Es zeigt „Session wählen“ (die Auswahl wie heute beim Teilen), „Neue Session“ (Schnellstart in diesem Feld) und „Datei wählen“ (die Dateisuche, Ziel dieses Feld).
    - Bricht man ab, bleibt es leer.
-8. **Mindestgröße** 240 × 160 px.
-   - Ohne Platz erscheint in dieser Richtung keine Randzone.
-   - Menüpunkt und Kürzel sind dann ausgegraut beziehungsweise tun nichts, mit einer ruhigen Ansage („Kein Platz zum Teilen“).
+8. **Mindestgröße** 240 × 160 px, **ohne Grenze für die Zahl der Felder:**
+   - Ist ein Feld zum Teilen zu klein, geben seine Nachbarn Platz ab.
+   - Reicht der ganze Hauptbereich nicht, wird die Anordnung größer, und der Hauptbereich rollt; das neue oder aktive Feld wird ins Bild gerollt.
+   - Randzonen, Menüpunkte und Kürzel zum Teilen gibt es darum immer.
 9. **Teiler** zwischen allen Kindern einer Teilung, waagerecht und senkrecht.
    - Bedienung wie heute: Ziehen, Pfeiltasten ±3 %, Pos1 und Ende.
    - Grenze ist die Mindestgröße beider Nachbarn.
@@ -56,14 +56,14 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 ## Abnahmekriterien
 
 - [ ] Randzonen oben, unten, links und rechts an jedem Feld, auch wenn schon geteilt ist; Loslassen teilt dieses Feld in der Richtung, Abbruch stellt den Stand vorher her
-- [ ] Ziehen an den äußeren linken oder rechten Rand des Hauptbereichs öffnet den Inhalt als Spalte über die ganze Höhe, auch wenn darunter ein Feld mit eigener Randzone liegt; bei bestehenden Spalten mit gleichem Anteil; ohne Platz entsteht keine (Unit-Test im Modell, E2E)
+- [ ] Ziehen an den äußeren linken oder rechten Rand des Hauptbereichs öffnet den Inhalt als Spalte über die ganze Höhe, an den oberen oder unteren als Zeile über die ganze Breite, auch wenn darunter ein Feld mit eigener Randzone liegt; bei bestehenden Spalten oder Zeilen mit gleichem Anteil (Unit-Test im Modell, E2E)
 - [ ] Ziehen aus dem Explorer und aus dem Raster-Popup nutzt dieselben Zonen; Mitte eines Terminals fügt weiter `@pfad` ein; Ordner zeigen keine Zonen
-- [ ] Der Knopf für das Raster-Popup steht in jeder Kopfzeile und ist nur ohne Platz ausgegraut; Sessions in einem Feld sind im Popup ausgegraut
+- [ ] Der Knopf für das Raster-Popup steht in jeder Kopfzeile; Sessions in einem Feld sind im Popup ausgegraut
 - [ ] Kontextmenü „Rechts daneben öffnen“ und „Darunter öffnen“ öffnet die Datei im neuen Feld neben dem aktiven
 - [ ] Cmd/Ctrl+Shift+D und Cmd/Ctrl+Shift+U teilen das aktive Feld in ein leeres, aktives Feld mit „Session wählen“, „Neue Session“ und „Datei wählen“
-- [ ] Kein Feld wird kleiner als 240 × 160 px: weder durch Teilen noch durch einen Teiler noch durch Verkleinern des Fensters (dann schrumpfen die Felder bis zur Grenze und der Hauptbereich scrollt nicht, sondern schneidet ab); ohne Platz keine Zone, Menüpunkt ausgegraut
+- [ ] Kein Feld wird kleiner als 240 × 160 px, weder durch Teilen noch durch einen Teiler noch durch Verkleinern des Fensters; die Zahl der Felder ist nicht begrenzt: erst geben Nachbarn Platz ab, dann rollt der Hauptbereich, und das neue Feld ist im Bild (Unit-Test für die kleinste Größe eines Teilbaums, E2E mit 13 Feldern)
 - [ ] ✕ gibt den Platz an den Nachbarn im selben Strang; verschachtelte Teilungen lösen sich richtig auf (Unit-Test im Modell, E2E mit drei Feldern)
-- [ ] Jedes Feld hat eine Kopfzeile von 32 px mit Status als Wort oder Name und Pfad; Model, Subagents, Umbenennen und Beenden stehen im ⋯-Menü; das Statuswort wird nie gekürzt
+- [ ] Jedes Feld hat die zweizeilige Kopfzeile mit Status als Wort, Model, Ort, Subagents und verknüpftem Ticket (Klick öffnet es im Board) oder Name, „ungespeichert“ und Pfad; unter 390 px Breite bleiben Statuswort und Ticket, der Rest fällt weg
 - [ ] Terminals passen ihre Größe beim Teilen, Schließen und Ziehen eines Teilers an, gedrosselt wie in 05
 - [ ] Von Hand: acht Terminal-Felder gleichzeitig laufen ohne verlorene WebGL-Darstellung (oder fallen sauber auf den DOM-Renderer zurück); Ergebnis unter Comments
 - [ ] Spezifikation Session-App: Hinweise in 5.4, 8.2 und 8.4, „Hälfte“ durch „Feld“ ersetzt
@@ -73,3 +73,4 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 ## Comments
 
 - 2026-12-09: Clickdummy unter [`prototype/felder/`](../prototype/felder/README.md). Offen als Vorschlag, nicht entschieden: In Feldern unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü (siehe README).
+- 2026-12-09, beim Clickdummy entschieden: äußerer Rand an allen vier Seiten; zweizeilige Kopfzeile mit Ticket statt einer Zeile von 32 px; keine Grenze für die Zahl der Felder (Nachbarn geben Platz ab, dann rollt der Hauptbereich). Das löst die Regel „ohne Platz keine Randzone“ aus Q5 ab.

@@ -31,7 +31,10 @@ Reihenfolge: 37 baut nur um. Danach können 38 und 39 parallel laufen, dann 42 (
 - Ein Feld zeigt eine Session (Terminal oder Leseansicht), eine Datei (alles, was die Vorschau zeigt, auch Markdown, Bilder und `.canvas`) oder ist **leer**. Raster, Board, Archiv und Beendete bleiben ganze Seiten.
 - Mit nur einem Feld ist die Anordnung das Vollbild von heute.
 - **Keine Tabs** (Entscheidung aus dem Fenster-Layout bleibt).
-- **Mindestgröße** eines Feldes: 240 × 160 px. Eine feste Obergrenze für die Zahl der Felder gibt es nicht.
+- **Mindestgröße** eines Feldes: 240 × 160 px. Die Zahl der Felder ist nicht begrenzt (Entscheidung beim Clickdummy, 2026-12-09):
+  - Wird ein Feld geteilt, das selbst zu klein dafür ist, geben die Nachbarn Platz ab, bis jedes Feld die Mindestgröße hat.
+  - Reicht der ganze Hauptbereich nicht mehr, wird die Anordnung größer als das Fenster, und der Hauptbereich rollt waagerecht oder senkrecht. Ein neues oder aktiv gewordenes Feld wird dabei ins Bild gerollt.
+  - Dasselbe gilt, wenn das Fenster kleiner wird.
 
 ### Einmaligkeit
 
@@ -52,26 +55,27 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 
 - **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup (sessions/24) hat jedes Feld vier Randzonen: oben, unten, links und rechts. Über einer Zone teilt sich das Feld schon als Vorschau, und Loslassen öffnet den Inhalt im neuen Feld. Auch wenn schon geteilt ist, gibt es die Zonen. Loslassen in der Mitte eines Terminals fügt weiter `@pfad` ein. Ordner teilen nichts.
 - **Äußerer Rand** (Entscheidung beim Clickdummy, 2026-12-09):
-  - Am linken und rechten Rand des ganzen Hauptbereichs liegt je ein schmaler Streifen von etwa 28 px. Zieht man eine Datei, eine Session oder ein Feld dorthin, entsteht eine neue Spalte ganz links oder ganz rechts, über die ganze Höhe.
-  - Ist der Hauptbereich schon in Spalten geteilt, bekommt die neue Spalte einen gleichen Anteil (bei drei Spalten ein Viertel), und die übrigen werden anteilig schmaler. Sonst teilt er sich je zur Hälfte.
-  - Würde eine Spalte schmaler als die Mindestgröße, entsteht keine.
-  - Der Streifen geht den Randzonen der Felder vor.
-- **Raster-Popup:** Der Knopf in der Kopfzeile (`SplitSessionButton.vue`, sessions/24) steht in jedem Feld mit Session oder Datei und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat. Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut.
+  - An allen vier Rändern des ganzen Hauptbereichs liegt je ein schmaler Streifen von etwa 28 px. Zieht man eine Datei, eine Session oder ein Feld links oder rechts dorthin, entsteht eine neue Spalte über die ganze Höhe; oben oder unten eine neue Zeile über die ganze Breite.
+  - Ist der Hauptbereich schon in dieser Richtung geteilt, bekommt der Neue einen gleichen Anteil (bei drei Spalten ein Viertel), und die übrigen werden anteilig kleiner. Sonst teilt er sich je zur Hälfte.
+  - Der Streifen geht den Randzonen der Felder vor; in einer Ecke gilt der nähere Rand.
+- **Raster-Popup:** Der Knopf in der Kopfzeile (`SplitSessionButton.vue`, sessions/24) steht in jedem Feld mit Session oder Datei und ist immer bedienbar, weil es immer Platz gibt (siehe Mindestgröße). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut.
 - **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ (bisher „Daneben öffnen“). Die Datei öffnet sich im neuen Feld neben dem aktiven Feld.
 - **Kürzel:** Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und zeigt die Auswahl.
 - **Leeres Feld:** zeigt „Session wählen“, „Neue Session“ und „Datei wählen“. Es bleibt leer, bis man wählt oder es schließt, und wird nicht gemerkt.
-- **Kein Platz:** Würde ein Feld durch das Teilen kleiner als die Mindestgröße, zeigt es keine Randzone in dieser Richtung, und Menüpunkt wie Kürzel sind ausgegraut beziehungsweise tun nichts.
-- Ein neues Feld teilt sich den Platz mit dem geteilten Feld je zur Hälfte.
+- **Platz:** Randzonen, Menüpunkte und Kürzel zum Teilen gibt es immer. Wie die Mindestgröße gehalten wird, steht unter „Modell“.
+- Ein neues Feld teilt sich den Platz mit dem geteilten Feld je zur Hälfte, solange beide die Mindestgröße behalten.
 
 ### Kopfzeile eines Feldes
 
 Entscheidung beim Clickdummy, 2026-12-09:
 
-- **Eine Zeile, 32 px, gleich für jedes Feld.** Sie enthält:
-  - Symbol und Titel.
-  - Bei einer Session das Statuswort mit Punkt; bei einer Datei der Pfad und „ungespeichert“, wenn das zutrifft.
+- **Zwei Zeilen wie heute (`SessionHeader.vue`, 62 px), in jedem Feld.** Die erste Entscheidung für eine Zeile von 32 px ist überholt, weil das verknüpfte Ticket dort keinen Platz hatte.
+  - Erste Zeile: Symbol und Titel.
+  - Zweite Zeile bei einer Session: Statuswort mit Punkt, Model, Ort (App oder CLI), Subagents und das **verknüpfte Ticket** (`TicketLink.vue`: Feature und Nummer, Klick öffnet es im Board). Ohne Ticket steht dort „Verknüpfen …“.
+  - Zweite Zeile bei einer Datei: „ungespeichert“, wenn das zutrifft, und der Pfad.
   - Rechts die Knöpfe: Raster-Popup, Vergrößern, ⋯ und ✕.
-- **Das ⋯-Menü** enthält, was heute in der großen Kopfzeile des Vollbilds steht: Model, Subagents, Umbenennen, Beenden oder Fortsetzen; bei einer Datei Speichern. Dazu Rechts teilen, Unten teilen, Vergrößern und Feld schließen.
+  - Schmale Felder wie heute unter 390 px: Model, Ort und Subagents fallen weg; **Statuswort und Ticket bleiben immer**. Unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü.
+- **Das ⋯-Menü** enthält Umbenennen, Beenden oder Fortsetzen; bei einer Datei Speichern. Dazu Rechts teilen, Unten teilen, Vergrößern und Feld schließen.
 - **Das aktive Feld** hat die Fläche `--accent-bg` mit der Linie oben wie heute `.bar.active-half`, dazu einen Rahmen in `--line-accent`.
 
 ### Schließen und Verschieben
@@ -79,7 +83,7 @@ Entscheidung beim Clickdummy, 2026-12-09:
 - ✕ in der Kopfzeile oder Cmd/Ctrl+Shift+W schließt das Feld. Sein Platz geht an den Nachbarn im selben Teilungsstrang; bleibt ein Feld übrig, ist es das Vollbild. Cmd/Ctrl+W schließt weiter das Fenster.
 - Eine Session in einem geschlossenen Feld bleibt angehängt, ihre Kachel bleibt live.
 - Bekommt eine Session eine neue ID (`/clear`, `/bg`), folgt ihr Feld der neuen ID, wie heute Vollbild und zweite Hälfte (`followRenamed` in `stores/terminals.ts`). Das gilt auch für die gemerkte Anordnung.
-- **Verschieben:** Ein Feld wird an seiner Kopfzeile auf die Randzone eines anderen Feldes gezogen, oder an den äußeren Rand des Hauptbereichs (siehe „Teilen“): Dort wird es zur Spalte über die ganze Höhe. Es verlässt seinen Platz wie beim Schließen und teilt das Ziel. In der Mitte gibt es kein Tauschen. Eine Datei behält beim Verschieben ihre ungespeicherten Änderungen.
+- **Verschieben:** Ein Feld wird an seiner Kopfzeile auf die Randzone eines anderen Feldes gezogen, oder an den äußeren Rand des Hauptbereichs (siehe „Teilen“): Dort wird es zur Spalte über die ganze Höhe oder zur Zeile über die ganze Breite. Es verlässt seinen Platz wie beim Schließen und teilt das Ziel. In der Mitte gibt es kein Tauschen. Eine Datei behält beim Verschieben ihre ungespeicherten Änderungen.
 
 ### Teiler
 
@@ -132,8 +136,8 @@ Entscheidung beim Clickdummy, 2026-12-09:
 | Bisher | Wo | Neu |
 |---|---|---|
 | Höchstens zwei Ansichten gleichzeitig, nur links und rechts | dateien/06, Map (Fenster-Layout) | beliebig viele Felder neben- und untereinander |
-| Randzonen nur, solange genau eine Ansicht im Vollbild offen ist; ist schon geteilt, keine | dateien/06 | Randzonen an jedem Feld, begrenzt durch die Mindestgröße |
-| Knopf für das Raster-Popup ist ausgegraut, wenn schon geteilt ist | sessions/24 | Knopf in jeder Kopfzeile, ausgegraut nur ohne Platz zum Teilen |
+| Randzonen nur, solange genau eine Ansicht im Vollbild offen ist; ist schon geteilt, keine | dateien/06 | Randzonen an jedem Feld, immer |
+| Knopf für das Raster-Popup ist ausgegraut, wenn schon geteilt ist | sessions/24 | Knopf in jeder Kopfzeile, immer bedienbar |
 | Loslassen in der Randzone öffnet die Session in der freien Hälfte | sessions/24 | Loslassen teilt das Feld unter der Zone |
 | ✕ einer Hälfte macht die andere zum Vollbild | dateien/06, 05 | Platz geht an den Nachbarn; erst beim letzten Feld Vollbild |
 | Die Teilung wird nicht gemerkt | dateien/06 | gemerkt je Umgebung |
@@ -146,7 +150,8 @@ Entscheidung beim Clickdummy, 2026-12-09:
 | Eintrag im Verlauf mit `primary` und `second` | 30 | Eintrag mit dem Baum der Anordnung |
 | Dieselbe Datei kann in beiden Hälften offen sein (nicht verhindert, Entwürfe kollidieren) | Code (`showFileBeside`) | höchstens ein Feld je Datei |
 | Ctrl+Alt geht immer an claude durch | Ticket 17, `terminal-keys.ts` | Ctrl+Alt+Pfeil gehört der App |
-| Große Kopfzeile des Vollbilds (62 px) mit Model, Subagents, Umbenennen und Beenden | `SessionHeader.vue`, Spezifikation Session-App 5.4 | eine Zeile von 32 px für jedes Feld, der Rest im ⋯-Menü |
+| Große Kopfzeile nur im Vollbild und in den Hälften | `SessionHeader.vue`, Spezifikation Session-App 5.4 | dieselbe zweizeilige Kopfzeile in jedem Feld; Umbenennen und Beenden im ⋯-Menü |
+| Ohne Platz zum Teilen gibt es keine Randzonen | Plan, Q5 im Grilling | keine Grenze: Nachbarn geben Platz ab, dann rollt der Hauptbereich |
 
 Bleibt: „Keine Tabs“, eine Session nur einmal, Loslassen in der Mitte eines Terminals fügt `@pfad` ein, Esc im Terminal gehört claude, Cmd/Ctrl+W schließt das Fenster.
 

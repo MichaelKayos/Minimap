@@ -8,8 +8,9 @@ Echt sind die Dateinamen aus diesem Repo und die Ticketnummern in den Titeln der
 
 1. **Raster:** Ein Klick auf eine Kachel öffnet die Session im Vollbild. Gibt es schon eine Anordnung, wird ihr Feld aktiv, oder die Session ersetzt das aktive Feld.
 2. **Teilen:**
-   - Eine Datei aus dem Explorer an den Rand eines Feldes ziehen. Jedes Feld hat vier Randzonen; wo der Platz nicht reicht, steht „Kein Platz zum Teilen“.
-   - Ganz an den linken oder rechten Rand des Hauptbereichs ziehen (Datei, Session oder ein Feld an seiner Kopfzeile): Es entsteht eine Spalte über die ganze Höhe.
+   - Eine Datei aus dem Explorer an den Rand eines Feldes ziehen. Jedes Feld hat vier Randzonen.
+   - Ganz an einen Rand des Hauptbereichs ziehen (Datei, Session oder ein Feld an seiner Kopfzeile): links oder rechts entsteht eine Spalte über die ganze Höhe, oben oder unten eine Zeile über die ganze Breite.
+   - Beliebig oft teilen: Ist ein Feld zu klein, geben die Nachbarn Platz ab; reicht der Hauptbereich nicht, rollt er.
    - Loslassen in der Mitte eines Terminals fügt `@pfad` ein.
    - Rechtsklick auf eine Datei: „Rechts daneben öffnen“, „Darunter öffnen“.
    - Ctrl+Shift+D und Ctrl+Shift+U (auf dem Mac Cmd) teilen das aktive Feld in ein leeres Feld mit „Session wählen“, „Neue Session“ und „Datei wählen“.
@@ -20,6 +21,7 @@ Echt sind die Dateinamen aus diesem Repo und die Ticketnummern in den Titeln der
    - ✕ schließt das Feld; der Nachbar bekommt den Platz.
    - Vergrößern (⤢ oder Ctrl+Shift+M) zeigt nur das aktive Feld.
    - Teiler mit der Maus ziehen oder fokussieren und die Pfeiltasten, Pos1 und Ende nutzen. Ein Feld wird nie kleiner als 240 × 160 px.
+   - Die Kopfzeile hat zwei Zeilen wie heute: Status, Model, Ort, Subagents und das verknüpfte Ticket (Klick öffnet es im Board, hier nur im Protokoll). sessions/45 hat kein Ticket und zeigt „Verknüpfen …“.
 4. **Ungespeichert:**
    - In einer Datei tippen, dann Ctrl+Shift+G oder „Alle Sessions“: zurück zum Raster ohne Rückfrage. Eine Kachel bringt die Anordnung samt Änderung zurück.
    - ✕ an der geänderten Datei fragt nach.
@@ -52,8 +54,8 @@ Auch für Bildschirmfotos:
 | `#zoom&active=2` | zweites Feld vergrößert |
 | `#dirty` | Datei mit ungespeicherten Änderungen |
 | `#drag=2,bottom` | Datei schwebt über der unteren Randzone von Feld 2 |
-| `#stress&drag=4,right` | Randzone ohne Platz |
 | `#edge=left` | Datei schwebt am äußeren linken Rand (Spalte über die ganze Höhe) |
+| `#edge=bottom` | Datei schwebt am äußeren unteren Rand (Zeile über die ganze Breite) |
 | `#sessions` | Seitenleiste auf „Sessions“ |
 
 `&panel` öffnet die Leiste dazu.
@@ -61,5 +63,4 @@ Auch für Bildschirmfotos:
 ## Was der Clickdummy vorschlägt, ohne dass es entschieden ist
 
 - **Schmale Felder** (unter 330 px): Raster-Popup und Vergrößern wandern ins ⋯-Menü, damit der Titel lesbar bleibt. Das Statuswort bleibt immer ganz.
-- **Hinweis ohne Platz:** Über einer Randzone ohne Platz steht „Kein Platz zum Teilen“. Laut Plan erscheint dort nur keine Zone.
 - **Neues Feld beim Teilen:** Liegt das geteilte Feld schon in einer Teilung derselben Richtung, kommt das neue Feld in diese Teilung, statt eine weitere zu verschachteln. Es teilt sich den Platz mit dem geteilten Feld.

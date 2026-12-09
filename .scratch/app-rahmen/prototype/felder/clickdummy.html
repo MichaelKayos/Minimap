@@ -143,11 +143,14 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .tile .t-where { margin: 0; color: var(--accent); font-size: var(--text-s); }
 
 /* Anordnung: Teilungen und Felder (neu) */
-.layout { display: flex; min-width: 0; min-height: 0; padding: 0; overflow: hidden; }
+/* Kein Limit: Nachbarn geben Platz ab (Flexbox hält die Mindestgröße), reicht das Fenster nicht, rollt der Hauptbereich. */
+.layout { display: flex; min-width: 0; min-height: 0; padding: 0; overflow: auto; }
+.canvas { display: flex; flex: 1 0 0; position: relative; }
 .split { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; position: relative; }
 .split.dir-row { flex-direction: row; }
 .split.dir-col { flex-direction: column; }
-.cell { display: flex; position: relative; }
+/* Mindestgröße je Zelle steht inline (minSize), damit lange Titel keine Zelle aufblähen. */
+.cell { display: flex; position: relative; min-width: 0; min-height: 0; }
 /* Teiler (SplitDivider.vue), in beide Richtungen und im Fluss statt absolut */
 .divider { flex: 0 0 8px; position: relative; touch-action: none; z-index: 2; margin: 0 -4px; }
 .split.dir-row > .divider { cursor: col-resize; margin: 0 -4px; }
@@ -161,22 +164,37 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .divider:focus-visible { outline: none; }
 
 .field { display: flex; flex-direction: column; flex: 1; min-width: 240px; min-height: 160px; overflow: hidden; position: relative; container-type: inline-size; background: var(--base); }
-/* Kopfzeile: eine Zeile, 32 px; Farben wie .bar und .bar.active-half in SessionHeader.vue */
-.fhead { flex: 0 0 32px; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 4px 0 10px; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+/* Kopfzeile: zwei Zeilen wie heute (SessionHeader.vue: .bar, .title, .facts, @container 390px); Ticket wie TicketLink.vue */
+.fhead { flex: 0 0 62px; display: flex; align-items: center; gap: 8px 12px; min-width: 0; padding: 0 6px 0 12px; overflow: hidden; background: var(--sidebar); border-bottom: 1px solid var(--line); }
 .field.active > .fhead { background: var(--accent-bg); box-shadow: inset 0 2px var(--accent); }
 .field.active { outline: 1px solid var(--line-accent); outline-offset: -1px; }
-.fhead .handle { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; cursor: grab; }
+.fhead .handle { display: flex; flex-direction: column; justify-content: center; flex: 1; min-width: 0; height: 100%; cursor: grab; }
 .fhead .handle:active { cursor: grabbing; }
-.fhead .ftitle { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-m); font-weight: 650; }
-.fhead .fpath { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font: var(--text-s) var(--mono); }
-.fhead .unsaved { color: var(--text); font-size: var(--text-s); white-space: nowrap; }
-.fhead .unsaved::before { content: '● '; color: var(--muted); }
+.fhead .ftitle-row { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.fhead .ftitle-row svg { flex: none; width: 15px; height: 15px; }
+.fhead .ftitle { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fhead .facts { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 3px 0 0; overflow: hidden; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.fhead .facts > * { flex: none; }
+.fhead .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.fhead .fpath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--text-s) var(--mono); }
+.fhead .unsaved { color: var(--text); }
 .fhead .acts { display: flex; align-items: center; gap: 2px; flex: none; }
+.ticket-link, .link-offer { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 20px; padding: 0 5px; font: inherit; font-size: var(--text-s); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: var(--radius-s); cursor: pointer; }
+.fhead .facts .ticket-link, .fhead .facts .link-offer { flex: 0 1 auto; margin-inline-start: 4px; }
+.ticket-link svg, .link-offer svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ticket-link .feature { min-width: 0; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-link .number { flex: none; color: var(--text); font-variant-numeric: tabular-nums; }
+.ticket-link:hover, .link-offer:hover { color: var(--accent); border-color: var(--line-hover); }
+.ticket-link:focus-visible, .link-offer:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.link-offer { border-color: transparent; }
 .ibtn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: var(--radius-s); cursor: pointer; }
 .ibtn:hover:not([aria-disabled='true']) { color: var(--text); background: var(--hover); }
 .ibtn[aria-disabled='true'] { opacity: .38; cursor: default; }
 .ibtn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-@container (max-width: 330px) { .fhead .fpath { display: none; } .fhead [data-popup], .fhead [data-zoom], .fhead .handle > svg { display: none; } .fhead { gap: 6px; padding-left: 8px; } }
+/* Wie SessionHeader.vue unter 390 px: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben. */
+@container (max-width: 390px) { .fhead .fact, .fhead .fpath { display: none; } }
+/* Schmale Felder: Raster-Popup und Vergrößern ins ⋯-Menü, damit der Titel lesbar bleibt. */
+@container (max-width: 330px) { .fhead [data-popup], .fhead [data-zoom], .fhead .ftitle-row > svg { display: none; } .fhead { gap: 6px; padding-left: 10px; } .fhead .ftitle-row { font-size: var(--text-m); } }
 
 .fbody { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* Terminal: Rahmen wie .terminal-frame (TerminalHalf.vue) */
@@ -201,7 +219,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .zone-target.left { inset: 0 50% 0 0; } .zone-target.right { inset: 0 0 0 50%; }
 .zone-target.top { inset: 0 0 50% 0; } .zone-target.bottom { inset: 50% 0 0 0; }
 /* Äußerer Rand des Hauptbereichs: neue Spalte über die ganze Höhe (Entscheidung 2026-12-09) */
-.edge-target { position: absolute; top: 0; bottom: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--selected) 78%, transparent); border: 1px dashed var(--line-accent); pointer-events: none; }
+.edge-target { position: absolute; z-index: 25; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--selected) 78%, transparent); border: 1px dashed var(--line-accent); pointer-events: none; }
 .edge-target span { color: var(--accent); font-size: var(--text-m); text-align: center; padding: 0 8px; }
 .layout { position: relative; }
 /* Mitte eines Terminals: wie .terminal-frame:has(.drop-ready) */
@@ -306,17 +324,17 @@ const STATUS = {
   ended: { word: 'beendet', short: 'beendet', color: 'var(--hidden)', tile: 'ended' }
 };
 const BASE_SESSIONS = [
-  { id: 's1', title: 'app-rahmen/37: Anordnung als Modell', status: 'running', last: 'Baut split-view.ts zu einem Baum um …', lines: ['● Read src/renderer/src/split-view.ts', '● Write src/renderer/src/layout.ts (212 Zeilen)', '● Bash npm test -- layout', '  ✓ teilt in vier Richtungen (14 ms)', '  ✓ löst Teilung mit einem Kind auf', '  … 3 weitere Tests laufen'] },
-  { id: 's2', title: 'app-rahmen/36: Grilling Felder im Hauptbereich', status: 'needs', last: 'Wartet auf deine Antwort zu Q19–Q24', lines: ['❓ Q19 – Was zeigt eine Umgebung beim Öffnen?', '➡️ Wie heute das Raster.', '', '❓ Q20 – Was passiert mit einem leeren Feld?', '', '> '] },
-  { id: 's3', title: 'workflow-board/49: Epic-Karten im Feature Backlog', status: 'free', last: 'Fertig. 49 liegt in der Prüfspalte.', lines: ['● Bash npm run check', '  ✓ typecheck  ✓ lint  ✓ test (1.204)  ✓ quality', '● Edit .scratch/workflow-board/issues/49-….md', '', 'Fertig. 49 liegt in der Prüfspalte.', '> '] },
-  { id: 's4', title: 'terminal/26: Schreibmarke flackert', status: 'ended', last: 'Schreibmarke blinkt, Start-Terminal ohne Flackern', lines: [] },
-  { id: 's5', title: 'codebase-quality/68: Compiler-Schalter', status: 'running', last: 'noPropertyAccessFromIndexSignature: 146 Stellen', lines: ['● Bash npx tsc -p tsconfig.web.json', '  src/renderer/src/stores/workflow.ts:212', '● Edit 14 Dateien', '  … läuft'] },
-  { id: 's6', title: 'dateien/26: Erste Taste nach dem Neuladen geht verloren', status: 'needs', last: 'Darf ich den Fokus beim Laden in den Baum setzen?', lines: ['Der Fokus landet nach dem Neuladen auf <body>.', 'Darf ich ihn beim Laden in den Baum setzen?', '', '  1. Ja', '  2. Nein, erst nach dem ersten Klick', '> '] }
+  { id: 's1', model: 'claude-opus-5-5', origin: 'App', agents: 2, ticket: { feature: 'App-Rahmen', number: '37', title: 'Anordnung als Modell, ohne sichtbare Änderung' }, title: 'app-rahmen/37: Anordnung als Modell', status: 'running', last: 'Baut split-view.ts zu einem Baum um …', lines: ['● Read src/renderer/src/split-view.ts', '● Write src/renderer/src/layout.ts (212 Zeilen)', '● Bash npm test -- layout', '  ✓ teilt in vier Richtungen (14 ms)', '  ✓ löst Teilung mit einem Kind auf', '  … 3 weitere Tests laufen'] },
+  { id: 's2', model: 'claude-opus-5-5', origin: 'CLI', agents: 1, ticket: { feature: 'App-Rahmen', number: '36', title: 'Mehrere Files und Terminals in einer View' }, title: 'app-rahmen/36: Grilling Felder im Hauptbereich', status: 'needs', last: 'Wartet auf deine Antwort zu Q19–Q24', lines: ['❓ Q19 – Was zeigt eine Umgebung beim Öffnen?', '➡️ Wie heute das Raster.', '', '❓ Q20 – Was passiert mit einem leeren Feld?', '', '> '] },
+  { id: 's3', model: 'claude-sonnet-5-5', origin: 'App', agents: 0, ticket: { feature: 'Workflow-Board', number: '49', title: 'Epic-Karten im Feature Backlog' }, title: 'workflow-board/49: Epic-Karten im Feature Backlog', status: 'free', last: 'Fertig. 49 liegt in der Prüfspalte.', lines: ['● Bash npm run check', '  ✓ typecheck  ✓ lint  ✓ test (1.204)  ✓ quality', '● Edit .scratch/workflow-board/issues/49-….md', '', 'Fertig. 49 liegt in der Prüfspalte.', '> '] },
+  { id: 's4', model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: { feature: 'Terminal', number: '26', title: 'Schreibmarke flackert' }, title: 'terminal/26: Schreibmarke flackert', status: 'ended', last: 'Schreibmarke blinkt, Start-Terminal ohne Flackern', lines: [] },
+  { id: 's5', model: 'claude-opus-5-5', origin: 'App', agents: 3, ticket: { feature: 'Codebase-Qualität', number: '68', title: 'Compiler-Schalter, only-Sperre, Coverage-Untergrenze' }, title: 'codebase-quality/68: Compiler-Schalter', status: 'running', last: 'noPropertyAccessFromIndexSignature: 146 Stellen', lines: ['● Bash npx tsc -p tsconfig.web.json', '  src/renderer/src/stores/workflow.ts:212', '● Edit 14 Dateien', '  … läuft'] },
+  { id: 's6', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: { feature: 'Dateien', number: '26', title: 'Erste Taste nach dem Neuladen geht verloren' }, title: 'dateien/26: Erste Taste nach dem Neuladen geht verloren', status: 'needs', last: 'Darf ich den Fokus beim Laden in den Baum setzen?', lines: ['Der Fokus landet nach dem Neuladen auf <body>.', 'Darf ich ihn beim Laden in den Baum setzen?', '', '  1. Ja', '  2. Nein, erst nach dem ersten Klick', '> '] }
 ];
 const STRESS_SESSIONS = [
-  { id: 's7', title: 'technik/106: E2E-Treiber vollenden – host.viewport, host.media und Dialoge über die Host-Ports, dazu host.d.ts mit checkJs', status: 'running', last: 'Sehr langer Titel zum Prüfen', lines: ['● Bash npm run test:e2e -- --grep viewport', '  … läuft'] },
-  { id: 's8', title: 'sessions/45: Umbenennen bei verlegtem Projektordner', status: 'free', last: 'Wartet', lines: ['> '] },
-  { id: 's9', title: 'setup-onboarding/03: Einrichtungs-Session', status: 'running', last: 'Interview', lines: ['● Read GLOSSARY.md', '  … läuft'] }
+  { id: 's7', model: 'claude-opus-5-5', origin: 'App', agents: 4, ticket: { feature: 'Technik', number: '106', title: 'E2E-Treiber vollenden' }, title: 'technik/106: E2E-Treiber vollenden – host.viewport, host.media und Dialoge über die Host-Ports, dazu host.d.ts mit checkJs', status: 'running', last: 'Sehr langer Titel zum Prüfen', lines: ['● Bash npm run test:e2e -- --grep viewport', '  … läuft'] },
+  { id: 's8', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: null, title: 'sessions/45: Umbenennen bei verlegtem Projektordner', status: 'free', last: 'Wartet', lines: ['> '] },
+  { id: 's9', model: 'claude-opus-5-5', origin: 'App', agents: 1, ticket: { feature: 'Setup & Onboarding', number: '03', title: 'Einrichtungs-Session' }, title: 'setup-onboarding/03: Einrichtungs-Session', status: 'running', last: 'Interview', lines: ['● Read GLOSSARY.md', '  … läuft'] }
 ];
 const FILES = [
   { path: '.scratch/app-rahmen/specs/felder.md', md: true, text: '# Felder im Hauptbereich\n\nDer Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie in einem Terminal-Multiplexer. Jedes Feld zeigt eine Session oder eine Datei, alle Felder zusammen sind die Anordnung.\n\n## Regeln\n\n### Modell\n\n- Die Anordnung ist ein Baum …\n- Mindestgröße eines Feldes: 240 × 160 px.' },
@@ -331,6 +349,13 @@ const FILES = [
 
 /* ---------- Zustand ---------- */
 const MIN_W = 240, MIN_H = 160;
+/* Kleinste Breite oder Höhe eines Teilbaums: Felder nebeneinander addieren sich, übereinander zählt das größte. */
+function minSize(n, dir) {
+  if (!n) return 0;
+  if (n.t === 'f') return dir === 'row' ? MIN_W : MIN_H;
+  const m = n.kids.map((k) => minSize(k, dir));
+  return n.dir === dir ? m.reduce((a, b) => a + b, 0) : Math.max(...m);
+}
 const S = {};
 function initialState() {
   return {
@@ -353,6 +378,7 @@ const mod = isMac ? 'Cmd' : 'Ctrl';
 const leaf = (c) => ({ t: 'f', id: 'f' + S.seq++, c });
 function fields(n = S.root, out = []) { if (!n) return out; if (n.t === 'f') out.push(n); else n.kids.forEach((k) => fields(k, out)); return out; }
 function findField(id) { return fields().find((f) => f.id === id); }
+function findSplit(id, n = S.root) { if (!n || n.t !== 's') return null; if (n.id === id) return n; for (const k of n.kids) { const x = findSplit(id, k); if (x) return x; } return null; }
 function parentOf(id, n = S.root, p = null) {
   if (!n) return null;
   if (n.id === id) return { parent: p, index: p ? p.kids.indexOf(n) : -1 };
@@ -382,29 +408,33 @@ function insertBeside(targetId, node, zone) {
   }
 }
 /* Neue Spalte am äußeren Rand: über die ganze Höhe des Hauptbereichs. */
-function rootShare() { return S.root && S.root.t === 's' && S.root.dir === 'row' ? 100 / (S.root.kids.length + 1) : 50; }
+const edgeDir = (side) => (side === 'left' || side === 'right' ? 'row' : 'col');
+function rootShare(side) { return S.root && S.root.t === 's' && S.root.dir === edgeDir(side) ? 100 / (S.root.kids.length + 1) : 50; }
 function insertRoot(node, side) {
-  const share = rootShare();
-  if (S.root.t === 's' && S.root.dir === 'row') {
+  const share = rootShare(side), dir = edgeDir(side), first = side === 'left' || side === 'top';
+  if (S.root.t === 's' && S.root.dir === dir) {
     S.root.sizes = S.root.sizes.map((x) => (x * (100 - share)) / 100);
-    if (side === 'left') { S.root.kids.unshift(node); S.root.sizes.unshift(share); } else { S.root.kids.push(node); S.root.sizes.push(share); }
+    if (first) { S.root.kids.unshift(node); S.root.sizes.unshift(share); } else { S.root.kids.push(node); S.root.sizes.push(share); }
   } else {
-    S.root = { t: 's', id: 'n' + S.seq++, dir: 'row', kids: side === 'left' ? [node, S.root] : [S.root, node], sizes: [50, 50] };
+    S.root = { t: 's', id: 'n' + S.seq++, dir, kids: first ? [node, S.root] : [S.root, node], sizes: [50, 50] };
   }
 }
-function roomForRoot() {
+function roomForRoot() { return true; }
+function roomForRootOld(side) {
   const el = $('#layout'); if (!el) return false;
-  const w = el.getBoundingClientRect().width, share = rootShare() / 100;
-  if (w * share < MIN_W) return false;
-  if (S.root.t === 's' && S.root.dir === 'row') return [...el.firstElementChild.children].filter((c) => !c.classList.contains('divider')).every((c) => c.getBoundingClientRect().width * (1 - share) >= MIN_W);
-  return w * (1 - share) >= MIN_W;
+  const row = edgeDir(side) === 'row', min = row ? MIN_W : MIN_H, size = (q) => (row ? q.width : q.height);
+  const total = size(el.getBoundingClientRect()), share = rootShare(side) / 100;
+  if (total * share < min) return false;
+  if (S.root.t === 's' && S.root.dir === edgeDir(side)) return [...el.firstElementChild.children].filter((c) => !c.classList.contains('divider')).every((c) => size(c.getBoundingClientRect()) * (1 - share) >= min);
+  return total * (1 - share) >= min;
 }
-function edgeAt(x) {
+/* Ein Streifen von 28 px an jedem Rand des Hauptbereichs; in der Ecke gewinnt der nähere Rand. */
+function edgeAt(x, y) {
   const el = $('#layout'); if (!el || S.view !== 'layout') return null;
   const r = el.getBoundingClientRect();
-  if (x - r.left < 28) return 'left';
-  if (r.right - x < 28) return 'right';
-  return null;
+  const d = { left: x - r.left, right: r.right - x, top: y - r.top, bottom: r.bottom - y };
+  const [side, v] = Object.entries(d).sort((a, b) => a[1] - b[1])[0];
+  return v < 28 ? side : null;
 }
 function placeAtEdge(side, d) {
   if (S.zoom) S.zoom = null;
@@ -420,7 +450,7 @@ function placeAtEdge(side, d) {
   insertRoot(node, side);
   S.active = node.id; S.view = 'layout';
   pushHistory(what);
-  log(what, `„${describe(node.c)}“ als Spalte ${side === 'left' ? 'ganz links' : 'ganz rechts'}, über die ganze Höhe.`);
+  log(what, `„${describe(node.c)}“ ${{ left: 'als Spalte ganz links, über die ganze Höhe', right: 'als Spalte ganz rechts, über die ganze Höhe', top: 'als Zeile ganz oben, über die ganze Breite', bottom: 'als Zeile ganz unten, über die ganze Breite' }[side]}.`);
   save(); render(); announceActive();
 }
 
@@ -513,10 +543,8 @@ async function leaving(fieldList) {
 
 /* ---------- Platz ---------- */
 function rectOf(id) { const el = document.querySelector(`.field[data-id="${id}"]`); return el ? el.getBoundingClientRect() : null; }
-function roomFor(id, zone) {
-  const r = rectOf(id); if (!r) return true;
-  return zone === 'left' || zone === 'right' ? r.width / 2 - 4 >= MIN_W : r.height / 2 - 4 >= MIN_H;
-}
+/* Kein Limit: Es gibt immer Platz. Erst geben die Nachbarn ab, dann rollt der Hauptbereich. */
+function roomFor() { return true; }
 const anyRoom = (id) => ['right', 'bottom'].some((z) => roomFor(id, z));
 
 /* ---------- Aktionen ---------- */
@@ -597,7 +625,7 @@ function splitActive(zone) {
 }
 function newSession(fieldId) {
   const n = S.sessions.filter((s) => s.id.startsWith('n')).length + 1;
-  const s = { id: 'n' + n, title: `Neue Session ${n}`, status: 'running', last: 'Startet …', lines: ['● Claude Code wird geladen …', '> '] };
+  const s = { id: 'n' + n, model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: null, title: `Neue Session ${n}`, status: 'running', last: 'Startet …', lines: ['● Claude Code wird geladen …', '> '] };
   S.sessions.push(s);
   const f = findField(fieldId);
   if (f) { f.c = { kind: 'session', id: s.id }; S.active = f.id; S.view = 'layout'; pushHistory('Ersetzen'); log('Session', `Neue Session im Feld (statt Vollbild).`); save(); render(); announceActive(); }
@@ -614,6 +642,8 @@ const ICON = {
   close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
   term: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m4.5 6.5 2 1.5-2 1.5M8 10h3"/></svg>',
   file: '<svg class="i" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>',
+  board: '<svg viewBox="0 0 20 20"><path d="M4.5 3h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7.5 3v14m5-14v14"/></svg>',
+  link: '<svg viewBox="0 0 20 20"><path d="M8.5 7H6a3 3 0 1 0 0 6h2.5m3-6H14a3 3 0 1 1 0 6h-2.5M7 10h6"/></svg>',
   folder: '<svg class="i" viewBox="0 0 16 16"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg>'
 };
 function dotWord(status, extra = '') { const st = STATUS[status]; return `<span class="dot-word" style="--status:${st.color}" data-short="${st.short}">${extra}${st.word}</span>`; }
@@ -656,8 +686,10 @@ function renderContent() {
     return;
   }
   const zoomed = S.zoom && findField(S.zoom);
-  c.innerHTML = `<div class="layout" id="layout">${zoomed ? cellHtml(zoomed, 100) : nodeHtml(S.root, 100)}</div>`;
+  const canvas = zoomed ? '' : `min-width:${minSize(S.root, 'row')}px;min-height:${minSize(S.root, 'col')}px`;
+  c.innerHTML = `<div class="layout" id="layout"><div class="canvas" style="${canvas}">${zoomed ? cellHtml(zoomed, 100) : nodeHtml(S.root, 100)}</div></div>`;
 }
+const cellMin = (n) => `min-width:${minSize(n, 'row')}px;min-height:${minSize(n, 'col')}px`;
 function nodeHtml(n, size) {
   if (n.t === 'f') return cellHtml(n, size);
   const parts = [];
@@ -665,7 +697,7 @@ function nodeHtml(n, size) {
     if (i) parts.push(`<div class="divider" tabindex="0" role="separator" aria-orientation="${n.dir === 'row' ? 'vertical' : 'horizontal'}" aria-label="Teiler zwischen den Feldern" aria-valuenow="${Math.round(n.sizes[i - 1])}" data-split="${n.id}" data-i="${i}"></div>`);
     parts.push(nodeHtml(k, n.sizes[i]));
   });
-  return `<div class="split dir-${n.dir} cell" style="flex:${size} 1 0" data-node="${n.id}">${parts.join('')}</div>`;
+  return `<div class="split dir-${n.dir} cell" style="flex:${size} 1 0;${cellMin(n)}" data-node="${n.id}">${parts.join('')}</div>`;
 }
 function cellHtml(f, size) {
   const active = f.id === S.active;
@@ -674,24 +706,27 @@ function cellHtml(f, size) {
   if (c.kind === 'session') {
     const s = sessionOf(c.id); icon = ICON.term; title = esc(s.title);
     const reading = c.reading || s.status === 'ended';
-    meta = dotWord(s.status);
+    const tk = s.ticket
+      ? `<button class="ticket-link" data-ticket="${s.id}" title="${esc(s.ticket.feature)} · Ticket #${s.ticket.number}: ${esc(s.ticket.title)}" aria-label="Ticket #${s.ticket.number} aus ${esc(s.ticket.feature)} im Board öffnen">${ICON.board}<span class="feature">${esc(s.ticket.feature)}</span><span class="number">#${s.ticket.number}</span></button>`
+      : `<button class="link-offer" data-link="${s.id}" title="Mit Ticket verknüpfen …">${ICON.link}<span>Verknüpfen …</span></button>`;
+    meta = `${dotWord(s.status)}<span class="fact">${s.model}</span><span class="fact">${s.origin}</span>${s.agents && !reading ? `<span class="fact">${s.agents} ${s.agents === 1 ? 'Subagent' : 'Subagents'}</span>` : ''}${tk}`;
     body = reading
       ? `<div class="reading"><div class="bar">Leseansicht · ${s.status === 'ended' ? 'Session ist beendet' : 'nur lesen'} <button class="button" data-resume="${s.id}">Fortsetzen</button></div><p class="msg"><strong>Du:</strong> Behebe das Flackern der Schreibmarke (terminal/26).</p><p class="msg"><strong>Claude:</strong> ${esc(s.last)}. Die Schreibmarke blinkt jetzt, das Start-Terminal flackert nicht mehr.</p></div>`
       : `<div class="term">${s.lines.map((l) => (l.startsWith('  ') ? `<span class="dim">${esc(l)}</span>` : l.startsWith('@') ? `<span class="ins">${esc(l)}</span>` : esc(l))).join('\n')}<span class="cur"></span></div>`;
   } else if (c.kind === 'file') {
     const fl = fileOf(c.path); title = esc(base(c.path));
-    meta = `<span class="fpath">${esc(c.path)}</span>${S.dirty[c.path] ? '<span class="unsaved">ungespeichert</span>' : ''}`;
+    meta = `${S.dirty[c.path] ? '<span class="unsaved">ungespeichert ·</span>' : ''}<span class="fpath">${esc(c.path)}</span>`;
     body = `<div class="file${fl.md ? ' md' : ''}"><pre contenteditable="plaintext-only" spellcheck="false" data-edit="${esc(c.path)}">${esc(fl.text)}</pre></div>`;
   } else {
-    title = 'Leeres Feld'; meta = '';
+    title = 'Leeres Feld'; meta = '<span>Session oder Datei wählen</span>';
     body = `<div class="empty"><p>Was soll hier stehen?</p><div class="choices"><button class="button" data-pick="${f.id}">Session wählen</button><button class="button" data-new="${f.id}">Neue Session</button><button class="button" data-quick-into="${f.id}">Datei wählen</button></div></div>`;
   }
   const many = fields().length > 1;
   const room = anyRoomCached(f.id);
   const zoomBtn = many ? `<button class="ibtn" data-zoom="${f.id}" title="${S.zoom ? 'Anordnung wiederherstellen' : 'Vergrößern'} (${mod}+Shift+M)" aria-label="${S.zoom ? 'Anordnung wiederherstellen' : 'Vergrößern'}">${S.zoom ? ICON.min : ICON.max}</button>` : '';
   const popupBtn = c.kind === 'empty' ? '' : `<button class="ibtn" data-popup="${f.id}" ${room ? '' : 'aria-disabled="true"'} title="${room ? 'Eine Session daneben öffnen' : 'Kein Platz zum Teilen: Das Feld ist zu klein.'}" aria-label="Eine Session daneben öffnen">${ICON.grid}</button>`;
-  return `<div class="cell" style="flex:${size} 1 0"><section class="field${active ? ' active' : ''}" data-id="${f.id}" aria-label="${esc(describe(c))}">
-    <div class="fhead"><div class="handle" draggable="true" data-handle="${f.id}" title="Ziehen verschiebt das Feld">${icon}<span class="ftitle">${title}</span>${meta}</div>
+  return `<div class="cell" style="flex:${size} 1 0;${cellMin(f)}"><section class="field${active ? ' active' : ''}" data-id="${f.id}" aria-label="${esc(describe(c))}">
+    <div class="fhead"><div class="handle" draggable="true" data-handle="${f.id}" title="Ziehen verschiebt das Feld"><p class="ftitle-row">${icon}<span class="ftitle">${title}</span></p><p class="facts">${meta}</p></div>
     <div class="acts">${popupBtn}${zoomBtn}<button class="ibtn" data-more="${f.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen">${ICON.more}</button><button class="ibtn" data-close="${f.id}" title="Feld schließen (${mod}+Shift+W)" aria-label="Feld schließen">${ICON.close}</button></div></div>
     <div class="fbody">${body}${zoneHtml(f)}</div></section></div>`;
 }
@@ -764,6 +799,14 @@ function renderProto() {
 
 /* Nach dem Zeichnen: Platz je Feld messen und Knöpfe anpassen. */
 function measure() {
+  document.querySelectorAll('.split[data-node]').forEach((el) => {
+    const n = findSplit(el.dataset.node); if (!n) return;
+    const px = [...el.children].filter((c) => !c.classList.contains('divider')).map((c) => (n.dir === 'row' ? c.getBoundingClientRect().width : c.getBoundingClientRect().height));
+    const sum = px.reduce((a, b) => a + b, 0);
+    if (sum > 0 && px.length === n.kids.length) n.sizes = px.map((x) => (x / sum) * 100);
+  });
+  if (S.view === 'layout' && S.root) save();
+  const act = document.querySelector('.field.active'); if (act) act.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   let changed = false;
   fields().forEach((f) => { const v = anyRoom(f.id); if (roomCache[f.id] !== v) { roomCache[f.id] = v; changed = true; } });
   if (changed && S.view === 'layout') renderContent();
@@ -787,9 +830,13 @@ function paintHover() {
   if (!S.hover) return;
   if (S.hover.id === 'root') {
     const lay = $('#layout'); if (!lay) return;
-    if (S.hover.zone === 'none') { lay.insertAdjacentHTML('beforeend', '<div class="no-room">Kein Platz für eine neue Spalte</div>'); return; }
-    const w = rootShare();
-    lay.insertAdjacentHTML('beforeend', `<div class="edge-target" style="${S.hover.zone}:0;width:${w}%"><span>${S.hover.zone === 'left' ? 'Ganz links' : 'Ganz rechts'} öffnen, über die ganze Höhe</span></div>`);
+    const side = S.hover.side || S.hover.zone, row = edgeDir(side) === 'row';
+    if (S.hover.zone === 'none') { lay.insertAdjacentHTML('beforeend', `<div class="no-room">Kein Platz für eine neue ${row ? 'Spalte' : 'Zeile'}</div>`); return; }
+    const w = rootShare(side);
+    const label = { left: 'Ganz links öffnen, über die ganze Höhe', right: 'Ganz rechts öffnen, über die ganze Höhe', top: 'Ganz oben öffnen, über die ganze Breite', bottom: 'Ganz unten öffnen, über die ganze Breite' }[side];
+    const vw = lay.clientWidth, vh = lay.clientHeight, sl = lay.scrollLeft, st = lay.scrollTop;
+    const box = { left: `left:${sl}px;top:${st}px;height:${vh}px;width:${(vw * w) / 100}px`, right: `left:${sl + vw - (vw * w) / 100}px;top:${st}px;height:${vh}px;width:${(vw * w) / 100}px`, top: `left:${sl}px;top:${st}px;width:${vw}px;height:${(vh * w) / 100}px`, bottom: `left:${sl}px;top:${st + vh - (vh * w) / 100}px;width:${vw}px;height:${(vh * w) / 100}px` }[side];
+    lay.insertAdjacentHTML('beforeend', `<div class="edge-target" style="${box}"><span>${label}</span></div>`);
     return;
   }
   const body = document.querySelector(`.field[data-id="${S.hover.id}"] .fbody`);
@@ -807,8 +854,8 @@ document.addEventListener('dragstart', (e) => {
 document.addEventListener('dragover', (e) => {
   if (!S.drag) return;
   const el = e.target.closest('.field'); let next = null;
-  const edge = e.target.closest('#layout') && edgeAt(e.clientX);
-  if (edge && !(S.drag.kind === 'field' && fields().length < 2)) next = { id: 'root', zone: roomForRoot() ? edge : 'none' };
+  const edge = e.target.closest('#layout') && edgeAt(e.clientX, e.clientY);
+  if (edge && !(S.drag.kind === 'field' && fields().length < 2)) next = { id: 'root', zone: roomForRoot(edge) ? edge : 'none', side: edge };
   else if (el) {
     const f = findField(el.dataset.id);
     if (!(S.drag.kind === 'field' && S.drag.id === f.id)) {
@@ -881,6 +928,8 @@ document.addEventListener('click', async (e) => {
   if ((el = g('[data-file]'))) { S.sel = el.dataset.file; openContent({ kind: 'file', path: el.dataset.file }, 'Klick im Explorer'); return; }
   if ((el = g('[data-session]'))) { openContent({ kind: 'session', id: el.dataset.session }, 'Session-Baum'); return; }
   if ((el = g('[data-tile]'))) { const s = sessionOf(el.dataset.tile); openContent({ kind: 'session', id: s.id, reading: s.status === 'ended' }, 'Kachel im Raster'); return; }
+  if ((el = g('[data-ticket]'))) { const s = sessionOf(el.dataset.ticket); log('Ticket', `Öffnet ${s.ticket.feature} #${s.ticket.number} im Board (nicht Teil dieses Dummys).`); renderProto(); return; }
+  if ((el = g('[data-link]'))) { log('Ticket', 'Mit Ticket verknüpfen … (Dialog nicht Teil dieses Dummys)'); renderProto(); return; }
   if ((el = g('[data-close]'))) { closeField(el.dataset.close); return; }
   if ((el = g('[data-zoom]'))) { setActive(el.dataset.zoom, false); toggleZoom(); return; }
   if ((el = g('[data-popup]'))) { if (el.getAttribute('aria-disabled') === 'true') { announce('Kein Platz zum Teilen'); return; } setActive(el.dataset.popup, false); S.popup = { from: el.dataset.popup }; render(); return; }
@@ -900,7 +949,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => { if (e.target.id === 'pt-stress') { stress(e.target.checked); } });
 document.addEventListener('input', (e) => {
   const ed = e.target.closest('[data-edit]');
-  if (ed) { const p = ed.dataset.edit; fileOf(p).text = ed.innerText; if (!S.dirty[p]) { S.dirty[p] = true; const f = fieldWith({ kind: 'file', path: p }); const head = document.querySelector(`.field[data-id="${f.id}"] .handle`); head.insertAdjacentHTML('beforeend', '<span class="unsaved">ungespeichert</span>'); } }
+  if (ed) { const p = ed.dataset.edit; fileOf(p).text = ed.innerText; if (!S.dirty[p]) { S.dirty[p] = true; const f = fieldWith({ kind: 'file', path: p }); const head = document.querySelector(`.field[data-id="${f.id}"] .facts`); head.insertAdjacentHTML('afterbegin', '<span class="unsaved">ungespeichert ·</span>'); } }
   if (e.target.id === 'quick-in') { S.quick.q = e.target.value; S.quick.cur = 0; renderLayer(); }
 });
 document.addEventListener('contextmenu', (e) => {
@@ -923,7 +972,7 @@ document.addEventListener('contextmenu', (e) => {
 function openFieldMenu(id, x, y) {
   const f = findField(id); setActive(id, false);
   const items = [];
-  if (f.c.kind === 'session') { const s = sessionOf(f.c.id); items.push({ id: 'm', label: `Model: Opus 5.5 · 2 Subagents`, disabled: true, run: () => {} }, { id: 'rn', label: 'Umbenennen …', run: () => log('Session', 'Umbenennen (nicht Teil dieses Dummys)') }, { id: 'st', label: s.status === 'ended' ? 'Fortsetzen' : 'Beenden …', run: () => log('Session', s.status === 'ended' ? 'Fortsetzen' : 'Beenden mit Rückfrage (nicht Teil dieses Dummys)') }, '-'); }
+  if (f.c.kind === 'session') { const s = sessionOf(f.c.id); items.push({ id: 'rn', label: 'Umbenennen …', run: () => log('Session', 'Umbenennen (nicht Teil dieses Dummys)') }, { id: 'st', label: s.status === 'ended' ? 'Fortsetzen' : 'Beenden …', run: () => log('Session', s.status === 'ended' ? 'Fortsetzen' : 'Beenden mit Rückfrage (nicht Teil dieses Dummys)') }, '-'); }
   if (f.c.kind === 'file') items.push({ id: 'sv', label: 'Speichern', kbd: `${mod}+S`, disabled: !S.dirty[f.c.path], run: () => { delete S.dirty[f.c.path]; log('Datei', `${f.c.path} gespeichert`); render(); } }, '-');
   if (f.c.kind !== 'empty') items.push({ id: 'pp', label: 'Eine Session daneben öffnen …', disabled: !anyRoom(id), run: () => { S.popup = { from: id }; render(); } });
   items.push(
@@ -1061,7 +1110,7 @@ function fromHash() {
     const [n, zone] = (h.get('drag') || '1,right').split(',');
     const f = fields()[+n - 1]; if (f) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; S.hover = { id: f.id, zone: roomFor(f.id, zone) ? zone : 'none' }; renderContent(); }
   }
-  if (h.has('edge') && S.root) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; S.hover = { id: 'root', zone: roomForRoot() ? (h.get('edge') || 'left') : 'none' }; paintHover(); }
+  if (h.has('edge') && S.root) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; const side = h.get('edge') || 'left'; S.hover = { id: 'root', zone: roomForRoot(side) ? side : 'none', side }; paintHover(); }
   if (h.has('menu') && S.root) { const r = rectOf(S.active); openFieldMenu(S.active, r.right - 230, r.top + 34); }
   save(); renderProto();
 }

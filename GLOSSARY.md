@@ -142,7 +142,7 @@ Die Datei `.minimap/setup.json`, die die Einrichtung zuletzt schreibt. Gibt es s
 _Avoid_: Setup-Datei, Marker
 
 **Feld** (_English_: Pane):
-Ein Teil des Hauptbereichs mit einer Session (Terminal oder Leseansicht), einer Datei oder leer. Genau ein Feld ist aktiv und bekommt die Tastatur. Jede Session und jede Datei steht in höchstens einem Feld. Mindestens 240 × 160 px. Plan in `.scratch/app-rahmen/specs/felder.md`. Nicht zu verwechseln mit den Eingabefeldern eines Dialogs (Spezifikation Session-App, 7.3).
+Ein Teil des Hauptbereichs mit einer Session (Terminal oder Leseansicht), einer Datei oder leer. Genau ein Feld ist aktiv und bekommt die Tastatur. Jede Session und jede Datei steht in höchstens einem Feld. Mindestens 240 × 160 px; ihre Zahl ist nicht begrenzt, reicht der Platz nicht, rollt der Hauptbereich. Plan in `.scratch/app-rahmen/specs/felder.md`. Nicht zu verwechseln mit den Eingabefeldern eines Dialogs (Spezifikation Session-App, 7.3).
 _Avoid_: Hälfte (das frühere Modell mit höchstens zwei), Kachel (die steht im Raster), View, Pane im Deutschen
 
 **Anordnung** (_English_: Layout):
