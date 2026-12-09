@@ -18,7 +18,7 @@ interface EnvironmentCase {
 }
 
 const environmentCases = JSON.parse(
-  readFileSync(join(import.meta.dirname, '../../../../../src/main/adapters/platform/fixtures', 'claude-environment.json'), 'utf8')
+  readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'claude-environment.json'), 'utf8')
 ) as EnvironmentCase[]
 
 describe('Umgebung für claude unter Windows', () => {

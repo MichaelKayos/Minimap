@@ -1,7 +1,7 @@
 /**
  * Die reinen Teile des Adapters „Claude-CLI“: Argumente für `claude` und das
  * Lesen seiner Ausgabe, ohne Prozess und ohne Node. Aufgezeichnete Ausgaben
- * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/`. Was `claude`
+ * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude`
  * startet, steht in `src/main/adapters/claude-cli/`.
  */
 import { Failed } from './failure'

@@ -50,6 +50,30 @@
       "expected": {
         "text": "---\nsessions: [\"abc\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** needs-triage\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
       }
+    },
+    {
+      "note": "Session kommt dazu (CRLF)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n",
+      "change": {
+        "kind": "linkSession",
+        "sessionId": "0b6c1f9e-1111-4222-8333-944455556666"
+      },
+      "expected": {
+        "text": "---\r\nsessions: [\"0b6c1f9e-1111-4222-8333-944455556666\"]\r\n---\r\n\r\n# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n"
+      }
+    },
+    {
+      "note": "Session kommt dazu (BOM)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "linkSession",
+        "sessionId": "0b6c1f9e-1111-4222-8333-944455556666"
+      },
+      "expected": {
+        "text": "\ufeff---\nsessions: [\"0b6c1f9e-1111-4222-8333-944455556666\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
     }
   ]
 }

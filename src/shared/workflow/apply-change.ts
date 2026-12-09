@@ -3,7 +3,7 @@
  * Der Hauptprozess (`main/workflow/write.ts`) fragt mit `factsNeeded`, welche
  * Fakten über die Umgebung eine Änderung braucht, holt sie, ruft
  * `applyTicketChange` und schreibt das Ergebnis. Fixtures je Art der Änderung
- * liegen unter `fixtures/changes/`.
+ * liegen unter `fixtures/workflow-changes/` im Wurzelordner.
  */
 import type { Language } from '../i18n'
 import { canMove, closeRefusal, isArchived, isClosed, isOpenWork, moveRefusal } from './board'

@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, w
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import fixture from '../../../../../src/main/adapters/node-files/fixtures/text-files.json'
+import fixture from '../../../../../fixtures/files/text-files.json'
 import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
 
 // Ersetzen und Temp-Datei lassen sich so scheitern oder dazwischenfunken lassen,

@@ -1,0 +1,140 @@
+[
+  {
+    "name": "liest `claude agents --json` mit interaktiver und Hintergrund-Session",
+    "files": [
+      "agents.json"
+    ],
+    "call": "parseAgents",
+    "expected": [
+      {
+        "sessionId": "7678091c-e49b-4482-a343-25d7e1c23136",
+        "cwd": "D:\\Projects\\Minimap",
+        "name": "Interaktive Session",
+        "startedAt": 1796328131206,
+        "pid": 24864,
+        "kind": "interactive",
+        "status": "busy"
+      },
+      {
+        "sessionId": "0b2bcfa8-0e30-4ced-bf05-4992d9b7d02d",
+        "attachId": "0b2bcfa8",
+        "cwd": "D:\\Projects\\test",
+        "name": "Aufnahme",
+        "startedAt": 1796353375418,
+        "pid": 18252,
+        "kind": "background",
+        "status": "idle",
+        "state": "done"
+      }
+    ]
+  },
+  {
+    "name": "erkennt die Liste von `claude agents --json`",
+    "files": [
+      "agents.json"
+    ],
+    "call": "isAgentList",
+    "expected": true
+  },
+  {
+    "name": "liest `--all` mit gestoppten Sessions, auch ohne Namen",
+    "files": [
+      "agents-all.json"
+    ],
+    "call": "parseAgents",
+    "expected": [
+      {
+        "sessionId": "7678091c-e49b-4482-a343-25d7e1c23136",
+        "cwd": "D:\\Projects\\Minimap",
+        "name": "Interaktive Session",
+        "startedAt": 1796328131206,
+        "pid": 24864,
+        "kind": "interactive",
+        "status": "busy"
+      },
+      {
+        "sessionId": "1340d990-d80c-416a-9480-4a67ac4f218c",
+        "attachId": "1340d990",
+        "cwd": "D:\\Projects\\test",
+        "name": "farbtest-ohne-term",
+        "startedAt": 1796328575723,
+        "kind": "background",
+        "state": "stopped"
+      },
+      {
+        "sessionId": "a115b498-c53a-44ae-9226-ab582332cd0e",
+        "attachId": "a115b498",
+        "cwd": "D:\\Projects\\test",
+        "startedAt": 1796333102071,
+        "kind": "background",
+        "state": "stopped"
+      },
+      {
+        "sessionId": "c1b2e8e8-837f-412a-b271-d52da97f1b54",
+        "attachId": "c1b2e8e8",
+        "cwd": "D:\\Projects\\test",
+        "name": "farbtest-aussehen",
+        "startedAt": 1796330846971,
+        "kind": "background",
+        "state": "done"
+      }
+    ]
+  },
+  {
+    "name": "erkennt die Hilfe zu `attach`",
+    "files": [
+      "attach-help.stdout.txt"
+    ],
+    "call": "isAttachHelp",
+    "expected": true
+  },
+  {
+    "name": "liest die kurze ID aus `claude --bg`",
+    "files": [
+      "bg.stdout.txt"
+    ],
+    "call": "backgroundedAttachId",
+    "expected": "0b2bcfa8"
+  },
+  {
+    "name": "auf stderr steht nur der Hinweis auf den Dienst",
+    "files": [
+      "bg.stderr.txt"
+    ],
+    "call": "backgroundedAttachId",
+    "expected": null
+  },
+  {
+    "name": "liest beim Fortsetzen die ID der Kopie",
+    "files": [
+      "bg-resume-copy.stdout.txt"
+    ],
+    "call": "backgroundedAttachId",
+    "expected": "f32b7af4"
+  },
+  {
+    "name": "erkennt beim Fortsetzen einer laufenden Session die Kopie",
+    "files": [
+      "bg-resume-copy.stderr.txt",
+      "bg-resume-copy.stdout.txt"
+    ],
+    "call": "announcedCopy",
+    "expected": "f32b7af4"
+  },
+  {
+    "name": "kennt bei einem gewöhnlichen Start keine Kopie",
+    "files": [
+      "bg.stdout.txt"
+    ],
+    "call": "announcedCopy",
+    "expected": null
+  },
+  {
+    "name": "macht aus „Workspace not trusted“ die Fehlerart workspace-trust",
+    "files": [
+      "bg-untrusted.stderr.txt"
+    ],
+    "call": "backgroundFailureKind",
+    "expected": "workspace-trust"
+  }
+]

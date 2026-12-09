@@ -84,6 +84,36 @@
       "expected": {
         "refused": "limit"
       }
+    },
+    {
+      "note": "geprüfte Referenz kommt dazu (CRLF)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n",
+      "change": {
+        "kind": "addReference",
+        "path": "./src/app.ts"
+      },
+      "facts": {
+        "reference": "src/app.ts"
+      },
+      "expected": {
+        "text": "---\r\nreferences: [\"src/app.ts\"]\r\n---\r\n\r\n# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n"
+      }
+    },
+    {
+      "note": "geprüfte Referenz kommt dazu (BOM)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "addReference",
+        "path": "./src/app.ts"
+      },
+      "facts": {
+        "reference": "src/app.ts"
+      },
+      "expected": {
+        "text": "\ufeff---\nreferences: [\"src/app.ts\"]\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
     }
   ]
 }

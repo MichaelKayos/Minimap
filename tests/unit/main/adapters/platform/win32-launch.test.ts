@@ -19,7 +19,7 @@ interface Rules {
 }
 
 const rules = JSON.parse(
-  readFileSync(join(import.meta.dirname, '../../../../../src/main/adapters/platform/fixtures', 'win32-launch.json'), 'utf8')
+  readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'win32-launch.json'), 'utf8')
 ) as Rules
 
 describe('Startregeln für claude unter Windows (reine Regeln)', () => {

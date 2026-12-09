@@ -10,7 +10,7 @@ interface RuntimeCase {
   expected: ClaudeRuntime
 }
 
-const cases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../src/main/adapters/platform/fixtures', 'darwin-runtime.json'), 'utf8')) as RuntimeCase[]
+const cases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'darwin-runtime.json'), 'utf8')) as RuntimeCase[]
 
 describe('Claude Code einmal aus der Login-Shell auflösen', () => {
   // Bei einem Weg über die Shell gelten die Variablen der Shell auch, etwa für die Einstellungen.

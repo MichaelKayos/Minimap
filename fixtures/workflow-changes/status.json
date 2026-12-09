@@ -90,6 +90,36 @@
       "expected": {
         "refused": "sunset"
       }
+    },
+    {
+      "note": "Status von Hand setzen, stage entfällt (CRLF)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "---\r\nstage: build\r\n---\r\n\r\n# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** ready-for-agent\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n",
+      "change": {
+        "kind": "status",
+        "status": "needs-info"
+      },
+      "facts": {
+        "featureSunset": false
+      },
+      "expected": {
+        "text": "# 03: Tabelle sortieren\r\n\r\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\r\n\r\n**Type:** task\r\n\r\n**Status:** needs-info\r\n\r\n## Abnahmekriterien\r\n\r\n- [ ] Spalte sortiert\r\n- [ ] Test grün\r\n\r\n## Comments\r\n"
+      }
+    },
+    {
+      "note": "Status von Hand setzen, stage entfällt (BOM)",
+      "path": ".scratch/board/issues/03-tabelle-sortieren.md",
+      "text": "\ufeff---\nstage: build\n---\n\n# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** ready-for-agent\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n",
+      "change": {
+        "kind": "status",
+        "status": "needs-info"
+      },
+      "facts": {
+        "featureSunset": false
+      },
+      "expected": {
+        "text": "\ufeff# 03: Tabelle sortieren\n\n**What to build:** Die Tabelle sortiert nach jeder Spalte.\n\n**Type:** task\n\n**Status:** needs-info\n\n## Abnahmekriterien\n\n- [ ] Spalte sortiert\n- [ ] Test grün\n\n## Comments\n"
+      }
     }
   ]
 }

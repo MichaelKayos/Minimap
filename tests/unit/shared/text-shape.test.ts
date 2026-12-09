@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../src/shared/fixtures/text-shape.json'
+import table from '../../../fixtures/text-shape/text-shape.json'
 import { editorShape, markdownShape, setupHash, setupShape, stripBom, toLf } from '../../../src/shared/text-shape'
 
 /** Die erwarteten Werte stammen aus den Regeln vor technik/77 (`explorer/save`, `workflow/markdown`, `setup/plan`). */

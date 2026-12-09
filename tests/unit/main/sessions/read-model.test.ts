@@ -12,7 +12,7 @@ import { createStartedFromScanner, createStartedFromStore } from '../../../../sr
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
-const home = join(import.meta.dirname, '../../../../src/main/sessions/fixtures', 'claude-home')
+const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = resolve('/demo')
 const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
 const archived = 'bbbbbbbb-0000-4000-8000-000000000002'

@@ -1,7 +1,7 @@
 /**
  * Adapter „Claude-CLI“: ruft `claude` über die Plattform auf. Die Argumente und
  * das Lesen der Ausgabe stehen rein in `src/shared/claude-cli.ts`, die
- * aufgezeichneten Ausgaben einer echten CLI unter `src/shared/fixtures/claude-cli/`.
+ * aufgezeichneten Ausgaben einer echten CLI unter `fixtures/claude-cli/` im Wurzelordner.
  */
 import {
   announcedCopy,

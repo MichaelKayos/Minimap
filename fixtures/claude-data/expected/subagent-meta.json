@@ -1,0 +1,34 @@
+[
+  {
+    "name": "metaNamed",
+    "meta": "metaNamed",
+    "expected": {
+      "name": "pruefer",
+      "ended": false
+    }
+  },
+  {
+    "name": "metaRunning",
+    "meta": "metaRunning",
+    "expected": {
+      "name": "general-purpose · Tests prüfen",
+      "ended": false
+    }
+  },
+  {
+    "name": "metaFinished",
+    "meta": "metaFinished",
+    "expected": {
+      "name": "general-purpose · Tests prüfen",
+      "ended": true
+    }
+  },
+  {
+    "name": "metaStoppedByUser",
+    "meta": "metaStoppedByUser",
+    "expected": {
+      "name": "general-purpose · Tests prüfen",
+      "ended": true
+    }
+  }
+]

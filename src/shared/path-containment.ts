@@ -1,7 +1,7 @@
 /**
  * Liegt ein Pfad in einem Ordner? Rein, ohne Dateisystem: Die Plattform kommt
  * als Parameter, damit dieselben Regeln (und dieselbe Tabelle in
- * `fixtures/path-containment.json`) auch ohne Node gelten.
+ * `fixtures/path-containment/path-containment.json`) auch ohne Node gelten.
  *
  * `containsPath` ist die Sicherheitsprüfung, `cwdMatches` der nachsichtige
  * Abgleich des Arbeitsordners einer Session mit einer Umgebung.

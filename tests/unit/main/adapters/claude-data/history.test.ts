@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import lines from '../../../../../src/main/adapters/claude-data/fixtures/lines.json'
+import historyCases from '../../../../../fixtures/claude-data/expected/history.json'
+import lines from '../../../../../fixtures/claude-data/lines.json'
 import { readHistory, readHistoryFile } from '../../../../../src/main/adapters/claude-data/history'
 import { summarizeTranscript } from '../../../../../src/main/adapters/claude-data/jsonl-reader'
 
@@ -12,23 +13,16 @@ const historyOf = (...entries: string[]): ReturnType<typeof readHistory> =>
 const withBlocks = (blocks: unknown[]): string =>
   JSON.stringify({ type: 'assistant', message: { model: 'm', content: blocks } })
 
-describe('Verlauf', () => {
-  it('zeigt Eingaben und Antworten im Klartext, in der Reihenfolge der Datei', () => {
-    expect(historyOf(lines.userString, lines.assistantText, lines.userTextBlock)).toEqual([
-      { kind: 'message', role: 'user', text: 'Bitte lies die Datei.' },
-      {
-        kind: 'message',
-        role: 'assistant',
-        text: 'Ich habe die Datei gelesen.\n\nDer Test ist grün.'
-      },
-      { kind: 'message', role: 'user', text: 'Und jetzt die Tests.' }
-    ])
-  })
+/** Eine Zeile oder mehrere aus `lines.json`, mit dem erwarteten Verlauf (`fixtures/claude-data/expected/history.json`). */
+interface HistoryCase {
+  name: string
+  lines: (keyof typeof lines)[]
+  expected: ReturnType<typeof readHistory>
+}
 
-  it('zeigt einen Werkzeug-Aufruf als Zeile mit dem Namen des Werkzeugs', () => {
-    expect(historyOf(lines.assistantToolUse)).toEqual([
-      { kind: 'tool', name: 'Read', subagent: false }
-    ])
+describe('Verlauf', () => {
+  it.each(historyCases as HistoryCase[])('$name', ({ lines: keys, expected }) => {
+    expect(historyOf(...keys.map((key) => lines[key]))).toEqual(expected)
   })
 
   it('zeigt Text und Aufrufe einer Antwort in ihrer Reihenfolge', () => {
@@ -38,12 +32,6 @@ describe('Verlauf', () => {
       { type: 'text', text: 'Gefunden.' }
     ])
     expect(historyOf(line).map((entry) => entry.kind)).toEqual(['message', 'tool', 'message'])
-  })
-
-  it('zeigt einen Subagent aus einer echten Zeile mit seinem Namen', () => {
-    expect(historyOf(lines.assistantSubagentCall)).toEqual([
-      { kind: 'tool', name: 'Tests schreiben', subagent: true }
-    ])
   })
 
   it('erkennt einen Subagent auch an seinem Typ, wenn das Werkzeug anders heißt', () => {
@@ -67,28 +55,6 @@ describe('Verlauf', () => {
       { kind: 'tool', name: 'Tests schreiben', subagent: true },
       { kind: 'tool', name: 'Explore', subagent: true },
       { kind: 'tool', name: 'Agent', subagent: true }
-    ])
-  })
-
-  it.each([
-    'assistantThinking',
-    'userToolResult',
-    'metaLine',
-    'peerMessage',
-    'taskNotification',
-    'localCommandCaveat',
-    'systemReminder',
-    'interrupted',
-    'systemLine',
-    'customTitle',
-    'queueOperation'
-  ] as const)('lässt aus: %s', (name) => {
-    expect(historyOf(lines[name])).toEqual([])
-  })
-
-  it('zeigt einen Slash-Befehl so, wie er getippt wurde', () => {
-    expect(historyOf(lines.slashCommand)).toEqual([
-      { kind: 'message', role: 'user', text: '/mein-plugin:planen das Raster' }
     ])
   })
 
