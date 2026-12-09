@@ -101,30 +101,21 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
     await store.showFile('a.txt')
   })
 
-  it('ohne Änderungen wechselt die Datei, ohne zu fragen', async () => {
+  it('ohne Änderungen öffnet die Datei, ohne zu fragen', async () => {
     editing.register('p1', dirty('a.txt', false))
     await store.showFile('b.txt')
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
   })
 
-  it('mit Änderungen fragt es, und „Abbrechen“ lässt die Datei stehen', async () => {
+  it('mit Änderungen fragt es nicht: Die andere Datei bekommt ein neues Feld, die geänderte bleibt in ihrem (terminal/35)', async () => {
     const guard = dirty('a.txt')
     editing.register('p1', guard)
-    const shown = store.showFile('b.txt')
-    await answer('cancel')
-    await shown
-    expect(mainView.activeFile).toBe('a.txt')
-    expect(guard.save).not.toHaveBeenCalled()
-  })
-
-  it('mit „Verwerfen“ wechselt die Datei, ohne zu schreiben', async () => {
-    const guard = dirty('a.txt')
-    editing.register('p1', guard)
-    const shown = store.showFile('b.txt')
-    await answer('discard')
-    await shown
+    await store.showFile('b.txt')
+    await settle()
+    expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
     expect(guard.save).not.toHaveBeenCalled()
   })
 
@@ -142,39 +133,26 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
     editing.register('p1', dirty('a.txt'))
   })
 
-  it('Strg+P: Eine Session zu öffnen fragt, „Abbrechen“ bleibt bei der Datei', async () => {
-    const opened = store.open('s')
-    await answer('cancel')
-    await opened
-    expect(mainView.activeFile).toBe('a.txt')
-    expect(mainView.activeTerminal).toBeUndefined()
-  })
-
-  it('Strg+P: „Verwerfen“ öffnet die Session', async () => {
-    const opened = store.open('s')
-    await answer('discard')
-    await opened
+  it('eine Session zu öffnen fragt nicht: Sie bekommt ein neues Feld, die Datei bleibt (terminal/35)', async () => {
+    await store.open('s')
+    await settle()
+    expect(asked()).toBe(false)
     expect(mainView.activeTerminal).toBe('s')
-    expect(mainView.activeFile).toBeUndefined()
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
   })
 
-  it('der Wechsel in der Leiste fragt ebenso, für ein Terminal wie für die Leseansicht', async () => {
-    const terminal = store.switchSession(running('s'))
-    await answer('cancel')
-    await terminal
-    expect(mainView.activeFile).toBe('a.txt')
-    expect(mainView.activeTerminal).toBeUndefined()
-
-    const reading = store.openSession(ended('h'))
-    await answer('cancel')
-    await reading
-    expect(mainView.activeReading).toBeUndefined()
-    expect(mainView.activeFile).toBe('a.txt')
-
-    const switched = store.switchSession(ended('h'))
-    await answer('discard')
-    await switched
+  it('auch der Wechsel in der Leiste und die Leseansicht fragen nicht, für ein Terminal wie für die Leseansicht (terminal/35)', async () => {
+    await store.switchSession(running('s'))
+    expect(mainView.activeTerminal).toBe('s')
+    await store.openSession(ended('h'))
     expect(mainView.activeReading).toBe('h')
+    mainView.activate('p1')
+    await store.switchSession(ended('g'))
+    expect(mainView.activeReading).toBe('g')
+    await settle()
+    expect(asked()).toBe(false)
+    expect(mainView.panes).toHaveLength(4)
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
   })
 
   it('ohne Änderungen fragt der Wechsel nie', async () => {
@@ -221,32 +199,41 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
     expect(asked()).toBe(false)
   })
 
-  it('„Neue Session“ verlässt beide Hälften: „Abbrechen“ startet nichts', async () => {
-    const started = newSessions.startNewSession()
-    await answer('cancel')
-    await settle()
-    expect(api.newSession.start).not.toHaveBeenCalled()
+  it('„Neue Session“ verlässt kein Feld: Sie startet ohne Rückfrage im neuen Feld, die Datei bleibt (terminal/35)', async () => {
+    await newSessions.startNewSession()
+    expect(asked()).toBe(false)
+    expect(api.newSession.start).toHaveBeenCalledOnce()
     expect(besidePath()).toBe('d.txt')
-    void started
+    expect(mainView.activeTerminal).toBe('neu')
   })
 
-  it('„Neue Session“ nach „Verwerfen“ startet', async () => {
+  it('der Dialog „Neue Session“ lässt die Anordnung stehen, auch der Start fragt nicht (terminal/35)', async () => {
+    newSessions.openDialog()
+    expect(dialogs.dialogOpen).toBe(true)
+    newSessions.submitDialog({ prompt: 'los' } as never)
+    await settle()
+    expect(asked()).toBe(false)
+    expect(api.newSession.start).toHaveBeenCalledOnce()
+    expect(besidePath()).toBe('d.txt')
+  })
+
+  it('will Claude Code eine Bestätigung, löst das Vollbild die Anordnung auf: Das fragt, „Abbrechen“ lässt sie stehen', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'workspace-trust', message: 'vertrauen?' } })
+    const started = newSessions.startNewSession()
+    await answer('cancel')
+    await started
+    expect(mainView.view.kind).toBe('open')
+    expect(besidePath()).toBe('d.txt')
+    // Das neue, leere Feld für den Start geht wieder.
+    expect(mainView.panes).toHaveLength(2)
+  })
+
+  it('„Verwerfen“ bringt den Start mit der Bestätigung ins Vollbild', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'workspace-trust', message: 'vertrauen?' } })
     const started = newSessions.startNewSession()
     await answer('discard')
     await started
-    expect(api.newSession.start).toHaveBeenCalledOnce()
-  })
-
-  it('der Dialog „Neue Session“ lässt die Anordnung stehen; erst der Start fragt (app-rahmen/39)', async () => {
-    newSessions.openDialog()
-    expect(dialogs.dialogOpen).toBe(true)
-    expect(asked()).toBe(false)
-    expect(besidePath()).toBe('d.txt')
-    newSessions.submitDialog({ prompt: 'los' } as never)
-    await answer('cancel')
-    await settle()
-    expect(api.newSession.start).not.toHaveBeenCalled()
-    expect(besidePath()).toBe('d.txt')
+    expect(mainView.view.kind).toBe('starting')
   })
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {

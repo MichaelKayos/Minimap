@@ -142,19 +142,32 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
   })
 })
 
-describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
+describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', () => {
   beforeEach(() => {
     mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
   })
 
-  it('der Schnellstart ersetzt das aktive Feld; die Anordnung und das andere Feld bleiben', async () => {
+  it('der Schnellstart öffnet ein neues Feld rechts neben dem aktiven, das aktiv wird; die anderen bleiben', async () => {
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await newSessions.startNewSession()
     expect(mainView.view.kind).toBe('open')
-    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3'])
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
     expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
-    expect(mainView.activePane).toBe('p2')
+    expect(mainView.activePane).toBe('p3')
+  })
+
+  it('das neue Feld zeigt den Start, bis die Session ihre ID hat', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValue(new Promise((resolve) => (started = resolve)))
+    const starting = newSessions.startNewSession()
+    expect(mainView.contentOf('p3')).toBeUndefined()
+    expect(newSessions.startingPanes.has('p3')).toBe(true)
+    started({ ok: true, sessionId: 'neu' })
+    await starting
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
   })
 
   it('aus dem Dialog: mit der Eingabe, und das Ticket wird danach verknüpft', async () => {
@@ -163,8 +176,32 @@ describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await newSessions.startNewSession({ name: 'Neu' } as never, ticket)
     expect(api.newSession.start).toHaveBeenCalledWith({ request: { name: 'Neu' }, requestId: expect.any(Number) })
-    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
     expect(link).toHaveBeenCalledWith(ticket, 'neu')
+  })
+
+  it('ein leeres aktives Feld nimmt die neue Session auf, statt ein weiteres anzulegen', async () => {
+    mainView.dispatch({ type: 'split', edge: 'bottom' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(3)
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+  })
+
+  it('ist das aktive Feld zu schmal für zwei, kommt das neue Feld darunter', async () => {
+    mainView.measured({ width: 700, height: 300 })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.layout!.root).toMatchObject({ direction: 'row', children: [{ id: 'p1' }, { direction: 'column', children: [{ id: 'p2' }, { id: 'p3' }] }] })
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'neu', reading: false })
+  })
+
+  it('scheitert der Start, geht das neue Feld wieder; die Meldung kommt', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
+    await newSessions.startNewSession()
+    expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2'])
+    expect(mainView.activePane).toBe('p2')
   })
 
   it('ohne Anordnung öffnet sie sich im Vollbild', async () => {
@@ -175,12 +212,22 @@ describe('Neue Session ersetzt das aktive Feld (app-rahmen/39)', () => {
     expect(mainView.activeTerminal).toBe('neu')
   })
 
-  it('ist das Feld inzwischen ein anderes, bleibt die Session im Hintergrund', async () => {
+  it('aus dem Raster bekommt die behaltene Anordnung das neue Feld', async () => {
+    mainView.park()
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession()
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' }, { kind: 'file', path: 'b.md' }, { kind: 'session', id: 'neu', reading: false }
+    ])
+    expect(mainView.activeTerminal).toBe('neu')
+  })
+
+  it('füllt man das neue Feld inzwischen anders, bleibt die Session im Hintergrund', async () => {
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     const started = newSessions.startNewSession()
-    mainView.dispatch({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'c.md' } })
+    mainView.dispatch({ type: 'replace', pane: 'p3', content: { kind: 'file', path: 'c.md' } })
     await started
-    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'c.md' })
+    expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'c.md' })
     expect(terminals.openIds).toEqual(['neu'])
   })
 

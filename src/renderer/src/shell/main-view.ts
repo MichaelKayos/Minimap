@@ -160,7 +160,7 @@ function closePane(view: View, pane: PaneId): View {
 export function next(view: View, event: ViewEvent, id: PaneId): View {
   switch (event.type) {
     case 'show':
-      return show(view, event.content, event.keepSplit ?? false, id)
+      return show(view, event.content, event.keepSplit === true, id)
     case 'open':
       return open(view, event.content, event.edge, id)
     case 'leave':

@@ -349,22 +349,22 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     expect(mainView.activeFile).toBeUndefined()
   })
 
-  it('Zurück fragt den Wächter nicht, die Anordnung bleibt; der Dateiwechsel wartet, bis er zustimmt (app-rahmen/43)', async () => {
+  it('Zurück fragt den Wächter nicht, die Anordnung bleibt (app-rahmen/43); eine andere Datei auch nicht, sie kommt daneben (terminal/35)', async () => {
     store.showFile('a.canvas')
-    let answer = false
-    const guard = vi.fn(() => Promise.resolve(answer))
+    const guard = vi.fn(() => Promise.resolve(false))
     guards.registerLeaveGuard('p1', guard)
     await store.back()
     expect(guard).not.toHaveBeenCalled()
     expect(mainView.activeFile).toBeUndefined()
     expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }])
-    // Der Wechsel bringt die Anordnung zurück und fragt erst dann.
+    // Der Wechsel bringt die Anordnung zurück; die Canvas verlässt ihr Feld nicht.
     await store.showFile('b.md')
-    expect(guard).toHaveBeenCalled()
-    expect(mainView.activeFile).toBe('a.canvas')
-    answer = true
-    await store.showFile('b.md')
-    expect(mainView.activeFile).toBe('b.md')
+    await store.openSession({ id: 'h', cwd: '/umgebung', lastActivity: 0, archived: false, location: 'nowhere' })
+    expect(guard).not.toHaveBeenCalled()
+    expect(mainView.activeReading).toBe('h')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.canvas' }, { kind: 'file', path: 'b.md' }, { kind: 'session', id: 'h', reading: true }
+    ])
   })
 
   it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
@@ -376,11 +376,12 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     expect(mainView.activeFile).toBe('b.md')
   })
 
-  it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
+  it('lehnt der Wächter ab, endet das Warten, und die Canvas bleibt in ihrem Feld', async () => {
     store.showFile('a.canvas')
-    guards.registerLeaveGuard('p1', () => Promise.resolve(false))
     await store.showFile('b.md')
-    expect(mainView.activeFile).toBe('a.canvas')
+    guards.registerLeaveGuard('p1', () => Promise.resolve(false))
+    await store.closePane('p1')
+    expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }, { kind: 'file', path: 'b.md' }])
   })
 
   it('ein abgemeldeter Wächter hält nichts mehr auf', () => {

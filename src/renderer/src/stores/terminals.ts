@@ -199,14 +199,22 @@ export const useTerminalsStore = defineStore('terminals', () => {
     left.forEach(forgetLeft)
   }
 
+  /**
+   * Was in keinem Feld steht, bekommt ein neues neben dem aktiven, ein leeres
+   * aktives Feld zeigt es (terminal/35). Nichts verlässt dabei ein Feld, also
+   * fragt nichts; nur ein Feld, das dieselbe Session jetzt anders zeigt, lässt
+   * seine Meldung los.
+   */
+  function showBeside(content: Content): void {
+    const before = view.panes.map((pane) => pane.content)
+    if (newSession.value?.failure !== undefined) newSession.value = undefined
+    view.open(content)
+    before.forEach(forgetLeft)
+  }
+
   /** Das Terminal der Session im aktiven Feld; ohne `keepSplit` als einziges Feld. */
   function activate(sessionId: string, keepSplit = false): void {
     showInActive({ kind: 'session', id: sessionId, reading: false }, keepSplit)
-  }
-
-  /** Zeigt den Verlauf der Session zum Lesen, ohne ein Terminal anzuhängen. */
-  function read(sessionId: string, keepSplit = false): void {
-    showInActive({ kind: 'session', id: sessionId, reading: true }, keepSplit)
   }
 
   function back(): void {
@@ -232,9 +240,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     { flush: 'sync' }
   )
 
-  /** Das aktive Feld, als Bereich für die Rückfrage. */
-  const activeScope = (): PaneId[] => (view.activePane === undefined ? [] : [view.activePane])
-
   function show(sessionId: string): void {
     // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43); dann gilt dasselbe wie in ihr.
     view.unpark()
@@ -245,11 +250,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
       if (view.paneOfTerminal(sessionId) === undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
       return view.activate(pane)
     }
-    // Nur das aktive Feld wechselt.
-    leaving(activeScope(), () => {
-      add(sessionId)
-      activate(sessionId, true)
-    })
+    // Sonst bekommt sie ein neues Feld; das aktive bleibt (terminal/35).
+    add(sessionId)
+    showBeside({ kind: 'session', id: sessionId, reading: false })
   }
 
   /**
@@ -378,11 +381,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return true
   }
 
-  /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
+  /** Zeigt die Datei im Hauptbereich: in ihrem Feld oder in einem neuen (terminal/35). */
   function showFile(path: string): void {
-    // Steht sie schon in einem Feld, wird dieses aktiv; es ändert sich nichts, also fragt auch nichts.
-    if (activateFileField(path)) return
-    leaving(activeScope(), () => showFileNow(path))
+    // Steht sie schon in einem Feld, wird dieses aktiv; sonst verlässt nichts ein Feld, also fragt auch nichts.
+    if (!activateFileField(path)) showBeside({ kind: 'file', path })
   }
 
   /** Steht die Datei schon in einem Feld, wird es aktiv. `false`: Sie steht in keinem. */
@@ -393,20 +395,15 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return true
   }
 
-  const replaceWithFile = guards.guarded(showFile)
   /**
-   * Eine Datei in ihrem Feld oder im aktiven (Explorer, Cmd+P, Board): Das
-   * bestehende Feld zu aktivieren, fragt nichts. Aus dem Raster kommt dabei die
-   * behaltene Anordnung zurück (app-rahmen/43).
+   * Eine Datei in ihrem Feld oder in einem neuen (Explorer, Cmd+P, Board): Es
+   * fragt nichts, auch keine Canvas. Aus dem Raster kommt dabei die behaltene
+   * Anordnung zurück (app-rahmen/43).
    */
   function showFileGuarded(path: string): Promise<void> {
     view.unpark()
-    return activateFileField(path) ? Promise.resolve() : replaceWithFile(path)
-  }
-
-  /** Die Datei im aktiven Feld; die anderen bleiben. */
-  function showFileNow(path: string): void {
-    showInActive({ kind: 'file', path }, true)
+    showFile(path)
+    return Promise.resolve()
   }
 
   /**
@@ -507,22 +504,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
   function openSession(session: Session): void {
-    // Wie das Terminal ersetzt auch die Leseansicht nur das aktive Feld; steht die Session schon in einem, wird dieses aktiv.
+    // Wie das Terminal bekommt auch die Leseansicht ein neues Feld; steht die Session schon in einem, wird dieses aktiv.
     if (!isReadOnly(session)) return void open(session.id)
-    const stands = view.paneOfSession(session.id) !== undefined
-    leaving(stands ? [] : activeScope(), () => read(session.id, true))
+    showBeside({ kind: 'session', id: session.id, reading: true })
   }
 
-  const guardedOpenSession = guards.guarded(openSession)
-  /** Eine Session in ihrem Feld oder im aktiven: Das bestehende Feld zu aktivieren, fragt eine Canvas nicht. */
+  /** Eine Session in ihrem Feld oder in einem neuen: Es verlässt nichts ein Feld, also fragt keine Canvas. */
   function openSessionGuarded(session: Session): Promise<void> {
     // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
     view.unpark()
     const pane = view.paneOfSession(session.id)
     // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es: der übliche Weg.
     const asTerminal = view.paneOfTerminal(session.id) !== undefined
-    if (pane === undefined || asTerminal === isReadOnly(session)) return guardedOpenSession(session)
-    view.activate(pane)
+    if (pane === undefined || asTerminal === isReadOnly(session)) openSession(session)
+    else view.activate(pane)
     return Promise.resolve()
   }
 
@@ -536,7 +531,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!isReadOnly(session)) {
       return open(session.id, () => isLatest() && view.view === before)
     }
-    leaving(activeScope(), () => read(session.id, true))
+    showBeside({ kind: 'session', id: session.id, reading: true })
   }
 
   /**
@@ -721,13 +716,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     replaceWithSession,
     /** „Daneben öffnen“ im Session-Baum (sessions/42). */
     openSessionBeside,
-    read,
     activate,
     leave: back,
     add,
     closePane: guards.guarded(closePane),
     openSession: openSessionGuarded,
-    switchSession: guards.guardedAsync(switchSession),
+    switchSession,
     showStopped,
     resume,
     resuming,
@@ -742,7 +736,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     typeEarly,
     buildEnded,
     retryAttach,
-    open: guards.guardedAsync(open),
+    open,
     back: backToGrid,
     dropArrangement,
     fail,

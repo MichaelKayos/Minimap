@@ -64,17 +64,11 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
       })
     }
   }
-  function guardedAsync<A extends unknown[]>(fn: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
-    return async (...args) => {
-      if (leaveGuards.size > 0 && !(await mayLeave('all'))) return
-      await fn(...args)
-    }
-  }
 
   /** Alle Felder gehen: erst jede Canvas, dann jede Datei mit Änderungen, einzeln. `false`: „Abbrechen“. */
   async function confirmAll(): Promise<boolean> {
     return (await mayLeave('all')) && (await editing.confirmLeave('all'))
   }
 
-  return { leaving, confirmAll, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
+  return { leaving, confirmAll, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded }
 })
