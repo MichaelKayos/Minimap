@@ -18,26 +18,37 @@ Colors are green below 50 %, yellow from 50 to 80 % and red above 80 %, and ever
 
 ## Board count
 
-`statusline-review.py` counts the tickets that a build moved to the review column (_Prüfspalte_), that is, tickets whose `stage` puts them there. It does not count tickets that are in the column only because of their status, such as `ready-for-human`. It reads the columns from `.minimap/workflow.json` and follows the rules of `columnOf` and `isReviewColumn` in `src/shared/workflow/board.ts`. If those rules change, change the script too. The count is cached for 60 seconds. In a folder without `.minimap/workflow.json`, the board item is not shown.
+The script counts the tickets that a build moved to the review column (_Prüfspalte_), that is, tickets whose `stage` puts them there. It does not count tickets that are in the column only because of their status, such as `ready-for-human`. It reads the columns from `.minimap/workflow.json` and follows the rules of `columnOf` and `isReviewColumn` in `src/shared/workflow/board.ts`. If those rules change, change the script too. The count is cached for 60 seconds. In a folder without `.minimap/workflow.json`, the board item is not shown.
+
+## Speed
+
+Claude Code runs the script at every redraw, so it starts only one Python process and one `git` call (`git status --porcelain=v2 --branch` gives branch, upstream and changed files at once). On Windows every extra process costs a lot of time, so do not add shell calls or further `git` calls for new fields.
 
 ## Installation
 
-Requirements: `bash`, `git`, `awk` and `python3` (on Windows also `python`, and Git Bash).
+Requirements: Python 3 and `git`.
 
-1. Copy both scripts to `~/.claude/`:
+1. Copy the script to `~/.claude/`:
 
    ```sh
-   cp scripts/claude-statusline/statusline.sh scripts/claude-statusline/statusline-review.py ~/.claude/
-   chmod +x ~/.claude/statusline.sh ~/.claude/statusline-review.py
+   cp scripts/claude-statusline/statusline.py ~/.claude/
    ```
 
-2. Add this key to `~/.claude/settings.json` and keep the existing keys:
+2. Add this key to `~/.claude/settings.json` and keep the existing keys.
+
+   macOS and Linux:
 
    ```json
-   "statusLine": { "type": "command", "command": "bash ~/.claude/statusline.sh" }
+   "statusLine": { "type": "command", "command": "python3 -I ~/.claude/statusline.py" }
    ```
 
-   On Windows, if `bash` is not on the PATH, give the full path to Git Bash's `bash.exe`.
+   Windows, with the full path to your user folder:
+
+   ```json
+   "statusLine": { "type": "command", "command": "python -I C:/Users/<UserName>/.claude/statusline.py" }
+   ```
+
+   On Windows, use `python`, not `python3`: `python3` is often only the Microsoft Store alias, which takes about a second longer to start.
 
 Running sessions pick up the status line at their next redraw. If one does not, restart it with `claude --continue`.
 
