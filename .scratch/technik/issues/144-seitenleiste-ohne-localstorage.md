@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 144: Zustand der Seitenleiste aus `localStorage` in die App-Daten
 
 **What to build:** `SidePanel.vue` hält Zustand in `localStorage`, als einzige Stelle der Oberfläche. Der Speicher der Webview hängt am Ursprung der Seite und unterscheidet sich je Engine; bei einem Wechsel des Ursprungs wäre der Zustand weg.
@@ -34,3 +38,6 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.3. Plan:
 - Offen, nicht in diesem Ticket: `tests/unit/renderer/src/components/FileExplorer.test.ts` (Zeile 24) ruft noch `localStorage.clear()` auf; die Oberfläche nutzt den Speicher dort nicht mehr. Tests sind von der Lint-Regel ausgenommen.
 - Unbegrenzt: Die gemerkten Reiter wachsen je besuchtem Ordner; eine Obergrenze gibt es nicht. Für ein späteres Ticket.
 - Ergebnisse nach dem Rebase auf `feature/fundament` (b7462ec): `VITEST_MAX_WORKERS=1 npm run check` grün (434 Dateien, 4692 Tests bestanden, 15 übersprungen; Fallow berichtet 52 Befunde, blockiert nicht). `npm run quality:change -- --base feature/fundament`: "No introduced issues in 13 changed files". Nicht geprüft: Windows, macOS, CI, E2E.
+- 2026-12-09, Review: Lint-Regel (Mutation `localStorage.getItem('x')` in `stores/sidebar.ts`: eslint meldet, Lint-Test schlägt fehl), Vertrag (`folder` 1 bis 1000 Zeichen, `tab` als Picklist), Hauptprozess (ungültige Einträge und kaputte Datei fallen auf leer, Test vorhanden), Schreiben über den Store, die fünf genannten Testdateien (27 Tests) und das Weglassen der Übernahme (Ticket nennt sie nur im Entwurf; Begründung stimmig) halten. E2E der Welle bei 5b1443a grün. Es fehlt:
+  - `tests/e2e/minimap.e2e.mjs` Zeile 381: Der Reset `localStorage.removeItem('minimap.sidebar.tab')` läuft ins Leere und steht als toter, irreführender Code in `showOnlyStartPage`; das Kommentar dort stimmt nicht mehr. Entfernen, oder den Reiter über den Vertrag zurücksetzen, damit jeder Fall wieder sicher beim Explorer beginnt (der Reiter bleibt jetzt in `settings.json` des Profils).
+  - Kriterium 2 bleibt offen: Es gibt keinen E2E-Fall, der den Reiter über einen Neustart prüft; die Einheitstests allein erfüllen die Forderung "E2E-Stufe `fake`" nicht. Fall ergänzen (oder die Forderung im Ticket begründet auf die Einheitstests beschränken) und dann abhaken.
