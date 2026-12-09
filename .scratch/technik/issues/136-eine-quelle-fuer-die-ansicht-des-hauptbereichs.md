@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [Fundament](../specs/fundament.md), Welle 4.
 
@@ -21,7 +21,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 - [x] `use-view-history.ts` baut keine `View` mehr aus Feldern zusammen; Zurück und Vor setzen die `View`.
 - [x] `next(view, event)` ist rein und hat eine Tabelle mit den Übergängen.
 - [x] `stores/terminals.ts` hat unter 800 Zeilen und gibt weniger als 60 Mitglieder zurück (heute 105); Zahlen unter `## Comments`.
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -36,3 +36,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
   - **`npm run quality:change -- --base feature/fundament`:** scheitert mit 2 als neu gezählten Befunden, beide in `TerminalPane.vue` an unverändertem Code: die anonymen Funktionen `calm` (`:320`) und der Pfeil in `onMounted` (`:468`), je CRAP 30 (Komplexität 5, ohne Unit-Test). Ursache ist die Verschiebung um 8 Zeilen durch die neuen Store-Imports: fallow ordnet anonyme Funktionen über die Zeile zu. Probe: Mit den Imports in einer Zeile fällt einer der beiden weg. Sonst 0 neue Befunde (dead code, Duplikate, Styling 0; 25 Komplexitätsbefunde geerbt). Neue Befunde aus dem Umzug (`startInBackground`, `confirmNewSession`, `showProgress` in `new-session.ts`, `followReading`, der Fokus-Watch der Listen in `EnvironmentView.vue`) sind durch Tests (`stores/new-session.test.ts`, `EnvironmentView.test.ts`) und das Aufteilen von `followReading` behoben.
   - **E2E** (Stufe `fake`) nicht gelaufen: läuft beim Koordinator je Welle. Darum bleibt das Kriterium offen und das Ticket ohne `stage: verify`.
   - **Berührt andere Tickets:** technik/137 (Overlays): Die Dialoge stehen jetzt in `stores/dialogs.ts`; `openSearch` fragt dort weiter `document.querySelector('dialog:modal')`. technik/139 (Hinweise): Die Hinweise stehen in `stores/notices.ts`; der Textvergleich auf `linkFailed` in `stores/workflow.ts` ist unverändert.
+- 2026-12-09, Review: Alle Kriterien gehalten, erledigt. Geprüft am Code von df0c62e: `use-view-history.ts` liest `historyView(shown.view)` und setzt bei Zurück und Vor die `View` mit `view.set`, `ViewState`/`viewOf` sind weg; `next` in `main-view.ts` ist rein, Tabelle in `main-view.test.ts`. Die Ansicht hat eine Quelle (`stores/view.ts`): `workflow.view` und `list` in `EnvironmentView.vue` sind `computed` daraus, keine Komponente liest die alten Felder noch über `terminals`; Komponenten schreiben nur über Stores. `stores/terminals.ts`: 645 Zeilen, 40 zurückgegebene Mitglieder (vorher 105), selbst nachgezählt. Die 42 berührten Testdateien grün (521 Tests). Mutationsprobe: `close` der ersten Hälfte in `next` gebrochen → `main-view.test.ts` rot; `list` im Store auf `undefined` → `view.test.ts` und `EnvironmentView.test.ts` rot; zurückgesetzt. `npm run quality:change -- --base df0c62e~1` grün (Exit 0); die Änderungen in `TerminalPane.vue` sind nur Imports und umbenannte Store-Zugriffe, keine neue Komplexität. Tests aus `split-view.test.ts` stehen in `stores/view.test.ts` und der Tabelle; keine neuen eslint-disable, fallow-ignore oder Unterdrückungen. E2E: Lauf des Koordinators am Ende von Welle 2 bei 5b1443a (enthält df0c62e) grün, Stufe `fake` 100 bestanden, 6 übersprungen (Linux).
