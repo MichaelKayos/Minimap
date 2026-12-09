@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 129: Terminal-Lebenszyklus als reine Funktion; ein Helfer fürs Beenden
 
 **What to build:** Besitz, das gestufte Beenden (3 s, dann 1 s), Größe vor dem Start und das Freigeben nach 10 s stehen in `terminals.ts` auf Tabellen auf Modulebene. Das Start-Terminal beendet auf eigene Art und steigert nie. Die Entscheidungen ziehen als reine Funktion nach `src/shared`.
@@ -23,7 +27,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 - [x] `src/shared/terminal-lifecycle.ts` ist rein (keine Zeit, kein Node) und hat eine Tabelle mit den Fällen aus `tests/unit/main/terminals.test.ts`.
 - [x] `terminals.ts` hält keine Entscheidung über Reihenfolge oder Fristen mehr.
 - [x] Das Start-Terminal steigert zum harten Beenden (Test).
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -38,3 +42,9 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
   - Zustand auf Modulebene in `terminals.ts` von 6 auf 5 (`lifecycle`, `runtimes`, `changed`, `screenRequests`, `lastScreenRequest`); Grenze in `tests/lint/zustand-auf-modulebene.test.ts` von 30 auf 29.
   - `VITEST_MAX_WORKERS=1 npm run check`: Exit 0 (465 Testdateien, 5173 Tests grün). `npm run test:pty`: Exit 0. `npm run quality:change -- --base feature/fundament`: „No issues in 8 changed files“, dead code 0, complexity 0, duplication 0.
   - Offen: „E2E-Stufe `fake` ist grün“ bleibt ohne Haken, E2E läuft beim Koordinator. Windows und macOS nicht geprüft; die Frist ab `started` ist für ConPTY gedacht und nur mit der Attrappe getestet.
+- 2026-12-09, Review: zurück in den Bau.
+  - Geprüft: `shared/terminal-lifecycle.ts` importiert nur Typen, keine Zeit, kein Node; Tabelle `fixtures/terminal-lifecycle/cases.json` mit 17 Fällen und der Invariante, die der Test nach jedem Schritt prüft; Fristen nur noch dort; `terminals.test.ts` unverändert; neuer Test fürs Steigern des Start-Terminals. `npx vitest run` für `tests/unit/shared/terminal-lifecycle.test.ts`, `tests/unit/main/terminals.test.ts`, `tests/unit/main/start-terminal.test.ts`, `tests/unit/main/terminal-pty.test.ts`, `tests/lint/zustand-auf-modulebene.test.ts`: 53 Tests grün. Keine neuen eslint-disable/fallow-ignore.
+  - E2E `fake` abgehakt: Der Lauf `npm run check:full` des Koordinators auf `feature/fundament` bei 4ebcace3 (enthält 0c2638ef) endete mit Exit 0, „E2E (fake) abgeschlossen: 101 Fälle bestanden, 6 übersprungen“; `npm run check` darin grün (467 Testdateien, 5226 Tests).
+  - Fehler (Rückschritt): `closeTerminal` meldet dem Fenster das Ende mit `stopping: true` nicht mehr, wenn der Prozess auf `hangup` sofort (synchron) endet. In `close` stehen `report-exit` und `changed` hinter den Wirkungen von `detach`, also hinter dem Kill. Der Kill löst in `dispatch` verschachtelt das Ereignis `exit` aus; das entfernt die PTY aus `lifecycle.ending` und danach ihre `Runtime`, und `report-exit` findet keinen `owner` mehr. Nachgestellt mit `fakePtyPort({ onKill: (pty) => pty.exit() })` (wie im Test der Zeiten in `terminals.test.ts`): `attachTerminal` und dann `closeTerminal` schickt bei 0c2638ef nichts an das Fenster, bei 0c2638ef^ `terminal.exit` mit `stopping: true`. Die echten Adapter melden das Ende heute asynchron, der Port verspricht das aber nicht, und der Kommentar oben sagt, ein sofortiges Ende sei durch „Kill zuletzt“ abgedeckt.
+  - Zu tun: In `close` `report-exit` (und `changed`) vor die Wirkungen von `detach` stellen, oder `dispatch` verschachtelte Ereignisse erst nach den laufenden Wirkungen ausführen lassen; die Tabelle und `terminals.test.ts` um einen Fall „close, Prozess endet sofort auf hangup“ ergänzen, der die Meldung `stopping` prüft.
+  - Nicht geprüft: Windows (ConPTY, Frist ab `started`) und macOS.
