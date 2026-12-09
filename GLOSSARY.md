@@ -164,6 +164,10 @@ _Avoid_: Interface (allein), Service
 Die Umsetzung eines Ports für ein echtes Gegenüber: `adapters/platform/` (`darwin.ts`, `win32.ts`), `adapters/claude-cli/`, `adapters/claude-data/`. Nur Adapter lesen die Dateien von Claude Code und rufen `claude` auf. Die E2E ersetzt sie in der ersten Stufe durch Teile aus `tests/fakes/`.
 _Avoid_: Treiber, Wrapper
 
+**Naht**:
+Die Stelle, an der ein Port vom Adapter getrennt ist, damit im Test ein Ersatzteil stehen kann. Nähte gibt es nur an echten Grenzen (Tabelle in `docs/review/spec.md`, Abschnitt 2.3); die Entscheidung steht in [ADR 0015](docs/adr/0015-hauptprozess-als-duenne-schicht.md).
+_Avoid_: Schnittstelle (allein), Schicht
+
 **Zusammenbau**:
 Die eine Stelle, an der aus Adaptern und Funktionen der Hauptprozess entsteht: `compose()` in `src/main/app/compose.ts`. `src/main/index.ts` gibt die echten Teile (`app/host-parts.ts`), der E2E-Einstieg Ersatzteile. ESLint erlaubt `process.platform` nur unter `src/main/app/`.
 _Avoid_: Bootstrap, Container, Composition Root (im deutschen Text)
