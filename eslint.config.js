@@ -279,23 +279,48 @@ const clipboardSyntax = [
 /**
  * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store
  * (technik/138). Verboten ist jeder `api.<Bereich>.<Name>` in einer Komponente,
- * außer der Erlaubnisliste. Die Liste nennt, was bleibt; ein neuer Eintrag des
- * Vertrags ist darum in einer Komponente zunächst verboten, ohne dass hier jemand
- * ihn nachtragen muss. Erlaubt sind:
- * - Ereignisse (`on…`) und `api.host`: Anmelden und Lesen des Hosts ändern nichts;
- * - Bereiche, die nur Fenster und eigene Fläche der Komponente betreffen (Terminal, Vorschau,
- *   Canvas, Suche, Zwischenablage, Fenster, Umgebungen, neue Session, Einrichtung);
- * - einzelne Lesezugriffe aus `sessions` und `workflow`.
- * Offen, weil sie schreiben und noch in Komponenten stehen: preview.save, canvas.save,
- * setup.run, setup.markOffered, setup.dismissHint, environments.forget (siehe technik/138, Comments).
+ * außer den einzelnen Einträgen der Erlaubnisliste. Ein neuer Eintrag des Vertrags
+ * ist darum in einer Komponente zunächst verboten, auch in einem Bereich, aus dem
+ * schon etwas erlaubt ist (ein neues `preview.delete` wird gemeldet). Immer erlaubt
+ * sind Ereignisse (`on…`: Anmelden ändert nichts) und `api.host` (Lesen).
+ * Erlaubt je Eintrag: Lesen für sich selbst, Fenster und die eigene Fläche der Komponente.
  */
-const componentApiAreas = ['app', 'terminal', 'newSession', 'clipboard', 'search', 'environments', 'preview', 'canvas', 'setup']
-const componentApiReads = { sessions: ['overviews', 'history'], workflow: ['checkRoot', 'existing'] }
+const componentApiAllowed = {
+  app: ['openExternal', 'showMenu', 'showStartPage'],
+  environments: ['recent', 'choose', 'open', 'openBeside', 'chooseBeside'],
+  newSession: ['form', 'choices', 'folders', 'claudeDefaults', 'writeTerminal', 'resizeTerminal', 'closeTerminal'],
+  clipboard: ['readText', 'readPaste', 'writeText'],
+  terminal: ['attach', 'write', 'resize', 'sendScreen'],
+  preview: ['show', 'openFile'],
+  canvas: ['show', 'watchFiles'],
+  search: ['start', 'stop'],
+  setup: ['status', 'plan'],
+  sessions: ['overviews', 'history'],
+  workflow: ['checkRoot', 'existing']
+}
+/**
+ * Vorläufige Ausnahmen: Diese Einträge ändern Daten und stehen noch in Komponenten.
+ * Das Folgeticket technik/146 legt sie hinter Stores und streicht sie hier; neue
+ * kommen nicht dazu.
+ */
+const componentApiTemporary = {
+  preview: ['save'],
+  canvas: ['save'],
+  setup: ['run', 'markOffered', 'dismissHint'],
+  environments: ['forget', 'restore'],
+  newSession: ['resetChoices']
+}
+const componentApiEntries = Object.fromEntries(
+  Object.keys({ ...componentApiAllowed, ...componentApiTemporary }).map((area) => [
+    area,
+    [...(componentApiAllowed[area] ?? []), ...(componentApiTemporary[area] ?? [])]
+  ])
+)
 const componentApiSelector =
   "MemberExpression[object.type='MemberExpression'][object.object.name='api']" +
   ':not([property.name=/^on[A-Z]/])' +
-  `:not([object.property.name=/^(host|${componentApiAreas.join('|')})$/])` +
-  Object.entries(componentApiReads)
+  ":not([object.property.name='host'])" +
+  Object.entries(componentApiEntries)
     .map(([area, names]) => `:not([object.property.name='${area}'][property.name=/^(${names.join('|')})$/])`)
     .join('')
 const componentApiSyntax = [

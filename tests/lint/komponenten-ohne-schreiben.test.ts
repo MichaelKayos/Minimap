@@ -24,9 +24,24 @@ async function flagged(filePath: string, expression: string): Promise<boolean> {
   return (result?.messages ?? []).some((message) => message.ruleId === 'no-restricted-syntax' && /ändert nichts am Backend/.test(message.message))
 }
 
-/** Was in einer Komponente bleiben darf: Bereiche für Fenster und eigene Fläche, einzelne Lesezugriffe. */
-const allowedAreas = ['app', 'terminal', 'newSession', 'clipboard', 'search', 'environments', 'preview', 'canvas', 'setup']
-const allowedReads = ['sessions.overviews', 'sessions.history', 'workflow.checkRoot', 'workflow.existing']
+/** Einzelne Einträge, die in einer Komponente bleiben dürfen: Lesen, Fenster, eigene Fläche. Keine Bereiche. */
+const allowed = [
+  'app.openExternal', 'app.showMenu', 'app.showStartPage',
+  'environments.recent', 'environments.choose', 'environments.open', 'environments.openBeside', 'environments.chooseBeside',
+  'newSession.form', 'newSession.choices', 'newSession.folders', 'newSession.claudeDefaults',
+  'newSession.writeTerminal', 'newSession.resizeTerminal', 'newSession.closeTerminal',
+  'clipboard.readText', 'clipboard.readPaste', 'clipboard.writeText',
+  'terminal.attach', 'terminal.write', 'terminal.resize', 'terminal.sendScreen',
+  'preview.show', 'preview.openFile', 'canvas.show', 'canvas.watchFiles',
+  'search.start', 'search.stop', 'setup.status', 'setup.plan',
+  'sessions.overviews', 'sessions.history', 'workflow.checkRoot', 'workflow.existing'
+]
+/** Vorläufig: ändern Daten und stehen noch in Komponenten (technik/146). Die Liste wird nur kürzer. */
+const temporary = [
+  'preview.save', 'canvas.save', 'setup.run', 'setup.markOffered', 'setup.dismissHint',
+  'environments.forget', 'environments.restore', 'newSession.resetChoices'
+]
+const tolerated = [...allowed, ...temporary]
 
 type Area = Record<string, { kind: string }>
 const entries = Object.entries(contract as Record<string, Area>).flatMap(([area, members]) =>
@@ -41,15 +56,29 @@ describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_00
     expect(await flagged(component, 'api.sessions.archive(id)')).toBe(true)
   })
 
-  it('meldet jeden Eintrag des Vertrags, der nicht auf der Erlaubnisliste steht', async () => {
-    const shouldFlag = entries.filter(({ area, name }) => !allowedAreas.includes(area) && !allowedReads.includes(`${area}.${name}`))
-    expect(shouldFlag.length).toBeGreaterThan(20)
+  it('meldet jeden Eintrag des Vertrags, der nicht einzeln erlaubt ist', async () => {
+    const shouldFlag = entries.filter(({ area, name }) => !tolerated.includes(`${area}.${name}`))
+    expect(shouldFlag.length).toBeGreaterThan(40)
     for (const { call } of shouldFlag) expect([call, await flagged(component, call)]).toEqual([call, true])
   })
 
-  it('lässt die Erlaubnisliste, Ereignisse und den Host durch', async () => {
-    const allowed = entries.filter(({ area, name }) => allowedAreas.includes(area) || allowedReads.includes(`${area}.${name}`))
-    for (const { call } of allowed) expect([call, await flagged(component, call)]).toEqual([call, false])
+  it('meldet einen neuen Eintrag auch in einem Bereich, aus dem schon etwas erlaubt ist', async () => {
+    for (const call of ['api.preview.delete()', 'api.setup.reset()', 'api.app.setSidebarWidth(1)', 'api.newSession.start({})']) {
+      expect([call, await flagged(component, call)]).toEqual([call, true])
+    }
+  })
+
+  it('nennt nur Einträge, die der Vertrag kennt, und keinen doppelt', () => {
+    const known = entries.map(({ area, name }) => `${area}.${name}`)
+    expect(tolerated.filter((entry) => !known.includes(entry))).toEqual([])
+    expect(new Set(tolerated).size).toBe(tolerated.length)
+  })
+
+  it('lässt die erlaubten und die vorläufigen Einträge, Ereignisse und den Host durch', async () => {
+    for (const entry of tolerated) {
+      const call = `api.${entry}()`
+      expect([call, await flagged(component, call)]).toEqual([call, false])
+    }
     for (const call of ['api.workflow.onSnapshot(() => {})', 'api.sessions.onChanged(() => {})', 'api.host.id', 'api.language']) {
       expect([call, await flagged(component, call)]).toEqual([call, false])
     }
