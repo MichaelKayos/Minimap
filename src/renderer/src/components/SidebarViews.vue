@@ -1,0 +1,177 @@
+<script setup lang="ts">
+/**
+ * Über dem Session-Baum der Seitenleiste (SidePanel.vue), wie im Klick-Dummy: das
+ * Raster und die Features, je mit ihrer Zahl. Am Ende jeder Zeile ein kleines Plus:
+ * bei „Alle Sessions“ der Dialog „Neue Session“ mit Optionen, bei „Features“ die
+ * Features mit dem Dialog „Neues Feature“ (EnvironmentView.vue).
+ */
+import { computed } from 'vue'
+import { appShortcut as shortcut } from '../app/shortcut'
+import { useMessages } from '../i18n'
+import { useSessionsStore } from '../stores/sessions'
+import { useStartupStore } from '../stores/startup'
+import { useTerminalsStore } from '../stores/terminals'
+import { useWorkflowStore } from '../stores/workflow'
+import AppIcon from './AppIcon.vue'
+import { visibleFeatures } from './workflow/feature-list'
+
+defineProps<{
+  /** Welche Übersicht der Hauptbereich zeigt, für `aria-current`. */
+  place?: 'grid' | 'features' | undefined
+}>()
+const emit = defineEmits<{
+  'all-sessions': []
+  features: []
+  /** Das Plus neben „Features“. */
+  'new-feature': []
+}>()
+
+const t = useMessages()
+const sessions = useSessionsStore()
+const workflow = useWorkflowStore()
+const terminals = useTerminalsStore()
+/** Solange Claude Code nicht bereit ist, ist das Plus bei „Alle Sessions“ aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
+
+const sessionCount = computed(() => sessions.inRaster?.length)
+const featureCount = computed(() => visibleFeatures(workflow.features, workflow.showSunset).length)
+const needsYou = computed(() => workflow.needsYouTotal)
+</script>
+
+<template>
+  <nav class="views" :aria-label="t.sidebar.nav.label">
+    <div class="view-line">
+      <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
+        <span class="name">{{ t.sidebar.nav.allSessions }}</span>
+        <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
+      </button>
+      <button
+        type="button"
+        class="view-add add-session"
+        :disabled="!!startup.sessionBlock"
+        :aria-label="t.sidebar.nav.newSessionWithOptions"
+        :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'newSessionDialog')"
+        @click="terminals.openDialog()"
+      >
+        <AppIcon name="plus" />
+      </button>
+    </div>
+    <div class="view-line">
+      <button
+        type="button"
+        class="view-row"
+        :aria-current="place === 'features' ? 'page' : undefined"
+        :aria-label="needsYou ? t.workflow.needsYou.featuresButton(needsYou) : undefined"
+        @click="emit('features')"
+      >
+        <span class="name">{{ t.sidebar.nav.features }}</span>
+        <span v-if="needsYou" class="count status-needs-you status-word">{{ t.workflow.needsYou.count(needsYou) }}</span>
+        <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
+      </button>
+      <button
+        type="button"
+        class="view-add add-feature"
+        :aria-label="t.sidebar.nav.newFeature"
+        :title="t.sidebar.nav.newFeature"
+        @click="emit('new-feature')"
+      >
+        <AppIcon name="plus" />
+      </button>
+    </div>
+  </nav>
+</template>
+
+<style scoped>
+.views {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1px;
+  padding: 0 12px 8px;
+}
+
+.view-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Klein und ruhig am Ende von „Alle Sessions“ und „Features“, wie „Alle zuklappen“. */
+.view-add {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.view-add:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.view-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.view-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-row:hover {
+  background: var(--hover);
+}
+
+.view-row[aria-current='page'] {
+  background: var(--selected);
+}
+
+.view-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-row .count {
+  flex: none;
+  color: var(--hidden);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-row .count.status-needs-you {
+  color: var(--status-needs-you, var(--text));
+}
+</style>

@@ -370,4 +370,15 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
     expect(workflow.view).toBeUndefined()
     expect(panel.attributes('place')).toBe('grid')
   })
+
+  it('das Plus neben „Features“ führt aus dem Raster in die Features und öffnet „Neues Feature“', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const panel = wrapper.findComponent(SidePanelStub)
+    expect(workflow.view).toBeUndefined()
+    panel.vm.$emit('new-feature')
+    await flushPromises()
+    expect(workflow.view).toBe('features')
+    expect(workflow.newFeatureOpen).toBe(true)
+  })
 })

@@ -3,7 +3,7 @@ export const sidebar = {
   label: 'Seitenleiste',
   explorer: 'Explorer',
   sessions: 'Sessions',
-  nav: { label: 'Ansichten', allSessions: 'Alle Sessions', features: 'Features', newSessionWithOptions: 'Neue Session mit Optionen …' },
+  nav: { label: 'Ansichten', allSessions: 'Alle Sessions', features: 'Features', newSessionWithOptions: 'Neue Session mit Optionen …', newFeature: 'Neues Feature …' },
   /** Für Explorer und Session-Baum: dasselbe Wort wie bisher im Explorer. */
   collapseAll: 'Alle zuklappen',
   search: 'Session suchen',

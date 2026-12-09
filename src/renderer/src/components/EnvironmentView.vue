@@ -373,13 +373,17 @@ function goTo(command: GoCommand): void {
   }
 }
 
-/** „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst. */
-async function showFeaturesFromMenu(): Promise<void> {
+/**
+ * „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst.
+ * `false`, wenn man dort geblieben ist.
+ */
+async function showFeaturesFromMenu(): Promise<boolean> {
   terminals.closePicker()
   await terminals.back()
-  if (!showsFeaturesAfterBack(terminals)) return
+  if (!showsFeaturesAfterBack(terminals)) return false
   list.value = undefined
   workflow.showFeatures()
+  return true
 }
 
 /** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
@@ -399,6 +403,15 @@ function showGridFromTree(): void {
 function showFeaturesFromTree(): void {
   closeSidebar()
   void showFeaturesFromMenu()
+}
+
+/**
+ * Das Plus neben „Features“: in die Features und dort „Neues Feature“, denn der
+ * Dialog gehört zur Feature-Ansicht (WorkflowView.vue). Bleibt man, wo man war, kein Dialog.
+ */
+async function newFeatureFromTree(): Promise<void> {
+  closeSidebar()
+  if (await showFeaturesFromMenu()) workflow.newFeatureOpen = true
 }
 
 /**
@@ -629,6 +642,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :place="place"
         @all-sessions="showGridFromTree"
         @features="showFeaturesFromTree"
+        @new-feature="newFeatureFromTree"
 
       />
     </aside>

@@ -35,3 +35,14 @@ describe('SidePanel: Plus am Ende von „Alle Sessions“', () => {
     expect(wrapper.emitted('all-sessions')).toBeUndefined()
   })
 })
+
+describe('SidePanel: Plus neben „Features“', () => {
+  it('meldet „Neues Feature“, nicht „Features“', async () => {
+    const wrapper = await panel()
+    const add = wrapper.get('#sidebar-panel-sessions nav.views .view-line .add-feature')
+    expect(add.attributes('aria-label')).toBe('Neues Feature …')
+    await add.trigger('click')
+    expect(wrapper.emitted('new-feature')).toHaveLength(1)
+    expect(wrapper.emitted('features')).toBeUndefined()
+  })
+})
