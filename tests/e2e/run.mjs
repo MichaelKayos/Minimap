@@ -48,11 +48,18 @@ async function virtualDisplay() {
 
 const display = await virtualDisplay()
 if (process.platform === 'linux') {
-  console.log(
-    display
-      ? 'E2E auf virtueller Anzeige (xvfb-run).'
-      : 'E2E auf dem echten Bildschirm (ohne xvfb-run, oder MINIMAP_E2E_DISPLAY=host).'
-  )
+  if (display) console.log('E2E auf virtueller Anzeige (xvfb-run).')
+  else if (process.env.MINIMAP_E2E_DISPLAY === 'host')
+    console.log('E2E auf dem echten Bildschirm (MINIMAP_E2E_DISPLAY=host).')
+  else {
+    // Ohne xvfb-run öffneten die Fenster auf dem Bildschirm des Entwicklers und nähmen ihm den Fokus (technik/162).
+    console.error(
+      'xvfb-run fehlt: Die E2E-Fenster würden auf Ihrem Bildschirm erscheinen und den Fokus nehmen.\n' +
+        '  Installieren: sudo apt install xvfb (Debian, Ubuntu), sudo dnf install xorg-x11-server-Xvfb (Fedora).\n' +
+        '  Oder bewusst sichtbar laufen: MINIMAP_E2E_DISPLAY=host npm run test:e2e'
+    )
+    process.exit(1)
+  }
 }
 
 /**
