@@ -12,13 +12,14 @@ Features und Tickets stammen aus diesem Repo (Stand 10. Dezember 2026). Worktree
 4. **Zweite Session:** „▶ Ticket bearbeiten“ an #04 fragt nach, weil in `worktree-management-04` schon eine Session läuft: „Zur Session wechseln“, „Trotzdem hier starten“ oder „Neuen Worktree“.
 5. **Aufbau:** Ein neuer Worktree zeigt „Worktree wird angelegt“, „Dateien werden kopiert“ und „Worktree wird vorbereitet“, danach die bekannten Schritte. „Ausgabe“ klappt die Ausgabe von `npm ci` auf. Mit „Vorbereitung scheitert“ in der Prototyp-Leiste scheitert der Schritt; dann gibt es „Abbrechen“ (der Worktree bleibt) oder „Trotzdem starten“.
 6. **Kachel:** Der Name des Worktrees steht in der Zeile der Angaben direkt nach dem Status; Zustand und „Aufräumen“ stehen nicht auf der Kachel (Runde 2). Die Fußzeile zeigt wie in der App Herkunft, Subagents und Ticket. Die **Kopfzeile** der Session zeigt Worktree, Zustand und Branch.
-7. **Reiter „Worktrees“:** Je Worktree stehen Zustand, Besitzer, Branch und bis zu drei Sessions da. Das Menü ⋯ bietet „Im Explorer öffnen“, „Im Terminal öffnen“, „Zusammenführen …“ (öffnet die Vorlage „Worktree zusammenführen“) und „Aufräumen“.
+7. **Reiter „Worktrees“:** Ein Klick auf einen Worktree öffnet rechts seine Ansicht: seine Sessions, Kopf mit Zustand, Besitzer und Branch, Aktionen und „Neue Session“ in diesem Worktree. Je Worktree stehen Zustand, Besitzer, Branch und bis zu drei Sessions da. Das Menü ⋯ bietet „Im Explorer öffnen“, „Im Terminal öffnen“, „Zusammenführen …“ (öffnet die Vorlage „Worktree zusammenführen“) und „Aufräumen“.
 8. **Aufräumen:** Bei `terminal-35` ist es zusammengeführt und ohne laufende Session, also steht der Knopf im Reiter. Die Rückfrage nennt Ordner, Branch, die Sessions, die sich danach nicht mehr fortsetzen lassen, und die Dateien, die verloren gehen. Danach stehen die Sessions unter „2 beendet“ mit „Worktree entfernt“.
 9. **Prototyp-Leiste:** Schalter für „Kein Git“, ungespeicherte Änderungen, „Vorbereitung scheitert“, „Voreinstellung: Worktree an“ und „Viele“. Sprungknöpfe und ein Protokoll der Git-Befehle, kopierten Dateien und Starts, die der Hauptprozess ausführen würde.
 
 ## Direkt in einen Zustand
 
 - `#tab=worktrees`: Reiter „Worktrees“
+- `#worktree=w1`: Worktree-Ansicht von `worktree-management-04` (`w2` zusammengeführt mit „Aufräumen“, `w5` fehlt)
 - `#board=04`: Board mit den Details von #04
 - `#dialog=new` / `#dialog=new-wt`: Dialog „Neue Session“ ohne bzw. mit neuem Worktree
 - `#dialog=ticket&ticket=05` / `#dialog=ticket-wt`: Dialog an Ticket #05 bzw. #04 (sein Worktree vorausgewählt)

@@ -61,6 +61,7 @@ Stand: Grilling vom 2026-12-09/10, Entscheidungen Q1–Q25. Grundlage der Entsch
 - **Session-Karte** (Q11, geändert durch Q27): nur der Name des Worktrees, mit Zeichen, in der Zeile der Angaben direkt nach dem Status („läuft · ⑂ name … Modell · Zeit“). Kein Zustand und kein „Aufräumen“ auf der Karte: Die Fußzeile trägt schon Herkunft, Subagents und Ticket und soll nicht voller werden.
 - **Zustand als Wort** (Q11) in der Kopfzeile der Session und im Reiter „Worktrees“: „sauber“, „ungespeicherte Änderungen“, „n Commits voraus“, „zusammengeführt“, „fehlt“ (Ordner außerhalb gelöscht).
 - **Reiter „Worktrees“** in der Seitenleiste neben „Sessions“ und „Explorer“ (Q11): jeder Worktree mit Besitzer, Branch, Zustand und Sessions; Aktionen: im Explorer öffnen, im Terminal öffnen, zusammenführen, aufräumen.
+- **Worktree-Ansicht** (Q28): Ein Klick auf einen Worktree im Reiter öffnet in der Arbeitsfläche eine Ansicht wie „Alle Sessions“, nur mit seinen Sessions. Kopf: Name, darunter Zustand · Besitzer · Branch ← Basis, die Zähler der Status. Aktionen dort: „Zusammenführen …“, „Im Explorer öffnen“, „Im Terminal öffnen“ und, wenn angeboten, „Aufräumen“. „Neue Session“ startet direkt in diesem Worktree. Die Karten dort zeigen den Worktree nicht noch einmal. Bei „fehlt“ sind Start und Öffnen gesperrt.
 
 ### Zusammenführen und Aufräumen
 
