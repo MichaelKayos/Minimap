@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.2. Plan: [Fundament](../../technik/specs/fundament.md), Welle 1.
 
@@ -35,3 +35,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.2. Plan:
 - Probe Coverage: `src/shared/**` vorübergehend auf 99/99, `npm test` scheitert mit `Coverage for statements (87.57%) does not meet "src/shared/**" threshold (99%)` und `branches (86.12%)` ... `(99%)`; danach zurück auf 85/80. Die Schwelle `src/main/ports/**` (Anweisungen 85) ist gesetzt, aber nicht eigens geprobt.
 - Abweichung vom Entwurf: `tests/unit/scripts/**` gibt es nicht mehr (die Skripttests liegen als `tests/lint/*.test.ts`, die `tsconfig.node.json` schon einschließt). Der Punkt entfällt; die tote Ausnahme `tests/unit/scripts/**` in `exclude` von `tsconfig.web.json` blieb stehen.
 - Mindestzahlen je Stufe in `tests/e2e/run.mjs`: fake 80, real 2, sprache 1, englisch 1 (gezählt: etwa 100, 4, 1, 1 Fälle im Quelltext; einige nur unter Windows). Nicht gemessen mit einem vollen E2E-Lauf; die Zahlen sind aus dem Quelltext geschätzt und bewusst niedrig. Mit `MINIMAP_E2E_GREP` gilt als Minimum 1, damit gezielte Wiederholungen weiter gehen.
+- 2026-12-09, Review: alle Kriterien halten. `npm run typecheck` grün; Stichprobe der 146 Klammerzugriffe (`--word-diff`) zeigt reine Syntax, ohne `@ts-ignore`, `as any`, `eslint-disable` oder neue Unterdrückungen. Proben selbst wiederholt und entfernt: `it.only` in `tests/unit/shared/session.test.ts` (ohne `CI`) und in der PTY-Suite (`-c vitest.pty.config.ts`) scheitern je mit `Unexpected .only modifier`; `test.only` in `tests/e2e/sprache/englisch.e2e.mjs` bricht mit `forbidOnly` ab, `run.mjs` meldet „0 Fälle bestanden, mindestens 1 erwartet“. Coverage-Lauf nur mit `tests/unit/shared/canvas` scheitert an beiden Schwellen (`src/shared/**` und `src/main/ports/**`), die Schwellen greifen also. Abstand der Schwellen zum Ist (87,6/86,1 und 87,5) ist sinnvoll; bei `src/main/ports` (fast nur Typen) kann schon eine ungetestete Anweisung die Grenze reißen, das ist gewollt. `npm run check` war im Wellenlauf auf `feature/fundament` (14b702b) grün; E2E-Mindestzahlen dort erreicht (real 3, sprache 1, englisch 1; fake 99, der eine Fehlschlag ist `dateien/26`, nicht dieses Ticket).
