@@ -200,6 +200,10 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .zone-target span { color: var(--accent); font-size: var(--text-m); }
 .zone-target.left { inset: 0 50% 0 0; } .zone-target.right { inset: 0 0 0 50%; }
 .zone-target.top { inset: 0 0 50% 0; } .zone-target.bottom { inset: 50% 0 0 0; }
+/* Äußerer Rand des Hauptbereichs: neue Spalte über die ganze Höhe (Entscheidung 2026-12-09) */
+.edge-target { position: absolute; top: 0; bottom: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--selected) 78%, transparent); border: 1px dashed var(--line-accent); pointer-events: none; }
+.edge-target span { color: var(--accent); font-size: var(--text-m); text-align: center; padding: 0 8px; }
+.layout { position: relative; }
 /* Mitte eines Terminals: wie .terminal-frame:has(.drop-ready) */
 .drop-ready { position: absolute; inset: 8px; z-index: 20; outline: 2px solid var(--accent); display: flex; align-items: flex-end; justify-content: center; padding: 10px; pointer-events: none; }
 .drop-ready span { color: var(--accent); font-size: var(--text-m); background: var(--base); padding: 2px 8px; border-radius: var(--radius-s); }
@@ -377,6 +381,49 @@ function insertBeside(targetId, node, zone) {
     replaceNode(target, split);
   }
 }
+/* Neue Spalte am äußeren Rand: über die ganze Höhe des Hauptbereichs. */
+function rootShare() { return S.root && S.root.t === 's' && S.root.dir === 'row' ? 100 / (S.root.kids.length + 1) : 50; }
+function insertRoot(node, side) {
+  const share = rootShare();
+  if (S.root.t === 's' && S.root.dir === 'row') {
+    S.root.sizes = S.root.sizes.map((x) => (x * (100 - share)) / 100);
+    if (side === 'left') { S.root.kids.unshift(node); S.root.sizes.unshift(share); } else { S.root.kids.push(node); S.root.sizes.push(share); }
+  } else {
+    S.root = { t: 's', id: 'n' + S.seq++, dir: 'row', kids: side === 'left' ? [node, S.root] : [S.root, node], sizes: [50, 50] };
+  }
+}
+function roomForRoot() {
+  const el = $('#layout'); if (!el) return false;
+  const w = el.getBoundingClientRect().width, share = rootShare() / 100;
+  if (w * share < MIN_W) return false;
+  if (S.root.t === 's' && S.root.dir === 'row') return [...el.firstElementChild.children].filter((c) => !c.classList.contains('divider')).every((c) => c.getBoundingClientRect().width * (1 - share) >= MIN_W);
+  return w * (1 - share) >= MIN_W;
+}
+function edgeAt(x) {
+  const el = $('#layout'); if (!el || S.view !== 'layout') return null;
+  const r = el.getBoundingClientRect();
+  if (x - r.left < 28) return 'left';
+  if (r.right - x < 28) return 'right';
+  return null;
+}
+function placeAtEdge(side, d) {
+  if (S.zoom) S.zoom = null;
+  let node, what;
+  if (d.kind === 'field') {
+    if (fields().length < 2) return render();
+    node = findField(d.id); removeField(d.id); what = 'Verschieben';
+  } else {
+    const existing = fieldWith(d.c);
+    if (existing) { if (fields().length < 2) return render(); node = existing; removeField(existing.id); what = 'Verschieben'; }
+    else { node = leaf(d.c); what = 'Teilen'; }
+  }
+  insertRoot(node, side);
+  S.active = node.id; S.view = 'layout';
+  pushHistory(what);
+  log(what, `„${describe(node.c)}“ als Spalte ${side === 'left' ? 'ganz links' : 'ganz rechts'}, über die ganze Höhe.`);
+  save(); render(); announceActive();
+}
+
 function removeField(id) {
   const r = parentOf(id);
   if (!r) return;
@@ -736,7 +783,15 @@ function zoneAt(f, x, y) {
 /* Während des Ziehens nur die Vorschau tauschen, nicht die Felder neu zeichnen. */
 function paintHover() {
   document.querySelectorAll('.zone-target,.drop-ready,.no-room').forEach((el) => el.remove());
+  document.querySelectorAll('.edge-target').forEach((el) => el.remove());
   if (!S.hover) return;
+  if (S.hover.id === 'root') {
+    const lay = $('#layout'); if (!lay) return;
+    if (S.hover.zone === 'none') { lay.insertAdjacentHTML('beforeend', '<div class="no-room">Kein Platz für eine neue Spalte</div>'); return; }
+    const w = rootShare();
+    lay.insertAdjacentHTML('beforeend', `<div class="edge-target" style="${S.hover.zone}:0;width:${w}%"><span>${S.hover.zone === 'left' ? 'Ganz links' : 'Ganz rechts'} öffnen, über die ganze Höhe</span></div>`);
+    return;
+  }
   const body = document.querySelector(`.field[data-id="${S.hover.id}"] .fbody`);
   if (body) body.insertAdjacentHTML('beforeend', zoneHtml(findField(S.hover.id)));
 }
@@ -752,7 +807,9 @@ document.addEventListener('dragstart', (e) => {
 document.addEventListener('dragover', (e) => {
   if (!S.drag) return;
   const el = e.target.closest('.field'); let next = null;
-  if (el) {
+  const edge = e.target.closest('#layout') && edgeAt(e.clientX);
+  if (edge && !(S.drag.kind === 'field' && fields().length < 2)) next = { id: 'root', zone: roomForRoot() ? edge : 'none' };
+  else if (el) {
     const f = findField(el.dataset.id);
     if (!(S.drag.kind === 'field' && S.drag.id === f.id)) {
       let z = zoneAt(f, e.clientX, e.clientY);
@@ -769,6 +826,7 @@ document.addEventListener('drop', (e) => {
   const h = S.hover, d = S.drag; S.hover = null; S.drag = null;
   if (!h || !d) { render(); return; }
   if (h.zone === 'none') { announce('Kein Platz zum Teilen'); render(); return; }
+  if (h.id === 'root') { placeAtEdge(h.zone, d); return; }
   if (h.zone === 'center') { const s = sessionOf(findField(h.id).c.id); s.lines.push('@' + d.c.path + ' '); log('Einfügen', `@${d.c.path} in die Eingabe von „${s.title}“, ohne abzuschicken.`); render(); return; }
   if (d.kind === 'field') moveField(d.id, h.id, h.zone);
   else splitInto(h.id, h.zone, d.c, d.kind === 'file' ? 'aus dem Explorer gezogen' : 'aus dem Raster-Popup gezogen');
@@ -988,7 +1046,7 @@ function fromHash() {
   Object.assign(S, initialState());
   if (h.has('stress')) preset('stress');
   else if (h.has('layout')) preset(h.get('layout') || 'three');
-  else if (['drag', 'empty', 'popup', 'zoom', 'dirty', 'menu', 'active'].some((k) => h.has(k))) preset('three');
+  else if (['drag', 'edge', 'empty', 'popup', 'zoom', 'dirty', 'menu', 'active'].some((k) => h.has(k))) preset('three');
   if (h.has('grid')) { if (!S.root) preset('three'); S.view = 'grid'; }
   if (h.has('active')) { const f = fields()[+h.get('active') - 1]; if (f) S.active = f.id; }
   if (h.has('zoom') && S.root) S.zoom = S.active;
@@ -1003,6 +1061,7 @@ function fromHash() {
     const [n, zone] = (h.get('drag') || '1,right').split(',');
     const f = fields()[+n - 1]; if (f) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; S.hover = { id: f.id, zone: roomFor(f.id, zone) ? zone : 'none' }; renderContent(); }
   }
+  if (h.has('edge') && S.root) { S.drag = { kind: 'file', c: { kind: 'file', path: 'GLOSSARY.md' } }; S.hover = { id: 'root', zone: roomForRoot() ? (h.get('edge') || 'left') : 'none' }; paintHover(); }
   if (h.has('menu') && S.root) { const r = rectOf(S.active); openFieldMenu(S.active, r.right - 230, r.top + 34); }
   save(); renderProto();
 }

@@ -26,15 +26,17 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitt „Schließen und Versc
    - Das Feld verlässt seinen Platz wie beim Schließen und teilt das Zielfeld in der Richtung der Zone.
    - Es bleibt dasselbe Feld (gleiche ID): Ein Terminal wird nur umgehängt, eine Datei behält ihre ungespeicherten Änderungen ohne Rückfrage.
    - Das verschobene Feld wird aktiv.
-3. **Kein Tauschen:** Loslassen in der Mitte eines Feldes oder außerhalb tut nichts.
-4. **Auch für Inhalte, die schon offen sind:** Zieht man eine Datei aus dem Explorer oder eine Session aus dem Raster-Popup, die schon in einem Feld steht, an eine Randzone, verschiebt sich das bestehende Feld dorthin (siehe 39).
-5. **Mindestgröße:** Zonen ohne Platz erscheinen nicht.
-6. **Vergrößern:** Ist ein Feld vergrößert (42), stellt der Beginn des Ziehens zuerst die Anordnung wieder her.
+3. **Äußerer Rand:** An den linken oder rechten Rand des ganzen Hauptbereichs gezogen (Streifen aus 38), wird das Feld zur Spalte über die ganze Höhe. Es bleibt dasselbe Feld.
+4. **Kein Tauschen:** Loslassen in der Mitte eines Feldes oder außerhalb tut nichts.
+5. **Auch für Inhalte, die schon offen sind:** Zieht man eine Datei aus dem Explorer oder eine Session aus dem Raster-Popup, die schon in einem Feld steht, an eine Randzone, verschiebt sich das bestehende Feld dorthin (siehe 39).
+6. **Mindestgröße:** Zonen ohne Platz erscheinen nicht.
+7. **Vergrößern:** Ist ein Feld vergrößert (42), stellt der Beginn des Ziehens zuerst die Anordnung wieder her.
 
 ## Abnahmekriterien
 
 - [ ] Ziehen an der Kopfzeile auf eine Randzone verschiebt das Feld dorthin; der alte Platz geht an den Nachbarn
 - [ ] Ein verschobenes Terminal baut sich nicht neu auf (dasselbe xterm, kein neues `attach`); eine verschobene Datei behält ungespeicherte Änderungen ohne Rückfrage
+- [ ] Ein Feld an den äußeren linken oder rechten Rand gezogen wird zur Spalte über die ganze Höhe; sein alter Platz geht an den Nachbarn (E2E)
 - [ ] Loslassen in der Mitte oder außerhalb ändert nichts
 - [ ] Datei oder Session, die schon in einem Feld steht, an eine Randzone gezogen: Das bestehende Feld verschiebt sich, es entsteht kein zweites
 - [ ] Ziehen aus einem vergrößerten Feld stellt zuerst die Anordnung wieder her

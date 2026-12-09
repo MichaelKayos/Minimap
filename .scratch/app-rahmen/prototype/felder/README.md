@@ -9,6 +9,7 @@ Echt sind die Dateinamen aus diesem Repo und die Ticketnummern in den Titeln der
 1. **Raster:** Ein Klick auf eine Kachel öffnet die Session im Vollbild. Gibt es schon eine Anordnung, wird ihr Feld aktiv, oder die Session ersetzt das aktive Feld.
 2. **Teilen:**
    - Eine Datei aus dem Explorer an den Rand eines Feldes ziehen. Jedes Feld hat vier Randzonen; wo der Platz nicht reicht, steht „Kein Platz zum Teilen“.
+   - Ganz an den linken oder rechten Rand des Hauptbereichs ziehen (Datei, Session oder ein Feld an seiner Kopfzeile): Es entsteht eine Spalte über die ganze Höhe.
    - Loslassen in der Mitte eines Terminals fügt `@pfad` ein.
    - Rechtsklick auf eine Datei: „Rechts daneben öffnen“, „Darunter öffnen“.
    - Ctrl+Shift+D und Ctrl+Shift+U (auf dem Mac Cmd) teilen das aktive Feld in ein leeres Feld mit „Session wählen“, „Neue Session“ und „Datei wählen“.
@@ -52,6 +53,7 @@ Auch für Bildschirmfotos:
 | `#dirty` | Datei mit ungespeicherten Änderungen |
 | `#drag=2,bottom` | Datei schwebt über der unteren Randzone von Feld 2 |
 | `#stress&drag=4,right` | Randzone ohne Platz |
+| `#edge=left` | Datei schwebt am äußeren linken Rand (Spalte über die ganze Höhe) |
 | `#sessions` | Seitenleiste auf „Sessions“ |
 
 `&panel` öffnet die Leiste dazu.

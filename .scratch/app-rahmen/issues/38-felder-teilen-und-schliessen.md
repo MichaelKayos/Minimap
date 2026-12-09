@@ -30,28 +30,33 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
    - Über einer Zone teilt sich das Feld als Vorschau.
    - Loslassen öffnet den Inhalt im neuen Feld; Abbruch oder Verlassen stellt den Stand vorher her.
    - Mitte eines Terminals: `@pfad` wie heute. Ordner: keine Zonen.
-3. **Raster-Popup** (`SplitSessionButton.vue`, sessions/24): Der Knopf steht in der Kopfzeile jedes Feldes mit Inhalt und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat (Grund per `aria-describedby` wie heute). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut. Ziehen einer Kachel daraus nutzt die Randzonen aller Felder.
-4. **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ statt „Daneben öffnen“. Die Datei öffnet sich neben dem aktiven Feld.
-5. **Kürzel** im Menü „Gehe zu“: Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und wird aktiv.
-6. **Leeres Feld:**
+3. **Äußerer Rand:**
+   - Am linken und rechten Rand des ganzen Hauptbereichs liegt je ein Streifen von etwa 28 px, der den Randzonen der Felder vorgeht.
+   - Loslassen dort öffnet den Inhalt als neue Spalte über die ganze Höhe. Bei bestehenden Spalten bekommt sie einen gleichen Anteil, sonst die Hälfte.
+   - Ohne Platz für die Mindestgröße entsteht keine Spalte.
+4. **Raster-Popup** (`SplitSessionButton.vue`, sessions/24): Der Knopf steht in der Kopfzeile jedes Feldes mit Inhalt und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat (Grund per `aria-describedby` wie heute). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut. Ziehen einer Kachel daraus nutzt die Randzonen aller Felder.
+5. **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ statt „Daneben öffnen“. Die Datei öffnet sich neben dem aktiven Feld.
+6. **Kürzel** im Menü „Gehe zu“: Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und wird aktiv.
+7. **Leeres Feld:**
    - Es zeigt „Session wählen“ (die Auswahl wie heute beim Teilen), „Neue Session“ (Schnellstart in diesem Feld) und „Datei wählen“ (die Dateisuche, Ziel dieses Feld).
    - Bricht man ab, bleibt es leer.
-7. **Mindestgröße** 240 × 160 px.
+8. **Mindestgröße** 240 × 160 px.
    - Ohne Platz erscheint in dieser Richtung keine Randzone.
    - Menüpunkt und Kürzel sind dann ausgegraut beziehungsweise tun nichts, mit einer ruhigen Ansage („Kein Platz zum Teilen“).
-8. **Teiler** zwischen allen Kindern einer Teilung, waagerecht und senkrecht.
+9. **Teiler** zwischen allen Kindern einer Teilung, waagerecht und senkrecht.
    - Bedienung wie heute: Ziehen, Pfeiltasten ±3 %, Pos1 und Ende.
    - Grenze ist die Mindestgröße beider Nachbarn.
    - Die Größe der PTY wird gedrosselt.
-9. **Schließen:**
+10. **Schließen:**
    - ✕ gibt den Platz an den Nachbarn im selben Strang; beim letzten Feld bleibt das Vollbild.
    - Bei ungespeicherten Änderungen kommt die Rückfrage wie heute.
    - Eine Session bleibt angehängt.
-10. **Spezifikation:** In der Spezifikation Session-App bekommen Abschnitte 5.4, 8.2 und 8.4 einen Hinweis „Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md)“, und „Hälfte“ wird dort zu „Feld“.
+11. **Spezifikation:** In der Spezifikation Session-App bekommen Abschnitte 5.4, 8.2 und 8.4 einen Hinweis „Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md)“, und „Hälfte“ wird dort zu „Feld“.
 
 ## Abnahmekriterien
 
 - [ ] Randzonen oben, unten, links und rechts an jedem Feld, auch wenn schon geteilt ist; Loslassen teilt dieses Feld in der Richtung, Abbruch stellt den Stand vorher her
+- [ ] Ziehen an den äußeren linken oder rechten Rand des Hauptbereichs öffnet den Inhalt als Spalte über die ganze Höhe, auch wenn darunter ein Feld mit eigener Randzone liegt; bei bestehenden Spalten mit gleichem Anteil; ohne Platz entsteht keine (Unit-Test im Modell, E2E)
 - [ ] Ziehen aus dem Explorer und aus dem Raster-Popup nutzt dieselben Zonen; Mitte eines Terminals fügt weiter `@pfad` ein; Ordner zeigen keine Zonen
 - [ ] Der Knopf für das Raster-Popup steht in jeder Kopfzeile und ist nur ohne Platz ausgegraut; Sessions in einem Feld sind im Popup ausgegraut
 - [ ] Kontextmenü „Rechts daneben öffnen“ und „Darunter öffnen“ öffnet die Datei im neuen Feld neben dem aktiven

@@ -51,6 +51,11 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 ### Teilen
 
 - **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup (sessions/24) hat jedes Feld vier Randzonen: oben, unten, links und rechts. Über einer Zone teilt sich das Feld schon als Vorschau, und Loslassen öffnet den Inhalt im neuen Feld. Auch wenn schon geteilt ist, gibt es die Zonen. Loslassen in der Mitte eines Terminals fügt weiter `@pfad` ein. Ordner teilen nichts.
+- **Äußerer Rand** (Entscheidung beim Clickdummy, 2026-12-09):
+  - Am linken und rechten Rand des ganzen Hauptbereichs liegt je ein schmaler Streifen von etwa 28 px. Zieht man eine Datei, eine Session oder ein Feld dorthin, entsteht eine neue Spalte ganz links oder ganz rechts, über die ganze Höhe.
+  - Ist der Hauptbereich schon in Spalten geteilt, bekommt die neue Spalte einen gleichen Anteil (bei drei Spalten ein Viertel), und die übrigen werden anteilig schmaler. Sonst teilt er sich je zur Hälfte.
+  - Würde eine Spalte schmaler als die Mindestgröße, entsteht keine.
+  - Der Streifen geht den Randzonen der Felder vor.
 - **Raster-Popup:** Der Knopf in der Kopfzeile (`SplitSessionButton.vue`, sessions/24) steht in jedem Feld mit Session oder Datei und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat. Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut.
 - **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ (bisher „Daneben öffnen“). Die Datei öffnet sich im neuen Feld neben dem aktiven Feld.
 - **Kürzel:** Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und zeigt die Auswahl.
@@ -74,7 +79,7 @@ Entscheidung beim Clickdummy, 2026-12-09:
 - ✕ in der Kopfzeile oder Cmd/Ctrl+Shift+W schließt das Feld. Sein Platz geht an den Nachbarn im selben Teilungsstrang; bleibt ein Feld übrig, ist es das Vollbild. Cmd/Ctrl+W schließt weiter das Fenster.
 - Eine Session in einem geschlossenen Feld bleibt angehängt, ihre Kachel bleibt live.
 - Bekommt eine Session eine neue ID (`/clear`, `/bg`), folgt ihr Feld der neuen ID, wie heute Vollbild und zweite Hälfte (`followRenamed` in `stores/terminals.ts`). Das gilt auch für die gemerkte Anordnung.
-- **Verschieben:** Ein Feld wird an seiner Kopfzeile auf die Randzone eines anderen Feldes gezogen. Es verlässt seinen Platz wie beim Schließen und teilt das Ziel. In der Mitte gibt es kein Tauschen. Eine Datei behält beim Verschieben ihre ungespeicherten Änderungen.
+- **Verschieben:** Ein Feld wird an seiner Kopfzeile auf die Randzone eines anderen Feldes gezogen, oder an den äußeren Rand des Hauptbereichs (siehe „Teilen“): Dort wird es zur Spalte über die ganze Höhe. Es verlässt seinen Platz wie beim Schließen und teilt das Ziel. In der Mitte gibt es kein Tauschen. Eine Datei behält beim Verschieben ihre ungespeicherten Änderungen.
 
 ### Teiler
 
