@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 131: Entscheidungen von Explorer und Adaptern nach `shared`
 
 **What to build:** Der Explorer und drei Adapter treffen Entscheidungen, die nach der Leitregel in `src/shared` gehören, darunter eine Sortierung mit `Intl.Collator('de')`, die ein Backend in Rust nicht nachbilden kann.
@@ -19,11 +22,20 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Die genannten Entscheidungen stehen in `src/shared` mit Tabellen.
-- [ ] `src/main` enthält kein `Intl.Collator`.
-- [ ] Die drei Adapter enthalten nur noch Lesen und Weiterreichen.
-- [ ] `npm run check` grün.
+- [x] Die genannten Entscheidungen stehen in `src/shared` mit Tabellen.
+- [x] `src/main` enthält kein `Intl.Collator`.
+- [x] Die drei Adapter enthalten nur noch Lesen und Weiterreichen.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.7.
+- 2026-12-09, umgesetzt. `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0), `npm run quality:change -- --base feature/fundament`: keine Befunde in 23 Dateien. Nach `src/shared`:
+  - `explorer-open.ts` (`startsProgram`, Endungstabelle, `executableBitRuns`), `explorer.ts` (`extensionOf`, `previewClassOf` mit Bildtabelle und `neverText`, `sortEntries`), `explorer-delete.ts` (`isBlockedReason`), `save-problem.ts` (Tabelle Grund zu Meldung, das ehemalige `describe`/`problemTexts` aus `save.ts`).
+  - `git-location.ts` (`locateGit`, `gitdirTarget`, `branchFromHead`, `repositoryRootOf`); der Port `ports/git-files.ts` hat nur noch das Interface `GitFiles` (Alias auf `GitFacts`), `git/branch.ts` liest `HEAD` und reicht weiter.
+  - `claude-settings.ts` (`dropInNames`, `mergeManagedFiles`, `pickManaged`, `localSettingsFolders`), `contract/clipboard.ts` (`decidePaste`, `fileUrls`: Text vor Bild vor Dateien).
+  - Tests als Tabellen: `tests/unit/shared/explorer-decisions.test.ts`, `tests/unit/shared/adapter-decisions.test.ts`; die Tests zu `startsProgram` und `locateGit` importieren jetzt aus `shared`.
+- Abweichungen vom Entwurf: Der Hauptprozess liefert die Einträge unsortiert (`readEntries`); `useExplorerStore` sortiert mit `sortEntries(entries, currentLocale())` in der Sprache der App. Der bisherige Kommentar „bewusst `de` in beiden Sprachen, der Baum springt beim Wechsel nicht“ (`.scratch/app-rahmen/specs/i18n.md`, 4.5) gilt damit nicht mehr: Beim Sprachwechsel kann sich die Reihenfolge ändern (nur bei Namen, die `de` und `en` verschieden ordnen). Der Hauptprozess vergleicht seinen Listenstand weiter per `JSON.stringify`; ohne Sortierung kann eine geänderte Lesereihenfolge des Dateisystems ein zusätzliches Listing auslösen (harmlos, nicht gemessen). `FileExplorer.test.ts` erwartete sortierte Fixtures; die Erwartungen folgen jetzt der Sortierung.
+- Zur Zwischenablage: Der Adapter liest `text/uri-list`-Einträge jetzt auch bei einem Bild, vorher erst danach (kein Unterschied im Ergebnis, ein `getType` mehr). Mit Text liest er wie bisher nichts weiter.
+- Zu den Entwurfsstellen: `describe` und `BLOCKED` standen nicht mehr an den genannten Zeilen (`save.ts` hat `problemTexts`, `delete.ts` `BLOCKED` ohne Zeilenbezug); gemeint war jeweils die Entscheidung dahinter.
+- Nicht geprüft: Verhalten in der gestarteten App, Windows und macOS (Pfadtrenner in `repositoryRootOf`, nur mit `\`-Fällen im Unit-Test), E2E.

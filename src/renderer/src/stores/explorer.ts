@@ -1,8 +1,9 @@
 /** Der Stand des Datei-Baums: was aufgeklappt ist und was darin liegt. */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
-import { childPath, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
+import { childPath, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
 import { api } from '../app/api'
+import { currentLocale } from '../i18n'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
 const REVEAL_MS = 10_000
@@ -43,7 +44,7 @@ export const useExplorerStore = defineStore('explorer', () => {
         return
       }
       if (!listing.entries.length) rows.push({ kind: 'note', note: 'empty', path: folder, depth })
-      for (const entry of listing.entries) {
+      for (const entry of sortEntries(listing.entries, currentLocale())) {
         const path = childPath(folder, entry.name)
         const expandable =
           entry.kind === 'folder' && (entry.link === undefined || entry.link === 'inside')

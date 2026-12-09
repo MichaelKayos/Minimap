@@ -6,9 +6,10 @@
  */
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
+import { saveProblemText } from '../../shared/save-problem'
 import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
 import { sha1OfBytes } from './preview'
-import type { EnvironmentFiles, FileReason, WriteExpectation } from '../ports/environment-files'
+import type { EnvironmentFiles, WriteExpectation } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 
@@ -37,25 +38,6 @@ async function whereToWrite(files: EnvironmentFiles, environmentPath: string, en
     case 'unreachable':
       return { problem: text.folderGone }
   }
-}
-
-type SaveTexts = ReturnType<typeof messages>['failures']['save']
-
-/** Die Meldung zu einem Grund, aus dem das Schreiben nicht ging; ohne eigene Meldung `notSaved`. */
-const problemTexts: Partial<Record<FileReason, (text: SaveTexts) => string>> = {
-  missing: (text) => text.folderGone,
-  'not-a-file': (text) => text.notAFile,
-  outside: (text) => text.outside,
-  locked: (text) => text.noPermission,
-  denied: (text) => text.noPermission,
-  'no-space': (text) => text.diskFull,
-  'read-only': (text) => text.readOnly,
-  exists: (text) => text.existsNow
-}
-
-function problemOf(reason: FileReason): string {
-  const text = messages().failures.save
-  return problemTexts[reason]?.(text) ?? text.notSaved
 }
 
 /** Die Datei, wie sie jetzt ist: ihre Bytes bis eins über `PREVIEW_TEXT_BYTES` mit ihrer `version`, `absent` oder ein Grund, nicht zu schreiben. */
@@ -132,5 +114,5 @@ export async function saveFile(
   const written = await files.writeText(environmentPath, entry, shaped, expect)
   if ('version' in written) return { ok: true, hash: sha1OfBytes(bytes) }
   if (written.reason === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }
-  return failed(problemOf(written.reason))
+  return failed(saveProblemText(written.reason, messages().failures.save))
 }

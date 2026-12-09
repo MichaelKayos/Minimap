@@ -29,3 +29,31 @@ export const clipboard = {
   /** `ok`: Es steht in der Zwischenablage. Ohne Fokus oder bei einem Fehler des Systems ist es `false`. */
   writeText: request('clipboard.write-text', { in: terminalText, out: v.object({ ok: v.boolean() }) })
 }
+
+/** Was der Adapter an der Zwischenablage liest, roh. */
+interface PasteFacts {
+  text: string
+  /** Trägt ein Eintrag einen Bildtyp (`image/…`)? */
+  hasImage: boolean
+  /** Die Texte der `text/uri-list`-Einträge. */
+  uriLists: readonly string[]
+}
+
+/** Nur `file:`-Adressen, je Zeile eine; `#` leitet nach RFC 2483 Kommentare ein. */
+export function fileUrls(list: string): string[] {
+  return list
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('file:'))
+}
+
+/**
+ * Was Strg+V einfügt: Text vor Bild vor Dateien, sonst nichts. `toPath` macht
+ * aus einer `file:`-Adresse einen Pfad (`undefined`: unbrauchbar, fällt weg).
+ */
+export function decidePaste(facts: PasteFacts, toPath: (url: string) => string | undefined): ClipboardPaste {
+  if (facts.text) return { kind: 'text', text: facts.text }
+  if (facts.hasImage) return { kind: 'image' }
+  const paths = facts.uriLists.flatMap(fileUrls).flatMap((url) => toPath(url) ?? [])
+  return paths.length ? { kind: 'files', paths } : { kind: 'nothing' }
+}

@@ -1,21 +1,8 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
 import { createHash } from 'node:crypto'
-import { extname } from 'node:path'
-import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, type FilePreview } from '../../shared/explorer'
+import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
 import type { Sha1OfBytes } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
-
-const imageTypes: Record<string, string> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
-  '.webp': 'image/webp'
-}
-
-/** Ein PDF kann als reiner Text beginnen und ist trotzdem keiner. */
-const neverText = new Set(['.pdf'])
 
 const missing: FilePreview = { kind: 'unavailable', reason: 'missing' }
 const noPreview: FilePreview = { kind: 'none' }
@@ -59,13 +46,12 @@ async function withoutBytes(files: EnvironmentFiles, environmentPath: string, en
  */
 export async function readPreview(files: EnvironmentFiles, environmentPath: string, entry: unknown): Promise<FilePreview> {
   if (typeof entry !== 'string') return missing
-  const extension = extname(entry).toLowerCase()
-  const mimeType = imageTypes[extension]
-  if (mimeType) {
+  const preview = previewClassOf(entry)
+  if (preview.kind === 'image') {
     const read = await files.readBytes(environmentPath, entry, PREVIEW_IMAGE_BYTES)
-    return 'reason' in read ? withoutBytes(files, environmentPath, entry, read.reason) : { kind: 'image', mimeType, data: read.data }
+    return 'reason' in read ? withoutBytes(files, environmentPath, entry, read.reason) : { kind: 'image', mimeType: preview.mimeType, data: read.data }
   }
-  if (neverText.has(extension)) {
+  if (preview.kind === 'no-text') {
     // Nichts zu lesen, aber ob es sie gibt, zählt.
     const read = await files.readBytes(environmentPath, entry, 0, { mode: 'start' })
     return 'reason' in read ? withoutBytes(files, environmentPath, entry, read.reason) : noPreview

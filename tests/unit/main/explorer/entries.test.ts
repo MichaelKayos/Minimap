@@ -69,16 +69,16 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
     expect(await resolveEntry(environmentFiles, env, join('nach-draussen', 'geheim.txt'))).toBeUndefined()
   })
 
-  it('zeigt Ordner vor Dateien und markiert Verweise nach innen und außen', async () => {
-    expect(await readEntries(environmentFiles, env, '')).toEqual([
+  it('liefert unsortiert und markiert Verweise nach innen und außen', async () => {
+    expect(await readEntries(environmentFiles, env, '')).toEqual(expect.arrayContaining([
       { name: 'nach-draussen', kind: 'folder', link: 'outside' },
       { name: 'nach-innen', kind: 'folder', link: 'inside' },
       { name: 'src', kind: 'folder' }
-    ])
-    expect(await readEntries(environmentFiles, env, 'src')).toEqual([
+    ]))
+    expect(await readEntries(environmentFiles, env, 'src')).toEqual(expect.arrayContaining([
       { name: 'tief', kind: 'folder' },
       { name: 'a.ts', kind: 'file' }
-    ])
+    ]))
   })
 
   it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {

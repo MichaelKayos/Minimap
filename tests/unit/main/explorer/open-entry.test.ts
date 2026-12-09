@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSystemHost } from '../../fake-system-host'
-import { openEntry, startsProgram, type OpenTarget } from '../../../../src/main/explorer/open-entry'
+import { openEntry } from '../../../../src/main/explorer/open-entry'
+import { startsProgram, type OpenTarget } from '../../../../src/shared/explorer-open'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 const system = fakeSystemHost()

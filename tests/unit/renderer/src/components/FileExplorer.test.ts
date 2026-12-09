@@ -177,7 +177,7 @@ describe('FileExplorer: Baum', () => {
     expect(row(wrapper, 'ziel').attributes('title')).toBe('ziel\nVerweis auf ein Ziel außerhalb des Ordners')
     expect(row(wrapper, 'kaputt').attributes('title')).toBe('kaputt\nVerweis ohne Ziel')
     expect(rows(wrapper)[2]!.attributes('title')).toContain('Der Name lässt sich nicht ans Terminal übergeben.')
-    expect(rows(wrapper).map((item) => item.attributes('draggable'))).toEqual(['false', 'false', 'false', 'true'])
+    expect(rows(wrapper).map((item) => item.attributes('draggable'))).toEqual(['true', 'false', 'false', 'false'])
   })
 
   it('öffnet eine Datei mit Klick über den Store und meldet sie danach', async () => {
@@ -443,7 +443,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
     await row(wrapper, 'mit Leerzeichen.md').trigger('click')
     await row(wrapper, 'README.md').trigger('click', { ctrlKey: true })
     await row(wrapper, 'docs').trigger('click', { ctrlKey: true })
-    expect(selected(wrapper)).toEqual(['docs', 'README.md', 'mit Leerzeichen.md'])
+    expect(selected(wrapper)).toEqual(['docs', 'mit Leerzeichen.md', 'README.md'])
 
     const menu = await menuOf(wrapper, api, 'README.md')
     expect(menu).toEqual({
@@ -455,8 +455,8 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
     })
     entryMenu.entryNewSessionChosen('README.md')
     expect(dialogs.fileSession).toEqual({
-      paths: ['README.md', 'mit Leerzeichen.md'],
-      mention: '@README.md @"mit Leerzeichen.md"'
+      paths: ['mit Leerzeichen.md', 'README.md'],
+      mention: '@"mit Leerzeichen.md" @README.md'
     })
   })
 
