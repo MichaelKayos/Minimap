@@ -64,7 +64,11 @@ async function attach(
   // Der Seitenaufruf, der fragt: Lädt die Seite beim Warten neu, ist er zu Ende (terminal/23).
   const scope = dependencies.scopeOf(asking)
   try {
-    const started = await mayAttach(sessionId, asking)
+    const started = await mayAttach(
+      sessionId,
+      asking,
+      asking.isDestroyed() ? undefined : dependencies.registry.environmentOf(asking)?.path
+    )
     if (!started) return false
     const claim = await resumeClaimFor(sessionId, asking)
     if (!claim) return false

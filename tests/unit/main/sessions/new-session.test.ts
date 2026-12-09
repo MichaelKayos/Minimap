@@ -108,6 +108,79 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
   })
 })
 
+describe('Warten auf offene Starts (sessions/46)', () => {
+  const environmentA = import.meta.dirname
+  const environmentB = join(import.meta.dirname, '..')
+  const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+  const page = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
+
+  /** Ein Start, der im Start-Terminal auf den Nutzer wartet, bis `finish` ihn beendet. */
+  function openStart(owner: Page, environment: string): { finish: () => void; result: Promise<unknown> } {
+    let finish = (): void => {}
+    const waiting = new Promise<void>((resolve) => (finish = resolve))
+    const result = startNewSession(
+      dependencies(runClaude, async () => 'neue-session'),
+      environment,
+      { folder: '' },
+      owner,
+      () => {},
+      async () => {
+        await waiting
+        return { stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }
+      }
+    )
+    return { finish, result }
+  }
+
+  /** `'wartet'`, wenn `mayAttach` nach kurzer Zeit nicht antwortet. */
+  async function answerOrWait(attached: ReturnType<typeof mayAttach>): Promise<'wartet' | Awaited<typeof attached>> {
+    return Promise.race([attached, new Promise<'wartet'>((resolve) => setTimeout(() => resolve('wartet'), 50))])
+  }
+
+  it('ein Start in Fenster A hält das Anhängen in Fenster B einer anderen Umgebung nicht auf', async () => {
+    const a = page()
+    const b = page()
+    const start = openStart(a, environmentA)
+    try {
+      expect(await answerOrWait(mayAttach('andere-session', b, environmentB))).toEqual({ attachId: undefined })
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+
+  it('ein Start in derselben Umgebung hält das Anhängen auf, bis er eine ID hat', async () => {
+    const a = page()
+    const b = page()
+    const start = openStart(a, environmentA)
+    try {
+      const attached = mayAttach('neue-session', b, environmentA)
+      expect(await answerOrWait(attached)).toBe('wartet')
+      start.finish()
+      // Danach gehört die Session Fenster A: B darf sie nicht anhängen.
+      expect(await attached).toBe(false)
+      expect(await mayAttach('neue-session', a, environmentA)).toEqual({ attachId: 'e122b841' })
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+
+  it('ohne bekannte Umgebung des Fragenden wartet es wie bisher auf jeden Start', async () => {
+    const a = page()
+    const start = openStart(a, environmentA)
+    try {
+      expect(await answerOrWait(mayAttach('andere-session', page()))).toBe('wartet')
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+})
+
 describe('Fehler beim Start einer Claude-Session', () => {
   const folder = import.meta.dirname
   const owner = { id: pageId() } as Page

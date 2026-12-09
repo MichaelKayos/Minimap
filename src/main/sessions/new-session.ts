@@ -19,8 +19,8 @@ import { isAttached } from '../terminal/terminals'
 import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 
-/** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
-const pending = new Map<Promise<StartSessionResult>, Page>()
+/** Die laufenden Starts, mit dem Fenster, das sie verlangt hat, und seiner Umgebung. */
+const pending = new Map<Promise<StartSessionResult>, { owner: Page; environmentPath: string }>()
 /**
  * Neue Sessions, die ihr Fenster noch nicht angehängt hat. Nur dieses darf es:
  * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
@@ -172,17 +172,31 @@ export function startNewSession(
       })
     )
     .finally(() => pending.delete(result))
-  pending.set(result, owner)
+  pending.set(result, { owner, environmentPath })
   return result
 }
 
 /**
  * Darf `asking` die Session anhängen? Läuft gerade ein Start eines anderen
- * Fensters, wartet das darauf: Erst danach steht fest, welche Session neu ist.
+ * Fensters in derselben Umgebung, wartet das darauf: Erst danach steht fest,
+ * welche Session neu ist. Ein Start in einer anderen Umgebung hält es nicht auf
+ * (sessions/46): Seine Session liegt dort nicht. Kennt der Aufrufer die
+ * Umgebung von `asking` nicht, wartet es auf jeden Start, wie sicherheitshalber.
  * Hat `asking` sie gerade gestartet, kommt ihre kurze ID aus dem Start mit.
  */
-export async function mayAttach(sessionId: string, asking: Page): Promise<false | { attachId?: AttachId | undefined }> {
-  await Promise.all([...pending].filter(([, owner]) => owner.id !== asking.id).map(([result]) => result))
+export async function mayAttach(
+  sessionId: string,
+  asking: Page,
+  environmentPath?: string
+): Promise<false | { attachId?: AttachId | undefined }> {
+  await Promise.all(
+    [...pending]
+      .filter(
+        ([, start]) =>
+          start.owner.id !== asking.id && (environmentPath === undefined || start.environmentPath === environmentPath)
+      )
+      .map(([result]) => result)
+  )
   const reservation = reserved.get(sessionId)
   if (reservation && reservation.owner.id !== asking.id) return false
   reserved.delete(sessionId)
