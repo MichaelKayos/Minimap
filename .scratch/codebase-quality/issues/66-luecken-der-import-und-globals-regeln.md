@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.2. Plan: [Fundament](../../technik/specs/fundament.md), Welle 1.
 
@@ -38,3 +38,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.2. Plan:
 - Abweichung: Der Test für Testdateien prüft zusätzlich die Endungen `.js`, `.mjs` und `.cjs` (Regex `\.(test|testutil)\.[cm]?[jt]s$`); der Entwurf nannte nur `*.test.ts` und `*.testutil.ts`.
 - Nicht erfasst: `require('electron')` und `import x = require(…)`; dynamische Importe mit berechneter Quelle (`import(name)`); Modulnamen in Vue-Vorlagen. Die Regeln für Adapter-Importe aus `67` (relative Pfade) gelten für `import('…')` nicht, nur die Quellen aus dem Entwurf.
 - Nicht geprüft: Windows, macOS, CI, E2E, gestartete App. `app.setAppUserModelId` läuft jetzt in `compose` statt davor in `index.ts`, nach `hostParts()` wie vorher und vor dem Rest von `compose`; der Taskleisten-Effekt unter Windows ist nicht geprüft.
+- 2026-12-09, Review: Alle Kriterien halten. `tests/lint/` (146 Tests) und `npm run lint` grün auf dem heutigen Stand (nach `codebase-quality/65`). Probe: ein zusätzlicher Schlüssel in `eslint-suppressions.json` und `src/main/probe.test.ts` lassen je einen der beiden Tests in `unterdrueckungen.test.ts` scheitern. `npm run check` grün laut Lauf der Welle (14b702b). `setAppUserModelId` läuft weiter nach `hostParts()` und vor jedem Fenster. Nebenwirkung: Die E2E-Einstiege (`tests/e2e/main.ts`, `main-real.ts`) setzen unter Windows jetzt ebenfalls die App-ID; unkritisch. Keine neue Unterdrückung, kein `eslint-disable`.
