@@ -7,6 +7,7 @@ import { mountWithApp } from '../../../mount'
 import type { Environment } from '../../../../../src/shared/environment'
 import type { Session } from '../../../../../src/shared/session'
 import { useDrawerStore } from '../../../../../src/renderer/src/stores/drawer'
+import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
@@ -385,6 +386,33 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
     await flushPromises()
     expect(workflow.view).toBe('features')
     expect(workflow.newFeatureOpen).toBe(true)
+  })
+
+  it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
+    const panel = wrapper.findComponent(SidePanelStub)
+    workflow.showFeatures()
+    await flushPromises()
+    panel.vm.$emit('new-session-dialog')
+    await flushPromises()
+    expect(workflow.view).toBeUndefined()
+    expect(openDialog).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('auch aus dem Vollbild einer Datei, die über den Features offen ist', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
+    workflow.showFeatures()
+    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    await flushPromises()
+    wrapper.findComponent(SidePanelStub).vm.$emit('new-session-dialog')
+    await flushPromises()
+    expect(workflow.view).toBeUndefined()
+    expect(wrapper.find('workflow-view-stub').exists()).toBe(false)
+    expect(openDialog).toHaveBeenCalledOnce()
   })
 })
 
