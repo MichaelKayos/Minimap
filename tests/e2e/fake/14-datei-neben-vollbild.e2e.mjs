@@ -187,10 +187,12 @@ nordlicht(({ openProject }) => {
       await waitUntil(async () => (await received('geteilt4')).includes('x'))
       expect(await received('geteilt4')).not.toContain('abc')
 
-      // Ein Klick im Baum ersetzt nur die aktive Hälfte, hier die Session: Datei + Datei.
+      // Ein Klick im Baum ersetzt nichts: Die Datei bekommt ein neues Feld neben der aktiven Session (terminal/35).
       await fileRow(second).click()
       await waitUntil(async () => (await previews().count()) === 2)
-      await expect(find('.fullscreen:not(.hidden)')).not.toBeAttached()
+      await expect(find('.fullscreen:not(.hidden)')).toBeAttached()
+      expect(await closeButtons().count()).toBe(3)
+      expect(await received('geteilt4')).not.toContain(second)
     })
 
     test('behält mit ◀ Raster die Teilung hinter dem Raster und lässt die Session angehängt (app-rahmen/43)', async () => {
@@ -982,16 +984,16 @@ nordlicht(({ openProject }) => {
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
         await expect(fields()).toHaveCount(2)
 
-        // Eine Datei, die in keinem Feld steht: kein „Feld aktivieren“; ihr Klick ersetzt das aktive Feld.
+        // Eine Datei, die in keinem Feld steht: kein „Feld aktivieren“; ihr Klick öffnet ein neues Feld neben dem aktiven (terminal/35).
         expect((await menuOf(fileRow(third))).map(([label]) => label)).not.toContain('Feld aktivieren')
       } finally {
         await restoreMenus()
       }
       await fileRow(third).click()
-      await expect(fields()).toHaveCount(2)
+      await expect(fields()).toHaveCount(3)
       await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
       await expect(find('section.field:nth-of-type(1) .file-preview h1')).toContainText('README', innerText)
-      await expect(fileRow(second)).not.toHaveAttribute('aria-disabled', 'true')
+      await expect(fileRow(second)).toHaveAttribute('aria-disabled', 'true')
       await expect(fileRow(third)).toHaveAttribute('aria-disabled', 'true')
     })
 
@@ -1156,17 +1158,19 @@ nordlicht(({ openProject }) => {
       await host.quit()
       await cancel()
       await expect(openLayout()).toBeVisible()
-      // Eine Kachel, deren Session in keinem Feld steht, ersetzte das aktive Feld mit der Datei.
+      // Eine Kachel, deren Session in keinem Feld steht, bekommt ein neues Feld neben dem aktiven mit der
+      // Datei: Die Datei verlässt ihr Feld nicht, also fragt nichts (terminal/35).
       await tileOf(sessionTitles.review).click()
-      await cancel()
-      await expect(fields()).toHaveCount(2)
-      await expect(fields().nth(1)).toBeVisible()
+      await expect(fields()).toHaveCount(3)
+      await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
+      await expect(find('section.field:nth-of-type(3) .reading')).toBeVisible()
+      await expect(askDialog()).not.toBeAttached()
       await expect(editor()).toHaveValue('notiz neu')
       await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
-      // ✕ am Feld der Datei.
+      // ✕ am Feld der Datei: Sie verlässt ihr Feld, das fragt.
       await find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
       await cancel()
-      await expect(fields()).toHaveCount(2)
+      await expect(fields()).toHaveCount(3)
       await expect(editor()).toHaveValue('notiz neu')
 
       // Speichern, damit nichts offen bleibt.
@@ -1213,7 +1217,7 @@ nordlicht(({ openProject }) => {
       }
     })
 
-    test('ohne Anordnung kein Knopf; eine Kachel führt in ihr Feld oder ersetzt das aktive; nach dem Neustart erst das Raster', async () => {
+    test('ohne Anordnung kein Knopf; eine Kachel führt in ihr Feld oder füllt das leere aktive; nach dem Neustart erst das Raster', async () => {
       await openProject()
       await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
       await expect(openLayout()).not.toBeAttached()
@@ -1229,7 +1233,7 @@ nordlicht(({ openProject }) => {
       await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
       await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
 
-      // Eine Kachel, deren Session in keinem Feld steht: Sie ersetzt das aktive (leere) Feld.
+      // Eine Kachel, deren Session in keinem Feld steht: Sie füllt das aktive, leere Feld (terminal/35).
       await tileOf(sessionTitles.active).click()
       await expect(fields()).toHaveCount(2)
       await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
@@ -1262,6 +1266,41 @@ nordlicht(({ openProject }) => {
       // „Anordnung öffnen“ fehlt, solange sie zu sehen ist; hinter dem Raster ist sie wieder da.
       await backToGrid()
       await expect(openLayout()).toBeVisible()
+    })
+
+    test('eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld neben dem aktiven; die anderen bleiben (terminal/35)', async () => {
+      await openProject()
+      await tileOf(sessionTitles.review).click()
+      await expect(find('.reading')).toBeVisible()
+      try {
+        await menuOf(fileRow('README.md'))
+        await chooseInEntryMenu('Rechts daneben öffnen')
+      } finally {
+        await restoreMenus()
+      }
+      await expect(fields()).toHaveCount(2)
+      // Aktiv ist das linke Feld mit der Leseansicht.
+      await fields().nth(0).click()
+      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+      const [left] = await fieldBoxes()
+      await backToGrid()
+
+      await tileOf(sessionTitles.active).click()
+      await expect(fields()).toHaveCount(3)
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+      await expect(find('section.field:nth-of-type(2) .reading')).toBeVisible()
+      await expect(find('section.field:nth-of-type(1) .reading')).toBeVisible()
+      await expect(find('section.field:nth-of-type(3) .file-preview')).toBeVisible()
+      const [kept, added] = await fieldBoxes()
+      // Rechts daneben, wenn das aktive Feld Platz für zwei von 240 px hatte, sonst darunter.
+      if (left.width >= 480) {
+        expect(added.y).toBe(kept.y)
+        expect(Math.abs(added.x - (kept.x + kept.width))).toBeLessThanOrEqual(2)
+      } else {
+        expect(added.x).toBe(kept.x)
+        expect(Math.abs(added.y - (kept.y + kept.height))).toBeLessThanOrEqual(2)
+      }
+      await backToGrid()
     })
   })
 

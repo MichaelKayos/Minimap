@@ -66,12 +66,15 @@ nordlicht(({ openProject }) => {
     })
 
     /**
-     * Verlässt die Vorschau und verwirft dabei alles, was noch offen ist. Zurück zum Raster fragt
-     * nicht mehr, die Anordnung bleibt (app-rahmen/43): Erst eine andere Datei im Feld fragt.
+     * Verlässt die Vorschau im Vollbild und verwirft dabei alles, was noch offen ist. Zurück zum
+     * Raster fragt nicht, die Anordnung bleibt (app-rahmen/43), und eine andere Datei kommt in ein
+     * neues Feld daneben (terminal/35): Erst das ✕ am Feld der geänderten Datei fragt.
      */
     async function leaveDiscarding() {
       await make('verworfen.txt', 'verworfen')
       await explorerRow('verworfen.txt').click()
+      await expect(editor('section.field.active .file-preview')).toHaveValue('verworfen')
+      await find('section.field:nth-of-type(1) button[aria-label="Feld schließen"]').click()
       await choose('Verwerfen')
       await expect(editor()).toHaveValue('verworfen')
       await keys(Key.Escape)
@@ -194,9 +197,12 @@ nordlicht(({ openProject }) => {
     })
 
     test.describe('Ungespeicherte Änderungen nicht verlieren', () => {
-      test('fragt nicht beim Zurück ins Raster, aber wenn eine andere Datei sie ersetzt; „Abbrechen“ lässt alles, wie es war (app-rahmen/43)', async () => {
+      test('fragt weder beim Zurück ins Raster noch bei einer anderen Datei daneben, aber wenn sie ihr Feld verlässt; „Abbrechen“ lässt alles, wie es war (app-rahmen/43, terminal/35)', async () => {
         const file = await make('rueckfrage.txt', 'eins')
         await make('andere.txt', 'andere')
+        const first = 'section.field:nth-of-type(1)'
+        const second = 'section.field:nth-of-type(2)'
+        const fields = () => findAll('section.field')
         await openProject()
         await explorerRow('rueckfrage.txt').click()
         await typeAtEnd(' zwei')
@@ -208,35 +214,47 @@ nordlicht(({ openProject }) => {
         await expect(editor()).toHaveValue('eins zwei')
         await expect(mark()).toBeVisible()
 
-        // Eine andere Datei im Feld fragt; „Abbrechen“ lässt alles, wie es war.
+        // Eine andere Datei kommt in ein neues Feld daneben: Nichts verlässt ein Feld, also fragt nichts.
         await explorerRow('andere.txt').click()
+        await expect(fields()).toHaveCount(2)
+        await expect(editor(`${second} .file-preview`)).toHaveValue('andere')
+        await expect(dialog()).not.toBeAttached()
+        await expect(editor(`${first} .file-preview`)).toHaveValue('eins zwei')
+        await expect(mark(`${first} .file-preview`)).toBeVisible()
+
+        // ✕ am Feld der geänderten Datei fragt; „Abbrechen“ lässt alles, wie es war.
+        const close = () => find(`${first} button[aria-label="Feld schließen"]`).click()
+        await close()
         await expect(dialog()).toContainText('ungespeicherte Änderungen', innerText)
         await choose('Abbrechen')
-        await expect(editor()).toHaveValue('eins zwei')
-        await expect(mark()).toBeVisible()
+        await expect(fields()).toHaveCount(2)
+        await expect(editor(`${first} .file-preview`)).toHaveValue('eins zwei')
 
         // Esc im Dialog bricht ab.
-        await explorerRow('andere.txt').click()
+        await close()
         await expect(dialog()).toBeVisible()
         await keys(Key.Escape)
         await expect(dialog()).not.toBeAttached()
-        await expect(editor()).toHaveValue('eins zwei')
+        await expect(editor(`${first} .file-preview`)).toHaveValue('eins zwei')
 
-        // „Verwerfen“ verlässt die Datei, ohne zu schreiben.
-        await explorerRow('andere.txt').click()
+        // „Verwerfen“ schließt das Feld, ohne zu schreiben.
+        await close()
         await choose('Verwerfen')
+        await expect(fields()).toHaveCount(1)
         await expect(editor()).toHaveValue('andere')
         expect(await read(file)).toBe('eins')
 
-        // „Speichern“ schreibt und verlässt sie; Zurück zum Raster dazwischen fragt nicht.
+        // „Speichern“ schreibt und schließt es; Zurück zum Raster dazwischen fragt nicht.
         await explorerRow('rueckfrage.txt').click()
-        await expect(editor()).toHaveValue('eins')
-        await typeAtEnd('!')
+        await expect(editor(`${second} .file-preview`)).toHaveValue('eins')
+        await typeAtEnd('!', `${second} .file-preview`)
         await backToGrid()
         await expectGrid()
         await expect(dialog()).not.toBeAttached()
-        await explorerRow('andere.txt').click()
+        await explorerRow('rueckfrage.txt').click()
+        await find(`${second} button[aria-label="Feld schließen"]`).click()
         await choose('Speichern')
+        await expect(fields()).toHaveCount(1)
         await expect(editor()).toHaveValue('andere')
         expect(await read(file)).toBe('eins!')
         await keys(Key.Escape)
