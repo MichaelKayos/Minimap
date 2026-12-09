@@ -5,7 +5,7 @@
  * wird nur der Titel, über das SDK.
  */
 import { archiveSession, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
-import { timeOperation } from '../../../shared/timing'
+import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'

@@ -2,7 +2,7 @@
 // sich das aktuelle Fenster und bietet CDP, Tastatur und Selektoren mit derselben
 // Bedeutung wie bisher unter WebdriverIO. Was im Hauptprozess geschieht (Menüs,
 // Zwischenablage, Fenster, Ersatz von Electron-APIs), kapselt `driver.mjs`.
-// Eine Spec-Datei teilt sich eine App; scheitert ein Fall, startet Playwright
+// Ein Worker teilt sich eine App über alle Spec-Dateien; scheitert ein Fall, startet Playwright
 // einen neuen Worker und damit die App neu (siehe docs/electron-testing.md).
 import { _electron, expect, test as base } from '@playwright/test'
 import { appendFile, mkdir } from 'node:fs/promises'

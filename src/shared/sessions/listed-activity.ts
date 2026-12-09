@@ -3,7 +3,7 @@
  * `claude agents --json` über Status, Ort und Angaben einer Session sagt.
  * Das Abfragen steht in `src/main/sessions/activity.ts`.
  */
-import type { AttachId, ListedAgent } from '../claude-cli'
+import type { AttachId, ListedAgent } from '../claude/claude-cli'
 import type { HostApp, SessionLocation, SessionStatus } from '../session'
 
 /** So lange muss `idle` am Stück gemeldet werden, bis *frei* gilt. */

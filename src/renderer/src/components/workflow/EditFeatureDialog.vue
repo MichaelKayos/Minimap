@@ -7,9 +7,9 @@
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { errorText } from '../../readable-error'
+import { errorText } from '../../shell/readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import { epicChanged, epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from './epic-field'
 import EpicField from './EpicField.vue'
 import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from './feature-dialogs'

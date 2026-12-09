@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../layout'
-import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../main-view'
-import type { View } from '../view-history'
+import { paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
+import type { View } from '../shell/view-history'
 
 /** Wohin beim Ziehen etwas fiele: an die Seite eines Feldes oder an den äußeren Rand (`root`). */
 export interface DropTarget {

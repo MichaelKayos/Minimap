@@ -6,7 +6,7 @@
  */
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
 import { columnColors, type ColumnColor } from '../../../../shared/workflow/model'
-import { placeWithoutAnchor } from '../../anchor-placement'
+import { placeWithoutAnchor } from '../../terminal/anchor-placement'
 import { useMessages } from '../../composables/use-i18n'
 
 const props = defineProps<{ color: ColumnColor; label: string; groupLabel: string }>()

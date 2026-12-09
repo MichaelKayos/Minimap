@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import type { Edge } from '../layout'
+import type { Edge } from '../shell/layout'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'
 import { useViewStore, type DropTarget } from './view'

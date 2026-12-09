@@ -22,7 +22,7 @@ const START_LIMIT_MS = 30_000
 const helpers = vi.hoisted(() => ({ fork: (): unknown => undefined }))
 vi.mock('electron', () => ({ utilityProcess: { fork: () => helpers.fork() } }))
 vi.mock('../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../../src/shared/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
+vi.mock('../../../../../src/shared/util/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
 
 const log = { error: () => {}, info: () => {} }
 

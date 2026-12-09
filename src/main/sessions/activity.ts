@@ -12,7 +12,7 @@ import {
   type TrackedActivity
 } from '../../shared/sessions/listed-activity'
 import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
-import { timeOperation } from '../../shared/timing'
+import { timeOperation } from '../../shared/util/timing'
 import type { ClaudeData } from '../ports/claude-data'
 import type { Logger } from '../ports/logger'
 

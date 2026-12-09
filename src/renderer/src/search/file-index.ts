@@ -2,7 +2,7 @@
  * Die Dateinamen der Umgebung und die laufende Suche darin. Die Liste darf
  * stückweise ankommen.
  */
-import { BestHits, candidateOf, queryPieces, scoreOf, type Candidate } from '../fuzzy'
+import { BestHits, candidateOf, queryPieces, scoreOf, type Candidate } from '../explorer/fuzzy'
 
 /** So viele Treffer zeigt die Suche höchstens. */
 export const SHOWN_FILE_HITS = 100

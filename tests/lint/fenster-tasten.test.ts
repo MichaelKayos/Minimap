@@ -44,11 +44,11 @@ describe('Tasten am Fenster nur über useWindowKey (technik/137)', { timeout: 30
 
   it('steht in den früheren Zuhörern keiner mehr', async () => {
     const files = [
-      'src/renderer/src/components/FilePreview.vue',
-      'src/renderer/src/components/ReadingView.vue',
-      'src/renderer/src/components/EnvironmentView.vue',
-      'src/renderer/src/components/TitleBar.vue',
-      'src/renderer/src/components/SessionPicker.vue',
+      'src/renderer/src/components/explorer/FilePreview.vue',
+      'src/renderer/src/components/explorer/ReadingView.vue',
+      'src/renderer/src/components/frame/EnvironmentView.vue',
+      'src/renderer/src/components/frame/TitleBar.vue',
+      'src/renderer/src/components/sessions/SessionPicker.vue',
       'src/renderer/src/components/canvas/CanvasView.vue',
       'src/renderer/src/components/workflow/FeatureList.vue',
       'src/renderer/src/components/workflow/WorkflowBoard.vue',

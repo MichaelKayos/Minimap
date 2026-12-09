@@ -2,9 +2,9 @@ import type { WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { terminal } from '../../../../../src/shared/contract/terminal'
 import { Failed } from '../../../../../src/shared/failure'
-import { mayAttach } from '../../../../../src/main/new-session'
-import { releaseResume, resumeClaimFor } from '../../../../../src/main/resume'
-import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminals'
+import { mayAttach } from '../../../../../src/main/sessions/new-session'
+import { releaseResume, resumeClaimFor } from '../../../../../src/main/sessions/resume'
+import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminal/terminals'
 import { publish } from '../../../../../src/main/page/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { createWindowScopes } from '../../../../../src/main/page/window-scope'
@@ -21,10 +21,10 @@ const scopes = createWindowScopes(vi.fn())
 
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
-vi.mock('../../../../../src/main/new-session', () => ({ mayAttach: vi.fn() }))
-vi.mock('../../../../../src/main/resume', () => ({ resumeClaimFor: vi.fn(), releaseResume: vi.fn() }))
-vi.mock('../../../../../src/main/stop', () => ({ undisturbedByStop: (_id: string, run: () => unknown) => run() }))
-vi.mock('../../../../../src/main/terminals', () => ({
+vi.mock('../../../../../src/main/sessions/new-session', () => ({ mayAttach: vi.fn() }))
+vi.mock('../../../../../src/main/sessions/resume', () => ({ resumeClaimFor: vi.fn(), releaseResume: vi.fn() }))
+vi.mock('../../../../../src/main/quit/stop', () => ({ undisturbedByStop: (_id: string, run: () => unknown) => run() }))
+vi.mock('../../../../../src/main/terminal/terminals', () => ({
   attachStarting: vi.fn(),
   attachTerminal: vi.fn(),
   resizeTerminal: vi.fn(),

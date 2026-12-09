@@ -21,10 +21,10 @@ function real(path: string): string {
   return path
 }
 
-const main = real('src/main/folders.ts')
+const main = real('src/main/environment/folders.ts')
 const shared = real('src/shared/host.ts')
-const renderer = real('src/renderer/src/format.ts')
-const vue = real('src/renderer/src/components/AppIcon.vue')
+const renderer = real('src/renderer/src/shell/format.ts')
+const vue = real('src/renderer/src/components/frame/AppIcon.vue')
 const files = [main, shared, renderer, vue]
 
 /** Der Text als Inhalt der Datei; in .vue-Dateien steht er im Skript. */

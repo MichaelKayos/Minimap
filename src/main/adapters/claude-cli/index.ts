@@ -1,6 +1,6 @@
 /**
  * Adapter „Claude-CLI“: ruft `claude` über die Plattform auf. Die Argumente und
- * das Lesen der Ausgabe stehen rein in `src/shared/claude-cli.ts`, die
+ * das Lesen der Ausgabe stehen rein in `src/shared/claude/claude-cli.ts`, die
  * aufgezeichneten Ausgaben einer echten CLI unter `fixtures/claude-cli/` im Wurzelordner.
  */
 import {
@@ -10,10 +10,10 @@ import {
   backgroundFailure,
   newSessionArguments,
   parseAgents
-} from '../../../shared/claude-cli'
+} from '../../../shared/claude/claude-cli'
 import { Failed } from '../../../shared/failure'
 import { messages } from '../../../shared/i18n/current'
-import { stripVTControlCharacters } from '../../../shared/vt-control'
+import { stripVTControlCharacters } from '../../../shared/terminal/vt-control'
 import type {
   AttachId,
   Backgrounded,

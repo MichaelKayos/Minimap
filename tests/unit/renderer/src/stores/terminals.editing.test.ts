@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../../../../src/shared/session'
-import type { EditGuard } from '../../../../../src/renderer/src/edit-guard'
+import type { EditGuard } from '../../../../../src/renderer/src/explorer/edit-guard'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { extensionOf, previewClassOf, sameListing, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../src/shared/explorer'
 import { isBlockedReason } from '../../../src/shared/explorer-delete'
-import { saveProblemText } from '../../../src/shared/save-problem'
+import { saveProblemText } from '../../../src/shared/explorer/save-problem'
 import { messagesFor } from '../../../src/shared/i18n'
 
 describe('extensionOf', () => {

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 import { api } from '../app/api'
-import { insertTarget } from '../insert-target'
+import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'

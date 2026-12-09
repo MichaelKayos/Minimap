@@ -11,5 +11,5 @@ Vorabversionen (node-pty, electron-builder) sind ein geführtes Risiko mit Ausst
 3. **Unterabhängigkeiten ansehen**: `npm install <name>@<fassung> --save-exact`, dann `git diff package-lock.json`. Neue oder geänderte Pakete, neue Install-Skripte und neue native Teile sind ein Befund.
 4. **`allowScripts` nicht erweitern** ohne schriftliche Begründung im Ticket oder in einer ADR.
 5. **Prüfen**: `npm ci`, `npm ls --depth=0`, `npm audit` (keine neuen Funde gegenüber vorher; ein Upgrade, das eine Lücke einführt, ist keines), `npm run check`, dann `npm run check:full` (Windows, Linux) und auf einem Mac `npm run check` und `npm run test:e2e`.
-6. **Lizenzliste neu erzeugen**: `node scripts/licenses.mjs` (sie entsteht auch bei `build:win` und `build:linux`); prüfen, ob eine neue Lizenz hinzukam.
+6. **Lizenzliste neu erzeugen**: `node scripts/package/licenses.mjs` (sie entsteht auch bei `build:win` und `build:linux`); prüfen, ob eine neue Lizenz hinzukam.
 7. Ein Commit je Upgrade mit Ticketnummer und Begründung.

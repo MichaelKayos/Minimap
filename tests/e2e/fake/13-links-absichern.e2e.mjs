@@ -1,0 +1,161 @@
+import { readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { exists, expect, find, inPage, innerText, keys, pause, pointer, test, waitUntil } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
+import { project, explorerRow, backToGrid, showInFolder, menuOf, chooseInEntryMenu, restoreMenus, withDialogs, waitForCalls, capture } from './support/shared.mjs'
+import { nordlicht } from './support/nordlicht.mjs'
+
+nordlicht(({ openProject }) => {
+  test.describe('Links und Öffnen absichern (Feinschliff 18)', () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    let agents
+
+    test.beforeAll(async () => {
+      agents = await readFile(agentsFile, 'utf8')
+    })
+
+    test.afterAll(async () => {
+      await writeFile(agentsFile, agents)
+    })
+
+    /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
+    const centerOf = (text) => inPage((wanted) => {
+      // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
+      const host = document.querySelector('.pane:not(.preview) .host')
+      const terminal = host?.minimapTerminal
+      const cell = terminal?._core?._renderService?.dimensions?.css?.cell
+      const screen = host?.querySelector('.xterm-screen')?.getBoundingClientRect()
+      if (!terminal || !cell || !screen) return undefined
+      const buffer = terminal.buffer.active
+      for (let row = 0; row < terminal.rows; row += 1) {
+        const at = (buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? '').indexOf(wanted)
+        if (at < 0) continue
+        return {
+          x: Math.round(screen.x + (at + wanted.length / 2) * cell.width),
+          y: Math.round(screen.y + (row + 0.5) * cell.height)
+        }
+      }
+      return undefined
+    }, text)
+
+    /** Fährt über den Text, bis xterm den Link erkannt hat (das Ziel steht dann daneben). */
+    async function hoverAndClick(text) {
+      let point
+      await waitUntil(async () => {
+        point = await centerOf(text)
+        // Erst auf eine leere Zelle derselben Zeile: xterm meldet das Darüberfahren nur beim Wechsel der Zelle.
+        await pointer.move(point.x + 300, point.y)
+        await pause(50)
+        await pointer.move(point.x, point.y)
+        await pause(150)
+        return exists(find('.link-tip'))
+      }, { timeout: 10000, interval: 300 })
+      return point
+    }
+
+    /** Klickt an der Stelle, in einer Folge mit der Bewegung: xterm will Drücken und Loslassen auf demselben Link. */
+    const clickAt = async (point) => {
+      await pointer.move(point.x, point.y)
+      await pause(100)
+      await pointer.down()
+      await pause(50)
+      await pointer.up()
+    }
+
+    test('fragt vor einem Link, dessen Text ein anderes Ziel nennt, und öffnet einen ehrlichen direkt', async () => {
+      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
+        sessionId: '00000000-0000-4000-8000-000000000003', id: 'link18', kind: 'background',
+        status: 'idle', cwd: project, startedAt: Date.now()
+      }]))
+      const external = await host.mockShell('openUrl')
+      try {
+        await external.resolveWith(undefined)
+        await openProject()
+        await find('article.has-live').click()
+        await waitUntil(() => received('link18').then(() => true, () => false))
+        await waitUntil(async () => !!(await centerOf('docs.example.com/hilfe')))
+
+        // Über dem Link steht sein echtes Ziel.
+        const hidden = await hoverAndClick('docs.example.com/hilfe')
+        await expect(find('.link-tip')).toHaveText('https://evil.example.net/x', innerText)
+        await clickAt(hidden)
+        const question = find('dialog.link-question')
+        await expect(question).toBeVisible()
+        await expect(find('code.address', question)).toHaveText('https://evil.example.net/x', innerText)
+        await expect(find('button.cancel', question)).toBeFocused()
+        await capture('link-rueckfrage')
+        // Bis „Öffnen“ geht nichts an den Browser.
+        await pause(300)
+        expect(await external.calls()).toEqual([])
+        // Esc lehnt ab: nichts öffnet, der Fokus ist zurück im Terminal.
+        await keys('Escape')
+        await expect(question).not.toBeAttached()
+        await expect(find('.pane:not(.preview) .xterm-helper-textarea')).toBeFocused()
+        expect(await external.calls()).toEqual([])
+
+        await clickAt(await hoverAndClick('docs.example.com/hilfe'))
+        await expect(question).toBeVisible()
+        await find('button.confirm', question).click()
+        await waitForCalls(external, 1)
+        expect(await external.calls()).toEqual([['https://evil.example.net/x']])
+        await expect(question).not.toBeAttached()
+
+        // Nennt der Text das Ziel, öffnet der Klick ohne Rückfrage.
+        await clickAt(await hoverAndClick('https://example.com/gleich'))
+        await waitForCalls(external, 2)
+        expect((await external.calls())[1]).toEqual(['https://example.com/gleich'])
+        await expect(find('dialog.link-question')).not.toBeAttached()
+      } finally {
+        await external.restore()
+        await writeFile(agentsFile, agents)
+        await backToGrid()
+      }
+    })
+
+    test('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
+      const script = join(project, 'start18.bat')
+      await writeFile(script, '@echo off\r\necho Hallo\r\n')
+      const openPath = await host.mockShell('openPath')
+      const showItem = await host.mockShell('reveal')
+      try {
+        await openPath.resolveWith(null)
+        await withDialogs(async ({ message }) => {
+          await openProject()
+          // Abbrechen: nichts startet, nichts wird gezeigt.
+          await message.resolveWith(2)
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(message, 1)
+          const [, options] = (await message.calls())[0]
+          expect(options.message).toBe('„start18.bat“ kann ein Programm starten. Trotzdem öffnen?')
+          expect(options.buttons).toEqual([showInFolder, 'Öffnen', 'Abbrechen'])
+          expect(options.defaultId).toBe(0)
+          expect(options.cancelId).toBe(2)
+          await pause(300)
+          expect(await openPath.calls()).toEqual([])
+          expect(await showItem.calls()).toEqual([])
+
+          // Die Vorgabe zeigt die Datei im Ordner, statt sie zu starten.
+          await message.resolveWith(0)
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(showItem, 1)
+          expect(await openPath.calls()).toEqual([])
+
+          // Erst „Öffnen“ startet sie.
+          await message.resolveWith(1)
+          await menuOf(explorerRow('start18.bat'))
+          await chooseInEntryMenu('Im Standardprogramm öffnen')
+          await waitForCalls(openPath, 1)
+          expect((await openPath.calls())[0][0]).toMatch(/start18\.bat$/)
+        })
+      } finally {
+        await restoreMenus()
+        await openPath.restore()
+        await showItem.restore()
+        await rm(script, { force: true })
+      }
+    })
+  })
+})

@@ -7,7 +7,7 @@ import type { Environment } from '../../../../src/shared/environment'
 import { de } from '../../../../src/shared/i18n/de'
 import { announce } from '../../../../src/renderer/src/composables/use-announcer'
 import App from '../../../../src/renderer/src/App.vue'
-import StartPage from '../../../../src/renderer/src/components/StartPage.vue'
+import StartPage from '../../../../src/renderer/src/components/start/StartPage.vue'
 
 /** Die Umgebungsansicht ist groß und hat eigene Tests: Hier genügt, dass sie erscheint. */
 const EnvironmentView = defineComponent({

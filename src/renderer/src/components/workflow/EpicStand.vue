@@ -6,7 +6,7 @@
  */
 import type { Sums } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 
 defineProps<{ sums: Sums }>()
 

@@ -25,16 +25,16 @@ async function layerFindings(filePath: string, code: string): Promise<string[]> 
 
 // Ein reines Modul, das es gibt und das heute ohne Befund ist.
 const entry = real('src/renderer/src/main.ts')
-const pure = real('src/renderer/src/session-picker.ts')
+const pure = real('src/renderer/src/sessions/session-picker.ts')
 const store = real('src/renderer/src/stores/sessions.ts')
 const composable = real('src/renderer/src/composables/use-view-history.ts')
-const component = real('src/renderer/src/components/AppIcon.vue')
+const component = real('src/renderer/src/components/frame/AppIcon.vue')
 
 describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   it('verbietet einem reinen Modul vue, pinia und einen Store', async () => {
     expect(await layerFindings(pure, "import { ref } from 'vue'\nexport const x = ref(1)\n")).toEqual([expect.stringMatching(/weder vue noch pinia/)])
     expect(await layerFindings(pure, "import { defineStore } from 'pinia'\nexport const x = defineStore\n")).toEqual([expect.stringMatching(/weder vue noch pinia/)])
-    expect(await layerFindings(pure, "import { useSessionsStore } from './stores/sessions'\nexport const x = useSessionsStore\n")).toEqual([
+    expect(await layerFindings(pure, "import { useSessionsStore } from '../stores/sessions'\nexport const x = useSessionsStore\n")).toEqual([
       expect.stringMatching(/keinen Store/)
     ])
   })
@@ -65,7 +65,7 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   })
 
   it('verbietet einem Store eine Komponente', async () => {
-    const found = await layerFindings(store, "import AppIcon from '../components/AppIcon.vue'\nexport const x = AppIcon\n")
+    const found = await layerFindings(store, "import AppIcon from '../components/frame/AppIcon.vue'\nexport const x = AppIcon\n")
     expect(found).toEqual([expect.stringMatching(/Store importiert keine Komponente/)])
   })
 

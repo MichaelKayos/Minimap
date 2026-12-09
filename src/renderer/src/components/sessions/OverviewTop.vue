@@ -1,0 +1,94 @@
+<script setup lang="ts">
+/**
+ * Der Kopf über dem Raster (EnvironmentView.vue): Überschrift, die Knöpfe zu
+ * „Beendet“ und „Archiv“, die Zähler je Status und der Hinweis zu
+ * Sessions im Terminal. Abstände und Breite des Kopfs setzt EnvironmentView (`.top`).
+ */
+import { computed, useTemplateRef } from 'vue'
+import type { SessionStatus } from '../../../../shared/session'
+import { useMessages } from '../../composables/use-i18n'
+import { useSessionsStore } from '../../stores/sessions'
+import AppIcon from '../frame/AppIcon.vue'
+import StatusCounts from './StatusCounts.vue'
+
+defineProps<{
+  counts: { status: SessionStatus; count: number | undefined }[]
+  showCounts: boolean
+  statusFilter: SessionStatus | undefined
+}>()
+const emit = defineEmits<{
+  list: [kind: 'archive' | 'ended']
+  toggle: [status: SessionStatus]
+  showAll: []
+}>()
+
+const store = useSessionsStore()
+const t = useMessages()
+const heading = useTemplateRef('heading')
+
+const ended = computed(() => store.ended?.length ?? 0)
+const archived = computed(() => store.archived?.length ?? 0)
+
+/** Zurück ins Raster: Der Fokus landet auf der Überschrift, wenn nichts anderes ihn hatte. */
+defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true }) })
+</script>
+
+<template>
+  <div class="top">
+    <div class="overview-title">
+      <h1 ref="heading" tabindex="-1">{{ t.environment.view.sessions }}</h1>
+      <div class="list-buttons">
+        <button
+          type="button"
+          class="button"
+          :disabled="!ended"
+          @click="emit('list', 'ended')"
+        >
+          <AppIcon name="history" /> {{ t.environment.view.ended(ended) }}
+        </button>
+        <!-- Wie „Beendet“: mit Zahl, bei 0 aus (U13). -->
+        <button
+          type="button"
+          class="button"
+          :disabled="!archived"
+          @click="emit('list', 'archive')"
+        >
+          <AppIcon name="archive" /> {{ t.environment.view.archive(archived) }}
+        </button>
+      </div>
+    </div>
+    <!-- Ohne Sessions oder bekannten Stand keine Zeile aus Nullen und Strichen (L7). -->
+    <StatusCounts
+      v-if="showCounts"
+      :counts="counts"
+      :status-filter="statusFilter"
+      @toggle="(status) => emit('toggle', status)"
+      @show-all="emit('showAll')"
+    />
+  </div>
+</template>
+
+<style scoped>
+.overview-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 17px;
+}
+
+.overview-title h1 {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: 690;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+
+.list-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>

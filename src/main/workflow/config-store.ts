@@ -4,7 +4,7 @@ import { messagesFor } from '../../shared/i18n'
 import { defaultConfig, normalizeConfig, withUnknownKeys } from '../../shared/workflow/config'
 import type { WorkflowConfig } from '../../shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../shared/workflow/prompt'
-import { asObject } from '../../shared/as-object'
+import { asObject } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 
 /** Was gilt, bis der Nutzer etwas speichert. Spaltennamen und Vorlage folgen der Sprache. */

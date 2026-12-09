@@ -8,10 +8,10 @@
  */
 import { computed, nextTick } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { sessionStatusWord, titleOf } from '../../status'
+import { sessionStatusWord, titleOf } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import { questionId, questionSession } from './start-question'
 import WorkflowDialog from './WorkflowDialog.vue'
 

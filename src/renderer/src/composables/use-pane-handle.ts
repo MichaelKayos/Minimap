@@ -1,6 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import { startPaneDrag } from '../file-drag'
+import { startPaneDrag } from '../explorer/file-drag'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'
 import { useMessages } from './use-i18n'

@@ -1,9 +1,9 @@
 import { basename } from 'node:path'
-import type { SystemHost } from '../system-host'
+import type { SystemHost } from '../host/system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
-import { startsProgram, type OpenTarget } from '../../shared/explorer-open'
+import { startsProgram, type OpenTarget } from '../../shared/explorer/explorer-open'
 import { resolveEntry, statOfEntry } from './entries'
 import type { EnvironmentFiles } from '../ports/environment-files'
 

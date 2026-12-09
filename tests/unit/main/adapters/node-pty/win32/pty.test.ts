@@ -22,7 +22,7 @@ vi.mock('electron', () => ({
   }
 }))
 vi.mock('../../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../../../src/shared/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
+vi.mock('../../../../../../src/shared/util/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
 
 const log = { error: vi.fn(), info: vi.fn() }
 let port: PtyPort

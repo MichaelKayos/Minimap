@@ -8,10 +8,10 @@ const root = process.env['MINIMAP_E2E_ROOT']
 if (!root || !isAbsolute(root)) throw new Error('Minimap-E2E benötigt ein temporäres Testprofil.')
 export const fixtureRoot = root
 const isWindows = process.platform === 'win32'
-/** Mit diesem ersten Auftrag gelingt `claude --bg`. Wie in minimap.e2e.mjs. */
+/** Mit diesem ersten Auftrag gelingt `claude --bg`. Wie in tests/e2e/fake. */
 const SLOW_START_PROMPT = 'langsamer Start'
 const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
-/** Wie in minimap.e2e.mjs: Ihr `claude --bg --resume` gelingt. */
+/** Wie in tests/e2e/fake: Ihr `claude --bg --resume` gelingt. */
 const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
 
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
@@ -92,7 +92,7 @@ export const platform: HostPlatform = {
       return {
         file: node,
         args: [
-          resolve(import.meta.dirname, '../../tests/e2e/fake-claude-bg.cjs'),
+          resolve(import.meta.dirname, '../../tests/e2e/fixtures/fake-claude-bg.cjs'),
           join(fixtureRoot, 'agents.json')
         ],
         env: process.env,
@@ -107,7 +107,7 @@ export const platform: HostPlatform = {
       const call: string[] = JSON.parse(readFileSync(join(fixtureRoot, `${attachId}.json`), 'utf8'))
       return {
         file: node,
-        args: [resolve(import.meta.dirname, '../../tests/e2e/fake-claude-prompt.cjs'), ...call],
+        args: [resolve(import.meta.dirname, '../../tests/e2e/fixtures/fake-claude-prompt.cjs'), ...call],
         env: process.env,
         startMarker: null
       }
@@ -115,7 +115,7 @@ export const platform: HostPlatform = {
     return {
       file: node,
       args: [
-        resolve(import.meta.dirname, '../../tests/e2e/terminal-fixture.cjs'),
+        resolve(import.meta.dirname, '../../tests/e2e/fixtures/terminal-fixture.cjs'),
         join(fixtureRoot, `eingabe-${attachId}`),
         attachId
       ],

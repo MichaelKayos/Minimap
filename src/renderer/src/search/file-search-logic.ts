@@ -2,7 +2,7 @@
  * Was `FileSearch.vue` über Treffer, Tasten und Hinweise entscheidet, ohne
  * Oberfläche und ohne den Arbeits-Thread der Suche.
  */
-import { visibleName } from '../mention'
+import { visibleName } from '../terminal/mention'
 import type { FileHit } from './file-index'
 import type { SearchState } from './search-messages'
 

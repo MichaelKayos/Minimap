@@ -3,7 +3,7 @@ import { ref, shallowReactive, shallowRef } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import type { EditGuard, HeldDraft } from '../edit-guard'
+import type { EditGuard, HeldDraft } from '../explorer/edit-guard'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
 
 interface AskChoice {

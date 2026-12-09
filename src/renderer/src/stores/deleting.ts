@@ -11,7 +11,7 @@ import {
 } from '../../../shared/explorer-delete'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import { fileOf } from '../main-view'
+import { fileOf } from '../shell/main-view'
 import type { PaneId } from '../../../shared/pane'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'

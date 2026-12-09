@@ -177,7 +177,7 @@ const locks = new Map<string, Promise<unknown>>()
 /**
  * Je Ziel ein Schreibvorgang nach dem anderen. So liegt zwischen Prüfen und
  * Ersetzen kein zweiter `writeText` der App auf dasselbe Ziel, auch für
- * Aufrufer ohne eigene Reihenfolge (`serially` in `workflow/write.ts` bleibt
+ * Aufrufer ohne eigene Reihenfolge (`serially` in `workflow/write-queue.ts` bleibt
  * für Abläufe aus mehreren Schritten).
  */
 export function locked<T>(target: string, run: () => Promise<T>): Promise<T> {

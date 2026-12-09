@@ -72,7 +72,7 @@ export default defineConfig({
     // Gemessene Abdeckung für die CRAP-Werte von fallow (codebase-quality/13). Nur `npm test` schaltet
     // sie ein (--coverage), damit ein direkter `vitest run <datei>` die Datei nicht mit Teilwerten
     // überschreibt (`npm test -- <datei>` tut es).
-    // scripts/quality.mjs gibt coverage/coverage-final.json an fallow weiter. Nur das Istanbul-JSON,
+    // scripts/quality/quality.mjs gibt coverage/coverage-final.json an fallow weiter. Nur das Istanbul-JSON,
     // keine Text- oder HTML-Tabelle: Sie wäre lang und hier kein Ziel.
     coverage: {
       provider: 'v8',

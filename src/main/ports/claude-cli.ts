@@ -2,10 +2,10 @@
  * Naht „Claude-CLI“: was die App von `claude` will, und was der Adapter dafür
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
-import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
+import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 
-// Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude-cli.ts`.
-export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
+// Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude/claude-cli.ts`.
+export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 
 interface ClaudeRunOptions {
   cwd?: string
@@ -21,7 +21,7 @@ export interface TerminalCommand {
    * Startet der Befehl über die Login-Shell, gibt die Shell diese Marke aus, kurz
    * bevor Claude Code beginnt; was davor kommt, sind ihre Startdateien. `null`:
    * Die Ausgabe beginnt direkt bei Claude Code. Den Filter dazu baut der Aufrufer
-   * (`startFilter` in `src/shared/terminal-output.ts`).
+   * (`startFilter` in `src/shared/terminal/terminal-output.ts`).
    */
   startMarker: string | null
 }

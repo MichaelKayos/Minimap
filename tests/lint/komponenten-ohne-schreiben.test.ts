@@ -13,7 +13,7 @@ function real(path: string): string {
   return path
 }
 
-const component = real('src/renderer/src/components/AppIcon.vue')
+const component = real('src/renderer/src/components/frame/AppIcon.vue')
 const store = real('src/renderer/src/stores/sessions.ts')
 
 async function flagged(filePath: string, expression: string): Promise<boolean> {

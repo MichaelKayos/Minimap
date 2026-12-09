@@ -4,7 +4,7 @@
  */
 import { childPath, MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
-import { PARALLEL_READS } from '../folders'
+import { PARALLEL_READS } from '../environment/folders'
 import { listWithLinks } from './entries'
 
 /** Spätestens nach dieser Zeit kommt, was bis dahin gefunden ist. */

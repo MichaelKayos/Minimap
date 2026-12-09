@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest'
+import {
+  droppedMention,
+  droppedPath,
+  droppedTarget,
+  isEdgeDrag,
+  isFileDrag,
+  startFileDrag,
+  startPaneDrag,
+  startSessionDrag,
+  terminalTakesDrop
+} from '../../../../../src/renderer/src/explorer/file-drag'
+
+/** So viel von `DataTransfer`, wie ein Zug aus dem Baum braucht. */
+function transfer(initial: Record<string, string> = {}): DataTransfer {
+  const data = new Map(Object.entries(initial))
+  return {
+    get types() {
+      return [...data.keys()]
+    },
+    getData: (type: string) => data.get(type) ?? '',
+    setData: (type: string, value: string) => void data.set(type, value)
+  } as unknown as DataTransfer
+}
+
+const asObject = (data: DataTransfer): Record<string, string> =>
+  Object.fromEntries(data.types.map((type) => [type, data.getData(type)]))
+
+describe('Datei aus dem Baum ziehen', () => {
+  it('gibt beim Loslassen die Erwähnung der gezogenen Datei zurück', () => {
+    const data = transfer()
+    startFileDrag(data, '@docs/Konzept.md', 'docs/Konzept.md')
+    expect(isFileDrag(data)).toBe(true)
+    expect(droppedMention(data)).toBe('@docs/Konzept.md')
+  })
+
+  it('gibt beim Loslassen auch den Pfad der gezogenen Datei zurück', () => {
+    const data = transfer()
+    startFileDrag(data, '@"docs/Mein Konzept.md"', 'docs/Mein Konzept.md')
+    expect(droppedPath(data)).toBe('docs/Mein Konzept.md')
+    expect(droppedPath(transfer({ 'text/plain': 'x' }))).toBeUndefined()
+    expect(droppedPath(null)).toBeUndefined()
+  })
+
+  // Andere Programme dürfen beim Loslassen darauf nichts einfügen, etwa in ein
+  // Textfeld.
+  it('legt den Pfad nicht in den gezogenen Daten ab', () => {
+    const data = transfer()
+    startFileDrag(data, '@geheim.txt', 'geheim.txt')
+    expect(data.types).not.toContain('text/plain')
+    expect(JSON.stringify(asObject(data))).not.toContain('geheim')
+  })
+
+  it('erkennt Fremdes nicht als Zug aus dem Baum', () => {
+    for (const data of [
+      transfer({ 'text/plain': 'rm -rf x\n' }),
+      transfer({ Files: '' }),
+      transfer({ 'text/uri-list': 'file:///etc/passwd' })
+    ]) {
+      expect(isFileDrag(data)).toBe(false)
+      expect(droppedMention(data)).toBeUndefined()
+    }
+    expect(isFileDrag(null)).toBe(false)
+    expect(droppedMention(null)).toBeUndefined()
+  })
+
+  // Eine Webseite oder ein anderes Fenster der App kann denselben Typ benutzen.
+  it('glaubt nicht allein dem Typ der Daten', () => {
+    const own = transfer()
+    startFileDrag(own, '@README.md', 'README.md')
+    const [type] = own.types
+    for (const value of ['', 'README.md', '@README.md', 'ende\r']) {
+      expect(droppedMention(transfer({ [type!]: value }))).toBeUndefined()
+    }
+  })
+
+  // Scrollt die gezogene Zeile aus dem Baum, meldet der Browser kein Ende.
+  it('kennt nur den neuesten Zug', () => {
+    const first = transfer()
+    const second = transfer()
+    startFileDrag(first, '@eins.txt', 'eins.txt')
+    startFileDrag(second, '@zwei.txt', 'zwei.txt')
+    expect(droppedMention(first)).toBeUndefined()
+    expect(droppedMention(second)).toBe('@zwei.txt')
+  })
+})
+
+describe('Session aus dem Popup ziehen', () => {
+  it('gibt beim Loslassen die Session zurück und gilt als Zug an den Rand, nicht fürs Terminal', () => {
+    const data = transfer()
+    startSessionDrag(data, 'abc')
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(isFileDrag(data)).toBe(false)
+    expect(droppedTarget(data)).toEqual({ sessionId: 'abc' })
+    expect(droppedPath(data)).toBeUndefined()
+  })
+
+  it('gibt bei einer Datei den Pfad zurück', () => {
+    const data = transfer()
+    startFileDrag(data, '@a.md', 'a.md')
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(droppedTarget(data)).toEqual({ path: 'a.md' })
+  })
+
+  it('nimmt keine Session von außen an, auch mit gleichem Typ', () => {
+    const fake = transfer({ 'application/x-minimap-session': 'erfunden' })
+    expect(isEdgeDrag(fake)).toBe(true)
+    expect(droppedTarget(fake)).toBeUndefined()
+    expect(droppedTarget(null)).toBeUndefined()
+  })
+})
+
+describe('Was das Terminal annehmen darf', () => {
+  const running = { fullscreen: true, attachState: 'running', windowsDrops: true }
+  const own = () => {
+    const data = transfer()
+    startFileDrag(data, '@a.md', 'a.md')
+    return data
+  }
+
+  it('nimmt eine Datei aus dem Baum nur im Vollbild und bei laufendem attach an', () => {
+    expect(terminalTakesDrop(running, own())).toBe(true)
+    expect(terminalTakesDrop({ ...running, fullscreen: false }, own())).toBe(false)
+  })
+
+  it('nimmt nach gescheitertem oder beendetem attach nichts an', () => {
+    for (const attachState of ['starting', 'ended', 'failed']) {
+      expect(terminalTakesDrop({ ...running, attachState }, own())).toBe(false)
+      expect(terminalTakesDrop({ ...running, attachState }, transfer({ Files: '' }))).toBe(false)
+    }
+  })
+
+  it('nimmt Dateien aus dem Explorer nur an, wo Pfade eingefügt werden (Windows)', () => {
+    expect(terminalTakesDrop(running, transfer({ Files: '' }))).toBe(true)
+    expect(terminalTakesDrop({ ...running, windowsDrops: false }, transfer({ Files: '' }))).toBe(false)
+  })
+
+  it('nimmt Fremdes und nichts nicht an', () => {
+    expect(terminalTakesDrop(running, transfer({ 'text/plain': 'x' }))).toBe(false)
+    expect(terminalTakesDrop(running, null)).toBe(false)
+  })
+})
+
+describe('Feld an der Kopfzeile ziehen (app-rahmen/40)', () => {
+  it('gibt beim Loslassen das Feld zurück und gilt als Zug an den Rand, nicht fürs Terminal', () => {
+    const data = transfer()
+    startPaneDrag(data, 'p3')
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(isFileDrag(data)).toBe(false)
+    expect(droppedTarget(data)).toEqual({ pane: 'p3' })
+    expect(droppedPath(data)).toBeUndefined()
+    expect(droppedMention(data)).toBeUndefined()
+  })
+
+  it('nimmt kein Feld von außen an, auch mit gleichem Typ, und keinen älteren Zug', () => {
+    expect(droppedTarget(transfer({ 'application/x-minimap-pane': 'erfunden' }))).toBeUndefined()
+    const stale = transfer()
+    startPaneDrag(stale, 'p1')
+    startPaneDrag(transfer(), 'p2')
+    expect(droppedTarget(stale)).toBeUndefined()
+  })
+})

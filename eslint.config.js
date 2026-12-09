@@ -275,7 +275,7 @@ const ipcMainRestrictions = [
  * `electron.app.getPath`, ein Alias (`const a = app`) und `getAppPath` nicht durch.
  */
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
-const appInfoMessage = 'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/app-files.ts.'
+const appInfoMessage = 'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
 const appInfoRestrictions = [
   { selector: `MemberExpression[property.name=${appInfoMembers}]`, message: appInfoMessage },
   { selector: `MemberExpression[computed=true][property.value=${appInfoMembers}]`, message: appInfoMessage },

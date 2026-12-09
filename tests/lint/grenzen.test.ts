@@ -43,7 +43,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const code = "import { spawn } from 'node-pty'\nexport const x = spawn\n"
     const type = "import type { IPty } from 'node-pty'\nexport type X = IPty\n"
 
-    for (const file of ['src/main/terminals.ts', 'src/main/app/compose.ts', 'src/main/adapters/platform/win32.ts']) {
+    for (const file of ['src/main/terminal/terminals.ts', 'src/main/app/compose.ts', 'src/main/adapters/platform/win32.ts']) {
       for (const text of [code, type]) {
         expect(await findings(real(file), text)).toEqual([
           expect.stringMatching(/^boundaries\/dependencies: node-pty steht nur in src\/main\/adapters\/node-pty/)
@@ -87,7 +87,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
   it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur in der Fensterhülle und den Menüs (technik/75, technik/118)', () => {
     // Die nativen Menüs bleiben vorerst bei Electron; sie bekommen die Seite, nicht das Fenster.
-    const shell = ['main/windows.ts', 'main/menu.ts', 'main/menu-template.ts', 'main/session-menu.ts', 'main/explorer/context-menu.ts']
+    const shell = ['main/windows/windows.ts', 'main/menu/menu.ts', 'main/menu/menu-template.ts', 'main/menu/session-menu.ts', 'main/explorer/context-menu.ts']
     const code = (text: string): string => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
     const files = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
@@ -151,11 +151,11 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   it('verbietet Oberfläche und Preload den Import aus src/main', async () => {
-    const code = "import { isInside } from '../../main/folders'\nexport const x = isInside\n"
-    const fromPreload = "import { isInside } from '../main/folders'\nexport const x = isInside\n"
+    const code = "import { isInside } from '../../../main/environment/folders'\nexport const x = isInside\n"
+    const fromPreload = "import { isInside } from '../main/environment/folders'\nexport const x = isInside\n"
     const shared = "import { models } from '../shared/new-session'\nexport const x = models\n"
 
-    expect(await findings(real('src/renderer/src/format.ts'), code)).toEqual([
+    expect(await findings(real('src/renderer/src/shell/format.ts'), code)).toEqual([
       expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
     ])
     expect(await findings(real('src/preload/index.ts'), fromPreload)).toEqual([
@@ -251,7 +251,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const named = "import { ipcMain } from 'electron'\nexport const x = ipcMain\n"
     const member = "import * as electron from 'electron'\nexport const x = electron.ipcMain\n"
 
-    for (const file of ['src/main/windows.ts', 'src/main/sessions/index.ts', 'src/main/adapters/platform/win32.ts']) {
+    for (const file of ['src/main/windows/windows.ts', 'src/main/sessions/index.ts', 'src/main/adapters/platform/win32.ts']) {
       expect(await findings(real(file), named)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
       expect(await findings(real(file), member)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
     }
@@ -266,7 +266,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   it.each(["app.getPath('userData')", 'app.getVersion()', 'app.isPackaged'])('lässt %s nur im Zusammenbau und in der Hülle der App zu', async (expression) => {
     const code = `import { app } from 'electron'\nexport const x = ${expression}\n`
 
-    for (const file of ['src/main/windows.ts', 'src/main/ipc/router.ts', 'src/main/sessions/index.ts']) {
+    for (const file of ['src/main/windows/windows.ts', 'src/main/ipc/router.ts', 'src/main/sessions/index.ts']) {
       expect(await findings(real(file), code)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getAppPath, app\.getVersion/)])
     }
     expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
@@ -280,7 +280,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
     it('verbietet dem übrigen Hauptprozess und seinen Tests den Import aus ipc/', async () => {
       const files = {
-        'src/main/terminals.ts': './ipc/router',
+        'src/main/terminal/terminals.ts': '../ipc/router',
         'src/main/page/publish.ts': '../ipc/router',
         'src/main/explorer/watch.ts': '../ipc/router',
         'tests/unit/main/page/publish.test.ts': '../../../../src/main/ipc/router'
@@ -304,7 +304,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     ]
 
     it.each([
-      'src/main/folders.ts',
+      'src/main/environment/folders.ts',
       'src/main/page/publish.ts',
       'src/main/workflow/write-ticket.ts',
       'src/main/adapters/platform/win32.ts',
@@ -320,10 +320,10 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       const platform = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
       const write = "import { writeFile } from 'node:fs/promises'\nexport const x = writeFile\n"
 
-      for (const file of ['src/main/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write-ticket.ts']) {
+      for (const file of ['src/main/environment/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write-ticket.ts']) {
         expect(await findings(real(file), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
       }
-      expect(await findings(real('src/main/folders.ts'), platform)).toEqual([
+      expect(await findings(real('src/main/environment/folders.ts'), platform)).toEqual([
         expect.stringMatching(/^no-restricted-imports: .*nur Typen/),
         expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
       ])
@@ -344,13 +344,13 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
 
     it('lässt die Dateien der Ausnahmeliste so, wie sie sind, aber nicht mit einem Import mehr', async () => {
       const ratchet = eslintWithoutTypes({ applySuppressions: true })
-      const file = real('src/main/windows.ts')
+      const file = real('src/main/windows/windows.ts')
       const today = readFileSync(file, 'utf8')
 
       expect(await findings(file, today, ratchet)).toEqual([])
       const more = `${today}\nimport type { Rectangle } from 'electron/main'\nexport type R = Rectangle\n`
       expect(await findings(file, more, ratchet)).toContainEqual(electronImport)
-      expect(await findings(real('src/main/about.ts'), imports[0]!, ratchet)).toEqual([electronImport])
+      expect(await findings(real('src/main/menu/about.ts'), imports[0]!, ratchet)).toEqual([electronImport])
     })
 
     it('führt die Dateien, die der Page-Port frei gemacht hat, nicht als Ausnahme', () => {
@@ -358,8 +358,8 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/page/publish.ts',
         'src/main/page/window-scope.ts',
         'src/main/page/window-question.ts',
-        'src/main/stop-question.ts',
-        'src/main/leave.ts',
+        'src/main/quit/stop-question.ts',
+        'src/main/quit/leave.ts',
         'src/main/explorer/canvas-watch.ts',
         'src/main/explorer/file-search.ts',
         'src/main/explorer/preview-watch.ts',
@@ -367,23 +367,23 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/git/branch-watch.ts',
         'src/main/workflow/watch.ts',
         // Besitz nach page.id (technik/74)
-        'src/main/terminals.ts',
-        'src/main/start-terminal.ts',
-        'src/main/resume.ts',
-        'src/main/new-session.ts',
-        'src/main/stop-from-window.ts',
+        'src/main/terminal/terminals.ts',
+        'src/main/terminal/start-terminal.ts',
+        'src/main/sessions/resume.ts',
+        'src/main/sessions/new-session.ts',
+        'src/main/quit/stop-from-window.ts',
         // Fenster-Register und Routen auf Page (technik/75)
         'src/main/ipc/routes/environments.ts',
         'src/main/ipc/routes/new-session.ts',
         'src/main/ipc/routes/sessions.ts',
         'src/main/ipc/routes/terminal.ts',
         'src/main/ipc/routes/window.ts',
-        'src/main/quit-question.ts',
+        'src/main/quit/quit-question.ts',
         'src/main/sessions/index.ts',
-        'src/main/window-notice.ts',
+        'src/main/windows/window-notice.ts',
         // Dialog-, Shell- und Zwischenablage-Host (technik/84)
         'src/main/message-box.ts',
-        'src/main/open-environment.ts',
+        'src/main/environment/open-environment.ts',
         'src/main/explorer/open-entry.ts',
         'src/main/ipc/routes/app.ts',
         'src/main/ipc/routes/clipboard.ts',
@@ -410,7 +410,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   describe('Oberfläche ohne Host-APIs', () => {
-    const file = real('src/renderer/src/format.ts')
+    const file = real('src/renderer/src/shell/format.ts')
 
     it.each([
       ['window.open', "window.open('https://example.com/')", /^no-restricted-globals: .*api\.app\.openExternal/],

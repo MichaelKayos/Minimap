@@ -1,0 +1,400 @@
+import type { Page } from '../../../../src/main/ports/page'
+import { describe, expect, it, vi } from 'vitest'
+import { checkedAttachId } from '../../../../src/main/adapters/claude-cli'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import { collectTimings, type TimedOperation } from '../../../../src/shared/util/timing'
+import { terminal } from '../../../../src/shared/contract/terminal'
+import { fakePtyPort } from '../../../fakes/pty'
+import {
+  attachStarting, attachTerminal, closeTerminal, hasTerminalWork, isAttached, onAttachmentsChanged, resizeTerminal,
+  terminalOwner, terminalsEnded, writeTerminal
+} from '../../../../src/main/terminal/terminals'
+
+/** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
+let lastPageId = 0
+const pageId = (): number => ++lastPageId
+
+const platform = {
+  claudeTerminal: () => ({ file: 'claude', args: [], env: {}, startMarker: null })
+}
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
+/** Das Protokoll, das die Route sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
+it('lässt eine Trennung erst nach dem tatsächlichen Terminalende als abgeschlossen gelten', async () => {
+  vi.useFakeTimers()
+  const sessionId = 'trennung-test'
+  const ptys = fakePtyPort()
+  try {
+    attachTerminal(platform, { id: sessionId, attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, {
+      id: pageId(), isDestroyed: () => true
+    } as Page, ptys.port, log, scopes.scopeOf)
+
+    const closed = closeTerminal(sessionId)
+    const timedOut = expect(closed).rejects.toMatchObject({
+      failure: { kind: 'busy', message: expect.stringContaining('nicht vollständig trennen') }
+    })
+    await vi.advanceTimersByTimeAsync(4_000)
+    await timedOut
+    expect(hasTerminalWork(sessionId)).toBe(true)
+    ptys.last().exit()
+    await expect(closeTerminal(sessionId)).resolves.toBeUndefined()
+    expect(hasTerminalWork(sessionId)).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('schreibt Zeiten des Terminals in die Aufzeichnung, ohne Inhalte', async () => {
+  vi.useFakeTimers()
+  const recorded: TimedOperation[] = []
+  collectTimings((timing) => recorded.push(timing))
+  const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  try {
+    attachTerminal(platform, { id: 'zeiten-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+    ptys.last().output('Inhalt')
+    resizeTerminal('zeiten-test', { cols: 100, rows: 30 }, owner)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await closeTerminal('zeiten-test')
+
+    expect(recorded.map(({ operation }) => operation).sort()).toEqual(
+      ['terminal:first-output', 'terminal:kill', 'terminal:resize', 'terminal:settled']
+    )
+    expect(JSON.stringify(recorded)).not.toContain('Inhalt')
+  } finally {
+    collectTimings(undefined)
+    vi.useRealTimers()
+  }
+})
+
+describe('Trennen: erst hangup, nach 3 s force', () => {
+  it('schickt nach 3 s force hinterher', async () => {
+    vi.useFakeTimers()
+    const ptys = fakePtyPort()
+    const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+    try {
+      attachTerminal(platform, { id: 'force-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+      const closed = closeTerminal('force-test').catch(() => {})
+      expect(ptys.last().kills).toEqual(['hangup'])
+      await vi.advanceTimersByTimeAsync(2_900)
+      expect(ptys.last().kills).toEqual(['hangup'])
+      await vi.advanceTimersByTimeAsync(1_100)
+      await closed
+      expect(ptys.last().kills).toEqual(['hangup', 'force'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('zählt die 3 s erst ab dem Start der PTY', async () => {
+    vi.useFakeTimers()
+    const ptys = fakePtyPort({ startedAtOnce: false })
+    const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+    try {
+      attachTerminal(platform, { id: 'start-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+      const closed = closeTerminal('start-test').catch(() => {})
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(ptys.last().kills).toEqual(['hangup'])
+      ptys.last().start()
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(ptys.last().kills).toEqual(['hangup', 'force'])
+      ptys.last().exit()
+      await closed
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+it('trennt das Terminal, sobald der Bereich seines Fensters endet', () => {
+  const ptys = fakePtyPort()
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  attachTerminal(platform, { id: 'bereich-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+  expect(isAttached('bereich-test')).toBe(true)
+
+  scopes.endScopeOf(owner)
+
+  expect(isAttached('bereich-test')).toBe(false)
+  expect(ptys.last().kills).toEqual(['hangup'])
+})
+
+it('startet die PTY mit der Größe, die während des Anhängens kam (T10)', () => {
+  const ptys = fakePtyPort()
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const other = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page
+  const done = attachStarting('groesse-test', owner)
+  resizeTerminal('groesse-test', { cols: 120, rows: 40 }, owner)
+  // Ein anderes Fenster ändert nichts an diesem Anhängen.
+  resizeTerminal('groesse-test', { cols: 10, rows: 5 }, other)
+  attachTerminal(platform, { id: 'groesse-test', attachId: checkedAttachId('abc'), cwd: '' },
+    { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+  done()
+  scopes.endScopeOf(owner)
+  // Das endende `attach` muss zu Ende sein, bevor ein neues läuft (terminal/24).
+  ptys.last().exit()
+  // Ohne laufendes Anhängen bleibt keine Größe hängen.
+  resizeTerminal('groesse-test', { cols: 99, rows: 33 }, owner)
+  attachTerminal(platform, { id: 'groesse-test', attachId: checkedAttachId('abc'), cwd: '' },
+    { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+  scopes.endScopeOf(owner)
+  expect(ptys.spawned.map(({ request }) => ({ cols: request.cols, rows: request.rows })))
+    .toEqual([{ cols: 120, rows: 40 }, { cols: 80, rows: 24 }])
+})
+
+it('meldet eine verlorene Verbindung als PtyExit', () => {
+  const ptys = fakePtyPort()
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
+  attachTerminal(platform, { id: 'verloren-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+  ptys.last().exit({ kind: 'host-lost' })
+  expect(owner.send).toHaveBeenCalledWith(terminal.exit.channel, { sessionId: 'verloren-test', exit: { kind: 'host-lost' } })
+})
+
+it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', () => {
+  const ptys = fakePtyPort()
+  const owner = { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
+  attachTerminal(platform, { id: 'hinweis-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+  ptys.last().output('Hallo')
+  ptys.last().exit({ kind: 'host-lost' })
+  expect(owner.send.mock.calls.map(([channel, value]) => [channel, value])).toEqual([
+    [terminal.data.channel, { sessionId: 'hinweis-test', data: 'Hallo' }],
+    [terminal.exit.channel, { sessionId: 'hinweis-test', exit: { kind: 'host-lost' } }]
+  ])
+})
+
+it('verbirgt die Schreibmarke nicht für das Bild, nach dem Claude Code sie 100 ms später wieder zeigt (terminal/26)', () => {
+  vi.useFakeTimers()
+  try {
+    const ptys = fakePtyPort()
+    const owner = window()
+    attachTerminal(platform, { id: 'marke-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+    ptys.last().output('\x1b[?25l\x1b[H> hallo\x1b[34;12H')
+    vi.advanceTimersByTime(100)
+    ptys.last().output('\x1b[?25h')
+    vi.advanceTimersByTime(500)
+    const sent = owner.send.mock.calls.filter(([channel]) => channel === terminal.data.channel).map(([, value]) => value.data)
+    expect(sent).toEqual(['\x1b[H> hallo\x1b[34;12H'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+function window(): Page & { send: ReturnType<typeof vi.fn> } {
+  return { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
+}
+
+describe('Wem ein Terminal gehört', () => {
+  it('jede Session höchstens einmal: dasselbe Fenster bekommt true, ein anderes false, ohne zweiten Prozess', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    const other = window()
+    const session = { id: 'besitz-test', attachId: checkedAttachId('abc'), cwd: '' }
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toBe(true)
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toBe(true)
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, other, ptys.port, log, scopes.scopeOf)).toBe(false)
+    expect(ptys.spawned).toHaveLength(1)
+    expect(terminalOwner('besitz-test')).toBe(owner)
+    scopes.endScopeOf(owner)
+    expect(terminalOwner('besitz-test')).toBeUndefined()
+  })
+
+  it('zwei Objekte mit derselben id sind ein Besitzer (technik/74)', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    // Wie eine Hülle, die ein Host je Aufruf neu baut: anderes Objekt, dieselbe Seite.
+    const same = { ...owner }
+    const session = { id: 'gleiche-id-test', attachId: checkedAttachId('abc'), cwd: '' }
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)).toBe(true)
+    expect(attachTerminal(platform, session, { cols: 80, rows: 24 }, same, ptys.port, log, scopes.scopeOf)).toBe(true)
+    writeTerminal('gleiche-id-test', 'eigen', same)
+    resizeTerminal('gleiche-id-test', { cols: 100, rows: 30 }, same)
+
+    expect(ptys.spawned).toHaveLength(1)
+    expect(ptys.last().written).toEqual(['eigen'])
+    expect(ptys.last().resized).toEqual([[100, 30]])
+    scopes.endScopeOf(owner)
+    expect(terminalOwner('gleiche-id-test')).toBeUndefined()
+  })
+
+  it('Tippen und Größe aus einem fremden Fenster gehen ins Leere', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    const other = window()
+    attachTerminal(platform, { id: 'fremd-test', attachId: checkedAttachId('abc'), cwd: '' },
+      { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+
+    writeTerminal('fremd-test', 'fremd', other)
+    resizeTerminal('fremd-test', { cols: 10, rows: 5 }, other)
+    writeTerminal('fremd-test', 'eigen', owner)
+    resizeTerminal('fremd-test', { cols: 100, rows: 30 }, owner)
+    // Ohne Terminal geht es ebenso ins Leere, ohne zu werfen.
+    writeTerminal('gibt-es-nicht', 'x', owner)
+
+    expect(ptys.last().written).toEqual(['eigen'])
+    expect(ptys.last().resized).toEqual([[100, 30]])
+    scopes.endScopeOf(owner)
+  })
+
+  it('Ausgabe geht nur an das eigene Fenster, das Ende meldet den Exit-Code und gibt die Session frei', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    const changes: Array<string | undefined> = []
+    const listening = onAttachmentsChanged((exitedId) => changes.push(exitedId))
+    try {
+      attachTerminal(platform, { id: 'ende-test', attachId: checkedAttachId('abc'), cwd: '' },
+        { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+      ptys.last().output('Hallo')
+      ptys.last().exit({ code: 3 })
+
+      expect(owner.send.mock.calls).toEqual([
+        [terminal.data.channel, { sessionId: 'ende-test', data: 'Hallo' }],
+        [terminal.exit.channel, { sessionId: 'ende-test', exit: { kind: 'exited', code: 3, beforeOutput: false, killed: false } }]
+      ])
+      // Erst geöffnet, dann von selbst beendet: mit der ID.
+      expect(changes).toEqual([undefined, 'ende-test'])
+      expect(isAttached('ende-test')).toBe(false)
+      expect(hasTerminalWork('ende-test')).toBe(false)
+      // Danach darf ein anderes Fenster sie öffnen.
+      const other = window()
+      expect(attachTerminal(platform, { id: 'ende-test', attachId: checkedAttachId('abc'), cwd: '' },
+        { cols: 80, rows: 24 }, other, fakePtyPort().port, log, scopes.scopeOf)).toBe(true)
+      scopes.endScopeOf(other)
+    } finally {
+      listening.dispose()
+    }
+  })
+
+  it('ein Prozess, den die App schon getrennt hat, meldet weder Ausgabe noch Ende', async () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    attachTerminal(platform, { id: 'getrennt-test', attachId: checkedAttachId('abc'), cwd: '' },
+      { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+    const closed = closeTerminal('getrennt-test')
+    // Die App sagt dem Fenster selbst, dass das Terminal zum Beenden ging.
+    expect(owner.send.mock.calls).toEqual([
+      [terminal.exit.channel, { sessionId: 'getrennt-test', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true }]
+    ])
+    ptys.last().output('spät')
+    ptys.last().exit({ code: 1 })
+    await closed
+    expect(owner.send.mock.calls).toHaveLength(1)
+    expect(hasTerminalWork('getrennt-test')).toBe(false)
+  })
+
+  it('endet der Prozess sofort auf hangup, meldet das Schließen dem Fenster trotzdem das Beenden', async () => {
+    const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
+    const owner = window()
+    const changes: Array<string | undefined> = []
+    const listening = onAttachmentsChanged((exitedId) => changes.push(exitedId))
+    try {
+      attachTerminal(platform, { id: 'sofort-test', attachId: checkedAttachId('abc'), cwd: '' },
+        { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+      await closeTerminal('sofort-test')
+
+      expect(owner.send.mock.calls).toEqual([
+        [terminal.exit.channel, { sessionId: 'sofort-test', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true }]
+      ])
+      expect(changes).toEqual([undefined, undefined])
+      expect(hasTerminalWork('sofort-test')).toBe(false)
+    } finally {
+      listening.dispose()
+    }
+  })
+
+  it('nach dispose hört der Zuhörer nichts mehr; ein späterer bleibt vom alten Abbau unberührt (technik/148)', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    const before: Array<string | undefined> = []
+    const after: Array<string | undefined> = []
+    const old = onAttachmentsChanged((exitedId) => before.push(exitedId))
+    old.dispose()
+    attachTerminal(platform, { id: 'abgebaut-test', attachId: checkedAttachId('abc'), cwd: '' },
+      { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+    ptys.last().exit({ code: 0 })
+    expect(before).toEqual([])
+
+    const listening = onAttachmentsChanged((exitedId) => after.push(exitedId))
+    try {
+      // Ein zweites `dispose` des alten nimmt den neuen nicht ab.
+      old.dispose()
+      attachTerminal(platform, { id: 'abgebaut-test', attachId: checkedAttachId('abc'), cwd: '' },
+        { cols: 80, rows: 24 }, owner, ptys.port, log, scopes.scopeOf)
+      ptys.last().exit({ code: 0 })
+      expect(after).toEqual([undefined, 'abgebaut-test'])
+      expect(before).toEqual([])
+    } finally {
+      listening.dispose()
+      scopes.endScopeOf(owner)
+    }
+  })
+})
+
+describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
+  const owner = (): Page => ({ id: pageId(), isDestroyed: () => false, send: vi.fn() }) as unknown as Page
+  const session = (id: string) => ({ id, attachId: checkedAttachId('abc'), cwd: '' })
+
+  it('gilt nach der letzten Grenze als verloren: `ending` endet auch ohne Ende-Meldung', async () => {
+    vi.useFakeTimers()
+    const ptys = fakePtyPort()
+    const lostLog = { error: vi.fn(), info: vi.fn() }
+    try {
+      attachTerminal(platform, session('verloren-test'), { cols: 80, rows: 24 }, owner(), ptys.port, lostLog, scopes.scopeOf)
+      const first = closeTerminal('verloren-test')
+      const rejected = expect(first).rejects.toMatchObject({ failure: { kind: 'busy' } })
+      await vi.advanceTimersByTimeAsync(4_000)
+      await rejected
+      expect(hasTerminalWork('verloren-test')).toBe(true)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(hasTerminalWork('verloren-test')).toBe(false)
+      // Im Protokoll, das das Anhängen bekam (technik/147).
+      expect(lostLog.info).toHaveBeenCalledWith('Terminal verloren', { afterForceMs: expect.any(Number) })
+      await expect(closeTerminal('verloren-test')).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ein Anhängen während des Endens wird abgelehnt, `terminalsEnded` wartet bis zum Ende', async () => {
+    vi.useFakeTimers()
+    const ptys = fakePtyPort()
+    const window = owner()
+    try {
+      attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)
+      void closeTerminal('neben-test').catch(() => {})
+      expect(() => attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf))
+        .toThrow()
+      expect(ptys.spawned).toHaveLength(1)
+      let ended = false
+      void terminalsEnded('neben-test').then(() => (ended = true))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(ended).toBe(false)
+      ptys.last().exit()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(ended).toBe(true)
+      expect(attachTerminal(platform, session('neben-test'), { cols: 80, rows: 24 }, window, ptys.port, log, scopes.scopeOf)).toBe(true)
+      scopes.endScopeOf(window)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('zeigt nach dem Trennen keine zurückgehaltene Ausgabe mehr', async () => {
+    vi.useFakeTimers()
+    const ptys = fakePtyPort()
+    const holding = { claudeTerminal: () => ({ file: 'zsh', args: [], env: {}, startMarker: 'MARKE' }) }
+    const page = window()
+    try {
+      attachTerminal(holding, session('zeitgeber-test'), { cols: 80, rows: 24 }, page, ptys.port, log, scopes.scopeOf)
+      ptys.last().output('Startdateien der Shell')
+      void closeTerminal('zeitgeber-test').catch(() => {})
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(page.send).not.toHaveBeenCalledWith(terminal.data.channel, expect.anything())
+      ptys.last().exit()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

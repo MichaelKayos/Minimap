@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Content, Layout } from '../../../../../src/renderer/src/layout'
-import type { ViewEvent } from '../../../../../src/renderer/src/main-view'
+import type { Content, Layout } from '../../../../../src/renderer/src/shell/layout'
+import type { ViewEvent } from '../../../../../src/renderer/src/shell/main-view'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { openView } from '../../../builders'
 

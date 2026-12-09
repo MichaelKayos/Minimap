@@ -45,7 +45,7 @@ vi.mock('electron', async () => {
   }
 })
 vi.mock('../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../src/main/windows', () => {
+vi.mock('../../../../src/main/windows/windows', () => {
   const step = (name: string) => vi.fn(() => void started.order.push(name))
   return {
     createWindows: vi.fn(() => {
@@ -75,8 +75,8 @@ vi.mock('../../../../src/main/windows', () => {
   }
 })
 // Zählt die Zuhörer: Fehlt im Zusammenbau das `own(...)` darum, bleibt einer nach dem Abbau.
-vi.mock('../../../../src/main/terminals', async (original) => {
-  const terminals = await original<typeof import('../../../../src/main/terminals')>()
+vi.mock('../../../../src/main/terminal/terminals', async (original) => {
+  const terminals = await original<typeof import('../../../../src/main/terminal/terminals')>()
   return {
     ...terminals,
     onAttachmentsChanged: (listener: (exitedId?: string) => void) => {
@@ -99,8 +99,8 @@ vi.mock('../../../../src/main/page/window-scope', async (original) => {
     createWindowScopes: (...given: Parameters<typeof scope.createWindowScopes>) => (host.scopes = scope.createWindowScopes(...given))
   }
 })
-vi.mock('../../../../src/main/language', async (original) => {
-  const { createLanguage } = await original<typeof import('../../../../src/main/language')>()
+vi.mock('../../../../src/main/i18n/language', async (original) => {
+  const { createLanguage } = await original<typeof import('../../../../src/main/i18n/language')>()
   return {
     createLanguage: (...given: Parameters<typeof createLanguage>) => {
       const language = createLanguage(...given)
@@ -120,7 +120,7 @@ vi.mock('../../../../src/main/language', async (original) => {
     }
   }
 })
-vi.mock('../../../../src/main/claude-check', () => ({
+vi.mock('../../../../src/main/claude-check/claude-check', () => ({
   checkClaude: vi.fn(() => {
     started.order.push('claude.prüfen')
     return Promise.resolve({ ok: true })

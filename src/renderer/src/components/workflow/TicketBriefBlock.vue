@@ -3,7 +3,7 @@
  * Ein Abschnitt im Auftrag eines Tickets (`TicketBrief`): Überschrift, Text
  * oder nummerierte Schritte, darunter die Bilder des Abschnitts.
  */
-import MarkdownView from '../MarkdownView.vue'
+import MarkdownView from '../explorer/MarkdownView.vue'
 import TicketImageView from './TicketImageView.vue'
 
 defineProps<{

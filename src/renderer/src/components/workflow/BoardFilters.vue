@@ -5,7 +5,7 @@ import { commandKeys } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 
 /** `archived`: wie viele archiviert sind; ohne gibt es den Schalter „Archiv zeigen“ nicht. */
 defineProps<{ archived: number }>()

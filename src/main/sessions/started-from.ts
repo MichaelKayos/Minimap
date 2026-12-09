@@ -8,7 +8,7 @@
  * Dieser Vermerk gilt vor dem Schluss aus `backgrounded`. Die Zuordnung selbst
  * ist rein und steht in `src/shared/sessions/started-from.ts`.
  */
-import { asObject } from '../../shared/as-object'
+import { asObject } from '../../shared/util/as-object'
 import { matchStarts, type StartCandidate, type StartedFromPairs } from '../../shared/sessions/started-from'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { TranscriptIndex } from '../ports/claude-data'

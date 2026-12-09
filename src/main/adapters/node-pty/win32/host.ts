@@ -1,5 +1,5 @@
 import type { IPtyForkOptions } from 'node-pty'
-import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal-output'
+import { outputBatcher, type OutputBatcher } from '../../../../shared/terminal/terminal-output'
 import { conptyPrologue, DA1_ANSWER } from './da1'
 
 /** Nachrichten an den Helfer. `id` ist die Nummer des Terminals. */

@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue'
 import type { TemplateEntry } from '../../../shared/workflow/templates'
-import { createAltSubmit } from '../alt-submit'
+import { createAltSubmit } from '../terminal/alt-submit'
 import { useStartupStore } from '../stores/startup'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import { useMessages } from './use-i18n'

@@ -6,7 +6,7 @@
 import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 import { createEditModel } from '../composables/use-edit-model'
 import { createAutoSaver } from './auto-saver'
-import type { EditGuard } from '../edit-guard'
+import type { EditGuard } from '../explorer/edit-guard'
 
 interface SaveRequest {
   path: string

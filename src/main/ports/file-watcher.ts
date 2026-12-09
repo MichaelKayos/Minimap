@@ -4,7 +4,7 @@
  * lesen nach einer Meldung selbst neu. Darum darf ein Adapter mehr melden als
  * nötig (dieselbe Stelle zweimal, eine Stelle ohne Änderung), aber nichts
  * verschweigen. Er fasst nichts zeitlich zusammen: Das tun die Aufrufer, siehe
- * `collect` in `shared/collect.ts`.
+ * `collect` in `shared/util/collect.ts`.
  *
  * Heute erfüllt ihn `adapters/chokidar`; ein anderer Wächter (etwa `notify` in
  * Rust) kann es auch.

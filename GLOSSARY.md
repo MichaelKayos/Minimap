@@ -67,7 +67,7 @@ _Avoid_: Stoppen, Kill, Schließen
 _English_: End. _Not_: Stop, Kill, Close
 
 **Aufbau**:
-Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/start-steps.ts`).
+Was zwischen dem Klick auf „Neue Session“ (oder dem Öffnen einer Session) und dem ersten ruhigen Bild ihres Terminals geschieht. Die Oberfläche zeigt ihn als Liste von Schritten im Rahmen der Session, an der Stelle, wo danach das Terminal steht. Im Code `Build` (`src/renderer/src/start/start-steps.ts`).
 _Avoid_: Ladebildschirm, Start-Seite
 _English_: Starting the session (Beschriftung der Liste)
 

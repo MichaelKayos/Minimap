@@ -17,6 +17,6 @@ coverage/
 # Protokolle
 *.log
 
-# Von scripts/licenses.mjs erzeugt
+# Von scripts/package/licenses.mjs erzeugt
 build/licenses/
 .claude/worktrees/

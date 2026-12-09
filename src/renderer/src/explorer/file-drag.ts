@@ -1,0 +1,106 @@
+/**
+ * Das Ziehen einer Datei oder eines Ordners aus dem Baum aufs Terminal. In den gezogenen Daten
+ * liegt nur eine zufällige Marke. Was eingefügt wird, merkt sich das Fenster
+ * selbst: Daten von außen kann jedes Programm beliebig füllen.
+ */
+import type { PaneId } from '../../../shared/pane'
+
+const DRAG_TYPE = 'application/x-minimap-file'
+
+/** Der neueste Zug. Er darf stehen bleiben: Seine Marke trägt nichts anderes. */
+let latest: { token: string; mention: string; path: string; folder: boolean } | undefined
+
+/** Zusätzlich bei einem Ordner: Er geht nur ins Terminal, nicht an den Rand. */
+const FOLDER_TYPE = 'application/x-minimap-folder'
+
+/** `path`: relativ zur Umgebung, für die Vorschau. */
+export function startFileDrag(
+  data: DataTransfer,
+  mention: string,
+  path: string,
+  kind: 'file' | 'folder' = 'file'
+): void {
+  latest = { token: crypto.randomUUID(), mention, path, folder: kind === 'folder' }
+  data.setData(DRAG_TYPE, latest.token)
+  if (latest.folder) data.setData(FOLDER_TYPE, latest.token)
+  data.effectAllowed = 'copy'
+}
+
+/** Schon beim Darüberziehen: Die Daten selbst sind erst beim Loslassen lesbar. */
+export function isFileDrag(data: DataTransfer | null): boolean {
+  return !!data?.types.includes(DRAG_TYPE)
+}
+
+/** Der Zug aus dem Baum dieses Fensters, dessen Marke `data` trägt. */
+function ownDrag(data: DataTransfer | null): typeof latest {
+  const token = data?.getData(DRAG_TYPE)
+  return token && token === latest?.token ? latest : undefined
+}
+
+/** Beim Loslassen. `undefined`: Das kommt nicht aus dem Baum dieses Fensters. */
+export function droppedMention(data: DataTransfer | null): string | undefined {
+  return ownDrag(data)?.mention
+}
+
+/** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus dem Baum dieses Fensters. */
+export function droppedPath(data: DataTransfer | null): string | undefined {
+  const drag = ownDrag(data)
+  return drag && !drag.folder ? drag.path : undefined
+}
+
+const SESSION_TYPE = 'application/x-minimap-session'
+
+/** Der neueste Zug einer Session aus dem Popup, mit eigener Marke. */
+let latestSession: { token: string; sessionId: string } | undefined
+
+export function startSessionDrag(data: DataTransfer, sessionId: string): void {
+  latestSession = { token: crypto.randomUUID(), sessionId }
+  data.setData(SESSION_TYPE, latestSession.token)
+  data.effectAllowed = 'move'
+}
+
+const PANE_TYPE = 'application/x-minimap-pane'
+
+/** Der neueste Zug eines Feldes an seiner Kopfzeile (app-rahmen/40), mit eigener Marke. */
+let latestPane: { token: string; pane: PaneId } | undefined
+
+/** Ein Feld wird an seiner Kopfzeile gezogen. */
+export function startPaneDrag(data: DataTransfer, pane: PaneId): void {
+  latestPane = { token: crypto.randomUUID(), pane }
+  data.setData(PANE_TYPE, latestPane.token)
+  data.effectAllowed = 'move'
+}
+
+/** Datei, Session oder Feld: das nehmen die Randzonen an, einen Ordner nicht. */
+export function isEdgeDrag(data: DataTransfer | null): boolean {
+  return (
+    (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) ||
+    !!data?.types.includes(SESSION_TYPE) ||
+    !!data?.types.includes(PANE_TYPE)
+  )
+}
+
+/** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */
+export function droppedTarget(
+  data: DataTransfer | null
+): { path: string } | { sessionId: string } | { pane: PaneId } | undefined {
+  const path = droppedPath(data)
+  if (path !== undefined) return { path }
+  const paneToken = data?.getData(PANE_TYPE)
+  if (paneToken && paneToken === latestPane?.token) return { pane: latestPane.pane }
+  const token = data?.getData(SESSION_TYPE)
+  if (token && token === latestSession?.token) return { sessionId: latestSession.sessionId }
+  return undefined
+}
+
+/**
+ * Eine Datei aus dem Baum nimmt nur das bedienbare Terminal an (Vollbild, attach läuft),
+ * unter Windows (`windowsDrops`) auch Dateien und Ordner aus dem Explorer.
+ */
+export function terminalTakesDrop(
+  terminal: { fullscreen: boolean; attachState: string; windowsDrops: boolean },
+  data: DataTransfer | null
+): boolean {
+  if (!terminal.fullscreen || terminal.attachState !== 'running') return false
+  return isFileDrag(data) || (terminal.windowsDrops && !!data?.types.includes('Files'))
+}

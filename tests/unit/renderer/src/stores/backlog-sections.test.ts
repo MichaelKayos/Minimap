@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   }
 }))
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
-vi.mock('../../../../../src/renderer/src/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
 
 describe('eingeklappte Abschnitte des Feature Backlogs (workflow-board/49, technik/144)', () => {
   beforeEach(() => {

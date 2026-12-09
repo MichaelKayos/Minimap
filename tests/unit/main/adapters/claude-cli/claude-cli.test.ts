@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters as nodeStrip } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
-import { stripVTControlCharacters } from '../../../../../src/shared/vt-control'
+import { stripVTControlCharacters } from '../../../../../src/shared/terminal/vt-control'
 import { attachCommand, checkedAttachId, claudeCli } from '../../../../../src/main/adapters/claude-cli'
 
 describe('Fehler von claude agents (A15)', () => {
@@ -45,7 +45,7 @@ describe('Kurze IDs', () => {
   })
 })
 
-// Der Ausdruck in src/shared/vt-control.ts ersetzt den aus node:util. Hier, weil shared kein node:util importiert.
+// Der Ausdruck in src/shared/terminal/vt-control.ts ersetzt den aus node:util. Hier, weil shared kein node:util importiert.
 describe('Steuerfolgen wie node:util', () => {
   const recordings = join(import.meta.dirname, '../../../../../fixtures/claude-cli')
   const files = readdirSync(recordings, { recursive: true, withFileTypes: true })

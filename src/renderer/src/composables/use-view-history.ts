@@ -6,18 +6,18 @@
  */
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { api } from '../app/api'
-import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../history-keys'
-import { terminalOf } from '../main-view'
-import { panes, replace, type Content } from '../layout'
+import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../shell/history-keys'
+import { terminalOf } from '../shell/main-view'
+import { panes, replace, type Content } from '../shell/layout'
 import { useDragStore } from '../stores/drag'
 import { useSessionsStore } from '../stores/sessions'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStore } from '../stores/workflow'
-import { contentsOf, historyView, viewKey, type View } from '../view-history'
+import { contentsOf, historyView, viewKey, type View } from '../shell/view-history'
 import { useWindowKey } from './use-window-key'
-import { isFullscreen } from '../workspace-view'
+import { isFullscreen } from '../shell/workspace-view'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()

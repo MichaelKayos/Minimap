@@ -1,0 +1,241 @@
+import { EventEmitter } from 'node:events'
+import type { Page } from '../../../../src/main/ports/page'
+import { describe, expect, it, vi } from 'vitest'
+import { newSession } from '../../../../src/shared/contract/new-session'
+import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import {
+  COLLECTED_LIMIT,
+  closeStartTerminal,
+  resizeStartTerminal,
+  runInStartTerminal,
+  writeStartTerminal
+} from '../../../../src/main/terminal/start-terminal'
+import { fakePtyPort } from '../../../fakes/pty'
+import { SHOW_ALL_AFTER_MS } from '../../../../src/shared/terminal/terminal-lifecycle'
+
+/** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
+const scopes = createWindowScopes(vi.fn())
+
+/** Das Protokoll, das der Zusammenbau sonst reicht. */
+const log = { error: vi.fn(), info: vi.fn() }
+
+let nextId = 1
+
+/** Ein Fenster, das sich merkt, was es bekommen hat. */
+function window() {
+  const sent: { channel: string; value: unknown }[] = []
+  const owner = Object.assign(new EventEmitter(), {
+    id: nextId++,
+    isDestroyed: () => false,
+    send: (channel: string, value: unknown) => void sent.push({ channel, value })
+  })
+  return { owner: owner as unknown as Page & EventEmitter, sent }
+}
+
+/** Ein Port, dessen PTYs beim Beenden mit Code 1 enden. Ausgabe und Ende bestimmt der Test. */
+const fakePorts = () => fakePtyPort({ onKill: (pty) => pty.exit({ code: 1 }) })
+
+const platform = {
+  claudeTerminal: (args: readonly string[]) => ({
+    file: 'claude',
+    args: [...args],
+    env: {},
+    startMarker: null
+  })
+}
+const size = { cols: 100, rows: 30 }
+const ok = { kind: 'exited', code: 0, beforeOutput: false, killed: false }
+
+describe('claude --bg im Terminal des Fensters', () => {
+  it('zeigt die Ausgabe nur diesem Fenster und liefert sie am Ende zurück', async () => {
+    const { owner, sent } = window()
+    const other = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 7, ptys.port, log, scopes.scopeOf)
+    const pty = ptys.last()
+    expect(pty.request).toEqual({ file: 'claude', args: ['--bg'], cwd: 'C:\\projekt', env: {}, cols: 100, rows: 30 })
+
+    pty.output('Trust this folder?')
+    writeStartTerminal(other.owner, 7, '\r')
+    resizeStartTerminal(other.owner, 7, { cols: 10, rows: 10 })
+    expect(pty.written).toEqual([])
+    expect(pty.resized).toEqual([])
+    writeStartTerminal(owner, 7, '\r')
+    resizeStartTerminal(owner, 7, { cols: 120, rows: 40 })
+    expect(pty.written).toEqual(['\r'])
+    expect(pty.resized).toEqual([[120, 40]])
+
+    pty.output('backgrounded · abc')
+    pty.exit({ code: 0 })
+    await expect(run).resolves.toEqual({ stdout: 'Trust this folder?backgrounded · abc', stderr: '', exitCode: 0 })
+    expect(sent).toEqual([
+      { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'Trust this folder?' } },
+      { channel: newSession.terminalData.channel, value: { requestId: 7, data: 'backgrounded · abc' } },
+      { channel: newSession.terminalExit.channel, value: { requestId: 7, exit: ok } }
+    ])
+    expect(owner.eventNames()).toEqual([])
+  })
+
+  it('verbirgt die Schreibmarke im Fenster nicht für ein Bild, das Ergebnis behält die Ausgabe (terminal/26)', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner, sent } = window()
+      const ptys = fakePorts()
+      const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 8, ptys.port, log, scopes.scopeOf)
+      const pty = ptys.last()
+      pty.output('\x1b[?25lTrust?')
+      vi.advanceTimersByTime(100)
+      pty.output('\x1b[?25h')
+      pty.exit({ code: 0 })
+      await expect(run).resolves.toMatchObject({ stdout: '\x1b[?25lTrust?\x1b[?25h' })
+      expect(sent).toEqual([
+        { channel: newSession.terminalData.channel, value: { requestId: 8, data: 'Trust?' } },
+        { channel: newSession.terminalExit.channel, value: { requestId: 8, exit: ok } }
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+    const { owner } = window()
+    const same = { id: owner.id, isDestroyed: () => false } as Page
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 3, ptys.port, log, scopes.scopeOf)
+    writeStartTerminal(same, 3, '\r')
+    resizeStartTerminal(same, 3, { cols: 120, rows: 40 })
+    expect(ptys.last().written).toEqual(['\r'])
+    expect(ptys.last().resized).toEqual([[120, 40]])
+    closeStartTerminal(same, 3)
+    expect(ptys.last().kills).toEqual(['terminate'])
+    await expect(run).resolves.toMatchObject({ exitCode: 1 })
+  })
+
+  it('bricht ab, wenn das Fenster die Bestätigung verlässt', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, ptys.port, log, scopes.scopeOf)
+    closeStartTerminal(owner, 1)
+    expect(ptys.last().kills).toEqual(['terminate'])
+    await expect(run).resolves.toMatchObject({ exitCode: 1 })
+  })
+
+  it('bricht ab, wenn der Bereich des Fensters endet (Schließen, Absturz, Neuladen)', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 1, ptys.port, log, scopes.scopeOf)
+    scopes.endScopeOf(owner)
+    expect(ptys.last().kills).toEqual(['terminate'])
+    await expect(run).resolves.toMatchObject({ exitCode: 1 })
+  })
+
+  it('hebt nur das Ende der Ausgabe auf (A14)', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 2, ptys.port, log, scopes.scopeOf)
+    const pty = ptys.last()
+    for (let i = 0; i < 40; i++) pty.output('x'.repeat(10_000))
+    pty.output('backgrounded · abc')
+    pty.exit({ code: 0 })
+    const { stdout } = await run
+    expect(stdout.length).toBe(COLLECTED_LIMIT)
+    expect(stdout.endsWith('backgrounded · abc')).toBe(true)
+  })
+
+  it('meldet ein Signal wie die Shell und eine verlorene Verbindung mit 1', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const signalled = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 3, ptys.port, log, scopes.scopeOf)
+    ptys.last().exit({ code: 0, signal: 15 })
+    await expect(signalled).resolves.toMatchObject({ exitCode: 143 })
+    const lost = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 4, ptys.port, log, scopes.scopeOf)
+    ptys.last().exit({ kind: 'host-lost' })
+    await expect(lost).resolves.toMatchObject({ exitCode: 1 })
+  })
+
+  it('meldet das Ende dem Fenster als Tatsache; den Hinweis schreibt das Fenster', async () => {
+    const { owner, sent } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 5, ptys.port, log, scopes.scopeOf)
+    ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
+    await expect(run).resolves.toEqual({ stdout: '', stderr: '', exitCode: 1 })
+    expect(sent).toEqual([
+      { channel: newSession.terminalExit.channel, value: { requestId: 5, exit: { kind: 'open-failed', error: 'Error: EINVAL' } } }
+    ])
+  })
+})
+
+describe('Start-Terminal über die Login-Shell: Startmarke', () => {
+  const shell = { claudeTerminal: (args: readonly string[]) => ({ file: 'zsh', args: [...args], env: {}, startMarker: 'MARKE' }) }
+  const data = (sent: { channel: string; value: unknown }[]) =>
+    sent.filter(({ channel }) => channel === newSession.terminalData.channel).map(({ value }) => (value as { data: string }).data)
+
+  it('verwirft die Startdateien bis zur Marke', async () => {
+    const { owner, sent } = window()
+    const ptys = fakePorts()
+    const run = runInStartTerminal(shell, ['--bg'], '/tmp', size, owner, 8, ptys.port, log, scopes.scopeOf)
+    ptys.last().output('Gruß aus .zshrc\r\nMARKE')
+    ptys.last().output('Trust this folder?')
+    ptys.last().exit({ code: 0 })
+    await expect(run).resolves.toMatchObject({ stdout: 'Trust this folder?' })
+    expect(data(sent)).toEqual(['Trust this folder?'])
+  })
+
+  it('kommt die Marke nicht, zeigt es nach derselben Zeit wie das Anhängen alles', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner, sent } = window()
+      const ptys = fakePorts()
+      const run = runInStartTerminal(shell, ['--bg'], '/tmp', size, owner, 9, ptys.port, log, scopes.scopeOf)
+      ptys.last().output('zsh: Rückfrage der Shell? ')
+      await vi.advanceTimersByTimeAsync(SHOW_ALL_AFTER_MS - 1)
+      expect(data(sent)).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(data(sent)).toEqual(['zsh: Rückfrage der Shell? '])
+      ptys.last().output('j')
+      expect(data(sent)).toEqual(['zsh: Rückfrage der Shell? ', 'j'])
+      ptys.last().exit({ code: 0 })
+      await run
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Start-Terminal: die App beendet den Prozess selbst', () => {
+  it('beendet den Prozess, sobald `stop` auslöst, und liefert sein Ende', async () => {
+    const { owner } = window()
+    const ptys = fakePorts()
+    const stop = new AbortController()
+    const run = runInStartTerminal(platform, ['--dangerously-skip-permissions'], '/tmp', size, owner, 1, ptys.port, log, scopes.scopeOf, stop.signal)
+    expect(ptys.last().kills).toEqual([])
+    stop.abort()
+    expect(ptys.last().kills).toEqual(['terminate'])
+    expect(await run).toMatchObject({ exitCode: 1 })
+    scopes.endScopeOf(owner)
+  })
+})
+
+describe('Start-Terminal: endet der Prozess auf die Bitte nicht (technik/129)', () => {
+  it('beendet ihn nach 3 s hart und liefert dann sein Ende', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner } = window()
+      // Ein Prozess, der `terminate` überhört und erst auf `force` endet.
+      const ptys = fakePtyPort({ onKill: (pty, mode) => mode === 'force' && pty.exit({ code: 137 }) })
+      const run = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 1, ptys.port, log, scopes.scopeOf)
+      await vi.advanceTimersByTimeAsync(0)
+      closeStartTerminal(owner, 1)
+      expect(ptys.last().kills).toEqual(['terminate'])
+      await vi.advanceTimersByTimeAsync(2_999)
+      expect(ptys.last().kills).toEqual(['terminate'])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(ptys.last().kills).toEqual(['terminate', 'force'])
+      await expect(run).resolves.toMatchObject({ exitCode: 137 })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

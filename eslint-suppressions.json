@@ -4,22 +4,22 @@
       "count": 1
     }
   },
-  "src/main/attention-window.ts": {
+  "src/main/windows/attention-window.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/claude-check.ts": {
+  "src/main/claude-check/claude-check.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/diagnostics-prune.ts": {
+  "src/main/diagnostics/diagnostics-prune.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/diagnostics.ts": {
+  "src/main/diagnostics/diagnostics.ts": {
     "no-restricted-imports": {
       "count": 2
     }
@@ -44,37 +44,37 @@
       "count": 1
     }
   },
-  "src/main/language.ts": {
+  "src/main/i18n/language.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/logger.ts": {
+  "src/main/diagnostics/logger.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/menu-template.ts": {
+  "src/main/menu/menu-template.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/menu.ts": {
+  "src/main/menu/menu.ts": {
     "no-restricted-imports": {
       "count": 2
     }
   },
-  "src/main/new-session.ts": {
+  "src/main/sessions/new-session.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/open-environment.ts": {
+  "src/main/environment/open-environment.ts": {
     "no-restricted-imports": {
       "count": 2
     }
   },
-  "src/main/session-menu.ts": {
+  "src/main/menu/session-menu.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -89,17 +89,17 @@
       "count": 1
     }
   },
-  "src/main/terminals.ts": {
+  "src/main/terminal/terminals.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/window-state-store.ts": {
+  "src/main/windows/window-state-store.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "src/main/windows.ts": {
+  "src/main/windows/windows.ts": {
     "no-restricted-imports": {
       "count": 1
     }

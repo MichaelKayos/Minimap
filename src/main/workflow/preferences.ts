@@ -6,7 +6,7 @@
  */
 import { workflow } from '../../shared/contract/workflow'
 import type { BoardPreferences } from '../../shared/workflow/model'
-import { asObject } from '../../shared/as-object'
+import { asObject } from '../../shared/util/as-object'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Broadcast } from '../page/publish'
 import type { Logger } from '../ports/logger'

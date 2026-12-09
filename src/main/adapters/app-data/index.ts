@@ -1,6 +1,6 @@
 /** Der Speicher der App-Daten über JSON-Dateien im Nutzerdatenordner. */
 import { renameSync } from 'node:fs'
-import { asObject } from '../../../shared/as-object'
+import { asObject } from '../../../shared/util/as-object'
 import type { AppData, AppFile } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
 import { readJsonFileChecked, writeJsonFile } from './json-file'

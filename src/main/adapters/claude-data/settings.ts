@@ -1,7 +1,7 @@
 /**
  * Teil von ClaudeData: Einstellungen von Claude Code. Sammelt die Dateien, die
  * für Model, Effort und Berechtigungsmodus zählen; ausgewertet werden sie rein
- * in `shared/claude-settings.ts`. Die Dateien werden nur gelesen. Nichts davon
+ * in `shared/claude/claude-settings.ts`. Die Dateien werden nur gelesen. Nichts davon
  * wird protokolliert, denn daneben stehen oft Zugangsschlüssel.
  *
  * Quellen und Reihenfolge nach code.claude.com/docs/en (settings,
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path, { join } from 'node:path'
-import { asObject } from '../../../shared/as-object'
+import { asObject } from '../../../shared/util/as-object'
 import {
   claudeDefaults,
   dropInNames,
@@ -21,13 +21,13 @@ import {
   pickManaged,
   type SettingsFile,
   type Variables
-} from '../../../shared/claude-settings'
+} from '../../../shared/claude/claude-settings'
 import type { ClaudeDefaults, Model } from '../../../shared/new-session'
 import { nodeGitFiles } from '../node-files/git-files'
-import { locateGit, repositoryRootOf } from '../../../shared/git-location'
+import { locateGit, repositoryRootOf } from '../../../shared/git/git-location'
 import type { GitFiles } from '../../ports/git-files'
 
-export { variableNames, type Variables } from '../../../shared/claude-settings'
+export { variableNames, type Variables } from '../../../shared/claude/claude-settings'
 
 /** Was kein JSON-Objekt ist, zählt nicht. */
 function parseSettings(text: string): Record<string, unknown> {

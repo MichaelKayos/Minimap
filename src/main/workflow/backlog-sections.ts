@@ -5,7 +5,7 @@
  * in `userData/settings.json` unter `backlogCollapsed` (technik/144).
  */
 import * as v from 'valibot'
-import { asObject } from '../../shared/as-object'
+import { asObject } from '../../shared/util/as-object'
 import { BACKLOG_SECTIONS, type BacklogSection } from '../../shared/workflow/backlog'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'

@@ -5,7 +5,7 @@ import { delimiter, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { installFakeClaude } from '../fake-claude/install.mjs'
-import { seedFixtures } from './fixtures.mjs'
+import { seedFixtures } from './fixtures/fixtures.mjs'
 import { emptyLoginHome } from '../../scripts/lib/login-home.mjs'
 
 const screenshots = process.argv.includes('--screenshots')

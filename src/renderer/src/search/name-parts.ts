@@ -1,4 +1,4 @@
-import { visibleName } from '../mention'
+import { visibleName } from '../terminal/mention'
 
 /** Ein Stück eines Dateinamens; `match`: Es passt zur Suche und wird markiert. */
 interface NamePart {

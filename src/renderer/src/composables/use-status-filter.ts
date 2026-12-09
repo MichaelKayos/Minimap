@@ -1,6 +1,6 @@
 import { ref, watch, type Ref } from 'vue'
 import type { SessionStatus } from '../../../shared/session'
-import { filterAfterCounts, isFilteredOut, toggledFilter, type StatusCount } from '../status-filter'
+import { filterAfterCounts, isFilteredOut, toggledFilter, type StatusCount } from '../sessions/status-filter'
 
 /**
  * Der Filter eines Fensters zu den Zählern `counts`. Er hebt sich selbst auf,
