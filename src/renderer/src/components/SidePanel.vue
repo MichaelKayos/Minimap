@@ -5,7 +5,8 @@
  * für den offenen Reiter, darunter der Explorer oder der Session-Baum. Suche und
  * Ordnerwechsel stehen in der Titelzeile. Welcher Reiter offen ist, merkt sie sich
  * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
- * Fenster: Dort ist sie eine Schublade.
+ * Fenster: Dort ist sie eine Schublade. Am Ende von „Alle Sessions“ öffnet ein
+ * kleines Plus den Dialog „Neue Session“ mit Optionen.
  */
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
@@ -14,7 +15,10 @@ import { useMessages } from '../i18n'
 import { visibleFeatures } from './workflow/feature-list'
 import { useExplorerStore } from '../stores/explorer'
 import { useSessionsStore } from '../stores/sessions'
+import { useStartupStore } from '../stores/startup'
+import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
+import AppIcon from './AppIcon.vue'
 import FileExplorer from './FileExplorer.vue'
 import SessionTree from './SessionTree.vue'
 import SidebarResizer from './SidebarResizer.vue'
@@ -44,6 +48,9 @@ const t = useMessages()
 const explorer = useExplorerStore()
 const sessions = useSessionsStore()
 const workflow = useWorkflowStore()
+const terminals = useTerminalsStore()
+/** Solange Claude Code nicht bereit ist, ist das Plus aus und sagt warum (app-rahmen/32). */
+const startup = useStartupStore()
 
 /** Über dem Baum wie im Klick-Dummy: das Raster und die Features, je mit ihrer Zahl. */
 const sessionCount = computed(() => sessions.inRaster?.length)
@@ -197,10 +204,22 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
         </template>
         <template #above-tree>
           <nav class="views" :aria-label="t.sidebar.nav.label">
-            <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
-              <span class="name">{{ t.sidebar.nav.allSessions }}</span>
-              <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
-            </button>
+            <div class="view-line">
+              <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
+                <span class="name">{{ t.sidebar.nav.allSessions }}</span>
+                <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
+              </button>
+              <button
+                type="button"
+                class="add-session"
+                :disabled="!!startup.sessionBlock"
+                :aria-label="t.sidebar.nav.newSessionWithOptions"
+                :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'newSessionDialog')"
+                @click="terminals.openDialog()"
+              >
+                <AppIcon name="plus" />
+              </button>
+            </div>
             <button
               type="button"
               class="view-row"
@@ -319,6 +338,42 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
   flex-shrink: 0;
   gap: 1px;
   padding: 0 12px 8px;
+}
+
+.view-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Klein und ruhig am Ende von „Alle Sessions“, wie „Alle zuklappen“. */
+.add-session {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.add-session:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.add-session:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.add-session:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .view-row {
