@@ -1,0 +1,37 @@
+# 26: Die erste Taste im Dateibaum geht kurz nach dem Neuladen verloren
+
+**What to build:** Kurz nach dem Neuladen des Fensters (etwa 0,4 s) reagiert der Dateibaum auf die erste getippte Taste nicht: Der Cursor bleibt auf der ersten Zeile, obwohl der Baum den Fokus hat und seine Zeilen schon zeigt. Der E2E-Fall „springt im Baum per Tippen …“ (dateien/23) scheitert daran seit dem 9. Dezember 2026 unter Linux bei jedem Lauf.
+
+**Type:** bug
+
+**Status:** needs-triage
+
+## Was passiert
+
+Kurz nach dem Neuladen des Fensters (etwa 0,4 s) reagiert der Dateibaum auf die erste getippte Taste nicht: Der Cursor bleibt auf der ersten Zeile, obwohl der Baum den Fokus hat und seine Zeilen schon zeigt. Der E2E-Fall „springt im Baum per Tippen …“ (dateien/23) scheitert daran seit dem 9. Dezember 2026 unter Linux bei jedem Lauf.
+
+## Was passieren sollte
+
+Eine Taste, die der Baum mit Fokus erhält, springt zum passenden Eintrag, auch direkt nach dem Laden; oder der E2E-Fall wartet, bis der Baum bereit ist, falls das kurze Fenster nach dem Laden als hinnehmbar gilt.
+
+## Schritte zum Nachstellen
+
+1. `MINIMAP_E2E_GREP='springt im Baum per Tippen' node tests/e2e/run.mjs --stage=fake` (nach `npm run build:e2e`, Linux, xvfb).
+2. Der Fall scheitert mit „Der Cursor steht nicht auf plan.canvas.“ (`tests/e2e/minimap.e2e.mjs`, nach `keys('p')`).
+
+## Abnahmekriterien
+
+- [ ] Ein Test stellt den Fehler nach und läuft nach der Behebung durch (Produkt oder Test, je nach Entscheidung in der Triage).
+- [ ] Der E2E-Fall „springt im Baum per Tippen …“ ist unter Linux in fünf Läufen nacheinander grün.
+- [ ] `npm run check` grün.
+
+## Comments
+
+- 2026-12-09, Koordination (Plan Fundament), aus einer Diagnose ohne Codeänderung:
+  - Der Baum zeigt die richtigen Zeilen (docs, src, plan.canvas, README.md). Nach `keys('p')` bleibt der Cursor auf `docs`, `aria-activedescendant` ist `explorer-row-0`, der Baum hat den Fokus, `aria-busy=false`.
+  - Das `keydown` für `p` erreicht das `<ul>` des Baums ohne Modifikatoren, bei `performance.now()` ≈ 420–490 ms nach dem Neuladen durch `openProject()` (`kept.reload()`). `defaultPrevented` ist `false`: Der Handler hat die Taste nicht genommen.
+  - Mit 2 s Pause vor `keys('p')` springt der Cursor auf `plan.canvas`. Ein zweites `p` 1,5 s nach dem ersten tut es auch. Die Logik der Suche per Tippen selbst stimmt.
+  - Kein Reihenfolge-Problem: Der Fall scheitert auch allein, auch auf `7470a36`, wo der ganze Lauf um 00:10 noch grün war. Also Zeitverhalten, kein Commit.
+  - Vermutung, nicht bestätigt: `navigate()` in `src/renderer/src/components/FileExplorer.vue` (um Zeile 257) kehrt früh zurück, solange `cursorIndex` fehlt; der hängt an `height` und `scrollTop`, die erst nach dem Layout gemessen werden (`cursorRowIndex` in `src/renderer/src/explorer-view.ts`).
+  - Kleinste Behebung im Test: vor `keys('p')` warten, bis `#environment-explorer .row.cursor` da ist. Die Behebung im Produkt (keine Taste verwerfen, solange der Cursor noch berechnet wird) braucht erst die Bestätigung der Ursache.
+  - Betrifft `technik/106` und `technik/103`: Deren Kriterien „`npm run test:e2e` grün“ und „`npm run check:full` grün“ bleiben bis dahin offen.
