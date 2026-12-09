@@ -23,6 +23,13 @@ describe('Aussehen der Terminals', () => {
     expect(look.fontFamily).toMatch(/^"Cascadia Mono", Consolas,/)
     expect(look.windowsPty).toEqual({ backend: 'conpty', buildNumber: 26300 })
   })
+
+  it('lässt die Schreibmarke blinken, außer das System will weniger Bewegung (terminal/26)', () => {
+    for (const id of ['darwin', 'win32', 'linux'] as const) {
+      expect(terminalLookFor({ id }, false).cursorBlink, id).toBe(true)
+      expect(terminalLookFor({ id }, true).cursorBlink, id).toBe(false)
+    }
+  })
 })
 
 describe('Wie die Terminals zeichnen', () => {

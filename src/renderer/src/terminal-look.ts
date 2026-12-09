@@ -31,21 +31,27 @@ const theme = {
   brightWhite: '#ffffff'
 } satisfies ITerminalOptions['theme']
 
-type TerminalLook = Required<Pick<ITerminalOptions, 'fontFamily' | 'fontSize'>> &
+type TerminalLook = Required<Pick<ITerminalOptions, 'fontFamily' | 'fontSize' | 'cursorBlink'>> &
   Pick<ITerminalOptions, 'windowsPty'> & { theme: typeof theme }
+
+/** Wie das System Bewegung will. Ohne Fenster (Tests) wie ohne Wunsch. */
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 /**
  * So sehen alle Terminals der App aus. Die Zeichenbreite der Schrift bestimmt
- * die Spaltenzahl: Menlo gibt es unter Windows nicht.
+ * die Spaltenzahl: Menlo gibt es unter Windows nicht. Die Schreibmarke blinkt
+ * gleichmäßig (terminal/26), außer das System will weniger Bewegung.
  */
-export function terminalLookFor(host: HostInfo): TerminalLook {
-  if (host.id === 'darwin') return { fontFamily: 'Menlo, monospace', fontSize: 13, theme }
+export function terminalLookFor(host: HostInfo, reducedMotion = prefersReducedMotion()): TerminalLook {
+  const base = { fontSize: 13, cursorBlink: !reducedMotion, theme }
+  if (host.id === 'darwin') return { ...base, fontFamily: 'Menlo, monospace' }
   // Linux: Menlo gibt es nicht, die mitgelieferte Schrift schon (`terminalDrawingFor`).
-  if (host.id === 'linux') return { fontFamily: '"Cascadia Mono", "DejaVu Sans Mono", monospace', fontSize: 13, theme }
+  if (host.id === 'linux') return { ...base, fontFamily: '"Cascadia Mono", "DejaVu Sans Mono", monospace' }
   return {
+    ...base,
     fontFamily: '"Cascadia Mono", Consolas, monospace',
-    fontSize: 13,
-    theme,
     // Ohne diese Angabe rechnet xterm.js Umbruch und Größe wie für eine Unix-PTY.
     windowsPty: {
       backend: 'conpty',
