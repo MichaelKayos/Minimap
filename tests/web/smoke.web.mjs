@@ -57,3 +57,32 @@ test('Neue Session ist bedienbar', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Neue Session/ }).first()).toBeEnabled()
   console_.expectQuiet()
 })
+
+test('Statusmenü eines Tickets steht am Knopf (technik/145)', async ({ page }) => {
+  const console_ = watchConsole(page)
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Sessions' }).click()
+  await page.getByRole('button', { name: 'Features' }).click()
+  await page.getByText('Wie sich Nutzer anmelden.').click()
+  await page.getByText('Fehler bei leerem Namen').click()
+  const toggle = page.getByRole('button', { name: /Status ändern$/ })
+  await expect(toggle).toBeVisible()
+  await toggle.click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const button = await toggle.boundingBox()
+  const box = await menu.locator('xpath=..').boundingBox()
+  // Unter dem Knopf (4px Abstand), oder bei knappem Platz darüber.
+  const below = Math.abs(box.y - (button.y + button.height + 4)) <= 2
+  const above = Math.abs(box.y + box.height - (button.y - 4)) <= 2
+  expect(below || above).toBe(true)
+  // Waagerecht: an der linken Kante des Knopfs, oder bei knappem Platz nach links gerückt, aber im Fenster und am Knopf.
+  const viewport = page.viewportSize()
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+  expect(box.x).toBeLessThanOrEqual(button.x + button.width)
+  expect(box.x + box.width).toBeGreaterThanOrEqual(button.x)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  console_.expectQuiet()
+})

@@ -12,6 +12,7 @@
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
+import { placeWithoutAnchor } from '../../anchor-placement'
 import { useMessages } from '../../i18n'
 import { usePopupMenu } from '../../popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -23,12 +24,13 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 const menuId = useId()
 const hintId = useId()
-/** Das Menü hängt am Knopf (CSS-Anker), damit der rollende Bereich der Details es nicht abschneidet. */
+/** Das Menü hängt am Knopf (CSS-Anker, ohne Unterstützung `placeWithoutAnchor`), damit der rollende Bereich der Details es nicht abschneidet. */
 const anchor = `--status-menu-${menuId.replace(/[^a-zA-Z0-9_-]/g, '')}`
 
 const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
 const { open, hide } = usePopupMenu(root, toggle)
+const menu = ref<HTMLElement>()
 const items = ref<HTMLButtonElement[]>([])
 
 const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
@@ -37,6 +39,7 @@ const choices = computed(() => manualStatuses.map((status) => ({ status, word: w
 async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
   open.value = true
   await nextTick()
+  placeWithoutAnchor(menu.value, toggle.value, { align: 'start', inset: 6 })
   const current = manualStatuses.findIndex((status) => status === props.status)
   const at = focus === 'last' ? items.value.length - 1 : focus === 'current' && current >= 0 ? current : 0
   items.value[at]?.focus()
@@ -96,7 +99,7 @@ watch(() => props.path, () => hide(false))
       <AppIcon name="right" class="chevron" />
     </button>
     <!-- Der Hinweis steht unter dem Menü, nicht darin: Ein Menü enthält nur Einträge. -->
-    <div v-if="open" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
+    <div v-if="open" ref="menu" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
       <div :id="menuId" class="menu-items" role="menu" :aria-label="t.workflow.statusMenu.label" :aria-describedby="hintId">
         <button
           v-for="choice in choices"
