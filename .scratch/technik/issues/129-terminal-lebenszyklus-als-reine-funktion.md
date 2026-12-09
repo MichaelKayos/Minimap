@@ -10,7 +10,7 @@ stage: verify
 
 **Blocked by:** 128, terminal/24, 114
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -53,3 +53,9 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
   - Gewählt: die Reihenfolge in `close`, nicht eine Warteschlange in `dispatch`. `detach` nimmt Meldungen (`notices`) an, die nach `clear-timer`/`end-output` und vor den Wirkungen des Beendens stehen; `close` gibt dort `report-exit` (stopping) und `changed` hinein. Die Folge ist jetzt `clear-timer`, `end-output`, `report-exit`, `changed`, `set-timer force`, `kill`. So bleibt „Kill zuletzt“ erhalten: Endet der Prozess sofort, sind seine Zeitgeber gesetzt und `report-exit` hat die `Runtime` noch gesehen. Der Reducer bleibt rein, die Regel steht in der Tabelle und nicht in der Ausführung; `terminals.ts` bleibt unverändert (technik/147 arbeitet parallel daran). Eine Warteschlange in `dispatch` hätte den Fehler für alle Folgen behoben, aber die Reihenfolge der Wirkungen von der Tabelle getrennt und jedes synchrone Ende (auch `force` im Zeitgeber) verschoben.
   - Die anderen synchronen Wege bleiben richtig: `detach-window` und `detach-all` melden nur `changed` nach dem Kill, das braucht keine `Runtime`; der Test der Zeiten (`onKill` endet sofort) bleibt grün. In 7 bestehenden Fällen der Tabelle rückten `report-exit` und `changed` vor `set-timer`/`kill`.
   - `VITEST_MAX_WORKERS=1 npm run check`: Exit 0 (467 Testdateien, 5229 Tests grün, nach Rebase auf `feature/fundament`). `npm run test:pty`: Exit 0. `npm run quality:change -- --base feature/fundament`: „No issues in 3 changed files“, dead code 0, complexity 0, duplication 0.
+- 2026-12-09, Review (zweite Runde, c0b8492a): Alle Kriterien halten.
+  - Der Rückschritt ist behoben: `close` gibt `report-exit` (stopping) und `changed` über `detach` vor `set-timer force`/`kill`. Der neue Test in `tests/unit/main/terminals.test.ts` und der neue Fall der Tabelle scheitern mit `shared/terminal-lifecycle.ts` von `c0b8492a^` und laufen mit der Behebung durch.
+  - Die 7 geänderten Fälle der Tabelle: je Schritt gleiche Ereignisse und dieselbe Menge an Wirkungen, nur `report-exit`/`changed` rückten vor `set-timer`/`kill` (per Skript verglichen); kein Fall entfernt oder abgeschwächt, Invariante unverändert. `terminals.ts` unverändert.
+  - Andere synchrone Enden: `detach-window` und `detach-all` haben hinter dem Kill nur `changed` (braucht keine `Runtime`); bei mehreren PTYs räumt ein verschachteltes `exit` nur die eigene PTY weg, die folgenden haben ihre `Runtime` noch. `force` im Zeitgeber setzt `give-up`/`lost` vor dem Kill; ein sofortiges Ende löscht sie und meldet `settled`. Der Test der Zeiten mit `onKill: (pty) => pty.exit()` bleibt grün.
+  - `npx vitest run` für `terminal-lifecycle.test.ts`, `terminals.test.ts`, `start-terminal.test.ts`, `terminal-pty.test.ts`, `zustand-auf-modulebene.test.ts`: 55 Tests grün. ESLint der geänderten Dateien und Typprüfung grün; keine neuen Unterdrückungen.
+  - Hinweis: Der E2E-Lauf `fake` des Koordinators (4ebcace3) liegt vor dieser Behebung; die Behebung ändert nur die Reihenfolge der Meldung beim Schließen. Der nächste Wellenlauf deckt sie ab. Windows und macOS nicht geprüft.
