@@ -26,6 +26,7 @@ Entschieden im Grilling vom 9. Dezember 2026.
 | 16 | Fokus | Öffnet wie eine neue Session, Schreibmarke sofort in der Shell. Keine Start-Schritte außer kurz „Terminal wird verbunden“. |
 | 17 | Kürzel | `Strg+Umschalt+`` / `⌘+Umschalt+`` (wie VS Code), Menüeintrag unter „Neue Session“. |
 | 18 | Umgebung wechseln | Schließt der Wechsel das Fenster (Startseite, Liste, Dialog: `openEnvironment` ohne `keepOrigin`), gilt die Rückfrage aus 9. Der Umschalter der Titelzeile lässt das Fenster offen; die Shells bleiben. |
+| 19 | Gleiche Titel | Tragen mehrere Shells denselben Titel, bekommt jede ab der zweiten eine Nummer: „Terminal · src (2)“. Die Nummer bleibt, solange die Shell den Titel trägt; schließt eine, rücken die anderen nicht nach. Eine neue nimmt die kleinste freie Nummer. Entschieden am Clickdummy (Ticket 28). |
 
 ## Tickets
 

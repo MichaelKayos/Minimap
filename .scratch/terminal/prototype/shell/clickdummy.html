@@ -451,7 +451,24 @@ const shellName = () => (S.os === 'win' ? 'pwsh' : 'zsh')
 const keyLabel = () => (S.os === 'win' ? 'Strg+Umschalt+`' : '⌘⇧`')
 const folderLabel = (sh) => 'Minimap' + (sh.folder ? '/' + sh.folder : '')
 const folderName = (sh) => (sh.folder ? sh.folder.split('/').pop() : 'Minimap')
-const shellTitle = (sh) => sh.osc || 'Terminal · ' + folderName(sh)
+const baseTitle = (sh) => sh.osc || 'Terminal · ' + folderName(sh)
+/*
+ * Gleiche Titel bekommen ab der zweiten Shell eine Nummer: „Terminal · src (2)“ (Entscheidung 19).
+ * Die Nummer bleibt, solange die Shell den Titel trägt; schließt eine, rücken die anderen nicht nach.
+ * Eine neue nimmt die kleinste freie Nummer.
+ */
+function shellTitle (sh) {
+  const base = baseTitle(sh)
+  sh.nums ||= {}
+  if (!sh.nums[base]) {
+    const used = new Set(S.shells.filter((x) => x !== sh && x.nums && x.nums[base] && baseTitle(x) === base).map((x) => x.nums[base]))
+    let n = 1
+    while (used.has(n)) n++
+    sh.nums[base] = n
+  }
+  const n = sh.nums[base]
+  return n > 1 ? base + ' (' + n + ')' : base
+}
 const shellWord = (sh) => (sh.state === 'open' ? 'offen' : 'beendet (Code ' + sh.code + ')')
 const openShells = () => S.shells.filter((sh) => sh.state === 'open')
 const byId = (id) => S.shells.find((x) => x.id === id) || S.sessions.find((x) => x.id === id)
@@ -954,7 +971,8 @@ function writeHash () {
   if (S.tab !== 'sessions') parts.push('tab=' + S.tab)
   if (S.view === 'full' && S.fullId) parts.push('full=' + S.fullId)
   if (!document.getElementById('proto-panel').hidden) parts.push('panel')
-  history.replaceState(null, '', parts.length ? '#' + parts.join('&') : location.pathname)
+  // Nur die Raute ändern: So geht es unter file:// und in Vorschauen, die die Seite als data:-URL zeigen.
+  try { history.replaceState(null, '', '#' + parts.join('&')) } catch { /* Vorschau ohne History */ }
 }
 
 function applyHash () {
