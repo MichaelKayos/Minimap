@@ -42,17 +42,21 @@ async function whereToWrite(environmentPath: string, entry: string): Promise<Whe
 
 type SaveTexts = ReturnType<typeof messages>['failures']['save']
 
-/** Die Meldung zu einem Grund, aus dem das Schreiben nicht ging; ohne eigene Meldung `<Grund>: <Eintrag>`. */
+/** Die Meldung zu einem Grund, aus dem das Schreiben nicht ging; ohne eigene Meldung `notSaved`. */
 const problemTexts: Partial<Record<FileReason, (text: SaveTexts) => string>> = {
   missing: (text) => text.folderGone,
   'not-a-file': (text) => text.notAFile,
   outside: (text) => text.outside,
   locked: (text) => text.noPermission,
+  denied: (text) => text.noPermission,
+  'no-space': (text) => text.diskFull,
+  'read-only': (text) => text.readOnly,
   exists: (text) => text.existsNow
 }
 
-function problemOf(reason: FileReason, entry: string): string {
-  return problemTexts[reason]?.(messages().failures.save) ?? `${reason}: ${entry}`
+function problemOf(reason: FileReason): string {
+  const text = messages().failures.save
+  return problemTexts[reason]?.(text) ?? text.notSaved
 }
 
 /** Die Datei, wie sie jetzt ist: ihre Bytes bis eins über `PREVIEW_TEXT_BYTES` mit ihrer `version`, `absent` oder ein Grund, nicht zu schreiben. */
@@ -128,5 +132,5 @@ export async function saveFile(
   const written = await environmentFilesPort().writeText(environmentPath, entry, shaped, expect)
   if ('version' in written) return { ok: true, hash: sha1OfBytes(bytes) }
   if (written.reason === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }
-  return failed(problemOf(written.reason, entry))
+  return failed(problemOf(written.reason))
 }

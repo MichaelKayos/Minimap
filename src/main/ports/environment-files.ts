@@ -44,9 +44,25 @@
  * - `locked`: Ein anderes Programm hält die Datei (unter Windows).
  * - `changed`: Die Datei hat nicht mehr den erwarteten Stand.
  * - `exists`: Es gibt dort schon etwas.
+ * - `denied`: Der App fehlen die Rechte, an der Datei oder an ihrem Ordner.
+ * - `no-space`: Auf dem Laufwerk ist kein Platz mehr.
+ * - `read-only`: Das Laufwerk ist nur lesbar.
  * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
+ * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
  */
-export type FileReason = 'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'locked' | 'changed' | 'exists' | 'failed'
+export type FileReason =
+  | 'missing'
+  | 'not-a-file'
+  | 'outside'
+  | 'too-large'
+  | 'not-text'
+  | 'locked'
+  | 'changed'
+  | 'exists'
+  | 'denied'
+  | 'no-space'
+  | 'read-only'
+  | 'failed'
 
 /** Ein gescheiterter Aufruf mit einem der Gründe `R`. */
 export interface Refused<R extends FileReason = FileReason> {
@@ -74,7 +90,9 @@ export type ReadTextResult = TextVersion | Refused<'missing' | 'not-a-file' | 'o
 export type WriteExpectation = { version: string } | 'absent' | 'any'
 
 /** Nach dem Schreiben: die `version` des neuen Stands, oder warum nicht. */
-export type WriteTextResult = { version: string } | Refused<'missing' | 'not-a-file' | 'outside' | 'locked' | 'changed' | 'exists' | 'failed'>
+export type WriteTextResult =
+  | { version: string }
+  | Refused<'missing' | 'not-a-file' | 'outside' | 'locked' | 'changed' | 'exists' | 'denied' | 'no-space' | 'read-only' | 'failed'>
 
 /** Nach `update`: der Text danach und seine `version`; `written`, wenn er sich geändert hat. */
 export type UpdateResult = (TextVersion & { written: boolean }) | Refused

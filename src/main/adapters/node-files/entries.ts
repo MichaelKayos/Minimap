@@ -23,6 +23,7 @@ import type {
   WriteTextResult
 } from '../../ports/environment-files'
 import { decodeText, kindOf, readBytesAt, readDir, type ReadResult } from './read'
+import { platform } from '../platform'
 import { checkReference, resolve } from './resolve'
 import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, sha256OfBytes, sha256OfText, writeUnlocked } from './write'
 
@@ -42,10 +43,17 @@ function reasonOf(error: unknown): Refused {
     case 'EISDIR':
     case 'ENOTDIR':
       return { reason: 'not-a-file' }
-    // Unter Windows hält ein anderes Programm die Datei.
+    // Unter Windows heißt `EPERM` meist, dass ein anderes Programm die Datei hält; sonst fehlen Rechte.
     case 'EPERM':
+      return { reason: platform.id === 'win32' ? 'locked' : 'denied' }
     case 'EBUSY':
       return { reason: 'locked' }
+    case 'EACCES':
+      return { reason: 'denied' }
+    case 'ENOSPC':
+      return { reason: 'no-space' }
+    case 'EROFS':
+      return { reason: 'read-only' }
     case undefined:
     default:
       return { reason: 'failed' }

@@ -220,6 +220,23 @@ describe('saveFile', () => {
     }
   )
 
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'meldet fehlende Rechte am Ordner, für eine neue und eine vorhandene Datei (technik/111)',
+    async () => {
+      await mkdir(join(environment, 'gesperrt'))
+      const hash = await load('gesperrt/da.txt', 'alt')
+      await chmod(join(environment, 'gesperrt'), 0o555)
+      try {
+        const denied = { ok: false, reason: 'failed', message: 'Dafür fehlen die Rechte.' }
+        expect(await saveFile(environment, 'gesperrt/neu.txt', 'neu', null, false)).toEqual(denied)
+        expect(await saveFile(environment, 'gesperrt/da.txt', 'neu', hash, false)).toEqual(denied)
+        expect(await onDisk('gesperrt/da.txt')).toBe('alt')
+      } finally {
+        await chmod(join(environment, 'gesperrt'), 0o755)
+      }
+    }
+  )
+
   it('lehnt ungültige Eingaben ab', async () => {
     expect(await saveFile(environment, 'a.txt', 5, 'x', false)).toMatchObject({ ok: false })
     expect(await saveFile(environment, 5, 'x', 'x', false)).toMatchObject({ ok: false })

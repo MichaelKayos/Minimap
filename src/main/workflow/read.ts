@@ -44,6 +44,9 @@ export async function checkRoot(environmentPath: string, root: string): Promise<
     case 'locked':
     case 'changed':
     case 'exists':
+    case 'denied':
+    case 'no-space':
+    case 'read-only':
     case 'failed':
       return { problem: 'unreadable' }
   }

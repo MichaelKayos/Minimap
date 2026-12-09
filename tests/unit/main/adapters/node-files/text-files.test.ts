@@ -158,6 +158,13 @@ describe('Einträge der Umgebung (technik/109)', () => {
     expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'locked' })
     vi.mocked(fs.rename).mockRejectedValue(busy('EIO'))
     expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'failed' })
+    // Rechte und Laufwerk (technik/111).
+    vi.mocked(fs.rename).mockRejectedValue(busy('ENOSPC'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'no-space' })
+    vi.mocked(fs.rename).mockRejectedValue(busy('EROFS'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'read-only' })
+    vi.mocked(fs.rename).mockRejectedValue(busy('EACCES'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'denied' })
     expect(await readdir(folder)).toEqual([])
   })
 
