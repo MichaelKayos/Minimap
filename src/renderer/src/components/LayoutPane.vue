@@ -1,0 +1,158 @@
+<script setup lang="ts">
+/**
+ * Ein Feld der Anordnung (app-rahmen/38, Begriff **Feld** in GLOSSARY.md): eine
+ * Datei, eine Session als Terminal oder Leseansicht, oder leer. Es liegt an der
+ * Stelle, die `split-view.ts` berechnet, und bleibt dieselbe Ansicht, solange
+ * es lebt, auch wenn sich der Baum um es herum ändert. Ersetzt die zwei Hälften
+ * (`TerminalHalf.vue`, `SecondHalf.vue`).
+ */
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import type { Session } from '../../../shared/session'
+import { announce, buildAnnouncement } from '../announcer'
+import { useMessages } from '../i18n'
+import type { Pane } from '../layout'
+import { fileOf, readingOf, terminalOf } from '../main-view'
+import { boxStyle, type Box } from '../split-view'
+import { useDragStore } from '../stores/drag'
+import { useTerminalsStore } from '../stores/terminals'
+import { useViewStore } from '../stores/view'
+import { unfinishedBuild } from '../workspace-view'
+import FilePreview from './FilePreview.vue'
+import PaneDropZones from './PaneDropZones.vue'
+import PaneTerminal from './PaneTerminal.vue'
+import ReadingView from './ReadingView.vue'
+
+/** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
+const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
+
+const props = defineProps<{ pane: Pane; box: Box; sessions: Session[] }>()
+const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
+
+const terminals = useTerminalsStore()
+const mainView = useViewStore()
+const drag = useDragStore()
+const t = useMessages()
+const terminal = useTemplateRef('terminal')
+
+const terminalId = computed(() => terminalOf(props.pane.content))
+const readingId = computed(() => readingOf(props.pane.content))
+const filePath = computed(() => fileOf(props.pane.content))
+/** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
+const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
+const hasKeys = computed(() => mainView.activePane === props.pane.id)
+
+const shownBuild = computed(() => (terminalId.value ? terminals.builds.get(terminalId.value) : undefined))
+/** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
+const build = computed(() => unfinishedBuild(shownBuild.value))
+// Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
+watch(shownBuild, (next, previous) => announce(buildAnnouncement(previous, next, t.value)))
+
+/**
+ * Die Schritte blenden nur über dem Terminal ihrer eigenen Session aus. Wechselt
+ * das Feld zu einer anderen Session, verschwinden sie sofort (T18).
+ */
+const fade = ref(true)
+let frame = 0
+watch(terminalId, (_now, before) => {
+  if (before === undefined) return
+  fade.value = false
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(() => (fade.value = true))
+}, { flush: 'pre' })
+
+// Die Stelle für das Terminal meldet das Feld EnvironmentView, das das Terminal dorthin hängt.
+watch(() => terminal.value?.stage ?? undefined, (stage) => emit('stage', props.pane.id, stage), { immediate: true, flush: 'post' })
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  emit('stage', props.pane.id, undefined)
+})
+
+function activate(): void {
+  mainView.activate(props.pane.id)
+}
+
+function retry(): void {
+  if (terminalId.value) terminals.retryAttach(terminalId.value)
+}
+
+/** Tasten während des Aufbaus gehen an das Terminal, sobald es steht. */
+function typeAhead(event: KeyboardEvent): void {
+  terminals.typeAhead(event, terminalId.value)
+}
+</script>
+
+<template>
+  <section
+    class="field"
+    :class="{ active: current }"
+    :style="boxStyle(box)"
+    :data-pane="pane.id"
+    @pointerdown.capture="activate"
+    @focusin="activate"
+  >
+    <FilePreview
+      v-if="filePath"
+      :key="`file:${filePath}`"
+      :path="filePath"
+      :pane="pane.id"
+      :class="{ current }"
+      :split="mainView.isSplit"
+      :active="hasKeys"
+      shared-toolbar
+      @back="emit('back')"
+      @close="terminals.closePane(pane.id)"
+    />
+    <PaneTerminal
+      v-else-if="terminalId"
+      ref="terminal"
+      :placement="{ current }"
+      :placement-style="undefined"
+      headed
+      :session-id="terminalId"
+      :sessions="sessions"
+      :pane="pane.id"
+      :build="build"
+      :fade="fade ? 'steps' : 'steps-switch'"
+      @retry="retry"
+      @key="typeAhead"
+    />
+    <ReadingView
+      v-else-if="readingId"
+      :key="`reading:${readingId}`"
+      :session-id="readingId"
+      :sessions="sessions"
+      :pane="pane.id"
+      :class="{ current }"
+      :split="mainView.isSplit"
+      :active="hasKeys"
+      @back="emit('back')"
+      @close="terminals.closePane(pane.id)"
+    />
+    <EmptyPane v-else :pane="pane.id" :class="{ current }" />
+    <PaneDropZones v-if="drag.zonesShown" :pane="pane.id" />
+  </section>
+</template>
+
+<style scoped>
+.field {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--base);
+}
+
+/* Das aktive Feld: ein Rahmen, dazu die hervorgehobene Kopfzeile (Plan „Kopfzeile eines Feldes“). */
+.field.active {
+  outline: 1px solid var(--line-accent);
+  outline-offset: -1px;
+}
+
+.field > :deep(*:not(.drop-zones)) {
+  flex: 1;
+  min-height: 0;
+}
+</style>

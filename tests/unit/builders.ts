@@ -16,7 +16,7 @@ type OpenView = Extract<View, { kind: 'open' }>
  */
 export function openView(
   base: Content,
-  beside?: { side: 'left' | 'right'; content: Content; active?: 'base' | 'beside' },
+  beside?: { side: 'left' | 'right' | 'top' | 'bottom'; content: Content; active?: 'base' | 'beside' },
   via?: OpenView['via']
 ): OpenView {
   const layout = beside ? split(single('p1', base), 'p1', beside.side, 'p2', beside.content) : single('p1', base)

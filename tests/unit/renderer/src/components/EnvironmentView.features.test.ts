@@ -64,10 +64,10 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
   it('führt aus dem Vollbild zurück und zeigt die Features', async () => {
     const { api, mainView, showFeatures, workflow } = await view()
     mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
-    expect(mainView.previewPath).toBe('notiz.txt')
+    expect(mainView.activeFile).toBe('notiz.txt')
     api.emit('go.requested', 'features')
     await flushPromises()
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
     expect(showFeatures).toHaveBeenCalledOnce()
     expect(workflow.view).toBe('features')
   })
@@ -80,13 +80,13 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
     await flushPromises()
     // Das Zurück wartet auf die Antwort der Rückfrage: Die Vorschau bleibt.
     expect(edits.asking).toBeDefined()
-    expect(mainView.previewPath).toBe('notiz.txt')
+    expect(mainView.activeFile).toBe('notiz.txt')
     expect(showFeatures).not.toHaveBeenCalled()
     expect(workflow.view).not.toBe('features')
     // Mit „Abbrechen“ bleibt alles, wie es war.
     edits.asking!.resolve('cancel')
     await flushPromises()
-    expect(mainView.previewPath).toBe('notiz.txt')
+    expect(mainView.activeFile).toBe('notiz.txt')
     expect(showFeatures).not.toHaveBeenCalled()
   })
 })

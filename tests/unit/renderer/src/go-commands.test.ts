@@ -11,9 +11,7 @@ const state = (more: Partial<GoState> = {}): GoState => ({
   dialogOpen: false,
   searchOpen: false,
   renameId: undefined,
-  activeId: 'a',
-  readingId: undefined,
-  previewPath: undefined,
+  hasLayout: true,
   sessions: [],
   currentId: undefined,
   canOpen,
@@ -29,25 +27,23 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   })
 
   it('ein Dialog, die Suche oder das Umbenennen behält die Tastatur: nichts geschieht', () => {
-    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'openBeside'] as const) {
+    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'splitRight', 'splitDown'] as const) {
       expect(planGo(command, state({ dialogOpen: true }))).toEqual({ do: 'nothing' })
       expect(planGo(command, state({ searchOpen: true }))).toEqual({ do: 'nothing' })
       expect(planGo(command, state({ renameId: 'a' }))).toEqual({ do: 'nothing' })
     }
   })
 
-  describe('Daneben öffnen', () => {
-    it('öffnet das Popup, sobald eine Session, die Leseansicht oder eine Datei zu sehen ist', () => {
-      expect(planGo('openBeside', state({ activeId: 'a' }))).toEqual({ do: 'openPicker' })
-      expect(planGo('openBeside', state({ activeId: undefined, readingId: 'a' }))).toEqual({ do: 'openPicker' })
-      expect(planGo('openBeside', state({ activeId: undefined, previewPath: 'README.md' }))).toEqual({ do: 'openPicker' })
+  describe('Rechts teilen und Unten teilen', () => {
+    it('teilt das aktive Feld, sobald eine Anordnung offen ist', () => {
+      expect(planGo('splitRight', state())).toEqual({ do: 'split', edge: 'right' })
+      expect(planGo('splitDown', state())).toEqual({ do: 'split', edge: 'bottom' })
     })
 
     it('im Raster sagt ein Hinweis, was fehlt', () => {
-      expect(planGo('openBeside', state({ activeId: undefined }))).toEqual({
-        do: 'notice',
-        notice: 'besideNeedsContent'
-      })
+      for (const command of ['splitRight', 'splitDown'] as const) {
+        expect(planGo(command, state({ hasLayout: false }))).toEqual({ do: 'notice', notice: 'besideNeedsContent' })
+      }
     })
   })
 

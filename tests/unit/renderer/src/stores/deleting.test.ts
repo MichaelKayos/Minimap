@@ -66,7 +66,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
     ask.resolve('delete')
     expect(await run).toEqual(['plan.canvas'])
     // Die Ansicht schließt ohne die Rückfrage der Canvas.
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
@@ -80,7 +80,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
     ask.resolve('cancel')
     expect(await run).toEqual([])
     expect(api.explorer.delete).not.toHaveBeenCalled()
-    expect(mainView.previewPath).toBe('plan.canvas')
+    expect(mainView.activeFile).toBe('plan.canvas')
   })
 
   it('ein abgemeldeter Wächter meldet nichts Ungespeichertes mehr', () => {
@@ -111,7 +111,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
     ask.resolve('delete')
     expect(await run).toEqual(['loesch-ordner'])
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('ohne Papierkorb folgt eine eigene Frage mit „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei', async () => {
@@ -201,7 +201,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
       text: '2 Einträge ließen sich nicht löschen.',
       detail: 'c.md: Grund c.md\nd.md: liegt außerhalb des Ordners'
     })
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('fragt ohne Papierkorb eigens und löscht dann endgültig; Fehler dabei kommen zu den anderen', async () => {

@@ -23,19 +23,18 @@ describe('SessionHeader', () => {
     expect(html).toContain('<span class="fact" title="Modell">claude-opus</span>')
     expect(html).toContain('<span class="fact" title="Läuft im Hintergrund.">Hintergrund</span>')
     expect(html).toContain('<span class="fact subagent-count" title="Suche · läuft">1 Subagent</span>')
-    expect(html).toContain('<button type="button" class="button quiet rename"')
-    expect(html).toContain('<button type="button" class="button stop" title="Beenden" aria-label="Beenden">')
+    // Umbenennen und Beenden liegen im ⋯-Menü (app-rahmen/38); ✕ nur, wenn mehr als ein Feld offen ist.
+    expect(html).toContain('class="button quiet pane-more"')
     expect(html).toContain('class="button split-session"')
-    expect(html).not.toContain('rename-placeholder')
-    expect(html).not.toContain('close-half')
+    expect(html).not.toContain('class="button stop"')
+    expect(html).not.toContain('close-pane')
   })
 
   it('zeigt eine neue Session als startend mit ausgegrauten Knöpfen', async () => {
     const html = await renderHtml(SessionHeader, { sessions: [] })
     expect(html).toContain('<bdi>Neue Session</bdi>')
     expect(html).toMatch(/<span class="status-word" title="Status">startet<\/span>/)
-    expect(html).toContain('rename-placeholder')
-    expect(html).toMatch(/<button type="button" class="button stop" disabled/)
+    expect(html).toMatch(/class="button quiet pane-more" disabled/)
     expect(html).toMatch(/class="button split-session"[^>]* disabled/)
   })
 

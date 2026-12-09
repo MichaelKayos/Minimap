@@ -48,7 +48,7 @@ export const environment: EnvironmentMessages = {
     explorer: 'Explorer',
     switchFolder: 'Change folder',
     noneNeedsYou: 'No session needs you right now.',
-    besideNeedsContent: 'Open a session or file first, then you can open another one beside it.',
+    besideNeedsContent: 'Open a session or file first, then you can split it.',
     workspace: 'Workspace',
     backToGrid: 'Back to sessions',
     grid: 'Sessions',
@@ -83,7 +83,7 @@ export const environment: EnvironmentMessages = {
     subagentCount: (count) => (count === 1 ? '1 subagent' : `${count} subagents`),
     takeOver: 'Take over',
     stop: 'End',
-    closePane: 'Close this half'
+    closePane: 'Close pane'
   },
   tile: {
     open: 'Open session',
@@ -125,14 +125,39 @@ export const environment: EnvironmentMessages = {
     openLeft: 'Open on the left',
     openTop: 'Open at the top',
     openRight: 'Open on the right',
-    openBottom: 'Open at the bottom'
+    openBottom: 'Open at the bottom',
+    intoTitle: 'Session for the empty pane',
+    intoHint: 'Choose a session; it goes into the empty pane.',
+    openInto: 'Open in this pane'
   },
   split: {
     beside: 'Open beside',
     openBeside: 'Open a session beside this one',
-    alreadySplit: 'Two halves are already open.',
-    divider: 'Divider between the halves',
-    openHere: 'Open here'
+    divider: 'Divider between the panes',
+    zone: { left: 'Open on the left', right: 'Open on the right', top: 'Open at the top', bottom: 'Open at the bottom' },
+    outer: {
+      left: 'Open at the far left, full height',
+      right: 'Open at the far right, full height',
+      top: 'Open at the very top, full width',
+      bottom: 'Open at the very bottom, full width'
+    }
+  },
+  pane: {
+    empty: 'Empty pane',
+    emptyFacts: 'Choose a session or file',
+    emptyQuestion: 'What should go here?',
+    chooseSession: 'Choose session',
+    newSession: 'New session',
+    chooseFile: 'Choose file',
+    starting: 'Starting a new session …',
+    startFailed: 'Could not start the new session.',
+    close: 'Close pane',
+    more: 'More actions',
+    menu: 'Pane actions',
+    rename: 'Rename …',
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    arrangement: 'Pane layout'
   },
   subagents: {
     label: 'Subagents',

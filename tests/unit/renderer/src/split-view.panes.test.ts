@@ -1,73 +1,106 @@
 import { describe, expect, it } from 'vitest'
-import { activate, setShare, single, split, type Layout } from '../../../../src/renderer/src/layout'
-import { isActivePane, paneClass, shareStyle, shares, sideOf, type Drawing } from '../../../../src/renderer/src/split-view'
+import { insertRoot, single, split, type Layout } from '../../../../src/renderer/src/layout'
+import { arrange, boxStyle, distribute, edgeAt, partAt } from '../../../../src/renderer/src/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
-const whole: Drawing = { layout: single('p1', file) }
-/** Das Vollbild `p1`, rechts daneben `p2`, das aktiv ist. */
-const splitLayout: Layout = split(single('p1', file), 'p1', 'right', 'p2', file)
-const halves: Drawing = { layout: splitLayout }
-const hover = (drawing: Drawing, hovering: 'left' | 'right'): Drawing => ({ ...drawing, hovering })
+/** Links `p1`, rechts oben `p2`, rechts unten `p3`: drei Felder in zwei Richtungen. */
+const three: Layout = split(split(single('p1', file), 'p1', 'right', 'p2'), 'p2', 'bottom', 'p3')
+const viewport = { width: 1000, height: 600 }
 
-describe('isActivePane', () => {
-  it('nur geteilt ist ein Feld hervorgehoben', () => {
-    expect(isActivePane(whole, 'p1')).toBe(false)
-    expect(isActivePane(halves, 'p2')).toBe(true)
-    expect(isActivePane(halves, 'p1')).toBe(false)
-    expect(isActivePane({ layout: activate(splitLayout, 'p1') }, 'p1')).toBe(true)
-    expect(isActivePane(halves, undefined)).toBe(false)
+describe('distribute', () => {
+  it('teilt nach Anteilen, solange keins unter seine Mindestgröße fällt', () => {
+    expect(distribute(1000, [50, 50], [240, 240])).toEqual([500, 500])
+    expect(distribute(1000, [30, 70], [240, 240])).toEqual([300, 700])
+  })
+
+  it('wer zu klein würde, bekommt seine Mindestgröße, die anderen geben anteilig ab', () => {
+    expect(distribute(1000, [10, 45, 45], [240, 240, 240])).toEqual([240, 380, 380])
+  })
+
+  it('reicht der Platz für keinen, bleibt es bei den Mindestgrößen', () => {
+    expect(distribute(400, [50, 50], [240, 240])).toEqual([240, 240])
   })
 })
 
-describe('sideOf', () => {
-  it('Vollbild, Hälften nach der Lage im Baum, die freie Stelle beim Ziehen', () => {
-    expect(sideOf(whole, 'p1')).toBe('full')
-    expect(sideOf(halves, 'p1')).toBe('left')
-    expect(sideOf(halves, 'p2')).toBe('right')
-    expect(sideOf({ layout: split(single('p1'), 'p1', 'left', 'p2') }, 'p1')).toBe('right')
-    expect(sideOf(hover(whole, 'left'), 'p1')).toBe('right')
-    expect(sideOf(hover(whole, 'left'), undefined)).toBe('left')
-    expect(sideOf(halves, undefined)).toBeUndefined()
-    expect(sideOf(halves, 'p9')).toBeUndefined()
-    expect(sideOf({ layout: undefined }, undefined)).toBeUndefined()
+describe('arrange', () => {
+  it('ein Feld füllt den Hauptbereich', () => {
+    const drawn = arrange(single('p1').root, viewport)
+    expect(drawn.panes.get('p1')).toEqual({ x: 0, y: 0, width: 1000, height: 600 })
+    expect(drawn.dividers).toEqual([])
+  })
+
+  it('verschachtelt: Spalte links, rechts zwei Zeilen, mit je einem Teiler', () => {
+    const drawn = arrange(three.root, viewport)
+    expect(drawn.panes.get('p1')).toEqual({ x: 0, y: 0, width: 500, height: 600 })
+    expect(drawn.panes.get('p2')).toEqual({ x: 500, y: 0, width: 500, height: 300 })
+    expect(drawn.panes.get('p3')).toEqual({ x: 500, y: 300, width: 500, height: 300 })
+    const rows = drawn.dividers.find((divider) => divider.direction === 'row')
+    const columns = drawn.dividers.find((divider) => divider.direction === 'column')
+    expect(rows).toMatchObject({ path: [], index: 0, direction: 'row', position: 50, size: 1000, start: 0 })
+    expect(rows!.line).toEqual({ x: 500, y: 0, width: 0, height: 600 })
+    expect(columns).toMatchObject({ path: [1], index: 0, direction: 'column', position: 50, size: 600, start: 0 })
+    expect(columns!.line).toEqual({ x: 500, y: 300, width: 500, height: 0 })
+  })
+
+  it('ein Teiler stoppt an der Mindestgröße beider Nachbarn, auch eines geteilten', () => {
+    const { dividers } = arrange(three.root, viewport)
+    const rows = dividers.find((divider) => divider.direction === 'row')
+    const columns = dividers.find((divider) => divider.direction === 'column')
+    // Links 240 px, rechts ebenfalls 240 px (beide Zeilen sind 240 breit).
+    expect(rows!.low).toBe(24)
+    expect(rows!.high).toBe(76)
+    expect(columns!.low).toBeCloseTo((160 / 600) * 100)
+    expect(columns!.high).toBeCloseTo(((600 - 160) / 600) * 100)
+  })
+
+  it('reicht der Platz nicht, wird die Anordnung größer als der Hauptbereich', () => {
+    let layout = single('p1')
+    for (let at = 2; at <= 13; at++) layout = insertRoot(layout, 'right', `p${at}`)
+    const drawn = arrange(layout.root, viewport)
+    expect(drawn.width).toBe(13 * 240)
+    expect(drawn.height).toBe(600)
+    expect([...drawn.panes.values()].every((box) => box.width === 240)).toBe(true)
+  })
+
+  it('ein Nachbar gibt Platz ab, bevor ein Feld unter seine Mindestgröße fällt', () => {
+    const layout = split(single('p1'), 'p1', 'right', 'p2')
+    const narrow = { ...layout, root: { ...layout.root, shares: [5, 95] } } as Layout
+    const drawn = arrange(narrow.root, viewport)
+    expect(drawn.panes.get('p1')!.width).toBe(240)
+    expect(drawn.panes.get('p2')!.width).toBe(760)
+    expect(drawn.dividers[0]!.shares).toEqual([24, 76])
   })
 })
 
-describe('paneClass', () => {
-  it('im Vollbild ist das Feld ganz', () => {
-    expect(paneClass(whole, 'p1')).toEqual({ half: false, 'at-left': false, 'at-right': false, current: false })
+describe('edgeAt', () => {
+  const box = { x: 100, y: 50, width: 400, height: 300 }
+
+  it('der Rand im Streifen, in der Mitte keiner, außerhalb keiner', () => {
+    expect(edgeAt(box, { x: 110, y: 200 })).toBe('left')
+    expect(edgeAt(box, { x: 490, y: 200 })).toBe('right')
+    expect(edgeAt(box, { x: 300, y: 60 })).toBe('top')
+    expect(edgeAt(box, { x: 300, y: 340 })).toBe('bottom')
+    expect(edgeAt(box, { x: 300, y: 200 })).toBeUndefined()
+    expect(edgeAt(box, { x: 90, y: 200 })).toBeUndefined()
   })
 
-  it('schon beim Ziehen über eine Zone rückt das Feld zur Seite, ohne aktiv zu sein', () => {
-    expect(paneClass(hover(whole, 'left'), 'p1')).toEqual({ half: true, 'at-left': false, 'at-right': true, current: false })
-  })
-
-  it('geteilt liegen die Felder gegenüber, das aktive ist `current`', () => {
-    expect(paneClass(halves, 'p1')).toEqual({ half: true, 'at-left': true, 'at-right': false, current: false })
-    expect(paneClass(halves, 'p2')).toEqual({ half: true, 'at-left': false, 'at-right': true, current: true })
-    const first: Drawing = { layout: activate(splitLayout, 'p1') }
-    expect(paneClass(first, 'p1').current).toBe(true)
-    expect(paneClass(first, 'p2').current).toBe(false)
+  it('in einer Ecke gilt der nähere Rand', () => {
+    expect(edgeAt(box, { x: 105, y: 70 })).toBe('left')
+    expect(edgeAt(box, { x: 120, y: 52 })).toBe('top')
   })
 })
 
-describe('shareStyle und shares', () => {
-  it('im Vollbild ohne Anteil', () => {
-    expect(shareStyle(whole, 'p1')).toEqual({})
-    expect(shareStyle(whole, undefined)).toEqual({})
-    expect(shares(whole)).toEqual({ left: 50, right: 50 })
+describe('partAt und boxStyle', () => {
+  const box = { x: 0, y: 0, width: 400, height: 200 }
+
+  it('die Hälfte oder der gleiche Anteil an der Seite, wo das neue Feld entstünde', () => {
+    expect(partAt(box, 'left')).toEqual({ x: 0, y: 0, width: 200, height: 200 })
+    expect(partAt(box, 'right', 25)).toEqual({ x: 300, y: 0, width: 100, height: 200 })
+    expect(partAt(box, 'top')).toEqual({ x: 0, y: 0, width: 400, height: 100 })
+    expect(partAt(box, 'bottom')).toEqual({ x: 0, y: 100, width: 400, height: 100 })
   })
 
-  it('geteilt der Anteil der eigenen Seite', () => {
-    expect(shareStyle(halves, 'p1')).toEqual({ '--main-share': '50%' })
-    const moved: Drawing = { layout: setShare(splitLayout, [], 0, 30) }
-    expect(shareStyle(moved, 'p1')).toEqual({ '--main-share': '30%' })
-    expect(shareStyle(moved, 'p2')).toEqual({ '--main-share': '70%' })
-    expect(shares(moved)).toEqual({ left: 30, right: 70 })
-  })
-
-  it('beim Ziehen über eine Zone je die Hälfte', () => {
-    expect(shareStyle(hover(whole, 'right'), 'p1')).toEqual({ '--main-share': '50%' })
-    expect(shareStyle(hover(whole, 'right'), undefined)).toEqual({ '--main-share': '50%' })
+  it('als Stil in Pixeln', () => {
+    expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({ left: '1px', top: '2px', width: '3px', height: '4px' })
   })
 })

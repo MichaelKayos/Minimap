@@ -7,14 +7,12 @@
 import { m } from './i18n'
 import { isComplete, type Build } from './start-steps'
 
-/** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
-export function isFullscreen(state: {
-  activeId: string | undefined
-  readingId: string | undefined
-  previewPath: string | undefined
-  newSessionShown: boolean
-}): boolean {
-  return !!state.activeId || !!state.readingId || !!state.previewPath || state.newSessionShown
+/**
+ * Etwas anderes füllt den Hauptbereich statt Raster oder Archiv: eine Anordnung
+ * von Feldern, auch nur mit leeren, oder die neue Session beim Start.
+ */
+export function isFullscreen(state: { layout: unknown; newSessionShown: boolean }): boolean {
+  return !!state.layout || state.newSessionShown
 }
 
 /**
@@ -36,29 +34,10 @@ export function unfinishedBuild(build: Build | undefined): Build | undefined {
  * Bestätigung fragt: nur für die neue Session im Vollbild, solange sie nicht scheiterte.
  */
 export function startsInTerminal(state: {
-  activeId: string | undefined
   newSessionShown: boolean
   newSession: { inTerminal?: boolean | undefined; failure?: unknown } | undefined
 }): boolean {
-  return !state.activeId && state.newSessionShown && !!state.newSession?.inTerminal && !state.newSession.failure
-}
-
-/**
- * Die Sessions der beiden Felder für die gemeinsame Leiste: `active` die mit
- * der Tastatur, `other` die andere, nur wenn geteilt ist. Das ältere Feld
- * zeigt ein Terminal oder eine Leseansicht.
- */
-export function contextSessionIds(state: {
-  activeId: string | undefined
-  readingId: string | undefined
-  besideId: string | undefined
-  split: boolean
-  baseHasKeys: boolean
-}): { active: string | undefined; other: string | undefined } {
-  const base = state.activeId ?? state.readingId
-  const active = state.baseHasKeys ? base : state.besideId
-  if (!state.split) return { active, other: undefined }
-  return { active, other: state.baseHasKeys ? state.besideId : base }
+  return state.newSessionShown && !!state.newSession?.inTerminal && !state.newSession.failure
 }
 
 

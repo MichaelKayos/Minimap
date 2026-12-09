@@ -23,7 +23,7 @@ export interface Pane {
 }
 
 /** `row`: Kinder nebeneinander, `column`: untereinander. */
-type Direction = 'row' | 'column'
+export type Direction = 'row' | 'column'
 
 /** Eine Teilung: zwei oder mehr Kinder, ihre Anteile ergeben zusammen 100. */
 interface Split {
@@ -33,7 +33,7 @@ interface Split {
   shares: number[]
 }
 
-type LayoutNode = Pane | Split
+export type LayoutNode = Pane | Split
 
 /** Die Anordnung: der Baum und das aktive Feld, das die Tastatur bekommt. */
 export interface Layout {
@@ -42,13 +42,17 @@ export interface Layout {
 }
 
 /** Eine Seite eines Feldes: Dort entsteht beim Teilen das neue Feld, dorthin sucht `neighbour`. */
-type Edge = 'left' | 'right' | 'top' | 'bottom'
+export type Edge = 'left' | 'right' | 'top' | 'bottom'
 
 /** Der Weg zu einem Knoten: je Ebene die Stelle unter den Kindern, `[]` ist die Wurzel. */
-type NodePath = readonly number[]
+export type NodePath = readonly number[]
 
-/** Wie weit ein Teiler höchstens an den Rand darf, in Prozent seiner Teilung (bis 38: 15 % bis 85 %). */
-export const minShare = 15
+/**
+ * Die Mindestgröße eines Feldes in Pixeln (app-rahmen/38). Die Zahl der Felder
+ * ist nicht begrenzt: Reicht der Platz nicht, wird die Anordnung größer, und
+ * der Hauptbereich rollt (`split-view.ts`).
+ */
+const MIN_PANE = { width: 240, height: 160 } as const
 
 const directionOf = (edge: Edge): Direction => (edge === 'left' || edge === 'right' ? 'row' : 'column')
 const comesFirst = (edge: Edge): boolean => edge === 'left' || edge === 'top'
@@ -155,6 +159,51 @@ function insert(node: LayoutNode, target: PaneId, edge: Edge, added: Pane): Layo
 export function split(layout: Layout, target: PaneId, edge: Edge, id: PaneId, content?: Content): Layout {
   if (!paneById(layout, target) || paneById(layout, id)) return layout
   return { root: insert(layout.root, target, edge, paneOf(id, content)), active: id }
+}
+
+/**
+ * Der äußere Rand des Hauptbereichs: An der Seite `edge` entsteht das Feld `id`
+ * als Spalte über die ganze Höhe (links, rechts) oder als Zeile über die ganze
+ * Breite (oben, unten) und wird aktiv. Ist die Wurzel schon in dieser Richtung
+ * geteilt, bekommt es einen gleichen Anteil (bei drei Spalten ein Viertel), und
+ * die übrigen werden anteilig kleiner; sonst je die Hälfte.
+ */
+export function insertRoot(layout: Layout, edge: Edge, id: PaneId, content?: Content): Layout {
+  if (paneById(layout, id)) return layout
+  const added = paneOf(id, content)
+  const { root } = layout
+  const direction = directionOf(edge)
+  if (root.kind === 'split' && root.direction === direction) {
+    const share = 100 / (root.children.length + 1)
+    const rest = root.shares.map((part) => (part * (100 - share)) / 100)
+    const first = comesFirst(edge)
+    return {
+      root: {
+        ...root,
+        children: first ? [added, ...root.children] : [...root.children, added],
+        shares: first ? [share, ...rest] : [...rest, share]
+      },
+      active: id
+    }
+  }
+  const children = comesFirst(edge) ? [added, root] : [root, added]
+  return { root: { kind: 'split', direction, children, shares: [50, 50] }, active: id }
+}
+
+/** Welchen Anteil ein neues Feld am äußeren Rand `edge` bekäme, in Prozent (für die Vorschau). */
+export function rootShare(layout: Layout, edge: Edge): number {
+  const { root } = layout
+  return root.kind === 'split' && root.direction === directionOf(edge) ? 100 / (root.children.length + 1) : 50
+}
+
+/**
+ * Die kleinste Breite (`row`) oder Höhe (`column`) eines Teilbaums in Pixeln:
+ * Nebeneinander addieren sich die Felder, quer dazu zählt das größte.
+ */
+export function minSize(node: LayoutNode, direction: Direction): number {
+  if (node.kind === 'pane') return direction === 'row' ? MIN_PANE.width : MIN_PANE.height
+  const sizes = node.children.map((child) => minSize(child, direction))
+  return node.direction === direction ? sizes.reduce((sum, size) => sum + size, 0) : Math.max(...sizes)
 }
 
 /** Ein Kind mit derselben Richtung wie seine Teilung geht in ihr auf, mit anteiligen Anteilen. */
@@ -283,14 +332,14 @@ const clamp = (value: number, low: number, high: number): number => Math.min(hig
  * `index + 1`) steht jetzt bei `position` Prozent ihrer Größe, vom Anfang
  * gemessen. Er verschiebt nur seine beiden Nachbarn und bleibt an der Grenze
  * stehen: Kein Kind wird kleiner als `min` Prozent der Teilung (eine Zahl oder
- * je Kind). Passen beide Grenzen nicht, bleibt er, wo er ist.
+ * je Kind, etwa aus `minSize`). Passen beide Grenzen nicht, bleibt er, wo er ist.
  */
 export function setShare(
   layout: Layout,
   path: NodePath,
   index: number,
   position: number,
-  min: number | ((node: LayoutNode) => number) = minShare
+  min: number | ((node: LayoutNode) => number) = 0
 ): Layout {
   const node = nodeAt(layout.root, path)
   if (node?.kind !== 'split' || index < 0 || index + 1 >= node.children.length) return layout
@@ -304,6 +353,18 @@ export function setShare(
   if (first === node.shares[index]) return layout
   const shares = node.shares.with(index, first).with(index + 1, both - first)
   return withRoot(layout, changeAt(layout.root, path, (at) => ({ ...at, shares })))
+}
+
+/**
+ * Die Teilung unter `path` bekommt die Anteile `shares` (je Kind, zusammen 100),
+ * etwa die gemessenen Größen, bevor ein Teiler gezogen wird. Passen sie nicht
+ * zu ihren Kindern, bleibt alles.
+ */
+export function setShares(layout: Layout, path: NodePath, shares: readonly number[]): Layout {
+  const node = nodeAt(layout.root, path)
+  if (node?.kind !== 'split' || shares.length !== node.children.length) return layout
+  if (shares.every((share, at) => share === node.shares[at])) return layout
+  return withRoot(layout, changeAt(layout.root, path, (at) => ({ ...at, shares: [...shares] })))
 }
 
 function shapeOf(node: LayoutNode): string {

@@ -29,7 +29,8 @@ export const menu: MenuMessages = {
     explorer: 'Explorer',
     sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',
-    openBeside: 'Open Beside …'
+    splitRight: 'Split Right',
+    splitDown: 'Split Down'
   },
   edit: {
     label: 'Edit',

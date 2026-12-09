@@ -10,7 +10,7 @@ import type { PlatformId } from '../ports/host-platform'
 export interface EntryMenuOffer {
   /** „In Session einfügen“ ist wählbar. */
   canInsert: boolean
-  /** „Daneben öffnen“ ist wählbar. */
+  /** „Rechts daneben öffnen“ und „Darunter öffnen“ sind wählbar. */
   canOpenBeside: boolean
   /**
    * „Neue Session mit Datei…“ steht im Menü (session-templates/08): nur bei
@@ -30,6 +30,7 @@ interface EntryMenuActions {
   insert(): void
   newSession(): void
   openBeside(): void
+  openBelow(): void
   openDefault(): void
   showInFolder(): void
   copyPath(): void
@@ -54,8 +55,9 @@ export function entryMenuItems(
           click: actions.newSession
         }]
       : []),
-    // Der zweite Weg neben dem Ziehen an den Rand (U20).
+    // Der zweite Weg neben dem Ziehen an eine Randzone (U20): ein neues Feld neben dem aktiven (app-rahmen/38).
     { label: text.openBeside, enabled: offer.canOpenBeside, click: actions.openBeside },
+    { label: text.openBelow, enabled: offer.canOpenBeside, click: actions.openBelow },
     // Das Ziel eines Verweises nach außen öffnet die App nicht.
     { label: text.openDefault, enabled: offer.canOpenDefault, click: actions.openDefault },
     { label: text.showInFolder[host], click: actions.showInFolder },

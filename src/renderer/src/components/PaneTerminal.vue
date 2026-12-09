@@ -1,11 +1,10 @@
 <script setup lang="ts">
 /**
- * Ein Feld des Hauptbereichs mit dem Terminal einer Session (EnvironmentView.vue):
- * Kopfzeile, Rahmen mit der Stelle, an die EnvironmentView das Terminal hängt
- * (`stage`), und darüber die Schritte des Aufbaus. Am Platz des älteren Feldes
- * zeigt es auch die neue Session, deren Start im Terminal der App läuft
- * (`startRequestId`); sie hat noch kein Feld.
- * Lage, Anteil und `hidden` setzt EnvironmentView über `placement` und `placementStyle`.
+ * Das Terminal einer Session in einem Feld (`LayoutPane.vue`): Kopfzeile, Rahmen
+ * mit der Stelle, an die EnvironmentView das Terminal hängt (`stage`), und
+ * darüber die Schritte des Aufbaus. EnvironmentView zeigt damit auch die neue
+ * Session, deren Start im Terminal der App läuft (`startRequestId`); sie hat
+ * noch kein Feld. Klassen wie `hidden` und `current` kommen über `placement`.
  */
 import { useTemplateRef, type ClassValue } from 'vue'
 import type { Failure } from '../../../shared/failure'
@@ -75,6 +74,13 @@ defineExpose({ stage })
 </template>
 
 <style scoped>
+/* Im Feld (LayoutPane.vue) wie beim Start in EnvironmentView.vue: Kopfzeile über dem Rahmen. */
+.fullscreen {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .terminal-frame {
   position: relative;
   flex: 1;

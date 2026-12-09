@@ -96,10 +96,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     return targets
   }
 
-  function entryBesideChosen(path: string): void {
+  /** „Rechts daneben öffnen“ oder „Darunter öffnen“: die Datei im neuen Feld neben dem aktiven. */
+  function entryBesideChosen({ path, edge }: { path: string; edge: 'right' | 'bottom' }): void {
     if (entryMenu?.path !== path) return
     entryMenu = undefined
-    terminals.showFileBeside(path)
+    terminals.showFileBeside(path, edge)
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */

@@ -8,7 +8,6 @@ import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-menu'
 import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leave-guards'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import { sideOf } from '../../../../../src/renderer/src/split-view'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
@@ -139,7 +138,7 @@ describe('Aufbau je Session', () => {
     await newSessions.startNewSession({ name: 'Neu' } as never)
     expect(api.newSession.start).toHaveBeenCalledOnce()
     expect(store.newSession).toBeUndefined()
-    expect(mainView.activeId).toBe('neu')
+    expect(mainView.activeTerminal).toBe('neu')
     expect(store.openIds).toEqual(['neu'])
     const build = store.builds.get('neu')!
     // Die Schritte des Starts bleiben, „verbinden“ läuft.
@@ -221,7 +220,7 @@ describe('Beenden und Fortsetzen', () => {
     let answer: (stopped: boolean) => void = () => {}
     api.sessions.stop.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
     await store.open('a')
-    expect(mainView.activeId).toBe('a')
+    expect(mainView.activeTerminal).toBe('a')
 
     const stopping = sessionMenu.stop(session('a'))
     expect(notices.pendingStops.get('a')).toMatchObject({ title: 'Titel a', phase: 'checking' })
@@ -233,8 +232,8 @@ describe('Beenden und Fortsetzen', () => {
     answer(true)
     await stopping
     expect(notices.pendingStops.has('a')).toBe(false)
-    expect(mainView.activeId).toBeUndefined()
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeTerminal).toBeUndefined()
+    expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(notices.stopNotice).toEqual({ sessionId: 'a', title: 'Titel a', success: true })
   })
@@ -243,7 +242,7 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.stop.mockResolvedValue(false)
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    expect(mainView.activeId).toBe('a')
+    expect(mainView.activeTerminal).toBe('a')
     expect(store.openIds).toEqual(['a'])
     expect(notices.stopNotice).toBeUndefined()
     expect(notices.pendingStops.size).toBe(0)
@@ -253,7 +252,7 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.stop.mockRejectedValue(new Error('nein'))
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    expect(mainView.activeId).toBe('a')
+    expect(mainView.activeTerminal).toBe('a')
     expect(notices.stopNotice).toEqual({ sessionId: 'a', title: 'Titel a', success: false })
     // „Fortsetzen“ gibt es nur nach einem gelungenen Beenden.
     sessionMenu.undoStop()
@@ -265,15 +264,15 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open('a')
     await sessionMenu.stop(session('a'))
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeReading).toBe('a')
 
     sessionMenu.undoStop()
     expect(notices.stopNotice).toBeUndefined()
     expect(store.resuming.has('a')).toBe(true)
-    await vi.waitFor(() => expect(mainView.activeId).toBe('a'))
+    await vi.waitFor(() => expect(mainView.activeTerminal).toBe('a'))
     expect(api.sessions.resume).toHaveBeenCalledWith('a')
     expect(store.resuming.has('a')).toBe(false)
-    expect(mainView.readingId).toBeUndefined()
+    expect(mainView.activeReading).toBeUndefined()
     expect(store.openIds).toEqual(['a'])
   })
 
@@ -286,7 +285,7 @@ describe('Beenden und Fortsetzen', () => {
     answer({ outcome: 'resumed' })
     await first
     // Wer nicht hinsah, bekommt nur das Terminal, kein Vollbild.
-    expect(mainView.activeId).toBeUndefined()
+    expect(mainView.activeTerminal).toBeUndefined()
     expect(store.openIds).toEqual(['a'])
   })
 
@@ -294,8 +293,8 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'failed', failure: { kind: 'gone', message: 'weg' } })
     await store.open('a')
     await store.resume('a')
-    expect(mainView.activeId).toBeUndefined()
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeTerminal).toBeUndefined()
+    expect(mainView.activeReading).toBe('a')
     expect(store.resumeFailures.get('a')).toBe('weg')
     expect(store.resuming.has('a')).toBe(false)
   })
@@ -304,7 +303,7 @@ describe('Beenden und Fortsetzen', () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
     store.openSession(session('a', 'nowhere'))
     await store.resume('a')
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(store.resumeFailures.size).toBe(0)
   })
@@ -320,7 +319,7 @@ describe('Beenden und Fortsetzen', () => {
     const onExit = api.terminal.onExit.mock.calls[0]![0] as (exit: TerminalExit) => void
     await store.open('a')
     onExit({ sessionId: 'a', exitCode: 0, stopping: true })
-    expect(mainView.readingId).toBe('a')
+    expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(notices.notice).toBeUndefined()
   })
@@ -347,7 +346,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   it('ohne Wächter wechselt der Hauptbereich sofort', () => {
     store.showFile('a.canvas')
     store.back()
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 
   it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
@@ -359,26 +358,26 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(guard).toHaveBeenCalled()
-    expect(mainView.previewPath).toBe('a.canvas')
+    expect(mainView.activeFile).toBe('a.canvas')
     answer = true
     store.showFile('b.md')
-    await vi.waitFor(() => expect(mainView.previewPath).toBe('b.md'))
+    await vi.waitFor(() => expect(mainView.activeFile).toBe('b.md'))
   })
 
   it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
     store.showFile('a.canvas')
     guards.registerLeaveGuard('p1', () => Promise.resolve(true))
     await store.back()
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
     await store.showFile('b.md')
-    expect(mainView.previewPath).toBe('b.md')
+    expect(mainView.activeFile).toBe('b.md')
   })
 
   it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
     store.showFile('a.canvas')
     guards.registerLeaveGuard('p1', () => Promise.resolve(false))
     await store.back()
-    expect(mainView.previewPath).toBe('a.canvas')
+    expect(mainView.activeFile).toBe('a.canvas')
   })
 
   it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
@@ -387,7 +386,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     guards.registerLeaveGuard('p1', guard)
     guards.unregisterLeaveGuard('p1', guard)
     store.back()
-    expect(mainView.previewPath).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
   })
 })
 
@@ -478,7 +477,7 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
     expect(insert).toHaveBeenCalledWith('@README.md ')
   })
 
-  it('reicht „Daneben öffnen“ wie angegeben durch und öffnet die Datei rechts als aktive zweite Hälfte', async () => {
+  it('reicht „Rechts daneben öffnen“ und „Darunter öffnen“ durch: die Datei im neuen, aktiven Feld (app-rahmen/38)', async () => {
     entryMenu.follow()
     await store.open('a')
     entryMenu.showEntryMenu('src', '@src', false)
@@ -487,12 +486,21 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', canOpenBeside: true }))
 
     // Eine Wahl aus einem älteren Menü zählt nicht.
-    chosen(api.explorer.onBesideChosen)('src')
-    expect(mainView.beside).toBeUndefined()
-    chosen(api.explorer.onBesideChosen)('README.md')
-    expect(mainView.activeId).toBe('a')
-    expect(mainView.beside?.content).toEqual({ kind: 'file', path: 'README.md' })
-    expect(sideOf(mainView.drawing, mainView.beside?.id)).toBe('right')
-    expect(mainView.besidePath).toBe('README.md')
+    const beside = api.explorer.onBesideChosen.mock.calls[0]![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void
+    beside({ path: 'src', edge: 'right' })
+    expect(mainView.isSplit).toBe(false)
+    beside({ path: 'README.md', edge: 'right' })
+    expect(mainView.layout?.root).toMatchObject({ direction: 'row' })
+    expect(mainView.panes.map(({ content }) => content)).toEqual([
+      { kind: 'session', id: 'a', reading: false },
+      { kind: 'file', path: 'README.md' }
+    ])
+    expect(mainView.activeFile).toBe('README.md')
+    // Darunter: unter dem aktiven Feld, der Datei.
+    entryMenu.showEntryMenu('docs/b.md', '@docs/b.md', true)
+    beside({ path: 'docs/b.md', edge: 'bottom' })
+    expect(mainView.panes).toHaveLength(3)
+    expect(mainView.layout?.root).toMatchObject({ children: [{ kind: 'pane' }, { kind: 'split', direction: 'column' }] })
+    expect(mainView.activeFile).toBe('docs/b.md')
   })
 })

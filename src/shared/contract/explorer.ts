@@ -20,8 +20,8 @@ export const explorer = {
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
    * Wählt man es, kommt der Pfad über `insertChosen` zurück, sofern es den
-   * Eintrag noch gibt. `canOpenBeside`: ebenso „Daneben öffnen“ über
-   * `besideChosen`. `newSession`: „Neue Session mit Datei…“ steht im Menü
+   * Eintrag noch gibt. `canOpenBeside`: ebenso „Rechts daneben öffnen“ und
+   * „Darunter öffnen“ über `besideChosen`, mit der Seite des neuen Feldes. `newSession`: „Neue Session mit Datei…“ steht im Menü
    * (nur Dateien im Explorer, session-templates/08); gewählt kommt der Pfad
    * über `newSessionChosen`. `newSessionFiles`: so viele markierte Dateien
    * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
@@ -38,7 +38,7 @@ export const explorer = {
     out: type<void>()
   }),
   insertChosen: event('explorer.insert-chosen', type<string>()),
-  besideChosen: event('explorer.beside-chosen', type<string>()),
+  besideChosen: event('explorer.beside-chosen', type<{ path: string; edge: 'right' | 'bottom' }>()),
   newSessionChosen: event('explorer.new-session-chosen', type<string>()),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
   deleteChosen: event('explorer.delete-chosen', type<string>()),

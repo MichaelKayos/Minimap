@@ -90,18 +90,6 @@ export const useEditingStore = defineStore('editing', () => {
     if (guards.get(pane) === guard) guards.delete(pane)
   }
 
-  /**
-   * Die Datei eines Feldes bekommt eine neue Ansicht, etwa weil das Feld an den
-   * Platz des anderen rückt, das schließt. Ihre Änderungen warten, bis die neue
-   * Ansicht sie übernimmt.
-   */
-  function carry(pane: PaneId): void {
-    const guard = guards.get(pane)
-    const snapshot = guard?.isDirty() ? guard.snapshot() : undefined
-    if (!guard || !snapshot) return
-    held.set(guard.path, snapshot)
-  }
-
   /** Die Änderungen, die für die Datei warten. */
   function take(path: string): HeldDraft | undefined {
     const draft = held.get(path)
@@ -210,7 +198,6 @@ export const useEditingStore = defineStore('editing', () => {
     asking,
     register,
     unregister,
-    carry,
     take,
     ask,
     askOverwrite,

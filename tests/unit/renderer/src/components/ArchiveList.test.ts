@@ -53,7 +53,7 @@ describe('ArchiveList', () => {
   it('öffnet einen Eintrag in der Leseansicht', async () => {
     const { wrapper } = mountList([archived('a')])
     await wrapper.get('button.title').trigger('click')
-    expect(useViewStore().readingId).toBe('a')
+    expect(useViewStore().activeReading).toBe('a')
   })
 
   it('meldet „back“ mit dem Zurück-Knopf', async () => {

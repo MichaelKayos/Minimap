@@ -110,3 +110,44 @@ describe('Fortschritt des Starts', () => {
     expect(running()).toBe('started')
   })
 })
+
+describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    mainView.dispatch({ type: 'split', edge: 'right' })
+  })
+
+  it('startet im Hintergrund und setzt die Session in das Feld, die Anordnung bleibt', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startInPane('p2')
+    expect(newSessions.startingPanes.has('p2')).toBe(true)
+    await started
+    expect(newSessions.startingPanes.has('p2')).toBe(false)
+    expect(api.newSession.start).toHaveBeenCalledWith({ requestId: expect.any(Number) })
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+    expect(mainView.activePane).toBe('p2')
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('ein Feld mit Inhalt startet nichts', async () => {
+    await newSessions.startInPane('p1')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
+  it('ist das Feld inzwischen gefüllt, bleibt die Session im Raster', async () => {
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const started = newSessions.startInPane('p2')
+    mainView.dispatch({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'b.md' } })
+    await started
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
+    expect(terminals.openIds).toEqual(['neu'])
+  })
+
+  it('will Claude Code eine Bestätigung, geht der Start ins Vollbild', async () => {
+    api.newSession.start.mockResolvedValue({ ok: false, failure: trust })
+    await newSessions.startInPane('p2')
+    expect(mainView.view.kind).toBe('starting')
+    expect(terminals.newSession?.inTerminal).toBe(true)
+  })
+})

@@ -5,19 +5,26 @@ import { useMessages } from '../i18n'
 import { useSessionOf } from '../session-of'
 import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
 import type { PaneId } from '../../../shared/pane'
-import { isActivePane } from '../split-view'
+import { renameBlock } from '../../../shared/session'
 import { originTitle, originWord, statusClass, statusHint } from '../status'
 import { stopOption, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
+import { useDialogsStore } from '../stores/dialogs'
 import { useNoticesStore } from '../stores/notices'
 import { useSessionMenuStore } from '../stores/session-menu'
 import AppIcon from './AppIcon.vue'
+import type { MenuItem } from './ContextMenu.vue'
 import TicketLink from './workflow/TicketLink.vue'
-import RenameButton from './RenameButton.vue'
+import PaneMenu from './PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 
-/** Minimap-Bedienelemente für eine geöffnete Session. */
+/**
+ * Die Kopfzeile eines Feldes mit einer Session (app-rahmen/38, Plan „Kopfzeile
+ * eines Feldes“): Titel, darunter Status als Wort, Model, Ort, Subagents und das
+ * verknüpfte Ticket; rechts Raster-Popup, ⋯ (Umbenennen, Beenden, Teilen,
+ * Schließen) und ✕. Unter 330 px steht das Raster-Popup nur noch im ⋯-Menü.
+ */
 const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
   sessionId?: string | undefined
@@ -36,6 +43,7 @@ const mainView = useViewStore()
 const notices = useNoticesStore()
 
 const sessionMenu = useSessionMenuStore()
+const dialogs = useDialogsStore()
 const t = useMessages()
 const session = useSessionOf(props)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
@@ -73,11 +81,29 @@ const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
 /** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
-const active = computed(() => isActivePane(mainView.drawing, props.pane))
+const active = computed(() => mainView.isSplit && props.pane !== undefined && mainView.activePane === props.pane)
+/** Im ⋯-Menü vor dem, was jedes Feld kann: Umbenennen und Beenden der Session. */
+const ownItems = computed<MenuItem[]>(() => {
+  const own: MenuItem[] = []
+  const shown = session.value
+  if (shown) {
+    const blocked = renameBlock(shown, t.value)
+    own.push({ label: t.value.environment.pane.rename, run: () => dialogs.openRename(shown), disabled: !!blocked, title: blocked })
+  }
+  if (shown && stoppable.value) {
+    own.push({
+      label: t.value.environment.sessionHeader.stop,
+      run: () => void sessionMenu.stop(shown),
+      disabled: notices.pendingStops.has(shown.id),
+      danger: true
+    })
+  }
+  return own
+})
 </script>
 
 <template>
-  <header class="bar" :class="[statusClass(session?.status), { 'active-half': active }]">
+  <header class="bar" :class="[statusClass(session?.status), { 'active-pane': active }]">
     <div class="bar-content">
       <div class="identity">
         <h1 class="title" :title="titleText">
@@ -103,21 +129,6 @@ const active = computed(() => isActivePane(mainView.drawing, props.pane))
         </p>
       </div>
       <div class="actions">
-        <RenameButton v-if="session" :session="session" />
-        <template v-else-if="placeholderButtons">
-          <button
-            type="button"
-            class="button quiet rename-placeholder"
-            disabled
-            :aria-label="t.sessionDialogs.rename.rename"
-          >
-            <AppIcon name="rename" />
-          </button>
-          <button type="button" class="button stop" disabled :aria-label="t.environment.sessionHeader.stop">
-            <AppIcon name="stop" />
-            <span>{{ t.environment.sessionHeader.stop }}</span>
-          </button>
-        </template>
         <button
           v-if="takeOver"
           type="button"
@@ -126,24 +137,23 @@ const active = computed(() => isActivePane(mainView.drawing, props.pane))
         >
           {{ t.environment.sessionHeader.takeOver }}
         </button>
-        <button
-          v-if="stoppable"
-          type="button"
-          class="button stop"
-          :title="t.environment.sessionHeader.stop"
-          :aria-label="t.environment.sessionHeader.stop"
-          :disabled="notices.pendingStops.has(session!.id)"
-          @click="sessionMenu.stop(session!)"
-        >
-          <AppIcon name="stop" />
-          <span>{{ t.environment.sessionHeader.stop }}</span>
-        </button>
         <ResumeButton :session="session" />
-        <SplitSessionButton v-if="sessionId || placeholderButtons" :disabled="!sessionId" />
+        <SplitSessionButton v-if="sessionId || placeholderButtons" :pane="pane" :disabled="!sessionId" />
+        <!-- Bis die Session bekannt ist, steht ⋯ schon da, ausgegraut. -->
+        <button
+          v-if="placeholderButtons"
+          type="button"
+          class="button quiet pane-more"
+          disabled
+          :aria-label="t.environment.pane.more"
+        >
+          <AppIcon name="more" />
+        </button>
+        <PaneMenu v-else-if="pane !== undefined || session" :pane="pane" :before="ownItems" :popup="!!sessionId" />
         <button
           v-if="mainView.isSplit"
           type="button"
-          class="button close-half"
+          class="button close-pane"
           :title="t.environment.sessionHeader.closePane"
           :aria-label="t.environment.sessionHeader.closePane"
           @click="terminals.closePane(pane)"
@@ -168,7 +178,7 @@ const active = computed(() => isActivePane(mainView.drawing, props.pane))
   container-type: inline-size;
 }
 
-.bar.active-half {
+.bar.active-pane {
   background: var(--accent-bg);
   box-shadow: inset 0 2px var(--accent);
 }
@@ -263,7 +273,7 @@ const active = computed(() => isActivePane(mainView.drawing, props.pane))
   gap: 4px;
 }
 
-.rename-placeholder {
+.actions .pane-more {
   width: 30px;
   min-height: 30px;
   padding: 0;
@@ -276,11 +286,6 @@ const active = computed(() => isActivePane(mainView.drawing, props.pane))
   cursor: default;
 }
 
-/* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */
-.actions .stop:hover:not(:disabled) {
-  color: var(--red);
-}
-
 .actions :deep(.button) {
   display: inline-flex;
   align-items: center;
@@ -291,11 +296,17 @@ const active = computed(() => isActivePane(mainView.drawing, props.pane))
   white-space: nowrap;
 }
 
+/* Schmale Felder: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben immer. */
 @container (max-width: 390px) {
   .bar-content { gap: 6px; }
   .facts { overflow: hidden; }
   .facts .fact { display: none; }
-  .actions .stop span { display: none; }
+}
+
+/* Noch schmaler: Das Raster-Popup steht nur noch im ⋯-Menü (Vorschlag aus dem Clickdummy). */
+@container (max-width: 330px) {
+  .actions :deep(.split-session) { display: none; }
+  .title { font-size: var(--text-m); }
 }
 
 @container (max-width: 245px) {

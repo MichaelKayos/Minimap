@@ -4,37 +4,40 @@
  * nächste. Der Store `stores/view.ts` hält sie; der Verlauf (`view-history.ts`)
  * merkt sich Ansichten und setzt sie bei Zurück und Vor wieder.
  *
- * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/37).
- * Bis app-rahmen/38 gilt weiter, was die zwei Hälften konnten: höchstens zwei
- * Felder nebeneinander. Das ältere Feld (`basePane`) ist das, das schon im
- * Vollbild war; das jüngere (`besidePane`) kam an den Rand dazu.
+ * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/37):
+ * beliebig viele, neben- und untereinander (app-rahmen/38). Genau eins ist aktiv.
  */
-import { byAge, type PaneId } from '../../shared/pane'
+import type { PaneId } from '../../shared/pane'
 import * as layouts from './layout'
-import type { Content, Layout, Pane } from './layout'
+import type { Content, Edge, Layout, Pane } from './layout'
 import type { View } from './view-history'
 
 type OpenView = Extract<View, { kind: 'open' }>
 type Via = NonNullable<OpenView['via']>
 
-/** Eine Randzone beim Ziehen: Dort entsteht das zweite Feld. */
-export type Side = 'left' | 'right'
-
 /** Was im Hauptbereich geschieht. */
 export type ViewEvent =
-  /** Das ältere Feld zeigt `content`. Ohne `keepSplit` schließt das andere. */
+  /**
+   * Das aktive Feld zeigt `content`; ohne Anordnung entsteht eine mit einem
+   * Feld. Ohne `keepSplit` schließen alle anderen Felder.
+   */
   | { type: 'show'; content: Content; keepSplit?: boolean }
   /** Aus dem Vollbild: zurück zum Board darunter, sonst ins Raster. */
   | { type: 'leave' }
   /** Die neue Session ohne ID im Vollbild. */
   | { type: 'starting' }
-  /** Loslassen in der Randzone: `content` im neuen Feld, das die Tastatur bekommt. Nur aus dem Vollbild. */
-  | { type: 'split'; side: Side; content: Content }
+  /**
+   * Teilt das Feld `pane` (ohne: das aktive) an der Seite `edge`: Dort entsteht
+   * ein neues Feld mit `content` (ohne: leer), das die Tastatur bekommt.
+   */
+  | { type: 'split'; edge: Edge; pane?: PaneId | undefined; content?: Content | undefined }
+  /** Der äußere Rand des Hauptbereichs: `content` als Spalte oder Zeile über die ganze Höhe oder Breite. */
+  | { type: 'splitRoot'; edge: Edge; content: Content }
   /** Das Feld zeigt etwas anderes. */
   | { type: 'replace'; pane: PaneId; content: Content }
   /** Ein Klick in ein Feld macht es aktiv. */
   | { type: 'activate'; pane: PaneId }
-  /** ✕ eines Feldes: Das andere wird wieder Vollbild. Das letzte Feld schließt so nicht. */
+  /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. Das letzte Feld schließt so nicht. */
   | { type: 'close'; pane: PaneId }
   /** Die Session hat eine neue ID (`/clear`): Ihr Feld folgt ihr. */
   | { type: 'follow'; from: string; to: string }
@@ -78,17 +81,10 @@ export function layoutOf(view: View): Layout | undefined {
   return view.kind === 'open' ? view.layout : undefined
 }
 
-/** Das ältere Feld: das, das schon im Vollbild war, bevor geteilt wurde. */
-export function basePane(view: View): Pane | undefined {
+/** Das aktive Feld, das die Tastatur bekommt. */
+export function activePaneOf(view: View): Pane | undefined {
   const layout = layoutOf(view)
-  return layout && layouts.panes(layout).toSorted((a, b) => byAge(a.id, b.id))[0]
-}
-
-/** Das jüngere Feld neben dem älteren, falls geteilt ist. */
-export function besidePane(view: View): Pane | undefined {
-  const layout = layoutOf(view)
-  const base = basePane(view)
-  return layout && layouts.panes(layout).find((pane) => pane.id !== base?.id)
+  return layout && layouts.paneById(layout, layout.active)
 }
 
 /** Die Anordnung ändert sich; ist sie danach dieselbe, bleibt die Ansicht dieselbe. */
@@ -98,23 +94,15 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
   return layout === view.layout ? view : { ...view, layout }
 }
 
-/** Das ältere Feld zeigt `content`; ohne Anordnung entsteht eine mit dem Feld `id`. */
+/** Das aktive Feld zeigt `content`; ohne Anordnung entsteht eine mit dem Feld `id`. */
 function show(view: View, content: Content, keepSplit: boolean, id: PaneId): View {
-  const base = basePane(view)
-  if (base && keepSplit && view.kind === 'open') return { ...view, layout: layouts.replace(view.layout, base.id, content) }
-  return withVia({ kind: 'open', layout: layouts.single(base?.id ?? id, content) }, viaOf(view))
+  const active = activePaneOf(view)
+  if (active && keepSplit && view.kind === 'open') return { ...view, layout: layouts.replace(view.layout, active.id, content) }
+  return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content) }, viaOf(view))
 }
 
-/** Teilen geht nur aus dem Vollbild: Es gibt höchstens zwei Felder (bis app-rahmen/38). */
-function splitBase(view: View, side: Side, content: Content, id: PaneId): View {
-  const base = basePane(view)
-  if (!base || besidePane(view)) return view
-  return inLayout(view, (layout) => layouts.split(layout, base.id, side, id, content))
-}
-
-/** ✕ eines Feldes: nur in einer Teilung. */
+/** ✕ eines Feldes: nur, wenn es mehr als eins gibt. */
 function closePane(view: View, pane: PaneId): View {
-  if (!besidePane(view)) return view
   return inLayout(view, (layout) => layouts.close(layout, pane) ?? layout)
 }
 
@@ -132,7 +120,9 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'starting':
       return withVia({ kind: 'starting' }, viaOf(view))
     case 'split':
-      return splitBase(view, event.side, event.content, id)
+      return inLayout(view, (layout) => layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content))
+    case 'splitRoot':
+      return inLayout(view, (layout) => layouts.insertRoot(layout, event.edge, id, event.content))
     case 'replace':
       return inLayout(view, (layout) => layouts.replace(layout, event.pane, event.content))
     case 'activate':

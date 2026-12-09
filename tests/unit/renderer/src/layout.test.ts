@@ -5,16 +5,19 @@ import {
   evenShares,
   findPane,
   followSession,
+  insertRoot,
   layoutKey,
-  minShare,
+  minSize,
   neighbour,
   paneById,
   paneOfFile,
   paneOfSession,
   panes,
   replace,
+  rootShare,
   sameShape,
   setShare,
+  setShares,
   single,
   split,
   withSharesOf,
@@ -225,11 +228,10 @@ describe('setShare: die Grenze des Teilers', () => {
   const two = split(single('p1'), 'p1', 'right', 'p2')
   const sharesOf = (layout: Layout): number[] | undefined => (layout.root.kind === 'split' ? layout.root.shares : undefined)
 
-  it('setzt den Teiler und hält ohne Angabe 15 % bis 85 %', () => {
-    expect(minShare).toBe(15)
+  it('setzt den Teiler; ohne Grenze bis an den Rand der beiden Nachbarn', () => {
     expect(sharesOf(setShare(two, [], 0, 30))).toEqual([30, 70])
-    expect(sharesOf(setShare(two, [], 0, 5))).toEqual([15, 85])
-    expect(sharesOf(setShare(two, [], 0, 99))).toEqual([85, 15])
+    expect(sharesOf(setShare(two, [], 0, -5))).toEqual([0, 100])
+    expect(sharesOf(setShare(two, [], 0, 120))).toEqual([100, 0])
   })
 
   it('die Grenze kommt als Parameter herein, auch je Kind', () => {
@@ -240,8 +242,8 @@ describe('setShare: die Grenze des Teilers', () => {
 
   it('verschiebt nur die beiden Nachbarn', () => {
     const three = split(two, 'p2', 'right', 'p3')
-    expect(sharesOf(setShare(three, [], 1, 60))).toEqual([50, 15, 35])
-    expect(sharesOf(setShare(three, [], 1, 70))).toEqual([50, 20, 30])
+    expect(sharesOf(setShare(three, [], 1, 60, 15))).toEqual([50, 15, 35])
+    expect(sharesOf(setShare(three, [], 1, 70, 15))).toEqual([50, 20, 30])
   })
 
   it('in einer inneren Teilung über ihren Weg', () => {
@@ -258,6 +260,66 @@ describe('setShare: die Grenze des Teilers', () => {
     expect(setShare(two, [5], 0, 30)).toBe(two)
     expect(setShare(two, [], 0, 30, 60)).toBe(two)
     expect(setShare(two, [], 0, 50)).toBe(two)
+  })
+})
+
+describe('der äußere Rand (app-rahmen/38)', () => {
+  const sharesOf = (layout: Layout): number[] | undefined => (layout.root.kind === 'split' ? layout.root.shares : undefined)
+
+  it('links eine Spalte über die ganze Höhe, die Hälfte, und das neue Feld ist aktiv', () => {
+    const layout = insertRoot(split(single('p1'), 'p1', 'bottom', 'p2'), 'left', 'p3', file('x'))
+    expect(layout.root).toMatchObject({ kind: 'split', direction: 'row', shares: [50, 50] })
+    expect(ids(layout)).toEqual(['p3', 'p1', 'p2'])
+    expect(layout.active).toBe('p3')
+    expect(paneById(layout, 'p3')?.content).toEqual(file('x'))
+  })
+
+  it('unten eine Zeile über die ganze Breite', () => {
+    const layout = insertRoot(split(single('p1'), 'p1', 'right', 'p2'), 'bottom', 'p3')
+    expect(layout.root).toMatchObject({ direction: 'column', shares: [50, 50] })
+    expect(ids(layout)).toEqual(['p1', 'p2', 'p3'])
+  })
+
+  it('bei schon geteilter Wurzel derselben Richtung ein gleicher Anteil, die anderen anteilig kleiner', () => {
+    const layout = insertRoot(split(single('p1'), 'p1', 'right', 'p2'), 'right', 'p3')
+    expect(sharesOf(layout)!.map((share) => Math.round(share * 100) / 100)).toEqual([33.33, 33.33, 33.33])
+    expect(ids(layout)).toEqual(['p1', 'p2', 'p3'])
+    const fourth = insertRoot(layout, 'left', 'p4')
+    expect(ids(fourth)).toEqual(['p4', 'p1', 'p2', 'p3'])
+    expect(sharesOf(fourth)![0]).toBe(25)
+  })
+
+  it('eine schon vergebene ID ändert nichts', () => {
+    const layout = single('p1')
+    expect(insertRoot(layout, 'right', 'p1')).toBe(layout)
+  })
+
+  it('rootShare: der Anteil, den die Vorschau zeigt', () => {
+    const two = split(single('p1'), 'p1', 'right', 'p2')
+    expect(rootShare(single('p1'), 'left')).toBe(50)
+    expect(rootShare(two, 'right')).toBeCloseTo(100 / 3)
+    expect(rootShare(two, 'top')).toBe(50)
+  })
+})
+
+describe('Mindestgröße und gezeichnete Anteile (app-rahmen/38)', () => {
+  it('nebeneinander addieren sich die Felder, quer dazu zählt das größte', () => {
+    expect(minSize(single('p1').root, 'row')).toBe(240)
+    expect(minSize(single('p1').root, 'column')).toBe(160)
+    const layout = grid()
+    expect(minSize(layout.root, 'row')).toBe(480)
+    expect(minSize(layout.root, 'column')).toBe(320)
+    const three = split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'right', 'p3')
+    expect(minSize(three.root, 'row')).toBe(720)
+    expect(minSize(three.root, 'column')).toBe(160)
+  })
+
+  it('setShares übernimmt die Anteile einer Teilung, nur wenn sie passen', () => {
+    const two = split(single('p1'), 'p1', 'right', 'p2')
+    expect(setShares(two, [], [24, 76]).root).toMatchObject({ shares: [24, 76] })
+    expect(setShares(two, [], [50, 50])).toBe(two)
+    expect(setShares(two, [], [10, 20, 70])).toBe(two)
+    expect(setShares(two, [3], [24, 76])).toBe(two)
   })
 })
 

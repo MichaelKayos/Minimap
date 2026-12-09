@@ -73,7 +73,9 @@ describe('EnvironmentView', () => {
     expect(html).toMatch(/<span class="new-template template-split"> <button[^>]*class="arrow button labeled new-options quiet"[^>]*>\s*Vorlage wählen …/)
     expect(html).toContain('<span id="new-session-hint" class="visually-hidden">')
     expect(html).toMatch(/<\/div> <p class="loading-notice" role="status">.*?<\/p> <\/div> <\/div>/)
-    expect(html).toMatch(/<div class="fullscreen hidden" style=""> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div>/)
+    // Ohne Anordnung keine Felder; das Terminal der neuen Session gibt es nur beim Start.
+    expect(html).not.toContain('layout-area')
+    expect(html).not.toContain('class="fullscreen')
     expect(html).toContain('<div class="parking" inert> </div> </div> </main>')
     expect(html).toMatch(/<footer class="statusbar"> <svg[^>]*>.*?<\/svg> <span title="C:\/arbeit\/projekt">C:\/arbeit\/projekt<\/span> <\/footer> <\/div>$/)
     expect(html).not.toContain('operation-stack')
@@ -117,10 +119,14 @@ describe('EnvironmentView', () => {
     expect(html).not.toContain('context-top')
     // Keine Übersicht zu sehen: Kein Eintrag über dem Baum ist der aktuelle.
     expect(html).not.toContain('class="view-row" aria-current')
-    expect(html).toMatch(/<div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane">/)
+    expect(html).toMatch(/<div class="layout-area"> <div class="arrangement" role="group" aria-label="Anordnung der Felder"> <div class="canvas" style="width:240px;height:160px;"> <section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<h1 class="title" title="Titel a">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <\/div> <\/div> <\/section> <\/div> <\/div> <\/div> <div class="parking" inert> <div class="pane">/)
+    // Ein Feld allein: kein ✕, kein Teiler, nicht hervorgehoben.
+    expect(html).not.toContain('close-pane')
+    expect(html).not.toContain('data-divider')
+    expect(html).not.toContain('active-pane')
   })
 
-  it('teilt den Hauptbereich: Hälften mit Lage, Anteil, aktiver Hälfte, Aufbau und Teiler', async () => {
+  it('teilt den Hauptbereich: Felder mit Lage, aktivem Feld, Aufbau und Teiler', async () => {
     useSessionsStore().sessions = [session('a'), session('b', { location: 'terminal' })]
     const terminals = useTerminalsStore()
     const mainView = useViewStore()
@@ -135,15 +141,16 @@ describe('EnvironmentView', () => {
     mainView.set(openView(a, { side: 'right', content: { kind: 'session', id: 'b', reading: false } }))
     terminals.builds.set('b', running)
     html = await render()
-    expect(html).toMatch(/<div class="at-left fullscreen half" style="--main-share:50%;"> <header class="bar status-running">/)
-    expect(html).toMatch(/<div class="at-right current fullscreen half second-half" style="--main-share:50%;"> <header class="active-half bar status-running">.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
-    expect(html).toContain('<div class="divider" style="--divider-position:50%;" role="separator"')
+    // Ohne gemessenen Platz (SSR) bekommt jedes Feld seine Mindestgröße von 240 × 160 px.
+    expect(html).toMatch(/<section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<button type="button" class="button close-pane" title="Feld schließen"/)
+    expect(html).toMatch(/<section class="active field" style="left:240px;top:0px;width:240px;height:160px;" data-pane="p2"> <div class="current fullscreen" style=""> <header class="active-pane bar status-running">.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
+    expect(html).toContain('<div class="divider vertical" style="left:236px;top:0px;width:8px;height:160px;" data-divider=":0" role="separator"')
 
-    mainView.set(openView(a, { side: 'left', content: { kind: 'session', id: 'b', reading: true }, active: 'base' }))
+    mainView.set(openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' }))
     html = await render()
-    expect(html).toContain('<div class="at-right current fullscreen half" style="--main-share:50%;">')
-    expect(html).toContain('<div class="at-left half reading" style="--main-share:50%;">')
-    expect(html).not.toContain('second-half')
+    expect(html).toContain('<section class="active field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="current fullscreen" style="">')
+    expect(html).toMatch(/<section class="field" style="left:0px;top:160px;width:240px;height:160px;" data-pane="p2"> <div class="reading">/)
+    expect(html).toContain('<div class="divider horizontal" style="left:0px;top:156px;width:240px;height:8px;" data-divider=":0" role="separator"')
   })
 
   it('zeigt Leseansicht, Vorschau und darüber Dialog oder Auswahl', async () => {
@@ -151,8 +158,8 @@ describe('EnvironmentView', () => {
     useViewStore().set(open({ kind: 'session', id: 'a', reading: true }))
     useDialogsStore().renameId = 'a'
     let html = await render()
-    expect(html).toMatch(/<div class="fullscreen hidden" style="">/)
-    expect(html).toContain('<div class="reading" style="">')
+    expect(html).not.toContain('class="fullscreen')
+    expect(html).toContain('data-pane="p1"> <div class="reading">')
     expect(html).toContain('<dialog class="modal-dialog rename-dialog simple-dialog"')
 
     setActivePinia(createPinia())
@@ -160,7 +167,7 @@ describe('EnvironmentView', () => {
     useViewStore().set(open({ kind: 'file', path: 'C:/arbeit/projekt/x.md' }))
     useDragStore().openPicker()
     html = await render()
-    expect(html).toContain('<div class="file-preview" style="">')
+    expect(html).toContain('data-pane="p1"> <div class="file-preview">')
     expect(html).toContain('<div class="backdrop"')
   })
 

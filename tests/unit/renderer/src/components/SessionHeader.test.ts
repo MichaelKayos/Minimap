@@ -1,15 +1,17 @@
+import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { session } from '../../../builders'
+import { openView, session } from '../../../builders'
 import { mountWithApp } from '../../../mount'
 import { unexpected } from '../../../../../src/shared/failure'
 import type { Session, Subagent } from '../../../../../src/shared/session'
 import { attachBuild, fail, startBuild } from '../../../../../src/renderer/src/start-steps'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import SessionHeader from '../../../../../src/renderer/src/components/SessionHeader.vue'
 
-type Props = { sessionId?: string; sessions: Session[]; reading?: boolean; takeOver?: boolean }
+type Props = { sessionId?: string; sessions: Session[]; reading?: boolean; takeOver?: boolean; pane?: string }
 
 function header(props: Props, prepare?: (terminals: ReturnType<typeof useTerminalsStore>) => void) {
   const pinia = createPinia()
@@ -18,6 +20,18 @@ function header(props: Props, prepare?: (terminals: ReturnType<typeof useTermina
   prepare?.(terminals)
   const { wrapper } = mountWithApp(SessionHeader, { props, pinia })
   return { wrapper, terminals }
+}
+
+/** Öffnet ⋯ und liefert die Einträge des Menüs. */
+async function menuLabels(wrapper: VueWrapper): Promise<string[]> {
+  await wrapper.get('button.pane-more').trigger('click')
+  const labels = wrapper.findAll('[role="menuitem"]').map((item) => item.text())
+  await wrapper.get('button.pane-more').trigger('click')
+  return labels
+}
+
+function menuItem(wrapper: VueWrapper, label: string) {
+  return wrapper.findAll('[role="menuitem"]').find((item) => item.text() === label)!
 }
 
 const finished = session({ id: 's1', title: 'Fertige Session', status: 'free', location: 'background', model: 'claude-opus-5' })
@@ -77,8 +91,9 @@ describe('SessionHeader', () => {
     })
     expect(wrapper.get('h1').text()).toBe('Neue Session')
     expect(wrapper.get('.status-word').text()).toBe('startet')
-    expect(wrapper.get('.rename-placeholder').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('button.stop').attributes('disabled')).toBeDefined()
+    // Umbenennen und Beenden liegen im ⋯-Menü; bis die Session bekannt ist, ist ⋯ ausgegraut.
+    expect(wrapper.get('button.pane-more').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button.split-session').attributes('disabled')).toBeDefined()
   })
 
   it('mit gewünschtem Namen und gescheitertem Start: der Name und „gescheitert“', () => {
@@ -106,15 +121,36 @@ describe('SessionHeader', () => {
     expect(wrapper.get('.status-word').text()).toBe('startet')
   })
 
-  it('beendet eine laufende Session über den Knopf, in der Leseansicht ohne ihn', async () => {
+  it('beendet eine laufende Session über ⋯, in der Leseansicht ohne den Eintrag (app-rahmen/38)', async () => {
     const { wrapper } = header({ sessionId: 's1', sessions: [finished] })
     const stop = vi.spyOn(useSessionMenuStore(), 'stop').mockResolvedValue()
-    const button = wrapper.get('button.stop[title="Beenden"]')
-    await button.trigger('click')
+    expect(await menuLabels(wrapper)).toEqual(['Umbenennen …', 'Beenden'])
+    await menuItem(wrapper, 'Beenden').trigger('click')
     expect(stop).toHaveBeenCalledWith(finished)
 
     const reading = header({ sessionId: 's1', sessions: [finished], reading: true })
-    expect(reading.wrapper.find('button.stop[title="Beenden"]').exists()).toBe(false)
+    expect(await menuLabels(reading.wrapper)).not.toContain('Beenden')
+  })
+
+  it('Umbenennen im ⋯-Menü ist aus, wenn es nicht geht, und nennt den Grund', async () => {
+    const { wrapper } = header({ sessionId: 's1', sessions: [{ ...finished, location: 'terminal' }] })
+    await wrapper.get('button.pane-more').trigger('click')
+    const rename = menuItem(wrapper, 'Umbenennen …')
+    expect(rename.attributes('aria-disabled')).toBe('true')
+    expect(rename.attributes('title')).toBe('Im Terminal /rename tippen.')
+  })
+
+  it('in einer Anordnung mit mehreren Feldern: ✕ schließt das Feld, und die Kopfzeile des aktiven ist hervorgehoben', async () => {
+    const { wrapper } = header({ sessionId: 's1', sessions: [finished], pane: 'p1' })
+    const mainView = useViewStore()
+    mainView.set(openView({ kind: 'session', id: 's1', reading: false }, { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'base' }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.classes()).toContain('active-pane')
+    expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
+    expect(await menuLabels(wrapper)).toContain('Feld schließen')
+    mainView.activate('p2')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.classes()).not.toContain('active-pane')
   })
 
   it('meldet „Übernehmen“', async () => {

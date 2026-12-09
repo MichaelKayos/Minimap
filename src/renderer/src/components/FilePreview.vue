@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="file-preview">
-    <header class="bar">
+    <header class="bar" :class="{ 'active-pane': split && active }">
       <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="leave('back')">
         {{ t.files.preview.back }}
       </button>
@@ -247,7 +247,10 @@ onBeforeUnmount(() => {
             >*</span
           >
         </h1>
-        <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
+        <p class="path-line">
+          <span v-if="dirty" class="unsaved">{{ t.files.editing.unsavedWord }} ·</span>
+          <bdi class="path" :title="pathLabel">{{ pathLabel }}</bdi>
+        </p>
       </div>
       <div class="preview-actions">
         <div v-if="modeSwitch" class="modes" role="group" :aria-label="t.files.preview.view">
@@ -258,7 +261,7 @@ onBeforeUnmount(() => {
             {{ t.files.preview.source }}
           </button>
         </div>
-        <SplitSessionButton />
+        <SplitSessionButton :pane="pane" />
         <button
           type="button"
           class="button more"
@@ -378,11 +381,34 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 
-.path {
-  display: block;
-  margin-top: 3px;
+.path-line {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  margin: 3px 0 0;
   color: var(--muted);
   font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.unsaved {
+  flex: none;
+  color: var(--text);
+}
+
+.path {
+  display: block;
+}
+
+/* Unter 390 px bleibt der Name; „ungespeichert“ und der Pfad fallen weg wie Model und Ort einer Session. */
+@container (max-width: 390px) {
+  .path-line { display: none; }
+}
+
+/* Aktiv, wenn mehr als ein Feld offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session. */
+.bar.active-pane {
+  background: var(--accent-bg);
+  box-shadow: inset 0 2px var(--accent);
 }
 
 .preview-actions {

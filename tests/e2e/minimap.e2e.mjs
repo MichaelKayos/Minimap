@@ -2886,20 +2886,28 @@ ${before}`)
         const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
         await waitUntil(() => readFile(fixture).then(() => true, () => false))
         await sessionHeading(sessionTitles.finished).click()
-        const stop = find('button[aria-label="Beenden"]')
+        // Beenden steht im ⋯-Menü der Kopfzeile (app-rahmen/38).
+        const more = find('header.bar button.pane-more')
+        const stop = find('[role="menuitem"]=Beenden')
+        await more.click()
         await expect(stop).toBeEnabled()
+        await keys(Key.Escape)
         const directory = await recordDiagnostics()
         // Die Rückfrage steht in der Oberfläche, nicht als Meldung des Systems.
         const question = find('dialog.stop-question')
         if (isWindows) {
+          await more.click()
           await stop.click()
           await expect(question).toBeVisible()
           await expect(find('h1', question)).toContainText('beenden?', innerText)
           await find('button.cancel', question).click()
           await expect(question).not.toBeAttached()
+          await more.click()
           await expect(stop).toBeEnabled()
+          await keys(Key.Escape)
           await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
         }
+        await more.click()
         await stop.click()
         if (isWindows) await find('button.confirm', question).click()
         await expect(find('.operation-stack')).toContainText('Claude Code beendet die Session', innerText)
@@ -3540,7 +3548,8 @@ ${before}`)
         const { x, width } = document.querySelector('.content').getBoundingClientRect()
         return { x: Math.round(x), width: Math.round(width) }
       })
-      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      // In der Randzone des Feldes, innerhalb des äußeren Streifens von 28 px (app-rahmen/38).
+      const x = side === 'left' ? content.x + 80 : content.x + content.width - 80
       await pointer.moveTo(row)
       await pointer.down()
       await pointer.moveBy(12, 0)
@@ -3621,7 +3630,7 @@ ${before}`)
         await expectGrid()
       })
 
-      test('schreibt nur in die aktive Hälfte', async () => {
+      test('schreibt nur in das aktive Feld', async () => {
         const left = await make('links.txt', 'links')
         const right = await make('rechts.txt', 'rechts')
         await openProject()
@@ -3631,20 +3640,20 @@ ${before}`)
         await releaseInput()
         await expect(findAll('.file-preview')).toHaveCount(2)
 
-        await typeAtEnd(' L', '.file-preview.at-left')
-        await typeAtEnd(' R', '.file-preview.at-right')
-        await expect(mark('.file-preview.at-left')).toBeVisible()
-        await expect(mark('.file-preview.at-right')).toBeVisible()
-        // Die rechte Hälfte ist aktiv.
+        await typeAtEnd(' L', 'section.field:nth-of-type(1) .file-preview')
+        await typeAtEnd(' R', 'section.field:nth-of-type(2) .file-preview')
+        await expect(mark('section.field:nth-of-type(1) .file-preview')).toBeVisible()
+        await expect(mark('section.field:nth-of-type(2) .file-preview')).toBeVisible()
+        // Das rechte Feld ist aktiv.
         await save()
-        await expect(mark('.file-preview.at-right')).not.toBeAttached()
+        await expect(mark('section.field:nth-of-type(2) .file-preview')).not.toBeAttached()
         expect(await read(right)).toBe('rechts R')
         expect(await read(left)).toBe('links')
-        await expect(mark('.file-preview.at-left')).toBeVisible()
+        await expect(mark('section.field:nth-of-type(1) .file-preview')).toBeVisible()
 
-        await typeAtEnd('!', '.file-preview.at-left')
+        await typeAtEnd('!', 'section.field:nth-of-type(1) .file-preview')
         await save()
-        await expect(mark('.file-preview.at-left')).not.toBeAttached()
+        await expect(mark('section.field:nth-of-type(1) .file-preview')).not.toBeAttached()
         expect(await read(left)).toBe('links L!')
         await keys(Key.Escape)
         await keys(Key.Escape)
@@ -4421,8 +4430,11 @@ ${before}`)
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const terminalHost = () => find('.pane:not(.preview) .host')
     const tile = () => find('article.has-live')
-    const closeButtons = () => findAll('button[aria-label="Diese Hälfte schließen"]')
+    const closeButtons = () => findAll('button[aria-label="Feld schließen"]')
+    /** Die Randzone des ersten Feldes; beim Ziehen hat jedes Feld vier (app-rahmen/38). */
     const zone = (side) => find(`[data-zone="${side}"]`)
+    /** Die Vorschau über dem Feld: Hier entstünde das neue. */
+    const zoneTarget = (side) => find(`.zone-target[data-target="${side}"]`)
     const previews = () => findAll('.file-preview')
     let agents
 
@@ -4460,10 +4472,13 @@ ${before}`)
       Math.abs(box.width * 2 - content.width) <= 2 &&
       Math.abs(box.x - (side === 'left' ? content.x : content.x + content.width / 2)) <= 2
 
-    /** Beginnt, `row` zu ziehen, und bleibt über dem Rand stehen. Loslassen kommt später. */
+    /**
+     * Beginnt, `row` zu ziehen, und bleibt über der Randzone des Feldes stehen, innerhalb
+     * des äußeren Streifens von 28 px. Loslassen kommt später.
+     */
     async function dragToEdge(row, side) {
       const { content } = await rects()
-      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      const x = side === 'left' ? content.x + 80 : content.x + content.width - 80
       await pointer.moveTo(row)
       await pointer.down()
       await pointer.moveBy(12, 0)
@@ -4507,7 +4522,7 @@ ${before}`)
       }
     })
 
-    test('teilt beim Ziehen an den Rand und stellt das Vollbild bei Abbruch wieder her', async () => {
+    test('zeigt beim Ziehen an den Rand eine Vorschau und lässt das Vollbild bei Abbruch, wie es war', async () => {
       await runInBackground('geteilt3')
       await openProject()
       await tile().click()
@@ -4519,27 +4534,28 @@ ${before}`)
       expect(before.session.width).toBe(before.content.width)
 
       await dragToEdge(fileRow('README.md'), 'right')
-      // Schon beim Ziehen: Die Session ist halb und links, die freie Hälfte rechts das Ziel.
+      // Beim Ziehen: vier Zonen am Feld, die Vorschau rechts liegt darüber; die Session bleibt ganz.
       await expect(zone('right')).toBeVisible()
+      await expect(zone('top')).toBeAttached()
+      await expect(zone('bottom')).toBeAttached()
+      await expect(zoneTarget('right')).toBeVisible()
+      expect(await textOf(zoneTarget('right'))).toContain('Rechts öffnen')
       const now = await rects()
-      expect(isHalf(now.session, now.content, 'left')).toBe(true)
-      expect(await textOf(zone('right'))).toContain('Hier öffnen')
+      expect(now.session.width).toBe(before.content.width)
       expect(await previews().count()).toBe(0)
 
-      // Zone verlassen: wieder Vollbild.
-      await pointer.move(before.content.x + before.content.width / 4, 300)
-      await waitUntil(async () => (await rects()).session.width === before.content.width)
-      // Auf die linke Seite: halbiert nach rechts.
-      await pointer.move(before.content.x + 20, 300)
-      await waitUntil(async () => {
-        const { session, content } = await rects()
-        return isHalf(session, content, 'right')
-      })
+      // Zone verlassen (Mitte des Terminals): keine Vorschau mehr.
+      await pointer.move(before.content.x + before.content.width / 2, 300)
+      await expect(find('.zone-target')).not.toBeAttached()
+      // Auf die linke Seite: die Vorschau links.
+      await pointer.move(before.content.x + 80, 300)
+      await expect(zoneTarget('left')).toBeVisible()
       // Abbruch: außerhalb loslassen, im Baum, der nichts annimmt.
       await pointer.moveTo(find('.explorer'))
       await release()
-      await waitUntil(async () => (await rects()).session.width === before.content.width)
       await expect(zone('left')).not.toBeAttached()
+      await expect(find('.zone-target')).not.toBeAttached()
+      expect((await rects()).session.width).toBe(before.content.width)
       expect(await previews().count()).toBe(0)
       // Auch die Eingabe des Terminals ist unberührt.
       expect(await received('geteilt3')).toBe('')
@@ -4567,14 +4583,14 @@ ${before}`)
       // Der Pfad wurde nicht ins Terminal eingefügt.
       expect(await received('geteilt4')).toBe('')
 
-      // Ist schon geteilt, bewirkt das Ziehen an den Rand nichts.
+      // Auch geteilt hat jedes Feld seine vier Randzonen (app-rahmen/38). Losgelassen wird
+      // im Baum, der nichts annimmt: Es bleibt bei zwei Feldern.
       await dragToEdge(fileRow(second), 'left')
-      await expect(zone('left')).not.toBeAttached()
-      // Losgelassen wird im Baum, der nichts annimmt: Am linken Rand läge jetzt das
-      // Terminal der Session, und ein echtes Loslassen dort fügte den Pfad ein.
+      await expect(findAll('[data-zone="left"]')).toHaveCount(2)
       await pointer.moveTo(find('.explorer'))
       await release()
       expect(await previews().count()).toBe(1)
+      await expect(find('[data-zone]')).not.toBeAttached()
 
       // Tastatur nur an die aktive Hälfte: erst die Datei, dann die Session.
       await keys('abc')
@@ -4612,7 +4628,7 @@ ${before}`)
       expect(await previews().count()).toBe(0)
     })
 
-    test('verschiebt den Teiler bis höchstens 15 % und beginnt jede Teilung bei 50/50', async () => {
+    test('verschiebt den Teiler bis zur Mindestbreite von 240 px und beginnt jede Teilung bei 50/50', async () => {
       const divider = () => find('[role="separator"]:not([aria-controls="environment-explorer"])')
       /** Zieht den Teiler zu `share` der Breite des Hauptbereichs und lässt los. */
       async function dragDivider(share) {
@@ -4634,7 +4650,7 @@ ${before}`)
       // Ohne Teilung gibt es keinen Teiler.
       await expect(divider()).not.toBeAttached()
       await dragToEdge(fileRow('README.md'), 'right')
-      // Auch nicht, solange die freie Hälfte erst das Ziel ist.
+      // Auch nicht, solange das neue Feld erst eine Vorschau ist.
       await expect(divider()).not.toBeAttached()
       await release()
       await expect(find('.file-preview')).toBeVisible()
@@ -4672,26 +4688,21 @@ ${before}`)
         timeoutMsg: 'Nach dem Ziehen am Teiler kam die Eingabe nicht in der Session an.'
       })
 
-      // Über die Grenze hinaus: Der Teiler bleibt bei 15 % stehen, auf beiden Seiten.
+      // Über die Grenze hinaus: Der Teiler bleibt an der Mindestbreite von 240 px stehen, auf beiden Seiten.
       await dragDivider(0.02)
-      await waitUntil(async () => {
-        const { session, content } = await rects()
-        return share(session, content) === 15
-      })
-      expect(share((await rects()).previews[0], now.content)).toBe(85)
+      await waitUntil(async () => Math.abs((await rects()).session.width - 240) <= 1)
       await dragDivider(0.99)
-      await waitUntil(async () => {
-        const { session, content } = await rects()
-        return share(session, content) === 85
-      })
-      expect(share((await rects()).previews[0], now.content)).toBe(15)
+      await waitUntil(async () => Math.abs((await rects()).previews[0].width - 240) <= 1)
+      expect((await rects()).session.width).toBeGreaterThan(240)
 
-      // Tastatursteuerung behält den Fokus am Teiler, auch neben einem Terminal.
+      // Tastatursteuerung behält den Fokus am Teiler, auch neben einem Terminal; Home geht an die Grenze.
       await inPage(() => document.querySelector('[role="separator"]:not([aria-controls="environment-explorer"])').focus())
       await keys(Key.Home)
-      await expect(divider()).toHaveAttribute('aria-valuenow', '15')
+      const low = Number(await divider().getAttribute('aria-valuemin'))
+      expect(Math.abs(low - (240 / now.content.width) * 100)).toBeLessThanOrEqual(1)
+      await expect(divider()).toHaveAttribute('aria-valuenow', String(low))
       await keys(Key.ArrowRight)
-      await expect(divider()).toHaveAttribute('aria-valuenow', '18')
+      await expect(divider()).toHaveAttribute('aria-valuenow', String(low + 3))
       await expect(divider()).toBeFocused()
 
       // Eine neue Teilung beginnt wieder bei 50/50.
@@ -4716,6 +4727,182 @@ ${before}`)
       expect(isHalf(now.previews[0], now.content, 'left')).toBe(true)
       expect(isHalf(now.previews[1], now.content, 'right')).toBe(true)
       expect(await closeButtons().count()).toBe(2)
+    })
+  })
+
+  test.describe('Felder teilen und schließen (app-rahmen/38)', () => {
+    const second = 'feld-zwei.md'
+    const third = 'feld-drei.md'
+    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
+    const fields = () => findAll('section.field')
+
+    /** Hauptbereich, rollender Bereich und die Felder in ihrer Reihenfolge, gerundet. */
+    const layoutBoxes = () => inPage(() => {
+      const box = (element) => {
+        const rect = element.getBoundingClientRect()
+        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
+      }
+      const scroller = document.querySelector('.arrangement')
+      return {
+        area: box(scroller),
+        scroll: { width: scroller.scrollWidth, height: scroller.scrollHeight, clientWidth: scroller.clientWidth, clientHeight: scroller.clientHeight },
+        fields: [...document.querySelectorAll('section.field')].map((field) => ({ ...box(field), active: field.classList.contains('active') }))
+      }
+    })
+    const near = (a, b) => Math.abs(a - b) <= 2
+
+    /** Zieht `row` an den äußeren Rand des Hauptbereichs, 10 px vor der Kante, und bleibt dort. */
+    async function dragToOuterEdge(row, side) {
+      const { area } = await layoutBoxes()
+      const at = {
+        right: [area.x + area.width - 10, area.y + area.height / 2],
+        bottom: [area.x + area.width / 2, area.y + area.height - 10]
+      }[side]
+      await pointer.moveTo(row)
+      await pointer.down()
+      await pointer.moveBy(12, 0)
+      await pointer.move(Math.round(at[0]), Math.round(at[1]))
+      // Der äußere Rand lädt beim ersten Ziehen nach; erst die nächste Bewegung erreicht ihn.
+      await expect(find('.outer-edges')).toBeAttached()
+      await pointer.moveBy(side === 'right' ? 2 : 0, side === 'bottom' ? 2 : 0)
+      await pause(150)
+    }
+
+    test.beforeAll(async () => {
+      await writeFile(join(project, second), 'zwei')
+      await writeFile(join(project, third), 'drei')
+    })
+
+    test.afterAll(async () => {
+      await rm(join(project, second), { force: true })
+      await rm(join(project, third), { force: true })
+    })
+
+    test('teilt in zwei Richtungen zu drei Feldern; ✕ gibt den Platz an den Nachbarn', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await expect(fields()).toHaveCount(1)
+      try {
+        // „Rechts daneben öffnen“ im Menü der Datei: rechts ein neues, aktives Feld.
+        expect((await menuOf(fileRow(second))).map(([label]) => label)).toEqual(expect.arrayContaining(['Rechts daneben öffnen', 'Darunter öffnen']))
+        await chooseInEntryMenu('Rechts daneben öffnen')
+        await expect(fields()).toHaveCount(2)
+        // „Darunter öffnen“: unter dem aktiven Feld, also rechts unten.
+        await menuOf(fileRow(third))
+        await chooseInEntryMenu('Darunter öffnen')
+        await expect(fields()).toHaveCount(3)
+      } finally {
+        await restoreMenus()
+      }
+      const { area, fields: [left, top, bottom] } = await layoutBoxes()
+      expect(near(left.height, area.height) && near(left.x, area.x)).toBe(true)
+      expect(near(top.x, left.x + left.width) && near(bottom.x, top.x)).toBe(true)
+      expect(near(bottom.y, top.y + top.height)).toBe(true)
+      expect(bottom.active).toBe(true)
+      // Je Teilung ein Teiler: senkrecht zwischen den Spalten, waagerecht zwischen den Zeilen.
+      await expect(find('[role="separator"][aria-orientation="vertical"][aria-label="Teiler zwischen den Feldern"]')).toBeVisible()
+      await expect(find('[role="separator"][aria-orientation="horizontal"]')).toBeVisible()
+      await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
+
+      // ✕ des Feldes rechts oben: Sein Platz geht an das Feld darunter, das jetzt die ganze Höhe hat.
+      await find(`section.field:nth-of-type(2) button[aria-label="Feld schließen"]`).click()
+      await expect(fields()).toHaveCount(2)
+      const after = await layoutBoxes()
+      expect(near(after.fields[1].height, after.area.height)).toBe(true)
+      await expect(find('section.field:nth-of-type(2) .file-preview h1')).toContainText(third, innerText)
+      // Das letzte Feld bleibt im Vollbild, ohne ✕.
+      await find(`section.field:nth-of-type(2) button[aria-label="Feld schließen"]`).click()
+      await expect(fields()).toHaveCount(1)
+      await expect(find('section.field button[aria-label="Feld schließen"]')).not.toBeAttached()
+    })
+
+    test('ein leeres Feld bietet Session, neue Session und Datei; Abbrechen lässt es leer', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await goTo('splitRight')
+      await expect(fields()).toHaveCount(2)
+      const empty = () => find('section.field.active')
+      await expect(find('h1=Leeres Feld', empty())).toBeVisible()
+      await expect(findAll('.choices button', empty())).toHaveText(['Session wählen', 'Neue Session', 'Datei wählen'])
+
+      // Session wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
+      await find('button.choose-session', empty()).click()
+      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).toBeVisible()
+      await keys(Key.Escape)
+      await expect(find('[role="dialog"][aria-label="Session für das leere Feld"]')).not.toBeAttached()
+      await expect(find('h1=Leeres Feld', empty())).toBeVisible()
+
+      // Datei wählen: die Dateisuche; die gewählte Datei kommt in dieses Feld.
+      await find('button.choose-file', empty()).click()
+      await expect(find('dialog.file-search input')).toBeFocused()
+      await keys(Key.Escape)
+      await expect(find('dialog.file-search')).not.toBeVisible()
+      await expect(find('h1=Leeres Feld', empty())).toBeVisible()
+      await find('button.choose-file', empty()).click()
+      await keys('feld-zwei')
+      await waitUntil(async () => (await textOf(find('dialog.file-search'))).includes(second))
+      await keys(Key.Enter)
+      await expect(find('section.field:nth-of-type(2) .file-preview h1')).toContainText(second, innerText)
+      await expect(find('section.field:nth-of-type(1) .file-preview h1')).toContainText('README.md', innerText)
+    })
+
+    test('teilt mit Strg+Umschalt+D und U bis 13 Felder: Mindestgröße, der Hauptbereich rollt, das neue Feld ist zu sehen', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      for (let count = 2; count <= 13; count++) {
+        await goTo(count % 2 ? 'splitDown' : 'splitRight')
+        await expect(fields()).toHaveCount(count)
+      }
+      const { area, scroll, fields: boxes } = await layoutBoxes()
+      // Keine Grenze für die Zahl; keins kleiner als 240 × 160 px.
+      expect(boxes).toHaveLength(13)
+      for (const box of boxes) {
+        expect(box.width).toBeGreaterThanOrEqual(239)
+        expect(box.height).toBeGreaterThanOrEqual(159)
+      }
+      // Sieben Spalten zu 240 px brauchen mehr Platz, als da ist: Die Anordnung wird breiter und rollt.
+      if (area.width < 7 * 240) expect(scroll.width).toBeGreaterThan(scroll.clientWidth)
+      // Das neue, aktive Feld liegt im sichtbaren Teil.
+      const active = boxes.find((box) => box.active)
+      expect(active).toBeDefined()
+      expect(active.x).toBeGreaterThanOrEqual(area.x - 2)
+      expect(active.x + active.width).toBeLessThanOrEqual(area.x + area.width + 2)
+      expect(active.y).toBeGreaterThanOrEqual(area.y - 2)
+      expect(active.y + active.height).toBeLessThanOrEqual(area.y + area.height + 2)
+      // Ein Klick ins erste Feld macht es aktiv; es rollt ins Bild.
+      await inPage(() => document.querySelector('.arrangement').scrollTo(0, 0))
+      await find('section.field:nth-of-type(1) .file-preview h1').click()
+      await expect(find('section.field:nth-of-type(1)')).toHaveClass(/\bactive\b/)
+    })
+
+    test('am äußeren Rand: Spalte über die ganze Höhe, Zeile über die ganze Breite', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await goTo('splitDown')
+      await expect(fields()).toHaveCount(2)
+
+      // Rechts außen: Vorschau und Spalte über die ganze Höhe, die Hälfte der Breite.
+      await dragToOuterEdge(fileRow(second), 'right')
+      await expect(find('.edge-target[data-target="outer-right"]')).toBeVisible()
+      await expect(fields()).toHaveCount(2)
+      await releaseInput()
+      await expect(fields()).toHaveCount(3)
+      let now = await layoutBoxes()
+      const column = now.fields.find((box) => box.active)
+      expect(near(column.height, now.area.height)).toBe(true)
+      expect(near(column.x + column.width, now.area.x + now.area.width)).toBe(true)
+      expect(near(column.width * 2, now.area.width)).toBe(true)
+
+      // Unten außen: eine Zeile über die ganze Breite.
+      await dragToOuterEdge(fileRow(third), 'bottom')
+      await expect(find('.edge-target[data-target="outer-bottom"]')).toBeVisible()
+      await releaseInput()
+      await expect(fields()).toHaveCount(4)
+      now = await layoutBoxes()
+      const row = now.fields.find((box) => box.active)
+      expect(near(row.width, now.area.width)).toBe(true)
+      expect(near(row.y + row.height, now.area.y + now.area.height)).toBe(true)
+      await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
     })
   })
 
@@ -4792,12 +4979,12 @@ ${before}`)
         await waitUntil(() => inPage(() => !!document.activeElement?.closest('#sidebar-panel-explorer [role="tree"]')),
           { timeoutMsg: 'Der Fokus steht nicht im Explorer.' })
 
-        // Strg+Umschalt+D: das Popup „Session daneben öffnen“.
+        // Strg+Umschalt+D: rechts ein neues, leeres Feld (app-rahmen/38); sein ✕ schließt es wieder.
         await backToTerminal()
         await press('D', ctrlShift)
-        await expect(find('h2=Session daneben öffnen')).toBeVisible()
-        await keys(Key.Escape)
-        await expect(find('h2=Session daneben öffnen')).not.toBeAttached()
+        await expect(find('h1=Leeres Feld')).toBeVisible()
+        await find('section.field.active button.close-pane').click()
+        await expect(findAll('section.field')).toHaveCount(1)
 
         // Strg+Umschalt+O: die Ordnerauswahl (Strg+O allein bleibt bei claude).
         await backToTerminal()
@@ -4831,7 +5018,12 @@ ${before}`)
       await tile().click()
       // Das Kürzel Strg+Umschalt+S gehört dem Reiter „Sessions“ der Seitenleiste (sessions/42).
       await expect(find('#sidebar-tab-sessions')).toHaveAttribute('title', `Sessions (${mod}+Shift+S)`)
-      await expect(find('button[aria-label="Daneben"]')).toHaveAttribute('title', containing(`(${mod}+Shift+D)`))
+      // Strg+Umschalt+D teilt rechts, Strg+Umschalt+U unten (app-rahmen/38); das ⋯-Menü nennt die Kürzel.
+      await find('header.bar button.pane-more').click()
+      await expect(find('.context-menu')).toContainText('Rechts teilen', innerText)
+      await expect(find('.context-menu')).toContainText(`${mod}+Shift+D`, innerText)
+      await expect(find('.context-menu')).toContainText(`${mod}+Shift+U`, innerText)
+      await keys(Key.Escape)
       // Strg+Umschalt+G nennt der Knopf zurück der Listen „Beendet“ und „Archiv“; aus dem Vollbild gibt es nur noch das Kürzel.
       await backToGrid()
       await find('.list-buttons button:not([disabled])').click()
@@ -4867,7 +5059,8 @@ ${before}`)
     const card = (number) => find(`[data-session="${idOf(number)}"]`)
     const popup = () => find('[role="dialog"][aria-label="Session daneben öffnen"]')
     const pickerButtons = () => findAll('button.split-session')
-    const secondHalf = () => find('.second-half')
+    /** Die Felder der Anordnung, in ihrer Reihenfolge im Baum (app-rahmen/38). */
+    const fields = () => findAll('section.field')
     const zone = (side) => find(`[data-zone="${side}"]`)
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     let agents
@@ -4894,17 +5087,17 @@ ${before}`)
     const attachStarted = (attachId) =>
       waitUntil(() => received(attachId).then(() => true, () => false))
 
+    /** Der Hauptbereich und die Felder von links nach rechts, mit dem, was sie zeigen. */
     const rects = () => inPage(() => {
       const box = (element) => {
         const rect = element?.getBoundingClientRect()
         return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
       }
+      const shows = (field) =>
+        field.querySelector('.reading') ? 'reading' : field.querySelector('.file-preview') ? 'file' : field.querySelector('.fullscreen') ? 'terminal' : 'empty'
       return {
         content: box(document.querySelector('.content')),
-        first: box(document.querySelector('.fullscreen:not(.second-half):not(.hidden)')),
-        second: box(document.querySelector('.second-half')),
-        reading: box(document.querySelector('.reading')),
-        preview: box(document.querySelector('.file-preview'))
+        fields: [...document.querySelectorAll('section.field')].map((field) => ({ ...box(field), shows: shows(field) }))
       }
     })
 
@@ -4912,10 +5105,10 @@ ${before}`)
       Math.abs(box.width * 2 - content.width) <= 2 &&
       Math.abs(box.x - (side === 'left' ? content.x : content.x + content.width / 2)) <= 2
 
-    /** Beginnt, die Kachel zu ziehen, und bleibt über dem Rand stehen. */
+    /** Beginnt, die Kachel zu ziehen, und bleibt über der Randzone des Feldes stehen. */
     async function dragCardToEdge(number, side) {
       const { content } = await rects()
-      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      const x = side === 'left' ? content.x + 80 : content.x + content.width - 80
       await pointer.moveTo(card(number))
       await pointer.down()
       await pointer.moveBy(12, 0)
@@ -4950,51 +5143,47 @@ ${before}`)
 
       await dragCardToEdge(3, 'right')
       await expect(zone('right')).not.toBeAttached()
-      const now = await rects()
-      expect(now.first.width).toBe(now.content.width)
       await release()
-      await expect(secondHalf()).not.toBeAttached()
+      await expect(fields()).toHaveCount(1)
       await keys(Key.Escape)
     })
 
-    test('teilt zwei Sessions und aktiviert über den Session-Baum die andere Hälfte', async () => {
+    test('teilt zwei Sessions und aktiviert über den Session-Baum das andere Feld', async () => {
       await openFirst()
       await pickerButtons().nth(0).click()
       await dragCardToEdge(1, 'right')
-      // Das Popup ist weg, die offene Ansicht schon halbiert und die freie Hälfte das Ziel.
+      // Das Popup ist weg, über dem Feld die Vorschau; geteilt wird erst beim Loslassen.
       await expect(popup()).not.toBeVisible()
       await expect(zone('right')).toBeVisible()
-      const hovering = await rects()
-      expect(isHalf(hovering.first, hovering.content, 'left')).toBe(true)
+      await expect(find('.zone-target[data-target="right"]')).toBeVisible()
+      await expect(fields()).toHaveCount(1)
       await release()
 
-      await expect(secondHalf()).toBeVisible()
+      await expect(fields()).toHaveCount(2)
       await expect(popup()).not.toBeAttached()
       await attachStarted('popup01')
       const split = await rects()
-      expect(isHalf(split.first, split.content, 'left')).toBe(true)
-      expect(isHalf(split.second, split.content, 'right')).toBe(true)
-      // Der Knopf ist in beiden Kopfzeilen ausgegraut, bleibt aber erreichbar und nennt den Grund (U25).
+      expect(isHalf(split.fields[0], split.content, 'left')).toBe(true)
+      expect(isHalf(split.fields[1], split.content, 'right')).toBe(true)
+      // Der Knopf steht in jeder Kopfzeile und bleibt bedienbar: Es gibt immer Platz zum Teilen (app-rahmen/38).
       const buttons = pickerButtons()
       await expect(buttons).toHaveCount(2)
       for (const button of await buttons.all()) {
-        await expect(button).toHaveAttribute('aria-disabled', 'true')
-        const reason = await button.evaluate((element) =>
-          document.getElementById(element.getAttribute('aria-describedby'))?.textContent ?? '')
-        expect(reason).toBe('Es sind bereits zwei Hälften geöffnet.')
+        await expect(button).not.toHaveAttribute('aria-disabled', 'true')
+        await expect(button).toBeEnabled()
       }
 
-      // Die neue Hälfte ist aktiv.
-      await expect(find('.second-half.current')).toBeAttached()
+      // Das neue Feld ist aktiv.
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
       await keys('x')
       await waitUntil(async () => (await received('popup01')).includes('x'))
       expect(await received('popup03')).toBe('')
-      // Die bereits daneben geöffnete Session bleibt in ihrer Hälfte: Ihr Klick im Session-Baum aktiviert sie dort.
+      // Die bereits daneben geöffnete Session bleibt in ihrem Feld: Ihr Klick im Session-Baum aktiviert sie dort.
       await sidebarTab('sessions').click()
       try {
         await treeRow(sessionTitles.finished).click()
-        await expect(find('.fullscreen.current:not(.second-half)')).toBeAttached()
-        await expect(secondHalf()).toBeVisible()
+        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        await expect(fields()).toHaveCount(2)
         expect(await rects()).toEqual(split)
         await keys('k')
         await waitUntil(async () => (await received('popup03')).includes('k'))
@@ -5003,11 +5192,18 @@ ${before}`)
         await sidebarTab('explorer').click()
       }
 
-      // ✕ der zweiten Hälfte: Die erste ist wieder Vollbild, die andere bleibt angehängt.
-      await findAll('button[aria-label="Diese Hälfte schließen"]').nth(1).click()
-      await expect(secondHalf()).not.toBeAttached()
+      // Im Popup sind jetzt beide Sessions ausgegraut.
+      await pickerButtons().nth(0).click()
+      await expect(card(1)).toHaveAttribute('aria-disabled', 'true')
+      await expect(card(3)).toHaveAttribute('aria-disabled', 'true')
+      await keys(Key.Escape)
+      await expect(popup()).not.toBeAttached()
+
+      // ✕ des zweiten Feldes: Das erste ist wieder Vollbild, die andere Session bleibt angehängt.
+      await findAll('button[aria-label="Feld schließen"]').nth(1).click()
+      await expect(fields()).toHaveCount(1)
       const whole = await rects()
-      expect(whole.first.width).toBe(whole.content.width)
+      expect(whole.fields[0].width).toBe(whole.content.width)
       await backToGrid()
       await expect(find('.live', tileOf(sessionTitles.review))).toBeAttached()
     })
@@ -5020,11 +5216,12 @@ ${before}`)
       await pickerButtons().nth(0).click()
       await dragCardToEdge(3, 'left')
       await release()
-      await expect(secondHalf()).toBeVisible()
+      await expect(fields()).toHaveCount(2)
       await attachStarted('popup03')
       let now = await rects()
-      expect(isHalf(now.preview, now.content, 'right')).toBe(true)
-      expect(isHalf(now.second, now.content, 'left')).toBe(true)
+      expect(now.fields.map(({ shows }) => shows)).toEqual(['terminal', 'file'])
+      expect(isHalf(now.fields[1], now.content, 'right')).toBe(true)
+      expect(isHalf(now.fields[0], now.content, 'left')).toBe(true)
       await backToGrid()
 
       // Session 2 läuft in einem fremden Terminal: Leseansicht.
@@ -5035,8 +5232,27 @@ ${before}`)
       await release()
       await expect(find('.reading')).toBeVisible()
       now = await rects()
-      expect(isHalf(now.reading, now.content, 'right')).toBe(true)
-      expect(isHalf(now.first, now.content, 'left')).toBe(true)
+      expect(now.fields.map(({ shows }) => shows)).toEqual(['terminal', 'reading'])
+      expect(isHalf(now.fields[1], now.content, 'right')).toBe(true)
+      expect(isHalf(now.fields[0], now.content, 'left')).toBe(true)
+    })
+
+    test('wählt im Popup eine Seite des Feldes, aus dem es kam, auch unten', async () => {
+      await openFirst()
+      await pickerButtons().nth(0).click()
+      await card(1).click()
+      await expect(find('.placement button[data-edge="bottom"]')).toBeEnabled()
+      await find('.placement button[data-edge="bottom"]').click()
+      await expect(fields()).toHaveCount(2)
+      await attachStarted('popup01')
+      const boxes = await inPage(() => [...document.querySelectorAll('section.field')].map((field) => {
+        const { y, height } = field.getBoundingClientRect()
+        return { y: Math.round(y), height: Math.round(height) }
+      }))
+      // Untereinander, je die Hälfte der Höhe.
+      expect(boxes[1].y).toBe(boxes[0].y + boxes[0].height)
+      expect(Math.abs(boxes[0].height - boxes[1].height)).toBeLessThanOrEqual(1)
+      await expect(find('[role="separator"][aria-orientation="horizontal"]')).toBeVisible()
     })
   })
 
@@ -5338,9 +5554,12 @@ ${before}`)
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
       await openProject()
       await find('.live', tileOf(sessionTitles.finished)).click()
-      const pencil = find('header .rename')
-      // *frei* gilt erst nach fünf Sekunden.
-      await expect(pencil).toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 })
+      // Umbenennen steht im ⋯-Menü der Kopfzeile (app-rahmen/38); *frei* gilt erst nach fünf Sekunden.
+      const pencil = find('[role="menuitem"]=Umbenennen …')
+      // Das offene Menü folgt dem Stand: Der Eintrag wird bedienbar, ohne es neu zu öffnen.
+      await find('header.bar button.pane-more').click()
+      await expect(pencil).toBeVisible()
+      await expect(pencil).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
       await pencil.click()
       await enterName('Aus der Kopfzeile')
       await expect(find('h1=Aus der Kopfzeile')).toBeVisible()

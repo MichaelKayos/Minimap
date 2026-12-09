@@ -54,7 +54,7 @@ export const files = {
     view: 'Ansicht',
     rendered: 'Gerendert',
     source: 'Quelltext',
-    closePane: 'Diese Hälfte schließen',
+    closePane: 'Feld schließen',
     more: 'Weitere Aktionen für die Datei',
     truncated: (size: string) =>
       `Die Datei ist groß. Hier steht nur der Anfang (${size}), und sie lässt sich nicht bearbeiten.`,
@@ -183,6 +183,8 @@ export const files = {
   editing: {
     textArea: 'Text der Datei',
     unsavedMark: 'Ungespeicherte Änderungen',
+    /** In der Kopfzeile des Feldes vor dem Pfad (app-rahmen/38). */
+    unsavedWord: 'ungespeichert',
     notice: {
       changed: 'Die Datei wurde außerhalb geändert.',
       missing: 'Die Datei wurde außerhalb gelöscht oder umbenannt. Speichern legt sie neu an.',

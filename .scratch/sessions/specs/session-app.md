@@ -195,6 +195,8 @@ Ergänzt beim Bau von [Subagents anzeigen](../issues/21-subagents-anzeigen.md):
 
 ### 5.4 Vollbild einer Session
 
+> Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md).
+
 Klick auf eine Kachel (Ort *App* oder nach dem Anhängen).
 
 - Das Terminal füllt den Hauptbereich; der Explorer bleibt links.
@@ -307,6 +309,8 @@ Quellen: [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md), [Wie ve
 
 ### 8.2 Vorschau
 
+> Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md).
+
 | Dateiart | Anzeige |
 |---|---|
 | Code und Text | mit Syntaxfarben (Shiki), direkt bearbeitbar |
@@ -334,7 +338,7 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 - Bei Markdown bleibt „Gerendert“ die Standardansicht und nur zum Lesen. „Quelltext“ ist bearbeitbar. Ungespeicherte Änderungen gehen beim Umschalten nicht verloren, „Gerendert“ zeigt den ungespeicherten Stand.
 - Bearbeitbar ist genau, was die Vorschau ganz als Text erkennt. Nur lesbar bleiben gekürzte große Dateien (Hinweis „… lässt sich nicht bearbeiten“), Dateien ohne Vorschau und Verweise nach außen (jeweils mit ihrem Grund).
 - Solange es ungespeicherte Änderungen gibt, steht ein `*` hinter dem Dateinamen. Es verschwindet nach dem Speichern und auch, wenn man die Änderung von Hand rückgängig macht.
-- **Cmd+S** (Menü „Datei › Speichern“) speichert die Datei der aktiven Hälfte. Eine Session im Vollbild reagiert nicht darauf.
+- **Cmd+S** (Menü „Datei › Speichern“) speichert die Datei des aktiven Feldes. Eine Session im Vollbild reagiert nicht darauf.
 - Geschrieben wird nur eine Datei, deren aufgelöstes Ziel in der Umgebung liegt, mit den Prüfungen des Lesens: kein Verweis nach außen und kein Folgen eines inzwischen umgebogenen Verweises. Fehlt die Datei, legt die App sie an ihrem Pfad neu an, wenn ihr Ordner noch da ist.
 - Zeilenende (LF, CRLF), BOM und ein vorhandener oder fehlender abschließender Zeilenumbruch bleiben erhalten. Das Zeilenende der Datei bestimmt der erste Zeilenumbruch; gemischte Zeilenenden werden dabei vereinheitlicht. Die App schreibt höchstens 1 MB.
 - Schlägt das Speichern fehl, etwa wegen fehlender Rechte, erscheint eine Meldung. Der `*` bleibt, der Text im Editor auch.
@@ -342,12 +346,12 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 
 **Ungespeicherte Änderungen nicht verlieren**
 
-- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie verlässt, mit **Speichern**, **Verwerfen** und **Abbrechen**: Esc, „◀ Raster“, eine andere Datei oder Session in derselben Hälfte (Explorer, Cmd+P, Session-Wechsel), Schließen der Hälfte (✕), „Neue Session“, Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Ohne ungespeicherte Änderungen fragt die App nie.
+- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie verlässt, mit **Speichern**, **Verwerfen** und **Abbrechen**: Esc, „◀ Raster“, eine andere Datei oder Session in demselben Feld (Explorer, Cmd+P, Session-Wechsel), Schließen des Feldes (✕), „Neue Session“, Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Ohne ungespeicherte Änderungen fragt die App nie.
 - „Speichern“ speichert und geht dann den Weg. Scheitert das Speichern, bleibt die Datei offen. „Verwerfen“ geht den Weg ohne Schreiben. „Abbrechen“ und Esc im Dialog lassen alles, wie es war.
 - Mehrere geänderte Dateien (geteilte Ansicht, mehrere Fenster) fragt die App einzeln, eine nach der anderen. Mit „Abbrechen“ bei einer bleibt alles offen. Gespeichert wird erst, wenn alle entschieden sind.
 - Beim Wechseln der Umgebung öffnet sich das neue Fenster, bevor das alte fragt. Bricht man dort ab, bleiben beide offen.
 - Zusammenspiel mit der Rückfrage beim Beenden (Abschnitt 9.7): Cmd+Q fragt zuerst nach ungespeicherten Dateien, Fenster für Fenster. Erst wenn alle zugestimmt haben, kommt die Rückfrage zu den laufenden Sessions. Ein „Abbrechen“ in einer der beiden beendet die App nicht.
-- Zieht eine Datei in die andere Hälfte um, etwa weil die erste Hälfte schließt, behält sie ihre Änderungen ohne Rückfrage.
+- Schließt ein anderes Feld, bleibt die Datei in ihrem Feld und behält ihre Änderungen ohne Rückfrage.
 
 **Änderung von außen**
 
@@ -375,6 +379,8 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 
 ### 8.4 Datei an eine Session übergeben
 
+> Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md).
+
 - Datei aus dem Baum auf das Terminal im Vollbild ziehen: Die App fügt `@relativer/pfad` in die Eingabe ein, **ohne abzuschicken**.
 - Ziehen auf eine Kachel im Raster gibt es nicht.
 
@@ -395,7 +401,7 @@ Ergänzt beim Bau von [Ordner aufs Terminal ziehen](../../dateien/issues/07-ordn
 Ergänzt beim Bau von [Rechtsklick: In Session einfügen](../../dateien/issues/08-rechtsklick-in-session-einfuegen.md):
 
 - Das Rechtsklick-Menü einer Datei oder eines Ordners hat „In Session einfügen“. Es fügt denselben Text ein wie das Ziehen, mit Leerzeichen dahinter und ohne abzuschicken, und gibt dem Terminal die Tastatur. Schreibweise, Anführungszeichen und Namensregeln sind dieselben wie beim Ziehen.
-- Ziel ist das bedienbare Terminal im Vollbild, bei geteilter Ansicht das der aktiven Hälfte. Ohne ein solches ist der Eintrag ausgegraut: im Raster, bei einer Datei-Vorschau, in der Leseansicht, solange `claude attach` noch nicht läuft und wenn die aktive Hälfte eine Datei zeigt. Ebenso bei allem, was sich nicht ziehen lässt.
+- Ziel ist das bedienbare Terminal im Vollbild, bei geteilter Ansicht das des aktiven Feldes. Ohne ein solches ist der Eintrag ausgegraut: im Raster, bei einer Datei-Vorschau, in der Leseansicht, solange `claude attach` noch nicht läuft und wenn das aktive Feld eine Datei zeigt. Ebenso bei allem, was sich nicht ziehen lässt.
 - Das Menü sagt nur, was gewählt wurde: den Pfad. Der Text kommt aus dem Fenster. Ist das Terminal beim Wählen nicht mehr bedienbar, etwa weil das Menü lange offen war, fügt die App nichts ein und meldet nichts.
 
 ### 8.5 Suche nach Dateinamen
@@ -508,7 +514,7 @@ Ergänzt beim Bau von [Umbenennen](../issues/20-umbenennen.md):
 | Cmd+Shift+N | Dialog „Neue Session“ |
 | Cmd+Enter / Esc | im Dialog: starten / abbrechen |
 | Cmd+P | Suche nach Dateinamen |
-| Cmd+S | Datei der aktiven Hälfte speichern (Abschnitt 8.2) |
+| Cmd+S | Datei des aktiven Feldes speichern (Abschnitt 8.2) |
 | Esc | zurück zum Raster (aus der Dateivorschau; im Vollbild geht Esc an die Session) |
 | Cmd+Q | App beenden (Abschnitt 9.7) |
 

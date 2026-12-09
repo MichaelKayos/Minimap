@@ -40,7 +40,8 @@ export const menu = {
     explorer: 'Explorer',
     sessions: 'Sessions',
     nextNeedsYou: 'Nächste Session, die dich braucht',
-    openBeside: 'Daneben öffnen …'
+    splitRight: 'Rechts teilen',
+    splitDown: 'Unten teilen'
   },
   edit: {
     label: 'Bearbeiten',

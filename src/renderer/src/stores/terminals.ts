@@ -7,19 +7,18 @@ import { api } from '../app/api'
 import { unexpected, type Failure } from '../../../shared/failure'
 import { m } from '../i18n'
 import { latest } from '../latest'
-import { readingOf, terminalOf } from '../main-view'
+import { readingOf } from '../main-view'
 import { errorText } from '../readable-error'
 import { reconnects } from '../reconnect'
 import { titleOf } from '../status'
 import { useDialogsStore, type TicketLink } from './dialogs'
-import { useEditingStore } from './editing'
 import { useNoticesStore } from './notices'
 import { useLeaveGuardsStore } from './leave-guards'
 import { useStartupStore } from './startup'
 import { useViewStore } from './view'
 import type { PaneId } from '../../../shared/pane'
-import type { Content, Pane } from '../layout'
-import type { Side } from '../main-view'
+import type { Content, Edge } from '../layout'
+import type { DropTarget } from './view'
 import * as steps from '../start-steps'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
@@ -65,7 +64,6 @@ export interface NewSessionState {
  * die ein Terminal betreffen, gehen hier durch.
  */
 export const useTerminalsStore = defineStore('terminals', () => {
-  const editing = useEditingStore()
   /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
   const startup = useStartupStore()
   const view = useViewStore()
@@ -106,7 +104,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Die Felder zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
   function attachRank(key: string): AttachRank {
     const sessionId = key.slice(0, key.lastIndexOf('#'))
-    if (sessionId === view.activeId || sessionId === view.besideTerminalId) return [0]
+    if (view.terminalIds.includes(sessionId)) return [0]
     const index = tileOrder.value.indexOf(sessionId)
     const place = index < 0 ? tileOrder.value.length : index
     return visibleTiles.has(sessionId) ? [1, place] : [2, place]
@@ -116,7 +114,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else waitingTurns.delete(key)
   })
   watch(
-    [() => view.activeId, () => view.besideTerminalId, tileOrder, () => [...visibleTiles]],
+    [() => view.terminalIds, tileOrder, () => [...visibleTiles]],
     () => attachTurns.update()
   )
 
@@ -162,72 +160,65 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return lastSessions.find(({ id }) => id === sessionId)
   }
 
+  /** Das Terminal der Session steht in einem Feld. */
+  const shownInPane = (sessionId: string): boolean => view.paneOfTerminal(sessionId) !== undefined
+
   function remove(sessionId: string): void {
     failed.delete(sessionId)
     openIds.value = openIds.value.filter((id) => id !== sessionId)
-    // Endet die Session im Feld daneben, bleibt das ältere als Vollbild.
-    const { base, beside } = view
-    if (beside && view.besideTerminalId === sessionId) return view.dispatch({ type: 'close', pane: beside.id })
-    if (view.activeId !== sessionId) return
-    // Endet die Session im älteren Feld, bleibt das andere als Vollbild.
-    // Die Datei bekommt eine neue Ansicht und behält ihre Änderungen.
-    if (beside?.content?.kind === 'file') editing.carry(beside.id)
-    view.dispatch(beside && base ? { type: 'close', pane: base.id } : { type: 'leave' })
+    // Endet die Session in einem Feld, geht ihr Platz an den Nachbarn; im Vollbild geht das Vollbild.
+    const pane = view.paneOfTerminal(sessionId)
+    if (pane === undefined) return
+    view.dispatch(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
   }
 
   /** Eine Session, die ein Feld verlassen hat, verwirft ihre Fehlermeldung. */
   function dropFailed(sessionId: string | undefined): void {
-    if (sessionId && failed.has(sessionId) && view.activeId !== sessionId) remove(sessionId)
+    if (sessionId && failed.has(sessionId) && !shownInPane(sessionId)) remove(sessionId)
   }
 
   /**
-   * Was das ältere Feld verlassen hat, verwirft seine Meldung: die
-   * Leseansicht die des Fortsetzens, ein gescheitertes Terminal sich selbst.
+   * Was ein Feld verlassen hat, verwirft seine Meldung: die Leseansicht die
+   * des Fortsetzens, ein gescheitertes Terminal sich selbst.
    */
-  function forgetBase(left: Content | undefined): void {
+  function forgetLeft(left: Content | undefined): void {
     if (left?.kind !== 'session') return
-    if (left.reading) resumeFailures.delete(left.id)
-    else if (left.id !== view.activeId && failed.has(left.id)) remove(left.id)
+    if (left.reading) {
+      if (view.paneOfSession(left.id) === undefined) resumeFailures.delete(left.id)
+    } else dropFailed(left.id)
   }
 
   /**
-   * Das ältere Feld zeigt `content`, oder mit `undefined` geht das Vollbild
-   * (`leave` in `main-view.ts`). Das hebt eine Teilung auf, außer `keepSplit`.
+   * Das aktive Feld zeigt `content`, oder mit `undefined` geht das Vollbild
+   * (`leave` in `main-view.ts`). Ohne `keepSplit` schließen die anderen Felder.
    */
-  function showBase(content: Content | undefined, keepSplit = false): void {
-    const left = view.base?.content
-    const leftBeside = keepSplit ? undefined : view.besideSession?.id
+  function showInActive(content: Content | undefined, keepSplit = false): void {
+    const left = keepSplit ? [view.active?.content] : view.panes.map((pane) => pane.content)
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
     view.dispatch(content ? { type: 'show', content, keepSplit } : { type: 'leave' })
-    forgetBase(left)
-    if (leftBeside !== terminalOf(content)) dropFailed(leftBeside)
+    left.forEach(forgetLeft)
   }
 
-  /** Wechselt ins Vollbild einer Session, mit `keepSplit` nur im älteren Feld. */
+  /** Das Terminal der Session im aktiven Feld; ohne `keepSplit` als einziges Feld. */
   function activate(sessionId: string, keepSplit = false): void {
-    showBase({ kind: 'session', id: sessionId, reading: false }, keepSplit)
+    showInActive({ kind: 'session', id: sessionId, reading: false }, keepSplit)
   }
 
   /** Zeigt den Verlauf der Session zum Lesen, ohne ein Terminal anzuhängen. */
   function read(sessionId: string, keepSplit = false): void {
-    showBase({ kind: 'session', id: sessionId, reading: true }, keepSplit)
+    showInActive({ kind: 'session', id: sessionId, reading: true }, keepSplit)
   }
 
   function back(): void {
-    showBase(undefined)
+    showInActive(undefined)
   }
 
-  /** Das Feld daneben zeigt `content`, falls geteilt ist. */
-  function replaceBeside(content: Content): void {
-    if (view.beside) view.dispatch({ type: 'replace', pane: view.beside.id, content })
-  }
-
-  /** Das Feld daneben zeigt `content`; seine Session davor verwirft ihre Fehlermeldung. */
-  function showBeside(content: Content): void {
-    const previous = view.besideSession?.id
-    replaceBeside(content)
-    if (previous !== (content.kind === 'session' ? content.id : undefined)) dropFailed(previous)
+  /** Das Feld zeigt `content`; was es vorher zeigte, verwirft seine Meldung. */
+  function replaceIn(pane: PaneId, content: Content): void {
+    const left = view.contentOf(pane)
+    view.dispatch({ type: 'replace', pane, content })
+    forgetLeft(left)
   }
 
   function add(sessionId: string): void {
@@ -235,9 +226,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
   // Zeigt ein Feld ein Terminal, gibt es das Terminal, auch wenn Zurück oder Vor die Ansicht setzten.
   watch(
-    [() => view.activeId, () => view.besideTerminalId],
+    () => view.terminalIds,
     (ids) => {
-      for (const id of ids) if (id) add(id)
+      for (const id of ids) add(id)
     },
     { flush: 'sync' }
   )
@@ -245,25 +236,18 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Das aktive Feld, als Bereich für die Rückfrage. */
   const activeScope = (): PaneId[] => (view.activePane === undefined ? [] : [view.activePane])
 
-  /** Das Feld daneben ist das aktive. */
-  const besideActive = (): boolean => !!view.beside && view.activePane === view.beside.id
-
   function show(sessionId: string): void {
-    const { base, beside } = view
-    // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld, wird dieses aktiv.
-    if (beside && view.besideSession?.id === sessionId) {
+    // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld einer Teilung, wird dieses aktiv.
+    const pane = view.isSplit ? view.paneOfSession(sessionId) : undefined
+    if (pane !== undefined) {
       add(sessionId)
-      return view.activate(beside.id)
-    }
-    if (beside && view.activeId === sessionId) {
-      add(sessionId)
-      return view.activate(base?.id)
+      if (view.paneOfTerminal(sessionId) === undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
+      return view.activate(pane)
     }
     // Nur das aktive Feld wechselt.
     leaving(activeScope(), () => {
       add(sessionId)
-      if (besideActive()) showBeside({ kind: 'session', id: sessionId, reading: false })
-      else activate(sessionId, true)
+      activate(sessionId, true)
     })
   }
 
@@ -279,7 +263,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       // nicht mehr. Wechselt sie wieder in den Hintergrund, hängt sich die App
       // neu an.
       const gone = location === 'nowhere' || location === 'terminal'
-      if (gone && failed.has(id) && view.activeId !== id) remove(id)
+      if (gone && failed.has(id) && !shownInPane(id)) remove(id)
     }
     followReadings(sessions)
     lastSessions = sessions
@@ -287,9 +271,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Lesende Felder folgen ihrer Session auf die neue ID, etwa nach `/clear`. */
   function followReadings(sessions: Session[]): void {
-    const { base, beside } = view
-    followReading(readingOf(base?.content), true, sessions, lastSessions)
-    followReading(readingOf(beside?.content), false, sessions, lastSessions)
+    for (const pane of view.panes) {
+      const reading = readingOf(pane.content)
+      if (reading) followReading(pane.id, reading, sessions, lastSessions)
+    }
   }
 
   /**
@@ -316,14 +301,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * Hintergrund, etwa nach `/bg`, kommt ihr Terminal ins Feld. `/bg` gibt
    * ihr dabei eine neue ID.
    */
-  function followReading(reading: string | undefined, isBase: boolean, sessions: Session[], previous: Session[]): void {
-    if (!reading) return
+  function followReading(pane: PaneId, reading: string, sessions: Session[], previous: Session[]): void {
     const renamed = sessions.find(({ replaces }) => replaces?.includes(reading))
     const session = renamed ?? sessions.find(({ id }) => id === reading)
-    if (!session) return isBase ? leaveGone(reading, sessions, previous) : undefined
+    if (!session) return leaveGone(pane, reading, sessions, previous)
     // Beim Fortsetzen entscheidet `resume`. Seine Meldung bleibt stehen.
     if (!renamed && (resuming.has(reading) || resumeFailures.has(reading))) return
-    moveReading(isBase, session, !!renamed)
+    moveReading(pane, session, !!renamed)
   }
 
   /**
@@ -332,13 +316,11 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * bevor ihre alte ID wegfiel, oder ein anderes Fenster war schneller. Dann
    * führt `show` dorthin.
    */
-  function moveReading(isBase: boolean, session: Session, renamed: boolean): void {
+  function moveReading(pane: PaneId, session: Session, renamed: boolean): void {
     const running = runsInBackground(session.location)
     if (!running && !renamed) return
     if (running) add(session.id)
-    const content: Content = { kind: 'session', id: session.id, reading: !running }
-    if (isBase) showBase(content, true)
-    else replaceBeside(content)
+    replaceIn(pane, { kind: 'session', id: session.id, reading: !running })
   }
 
   /**
@@ -346,19 +328,19 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * übernommene ohne neuen Turn, gilt wieder ihre frühere ID. Eine Session ganz
    * ohne Nachricht hinterlässt nichts.
    */
-  function leaveGone(sessionId: string, sessions: Session[], previous: Session[]): void {
+  function leaveGone(pane: PaneId, sessionId: string, sessions: Session[], previous: Session[]): void {
     const gone = previous.find(({ id }) => id === sessionId)
     // Ohne Eintrag davor ist sie nur noch nicht angekommen.
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
-    if (earlier) read(earlier.id, true)
-    else if (view.isSplit) closePane(view.base?.id)
+    if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
+    else if (view.isSplit) closePane(pane)
     else back()
   }
 
   /** Ein anderes Fenster hat die Session zuerst geöffnet. */
   async function leaveToOtherWindow(sessionId: string): Promise<void> {
-    const wanted = view.activeId === sessionId || view.besideTerminalId === sessionId
+    const wanted = shownInPane(sessionId)
     remove(sessionId)
     if (wanted) await api.terminal.showElsewhere(sessionId)
   }
@@ -383,23 +365,30 @@ export const useTerminalsStore = defineStore('terminals', () => {
     leaving(activeScope(), () => showFileNow(path))
   }
 
-  /** Die Datei im aktiven Feld; das andere bleibt. */
+  /** Die Datei im aktiven Feld; die anderen bleiben. */
   function showFileNow(path: string): void {
-    const content: Content = { kind: 'file', path }
-    if (besideActive()) showBeside(content)
-    else showBase(content, true)
+    showInActive({ kind: 'file', path }, true)
   }
 
   /**
-   * „Daneben öffnen“: die Datei im Feld daneben, ohne zu ziehen (U20).
-   * Zeigt der Hauptbereich nichts, öffnet sie sich dort.
+   * „Rechts daneben öffnen“ und „Darunter öffnen“: die Datei im neuen Feld neben
+   * dem aktiven, ohne zu ziehen (U20). Zeigt der Hauptbereich nichts, öffnet sie
+   * sich dort.
    */
-  function showFileBeside(path: string): void {
-    if (!view.base) return showFile(path)
-    const content: Content = { kind: 'file', path }
-    if (!view.isSplit) return view.dispatch({ type: 'split', side: 'right', content })
-    showBeside(content)
-    view.activate(view.beside?.id)
+  function showFileBeside(path: string, edge: Edge = 'right'): void {
+    if (!view.layout) return showFile(path)
+    view.dispatch({ type: 'split', edge, content: { kind: 'file', path } })
+  }
+
+  /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
+  function showFileAt(target: DropTarget, path: string): void {
+    splitFor(target, { kind: 'file', path })
+  }
+
+  /** Ein neues Feld mit `content` an der Randzone eines Feldes oder am äußeren Rand. */
+  function splitFor(target: DropTarget, content: Content): void {
+    if (target.pane === 'root') view.dispatch({ type: 'splitRoot', edge: target.edge, content })
+    else view.dispatch({ type: 'split', pane: target.pane, edge: target.edge, content })
   }
 
   /**
@@ -407,48 +396,65 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * zum Löschen hat Ungespeichertes schon genannt (dateien/24).
    */
   function closeDeletedFiles(gone: (path: string) => boolean): void {
-    if (view.besidePath !== undefined && gone(view.besidePath)) closePaneNow(view.beside?.id)
-    if (view.previewPath === undefined || !gone(view.previewPath)) return
-    if (view.isSplit) closePaneNow(view.base?.id)
-    else back()
-  }
-
-  /** Eine Session neben dem Vollbild: wie beim Klick auf die Kachel, Leseansicht oder Terminal. */
-  function openSessionAtEdge(side: Side, sessionId: string): void {
-    const session = known(sessionId)
-    if (
-      !session ||
-      sessionId === (view.activeId ?? view.readingId) ||
-      !(canOpen(session) || openIds.value.includes(sessionId))
-    ) {
-      return
+    for (const pane of view.panes) {
+      const path = pane.content?.kind === 'file' ? pane.content.path : undefined
+      if (path === undefined || !gone(path)) continue
+      if (view.isSplit) closePaneNow(pane.id)
+      else back()
     }
-    const reading = isReadOnly(session)
-    if (!reading) add(sessionId)
-    view.dispatch({ type: 'split', side, content: { kind: 'session', id: sessionId, reading } })
   }
 
-  /** ✕ eines Feldes: Das andere wird wieder Vollbild. */
+  /** Die Session, wenn sie in ein Feld kann: bekannt, mit Ort oder schon angehängt. */
+  function openable(sessionId: string): Session | undefined {
+    const session = known(sessionId)
+    return session && (canOpen(session) || openIds.value.includes(sessionId)) ? session : undefined
+  }
+
+  /** Wie die Session in einem Feld steht: als Leseansicht oder als Terminal, wie beim Klick auf die Kachel. */
+  function contentFor(session: Session): Content {
+    const reading = isReadOnly(session)
+    if (!reading) add(session.id)
+    return { kind: 'session', id: session.id, reading }
+  }
+
+  /**
+   * Eine Session im neuen Feld an einer Randzone oder am äußeren Rand. Steht
+   * sie schon in einem Feld, wird nur dieses aktiv (bis app-rahmen/40 sie verschiebt).
+   */
+  function openSessionAt(target: DropTarget, sessionId: string): void {
+    const session = openable(sessionId)
+    if (!session || !view.layout) return
+    const existing = view.paneOfSession(sessionId)
+    if (existing !== undefined) return view.activate(existing)
+    splitFor(target, contentFor(session))
+  }
+
+  /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
+  function openSessionInto(pane: PaneId, sessionId: string): void {
+    const session = openable(sessionId)
+    if (!session || view.contentOf(pane) !== undefined) return
+    const existing = view.paneOfSession(sessionId)
+    if (existing !== undefined) return view.activate(existing)
+    view.dispatch({ type: 'replace', pane, content: contentFor(session) })
+    view.activate(pane)
+  }
+
+  /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
+  function openSessionBeside(sessionId: string): void {
+    const pane = view.activePane
+    if (pane !== undefined) openSessionAt({ pane, edge: 'right' }, sessionId)
+  }
+
+  /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. */
   function closePane(pane: PaneId | undefined): void {
     if (pane !== undefined) leaving([pane], () => closePaneNow(pane))
   }
 
-  function closePaneNow(pane: PaneId | undefined): void {
-    const { base, beside } = view
-    if (!base || !beside) return
-    if (pane === base.id) return closeBaseNow(base, beside)
-    if (pane !== beside.id) return
+  function closePaneNow(pane: PaneId): void {
+    if (!view.isSplit) return
+    const left = view.contentOf(pane)
     view.dispatch({ type: 'close', pane })
-    const left = beside.content
-    dropFailed(left?.kind === 'session' ? left.id : undefined)
-  }
-
-  /** ✕ des älteren Feldes: Das daneben rückt an seinen Platz und behält seine Meldung. */
-  function closeBaseNow(base: Pane, beside: Pane): void {
-    // Rückt eine Datei nach, bekommt sie eine neue Ansicht und behält ihre Änderungen.
-    if (beside.content?.kind === 'file') editing.carry(beside.id)
-    view.dispatch({ type: 'close', pane: base.id })
-    forgetBase(base.content)
+    forgetLeft(left)
   }
 
   /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
@@ -458,21 +464,16 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else void open(session.id)
   }
 
-  /** Der Wechsel in der Leiste behält das Feld daneben und den Teiler. */
+  /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
   async function switchSession(session: Session): Promise<void> {
     const isLatest = nextSwitch()
     const before = view.view
-    if (session.id === (view.activeId ?? view.readingId)) return view.activate(view.base?.id)
-    if (session.id === view.besideSession?.id) return view.activate(view.beside?.id)
+    const pane = view.paneOfSession(session.id)
+    if (pane !== undefined) return view.activate(pane)
     if (!isReadOnly(session)) {
       return open(session.id, () => isLatest() && view.view === before)
     }
-    if (!besideActive()) return leaving(activeScope(), () => read(session.id, true))
-    leaving(activeScope(), () => {
-      const previous = view.besideSession?.id
-      showBeside({ kind: 'session', id: session.id, reading: true })
-      if (previous) resumeFailures.delete(previous)
-    })
+    leaving(activeScope(), () => read(session.id, true))
   }
 
   /**
@@ -489,27 +490,30 @@ export const useTerminalsStore = defineStore('terminals', () => {
     resuming.delete(sessionId)
     if (result.outcome === 'elsewhere') return
     if (result.outcome === 'failed') {
-      // Das Vollbild hat für die Meldung keinen Platz.
-      if (view.activeId === sessionId) read(sessionId, true)
+      // Das Terminal hat für die Meldung keinen Platz: Sein Feld zeigt die Leseansicht.
+      readIn(view.paneOfTerminal(sessionId), sessionId)
       resumeFailures.set(sessionId, result.failure.message)
       return
     }
-    const besideReading = view.besideSession?.reading && view.besideSession.id === sessionId
-    const wanted = view.readingId === sessionId || view.activeId === sessionId
-    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu.
+    // Ein gescheitertes Terminal hat keinen Prozess mehr. Es entsteht neu; sein Feld bleibt.
     if (failed.has(sessionId)) {
+      readIn(view.paneOfTerminal(sessionId), sessionId)
       remove(sessionId)
       await nextTick()
     }
     add(sessionId)
-    if (besideReading) replaceBeside({ kind: 'session', id: sessionId, reading: false })
-    if (wanted) activate(sessionId, true)
+    const pane = view.paneOfSession(sessionId)
+    if (pane !== undefined) view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: false } })
+  }
+
+  /** Das Feld zeigt die Session als Leseansicht statt als Terminal. */
+  function readIn(pane: PaneId | undefined, sessionId: string): void {
+    if (pane !== undefined) view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: true } })
   }
 
   /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
   function showStopped(sessionId: string): void {
-    if (view.activeId === sessionId) read(sessionId, true)
-    else if (view.besideTerminalId === sessionId) replaceBeside({ kind: 'session', id: sessionId, reading: true })
+    readIn(view.paneOfTerminal(sessionId), sessionId)
     remove(sessionId)
   }
 
@@ -626,7 +630,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
       // im Vollbild, sagt ein Hinweis im Raster, warum die Ansicht wechselte.
       else if (exitCode === 0) {
-        const shown = view.activeId === sessionId || view.besideTerminalId === sessionId
+        const shown = shownInPane(sessionId)
         remove(sessionId)
         if (shown) notices.showNotice(m().environment.terminal.endedHere(titleOf(known(sessionId))))
       } else if (reconnects(exitCode, reconnectedAt.get(sessionId), Date.now())) {
@@ -646,9 +650,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     known,
     showFile: guards.guarded(showFile),
     showFileBeside,
+    showFileAt,
     closeDeletedFiles,
-    /** „Daneben öffnen“ im Session-Baum (sessions/42) und im Popup mit dem Raster. */
-    openSessionAtEdge,
+    /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
+    openSessionAt,
+    openSessionInto,
+    /** „Daneben öffnen“ im Session-Baum (sessions/42). */
+    openSessionBeside,
     read,
     activate,
     leave: back,

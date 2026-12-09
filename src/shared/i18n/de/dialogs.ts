@@ -50,7 +50,8 @@ export const dialogs = {
     newSession: 'Neue Session mit Datei…',
     /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
     newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,
-    openBeside: 'Daneben öffnen',
+    openBeside: 'Rechts daneben öffnen',
+    openBelow: 'Darunter öffnen',
     openDefault: 'Im Standardprogramm öffnen',
     copyPath: 'Pfad kopieren',
     showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },

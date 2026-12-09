@@ -37,6 +37,11 @@ export async function showEntryMenu(
     void withEntry(() => {
       if (!contents.isDestroyed()) publish(contents, channel, entry)
     })
+  /** Ebenso für „Rechts daneben öffnen“ und „Darunter öffnen“, mit der Seite des neuen Feldes. */
+  const beside = (edge: 'right' | 'bottom'): void =>
+    void withEntry(() => {
+      if (!contents.isDestroyed()) publish(contents, explorer.besideChosen, { path: entry, edge })
+    })
 
   const text = messages().dialogs.entryMenu
   popupMenuOn(contents, Menu.buildFromTemplate(entryMenuItems(text, host, {
@@ -49,7 +54,8 @@ export async function showEntryMenu(
   }, {
     insert: () => answer(explorer.insertChosen),
     newSession: () => answer(explorer.newSessionChosen),
-    openBeside: () => answer(explorer.besideChosen),
+    openBeside: () => beside('right'),
+    openBelow: () => beside('bottom'),
     openDefault: () =>
       void withEntry(async () => {
         const failure = await openEntry(environmentPath, entry, host, contents)

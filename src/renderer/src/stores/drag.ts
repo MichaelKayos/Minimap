@@ -1,26 +1,39 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { Side } from '../main-view'
+import type { PaneId } from '../../../shared/pane'
+import type { Edge } from '../layout'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'
-import { useViewStore } from './view'
+import { useViewStore, type DropTarget } from './view'
 
 /**
- * Ziehen an den Rand und das Popup mit dem Raster, aus dem man Sessions zieht
- * oder neben das Vollbild wählt. Aus dem Terminals-Store gezogen (technik/136).
+ * Wofür das Popup mit dem Raster offen ist: neben einem Feld (`beside`, die
+ * Session kommt in ein neues Feld daneben) oder für ein leeres Feld (`into`).
+ */
+interface PickerFor {
+  pane: PaneId
+  mode: 'beside' | 'into'
+}
+
+/**
+ * Ziehen an die Randzonen der Felder und den äußeren Rand des Hauptbereichs,
+ * und das Popup mit dem Raster, aus dem man Sessions zieht oder wählt. Aus dem
+ * Terminals-Store gezogen (technik/136).
  */
 export const useDragStore = defineStore('drag', () => {
   const view = useViewStore()
   const dialogs = useDialogsStore()
   const terminals = useTerminalsStore()
-  /** Was gerade zum Rand gezogen wird: eine Datei aus dem Baum oder eine Session aus dem Popup. */
+  /** Was gerade gezogen wird: eine Datei aus dem Baum oder eine Session aus dem Popup. */
   const dragging = ref<'file' | 'session'>()
   /** Das Popup mit dem Raster. Beim Ziehen bleibt es unsichtbar im Dokument, bis das Ziehen endet. */
   const picker = ref<'closed' | 'open' | 'dragging'>('closed')
+  /** Für welches Feld das Popup offen ist. */
+  const pickerFor = ref<PickerFor>()
   const pickerOpen = computed(() => picker.value !== 'closed')
   let dragTimer: ReturnType<typeof setTimeout> | undefined
-  /** Randzonen gibt es nur, wenn genau ein Feld mit einer Session oder Datei den Hauptbereich füllt. */
-  const zonesShown = computed(() => !!dragging.value && !!view.base?.content && !view.isSplit)
+  /** Randzonen gibt es an jedem Feld, sobald eine Anordnung offen ist, auch wenn schon geteilt ist. */
+  const zonesShown = computed(() => !!dragging.value && !!view.layout)
 
   /** Eine Datei aus dem Baum wird gezogen. Die Randzonen zeigen sich erst danach. */
   function fileDragStarted(): void {
@@ -46,10 +59,16 @@ export const useDragStore = defineStore('drag', () => {
     view.hover(undefined)
   }
 
-  /** Das Popup mit dem Raster öffnet sich, solange nichts geteilt ist. */
-  function openPicker(): void {
-    if (view.isSplit || dialogs.busy() || dialogs.searchOpen) return
-    if (view.base?.content) picker.value = 'open'
+  /**
+   * Das Popup mit dem Raster öffnet sich für das Feld `pane` (ohne: das aktive):
+   * neben ihm, oder für ein leeres Feld mit `into`. Es gibt immer Platz zum
+   * Teilen, darum geht es immer, solange eine Anordnung offen ist.
+   */
+  function openPicker(pane?: PaneId, mode: PickerFor['mode'] = 'beside'): void {
+    const target = pane ?? view.activePane
+    if (target === undefined || dialogs.busy() || dialogs.searchOpen) return
+    pickerFor.value = { pane: target, mode }
+    picker.value = 'open'
   }
 
   function closePicker(): void {
@@ -57,29 +76,39 @@ export const useDragStore = defineStore('drag', () => {
   }
 
   /** Etwas schwebt über einer Randzone, oder `undefined`: über keiner mehr. */
-  function hoverEdge(side: Side | undefined): void {
-    if (zonesShown.value) view.hover(side)
+  function hoverEdge(target: DropTarget | undefined): void {
+    if (zonesShown.value || !target) view.hover(target)
   }
 
   /** Loslassen in einer Randzone: Datei oder Session öffnet sich im neuen Feld. */
-  function dropAtEdge(side: Side, dropped: { path: string } | { sessionId: string }): void {
+  function dropAtEdge(target: DropTarget, dropped: { path: string } | { sessionId: string }): void {
     if (zonesShown.value) {
-      if ('path' in dropped) view.dispatch({ type: 'split', side, content: { kind: 'file', path: dropped.path } })
-      else terminals.openSessionAtEdge(side, dropped.sessionId)
+      if ('path' in dropped) terminals.showFileAt(target, dropped.path)
+      else terminals.openSessionAt(target, dropped.sessionId)
     }
     fileDragEnded()
   }
 
   /** Dieselbe Teilung wie beim Ziehen, für eine gewählte Seite im Popup. */
-  function chooseSessionAtEdge(side: Side, sessionId: string): void {
-    if (picker.value !== 'open' || view.isSplit) return
+  function chooseSessionAtEdge(edge: Edge, sessionId: string): void {
+    const chosen = pickerFor.value
+    if (picker.value !== 'open' || !chosen) return
     closePicker()
-    terminals.openSessionAtEdge(side, sessionId)
+    terminals.openSessionAt({ pane: chosen.pane, edge }, sessionId)
+  }
+
+  /** Die Session für das leere Feld, aus dem das Popup kam. */
+  function chooseSessionInto(sessionId: string): void {
+    const chosen = pickerFor.value
+    if (picker.value !== 'open' || chosen?.mode !== 'into') return
+    closePicker()
+    terminals.openSessionInto(chosen.pane, sessionId)
   }
 
   return {
     dragging,
     picker,
+    pickerFor,
     pickerOpen,
     zonesShown,
     fileDragStarted,
@@ -89,6 +118,7 @@ export const useDragStore = defineStore('drag', () => {
     closePicker,
     hoverEdge,
     dropAtEdge,
-    chooseSessionAtEdge
+    chooseSessionAtEdge,
+    chooseSessionInto
   }
 })

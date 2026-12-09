@@ -17,17 +17,15 @@ type GoPlan =
   | { do: 'openSession'; session: Session }
   /** Ein Hinweis statt einer Aktion; `notice` ist der Schlüssel in `environment.view`. */
   | { do: 'notice'; notice: 'noneNeedsYou' | 'besideNeedsContent' }
-  /** Das Popup „Daneben öffnen …“. */
-  | { do: 'openPicker' }
+  /** Das aktive Feld teilen: Das neue Feld ist leer und aktiv (app-rahmen/38). */
+  | { do: 'split'; edge: 'right' | 'bottom' }
 
 export interface GoState {
   dialogOpen: boolean
   searchOpen: boolean
   renameId: string | undefined
-  /** Was im Hauptbereich steht: Session im Vollbild, Leseansicht oder Datei. */
-  activeId: string | undefined
-  readingId: string | undefined
-  previewPath: string | undefined
+  /** Der Hauptbereich zeigt eine Anordnung von Feldern. */
+  hasLayout: boolean
   /** Die Sessions des Rasters in der Folge ihrer Kacheln. */
   sessions: Session[]
   /** Die Session, die gerade im Vordergrund ist, falls es eine gibt. */
@@ -62,9 +60,10 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
       const next = nextNeedingYou(state.sessions, state.currentId, state.canOpen)
       return next ? { do: 'openSession', session: next } : { do: 'notice', notice: 'noneNeedsYou' }
     }
-    case 'openBeside':
-      return state.activeId || state.readingId || state.previewPath
-        ? { do: 'openPicker' }
+    case 'splitRight':
+    case 'splitDown':
+      return state.hasLayout
+        ? { do: 'split', edge: command === 'splitRight' ? 'right' : 'bottom' }
         : { do: 'notice', notice: 'besideNeedsContent' }
   }
 }

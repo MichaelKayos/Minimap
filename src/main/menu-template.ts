@@ -73,7 +73,7 @@ export function syncSidebarItem(menu: SidebarItemLookup | null, collapsed: boole
 export const NEEDS_CLAUDE: readonly string[] = ['new-session', 'new-session-dialog']
 
 export const ENVIRONMENT_ONLY = [SIDEBAR_MENU_ID, 'new-session', 'new-session-dialog', 'file-search', 'project-setup', 'save', 'go-backToGrid',
-  'go-features', 'go-explorer', 'go-sessions', 'go-nextNeedsYou', 'go-openBeside'] as const
+  'go-features', 'go-explorer', 'go-sessions', 'go-nextNeedsYou', 'go-splitRight', 'go-splitDown'] as const
 
 /** Was das Menü außer den Befehlen braucht. */
 export interface MenuState {
@@ -189,7 +189,8 @@ export function menuTemplate(
       goItem('sessions'),
       goItem('nextNeedsYou'),
       separator,
-      goItem('openBeside')
+      goItem('splitRight'),
+      goItem('splitDown')
     ]
   }
   const edit: MenuItemConstructorOptions = {

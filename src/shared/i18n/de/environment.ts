@@ -55,7 +55,7 @@ export const environment = {
     explorer: 'Explorer',
     switchFolder: 'Ordner wechseln',
     noneNeedsYou: 'Keine Session braucht dich gerade.',
-    besideNeedsContent: 'Daneben öffnen geht, sobald eine Session oder Datei offen ist.',
+    besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
     workspace: 'Arbeitsbereich',
     backToGrid: 'Zurück zu den Sessions',
     grid: 'Sessions',
@@ -97,7 +97,7 @@ export const environment = {
     subagentCount: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
     takeOver: 'Übernehmen',
     stop: 'Beenden',
-    closePane: 'Diese Hälfte schließen'
+    closePane: 'Feld schließen'
   },
   tile: {
     open: 'Session öffnen',
@@ -141,14 +141,43 @@ export const environment = {
     openLeft: 'Links öffnen',
     openTop: 'Oben öffnen',
     openRight: 'Rechts öffnen',
-    openBottom: 'Unten öffnen'
+    openBottom: 'Unten öffnen',
+    /** „Session wählen“ im leeren Feld (app-rahmen/38). */
+    intoTitle: 'Session für das leere Feld',
+    intoHint: 'Wähle eine Session; sie kommt in das leere Feld.',
+    openInto: 'In diesem Feld öffnen'
   },
   split: {
     beside: 'Daneben',
     openBeside: 'Eine Session daneben öffnen',
-    alreadySplit: 'Es sind bereits zwei Hälften geöffnet.',
-    divider: 'Teiler zwischen den Hälften',
-    openHere: 'Hier öffnen'
+    divider: 'Teiler zwischen den Feldern',
+    /** Über der Randzone eines Feldes: wo das neue Feld entsteht. */
+    zone: { left: 'Links öffnen', right: 'Rechts öffnen', top: 'Oben öffnen', bottom: 'Unten öffnen' },
+    /** Über dem äußeren Rand des Hauptbereichs. */
+    outer: {
+      left: 'Ganz links öffnen, über die ganze Höhe',
+      right: 'Ganz rechts öffnen, über die ganze Höhe',
+      top: 'Ganz oben öffnen, über die ganze Breite',
+      bottom: 'Ganz unten öffnen, über die ganze Breite'
+    }
+  },
+  /** Ein Feld im Hauptbereich (app-rahmen/38, Begriff **Feld** in GLOSSARY.md). */
+  pane: {
+    empty: 'Leeres Feld',
+    emptyFacts: 'Session oder Datei wählen',
+    emptyQuestion: 'Was soll hier stehen?',
+    chooseSession: 'Session wählen',
+    newSession: 'Neue Session',
+    chooseFile: 'Datei wählen',
+    starting: 'Neue Session startet …',
+    startFailed: 'Die neue Session ließ sich nicht starten.',
+    close: 'Feld schließen',
+    more: 'Weitere Aktionen',
+    menu: 'Aktionen des Feldes',
+    rename: 'Umbenennen …',
+    splitRight: 'Rechts teilen',
+    splitDown: 'Unten teilen',
+    arrangement: 'Anordnung der Felder'
   },
   subagents: {
     label: 'Subagents',

@@ -11,6 +11,7 @@ import {
 } from '../../../shared/explorer-delete'
 import { api } from '../app/api'
 import { m } from '../i18n'
+import { fileOf } from '../main-view'
 import type { PaneId } from '../../../shared/pane'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'
@@ -43,12 +44,9 @@ export const useDeletingStore = defineStore('deleting', () => {
 
   /** Die Dateien der Felder, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
   function openFiles(targets: string[]): { path: string; pane: PaneId; unsaved: boolean }[] {
-    const shown: [PaneId | undefined, string | undefined][] = [
-      [mainView.base?.id, mainView.previewPath],
-      [mainView.beside?.id, mainView.besidePath]
-    ]
+    const shown = mainView.panes.map(({ id, content }): [PaneId, string | undefined] => [id, fileOf(content)])
     return shown.flatMap(([pane, path]) =>
-      pane !== undefined && path !== undefined && affectedBy([path], targets).length
+      path !== undefined && affectedBy([path], targets).length
         ? [{ path, pane, unsaved: editing.hasUnsaved([pane]) || guards.hasGuardedUnsaved(pane) }]
         : []
     )
