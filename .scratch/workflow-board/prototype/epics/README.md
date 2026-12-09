@@ -1,0 +1,17 @@
+# Epics ausprobieren
+
+[Clickdummy öffnen](clickdummy.html). Die Datei läuft direkt in einem Desktop-Browser und nutzt die Farben, Schriften, Karten, Dialoge und das Kontextmenü der App (`App.vue`, `FeatureRow.vue`, `WorkflowDialog.vue`, `ContextMenu.vue`). Grundlage sind die Entscheidungen in [`../../spec.md`](../../spec.md) unter „Epics (Ticket 48)“ und die Tickets [49](../../issues/49-epic-karten-in-der-feature-uebersicht.md) und [50](../../issues/50-epics-anlegen-und-features-zuordnen.md).
+
+Die Bereiche und Ticketzahlen stammen aus diesem Repo (Stand 9. Dezember 2026). Erfunden sind die Epics, die Sessions („braucht dich“, „läuft“) und die blockierten Tickets. Nichts wird gespeichert.
+
+Zum Durchklicken:
+
+1. Übersicht: oben die Epic-Karten, darunter die Features ohne Epic. „Teamarbeit“ ist leer, `aussenwelt` steht nur in der `spec.md` von „Integrationen“ und fehlt in `workflow.json`.
+2. Eine Epic-Karte öffnen, dann ein Feature: der Pfad „Features › Epic“ führt zurück.
+3. Suche „planen“ oder „terminal“: Die Übersicht wird flach, Features in Epics tragen „in …“.
+4. ⋯ oder Rechtsklick an einer Feature-Karte: „Epic …“, im geöffneten Epic auch „Aus Epic entfernen“.
+5. „Neues Epic“, „Neues Feature“ (im Epic vorbelegt), Stift neben dem Epic-Titel: „Epic bearbeiten“, darin „Epic löschen …“.
+
+Die Leiste **Prototyp** oben rechts zeigt, was in `spec.md` und `workflow.json` geschrieben würde, schaltet „Ohne Epics (wie heute)“ und „Planen ganz eingestellt“ und setzt alles zurück.
+
+Direkt in einen Zustand springen (auch für Bildschirmfotos): `clickdummy.html#epic=planen`, `#search=terminal`, `#feature=terminal&epic=arbeitsflaeche`, `#dialog=new-epic`, `#epic=planen&dialog=delete-epic`, `#dialog=pick&of=kosten`, `&panel` öffnet die Leiste.
