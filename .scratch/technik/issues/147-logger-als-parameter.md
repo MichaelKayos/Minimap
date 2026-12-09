@@ -7,7 +7,7 @@ stage: build
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [124](124-keine-setter-auf-modulebene.md), Kommentar "logToFolder bleibt"; [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan: [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit).
 
@@ -25,7 +25,7 @@ Bezug: [124](124-keine-setter-auf-modulebene.md), Kommentar "logToFolder bleibt"
 - [x] `src/main/logger.ts` hat keinen Zustand auf Modulebene mehr; `logToFolder`, `logError` und `logInfo` gibt es nicht mehr, kein Modul in `src/main` importiert sie.
 - [x] `compose` baut den Logger und reicht ihn durch; ein Test zeigt, dass ein Fehler in einer Route im übergebenen Logger landet.
 - [x] Der Deckel in `tests/lint/zustand-auf-modulebene.test.ts` ist um die Senke gesenkt.
-- [ ] E2E-Stufe `fake` ist grün (das Protokoll im Ordner der App wird weiter geschrieben).
+- [x] E2E-Stufe `fake` ist grün (das Protokoll im Ordner der App wird weiter geschrieben).
 - [x] `npm run check` grün.
 
 ## Comments
@@ -41,3 +41,4 @@ Bezug: [124](124-keine-setter-auf-modulebene.md), Kommentar "logToFolder bleibt"
   - Tests: Kein `vi.mock` des Loggers mehr; die Tests reichen `{ error: vi.fn(), info: vi.fn() }`. Neu bzw. geschärft: `compose.test.ts` zeigt, dass ein Fehler der Oberfläche (über `routeApp`) und eine gescheiterte Nachricht (über den Router) in `logs/main.log` im Ordner der Hülle landen; `terminals.test.ts` prüft „Terminal verloren“ im übergebenen Protokoll; `quit.test.ts` und `clipboard.test.ts` prüfen den Fake.
 - Prüfung (nach dem Rebase auf `feature/fundament` mit technik/129, 131, 132, 134 und 125): `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0; 469 Testdateien, 5234 Tests bestanden, 15 übersprungen). Mehrere Läufe wurden vom System beendet (Exit 137, Speicher, andere Agenten liefen parallel) und wiederholt. Beim Rebase kam ein neuer Aufruf von `attachTerminal` in `terminals.test.ts` dazu; er bekommt jetzt auch `log`. `npm run test:pty` grün (Exit 0). `npm run quality:change -- --base feature/fundament`: „No introduced issues in 72 changed files“ (Exit 0).
 - Nicht geprüft: E2E-Stufe `fake` (läuft der Koordinator nach dem Merge), darum bleibt das Kriterium offen und das Ticket in seiner Spalte. Keine gestartete App, nichts unter Windows oder macOS; dass das Protokoll im Ordner der App weiter geschrieben wird, zeigt bisher nur `compose.test.ts` mit falscher Hülle.
+- 2026-12-09, Review: Alle Kriterien halten. `logger.ts` hat keinen Modulzustand mehr, `logToFolder`/`logError`/`logInfo`/`processLog` kommen in `src` und `tests` nicht mehr vor (nur noch als Muster im Lint-Test `feste-texte`). `compose` legt `folderLog(appFiles.logFolder())` einmal an und reicht es weiter; `compose.test.ts` zeigt Fehler aus `routeApp` und dem Router in `logs/main.log`. Deckel 26, Lint-Test grün. Gezielt gelaufen: `compose`, `zustand-auf-modulebene`, `logger`, `terminals`, `quit`, `routes/clipboard` (6 Dateien, 51 Tests grün). Keine neuen `eslint-disable`/`fallow-ignore`, keine gestrichenen Prüfungen (die `vi.mock`-Erwartungen auf `logError` prüfen jetzt den Fake). E2E-Kriterium angehakt mit dem Lauf `npm run check:full` des Koordinators auf `8836deab` (enthält `327edf0d`, Exit 0): E2E `fake` 102 bestanden / 6 übersprungen, darunter `minimap.e2e.mjs:3276` „protokolliert Fehler der Oberfläche … (Feinschliff 19)“, der `main.log` im Ordner der App liest; `real`, `sprache`, `englisch` grün, Linux-Paket startet und endet sauber. Nicht geprüft: Windows und macOS. Hinweis: `logScopeError` in `page/window-scope.ts` schreibt vor `trackWindowScopes` nur noch auf die Konsole (bewusst, Folgeticket technik/156).
