@@ -574,6 +574,37 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     await expect(sessionHeading(sessionTitles.active)).toBeVisible()
   })
 
+  test('schließt mit Esc nur die Rückfrage zum Beenden, die Leseansicht bleibt (app-rahmen/34)', async () => {
+    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agents = await readFile(agentsFile, 'utf8')
+    try {
+      // Die arbeitende Session läuft im Hintergrund statt in einem Terminal: Nur dann fragt Beenden.
+      const sessionId = '00000000-0000-4000-8000-000000000002'
+      const background = { sessionId, id: 'demo0034', kind: 'background', status: 'busy', cwd: project, startedAt: Date.now() }
+      await writeFile(agentsFile, JSON.stringify([
+        ...JSON.parse(agents).filter((agent) => agent.sessionId !== sessionId), background]))
+      await openProject()
+      await endedButton().click()
+      await find('button.title', listEntry(sessionTitles.finished)).click()
+      await expect(find(`h1=${sessionTitles.finished}`)).toBeVisible()
+      // Der Hauptprozess liest `agents.json` nur alle 2 s; ein wiederverwendetes Fenster kennt noch den alten Stand.
+      await waitUntil(() => inPage(async (id) => (await window.minimap.sessions.list())
+        .some((session) => session.id === id && session.status === 'running' && session.location === 'background'), sessionId),
+      { timeoutMsg: 'Der Hauptprozess sieht die Session nicht im Hintergrund laufen.' })
+      await host.quit()
+      const question = find('dialog.quit-question')
+      await expect(question).toBeVisible()
+      await keys(Key.Escape)
+      await expect(question).not.toBeAttached()
+      await expectWindows(projectName)
+      await expect(find(`h1=${sessionTitles.finished}`)).toBeVisible()
+      await expect(find('[aria-label="Verlauf"]')).toContainText(lastReply, innerText)
+      await backToGrid()
+    } finally {
+      await writeFile(agentsFile, agents)
+    }
+  })
+
   test('lässt die Stelle stehen, wenn darüber Nachrichten als Markdown erscheinen', async () => {
     const root = process.env.MINIMAP_E2E_ROOT
     const sessionId = '00000000-0000-4000-8000-000000000003'
