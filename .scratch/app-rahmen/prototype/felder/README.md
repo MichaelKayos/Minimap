@@ -6,7 +6,7 @@ Echt sind die Dateinamen aus diesem Repo und die Ticketnummern in den Titeln der
 
 ## Zum Durchklicken
 
-1. **Raster:** Ein Klick auf eine Kachel öffnet die Session im Vollbild. Gibt es schon eine Anordnung, wird ihr Feld aktiv, oder die Session ersetzt das aktive Feld.
+1. **Übersicht „Sessions“** wie in der App (Kopf mit Zählern zum Filtern, „Neue Session“, Kacheln mit Terminal, Herkunft, Subagents und Ticket). Gibt es eine gemerkte Anordnung, öffnet der Knopf „Anordnung öffnen · n Felder“ sie wieder. Ein Klick auf eine Kachel öffnet die Session im Vollbild. Gibt es schon eine Anordnung, wird ihr Feld aktiv, oder die Session ersetzt das aktive Feld.
 2. **Teilen:**
    - Eine Datei aus dem Explorer an den Rand eines Feldes ziehen. Jedes Feld hat vier Randzonen.
    - Ganz an einen Rand des Hauptbereichs ziehen (Datei, Session oder ein Feld an seiner Kopfzeile): links oder rechts entsteht eine Spalte über die ganze Höhe, oben oder unten eine Zeile über die ganze Breite.
@@ -47,7 +47,7 @@ Auch für Bildschirmfotos:
 | `#layout=two` | zwei Felder |
 | `#layout=three` | drei Felder |
 | `#stress` | acht Felder |
-| `#grid` | Raster mit gemerkter Anordnung |
+| `#grid` | Übersicht mit gemerkter Anordnung und Knopf „Anordnung öffnen“ |
 | `#empty` | leeres Feld |
 | `#popup` | Raster-Popup |
 | `#menu` | ⋯-Menü des aktiven Feldes |

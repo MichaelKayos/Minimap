@@ -114,7 +114,7 @@ Entscheidung beim Clickdummy, 2026-12-09:
 
 ### Zurück zum Raster und ungespeicherte Änderungen
 
-- Zurück zum Raster (Cmd/Ctrl+Shift+G, „Alle Sessions“, Esc) verlässt die Anordnung **ohne Rückfrage**. Sie bleibt mit allen ungespeicherten Änderungen erhalten, solange das Fenster offen ist, und kommt über eine Kachel oder den Explorer zurück.
+- Zurück zum Raster (Cmd/Ctrl+Shift+G, „Alle Sessions“, Esc) verlässt die Anordnung **ohne Rückfrage**. Sie bleibt mit allen ungespeicherten Änderungen erhalten, solange das Fenster offen ist, und kommt über „Anordnung öffnen“, eine Kachel oder den Explorer zurück.
 - Gefragt wird (Speichern, Verwerfen, Abbrechen), wenn eine Datei mit ungespeicherten Änderungen ihr Feld wirklich verlässt: ersetzt, geschlossen (✕, Kürzel), beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q. Bei mehreren Dateien einzeln, eine nach der anderen; „Abbrechen“ bei einer lässt alles offen. Mit Autospeichern wie heute ohne Rückfrage.
 
 ### Merken je Umgebung
@@ -122,6 +122,11 @@ Entscheidung beim Clickdummy, 2026-12-09:
 - Gemerkt werden die Felder mit ihrem Inhalt, die Anteile der Teiler und das aktive Feld. Nicht gemerkt werden leere Felder, das vorübergehende Vollbild und ungespeicherte Änderungen.
 - Ort: `layouts.json` im Benutzerdatenordner, ein Eintrag je Pfad der Umgebung, atomar über `AppData` (wie `window-state.json`). Geschrieben wird gedrosselt nach jeder Änderung und beim Schließen des Fensters. Nicht im Repository.
 - Beim Öffnen einer Umgebung erscheint das Raster. Die gemerkte Anordnung steht bereit; ein Klick auf eine Kachel oder Datei führt in sie (Regeln unter „Öffnen und Ersetzen“).
+- **„Anordnung öffnen“ auf der Übersicht** (Entscheidung beim Clickdummy, 2026-12-09):
+  - Gibt es eine gemerkte Anordnung, steht im Kopf der Übersicht „Sessions“ vor „Beendet“ und „Archiv“ der Knopf „Anordnung öffnen · n Felder“, mit einer Miniatur der Anordnung (aktives Feld gefüllt).
+  - Ein Klick öffnet die Anordnung unverändert, mit dem zuletzt aktiven Feld. Ohne Anordnung gibt es den Knopf nicht.
+  - Kacheln von Sessions, die in der Anordnung stehen, zeigen in der Fußzeile „in der Anordnung“.
+
 - Eine gemerkte Session, die inzwischen beendet ist, steht als Leseansicht mit „Fortsetzen“ im Feld. Ein Feld fällt weg, wenn es seine Session oder Datei nicht mehr gibt (gelöscht, archiviert, verschoben). Fällt alles weg, gibt es keine Anordnung.
 - Eine Datei mit unbekanntem `version` oder kaputtem Inhalt wird ignoriert, ohne Fehlermeldung.
 

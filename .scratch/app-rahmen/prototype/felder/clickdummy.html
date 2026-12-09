@@ -49,6 +49,9 @@
   --radius-s: 4px;
   --radius-m: 7px;
   --radius-l: 12px;
+  --radius-round: 999px;
+  --text-display: 29px;
+  --page-top: 28px;
   --title-bar-height: 40px;
   --page-inline: clamp(22px, 3.2cqw, 48px);
   scrollbar-color: #3c4656 transparent;
@@ -127,20 +130,67 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .content > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 
 /* Raster (EnvironmentView.vue, SessionTile.vue, gekürzt) */
-.overview { overflow: auto; padding: 18px var(--page-inline) 24px; container-type: inline-size; }
-.overview h2 { margin: 0 0 4px; font-size: var(--text-l); }
-.overview .counts { margin: 0 0 14px; color: var(--muted); font-size: var(--text-m); display: flex; gap: 14px; flex-wrap: wrap; }
-.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.tile { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; text-align: left; color: inherit; font: inherit; }
-.tile:hover { border-color: var(--status-color, var(--line-hover)); }
-.tile.needs { --frame: var(--amber-line-strong); background: var(--amber-bg); }
-.tile.running { --frame: var(--frame-blue); }
-.tile.free { --frame: var(--frame-green); }
-.tile.ended { opacity: .72; }
-.tile .t-title { margin: 0; font-weight: 650; font-size: var(--text-base); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.tile .t-facts { margin: 0; color: var(--muted); font-size: var(--text-s); display: flex; gap: 6px; flex-wrap: wrap; }
-.tile .t-term { margin: 0; padding: 8px; height: 74px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); font: var(--text-s)/1.45 var(--mono); color: var(--muted); white-space: pre; }
-.tile .t-where { margin: 0; color: var(--accent); font-size: var(--text-s); }
+/* Übersicht „Sessions“ wie in der App: EnvironmentView.vue (.overview, .top, .raster), OverviewTop.vue, StatusCounts.vue,
+   NewSessionCard.vue, SessionTile.vue; .count-filter aus App.vue, Statusfarben aus status.css. */
+.overview { --overview-padding: var(--page-inline); overflow: auto; container-type: inline-size; }
+.overview .top, .overview .raster { box-sizing: border-box; width: 100%; padding-inline: var(--overview-padding); }
+.overview .top { padding-top: var(--page-top); }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 17px; }
+.overview-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-buttons svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.list-buttons .open-layout .count { color: var(--muted); }
+/* Neu (Entscheidung 2026-12-09): die gemerkte Anordnung als Miniatur im Knopf. */
+.mini-layout { flex: none; width: 22px; height: 15px; }
+.mini-layout rect { fill: none; stroke: currentColor; stroke-width: 1; }
+.mini-layout rect.on { fill: var(--accent); fill-opacity: .45; stroke: var(--accent); }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 17px; margin: 0 0 20px; padding: 0 0 17px; border-bottom: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--text-s); }
+.counts .count-filter { display: flex; align-items: center; gap: 6px; margin: -3px -7px; padding: 3px 7px; color: inherit; font: inherit; background: none; border: 1px solid transparent; border-radius: var(--radius-round); cursor: pointer; }
+.counts .count-filter:hover:not(:disabled) { background: var(--hover); }
+.counts .count-filter[aria-pressed='true'] { color: var(--text); background: var(--surface); border-color: var(--status-color, var(--line)); }
+.counts .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.counts strong { font-variant-numeric: tabular-nums; color: var(--status-color, inherit); }
+.counts .show-all .count-filter { color: var(--text); }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); align-content: start; gap: 14px; padding-bottom: 36px; }
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-card:hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.new-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; }
+.new-actions .button { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+.session-tile { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.session-tile:hover { border-color: var(--status-color, var(--line-hover)); }
+.session-tile.needs { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session-tile.running { --frame: var(--frame-blue); }
+.session-tile.free { --frame: var(--frame-green); }
+.session-tile.needs::after { position: absolute; inset: 0; border: 1px solid var(--status-color); border-radius: var(--radius-l); opacity: 0; pointer-events: none; content: ''; animation: status-frame-pulse 2.8s ease-in-out infinite; }
+@keyframes status-frame-pulse { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .session-tile.needs::after { animation: none; } }
+.session-tile .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.session-tile .title { min-width: 0; margin: 0; font-size: var(--text-l); font-weight: 670; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-tile .heading-actions { display: flex; gap: 2px; }
+.session-tile .heading-actions .ibtn { opacity: 0; }
+.session-tile:hover .heading-actions .ibtn, .session-tile:focus-within .heading-actions .ibtn { opacity: 1; }
+.session-tile .facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; margin: 0; color: var(--muted); font-size: var(--text-s); }
+.session-tile .facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.session-tile .facts .model + time::before { margin-inline-end: 8px; content: '·'; }
+.session-tile .facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-tile .message { flex-shrink: 0; min-height: 1lh; margin: 0; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.session-tile.needs .message { -webkit-line-clamp: 2; }
+.session-tile .live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); padding: 8px 10px; font: 10px/1.45 var(--mono); color: var(--text); white-space: pre; }
+.session-tile .live .dim { color: var(--hidden); }
+.session-tile .tile-meta { display: flex; flex-shrink: 0; height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.session-tile .tile-meta p { margin: 0; white-space: nowrap; }
+.session-tile .location { display: flex; align-items: center; gap: 6px; }
+.session-tile .location svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.session-tile .tile-meta .ticket-link, .session-tile .tile-meta .link-offer { margin-left: auto; }
+.session-tile .tile-meta .link-offer { opacity: 0; }
+.session-tile:hover .tile-meta .link-offer { opacity: 1; }
+.session-tile .in-layout { color: var(--accent); }
+.session-tile.filtered-out { display: none; }
+@container (max-width: 560px) { .new-card { min-height: 116px; } .overview { --overview-padding: 14px; } }
 
 /* Anordnung: Teilungen und Felder (neu) */
 /* Kein Limit: Nachbarn geben Platz ab (Flexbox hält die Mindestgröße), reicht das Fenster nicht, rollt der Hauptbereich. */
@@ -324,17 +374,17 @@ const STATUS = {
   ended: { word: 'beendet', short: 'beendet', color: 'var(--hidden)', tile: 'ended' }
 };
 const BASE_SESSIONS = [
-  { id: 's1', model: 'claude-opus-5-5', origin: 'App', agents: 2, ticket: { feature: 'App-Rahmen', number: '37', title: 'Anordnung als Modell, ohne sichtbare Änderung' }, title: 'app-rahmen/37: Anordnung als Modell', status: 'running', last: 'Baut split-view.ts zu einem Baum um …', lines: ['● Read src/renderer/src/split-view.ts', '● Write src/renderer/src/layout.ts (212 Zeilen)', '● Bash npm test -- layout', '  ✓ teilt in vier Richtungen (14 ms)', '  ✓ löst Teilung mit einem Kind auf', '  … 3 weitere Tests laufen'] },
-  { id: 's2', model: 'claude-opus-5-5', origin: 'CLI', agents: 1, ticket: { feature: 'App-Rahmen', number: '36', title: 'Mehrere Files und Terminals in einer View' }, title: 'app-rahmen/36: Grilling Felder im Hauptbereich', status: 'needs', last: 'Wartet auf deine Antwort zu Q19–Q24', lines: ['❓ Q19 – Was zeigt eine Umgebung beim Öffnen?', '➡️ Wie heute das Raster.', '', '❓ Q20 – Was passiert mit einem leeren Feld?', '', '> '] },
-  { id: 's3', model: 'claude-sonnet-5-5', origin: 'App', agents: 0, ticket: { feature: 'Workflow-Board', number: '49', title: 'Epic-Karten im Feature Backlog' }, title: 'workflow-board/49: Epic-Karten im Feature Backlog', status: 'free', last: 'Fertig. 49 liegt in der Prüfspalte.', lines: ['● Bash npm run check', '  ✓ typecheck  ✓ lint  ✓ test (1.204)  ✓ quality', '● Edit .scratch/workflow-board/issues/49-….md', '', 'Fertig. 49 liegt in der Prüfspalte.', '> '] },
-  { id: 's4', model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: { feature: 'Terminal', number: '26', title: 'Schreibmarke flackert' }, title: 'terminal/26: Schreibmarke flackert', status: 'ended', last: 'Schreibmarke blinkt, Start-Terminal ohne Flackern', lines: [] },
-  { id: 's5', model: 'claude-opus-5-5', origin: 'App', agents: 3, ticket: { feature: 'Codebase-Qualität', number: '68', title: 'Compiler-Schalter, only-Sperre, Coverage-Untergrenze' }, title: 'codebase-quality/68: Compiler-Schalter', status: 'running', last: 'noPropertyAccessFromIndexSignature: 146 Stellen', lines: ['● Bash npx tsc -p tsconfig.web.json', '  src/renderer/src/stores/workflow.ts:212', '● Edit 14 Dateien', '  … läuft'] },
-  { id: 's6', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: { feature: 'Dateien', number: '26', title: 'Erste Taste nach dem Neuladen geht verloren' }, title: 'dateien/26: Erste Taste nach dem Neuladen geht verloren', status: 'needs', last: 'Darf ich den Fokus beim Laden in den Baum setzen?', lines: ['Der Fokus landet nach dem Neuladen auf <body>.', 'Darf ich ihn beim Laden in den Baum setzen?', '', '  1. Ja', '  2. Nein, erst nach dem ersten Klick', '> '] }
+  { id: 's1', when: 'vor 1 Min.', model: 'claude-opus-5-5', origin: 'App', agents: 2, ticket: { feature: 'App-Rahmen', number: '37', title: 'Anordnung als Modell, ohne sichtbare Änderung' }, title: 'app-rahmen/37: Anordnung als Modell', status: 'running', last: 'Baut split-view.ts zu einem Baum um …', lines: ['● Read src/renderer/src/split-view.ts', '● Write src/renderer/src/layout.ts (212 Zeilen)', '● Bash npm test -- layout', '  ✓ teilt in vier Richtungen (14 ms)', '  ✓ löst Teilung mit einem Kind auf', '  … 3 weitere Tests laufen'] },
+  { id: 's2', when: 'vor 4 Min.', model: 'claude-opus-5-5', origin: 'CLI', agents: 1, ticket: { feature: 'App-Rahmen', number: '36', title: 'Mehrere Files und Terminals in einer View' }, title: 'app-rahmen/36: Grilling Felder im Hauptbereich', status: 'needs', last: 'Wartet auf deine Antwort zu Q19–Q24', lines: ['❓ Q19 – Was zeigt eine Umgebung beim Öffnen?', '➡️ Wie heute das Raster.', '', '❓ Q20 – Was passiert mit einem leeren Feld?', '', '> '] },
+  { id: 's3', when: 'vor 12 Min.', model: 'claude-sonnet-5-5', origin: 'App', agents: 0, ticket: { feature: 'Workflow-Board', number: '49', title: 'Epic-Karten im Feature Backlog' }, title: 'workflow-board/49: Epic-Karten im Feature Backlog', status: 'free', last: 'Fertig. 49 liegt in der Prüfspalte.', lines: ['● Bash npm run check', '  ✓ typecheck  ✓ lint  ✓ test (1.204)  ✓ quality', '● Edit .scratch/workflow-board/issues/49-….md', '', 'Fertig. 49 liegt in der Prüfspalte.', '> '] },
+  { id: 's4', when: 'gestern', model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: { feature: 'Terminal', number: '26', title: 'Schreibmarke flackert' }, title: 'terminal/26: Schreibmarke flackert', status: 'ended', last: 'Schreibmarke blinkt, Start-Terminal ohne Flackern', lines: [] },
+  { id: 's5', when: 'gerade eben', model: 'claude-opus-5-5', origin: 'App', agents: 3, ticket: { feature: 'Codebase-Qualität', number: '68', title: 'Compiler-Schalter, only-Sperre, Coverage-Untergrenze' }, title: 'codebase-quality/68: Compiler-Schalter', status: 'running', last: 'noPropertyAccessFromIndexSignature: 146 Stellen', lines: ['● Bash npx tsc -p tsconfig.web.json', '  src/renderer/src/stores/workflow.ts:212', '● Edit 14 Dateien', '  … läuft'] },
+  { id: 's6', when: 'vor 2 Min.', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: { feature: 'Dateien', number: '26', title: 'Erste Taste nach dem Neuladen geht verloren' }, title: 'dateien/26: Erste Taste nach dem Neuladen geht verloren', status: 'needs', last: 'Darf ich den Fokus beim Laden in den Baum setzen?', lines: ['Der Fokus landet nach dem Neuladen auf <body>.', 'Darf ich ihn beim Laden in den Baum setzen?', '', '  1. Ja', '  2. Nein, erst nach dem ersten Klick', '> '] }
 ];
 const STRESS_SESSIONS = [
-  { id: 's7', model: 'claude-opus-5-5', origin: 'App', agents: 4, ticket: { feature: 'Technik', number: '106', title: 'E2E-Treiber vollenden' }, title: 'technik/106: E2E-Treiber vollenden – host.viewport, host.media und Dialoge über die Host-Ports, dazu host.d.ts mit checkJs', status: 'running', last: 'Sehr langer Titel zum Prüfen', lines: ['● Bash npm run test:e2e -- --grep viewport', '  … läuft'] },
-  { id: 's8', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: null, title: 'sessions/45: Umbenennen bei verlegtem Projektordner', status: 'free', last: 'Wartet', lines: ['> '] },
-  { id: 's9', model: 'claude-opus-5-5', origin: 'App', agents: 1, ticket: { feature: 'Setup & Onboarding', number: '03', title: 'Einrichtungs-Session' }, title: 'setup-onboarding/03: Einrichtungs-Session', status: 'running', last: 'Interview', lines: ['● Read GLOSSARY.md', '  … läuft'] }
+  { id: 's7', when: 'vor 6 Min.', model: 'claude-opus-5-5', origin: 'App', agents: 4, ticket: { feature: 'Technik', number: '106', title: 'E2E-Treiber vollenden' }, title: 'technik/106: E2E-Treiber vollenden – host.viewport, host.media und Dialoge über die Host-Ports, dazu host.d.ts mit checkJs', status: 'running', last: 'Sehr langer Titel zum Prüfen', lines: ['● Bash npm run test:e2e -- --grep viewport', '  … läuft'] },
+  { id: 's8', when: 'vor 1 Std.', model: 'claude-sonnet-5-5', origin: 'CLI', agents: 0, ticket: null, title: 'sessions/45: Umbenennen bei verlegtem Projektordner', status: 'free', last: 'Wartet', lines: ['> '] },
+  { id: 's9', when: 'vor 3 Min.', model: 'claude-opus-5-5', origin: 'App', agents: 1, ticket: { feature: 'Setup & Onboarding', number: '03', title: 'Einrichtungs-Session' }, title: 'setup-onboarding/03: Einrichtungs-Session', status: 'running', last: 'Interview', lines: ['● Read GLOSSARY.md', '  … läuft'] }
 ];
 const FILES = [
   { path: '.scratch/app-rahmen/specs/felder.md', md: true, text: '# Felder im Hauptbereich\n\nDer Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie in einem Terminal-Multiplexer. Jedes Feld zeigt eine Session oder eine Datei, alle Felder zusammen sind die Anordnung.\n\n## Regeln\n\n### Modell\n\n- Die Anordnung ist ein Baum …\n- Mindestgröße eines Feldes: 240 × 160 px.' },
@@ -362,7 +412,7 @@ function initialState() {
     view: 'grid', root: null, active: null, zoom: null, side: 'explorer',
     sessions: BASE_SESSIONS.map((s) => ({ ...s, lines: [...s.lines] })), files: FILES.map((f) => ({ ...f })),
     dirty: {}, seq: 1, popup: null, quick: null, menu: null, dialog: null,
-    drag: null, hover: null, panel: false, stress: false, log: [], hist: [], hi: -1, saved: null, sel: null
+    drag: null, hover: null, filter: null, panel: false, stress: false, log: [], hist: [], hi: -1, saved: null, sel: null
   };
 }
 
@@ -625,7 +675,7 @@ function splitActive(zone) {
 }
 function newSession(fieldId) {
   const n = S.sessions.filter((s) => s.id.startsWith('n')).length + 1;
-  const s = { id: 'n' + n, model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: null, title: `Neue Session ${n}`, status: 'running', last: 'Startet …', lines: ['● Claude Code wird geladen …', '> '] };
+  const s = { id: 'n' + n, when: 'gerade eben', model: 'claude-opus-5-5', origin: 'App', agents: 0, ticket: null, title: `Neue Session ${n}`, status: 'running', last: 'Startet …', lines: ['● Claude Code wird geladen …', '> '] };
   S.sessions.push(s);
   const f = findField(fieldId);
   if (f) { f.c = { kind: 'session', id: s.id }; S.active = f.id; S.view = 'layout'; pushHistory('Ersetzen'); log('Session', `Neue Session im Feld (statt Vollbild).`); save(); render(); announceActive(); }
@@ -672,17 +722,65 @@ function renderSide() {
   }
 }
 
+const OVERVIEW_ICON = {
+  history: '<svg viewBox="0 0 20 20"><path d="M3 10a7 7 0 1 1 1.1 3.8M3 5.5V10h4.5M10 6v4l2.5 1.5"/></svg>',
+  archive: '<svg viewBox="0 0 20 20"><path d="M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3"/></svg>',
+  plus: '<svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>',
+  rename: '<svg viewBox="0 0 20 20"><path d="M4 13.5v2.8h2.8l8.4-8.4-2.8-2.8L4 13.5Zm7-7 2.8 2.8m-1.4-4.2 1.5-1.5 2.8 2.8-1.5 1.5"/></svg>',
+  stop: '<svg viewBox="0 0 20 20"><path d="M6.25 5h7.5A1.25 1.25 0 0 1 15 6.25v7.5A1.25 1.25 0 0 1 13.75 15h-7.5A1.25 1.25 0 0 1 5 13.75v-7.5A1.25 1.25 0 0 1 6.25 5Z"/></svg>',
+  App: '<svg viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm0 3h14"/></svg>',
+  CLI: '<svg viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></svg>'
+};
+/* Miniatur der gemerkten Anordnung, 22 × 15: jedes Feld ein Rechteck, das aktive gefüllt. */
+function miniLayout(n = S.root) {
+  const out = [];
+  const walk = (node, x, y, w, h) => {
+    if (node.t === 'f') { out.push(`<rect class="${node.id === S.active ? 'on' : ''}" x="${(x + 0.5).toFixed(1)}" y="${(y + 0.5).toFixed(1)}" width="${Math.max(1, w - 1).toFixed(1)}" height="${Math.max(1, h - 1).toFixed(1)}" rx="1"/>`); return; }
+    let off = 0;
+    node.kids.forEach((k, i) => {
+      const share = node.sizes[i] / 100;
+      if (node.dir === 'row') { walk(k, x + off, y, w * share, h); off += w * share; } else { walk(k, x, y + off, w, h * share); off += h * share; }
+    });
+  };
+  walk(n, 0, 0, 22, 15);
+  return `<svg class="mini-layout" viewBox="0 0 22 15" aria-hidden="true">${out.join('')}</svg>`;
+}
+function ticketHtml(s) {
+  return s.ticket
+    ? `<button class="ticket-link" data-ticket="${s.id}" title="${esc(s.ticket.feature)} · Ticket #${s.ticket.number}: ${esc(s.ticket.title)}" aria-label="Ticket #${s.ticket.number} aus ${esc(s.ticket.feature)} im Board öffnen">${ICON.board}<span class="feature">${esc(s.ticket.feature)}</span><span class="number">#${s.ticket.number}</span></button>`
+    : `<button class="link-offer" data-link="${s.id}" title="Mit Ticket verknüpfen …">${ICON.link}<span>Verknüpfen …</span></button>`;
+}
+function overviewHtml() {
+  const active = S.sessions.filter((s) => s.status !== 'ended');
+  const ended = S.sessions.length - active.length;
+  const order = ['needs', 'free', 'running'];
+  const counts = order.map((k) => [k, active.filter((s) => s.status === k).length]);
+  const n = S.root ? fields().length : 0;
+  const layoutBtn = S.root
+    ? `<button type="button" class="button open-layout" data-open-layout="1" title="Die gemerkte Anordnung öffnen">${miniLayout()} Anordnung öffnen <span class="count">· ${n} ${n === 1 ? 'Feld' : 'Felder'}</span></button>`
+    : '';
+  const words = { needs: (c) => (c === 1 ? 'braucht dich' : 'brauchen dich'), free: () => 'frei', running: (c) => (c === 1 ? 'läuft' : 'laufen') };
+  const countList = counts.map(([k, c]) => `<li class="${STATUS[k].tile}" style="--status-color:${STATUS[k].color}"><button type="button" class="count-filter" data-filter="${k}" aria-pressed="${S.filter === k}" ${c || S.filter === k ? '' : 'disabled'}><span class="status-dot" aria-hidden="true"></span><span><strong>${c}</strong> ${words[k](c)}</span></button></li>`).join('')
+    + (S.filter ? '<li class="show-all"><button type="button" class="count-filter" data-filter="">Alle zeigen</button></li>' : '');
+  const tiles = active.map((s) => {
+    const inLayout = fieldWith({ kind: 'session', id: s.id });
+    const lines = s.lines.slice(-6).map((l) => (l.startsWith('  ') ? `<span class="dim">${esc(l)}</span>` : esc(l))).join('\n');
+    return `<article class="session-tile ${STATUS[s.status].tile}${S.filter && S.filter !== s.status ? ' filtered-out' : ''}" data-tile="${s.id}" style="--status-color:${STATUS[s.status].color}">
+      <div class="heading"><h2 class="title" title="${esc(s.title)}">${esc(s.title)}</h2><div class="heading-actions"><button class="ibtn" data-tile-rename="${s.id}" aria-label="Umbenennen" title="Umbenennen">${OVERVIEW_ICON.rename}</button><button class="ibtn" data-tile-stop="${s.id}" aria-label="Session beenden" title="Session beenden">${OVERVIEW_ICON.stop}</button></div></div>
+      <p class="facts">${dotWord(s.status)}<span class="model" title="${s.model}">${s.model}</span><time>${s.when}</time></p>
+      <p class="message" title="${esc(s.last)}">${esc(s.last)}</p>
+      <div class="live">${lines}</div>
+      <footer class="tile-meta"><p class="location">${OVERVIEW_ICON[s.origin] || ''}${s.origin}</p>${s.agents ? `<p>${s.agents} ${s.agents === 1 ? 'Subagent' : 'Subagents'}</p>` : ''}${inLayout ? '<p class="in-layout">in der Anordnung</p>' : ''}${ticketHtml(s)}</footer>
+    </article>`;
+  }).join('');
+  return `<section class="overview"><div class="top"><div class="overview-title"><h1 tabindex="-1">Sessions</h1><div class="list-buttons">${layoutBtn}<button type="button" class="button" data-list="ended" ${ended ? '' : 'disabled'}>${OVERVIEW_ICON.history} Beendet (${ended})</button><button type="button" class="button" data-list="archive" disabled>${OVERVIEW_ICON.archive} Archiv (0)</button></div></div>
+    <ul class="counts" aria-label="Sessions nach Status">${countList}</ul></div>
+    <div class="raster"><div class="new-card"><button type="button" class="new-session" data-new-grid="1" title="Neue Session (${mod}+N)"><span class="new-icon">${OVERVIEW_ICON.plus}</span>Neue Session</button><div class="new-actions"><button type="button" class="button quiet" data-new-grid="1">Mit Optionen</button><button type="button" class="button quiet" data-new-grid="1">Vorlage wählen …</button></div></div>${tiles}</div></section>`;
+}
 function renderContent() {
   const c = $('#content');
   if (S.view === 'grid' || !S.root) {
-    const counts = Object.keys(STATUS).map((k) => [k, S.sessions.filter((s) => s.status === k).length]).filter(([, n]) => n);
-    const order = ['needs', 'free', 'running', 'ended'];
-    const list = [...S.sessions].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-    c.innerHTML = `<section class="overview"><h2>Sessions</h2><p class="counts">${counts.map(([k, n]) => `<span>${n} ${STATUS[k].word}</span>`).join('')}</p>
-      <div class="raster">${list.map((s) => {
-        const where = fieldWith({ kind: 'session', id: s.id });
-        return `<button class="tile ${STATUS[s.status].tile}" data-tile="${s.id}" style="--status-color:${STATUS[s.status].color}"><p class="t-title">${esc(s.title)}</p><p class="t-facts">${dotWord(s.status)}<span>· ${esc(s.last)}</span></p>${s.status === 'ended' ? '' : `<p class="t-term">${esc(s.lines.slice(-4).join('\n'))}</p>`}${where ? '<p class="t-where">Steht in der Anordnung</p>' : ''}</button>`;
-      }).join('')}</div></section>`;
+    c.innerHTML = overviewHtml();
     return;
   }
   const zoomed = S.zoom && findField(S.zoom);
@@ -927,6 +1025,11 @@ document.addEventListener('click', async (e) => {
   if ((el = g('[data-quick]')) || g('#search-top')) { S.quick = { q: '', cur: 0, into: null }; render(); return; }
   if ((el = g('[data-file]'))) { S.sel = el.dataset.file; openContent({ kind: 'file', path: el.dataset.file }, 'Klick im Explorer'); return; }
   if ((el = g('[data-session]'))) { openContent({ kind: 'session', id: el.dataset.session }, 'Session-Baum'); return; }
+  if ((el = g('[data-open-layout]'))) { S.view = 'layout'; log('Anordnung', `„Anordnung öffnen“ auf der Übersicht: ${fields().length} Felder wie gemerkt.`); render(); announceActive(); return; }
+  if ((el = g('[data-filter]'))) { const k = el.dataset.filter; S.filter = !k || S.filter === k ? null : k; render(); return; }
+  if ((el = g('[data-list]'))) { log('Übersicht', 'Liste „Beendet“ (nicht Teil dieses Dummys).'); renderProto(); return; }
+  if ((el = g('[data-tile-rename]')) || (el = g('[data-tile-stop]'))) { log('Session', 'Umbenennen oder Beenden an der Kachel (nicht Teil dieses Dummys).'); renderProto(); return; }
+  if ((el = g('[data-new-grid]'))) { newSession(); return; }
   if ((el = g('[data-tile]'))) { const s = sessionOf(el.dataset.tile); openContent({ kind: 'session', id: s.id, reading: s.status === 'ended' }, 'Kachel im Raster'); return; }
   if ((el = g('[data-ticket]'))) { const s = sessionOf(el.dataset.ticket); log('Ticket', `Öffnet ${s.ticket.feature} #${s.ticket.number} im Board (nicht Teil dieses Dummys).`); renderProto(); return; }
   if ((el = g('[data-link]'))) { log('Ticket', 'Mit Ticket verknüpfen … (Dialog nicht Teil dieses Dummys)'); renderProto(); return; }

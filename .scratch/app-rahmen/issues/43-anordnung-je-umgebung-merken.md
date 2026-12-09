@@ -43,6 +43,8 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
 
 ## Abnahmekriterien
 
+- [ ] Mit gemerkter Anordnung steht im Kopf der Übersicht „Sessions“ vor „Beendet“ der Knopf „Anordnung öffnen · n Felder“ mit Miniatur; ein Klick öffnet die Anordnung unverändert mit dem zuletzt aktiven Feld; ohne Anordnung fehlt er; Kacheln in der Anordnung zeigen „in der Anordnung“ (E2E, auch nach einem Neustart)
+
 - [ ] Ein Klick auf eine Kachel öffnet die Anordnung: Steht die Session schon in einem Feld, wird es aktiv, sonst ersetzt sie das aktive Feld
 - [ ] Zurück zum Raster und wieder hinein: Felder, Teilerlage, aktives Feld und ungespeicherte Änderungen einer Datei sind unverändert da, ohne Rückfrage, auch mit einer geänderten Canvas (E2E mit `npm run test:e2e`)
 - [ ] Ersetzen, Schließen, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragen bei ungespeicherten Änderungen einzeln; „Abbrechen“ lässt alles offen
@@ -55,3 +57,5 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
 - [ ] `npm run check` grün
 
 ## Comments
+
+- 2026-12-09: Knopf „Anordnung öffnen“ beim Clickdummy entschieden ([`prototype/felder/`](../prototype/felder/README.md), `#grid`).
