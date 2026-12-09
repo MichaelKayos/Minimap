@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 71: Ein Formatierer für das ganze Repo
 
 **What to build:** Ein Formatierer für das ganze Repo, eingeführt als ein einzelner Commit, der nur formatiert; `npm run format` und eine Prüfung in `npm run check`.
@@ -16,9 +20,9 @@ Bezug: „Entscheidungen“, entschieden am 9. Dezember 2026. **Was:** Ein Forma
 
 ## Abnahmekriterien
 
-- [ ] Ein Commit enthält nur die Formatierung; `npm run check` ist davor und danach grün.
-- [ ] `.git-blame-ignore-revs` nennt ihn; CLAUDE.md nennt `npm run format`.
-- [ ] Eine falsch formatierte Datei lässt `npm run check` scheitern (Probe im Ticket).
+- [x] Ein Commit enthält nur die Formatierung; `npm run check` ist davor und danach grün.
+- [x] `.git-blame-ignore-revs` nennt ihn; CLAUDE.md nennt `npm run format`.
+- [x] Eine falsch formatierte Datei lässt `npm run check` scheitern (Probe im Ticket).
 
 ## Comments
 
@@ -45,3 +49,5 @@ Bezug: „Entscheidungen“, entschieden am 9. Dezember 2026. **Was:** Ein Forma
     ```
     Änderung zurückgenommen, `format:check` danach wieder Exit 0. Da `npm run check` den Schritt `format:check` aufruft, scheitert `check` an einer solchen Datei (den Lauf von `check` selbst habe ich wegen des Speichers nicht gestartet).
   - **Blame-Probe:** `.git-blame-ignore-revs` nennt Commit 2. Zeile `return attachTerminal(` in `src/main/ipc/routes/terminal.ts` (neu umbrochen): `git blame` zeigt `ff3643545`, `git blame --ignore-revs-file .git-blame-ignore-revs` zeigt `5a89f74fc` (den früheren, inhaltlichen Commit). GitHub liest die Datei von selbst; lokal einmal `git config blame.ignoreRevsFile .git-blame-ignore-revs` setzen (nicht gesetzt, Konfiguration bleibt unberührt).
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.
+  Zu Kriterium 1 „davor grün“: CI „Prüfungen“ auf d5c4dc6f (vor der Formatierung) war grün, https://github.com/MichaelKayos/Minimap/actions/runs/48407345541.

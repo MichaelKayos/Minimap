@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 159: Windows-E2E wieder grün
 
 **What to build:** Auf PR 20 scheitert „Electron E2E“ unter Windows seit dem 9. Dezember 2026, 10:36 Uhr, mit 4 von 109 Fällen (Raster mit zwanzig Sessions, Fortschritt beim Beenden, Startzeile der Diagnose, /rename aus dem Terminal); um 10:09 Uhr war der Lauf grün.
@@ -18,9 +22,9 @@ Bezug: keiner im Review; der Review hielt CI noch für blockiert. **Was:** Auf P
 
 ## Abnahmekriterien
 
-- [ ] Im Ticket stehen der auslösende Commit und die Ursache je Fall.
-- [ ] „Electron E2E“ auf PR 20 ist unter Windows und macOS grün (Link zum Lauf im Ticket).
-- [ ] `technik/06` ist mit Belegen aus GitHub aktualisiert und, wenn erfüllt, in der Prüfspalte.
+- [x] Im Ticket stehen der auslösende Commit und die Ursache je Fall.
+- [x] „Electron E2E“ auf PR 20 ist unter Windows und macOS grün (Link zum Lauf im Ticket).
+- [x] `technik/06` ist mit Belegen aus GitHub aktualisiert und, wenn erfüllt, in der Prüfspalte.
 
 ## Comments
 
@@ -46,3 +50,5 @@ Bezug: keiner im Review; der Review hielt CI noch für blockiert. **Was:** Auf P
   - Zur Vermutung bei `19-umbenennen:59` (`askScreen`, Grenze von 1 s) gibt es nach Entscheidung des Koordinators kein eigenes Ticket. Sie steht oben im Kommentar.
   - **Ganze Suite mit beiden Behebungen** (Lauf 48406717364, Branch `politur/ci-159-mac` auf diesem Commit, Branch inzwischen gelöscht): Windows und macOS grün. Der Wackelfall „Subagents … verändert mit vielen Subagents …“ unter macOS (rot in 48282842560 und 48326673035) ist in den Läufen dieses Nachtrags nicht wieder aufgetreten und bleibt offen.
 
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.
+  Zu Kriterium 3: technik/06 ist aktualisiert; nicht in der Prüfspalte, weil Kriterium 1 dort (Push auf `main`) erst nach dem Merge von PR 20 belegbar ist.

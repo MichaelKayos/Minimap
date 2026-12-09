@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 161: Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag
 
 **What to build:** Kurze `CLAUDE.md` in `src/main/sessions/`, `src/main/terminal/` und `src/shared/contract/` mit Regeln und bekannten Fallen, je höchstens 40 Zeilen.
@@ -16,8 +20,8 @@ Bezug: Review 8.3. **Was:** Kurze `CLAUDE.md` neben dem Code, die Claude Code be
 
 ## Abnahmekriterien
 
-- [ ] Drei Dateien; jede Falle nennt Ticket oder Commit, aus dem sie stammt.
-- [ ] Nichts darin wiederholt `GLOSSARY.md` oder einen ADR; es verweist.
+- [x] Drei Dateien; jede Falle nennt Ticket oder Commit, aus dem sie stammt.
+- [x] Nichts darin wiederholt `GLOSSARY.md` oder einen ADR; es verweist.
 
 ## Comments
 
@@ -31,3 +35,4 @@ Bezug: Review 8.3. **Was:** Kurze `CLAUDE.md` neben dem Code, die Claude Code be
   - Vertrag: Commit `f19a88f2` (technik/127), `.scratch/technik/issues/125-ausgaben-und-ereignisse-als-schemas.md` (Commit `57c4cb33`, ADR 0014), technik/116, Review 3.5.
   - Weggelassen, weil nicht belegt: Fallen zu node-pty selbst und zum Absturz außerhalb von Windows.
 
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.

@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 76: Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis
 
 **What to build:** Typbasierte Regeln auch für Tests, eine gemeinsame `tsconfig.base.json` mit strengeren Schaltern, Typprüfung für Skripte und E2E.
@@ -16,9 +20,9 @@ Bezug: Review 7 und 8.1. **Was:** Die typbasierten Regeln (`no-floating-promises
 
 ## Abnahmekriterien
 
-- [ ] Befunde in Tests sind behoben; was bleibt, steht mit Zahl im Ticket und als Unterdrückung unter dem Deckel aus 0.3.
-- [ ] `npm run typecheck` umfasst vier Projekte; ein absichtlicher Typfehler in einem Skript und in einer E2E-Datei lässt ihn scheitern (Probe im Ticket).
-- [ ] Die drei Schalter sind in der Basis gesetzt.
+- [x] Befunde in Tests sind behoben; was bleibt, steht mit Zahl im Ticket und als Unterdrückung unter dem Deckel aus 0.3.
+- [x] `npm run typecheck` umfasst vier Projekte; ein absichtlicher Typfehler in einem Skript und in einer E2E-Datei lässt ihn scheitern (Probe im Ticket).
+- [x] Die drei Schalter sind in der Basis gesetzt.
 
 ## Comments
 
@@ -33,3 +37,4 @@ Bezug: Review 7 und 8.1. **Was:** Die typbasierten Regeln (`no-floating-promises
   - **Dauer `npm run typecheck`:** vorher (3 Projekte) 16,5 s, nachher (4 Projekte) 17,4 s.
   - Geprüft: `npm run lint`, `npx vitest run --project lint`, `npm run build`, `npm run quality:change -- --base feature/fundament` (Exit 0, nur Bestandsbefunde; `applied` in `TicketDetails.test.ts` hat durch die ausgeschriebenen Fälle mehr Zweige, Testdatei, nicht gated). `npm run check` und volle Tests nicht gelaufen (Speicher).
 - 2026-12-09, Koordinator: `quality:change` gegen den Stand nach der Formatierung (ff364354) meldete zwei neue Befunde aus diesem Paket: die Suche nach `claude.exe` doppelt in `scripts/measure/measure-pty-start.mjs` und `record-cold-start.mjs` und einen CRAP-Befund im Filter von `scripts/package/licenses.mjs`. Behoben in 317b098c (`scripts/lib/claude-exe.mjs`, Schlüssel `name@version`); danach Urteil `warn`, nur Testdateien ohne Gate.
+- 2026-12-09, Koordinator, Abschluss Welle 0: `npm run check` grün (482 Testdateien, 5357 Tests), `npm run test:e2e` grün (fake 103, real 3, sprache 1, englisch 1), `quality:change` gegen den Stand nach der Formatierung (ff364354) ohne neuen Befund mit Gate; Reviews Standards und Spezifikation eingearbeitet (bc36e9fb). CI auf PR 20, Stand e553c8be: Prüfungen grün unter Windows, macOS und macOS mit Node 26 (https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), Electron E2E grün unter Windows und macOS (https://github.com/MichaelKayos/Minimap/actions/runs/48414495287; macOS im zweiten Versuch, der erste bekam keinen Runner). Kriterien abgehakt, in die Prüfspalte.
