@@ -3,7 +3,7 @@
  * `createWindows` legt sie im Zusammenbau an; was offen ist, gehört zu diesem Objekt.
  */
 import { join } from 'node:path'
-import { BrowserWindow, Menu, type BaseWindow, type WebContents } from 'electron'
+import { BrowserWindow, Menu, webFrameMain, type BaseWindow, type WebContents } from 'electron'
 import type { AppFiles } from '../host/app-files'
 import { appPageMatcher } from './app-page'
 import { denyWindowOpen, mayNavigate } from './window-guards'
@@ -182,7 +182,10 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
     // Ein Rahmen in der Seite, etwa die gerenderte HTML-Vorschau, kommt nur zur
     // Adresse eines gültigen Tickets. Ein Link nach außen wird zur Anfrage an die
     // Oberfläche; geöffnet wird nichts (html-vorschau 4.3).
-    guardPreviewFrames(window.webContents, previewTickets)
+    guardPreviewFrames(window.webContents, previewTickets, {
+      frameOf: (processId, routingId) => webFrameMain.fromId(processId, routingId),
+      log
+    })
     // Der Zoom gilt je Ursprung und überlebt das Neuladen: Die Fensterknöpfe passen sich nach jedem Laden an.
     window.webContents.on('did-finish-load', () => fitTitleBarOverlay(host, window))
     if (state.maximized) window.maximize()

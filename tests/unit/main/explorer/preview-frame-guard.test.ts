@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { guardPreviewFrames, linkRequestOf, type FrameNavigationEvent } from '../../../../src/main/explorer/preview-frame-guard'
 import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
+import { LINK_GUARD_SCRIPT } from '../../../../src/main/explorer/preview-frame-links'
 import { preview } from '../../../../src/shared/contract/preview'
 import { frameUrl } from '../../../../src/shared/preview-frame'
 
@@ -31,22 +32,38 @@ describe('linkRequestOf', () => {
   })
 })
 
-/** Eine Seite mit dem einen Ereignis, das der Wächter braucht, und einer Uhr. */
-function guarded() {
+/** Ein Rahmen der Seite, wie `webFrameMain.fromId` ihn liefert. */
+function frameAt(url: string, executeJavaScript = vi.fn(async () => undefined)) {
+  return { url, executeJavaScript }
+}
+
+/** Eine Seite mit den Ereignissen, die der Wächter braucht, ihren Rahmen und einer Uhr. */
+function guarded(frames: Record<string, ReturnType<typeof frameAt>> = {}) {
   let listener: ((event: FrameNavigationEvent) => void) | undefined
+  let loaded: ((event: unknown, isMainFrame: boolean, processId: number, routingId: number) => void) | undefined
   const page = {
     send: vi.fn(),
-    on: (_name: 'will-frame-navigate', handler: (event: FrameNavigationEvent) => void) => void (listener = handler)
+    on: (name: string, handler: never) => {
+      if (name === 'will-frame-navigate') listener = handler
+      else loaded = handler
+    }
   }
   const clock = { now: 0 }
-  guardPreviewFrames(page, tickets, () => clock.now)
+  const log = { error: vi.fn() }
+  guardPreviewFrames(page, tickets, {
+    frameOf: (processId, routingId) => frames[`${processId}/${routingId}`],
+    log,
+    now: () => clock.now
+  })
+  /** Der Rahmen `processId/routingId` hat fertig geladen. */
+  const finishLoad = (processId: number, routingId: number, isMainFrame = false) => loaded?.({}, isMainFrame, processId, routingId)
   /** Ein Rahmen, der jetzt `frame` zeigt, will nach `url`. Gibt zurück, ob verhindert. */
   const navigate = (url: string, frame: string | null = frameUrl(ticket, 1), isMainFrame = false): boolean => {
     const preventDefault = vi.fn()
     listener?.({ url, isMainFrame, frame: frame === null ? null : { url: frame }, preventDefault })
     return preventDefault.mock.calls.length > 0
   }
-  return { page, clock, navigate }
+  return { page, clock, log, navigate, finishLoad }
 }
 
 describe('guardPreviewFrames (html-vorschau 4.3)', () => {
@@ -101,5 +118,33 @@ describe('guardPreviewFrames (html-vorschau 4.3)', () => {
     for (let index = 0; index < 5; index++) first.navigate('https://example.com/')
     second.navigate('https://example.com/')
     expect(second.page.send).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('guardPreviewFrames: Links in neuem Fenster (html-vorschau 4.3)', () => {
+  it('setzt den Klick-Wächter in einen geladenen Rahmen mit gültigem Ticket', () => {
+    const frame = frameAt(frameUrl(ticket, 1))
+    const { finishLoad } = guarded({ '7/3': frame })
+    finishLoad(7, 3)
+    expect(frame.executeJavaScript).toHaveBeenCalledExactlyOnceWith(LINK_GUARD_SCRIPT)
+  })
+
+  it('übergeht den Hauptrahmen, Rahmen ohne gültiges Ticket und verschwundene Rahmen', () => {
+    const main = frameAt(frameUrl(ticket, 1))
+    const foreign = frameAt(frameUrl(unknown, 1))
+    const { finishLoad } = guarded({ '1/1': main, '2/2': foreign })
+    finishLoad(1, 1, true)
+    finishLoad(2, 2)
+    finishLoad(9, 9)
+    expect(main.executeJavaScript).not.toHaveBeenCalled()
+    expect(foreign.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('schreibt ins Protokoll, wenn das Skript im Rahmen nicht läuft', async () => {
+    const failure = new Error('Rahmen weg')
+    const frame = frameAt(frameUrl(ticket, 1), vi.fn(async () => Promise.reject(failure)))
+    const { finishLoad, log } = guarded({ '7/3': frame })
+    finishLoad(7, 3)
+    await vi.waitFor(() => expect(log.error).toHaveBeenCalledWith(expect.any(String), failure))
   })
 })
