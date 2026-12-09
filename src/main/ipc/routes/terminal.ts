@@ -17,6 +17,7 @@ import { undisturbedByStop } from '../../quit/stop'
 import {
   attachStarting,
   attachTerminal,
+  detachTerminal,
   resizeTerminal,
   terminalOwner,
   terminalsEnded,
@@ -160,6 +161,7 @@ export function routeTerminal(router: AppRouter, dependencies: TerminalDependenc
     ),
     router.on(terminal.write, ({ sessionId, data }, sender) => writeTerminal(sessionId, data, sender)),
     router.on(terminal.resize, ({ sessionId, size }, sender) => resizeTerminal(sessionId, size, sender)),
+    router.on(terminal.detach, ({ sessionId, movedTo }, sender) => detachTerminal(sessionId, sender, movedTo)),
     router.on(terminal.sendScreen, ({ requestId, screen }, sender) => terminalScreenReceived(requestId, screen, sender))
   ])
 }

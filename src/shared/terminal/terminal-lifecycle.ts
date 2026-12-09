@@ -136,6 +136,12 @@ interface Attached {
 
 interface Detached {
   readonly sessionId: string
+  /**
+   * Die neue ID derselben Session, zu der das Terminal zog (nach `/clear`). Das
+   * neue Anhängen wartet auch auf dieses Ende: Claude Code beendet das alte
+   * `claude attach` nicht (terminal/28).
+   */
+  readonly movedTo?: string
   readonly ending: Ending
 }
 
@@ -162,6 +168,11 @@ export type LifecycleEvent =
   | { readonly type: 'started'; readonly pty: number }
   | { readonly type: 'output'; readonly pty: number; readonly data: string }
   | { readonly type: 'exit'; readonly pty: number; readonly exit: PtyExit }
+  /**
+   * Das Fenster baut das Terminal ab. `movedTo`: Es zog zu dieser neuen ID der
+   * Session, etwa nach `/clear` (terminal/28).
+   */
+  | { readonly type: 'detach'; readonly sessionId: string; readonly owner: number; readonly movedTo?: string }
   /** Vor dem Beenden der Session: trennen und dem Fenster sagen, warum. */
   | { readonly type: 'close'; readonly sessionId: string }
   /** Der Bereich des Fensters endet. */
@@ -217,10 +228,11 @@ function sessionOf(state: Lifecycle, pty: number): string | undefined {
   return Object.keys(state.attached).find((sessionId) => state.attached[sessionId]!.pty === pty)
 }
 
+/** Die endenden PTYs der Session, auch die unter ihrer alten ID (`movedTo`). */
 export function endingOf(state: Lifecycle, sessionId: string): number[] {
   return Object.keys(state.ending)
     .map(Number)
-    .filter((pty) => state.ending[pty]!.sessionId === sessionId)
+    .filter((pty) => [state.ending[pty]!.sessionId, state.ending[pty]!.movedTo].includes(sessionId))
 }
 
 function attachStarting(state: Lifecycle, { sessionId, owner }: { sessionId: string; owner: number }): LifecycleStep {
@@ -330,16 +342,22 @@ function exit(state: Lifecycle, { pty, exit: how }: { pty: number; exit: PtyExit
  * `notices` stehen vor dem Beenden: Endet der Prozess sofort auf den Kill, räumt
  * sein Ende die PTY schon darin weg, und was danach käme, fände sie nicht mehr.
  */
-function detach(state: Lifecycle, sessionId: string, notices: readonly LifecycleEffect[] = []): LifecycleStep {
+function detach(
+  state: Lifecycle,
+  sessionId: string,
+  notices: readonly LifecycleEffect[] = [],
+  movedTo?: string
+): LifecycleStep {
   const open = state.attached[sessionId]
   if (!open) return same(state)
   const { pty } = open
   const begun = beginEnding('hangup', open.started)
+  const detached: Detached = { sessionId, ...(movedTo !== undefined && { movedTo }), ending: begun.ending }
   return {
     state: {
       ...state,
       attached: without(state.attached, sessionId),
-      ending: { ...state.ending, [pty]: { sessionId, ending: begun.ending } }
+      ending: { ...state.ending, [pty]: detached }
     },
     effects: [
       { kind: 'clear-timer', pty, timer: 'show-all' },
@@ -368,6 +386,16 @@ function close(state: Lifecycle, { sessionId }: { sessionId: string }): Lifecycl
   ])
 }
 
+/** Nur das Fenster, das das Terminal zeigt, baut es ab. */
+function detachPane(
+  state: Lifecycle,
+  { sessionId, owner, movedTo }: { sessionId: string; owner: number; movedTo?: string }
+): LifecycleStep {
+  if (state.attached[sessionId]?.owner !== owner) return same(state)
+  const step = detach(state, sessionId, [], movedTo)
+  return { state: step.state, effects: [...step.effects, { kind: 'changed' }] }
+}
+
 function detachWindow(state: Lifecycle, { owner }: { owner: number }): LifecycleStep {
   const own = Object.keys(state.attached).filter((sessionId) => state.attached[sessionId]!.owner === owner)
   const step = detachAll(state, own)
@@ -392,6 +420,7 @@ const handlers: Handlers = {
   started,
   output,
   exit,
+  detach: detachPane,
   close,
   'detach-window': detachWindow,
   'detach-all': (state) => detachAll(state, Object.keys(state.attached)),

@@ -2022,6 +2022,175 @@
           ]
         }
       ]
+    },
+    {
+      "note": "nach /clear (neue ID, dasselbe claude attach): Die Kachel meldet ihr Ende mit der neuen ID; das neue Anhängen wartet, bis das alte zu Ende ist (terminal/28). Ein fremdes Fenster trennt nichts.",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "alt",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "alt",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 2
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1,
+            "movedTo": "neu"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "refused",
+              "reason": "ending"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "neu",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "neu",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "detach",
+            "sessionId": "alt",
+            "owner": 1
+          },
+          "effects": []
+        }
+      ],
+      "left": {
+        "attached": [
+          "neu"
+        ],
+        "ending": []
+      }
     }
   ]
 }

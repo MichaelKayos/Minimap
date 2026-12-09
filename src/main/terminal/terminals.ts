@@ -229,6 +229,11 @@ export function writeTerminal(sessionId: string, data: string, owner: Page): voi
   dispatch({ type: 'write', sessionId, owner: owner.id, data })
 }
 
+/** Das Fenster baut das Terminal ab, auf Wunsch zur neuen ID `movedTo` (siehe `terminal.detach`). */
+export function detachTerminal(sessionId: string, owner: Page, movedTo?: string): void {
+  dispatch({ type: 'detach', sessionId, owner: owner.id, ...(movedTo !== undefined && { movedTo }) })
+}
+
 export function resizeTerminal(sessionId: string, size: TerminalSize, owner: Page): void {
   dispatch({ type: 'resize', sessionId, owner: owner.id, size })
 }
