@@ -9,7 +9,7 @@ references:
 
 **Type:** task
 
-**Blocked by:** 38
+**Blocked by:** 38, 42, 43
 
 **Status:** ready-for-agent
 
@@ -24,11 +24,12 @@ Heute gibt es kein Kürzel zum Wechseln der Hälfte, nur Klick und Fokus. Esc in
 1. **Nachbarfeld:**
    - Cmd+Alt+Pfeil (macOS) beziehungsweise Ctrl+Alt+Pfeil (Windows, Linux) macht das Nachbarfeld in Pfeilrichtung aktiv.
    - Gemeint ist das Feld, das an der Mitte der Kante des aktiven Feldes angrenzt. Ohne Nachbarn passiert nichts.
+   - Ist ein Feld vergrößert (42), stellt das Kürzel zuerst die Anordnung wieder her.
    - Die App fängt das vor dem Terminal ab. In `terminal-keys.ts` gehen nur Pfeiltasten mit Ctrl+Alt nicht mehr durch; AltGr-Zeichen bleiben beim Terminal.
 2. **Schließen:** Cmd/Ctrl+Shift+W schließt das aktive Feld, wie ✕. Cmd/Ctrl+W bleibt beim Fenster.
 3. **Menü „Gehe zu“:** Alle Kürzel des Plans stehen dort: D, U, W, M, Nachbarfeld in vier Richtungen. Sie stehen auch in der Liste der Kürzel in der Spezifikation Session-App, Abschnitt 10.
 4. **Esc:**
-   - In einer Datei oder Leseansicht hebt Esc das vorübergehende Vollbild auf (sobald 42 da ist) und führt sonst zurück zum Raster.
+   - In einer Datei oder Leseansicht hebt Esc das vorübergehende Vollbild auf (das baut 42) und führt sonst zurück zum Raster, ohne Rückfrage und ohne Abbau der Anordnung (das baut 43).
    - Esc schließt nie ein Feld.
    - Im Terminal bleibt Esc bei claude. Dialoge, Suche und Picker fangen Esc wie heute zuerst.
 5. **Ansage:**
@@ -39,9 +40,10 @@ Heute gibt es kein Kürzel zum Wechseln der Hälfte, nur Klick und Fokus. Esc in
 ## Abnahmekriterien
 
 - [ ] Cmd/Ctrl+Alt+Pfeil wechselt in alle vier Richtungen zum angrenzenden Feld, auch aus einem Terminal heraus; ohne Nachbarn nichts (Unit-Test „Nachbar in Richtung“, E2E aus einem Terminal)
+- [ ] Cmd/Ctrl+Alt+Pfeil aus einem vergrößerten Feld stellt zuerst die Anordnung wieder her
 - [ ] AltGr-Zeichen (`\ [ ] { } @ | ~` auf deutscher Tastatur) kommen unter Windows weiter im Terminal an (Unit-Test in `terminal-keys`)
 - [ ] Cmd/Ctrl+Shift+W schließt das aktive Feld mit Rückfrage bei ungespeicherten Änderungen; Cmd/Ctrl+W schließt weiter das Fenster
-- [ ] Esc schließt in keinem Fall ein Feld; in Datei oder Leseansicht führt es zurück zum Raster, im Terminal geht es an claude (E2E)
+- [ ] Esc schließt in keinem Fall ein Feld; in Datei oder Leseansicht führt es ohne Rückfrage zurück zum Raster, und die Anordnung bleibt; im Terminal geht es an claude (E2E mit `npm run test:e2e`)
 - [ ] Der Wechsel des aktiven Feldes wird angesagt, mit Nummer, Zahl der Felder, Titel und Status als Wort
 - [ ] Alle Kürzel stehen im Menü „Gehe zu“ und in Abschnitt 10 der Spezifikation Session-App
 - [ ] Von Hand auf dem Mac: Cmd+Alt+Pfeil, Cmd+Shift+D/U/W/M und die Bedienung am Bildschirm, Ergebnis unter Comments

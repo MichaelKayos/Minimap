@@ -25,7 +25,8 @@ Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften
    - Steht der Inhalt schon in einem Feld, wird dieses aktiv.
    - Sonst ersetzt er das aktive Feld; hat die Datei dort ungespeicherte Änderungen, kommt die Rückfrage.
    - Ohne Anordnung entsteht eine mit einem Feld (Vollbild).
-   - Das gilt für: Klick auf eine Kachel, Session aus dem Session-Baum, Session aus dem Board (`via` bleibt), „Nächste, die dich braucht“, Wechsel-Kästchen, neue Session (Schnellstart und Dialog), normaler Klick im Explorer, Cmd+P, Randzonen und Kontextmenü.
+   - Das gilt für: Session aus dem Session-Baum, Session aus dem Board (`via` bleibt), „Nächste, die dich braucht“, neue Session (Schnellstart und Dialog), normaler Klick im Explorer, Cmd+P, Randzonen und Kontextmenü.
+   - Ein Klick auf eine Kachel im Raster bleibt bis 43 beim Vollbild, weil die Anordnung das Raster erst mit 43 übersteht. 43 bringt die Regel für Kacheln.
 2. **Kein Teilen mit einem Doppel:**
    - Zieht man einen Inhalt, der schon in einem Feld steht, an eine Randzone, verschiebt sich das bestehende Feld dorthin (wie in 40), statt dass ein zweites Feld entsteht.
    - Bis 40 gebaut ist, wird stattdessen nur das bestehende Feld aktiv.
@@ -34,7 +35,7 @@ Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften
 ## Abnahmekriterien
 
 - [ ] Eine Datei, die schon in einem Feld steht, öffnet sich über Explorer, Cmd+P, Kontextmenü oder Randzone nicht ein zweites Mal; ihr Feld wird aktiv (Unit-Test der Regel, E2E für Explorer)
-- [ ] Eine Session, die schon in einem Feld steht, wird über Kachel, Baum, Board, Wechsel-Kästchen und „Nächste, die dich braucht“ aktiv statt ersetzt
+- [ ] Eine Session, die schon in einem Feld steht, wird über Baum, Board und „Nächste, die dich braucht“ aktiv statt ersetzt
 - [ ] Sonst ersetzt der Inhalt das aktive Feld; ungespeicherte Änderungen dort lösen die Rückfrage aus, „Abbrechen“ lässt alles, wie es war
 - [ ] Eine neue Session ersetzt das aktive Feld; ohne Anordnung öffnet sie sich im Vollbild
 - [ ] Eine Session aus dem Board lässt das Board darunter (`via`), Zurück führt dorthin

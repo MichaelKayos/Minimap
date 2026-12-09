@@ -10,7 +10,7 @@ references:
 
 **Type:** task
 
-**Blocked by:** 38
+**Blocked by:** 40, 42, 43
 
 **Status:** ready-for-agent
 
@@ -29,13 +29,13 @@ Heute hält ein Eintrag „offen“ in `view-history.ts` `primary` und `second` 
 3. **Wiederherstellen:**
    - Zurück und Vor bauen die Anordnung aus dem Eintrag auf. Inhalte, die es nicht mehr gibt, fallen weg wie beim Laden in 43.
    - Hat eine Datei, die dabei ihr Feld verlässt, ungespeicherte Änderungen, kommt die Rückfrage. „Abbrechen“ bricht den Schritt im Verlauf ab.
-   - Die wiederhergestellte Anordnung ist danach die aktuelle und wird gemerkt, sobald 43 da ist.
+   - Die wiederhergestellte Anordnung ist danach die aktuelle und wird gemerkt.
    - Die Teiler stehen bei wiederhergestellten Teilungen in der Mitte.
 4. **Ticket 30** bekommt unter Comments einen Hinweis: Der Eintrag „offen“ ist jetzt die Anordnung.
 
 ## Abnahmekriterien
 
-- [ ] Teilen, Schließen, Verschieben und Ersetzen erzeugen je einen Eintrag; Zurück stellt die vorige Anordnung mit ihrem aktiven Feld wieder her (Unit-Test in `view-history`, E2E mit drei Schritten)
+- [ ] Teilen, Schließen, Verschieben und Ersetzen erzeugen je einen Eintrag; Zurück stellt die vorige Anordnung mit ihrem aktiven Feld wieder her (Unit-Test in `view-history`, E2E mit `npm run test:e2e`, drei Schritte)
 - [ ] Wechsel des aktiven Feldes, Ziehen eines Teilers und Vergrößern erzeugen keinen Eintrag
 - [ ] Wiederherstellen mit ungespeicherten Änderungen einer verdrängten Datei fragt nach; „Abbrechen“ lässt Anordnung und Verlauf unverändert
 - [ ] Inhalte, die es nicht mehr gibt, fallen beim Wiederherstellen weg, ohne Fehler

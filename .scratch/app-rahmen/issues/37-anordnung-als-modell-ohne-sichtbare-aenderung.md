@@ -50,7 +50,7 @@ Dieses Ticket baut nur um, damit 38 bis 44 auf einem Modell aufsetzen.
 - [ ] `Half`, `'primary'` und `'secondary'` als Bezeichnung von Hälften kommen in `src/` nicht mehr vor (außer in Migrationshinweisen in Kommentaren, falls nötig)
 - [ ] Das Modul der Anordnung ist frei von Vue und hat Unit-Tests für Teilen in vier Richtungen, Schließen mit Auflösen von Teilungen, Ersetzen, Nachbar in Richtung, Feld nach Inhalt und die Grenze des Teilers
 - [ ] Die Slots von Vorschau und Canvas sind Feld-IDs; der Hauptprozess prüft sie und räumt Wächter beim Schließen eines Feldes ab (Unit-Test)
-- [ ] Alle bestehenden E2E-Tests zur Teilung (dateien/06, sessions/24, 05, 17, 30) laufen unverändert grün
+- [ ] Alle bestehenden E2E-Tests zur Teilung (dateien/06, sessions/24, 05, 17, 30) laufen mit `npm run test:e2e` unverändert grün. Fehlschläge, die schon vorher bestanden (etwa dateien/26, erste Taste nach dem Neuladen), stehen mit Nachweis unter Comments
 - [ ] Für den Nutzer ändert sich nichts. Dateien/06, sessions/24 und 05 gelten weiter, der Code-Review vergleicht mit ihren Kriterien
 - [ ] `npm run check` grün, auch mit den fallow-Grenzen und den tsconfig-Schaltern aus codebase-quality/63, 67, 68
 

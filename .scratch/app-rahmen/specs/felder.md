@@ -12,13 +12,13 @@ Der Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie i
 | [37](../issues/37-anordnung-als-modell-ohne-sichtbare-aenderung.md) | Anordnung als Modell, ohne sichtbare Änderung | – |
 | [38](../issues/38-felder-teilen-und-schliessen.md) | Felder teilen und schließen | 37 |
 | [39](../issues/39-jede-session-und-datei-nur-einmal.md) | Jede Session und Datei nur in einem Feld | 37 |
-| [40](../issues/40-feld-an-der-kopfzeile-verschieben.md) | Feld an der Kopfzeile verschieben | 38 |
-| [41](../issues/41-felder-per-tastatur-und-ansage.md) | Felder per Tastatur, Esc, Ansage | 38 |
+| [40](../issues/40-feld-an-der-kopfzeile-verschieben.md) | Feld an der Kopfzeile verschieben | 38, 42 |
+| [41](../issues/41-felder-per-tastatur-und-ansage.md) | Felder per Tastatur, Esc, Ansage | 38, 42, 43 |
 | [42](../issues/42-feld-voruebergehend-vergroessern.md) | Feld vorübergehend vergrößern | 38 |
 | [43](../issues/43-anordnung-je-umgebung-merken.md) | Anordnung je Umgebung merken | 39 |
-| [44](../issues/44-zurueck-und-vor-mit-anordnungen.md) | Zurück und Vor mit Anordnungen | 38 |
+| [44](../issues/44-zurueck-und-vor-mit-anordnungen.md) | Zurück und Vor mit Anordnungen | 40, 42, 43 |
 
-37 baut nur um. 38 und 39 können danach parallel laufen. 40, 41, 42 und 44 brauchen 38, und 43 braucht 39. Die Tickets 41 bis 44 berühren dieselben Stores; parallel geht es, ihre Merges brauchen aber Sorgfalt.
+Reihenfolge: 37 baut nur um. Danach können 38 und 39 parallel laufen, dann 42 (nach 38) und 43 (nach 39), dann 40, dann 41 und 44. Wer ein Verhalten eines späteren Tickets braucht (Esc zurück zum Raster ohne Abbau, Vergrößern aufheben), wartet auf dieses Ticket; die Kriterien stehen jeweils im späteren Ticket.
 
 ## Regeln
 
@@ -50,6 +50,7 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 ### Teilen
 
 - **Randzonen:** Beim Ziehen einer Datei aus dem Explorer oder einer Session aus dem Raster-Popup (sessions/24) hat jedes Feld vier Randzonen: oben, unten, links und rechts. Über einer Zone teilt sich das Feld schon als Vorschau, und Loslassen öffnet den Inhalt im neuen Feld. Auch wenn schon geteilt ist, gibt es die Zonen. Loslassen in der Mitte eines Terminals fügt weiter `@pfad` ein. Ordner teilen nichts.
+- **Raster-Popup:** Der Knopf in der Kopfzeile (`SplitSessionButton.vue`, sessions/24) steht in jedem Feld mit Session oder Datei und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat. Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut.
 - **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ (bisher „Daneben öffnen“). Die Datei öffnet sich im neuen Feld neben dem aktiven Feld.
 - **Kürzel:** Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und zeigt die Auswahl.
 - **Leeres Feld:** zeigt „Session wählen“, „Neue Session“ und „Datei wählen“. Es bleibt leer, bis man wählt oder es schließt, und wird nicht gemerkt.
@@ -85,7 +86,7 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 
 - Alle stehen im Menü „Gehe zu“. Ctrl+Alt+Pfeil fängt die App vor dem Terminal ab; die Regel, dass Ctrl+Alt (AltGr) an claude durchgeht, gilt für Pfeiltasten nicht mehr.
 - **Esc** schließt nie ein Feld. In einer Datei oder Leseansicht hebt es das vorübergehende Vollbild auf und führt sonst zurück zum Raster. Im Terminal bleibt Esc bei claude.
-- Cmd+S speichert die Datei des aktiven Feldes. „`@pfad` einfügen“ (Kontextmenü) und die Wechsel-Kästchen wirken auf das aktive Feld.
+- Cmd+S speichert die Datei des aktiven Feldes. „`@pfad` einfügen“ (Kontextmenü) wirkt auf das aktive Feld.
 - Jedes Feld hat eine Kopfzeile: bei einer Session mit Status als Wort, bei einer Datei mit Name und Pfad. Wird ein anderes Feld aktiv, sagt die App es an: „Feld 2 von 4: <Titel>, <Status>“.
 - Bei reduzierter Bewegung gibt es keine Animation beim Teilen, Schließen und Vergrößern.
 
@@ -113,7 +114,9 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
 | Bisher | Wo | Neu |
 |---|---|---|
 | Höchstens zwei Ansichten gleichzeitig, nur links und rechts | dateien/06, Map (Fenster-Layout) | beliebig viele Felder neben- und untereinander |
-| Ist schon geteilt, gibt es keine Randzonen | dateien/06 | Randzonen an jedem Feld, begrenzt durch die Mindestgröße |
+| Randzonen nur, solange genau eine Ansicht im Vollbild offen ist; ist schon geteilt, keine | dateien/06 | Randzonen an jedem Feld, begrenzt durch die Mindestgröße |
+| Knopf für das Raster-Popup ist ausgegraut, wenn schon geteilt ist | sessions/24 | Knopf in jeder Kopfzeile, ausgegraut nur ohne Platz zum Teilen |
+| Loslassen in der Randzone öffnet die Session in der freien Hälfte | sessions/24 | Loslassen teilt das Feld unter der Zone |
 | ✕ einer Hälfte macht die andere zum Vollbild | dateien/06, 05 | Platz geht an den Nachbarn; erst beim letzten Feld Vollbild |
 | Die Teilung wird nicht gemerkt | dateien/06 | gemerkt je Umgebung |
 | Jede neue Teilung startet bei 50/50, das Verhältnis wird nicht gemerkt; 15 % bis 85 % | 05 | neue Teilung bei 50/50; Anteile werden gemerkt; Grenze ist die Mindestgröße 240 × 160 px |

@@ -26,28 +26,30 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
    - Über einer Zone teilt sich das Feld als Vorschau.
    - Loslassen öffnet den Inhalt im neuen Feld; Abbruch oder Verlassen stellt den Stand vorher her.
    - Mitte eines Terminals: `@pfad` wie heute. Ordner: keine Zonen.
-3. **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ statt „Daneben öffnen“. Die Datei öffnet sich neben dem aktiven Feld.
-4. **Kürzel** im Menü „Gehe zu“: Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und wird aktiv.
-5. **Leeres Feld:**
+3. **Raster-Popup** (`SplitSessionButton.vue`, sessions/24): Der Knopf steht in der Kopfzeile jedes Feldes mit Inhalt und ist nur ausgegraut, wenn das Feld keinen Platz zum Teilen hat (Grund per `aria-describedby` wie heute). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut. Ziehen einer Kachel daraus nutzt die Randzonen aller Felder.
+4. **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ statt „Daneben öffnen“. Die Datei öffnet sich neben dem aktiven Feld.
+5. **Kürzel** im Menü „Gehe zu“: Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und wird aktiv.
+6. **Leeres Feld:**
    - Es zeigt „Session wählen“ (die Auswahl wie heute beim Teilen), „Neue Session“ (Schnellstart in diesem Feld) und „Datei wählen“ (die Dateisuche, Ziel dieses Feld).
    - Bricht man ab, bleibt es leer.
-6. **Mindestgröße** 240 × 160 px.
+7. **Mindestgröße** 240 × 160 px.
    - Ohne Platz erscheint in dieser Richtung keine Randzone.
    - Menüpunkt und Kürzel sind dann ausgegraut beziehungsweise tun nichts, mit einer ruhigen Ansage („Kein Platz zum Teilen“).
-7. **Teiler** zwischen allen Kindern einer Teilung, waagerecht und senkrecht.
+8. **Teiler** zwischen allen Kindern einer Teilung, waagerecht und senkrecht.
    - Bedienung wie heute: Ziehen, Pfeiltasten ±3 %, Pos1 und Ende.
    - Grenze ist die Mindestgröße beider Nachbarn.
    - Die Größe der PTY wird gedrosselt.
-8. **Schließen:**
+9. **Schließen:**
    - ✕ gibt den Platz an den Nachbarn im selben Strang; beim letzten Feld bleibt das Vollbild.
    - Bei ungespeicherten Änderungen kommt die Rückfrage wie heute.
    - Eine Session bleibt angehängt.
-9. **Spezifikation:** In der Spezifikation Session-App bekommen Abschnitte 5.4, 8.2 und 8.4 einen Hinweis „Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md)“, und „Hälfte“ wird dort zu „Feld“.
+10. **Spezifikation:** In der Spezifikation Session-App bekommen Abschnitte 5.4, 8.2 und 8.4 einen Hinweis „Korrigiert durch [Felder im Hauptbereich](../../app-rahmen/specs/felder.md)“, und „Hälfte“ wird dort zu „Feld“.
 
 ## Abnahmekriterien
 
 - [ ] Randzonen oben, unten, links und rechts an jedem Feld, auch wenn schon geteilt ist; Loslassen teilt dieses Feld in der Richtung, Abbruch stellt den Stand vorher her
 - [ ] Ziehen aus dem Explorer und aus dem Raster-Popup nutzt dieselben Zonen; Mitte eines Terminals fügt weiter `@pfad` ein; Ordner zeigen keine Zonen
+- [ ] Der Knopf für das Raster-Popup steht in jeder Kopfzeile und ist nur ohne Platz ausgegraut; Sessions in einem Feld sind im Popup ausgegraut
 - [ ] Kontextmenü „Rechts daneben öffnen“ und „Darunter öffnen“ öffnet die Datei im neuen Feld neben dem aktiven
 - [ ] Cmd/Ctrl+Shift+D und Cmd/Ctrl+Shift+U teilen das aktive Feld in ein leeres, aktives Feld mit „Session wählen“, „Neue Session“ und „Datei wählen“
 - [ ] Kein Feld wird kleiner als 240 × 160 px: weder durch Teilen noch durch einen Teiler noch durch Verkleinern des Fensters (dann schrumpfen die Felder bis zur Grenze und der Hauptbereich scrollt nicht, sondern schneidet ab); ohne Platz keine Zone, Menüpunkt ausgegraut
@@ -56,7 +58,7 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 - [ ] Terminals passen ihre Größe beim Teilen, Schließen und Ziehen eines Teilers an, gedrosselt wie in 05
 - [ ] Von Hand: acht Terminal-Felder gleichzeitig laufen ohne verlorene WebGL-Darstellung (oder fallen sauber auf den DOM-Renderer zurück); Ergebnis unter Comments
 - [ ] Spezifikation Session-App: Hinweise in 5.4, 8.2 und 8.4, „Hälfte“ durch „Feld“ ersetzt
-- [ ] E2E: drei Felder in zwei Richtungen teilen, eines schließen, Teiler per Tastatur verschieben, Grenze der Mindestgröße
+- [ ] E2E (`npm run test:e2e`): drei Felder in zwei Richtungen teilen, eines schließen, Teiler per Tastatur verschieben, Grenze der Mindestgröße
 - [ ] `npm run check` grün
 
 ## Comments

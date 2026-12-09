@@ -22,12 +22,12 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
 ## Was gebaut wird
 
 1. **Zurück zum Raster ohne Abbau:**
-   - Cmd/Ctrl+Shift+G, „Alle Sessions“ und Esc verlassen die Anordnung ohne Rückfrage.
+   - Cmd/Ctrl+Shift+G und „Alle Sessions“ verlassen die Anordnung ohne Rückfrage. Esc folgt in 41.
    - Felder, Dateien mit ungespeicherten Änderungen und Terminals bleiben im Fenster erhalten. Dateien werden nicht neu geladen, Entwürfe gehen nicht verloren.
-   - Über eine Kachel oder den Explorer kommt die Anordnung zurück (Regeln aus 39).
+   - Über eine Kachel oder den Explorer kommt die Anordnung zurück: Steht die Session der Kachel schon in einem Feld, wird es aktiv, sonst ersetzt sie das aktive Feld (Regel aus 39, jetzt auch für Kacheln).
 2. **Rückfragen:**
    - Gefragt wird nur noch, wenn eine Datei mit ungespeicherten Änderungen ihr Feld verlässt: ersetzt, geschlossen, beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q.
-   - Bei mehreren Dateien einzeln, wie heute in `confirmLeave`.
+   - Bei mehreren Dateien einzeln, wie heute in `confirmLeave`. Das gilt auch für die Rückfragen einer Canvas (`leaveGuards` und `unsavedChecks` im Terminals-Store): Zurück zum Raster fragt auch dort nicht mehr.
 3. **Speichern:**
    - Neuer Eintrag `layouts.json` in `AppData` mit `{ version: 1, [Pfad der Umgebung]: Anordnung }`.
    - Die Anordnung umfasst Baum, Inhalte (Session-ID und ob Leseansicht, Pfad relativ zur Umgebung), Anteile der Teiler und das aktive Feld. Leere Felder und das Vergrößern gehören nicht dazu.
@@ -38,11 +38,12 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
    - Eine beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld.
    - Fällt alles weg, gibt es keine Anordnung.
    - Eine Datei mit unbekanntem `version` oder kaputtem Inhalt wird ignoriert, ohne Meldung.
-5. **Spezifikation:** Abschnitt 8.2 der Spezifikation Session-App: Die Liste der Wege, die nachfragen, verliert „◀ Raster“ und Esc, mit Hinweis auf den Plan.
+5. **Spezifikation:** Abschnitt 8.2 der Spezifikation Session-App: Die Liste der Wege, die nachfragen, verliert „◀ Raster“ (heute: zurück zum Raster) und Esc, mit Hinweis auf den Plan.
 
 ## Abnahmekriterien
 
-- [ ] Zurück zum Raster und wieder hinein: Felder, Teilerlage, aktives Feld und ungespeicherte Änderungen einer Datei sind unverändert da, ohne Rückfrage (E2E)
+- [ ] Ein Klick auf eine Kachel öffnet die Anordnung: Steht die Session schon in einem Feld, wird es aktiv, sonst ersetzt sie das aktive Feld
+- [ ] Zurück zum Raster und wieder hinein: Felder, Teilerlage, aktives Feld und ungespeicherte Änderungen einer Datei sind unverändert da, ohne Rückfrage, auch mit einer geänderten Canvas (E2E mit `npm run test:e2e`)
 - [ ] Ersetzen, Schließen, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragen bei ungespeicherten Änderungen einzeln; „Abbrechen“ lässt alles offen
 - [ ] Nach einem Neustart der App zeigt die Umgebung zuerst das Raster; ein Klick auf eine Kachel einer gemerkten Session öffnet die gemerkte Anordnung mit diesem Feld aktiv (E2E)
 - [ ] Eine gemerkte, inzwischen beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld; eine gelöschte Datei oder archivierte Session fällt weg, die Nachbarn bekommen den Platz (Unit-Test des Ladens)

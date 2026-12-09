@@ -9,7 +9,7 @@ references:
 
 **Type:** task
 
-**Blocked by:** 38
+**Blocked by:** 38, 42
 
 **Status:** ready-for-agent
 
@@ -29,6 +29,7 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitt „Schließen und Versc
 3. **Kein Tauschen:** Loslassen in der Mitte eines Feldes oder außerhalb tut nichts.
 4. **Auch für Inhalte, die schon offen sind:** Zieht man eine Datei aus dem Explorer oder eine Session aus dem Raster-Popup, die schon in einem Feld steht, an eine Randzone, verschiebt sich das bestehende Feld dorthin (siehe 39).
 5. **Mindestgröße:** Zonen ohne Platz erscheinen nicht.
+6. **Vergrößern:** Ist ein Feld vergrößert (42), stellt der Beginn des Ziehens zuerst die Anordnung wieder her.
 
 ## Abnahmekriterien
 
@@ -36,8 +37,9 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitt „Schließen und Versc
 - [ ] Ein verschobenes Terminal baut sich nicht neu auf (dasselbe xterm, kein neues `attach`); eine verschobene Datei behält ungespeicherte Änderungen ohne Rückfrage
 - [ ] Loslassen in der Mitte oder außerhalb ändert nichts
 - [ ] Datei oder Session, die schon in einem Feld steht, an eine Randzone gezogen: Das bestehende Feld verschiebt sich, es entsteht kein zweites
+- [ ] Ziehen aus einem vergrößerten Feld stellt zuerst die Anordnung wieder her
 - [ ] Knöpfe der Kopfzeile (✕, Vergrößern) starten kein Ziehen
-- [ ] Unit-Test: Verschieben im Modell (auch in eine Teilung hinein, aus der das Feld kommt); E2E: Feld per Kopfzeile verschieben
+- [ ] Unit-Test: Verschieben im Modell (auch in eine Teilung hinein, aus der das Feld kommt); E2E (`npm run test:e2e`): Feld per Kopfzeile verschieben
 - [ ] `npm run check` grün
 
 ## Comments

@@ -125,11 +125,11 @@ Folgetickets, alle `ready-for-agent`:
 - [37](37-anordnung-als-modell-ohne-sichtbare-aenderung.md) Anordnung als Modell, ohne sichtbare Änderung
 - [38](38-felder-teilen-und-schliessen.md) Felder teilen und schließen (blockiert durch 37)
 - [39](39-jede-session-und-datei-nur-einmal.md) Jede Session und Datei nur in einem Feld (37)
-- [40](40-feld-an-der-kopfzeile-verschieben.md) Feld an der Kopfzeile verschieben (38)
-- [41](41-felder-per-tastatur-und-ansage.md) Felder per Tastatur, Esc und Ansage (38)
+- [40](40-feld-an-der-kopfzeile-verschieben.md) Feld an der Kopfzeile verschieben (38, 42)
+- [41](41-felder-per-tastatur-und-ansage.md) Felder per Tastatur, Esc und Ansage (38, 42, 43)
 - [42](42-feld-voruebergehend-vergroessern.md) Feld vorübergehend vergrößern (38)
 - [43](43-anordnung-je-umgebung-merken.md) Anordnung je Umgebung merken (39)
-- [44](44-zurueck-und-vor-mit-anordnungen.md) Zurück und Vor mit Anordnungen (38)
+- [44](44-zurueck-und-vor-mit-anordnungen.md) Zurück und Vor mit Anordnungen (40, 42, 43)
 
 Außerdem angepasst:
 
@@ -153,4 +153,6 @@ Außerdem angepasst:
   - Wiederhergestellte Teilungen aus dem Verlauf stehen in der Mitte, weil die Teilerlage nicht im Eintrag ist (44).
   - In `layouts.json` stehen Pfade relativ zur Umgebung; geschrieben wird gedrosselt mit etwa 500 ms (43).
   - Eine Prüfung von Hand mit acht Terminal-Feldern (WebGL) steht in 38, eine unter Windows für Ctrl+Alt+Pfeil in 41.
+- Schnitt gegenüber Q23 nachgeschärft (Review vor dem Abschluss): Einige Kriterien hingen an Tickets, die nicht ihre Blocker waren. Jetzt ist 40 blockiert durch 38 und 42, 41 durch 38, 42 und 43, 44 durch 40, 42 und 43. Die Regel für Kacheln zog von 39 nach 43, weil die Anordnung das Raster erst mit 43 übersteht. Esc zurück zum Raster steht nur in 41. Inhalt und Zahl der Tickets sind unverändert.
+- Die Wechsel-Kästchen aus der Spezifikation Session-App gibt es im Code nicht mehr; Plan und Tickets nennen sie nicht.
 - Begriff: „Feld“ heißen in der Spezifikation Session-App 7.3 auch die Eingabefelder des Dialogs „Neue Session“. Der Glossar-Eintrag grenzt beide ab.
