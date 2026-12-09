@@ -48,9 +48,12 @@ export default defineConfig({
         test: {
           name: 'dom',
           environment: 'happy-dom',
-          // Je Worker einmal happy-dom statt je Datei; jede Datei bleibt in
-          // ihrem eigenen VM-Kontext getrennt (ADR 0010).
-          pool: 'vmThreads',
+          // `threads` mit der Vorgabe `isolate`: Jede Datei bekommt ihren eigenen happy-dom und
+          // gibt ihn danach frei. `vmThreads` (einmal happy-dom je Worker) war um 15 s schneller,
+          // wuchs aber auf über 4,6 GB, weil die VM-Kontexte der Dateien nicht freigegeben werden;
+          // `vmMemoryLimit` und weniger Worker (`--maxWorkers=3`) hielten es nicht unter 4 GB
+          // (codebase-quality/72, ADR 0010). Gemessen: Spitze 2,3 GB, 56 s auf 8 Kernen und 7 GB.
+          pool: 'threads',
           include: ['tests/unit/renderer/**/*.test.ts'],
           exclude: [...exclude, 'tests/unit/renderer/**/*.ssr.test.ts'],
           setupFiles: ['./tests/unit/setup-dom.ts']

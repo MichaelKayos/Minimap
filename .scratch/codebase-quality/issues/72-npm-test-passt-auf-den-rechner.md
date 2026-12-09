@@ -28,3 +28,10 @@ Bezug: Review 2.1. **Was:** `npm test` wird mit Vorgabewerten vom Kernel beendet
 ## Comments
 
 - 2026-12-09, angelegt aus dem Plan Politur, Welle 0.
+
+- 2026-12-09, Umsetzung (pol/codebase-quality-72), nichts abgehakt:
+  - **Ansatz:** Projekt `dom` in `vitest.config.ts` auf `pool: 'threads'` (Vorgabe `isolate`) statt `vmThreads`. Kein Umgebungswert nötig; keine Obergrenze erhöht, nichts unterdrückt. CI braucht keine eigene Einstellung, die Grenze gilt dort mit.
+  - **Warum nicht die anderen:** `vmThreads` wächst über 4,6 GB (die VM-Kontexte der 485 Dateien werden nicht freigegeben). Probiert unter `MemoryMax=4G`, alle vom Kernel beendet: `vmMemoryLimit: '400MB'` mit `vmThreads`; `vmForks` mit `vmMemoryLimit: '400MB'`; `--maxWorkers=3` (der Plan nennt dafür 3,6 GB, hier wurde auch das beendet, weil der Seitencache der cgroup mitzählt). `threads` ist schneller als `vmThreads` mit drei Workern. `forks` wurde nicht erneut gemessen, ADR 0010 nennt 62,7 s für 180 Dateien. Ein Beobachter zeigte bei `vmThreads` einen einzigen Prozess, der in 15 s auf 3,9 GB wuchs.
+  - **Vorher** (Vorgabewerte, `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 npm test`): vom Kernel beendet („Beendet“), also keine Zeit- und Speicherwerte; die Zeile „71 s mit drei Workern“ im Ticket ist die letzte Messung des Plans (`--maxWorkers=3`, 3,6 GB), unter 4 GB beendet auch sie.
+  - **Nachher** (Vorgabewerte, gleicher Aufruf, drei Läufe hintereinander, alle Exit 0, 485 Dateien grün): Laufzeit 55,7 / 56,3 / 56,5 s; Spitze der cgroup (`memory.peak`, Summe aller Prozesse, mit Seitencache) 2312 / 2202 / 2225 MB; `/usr/bin/time -v` „Maximum resident set size“ (nur der größte Prozess) 1428 / 1440 / 1434 MB. Kein Kernel-Abbruch.
+  - Geändert: `vitest.config.ts`, ADR 0010, `technik/152` (Verweis), `CLAUDE.md` (ein Satz). `npm run check` nicht ausgeführt (nur `npm test`, `format`, `typecheck`, `lint`).
