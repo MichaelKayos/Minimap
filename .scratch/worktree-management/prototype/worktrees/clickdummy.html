@@ -205,7 +205,10 @@ button, input, select, textarea { font: inherit; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
 /* Neu (Runde 2): Der Worktree steht in der Zeile der Angaben, direkt nach dem Status, nur mit Namen; Zustand und
    Aufräumen stehen nicht auf der Kachel (Q27). Die Spalte bleibt leer, wenn die Session im Hauptordner arbeitet. */
-.session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; }
+.session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; align-items: center; }
+.session .facts > * { line-height: 18px; }
+.session .facts .wt-fact { align-self: stretch; align-items: center; }
+.session .facts .wt-name { font-size: var(--text-s); line-height: 18px; }
 .session .facts .wt-fact { overflow: hidden; }
 .facts .status-word { display: inline-flex; gap: 5px; align-items: center; }
 .facts .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
