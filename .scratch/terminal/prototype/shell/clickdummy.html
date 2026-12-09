@@ -603,7 +603,7 @@ function split (dir) {
   render()
 }
 
-/* ✕ schließt das Feld, nicht die Shell: Sie lebt als Kachel im Raster weiter. */
+/* ✕ an einem leeren Feld oder einer Session schließt das Feld; an einer Shell schließt es die Shell und mit ihr das Feld (Entscheidung 21). */
 function closePane (id) {
   const L = S.layout
   if (!L) return
@@ -955,14 +955,16 @@ const CLOSE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 
 const MORE_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></svg>'
 const TERM_TITLE_ICON = '<svg class="title-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m4.5 6 2 2-2 2m4 0h3"/></svg>'
 
-function paneActions (p, extra) {
+function paneActions (p, extra, shellId) {
   const split = isSplit()
   const maxed = S.layout.max === p.id
   return `<div class="actions">${extra || ''}
     ${p.ref ? `<button type="button" class="button split-session" data-act="split" data-dir="row" title="Rechts teilen (Strg+Umschalt+D)">${SPLIT_ICON}<span class="label">Daneben</span></button>` : ''}
     ${split ? `<button type="button" class="button quiet maximize-pane" data-act="maximize" data-pane="${p.id}" title="${maxed ? 'Anordnung wiederherstellen' : 'Vergrößern'} (Strg+Umschalt+M)" aria-label="${maxed ? 'Anordnung wiederherstellen' : 'Vergrößern'}">${maxed ? RESTORE_ICON : MAX_ICON}</button>` : ''}
     <button type="button" class="button quiet pane-more" data-act="pane-menu" data-pane="${p.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen" aria-haspopup="menu">${MORE_ICON}</button>
-    ${split ? `<button type="button" class="button close-pane" data-act="close-pane" data-pane="${p.id}" title="Feld schließen" aria-label="Feld schließen">${CLOSE_ICON}</button>` : ''}
+    ${shellId
+      ? `<button type="button" class="button close-pane" data-act="close-shell" data-id="${shellId}" title="Terminal schließen" aria-label="Terminal schließen">${CLOSE_ICON}</button>`
+      : split ? `<button type="button" class="button close-pane" data-act="close-pane" data-pane="${p.id}" title="Feld schließen" aria-label="Feld schließen">${CLOSE_ICON}</button>` : ''}
   </div>`
 }
 
@@ -971,7 +973,7 @@ function shellPane (p, sh, active) {
   return `<header class="bar ${active ? 'active-pane' : ''}"><div class="bar-content">
       <div class="identity"><h1 class="title">${TERM_TITLE_ICON}<bdi>${esc(shellTitle(sh))}</bdi></h1>
         <p class="facts"><span class="shell-word ${ended ? 'ended' : ''}">${shellWord(sh)}</span><span class="fact">${shellName()}</span><span class="fact mono">${esc(folderLabel(sh))}</span></p></div>
-      ${paneActions(p, ended ? `<button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button>` : '')}
+      ${paneActions(p, ended ? `<button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button>` : '', sh.id)}
     </div></header>
     <div class="term-frame" data-act="focus-prompt">
       <pre class="screen">${sh.lines.map((l) => `<span class="${l.cls}">${esc(l.text)}</span>`).join('\n')}</pre>
@@ -1060,11 +1062,6 @@ function paneMenu (pid, x, y) {
     { label: 'Rechts teilen', kbd: 'Strg+Umschalt+D', act: 'split', data: 'row', disabled: !canRow },
     { label: 'Unten teilen', kbd: 'Strg+Umschalt+U', act: 'split', data: 'col', disabled: !canCol }
   ]
-  if (item?.kind === 'shell') {
-    items.push({ sep: true })
-    if (item.state === 'ended') items.push({ label: 'Neu öffnen', act: 'reopen', data: item.id })
-    items.push({ label: 'Terminal schließen …', act: 'close-shell', data: item.id, danger: item.state === 'open' })
-  }
   if (item?.kind === 'session') items.push({ sep: true }, { label: 'Beenden …', danger: true })
   S.menu = { x, y, label: 'Aktionen des Feldes', items }
   renderMenu()

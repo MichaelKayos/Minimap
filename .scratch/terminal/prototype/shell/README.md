@@ -9,8 +9,8 @@ Die Sessions und Tickets sind an dieses Repo angelehnt (Stand 9. Dezember 2026).
 Seit Runde 3 folgt der Clickdummy den **Feldern** aus `app-rahmen/36` (Plan `.scratch/app-rahmen/specs/felder.md`, gebaut in den Tickets 37 bis 44 auf dem Zweig `worktree-triage-app-rahmen-36`). Kopfzeile, leeres Feld, „Anordnung öffnen“, „in der Anordnung“ und „im Feld“ sind von dort kopiert (`LayoutPane.vue`, `SessionHeader.vue`, `EmptyPane.vue`, `OverviewTop.vue`, `SessionTile.vue`, `SessionTreeRow.vue`). Vereinfacht: Die Felder liegen in einer Ebene, alle nebeneinander oder alle untereinander.
 
 1. **Karte „Neue Session“:** „Neues Terminal“ (oder `Strg+Umschalt+`` `) öffnet eine Shell. Gibt es eine Anordnung, ersetzt sie das aktive Feld, sonst steht sie im Vollbild. Die Schreibmarke steht sofort in ihr.
-2. **Kopfzeile der Shell:** Terminal-Zeichen und Titel, darunter *offen* als Wort, `pwsh` und der Startordner. Rechts „Daneben“, Vergrößern (nur geteilt), ⋯ und ✕ (nur geteilt).
-3. **✕ schließt das Feld, nicht die Shell.** Sie läuft als Kachel im Raster weiter. Die Shell selbst schließt man mit „Terminal schließen …“ im ⋯-Menü oder mit × auf der Kachel.
+2. **Kopfzeile der Shell:** Terminal-Zeichen und Titel, darunter *offen* als Wort, `pwsh` und der Startordner. Rechts „Daneben“, Vergrößern (nur geteilt), ⋯ und ✕.
+3. **✕ schließt die Shell**, solange sie offen ist mit Rückfrage, und mit ihr das Feld. An einer Session oder einem leeren Feld schließt ✕ nur das Feld.
 4. **Leeres Feld** (⋯ › „Rechts teilen“, `Strg+Umschalt+D`/`U`): „Session wählen“, „Neue Session“, **„Neues Terminal“**, „Datei wählen“.
 5. **In der Shell:** `npm run dev` setzt den Titel, `Strg+C` hält an. `exit` schließt Kachel und Feld (Code 0), `exit 1` lässt beide mit „beendet (Code 1)“ und „Neu öffnen“ stehen. Außerdem `git status`, `npm test`, `clear`.
 6. **Zurück zum Raster** („Alle Sessions“): Die Anordnung wird geparkt. Oben steht „Anordnung öffnen · n Felder“ mit Miniatur. Kacheln in ihr tragen „in der Anordnung“, Zeilen im Baum „im Feld“, auch Shells. Ein Klick darauf macht ihr Feld aktiv.
