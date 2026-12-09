@@ -42,7 +42,8 @@ vi.mock('electron', async () => {
     },
     utilityProcess: {
       fork: () => {
-        const helper = Object.assign(new Emitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new Emitter() })
+        const kill = vi.fn(() => void started.order.push('pty.helfer.ende'))
+        const helper = Object.assign(new Emitter(), { postMessage: vi.fn(), kill, stderr: new Emitter() })
         host.helpers.push(helper)
         return helper
       }
@@ -354,6 +355,35 @@ describe('compose', () => {
     // Das Ende des Helfers kommt danach; es ist kein Absturz und startet keinen neuen.
     helper!.emit('exit', 0)
     expect(host.helpers).toHaveLength(1)
+  })
+
+  it('gibt nach dem Beenden jede Ressource frei, die own() bekommen hat: erst die Bereiche der Fenster, dann den PTY-Port (technik/163)', async () => {
+    const before = processListeners()
+    const { shell, spy, emit, registered } = fakeShell()
+    compose(parts('win32'), shell)
+    await settle()
+    const [helper] = host.helpers
+    // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
+    const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
+    emit('web-contents-created', {}, page)
+    host.scopes!.scopeOf(page).own({ dispose: () => void started.order.push('bereich.terminal') })
+    started.order.length = 0
+
+    // Wie Electron: `before-quit` (angehalten, die Rückfrage läuft), dann nach `quit()` beide Ereignisse.
+    const held = vi.fn()
+    emit('before-quit', { preventDefault: held })
+    expect(held).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(spy.quit).toHaveBeenCalledOnce())
+    const passed = vi.fn()
+    emit('before-quit', { preventDefault: passed })
+    emit('will-quit', { preventDefault: passed })
+
+    expect(passed).not.toHaveBeenCalled()
+    expect(started.order).toEqual(['bereich.terminal', 'pty.helfer.ende'])
+    expect(helper!.kill).toHaveBeenCalledOnce()
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(host.languageListeners).toBe(0)
+    expect(processListeners()).toBe(before)
   })
 
   it('meldet nach einem Abbau vor „bereit“ nichts mehr an', async () => {

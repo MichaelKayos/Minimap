@@ -8,11 +8,8 @@
  * Was etwas anmeldet, gibt ein `Disposable` zurück; so baut `compose` alles,
  * was es angemeldet hat, wieder ab. Umgesetzt in `adapters/electron/app-shell.ts`.
  */
+import type { Disposable } from './disposable'
 import type { Page } from './page'
-
-interface Disposable {
-  dispose(): void
-}
 
 export interface IpcEventLike {
   readonly sender: unknown

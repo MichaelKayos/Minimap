@@ -15,8 +15,8 @@ import { stopAnswerReceived } from '../../quit/stop-question'
 import { terminalOwner } from '../../terminal/terminals'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../../page/window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import { disposeAll } from '../../lifecycle/dispose-all'
 import { showTerminalElsewhere } from './terminal'
 import { environmentPathIn, reportSessionProgress } from './window'
 
@@ -63,48 +63,51 @@ async function resumeFrom(
 export function routeSessions(router: AppRouter, dependencies: SessionsDependencies): Disposable {
   const { list, registry, log } = dependencies
   const environmentPathOf = environmentPathIn(registry)
-  return disposeAll([
-    router.handle(sessions.list, async (_input, sender) => {
-      const environment = registry.environmentOf(sender)
-      // Ohne Umgebung leer; jeder echte Stand ist neuer.
-      if (!environment) return { revision: 0, sessions: [] }
-      try {
-        return await timeOperation('sessions:list', () => list.environmentList(environment.path))
-      } catch (error) {
-        log.error('sessions:list', error)
-        throw error
-      }
-    }),
-    // Nur aus der Umgebung dieses Fensters (A17).
-    router.handle(sessions.history, (sessionId, sender) =>
-      timeOperation('sessions:history', () =>
-        historyInEnvironment(
-          { cwdInEnvironment: list.cwdInEnvironment, historyOf: list.sessionHistory },
-          environmentPathOf(sender),
-          sessionId
+  return disposeAll(
+    [
+      router.handle(sessions.list, async (_input, sender) => {
+        const environment = registry.environmentOf(sender)
+        // Ohne Umgebung leer; jeder echte Stand ist neuer.
+        if (!environment) return { revision: 0, sessions: [] }
+        try {
+          return await timeOperation('sessions:list', () => list.environmentList(environment.path))
+        } catch (error) {
+          log.error('sessions:list', error)
+          throw error
+        }
+      }),
+      // Nur aus der Umgebung dieses Fensters (A17).
+      router.handle(sessions.history, (sessionId, sender) =>
+        timeOperation('sessions:history', () =>
+          historyInEnvironment(
+            { cwdInEnvironment: list.cwdInEnvironment, historyOf: list.sessionHistory },
+            environmentPathOf(sender),
+            sessionId
+          )
         )
-      )
-    ),
-    router.handle(sessions.overviews, () => list.sessionOverviews()),
-    router.handle(sessions.resume, (sessionId, sender) =>
-      resumeFrom(dependencies.resume, dependencies, sessionId, sender)
-    ),
-    router.on(sessions.answerStop, ({ requestId, confirmed }, sender) =>
-      stopAnswerReceived(requestId, confirmed, sender)
-    ),
-    router.handle(sessions.stop, ({ sessionId, title, requestId }, sender) =>
-      timeOperation('sessions:stop', () =>
-        stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
-          reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
+      ),
+      router.handle(sessions.overviews, () => list.sessionOverviews()),
+      router.handle(sessions.resume, (sessionId, sender) =>
+        resumeFrom(dependencies.resume, dependencies, sessionId, sender)
+      ),
+      router.on(sessions.answerStop, ({ requestId, confirmed }, sender) =>
+        stopAnswerReceived(requestId, confirmed, sender)
+      ),
+      router.handle(sessions.stop, ({ sessionId, title, requestId }, sender) =>
+        timeOperation('sessions:stop', () =>
+          stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
+            reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
+          )
         )
-      )
-    ),
-    router.handle(sessions.rename, ({ sessionId, name }, sender) =>
-      renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name)
-    ),
-    router.handle(sessions.archive, (sessionId, sender) =>
-      archiveSession(dependencies.archive, environmentPathOf(sender), sessionId)
-    ),
-    router.on(sessions.showMenu, ({ sessionId, entries }, sender) => showSessionMenu(sessionId, entries, sender))
-  ])
+      ),
+      router.handle(sessions.rename, ({ sessionId, name }, sender) =>
+        renameSession(dependencies.rename, environmentPathOf(sender), sessionId, name)
+      ),
+      router.handle(sessions.archive, (sessionId, sender) =>
+        archiveSession(dependencies.archive, environmentPathOf(sender), sessionId)
+      ),
+      router.on(sessions.showMenu, ({ sessionId, entries }, sender) => showSessionMenu(sessionId, entries, sender))
+    ],
+    log
+  )
 }

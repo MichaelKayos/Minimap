@@ -16,7 +16,8 @@ import { resolveFolder } from '../environment/folders'
 import { timeOperation } from '../../shared/util/timing'
 import { readEntries } from './entries'
 import type { Logger } from '../ports/logger'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50

@@ -5,8 +5,9 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
-import type { Disposable, ScopeOf } from '../../page/window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf } from '../../page/window-scope'
+import { disposeAll } from '../../lifecycle/dispose-all'
 
 export function routeSearch(
   router: AppRouter,
@@ -15,11 +16,14 @@ export function routeSearch(
   scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>
 ): Disposable {
-  return disposeAll([
-    router.on(search.start, (searchId, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (environment) startFileSearch(files, environment.path, searchId, sender, scopeOf, log)
-    }),
-    router.on(search.stop, (_input, sender) => stopFileSearch(sender, scopeOf))
-  ])
+  return disposeAll(
+    [
+      router.on(search.start, (searchId, sender) => {
+        const environment = registry.environmentOf(sender)
+        if (environment) startFileSearch(files, environment.path, searchId, sender, scopeOf, log)
+      }),
+      router.on(search.stop, (_input, sender) => stopFileSearch(sender, scopeOf))
+    ],
+    log
+  )
 }

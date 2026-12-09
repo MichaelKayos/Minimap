@@ -29,7 +29,8 @@ import type { Logger } from '../ports/logger'
 import type { PtyHandle, PtyPort } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import type { RenameTerminal } from '../rename/rename'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */

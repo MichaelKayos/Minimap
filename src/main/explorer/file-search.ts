@@ -6,7 +6,8 @@ import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../../shared/util/timing'
 import { listFiles } from './file-list'
 import type { Logger } from '../ports/logger'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */
