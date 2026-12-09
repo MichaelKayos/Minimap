@@ -1140,6 +1140,35 @@ nordlicht(({ openProject }) => {
       await openLayout().click()
       await expect(editor()).toHaveValue('notiz neu')
 
+      // Hinter dem Raster fragt die Datei weiter, sobald sie ihr Feld verlässt; „Abbrechen“ lässt alles offen.
+      const cancel = async () => {
+        await expect(askDialog()).toContainText('ungespeicherte Änderungen', innerText)
+        await find('button=Abbrechen', askDialog()).click()
+        await expect(askDialog()).not.toBeAttached()
+      }
+      await fields().nth(1).click()
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+      await backToGrid()
+      await expect(openLayout()).toBeVisible()
+      // Fenster schließen und Beenden der App.
+      await host.window.close(projectName)
+      await cancel()
+      await host.quit()
+      await cancel()
+      await expect(openLayout()).toBeVisible()
+      // Eine Kachel, deren Session in keinem Feld steht, ersetzte das aktive Feld mit der Datei.
+      await tileOf(sessionTitles.review).click()
+      await cancel()
+      await expect(fields()).toHaveCount(2)
+      await expect(fields().nth(1)).toBeVisible()
+      await expect(editor()).toHaveValue('notiz neu')
+      await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
+      // ✕ am Feld der Datei.
+      await find('section.field:nth-of-type(2) button[aria-label="Feld schließen"]').click()
+      await cancel()
+      await expect(fields()).toHaveCount(2)
+      await expect(editor()).toHaveValue('notiz neu')
+
       // Speichern, damit nichts offen bleibt.
       await fields().nth(1).click()
       await host.menu.click(['Datei', 'Speichern'], { window: projectName })

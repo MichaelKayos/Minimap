@@ -180,9 +180,15 @@ nordlicht(({ openProject }) => {
       expect(isHalf(now.fields[0], now.content, 'left')).toBe(true)
       await backToGrid()
 
-      // Session 2 läuft in einem fremden Terminal: Leseansicht.
+      // Die Kachel bringt die Anordnung zurück, ihr Feld wird aktiv (app-rahmen/43); die Datei geht mit ✕.
       await tileOf(sessionTitles.finished).click()
       await expect(find('.pane:not(.preview) .host')).toBeVisible()
+      await expect(fields()).toHaveCount(2)
+      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+      await findAll('button[aria-label="Feld schließen"]').nth(1).click()
+      await expect(fields()).toHaveCount(1)
+
+      // Session 2 läuft in einem fremden Terminal: Leseansicht.
       await pickerButtons().nth(0).click()
       await dragCardToEdge(2, 'right')
       await release()
