@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 143
 
@@ -36,3 +36,4 @@ Bezug: [143](143-schichtbrueche-in-der-oberflaeche.md), Lint-Regel der Schichten
 - 2026-12-09, `measureStartup` bleibt in `App.vue`: Der Aufruf braucht `startReport.markFirstPaint()`, also einen Store, und die Einstiegsdatei hat im Eintrags-Budget (`scripts/entry-budget.json`) nur rund 690 Bytes Luft, die der zusätzliche Import samt Aufruf nicht sicher einhält; das Budget wird nicht angehoben. Berichtigt ist nur der Kopfkommentar in `stores/start-report.ts` (nennt jetzt `App.vue`). Nicht ausprobiert, ob es passen würde.
 - 2026-12-09, weitere Einstiege: `.fallowrc.jsonc` kennt `renderer-shell` (index.html, App.vue, main.ts) bereits und unterscheidet nicht nach der Schicht, bleibt unverändert. Der Einstieg eines Workers (`render.worker`) wurde nicht geprüft und ist nicht aufgenommen.
 - 2026-12-09, `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (fallow nur berichtend); `npm run quality:change -- --base feature/fundament`: „No issues in 5 changed files“. Kein E2E, nichts für Windows oder macOS geprüft.
+- 2026-12-09, Review: Kriterien selbst geprüft. Beide Lint-Tests grün (`tests/lint/schichten-der-oberflaeche.test.ts`, `tests/lint/unterdrueckungen.test.ts`, 10 Tests); `eslint` über `main.ts` ohne Befund. Die Ausnahme gilt nur für genau diese Datei: Proben mit `pinia`-Import in `src/renderer/src/main-probe.ts`, `xmain.ts` und `probe/main.ts` werden weiter als reines Modul gemeldet. Keine andere Regel gelockert, keine neue Unterdrückung. Den offenen Schritt des Entwurfs (weitere Einstiege) im Review nachgeholt: `search/search.worker.ts` und `preview/render.worker.ts` importieren nur reine Module ihres Ordners, weder `vue` noch `pinia` noch einen Store, und werden über `new Worker(new URL(…))` geladen, nicht importiert; sie sind ohne Befund als reine Module und gehören nicht in `renderer-entry`. Hinweis: `mode: 'full'` ist in `eslint-plugin-boundaries` veraltet und gibt bei jedem Lauf eine Warnung aus (vorher keine); der vorgeschlagene Ersatz `partialMatch: false` greift für eine Datei nicht (im Review probiert, `main.ts` gilt dann wieder als rein). Der Weg, den das Plugin nennt, sind Datei-Deskriptoren (`boundaries/files`); kein Grund für einen Rückweg, aber vor dem nächsten großen Versionssprung des Plugins nötig.
