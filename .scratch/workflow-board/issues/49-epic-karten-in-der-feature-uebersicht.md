@@ -26,3 +26,5 @@ Entscheidungen 5–9, 12, 13, 15, 18 und 19 in [`../spec.md`](../spec.md), „Ep
 ## Comments
 
 Clickdummy: [`../prototype/epics/clickdummy.html`](../prototype/epics/clickdummy.html).
+
+Der Eintrag **Feature Backlog** steht seit dem 9. Dezember 2026 in GLOSSARY.md; offen ist für Entscheidung 19 nur noch die Oberfläche (Seite, Reiter, Rückweg, i18n).

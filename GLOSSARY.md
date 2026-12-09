@@ -88,8 +88,19 @@ _English_: Merge
 **Feature**:
 Ein Ordner im Basisordner des Workflows (Standard `.scratch/`) mit `spec.md`, `map.md` oder `issues/`. Sein Name kommt aus dem Titel der `spec.md`, sonst aus dem Ordnernamen. Im Code `Feature` (`src/shared/workflow/`).
 In diesem Repo ist jedes Feature ein **Bereich** (_English_: area): ein Ordner je Teil des Produkts, etwa `sessions` oder `workflow-board`. Ein Plan für eine größere Arbeit ist kein eigenes Feature, sondern liegt im Bereich unter `specs/`; neue Tickets kommen in den Bereich, den sie ändern. Welche Bereiche es gibt, sagen die Ordner unter `.scratch/` selbst.
-_Avoid_: Vorhaben, Projekt, Epic; „Bereich“ für etwas anderes als einen solchen Ordner (siehe *Fenster-Bereich*)
+_Avoid_: Vorhaben, Projekt; „Epic“ für ein einzelnes Feature (siehe *Epic*); „Bereich“ für etwas anderes als einen solchen Ordner (siehe *Fenster-Bereich*)
 _English_: Feature; in diesem Repo area
+
+**Epic**:
+Eine Gruppe thematisch zusammengehöriger Features, nur als Ansicht, ohne eigenen Ordner. Ein Feature gehört zu einem Epic durch die Zeile `epic: "<id>"` in der Frontmatter seiner `spec.md`, und nur dort; Titel, Beschreibung und Reihenfolge der Epics stehen unter `epics` in der Workflow-Konfiguration (`.minimap/workflow.json` oder lokal). Die ID entsteht beim Anlegen aus dem Titel und bleibt danach fest. Ein Feature liegt in höchstens einem Epic oder in keinem; Tickets hängen nie direkt an einem Epic, und Epics enthalten keine Epics. Ein Epic, das nur in `epic:` vorkommt, ist *nicht eingetragen*.
+In diesem Repo fasst ein Epic Bereiche zusammen; ein Epic ist selbst kein Bereich.
+_Avoid_: Gruppe, Themenfeld, Vorhaben, Projekt; Epic als Ordner unter `.scratch/`
+_English_: Epic
+
+**Feature Backlog**:
+Die Seite mit allen Features und Epics eines Ordners, erreichbar über den gleichnamigen Reiter der Seitenleiste. Sie zeigt die Abschnitte **Epics** (Epic-Karten mit ihren Features) und **Weitere Features** (Features ohne Epic), beide einklappbar; ein Klick auf ein Feature öffnet sein *Workflow-Board*. Früher hieß die Seite „Features“.
+_Avoid_: Features (als Name der Seite), Übersicht (im sichtbaren Text), Backlog (allein)
+_English_: Feature Backlog
 
 **Ticket**:
 Eine Datei `issues/NN-slug.md` in einem Feature, im Format des lokalen Trackers (`docs/agents/issue-tracker.md`). Ihr Pfad relativ zur Umgebung identifiziert sie; der *Triage-Status* steht in `Status:`, die Spalte des Boards optional als `stage` im Frontmatter.
@@ -102,7 +113,7 @@ _Avoid_: Session-Liste, Sidebar (in der Oberfläche heißt sie „Seitenleiste�
 _English_: Session tree
 
 **Workflow-Board**:
-Die Ansicht eines Features mit seinen Tickets in Spalten, erreichbar über **Features** neben dem Session-Raster. Die Spalten haben stabile IDs und sind je Umgebung einstellbar. Hat nichts mit einer Canvas zu tun.
+Die Ansicht eines Features mit seinen Tickets in Spalten, erreichbar über das *Feature Backlog* neben dem Session-Raster. Die Spalten haben stabile IDs und sind je Umgebung einstellbar. Hat nichts mit einer Canvas zu tun.
 _Avoid_: Board (allein, wegen Canvas), Kanban
 _English_: Board (in der Oberfläche, wo der Zusammenhang klar ist)
 

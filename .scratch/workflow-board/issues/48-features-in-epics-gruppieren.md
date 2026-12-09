@@ -51,3 +51,5 @@ Entscheidungen stehen in `.scratch/workflow-board/spec.md` unter „Epics (Ticke
 - Features werden in `src/main/workflow/read.ts` (`readWorkflow`, `featureContents`) erkannt; Titel und Beschreibung kommen aus `featureInfo` (`src/shared/workflow/markdown.ts`), die Beschreibung nur aus der Frontmatter.
 - Frontmatter wird feldweise geändert (`setField`, `removeField` in `markdown.ts`), der Rest der Datei bleibt.
 - `repoConfigText` (`src/main/workflow/repo-config.ts`) baut ein festes Objekt und lässt unbekannte Schlüssel heute weg; `normalizeConfig` (`src/shared/workflow/config.ts`) und die lokale Konfiguration (`src/main/workflow/config-store.ts`) ebenso.
+
+GLOSSARY.md hat seit dem 9. Dezember 2026 die Einträge **Epic** und **Feature Backlog**; „Epic“ steht beim Eintrag *Feature* nicht mehr unter *Avoid*. Der Glossar-Teil des Doku-Kriteriums ist damit erledigt, `docs/agents/issue-tracker.md`, die eingebauten Anleitungen und die Startvorlagen fehlen noch.
