@@ -29,8 +29,12 @@ import { forgetTitle, setTitleProgress } from './window-title'
 import { changeZoom, fitTitleBarOverlay, frameOptions, showAppMenu, type ZoomStep } from './title-bar'
 import type { PlatformId } from '../ports/host-platform'
 
-/** Die Seite der App im Paket. */
-const APP_INDEX = join(import.meta.dirname, '../../renderer/index.html')
+/**
+ * Die Seite der App im Paket. Der Pfad gilt relativ zum Bündel (out/main), nicht zu
+ * dieser Quelldatei: Electron Vite bündelt den Hauptprozess in eine Datei
+ * (tests/lint/pfade-im-buendel.test.ts).
+ */
+const APP_INDEX = join(import.meta.dirname, '../renderer/index.html')
 
 function bringToFront(window: BrowserWindow): void {
   if (window.isMinimized()) window.restore()
