@@ -11,10 +11,12 @@ import { memoryFiles } from '../../../fakes/memory-files'
 /** Ein Wächter (Port `FileWatcher`), von Hand bedient. */
 class FakeWatcher {
   closed = false
-  constructor(
-    readonly path: string,
-    private readonly on: (event: WatchEvent) => void
-  ) {}
+  readonly path: string
+  private readonly on: (event: WatchEvent) => void
+  constructor(path: string, on: (event: WatchEvent) => void) {
+    this.path = path
+    this.on = on
+  }
   touch(): void {
     this.on({ kind: 'touched', path: `${this.path}/x` })
   }

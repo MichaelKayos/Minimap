@@ -112,12 +112,16 @@ class WorkflowOfWindow implements Disposable {
   /** Der Zähler der Stände dieses Fensters; jeder Stand, der hinausgeht, bekommt den nächsten (technik/149). */
   private revision = 0
 
-  constructor(
-    private readonly contents: Page,
-    private readonly files: EnvironmentFiles,
-    private readonly fileWatcher: FileWatcher,
-    private readonly log: Pick<Logger, 'error'>
-  ) {}
+  private readonly contents: Page
+  private readonly files: EnvironmentFiles
+  private readonly fileWatcher: FileWatcher
+  private readonly log: Pick<Logger, 'error'>
+  constructor(contents: Page, files: EnvironmentFiles, fileWatcher: FileWatcher, log: Pick<Logger, 'error'>) {
+    this.contents = contents
+    this.files = files
+    this.fileWatcher = fileWatcher
+    this.log = log
+  }
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
   show(environmentPath: string, root: string): void {

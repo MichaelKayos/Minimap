@@ -73,8 +73,10 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 /** Ein Schritt scheitert aus einem Grund, den die Oberfläche selbst in Worte fasst. */
 class StepFailure extends Error {
-  constructor(readonly reason: Exclude<SetupFailure, 'error'>) {
+  readonly reason: Exclude<SetupFailure, 'error'>
+  constructor(reason: Exclude<SetupFailure, 'error'>) {
     super(reason)
+    this.reason = reason
   }
 }
 
