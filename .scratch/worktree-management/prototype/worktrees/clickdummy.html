@@ -236,12 +236,13 @@ button, input, select, textarea { font: inherit; }
 
 /* Neu: Worktree als Angabe (Kachel, Kopfzeile, Seitenleiste): Zeichen, Name in Mono, Zustand als Wort.
    Zustände sind keine Session-Status: keine Statusfarbe; nur „fehlt“ ist rot (Fehler). */
-.wt-fact { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
-.wt-fact .ui-icon { width: 13px; height: 13px; color: var(--hidden); }
+/* Inline, nicht Flex: So teilt die Angabe die Grundlinie mit dem Text daneben (Statuswort, Modell, Zeit). */
+.wt-fact { display: inline; min-width: 0; white-space: nowrap; }
+.wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; color: var(--hidden); vertical-align: -1px; }
 .wt-fact .wt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--muted); }
 .wt-state { color: var(--text); font-weight: 600; white-space: nowrap; }
 .wt-state.missing { color: var(--red); }
-.wt-fact + .wt-state { margin-inline-start: 6px; }
+.wt-fact + .wt-state::before { margin-inline: 6px; color: var(--muted); font-weight: 400; content: '·'; }
 .wt-state.removed { color: var(--muted); font-weight: 400; }
 .tile-meta .wt-fact { min-width: 0; overflow: hidden; }
 .tile-meta .small { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
@@ -253,8 +254,9 @@ button, input, select, textarea { font: inherit; }
 .bar .identity { min-width: 0; overflow: hidden; }
 .bar .title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
 .bar .title bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bar .facts { display: flex; align-items: center; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.bar .facts { display: flex; align-items: baseline; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
 .bar .facts > * { flex: none; }
+.bar .status-word { display: inline; }
 .bar .status-word::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
 .bar .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
 .bar .fact.mono { font-family: var(--mono); }
