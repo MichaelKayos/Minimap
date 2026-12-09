@@ -8,7 +8,7 @@ Echt sind die Dateinamen aus diesem Repo und die Ticketnummern in den Titeln der
 
 1. **Übersicht „Sessions“** wie in der App (Kopf mit Zählern zum Filtern, „Neue Session“, Kacheln mit Terminal, Herkunft, Subagents und Ticket). Gibt es eine gemerkte Anordnung, öffnet der Knopf „Anordnung öffnen · n Felder“ sie wieder. Ein Klick auf eine Kachel öffnet die Session im Vollbild. Gibt es schon eine Anordnung, wird ihr Feld aktiv, oder die Session ersetzt das aktive Feld.
 2. **Teilen:**
-   - Eine Datei aus dem Explorer an den Rand eines Feldes ziehen. Jedes Feld hat vier Randzonen.
+   - Eine Datei aus dem Explorer an den Rand eines Feldes ziehen. Jedes Feld hat vier Randzonen. Dateien, die schon in einem Feld stehen, sind ausgegraut und lassen sich nicht ziehen; ein Klick macht ihr Feld aktiv.
    - Ganz an einen Rand des Hauptbereichs ziehen (Datei, Session oder ein Feld an seiner Kopfzeile): links oder rechts entsteht eine Spalte über die ganze Höhe, oben oder unten eine Zeile über die ganze Breite.
    - Beliebig oft teilen: Ist ein Feld zu klein, geben die Nachbarn Platz ab; reicht der Hauptbereich nicht, rollt er.
    - Loslassen in der Mitte eines Terminals fügt `@pfad` ein.

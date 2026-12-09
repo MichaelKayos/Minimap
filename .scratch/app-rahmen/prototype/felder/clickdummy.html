@@ -122,6 +122,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .row.in-layout { color: var(--muted); cursor: default; }
 .row.in-layout .name::after { content: ' · im Feld'; color: var(--hidden); }
 .row.in-layout .dot-word { opacity: .6; }
+.row.in-layout .glyph { opacity: .6; }
 .row.in-layout:hover { background: none; }
 .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .row .glyph { color: var(--muted); }
@@ -721,7 +722,7 @@ function renderSide() {
       const parts = f.path.split('/');
       parts.slice(0, -1).forEach((p, i) => { const key = parts.slice(0, i + 1).join('/'); if (!seen.has(key)) { seen.add(key); rows.push(`<li><div class="row folder" style="--depth:${i}"><span class="glyph">${ICON.folder}</span><span class="name">${esc(p)}</span></div></li>`); } });
       const open = fieldWith({ kind: 'file', path: f.path });
-      rows.push(`<li><div class="row${open ? ' in-field' : ''}${S.sel === f.path ? ' selected' : ''}" style="--depth:${parts.length - 1}" data-file="${esc(f.path)}" draggable="true" title="Klick öffnet im aktiven Feld · ziehen an den Rand eines Feldes teilt · Rechtsklick für mehr"><span class="glyph">${ICON.file}</span><span class="name">${esc(parts[parts.length - 1])}</span></div></li>`);
+      rows.push(`<li><div class="row${open ? ' in-layout' : ''}${S.sel === f.path ? ' selected' : ''}" style="--depth:${parts.length - 1}" data-file="${esc(f.path)}" ${open ? 'aria-disabled="true" draggable="false" title="Steht schon in einem Feld der Anordnung. Klick macht dieses Feld aktiv · Rechtsklick für mehr"' : 'draggable="true" title="Klick öffnet im aktiven Feld · ziehen an den Rand eines Feldes teilt · Rechtsklick für mehr"'}><span class="glyph">${ICON.file}</span><span class="name">${esc(parts[parts.length - 1])}</span></div></li>`);
     });
     side.innerHTML = `<div class="search-row"><button class="search-trigger" data-quick="1"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span>Datei suchen</span><kbd>${mod}+P</kbd></button></div><div class="scroller"><ul class="tree">${rows.join('')}</ul></div>`;
   }
@@ -1067,10 +1068,11 @@ document.addEventListener('contextmenu', (e) => {
     e.preventDefault(); const p = fr.dataset.file; const act = S.view === 'layout' && S.active;
     const canR = act && roomFor(S.active, 'right'), canB = act && roomFor(S.active, 'bottom');
     const termActive = act && findField(S.active).c.kind === 'session';
+    const inL = !!fieldWith({ kind: 'file', path: p });
     S.menu = { x: e.clientX, y: e.clientY, items: [
-      { id: 'o', label: 'Öffnen', run: () => openContent({ kind: 'file', path: p }, 'Kontextmenü') },
-      { id: 'r', label: 'Rechts daneben öffnen', kbd: '', disabled: act && !canR, run: () => (act ? splitInto(S.active, 'right', { kind: 'file', path: p }, 'Kontextmenü') : openContent({ kind: 'file', path: p }, 'Kontextmenü')) },
-      { id: 'b', label: 'Darunter öffnen', disabled: act && !canB, run: () => (act ? splitInto(S.active, 'bottom', { kind: 'file', path: p }, 'Kontextmenü') : openContent({ kind: 'file', path: p }, 'Kontextmenü')) },
+      { id: 'o', label: inL ? 'Feld aktivieren' : 'Öffnen', run: () => openContent({ kind: 'file', path: p }, 'Kontextmenü') },
+      { id: 'r', label: 'Rechts daneben öffnen', kbd: '', disabled: inL || (act && !canR), run: () => (act ? splitInto(S.active, 'right', { kind: 'file', path: p }, 'Kontextmenü') : openContent({ kind: 'file', path: p }, 'Kontextmenü')) },
+      { id: 'b', label: 'Darunter öffnen', disabled: inL || (act && !canB), run: () => (act ? splitInto(S.active, 'bottom', { kind: 'file', path: p }, 'Kontextmenü') : openContent({ kind: 'file', path: p }, 'Kontextmenü')) },
       '-',
       { id: 'i', label: '@pfad einfügen', disabled: !termActive, run: () => { const s = sessionOf(findField(S.active).c.id); s.lines.push('@' + p + ' '); log('Einfügen', `@${p} ins aktive Feld.`); render(); } },
       { id: 'c', label: 'Pfad kopieren', run: () => log('Datei', `Pfad kopiert: ${p}`) }

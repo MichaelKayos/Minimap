@@ -37,6 +37,7 @@ Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften
 - [ ] Eine Datei, die schon in einem Feld steht, öffnet sich über Explorer, Cmd+P, Kontextmenü oder Randzone nicht ein zweites Mal; ihr Feld wird aktiv (Unit-Test der Regel, E2E für Explorer)
 - [ ] Eine Session, die schon in einem Feld steht, wird über Baum, Board und „Nächste, die dich braucht“ aktiv statt ersetzt
 - [ ] Im Session-Baum ist eine Session, die in der Anordnung steht, ausgegraut mit „· im Feld“ (Statuswort bleibt), `aria-disabled` und nicht ziehbar; ein Klick macht ihr Feld aktiv; freie Sessions lassen sich aus dem Baum an Randzonen und den äußeren Rand ziehen (E2E)
+- [ ] Im Explorer gilt dasselbe für Dateien: ausgegraut mit „· im Feld“, `aria-disabled`, nicht ziehbar, Klick macht ihr Feld aktiv; im Kontextmenü „Feld aktivieren“ statt „Öffnen“, „Rechts daneben öffnen“ und „Darunter öffnen“ aus, „@pfad einfügen“ und „Pfad kopieren“ bleiben (E2E)
 - [ ] Sonst ersetzt der Inhalt das aktive Feld; ungespeicherte Änderungen dort lösen die Rückfrage aus, „Abbrechen“ lässt alles, wie es war
 - [ ] Eine neue Session ersetzt das aktive Feld; ohne Anordnung öffnet sie sich im Vollbild
 - [ ] Eine Session aus dem Board lässt das Board darunter (`via`), Zurück führt dorthin
@@ -46,4 +47,5 @@ Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften
 
 ## Comments
 
+- 2026-12-09: Ausgegraute Dateien im Explorer beim Clickdummy entschieden, wie die Sessions im Baum (`#layout=three`).
 - 2026-12-09: Ausgegraute Sessions im Baum beim Clickdummy entschieden ([`prototype/felder/`](../prototype/felder/README.md), `#sessions&layout=three`).
