@@ -35,6 +35,19 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 - Keine neue Abstraktion, die hier nicht steht. Fällt beim Bauen auf, dass ein Paket mehr Zeremonie schafft als es streicht, hält der Unteragent an und meldet es.
 - Was nur ein Mensch, ein Mac oder Windows klären kann, wird nicht geraten: Kriterium offen lassen, Kommentar schreiben, in „Entscheidungen für einen Menschen“ nachtragen.
 
+**Unteragenten und Modelle**
+
+- Der Koordinator läuft auf Opus 5.5. Er legt Tickets und Arbeitsbäume an, verteilt, führt zusammen, prüft je Welle und schreibt „Stand nach Welle N“. Selbst umsetzen soll er nicht, außer bei Konflikten beim Zusammenführen.
+- Je Paket ein Unteragent (`general-purpose`) mit dem Modell aus der Spalte „Modell“ der Wellentabelle, gestartet mit `model: "opus"` oder `model: "sonnet"`.
+  - `opus` bekommen Pakete, bei denen eine Naht neu geschnitten wird, die Nebenläufigkeit oder Sessions berühren, die nur über CI belegbar sind oder deren Ergebnis anderen Agenten als Vorlage dient (0.5).
+  - `sonnet` bekommen Pakete, deren „Was“ den Weg schon vorgibt: Tests, kleine Härtungen, Messungen, Umbauten nach Muster.
+  - Kein `fable`, kein `haiku` zum Umsetzen.
+- Ein `sonnet`-Agent, der auf eine Entscheidung stößt, die der Plan nicht trifft, hält an und meldet sie, statt zu raten. Der Koordinator entscheidet sie selbst, wenn sie im Rahmen des Plans liegt, und startet sonst denselben Auftrag neu mit `opus`. Was dann noch offen ist, gehört unter „Entscheidungen für einen Menschen“.
+- Der Auftrag an einen Unteragenten nennt: Ticketdatei, den eigenen Arbeitsbaum (nur dort arbeiten), die Regeln zu Speicher und Prüfung aus „Beim Arbeiten“, „ein Commit je Ticket, nichts abhaken“ und die erwartete Rückmeldung (Commit, geänderte Dateien, Stand jedes Kriteriums mit Beleg, offene Fragen).
+- Höchstens drei Unteragenten gleichzeitig, wegen des Speichers. Pakete, die dieselben Dateien berühren (Welle 1: 1.4, 1.6, 1.7), laufen nacheinander.
+- Suchen über viele Dateien: `Explore`. Proben „ohne Vorwissen“ (0.5): ein frischer `sonnet`-Agent, der nur die genannten Dokumente bekommt.
+- Reviews je Welle: zwei Agenten auf `opus` nebeneinander, Standards und Spezifikation (Skill `code-review`, Basis der PR-20-Branch vor der Welle). Befunde gehen als Nacharbeit an den Agenten des Pakets oder in ein neues Ticket.
+
 **Am Ende jeder Welle**
 
 - `npm run check`, `npm run quality:change` (gegen den PR-20-Branch, siehe oben), `npm run test:e2e` grün; Ausgabe eines roten Laufs als Kommentar ins betroffene Ticket.
@@ -66,18 +79,18 @@ Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die s
 
 Zuerst, weil jede spätere Welle darauf steht: Die Prüfung muss auf dem Rechner und in CI grün laufen, schnell genug für die innere Schleife sein, und Umzüge dürfen keine Tests brechen. CI läuft wieder (auf PR 20: „Prüfungen“ grün; „Electron E2E“ unter Windows seit dem 9. Dezember rot, siehe 0.0a).
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von |
-|---|---|---|---|---|---|
-| 0.0a | Windows-E2E wieder grün | `technik` | bug | S | – |
-| 0.0b | Ein Formatierer für das ganze Repo | `codebase-quality` | task | S | 0.0a |
-| 0.1 | `npm test` passt auf den Entwicklungsrechner | `codebase-quality` | bug | S | 0.0b |
-| 0.2 | Schnelle Schleife: `check:fast`, `test:watch`, Lint-Tests als eigenes Projekt | `codebase-quality` | task | S | 0.1 |
-| 0.3 | Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket | `codebase-quality` | task | M | 0.0b |
-| 0.4 | Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen | `codebase-quality` | task | M | 0.3 |
-| 0.5 | Überblick über die Architektur und Rezepte für häufige Änderungen | `technik` | task | M | 0.0b |
-| 0.6 | Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis | `codebase-quality` | task | M | 0.0b |
-| 0.7 | Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag | `technik` | task | S | 0.0b |
-| 0.8 | E2E nimmt dem Entwickler nicht den Fokus | `technik` | task | S | 0.0b |
+| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|
+| 0.0a | Windows-E2E wieder grün | `technik` | bug | S | – | `opus` |
+| 0.0b | Ein Formatierer für das ganze Repo | `codebase-quality` | task | S | 0.0a | `sonnet` |
+| 0.1 | `npm test` passt auf den Entwicklungsrechner | `codebase-quality` | bug | S | 0.0b | `sonnet` |
+| 0.2 | Schnelle Schleife: `check:fast`, `test:watch`, Lint-Tests als eigenes Projekt | `codebase-quality` | task | S | 0.1 | `sonnet` |
+| 0.3 | Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket | `codebase-quality` | task | M | 0.0b | `sonnet` |
+| 0.4 | Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen | `codebase-quality` | task | M | 0.3 | `opus` |
+| 0.5 | Überblick über die Architektur und Rezepte für häufige Änderungen | `technik` | task | M | 0.0b | `opus` |
+| 0.6 | Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis | `codebase-quality` | task | M | 0.0b | `sonnet` |
+| 0.7 | Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag | `technik` | task | S | 0.0b | `sonnet` |
+| 0.8 | E2E nimmt dem Entwickler nicht den Fokus | `technik` | task | S | 0.0b | `sonnet` |
 
 Zuerst und allein 0.0a, dann 0.0b. Danach nebeneinander: 0.1, 0.3, 0.5, 0.6, 0.7, 0.8. Zuletzt 0.2 und 0.4.
 
@@ -186,20 +199,20 @@ Bezug: Review 8.3. **Was:** Prüfen, ob die Fenster der E2E-Läufe auf dem Bilds
 
 Kleine, voneinander unabhängige Änderungen. Jedes Paket der Art `bug` beginnt mit dem Test, der scheitert.
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von |
-|---|---|---|---|---|---|
-| 1.1 | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – |
-| 1.2 | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – |
-| 1.3 | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 |
-| 1.4 | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – |
-| 1.5 | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – |
-| 1.6 | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – |
-| 1.7 | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – |
-| 1.8 | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – |
-| 1.9 | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 |
-| 1.10 | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – |
-| 1.11 | Die Status-Abfrage ruht nie | `sessions` | task | M | – |
-| 1.12 | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – |
+| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|
+| 1.1 | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
+| 1.2 | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
+| 1.3 | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
+| 1.4 | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
+| 1.5 | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
+| 1.6 | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
+| 1.7 | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
+| 1.8 | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
+| 1.9 | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
+| 1.10 | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
+| 1.11 | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
+| 1.12 | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
 
 Nebeneinander: alle außer den genannten Abhängigkeiten. 1.4, 1.6 und 1.7 berühren `src/main/sessions` und `src/main/terminal`: nacheinander oder mit klarer Aufteilung der Dateien.
 
@@ -304,19 +317,19 @@ Bezug: Review 3.7, [ADR 0003](../../../docs/adr/0003-terminals-unter-windows-ohn
 
 Hauptprozess, Vertrag und Typen. Die Pakete streichen mehr, als sie einführen.
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von |
-|---|---|---|---|---|---|
-| 2.1 | `update` als der eine Schreibweg | `technik` | task | L | 1.1, 1.9 |
-| 2.2 | Das Board liest gezielt; Schreiber bekommen den Stand | `workflow-board` | task | M | 2.1 |
-| 2.3 | Wächter über den Zusammenbau; ein Helfer fürs Folgen | `technik` | task | M | 1.10 |
-| 2.4 | `compose` importiert keinen Adapter | `technik` | task | M | 1.2 |
-| 2.5 | Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port | `technik` | task | L | 2.4 |
-| 2.6 | `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion | `sessions` | task | L | 1.4, 1.6, 1.7 |
-| 2.7 | Kein Zustand auf Modulebene außerhalb der Adapter | `technik` | task | M | 2.3, 2.5, 2.6 |
-| 2.8 | Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei | `codebase-quality` | task | M | 0.4, 2.5 |
-| 2.9 | Der Vertrag wird in Tests und E2E wirklich geprüft | `technik` | task | M | – |
-| 2.10 | Vertrag: ableiten statt von Hand schreiben | `technik` | task | M | 2.9 |
-| 2.12 | Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse | `technik` | task | M | – |
+| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|
+| 2.1 | `update` als der eine Schreibweg | `technik` | task | L | 1.1, 1.9 | `opus` |
+| 2.2 | Das Board liest gezielt; Schreiber bekommen den Stand | `workflow-board` | task | M | 2.1 | `sonnet` |
+| 2.3 | Wächter über den Zusammenbau; ein Helfer fürs Folgen | `technik` | task | M | 1.10 | `opus` |
+| 2.4 | `compose` importiert keinen Adapter | `technik` | task | M | 1.2 | `opus` |
+| 2.5 | Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port | `technik` | task | L | 2.4 | `opus` |
+| 2.6 | `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion | `sessions` | task | L | 1.4, 1.6, 1.7 | `opus` |
+| 2.7 | Kein Zustand auf Modulebene außerhalb der Adapter | `technik` | task | M | 2.3, 2.5, 2.6 | `sonnet` |
+| 2.8 | Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei | `codebase-quality` | task | M | 0.4, 2.5 | `opus` |
+| 2.9 | Der Vertrag wird in Tests und E2E wirklich geprüft | `technik` | task | M | – | `opus` |
+| 2.10 | Vertrag: ableiten statt von Hand schreiben | `technik` | task | M | 2.9 | `opus` |
+| 2.12 | Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse | `technik` | task | M | – | `sonnet` |
 
 Nebeneinander: Strang Dateien (2.1 → 2.2, 2.3), Strang Hülle (2.4 → 2.5 → 2.8), Strang Sessions (2.6), Strang Vertrag (2.9 → 2.10), dazu 2.12. Paket 2.7 zuletzt.
 
