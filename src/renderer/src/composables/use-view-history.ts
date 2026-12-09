@@ -5,18 +5,18 @@
  * selbst tragen die Titelzeile, die Kürzel und die Maustasten des Fensters.
  */
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
-import { api } from './app/api'
-import { directionOfButton, directionOfKey, keyBelongsToTerminal } from './history-keys'
-import { terminalOf } from './main-view'
-import type { Content } from './split-view'
-import { useDragStore } from './stores/drag'
-import { useSessionsStore } from './stores/sessions'
-import { isReadOnly, useTerminalsStore } from './stores/terminals'
-import { useViewStore } from './stores/view'
-import { useViewHistoryStore } from './stores/view-history'
-import { useWorkflowStore } from './stores/workflow'
-import { contentsOf, historyView, viewKey, type View } from './view-history'
-import { isFullscreen } from './workspace-view'
+import { api } from '../app/api'
+import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../history-keys'
+import { terminalOf } from '../main-view'
+import type { Content } from '../split-view'
+import { useDragStore } from '../stores/drag'
+import { useSessionsStore } from '../stores/sessions'
+import { isReadOnly, useTerminalsStore } from '../stores/terminals'
+import { useViewStore } from '../stores/view'
+import { useViewHistoryStore } from '../stores/view-history'
+import { useWorkflowStore } from '../stores/workflow'
+import { contentsOf, historyView, viewKey, type View } from '../view-history'
+import { isFullscreen } from '../workspace-view'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()

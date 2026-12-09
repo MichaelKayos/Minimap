@@ -3,11 +3,11 @@
  * Feature Alpha und drei Tickets wie in der E2E-Umgebung („Nordlicht“), ohne
  * `follow()` (das braucht Antworten der API, die die Fake-API nicht gibt).
  */
-import { defaultConfig } from '../../../../shared/workflow/config'
-import type { Feature, Ticket } from '../../../../shared/workflow/model'
-import type { SessionTemplate } from '../../../../shared/workflow/templates'
-import { feature, snapshot, ticket as buildTicket } from '../../../../../tests/unit/builders'
-import { useWorkflowStore } from '../../stores/workflow'
+import { defaultConfig } from '../../../../../../src/shared/workflow/config'
+import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
+import type { SessionTemplate } from '../../../../../../src/shared/workflow/templates'
+import { feature, snapshot, ticket as buildTicket } from '../../../../builders'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 
 const titles = { inbox: 'Eingang', clarify: 'Kl\u00e4ren', ready: 'Bereit', build: 'Bauen', verify: 'Nachpr\u00fcfen', closed: 'Geschlossen' }
 export const config = defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}')

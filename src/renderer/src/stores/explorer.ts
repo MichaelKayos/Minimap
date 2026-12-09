@@ -86,32 +86,36 @@ export const useExplorerStore = defineStore('explorer', () => {
     expanded.value.clear()
   }
 
-  let following = false
+  const following = ref(false)
+  // Das Beobachten gehört dem Store, nicht der Komponente, die `follow()` ruft:
+  // Es entsteht beim Aufbau des Stores und endet mit ihm. Ein erneutes Einhängen
+  // der Komponente ändert nichts daran. Als ein Text, damit nur eine andere
+  // Auswahl zählt, nicht jede neue Liste. Das Nullzeichen kommt in keinem Namen vor.
+  watch(
+    () => (following.value ? tree.value.folders.join('\0') : undefined),
+    (key) => {
+      if (key === undefined) return
+      const folders = [...tree.value.folders]
+      // Was nicht mehr beobachtet wird, veraltet.
+      const shown = new Set(folders)
+      for (const folder of listings.value.keys()) {
+        if (!shown.has(folder)) listings.value.delete(folder)
+      }
+      api.explorer.showFolders(folders)
+    },
+    { immediate: true }
+  )
+
   /** Beginnt, die gezeigten Ordner zu lesen und zu beobachten. */
   function follow(): void {
-    if (following) return
-    following = true
+    if (following.value) return
+    following.value = true
     api.explorer.onListing((listing) => {
       // Der Ordner kann inzwischen zugeklappt sein.
       if (!tree.value.folders.includes(listing.folder)) return
       listings.value.set(listing.folder, listing)
       triggerRef(listings)
     })
-    // Als ein Text, damit nur eine andere Auswahl zählt, nicht jede neue Liste.
-    // Das Nullzeichen kommt in keinem Namen vor.
-    watch(
-      () => tree.value.folders.join('\0'),
-      () => {
-        const folders = [...tree.value.folders]
-        // Was nicht mehr beobachtet wird, veraltet.
-        const shown = new Set(folders)
-        for (const folder of listings.value.keys()) {
-          if (!shown.has(folder)) listings.value.delete(folder)
-        }
-        api.explorer.showFolders(folders)
-      },
-      { immediate: true }
-    )
   }
 
   return {

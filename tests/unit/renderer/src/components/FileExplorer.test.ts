@@ -1,4 +1,5 @@
 import { flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import type { FakeApi } from '../../../fake-api'
@@ -113,6 +114,8 @@ describe('FileExplorer: Baum', () => {
 
   it('liest die Ordner beim Start und meldet sich nach dem Lesen fertig', async () => {
     const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Umgebung' } })
+    // Der Store beobachtet die Ordner selbst und meldet sie im nächsten Takt.
+    await nextTick()
     expect(mounted.api.explorer.showFolders).toHaveBeenCalledWith([''])
     expect(mounted.wrapper.text()).toContain('Ordner werden gelesen')
     expect(tree(mounted.wrapper).attributes('aria-busy')).toBe('true')

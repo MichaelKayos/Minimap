@@ -10,6 +10,11 @@ import { m } from './i18n'
 import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
 import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
+/** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
+export function canOpen(session: Session): boolean {
+  return session.location !== undefined
+}
+
 /** Eine neue Session „startet“, bis ihr Terminal das erste Bild zeigt (L2, L5, T7). */
 export function isStarting(build: Build | undefined): boolean {
   return !!build?.fresh && !isComplete(build)

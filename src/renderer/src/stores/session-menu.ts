@@ -6,7 +6,8 @@ import { m } from '../i18n'
 import { titleOf } from '../status'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore, type PendingStop } from './notices'
-import { canOpen, stopOption, useTerminalsStore } from './terminals'
+import { stopOption, useTerminalsStore } from './terminals'
+import { canOpen } from '../session-facts'
 
 /**
  * Das Rechtsklick-Menü einer Session und was daraus folgt: Beenden mit seinen

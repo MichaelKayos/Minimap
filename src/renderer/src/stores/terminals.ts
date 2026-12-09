@@ -10,6 +10,7 @@ import { latest } from '../latest'
 import { primaryOf, readingOf, terminalOf } from '../main-view'
 import { errorText } from '../readable-error'
 import { reconnects } from '../reconnect'
+import { canOpen } from '../session-facts'
 import { titleOf } from '../status'
 import { useDialogsStore, type TicketLink } from './dialogs'
 import { useEditingStore } from './editing'
@@ -20,11 +21,6 @@ import { useViewStore } from './view'
 import type { Content, Half, Side } from '../split-view'
 import * as steps from '../start-steps'
 import { exitCodeOfPty } from '../../../shared/terminal'
-
-/** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
-export function canOpen(session: Session): boolean {
-  return session.location !== undefined
-}
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */
 export function isReadOnly(session: Session): boolean {

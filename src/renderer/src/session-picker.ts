@@ -1,5 +1,5 @@
 import type { Session } from '../../shared/session'
-import { canOpen } from './stores/terminals'
+import { canOpen } from './session-facts'
 
 /** Jede Session ist höchstens einmal offen: die aktive oder gelesene und die zweite Hälfte. */
 export function openHereIds(

@@ -25,7 +25,7 @@ import {
   hintsOf,
   type BoardFilter
 } from '../../../../../../src/renderer/src/components/workflow/board-view'
-import { config, standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { config, standardTickets, ticket } from './workflow-fixture'
 
 const text = messagesFor('de').workflow
 const noFilter: BoardFilter = { query: '', openOnly: false, attention: undefined, showArchived: false }

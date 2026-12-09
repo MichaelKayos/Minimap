@@ -5,7 +5,7 @@ import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { startFileDrag } from '../../../../../../src/renderer/src/file-drag'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
-import { openBoard, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, ticket } from './workflow-fixture'
 
 const FileSearch = { name: 'FileSearch', emits: ['open', 'close'], template: '<dialog class="file-search" />' }
 const two = ticket('02', { title: 'Zwei', references: ['README.md', 'docs/fehlt.md'] })

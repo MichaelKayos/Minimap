@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CreateResult, FeatureEditResult, WorkflowConfig, WorkflowConfigState } from '../../../../../../src/shared/workflow/model'
 import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
 import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
-import { seedWorkflow, settle } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, settle } from './test-support'
 import { feature } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 

@@ -5,7 +5,8 @@ import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien).
+ * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien), dazu die
+ * 14 der Schichten der Oberfläche (technik/143, im Ticket so vorgesehen).
  * Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden Verstoß
  * auf: Ohne diesen Deckel wüchse sie unbemerkt. Eine Datei, die ihren Eintrag verliert,
  * streicht man hier ebenfalls. Eine neue Datei kommt nicht hinzu: Der Verstoß wird
@@ -34,7 +35,22 @@ const allowedKeys = [
   'src/main/window-state-store.ts',
   'src/main/windows.ts',
   'src/main/workflow/templates.ts',
-  'src/main/workflow/watch.ts'
+  'src/main/workflow/watch.ts',
+  // Schichten der Oberfläche (technik/143): heutige Verstöße gegen boundaries/dependencies.
+  'src/renderer/src/announcer.ts',
+  'src/renderer/src/canvas/context.ts',
+  'src/renderer/src/canvas/document.ts',
+  'src/renderer/src/canvas/text-edit.ts',
+  'src/renderer/src/i18n.ts',
+  'src/renderer/src/main.ts',
+  'src/renderer/src/new-session-form.ts',
+  'src/renderer/src/now.ts',
+  'src/renderer/src/popup-menu.ts',
+  'src/renderer/src/preview/edit-model.ts',
+  'src/renderer/src/preview/editor-session.ts',
+  'src/renderer/src/session-of.ts',
+  'src/renderer/src/status-filter.ts',
+  'src/renderer/src/terminal-font.ts'
 ]
 
 describe('Liste der Unterdrückungen', () => {

@@ -7,7 +7,7 @@ import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
-import { openBoard, standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
 const stubs = { FileSearch: true, TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 const path = (number: string): string => `.scratch/alpha/issues/${number}-t.md`

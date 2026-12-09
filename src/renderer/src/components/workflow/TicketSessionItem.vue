@@ -8,7 +8,8 @@ import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../i18n'
 import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../status'
-import { canOpen, useTerminalsStore } from '../../stores/terminals'
+import { useTerminalsStore } from '../../stores/terminals'
+import { canOpen } from '../../session-facts'
 import AppIcon from '../AppIcon.vue'
 
 const props = defineProps<{ id: string; session?: Session | undefined }>()

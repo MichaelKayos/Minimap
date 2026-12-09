@@ -4,7 +4,7 @@ import { feature, snapshot } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
-import { openBoard, standardTickets } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { openBoard, standardTickets } from './workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })
 const beta = feature({ id: 'beta', title: 'Beta', path: '.scratch/beta', sunset: true })

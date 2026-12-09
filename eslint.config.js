@@ -57,17 +57,31 @@ const elements = [
   { type: 'renderer', pattern: 'src/renderer', partialMatch: false }
 ].flatMap((element) => [element, { ...element, pattern: element.pattern.replace(/^src\//, 'tests/unit/') }])
 
+/**
+ * Die Schichten der Oberfläche (technik/143): Stores, Composables und Komponenten
+ * haben je einen Ordner; alles andere unter src/renderer/src sind reine Module.
+ * Nur der Quelltext, nicht die gespiegelten Tests; die genaueren Muster stehen vorn.
+ */
+const rendererLayers = [
+  { type: 'renderer-store', pattern: 'src/renderer/src/stores', partialMatch: false },
+  { type: 'renderer-composable', pattern: 'src/renderer/src/composables', partialMatch: false },
+  { type: 'renderer-component', pattern: 'src/renderer/src/components', partialMatch: false },
+  { type: 'renderer-pure', pattern: 'src/renderer/src', partialMatch: false }
+]
+elements.unshift(...rendererLayers)
+const rendererTypes = ['renderer', ...rendererLayers.map(({ type }) => type)]
+
 const mainTypes = ['main-app', 'main-ipc', 'ports', 'adapters', 'feature', 'main']
 
 /** Spätere Regeln gewinnen (siehe Doku von boundaries/dependencies). */
 const policies = [
   {
     from: { element: { type: 'shared' } },
-    disallow: { to: { element: { type: [...mainTypes, 'preload', 'renderer'] } } },
+    disallow: { to: { element: { type: [...mainTypes, 'preload', ...rendererTypes] } } },
     message: 'shared importiert nichts aus main, preload oder renderer.'
   },
   {
-    from: { element: { type: ['renderer', 'preload'] } },
+    from: { element: { type: [...rendererTypes, 'preload'] } },
     disallow: { to: { element: { type: mainTypes } } },
     message: 'Oberfläche und Preload importieren nichts aus src/main. Gemeinsames steht in src/shared.'
   },
@@ -103,6 +117,28 @@ const policies = [
     from: { element: { type: 'feature' } },
     allow: { to: { element: { type: 'feature', fileInternalPath: 'index.ts' } } }
   },
+  // Schichten der Oberfläche (technik/143): reine Module kennen weder vue noch pinia noch einen Store.
+  {
+    from: { element: { type: 'renderer-pure', fileInternalPath: '**/*.ts' } },
+    disallow: { to: { module: { origin: 'external', source: ['vue', 'pinia'] } } },
+    message: 'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/).'
+  },
+  {
+    from: { element: { type: 'renderer-pure', fileInternalPath: '**/*.ts' } },
+    disallow: { to: { element: { type: 'renderer-store' } } },
+    message: 'Reine Module der Oberfläche importieren keinen Store: Eine reine Funktion, die ein Store braucht, zieht in ein reines Modul.'
+  },
+  {
+    from: { element: { type: 'renderer-store' } },
+    disallow: { to: { element: { type: 'renderer-component' } } },
+    message: 'Ein Store importiert keine Komponente: Die Schichten gehen von der Komponente zum Store, nicht zurück.'
+  },
+  // Der Quelltext kennt keine Tests (technik/143); Testhilfen stehen unter tests/.
+  {
+    from: { file: { categories: 'source' } },
+    disallow: { to: { file: { categories: 'tests' } } },
+    message: 'Der Quelltext unter src/ importiert nichts aus tests/. Testhilfen stehen unter tests/.'
+  },
   // Was der Hauptprozess von einer Seite weiß, steht in src/main/page, nicht in ipc/ (technik/133).
   {
     from: { element: { type: 'main' } },
@@ -122,7 +158,7 @@ const policies = [
   // node-pty nur im PTY-Adapter (technik/69); Tests dürfen es für echte Terminals.
   // Für shared, ports und Funktionen gelten die Regeln oben mit eigener Meldung.
   {
-    from: { element: { type: ['main-app', 'main-ipc', 'adapters', 'main', 'preload', 'renderer'] } },
+    from: { element: { type: ['main-app', 'main-ipc', 'adapters', 'main', 'preload', ...rendererTypes] } },
     disallow: { to: { module: { origin: 'external', source: 'node-pty' } } },
     message: 'node-pty steht nur in src/main/adapters/node-pty. Sonst gilt der Port ports/pty.ts.'
   },
@@ -132,7 +168,7 @@ const policies = [
   },
   // chokidar nur im Adapter des Ports FileWatcher (technik/80), auch in Tests.
   {
-    from: { element: { type: ['shared', 'ports', 'feature', 'main-app', 'main-ipc', 'adapters', 'main', 'preload', 'renderer'] } },
+    from: { element: { type: ['shared', 'ports', 'feature', 'main-app', 'main-ipc', 'adapters', 'main', 'preload', ...rendererTypes] } },
     disallow: { to: { module: { origin: 'external', source: 'chokidar' } } },
     message: 'chokidar steht nur in src/main/adapters/chokidar. Sonst gilt der Port ports/file-watcher.ts.'
   },
@@ -456,6 +492,10 @@ export default tseslint.config(
     settings: {
       'boundaries/root-path': resolve(import.meta.dirname),
       'boundaries/elements': elements,
+      'boundaries/files': [
+        { pattern: 'src/**', category: 'source' },
+        { pattern: 'tests/**', category: 'tests' }
+      ],
       'boundaries/legacy-templates': false,
       'import/resolver': { typescript: { project: ['tsconfig.node.json', 'tsconfig.web.json'], noWarnOnMultipleProjects: true } }
     },

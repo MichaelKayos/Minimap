@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AttentionCounts } from '../../../../../../src/shared/workflow/board'
 import { feature, snapshot } from '../../../../builders'
 import { featureStats, isSearchKey, openTotal, rootNotices, shownFeatures, sunsetCount, visibleFeatures } from '../../../../../../src/renderer/src/components/workflow/feature-list'
-import { standardTickets, ticket } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
+import { standardTickets, ticket } from './workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })
 const beta = feature({ id: 'beta', title: 'Beta', path: '.scratch/beta' })

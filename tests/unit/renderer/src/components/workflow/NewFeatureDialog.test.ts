@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { CreateResult } from '../../../../../../src/shared/workflow/model'
 import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
-import { seedWorkflow, settle } from '../../../../../../src/renderer/src/components/workflow/test-support'
+import { seedWorkflow, settle } from './test-support'
 
 function mountDialog(config: { featureSession?: boolean } = {}, createFeature: () => Promise<CreateResult> = () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern' })) {
   const seeded = seedWorkflow({ config })

@@ -1,6 +1,6 @@
 import type { Session, SessionStatus } from '../../shared/session'
 import { isComplete, type Build } from './start-steps'
-import { canOpen } from './stores/terminals'
+import { canOpen } from './session-facts'
 
 /** Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5). */
 const statusOrder = ['needs-you', 'free', 'running', 'ended', undefined] as const
