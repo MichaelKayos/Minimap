@@ -1,5 +1,5 @@
 ---
-stage: verify
+stage: build
 ---
 
 # 104: Abhängigkeiten exakt festlegen; Ablauf für Upgrades; Vorabversionen als Risiko führen
@@ -24,7 +24,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
 
 - [x] `package.json` enthält nur exakte Versionen; `npm ci` und `npm ls --depth=0` sind grün.
 - [x] Der Test scheitert bei einem Bereich.
-- [x] Der Ablauf und der ADR sind geschrieben.
+- [ ] Der Ablauf und der ADR sind geschrieben.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -36,3 +36,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
 - Abweichung/Lücke im ADR: Warum electron-builder 27 statt 26 nötig war, steht nirgends (Commit 398fdc7 nennt es nur). Der ADR sagt das offen und führt Ausstiegsbedingung und Prüfschritte; ob `electronFuses` oder `fileOptions` 27 voraussetzen, ist nicht geprüft. Wer es weiß, ergänzt den Grund.
 - Der Ablauf nennt „Abstand zwischen Upgrade und Veröffentlichung“ als Regel („keine Fassung, die erst Tage alt ist“); eine feste Zahl von Tagen habe ich nicht festgelegt.
 - `npm run check` (mit `VITEST_MAX_WORKERS=1`) auf dem auf `feature/fundament` (1debbb8) rebasierten Stand grün: 420 Testdateien, 4525 Tests bestanden. `npm run quality:change` und `check:full`/E2E habe ich nicht ausgeführt (nicht beauftragt); der Beleg „quality:change“ aus „Closing implementation tickets“ fehlt daher.
+- 2026-12-09, Review: zurück in den Bau. Kriterien 1, 2 und 4 halten: alle 38 Einträge exakt und gleich Lockdatei, alter Lockdatei und `node_modules` (nichts hoch- oder herabgestuft), `npm ci` und `npm ls --depth=0` grün; der Test besteht und scheitert bei `"chokidar": "^6.0.0"` (danach `package.json` wiederhergestellt); `engines`, `overrides` und `allowScripts` unberührt, keine neuen Ausnahmen; `npm run check` am Stand 14b702b grün (Lauf des Koordinators); `npm run quality:change -- --base 14b702b~1` ohne Befund. Offen bei Kriterium 3:
+  - ADR 0013 behauptet, den Grund für 27 habe „damals niemand festgehalten“. Das stimmt nicht: Commit 398fdc7 nennt ihn („npm audit meldete 29 Funde (10 hoch) … electron-builder ist erst ab 27.0.0-alpha.17 sauber“, verwundbare Unterabhängigkeiten wie minimatch/glob/tar). Der Entwurf verlangt die ADR „mit Grund“. Grund eintragen und die Ausstiegsbedingung daran knüpfen: Wechsel auf die stabile Fassung erst, wenn sie bei `npm audit` ebenso sauber ist (Prüfschritt `npm audit` ergänzen). Den Satz zu `electronFuses`/`fileOptions` als Grund streichen oder als Nebenfrage kennzeichnen.
+  - Toter Link in beiden neuen Dokumenten: `docs/abhaengigkeiten-aktualisieren.md` und `docs/adr/0013-…` verweisen auf `0006-node-pty-1-2-beta-wegen-des-gemeinsamen-pty-helfers.md`; die Datei heißt `docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md`.
+  - Danach `npm run quality:change` ausführen und den Beleg hier nennen.
