@@ -10,13 +10,15 @@ Plan: [Shell](../specs/shell.md).
 
 ## Abnahmekriterien
 
-- [ ] Clickdummy unter `.scratch/terminal/prototype/shell/` im echten Stil der App.
-- [ ] Karte „Neue Session“ mit „Neues Terminal“ neben „Mit Optionen“ und „Vorlage wählen …“, auch im Zustand „Claude Code nicht bereit“ (Knopf bleibt an).
-- [ ] Shell-Kachel im Raster zwischen Sessions: *offen* und *beendet (Code 1)* mit „Schließen“ und „Neu öffnen“, Titel und Startordner; klar von einer Session unterscheidbar.
-- [ ] Reiter „Sessions“ mit der Gruppe „Terminals“.
-- [ ] Rückfrage beim Schließen einer offenen Shell-Kachel und der Dialog beim Beenden mit „2 Terminals werden geschlossen“.
+- [x] Clickdummy unter `.scratch/terminal/prototype/shell/` im echten Stil der App.
+- [x] Karte „Neue Session“ mit „Neues Terminal“ neben „Mit Optionen“ und „Vorlage wählen …“, auch im Zustand „Claude Code nicht bereit“ (Knopf bleibt an).
+- [x] Shell-Kachel im Raster zwischen Sessions: *offen* und *beendet (Code 1)* mit „Schließen“ und „Neu öffnen“, Titel und Startordner; klar von einer Session unterscheidbar.
+- [x] Reiter „Sessions“ mit der Gruppe „Terminals“.
+- [x] Rückfrage beim Schließen einer offenen Shell-Kachel und der Dialog beim Beenden mit „2 Terminals werden geschlossen“.
 - [ ] Der Nutzer hat den Clickdummy gesehen; Änderungen daraus stehen im Plan oder in den Tickets 29 bis 34.
 
 ## Comments
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell.
+- 2026-12-09, erste Runde gebaut: [Clickdummy](../prototype/shell/clickdummy.html), [README](../prototype/shell/README.md). Vor dem Bau gewählt: Daten angelehnt an dieses Repo, Gruppe „Terminals“ ganz unten im Baum, Shell-Kachel mit Terminal-Zeichen und Wort statt Statusfarbe. Geprüft im eingebauten Browser bei 1280, 1030 und etwa 556 px Breite: Neues Terminal, `npm run dev`, Strg+C, `exit 1`, Rückfrage beim Beenden, Stress-Zustand per Klick bzw. Hash. `impeccable shot` lief nicht (kein Chrome gefunden). Offen ist das letzte Kriterium: Der Nutzer hat ihn noch nicht gesehen.
+- Aufgefallen im Stress-Zustand: Mehrere Shells im selben Ordner heißen gleich („Terminal · src“). Zu entscheiden: eine Nummer anhängen oder so lassen.
