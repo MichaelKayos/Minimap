@@ -393,7 +393,7 @@ button, input, select, textarea { font: inherit; }
     <h2>Befehle in der Shell</h2>
     <p><code>npm run dev</code>, <code>git status</code>, <code>npm test</code>, <code>exit</code>, <code>exit 1</code>, <code>clear</code>; Strg+C hält an.</p>
     <h2>Felder</h2>
-    <p>Strg+Umschalt+D rechts teilen, U unten teilen, W Feld schließen, M vergrößern. „Alle Sessions“ parkt die Anordnung.</p>
+    <p>Strg+Umschalt+D rechts teilen, U unten teilen, W Feld oder Terminal schließen, M vergrößern. „Alle Sessions“ parkt die Anordnung.</p>
     <h2>Rückfragen auslösen</h2>
     <div class="proto-row">
       <button type="button" class="button" data-act="ask-quit">Minimap beenden</button>
@@ -1205,7 +1205,14 @@ document.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase()
     if (k === 'd') { e.preventDefault(); split('row'); return }
     if (k === 'u') { e.preventDefault(); split('col'); return }
-    if (k === 'w') { e.preventDefault(); if (isSplit()) closePane(S.layout.active); return }
+    if (k === 'w') {
+      e.preventDefault()
+      // Wie ✕: An einer Shell schließt es die Shell (Entscheidung 21), sonst das Feld.
+      const ref = activePane()?.ref
+      if (ref && byId(ref)?.kind === 'shell') askClose(ref)
+      else if (isSplit()) closePane(S.layout.active)
+      return
+    }
     if (k === 'm') { e.preventDefault(); toggleMax(S.layout.active); return }
   }
   if (e.key === 'Escape' && S.menu) { S.menu = null; renderMenu(); return }

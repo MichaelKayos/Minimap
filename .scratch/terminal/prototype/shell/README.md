@@ -10,7 +10,7 @@ Seit Runde 3 folgt der Clickdummy den **Feldern** aus `app-rahmen/36` (Plan `.sc
 
 1. **Karte „Neue Session“:** „Neues Terminal“ (oder `Strg+Umschalt+`` `) öffnet eine Shell. Gibt es eine Anordnung, ersetzt sie das aktive Feld, sonst steht sie im Vollbild. Die Schreibmarke steht sofort in ihr.
 2. **Kopfzeile der Shell:** Terminal-Zeichen und Titel, darunter *offen* als Wort, `pwsh` und der Startordner. Rechts „Daneben“, Vergrößern (nur geteilt), ⋯ und ✕.
-3. **✕ schließt die Shell**, solange sie offen ist mit Rückfrage, und mit ihr das Feld. An einer Session oder einem leeren Feld schließt ✕ nur das Feld.
+3. **✕ schließt die Shell**, solange sie offen ist mit Rückfrage, und mit ihr das Feld. An einer Session oder einem leeren Feld schließt ✕ nur das Feld. `Strg+Umschalt+W` tut dasselbe wie ✕.
 4. **Leeres Feld** (⋯ › „Rechts teilen“, `Strg+Umschalt+D`/`U`): „Session wählen“, „Neue Session“, **„Neues Terminal“**, „Datei wählen“.
 5. **In der Shell:** `npm run dev` setzt den Titel, `Strg+C` hält an. `exit` schließt Kachel und Feld (Code 0), `exit 1` lässt beide mit „beendet (Code 1)“ und „Neu öffnen“ stehen. Außerdem `git status`, `npm test`, `clear`.
 6. **Zurück zum Raster** („Alle Sessions“): Die Anordnung wird geparkt. Oben steht „Anordnung öffnen · n Felder“ mit Miniatur. Kacheln in ihr tragen „in der Anordnung“, Zeilen im Baum „im Feld“, auch Shells. Ein Klick darauf macht ihr Feld aktiv.
