@@ -59,3 +59,11 @@
 :where(input[type='checkbox'], input[type='radio']) {
   accent-color: var(--accent);
 }
+
+/* Im Kontrastmodus von Windows trägt der gezeichnete Pfeil nicht: der native. */
+@media (forced-colors: active) {
+  :where(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}

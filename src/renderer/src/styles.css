@@ -1,8 +1,8 @@
 /*
- * Das Design-System der Oberfläche (DESIGN.md). main.ts lädt es vor allem
- * anderen, damit jede Ansicht und jeder Dialog die Grundregeln hat, auch wenn
- * die Komponente, die sie zuerst brauchte, noch nicht geladen ist. Vite fügt
- * die Module beim Bauen zu einer Datei zusammen; die Reihenfolge zählt.
+ * Das Design-System der Oberfläche (DESIGN.md). main.ts lädt es beim Start,
+ * damit jede Ansicht und jeder Dialog die Grundregeln hat, auch wenn die
+ * Komponente, die sie zuerst brauchte, noch nicht geladen ist. Vite fügt die
+ * Module beim Bauen zu einer Datei zusammen; die Reihenfolge zählt.
  */
 @import './styles/tokens.css';
 @import './styles/base.css';
