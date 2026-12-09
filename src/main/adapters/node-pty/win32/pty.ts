@@ -12,7 +12,7 @@
  * Aufrufer mit `terminalNotice` (`src/shared/terminal-notice.ts`).
  */
 import { utilityProcess, type UtilityProcess } from 'electron'
-import { timeOperation } from '../../../../shared/timing'
+import { timeOperation } from '../../../../shared/util/timing'
 import type { Logger } from '../../../ports/logger'
 import type { PtyExit, PtyPort } from '../../../ports/pty'
 import { openFailedPty, ptyHandle } from '../handle'

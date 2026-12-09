@@ -1,7 +1,7 @@
 /** Anfragen des Bereichs Vorschau. */
 import { preview } from '../../../shared/contract/preview'
-import type { AutoSave } from '../../auto-save'
-import type { SystemHost } from '../../system-host'
+import type { AutoSave } from '../../explorer/auto-save'
+import type { SystemHost } from '../../host/system-host'
 import { openEntry } from '../../explorer/open-entry'
 import { showPreview } from '../../explorer/preview-watch'
 import { saveFile } from '../../explorer/save'

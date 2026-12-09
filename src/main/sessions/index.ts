@@ -4,7 +4,7 @@ import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
 import { cwdMatches } from '../../shared/path-containment'
 import { pathPlatform } from '../adapters/platform'
-import { timeOperation } from '../../shared/timing'
+import { timeOperation } from '../../shared/util/timing'
 import type {
   ClaudeData,
   DesktopArchive,

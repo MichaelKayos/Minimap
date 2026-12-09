@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { claudeData } from '../../../../src/main/adapters/claude-data'
 import { nodeGitFiles } from '../../../../src/main/adapters/node-files/git-files'
 import type { GitFiles } from '../../../../src/main/ports/git-files'
-import { locateGit } from '../../../../src/shared/git-location'
+import { locateGit } from '../../../../src/shared/git/git-location'
 import { readGitBranch } from '../../../../src/main/git/branch'
 
 /** Ein Dateisystem im Speicher. Ein Ordner steht als `null`. */

@@ -6,7 +6,7 @@
  * SIGHUP und beendet es mit `host-lost`.
  */
 import { spawn as spawnNodePty, type IPty, type IPtyForkOptions } from 'node-pty'
-import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal-output'
+import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal/terminal-output'
 import type { Logger } from '../../ports/logger'
 import type { PtyPort } from '../../ports/pty'
 import { openFailedPty, ptyHandle, type KillMode } from './handle'

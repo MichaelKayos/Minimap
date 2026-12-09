@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { spawn } from 'node-pty'
 import { bundledConpty } from './conpty'
-import { OUTPUT_BATCH_MS } from '../../../../shared/terminal-output'
+import { OUTPUT_BATCH_MS } from '../../../../shared/terminal/terminal-output'
 import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
 
 /**

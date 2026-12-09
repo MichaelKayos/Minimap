@@ -3,7 +3,7 @@
  * Das spart einen Prozess und geht auch ohne installiertes Git.
  */
 import path from 'node:path'
-import { branchFromHead, locateGit } from '../../shared/git-location'
+import { branchFromHead, locateGit } from '../../shared/git/git-location'
 import type { GitFiles } from '../ports/git-files'
 
 /**

@@ -122,7 +122,7 @@
       { "from": "adapters", "allow": ["ports", "shared"] },
       { "from": "ipc", "allow": ["main", "ports", "shared"] },
       { "from": "app", "allow": ["main", "ipc", "ports", "adapters", "shared"] },
-            { "from": "main", "allow": ["ports", "adapters", "shared"] },
+      { "from": "main", "allow": ["ports", "adapters", "shared"] },
       { "from": "preload", "allow": ["shared"] },
       // Der API-Zugang kennt nur die flachen Hilfsdateien und shared, keine Speicher und keine Komponenten.
       { "from": "renderer-app", "allow": ["renderer", "shared"] },

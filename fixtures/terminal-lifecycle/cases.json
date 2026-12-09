@@ -1,5 +1,5 @@
 {
-  "about": "Fälle für next() aus src/shared/terminal-lifecycle.ts (technik/129). Jeder Fall beginnt ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ein Zeitgeber ist eine Wirkung (set-timer, clear-timer), sein Ablauf ein Ereignis (timeout). Fenster sind Zahlen (owner), PTYs die Nummern aus spawn.",
+  "about": "Fälle für next() aus src/shared/terminal/terminal-lifecycle.ts (technik/129). Jeder Fall beginnt ohne Terminals; jeder Schritt ist ein Ereignis und die Wirkungen in ihrer Reihenfolge. Ein Zeitgeber ist eine Wirkung (set-timer, clear-timer), sein Ablauf ein Ereignis (timeout). Fenster sind Zahlen (owner), PTYs die Nummern aus spawn.",
   "invariant": "Nie zwei Prozesse, die in eine Session schreiben: Nach jedem Schritt jedes Falls hat jede Session höchstens eine PTY, angehängt oder endend.",
   "cases": [
     {

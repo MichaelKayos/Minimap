@@ -2,7 +2,8 @@
  * Pfade aus der Oberfläche auflösen und prüfen, dass sie in der Umgebung
  * liegen (technik/71): die eine Stelle dafür, mit `node:fs`. Vorher gab es
  * sieben Varianten (`explorer/entries`, `explorer/save`, `explorer/canvas-file`,
- * `explorer/delete`, `folders`, `workflow/read`, `workflow/write`).
+ * `explorer/delete`, `folders`, `workflow/read`, `workflow/write`; heute
+ * `environment/folders` und `workflow/write-*`).
  *
  * Die Prüfung ist `containsPath` nach den Regeln des Systems, nie der
  * nachsichtige `cwdMatches`.

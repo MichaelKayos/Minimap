@@ -9,7 +9,7 @@
 import { basename, dirname, join } from 'node:path'
 import type { FileWatcher } from '../ports/file-watcher'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
-import { collect } from '../../shared/collect'
+import { collect } from '../../shared/util/collect'
 import {
   isTemplateId,
   MAX_TEMPLATES,

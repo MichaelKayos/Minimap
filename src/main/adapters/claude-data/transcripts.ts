@@ -24,7 +24,7 @@ import {
 } from './subagents'
 import { followStarts, readDerivedFrom, type DerivedFrom } from './started-sessions'
 import type { StartedSession } from '../../ports/claude-data'
-import { RecentCache } from '../../../shared/recent-cache'
+import { RecentCache } from '../../../shared/environment/recent-cache'
 import { watchFolder, type WatchedStats } from './watch-folder'
 
 interface SubagentFile {

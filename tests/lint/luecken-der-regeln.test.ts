@@ -19,7 +19,7 @@ function real(path: string): string {
   return path
 }
 
-const main = real('src/main/folders.ts')
+const main = real('src/main/environment/folders.ts')
 const renderer = real('src/renderer/src/format.ts')
 const vue = real('src/renderer/src/components/AppIcon.vue')
 const shared = real('src/shared/host.ts')

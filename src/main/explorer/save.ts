@@ -6,7 +6,7 @@
  */
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
-import { saveProblemText } from '../../shared/save-problem'
+import { saveProblemText } from '../../shared/explorer/save-problem'
 import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
 import type { EnvironmentFiles, WriteExpectation } from '../ports/environment-files'
 

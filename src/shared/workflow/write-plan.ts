@@ -2,7 +2,7 @@
  * Die Entscheidungen beim Schreiben des Boards, ohne Dateisystem: Fakten
  * hinein (Namen in einem Ordner, Texte), Entscheidung heraus (Zielname, neuer
  * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
- * Funktionen und schreibt (`src/main/workflow/write.ts`, `read.ts`).
+ * Funktionen und schreibt (`src/main/workflow/write-*.ts`, `read.ts`).
  */
 import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'

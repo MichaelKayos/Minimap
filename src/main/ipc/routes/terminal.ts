@@ -9,11 +9,11 @@ import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import { messages } from '../../../shared/i18n/current'
-import { mayAttach } from '../../new-session'
-import { timeOperation } from '../../../shared/timing'
-import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
+import { mayAttach } from '../../sessions/new-session'
+import { timeOperation } from '../../../shared/util/timing'
+import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../sessions/resume'
 import type { Sessions } from '../../sessions'
-import { undisturbedByStop } from '../../stop'
+import { undisturbedByStop } from '../../quit/stop'
 import {
   attachStarting,
   attachTerminal,
@@ -22,7 +22,7 @@ import {
   terminalsEnded,
   terminalScreenReceived,
   writeTerminal
-} from '../../terminals'
+} from '../../terminal/terminals'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { AppRouter } from '../sender'

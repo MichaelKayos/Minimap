@@ -6,7 +6,7 @@
  */
 
 import type { Page } from '../ports/page'
-import { rateLimit } from '../rate-limit'
+import { rateLimit } from '../diagnostics/rate-limit'
 
 export interface Disposable {
   dispose(): void

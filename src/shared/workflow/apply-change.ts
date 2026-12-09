@@ -1,6 +1,6 @@
 /**
  * Was eine Änderung an einem Ticket bewirkt, als reine Funktion (technik/76).
- * Der Hauptprozess (`main/workflow/write.ts`) fragt mit `factsNeeded`, welche
+ * Der Hauptprozess (`main/workflow/write-ticket.ts`) fragt mit `factsNeeded`, welche
  * Fakten über die Umgebung eine Änderung braucht, holt sie, ruft
  * `applyTicketChange` und schreibt das Ergebnis. Fixtures je Art der Änderung
  * liegen unter `fixtures/workflow-changes/` im Wurzelordner.

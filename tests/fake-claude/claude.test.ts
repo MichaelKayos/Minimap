@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { claudeCli } from '../../src/main/adapters/claude-cli'
-import { isAgentList, isAttachHelp } from '../../src/shared/claude-cli'
+import { isAgentList, isAttachHelp } from '../../src/shared/claude/claude-cli'
 import type { ShellResult } from '../../src/main/ports/claude-cli'
 
 const fake = resolve(import.meta.dirname, 'claude.cjs')

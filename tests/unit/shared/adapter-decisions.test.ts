@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dropInNames, localSettingsFolders, mergeManagedFiles, pickManaged } from '../../../src/shared/claude-settings'
+import { dropInNames, localSettingsFolders, mergeManagedFiles, pickManaged } from '../../../src/shared/claude/claude-settings'
 import { decidePaste, fileUrls } from '../../../src/shared/contract/clipboard'
-import { branchFromHead, gitdirTarget, locateGit, repositoryRootOf } from '../../../src/shared/git-location'
+import { branchFromHead, gitdirTarget, locateGit, repositoryRootOf } from '../../../src/shared/git/git-location'
 
 /** Pfade mit `/`, genug für die Fälle hier. */
 const posix = {

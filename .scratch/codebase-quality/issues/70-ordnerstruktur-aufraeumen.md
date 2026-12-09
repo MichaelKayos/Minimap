@@ -46,7 +46,7 @@ Nicht Teil davon: Logik ändern, Module zusammenlegen oder teilen, Namen von Fun
 
 ## Abnahmekriterien
 
-- [ ] Schritt 1: `src/main`, `src/preload`, `src/shared` und ihre Tests sind nach Aufgabe gruppiert; Tabelle alt → neu unter `## Comments`; Einrückung in `.fallowrc.jsonc` und die veralteten `write.ts`-Kommentare sind berichtigt; `npm run check` grün.
+- [x] Schritt 1: `src/main`, `src/preload`, `src/shared` und ihre Tests sind nach Aufgabe gruppiert; Tabelle alt → neu unter `## Comments`; Einrückung in `.fallowrc.jsonc` und die veralteten `write.ts`-Kommentare sind berichtigt; `npm run check` grün.
 - [ ] Schritt 2: `src/renderer/src` und `tests/unit/renderer` sind nach Bereich gruppiert; Tabelle alt → neu unter `## Comments`; das Einstiegsbudget ist unverändert; `npm run check` grün.
 - [ ] Schritt 3: `minimap.e2e.mjs` ist je Bereich geteilt und die Aufbaudateien sind gruppiert; Titel und Zahl der Fälle je Stufe sind vorher und nachher gleich.
 - [ ] Schritt 4: `scripts/` ist nach Aufgabe gruppiert, alle `npm`-Skripte laufen; `npm run check` grün.
@@ -57,3 +57,79 @@ Nicht Teil davon: Logik ändern, Module zusammenlegen oder teilen, Namen von Fun
 
 - 2026-12-09, angelegt aus dem Abschluss von `fundament` (Auftrag: ganzes `src/` – main, preload, shared, renderer – nach Aufgabe gruppieren, Tests gespiegelt, E2E und Skripte ebenso; Einrückung in `.fallowrc.jsonc` gehört zu Schritt 1). Je Schritt ein Commit `codebase-quality/70: Schritt N – …`, ein Lauf von `npm run check` und ein Review.
 - 2026-12-09, Stand vor dem Aufräumen: Einstiegsbudget 1254630 von 1254642 Bytes (12 frei, nach dem Merge von `terminal/27`).
+- 2026-12-09, Schritt 1, Tabelle alt → neu (`git mv`, Dateinamen unverändert; Tests unter `tests/unit/main` und `tests/unit/shared` ziehen in den gleichen Ordner mit, z. B. `tests/unit/main/windows.test.ts` → `tests/unit/main/windows/windows.test.ts`). Pfade ab `src/`:
+
+  | alt | neu |
+  | --- | --- |
+  | `main/claude-check.ts` | `main/claude-check/claude-check.ts` |
+  | `main/claude-ready.ts` | `main/claude-check/claude-ready.ts` |
+  | `main/claude-status.ts` | `main/claude-check/claude-status.ts` |
+  | `main/diagnostics.ts` | `main/diagnostics/diagnostics.ts` |
+  | `main/diagnostics-prune.ts` | `main/diagnostics/diagnostics-prune.ts` |
+  | `main/logger.ts` | `main/diagnostics/logger.ts` |
+  | `main/rate-limit.ts` | `main/diagnostics/rate-limit.ts` |
+  | `main/start-report.ts` | `main/diagnostics/start-report.ts` |
+  | `main/folders.ts` | `main/environment/folders.ts` |
+  | `main/open-environment.ts` | `main/environment/open-environment.ts` |
+  | `main/recent-environments.ts` | `main/environment/recent-environments.ts` |
+  | `main/app-files.ts` | `main/host/app-files.ts` |
+  | `main/system-host.ts` | `main/host/system-host.ts` |
+  | `main/about.ts` | `main/menu/about.ts` |
+  | `main/menu.ts` | `main/menu/menu.ts` |
+  | `main/menu-template.ts` | `main/menu/menu-template.ts` |
+  | `main/session-menu.ts` | `main/menu/session-menu.ts` |
+  | `main/language.ts` | `main/i18n/language.ts` |
+  | `main/leave.ts` | `main/quit/leave.ts` |
+  | `main/quit.ts` | `main/quit/quit.ts` |
+  | `main/quit-question.ts` | `main/quit/quit-question.ts` |
+  | `main/stop.ts` | `main/quit/stop.ts` |
+  | `main/stop-question.ts` | `main/quit/stop-question.ts` |
+  | `main/stop-from-window.ts` | `main/quit/stop-from-window.ts` |
+  | `main/archive.ts` | `main/sessions/archive.ts` |
+  | `main/new-session.ts` | `main/sessions/new-session.ts` |
+  | `main/new-session-choices.ts` | `main/sessions/new-session-choices.ts` |
+  | `main/resume.ts` | `main/sessions/resume.ts` |
+  | `main/session-history.ts` | `main/sessions/session-history.ts` |
+  | `main/sidebar-collapsed.ts` | `main/sidebar/sidebar-collapsed.ts` |
+  | `main/sidebar-tabs.ts` | `main/sidebar/sidebar-tabs.ts` |
+  | `main/sidebar-width.ts` | `main/sidebar/sidebar-width.ts` |
+  | `main/start-terminal.ts` | `main/terminal/start-terminal.ts` |
+  | `main/terminal-pty.ts` | `main/terminal/terminal-pty.ts` |
+  | `main/terminal-timings.ts` | `main/terminal/terminal-timings.ts` |
+  | `main/terminals.ts` | `main/terminal/terminals.ts` |
+  | `main/app-page.ts` | `main/windows/app-page.ts` |
+  | `main/attention.ts` | `main/windows/attention.ts` |
+  | `main/attention-window.ts` | `main/windows/attention-window.ts` |
+  | `main/external-url.ts` | `main/windows/external-url.ts` |
+  | `main/permissions.ts` | `main/windows/permissions.ts` |
+  | `main/title-bar.ts` | `main/windows/title-bar.ts` |
+  | `main/window-guards.ts` | `main/windows/window-guards.ts` |
+  | `main/window-notice.ts` | `main/windows/window-notice.ts` |
+  | `main/window-state.ts` | `main/windows/window-state.ts` |
+  | `main/window-state-store.ts` | `main/windows/window-state-store.ts` |
+  | `main/window-title.ts` | `main/windows/window-title.ts` |
+  | `main/windows.ts` | `main/windows/windows.ts` |
+  | `main/auto-save.ts` | `main/explorer/auto-save.ts` |
+  | `shared/as-object.ts` | `shared/util/as-object.ts` |
+  | `shared/collect.ts` | `shared/util/collect.ts` |
+  | `shared/timing.ts` | `shared/util/timing.ts` |
+  | `shared/claude-cli.ts` | `shared/claude/claude-cli.ts` |
+  | `shared/claude-settings.ts` | `shared/claude/claude-settings.ts` |
+  | `shared/git-location.ts` | `shared/git/git-location.ts` |
+  | `shared/terminal-lifecycle.ts` | `shared/terminal/terminal-lifecycle.ts` |
+  | `shared/terminal-output.ts` | `shared/terminal/terminal-output.ts` |
+  | `shared/vt-control.ts` | `shared/terminal/vt-control.ts` |
+  | `shared/explorer-open.ts` | `shared/explorer/explorer-open.ts` |
+  | `shared/save-problem.ts` | `shared/explorer/save-problem.ts` |
+  | `shared/recent-cache.ts` | `shared/environment/recent-cache.ts` |
+
+  Neue Ordner in `src/main`: `claude-check/` (Prüfung von Claude Code), `diagnostics/` (Protokoll, Aufzeichnung, Startzeit), `environment/` (Umgebung öffnen, zuletzt geöffnet, Ordner), `host/` (Ordner der App, Dialoge/Shell/Zwischenablage), `i18n/` (Sprache), `menu/` (App-Menü, Kachel-Menü, „Über“), `quit/` (Beenden und Rückfragen, Verlassen eines Fensters), `sidebar/`, `terminal/`, `windows/` (Fenster, Rahmen, Zustand, Aufmerksamkeit, Schutz). `sessions/` nimmt die Bausteine Neue Session, Fortsetzen, Archivieren und Verlauf auf, `explorer/` das automatische Speichern. `src/main/index.ts` bleibt (Zone `app`). `src/preload` bleibt mit seinen zwei Dateien.
+
+  In `src/shared` bleiben 23 lose Dateien liegen, weil das Einstiegsbudget nicht reicht: Jeder dieser Umzüge verlängert Importpfade in Dateien, die vor dem ersten Bild laden. Gemessen einzeln mit `fallow list --entry-weight` (Bytes mehr; frei waren nach den Umzügen in `main` noch 7): `session` 474, `commands` 95 (mit `commands/index.ts` 56), `terminal` 102, `environment` 108, `host` 75, `explorer` 66, `new-session` 66, `session-progress` 57, `failure` 47, `menu-keys` 40, `explorer-delete` 39, `text-shape` 27, `claude-check` 26, `terminal-notice` 23, `session-title` 22, `session-name` 21, `path-containment` 21, `screen-settle` 21, `title-bar` 19, `sidebar-width` 19, `frontmatter` 17. `app-menu-commands.ts` und `entry-menu-commands.ts` wären frei, bleiben aber bei `commands.ts`, damit das Befehls-Register zusammen bleibt. Verschoben sind nur die 12 Dateien, die das Budget nicht berühren. `tests/unit/shared/adapter-decisions.test.ts` und `explorer-decisions.test.ts` prüfen Dateien aus mehreren Ordnern bzw. liegen gebliebene und bleiben.
+
+  Budget: vorher 1254630, nachher 1254635 von 1254642 Bytes. Die 5 Bytes kommen aus dem Kommentar in `src/shared/i18n/current.ts`, der `src/main/i18n/language.ts` nennt (darum `i18n/` statt eines längeren Ordnernamens; `auto-save.ts` steht beim Explorer, dessen Vorschau es nutzt).
+
+  Grenzen: Die neuen Ordner liegen unter `src/main` außerhalb von `app`, `ipc`, `ports`, `adapters`, `workflow`, `setup` und `features`; für ESLint sind sie Element `main`, für fallow Zone `main`, wie die losen Dateien vorher. Keine Datei ist in einen Ordner mit weiteren Rechten gezogen. Geändert sind in `eslint.config.js` nur der Pfad in der Meldung zu `app-files.ts`, in `.fallowrc.jsonc` nur die Einrückung, in `eslint-suppressions.json` und `tests/lint/unterdrueckungen.test.ts` die Pfade (gleiche Zahlen). Probe: `src/main/windows/zz-probe.ts` mit `import { createRouter } from '../ipc/router'` meldet fallow als `main → ipc` und ESLint als „Nur src/main/app und src/main/ipc importieren aus src/main/ipc“; `src/shared/terminal/zz-probe.ts` mit Import aus `src/main/windows/windows` meldet fallow als `shared → main` und ESLint als „shared importiert nichts aus main“. Die Proben sind wieder gelöscht. Lint-Tests mit festen Pfaden (`grenzen`, `luecken-der-regeln`, `typbasiert`, `unterdrueckungen`) ziehen mit, auch die Importe in den Proben, deren Tiefe sich geändert hat.
+
+  Dazu: Einrückung von `{ "from": "main", … }` in `.fallowrc.jsonc` (6 Leerzeichen); die Kommentare zu `workflow/write.ts` nennen jetzt `workflow/write-*.ts` (`write-plan.ts`), `workflow/write-ticket.ts` (`apply-change.ts`), `workflow/write-queue.ts` (`node-files/write.ts`) und in `node-files/resolve.ts` den heutigen Stand neben dem alten. ADR 0015 verlinkt die neuen Pfade.
+- 2026-12-09, Schritt 1, Läufe: `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (484 Testdateien, 5322 bestanden, 15 übersprungen; Budget 1254635 von 1254642), `npm run test:pty` Exit 0 (28 bestanden, 1 übersprungen). `npm run quality:change -- --base feature/fundament` endet mit Coverage mit Exit 1: vier Befunde zu Komplexität/CRAP (`ipc/routes/workflow.ts:142`, `menu/menu.ts:88 changeDiagnostics`, `claude-check/claude-check.ts:47 checkClaude`, `ipc/routes/sessions.ts:35 resumeFrom`, je 0 % getestet). Dieselben vier stehen auf `feature/fundament` mit dessen eigener Coverage in `fallow health` gleich (gleiche Zeilen und Werte); `fallow audit` nimmt im Vergleich die Coverage des Zweigs, deren Pfade zum alten Stand nicht passen, und hält sie darum für neu. Ohne Coverage (geschätzt auf beiden Seiten): Exit 0, „No introduced issues in 189 changed files“, 8 geerbte Befunde ausgenommen. E2E läuft beim Koordinator.

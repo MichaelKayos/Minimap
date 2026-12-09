@@ -1,11 +1,11 @@
 /** Anfragen der Einrichtung eines Ordners (setup-onboarding/01). */
-import { asObject } from '../../../shared/as-object'
+import { asObject } from '../../../shared/util/as-object'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
-import type { AppFiles } from '../../app-files'
+import type { AppFiles } from '../../host/app-files'
 import { APP_FILES, type AppData } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
 import { sessionTemplateSeeder } from '../../setup/session-templates'

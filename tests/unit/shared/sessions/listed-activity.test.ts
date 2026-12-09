@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ListedAgent, SessionId } from '../../../../src/shared/claude-cli'
+import type { ListedAgent, SessionId } from '../../../../src/shared/claude/claude-cli'
 import { track, visibleState, type TrackedActivity } from '../../../../src/shared/sessions/listed-activity'
 
 const listed = (fields: Partial<ListedAgent>): ListedAgent => ({ sessionId: 's1' as SessionId, ...fields })

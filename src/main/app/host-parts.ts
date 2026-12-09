@@ -13,7 +13,7 @@ import { environmentFiles } from '../adapters/node-files/text-files'
 import { platform } from '../adapters/platform'
 import type { AppIpcEvent } from '../ipc/sender'
 import type { AppShell } from '../ports/app-shell'
-import { windowOfPage } from '../windows'
+import { windowOfPage } from '../windows/windows'
 import type { AppParts } from './compose'
 
 export function hostParts(): AppParts {
