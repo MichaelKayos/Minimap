@@ -8,7 +8,7 @@ import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
 import { m } from '../i18n'
 import { loadTerminalFont } from '../terminal-font'
-import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
+import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal-look'
 
 /**
  * Das Terminal, in dem `claude --bg` beim Start einer neuen Session nach einer
@@ -23,6 +23,8 @@ const terminal = new Terminal(terminalLookFor(api.host))
 const fitAddon = new FitAddon()
 terminal.loadAddon(fitAddon)
 const cleanups: (() => void)[] = []
+// Die Schreibmarke folgt dem Wunsch nach weniger Bewegung, auch wenn er sich ändert (terminal/27).
+cleanups.push(blinkFollowsMotion(terminal))
 
 function fit(): void {
   if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()

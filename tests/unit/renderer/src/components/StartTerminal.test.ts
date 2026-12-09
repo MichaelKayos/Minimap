@@ -20,6 +20,7 @@ vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80
     rows = 24
+    options: { cursorBlink?: boolean } = {}
     written: string[] = []
     opened = false
     disposed = false

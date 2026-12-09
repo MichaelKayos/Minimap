@@ -11,8 +11,9 @@ vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80
     rows = 24
+    options: { cursorBlink?: boolean } = {}
     written: string[] = []
-    buffer = { active: { length: 0, getLine: () => undefined } }
+    buffer ={ active: { length: 0, getLine: () => undefined } }
     constructor() {
       xterm.instances.push(this)
     }
