@@ -11,7 +11,7 @@ import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect } from '../../shared/collect'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../page/publish'
-import { childPath, type ExplorerListing } from '../../shared/explorer'
+import { childPath, sameListing, type ExplorerListing } from '../../shared/explorer'
 import { resolveFolder } from '../folders'
 import { timeOperation } from '../../shared/timing'
 import { readEntries } from './entries'
@@ -40,7 +40,7 @@ class FolderView {
   private closed = false
   private readMs = 0
   /** Der zuletzt gemeldete Stand. */
-  private sentState?: string
+  private sent?: Omit<ExplorerListing, 'revision'>
 
   constructor(
     private readonly files: EnvironmentFiles,
@@ -117,16 +117,15 @@ class FolderView {
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
-      if (!this.sentState) {
+      if (!this.sent) {
         this.log.error(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
     this.readMs = performance.now() - startedAt
     this.reading = false
     if (this.closed) return
-    const state = JSON.stringify(listing)
-    if (state !== this.sentState) {
-      this.sentState = state
+    if (!this.sent || !sameListing(this.sent, listing)) {
+      this.sent = listing
       publish(this.contents, explorer.listing, { ...listing, revision: this.nextRevision() })
     }
     if (this.stale) {

@@ -5,6 +5,7 @@ import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExplorerListing } from '../../../../src/shared/explorer'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
+import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
 import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-watcher'
 
 /**
@@ -104,6 +105,32 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
 
     expect(listings.map(({ revision }) => revision)).toEqual([1, 2, 3, 4])
     expect(listings.map(({ folder }) => folder).slice(2)).toEqual(['docs', 'docs'])
+  })
+
+  it('schickt dasselbe Listing in anderer Lesereihenfolge nicht noch einmal, ein geändertes schon (technik/155)', async () => {
+    await writeFile(join(environment, 'a.md'), '')
+    await writeFile(join(environment, 'b.md'), '')
+    // Das Dateisystem liefert den Ordner beim zweiten Lesen umgekehrt.
+    let reads = 0
+    const reversing: EnvironmentFiles = {
+      ...environmentFiles,
+      list: async (...args) => {
+        const found = await environmentFiles.list(...args)
+        return Array.isArray(found) && ++reads % 2 === 0 ? found.toReversed() : found
+      }
+    }
+    show(reversing, environment, [''], contents, scopes.scopeOf, log, files)
+    await vi.waitFor(() => expect(listings).toHaveLength(1))
+    const watcher = fake.watchers[0]
+    touched(watcher, 'a.md')
+    await vi.waitFor(() => expect(reads).toBe(2))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(listings).toHaveLength(1)
+
+    await writeFile(join(environment, 'c.md'), '')
+    touched(watcher, 'c.md')
+    await vi.waitFor(() => expect(listings).toHaveLength(2))
+    expect(listings.map(({ revision }) => revision)).toEqual([1, 2])
   })
 
   it('beobachtet nur die gezeigten Ordner und beendet den Wächter eines zugeklappten', async () => {
