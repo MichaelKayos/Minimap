@@ -33,7 +33,7 @@ Zur Liste selbst gibt es keine Doku-Seite. Alles Folgende stammt aus dem Changel
   - Die Seitenleiste zeigt **immer den Branchnamen** statt manchmal den PR-Titel: „Sidebar now always shows the branch name instead of sometimes showing the PR title“ (0.50.0). [Changelog S. 7](https://www.conductor.build/changelog/page/7)
   - Auch die Doku sagt, den Workspace erkenne man am besten am Branch. [workspaces-and-branches](https://www.conductor.build/docs/concepts/workspaces-and-branches)
   - Zuvor gab es eine Phase mit PR-Titeln als Beschriftung (0.35.0). [Changelog S. 10](https://www.conductor.build/changelog/page/10)
-  - **Diff-Zeilenzahlen:** Die Leiste zeigt sie standardmäßig. 0.45.0 ergänzt die Einstellung „always show colored line diffs in the sidebar“ ([S. 8](https://www.conductor.build/changelog/page/8)). 0.70.0 bringt experimentell „the time of the last message … instead of diff line counts“ ([S. 5](https://www.conductor.build/changelog/page/5)). Das genaue Format „+/−“ ist nicht belegt.
+  - **Diff-Zeilenzahlen:** Die Leiste zeigt sie offenbar standardmäßig (indirekt erschlossen aus den beiden Einträgen). 0.45.0 ergänzt die Einstellung „always show colored line diffs in the sidebar“ ([S. 8](https://www.conductor.build/changelog/page/8)). 0.70.0 bringt experimentell „the time of the last message … instead of diff line counts“ ([S. 5](https://www.conductor.build/changelog/page/5)). Das genaue Format „+/−“ ist nicht belegt.
   - Lange Namen werden gekürzt, der volle Wert erscheint beim Darüberfahren: „long names truncate cleanly with the full value on hover“ (0.50.0, [S. 7](https://www.conductor.build/changelog/page/7)).
   - Ein Stift-Zeichen steht bei einem ungesendeten Entwurf (0.73.0, [S. 5](https://www.conductor.build/changelog/page/5)).
 - **Status:**
@@ -48,13 +48,13 @@ Zur Liste selbst gibt es keine Doku-Seite. Alles Folgende stammt aus dem Changel
   - Eingeklappte Statusgruppen zeigen ihre Anzahl (0.39.0, [S. 8](https://www.conductor.build/changelog/page/8)).
   - Sortieren nach „created or updated time“ (0.54.0, [S. 7](https://www.conductor.build/changelog/page/7)).
   - **0.75.0 entfernt den Gruppiermodus wieder:** „Removed the experimental Sidebar chats setting and sidebar grouping mode“. [S. 5](https://www.conductor.build/changelog/page/5)
-  - Seitdem gibt es selbst angelegte **Abschnitte** (rechte Maustaste auf den Abschnittskopf) und einen Bereich „Pinned“ (0.85.0, 0.86.0). [S. 3](https://www.conductor.build/changelog/page/3)
+  - Seitdem gibt es selbst angelegte **Abschnitte** (rechte Maustaste auf den Abschnittskopf, 0.85.0; Emoji und „Move to section“, 0.86.0). [S. 3](https://www.conductor.build/changelog/page/3)
   - Ein Fehler, bei dem die Reihenfolge „jumping unpredictably“ sprang, wurde in 0.45.0 behoben ([S. 8](https://www.conductor.build/changelog/page/8)). Seit 0.73.0 werden Bewegungen animiert ([S. 5](https://www.conductor.build/changelog/page/5)).
 - **Aktionen:**
   - Kontextmenü: Umbenennen (0.54.0), PR-Badge kopieren (0.39.0).
   - Beim Darüberfahren erscheint eine Karte mit Metadaten und „next actions“ (0.44.0).
   - Ein Archiv-Knopf sitzt in der Zeile. Belegt ist das nur indirekt über den Fix „shortcut number overlapping the archive button when pressing Command“ (0.39.0, [S. 8](https://www.conductor.build/changelog/page/8)).
-  - Mit gedrückter ⌘-Taste erscheinen Nummern für die Schnellwahl.
+  - Mit gedrückter ⌘-Taste erscheinen Nummern für die Schnellwahl (ebenfalls nur indirekt aus diesem Fix erschlossen).
 - **Anlegen:**
   - Knopf „New workspace“ mit „…“ daneben, ⌘⇧N. [workflow](https://www.conductor.build/docs/workflow)
   - Der Plus-Knopf in der Leiste wurde in 0.86.1 wiederhergestellt ([S. 3](https://www.conductor.build/changelog/page/3)).
@@ -82,7 +82,7 @@ Zur Liste selbst gibt es keine Doku-Seite. Alles Folgende stammt aus dem Changel
 - **Gruppieren:**
   - Bereiche „Pinned“, „Projects“ und „Recents“. [features](https://learn.chatgpt.com/docs/features)
   - Laut Troubleshooting lässt sich die Liste über ein Filterzeichen neben „Threads“ auf „Chronological“ umstellen. [Troubleshooting](https://developers.openai.com/codex/app/troubleshooting) (**nur Suchtreffer**, Seite nicht gelesen)
-  - Ein Fehlerbericht sagt, Worktree-Threads erschienen nicht unter ihrem Projekt, sondern nur chronologisch. [Forum](https://community.openai.com/t/codex-app-does-not-display-worktree-threads/1373261)
+  - Ein Fehlerbericht sagt, Worktree-Threads erschienen nicht unter ihrem Projekt, sondern nur chronologisch (**nur Suchtreffer**). [Forum](https://community.openai.com/t/codex-app-does-not-display-worktree-threads/1373261)
 - **Aktionen:** Im Menü (…) des Chats steht „Lock chat“, im Menü des Projekts „Archive chats“. [projects](https://learn.chatgpt.com/docs/projects.md)
 - **Anlegen:** „Worktree“ wählt man unter dem Eingabefeld eines neuen Chats, also nicht in der Liste. [git-worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees)
 - **Aufräumen:**
@@ -312,7 +312,7 @@ Quelle für den ganzen Abschnitt: [use-git-worktrees](https://www.jetbrains.com/
   - Beim Darüberfahren erscheint der volle Pfad. [worktrees](https://help.gitkraken.com/gitkraken-desktop/worktrees/)
   - WIP-Zusammenfassung und voraus/zurück im Left Panel seit 10.6: **nur Suchtreffer**. Die Hilfeseite verortet die WIP-Zahlen im Commit Graph, nicht im Left Panel. Die Quellen widersprechen sich.
 - **Ansichten:**
-  - Umschalter „List | Agents“.
+  - Ansichten „List view“ und „Agents view“; ein Umschalter „List | Agents“ ist **nur Suchtreffer**, der Blog nennt nur einen Umschalter „Agents“.
   - Die Ansicht „Agents“ zeigt dieselben Worktrees mit Kontext der Agenten-Sessions, schnellen Aktionen und einer Pille „Merged PR“. [worktrees](https://help.gitkraken.com/gitkraken-desktop/worktrees/)
   - Status „Running“, „Thinking“, „Waiting for Input“.
   - Der Umschalter „Agents“ zeigt den **dringendsten Status aller Sessions**.
@@ -381,9 +381,9 @@ Quelle für den ganzen Abschnitt: [managing-worktrees](https://docs.github.com/e
   - Größen small, medium, large.
 - **NN/g, Kontextmenüs** [Quelle](https://www.nngroup.com/articles/contextual-menus-guidelines/):
   - nur für Nebenaktionen;
-  - der Auslöser sitzt neben dem Inhalt und ist **ohne Darüberfahren sichtbar**;
+  - der Auslöser sitzt neben dem Inhalt und ist ohne Darüberfahren sichtbar, nicht weggepackt „in hover-only states“;
   - überall dasselbe Zeichen;
-  - „Don't hide one or two actions behind a menu“;
+  - ein oder zwei Aktionen nicht hinter einem Menü verstecken: „don’t make users hunt for those actions behind an icon“;
   - mit Tastatur und Screenreader bedienbar.
 - **NN/g, Datentabellen** [Quelle](https://www.nngroup.com/articles/data-tables/):
   - Aktionen beim Darüberfahren sind „hard to discover“, mit „potentially low accessibility“;
@@ -405,15 +405,15 @@ Einschätzung, gestützt auf die Abschnitte 1 bis 3.
    - GitKraken zeigt den Ordner nur, wenn er vom Branch abweicht.
    - JetBrains und GitHub Desktop zeigen Ordner und Branch.
    - Fork unterscheidet gleiche Ordnernamen eigens.
-2. **Ein Eintrag hat zwei bis drei Zeilen, Zusatzangaben stehen rechts oder in einer Zeile darunter.** Belegt sind voraus/zurück (Paradev „↑N/↓N“), Diff-Zahlen (Conductor, Vibe, Warp) und PR-Status (alle Agenten-Werkzeuge). Nur Warp hat eine schaltbare Dichte („Compact“/„Expanded“).
+2. **Ein Eintrag hat zwei bis drei Zeilen, Zusatzangaben stehen rechts oder in einer Zeile darunter.** Belegt sind voraus/zurück (Paradev „↑N/↓N“), Diff-Zahlen (Conductor, Vibe, Warp) und PR-Status (Conductor, Paradev, Vibe Kanban, Warp, JetBrains als PR-Titel, `claude agents` als Label). Claude Desktop zeigt Diff und PR ausdrücklich nicht in der Liste, für Codex, Zed, Grok Build und Nimbalyst ist es nicht belegt. Nur Warp hat eine schaltbare Dichte („Compact“/„Expanded“).
 3. **Status ist fast überall ein farbiges Zeichen ohne Wort.** Ausnahmen sind die Wörter in Vibe Kanban, Nimbalyst, GitKraken und `claude agents`. Wörter gibt es meist nur in Gruppenköpfen oder Filtern. Minimap ist hier strenger, das ist gewollt.
 4. **Nach Status gruppieren ist beliebt, aber umstritten.**
    - Vibe, Cursor und `claude agents` gruppieren nach Status.
-   - Conductor hat den Gruppiermodus wieder entfernt und setzt nun auf eigene Abschnitte und „Pinned“.
+   - Conductor hat den Gruppiermodus wieder entfernt und setzt nun auf selbst angelegte Abschnitte.
    - Gegen die Gruppierung nach Repo kamen Klagen bei Cursor.
    - Springende Reihenfolge galt bei Conductor als Fehler.
 5. **Kinder werden gekappt:** `… N more` (`claude agents`), „+ N more“ (Warp), „Show more“ (Conductor). Paradev zeigt Agenten-Chips erst bei mehr als einem Agenten. GitKraken fasst den dringendsten Status zusammen.
-6. **Aktionen:** Ein ⋯ beim Darüberfahren und dasselbe Menü per rechter Maustaste ist Standard (Vibe, Claude Desktop, Conductor, Zed). Git-Clients setzen ganz aufs Kontextmenü (GitKraken, Tower, GitHub Desktop, Fork). VS Code und JetBrains haben genau **eine** sichtbare Inline-Aktion bzw. eine Werkzeugleiste.
+6. **Aktionen:** Agenten-Werkzeuge zeigen Aktionen meist erst beim Darüberfahren, aber jedes anders: Vibe ein „…“ („More actions“), Claude Desktop ein Menü (die rechte Maustaste öffnet dort ein anderes Menü), Zed ein Archiv-Zeichen, Conductor eine Karte plus Kontextmenü. Git-Clients setzen ganz aufs Kontextmenü (GitKraken, Tower, GitHub Desktop, Fork). VS Code und JetBrains haben genau **eine** sichtbare Inline-Aktion bzw. eine Werkzeugleiste.
 7. **Aufräumen ist meist Archivieren mit Rückweg** (Conductor, Codex, Zed, VS Code, Claude Desktop). Oft geschieht es automatisch nach dem Merge oder bei Erreichen einer Höchstzahl.
    - Git-Clients löschen echt, mit einer Rückfrage, die bei ungespeicherter Arbeit greift oder schärfer wird (Tower, GitHub Desktop).
    - Bei Paradev prüft man vor dem Löschen in Mengen ungespeicherte und nicht gepushte Arbeit.
@@ -442,8 +442,9 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
    - Möglich wäre, nach GitKraken auf die Zeile zu verzichten, wenn der Name schon aus dem Branch folgt ([worktrees](https://help.gitkraken.com/gitkraken-desktop/worktrees/)). Wir behalten sie aber wegen der Basis.
 4. **Sessions: höchstens 2 Zeilen statt 3, jede mit Statuswort, danach „+n“.**
    - Im Clickdummy hat die Session-Zeile nur einen Punkt, das Wort steht im `title`. Das verletzt „immer mit Wort“.
-   - Form: `● braucht dich  Titel …`, Wort in der Statusfarbe, Titel gekürzt.
-   - Reihenfolge: braucht dich, läuft, fertig, beendet.
+   - Form: `● braucht dich  Titel …`, Wort in der Statusfarbe, Titel gekürzt. Die Wörter sind die vier aus `GLOSSARY.md` (**Status**): braucht dich, läuft, frei, beendet.
+   - Reihenfolge: braucht dich, läuft, frei, beendet.
+   - Achtung: Der Session-Baum im Clickdummy (und laut README aus der App kopiert) zeigt ebenfalls nur Punkt und Titel. Beides sollte gleich gelöst werden, siehe offene Fragen.
    - Beendete Sessions bekommen keine eigene Zeile, solange es andere gibt. Sie gehen in „+n“ auf.
    - Damit ist die Höhe auf 3 + 2 Zeilen begrenzt, und die dringendste Session ist immer sichtbar.
    - Vorbilder: `… N more` und Gruppen nach Dringlichkeit in [agent-view](https://code.claude.com/docs/en/agent-view), „+ N more“ nach drei Zeilen bei [Warp](https://docs.warp.dev/terminal/windows/vertical-tabs.md), der dringendste Status bei GitKraken ([Blog 12.4](https://www.gitkraken.com/blog/gitkraken-desktop-12-4-see-every-agent-approve-every-change)), Agenten-Chips erst ab zwei bei Paradev ([agent-status](https://docs.paradev.com/agent-status)).
@@ -465,10 +466,11 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
    - Er zählt **nicht** in die Zahl am Reiter.
 9. **Feste Reihenfolge: neuester Worktree zuerst. Keine Umsortierung, wenn sich ein Session-Status ändert.**
    - Begründung: Bei Conductor galt springende Reihenfolge als Fehler (0.45.0, [S. 8](https://www.conductor.build/changelog/page/8)), der Gruppiermodus wurde wieder entfernt (0.75.0, [S. 5](https://www.conductor.build/changelog/page/5)). „Ruhig statt aufdringlich“ (CLAUDE.md).
-   - Dringlichkeit steht schon im Wort der Session-Zeile, und der Reiter „Sessions“ sortiert nach Status. Eine zweite Statusgruppierung hier wäre doppelt.
+   - Dringlichkeit steht schon im Wort der Session-Zeile, und der Reiter „Sessions“ ist der Ort für Sessions. Eine Statusgruppierung der Worktrees wäre ein zweiter Weg zur selben Frage.
 10. **Zwei Abschnitte statt Gruppen nach Status: offene Worktrees, darunter „Zusammengeführt (n)“.**
-    - Der untere Abschnitt ist standardmäßig eingeklappt und zeigt im Kopf die Anzahl.
-    - Er sammelt genau die Worktrees, die aufgeräumt werden können oder fast so weit sind.
+    - Der untere Abschnitt ist standardmäßig **aufgeklappt**, damit der Knopf „Aufräumen“ (Empfehlung 14) sichtbar bleibt; das ist das Angebot laut Spec Q17. Man kann ihn einklappen, die App merkt sich das. Eingeklappt zeigt der Kopf die Anzahl und behält sein ⋯ mit „Alle aufräumen …“ (Empfehlung 16), das Angebot geht also nicht verloren.
+    - Er sammelt die zusammengeführten Worktrees, ob aufräumbar oder nicht (etwa noch mit laufender Session).
+    - Apples Regel gegen Aktionen „at the bottom of a sidebar“ meint den Fensterrand, den man verdecken kann. Ein Abschnitt am Ende einer scrollenden Liste ist etwas anderes (Einschätzung).
     - Vorbilder: eingeklappte Gruppen mit Anzahl bei Conductor (0.39.0, [S. 8](https://www.conductor.build/changelog/page/8)), „View Archive“ unten bei [Vibe Kanban](https://vibekanban.com/docs/workspaces/managing-workspaces.md).
     - Zwei Ebenen reichen ([HIG](https://developer.apple.com/design/human-interface-guidelines/sidebars), [NN/g](https://www.nngroup.com/articles/progressive-disclosure/)).
     - „fehlt“ steht im oberen Abschnitt, denn es braucht eine Entscheidung.
@@ -476,11 +478,12 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
 ### D. Aktionen
 
 11. **⋯ bleibt immer sichtbar, nicht nur beim Darüberfahren.** Die rechte Maustaste öffnet dasselbe Menü.
-    - NN/g: Der Auslöser soll „visible without hovering“ sein; Aktionen nur beim Darüberfahren sind „hard to discover“ ([Kontextmenüs](https://www.nngroup.com/articles/contextual-menus-guidelines/), [Datentabellen](https://www.nngroup.com/articles/data-tables/)).
+    - NN/g: Der Auslöser soll ohne Darüberfahren sichtbar sein, nicht „in hover-only states“; Aktionen unter „a hover gesture“ sind „hard to discover“ ([Kontextmenüs](https://www.nngroup.com/articles/contextual-menus-guidelines/), [Datentabellen](https://www.nngroup.com/articles/data-tables/)).
     - Bei 252 px kostet ein festes 24-px-Zeichen weniger als ein Layout, das beim Darüberfahren springt.
     - Das Kontextmenü entspricht den Git-Clients (GitKraken, Tower, GitHub Desktop, Fork).
-12. **Standardaktion beim Klick und mit Enter auf den Eintrag: „Im Explorer öffnen“.**
-    - Ein Klick auf eine Session-Zeile öffnet die Session (wie bisher).
+12. **Einfacher Klick wählt den Eintrag (Fokus), Doppelklick und Enter führen die Standardaktion „Im Explorer öffnen“ aus.**
+    - Die Auswahl (Fokusring) ist etwas anderes als „aktuell“ (Empfehlung 7, Grund). Ein Klick ändert „aktuell“ nicht.
+    - Ein Klick auf eine Session-Zeile öffnet die Session (wie bisher); dadurch wird ihr Worktree aktuell.
     - Vorbild: Doppelklick und Enter öffnen bei [JetBrains](https://www.jetbrains.com/help/idea/use-git-worktrees.html), Inline-Aktion „öffnen“ bei [VS Code 1.108](https://code.visualstudio.com/updates/v1_108).
     - Im Menü bleibt der Eintrag zusätzlich stehen.
 13. **Reihenfolge im Menü:** „Im Explorer öffnen“, „Im Terminal öffnen“, Trenner, „Zusammenführen …“, „Pfad kopieren“, Trenner, „Aufräumen …“ (gefährlich, zuletzt).
@@ -504,7 +507,8 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
     - Vorbilder: Löschen in Mengen mit Vorschau bei [Paradev](https://docs.paradev.com/workspaces), Gruppe archivieren bei [VS Code 1.108](https://code.visualstudio.com/updates/v1_108), Strg+X am Gruppenkopf bei [agent-view](https://code.claude.com/docs/en/agent-view).
     - Minimap fragt nie von selbst (Spec), dieser Eintrag ist nur ein Angebot. Wenn es zu viel ist: auf „später“ setzen.
 17. **Kein automatisches Archivieren, keine Höchstzahl.** Codex (15), Grok Build (25), Zed und Claude Desktop („Auto-archive after PR merge“) räumen selbst auf. Das widerspricht Spec Q4/Q25 und dient hier nur als Kontrast.
-18. **Bei „fehlt“ bietet das Menü „Eintrag entfernen“** (`git worktree prune` für diesen Eintrag). Sonst bleibt ein toter Eintrag für immer stehen.
+18. **Bei „fehlt“ bietet das Menü „Eintrag entfernen“.** Sonst bleibt ein toter Eintrag für immer stehen.
+    - Mechanik offen: `git worktree prune` wirkt auf **alle** nicht mehr gültigen Einträge des Repos, nicht auf einen (so beschreibt es auch JetBrains). Vor der Umsetzung prüfen, ob `git worktree remove` für einen fehlenden Ordner reicht, oder den Eintrag als „Alle fehlenden entfernen“ benennen.
     - Vorbilder: „Prune“ bei [JetBrains](https://www.jetbrains.com/help/idea/use-git-worktrees.html), Löschen oder Reparieren bei Tower (nur Suchtreffer).
     - Die Sessions dieses Worktrees behandeln wie in Spec Q18.
 
@@ -524,7 +528,7 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
 22. **Typeahead statt eines festen Suchfelds.** Mit Fokus in der Liste springt Tippen zum passenden Namen oder Branch.
     - Ab etwa 10 Worktrees öffnet Strg+F ein Filterfeld über der Liste, das sich mit Esc wieder schließt.
     - Vorbilder: Tippen filtert bei [JetBrains](https://www.jetbrains.com/help/idea/use-git-worktrees.html), Typeahead bei [Primer](https://primer.style/product/components/tree-view/accessibility/), Strg+F bei [agent-view](https://code.claude.com/docs/en/agent-view), cmd-f bei [Zed](https://zed.dev/docs/ai/parallel-agents). Ein festes Feld kostet bei 252 px dauerhaft eine Zeile.
-23. **Die Zeile „Alle Worktrees n“ ersetzen.** Die Zahl steht am Reiter (Ticket 09), die Zeile wiederholt sie nur. Freiwerdender Platz geht an die Liste. Das ist eine Einschätzung, keine Quelle.
+23. **Die Zeile „Alle Worktrees n“ behalten.** Sie folgt dem Muster des Reiters „Sessions“ („Alle Sessions“, „Features“ als Ansichten). Wird die Zahl am Reiter (Ticket 09) zusätzlich gezeigt, ist sie doppelt; dann eine der beiden streichen, nicht das Muster brechen. Einschätzung.
 24. **Lange Namen:** am Ende kürzen; Branch vorn kürzen, damit der unterscheidende Teil sichtbar bleibt (Einschätzung). Fork musste gleiche Ordnernamen eigens unterscheiden (2.65, [releasebot](https://releasebot.io/updates/git-fork)). Mit `#stress` im Clickdummy prüfen.
 
 ### H. Tastatur
@@ -547,7 +551,7 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
 ### I. Dichte
 
 26. **Zeilenhöhen fest: Kopf 26 px, Angabezeilen 18 px bei 12 px Text, Session-Zeilen 26 px.**
-    - Ein Eintrag misst damit höchstens etwa 26 + 2 × 18 + 2 × 26 = 114 px. Bei 700 px Leistenhöhe passen also mindestens fünf volle Einträge.
+    - Ein Eintrag misst damit höchstens etwa 26 + 2 × 18 + 2 × 26 + 28 (Zeile „Aufräumen“) = 142 px, ohne „Aufräumen“ 114 px. Bei 700 px Leistenhöhe passen also mindestens vier volle Einträge. `--text-s` ist im Clickdummy 12 px.
     - Kein Umschalter für die Dichte, wie Warp ihn hat ([vertical-tabs](https://docs.warp.dev/terminal/windows/vertical-tabs.md)): Der Reiter hat dafür zu wenig Inhalt.
     - Einschätzung, gestützt auf die Größen-Stufen bei Apple und Primer ([HIG](https://developer.apple.com/design/human-interface-guidelines/sidebars), [ActionList](https://primer.style/product/components/action-list/)).
 
@@ -557,3 +561,4 @@ Jede Empfehlung nennt, was sich gegenüber dem Clickdummy ändert, und warum. Re
 - „Pfad kopieren“ und „Eintrag entfernen“ bei „fehlt“ (Empfehlungen 13 und 18): neue Aktionen.
 - „Alle aufräumen …“ (Empfehlung 16): erweitert Q17; prüfen, ob es zu „fragt nicht von selbst“ passt.
 - „+n“ als Sprung in den gefilterten Reiter „Sessions“ (Empfehlung 5): Den Filter gibt es dort noch nicht.
+- Statuswort in Session-Zeilen (Empfehlung 4): gilt auch für den Session-Baum, der heute nur Punkt und Titel zeigt? Die Regel „immer mit Wort“ spricht dafür, die Breite von 252 px dagegen.

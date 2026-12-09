@@ -35,3 +35,12 @@ Plan: [spec.md](../spec.md).
   ```
 
 **2026-12-10, Runde 2:** Auf der Session-Karte steht nur noch der Name des Worktrees, in der Zeile der Angaben direkt nach dem Status. Zustand und „Aufräumen“ sind von der Karte genommen, weil die Fußzeile mit Herkunft, Subagents und Ticket schon voll ist (Spec Q27). Zum Vergleich zeigt die Fußzeile im Clickdummy jetzt dieselben Angaben wie in der App.
+
+### Runde 3 (2026-12-10)
+
+- Recherche zur Worktree-Liste in Seitenleisten: [research/seitenleiste-ux-2026-12-10.md](../research/seitenleiste-ux-2026-12-10.md).
+- Klick auf einen Worktree öffnet die Worktree-Ansicht (spec Q28).
+- Reiter poliert: Basis sichtbar (`branch ← main`), höchstens zwei Sessions nach Dringlichkeit plus „+n“, feste Reihenfolge mit Abschnitt „Zusammengeführt (n)“, „fehlt“ ohne Rot, Rechtsklick-Menü, Tastatur (eine Tab-Stelle, Pfeile, Enter, Umschalt+F10), Fokus beim Aufräumen auf „Abbrechen“, „Keine Worktrees“ als leerer Zustand.
+- Grundlinie von Status und Worktree auf Kachel und in der Kopfzeile korrigiert.
+- Messung bei „Viele“ (14 Worktrees, 1280×900): 7 statt 6 Worktrees ganz sichtbar, höchstes Element 157 px.
+- Offen für die Spec: Zeile für den Hauptordner, „Pfad kopieren“, Eintrag eines fehlenden Worktrees entfernen (`git worktree prune` wirkt auf alle), „Alle aufräumen …“, und ob Session-Zeilen in Baum und Reiter das Statuswort statt nur Punkt und Tooltip zeigen müssen.
