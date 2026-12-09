@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan: [Fundament](../../technik/specs/fundament.md), Welle 1.
 
@@ -53,3 +53,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 - Abweichung: `npm run quality:change` nimmt die Merge-Basis zu `main`. Auf einem Zweig von `feature/fundament` ist das fast der ganze Zweig (1349 Dateien) und der Audit scheitert an geerbten Befunden. Darum akzeptiert das Skript ein eigenes `--base` (`npm run quality:change -- --base feature/fundament` lief grün, Exit 0). Ob die Regel in `CLAUDE.md` diesen Hinweis für Fundament-Zweige braucht, ist offen.
 - Nicht geprüft: `.github/workflows/checks.yml` ruft weiter `npm run quality`, das jetzt blockiert; Kommentar und Name dort (noch "nur berichtend") nicht angefasst, da außerhalb des Auftrags ("folgt" im Entwurf). CI läuft derzeit nicht (technik/06). Nichts für Windows oder macOS geprüft.
 - `.scratch/codebase-quality/spec.md` (Abschnitt Einführung) beschreibt den neuen Stand; Kommentar im Kopf von `scripts/quality.mjs` ebenfalls.
+- 2026-12-09, Review: alle Kriterien nachgeprüft, auf dem heutigen Stand (mit der Erweiterung aus codebase-quality/63). `npm run quality` Exit 0 (dead-code, `architecture --cycles` und `--boundaries` ohne Befund; 57 Health-Befunde und Duplikate nur berichtend). Absichtlicher Export `reviewProbe61` in `src/shared/as-object.ts`: Exit 1 bei `fallow dead-code`; absichtlicher Zyklus `as-object.ts` ↔ `probe-c.ts`: Exit 1 („1 circular dependency“, auch `fallow architecture --cycles` allein Exit 1); beides danach entfernt. `npm run quality:change -- --base feature/fundament` Exit 0 ohne Änderung, Exit 1 mit dem Probe-Export; ohne `--base` (Merge-Basis zu `main`) Exit 1 an geerbten Befunden, wie unter „Abweichung“ beschrieben. `npm run check` grün laut Lauf der Welle auf 14b702b (enthält 211b58a). Keine neuen eslint-disable-, fallow-ignore- oder Suppressions-Einträge, nichts außerhalb des Umfangs. Kleinigkeit ohne Kriterium: Der Kommentar in `.github/workflows/checks.yml` vor `npm run quality` sagt noch „Berichtend“; das gehört zu technik/06 oder einem Folge-Commit.
