@@ -30,3 +30,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 5.2.
+- 2026-12-09, Hinweis aus dem Review von `143`: Der Doc-Kommentar in `src/renderer/src/go-commands.ts:35` nennt noch „`canOpen` im Store“; `canOpen` liegt seit `143` in `session-facts.ts`. Beim Umbau von `go-commands.ts` mit berichtigen.
