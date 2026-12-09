@@ -455,7 +455,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function follow(): void {
     if (following) return
     following = true
+    // Der Stand kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
+    // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
+    let seenRevision = -1
     api.workflow.onSnapshot((next) => {
+      if (next.revision <= seenRevision) return
+      seenRevision = next.revision
       if (__MINIMAP_E2E__ && e2eHold.on) {
         e2eHold.held = next
         return

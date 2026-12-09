@@ -31,6 +31,8 @@ export interface ExplorerEntry {
 /** Der Inhalt eines Ordners, in der Reihenfolge des Dateisystems; sortiert die Oberfläche (`sortEntries`). */
 export interface ExplorerListing {
   folder: string
+  /** Zählt je Fenster hoch, wenn ein Stand eines Ordners hinausgeht; ein größerer Wert ist neuer (technik/149). */
+  revision: number
   /** `undefined`: Der Ordner ließ sich nicht lesen. */
   entries?: ExplorerEntry[]
 }

@@ -19,6 +19,9 @@ const folder = (name: string): ExplorerEntry => ({ name, kind: 'folder' })
 /** Der Baum des Beispielprojekts, flach: Ordner vor Dateien. */
 const ROOT = [folder('.git'), folder('docs'), folder('leer'), file('plan.canvas'), file('README.md'), file('start.txt')]
 
+/** Der Zähler der Stände; jeder Stand im Test ist neuer als der davor (technik/149). */
+let listingRevision = 0
+
 const ROW_PX = 28
 const originalHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')
 
@@ -53,7 +56,7 @@ async function mountTree(
     props: { environmentName: 'Beispielprojekt' },
     ...(options.host ? { api: { host: { id: options.host } } } : {})
   })
-  mounted.api.emit('explorer.listing', { folder: '', entries: root })
+  mounted.api.emit('explorer.listing', { revision: ++listingRevision, folder: '', entries: root })
   await flushPromises()
   return { ...mounted, terminals: useTerminalsStore(), deleting: useDeletingStore(), entryMenu: useEntryMenuStore(), dialogs: useDialogsStore() }
 }
@@ -78,7 +81,7 @@ const press = (wrapper: Wrapper, key: string, init: KeyboardEventInit = {}) =>
 
 async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: ExplorerEntry[]): Promise<void> {
   await row(wrapper, path).trigger('click')
-  api.emit('explorer.listing', { folder: path, entries })
+  api.emit('explorer.listing', { revision: ++listingRevision, folder: path, entries })
   await flushPromises()
 }
 
@@ -89,7 +92,7 @@ describe('FileExplorer: Baum', () => {
     await flushPromises()
     expect(usable).not.toHaveBeenCalled()
 
-    mounted.api.emit('explorer.listing', { folder: '', entries: ROOT })
+    mounted.api.emit('explorer.listing', { revision: ++listingRevision, folder: '', entries: ROOT })
     await flushPromises()
 
     expect(usable).toHaveBeenCalledOnce()
@@ -132,7 +135,7 @@ describe('FileExplorer: Baum', () => {
     expect(mounted.api.explorer.showFolders).toHaveBeenCalledWith([''])
     expect(mounted.wrapper.text()).toContain('Ordner werden gelesen')
     expect(tree(mounted.wrapper).attributes('aria-busy')).toBe('true')
-    mounted.api.emit('explorer.listing', { folder: '', entries: [file('a.md')] })
+    mounted.api.emit('explorer.listing', { revision: ++listingRevision, folder: '', entries: [file('a.md')] })
     await flushPromises()
     expect(mounted.wrapper.text()).not.toContain('Ordner werden gelesen')
     expect(tree(mounted.wrapper).attributes('aria-busy')).toBe('false')
@@ -171,7 +174,7 @@ describe('FileExplorer: Baum', () => {
     expect(note.attributes('role')).toBe('none')
     expect(paths(wrapper)).not.toContain('Ordner ist leer')
 
-    api.emit('explorer.listing', { folder: 'leer' })
+    api.emit('explorer.listing', { revision: ++listingRevision, folder: 'leer' })
     await flushPromises()
     expect(wrapper.get('.row.note').text()).toBe('Ordner nicht lesbar')
   })
@@ -286,7 +289,7 @@ describe('FileExplorer: Tastatur', () => {
     const { wrapper, api } = await mountTree()
     await press(wrapper, 'ArrowDown')
     await press(wrapper, 'ArrowRight')
-    api.emit('explorer.listing', { folder: 'docs', entries: [file('Konzept.md')] })
+    api.emit('explorer.listing', { revision: ++listingRevision, folder: 'docs', entries: [file('Konzept.md')] })
     await flushPromises()
     expect(row(wrapper, 'docs').attributes('aria-expanded')).toBe('true')
     await press(wrapper, 'ArrowRight')

@@ -49,6 +49,8 @@ class FolderView {
     private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     private readonly entryTouched: (folder: string, name: string) => void,
+    /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
+    private readonly nextRevision: () => number,
     private readonly fileWatcher: FileWatcher,
     private readonly log: Pick<Logger, 'error'>
   ) {
@@ -106,7 +108,7 @@ class FolderView {
     }
     this.reading = true
     const startedAt = performance.now()
-    const listing: ExplorerListing = { folder: this.folder }
+    const listing: Omit<ExplorerListing, 'revision'> = { folder: this.folder }
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
       await timeOperation('explorer.read-folder', async () => {
@@ -125,7 +127,7 @@ class FolderView {
     const state = JSON.stringify(listing)
     if (state !== this.sentState) {
       this.sentState = state
-      publish(this.contents, explorer.listing, listing)
+      publish(this.contents, explorer.listing, { ...listing, revision: this.nextRevision() })
     }
     if (this.stale) {
       this.stale = false
@@ -143,6 +145,13 @@ class FolderView {
 /** Die Ordner, die ein Fenster gerade zeigt. Sie enden mit ihm. */
 class ExplorerOfWindow implements Disposable {
   readonly views = new Map<string, FolderView>()
+  /**
+   * Ein Zähler für alle Ordner des Fensters, nicht je Ordner: So wächst er auch für
+   * einen Ordner, der zugeklappt und wieder aufgeklappt wird und dabei neu beginnt.
+   */
+  private revision = 0
+
+  readonly nextRevision = (): number => ++this.revision
 
   dispose(): void {
     for (const view of this.views.values()) view.close()
@@ -165,7 +174,7 @@ export function showExplorerFolders(
   log: Pick<Logger, 'error'>,
   watcher: FileWatcher = fileWatcher
 ): void {
-  const { views } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
+  const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.
   const entryTouched = (folder: string, name: string): void => {
     const touched = childPath(folder, name)
@@ -181,6 +190,6 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, watcher, log))
+    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log))
   }
 }

@@ -3,7 +3,7 @@ import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-wa
 import type { Page } from '../../../../src/main/ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../../../src/shared/contract/workflow'
-import type { WorkflowSnapshot } from '../../../../src/shared/workflow/model'
+import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '../../../../src/shared/workflow/model'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { ticket } from '../../builders'
 import { memoryFiles } from '../../../fakes/memory-files'
@@ -64,7 +64,10 @@ const COLLECT = 120
 const slashed = (path: string): string => path.replace(/[\\]/g, '/')
 const configWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path).endsWith('.minimap/workflow.json'))!
 const folderWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path) === '/env/.scratch')!
-const snapshots = (): unknown[] => sent.filter((message) => message.channel === workflow.snapshot.channel).map((message) => message.value)
+const published = (): PublishedWorkflowSnapshot[] =>
+  sent.filter((message) => message.channel === workflow.snapshot.channel).map((message) => message.value as PublishedWorkflowSnapshot)
+/** Die Stände ohne ihren Zähler; den prüft ein eigener Test. */
+const snapshots = (): WorkflowSnapshot[] => published().map(({ revision: _revision, ...snapshot }) => snapshot)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -123,6 +126,19 @@ describe('Wächter des Workflow-Boards', () => {
     await vi.advanceTimersByTimeAsync(COLLECT * 2)
     expect(heard).toEqual([])
     expect(config.closed).toBe(true)
+  })
+
+  it('gibt aufeinanderfolgenden Ständen eines Fensters steigende revision, auch nach einem Wechsel des Basisordners (technik/149)', async () => {
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    current = snapshotOf('eins', 'zwei')
+    folderWatcher().touch()
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    current = snapshotOf('drei')
+    showWorkflow('/env', 'tickets', contents)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(published().map(({ revision }) => revision)).toEqual([1, 2, 3])
   })
 
   it('liest nach einer Änderung im Ordner neu und meldet nur einen geänderten Stand', async () => {

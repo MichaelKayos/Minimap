@@ -93,6 +93,8 @@ class WorkflowOfWindow implements Disposable {
   private changes = 0
   /** Wann zuletzt ein Stand ging. Ändert sich ständig etwas, geht spätestens nach `HOLD_MS` doch einer. */
   private sentAt = 0
+  /** Der Zähler der Stände dieses Fensters; jeder Stand, der hinausgeht, bekommt den nächsten (technik/149). */
+  private revision = 0
 
   constructor(
     private readonly contents: Page,
@@ -206,7 +208,7 @@ class WorkflowOfWindow implements Disposable {
       if (state !== this.sent && !this.contents.isDestroyed()) {
         this.sent = state
         this.sentAt = Date.now()
-        publish(this.contents, workflow.snapshot, snapshot)
+        publish(this.contents, workflow.snapshot, { ...snapshot, revision: ++this.revision })
       }
     }
     if (this.stale) {

@@ -59,6 +59,15 @@ export interface SessionOverview {
 /** Nach dem Pfad der Umgebung. */
 export type SessionOverviews = Record<string, SessionOverview>
 
+/**
+ * Die Sessions einer Umgebung, wie sie ans Fenster gehen. `revision` zählt die
+ * Sessions-Daten des Hauptprozesses je Stand hoch; ein größerer Wert ist neuer (technik/149).
+ */
+export interface SessionList {
+  revision: number
+  sessions: Session[]
+}
+
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
   id: string

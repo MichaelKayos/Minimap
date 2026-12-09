@@ -20,7 +20,7 @@ import {
   type TicketChange,
   type TicketWriteResult,
   type WorkflowConfig,
-  type WorkflowSnapshot
+  type PublishedWorkflowSnapshot
 } from '../workflow/model'
 import {
   isTemplateId,
@@ -37,7 +37,7 @@ import {
   type TemplateWriteResult
 } from '../workflow/templates'
 import { event, message, none, nothing, request, schemaOf } from './define'
-import { bytes, filledPath, MAX_NAME, path, sessionId } from './values'
+import { bytes, filledPath, MAX_NAME, path, revision, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -147,7 +147,8 @@ const ticket = v.object({
   hash: v.string()
 })
 
-const snapshot = schemaOf<WorkflowSnapshot>()(v.object({
+const snapshot = schemaOf<PublishedWorkflowSnapshot>()(v.object({
+  revision,
   root: v.string(),
   problem: v.optional(rootProblem),
   features: v.array(v.object({

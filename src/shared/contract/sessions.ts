@@ -7,6 +7,7 @@ import {
   type RenameSessionResult,
   type ResumeSessionResult,
   type Session,
+  type SessionList,
   type SessionMenuChoice,
   type SessionMenuEntry,
   type SessionOverviews,
@@ -14,7 +15,7 @@ import {
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
-import { failure, name, requestId, sessionId } from './values'
+import { failure, name, requestId, revision, sessionId } from './values'
 
 const menuAction = v.picklist(['open', 'rename', 'resume', 'stop'])
 
@@ -28,7 +29,7 @@ const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.pipe(v.array(
 
 const status = v.picklist(sessionStatuses)
 
-const sessionList = schemaOf<Session[]>()(v.array(v.object({
+const session = schemaOf<Session>()(v.object({
   id: v.string(),
   cwd: v.string(),
   lastActivity: v.number(),
@@ -49,7 +50,9 @@ const sessionList = schemaOf<Session[]>()(v.array(v.object({
     name: v.string(),
     status: v.picklist(['running', 'finished', 'unknown'])
   })))
-})))
+}))
+
+const sessionList = schemaOf<SessionList>()(v.object({ revision, sessions: v.array(session) }))
 
 const history = schemaOf<HistoryEntry[]>()(v.array(v.variant('kind', [
   v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
@@ -84,7 +87,7 @@ const progress = schemaOf<SessionProgress>()(v.variant('kind', [
 export const sessions = {
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
   list: request('sessions.list', { in: none, out: sessionList }),
-  /** Jede neue Liste. */
+  /** Jede neue Liste. `revision` ist derselbe Zähler wie bei `list`. */
   changed: event('sessions.changed', sessionList),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
   history: request('sessions.history', { in: sessionId, out: history }),

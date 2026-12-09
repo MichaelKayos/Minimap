@@ -25,6 +25,9 @@ export const sessionId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 /** Zählt die Oberfläche selbst hoch, um Antworten zuzuordnen. */
 export const requestId = v.pipe(v.number(), v.safeInteger())
 
+/** Der Zähler eines Stands, der als Ganzes kommt: wächst je Quelle streng (technik/149). */
+export const revision = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
+
 /** Eine Anzahl von Spalten oder Zeilen. */
 const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CELLS))
 

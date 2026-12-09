@@ -110,9 +110,13 @@ export const useExplorerStore = defineStore('explorer', () => {
   function follow(): void {
     if (following.value) return
     following.value = true
+    // Der Inhalt kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
     api.explorer.onListing((listing) => {
       // Der Ordner kann inzwischen zugeklappt sein.
       if (!tree.value.folders.includes(listing.folder)) return
+      // Ein älterer Stand des Ordners, der nach einem neueren ankommt, ändert nichts (technik/149).
+      const known = listings.value.get(listing.folder)
+      if (known && listing.revision <= known.revision) return
       listings.value.set(listing.folder, listing)
       triggerRef(listings)
     })

@@ -20,13 +20,23 @@ Bezug: [126](126-follow-value-und-stand-zaehler.md), Kommentar "Abweichung vom E
 
 ## Abnahmekriterien
 
-- [ ] Sessions, Board und Explorer-Ordner tragen `revision` im Vertrag; Schemas und Manifest sind angepasst.
-- [ ] Je Quelle ein Test im Hauptprozess: aufeinanderfolgende Stände haben steigende `revision`.
-- [ ] Je Store ein Test: ein Stand mit älterer `revision`, der nach einem neueren ankommt, ändert nichts.
-- [ ] `tests/lint/zustand-auf-modulebene.test.ts` zählt nicht mehr als vorher.
+- [x] Sessions, Board und Explorer-Ordner tragen `revision` im Vertrag; Schemas und Manifest sind angepasst.
+- [x] Je Quelle ein Test im Hauptprozess: aufeinanderfolgende Stände haben steigende `revision`.
+- [x] Je Store ein Test: ein Stand mit älterer `revision`, der nach einem neueren ankommt, ändert nichts.
+- [x] `tests/lint/zustand-auf-modulebene.test.ts` zählt nicht mehr als vorher.
 - [ ] E2E-Stufe `fake` ist grün.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-09, angelegt aus der Nacharbeit zu `126` (der Zähler fehlt in den Nutzlasten).
+- 2026-12-09, umgesetzt:
+  - **Vertrag:** `revision` (`src/shared/contract/values.ts`, ganzzahlig ab 0). `sessions.list` und `sessions.changed` liefern `SessionList` (`{ revision, sessions }`, `src/shared/session.ts`); `workflow.snapshot` ist `PublishedWorkflowSnapshot` (`WorkflowSnapshot` mit `revision`, `src/shared/workflow/model.ts`; der Typ `WorkflowSnapshot` selbst bleibt ohne Zähler, damit Store und Tests, die ihn von Hand setzen, unverändert bleiben); `ExplorerListing` hat `revision`. Das Manifest entsteht aus den Schemas; `tests/unit/main/ipc/contract-manifest.test.ts` prüft den Zähler in den vier Einträgen.
+  - **Hauptprozess:** Sessions: `let revision` im Abschluss von `createSessions` (`src/main/sessions/index.ts`); vergeben, *bevor* gelesen wird, je Lauf von `push` einer für alle Fenster, je Anfrage einer (`environmentList`, neu; die Route `sessions.list` nutzt sie, ohne Umgebung `{ revision: 0, sessions: [] }`). Board: Feld `revision` an `WorkflowOfWindow` (`src/main/workflow/watch.ts`), hochgezählt nur, wenn ein Stand wirklich hinausgeht. Explorer: Feld an `ExplorerOfWindow` (`src/main/explorer/watch.ts`), an `FolderView` als `nextRevision` gereicht, hochgezählt nur beim `publish`. Kein Zustand auf Modulebene; der Lint-Test bleibt bei 24.
+  - **Renderer:** `stores/sessions.ts` gibt `followValue` die Option `revision`.
+- Abweichung vom Entwurf: Board und Explorer haben keine Anfrage, die den Anfangswert liefert (`workflow.show` antwortet ohne Wert, `explorer.showFolders` ist eine Nachricht); der Stand kommt nur als Ereignis. `followValue` passt dort nicht, ohne eine Anfrage zu erfinden. Darum prüfen `stores/workflow.ts` (`seenRevision` in `follow`, vor dem Anhalten im E2E-Build) und `stores/explorer.ts` (je Ordner gegen die `revision` des gespeicherten Stands) den Zähler selbst. Der Satz „die Anfrage, die den Anfangswert liefert, trägt denselben Zähler“ gilt damit nur für Sessions.
+- Abweichung: Der Explorer-Zähler gilt je Fenster für alle Ordner, nicht je Ordner: Ein zugeklappter und wieder aufgeklappter Ordner bekommt eine neue `FolderView`; ein Zähler je Ordner finge dann wieder bei 1 an. Je Ordner wächst er so weiterhin streng.
+- Fakes: `tests/support/fake-transport.ts` brauchte keine Änderung (er prüft nur gegen den Vertrag); `tests/web/sample-data.ts` und die Tests, die die drei Stände senden, liefern den Zähler. E2E: `tests/e2e/minimap.e2e.mjs` liest `sessions.list()` nun über `.sessions` (zwei Stellen); weitere E2E-Fixtures tragen keinen dieser Stände.
+- Läufe (Linux): `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (482 Testdateien, 5302 Tests); `npm run test:pty` Exit 0; `npm run quality:change -- --base feature/fundament` Exit 0, „No introduced issues in 29 changed files“.
+- Offen: Kriterium „E2E-Stufe `fake` ist grün“ nicht geprüft; E2E läuft beim Koordinator nach dem Merge. Darum bleibt das Ticket in `build`. Nichts für Windows oder macOS geprüft.
+

@@ -26,7 +26,7 @@ export interface SessionsDependencies {
   rename: RenameDependencies
   archive: ArchiveDependencies
   /** Die Sessions-Daten aus dem Zusammenbau (`sessions/index.ts`). */
-  list: Pick<Sessions, 'cwdInEnvironment' | 'environmentSessions' | 'schedulePush' | 'sessionHistory' | 'sessionOverviews' | 'sessionInEnvironment'>
+  list: Pick<Sessions, 'cwdInEnvironment' | 'environmentList' | 'schedulePush' | 'sessionHistory' | 'sessionOverviews' | 'sessionInEnvironment'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
   log: Pick<Logger, 'error'>
 }
@@ -58,9 +58,10 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
   return disposeAll([
     router.handle(sessions.list, async (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (!environment) return []
+      // Ohne Umgebung leer; jeder echte Stand ist neuer.
+      if (!environment) return { revision: 0, sessions: [] }
       try {
-        return await timeOperation('sessions:list', () => list.environmentSessions(environment.path))
+        return await timeOperation('sessions:list', () => list.environmentList(environment.path))
       } catch (error) {
         log.error('sessions:list', error)
         throw error

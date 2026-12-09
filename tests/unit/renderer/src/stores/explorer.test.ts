@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import { useExplorerStore } from '../../../../../src/renderer/src/stores/explorer'
 
-type Listener = (listing: { folder: string; entries?: { name: string; kind: 'file' | 'folder' }[] }) => void
+type Listener = (listing: { folder: string; revision: number; entries?: { name: string; kind: 'file' | 'folder' }[] }) => void
 
 const api = vi.hoisted(() => ({
   explorer: { onListing: vi.fn(), showFolders: vi.fn() }
@@ -36,7 +36,7 @@ describe('Beobachten der Ordner im Explorer-Store (technik/143)', () => {
     owner.run(() => store.follow())
     await nextTick()
     owner.stop()
-    listener({ folder: '', entries: [{ name: 'docs', kind: 'folder' }] })
+    listener({ folder: '', revision: 1, entries: [{ name: 'docs', kind: 'folder' }] })
     store.toggle('docs')
     await nextTick()
     expect(api.explorer.showFolders).toHaveBeenLastCalledWith(['', 'docs'])
@@ -49,5 +49,15 @@ describe('Beobachten der Ordner im Explorer-Store (technik/143)', () => {
     await nextTick()
     expect(api.explorer.onListing).toHaveBeenCalledTimes(1)
     expect(api.explorer.showFolders).toHaveBeenCalledTimes(1)
+  })
+
+  it('ein Stand eines Ordners mit älterer revision, der nach einem neueren ankommt, ändert nichts (technik/149)', async () => {
+    const store = useExplorerStore()
+    store.follow()
+    await nextTick()
+    listener({ folder: '', revision: 2, entries: [{ name: 'neu.md', kind: 'file' }] })
+    listener({ folder: '', revision: 1, entries: [{ name: 'alt.md', kind: 'file' }] })
+
+    expect(store.rows.map((row) => row.path)).toEqual(['neu.md'])
   })
 })

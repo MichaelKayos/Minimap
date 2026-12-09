@@ -365,7 +365,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const seeded = JSON.stringify(JSON.parse(seededAgents).map(({ sessionId }) => sessionId).sort())
     let seen
     await waitUntil(async () => {
-      seen = JSON.stringify(await inPage(async () => (await window.minimap.sessions.list())
+      seen = JSON.stringify(await inPage(async () => (await window.minimap.sessions.list()).sessions
         // Eine Session, die nicht (mehr) läuft, steht als `nowhere` darin.
         .filter(({ location }) => location !== undefined && location !== 'nowhere').map(({ id }) => id).sort()))
       return seen === seeded
@@ -588,7 +588,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await find('button.title', listEntry(sessionTitles.finished)).click()
       await expect(find(`h1=${sessionTitles.finished}`)).toBeVisible()
       // Der Hauptprozess liest `agents.json` nur alle 2 s; ein wiederverwendetes Fenster kennt noch den alten Stand.
-      await waitUntil(() => inPage(async (id) => (await window.minimap.sessions.list())
+      await waitUntil(() => inPage(async (id) => (await window.minimap.sessions.list()).sessions
         .some((session) => session.id === id && session.status === 'running' && session.location === 'background'), sessionId),
       { timeoutMsg: 'Der Hauptprozess sieht die Session nicht im Hintergrund laufen.' })
       await host.quit()

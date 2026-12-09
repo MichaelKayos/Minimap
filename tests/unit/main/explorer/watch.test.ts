@@ -90,6 +90,22 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     expect(listings).toHaveLength(count)
   })
 
+  it('gibt aufeinanderfolgenden Ständen steigende revision, auch einem wieder aufgeklappten Ordner (technik/149)', async () => {
+    await mkdir(join(environment, 'docs'))
+    showExplorerFolders(environment, ['', 'docs'], contents)
+    await vi.waitFor(() => expect(listings).toHaveLength(2))
+    await writeFile(join(environment, 'docs', 'neu.md'), '')
+    touched(fake.watchers.find((watcher) => watcher.path === join(environment, 'docs')), 'neu.md')
+    await vi.waitFor(() => expect(lastNames('docs')).toEqual(['neu.md']))
+    // Zugeklappt und wieder aufgeklappt: Der Ordner beginnt neu, der Zähler nicht.
+    showExplorerFolders(environment, [''], contents)
+    showExplorerFolders(environment, ['', 'docs'], contents)
+    await vi.waitFor(() => expect(listings).toHaveLength(4))
+
+    expect(listings.map(({ revision }) => revision)).toEqual([1, 2, 3, 4])
+    expect(listings.map(({ folder }) => folder).slice(2)).toEqual(['docs', 'docs'])
+  })
+
   it('beobachtet nur die gezeigten Ordner und beendet den Wächter eines zugeklappten', async () => {
     await mkdir(join(environment, 'docs'))
     await mkdir(join(environment, 'src'))
@@ -125,12 +141,12 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
 
   it('meldet einen Ordner, der sich nicht lesen lässt, ohne Einträge', async () => {
     showExplorerFolders(environment, ['fehlt'], contents)
-    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'fehlt' }]))
+    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'fehlt', revision: 1 }]))
   })
 
   it('beobachtet einen fehlenden Ordner an seiner Stelle und liest ihn, sobald der Wächter ihn meldet', async () => {
     showExplorerFolders(environment, ['später'], contents)
-    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'später' }]))
+    await vi.waitFor(() => expect(listings).toEqual([{ folder: 'später', revision: 1 }]))
     const waiting = fake.watchers.find((watcher) => watcher.path === join(environment, 'später'))
     expect(waiting?.closed).toBe(false)
 

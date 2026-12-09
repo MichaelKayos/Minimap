@@ -1,7 +1,7 @@
 /** Die Sessions-Daten für alle Fenster: abfragen und live melden. */
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
-import type { HistoryEntry, Session, SessionOverviews } from '../../shared/session'
+import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
 import { cwdMatches } from '../../shared/path-containment'
 import { pathPlatform } from '../adapters/platform'
 import { timeOperation } from '../../shared/timing'
@@ -80,6 +80,11 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   let lastAppendAt = -Infinity
   /** Nach `dispose`: kein Zeitgeber und keine Abfrage mehr (technik/148). */
   let disposed = false
+  /**
+   * Der Zähler der Stände (technik/149). Vergeben, bevor ein Stand gelesen wird:
+   * Ein Stand, dessen Lesen später begann, ist mindestens so neu.
+   */
+  let revision = 0
 
   // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
   function watchedTranscripts(): Promise<TranscriptIndex> {
@@ -173,6 +178,12 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
     return sessionsOf(environmentPath, all, watched, desktop, liveActivity, startedFrom())
   }
 
+  /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
+  async function environmentList(environmentPath: string): Promise<SessionList> {
+    const counted = ++revision
+    return { revision: counted, sessions: await environmentSessions(environmentPath) }
+  }
+
   /**
    * Gehört die Session zur Umgebung? Erst aus der zwischengespeicherten Liste,
    * sonst frisch: Eine eben gestartete steht oft noch nicht darin.
@@ -263,6 +274,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
     try {
       const targets = registry.environmentPages()
       if (!hasOpenWindow()) return
+      const counted = ++revision
       const watched = await watchedTranscripts()
       const desktop = await watchedDesktopArchive()
       const all = await sessionList.read()
@@ -273,7 +285,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
         )
         // Das Fenster kann inzwischen zu sein.
         if (page.isDestroyed()) continue
-        publish(page, contract.changed, sessions)
+        publish(page, contract.changed, { revision: counted, sessions })
         registry.showAttention(page.id, environment.name, sessions)
       }
       const start = registry.startPage()
@@ -316,6 +328,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
     forgetLocation,
     sessionHistory,
     environmentSessions,
+    environmentList,
     sessionInEnvironment,
     openWindowSessions,
     sessionOverviews,

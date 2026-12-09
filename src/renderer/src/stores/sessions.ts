@@ -42,10 +42,11 @@ export const useSessionsStore = defineStore('sessions', () => {
       api.sessions.onChanged,
       api.sessions.list,
       (list) => {
-        sessions.value = list
+        sessions.value = list.sessions
         failure.value = undefined
       },
-      { onError: (error) => (failure.value = readableError(error)) }
+      // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
+      { revision: (list) => list.revision, onError: (error) => (failure.value = readableError(error)) }
     )
   }
 

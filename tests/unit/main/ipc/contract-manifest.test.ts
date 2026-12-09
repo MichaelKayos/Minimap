@@ -23,4 +23,13 @@ describe('Manifest des Vertrags in JSON Schema (technik/125)', () => {
     expect(output?.oneOf).toHaveLength(4)
     expect(output?.oneOf?.[2]).toMatchObject({ type: 'object', required: ['kind', 'paths'], properties: { paths: { type: 'array' } } })
   })
+
+  it('führt den Zähler revision in den Ständen von Sessions, Board und Explorer (technik/149)', () => {
+    const manifest = contractManifest()
+
+    for (const channel of ['sessions.changed', 'workflow.snapshot', 'explorer.listing']) {
+      expect.soft(manifest[channel]?.output?.required, channel).toContain('revision')
+    }
+    expect(manifest['sessions.list']?.output?.required).toEqual(['revision', 'sessions'])
+  })
 })
