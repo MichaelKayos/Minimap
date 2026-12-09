@@ -10,7 +10,7 @@ stage: verify
 
 **Blocked by:** 116
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -34,3 +34,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan:
 - Abweichung vom Entwurf: Der Zähler `revision` steht noch **nicht** in den Nutzlasten (Sessions sind ein `Session[]`, Board und Explorer-Ordner kommen aus Hauptprozess-Code, der dafür geändert werden müsste). `followValue` kann ihn über die Option `revision` schon auswerten (getestet); die Nutzlasten und ihre Erzeuger im Hauptprozess tragen ihn erst, wenn ein Folgeticket sie umstellt. Die Spalte `revision` der Kriterien ist damit nur für den Helfer erfüllt.
 - Verhalten, das sich ändert: Ein Fehler beim Übernehmen der Antwort geht an `onError` (vorher je Stelle verschieden); `editing.ts` meldet den Fehler beim Lesen von „Automatisch speichern“ nicht (kein `onError`), wie bisher.
 - Nicht geprüft: E2E und die gestartete App (Koordinator nach dem Merge); nur Linux.
+- 2026-12-09, Review: Alle Kriterien halten. `npx vitest run tests/unit/shared/contract/follow-value.test.ts` grün (7 Tests, darunter Antwort nach Ereignis und ältere/gleiche `revision` verworfen); eslint der geänderten Dateien sauber; `npm run check:full` der Welle bei 4ebcace3 Exit 0 (467 Testdateien, E2E fake/real/sprache/englisch grün). An den im Entwurf genannten Stellen steht kein eigener Schutz mehr (`reported`, `heardChange`, `environmentsReported`, `??=`, ungeschützte Anfragen in `workflow.ts` und `NewSessionCard.vue`, Anfrage vor dem Abonnieren in `editing.ts`). Keine neuen eslint-disable/fallow-ignore, keine Tests geschwächt. Der Zähler `revision` in den Nutzlasten (Entwurf, nicht Kriterium) fehlt weiter und ist Gegenstand von [149](149-zaehler-revision-in-den-staenden.md). Hinweis: `ProjectSetup.vue` bietet den Dialog jetzt nur aus der Antwort an (`!fromEvent`); kommt vor ihr schon ein Statusereignis, entfällt das einmalige Angebot für dieses Öffnen (vorher wurde es mit der Antwort trotzdem geprüft). Randfall, kein Rücksendegrund.
