@@ -11,8 +11,6 @@
 import { toJsonSchema, type ConversionConfig, type JsonSchema } from '@valibot/to-json-schema'
 import type * as v from 'valibot'
 import { contract } from '../../src/shared/contract'
-import { leaveRequested } from '../../src/shared/contract/app'
-import { terminalData, terminalReadScreen } from '../../src/shared/contract/terminal'
 import type { EventEntry, MessageEntry, RequestEntry } from '../../src/shared/contract/define'
 
 type Entry = RequestEntry<v.GenericSchema, unknown> | MessageEntry<v.GenericSchema> | EventEntry<unknown>
@@ -45,10 +43,10 @@ const config: ConversionConfig = {
 
 const convert = (schema: v.GenericSchema): JsonSchema => toJsonSchema(schema, config)
 
-/** Jeder Eintrag des Vertrags, dazu die drei, die der Client selbst zuordnet. */
+/** Jeder Eintrag des Vertrags. */
 export function contractEntries(): Entry[] {
   const areas: Array<Record<string, Entry>> = Object.values(contract)
-  return [...areas.flatMap((area) => Object.values(area)), terminalData, terminalReadScreen, leaveRequested]
+  return areas.flatMap((area) => Object.values(area))
 }
 
 /** Das Manifest nach Kanal. Wirft, wenn sich ein Schema nicht beschreiben lässt. */

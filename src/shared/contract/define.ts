@@ -8,6 +8,10 @@
  * - `request`: Die Oberfläche fragt und wartet auf ein Ergebnis (`invoke`).
  * - `message`: Die Oberfläche schickt, ohne zu warten (`send`).
  * - `event`: Der Hauptprozess meldet der Oberfläche etwas.
+ *
+ * Anfrage oder Nachricht: Eine Anfrage, wenn die Oberfläche das Ergebnis zeigt
+ * oder darauf wartet. Eine Nachricht nur, wenn ein Scheitern für den Nutzer
+ * folgenlos ist, etwa bei einem Menü, das er einfach noch einmal öffnet.
  */
 import * as v from 'valibot'
 

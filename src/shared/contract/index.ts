@@ -24,7 +24,9 @@ export const contract = { app, environments, sessions, newSession, terminal, exp
  * Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. Gebaut
  * von `createApi` (`./client`) aus einem Transport, dazu `pathOfFile`.
  */
-export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof contract)[K]> } & {
+export type MinimapApi = {
+  readonly [K in Exclude<keyof typeof contract, 'app' | 'terminal'>]: ApiOf<(typeof contract)[K]>
+} & {
   /** Das System, auf dem die App läuft. Steht beim Laden fest. */
   readonly host: HostInfo
   /** Die Sprache beim Laden des Fensters. Spätere Wechsel kommen über `app.onLanguageChanged`. */
@@ -39,9 +41,9 @@ export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof 
    * die Konsole des Preload-Skripts, die die Oberfläche nicht sieht.
    */
   onListenerError(handler: (error: unknown) => void): void
-  readonly app: {
+  readonly app: Omit<ApiOf<typeof app>, 'onLeaveRequested'> & {
     /**
-     * Der Hauptprozess fragt, ob das Fenster schließen darf (`leaveRequested`).
+     * Der Hauptprozess fragt, ob das Fenster schließen darf (`app.leaveRequested`).
      * Antwort mit `app.answerLeave`. Es gilt nur die letzte Anmeldung; ohne eine
      * antwortet der Client selbst mit Ja.
      */
@@ -56,7 +58,7 @@ export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof 
    * Je Session: Der Client ordnet diese Ereignisse zu, bevor sie an die
    * Abonnenten gehen. Je Session gilt nur die letzte Anmeldung.
    */
-  readonly terminal: {
+  readonly terminal: Omit<ApiOf<typeof terminal>, 'onData' | 'onReadScreen'> & {
     onData(sessionId: string, listener: (output: TerminalData) => void): () => void
     onSessionExit(sessionId: string, listener: (exit: TerminalExit) => void): () => void
     /** Antwort mit `terminal.sendScreen`. */

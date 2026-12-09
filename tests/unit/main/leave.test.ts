@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { leaveRequested } from '../../../src/shared/contract/app'
+import { app as appContract } from '../../../src/shared/contract/app'
 import { trackWindowScopes } from '../../../src/main/page/window-scope'
 import { askToLeave, answerLeave } from '../../../src/main/leave'
 import { QUESTION_TIMEOUT_MS } from '../../../src/main/page/window-question'
@@ -30,7 +30,7 @@ const listeners = (contents: EventEmitter): Record<string, number> =>
 /** Die Nummer der Anfrage, die das Fenster zuletzt bekommen hat. */
 function requestId(contents: ReturnType<typeof createFakeWebContents>): number {
   const [channel, id] = contents.send.mock.lastCall!
-  expect(channel).toBe(leaveRequested.channel)
+  expect(channel).toBe(appContract.leaveRequested.channel)
   return id as number
 }
 

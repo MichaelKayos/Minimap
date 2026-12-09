@@ -37,7 +37,7 @@ export const terminal = {
   /** Dieses Fenster soll die offene Session zeigen. */
   show: event('terminal.show', v.string()),
   /**
-   * Hängt die App an die Session an. Die Ausgabe kommt über `terminalData`,
+   * Hängt die App an die Session an. Die Ausgabe kommt über `data`,
    * darum vorher dort anmelden. `false` heißt: Ein anderes Fenster hat sie
    * schon offen.
    */
@@ -46,15 +46,13 @@ export const terminal = {
   resize: message('terminal.resize', { in: v.object({ sessionId, size }) }),
   /** Jedes Ende eines Terminals dieses Fensters. Je Session: `onSessionExit`. */
   exit: event('terminal.exit', terminalExit),
-  /** Die Antwort auf `terminalReadScreen`. */
-  sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }) })
+  /** Die Antwort auf `readScreen`. */
+  sendScreen: message('terminal.send-screen', { in: v.object({ requestId, screen }) }),
+  /**
+   * Die Ausgabe eines Terminals. Der Client ordnet sie der Session zu
+   * (`onData(sessionId, …)`), bevor sie in die Oberfläche geht.
+   */
+  data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId: v.string(), data: v.string() }))),
+  /** Der Hauptprozess will wissen, was ein Terminal zeigt. Zugeordnet wie `data`. */
+  readScreen: event('terminal.read-screen', schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId: v.string() })))
 }
-
-// Nicht unter `terminal`: Das Preload-Skript ordnet diese Ereignisse der
-// Session zu, bevor sie in die Oberfläche gehen.
-
-/** Die Ausgabe eines Terminals. */
-export const terminalData = event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId: v.string(), data: v.string() })))
-
-/** Der Hauptprozess will wissen, was ein Terminal zeigt. */
-export const terminalReadScreen = event('terminal.read-screen', schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId: v.string() })))

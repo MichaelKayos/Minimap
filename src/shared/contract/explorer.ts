@@ -2,7 +2,7 @@
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
-import { event, message, nothing, request, schemaOf } from './define'
+import { event, message, request, schemaOf } from './define'
 import { MAX_SHOWN_FOLDERS, filledPath, path } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
@@ -44,15 +44,14 @@ export const explorer = {
    * nimmt er mit, ohne Angabe eine (session-templates/10); ab zwei nennt der
    * Eintrag ihre Zahl.
    */
-  showMenu: request('explorer.show-menu', {
+  showMenu: message('explorer.show-menu', {
     in: v.object({
       path,
       canInsert: v.boolean(),
       canOpenBeside: v.boolean(),
       newSession: v.boolean(),
       newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
-    }),
-    out: nothing
+    })
   }),
   insertChosen: event('explorer.insert-chosen', v.string()),
   besideChosen: event('explorer.beside-chosen', v.string()),

@@ -13,7 +13,7 @@ import { startFilter, steadyCursor, type OutputFilter } from '../shared/terminal
 import {
   endingOf, LOST_AFTER_MS, next, noTerminals, type LifecycleEffect, type LifecycleEvent, type LifecycleTimer
 } from '../shared/terminal-lifecycle'
-import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
+import { terminal } from '../shared/contract/terminal'
 import { publish } from './page/publish'
 import type { Page } from './ports/page'
 import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../shared/terminal'
@@ -184,7 +184,7 @@ function openPty(
   })
   const timings = terminalTimings(pty.started)
   const cursor = steadyCursor((data) => {
-    if (!owner.isDestroyed()) publish(owner, terminalData, { sessionId: session.id, data })
+    if (!owner.isDestroyed()) publish(owner, terminal.data, { sessionId: session.id, data })
   })
   let settle!: () => void
   const settled = new Promise<void>((resolve) => (settle = resolve))
@@ -245,7 +245,7 @@ function askScreen(owner: Page, sessionId: string): Promise<TerminalScreen | und
     const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
     screenRequests.set(requestId, { owner, answer: done })
     const request: TerminalScreenRequest = { requestId, sessionId }
-    publish(owner, terminalReadScreen, request)
+    publish(owner, terminal.readScreen, request)
   })
 }
 

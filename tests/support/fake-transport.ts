@@ -17,9 +17,7 @@
  */
 import * as v from 'valibot'
 import { contract } from '../../src/shared/contract'
-import { leaveRequested } from '../../src/shared/contract/app'
 import type { Transport } from '../../src/shared/contract/client'
-import { terminalData, terminalReadScreen } from '../../src/shared/contract/terminal'
 import { outgoingProblem, type EventEntry, type MessageEntry, type RequestEntry, type ValueOf } from '../../src/shared/contract/define'
 import { ipcError } from '../../src/shared/failure'
 import type { HostInfo } from '../../src/shared/host'
@@ -30,9 +28,9 @@ type AnyMessage = MessageEntry<v.GenericSchema>
 type AnyEvent = EventEntry<unknown>
 export type FakeEntry = AnyRequest | AnyMessage | AnyEvent
 
-/** Die Einträge des Vertrags, flach, dazu die drei Ereignisse, die `createApi` anmeldet und die noch außerhalb von `contract` stehen. */
+/** Die Einträge des Vertrags, flach. */
 function contractEntries(): FakeEntry[] {
-  return [...Object.values(contract).flatMap((section) => Object.values<FakeEntry>(section)), terminalData, terminalReadScreen, leaveRequested]
+  return Object.values(contract).flatMap((section) => Object.values<FakeEntry>(section))
 }
 
 /** Der Handler zu einem Eintrag: Eingabe nach dem Schema, Ergebnis nur bei einer Anfrage. */

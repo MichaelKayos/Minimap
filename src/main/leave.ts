@@ -3,7 +3,7 @@
  * bei ungespeicherten Änderungen nach und antwortet erst, wenn der Nutzer
  * entschieden hat.
  */
-import { leaveRequested } from '../shared/contract/app'
+import { app } from '../shared/contract/app'
 import { messages } from '../shared/i18n/current'
 import { publish } from './page/publish'
 import type { Page } from './ports/page'
@@ -32,7 +32,7 @@ export function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>):
   if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
     return Promise.resolve(true)
   }
-  return questions.ask(contents, (requestId) => publish(contents, leaveRequested, requestId), () =>
+  return questions.ask(contents, (requestId) => publish(contents, app.leaveRequested, requestId), () =>
     askNatively(contents, dialog)
   )
 }

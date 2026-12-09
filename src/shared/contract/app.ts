@@ -115,6 +115,14 @@ export const app = {
   notice: event('app.notice', schemaOf<WindowNotice>()(v.object({ message: v.string(), detail: v.exactOptional(v.string()) }))),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
+  /**
+   * Der Hauptprozess will das Fenster schließen oder die App beenden und fragt,
+   * ob das geht. Der Wert ist die ID der Frage; die Antwort kommt mit
+   * `answerLeave`. Der Client lässt nur die letzte Anmeldung gelten und
+   * antwortet selbst mit Ja, solange keine da ist: Eine Oberfläche, die noch
+   * nicht angemeldet ist, hat nichts zu verlieren.
+   */
+  leaveRequested: event('app.leave-requested', v.number()),
   /** Die Antwort auf `leaveRequested`: Darf das Fenster schließen? */
   answerLeave: message('app.answer-leave', { in: v.object({ requestId, allowed: v.boolean() }) }),
   /**
@@ -138,16 +146,6 @@ export const app = {
   /** Die Antwort auf `quitQuestion`. */
   answerQuit: message('app.answer-quit', { in: v.object({ requestId, choice: v.picklist(QUIT_CHOICES) }) })
 }
-
-// Nicht unter `app`: Das Preload-Skript antwortet selbst, solange die
-// Oberfläche nicht angemeldet ist. Sie hat dann nichts zu verlieren.
-
-/**
- * Der Hauptprozess will das Fenster schließen oder die App beenden und fragt,
- * ob das geht. Der Wert ist die ID der Frage; die Antwort kommt mit
- * `app.answerLeave`.
- */
-export const leaveRequested = event('app.leave-requested', v.number())
 
 export interface WindowNotice {
   message: string

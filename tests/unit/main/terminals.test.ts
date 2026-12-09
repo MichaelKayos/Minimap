@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { checkedAttachId } from '../../../src/main/adapters/claude-cli'
 import { endScopeOf } from '../../../src/main/page/window-scope'
 import { collectTimings, type TimedOperation } from '../../../src/shared/timing'
-import { terminal, terminalData } from '../../../src/shared/contract/terminal'
+import { terminal } from '../../../src/shared/contract/terminal'
 import { fakePtyPort } from '../../fakes/pty'
 import {
   attachStarting, attachTerminal, closeTerminal, hasTerminalWork, isAttached, onAttachmentsChanged, resizeTerminal,
@@ -154,7 +154,7 @@ it('schreibt keinen Hinweis in die Ausgabe: Das Ende trägt nur die Tatsache', (
   ptys.last().output('Hallo')
   ptys.last().exit({ kind: 'host-lost' })
   expect(owner.send.mock.calls.map(([channel, value]) => [channel, value])).toEqual([
-    [terminalData.channel, { sessionId: 'hinweis-test', data: 'Hallo' }],
+    [terminal.data.channel, { sessionId: 'hinweis-test', data: 'Hallo' }],
     [terminal.exit.channel, { sessionId: 'hinweis-test', exit: { kind: 'host-lost' } }]
   ])
 })
@@ -169,7 +169,7 @@ it('verbirgt die Schreibmarke nicht für das Bild, nach dem Claude Code sie 100 
     vi.advanceTimersByTime(100)
     ptys.last().output('\x1b[?25h')
     vi.advanceTimersByTime(500)
-    const sent = owner.send.mock.calls.filter(([channel]) => channel === terminalData.channel).map(([, value]) => value.data)
+    const sent = owner.send.mock.calls.filter(([channel]) => channel === terminal.data.channel).map(([, value]) => value.data)
     expect(sent).toEqual(['\x1b[H> hallo\x1b[34;12H'])
   } finally {
     vi.useRealTimers()
@@ -244,7 +244,7 @@ describe('Wem ein Terminal gehört', () => {
       ptys.last().exit({ code: 3 })
 
       expect(owner.send.mock.calls).toEqual([
-        [terminalData.channel, { sessionId: 'ende-test', data: 'Hallo' }],
+        [terminal.data.channel, { sessionId: 'ende-test', data: 'Hallo' }],
         [terminal.exit.channel, { sessionId: 'ende-test', exit: { kind: 'exited', code: 3, beforeOutput: false, killed: false } }]
       ])
       // Erst geöffnet, dann von selbst beendet: mit der ID.
@@ -335,7 +335,7 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
       ptys.last().output('Startdateien der Shell')
       void closeTerminal('zeitgeber-test').catch(() => {})
       await vi.advanceTimersByTimeAsync(11_000)
-      expect(page.send).not.toHaveBeenCalledWith(terminalData.channel, expect.anything())
+      expect(page.send).not.toHaveBeenCalledWith(terminal.data.channel, expect.anything())
       ptys.last().exit()
     } finally {
       vi.useRealTimers()
