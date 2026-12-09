@@ -482,3 +482,17 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
     expect(entryMenu.entryMenuTargets('README.md')).toEqual(['docs', 'README.md'])
   })
 })
+
+describe('FileExplorer: erste Taste vor der ersten Messung (dateien/27)', () => {
+  it('springt auch dann, wenn der ResizeObserver noch nicht gemeldet hat', async () => {
+    // Der Beobachter meldet nie: Höhe und Cursor sind im Baum noch nicht berechnet, das Element ist es schon.
+    vi.stubGlobal('ResizeObserver', class {
+      observe(): void {}
+      disconnect(): void {}
+    })
+    const { wrapper } = await mountTree()
+    expect(paths(wrapper).length).toBeGreaterThan(0)
+    await press(wrapper, 'p')
+    expect(cursor(wrapper)).toBe('plan.canvas')
+  })
+})

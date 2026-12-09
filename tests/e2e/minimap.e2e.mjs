@@ -758,17 +758,9 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const expectCursor = (path) => waitUntil(async () => (await cursor()) === path,
       { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
     await inPage(() => document.querySelector('#environment-explorer [role="tree"]').focus())
-    // Direkt nach dem Neuladen nimmt der Baum die erste Taste noch nicht an (dateien/26): Zeilen,
-    // Fokus und Cursor sind schon da, aber der Handler kehrt zurück, bis die Maße gemessen sind. Es
-    // gibt keine Anzeige dafür, also wird das erste „p“ wiederholt (mit Pause, damit das Wort der
-    // Suche zurückgesetzt wird), bis der Cursor springt.
-    await waitUntil(async () => {
-      await keys('p')
-      await pause(300)
-      if ((await cursor()) === 'plan.canvas') return true
-      await pause(800)
-      return false
-    }, { timeoutMsg: 'Der Cursor steht nicht auf plan.canvas.' })
+    // Auch die erste Taste direkt nach dem Neuladen springt (dateien/27).
+    await keys('p')
+    await expectCursor('plan.canvas')
     await pause(800)
     await keys('r', 'e')
     await expectCursor('README.md')

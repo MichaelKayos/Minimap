@@ -254,7 +254,19 @@ function jumpByTyping(key: string, index: number): void {
   if (next !== undefined) moveCursor(next, 1)
 }
 
+/**
+ * Die erste Taste kann vor der ersten Meldung des ResizeObserver kommen: Dann sind Höhe und Stelle
+ * noch 0 und der Cursor nicht berechenbar. Das Element ist aber schon gemessen, also von dort lesen.
+ */
+function measureNow(): void {
+  const element = scroller.value
+  if (!element || height.value > 0) return
+  height.value = element.clientHeight
+  scrollTop.value = element.scrollTop
+}
+
 function navigate(event: KeyboardEvent): void {
+  measureNow()
   const index = cursorIndex.value
   const row = index === undefined ? undefined : store.rows[index]
   if (isDeleteKey(event, isMac)) {
