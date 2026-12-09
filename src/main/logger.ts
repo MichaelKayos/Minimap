@@ -123,7 +123,15 @@ export const logger: Logger = { error: logError, info: logInfo }
  * Electron weiter seinen Fehlerdialog zeigt. Unbehandelte Ablehnungen lassen
  * den Hauptprozess von Electron weiterlaufen; ein Handler ändert daran nichts.
  */
-export function logUncaught(target: NodeJS.Process = process): void {
-  target.on('uncaughtExceptionMonitor', (error) => logError('Nicht abgefangene Ausnahme', error))
-  target.on('unhandledRejection', (reason) => logError('Unbehandelte Ablehnung', reason))
+export function logUncaught(target: NodeJS.Process = process): { dispose(): void } {
+  const exception = (error: Error): void => logError('Nicht abgefangene Ausnahme', error)
+  const rejection = (reason: unknown): void => logError('Unbehandelte Ablehnung', reason)
+  target.on('uncaughtExceptionMonitor', exception)
+  target.on('unhandledRejection', rejection)
+  return {
+    dispose() {
+      target.removeListener('uncaughtExceptionMonitor', exception)
+      target.removeListener('unhandledRejection', rejection)
+    }
+  }
 }

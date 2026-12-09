@@ -4,7 +4,7 @@ import type { Page } from '../ports/page'
 import { hasAppWindow, isAppPage } from '../windows'
 import type { Router } from './router'
 
-type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
+export type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
 
 /**
  * Der Router der App: Absender sind Seiten der App. Die Routen kennen nur den

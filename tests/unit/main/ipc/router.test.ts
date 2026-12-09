@@ -7,7 +7,8 @@ import { terminal } from '../../../../src/shared/contract/terminal'
 import { MAX_NAME, MAX_TERMINAL_TEXT } from '../../../../src/shared/contract/values'
 import { Failed, remoteFailure } from '../../../../src/shared/failure'
 import { useLanguage } from '../../../../src/shared/i18n/current'
-import { createRouter, type RouterIpc, type IpcEventLike } from '../../../../src/main/ipc/router'
+import type { IpcEventLike, RouterIpc } from '../../../../src/main/ports/app-shell'
+import { createRouter } from '../../../../src/main/ipc/router'
 
 /** Wie ipcMain: merkt sich je Kanal einen Handler und einen Empfänger. */
 function fakeIpc() {

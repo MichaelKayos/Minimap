@@ -130,6 +130,14 @@ describe('logUncaught', () => {
     // Ein eigener Handler für uncaughtException nähme Electron den Fehlerdialog.
     expect(target.listenerCount('uncaughtException')).toBe(0)
   })
+
+  it('meldet beide Zuhörer beim Abbau wieder ab (technik/123)', () => {
+    const target = new EventEmitter()
+
+    logUncaught(target as unknown as NodeJS.Process).dispose()
+
+    expect(target.listenerCount('unhandledRejection') + target.listenerCount('uncaughtExceptionMonitor')).toBe(0)
+  })
 })
 
 describe('Zeilen zum Stand', () => {

@@ -1,5 +1,5 @@
 // Einstieg des Hauptprozesses. Alles Weitere steht in `app/compose.ts`.
 import { compose } from './app/compose'
-import { hostParts } from './app/host-parts'
+import { hostParts, hostShell } from './app/host-parts'
 
-compose(hostParts())
+compose(hostParts(), hostShell)

@@ -74,7 +74,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(files.map((file) => file.split(sep).join('/'))).toEqual(['main/adapters/node-pty/win32/pty.ts'])
   })
 
-  it('app.quit() steht an genau einer Stelle, im Ablauf zum Beenden (technik/120)', () => {
+  it('app.quit() ruft nur der Ablauf zum Beenden (technik/120); die Hülle der App setzt es um (technik/123)', () => {
     const code = (text: string): string[] => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
     const calls = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
@@ -82,7 +82,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         .filter((line) => /\.quit\(\)/.test(line))
         .map(() => `main/${file.split(sep).join('/')}`))
 
-    expect(calls).toEqual(['main/app/quit-flow.ts'])
+    expect(calls.sort()).toEqual(['main/adapters/electron/app-shell.ts', 'main/app/quit-flow.ts'])
   })
 
   it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur in der Fensterhülle und den Menüs (technik/75, technik/118)', () => {
@@ -258,15 +258,19 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(real('src/main/app/compose.ts'), named)).toEqual([])
     // Die IPC-Schicht darf ipcMain; electron selbst steht dort nur noch als Ausnahme (technik/65).
     expect(await findings(real('src/main/ipc/router.ts'), named)).toEqual([electronImport])
+    // Die Hülle der App reicht ipcMain an den Zusammenbau (technik/123); die übrigen Electron-Adapter nicht.
+    expect(await findings(real('src/main/adapters/electron/app-shell.ts'), named)).toEqual([])
+    expect(await findings(real('src/main/adapters/electron/shell.ts'), named)).toEqual([expect.stringMatching(/^no-restricted-syntax: ipcMain steht nur/)])
   })
 
-  it.each(["app.getPath('userData')", 'app.getVersion()', 'app.isPackaged'])('lässt %s nur im Zusammenbau zu', async (expression) => {
+  it.each(["app.getPath('userData')", 'app.getVersion()', 'app.isPackaged'])('lässt %s nur im Zusammenbau und in der Hülle der App zu', async (expression) => {
     const code = `import { app } from 'electron'\nexport const x = ${expression}\n`
 
     for (const file of ['src/main/windows.ts', 'src/main/ipc/router.ts', 'src/main/sessions/index.ts']) {
       expect(await findings(real(file), code)).toEqual([electronImport, expect.stringMatching(/^no-restricted-syntax: app\.getPath, app\.getAppPath, app\.getVersion/)])
     }
     expect(await findings(real('src/main/app/compose.ts'), code)).toEqual([])
+    expect(await findings(real('src/main/adapters/electron/app-shell.ts'), code)).toEqual([])
     expect(await findings('src/main/probe.test.ts', code)).toEqual([])
   })
 
@@ -361,7 +365,9 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
         'src/main/explorer/open-entry.ts',
         'src/main/ipc/routes/app.ts',
         'src/main/ipc/routes/clipboard.ts',
-        'src/main/ipc/routes/explorer.ts'
+        'src/main/ipc/routes/explorer.ts',
+        // Hülle der App als Port (technik/123)
+        'src/main/app/compose.ts'
       ]
 
       // Die Liste führt seit codebase-quality/67 auch Dateien wegen Adapter-Importen und node:fs;

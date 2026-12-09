@@ -55,10 +55,15 @@ export function attachStarting(sessionId: string, owner: Page): () => void {
 
 /**
  * `listener` hört, wenn eine Session in der App auf- oder zugeht. Hat sich ihr
- * `attach` von selbst beendet, bekommt er ihre ID.
+ * `attach` von selbst beendet, bekommt er ihre ID. Der Abbau nimmt ihn wieder ab.
  */
-export function onAttachmentsChanged(listener: (exitedId?: string) => void): void {
+export function onAttachmentsChanged(listener: (exitedId?: string) => void): Disposable {
   changed = listener
+  return {
+    dispose() {
+      if (changed === listener) changed = () => {}
+    }
+  }
 }
 
 export function isAttached(sessionId: string): boolean {

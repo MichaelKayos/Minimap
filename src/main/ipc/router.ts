@@ -11,19 +11,8 @@ import type {
 } from '../../shared/contract/define'
 import { ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
+import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
 import type { Disposable } from './window-scope'
-
-export interface IpcEventLike {
-  readonly sender: unknown
-}
-
-/** Der Teil von `ipcMain`, den der Router braucht. */
-export interface RouterIpc<Event extends IpcEventLike> {
-  handle(channel: string, listener: (event: Event, ...args: unknown[]) => unknown): void
-  removeHandler(channel: string): void
-  on(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
-  removeListener(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
-}
 
 export interface Router<Event extends IpcEventLike> {
   handle<E extends RequestEntry<v.GenericSchema, unknown>>(

@@ -205,15 +205,18 @@ const platformProperty = {
   message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
 }
 
-/** `ipcMain` steht nur im Zusammenbau und in der IPC-Schicht. */
+/** Der Adapter des Ports `AppShell`: Er allein fragt Electron nach ipcMain und den Angaben der App. */
+const appShellAdapter = 'src/main/adapters/electron/app-shell.ts'
+
+/** `ipcMain` steht nur im Zusammenbau, in der IPC-Schicht und in der Hülle der App. */
 const ipcMainRestrictions = [
   {
     selector: "ImportDeclaration[source.value='electron'] ImportSpecifier[imported.name='ipcMain']",
-    message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
+    message: 'ipcMain steht nur in src/main/app, src/main/ipc und src/main/adapters/electron/app-shell.ts.'
   },
   {
     selector: "MemberExpression[property.name='ipcMain']",
-    message: 'ipcMain steht nur in src/main/app und src/main/ipc.'
+    message: 'ipcMain steht nur in src/main/app, src/main/ipc und src/main/adapters/electron/app-shell.ts.'
   }
 ]
 
@@ -223,7 +226,7 @@ const ipcMainRestrictions = [
  * `electron.app.getPath`, ein Alias (`const a = app`) und `getAppPath` nicht durch.
  */
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
-const appInfoMessage = 'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/app-files.ts.'
+const appInfoMessage = 'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/app-files.ts.'
 const appInfoRestrictions = [
   { selector: `MemberExpression[property.name=${appInfoMembers}]`, message: appInfoMessage },
   { selector: `MemberExpression[computed=true][property.value=${appInfoMembers}]`, message: appInfoMessage },
@@ -578,9 +581,14 @@ export default tseslint.config(
       ['platform', ['electron', 'pty', 'chokidar', 'sdk']]
     ].map(([adapter, names]) => ({
       files: [`src/main/adapters/${adapter}/**/*.ts`],
-      ignores: tests,
+      ignores: [appShellAdapter, ...tests],
       rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...importSyntax(names)]
     })),
+    {
+      // Die Hülle der App (technik/123) reicht ipcMain und die Angaben der App an den Zusammenbau.
+      files: [appShellAdapter],
+      rules: importSyntax(['pty', 'chokidar', 'sdk'])
+    },
     {
       // Die übrigen Adapter (node-files, …) haben keine Ausnahme.
       files: ['src/main/adapters/**/*.ts'],

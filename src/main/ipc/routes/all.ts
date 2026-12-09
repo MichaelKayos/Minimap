@@ -5,9 +5,11 @@ import type { HostPlatform } from '../../ports/host-platform'
 import type { PtyPort } from '../../ports/pty'
 import type { ClaudeStatusKeeper } from '../../claude-status'
 import type { AppRouter } from '../sender'
+import type { Disposable } from '../window-scope'
 import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
+import { disposeAll } from './dispose-all'
 import { routeEnvironments } from './environments'
 import { routeExplorer } from './explorer'
 import { routeGit } from './git'
@@ -30,18 +32,21 @@ export interface RouteDependencies {
   windows: AppWindowShell
 }
 
-export function routeAll(router: AppRouter, { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, windows }: RouteDependencies): void {
-  routeApp(router, claudeStatus, windows)
-  routeClipboard(router)
-  routeEnvironments(router)
-  routeNewSession(router, { platform, cli, data, sessionIdOf, pty })
-  routeExplorer(router, platform.id)
-  routeGit(router)
-  routePreview(router, platform.id)
-  routeCanvas(router)
-  routeSearch(router)
-  routeWorkflow(router)
-  routeSetup(router)
-  routeTerminal(router, { platform, data, pty })
-  routeSessions(router, sessions)
+/** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */
+export function routeAll(router: AppRouter, { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, windows }: RouteDependencies): Disposable {
+  return disposeAll([
+    routeApp(router, claudeStatus, windows),
+    routeClipboard(router),
+    routeEnvironments(router),
+    routeNewSession(router, { platform, cli, data, sessionIdOf, pty }),
+    routeExplorer(router, platform.id),
+    routeGit(router),
+    routePreview(router, platform.id),
+    routeCanvas(router),
+    routeSearch(router),
+    routeWorkflow(router),
+    routeSetup(router),
+    routeTerminal(router, { platform, data, pty }),
+    routeSessions(router, sessions)
+  ])
 }
