@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 26: Die erste Taste im Dateibaum geht kurz nach dem Neuladen verloren
 
 **What to build:** Kurz nach dem Neuladen des Fensters (etwa 0,4 s) reagiert der Dateibaum auf die erste getippte Taste nicht: Der Cursor bleibt auf der ersten Zeile, obwohl der Baum den Fokus hat und seine Zeilen schon zeigt. Der E2E-Fall „springt im Baum per Tippen …“ (dateien/23) scheitert daran seit dem 9. Dezember 2026 unter Linux bei jedem Lauf.
@@ -21,9 +24,9 @@ Eine Taste, die der Baum mit Fokus erhält, springt zum passenden Eintrag, auch 
 
 ## Abnahmekriterien
 
-- [ ] Ein Test stellt den Fehler nach und läuft nach der Behebung durch (Produkt oder Test, je nach Entscheidung in der Triage).
-- [ ] Der E2E-Fall „springt im Baum per Tippen …“ ist unter Linux in fünf Läufen nacheinander grün.
-- [ ] `npm run check` grün.
+- [x] Ein Test stellt den Fehler nach und läuft nach der Behebung durch (Produkt oder Test, je nach Entscheidung in der Triage).
+- [x] Der E2E-Fall „springt im Baum per Tippen …“ ist unter Linux in fünf Läufen nacheinander grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
@@ -36,3 +39,9 @@ Eine Taste, die der Baum mit Fokus erhält, springt zum passenden Eintrag, auch 
   - Kleinste Behebung im Test: vor `keys('p')` warten, bis `#environment-explorer .row.cursor` da ist. Die Behebung im Produkt (keine Taste verwerfen, solange der Cursor noch berechnet wird) braucht erst die Bestätigung der Ursache.
   - Betrifft `technik/106` und `technik/103`: Deren Kriterien „`npm run test:e2e` grün“ und „`npm run check:full` grün“ bleiben bis dahin offen.
 - 2026-12-09, Koordination: Entscheidung des Nutzers in der Triage: Behebung im Test, damit E2E grün wird. Der E2E-Fall wartet, bis der Baum bereit ist, bevor er tippt; das Produkt bleibt unverändert. Ob das kurze Fenster nach dem Laden im Produkt behoben werden soll, bleibt offen (ein Folgeticket, falls gewünscht).
+- 2026-12-09, Umsetzung (Test, Produkt unverändert): Der E2E-Fall wiederholt das erste „p“ in `waitUntil` (300 ms nach der Taste Cursor prüfen, sonst 800 ms Pause, damit das Wort der Suche zurückgesetzt wird), bis der Cursor auf `plan.canvas` steht. Eine beobachtbare Bereitschaft gibt es nicht: Zeilen, Fokus und `.row.cursor` (auf `docs`) sind schon da, wenn die Taste verloren geht; auf `.row.cursor` zu warten würde also nicht helfen. Alle bisherigen Prüfungen des Falls bleiben.
+  - Vorher (ungeänderter Fall, nach `npm run build:e2e`): scheitert mit „Der Cursor steht nicht auf plan.canvas.“.
+  - Nachher: fünf Läufe nacheinander (`MINIMAP_E2E_GREP='springt im Baum per Tippen' node tests/e2e/run.mjs --stage=fake`), alle grün (1 bestanden, je ca. 4,7–5,1 s).
+  - Das erste Kriterium ist durch den E2E-Fall selbst erfüllt: er stellt den Fehler nach (erste Taste nach dem Neuladen geht verloren) und läuft nach der Behebung im Test durch.
+  - `VITEST_MAX_WORKERS=1 npm run check` und `npm run quality:change -- --base feature/fundament` ohne Befund.
+  - Andere Fälle, die direkt nach dem Neuladen in den Baum tippen, wurden nicht untersucht und nicht geändert. Ob das Produkt die Taste im kurzen Fenster nach dem Laden annehmen soll, bleibt offen (Folgeticket, falls gewünscht).
