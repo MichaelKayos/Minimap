@@ -310,15 +310,6 @@ button, input, select, textarea { font: inherit; }
 .section + .section { margin-top: 28px; }
 
 /* Kopf im geöffneten Epic: dasselbe Symbol, darunter der Stand */
-.page-glyph { width: 40px; height: 40px; }
-/* Kopf des geöffneten Epics: Symbol links neben dem ganzen Textblock, Text bündig unter dem Titel. */
-.workflow-page.epic-page > header { gap: 14px; padding-bottom: 20px; }
-.epic-heading { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; column-gap: 14px; }
-.epic-heading-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.epic-heading .name-line { min-height: 40px; }
-.epic-heading .page-description { margin-top: 2px; }
-.epic-heading .epic-summary { margin-top: 10px; }
-.page-glyph .ui-icon { width: 20px; height: 20px; }
 .epic-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 6px; width: min(100%, 640px); }
 .epic-summary .bar { flex: 1 1 200px; min-width: 120px; }
 .epic-summary .counts, .epic-summary .attention { justify-content: flex-start; }
@@ -840,13 +831,11 @@ function epicPage(id) {
       ${q && !list.length ? `<div class="empty"><p>Kein Feature in diesem Epic passt zu „${esc(S.query)}“.</p></div>` : ''}`
   }
   const s = sums(visible)
-  return `<section class="workflow-page with-back epic-page" aria-labelledby="page-title">
+  return `<section class="workflow-page with-back" aria-labelledby="page-title">
     <header>
       <nav class="crumbs" aria-label="Pfad"><button type="button" class="button quiet" data-action="to-overview" title="Zum Feature Backlog (Alt+←)">${icon('back')} Feature Backlog</button></nav>
       <div class="title-row">
-        <div class="heading epic-heading">
-          <span class="epic-glyph page-glyph ${e.known ? '' : 'unknown'}" aria-hidden="true">${icon(e.known ? 'layers' : 'warning')}</span>
-          <div class="epic-heading-text">
+        <div class="heading">
           <div class="name-line">
             <h1 id="page-title" tabindex="-1">${e.known ? esc(e.title) : `<span style="font-family:var(--mono);font-weight:400">${esc(e.id)}</span>`}</h1>
             ${e.known ? `<button type="button" class="icon-button" data-action="edit-epic" aria-label="Epic bearbeiten" title="Epic bearbeiten">${icon('rename')}</button>` : ''}
@@ -856,7 +845,6 @@ function epicPage(id) {
           ${e.known && e.description ? `<p class="page-description">${esc(e.description)}</p>` : ''}
           ${!e.known ? `<p class="page-description epic-note">Dieses Epic steht in <code>epic:</code> von ${plural(all.length, 'Feature', 'Features')}, aber nicht in <code>workflow.json</code>.</p>` : ''}
           ${visible.length ? `<div class="epic-summary">${attentionChips(s)}${bar(s)}${counts(s)}</div>` : ''}
-          </div>
         </div>
         <div class="actions">
           ${!e.known ? `<button type="button" class="button" data-action="register-epic">Eintragen …</button>` : ''}
