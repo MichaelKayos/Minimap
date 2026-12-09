@@ -26,9 +26,9 @@ export function attentionOf(
   sessions: readonly Session[],
   focused: boolean
 ): Attention {
-  const waiting = new Set(sessions
-    .filter((session) => !session.archived && session.status === 'needs-you')
-    .map(({ id }) => id))
+  const waiting = new Set(
+    sessions.filter((session) => !session.archived && session.status === 'needs-you').map(({ id }) => id)
+  )
   const added = !!previous && [...waiting].some((id) => !previous.has(id))
   return { waiting, alert: added && !focused }
 }

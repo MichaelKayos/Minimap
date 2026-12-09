@@ -9,7 +9,11 @@ import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notic
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import SetupDialog from '../../../../../../src/renderer/src/components/setup/SetupDialog.vue'
 
-const item = (path: string, action: SetupPlanItem['action'], kind: SetupPlanItem['kind'] = 'content'): SetupPlanItem => ({ path, kind, action })
+const item = (
+  path: string,
+  action: SetupPlanItem['action'],
+  kind: SetupPlanItem['kind'] = 'content'
+): SetupPlanItem => ({ path, kind, action })
 const items = [
   item('AGENTS.md', 'create'),
   item('CLAUDE.md', 'create'),
@@ -26,7 +30,10 @@ const ready = (extra: Partial<Extract<SetupPlan, { kind: 'ready' }>> = {}): Setu
 })
 
 async function mountDialog(
-  options: { plan?: (input: { root?: string | undefined }) => SetupPlan | Promise<SetupPlan>; run?: (input: { root?: string | undefined }) => Promise<SetupResult> } & Partial<MountOptions<typeof SetupDialog>> = {}
+  options: {
+    plan?: (input: { root?: string | undefined }) => SetupPlan | Promise<SetupPlan>
+    run?: (input: { root?: string | undefined }) => Promise<SetupResult>
+  } & Partial<MountOptions<typeof SetupDialog>> = {}
 ) {
   const { plan = () => ready(), run, ...rest } = options
   const mounted = mountWithApp(SetupDialog, {
@@ -40,7 +47,8 @@ async function mountDialog(
 }
 
 const dialog = (wrapper: Awaited<ReturnType<typeof mountDialog>>['wrapper']) => wrapper.get('dialog')
-const rows = (wrapper: Awaited<ReturnType<typeof mountDialog>>['wrapper'], selector = 'ul.plan > li') => wrapper.findAll(selector).map((row) => row.text())
+const rows = (wrapper: Awaited<ReturnType<typeof mountDialog>>['wrapper'], selector = 'ul.plan > li') =>
+  wrapper.findAll(selector).map((row) => row.text())
 
 afterEach(() => vi.useRealTimers())
 
@@ -71,7 +79,9 @@ describe('SetupDialog', () => {
 
   it('meldet einen Ticket-Ordner außerhalb und sperrt „Einrichten“, die Liste bleibt blass stehen', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const plan = vi.fn((input: { root?: string | undefined }): SetupPlan => (input.root === '../draußen' ? { kind: 'invalid', problem: 'outside' } : ready()))
+    const plan = vi.fn((input: { root?: string | undefined }): SetupPlan =>
+      input.root === '../draußen' ? { kind: 'invalid', problem: 'outside' } : ready()
+    )
     const { wrapper } = await mountDialog({ plan })
     const submit = wrapper.get('button[type="submit"]')
     expect(submit.attributes('disabled')).toBeUndefined()
@@ -107,7 +117,10 @@ describe('SetupDialog', () => {
   })
 
   it('zeigt einen festgelegten Ticket-Ordner nur lesbar und schickt ihn nicht mit', async () => {
-    const { wrapper, api } = await mountDialog({ plan: () => ready({ root: 'tickets', rootLocked: true }), run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' }) })
+    const { wrapper, api } = await mountDialog({
+      plan: () => ready({ root: 'tickets', rootLocked: true }),
+      run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' })
+    })
     expect(wrapper.get('#setup-root').attributes('readonly')).toBeDefined()
     expect((wrapper.get('#setup-root').element as HTMLInputElement).value).toBe('tickets')
     expect(wrapper.get('#setup-root-state').text()).toBe(de.setup.dialog.rootLocked)
@@ -178,7 +191,12 @@ describe('SetupDialog', () => {
       await wrapper.get('form').trigger('submit')
       expect(wrapper.get('button[type="submit"]').text()).toContain('Wird eingerichtet …')
       expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
-      expect(wrapper.findAll('.dialog-actions button').find((b) => b.text().startsWith('Abbrechen'))!.attributes('disabled')).toBeDefined()
+      expect(
+        wrapper
+          .findAll('.dialog-actions button')
+          .find((b) => b.text().startsWith('Abbrechen'))!
+          .attributes('disabled')
+      ).toBeDefined()
       finish({ kind: 'done', created: [], initPrompt: '' })
       await flushPromises()
       wrapper.unmount()
@@ -191,7 +209,13 @@ describe('SetupDialog', () => {
         api: {
           setup: {
             plan: () => Promise.resolve(ready()),
-            run: () => Promise.resolve({ kind: 'done', created: ['AGENTS.md'], initPrompt: 'Prüfe alles', ticket: '/o/.scratch/01.md' } as SetupResult)
+            run: () =>
+              Promise.resolve({
+                kind: 'done',
+                created: ['AGENTS.md'],
+                initPrompt: 'Prüfe alles',
+                ticket: '/o/.scratch/01.md'
+              } as SetupResult)
           }
         }
       })
@@ -210,19 +234,32 @@ describe('SetupDialog', () => {
       const mounted = mountWithApp(SetupDialog, {
         props: { environmentName: 'Ostlicht' },
         attach: true,
-        api: { setup: { plan: () => Promise.resolve(ready()), run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' } as SetupResult) } }
+        api: {
+          setup: {
+            plan: () => Promise.resolve(ready()),
+            run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' } as SetupResult)
+          }
+        }
       })
       vi.spyOn(useWorkflowStore(mounted.pinia), 'startSetupSession').mockRejectedValue(new Error('kein claude'))
       const notice = vi.spyOn(useNoticesStore(mounted.pinia), 'showNotice')
       await flushPromises()
       await mounted.wrapper.get('form').trigger('submit')
       await flushPromises()
-      expect(notice).toHaveBeenLastCalledWith(expect.stringContaining('Der Ordner ist eingerichtet, aber die Einrichtungs-Session ließ sich nicht starten'))
+      expect(notice).toHaveBeenLastCalledWith(
+        expect.stringContaining('Der Ordner ist eingerichtet, aber die Einrichtungs-Session ließ sich nicht starten')
+      )
       mounted.wrapper.unmount()
     })
 
     it('nennt nach einem Fehler, was schon angelegt ist, lädt die Liste neu und setzt fort', async () => {
-      const failed: SetupResult = { kind: 'failed', path: 'docs/agents/issue-tracker.md', reason: 'error', message: 'ENOTDIR', created: ['AGENTS.md'] }
+      const failed: SetupResult = {
+        kind: 'failed',
+        path: 'docs/agents/issue-tracker.md',
+        reason: 'error',
+        message: 'ENOTDIR',
+        created: ['AGENTS.md']
+      }
       const plan = vi
         .fn<(input: { root?: string | undefined }) => SetupPlan>()
         .mockReturnValueOnce(ready())
@@ -235,7 +272,9 @@ describe('SetupDialog', () => {
 
       const failure = wrapper.get('.outcome.failed')
       expect(failure.get('p.error').attributes('role')).toBe('alert')
-      expect(failure.get('p.error').text()).toBe('Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert: ENOTDIR')
+      expect(failure.get('p.error').text()).toBe(
+        'Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert: ENOTDIR'
+      )
       expect(failure.text()).toContain(de.setup.dialog.createdBefore)
       expect(failure.findAll('li code').map((c) => c.text())).toEqual(['AGENTS.md'])
       expect(failure.text()).toContain('Ein neuer Versuch setzt fort')
@@ -254,7 +293,9 @@ describe('SetupDialog', () => {
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(wrapper.get('.outcome.failed').text()).toContain(de.setup.dialog.nothingCreated)
-      expect(wrapper.get('p.error').text()).toBe('Die Einrichtung ist gescheitert: Der Pfad führt über einen Verweis aus dem Ordner hinaus.')
+      expect(wrapper.get('p.error').text()).toBe(
+        'Die Einrichtung ist gescheitert: Der Pfad führt über einen Verweis aus dem Ordner hinaus.'
+      )
       wrapper.unmount()
     })
 
@@ -285,7 +326,9 @@ describe('SetupDialog', () => {
   })
 
   it('plant bei einer anderen Sprache der Dateien neu und schickt sie beim Einrichten mit', async () => {
-    const { wrapper, api } = await mountDialog({ run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' }) })
+    const { wrapper, api } = await mountDialog({
+      run: () => Promise.resolve({ kind: 'done', created: [], initPrompt: '' })
+    })
     await wrapper.get('.segmented button[lang="en"]').trigger('click')
     await flushPromises()
     expect(api.setup.plan).toHaveBeenLastCalledWith({ root: '.scratch', language: 'en' })

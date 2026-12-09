@@ -8,7 +8,14 @@ import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notic
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const mounted: VueWrapper[] = []
 
 afterEach(() => {
@@ -31,7 +38,9 @@ const labels = () => entries().map((entry) => entry.textContent?.trim())
 const cards = (wrapper: VueWrapper) => wrapper.findAll('.epic-row')
 const more = (wrapper: VueWrapper, index: number) => cards(wrapper)[index]!.get('button.row-more')
 const choose = async (label: string) => {
-  entries().find((entry) => entry.textContent?.trim() === label)!.click()
+  entries()
+    .find((entry) => entry.textContent?.trim() === label)!
+    .click()
   await flushPromises()
 }
 
@@ -42,7 +51,13 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
     expect(button.attributes('aria-label')).toBe('Aktionen für Epic Welt')
     expect(button.attributes('aria-haspopup')).toBe('menu')
     await button.trigger('click')
-    expect(labels()).toEqual(['Öffnen', 'Neues Feature darin …', 'Features zuordnen …', 'Epic bearbeiten …', 'Epic löschen …'])
+    expect(labels()).toEqual([
+      'Öffnen',
+      'Neues Feature darin …',
+      'Features zuordnen …',
+      'Epic bearbeiten …',
+      'Epic löschen …'
+    ])
     expect(button.attributes('aria-expanded')).toBe('true')
     expect(entries().at(-1)!.classList.contains('danger')).toBe(true)
     // Der ⋯-Knopf liegt neben der Karte, nicht darin.
@@ -107,7 +122,11 @@ describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
   it('fällt ohne gelesene Konfiguration auf die flache Liste zurück', async () => {
     const { wrapper, workflow } = await mountList()
     await more(wrapper, 1).trigger('click')
-    expect(entries().slice(1).every((entry) => entry.getAttribute('aria-disabled') === null)).toBe(true)
+    expect(
+      entries()
+        .slice(1)
+        .every((entry) => entry.getAttribute('aria-disabled') === null)
+    ).toBe(true)
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     workflow.config = undefined
     await flushPromises()
@@ -121,7 +140,10 @@ describe('Seite eines Epics: Aktionen', () => {
     const { wrapper, workflow } = await mountList()
     workflow.showEpic('welt')
     await flushPromises()
-    expect(wrapper.findAll('header .actions button').map((button) => button.text())).toEqual(['Features zuordnen …', 'Neues Feature'])
+    expect(wrapper.findAll('header .actions button').map((button) => button.text())).toEqual([
+      'Features zuordnen …',
+      'Neues Feature'
+    ])
     const edit = wrapper.get('button.icon-button.edit')
     expect(edit.attributes('aria-label')).toBe('Epic bearbeiten')
 
@@ -152,7 +174,11 @@ describe('Seite eines Epics: Aktionen', () => {
     const { wrapper, workflow } = await mountList()
     workflow.showEpic('aussenwelt')
     await flushPromises()
-    expect(wrapper.findAll('header .actions button').map((button) => button.text())).toEqual(['Eintragen …', 'Features zuordnen …', 'Neues Feature'])
+    expect(wrapper.findAll('header .actions button').map((button) => button.text())).toEqual([
+      'Eintragen …',
+      'Features zuordnen …',
+      'Neues Feature'
+    ])
     expect(wrapper.find('button.icon-button.edit').exists()).toBe(false)
     await wrapper.findAll('header .actions button')[0]!.trigger('click')
     expect(workflow.epicDialog).toEqual({ kind: 'register', id: 'aussenwelt' })
@@ -160,7 +186,8 @@ describe('Seite eines Epics: Aktionen', () => {
 })
 
 describe('Menü der Feature-Karte: Epic', () => {
-  const featureMore = (wrapper: VueWrapper, title: string) => wrapper.get(`button.row-more[aria-label="Aktionen für ${title}"]`)
+  const featureMore = (wrapper: VueWrapper, title: string) =>
+    wrapper.get(`button.row-more[aria-label="Aktionen für ${title}"]`)
 
   it('hat „Epic …“, das den Auswahldialog für dieses Feature öffnet', async () => {
     const { wrapper, workflow } = await mountList()
@@ -176,7 +203,13 @@ describe('Menü der Feature-Karte: Epic', () => {
     workflow.showEpic('welt')
     await flushPromises()
     await featureMore(wrapper, 'Dorf').trigger('click')
-    expect(labels()).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …', 'Epic …', 'Aus Epic entfernen'])
+    expect(labels()).toEqual([
+      'Board öffnen',
+      'Neue Session in diesem Feature',
+      'Feature bearbeiten …',
+      'Epic …',
+      'Aus Epic entfernen'
+    ])
     await choose('Aus Epic entfernen')
     expect(api.workflow.assignEpic).toHaveBeenCalledWith({ epic: '', features: [{ feature: 'dorf', hash: '' }] })
     expect(useNoticesStore().notice?.text).toBe('Dorf steht wieder direkt in der Übersicht.')
@@ -186,13 +219,17 @@ describe('Menü der Feature-Karte: Epic', () => {
     const { wrapper, workflow, api } = await mountList()
     workflow.showEpic('welt')
     await flushPromises()
-    const rowIds = () => [...document.querySelectorAll<HTMLElement>('.feature-list [data-feature]')].map((row) => row.dataset['feature']!)
+    const rowIds = () =>
+      [...document.querySelectorAll<HTMLElement>('.feature-list [data-feature]')].map((row) => row.dataset['feature']!)
     const remove = async (title: string, id: string) => {
       api.workflow.assignEpic.mockResolvedValue([{ feature: id, result: { kind: 'saved' } }])
       await featureMore(wrapper, title).trigger('click')
       await choose('Aus Epic entfernen')
       // Der neue Stand kommt später: Das Feature verlässt das Epic.
-      workflow.snapshot = snapshot({ features: workflow.features.map((one) => (one.id === id ? { ...one, epic: '' } : one)), tickets: gameTickets })
+      workflow.snapshot = snapshot({
+        features: workflow.features.map((one) => (one.id === id ? { ...one, epic: '' } : one)),
+        tickets: gameTickets
+      })
       await flushPromises()
     }
     const before = rowIds()
@@ -209,7 +246,13 @@ describe('Menü der Feature-Karte: Epic', () => {
   it('setzt den Fokus auf die Überschrift, wenn das letzte Feature das Epic verlässt', async () => {
     const { wrapper, workflow, api } = await mountList()
     workflow.showEpic('spaeter')
-    workflow.snapshot = snapshot({ features: [...gameFeatures.filter(({ id }) => id !== 'kamera'), { ...gameFeatures.find(({ id }) => id === 'kamera')!, epic: 'spaeter' }], tickets: gameTickets })
+    workflow.snapshot = snapshot({
+      features: [
+        ...gameFeatures.filter(({ id }) => id !== 'kamera'),
+        { ...gameFeatures.find(({ id }) => id === 'kamera')!, epic: 'spaeter' }
+      ],
+      tickets: gameTickets
+    })
     await flushPromises()
     api.workflow.assignEpic.mockResolvedValue([{ feature: 'kamera', result: { kind: 'saved' } }])
     await featureMore(wrapper, 'Kamera').trigger('click')

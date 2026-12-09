@@ -20,7 +20,12 @@ describe('StartQuestionDialog', () => {
     const { wrapper } = mountQuestion()
     expect(wrapper.get('h1').text()).toBe('#02 hat schon eine laufende Session')
     expect(wrapper.get('.start-question-text').text()).toContain('„Arbeit am Zwei“')
-    expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['', 'Abbrechen Esc', 'Trotzdem neue starten', expect.stringMatching(/^Zur Session wechseln/)])
+    expect(wrapper.findAll('button').map((b) => b.text())).toEqual([
+      '',
+      'Abbrechen Esc',
+      'Trotzdem neue starten',
+      expect.stringMatching(/^Zur Session wechseln/)
+    ])
     wrapper.unmount()
   })
 

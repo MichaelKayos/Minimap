@@ -37,59 +37,143 @@ const ids = <Id extends string>(entries: { id: Id }[]): Id[] => entries.map(({ i
 
 describe('Befehls-Register (technik/140)', () => {
   it('jede Kennung kommt in allen Gruppen nur einmal vor', () => {
-    const groups = [appMenuCommands, sessionMenuCommands, treeHeadingCommands, featureMenuCommands, epicMenuCommands, entryMenuCommands, uiCommands]
+    const groups = [
+      appMenuCommands,
+      sessionMenuCommands,
+      treeHeadingCommands,
+      featureMenuCommands,
+      epicMenuCommands,
+      entryMenuCommands,
+      uiCommands
+    ]
     const all = groups.flatMap((group) => Object.keys(group))
     expect(new Set(all).size).toBe(all.length)
   })
 
   it('das Menü einer Session: im Baum alle Einträge, auf der Kachel nur, was sie ausführt', () => {
-    expect(ids(menuEntries(sessionMenuCommands, de, session(), 'win32')))
-      .toEqual(['session-open', 'session-beside', 'session-rename', 'session-archive', 'session-stop'])
-    expect(menuEntries(sessionMenuCommands, de, session(), 'win32').map(({ label }) => label))
-      .toEqual(['Öffnen', 'Daneben öffnen', 'Umbenennen …', 'Archivieren', 'Beenden …'])
-    expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile' }), 'win32')))
-      .toEqual(['session-open', 'session-rename', 'session-stop'])
+    expect(ids(menuEntries(sessionMenuCommands, de, session(), 'win32'))).toEqual([
+      'session-open',
+      'session-beside',
+      'session-rename',
+      'session-archive',
+      'session-stop'
+    ])
+    expect(menuEntries(sessionMenuCommands, de, session(), 'win32').map(({ label }) => label)).toEqual([
+      'Öffnen',
+      'Daneben öffnen',
+      'Umbenennen …',
+      'Archivieren',
+      'Beenden …'
+    ])
+    expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile' }), 'win32'))).toEqual([
+      'session-open',
+      'session-rename',
+      'session-stop'
+    ])
     // Auf der Kachel fehlt „Beenden …“, wenn es nichts zu beenden gibt; im Baum steht es gesperrt.
-    expect(ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile', stop: undefined, openable: false }), 'win32')))
-      .toEqual(['session-rename'])
+    expect(
+      ids(menuEntries(sessionMenuCommands, de, session({ place: 'tile', stop: undefined, openable: false }), 'win32'))
+    ).toEqual(['session-rename'])
     const tree = menuEntries(sessionMenuCommands, de, session({ stop: undefined, ticket: true }), 'win32')
     expect(ids(tree)).toContain('session-ticket')
-    expect(tree.find(({ id }) => id === 'session-stop')).toMatchObject({ enabled: false, danger: true, separated: true })
+    expect(tree.find(({ id }) => id === 'session-stop')).toMatchObject({
+      enabled: false,
+      danger: true,
+      separated: true
+    })
   })
 
   it('eine beendete Session bietet „Fortsetzen“ statt „Beenden …“, gesperrt mit Grund, solange Claude Code fehlt', () => {
-    const ended = menuEntries(sessionMenuCommands, de, session({ ended: true, startBlocked: 'Claude Code fehlt.' }), 'win32')
+    const ended = menuEntries(
+      sessionMenuCommands,
+      de,
+      session({ ended: true, startBlocked: 'Claude Code fehlt.' }),
+      'win32'
+    )
     expect(ids(ended)).not.toContain('session-stop')
-    expect(ended.find(({ id }) => id === 'session-resume')).toMatchObject({ enabled: false, reason: 'Claude Code fehlt.' })
+    expect(ended.find(({ id }) => id === 'session-resume')).toMatchObject({
+      enabled: false,
+      reason: 'Claude Code fehlt.'
+    })
     const resuming = menuEntries(sessionMenuCommands, de, session({ ended: true, resuming: true }), 'win32')
     expect(resuming.find(({ id }) => id === 'session-resume')?.enabled).toBe(false)
   })
 
   it('ohne Tooltip nennt der Eintrag den Grund der Sperre', () => {
-    const [, rename] = menuEntries(sessionMenuCommands, de, session({ place: 'tile', renameBlocked: 'Im Terminal /rename tippen.' }), 'win32')
-    expect(rename).toMatchObject({ id: 'session-rename', label: 'Umbenennen …', plainLabel: 'Umbenennen: Im Terminal /rename tippen.', enabled: false })
-    const stop = menuEntries(sessionMenuCommands, de, session({ place: 'tile', stop: { blocked: 'Erst übernehmen, dann beenden' } }), 'win32').at(-1)
+    const [, rename] = menuEntries(
+      sessionMenuCommands,
+      de,
+      session({ place: 'tile', renameBlocked: 'Im Terminal /rename tippen.' }),
+      'win32'
+    )
+    expect(rename).toMatchObject({
+      id: 'session-rename',
+      label: 'Umbenennen …',
+      plainLabel: 'Umbenennen: Im Terminal /rename tippen.',
+      enabled: false
+    })
+    const stop = menuEntries(
+      sessionMenuCommands,
+      de,
+      session({ place: 'tile', stop: { blocked: 'Erst übernehmen, dann beenden' } }),
+      'win32'
+    ).at(-1)
     expect(stop?.plainLabel).toBe('Erst übernehmen, dann beenden')
   })
 
   it('Überschriften im Baum: Ordner, Ticket und andere, ein Strich nur zwischen Einträgen', () => {
-    const heading = (fields: Partial<TreeHeadingState>): TreeHeadingState =>
-      ({ kind: 'other', expanded: true, searching: false, count: 2, archiving: false, startBlocked: undefined, ...fields })
-    expect(menuEntries(treeHeadingCommands, de, heading({}), 'win32')).toMatchObject([{ id: 'tree-toggle', label: 'Zuklappen', separated: false }])
-    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32'))).toEqual(['tree-archive-all', 'tree-toggle'])
-    expect(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32')[0]?.label).toBe('Alle 2 archivieren')
-    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'ticket' }), 'win32'))).toEqual(['ticket-open', 'ticket-new-session', 'tree-toggle'])
+    const heading = (fields: Partial<TreeHeadingState>): TreeHeadingState => ({
+      kind: 'other',
+      expanded: true,
+      searching: false,
+      count: 2,
+      archiving: false,
+      startBlocked: undefined,
+      ...fields
+    })
+    expect(menuEntries(treeHeadingCommands, de, heading({}), 'win32')).toMatchObject([
+      { id: 'tree-toggle', label: 'Zuklappen', separated: false }
+    ])
+    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32'))).toEqual([
+      'tree-archive-all',
+      'tree-toggle'
+    ])
+    expect(menuEntries(treeHeadingCommands, de, heading({ kind: 'fold' }), 'win32')[0]?.label).toBe(
+      'Alle 2 archivieren'
+    )
+    expect(ids(menuEntries(treeHeadingCommands, de, heading({ kind: 'ticket' }), 'win32'))).toEqual([
+      'ticket-open',
+      'ticket-new-session',
+      'tree-toggle'
+    ])
     expect(menuEntries(treeHeadingCommands, de, heading({ searching: true }), 'win32')[0]?.enabled).toBe(false)
   })
 
   it('Features und Epics', () => {
-    expect(ids(menuEntries(featureMenuCommands, de, { configured: true, startBlocked: undefined, inOpenEpic: true }, 'win32')))
-      .toEqual(['feature-open', 'feature-start-session', 'feature-edit', 'feature-epic', 'feature-remove-from-epic'])
-    expect(menuEntries(featureMenuCommands, de, { configured: false, startBlocked: undefined, inOpenEpic: false }, 'win32')
-      .map(({ enabled }) => enabled)).toEqual([true, false, true, false])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: false }, 'win32'))).toEqual(['epic-open', 'epic-register'])
-    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: true }, 'win32')))
-      .toEqual(['epic-open', 'epic-new-feature', 'epic-assign', 'epic-edit', 'epic-delete'])
+    expect(
+      ids(
+        menuEntries(featureMenuCommands, de, { configured: true, startBlocked: undefined, inOpenEpic: true }, 'win32')
+      )
+    ).toEqual(['feature-open', 'feature-start-session', 'feature-edit', 'feature-epic', 'feature-remove-from-epic'])
+    expect(
+      menuEntries(
+        featureMenuCommands,
+        de,
+        { configured: false, startBlocked: undefined, inOpenEpic: false },
+        'win32'
+      ).map(({ enabled }) => enabled)
+    ).toEqual([true, false, true, false])
+    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: false }, 'win32'))).toEqual([
+      'epic-open',
+      'epic-register'
+    ])
+    expect(ids(menuEntries(epicMenuCommands, en, { configured: true, listed: true }, 'win32'))).toEqual([
+      'epic-open',
+      'epic-new-feature',
+      'epic-assign',
+      'epic-edit',
+      'epic-delete'
+    ])
   })
 
   it('Kürzel je System, für Tooltip und `aria-keyshortcuts`', () => {

@@ -128,7 +128,9 @@ export interface FileSearchChunk extends FileListChunk {
  */
 export function sortEntries(entries: readonly ExplorerEntry[], locale: string): ExplorerEntry[] {
   const byName = new Intl.Collator(locale, { numeric: true }).compare
-  return [...entries].sort((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name))
+  return [...entries].sort(
+    (a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName(a.name, b.name)
+  )
 }
 
 /** Die Bildarten, die die Vorschau zeigt, nach Endung. */

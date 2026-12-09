@@ -101,7 +101,10 @@ function pendingTimers(ending: Ending): EndingTimer[] {
 function endingExit(ending: Ending): EndingStep {
   return {
     ending: { ...ending, stage: 'over' },
-    effects: [...pendingTimers(ending).map((timer): EndingEffect => ({ kind: 'clear-timer', timer })), { kind: 'settled' }]
+    effects: [
+      ...pendingTimers(ending).map((timer): EndingEffect => ({ kind: 'clear-timer', timer })),
+      { kind: 'settled' }
+    ]
   }
 }
 
@@ -180,7 +183,13 @@ export type LifecycleEffect =
   | { readonly kind: 'show-held'; readonly pty: number }
   /** Danach zeigt das Fenster von dieser PTY nichts mehr. */
   | { readonly kind: 'end-output'; readonly pty: number }
-  | { readonly kind: 'report-exit'; readonly pty: number; readonly sessionId: string; readonly exit: PtyExit; readonly stopping?: true }
+  | {
+      readonly kind: 'report-exit'
+      readonly pty: number
+      readonly sessionId: string
+      readonly exit: PtyExit
+      readonly stopping?: true
+    }
   /** Eine Session ging in der App auf oder zu; `exitedId`, wenn ihr `attach` von selbst endete. */
   | { readonly kind: 'changed'; readonly exitedId?: string }
   /** `elsewhere`: Ein anderes Fenster zeigt sie. `ending`: Ihr letztes `attach` endet noch. */
@@ -209,12 +218,17 @@ function sessionOf(state: Lifecycle, pty: number): string | undefined {
 }
 
 export function endingOf(state: Lifecycle, sessionId: string): number[] {
-  return Object.keys(state.ending).map(Number).filter((pty) => state.ending[pty]!.sessionId === sessionId)
+  return Object.keys(state.ending)
+    .map(Number)
+    .filter((pty) => state.ending[pty]!.sessionId === sessionId)
 }
 
 function attachStarting(state: Lifecycle, { sessionId, owner }: { sessionId: string; owner: number }): LifecycleStep {
   const waiting: Waiting = { token: state.nextId, owner }
-  return { state: { ...state, nextId: state.nextId + 1, attaching: { ...state.attaching, [sessionId]: waiting } }, effects: [] }
+  return {
+    state: { ...state, nextId: state.nextId + 1, attaching: { ...state.attaching, [sessionId]: waiting } },
+    effects: []
+  }
 }
 
 function attachDone(state: Lifecycle, { sessionId, token }: { sessionId: string; token: number }): LifecycleStep {
@@ -227,7 +241,10 @@ function attachDone(state: Lifecycle, { sessionId, token }: { sessionId: string;
  * nichts; ein anderes Fenster wird abgewiesen, ebenso jedes, solange ihr
  * letztes `attach` noch endet. Eine Größe aus dem Anhängen gilt beim Start.
  */
-function attach(state: Lifecycle, { sessionId, owner, size }: { sessionId: string; owner: number; size: TerminalSize }): LifecycleStep {
+function attach(
+  state: Lifecycle,
+  { sessionId, owner, size }: { sessionId: string; owner: number; size: TerminalSize }
+): LifecycleStep {
   const open = state.attached[sessionId]
   if (open) return { state, effects: open.owner === owner ? [] : [{ kind: 'refused', reason: 'elsewhere' }] }
   if (endingOf(state, sessionId).length) return { state, effects: [{ kind: 'refused', reason: 'ending' }] }
@@ -244,7 +261,10 @@ function attach(state: Lifecycle, { sessionId, owner, size }: { sessionId: strin
   }
 }
 
-function resize(state: Lifecycle, { sessionId, owner, size }: { sessionId: string; owner: number; size: TerminalSize }): LifecycleStep {
+function resize(
+  state: Lifecycle,
+  { sessionId, owner, size }: { sessionId: string; owner: number; size: TerminalSize }
+): LifecycleStep {
   const open = state.attached[sessionId]
   if (open) return { state, effects: open.owner === owner ? [{ kind: 'resize', pty: open.pty, size }] : [] }
   const waiting = state.attaching[sessionId]
@@ -252,7 +272,10 @@ function resize(state: Lifecycle, { sessionId, owner, size }: { sessionId: strin
   return { state: { ...state, attaching: { ...state.attaching, [sessionId]: { ...waiting, size } } }, effects: [] }
 }
 
-function write(state: Lifecycle, { sessionId, owner, data }: { sessionId: string; owner: number; data: string }): LifecycleStep {
+function write(
+  state: Lifecycle,
+  { sessionId, owner, data }: { sessionId: string; owner: number; data: string }
+): LifecycleStep {
   const open = state.attached[sessionId]
   return { state, effects: open?.owner === owner ? [{ kind: 'write', pty: open.pty, data }] : [] }
 }
@@ -267,9 +290,10 @@ function stepDetached(state: Lifecycle, pty: number, event: EndingEvent): Lifecy
   const detached = state.ending[pty]
   if (!detached) return same(state)
   const step = stepEnding(detached.ending, event)
-  const ending = step.ending.stage === 'over'
-    ? without(state.ending, pty)
-    : { ...state.ending, [pty]: { ...detached, ending: step.ending } }
+  const ending =
+    step.ending.stage === 'over'
+      ? without(state.ending, pty)
+      : { ...state.ending, [pty]: { ...detached, ending: step.ending } }
   return { state: { ...state, ending }, effects: forPty(pty, step.effects) }
 }
 
@@ -317,7 +341,12 @@ function detach(state: Lifecycle, sessionId: string, notices: readonly Lifecycle
       attached: without(state.attached, sessionId),
       ending: { ...state.ending, [pty]: { sessionId, ending: begun.ending } }
     },
-    effects: [{ kind: 'clear-timer', pty, timer: 'show-all' }, { kind: 'end-output', pty }, ...notices, ...forPty(pty, begun.effects)]
+    effects: [
+      { kind: 'clear-timer', pty, timer: 'show-all' },
+      { kind: 'end-output', pty },
+      ...notices,
+      ...forPty(pty, begun.effects)
+    ]
   }
 }
 

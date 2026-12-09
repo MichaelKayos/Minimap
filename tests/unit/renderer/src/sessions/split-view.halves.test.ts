@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { halfClass, isActiveHalf, resize, shareStyle, type Half, type Side, type SplitView } from '../../../../../src/renderer/src/sessions/split-view'
+import {
+  halfClass,
+  isActiveHalf,
+  resize,
+  shareStyle,
+  type Half,
+  type Side,
+  type SplitView
+} from '../../../../../src/renderer/src/sessions/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
 const whole: SplitView = { active: 'primary' }
@@ -22,7 +30,12 @@ describe('halfClass', () => {
   })
 
   it('schon beim Ziehen über eine Zone rückt die erste Hälfte zur Seite, ohne aktiv zu sein', () => {
-    expect(halfClass(hover(whole, 'left'), 'primary')).toEqual({ half: true, 'at-left': false, 'at-right': true, current: false })
+    expect(halfClass(hover(whole, 'left'), 'primary')).toEqual({
+      half: true,
+      'at-left': false,
+      'at-right': true,
+      current: false
+    })
   })
 
   it('geteilt liegen die Hälften gegenüber, die aktive ist `current`', () => {

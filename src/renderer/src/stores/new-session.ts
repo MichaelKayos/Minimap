@@ -61,7 +61,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
     dialogs.closeSearch()
     if (isStarting()) return showNewSession(terminals.newSession!)
     const state: NewSessionState = {
-      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
+      requestId: ++requestId,
+      request,
+      ticket,
+      build: steps.startBuild(performance.now(), request)
     }
     showNewSession(state)
     await launch(state)
@@ -77,7 +80,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
     // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
     // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
     // Schritt „Session gestartet“ läuft dabei weiter.
-    if (!result.ok && confirmsInTerminal(result.failure) && !terminal && terminals.newSession?.requestId === state.requestId) {
+    if (
+      !result.ok &&
+      confirmsInTerminal(result.failure) &&
+      !terminal &&
+      terminals.newSession?.requestId === state.requestId
+    ) {
       return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
@@ -88,7 +96,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
     const wanted = view.newSessionShown
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.
-    terminals.builds.set(result.sessionId, steps.continueWith(current.build, terminals.builds.get(result.sessionId), performance.now()))
+    terminals.builds.set(
+      result.sessionId,
+      steps.continueWith(current.build, terminals.builds.get(result.sessionId), performance.now())
+    )
     terminals.newSession = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     terminals.add(result.sessionId)

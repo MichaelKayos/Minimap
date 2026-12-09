@@ -83,20 +83,27 @@ const failedId = ref<string>()
 /** Zählt die Fehlschläge, damit Vorleser auch einen wiederholten melden. */
 const failures = ref(0)
 
-const nodes = computed(() => sessionTree<Session>({
-  sessions: store.sessions ?? [],
-  tickets: workflow.tickets,
-  features: workflow.features,
-  titleOf,
-  query: query.value,
-  now: now.value
-}, t.value.sidebar.loose))
+const nodes = computed(() =>
+  sessionTree<Session>(
+    {
+      sessions: store.sessions ?? [],
+      tickets: workflow.tickets,
+      features: workflow.features,
+      titleOf,
+      query: query.value,
+      now: now.value
+    },
+    t.value.sidebar.loose
+  )
+)
 
-const rows = computed(() => visibleRows(nodes.value, {
-  collapsed: collapsed.value,
-  openFolds: openFolds.value,
-  searching: searching.value
-}))
+const rows = computed(() =>
+  visibleRows(nodes.value, {
+    collapsed: collapsed.value,
+    openFolds: openFolds.value,
+    searching: searching.value
+  })
+)
 
 const currentKey = computed(() => props.currentId && `s:${props.currentId}`)
 const activeKey = computed(() => {
@@ -136,7 +143,9 @@ const sessionOf = (node: TreeNode): Session | undefined => (node.kind === 'sessi
 function sessionLabel(session: Session, title: string): string {
   const words = t.value.sidebar
   const count = session.subagents?.length ?? 0
-  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : ''].filter(Boolean).join(', ')
+  return [title, sessionStatusWord(session.status), waitingWord(session), count ? words.subagents(count) : '']
+    .filter(Boolean)
+    .join(', ')
 }
 
 function labelOf(row: TreeRow): string {
@@ -182,10 +191,11 @@ function toggle(row: TreeRow): void {
 /** „Alle zuklappen“: jede Überschrift und Session mit Kindern, auch „n beendet“. */
 function collapseAll(): void {
   const keys = new Set<string>()
-  const walk = (list: readonly TreeNode[]): void => list.forEach((node) => {
-    if (node.kind !== 'fold' && node.children.length) keys.add(node.key)
-    walk(node.children)
-  })
+  const walk = (list: readonly TreeNode[]): void =>
+    list.forEach((node) => {
+      if (node.kind !== 'fold' && node.children.length) keys.add(node.key)
+      walk(node.children)
+    })
   walk(nodes.value)
   collapsed.value = keys
   openFolds.value = new Set()
@@ -279,7 +289,11 @@ const applying: { [K in Applied['kind']]: (action: Extract<Applied, { kind: K }>
   open: ({ rows: opened, open }) => opened.forEach(({ node }) => setOpen(node, open)),
   activate: ({ row }) => activate(row),
   search: () => focusSearch(),
-  type: ({ key }) => typeAhead(key, rows.value.findIndex(({ node }) => node.key === activeKey.value)),
+  type: ({ key }) =>
+    typeAhead(
+      key,
+      rows.value.findIndex(({ node }) => node.key === activeKey.value)
+    ),
   stay: () => undefined
 }
 
@@ -335,11 +349,14 @@ watch(query, () => {
  * Bekommt eine Session eine neue ID (Fortsetzen, `/bg`), wandert die alte in `replaces`.
  * Fokus, Zugeklapptes, offenes Menü und Tooltip und der Fehler ihrer Zeile ziehen mit um.
  */
-watch(() => store.sessions, (sessions) => {
-  const renamed = renamedKeys(sessions ?? [])
-  if (renamed.size) carryRenamed(renamed)
-  dropStaleFailure(sessions)
-})
+watch(
+  () => store.sessions,
+  (sessions) => {
+    const renamed = renamedKeys(sessions ?? [])
+    if (renamed.size) carryRenamed(renamed)
+    dropStaleFailure(sessions)
+  }
+)
 
 function carryRenamed(renamed: ReadonlyMap<string, string>): void {
   const moved = (key: string): string => renamed.get(key) ?? key
@@ -399,7 +416,8 @@ function scrolled(): void {
 }
 
 /** Zeigt die Zeile darunter, warum sich ihre Session nicht öffnen ließ? */
-const failedHere = (row: TreeRow): row is SessionRow => row.node.kind === 'session' && failedId.value === row.node.session.id
+const failedHere = (row: TreeRow): row is SessionRow =>
+  row.node.kind === 'session' && failedId.value === row.node.session.id
 
 function describedBy(row: TreeRow): string | undefined {
   const ids = [
@@ -542,7 +560,11 @@ async function archiveAll(key: string, sessions: readonly Session[]): Promise<vo
   const [reason] = reasons
   if (!reason) return
   const words = t.value.sidebar
-  notices.showNotice(sessions.length === 1 ? words.archiveFailed(reason) : words.archiveSomeFailed(reasons.length, sessions.length, reason))
+  notices.showNotice(
+    sessions.length === 1
+      ? words.archiveFailed(reason)
+      : words.archiveSomeFailed(reasons.length, sessions.length, reason)
+  )
 }
 
 defineExpose({ focusTree, focusSearch, collapseAll, reveal })
@@ -556,7 +578,9 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
     <!-- Zwischen Suche und Baum: „Alle Sessions“ und „Features“ der Seitenleiste (SidePanel.vue). -->
     <slot name="above-tree" />
     <div class="scroller" @scroll="scrolled">
-      <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">{{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}</p>
+      <p v-if="failedId" id="session-tree-error" :key="failures" class="visually-hidden" role="alert">
+        {{ t.sidebar.cannotOpen }} {{ t.sidebar.retryHint }}
+      </p>
       <ul
         v-if="rows.length"
         id="session-tree"
@@ -585,7 +609,9 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
           <!-- Nur für die Maus: Vorleser hören den Grund über `aria-describedby`, Enter auf der Zeile versucht es erneut. -->
           <li v-if="failedHere(row)" role="none" aria-hidden="true" class="row-error">
             <span>{{ t.sidebar.cannotOpen }}</span>
-            <button type="button" class="button quiet" tabindex="-1" @click="retry(row.node.session.id)">{{ t.sidebar.retry }}</button>
+            <button type="button" class="button quiet" tabindex="-1" @click="retry(row.node.session.id)">
+              {{ t.sidebar.retry }}
+            </button>
           </li>
         </template>
       </ul>
@@ -595,7 +621,9 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       </div>
       <div v-else-if="searching" class="empty">
         <p>{{ t.sidebar.noMatch(query.trim()) }}</p>
-        <button ref="emptyAction" type="button" class="button quiet" @click="clearSearch">{{ t.sidebar.clearSearch }}</button>
+        <button ref="emptyAction" type="button" class="button quiet" @click="clearSearch">
+          {{ t.sidebar.clearSearch }}
+        </button>
       </div>
       <div v-else-if="store.sessions" class="empty">
         <p>{{ t.sidebar.empty }}</p>

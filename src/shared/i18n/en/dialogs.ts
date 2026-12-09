@@ -11,7 +11,8 @@ export const dialogs: DialogsMessages = {
   },
   about: {
     message: 'Minimap',
-    detail: (minimap, electron, claude) => `Version ${minimap}\nElectron ${electron}\nClaude Code ${claude ?? 'not found'}`,
+    detail: (minimap, electron, claude) =>
+      `Version ${minimap}\nElectron ${electron}\nClaude Code ${claude ?? 'not found'}`,
     logFolderFailed: 'Could not open the log folder.'
   },
   appStart: {
@@ -56,7 +57,8 @@ export const dialogs: DialogsMessages = {
   },
   runProgram: {
     question: (name) => `"${name}" can run a program. Open it anyway?`,
-    detail: 'Programs and scripts from a project can do anything you can do. Only open them if you know where they come from.',
+    detail:
+      'Programs and scripts from a project can do anything you can do. Only open them if you know where they come from.',
     showInFolder: { darwin: 'Show in Finder', win32: 'Show in File Explorer', linux: 'Show in File Manager' },
     open: 'Open',
     cancel: 'Cancel'

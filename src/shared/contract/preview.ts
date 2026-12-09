@@ -1,6 +1,12 @@
 /** Vertrag für den Bereich Vorschau. */
 import * as v from 'valibot'
-import { PREVIEW_TEXT_BYTES, type FilePreview, type FileSaveResult, type PreviewSlot, type PreviewUpdate } from '../explorer'
+import {
+  PREVIEW_TEXT_BYTES,
+  type FilePreview,
+  type FileSaveResult,
+  type PreviewSlot,
+  type PreviewUpdate
+} from '../explorer'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { bytes, filledPath, path } from './values'
 
@@ -20,19 +26,23 @@ export const previewSlot = schemaOf<PreviewSlot>()(v.picklist(['primary', 'secon
 /** Was nicht zu lesen ist; auch für eine Canvas. */
 export const unavailableReason = v.picklist(['missing', 'outside', 'unreadable'])
 
-export const filePreview = schemaOf<FilePreview>()(v.variant('kind', [
-  v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
-  v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
-  v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
-  v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
-]))
+export const filePreview = schemaOf<FilePreview>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
+    v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
+    v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
+    v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
+  ])
+)
 
 const previewUpdate = schemaOf<PreviewUpdate>()(v.object({ slot: previewSlot, path: v.string(), preview: filePreview }))
 
-const fileSaveResult = schemaOf<FileSaveResult>()(v.variant('ok', [
-  v.object({ ok: v.literal(true), hash: v.string() }),
-  v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
-]))
+const fileSaveResult = schemaOf<FileSaveResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), hash: v.string() }),
+    v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
+  ])
+)
 
 export const preview = {
   /**

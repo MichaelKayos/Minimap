@@ -8,21 +8,36 @@ const texts: NoticeTexts = {
   invalid: 'ungültig',
   deleted: 'gelöscht'
 }
-const mine: CanvasDoc = { nodes: [{ id: 'n1', type: 'text', x: 0, y: 0, width: 1, height: 1, text: 'Erste Zeile' }], edges: [] }
+const mine: CanvasDoc = {
+  nodes: [{ id: 'n1', type: 'text', x: 0, y: 0, width: 1, height: 1, text: 'Erste Zeile' }],
+  edges: []
+}
 
 describe('noticeView', () => {
   it('ist ohne Hinweis leer', () => {
     expect(noticeView(undefined, texts)).toBeUndefined()
   })
   it('nennt beim Überschreiben den ersten Konflikt und die Zahl der übrigen', () => {
-    const conflicts = [{ kind: 'node' as const, id: 'n1', fields: ['text'] }, { kind: 'node' as const, id: 'n2', fields: ['x'] }]
-    expect(noticeView({ kind: 'overwritten', conflicts, mine }, texts)).toEqual({ kind: 'overwritten', text: 'überschrieben: Erste Zeile +1' })
+    const conflicts = [
+      { kind: 'node' as const, id: 'n1', fields: ['text'] },
+      { kind: 'node' as const, id: 'n2', fields: ['x'] }
+    ]
+    expect(noticeView({ kind: 'overwritten', conflicts, mine }, texts)).toEqual({
+      kind: 'overwritten',
+      text: 'überschrieben: Erste Zeile +1'
+    })
   })
   it('kommt auch ohne Konflikte aus', () => {
-    expect(noticeView({ kind: 'overwritten', conflicts: [], mine }, texts)).toEqual({ kind: 'overwritten', text: 'überschrieben:  +-1' })
+    expect(noticeView({ kind: 'overwritten', conflicts: [], mine }, texts)).toEqual({
+      kind: 'overwritten',
+      text: 'überschrieben:  +-1'
+    })
   })
   it('gibt Speicherfehler, Ungültiges und Gelöschtes ihren Text', () => {
-    expect(noticeView({ kind: 'saveFailed', message: 'gesperrt' }, texts)).toEqual({ kind: 'saveFailed', text: 'Fehler: gesperrt' })
+    expect(noticeView({ kind: 'saveFailed', message: 'gesperrt' }, texts)).toEqual({
+      kind: 'saveFailed',
+      text: 'Fehler: gesperrt'
+    })
     expect(noticeView({ kind: 'invalid' }, texts)).toEqual({ kind: 'invalid', text: 'ungültig' })
     expect(noticeView({ kind: 'deleted' }, texts)).toEqual({ kind: 'deleted', text: 'gelöscht' })
   })

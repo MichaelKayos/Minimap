@@ -41,7 +41,12 @@ const needsYou = computed(() => workflow.needsYouTotal)
 <template>
   <nav class="views" :aria-label="t.sidebar.nav.label">
     <div class="view-line">
-      <button type="button" class="view-row" :aria-current="place === 'grid' ? 'page' : undefined" @click="emit('all-sessions')">
+      <button
+        type="button"
+        class="view-row"
+        :aria-current="place === 'grid' ? 'page' : undefined"
+        @click="emit('all-sessions')"
+      >
         <span class="name">{{ t.sidebar.nav.allSessions }}</span>
         <span v-if="sessionCount !== undefined" class="count">{{ sessionCount }}</span>
       </button>
@@ -65,7 +70,9 @@ const needsYou = computed(() => workflow.needsYouTotal)
         @click="emit('features')"
       >
         <span class="name">{{ t.sidebar.nav.features }}</span>
-        <span v-if="needsYou" class="count status-needs-you status-word">{{ t.workflow.needsYou.count(needsYou) }}</span>
+        <span v-if="needsYou" class="count status-needs-you status-word">{{
+          t.workflow.needsYou.count(needsYou)
+        }}</span>
         <span v-else-if="workflow.features.length" class="count">{{ featureCount }}</span>
       </button>
       <button

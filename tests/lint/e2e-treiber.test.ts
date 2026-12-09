@@ -23,7 +23,8 @@ function reachesIntoMain(source: string): string[] {
   })
   // Importe über mehrere Zeilen: gemeldet wird die Zeile mit `import`.
   for (const match of source.matchAll(/^import\s*\{([^}]*)\}/gm)) {
-    if (new RegExp(`\\b(${hostOnly})\\b`).test(match[1] ?? '')) found.add(source.slice(0, match.index).split('\n').length - 1)
+    if (new RegExp(`\\b(${hostOnly})\\b`).test(match[1] ?? ''))
+      found.add(source.slice(0, match.index).split('\n').length - 1)
   }
   for (const match of source.matchAll(/^import\s*\*\s*as\s+\w+\s+from\s+['"][^'"]*harness\.mjs['"]/gm)) {
     found.add(source.slice(0, match.index).split('\n').length - 1)
@@ -32,7 +33,13 @@ function reachesIntoMain(source: string): string[] {
 }
 
 it('findet die E2E-Fälle', () => {
-  expect(cases).toEqual(expect.arrayContaining([join('fake', '01-erster-start.e2e.mjs'), join('fake', '22-session-baum.e2e.mjs'), join('real', 'start.e2e.mjs')]))
+  expect(cases).toEqual(
+    expect.arrayContaining([
+      join('fake', '01-erster-start.e2e.mjs'),
+      join('fake', '22-session-baum.e2e.mjs'),
+      join('real', 'start.e2e.mjs')
+    ])
+  )
 })
 
 it('kein E2E-Fall ruft main(, mockMain(, electronApp( oder cdp( (technik/83, 106)', () => {
@@ -42,22 +49,26 @@ it('kein E2E-Fall ruft main(, mockMain(, electronApp( oder cdp( (technik/83, 106
 })
 
 it('erkennt Aufrufe und Importe, aber keine Selektoren oder Methoden', () => {
-  expect(reachesIntoMain([
-    "await main((electron) => electron.app.quit())",
-    "const native = await mockMain('dialog', 'showMessageBox')",
-    'const app = electronApp()',
-    "import { expect, main } from './support/harness.mjs'",
-    'import {',
-    '  expect, find,',
-    '  mockMain',
-    "} from './support/harness.mjs'",
-    "find('main button.back')",
-    'host.main(1)',
-    '// früher main(...)',
-    "await cdp('Emulation.clearDeviceMetricsOverride', {})",
-    "import * as harness from './support/harness.mjs'"
-  ].join('\n'))).toEqual([
-    "1: await main((electron) => electron.app.quit())",
+  expect(
+    reachesIntoMain(
+      [
+        'await main((electron) => electron.app.quit())',
+        "const native = await mockMain('dialog', 'showMessageBox')",
+        'const app = electronApp()',
+        "import { expect, main } from './support/harness.mjs'",
+        'import {',
+        '  expect, find,',
+        '  mockMain',
+        "} from './support/harness.mjs'",
+        "find('main button.back')",
+        'host.main(1)',
+        '// früher main(...)',
+        "await cdp('Emulation.clearDeviceMetricsOverride', {})",
+        "import * as harness from './support/harness.mjs'"
+      ].join('\n')
+    )
+  ).toEqual([
+    '1: await main((electron) => electron.app.quit())',
     "2: const native = await mockMain('dialog', 'showMessageBox')",
     '3: const app = electronApp()',
     "4: import { expect, main } from './support/harness.mjs'",

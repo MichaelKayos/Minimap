@@ -6,7 +6,15 @@ import FilePreviewContent from '../../../../../../src/renderer/src/components/ex
 const textPreview = (text: string): FilePreview => ({ kind: 'text', text, truncated: false, hash: 'h' })
 
 function render(props: Record<string, unknown>): Promise<string> {
-  const base = { preview: undefined, editable: false, label: 'a.png', text: undefined, asMarkdown: false, html: undefined, pending: false }
+  const base = {
+    preview: undefined,
+    editable: false,
+    label: 'a.png',
+    text: undefined,
+    asMarkdown: false,
+    html: undefined,
+    pending: false
+  }
   return renderHtml(FilePreviewContent, { ...base, ...props })
 }
 
@@ -45,7 +53,9 @@ describe('FilePreviewContent', () => {
     expect(markdown).toBe('<article class="markdown-view markdown">\n<h1>x</h1>\n</article>')
 
     const colored = await render({ preview: textPreview('a\nb'), text: 'a\nb', html: '<pre>c</pre>' })
-    expect(colored).toBe('<div class="numbered" style="--digits:1;">\n<pre class="gutter" aria-hidden="true">1\n2</pre>\n<div class="code">\n<pre>c</pre>\n</div>\n</div>')
+    expect(colored).toBe(
+      '<div class="numbered" style="--digits:1;">\n<pre class="gutter" aria-hidden="true">1\n2</pre>\n<div class="code">\n<pre>c</pre>\n</div>\n</div>'
+    )
 
     const plain = await render({ preview: textPreview('a'), text: 'a' })
     expect(plain).toContain('<pre class="code">a</pre>')
@@ -55,7 +65,9 @@ describe('FilePreviewContent', () => {
     const text = 'eins\nzwei\ndrei\nvier\nfünf\nsechs\nsieben\nacht\nneun\nzehn'
     const plain = await render({ preview: textPreview(text), text, editable: true })
     expect(plain).toContain('<div class="numbered" style="--digits:2;">')
-    expect(plain).toContain(`<pre class="gutter" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => i + 1).join('\n')}</pre>`)
+    expect(plain).toContain(
+      `<pre class="gutter" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => i + 1).join('\n')}</pre>`
+    )
     expect(plain).toContain('<div class="code editor" style="--lines:10;--cols:6;">\n<pre class="layer plain">eins')
     expect(plain).toContain(
       '<textarea class="input" aria-label="Text der Datei" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off">eins'

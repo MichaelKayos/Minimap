@@ -14,9 +14,7 @@ interface PreviewRenderer {
   close(): void
 }
 
-export function createRenderer(
-  done: (job: RenderJob, result: RenderResult) => void
-): PreviewRenderer {
+export function createRenderer(done: (job: RenderJob, result: RenderResult) => void): PreviewRenderer {
   let worker: Worker | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: RenderJob | undefined

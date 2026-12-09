@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { HELD_LIMIT, outputBatcher, startFilter, steadyCursor, type BatchTimers } from '../../../../src/shared/terminal/terminal-output'
+import {
+  HELD_LIMIT,
+  outputBatcher,
+  startFilter,
+  steadyCursor,
+  type BatchTimers
+} from '../../../../src/shared/terminal/terminal-output'
 
 /** Zeitgeber von Hand: `advance` lässt die Zeit laufen. */
 function manualTimers() {
@@ -104,9 +110,22 @@ describe('Bündeln der Terminal-Ausgabe', () => {
 
 describe('Filter vor der Startmarke', () => {
   it.each<{ name: string; chunks: string[]; release?: boolean; forwarded: string[] }>([
-    { name: 'verwirft alles bis zur Marke, auch über Stücke hinweg', chunks: ['Login-Text', 'MA', 'RKE', 'Hallo'], forwarded: ['Hallo'] },
-    { name: 'reicht den Rest nach der Marke im selben Stück weiter', chunks: ['vorherMARKEnachher', 'weiter'], forwarded: ['nachher', 'weiter'] },
-    { name: 'ohne Marke: nichts, bis release alles zeigt', chunks: ['Fehler der Shell'], release: true, forwarded: ['Fehler der Shell'] },
+    {
+      name: 'verwirft alles bis zur Marke, auch über Stücke hinweg',
+      chunks: ['Login-Text', 'MA', 'RKE', 'Hallo'],
+      forwarded: ['Hallo']
+    },
+    {
+      name: 'reicht den Rest nach der Marke im selben Stück weiter',
+      chunks: ['vorherMARKEnachher', 'weiter'],
+      forwarded: ['nachher', 'weiter']
+    },
+    {
+      name: 'ohne Marke: nichts, bis release alles zeigt',
+      chunks: ['Fehler der Shell'],
+      release: true,
+      forwarded: ['Fehler der Shell']
+    },
     { name: 'release nach der Marke zeigt nichts doppelt', chunks: ['MARKEda'], release: true, forwarded: ['da'] }
   ])('$name', ({ chunks, release, forwarded }) => {
     const out: string[] = []
@@ -164,7 +183,14 @@ describe('Ruhige Schreibmarke', () => {
     },
     {
       name: 'bleibt sie länger verborgen, kommt das Verbergen nach 150 ms an',
-      steps: [{ push: `${HIDE}Denke nach` }, { advance: 149 }, { push: '.' }, { advance: 1 }, { advance: 500 }, { push: SHOW }],
+      steps: [
+        { push: `${HIDE}Denke nach` },
+        { advance: 149 },
+        { push: '.' },
+        { advance: 1 },
+        { advance: 500 },
+        { push: SHOW }
+      ],
       sent: ['Denke nach', '.', HIDE, SHOW]
     },
     {

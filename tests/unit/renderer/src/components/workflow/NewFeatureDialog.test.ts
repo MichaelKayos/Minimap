@@ -4,11 +4,18 @@ import type { CreateResult } from '../../../../../../src/shared/workflow/model'
 import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
-function mountDialog(config: { featureSession?: boolean } = {}, createFeature: () => Promise<CreateResult> = () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern' })) {
+function mountDialog(
+  config: { featureSession?: boolean } = {},
+  createFeature: () => Promise<CreateResult> = () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern' })
+) {
   const seeded = seedWorkflow({ config })
   const started = vi.spyOn(seeded.workflow, 'startFeatureSession').mockResolvedValue()
   const opened = vi.spyOn(seeded.workflow, 'openCreatedFeature').mockImplementation(() => undefined)
-  const mounted = mountWithApp(NewFeatureDialog, { pinia: seeded.pinia, api: { workflow: { createFeature } }, attach: true })
+  const mounted = mountWithApp(NewFeatureDialog, {
+    pinia: seeded.pinia,
+    api: { workflow: { createFeature } },
+    attach: true
+  })
   return { ...mounted, ...seeded, started, opened }
 }
 
@@ -81,16 +88,33 @@ describe('NewFeatureDialog: Voreinstellung „Gleich eine Session starten“', (
 
 describe('NewFeatureDialog: Anlegen', () => {
   it('legt an, schließt, öffnet das Board und startet die Session mit dem Ticket', async () => {
-    const { wrapper, api, started, opened } = mountDialog({}, () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern', ticket: '.scratch/beta-aendern/issues/01-erstes-konzept.md' }))
+    const { wrapper, api, started, opened } = mountDialog({}, () =>
+      Promise.resolve({
+        kind: 'created',
+        path: '.scratch/beta-aendern',
+        ticket: '.scratch/beta-aendern/issues/01-erstes-konzept.md'
+      })
+    )
     await name(wrapper).setValue('Beta Ändern')
     await wrapper.get('textarea').setValue(' Etwas ')
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.createFeature).toHaveBeenCalledWith({ slug: 'beta-aendern', title: 'Beta Ändern', description: 'Etwas', complete: false, startSession: true })
+    expect(api.workflow.createFeature).toHaveBeenCalledWith({
+      slug: 'beta-aendern',
+      title: 'Beta Ändern',
+      description: 'Etwas',
+      complete: false,
+      startSession: true
+    })
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(opened).toHaveBeenCalledWith('beta-aendern')
     expect(started).toHaveBeenCalledWith({
-      title: 'Beta Ändern', path: '.scratch/beta-aendern', description: 'Etwas', ticket: '.scratch/beta-aendern/issues/01-erstes-konzept.md', startSession: true, choice: undefined
+      title: 'Beta Ändern',
+      path: '.scratch/beta-aendern',
+      description: 'Etwas',
+      ticket: '.scratch/beta-aendern/issues/01-erstes-konzept.md',
+      startSession: true,
+      choice: undefined
     })
     wrapper.unmount()
   })
@@ -119,7 +143,8 @@ describe('NewFeatureDialog: Anlegen', () => {
   })
 
   it('bietet nach einem Teilzustand „Fehlendes ergänzen“ an und schickt dann `complete`', async () => {
-    const createFeature = vi.fn<() => Promise<CreateResult>>()
+    const createFeature = vi
+      .fn<() => Promise<CreateResult>>()
       .mockResolvedValueOnce({ kind: 'failed', message: 'Platte voll', created: ['spec.md'] })
       .mockResolvedValueOnce({ kind: 'created', path: '.scratch/beta' })
     const { wrapper, api } = mountDialog({}, createFeature)

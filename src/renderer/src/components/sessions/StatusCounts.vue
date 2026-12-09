@@ -41,7 +41,12 @@ function filterTitle(status: SessionStatus): string {
     </li>
     <!-- Mit Filter: der Weg zurück zu allen, sichtbar statt nur im Tooltip (F14). -->
     <li v-if="statusFilter" class="show-all">
-      <button type="button" class="count-filter" :title="`${t.environment.view.showAll} (Esc)`" @click="emit('showAll')">
+      <button
+        type="button"
+        class="count-filter"
+        :title="`${t.environment.view.showAll} (Esc)`"
+        @click="emit('showAll')"
+      >
         {{ t.environment.view.showAll }}
       </button>
     </li>

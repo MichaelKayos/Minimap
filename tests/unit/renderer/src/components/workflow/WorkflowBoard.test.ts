@@ -34,7 +34,11 @@ function saves(api: FakeApi, workflow: ReturnType<typeof useWorkflowStore>): voi
 }
 
 const cardsIn = (wrapper: VueWrapper, title: string): string[] =>
-  wrapper.findAll('section.column').find((column) => column.get('h2').text() === title)?.findAll('.ticket-id').map((id) => id.text()) ?? []
+  wrapper
+    .findAll('section.column')
+    .find((column) => column.get('h2').text() === title)
+    ?.findAll('.ticket-id')
+    .map((id) => id.text()) ?? []
 const resultCount = (wrapper: VueWrapper): string => wrapper.get('.result-count').text()
 
 describe('WorkflowBoard', () => {
@@ -51,7 +55,10 @@ describe('WorkflowBoard', () => {
     expect(cardsIn(wrapper, 'Klären')).toEqual(['#03'])
     expect(cardsIn(wrapper, 'Geschlossen')).toEqual(['#01'])
     // Der Blocker steht als eigenes Element hinter „Blockiert“.
-    const blocked = wrapper.findAll('article.card').find((card) => card.text().includes('#03'))!.get('.state.blocked')
+    const blocked = wrapper
+      .findAll('article.card')
+      .find((card) => card.text().includes('#03'))!
+      .get('.state.blocked')
     expect(blocked.text()).toMatch(/^Blockiert ·\s+#09$/)
     expect(blocked.find('.blocker.missing').text()).toBe('#09')
   })
@@ -91,13 +98,18 @@ describe('WorkflowBoard', () => {
   it('wechselt zwischen Board und Liste; die Liste folgt den Spalten', async () => {
     const { wrapper, api } = await mountBoard()
     const layout = wrapper.findAll('.layout button')
-    expect(layout.map((button) => [button.text(), button.attributes('aria-pressed')])).toEqual([['Board', 'true'], ['Liste', 'false']])
+    expect(layout.map((button) => [button.text(), button.attributes('aria-pressed')])).toEqual([
+      ['Board', 'true'],
+      ['Liste', 'false']
+    ])
     await layout[1]!.trigger('click')
     expect(api.workflow.setPreferences).toHaveBeenLastCalledWith({ layout: 'list' })
     expect(wrapper.find('.columns').exists()).toBe(false)
     const rows = wrapper.findAll('.ticket-list tbody tr').map((row) => {
       const select = row.find('select.column-select')
-      const name = select.exists() ? (select.element as HTMLSelectElement).selectedOptions[0]!.textContent : row.get('.column-name').text()
+      const name = select.exists()
+        ? (select.element as HTMLSelectElement).selectedOptions[0]!.textContent
+        : row.get('.column-name').text()
       return `${row.get('.ticket-id').text()} ${name!.trim()}`
     })
     expect(rows).toEqual(['#03 Klären', '#02 Bereit', '#01 Geschlossen'])
@@ -110,7 +122,11 @@ describe('WorkflowBoard', () => {
     const { wrapper, workflow } = await mountBoard()
     workflow.layout = 'list'
     await flushPromises()
-    const options = (label: string) => wrapper.get(`select[aria-label="${label}"]`).findAll('option').map((option) => option.attributes('value'))
+    const options = (label: string) =>
+      wrapper
+        .get(`select[aria-label="${label}"]`)
+        .findAll('option')
+        .map((option) => option.attributes('value'))
     expect(options('Spalte von #03')).toEqual(['clarify'])
     expect(options('Spalte von #02')).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
   })
@@ -123,7 +139,11 @@ describe('WorkflowBoard', () => {
     const select = wrapper.get('select[aria-label="Spalte von #02"]')
     await select.setValue('build')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: '.scratch/alpha/issues/02-t.md', hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: '.scratch/alpha/issues/02-t.md',
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'build' }
+    })
     expect((select.element as HTMLSelectElement).value).toBe('ready')
   })
 
@@ -138,7 +158,12 @@ describe('WorkflowBoard', () => {
     const toggle = wrapper.findAll('label.toggle').find((label) => label.text() === 'Archiv zeigen')!
     await toggle.get('input').setValue(true)
     expect(wrapper.get('section.column.archive h2').text()).toBe('Archiv')
-    expect(wrapper.get('section.column.archive').findAll('.ticket-id').map((id) => id.text())).toEqual(['#04'])
+    expect(
+      wrapper
+        .get('section.column.archive')
+        .findAll('.ticket-id')
+        .map((id) => id.text())
+    ).toEqual(['#04'])
     // Die Archiv-Spalte hat keine Erklärung und nimmt nichts an.
     expect(wrapper.get('section.column.archive').find('button.info').exists()).toBe(false)
     useWorkflowStore().layout = 'list'
@@ -152,13 +177,21 @@ describe('WorkflowBoard', () => {
     saves(api, workflow)
     await wrapper.get('.card-title[data-path$="02-t.md"]').trigger('keydown', { key: 'ArrowRight', altKey: true })
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: '.scratch/alpha/issues/02-t.md', hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect(api.workflow.update).toHaveBeenLastCalledWith({
+      path: '.scratch/alpha/issues/02-t.md',
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'build' }
+    })
     expect(cardsIn(wrapper, 'Bauen')).toEqual(['#02'])
     const notice = wrapper.get('.board-notice.result')
     expect(notice.get('.notice-text').text()).toBe('#02 ist jetzt in „Bauen“.')
     await notice.get('button.notice-action').trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: '.scratch/alpha/issues/02-t.md', hash: 'h02', change: { kind: 'stage', stage: 'ready' } })
+    expect(api.workflow.update).toHaveBeenLastCalledWith({
+      path: '.scratch/alpha/issues/02-t.md',
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'ready' }
+    })
     expect(cardsIn(wrapper, 'Bereit')).toEqual(['#02'])
     expect(wrapper.get('.board-notice.result .notice-text').text()).toBe('#02 ist wieder in „Bereit“.')
   })
@@ -177,7 +210,10 @@ describe('WorkflowBoard', () => {
     const { wrapper, workflow } = await mountBoard({ tickets: [...standardTickets(), five] })
     expect(cardsIn(wrapper, 'Klären')).toEqual(['#03', '#05'])
     expect(cardsIn(wrapper, 'Bauen')).toEqual([])
-    workflow.snapshot = { ...workflow.snapshot!, tickets: [...standardTickets(), { ...five, status: 'ready-for-human', stage: '' }] }
+    workflow.snapshot = {
+      ...workflow.snapshot!,
+      tickets: [...standardTickets(), { ...five, status: 'ready-for-human', stage: '' }]
+    }
     await flushPromises()
     expect(cardsIn(wrapper, 'Nachprüfen')).toEqual(['#05'])
   })
@@ -200,8 +236,13 @@ describe('WorkflowBoard', () => {
   })
 
   it('ein eingestelltes Feature: kein Anlegen, Hinweis mit Grund und „Wiederbeleben“', async () => {
-    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, status: 'wontfix', sunsetFrom: 'ready-for-agent' } : one))
-    const { wrapper, api } = await mountBoard({ tickets, features: [feature({ sunset: true, sunsetReason: 'Ersetzt durch Beta' })] })
+    const tickets = standardTickets().map((one) =>
+      one.number === '02' ? { ...one, status: 'wontfix', sunsetFrom: 'ready-for-agent' } : one
+    )
+    const { wrapper, api } = await mountBoard({
+      tickets,
+      features: [feature({ sunset: true, sunsetReason: 'Ersetzt durch Beta' })]
+    })
     api.workflow.sunsetFeature.mockResolvedValue({ kind: 'saved', tickets: 1 } as never)
     expect(wrapper.find('.new-split').exists()).toBe(false)
     expect(wrapper.find('button.new-session').exists()).toBe(false)
@@ -213,7 +254,11 @@ describe('WorkflowBoard', () => {
     expect(wrapper.findAll('article.card').every((card) => card.attributes('draggable') === 'false')).toBe(true)
     await wrapper.get('.sunset-actions button').trigger('click')
     await flushPromises()
-    expect(api.workflow.sunsetFeature).toHaveBeenCalledWith({ feature: 'alpha', reason: undefined, restoreTickets: true })
+    expect(api.workflow.sunsetFeature).toHaveBeenCalledWith({
+      feature: 'alpha',
+      reason: undefined,
+      restoreTickets: true
+    })
   })
 
   it('zeigt den Fehler beim Wiederbeleben im Hinweis', async () => {
@@ -258,7 +303,9 @@ describe('WorkflowBoard', () => {
     const { wrapper, workflow } = await mountBoard()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))
     expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
-    wrapper.get('input[type="search"]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
+    wrapper
+      .get('input[type="search"]')
+      .element.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
     expect(workflow.newTicketOpen).toBe(false)
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
     expect(workflow.newTicketOpen).toBe(true)

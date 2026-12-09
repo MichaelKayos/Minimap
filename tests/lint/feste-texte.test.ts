@@ -20,28 +20,108 @@ const root = process.cwd()
 /** Datei (mit /) und ein Stück der Zeile, das die Ausnahme trifft. */
 const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/ipc/routes/terminal.ts', text: 'Keine kurze ID', why: 'Log, erste Zeile des Satzes' },
-  { file: 'src/main/adapters/platform/unix.ts', text: 'Variablen der Login-Shell', why: 'Log: Der Fehler geht nur ins Protokoll' },
-  { file: 'src/main/adapters/platform/index.ts', text: 'Minimap läuft nur unter macOS, Windows und Linux', why: 'Beim Laden des Moduls, bevor es eine Sprache gibt' },
+  {
+    file: 'src/main/adapters/platform/unix.ts',
+    text: 'Variablen der Login-Shell',
+    why: 'Log: Der Fehler geht nur ins Protokoll'
+  },
+  {
+    file: 'src/main/adapters/platform/index.ts',
+    text: 'Minimap läuft nur unter macOS, Windows und Linux',
+    why: 'Beim Laden des Moduls, bevor es eine Sprache gibt'
+  },
   { file: 'src/main/ipc/routes/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
-  { file: 'src/shared/contract/define.ts', text: 'passt nicht zum Vertrag', why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (technik/125)' },
-  { file: 'src/main/adapters/node-files/no-follow.ts', text: 'too many symbolic links', why: 'Unter Windows dieselbe Meldung wie die des Systems (ELOOP) unter macOS und Linux' },
+  {
+    file: 'src/shared/contract/define.ts',
+    text: 'passt nicht zum Vertrag',
+    why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (technik/125)'
+  },
+  {
+    file: 'src/main/adapters/node-files/no-follow.ts',
+    text: 'too many symbolic links',
+    why: 'Unter Windows dieselbe Meldung wie die des Systems (ELOOP) unter macOS und Linux'
+  },
   // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
-  ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'Triagiere das Ticket', 'Wir arbeiten am Feature', 'Ich teste das Feature', 'Dem Ticket fehlen', 'Das Ticket ist für', 'die Dokumentation zum Feature', 'Wir beginnen das Feature', 'Prüfe nach, was umgesetzt wurde']
-    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text für claude: Vorgabe der ersten Nachricht' })),
+  ...[
+    'Bearbeite {{datei}}',
+    'Kläre die offene Frage',
+    'Recherchiere die Frage',
+    'Baue einen Clickdummy',
+    'Prüfe Commit',
+    'Setze das Ticket um',
+    'Triagiere das Ticket',
+    'Wir arbeiten am Feature',
+    'Ich teste das Feature',
+    'Dem Ticket fehlen',
+    'Das Ticket ist für',
+    'die Dokumentation zum Feature',
+    'Wir beginnen das Feature',
+    'Prüfe nach, was umgesetzt wurde'
+  ].map((text) => ({
+    file: 'src/shared/workflow/prompt.ts',
+    text,
+    why: 'Text für claude: Vorgabe der ersten Nachricht'
+  })),
   // Die Texte der Startvorlagen gehen als erste Nachricht an `claude`; Namen und Beschreibungen stehen im Katalog.
-  ...['Wir arbeiten am Feature', 'Kläre die offene Frage', 'Lies zuerst CLAUDE.md', 'Prüfe die Arbeit zu', 'Setze {{datei}} um']
-    .map((text) => ({ file: 'src/shared/workflow/builtin-templates.ts', text, why: 'Text für claude: Startvorlage, deutsche Fassung' })),
+  ...[
+    'Wir arbeiten am Feature',
+    'Kläre die offene Frage',
+    'Lies zuerst CLAUDE.md',
+    'Prüfe die Arbeit zu',
+    'Setze {{datei}} um'
+  ].map((text) => ({
+    file: 'src/shared/workflow/builtin-templates.ts',
+    text,
+    why: 'Text für claude: Startvorlage, deutsche Fassung'
+  })),
   // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
-  ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind']
-    .map((text) => ({ file: 'src/shared/workflow/prompt.ts', text, why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche' })),
-  { file: 'src/shared/workflow/prompt.ts', text: 'Auf wontfix gesetzt', why: 'Vermerk in der Ticket-Datei beim Einstellen eines Features, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'wiederhergestellt, weil das Feature wiederbelebt wurde', why: 'Vermerk in der Ticket-Datei beim Wiederbeleben eines Features, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Behebe den Fehler im Ticket', why: 'Auftrag eines Bug-Tickets an claude, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Schritte zum Nachstellen', why: 'Überschrift in der Datei eines Bug-Tickets, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Ein Test stellt den Fehler nach', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Mit den Schritten zum Nachstellen', why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Hake danach jedes erfüllte', why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)' },
-  { file: 'src/shared/workflow/prompt.ts', text: 'Zurück heißt: Setze im Frontmatter', why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)' },
+  ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind'].map(
+    (text) => ({
+      file: 'src/shared/workflow/prompt.ts',
+      text,
+      why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche'
+    })
+  ),
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Auf wontfix gesetzt',
+    why: 'Vermerk in der Ticket-Datei beim Einstellen eines Features, nicht der Oberfläche'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'wiederhergestellt, weil das Feature wiederbelebt wurde',
+    why: 'Vermerk in der Ticket-Datei beim Wiederbeleben eines Features, nicht der Oberfläche'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Behebe den Fehler im Ticket',
+    why: 'Auftrag eines Bug-Tickets an claude, nicht der Oberfläche'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Schritte zum Nachstellen',
+    why: 'Überschrift in der Datei eines Bug-Tickets, nicht der Oberfläche'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Ein Test stellt den Fehler nach',
+    why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Mit den Schritten zum Nachstellen',
+    why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Hake danach jedes erfüllte',
+    why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)'
+  },
+  {
+    file: 'src/shared/workflow/prompt.ts',
+    text: 'Zurück heißt: Setze im Frontmatter',
+    why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)'
+  }
 ]
 
 function files(directory: string): string[] {
@@ -84,7 +164,8 @@ const UMLAUT = /[äöüÄÖÜß]/
  * Häufige deutsche Wörter, die es im Englischen nicht gibt. So fällt auch ein
  * Satz ohne Umlaut auf, etwa „Die Session ist weg.“
  */
-const GERMAN_WORDS = /(?<![\p{L}\w.-])(der|das|und|nicht|ist|ein|eine|einen|einem|einer|kein|keine|keinen|wird|werden|wurde|sich|auf|noch|nur|oder|auch|zu|im|den|dem|des|sind|beim|vom|zum|zur|nach|ohne|kann|konnte|bitte|gibt|fehlt|hat|haben|leer)(?![\p{L}\w-])/u
+const GERMAN_WORDS =
+  /(?<![\p{L}\w.-])(der|das|und|nicht|ist|ein|eine|einen|einem|einer|kein|keine|keinen|wird|werden|wurde|sich|auf|noch|nur|oder|auch|zu|im|den|dem|des|sind|beim|vom|zum|zur|nach|ohne|kann|konnte|bitte|gibt|fehlt|hat|haben|leer)(?![\p{L}\w-])/u
 const isGerman = (text: string): boolean => UMLAUT.test(text) || GERMAN_WORDS.test(text)
 
 /** Die Vorlage einer .vue-Datei und die Zeile, in der sie beginnt. */
@@ -133,11 +214,14 @@ function scriptFindings(file: string, text: string): string[] {
   const script = file.endsWith('.vue')
     ? text.replace(/<template[\s\S]*<\/template>/, (block) => block.replace(/[^\n]/g, ''))
     : text
-  return codeLines(script).filter(({ code }) => !LOG_CALL.test(code)).flatMap(({ line, code }) =>
-    [...code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)]
-      .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
-      .filter(isGerman)
-      .map((literal) => `${file}:${line}: ${literal}`))
+  return codeLines(script)
+    .filter(({ code }) => !LOG_CALL.test(code))
+    .flatMap(({ line, code }) =>
+      [...code.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)]
+        .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
+        .filter(isGerman)
+        .map((literal) => `${file}:${line}: ${literal}`)
+    )
 }
 
 /**
@@ -150,7 +234,8 @@ function errorFindings(file: string, text: string): string[] {
     [...code.matchAll(/new Error\(\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`)/g)]
       .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
       .filter((literal) => /\p{L}{2,}[^\p{L}]+\p{L}{2,}/u.test(literal.replace(/\$\{[^}]*\}/g, '')))
-      .map((literal) => `${file}:${line}: new Error(${literal})`))
+      .map((literal) => `${file}:${line}: new Error(${literal})`)
+  )
 }
 
 function isAllowed(finding: string): boolean {
@@ -173,8 +258,9 @@ describe('Fester Text an der Oberfläche', () => {
 
   it('jede Ausnahme wird noch gebraucht', () => {
     const findings = sources.flatMap(({ file, text }) => findingsOf(file, text))
-    const unused = allowed.filter(({ file, text }) =>
-      !findings.some((finding) => finding.startsWith(`${file}:`) && finding.includes(text)))
+    const unused = allowed.filter(
+      ({ file, text }) => !findings.some((finding) => finding.startsWith(`${file}:`) && finding.includes(text))
+    )
     expect(unused).toEqual([])
   })
 
@@ -193,27 +279,37 @@ describe('Fester Text an der Oberfläche', () => {
     expect(scriptFindings('src/main/probe.ts', "const text = 'Die Session ist weg.'\n")).toEqual([
       'src/main/probe.ts:1: Die Session ist weg.'
     ])
-    expect(scriptFindings('src/renderer/src/probe.ts', "const text = `Ordner ${name} fehlt`\n")).toEqual([
+    expect(scriptFindings('src/renderer/src/probe.ts', 'const text = `Ordner ${name} fehlt`\n')).toEqual([
       'src/renderer/src/probe.ts:1: Ordner ${name} fehlt'
     ])
     // Englisch, Schlüssel und Kanäle bleiben unbemerkt.
-    expect(scriptFindings('src/main/probe.ts', [
-      "const a = 'The session is gone.'",
-      "const b = 'sessions:stop.cli'",
-      "const c = 'die'",
-      "logInfo('attention.alert')"
-    ].join('\n'))).toEqual([])
+    expect(
+      scriptFindings(
+        'src/main/probe.ts',
+        [
+          "const a = 'The session is gone.'",
+          "const b = 'sessions:stop.cli'",
+          "const c = 'die'",
+          "logInfo('attention.alert')"
+        ].join('\n')
+      )
+    ).toEqual([])
   })
 
   it('findet new Error mit einem Satz im Hauptprozess (Feinschliff 17)', () => {
-    expect(errorFindings('src/main/probe.ts', "throw new Error(`Unexpected ID: ${value}`)\n")).toEqual([
+    expect(errorFindings('src/main/probe.ts', 'throw new Error(`Unexpected ID: ${value}`)\n')).toEqual([
       'src/main/probe.ts:1: new Error(Unexpected ID: ${value})'
     ])
-    expect(errorFindings('src/main/probe.ts', [
-      'throw new Error(messages().failures.common.unknown)',
-      "reject(new Error(message.error))",
-      "new Error('a')"
-    ].join('\n'))).toEqual([])
+    expect(
+      errorFindings(
+        'src/main/probe.ts',
+        [
+          'throw new Error(messages().failures.common.unknown)',
+          'reject(new Error(message.error))',
+          "new Error('a')"
+        ].join('\n')
+      )
+    ).toEqual([])
     expect(errorFindings('src/renderer/src/probe.ts', "throw new Error('Not here at all')\n")).toEqual([])
   })
 })

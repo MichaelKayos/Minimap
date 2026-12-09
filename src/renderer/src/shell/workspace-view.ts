@@ -61,7 +61,6 @@ export function contextSessionIds(state: {
   return { active, other: state.primaryHasKeys ? state.secondId : primary }
 }
 
-
 /** Der Satz unter dem Titel der Vorlagen-Auswahl: die Datei, oder wie viele es sind. */
 export function fileSessionContext(paths: readonly string[]): string {
   const words = m().workflow.templates.picker
@@ -72,6 +71,9 @@ export function fileSessionContext(paths: readonly string[]): string {
  * Esc schließt die offene Seitenleiste im schmalen Fenster. Liegt ein Overlay
  * darüber, nimmt es Esc selbst; die Taste kommt dann gar nicht an (`useWindowKey`).
  */
-export function closesDrawerOn(event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>, drawerVisible: boolean): boolean {
+export function closesDrawerOn(
+  event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>,
+  drawerVisible: boolean
+): boolean {
   return event.key === 'Escape' && !event.defaultPrevented && drawerVisible
 }

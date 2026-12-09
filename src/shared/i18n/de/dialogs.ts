@@ -23,7 +23,8 @@ export const dialogs = {
   quit: {
     stillRunning: (count: number) =>
       count === 1 ? 'Minimap beenden? 1 Session arbeitet noch.' : `Minimap beenden? ${count} Sessions arbeiten noch.`,
-    stillRunningDetail: 'Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.',
+    stillRunningDetail:
+      'Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.',
     keep: 'Im Hintergrund weiterlaufen lassen',
     stopAll: (count: number) => (count === 1 ? '1 laufende beenden' : `${count} laufende beenden`),
     stopping: (count: number) => (count === 1 ? '1 Session wird beendet …' : `${count} Sessions werden beendet …`),
@@ -61,7 +62,8 @@ export const dialogs = {
   // Vor „Im Standardprogramm öffnen“ bei einer Datei, die ein Programm startet (A11).
   runProgram: {
     question: (name: string) => `„${name}“ kann ein Programm starten. Trotzdem öffnen?`,
-    detail: 'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
+    detail:
+      'Programme und Skripte aus einem Projekt können alles tun, was du tun kannst. Öffne sie nur, wenn du weißt, woher sie kommen.',
     showInFolder: { darwin: 'Im Finder zeigen', win32: 'Im Datei-Explorer zeigen', linux: 'Im Dateimanager zeigen' },
     open: 'Öffnen',
     cancel: 'Abbrechen'

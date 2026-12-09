@@ -1,7 +1,19 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, holdKey, inPage, innerText, keys, pause, releaseKey, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  holdKey,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  releaseKey,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
@@ -15,17 +27,18 @@ nordlicht(({ openProject }) => {
     const firstHit = () => find('[role="option"][aria-selected="true"]', search())
 
     /** „Datei suchen“ im Menü. Echte Tasten erreichen das Menü von macOS nicht. */
-    const chooseInMenu = () => host.menu.click(['Datei', 'Datei suchen …'], { window: projectName })
-      .then(({ accelerator }) => accelerator)
+    const chooseInMenu = () =>
+      host.menu.click(['Datei', 'Datei suchen …'], { window: projectName }).then(({ accelerator }) => accelerator)
 
     /** Die markierte Zeile des Baums, wenn sie ganz im sichtbaren Teil liegt. */
-    const markedRowInView = () => inPage(() => {
-      const row = document.querySelector('[role="treeitem"][aria-selected="true"]')
-      if (!row) return undefined
-      const view = row.closest('[role="tree"]').parentElement.parentElement.getBoundingClientRect()
-      const { top, bottom } = row.getBoundingClientRect()
-      return top >= view.top && bottom <= view.bottom ? row.title : undefined
-    })
+    const markedRowInView = () =>
+      inPage(() => {
+        const row = document.querySelector('[role="treeitem"][aria-selected="true"]')
+        if (!row) return undefined
+        const view = row.closest('[role="tree"]').parentElement.parentElement.getBoundingClientRect()
+        const { top, bottom } = row.getBoundingClientRect()
+        return top >= view.top && bottom <= view.bottom ? row.title : undefined
+      })
 
     const waitForMarkedRow = (path) =>
       waitUntil(async () => (await markedRowInView()) === path, {
@@ -36,8 +49,7 @@ nordlicht(({ openProject }) => {
     test.beforeAll(async () => {
       await mkdir(join(project, 'viele'), { recursive: true })
       await Promise.all([
-        ...Array.from({ length: 150 }, (_, n) =>
-          writeFile(join(project, 'viele', `eintrag-${n}.txt`), '')),
+        ...Array.from({ length: 150 }, (_, n) => writeFile(join(project, 'viele', `eintrag-${n}.txt`), '')),
         writeFile(join(project, 'viele', 'zuletzt-ziel.txt'), 'Ziel')
       ])
     })
@@ -75,17 +87,28 @@ nordlicht(({ openProject }) => {
       const received = () => readFile(join(root, 'eingabe-demo0035'), 'utf8')
       const focusedClass = () => inPage(() => document.activeElement.className)
       try {
-        await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
-          sessionId: '00000000-0000-4000-8000-000000000003',
-          id: 'demo0035',
-          kind: 'background',
-          status: 'idle',
-          cwd: project,
-          startedAt: Date.now()
-        }]))
+        await writeFile(
+          agentsFile,
+          JSON.stringify([
+            ...JSON.parse(agents),
+            {
+              sessionId: '00000000-0000-4000-8000-000000000003',
+              id: 'demo0035',
+              kind: 'background',
+              status: 'idle',
+              cwd: project,
+              startedAt: Date.now()
+            }
+          ])
+        )
         await openProject()
         await expect(find('article.has-live')).toBeVisible()
-        await waitUntil(() => received().then(() => true, () => false))
+        await waitUntil(() =>
+          received().then(
+            () => true,
+            () => false
+          )
+        )
         await find('article.has-live').click()
         await waitUntil(async () => (await focusedClass()) === 'xterm-helper-textarea')
 

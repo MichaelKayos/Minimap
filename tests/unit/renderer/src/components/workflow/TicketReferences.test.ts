@@ -27,7 +27,9 @@ async function mountReferences(props: { ticket?: Ticket; readOnly?: boolean } = 
 function explorerDrag(path: string): DataTransfer {
   const data = new Map<string, string>()
   const transfer = {
-    get types() { return [...data.keys()] },
+    get types() {
+      return [...data.keys()]
+    },
     setData: (type: string, value: string) => void data.set(type, value),
     getData: (type: string) => data.get(type) ?? '',
     effectAllowed: 'none',
@@ -59,17 +61,27 @@ describe('TicketReferences', () => {
   it('das Feld für einen Pfad erscheint erst auf Wunsch und fügt hinzu', async () => {
     const { wrapper, api } = await mountReferences()
     expect(wrapper.find('#ticket-reference-path').exists()).toBe(false)
-    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Pfad eingeben'))!
+      .trigger('click')
     await wrapper.get('#ticket-reference-path').setValue('docs/neu.md')
     await wrapper.get('form.manual').trigger('submit')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: two.path, hash: 'h02', change: { kind: 'addReference', path: 'docs/neu.md' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: two.path,
+      hash: 'h02',
+      change: { kind: 'addReference', path: 'docs/neu.md' }
+    })
     expect((wrapper.get('#ticket-reference-path').element as HTMLInputElement).value).toBe('')
   })
 
   it('ein Pfad außerhalb ist ein Hinweis zur Eingabe, kein Fehler, und schreibt nichts', async () => {
     const { wrapper, api, workflow } = await mountReferences()
-    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Pfad eingeben'))!
+      .trigger('click')
     await wrapper.get('#ticket-reference-path').setValue('../draussen.md')
     await wrapper.get('form.manual').trigger('submit')
     expect(api.workflow.update).not.toHaveBeenCalled()
@@ -78,7 +90,10 @@ describe('TicketReferences', () => {
 
   it('eine schon verknüpfte Datei kommt nicht doppelt', async () => {
     const { wrapper, api, workflow } = await mountReferences()
-    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Pfad eingeben'))!
+      .trigger('click')
     await wrapper.get('#ticket-reference-path').setValue('./README.md')
     await wrapper.get('form.manual').trigger('submit')
     expect(api.workflow.update).not.toHaveBeenCalled()
@@ -87,7 +102,10 @@ describe('TicketReferences', () => {
 
   it('Esc schließt das leere Feld, ein gefülltes bleibt', async () => {
     const { wrapper } = await mountReferences()
-    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Pfad eingeben'))!
+      .trigger('click')
     await wrapper.get('#ticket-reference-path').setValue('x')
     await wrapper.get('#ticket-reference-path').trigger('keydown', { key: 'Escape' })
     expect(wrapper.find('#ticket-reference-path').exists()).toBe(true)
@@ -106,29 +124,48 @@ describe('TicketReferences', () => {
     await section.trigger('drop', { dataTransfer: data })
     await flushPromises()
     expect(section.classes()).not.toContain('dropping')
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: two.path, hash: 'h02', change: { kind: 'addReference', path: 'src/main.ts' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: two.path,
+      hash: 'h02',
+      change: { kind: 'addReference', path: 'src/main.ts' }
+    })
   })
 
   it('„Datei auswählen“ öffnet die Dateisuche und fügt die Wahl hinzu', async () => {
     const { wrapper, api } = await mountReferences({ ticket: ticket('02', { title: 'Zwei' }) })
-    await wrapper.findAll('button').find((one) => one.text().includes('Datei auswählen'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Datei auswählen'))!
+      .trigger('click')
     expect(wrapper.emitted('update:choosing')).toEqual([[true]])
     await wrapper.setProps({ choosing: true })
     wrapper.getComponent(FileSearch).vm.$emit('open', 'docs/plan.md')
     await flushPromises()
     expect(wrapper.emitted('update:choosing')!.at(-1)).toEqual([false])
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: two.path, hash: 'h02', change: { kind: 'addReference', path: 'docs/plan.md' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: two.path,
+      hash: 'h02',
+      change: { kind: 'addReference', path: 'docs/plan.md' }
+    })
   })
 
   it('Entfernen schreibt sofort; „Rückgängig“ fügt die Referenz wieder an', async () => {
     const { wrapper, api, workflow } = await mountReferences()
     await wrapper.get('button[aria-label="Dateireferenz docs/fehlt.md entfernen"]').trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: two.path, hash: 'h02', change: { kind: 'removeReference', path: 'docs/fehlt.md' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: two.path,
+      hash: 'h02',
+      change: { kind: 'removeReference', path: 'docs/fehlt.md' }
+    })
     expect(workflow.ticketNotice?.action?.label).toBe('Rückgängig')
     workflow.ticketNotice!.action!.run()
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: two.path, hash: 'h02', change: { kind: 'addReference', path: 'docs/fehlt.md' } })
+    expect(api.workflow.update).toHaveBeenLastCalledWith({
+      path: two.path,
+      hash: 'h02',
+      change: { kind: 'addReference', path: 'docs/fehlt.md' }
+    })
   })
 
   it('nur zu lesen: kein Entfernen, kein Ablegen', async () => {

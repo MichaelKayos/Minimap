@@ -7,9 +7,13 @@ import { eslintWithoutTypes } from './ohne-typen'
 const eslint = eslintWithoutTypes()
 
 async function windowKeys(filePath: string, code: string): Promise<number> {
-  const source = filePath.endsWith('.vue') ? `<script setup lang="ts">\n${code}\n</script>\n<template><span /></template>\n` : `${code}\n`
+  const source = filePath.endsWith('.vue')
+    ? `<script setup lang="ts">\n${code}\n</script>\n<template><span /></template>\n`
+    : `${code}\n`
   const [result] = await eslint.lintText(source, { filePath })
-  return (result?.messages ?? []).filter((message) => message.ruleId === 'no-restricted-syntax' && /useWindowKey/.test(message.message)).length
+  return (result?.messages ?? []).filter(
+    (message) => message.ruleId === 'no-restricted-syntax' && /useWindowKey/.test(message.message)
+  ).length
 }
 
 const handler = 'const on = (event: KeyboardEvent): void => void event'
@@ -38,7 +42,12 @@ describe('Tasten am Fenster nur über useWindowKey (technik/137)', { timeout: 30
     const component = 'src/renderer/src/components/Probe.vue'
     expect(await windowKeys(component, `${handler}\ndocument.body.addEventListener('keydown', on)`)).toBe(0)
     expect(await windowKeys(component, "window.addEventListener('pointerdown', () => undefined, true)")).toBe(0)
-    expect(await windowKeys('src/renderer/src/composables/use-window-key.ts', `${handler}\nwindow.addEventListener('keydown', on)`)).toBe(0)
+    expect(
+      await windowKeys(
+        'src/renderer/src/composables/use-window-key.ts',
+        `${handler}\nwindow.addEventListener('keydown', on)`
+      )
+    ).toBe(0)
     expect(await windowKeys('src/main/probe.ts', `${handler}\nwindow.addEventListener('keydown', on)`)).toBe(0)
   })
 
@@ -55,7 +64,9 @@ describe('Tasten am Fenster nur über useWindowKey (technik/137)', { timeout: 30
       'src/renderer/src/composables/use-view-history.ts'
     ]
     const results = await eslint.lintFiles(files)
-    const found = results.flatMap((result) => result.messages.filter((message) => /useWindowKey/.test(message.message)).map(() => result.filePath))
+    const found = results.flatMap((result) =>
+      result.messages.filter((message) => /useWindowKey/.test(message.message)).map(() => result.filePath)
+    )
     expect(found).toEqual([])
   })
 })

@@ -17,7 +17,9 @@ export interface WindowsCommand {
 }
 
 /** `notStarted`: Der Prozess kam nie zustande; ein zweiter Versuch startet nichts doppelt. */
-export type WindowsCommandResult = ({ result: ShellResult } | { error: string; notStarted?: boolean }) & { timings: TimedOperation[] }
+export type WindowsCommandResult = ({ result: ShellResult } | { error: string; notStarted?: boolean }) & {
+  timings: TimedOperation[]
+}
 
 /** Fehler, bevor der Prozess lief (etwa die Datei fehlt). */
 class NotStarted extends Error {}
@@ -26,12 +28,13 @@ const CLAUDE_TIMEOUT_MS = 30_000
 
 function run({ file, args, cwd, env, timing, texts }: WindowsCommand, timings: TimedOperation[]): Promise<ShellResult> {
   function record(phase: string, start: number, end: number, failed = false): void {
-    if (timing) timings.push({
-      operation: `windows.claude.${timing}.${phase}`,
-      startedAt: Math.round(performance.timeOrigin + start),
-      durationMs: end - start,
-      failed
-    })
+    if (timing)
+      timings.push({
+        operation: `windows.claude.${timing}.${phase}`,
+        startedAt: Math.round(performance.timeOrigin + start),
+        durationMs: end - start,
+        failed
+      })
   }
   return new Promise((resolve, reject) => {
     const start = performance.now()
@@ -78,11 +81,12 @@ if (port && workerData?.kind === 'minimap.windows-command') {
   const timings: TimedOperation[] = []
   void run(workerData, timings).then(
     (result) => port.postMessage({ result, timings } satisfies WindowsCommandResult),
-    (error: unknown) => port.postMessage({
-      error: error instanceof Error ? error.message : String(error),
-      notStarted: error instanceof NotStarted,
-      timings
-    } satisfies WindowsCommandResult)
+    (error: unknown) =>
+      port.postMessage({
+        error: error instanceof Error ? error.message : String(error),
+        notStarted: error instanceof NotStarted,
+        timings
+      } satisfies WindowsCommandResult)
   )
 }
 

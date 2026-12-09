@@ -27,7 +27,10 @@ export function withoutReducedMotion(entries: { file: string; text: string }[]):
 
 describe('Reduzierte Bewegung', () => {
   it('jede Datei der Oberfläche mit transition oder animation hat die Regel', () => {
-    const sources = files(renderer).map((path) => ({ file: relative(root, path).split(sep).join('/'), text: readFileSync(path, 'utf8') }))
+    const sources = files(renderer).map((path) => ({
+      file: relative(root, path).split(sep).join('/'),
+      text: readFileSync(path, 'utf8')
+    }))
     expect(withoutReducedMotion(sources)).toEqual([])
   })
 
@@ -35,11 +38,13 @@ describe('Reduzierte Bewegung', () => {
     const moving = '<style>\n.a { transition: transform 0.1s; }\n</style>\n'
     const guarded = `${moving}<style>\n@media (prefers-reduced-motion: reduce) {\n  .a { transition: none; }\n}\n</style>\n`
     const still = '<style>\n.a { color: red; }\n/* transition: none; */\n</style>\n'
-    expect(withoutReducedMotion([
-      { file: 'a.vue', text: moving },
-      { file: 'b.vue', text: guarded },
-      { file: 'c.vue', text: still },
-      { file: 'd.vue', text: '.x { animation: spin 1s; }' }
-    ])).toEqual(['a.vue', 'd.vue'])
+    expect(
+      withoutReducedMotion([
+        { file: 'a.vue', text: moving },
+        { file: 'b.vue', text: guarded },
+        { file: 'c.vue', text: still },
+        { file: 'd.vue', text: '.x { animation: spin 1s; }' }
+      ])
+    ).toEqual(['a.vue', 'd.vue'])
   })
 })

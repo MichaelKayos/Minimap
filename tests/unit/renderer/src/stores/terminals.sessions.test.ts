@@ -216,16 +216,25 @@ describe('Session an den Rand ziehen', () => {
 
 describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
   const entries = (): { action: string; label: string; enabled: boolean }[] =>
-    (api.sessions.showMenu.mock.calls.at(-1)![0] as { entries: { action: string; label: string; enabled: boolean }[] }).entries
+    (api.sessions.showMenu.mock.calls.at(-1)![0] as { entries: { action: string; label: string; enabled: boolean }[] })
+      .entries
 
   it('bei einer Session im Terminal steht der Grund im Eintrag, und er ist aus', () => {
     sessionMenu.showMenu(session('t', 'terminal'))
-    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen: Im Terminal /rename tippen.', enabled: false })
+    expect(entries()).toContainEqual({
+      action: 'session-rename',
+      label: 'Umbenennen: Im Terminal /rename tippen.',
+      enabled: false
+    })
   })
 
   it('bei einer Session in einer anderen App nennt der Grund die App', () => {
     sessionMenu.showMenu(session('t', 'terminal', { hostApp: 'vscode' }))
-    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen: Läuft in VS Code, dort umbenennen.', enabled: false })
+    expect(entries()).toContainEqual({
+      action: 'session-rename',
+      label: 'Umbenennen: Läuft in VS Code, dort umbenennen.',
+      enabled: false
+    })
   })
 
   it('bei einer freien Session mit der App angehängt geht er', () => {
@@ -240,7 +249,10 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
 
   it('gewählt öffnet er den Dialog nur, wenn das gerade geht', () => {
     sessionMenu.follow()
-    const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: { sessionId: string; action: string }) => void
+    const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: {
+      sessionId: string
+      action: string
+    }) => void
     store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
 
     chosen({ sessionId: 't', action: 'session-rename' })
@@ -251,10 +263,8 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
 })
 
 describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
-  const canInsert = (): boolean =>
-    (api.explorer.showMenu.mock.calls.at(-1)![0] as { canInsert: boolean }).canInsert
-  const chosen = (path: string): void =>
-    (api.explorer.onInsertChosen.mock.calls[0]![0] as (path: string) => void)(path)
+  const canInsert = (): boolean => (api.explorer.showMenu.mock.calls.at(-1)![0] as { canInsert: boolean }).canInsert
+  const chosen = (path: string): void => (api.explorer.onInsertChosen.mock.calls[0]![0] as (path: string) => void)(path)
 
   it('ist die Datei in der zweiten Hälfte aktiv, ist der Eintrag aus; ein Klick in die Session schaltet ihn ein', async () => {
     entryMenu.follow()

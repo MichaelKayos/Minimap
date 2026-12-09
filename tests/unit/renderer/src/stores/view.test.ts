@@ -90,7 +90,12 @@ describe('Teiler zwischen den Hälften verschieben', () => {
   })
 
   it('lässt keine Hälfte schmaler als 15 % werden, auch wenn die Maus weiter geht', () => {
-    for (const [to, left] of [[15, 15], [3, 15], [99, 85], [-20, 15]] as const) {
+    for (const [to, left] of [
+      [15, 15],
+      [3, 15],
+      [99, 85],
+      [-20, 15]
+    ] as const) {
       view.moveDivider(to)
       expect(view.shares).toEqual({ left, right: 100 - left })
     }

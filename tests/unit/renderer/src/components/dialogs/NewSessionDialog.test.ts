@@ -133,7 +133,17 @@ describe('NewSessionDialog', () => {
     await wrapper.get('textarea').setValue('Hallo')
     await startButton(wrapper).trigger('click')
     expect(wrapper.emitted('start')).toEqual([
-      [{ folder: '', model: undefined, effort: undefined, permissionMode: undefined, name: 'Meine Session', prompt: 'Hallo' }, undefined]
+      [
+        {
+          folder: '',
+          model: undefined,
+          effort: undefined,
+          permissionMode: undefined,
+          name: 'Meine Session',
+          prompt: 'Hallo'
+        },
+        undefined
+      ]
     ])
     wrapper.unmount()
   })
@@ -169,7 +179,9 @@ describe('NewSessionDialog', () => {
   })
 
   it('meldet einen Fehler beim Laden als Hinweis', async () => {
-    const { wrapper } = await mountDialog(undefined, { newSession: { form: () => Promise.reject(new Error('kaputt')) } as never })
+    const { wrapper } = await mountDialog(undefined, {
+      newSession: { form: () => Promise.reject(new Error('kaputt')) } as never
+    })
     expect(wrapper.get('.failure').attributes('role')).toBe('alert')
     expect(wrapper.get('.failure').text()).toContain('kaputt')
     wrapper.unmount()
@@ -201,7 +213,9 @@ describe('NewSessionDialog', () => {
 
     it('hebt „Alles erlauben“ eingeklappt rot hervor', async () => {
       const { wrapper } = await mountDialog(ticketPreset, {
-        newSession: { form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } }) } as never
+        newSession: {
+          form: () => Promise.resolve({ choices: { folder: '', permissionMode: 'bypassPermissions' } })
+        } as never
       })
       expect(wrapper.get('.summary-values').classes()).toContain('danger')
       expect(wrapper.get('.summary-values').text()).toContain('Alles erlauben')

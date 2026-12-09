@@ -1,16 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import type { DialogPreset } from '../../../../../src/renderer/src/shell/dialog-preset'
-import { isStartShortcut, optionSummary, startRequest, ticketLinkFor, type NewSessionInput } from '../../../../../src/renderer/src/sessions/new-session-form'
+import {
+  isStartShortcut,
+  optionSummary,
+  startRequest,
+  ticketLinkFor,
+  type NewSessionInput
+} from '../../../../../src/renderer/src/sessions/new-session-form'
 
 const input = (fields: Partial<NewSessionInput> = {}): NewSessionInput => ({
-  folder: '', model: '', effort: '', permissionMode: '', name: '', prompt: '', ...fields
+  folder: '',
+  model: '',
+  effort: '',
+  permissionMode: '',
+  name: '',
+  prompt: '',
+  ...fields
 })
 
 describe('Eingeklappte Zeile der Optionen', () => {
   const options = {
-    models: [{ value: '' as const, label: 'Standard' }, { value: 'opus' as const, label: 'Opus' }],
-    efforts: [{ value: '' as const, label: 'Standard' }, { value: 'high' as const, label: 'high' }],
-    permissionModes: [{ value: '' as const, label: 'Standard' }, { value: 'plan' as const, label: 'Planen' }]
+    models: [
+      { value: '' as const, label: 'Standard' },
+      { value: 'opus' as const, label: 'Opus' }
+    ],
+    efforts: [
+      { value: '' as const, label: 'Standard' },
+      { value: 'high' as const, label: 'high' }
+    ],
+    permissionModes: [
+      { value: '' as const, label: 'Standard' },
+      { value: 'plan' as const, label: 'Planen' }
+    ]
   }
 
   it('sagt dreimal „Standard“, wenn nichts gewählt ist', () => {
@@ -18,7 +39,9 @@ describe('Eingeklappte Zeile der Optionen', () => {
   })
 
   it('nennt die Beschriftung der Wahl', () => {
-    expect(optionSummary(options, input({ model: 'opus', permissionMode: 'plan' }), 'Standard')).toBe('Opus · Standard · Planen')
+    expect(optionSummary(options, input({ model: 'opus', permissionMode: 'plan' }), 'Standard')).toBe(
+      'Opus · Standard · Planen'
+    )
   })
 
   it('fällt auf den Wert zurück, wenn die Liste ihn nicht kennt', () => {
@@ -29,7 +52,12 @@ describe('Eingeklappte Zeile der Optionen', () => {
 describe('Anfrage zum Start', () => {
   it('macht aus „Standard“ (leer) ein fehlendes Feld', () => {
     expect(startRequest(input({ folder: 'src', name: 'n', prompt: 'p' }))).toEqual({
-      folder: 'src', model: undefined, effort: undefined, permissionMode: undefined, name: 'n', prompt: 'p'
+      folder: 'src',
+      model: undefined,
+      effort: undefined,
+      permissionMode: undefined,
+      name: 'n',
+      prompt: 'p'
     })
   })
 
@@ -86,6 +114,9 @@ describe('Tastenkürzel zum Starten', () => {
 
   it('erkennt das Kürzel, startet aber nicht bei gehaltener Taste oder IME-Eingabe', () => {
     expect(isStartShortcut(key({ ctrlKey: true, repeat: true }), 'ctrlKey')).toEqual({ matches: true, start: false })
-    expect(isStartShortcut(key({ ctrlKey: true, isComposing: true }), 'ctrlKey')).toEqual({ matches: true, start: false })
+    expect(isStartShortcut(key({ ctrlKey: true, isComposing: true }), 'ctrlKey')).toEqual({
+      matches: true,
+      start: false
+    })
   })
 })

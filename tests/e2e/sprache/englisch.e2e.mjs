@@ -17,13 +17,17 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
     try {
       await choose.resolveWith(folder)
       await find('button*=Open folder').click()
-      await switchTo(await waitUntil(() => windows().find((one) => !known.includes(one)), { timeoutMsg: 'Kein neues Fenster' }))
+      await switchTo(
+        await waitUntil(() => windows().find((one) => !known.includes(one)), { timeoutMsg: 'Kein neues Fenster' })
+      )
     } finally {
       await choose.restore()
     }
     // Erst wenn die Liste geladen ist, hört das Fenster auf das Menü.
     await expect(find('button*=Ended (')).toBeVisible()
-    await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), { timeoutMsg: 'Set Up Project … fehlt im Menü' })
+    await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), {
+      timeoutMsg: 'Set Up Project … fehlt im Menü'
+    })
     const dialog = find('dialog[open].setup-dialog')
     await expect(dialog).toBeVisible()
 
@@ -43,7 +47,9 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
     const setup = JSON.parse(await readFile(join(folder, '.minimap', 'setup.json'), 'utf8'))
     expect(setup.language).toBe('de')
     expect(await readFile(join(folder, 'docs', 'agents', 'issue-tracker.md'), 'utf8')).toContain('## Abnahmekriterien')
-    expect(await readFile(join(folder, '.scratch', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md'), 'utf8')).toContain('# 01: Einrichtung prüfen')
+    expect(
+      await readFile(join(folder, '.scratch', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md'), 'utf8')
+    ).toContain('# 01: Einrichtung prüfen')
     const workflow = JSON.parse(await readFile(join(folder, '.minimap', 'workflow.json'), 'utf8'))
     expect(workflow.columns[0].title).toBe('Eingang')
     expect((await readdir(join(folder, '.minimap', 'templates'))).length).toBeGreaterThan(0)

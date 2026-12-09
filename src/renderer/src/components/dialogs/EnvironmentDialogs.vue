@@ -79,9 +79,5 @@ function continueWithFile(choice: TemplateChoice): void {
     @answer="dialogs.answerStop"
   />
   <AskDialog v-if="edits.asking" :key="edits.asking.id" :ask="edits.asking" />
-  <FileSearch
-    v-if="dialogs.searchOpen"
-    @close="dialogs.closeSearch"
-    @open="(path) => emit('openFound', path)"
-  />
+  <FileSearch v-if="dialogs.searchOpen" @close="dialogs.closeSearch" @open="(path) => emit('openFound', path)" />
 </template>

@@ -37,7 +37,6 @@ function dropped(event: DragEvent, side: Side): void {
   if (target === undefined) return drag.fileDragEnded()
   drag.dropAtEdge(side, target)
 }
-
 </script>
 
 <template>
@@ -99,8 +98,16 @@ function dropped(event: DragEvent, side: Side): void {
 }
 
 @media (max-width: 560px) {
-  .zone { width: 100%; height: 14%; }
-  .right { top: auto; bottom: 0; }
-  .target { height: 50%; }
+  .zone {
+    width: 100%;
+    height: 14%;
+  }
+  .right {
+    top: auto;
+    bottom: 0;
+  }
+  .target {
+    height: 50%;
+  }
 }
 </style>

@@ -19,7 +19,11 @@ interface CollectOptions {
 }
 
 /** `ms`: die Sammelzeit, auch je Meldung neu berechnet. */
-export function collect(ms: number | (() => number), run: () => void, { restart = false }: CollectOptions = {}): Collector {
+export function collect(
+  ms: number | (() => number),
+  run: () => void,
+  { restart = false }: CollectOptions = {}
+): Collector {
   let timer: ReturnType<typeof setTimeout> | undefined
   const fire = (): void => {
     timer = undefined

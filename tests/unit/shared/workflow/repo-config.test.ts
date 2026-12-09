@@ -11,7 +11,11 @@ describe('parseRepoConfig', () => {
     const parsed = parseRepoConfig(`${BOM}${JSON.stringify({ root: 'docs/t' })}`, defaults)
     expect(parsed).toMatchObject({ kind: 'ok', config: { root: 'docs/t' } })
   })
-  it.each([['kein JSON', 'x'], ['Liste', '[]'], ['null', 'null']])('%s ist ungültig', (_, text) => {
+  it.each([
+    ['kein JSON', 'x'],
+    ['Liste', '[]'],
+    ['null', 'null']
+  ])('%s ist ungültig', (_, text) => {
     expect(parseRepoConfig(text, defaults)).toEqual({ kind: 'problem', problem: 'invalid' })
   })
   it('eine fremde version ist ein eigenes Problem', () => {

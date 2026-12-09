@@ -46,7 +46,10 @@ export function restoredState(saved: unknown, workAreas: readonly Rectangle[]): 
   if (typeof saved !== 'object' || saved === null) return fallback
   const { x, y, width, height, maximized } = saved as Record<string, unknown>
   if (!isNumber(width) || !isNumber(height)) return fallback
-  const size = { width: Math.max(MIN_SIZE.width, Math.round(width)), height: Math.max(MIN_SIZE.height, Math.round(height)) }
+  const size = {
+    width: Math.max(MIN_SIZE.width, Math.round(width)),
+    height: Math.max(MIN_SIZE.height, Math.round(height))
+  }
   const state: WindowState = { ...size, maximized: maximized === true }
   if (!isNumber(x) || !isNumber(y)) return state
   // Die Titelleiste oben muss greifbar sein, nicht nur irgendeine Ecke.

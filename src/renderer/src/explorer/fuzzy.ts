@@ -132,8 +132,7 @@ export class BestHits<T> {
 
   add(value: T, score: number, length: number): void {
     this.total++
-    const beats = (other: Ranked<T>): boolean =>
-      score > other.score || (score === other.score && length < other.length)
+    const beats = (other: Ranked<T>): boolean => score > other.score || (score === other.score && length < other.length)
     const full = this.ranked.length === this.limit
     if (full && !beats(this.ranked[this.limit - 1]!)) return
     let low = 0

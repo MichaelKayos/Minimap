@@ -53,7 +53,7 @@ function windowOf(page: Pick<Page, 'id'>): BrowserWindow | undefined {
  * Seiten über das Register.
  */
 export function windowOfPage(page: Page): BaseWindow | null {
-  return page.isDestroyed() ? null : windowOf(page) ?? null
+  return page.isDestroyed() ? null : (windowOf(page) ?? null)
 }
 
 /** Gehört der Absender einer Anfrage zu einem Fenster? Für `ipc/sender.ts`. */
@@ -276,11 +276,16 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
     },
 
     pages() {
-      return BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).map((window) => window.webContents)
+      return BrowserWindow.getAllWindows()
+        .filter((window) => !window.isDestroyed())
+        .map((window) => window.webContents)
     },
 
     environmentPages() {
-      return [...environmentWindows.values()].map(({ window, environment }) => ({ environment, page: window.webContents }))
+      return [...environmentWindows.values()].map(({ window, environment }) => ({
+        environment,
+        page: window.webContents
+      }))
     },
 
     startPage() {

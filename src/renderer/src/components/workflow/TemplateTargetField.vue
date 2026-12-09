@@ -28,7 +28,12 @@ const workflowTarget = computed(() => {
   const column = config?.columns.find(({ id }) => id === config.sessionTarget)
   return words.value.targetWorkflow(column ? column.title || column.id : words.value.targetStays)
 })
-const unknownTarget = computed(() => unknownTargetOf(props, columns.value.map(({ id }) => id)))
+const unknownTarget = computed(() =>
+  unknownTargetOf(
+    props,
+    columns.value.map(({ id }) => id)
+  )
+)
 const value = computed(() => targetValue(props))
 </script>
 

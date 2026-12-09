@@ -33,11 +33,13 @@ const t = useMessages()
 
 const { next, session: linked } = useNextSession(toRef(props, 'ticket'))
 /** Wort, Session und Knöpfe der Karte (`cardState`, das Wort aus `ticketStateWord`); die Session ist die dringendste verknüpfte. */
-const state = computed(() => cardState(props.ticket, {
-  next: next.value,
-  session: linked.value,
-  blocked: props.blockers.length > 0
-}))
+const state = computed(() =>
+  cardState(props.ticket, {
+    next: next.value,
+    session: linked.value,
+    blocked: props.blockers.length > 0
+  })
+)
 const word = computed(() => state.value.word)
 const session = computed(() => state.value.session)
 const preferOpen = computed(() => state.value.preferOpen)
@@ -46,15 +48,23 @@ const canStart = computed(() => state.value.canStart)
 /** Die Session als Wort, wenn das Wort sie zeigt. */
 const sessionWord = computed(() => {
   const shown = word.value === 'session' ? session.value : undefined
-  return shown && { className: statusClass(shown.status), hint: statusHint(shown.status), text: sessionStatusWord(shown.status) }
+  return (
+    shown && {
+      className: statusClass(shown.status),
+      hint: statusHint(shown.status),
+      text: sessionStatusWord(shown.status)
+    }
+  )
 })
 /** Die Abhängigkeiten als Knopf (mit Ticket) oder als Wort; zwischen ihnen ein Komma. */
-const blockerItems = computed(() => props.blockers.map((blocker, index) => ({
-  id: blocker.id,
-  label: blockerLabel(blocker),
-  ticket: blocker.ticket,
-  last: index === props.blockers.length - 1
-})))
+const blockerItems = computed(() =>
+  props.blockers.map((blocker, index) => ({
+    id: blocker.id,
+    label: blockerLabel(blocker),
+    ticket: blocker.ticket,
+    last: index === props.blockers.length - 1
+  }))
+)
 const hasActions = computed(() => showSession.value || canStart.value)
 /** Die Session für „Öffnen“, wenn es sie zu zeigen gibt. */
 const shownSession = computed(() => (showSession.value ? session.value : undefined))
@@ -78,7 +88,9 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
         <template v-if="!blocker.last">, </template>
       </template>
     </span>
-    <span v-else-if="word === 'status'" class="state status" :title="workflow.statusTitle(ticket.status)">{{ workflow.statusLabel(ticket.status) }}</span>
+    <span v-else-if="word === 'status'" class="state status" :title="workflow.statusTitle(ticket.status)">{{
+      workflow.statusLabel(ticket.status)
+    }}</span>
     <span v-else class="state none">{{ t.workflow.board.noStatus }}</span>
   </span>
   <TicketStateActions
@@ -117,7 +129,9 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
   flex-shrink: 0;
 }
 
-.state.archived { color: var(--hidden); }
+.state.archived {
+  color: var(--hidden);
+}
 
 /* Der Status als Wort: eine ruhige Marke ohne Statusfarbe (Farbe gehört den Sessions). */
 .state.status,

@@ -1,8 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import {
-  attachBuild, continueWith, currentStep, fail, finish, isComplete, isSlow, reach, shownSteps, startBuild,
-  startClock, stepDuration, stepLabel, stepLine, typeAhead, type Build, type StepState,
-  addTyped, earlyInput, isPasteKey, routeInput, typeAheadKeysFor
+  attachBuild,
+  continueWith,
+  currentStep,
+  fail,
+  finish,
+  isComplete,
+  isSlow,
+  reach,
+  shownSteps,
+  startBuild,
+  startClock,
+  stepDuration,
+  stepLabel,
+  stepLine,
+  typeAhead,
+  type Build,
+  type StepState,
+  addTyped,
+  earlyInput,
+  isPasteKey,
+  routeInput,
+  typeAheadKeysFor
 } from '../../../../../src/renderer/src/start/start-steps'
 
 const states = (build: Build): Record<string, StepState> =>
@@ -11,7 +30,11 @@ const states = (build: Build): Record<string, StepState> =>
 describe('Aufbau einer neuen Session', () => {
   it('beginnt mit dem Startordner, der Rest ist offen', () => {
     expect(states(startBuild(0))).toEqual({
-      folder: 'running', started: 'open', found: 'open', connecting: 'open', drawing: 'open'
+      folder: 'running',
+      started: 'open',
+      found: 'open',
+      connecting: 'open',
+      drawing: 'open'
     })
   })
 
@@ -19,7 +42,11 @@ describe('Aufbau einer neuen Session', () => {
     let build = reach(startBuild(0), 'started', 100)
     build = reach(build, 'connecting', 2_500)
     expect(states(build)).toEqual({
-      folder: 'done', started: 'done', found: 'done', connecting: 'running', drawing: 'open'
+      folder: 'done',
+      started: 'done',
+      found: 'done',
+      connecting: 'running',
+      drawing: 'open'
     })
     expect(reach(build, 'started', 3_000)).toBe(build)
   })
@@ -46,7 +73,11 @@ describe('Start und ein schon laufendes Terminal', () => {
     const attach = reach(attachBuild(50), 'drawing', 80)
     const merged = continueWith(started, attach, 200)
     expect(states(merged)).toEqual({
-      folder: 'done', started: 'done', found: 'done', connecting: 'done', drawing: 'running'
+      folder: 'done',
+      started: 'done',
+      found: 'done',
+      connecting: 'done',
+      drawing: 'running'
     })
     expect(merged.fresh).toBe(true)
     expect(merged.typed).toBe('hallo')
@@ -121,8 +152,13 @@ describe('Was zu sehen ist', () => {
 })
 
 describe('Vor dem ersten Bild tippen', () => {
-  const key = (k: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {}) =>
-    ({ key: k, ctrlKey: false, altKey: false, metaKey: false, ...mods })
+  const key = (k: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {}) => ({
+    key: k,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...mods
+  })
 
   it('sammelt Zeichen und Enter, Rücktaste löscht, Esc und Kürzel nicht', () => {
     let typed = ''
@@ -174,8 +210,16 @@ describe('Eingabe ins Terminal vor dem ersten Bild', () => {
   }
 
   it('nur Antworten des Terminals gehen sofort durch: DA, DSR, Fokus, Farben', () => {
-    const answers = ['\u001b[?1;2c', '\u001b[>0;276;0c', '\u001b[12;40R', '\u001b[0n', '\u001b[I', '\u001b[O',
-      '\u001b]11;rgb:1111/1111/1111\u0007', '\u001b[?2026;2$y']
+    const answers = [
+      '\u001b[?1;2c',
+      '\u001b[>0;276;0c',
+      '\u001b[12;40R',
+      '\u001b[0n',
+      '\u001b[I',
+      '\u001b[O',
+      '\u001b]11;rgb:1111/1111/1111\u0007',
+      '\u001b[?2026;2$y'
+    ]
     expect(run(answers)).toEqual({ typed: '', sent: answers })
   })
 
@@ -196,7 +240,10 @@ describe('Eingabe ins Terminal vor dem ersten Bild', () => {
   })
 
   it('Eingefügtes, auch als Bracketed Paste, mit mehreren Zeilen', () => {
-    expect(run(['vor ', '\u001b[200~eins\r\nzwei\u001b[201~', ' nach'])).toEqual({ typed: 'vor eins\nzwei nach', sent: [] })
+    expect(run(['vor ', '\u001b[200~eins\r\nzwei\u001b[201~', ' nach'])).toEqual({
+      typed: 'vor eins\nzwei nach',
+      sent: []
+    })
     expect(run(['eins\rzwei'])).toEqual({ typed: 'eins\nzwei', sent: [] })
   })
 })

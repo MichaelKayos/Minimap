@@ -71,7 +71,9 @@ function describeContent(data: Uint8Array): string {
 export function describeNode(node: TreeNode, withMode: boolean): string {
   if (node.kind === 'folder') return `${node.path}/`
   if (node.kind === 'link') return `${node.path} -> ${node.to}`
-  const content = describeContent(node.bytes ? Uint8Array.from(node.bytes) : new TextEncoder().encode(node.text ?? node.path))
+  const content = describeContent(
+    node.bytes ? Uint8Array.from(node.bytes) : new TextEncoder().encode(node.text ?? node.path)
+  )
   return `${node.path} ${content}${withMode && node.mode ? ` (${node.mode})` : ''}`
 }
 
@@ -85,7 +87,9 @@ export async function snapshot(root: string, hide: readonly string[], modes = fa
       const info = await lstat(full)
       if (info.isSymbolicLink()) {
         // Junctions nennt Windows mit dem Vorsatz `\\?\\`.
-        const to = relative(root, (await readlink(full)).replace(/^\\\\\?\\/, '')).split(sep).join('/')
+        const to = relative(root, (await readlink(full)).replace(/^\\\\\?\\/, ''))
+          .split(sep)
+          .join('/')
         found.push({ path, kind: 'link', to })
       } else if (info.isDirectory()) {
         found.push({ path, kind: 'folder' })
@@ -99,5 +103,7 @@ export async function snapshot(root: string, hide: readonly string[], modes = fa
     }
   }
   await walk(root)
-  return found.filter((node) => !(node.kind === 'folder' && hide.includes(node.path))).sort((a, b) => a.path.localeCompare(b.path))
+  return found
+    .filter((node) => !(node.kind === 'folder' && hide.includes(node.path)))
+    .sort((a, b) => a.path.localeCompare(b.path))
 }

@@ -28,18 +28,31 @@ export function assignGroups(
   target: string,
   looseTitle: string
 ): AssignGroup[] {
-  const groups: AssignGroup[] = [{ epic: '', title: looseTitle, features: features.filter((one) => !one.epic).sort(byTitle) }]
-  const known = [...epics.map(({ id, title }) => ({ id, title })), ...unlistedEpicIds(features, epics).map((id) => ({ id, title: id }))]
+  const groups: AssignGroup[] = [
+    { epic: '', title: looseTitle, features: features.filter((one) => !one.epic).sort(byTitle) }
+  ]
+  const known = [
+    ...epics.map(({ id, title }) => ({ id, title })),
+    ...unlistedEpicIds(features, epics).map((id) => ({ id, title: id }))
+  ]
   for (const { id, title } of known) {
-    if (id !== target) groups.push({ epic: id, title, features: features.filter((one) => one.epic === id).sort(byTitle) })
+    if (id !== target)
+      groups.push({ epic: id, title, features: features.filter((one) => one.epic === id).sort(byTitle) })
   }
   return groups.filter((group) => group.features.length)
 }
 
 /** Passt das Feature zur Suche? Titel, Ordner und der Name des Epics zählen (ohne Groß- und Kleinschreibung). */
-export function matchesAssign(feature: Pick<Feature, 'title' | 'id' | 'epic'>, epicTitle: string, query: string): boolean {
+export function matchesAssign(
+  feature: Pick<Feature, 'title' | 'id' | 'epic'>,
+  epicTitle: string,
+  query: string
+): boolean {
   const wanted = query.trim().toLocaleLowerCase()
-  return !wanted || [feature.title, feature.id, feature.epic ? epicTitle : ''].some((text) => text.toLocaleLowerCase().includes(wanted))
+  return (
+    !wanted ||
+    [feature.title, feature.id, feature.epic ? epicTitle : ''].some((text) => text.toLocaleLowerCase().includes(wanted))
+  )
 }
 
 /** Die Zeilen einer Gruppe bei dieser Suche: Treffer und, was gewählt ist, auch wenn es nicht passt. */
@@ -52,6 +65,9 @@ export function shownInGroup(group: AssignGroup, query: string, checked: Readonl
  * offen; eine Suche öffnet die Gruppen mit Treffern; sonst nur, was der
  * Nutzer geöffnet hat.
  */
-export function groupOpen(group: AssignGroup, others: { hasLoose: boolean; searching: boolean; opened: ReadonlySet<string> }): boolean {
+export function groupOpen(
+  group: AssignGroup,
+  others: { hasLoose: boolean; searching: boolean; opened: ReadonlySet<string> }
+): boolean {
   return !group.epic || !others.hasLoose || others.searching || others.opened.has(group.epic)
 }

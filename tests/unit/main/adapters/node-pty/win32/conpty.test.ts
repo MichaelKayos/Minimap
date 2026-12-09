@@ -12,7 +12,31 @@ describe('mitgeliefertes ConPTY', () => {
 
   it('liegt in der gepackten App außerhalb des asar-Archivs', () => {
     const packageJson = join('C:', 'Minimap', 'resources', 'app.asar', 'node_modules', 'node-pty', 'package.json')
-    expect(bundledConpty(packageJson, 'arm64')).toEqual({ console: join('C:', 'Minimap', 'resources', 'app.asar.unpacked', 'node_modules', 'node-pty', 'prebuilds', 'win32-arm64', 'conpty', 'OpenConsole.exe'), dll:
-      join('C:', 'Minimap', 'resources', 'app.asar.unpacked', 'node_modules', 'node-pty', 'prebuilds', 'win32-arm64', 'conpty', 'conpty.dll') })
+    expect(bundledConpty(packageJson, 'arm64')).toEqual({
+      console: join(
+        'C:',
+        'Minimap',
+        'resources',
+        'app.asar.unpacked',
+        'node_modules',
+        'node-pty',
+        'prebuilds',
+        'win32-arm64',
+        'conpty',
+        'OpenConsole.exe'
+      ),
+      dll: join(
+        'C:',
+        'Minimap',
+        'resources',
+        'app.asar.unpacked',
+        'node_modules',
+        'node-pty',
+        'prebuilds',
+        'win32-arm64',
+        'conpty',
+        'conpty.dll'
+      )
+    })
   })
 })

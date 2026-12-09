@@ -246,7 +246,20 @@ export type TicketWriteResult =
   | { kind: 'changed'; ticket?: Ticket | undefined }
   /** `triage`: Ein Ticket in der Triage darf nicht über die Klärungs-Spalten hinaus (`moveRefusal`). */
   /** `sunset`: Das Feature ist eingestellt; der Status bleibt (workflow-board/43). */
-  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'triage' | 'outside' | 'unsupported' | 'gone' | 'limit' | 'sunset' }
+  | {
+      kind: 'refused'
+      reason:
+        | 'blocked'
+        | 'criteria'
+        | 'closed'
+        | 'column'
+        | 'triage'
+        | 'outside'
+        | 'unsupported'
+        | 'gone'
+        | 'limit'
+        | 'sunset'
+    }
   | { kind: 'failed'; message: string }
 
 /**
@@ -302,7 +315,10 @@ export type TicketImageType = (typeof ticketImageTypes)[number]
 
 /** Die Endung der Datei je Typ. */
 export const ticketImageExtensions: Record<TicketImageType, string> = {
-  'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
 }
 
 /** Höchstens so groß ist ein Bild, und so viele hat ein neues Ticket höchstens. */

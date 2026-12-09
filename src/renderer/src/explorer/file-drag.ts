@@ -59,15 +59,11 @@ export function startSessionDrag(data: DataTransfer, sessionId: string): void {
 
 /** Datei oder Session: beides nehmen die Randzonen an, einen Ordner nicht. */
 export function isEdgeDrag(data: DataTransfer | null): boolean {
-  return (
-    (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) || !!data?.types.includes(SESSION_TYPE)
-  )
+  return (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) || !!data?.types.includes(SESSION_TYPE)
 }
 
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */
-export function droppedTarget(
-  data: DataTransfer | null
-): { path: string } | { sessionId: string } | undefined {
+export function droppedTarget(data: DataTransfer | null): { path: string } | { sessionId: string } | undefined {
   const path = droppedPath(data)
   if (path !== undefined) return { path }
   const token = data?.getData(SESSION_TYPE)

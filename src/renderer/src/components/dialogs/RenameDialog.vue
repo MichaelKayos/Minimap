@@ -24,7 +24,12 @@ const name = ref(session.value?.title ?? '')
 const pending = ref(false)
 const failure = ref('')
 const possible = computed(() =>
-  canRename({ found: !!session.value, pending: pending.value, blocked: blocked.value, cleanName: cleanSessionName(name.value) })
+  canRename({
+    found: !!session.value,
+    pending: pending.value,
+    blocked: blocked.value,
+    cleanName: cleanSessionName(name.value)
+  })
 )
 
 const field = useTemplateRef('field')

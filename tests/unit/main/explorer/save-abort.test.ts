@@ -11,7 +11,8 @@ const abort = vi.hoisted(() => ({ on: false, code: 'EIO' }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
-  const failing = (): Promise<never> => Promise.reject(Object.assign(new Error(`${abort.code}: Abbruch`), { code: abort.code }))
+  const failing = (): Promise<never> =>
+    Promise.reject(Object.assign(new Error(`${abort.code}: Abbruch`), { code: abort.code }))
   return {
     ...real,
     open: async (...args: Parameters<typeof real.open>) => {

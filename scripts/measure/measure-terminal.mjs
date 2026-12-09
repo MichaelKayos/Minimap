@@ -89,7 +89,13 @@ async function quiet(state) {
 async function attach(id, useConptyDll) {
   const state = { raw: '', first: undefined, last: undefined, da1At: undefined, exited: undefined }
   const started = performance.now()
-  const p = pty.spawn(launch.file, claudeArgs(['attach', id]), { name: 'xterm-256color', ...SIZE, cwd: folder, env, useConptyDll })
+  const p = pty.spawn(launch.file, claudeArgs(['attach', id]), {
+    name: 'xterm-256color',
+    ...SIZE,
+    cwd: folder,
+    env,
+    useConptyDll
+  })
   const spawnMs = performance.now() - started
   p.onData((data) => {
     const now = performance.now()
@@ -125,19 +131,34 @@ async function attach(id, useConptyDll) {
 
   const killAt = performance.now()
   // Nur ein kill: Ein zweites lässt node-pty mit dem mitgelieferten ConPTY abstürzen (#983).
-  try { p.kill() } catch { /* schon beendet */ }
+  try {
+    p.kill()
+  } catch {
+    /* schon beendet */
+  }
   while (state.exited === undefined && performance.now() - killAt < 5_000) await sleep(20)
   result.killMs = state.exited === undefined ? null : Math.round(state.exited - killAt)
   return result
 }
 
-const shortId = (out) => /^backgrounded\W+([\w-]+)/m.exec(out.replace(new RegExp(`${ESC}\\[[\\d;?]*[a-zA-Z]`, 'g'), ''))?.[1]
+const shortId = (out) =>
+  /^backgrounded\W+([\w-]+)/m.exec(out.replace(new RegExp(`${ESC}\\[[\\d;?]*[a-zA-Z]`, 'g'), ''))?.[1]
 
 function safe(fn) {
-  try { return fn() } catch (error) { return `Fehler: ${error instanceof Error ? error.message : String(error)}` }
+  try {
+    return fn()
+  } catch (error) {
+    return `Fehler: ${error instanceof Error ? error.message : String(error)}`
+  }
 }
 
-const conptyDll = join(dirname(require.resolve('node-pty/package.json')), 'prebuilds', `win32-${process.arch}`, 'conpty', 'conpty.dll')
+const conptyDll = join(
+  dirname(require.resolve('node-pty/package.json')),
+  'prebuilds',
+  `win32-${process.arch}`,
+  'conpty',
+  'conpty.dll'
+)
 const report = {
   windowsRelease: release(),
   node: process.version,

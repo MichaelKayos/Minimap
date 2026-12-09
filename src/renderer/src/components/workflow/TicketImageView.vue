@@ -28,18 +28,22 @@ function release(): void {
 }
 
 let request = 0
-watch(() => [props.ticketPath, props.src] as const, async ([ticketPath, src]) => {
-  const mine = ++request
-  release()
-  loaded.value = undefined
-  const result = await loadTicketImage(ticketPath, src)
-  if (mine !== request) {
-    if ('url' in result) URL.revokeObjectURL(result.url)
-    return
-  }
-  if ('url' in result) shown = result.url
-  loaded.value = result
-}, { immediate: true })
+watch(
+  () => [props.ticketPath, props.src] as const,
+  async ([ticketPath, src]) => {
+    const mine = ++request
+    release()
+    loaded.value = undefined
+    const result = await loadTicketImage(ticketPath, src)
+    if (mine !== request) {
+      if ('url' in result) URL.revokeObjectURL(result.url)
+      return
+    }
+    if ('url' in result) shown = result.url
+    loaded.value = result
+  },
+  { immediate: true }
+)
 
 onBeforeUnmount(() => {
   request++

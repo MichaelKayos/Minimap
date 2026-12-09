@@ -35,7 +35,10 @@ const env = { ...process.env }
 if (!env.FALLOW_COVERAGE && !args.some((arg) => arg === '--coverage' || arg.startsWith('--coverage='))) {
   // Ohne Datei läuft fallow wie bisher; eine fehlende Datei in FALLOW_COVERAGE wäre für fallow ein Fehler.
   if (existsSync(coverage)) env.FALLOW_COVERAGE = coverage
-  else console.error('Keine Coverage (coverage/coverage-final.json): CRAP-Werte sind geschätzt. Erst `npm test` ausführen.')
+  else
+    console.error(
+      'Keine Coverage (coverage/coverage-final.json): CRAP-Werte sind geschätzt. Erst `npm test` ausführen.'
+    )
 }
 
 function run(fallowArgs, stdio) {

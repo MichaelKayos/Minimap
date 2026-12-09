@@ -55,7 +55,9 @@ describe('NewSessionDialog', () => {
         '<p class="linked-notice">Dieses Ticket hat bereits eine verknüpfte Session.</p>\n</div>\n<label class="field">'
     )
     expect(html).toContain('<textarea rows="9" autofocus>Lies das Ticket.</textarea>')
-    expect(html).toContain('<label class="move-ticket">\n<input checked type="checkbox"> Ticket nach „In Arbeit“ verschieben</label>')
+    expect(html).toContain(
+      '<label class="move-ticket">\n<input checked type="checkbox"> Ticket nach „In Arbeit“ verschieben</label>'
+    )
     expect(html).toContain(
       '<button type="button" class="options-summary" aria-controls="new-session-options" aria-expanded="false">\n' +
         '<span class="caption">Modell · Aufwand · Rechte</span>\n<span class="summary-values">Standard · Standard · Standard</span>\n' +

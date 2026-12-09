@@ -24,7 +24,12 @@ import { fakeSystemHost } from '../../fake-system-host'
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
 const started = vi.hoisted(() => ({ order: [] as string[], pages: [] as unknown[] }))
 /** Die gestarteten PTY-Helfer und die Zuhörer, die `onAttachmentsChanged` gerade hält. */
-const host = vi.hoisted(() => ({ helpers: [] as { kill: () => void }[], attachmentListeners: 0, languageListeners: 0, scopes: undefined as WindowScopes | undefined }))
+const host = vi.hoisted(() => ({
+  helpers: [] as { kill: () => void }[],
+  attachmentListeners: 0,
+  languageListeners: 0,
+  scopes: undefined as WindowScopes | undefined
+}))
 
 // Nur Menü und PTY-Helfer brauchen Electron, beide nachgebaut; jeder andere Zugriff schlüge fehl.
 vi.mock('electron', async () => {
@@ -96,7 +101,8 @@ vi.mock('../../../../src/main/page/window-scope', async (original) => {
   const scope = await original<typeof import('../../../../src/main/page/window-scope')>()
   return {
     ...scope,
-    createWindowScopes: (...given: Parameters<typeof scope.createWindowScopes>) => (host.scopes = scope.createWindowScopes(...given))
+    createWindowScopes: (...given: Parameters<typeof scope.createWindowScopes>) =>
+      (host.scopes = scope.createWindowScopes(...given))
   }
 })
 vi.mock('../../../../src/main/i18n/language', async (original) => {
@@ -147,12 +153,21 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
     }),
     info: vi.fn(() => {
       order.push('hülle.angaben')
-      return { userData: folder, logs: join(folder, 'logs'), appPath: folder, version: '1.0.0', packaged: false, runtime: '1' }
+      return {
+        userData: folder,
+        logs: join(folder, 'logs'),
+        appPath: folder,
+        version: '1.0.0',
+        packaged: false,
+        runtime: '1'
+      }
     }),
-    whenReady: vi.fn(() => ready.then(() => {
-      isReady = true
-      order.push('hülle.bereit')
-    })),
+    whenReady: vi.fn(() =>
+      ready.then(() => {
+        isReady = true
+        order.push('hülle.bereit')
+      })
+    ),
     isReady: () => isReady,
     ipc: {
       handle: (channel: string, listener: unknown) => void handlers.set(channel, listener),
@@ -224,7 +239,8 @@ function parts(id: PlatformId = 'linux') {
 /** Bis alle Versprechen des Starts durch sind. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-const processListeners = () => process.listenerCount('unhandledRejection') + process.listenerCount('uncaughtExceptionMonitor')
+const processListeners = () =>
+  process.listenerCount('unhandledRejection') + process.listenerCount('uncaughtExceptionMonitor')
 
 let folder: string
 
@@ -307,8 +323,13 @@ describe('compose', () => {
     })
     page.emit('destroyed')
 
-    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(lines).toContainEqual(expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' }))
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines).toContainEqual(
+      expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' })
+    )
 
     const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
     const held = { dispose: vi.fn() }
@@ -390,14 +411,25 @@ describe('compose', () => {
     const composed = compose(parts(), shell)
     await settle()
     // Die Route der App meldet einen Fehler der Oberfläche über ihr Protokoll.
-    send(app.reportError.channel, { id: 1 }, { operation: 'Board laden', type: 'TypeError', message: 'kaputt', frames: [] })
+    send(
+      app.reportError.channel,
+      { id: 1 },
+      { operation: 'Board laden', type: 'TypeError', message: 'kaputt', frames: [] }
+    )
     // Der Router protokolliert eine gescheiterte Nachricht.
     send(app.focusWindow.channel, { id: 2 })
     await settle()
 
-    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(lines).toContainEqual(expect.objectContaining({ operation: 'renderer: Board laden', type: 'TypeError', message: 'kaputt' }))
-    expect(lines).toContainEqual(expect.objectContaining({ operation: `Nachricht ${app.focusWindow.channel}`, message: 'Fenster weg' }))
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines).toContainEqual(
+      expect.objectContaining({ operation: 'renderer: Board laden', type: 'TypeError', message: 'kaputt' })
+    )
+    expect(lines).toContainEqual(
+      expect.objectContaining({ operation: `Nachricht ${app.focusWindow.channel}`, message: 'Fenster weg' })
+    )
     printed.mockRestore()
     composed.dispose()
   })
@@ -413,7 +445,10 @@ describe('compose', () => {
     send(app.reportStart.channel, { id: 1 }, { firstPaint: 5_500, usable: 5_900 })
     await settle()
 
-    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    const lines = readFileSync(join(folder, 'logs', 'main.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
     expect(lines.filter((line) => line['operation'] === 'start')).toEqual([
       expect.objectContaining({ level: 'info', ready: 40, window: 80, 'first-paint': 300, usable: 450 })
     ])

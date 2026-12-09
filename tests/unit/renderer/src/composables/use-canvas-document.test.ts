@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { CANVAS_EDIT_BYTES, type CanvasDoc, type CanvasNode, type CanvasSaveResult } from '../../../../../src/shared/canvas/model'
+import {
+  CANVAS_EDIT_BYTES,
+  type CanvasDoc,
+  type CanvasNode,
+  type CanvasSaveResult
+} from '../../../../../src/shared/canvas/model'
 import { parseCanvas } from '../../../../../src/shared/canvas/parse'
 import { serializeCanvas } from '../../../../../src/shared/canvas/serialize'
 import { createCanvasDocument } from '../../../../../src/renderer/src/composables/use-canvas-document'
@@ -228,7 +233,11 @@ describe('Dokument einer Canvas', () => {
       await advance(500)
       expect(calls).toHaveLength(2)
       expect(calls[1]).toMatchObject({ baseHash: 'h2', create: false })
-      expect(written(1).nodes.map((n) => n.id).sort()).toEqual(['a', 'b', 'c'])
+      expect(
+        written(1)
+          .nodes.map((n) => n.id)
+          .sort()
+      ).toEqual(['a', 'b', 'c'])
       expect(canvas.doc.value?.nodes.map((n) => n.id).sort()).toEqual(['a', 'b', 'c'])
       expect(canvas.notice.value).toBeUndefined()
       expect(canvas.dirty.value).toBe(false)
@@ -241,7 +250,11 @@ describe('Dokument einer Canvas', () => {
       results.push({ kind: 'changed', state: state(doc(node('a', { text: 'fremd' }), node('c')), 'h2') })
       await advance(500)
       expect(calls).toHaveLength(2)
-      expect(written(1).nodes.map((n) => n.id).sort()).toEqual(['a', 'b', 'c'])
+      expect(
+        written(1)
+          .nodes.map((n) => n.id)
+          .sort()
+      ).toEqual(['a', 'b', 'c'])
       expect(find(written(1), 'a')?.text).toBe('fremd')
       expect(canvas.notice.value).toMatchObject({
         kind: 'overwritten',

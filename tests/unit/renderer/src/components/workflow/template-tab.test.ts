@@ -3,49 +3,98 @@ import type { TemplateLists } from '../../../../../../src/shared/workflow/templa
 import { templateFile } from './test-support'
 import { entryState, type TemplateDraft } from '../../../../../../src/renderer/src/components/workflow/template-form'
 import {
-  canSaveDraft, draftToOpen, entryRowOf, hasSomethingToSeed, newDraft, originOf, reasonOf, renamed, seedCounts, shadowKind, targetValue, unknownTargetOf,
-  withTarget, WORKFLOW_TARGET
+  canSaveDraft,
+  draftToOpen,
+  entryRowOf,
+  hasSomethingToSeed,
+  newDraft,
+  originOf,
+  reasonOf,
+  renamed,
+  seedCounts,
+  shadowKind,
+  targetValue,
+  unknownTargetOf,
+  withTarget,
+  WORKFLOW_TARGET
 } from '../../../../../../src/renderer/src/components/workflow/template-tab'
 
 const lists = (more: Partial<TemplateLists> = {}): TemplateLists => ({ repo: [], local: [], invalid: [], ...more })
-const draft = (more: Partial<TemplateDraft> = {}): TemplateDraft => ({ id: 'x', origin: 'local', name: 'X', description: '', entries: ['ticket'], defaults: [], prompt: 'p', ...more })
+const draft = (more: Partial<TemplateDraft> = {}): TemplateDraft => ({
+  id: 'x',
+  origin: 'local',
+  name: 'X',
+  description: '',
+  entries: ['ticket'],
+  defaults: [],
+  prompt: 'p',
+  ...more
+})
 
 describe('Entwurf beim Öffnen', () => {
   it('legt eine neue Vorlage lokal an, am Einstieg „Ticket“, mit der ID aus dem Namen', () => {
     expect(newDraft('Neue Vorlage', lists())).toEqual({
-      id: 'neue-vorlage', origin: 'local', name: 'Neue Vorlage', description: '', entries: ['ticket'], defaults: [], prompt: ''
+      id: 'neue-vorlage',
+      origin: 'local',
+      name: 'Neue Vorlage',
+      description: '',
+      entries: ['ticket'],
+      defaults: [],
+      prompt: ''
     })
   })
 
   it('nimmt eine freie ID, wenn die aus dem Namen vergeben ist (auch durch eine Datei, die nicht taugt)', () => {
     expect(newDraft('Neue Vorlage', lists({ repo: [templateFile('neue-vorlage')] })).id).toBe('neue-vorlage-2')
-    expect(newDraft('Neue Vorlage', lists({ invalid: [{ origin: 'local', file: 'neue-vorlage.md' }] })).id).toBe('neue-vorlage-2')
+    expect(newDraft('Neue Vorlage', lists({ invalid: [{ origin: 'local', file: 'neue-vorlage.md' }] })).id).toBe(
+      'neue-vorlage-2'
+    )
   })
 
   it('öffnet eine Datei an ihrem Ort und eine Vorgabe als lokale Datei', () => {
     expect(draftToOpen(templateFile('a', { name: 'A', origin: 'repo' }), lists()).origin).toBe('repo')
-    expect(draftToOpen(templateFile('a', { name: 'A', origin: 'builtin' }), lists())).toMatchObject({ id: 'a', origin: 'local' })
+    expect(draftToOpen(templateFile('a', { name: 'A', origin: 'builtin' }), lists())).toMatchObject({
+      id: 'a',
+      origin: 'local'
+    })
   })
 
   it('gibt einer Vorgabe, deren ID schon eine Datei trägt, eine freie ID', () => {
-    const open = draftToOpen(templateFile('a', { name: 'Alpha', origin: 'builtin' }), lists({ repo: [templateFile('a')] }))
+    const open = draftToOpen(
+      templateFile('a', { name: 'Alpha', origin: 'builtin' }),
+      lists({ repo: [templateFile('a')] })
+    )
     expect(open.id).toBe('alpha')
-    const same = draftToOpen(templateFile('alpha', { name: 'Alpha', origin: 'builtin' }), lists({ repo: [templateFile('alpha')] }))
+    const same = draftToOpen(
+      templateFile('alpha', { name: 'Alpha', origin: 'builtin' }),
+      lists({ repo: [templateFile('alpha')] })
+    )
     expect(same.id).toBe('alpha-2')
   })
 
   it('lässt die ID einer Datei, die schon belegt ist, wie sie ist', () => {
-    expect(draftToOpen(templateFile('a', { name: 'Alpha', origin: 'local' }), lists({ local: [templateFile('a', { origin: 'local' })] })).id).toBe('a')
+    expect(
+      draftToOpen(
+        templateFile('a', { name: 'Alpha', origin: 'local' }),
+        lists({ local: [templateFile('a', { origin: 'local' })] })
+      ).id
+    ).toBe('a')
   })
 })
 
 describe('Name und ID', () => {
   it('lässt die ID dem Namen folgen, solange die Vorlage neu ist', () => {
-    expect(renamed(draft({ id: 'alt' }), 'Mein Bug-Check', true, lists())).toMatchObject({ name: 'Mein Bug-Check', id: 'mein-bug-check' })
+    expect(renamed(draft({ id: 'alt' }), 'Mein Bug-Check', true, lists())).toMatchObject({
+      name: 'Mein Bug-Check',
+      id: 'mein-bug-check'
+    })
   })
 
   it('behält den Dateinamen, sobald es die Datei gibt', () => {
-    expect(renamed(draft({ id: 'alt' }), 'Mein Bug-Check', false, lists())).toMatchObject({ name: 'Mein Bug-Check', id: 'alt' })
+    expect(renamed(draft({ id: 'alt' }), 'Mein Bug-Check', false, lists())).toMatchObject({
+      name: 'Mein Bug-Check',
+      id: 'alt'
+    })
   })
 
   it('weicht eigenen und fremden IDs aus', () => {
@@ -99,24 +148,47 @@ describe('Zielspalte', () => {
 describe('entryRowOf', () => {
   const winner = templateFile('w', { name: 'Gewinner' })
   const words = {
-    notOffered: 'nicht angeboten', implicit: 'gilt', noDefault: 'kein Standard',
-    overruled: (name: string) => `überstimmt von ${name}`, otherDefault: (name: string) => `Standard: ${name}`
+    notOffered: 'nicht angeboten',
+    implicit: 'gilt',
+    noDefault: 'kein Standard',
+    overruled: (name: string) => `überstimmt von ${name}`,
+    otherDefault: (name: string) => `Standard: ${name}`
   }
 
   it('übersetzt jeden Zustand in Text, Markierung und Knopf „Zum Standard machen“', () => {
     expect(entryRowOf({ kind: 'off' }, words)).toEqual({ standard: false, text: 'nicht angeboten', canMake: false })
     expect(entryRowOf({ kind: 'default' }, words)).toEqual({ standard: true, text: undefined, canMake: false })
     expect(entryRowOf({ kind: 'implicit' }, words)).toEqual({ standard: false, text: 'gilt', canMake: true })
-    expect(entryRowOf({ kind: 'overruled', by: winner }, words)).toEqual({ standard: false, text: 'überstimmt von Gewinner', canMake: false })
-    expect(entryRowOf({ kind: 'other', by: winner }, words)).toEqual({ standard: false, text: 'Standard: Gewinner', canMake: true })
-    expect(entryRowOf({ kind: 'other', by: undefined }, words)).toEqual({ standard: false, text: 'kein Standard', canMake: true })
+    expect(entryRowOf({ kind: 'overruled', by: winner }, words)).toEqual({
+      standard: false,
+      text: 'überstimmt von Gewinner',
+      canMake: false
+    })
+    expect(entryRowOf({ kind: 'other', by: winner }, words)).toEqual({
+      standard: false,
+      text: 'Standard: Gewinner',
+      canMake: true
+    })
+    expect(entryRowOf({ kind: 'other', by: undefined }, words)).toEqual({
+      standard: false,
+      text: 'kein Standard',
+      canMake: true
+    })
   })
 
   it('passt zu dem, was entryState für einen Entwurf sagt', () => {
     const other = templateFile('o', { name: 'Anderer', entries: ['ticket'], defaults: ['ticket'], origin: 'repo' })
-    const state = entryState(draft({ id: 'mine', entries: ['ticket', 'session'] }), 'ticket', lists({ repo: [other] }), undefined, [])
+    const state = entryState(
+      draft({ id: 'mine', entries: ['ticket', 'session'] }),
+      'ticket',
+      lists({ repo: [other] }),
+      undefined,
+      []
+    )
     expect(entryRowOf(state, words)).toEqual({ standard: false, text: 'Standard: Anderer', canMake: true })
-    expect(entryRowOf(entryState(draft({ entries: ['ticket', 'session'] }), 'session', lists(), undefined, []), words)).toMatchObject({ canMake: true })
+    expect(
+      entryRowOf(entryState(draft({ entries: ['ticket', 'session'] }), 'session', lists(), undefined, []), words)
+    ).toMatchObject({ canMake: true })
   })
 })
 

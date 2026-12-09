@@ -20,7 +20,11 @@ describe('CanvasToolbar', () => {
     await text!.trigger('click')
     await file!.trigger('click')
     await group!.trigger('click')
-    expect(Object.keys(wrapper.emitted()).filter((k) => ['text', 'file', 'group'].includes(k))).toEqual(['text', 'file', 'group'])
+    expect(Object.keys(wrapper.emitted()).filter((k) => ['text', 'file', 'group'].includes(k))).toEqual([
+      'text',
+      'file',
+      'group'
+    ])
     wrapper.unmount()
   })
 
@@ -53,7 +57,10 @@ describe('CanvasToolbar', () => {
     await link.trigger('click')
     expect(wrapper.find('form').exists()).toBe(false)
     await link.trigger('click')
-    await wrapper.findAll('form button').find((b) => b.text() === 'Abbrechen')!.trigger('click')
+    await wrapper
+      .findAll('form button')
+      .find((b) => b.text() === 'Abbrechen')!
+      .trigger('click')
     expect(wrapper.find('form').exists()).toBe(false)
     wrapper.unmount()
   })

@@ -5,11 +5,7 @@
  * prüft er auch das Ergebnis und protokolliert, was nicht passt (`./outgoing`).
  */
 import * as v from 'valibot'
-import type {
-  MessageEntry,
-  OutputOf,
-  RequestEntry
-} from '../../shared/contract/define'
+import type { MessageEntry, OutputOf, RequestEntry } from '../../shared/contract/define'
 import { ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
@@ -28,11 +24,7 @@ export interface Router<Event extends IpcEventLike> {
 }
 
 /** Die Eingabe steht im einzigen Argument. Ohne Argument ist sie `undefined`. */
-function checked<In extends v.GenericSchema>(
-  channel: string,
-  schema: In,
-  args: unknown[]
-): v.InferOutput<In> {
+function checked<In extends v.GenericSchema>(channel: string, schema: In, args: unknown[]): v.InferOutput<In> {
   const result = v.safeParse(schema, args[0])
   if (args.length > 1 || !result.success) {
     // Ohne den empfangenen Wert: Die Meldung kommt ins Protokoll, und eine
@@ -40,7 +32,9 @@ function checked<In extends v.GenericSchema>(
     const text = messages().failures.router
     const issue = result.success
       ? text.tooManyArguments
-      : result.issues.map((item) => text.expected(v.getDotPath(item) ?? undefined, item.expected ?? item.type)).join('; ')
+      : result.issues
+          .map((item) => text.expected(v.getDotPath(item) ?? undefined, item.expected ?? item.type))
+          .join('; ')
     throw new Error(text.invalidInput(channel, issue))
   }
   return result.output

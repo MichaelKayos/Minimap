@@ -21,7 +21,11 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-interface Use { file: string; text: string; target: string | null }
+interface Use {
+  file: string
+  text: string
+  target: string | null
+}
 
 /** Jede Stelle mit `import.meta.dirname` oder `__dirname`, mit dem Pfad, falls sie ihn mit `join`/`resolve` bildet. */
 function uses(): Use[] {

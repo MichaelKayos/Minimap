@@ -26,7 +26,9 @@ const shared = real('src/shared/host.ts')
 
 /** Eine Zeile TypeScript als Inhalt der Datei; in .vue-Dateien steht sie im Skript. */
 function source(file: string, line: string): string {
-  return file.endsWith('.vue') ? `<script setup lang="ts">\n${line}\n</script>\n<template><span /></template>\n` : `${line}\n`
+  return file.endsWith('.vue')
+    ? `<script setup lang="ts">\n${line}\n</script>\n<template><span /></template>\n`
+    : `${line}\n`
 }
 
 const syntax = (re: RegExp): RegExp => new RegExp(`^no-restricted-syntax: .*${re.source}`)
@@ -58,13 +60,17 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
     ])('meldet %s in der Oberfläche, auch in einer .vue-Datei', async (_name, expression) => {
       for (const file of [renderer, vue]) {
         const line = expression.startsWith('type ') ? `export ${expression}` : `export const x = ${expression}`
-        expect(await findings(file, source(file, line))).toContainEqual(expect.stringMatching(/^no-restricted-syntax: /))
+        expect(await findings(file, source(file, line))).toContainEqual(
+          expect.stringMatching(/^no-restricted-syntax: /)
+        )
       }
     })
 
     it('meldet import() in shared und in ports', async () => {
       for (const file of [shared, real('src/main/ports/pty.ts')]) {
-        expect(await findings(file, "export const x = import('node:fs')\n")).toContainEqual(expect.stringMatching(syntax(/Node-Module/)))
+        expect(await findings(file, "export const x = import('node:fs')\n")).toContainEqual(
+          expect.stringMatching(syntax(/Node-Module/))
+        )
       }
     })
 
@@ -84,7 +90,9 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
       for (const file of [renderer, vue]) {
         const found = await findings(file, source(file, `import * as x from '${module}'\nexport const y = x`))
 
-        expect(found).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Die Oberfläche importiert keine Node-Module/))
+        expect(found).toContainEqual(
+          expect.stringMatching(/^no-restricted-imports: .*Die Oberfläche importiert keine Node-Module/)
+        )
       }
     })
   })
@@ -114,7 +122,7 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
 
     it.each([
       ['window.navigator.clipboard', "window.navigator.clipboard.writeText('x')"],
-      ['globalThis.navigator.clipboard', "globalThis.navigator.clipboard.readText()"]
+      ['globalThis.navigator.clipboard', 'globalThis.navigator.clipboard.readText()']
     ])('verbietet %s', async (_name, expression) => {
       for (const file of [renderer, vue]) {
         const found = await findings(file, source(file, `export const x = ${expression}`))
@@ -127,11 +135,14 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
       const file = 'src/renderer/src/app/probe.ts'
 
       expect(await findings(file, 'export const x = globalThis.minimap\n')).toEqual([])
-      expect(await findings(file, 'export const x = globalThis.open\n')).toContainEqual(expect.stringMatching(globalRule(/open\(\)/)))
+      expect(await findings(file, 'export const x = globalThis.open\n')).toContainEqual(
+        expect.stringMatching(globalRule(/open\(\)/))
+      )
     })
 
     it('lässt eigene Namen und andere Eigenschaften zu', async () => {
-      const code = "const print = (text: string): string => text\nexport const x = print('a') + window.innerWidth + globalThis.devicePixelRatio\nexport const y = { open: true }.open\n"
+      const code =
+        "const print = (text: string): string => text\nexport const x = print('a') + window.innerWidth + globalThis.devicePixelRatio\nexport const y = { open: true }.open\n"
 
       expect(await findings(renderer, code)).toEqual([])
     })
@@ -150,7 +161,9 @@ describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeo
     })
 
     it('gilt nicht für den Hauptprozess', async () => {
-      expect(await findings(main, 'export const x = process.cwd()\nexport const y = Buffer.from(String(x))\n')).toEqual([])
+      expect(await findings(main, 'export const x = process.cwd()\nexport const y = Buffer.from(String(x))\n')).toEqual(
+        []
+      )
     })
   })
 

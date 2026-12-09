@@ -27,8 +27,23 @@ function close(): void {
       :epic-id="workflow.epicDialog.id"
       @close="close"
     />
-    <EpicDeleteDialog v-else-if="workflow.epicDialog.kind === 'delete'" :key="`delete-${workflow.epicDialog.id}`" :epic-id="workflow.epicDialog.id" @close="close" />
-    <AssignFeaturesDialog v-else-if="workflow.epicDialog.kind === 'assign'" :key="`assign-${workflow.epicDialog.id}`" :epic-id="workflow.epicDialog.id" @close="close" />
-    <EpicPickerDialog v-else-if="workflow.epicDialog.kind === 'pick'" :key="`pick-${workflow.epicDialog.feature}`" :feature-id="workflow.epicDialog.feature" @close="close" />
+    <EpicDeleteDialog
+      v-else-if="workflow.epicDialog.kind === 'delete'"
+      :key="`delete-${workflow.epicDialog.id}`"
+      :epic-id="workflow.epicDialog.id"
+      @close="close"
+    />
+    <AssignFeaturesDialog
+      v-else-if="workflow.epicDialog.kind === 'assign'"
+      :key="`assign-${workflow.epicDialog.id}`"
+      :epic-id="workflow.epicDialog.id"
+      @close="close"
+    />
+    <EpicPickerDialog
+      v-else-if="workflow.epicDialog.kind === 'pick'"
+      :key="`pick-${workflow.epicDialog.feature}`"
+      :feature-id="workflow.epicDialog.feature"
+      @close="close"
+    />
   </template>
 </template>

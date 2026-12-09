@@ -26,12 +26,19 @@ const workflow = useWorkflowStore()
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
 // „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.
 // Das Öffnen und Verlassen eines Epics ist ein Wechsel (ein Epic ist eine eigene Seite).
-watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : undefined, workflow.view === 'features' ? workflow.backEpic?.id : undefined], async () => {
-  await nextTick()
-  const heading = document.querySelector<HTMLElement>(workflow.view === 'board' ? '#board-title' : '#features-title')
-  heading?.focus({ preventScroll: true })
-}, { immediate: true })
-
+watch(
+  () => [
+    workflow.view,
+    workflow.view === 'board' ? workflow.featureId : undefined,
+    workflow.view === 'features' ? workflow.backEpic?.id : undefined
+  ],
+  async () => {
+    await nextTick()
+    const heading = document.querySelector<HTMLElement>(workflow.view === 'board' ? '#board-title' : '#features-title')
+    heading?.focus({ preventScroll: true })
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -48,7 +55,11 @@ watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : und
     <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
     <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
     <EpicDialogs />
-    <StartQuestionDialog v-if="workflow.startQuestion" :key="workflow.startQuestion.path" :question="workflow.startQuestion" />
+    <StartQuestionDialog
+      v-if="workflow.startQuestion"
+      :key="workflow.startQuestion.path"
+      :question="workflow.startQuestion"
+    />
   </div>
 </template>
 

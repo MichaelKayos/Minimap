@@ -13,7 +13,15 @@ import type { Logger } from '../ports/logger'
 const KEY = 'sidebarCollapsed'
 
 /** Der Stand, einmal im Zusammenbau angelegt. Er liest die Datei erst, wenn jemand fragt. */
-export function createSidebarCollapsed({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
+export function createSidebarCollapsed({
+  appData,
+  broadcast,
+  log
+}: {
+  appData: AppData
+  broadcast: Broadcast
+  log: Pick<Logger, 'error'>
+}) {
   let current: boolean | undefined
   const listeners = new Set<() => void>()
 

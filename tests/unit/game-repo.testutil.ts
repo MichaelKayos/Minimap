@@ -50,7 +50,9 @@ export const gameAttention: Record<string, AttentionCounts> = {
 export const attentionOf = (id: string): AttentionCounts => gameAttention[id] ?? { needsYou: 0, running: 0 }
 
 /** Zwei Tickets je Feature (eines offen, eines geschlossen); `notizen` hat keine. */
-export const gameTickets: Ticket[] = gameFeatures.filter(({ id }) => id !== 'notizen').flatMap(({ id }) => [
-  ticket({ path: `.scratch/${id}/issues/01-a.md`, feature: id, number: '01' }),
-  ticket({ path: `.scratch/${id}/issues/02-b.md`, feature: id, number: '02', status: 'resolved' })
-])
+export const gameTickets: Ticket[] = gameFeatures
+  .filter(({ id }) => id !== 'notizen')
+  .flatMap(({ id }) => [
+    ticket({ path: `.scratch/${id}/issues/01-a.md`, feature: id, number: '01' }),
+    ticket({ path: `.scratch/${id}/issues/02-b.md`, feature: id, number: '02', status: 'resolved' })
+  ])

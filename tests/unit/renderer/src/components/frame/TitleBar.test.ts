@@ -16,7 +16,9 @@ afterEach(() => {
   unmount = undefined
 })
 
-function mountBar(options: { environment?: Environment; host?: 'win32' | 'darwin' | 'linux'; language?: 'de' | 'en' } = {}) {
+function mountBar(
+  options: { environment?: Environment; host?: 'win32' | 'darwin' | 'linux'; language?: 'de' | 'en' } = {}
+) {
   const mounted = mountWithApp(TitleBar, {
     props: options.environment ? { environment: options.environment } : {},
     attach: true,
@@ -65,7 +67,13 @@ describe('TitleBar (app-rahmen/28)', () => {
     expect(folder.text()).toBe('Nordlicht')
     expect(folder.find('svg.brand-logo').exists()).toBe(true)
     // ☰, Seitenleiste, Zurück und Vor (30), der Umschalter des Ordners (29); die Suche steht im Explorer.
-    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual(['bar-button', 'bar-button', 'bar-button', 'bar-button', 'switch'])
+    expect(wrapper.findAll('button').map((button) => button.classes()[0])).toEqual([
+      'bar-button',
+      'bar-button',
+      'bar-button',
+      'bar-button',
+      'switch'
+    ])
     expect(wrapper.findComponent({ name: 'ProjectSetup' }).exists()).toBe(true)
     expect(wrapper.find('button.search').exists()).toBe(false)
   })
@@ -155,7 +163,10 @@ describe('TitleBar (app-rahmen/28)', () => {
 
   it('Alt allein öffnet das Menü am Knopf; AltGr, Alt mit Taste und Alt mit Maus nicht', async () => {
     const { wrapper, api } = mountBar({ environment })
-    vi.spyOn(wrapper.get('button[aria-haspopup="menu"]').element, 'getBoundingClientRect').mockReturnValue({ left: 6, bottom: 35 } as DOMRect)
+    vi.spyOn(wrapper.get('button[aria-haspopup="menu"]').element, 'getBoundingClientRect').mockReturnValue({
+      left: 6,
+      bottom: 35
+    } as DOMRect)
 
     key('keydown', { key: 'Alt', altKey: true })
     key('keyup', { key: 'Alt' })

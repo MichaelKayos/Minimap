@@ -12,6 +12,19 @@ import { start } from './start'
 import { status } from './status'
 import { workflow } from './workflow'
 
-export const de = { language, status, start, menu, dialogs, failures, environment, files, sessionDialogs, workflow, setup, sidebar }
+export const de = {
+  language,
+  status,
+  start,
+  menu,
+  dialogs,
+  failures,
+  environment,
+  files,
+  sessionDialogs,
+  workflow,
+  setup,
+  sidebar
+}
 
 export type Messages = typeof de

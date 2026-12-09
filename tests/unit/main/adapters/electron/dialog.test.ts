@@ -25,19 +25,36 @@ type ParentWindow = ReturnType<Parameters<typeof dialogOver>[0]>
 
 /** Die Suche des Fenster-Registers (`windows.ts`): nur Seite 3 hat ein Fenster, solange sie lebt. */
 const electronDialog = dialogOver((found) =>
-  found.id === electron.contents.id && !found.isDestroyed() ? (electron.window as unknown as ParentWindow) : null)
+  found.id === electron.contents.id && !found.isDestroyed() ? (electron.window as unknown as ParentWindow) : null
+)
 
-const page = (id: number, destroyed = false): Page =>
-  ({ id, isDestroyed: () => destroyed, isCrashed: () => false, isLoading: () => false, send: () => {} })
+const page = (id: number, destroyed = false): Page => ({
+  id,
+  isDestroyed: () => destroyed,
+  isCrashed: () => false,
+  isLoading: () => false,
+  send: () => {}
+})
 
 beforeEach(() => vi.clearAllMocks())
 
 describe('Dialoge über Electron (technik/84)', () => {
   it('zeigt die Meldung über dem Fenster der Seite und gibt den Knopf zurück', async () => {
-    const answer = await electronDialog.message(page(3), { kind: 'warning', message: 'Frage', buttons: ['A', 'B'], defaultId: 0, cancelId: 1 })
+    const answer = await electronDialog.message(page(3), {
+      kind: 'warning',
+      message: 'Frage',
+      buttons: ['A', 'B'],
+      defaultId: 0,
+      cancelId: 1
+    })
     expect(answer).toBe(1)
     expect(electron.showMessageBox).toHaveBeenCalledWith(electron.window, {
-      type: 'warning', message: 'Frage', buttons: ['A', 'B'], defaultId: 0, cancelId: 1, noLink: true
+      type: 'warning',
+      message: 'Frage',
+      buttons: ['A', 'B'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
     })
   })
 
@@ -52,7 +69,9 @@ describe('Dialoge über Electron (technik/84)', () => {
 
   it('wählt einen Ordner; abgebrochen ist null', async () => {
     expect(await electronDialog.chooseFolder(page(3))).toBe('/gewaehlt')
-    expect(electron.showOpenDialog).toHaveBeenCalledWith(electron.window, { properties: ['openDirectory', 'createDirectory'] })
+    expect(electron.showOpenDialog).toHaveBeenCalledWith(electron.window, {
+      properties: ['openDirectory', 'createDirectory']
+    })
     electron.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
     expect(await electronDialog.chooseFolder(null)).toBeNull()
     expect(electron.showOpenDialog).toHaveBeenLastCalledWith({ properties: ['openDirectory', 'createDirectory'] })

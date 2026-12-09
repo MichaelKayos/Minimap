@@ -26,7 +26,15 @@ export interface SessionsDependencies {
   rename: RenameDependencies
   archive: ArchiveDependencies
   /** Die Sessions-Daten aus dem Zusammenbau (`sessions/index.ts`). */
-  list: Pick<Sessions, 'cwdInEnvironment' | 'environmentList' | 'schedulePush' | 'sessionHistory' | 'sessionOverviews' | 'sessionInEnvironment'>
+  list: Pick<
+    Sessions,
+    | 'cwdInEnvironment'
+    | 'environmentList'
+    | 'schedulePush'
+    | 'sessionHistory'
+    | 'sessionOverviews'
+    | 'sessionInEnvironment'
+  >
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
   log: Pick<Logger, 'error'>
 }
@@ -69,9 +77,13 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     }),
     // Nur aus der Umgebung dieses Fensters (A17).
     router.handle(sessions.history, (sessionId, sender) =>
-      timeOperation('sessions:history', () => historyInEnvironment(
-        { cwdInEnvironment: list.cwdInEnvironment, historyOf: list.sessionHistory }, environmentPathOf(sender), sessionId
-      ))
+      timeOperation('sessions:history', () =>
+        historyInEnvironment(
+          { cwdInEnvironment: list.cwdInEnvironment, historyOf: list.sessionHistory },
+          environmentPathOf(sender),
+          sessionId
+        )
+      )
     ),
     router.handle(sessions.overviews, () => list.sessionOverviews()),
     router.handle(sessions.resume, (sessionId, sender) =>
@@ -93,8 +105,6 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     router.handle(sessions.archive, (sessionId, sender) =>
       archiveSession(dependencies.archive, environmentPathOf(sender), sessionId)
     ),
-    router.on(sessions.showMenu, ({ sessionId, entries }, sender) =>
-      showSessionMenu(sessionId, entries, sender)
-    )
+    router.on(sessions.showMenu, ({ sessionId, entries }, sender) => showSessionMenu(sessionId, entries, sender))
   ])
 }

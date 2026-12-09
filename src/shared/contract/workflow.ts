@@ -1,7 +1,15 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
 import { BACKLOG_SECTIONS, type BacklogSection } from '../workflow/backlog'
-import { isEpicId, MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_EPIC_DESCRIPTION, MAX_EPIC_TITLE, MAX_EPICS, MAX_PROMPT_TEMPLATE } from '../workflow/config'
+import {
+  isEpicId,
+  MAX_COLUMN_TITLE,
+  MAX_COLUMNS,
+  MAX_EPIC_DESCRIPTION,
+  MAX_EPIC_TITLE,
+  MAX_EPICS,
+  MAX_PROMPT_TEMPLATE
+} from '../workflow/config'
 import {
   columnColors,
   manualStatuses,
@@ -45,7 +53,10 @@ const MAX_REFERENCE_PATHS = 200
 const MAX_ASSIGNED_FEATURES = 1_000
 
 const columnId = v.pipe(v.string(), v.maxLength(40))
-const epicId = v.pipe(v.string(), v.check((id) => isEpicId(id)))
+const epicId = v.pipe(
+  v.string(),
+  v.check((id) => isEpicId(id))
+)
 /** Die Zeile `epic:` einer `spec.md`: eine ID, oder leer für „kein Epic“. */
 const epicOrNone = v.union([v.literal(''), epicId])
 const text = (max: number): v.GenericSchema<string> => v.pipe(v.string(), v.maxLength(max))
@@ -56,7 +67,12 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
     v.array(v.object({ id: columnId, title: text(MAX_COLUMN_TITLE), color: v.picklist(columnColors) })),
     v.maxLength(MAX_COLUMNS)
   ),
-  mapping: v.object(Object.fromEntries(triageStatuses.map((status) => [status, columnId])) as Record<(typeof triageStatuses)[number], typeof columnId>),
+  mapping: v.object(
+    Object.fromEntries(triageStatuses.map((status) => [status, columnId])) as Record<
+      (typeof triageStatuses)[number],
+      typeof columnId
+    >
+  ),
   fallback: columnId,
   sessionTarget: columnId,
   prompt: text(MAX_PROMPT_TEMPLATE),
@@ -66,11 +82,13 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
   boardPrompt: text(MAX_PROMPT_TEMPLATE),
   /** Dieselben Grenzen wie `normalizeConfig`, damit jede gelesene Konfiguration auch gespeichert werden kann. */
   epics: v.pipe(
-    v.array(v.object({
-      id: epicId,
-      title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
-      description: text(MAX_EPIC_DESCRIPTION)
-    })),
+    v.array(
+      v.object({
+        id: epicId,
+        title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
+        description: text(MAX_EPIC_DESCRIPTION)
+      })
+    ),
     v.maxLength(MAX_EPICS)
   )
 })
@@ -147,119 +165,160 @@ const ticket = v.object({
   hash: v.string()
 })
 
-const snapshot = schemaOf<PublishedWorkflowSnapshot>()(v.object({
-  revision,
-  root: v.string(),
-  problem: v.optional(rootProblem),
-  features: v.array(v.object({
-    id: v.string(),
-    path: v.string(),
-    title: v.string(),
-    description: v.string(),
-    hasSpec: v.boolean(),
-    hasMap: v.boolean(),
-    hasIssues: v.boolean(),
-    sunset: v.boolean(),
-    sunsetReason: v.string(),
-    epic: v.string(),
-    specHash: v.string()
-  })),
-  tickets: v.array(ticket),
-  unreadable: v.array(v.string())
-}))
+const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
+  v.object({
+    revision,
+    root: v.string(),
+    problem: v.optional(rootProblem),
+    features: v.array(
+      v.object({
+        id: v.string(),
+        path: v.string(),
+        title: v.string(),
+        description: v.string(),
+        hasSpec: v.boolean(),
+        hasMap: v.boolean(),
+        hasIssues: v.boolean(),
+        sunset: v.boolean(),
+        sunsetReason: v.string(),
+        epic: v.string(),
+        specHash: v.string()
+      })
+    ),
+    tickets: v.array(ticket),
+    unreadable: v.array(v.string())
+  })
+)
 
 /** Die Konfiguration mit den Grenzen von `config`: Was der Hauptprozess liest, ist normalisiert (`normalizeConfig`). */
-const configState = schemaOf<WorkflowConfigState>()(v.object({
-  config,
-  source: v.picklist(['repo', 'local']),
-  hash: v.optional(v.string()),
-  problem: v.optional(v.picklist(['invalid', 'version']))
-}))
+const configState = schemaOf<WorkflowConfigState>()(
+  v.object({
+    config,
+    source: v.picklist(['repo', 'local']),
+    hash: v.optional(v.string()),
+    problem: v.optional(v.picklist(['invalid', 'version']))
+  })
+)
 
 const failed = v.object({ kind: v.literal('failed'), message: v.string() })
 
-const boardPreferences = schemaOf<BoardPreferences>()(v.object({
-  openOnly: v.boolean(),
-  layout: v.picklist(['board', 'list']),
-  ticketSession: v.optional(v.boolean()),
-  bugSession: v.optional(v.boolean())
-}))
-
-const ticketWriteResult = schemaOf<TicketWriteResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved'), ticket }),
-  v.object({ kind: v.literal('changed'), ticket: v.optional(ticket) }),
+const boardPreferences = schemaOf<BoardPreferences>()(
   v.object({
-    kind: v.literal('refused'),
-    reason: v.picklist(['blocked', 'criteria', 'closed', 'column', 'triage', 'outside', 'unsupported', 'gone', 'limit', 'sunset'])
-  }),
-  failed
-]))
+    openOnly: v.boolean(),
+    layout: v.picklist(['board', 'list']),
+    ticketSession: v.optional(v.boolean()),
+    bugSession: v.optional(v.boolean())
+  })
+)
 
-const createResult = schemaOf<CreateResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('created'), path: v.string(), ticket: v.optional(v.string()) }),
-  v.object({ kind: v.literal('exists'), path: v.string() }),
-  v.object({ kind: v.literal('invalid'), reason: v.picklist(['name', 'reserved', 'root', 'sunset', 'image']) }),
-  v.object({ kind: v.literal('failed'), message: v.string(), created: v.array(v.string()) })
-]))
+const ticketWriteResult = schemaOf<TicketWriteResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved'), ticket }),
+    v.object({ kind: v.literal('changed'), ticket: v.optional(ticket) }),
+    v.object({
+      kind: v.literal('refused'),
+      reason: v.picklist([
+        'blocked',
+        'criteria',
+        'closed',
+        'column',
+        'triage',
+        'outside',
+        'unsupported',
+        'gone',
+        'limit',
+        'sunset'
+      ])
+    }),
+    failed
+  ])
+)
 
-const ticketImageFile = schemaOf<TicketImageFile>()(v.union([
-  v.object({ kind: v.literal('image'), mimeType: v.picklist(ticketImageTypes), data: bytes }),
-  v.object({ kind: v.picklist(['missing', 'refused', 'tooLarge']) })
-]))
+const createResult = schemaOf<CreateResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('created'), path: v.string(), ticket: v.optional(v.string()) }),
+    v.object({ kind: v.literal('exists'), path: v.string() }),
+    v.object({ kind: v.literal('invalid'), reason: v.picklist(['name', 'reserved', 'root', 'sunset', 'image']) }),
+    v.object({ kind: v.literal('failed'), message: v.string(), created: v.array(v.string()) })
+  ])
+)
 
-const featureEditResult = schemaOf<FeatureEditResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved') }),
-  v.object({ kind: v.literal('changed') }),
-  v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
-  failed
-]))
+const ticketImageFile = schemaOf<TicketImageFile>()(
+  v.union([
+    v.object({ kind: v.literal('image'), mimeType: v.picklist(ticketImageTypes), data: bytes }),
+    v.object({ kind: v.picklist(['missing', 'refused', 'tooLarge']) })
+  ])
+)
 
-const sunsetResult = schemaOf<SunsetResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved'), tickets: v.number() }),
-  v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
-  v.object({ kind: v.literal('failed'), message: v.string(), tickets: v.number() })
-]))
+const featureEditResult = schemaOf<FeatureEditResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved') }),
+    v.object({ kind: v.literal('changed') }),
+    v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
+    failed
+  ])
+)
 
-const sessionTemplate = schemaOf<SessionTemplate>()(v.object({
-  id: v.string(),
-  origin: v.picklist(['repo', 'local', 'builtin']),
-  name: v.string(),
-  description: v.string(),
-  entries: v.array(v.picklist(templateEntries)),
-  defaults: v.array(v.picklist(templateEntries)),
-  target: v.optional(v.string()),
-  prompt: v.string(),
-  hash: v.optional(v.string())
-}))
+const sunsetResult = schemaOf<SunsetResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved'), tickets: v.number() }),
+    v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
+    v.object({ kind: v.literal('failed'), message: v.string(), tickets: v.number() })
+  ])
+)
 
-const templateLists = schemaOf<TemplateLists>()(v.object({
-  repo: v.array(sessionTemplate),
-  local: v.array(sessionTemplate),
-  invalid: v.array(v.object({ origin: templateOrigin, file: v.string() }))
-}))
+const sessionTemplate = schemaOf<SessionTemplate>()(
+  v.object({
+    id: v.string(),
+    origin: v.picklist(['repo', 'local', 'builtin']),
+    name: v.string(),
+    description: v.string(),
+    entries: v.array(v.picklist(templateEntries)),
+    defaults: v.array(v.picklist(templateEntries)),
+    target: v.optional(v.string()),
+    prompt: v.string(),
+    hash: v.optional(v.string())
+  })
+)
 
-const templateWriteResult = schemaOf<TemplateWriteResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved'), template: sessionTemplate }),
-  v.object({ kind: v.literal('changed') }),
-  v.object({ kind: v.literal('exists') }),
-  v.object({ kind: v.literal('refused') }),
-  failed
-]))
+const templateLists = schemaOf<TemplateLists>()(
+  v.object({
+    repo: v.array(sessionTemplate),
+    local: v.array(sessionTemplate),
+    invalid: v.array(v.object({ origin: templateOrigin, file: v.string() }))
+  })
+)
 
-const templateDeleteResult = schemaOf<TemplateDeleteResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('deleted') }),
-  v.object({ kind: v.literal('missing') }),
-  v.object({ kind: v.literal('changed') }),
-  v.object({ kind: v.literal('refused') }),
-  failed
-]))
+const templateWriteResult = schemaOf<TemplateWriteResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved'), template: sessionTemplate }),
+    v.object({ kind: v.literal('changed') }),
+    v.object({ kind: v.literal('exists') }),
+    v.object({ kind: v.literal('refused') }),
+    failed
+  ])
+)
 
-const seedEntries = schemaOf<SeedEntry[]>()(v.array(v.object({
-  id: v.string(),
-  action: v.picklist(['create', 'skip']),
-  reason: v.exactOptional(v.picklist(['exists', 'refused', 'failed'])),
-  message: v.exactOptional(v.string())
-})))
+const templateDeleteResult = schemaOf<TemplateDeleteResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('deleted') }),
+    v.object({ kind: v.literal('missing') }),
+    v.object({ kind: v.literal('changed') }),
+    v.object({ kind: v.literal('refused') }),
+    failed
+  ])
+)
+
+const seedEntries = schemaOf<SeedEntry[]>()(
+  v.array(
+    v.object({
+      id: v.string(),
+      action: v.picklist(['create', 'skip']),
+      reason: v.exactOptional(v.picklist(['exists', 'refused', 'failed'])),
+      message: v.exactOptional(v.string())
+    })
+  )
+)
 
 /** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
 export interface PendingLink {
@@ -287,21 +346,27 @@ type StoreInRepoResult =
   | { kind: 'refused' }
   | { kind: 'failed'; message: string }
 
-const pendingLinks = schemaOf<PendingLink[]>()(v.array(v.object({ sessionId: v.string(), path: v.string(), stage: v.optional(v.string()) })))
+const pendingLinks = schemaOf<PendingLink[]>()(
+  v.array(v.object({ sessionId: v.string(), path: v.string(), stage: v.optional(v.string()) }))
+)
 
-const saveConfigResult = schemaOf<SaveConfigResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved'), state: configState }),
-  v.object({ kind: v.literal('invalid'), problem: rootProblem }),
-  v.object({ kind: v.literal('changed'), state: configState }),
-  failed
-]))
+const saveConfigResult = schemaOf<SaveConfigResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved'), state: configState }),
+    v.object({ kind: v.literal('invalid'), problem: rootProblem }),
+    v.object({ kind: v.literal('changed'), state: configState }),
+    failed
+  ])
+)
 
-const storeInRepoResult = schemaOf<StoreInRepoResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved'), state: configState }),
-  v.object({ kind: v.literal('exists'), state: configState }),
-  v.object({ kind: v.literal('refused') }),
-  failed
-]))
+const storeInRepoResult = schemaOf<StoreInRepoResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved'), state: configState }),
+    v.object({ kind: v.literal('exists'), state: configState }),
+    v.object({ kind: v.literal('refused') }),
+    failed
+  ])
+)
 
 export const workflow = {
   /**
@@ -336,12 +401,14 @@ export const workflow = {
    */
   preferences: request('workflow.preferences', { in: none, out: boardPreferences }),
   setPreferences: message('workflow.set-preferences', {
-    in: v.partial(v.object({
-      openOnly: v.boolean(),
-      layout: v.picklist(['board', 'list']),
-      ticketSession: v.boolean(),
-      bugSession: v.boolean()
-    }))
+    in: v.partial(
+      v.object({
+        openOnly: v.boolean(),
+        layout: v.picklist(['board', 'list']),
+        ticketSession: v.boolean(),
+        bugSession: v.boolean()
+      })
+    )
   }),
   /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
   preferencesChanged: event('workflow.preferences-changed', boardPreferences),
@@ -349,7 +416,10 @@ export const workflow = {
    * Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49,
    * Entscheidung 5), gemerkt in den Einstellungen des Nutzers (technik/144); leer, solange nichts gewählt ist.
    */
-  backlogCollapsed: request('workflow.backlog-collapsed', { in: none, out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS)))) }),
+  backlogCollapsed: request('workflow.backlog-collapsed', {
+    in: none,
+    out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS))))
+  }),
   /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
   setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
     in: v.object({
@@ -468,7 +538,12 @@ export const workflow = {
    * über diesen gelesenen Stand; ohne wird ersetzt.
    */
   saveTemplate: request('workflow.save-template', {
-    in: v.object({ origin: templateOrigin, id: templateId, template: templateContent, hash: v.optional(v.nullable(text(128))) }),
+    in: v.object({
+      origin: templateOrigin,
+      id: templateId,
+      template: templateContent,
+      hash: v.optional(v.nullable(text(128)))
+    }),
     out: templateWriteResult
   }),
   /** Löscht eine Vorlage; mit `hash` nur, wenn die Datei noch diesen Stand hat. */

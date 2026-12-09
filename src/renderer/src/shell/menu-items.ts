@@ -19,7 +19,10 @@ export interface MenuItem {
   key?: string | undefined
 }
 
-export function toMenuItems<Id extends CommandId>(entries: readonly MenuEntry<Id>[], runs: { readonly [id in Id]: () => void }): MenuItem[] {
+export function toMenuItems<Id extends CommandId>(
+  entries: readonly MenuEntry<Id>[],
+  runs: { readonly [id in Id]: () => void }
+): MenuItem[] {
   return entries.map(({ id, label, enabled, reason, danger, separated, keys }) => ({
     id,
     label,

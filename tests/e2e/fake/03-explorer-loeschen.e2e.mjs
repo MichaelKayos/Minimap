@@ -1,9 +1,31 @@
 import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canvasPlan, liveFilename } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, fromCenter, holdKey, inPage, innerText, keys, pause, releaseKey, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  fromCenter,
+  holdKey,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  releaseKey,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, sidebarTab, isMac, menuOf, chooseInEntryMenu, restoreMenus, capture } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  sidebarTab,
+  isMac,
+  menuOf,
+  chooseInEntryMenu,
+  restoreMenus,
+  capture
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -60,9 +82,10 @@ nordlicht(({ openProject }) => {
     await expect(searchTrigger).toBeVisible()
 
     // Tippen springt zum ersten Eintrag mit diesem Anfang; nach einer Pause beginnt ein neues Wort.
-    const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
-    const expectCursor = (path) => waitUntil(async () => (await cursor()) === path,
-      { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
+    const cursor = () =>
+      inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const expectCursor = (path) =>
+      waitUntil(async () => (await cursor()) === path, { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
     await inPage(() => document.querySelector('#environment-explorer [role="tree"]').focus())
     // Auch die erste Taste direkt nach dem Neuladen springt (dateien/27).
     await keys('p')
@@ -75,7 +98,9 @@ nordlicht(({ openProject }) => {
     await expectCursor('src')
     // Bild auf und ab: eine Seite weiter, hier bis an den Rand des kurzen Baums.
     const [firstRow, lastRow] = await inPage(() => {
-      const rows = [...document.querySelectorAll('#sidebar-panel-explorer [role="treeitem"]')].map((row) => row.title.split('\n')[0])
+      const rows = [...document.querySelectorAll('#sidebar-panel-explorer [role="treeitem"]')].map(
+        (row) => row.title.split('\n')[0]
+      )
       return [rows[0], rows.at(-1)]
     })
     await keys(Key.PageUp)
@@ -90,10 +115,19 @@ nordlicht(({ openProject }) => {
     const row = (name) => find(`#environment-explorer [role="treeitem"][title="${name}"]`)
     const dialog = () => find('dialog.ask-dialog')
     // (`onDisk` statt `exists`: so heißt eine Funktion des Gerüsts.)
-    const onDisk = (name) => access(join(project, name)).then(() => true, () => false)
-    const cursor = () => inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
-    const selectedRows = () => inPage(() =>
-      [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map((item) => item.title.split('\n')[0]))
+    const onDisk = (name) =>
+      access(join(project, name)).then(
+        () => true,
+        () => false
+      )
+    const cursor = () =>
+      inPage(() => document.querySelector('#environment-explorer .row.cursor')?.title.split('\n')[0] ?? '')
+    const selectedRows = () =>
+      inPage(() =>
+        [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map(
+          (item) => item.title.split('\n')[0]
+        )
+      )
     const deleteKeys = isMac ? [Key.Meta, Key.Backspace] : [Key.Delete]
     try {
       await openProject()
@@ -116,8 +150,9 @@ nordlicht(({ openProject }) => {
       await find('button=Löschen', dialog()).click()
       await expect(row('loeschen-1.md')).not.toBeAttached()
       expect(await onDisk('loeschen-1.md')).toBe(false)
-      await waitUntil(async () => (await cursor()) === 'loeschen-2.md',
-        { timeoutMsg: 'Der Fokus ging nicht auf den nächsten Eintrag.' })
+      await waitUntil(async () => (await cursor()) === 'loeschen-2.md', {
+        timeoutMsg: 'Der Fokus ging nicht auf den nächsten Eintrag.'
+      })
 
       // Zwei per Mehrfachauswahl: Die erste ist offen, die Rückfrage nennt sie, ihre Vorschau schließt.
       await row('loeschen-2.md').click()
@@ -130,8 +165,9 @@ nordlicht(({ openProject }) => {
       await row('loeschen-2.md').click()
       // Umschalt+Pfeil erweitert per Tastatur, Strg/Cmd-Klick schaltet einzelne um.
       await keys(Key.Shift, Key.ArrowDown)
-      await waitUntil(async () =>
-        (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', { timeoutMsg: 'Umschalt+Pfeil wählte nicht.' })
+      await waitUntil(async () => (await selectedRows()).join() === 'loeschen-2.md,loeschen-3.md', {
+        timeoutMsg: 'Umschalt+Pfeil wählte nicht.'
+      })
       const toggleKey = isMac ? Key.Meta : Key.Ctrl
       await row('loeschen-4.md').click({ modifiers: [toggleKey] })
       expect(await selectedRows()).toEqual(['loeschen-2.md', 'loeschen-3.md', 'loeschen-4.md'])
@@ -164,7 +200,10 @@ nordlicht(({ openProject }) => {
       await menuOf(row('loeschen-5.txt'))
       await chooseInEntryMenu('Löschen …')
       await expect(dialog()).toBeVisible()
-      await expect(find('#ask-detail', dialog())).toContainText('Ungespeicherte Änderungen gehen verloren: loeschen-5.txt', innerText)
+      await expect(find('#ask-detail', dialog())).toContainText(
+        'Ungespeicherte Änderungen gehen verloren: loeschen-5.txt',
+        innerText
+      )
       // Vorgewählt ist hier „Abbrechen“: Enter löscht nicht gleich.
       await expect(find('button=Abbrechen', dialog())).toBeFocused()
       await find('button=Trotzdem löschen', dialog()).click()
@@ -191,7 +230,11 @@ nordlicht(({ openProject }) => {
     await writeFile(join(settings, 'test.json'), '{}\n')
     const row = (path) => find(`#environment-explorer [role="treeitem"][title^="${path}"]`)
     const dialog = () => find('dialog.ask-dialog')
-    const onDisk = (path) => access(path).then(() => true, () => false)
+    const onDisk = (path) =>
+      access(path).then(
+        () => true,
+        () => false
+      )
     const deleteVia = async (path) => {
       await menuOf(row(path))
       await chooseInEntryMenu('Löschen …')
@@ -220,7 +263,14 @@ nordlicht(({ openProject }) => {
         const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
         const cx = pane.x + pane.width / 2
         const cy = pane.y + pane.height / 2
-        for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100]]) {
+        for (const [dx, dy] of [
+          [0, 150],
+          [0, -150],
+          [250, 100],
+          [-250, 100],
+          [250, -100],
+          [-250, -100]
+        ]) {
           if (document.elementFromPoint(cx + dx, cy + dy)?.classList.contains('vue-flow__pane')) return { x: dx, y: dy }
         }
         return null
@@ -230,7 +280,10 @@ nordlicht(({ openProject }) => {
       await expect(find('.canvas-view textarea')).toBeFocused()
       await keys('Noch nicht geschrieben')
       await deleteVia('loesch.canvas')
-      await expect(find('#ask-detail', dialog())).toContainText('Ungespeicherte Änderungen gehen verloren: loesch.canvas', innerText)
+      await expect(find('#ask-detail', dialog())).toContainText(
+        'Ungespeicherte Änderungen gehen verloren: loesch.canvas',
+        innerText
+      )
       await find('button=Trotzdem löschen', dialog()).click()
       await expect(row('loesch.canvas')).not.toBeAttached()
       await expect(find('.canvas-view')).not.toBeAttached()

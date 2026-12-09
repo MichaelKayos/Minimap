@@ -22,7 +22,10 @@ const t = useMessages()
     <span class="counts">
       <span class="count-group">
         <span :class="{ zero: !sums.open }"><strong>{{ sums.open }}</strong> {{ t.workflow.counts.open }}</span>
-        <span v-if="sums.blocked" class="blocked">{{ t.workflow.counts.blockedOf('lead') }} <AppIcon name="lock" /><strong>{{ sums.blocked }}</strong> {{ t.workflow.counts.blocked }}{{ t.workflow.counts.blockedOf('trail') }}</span>
+        <span v-if="sums.blocked" class="blocked"
+          >{{ t.workflow.counts.blockedOf('lead') }} <AppIcon name="lock" /><strong>{{ sums.blocked }}</strong>
+          {{ t.workflow.counts.blocked }}{{ t.workflow.counts.blockedOf('trail') }}</span
+        >
       </span>
       <span class="separator" aria-hidden="true">·</span>
       <span :class="{ zero: !sums.closed }"><strong>{{ sums.closed }}</strong> {{ t.workflow.counts.closed }}</span>

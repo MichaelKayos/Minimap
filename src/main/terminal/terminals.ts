@@ -11,7 +11,13 @@ import { Failed } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import { startFilter, steadyCursor, type OutputFilter } from '../../shared/terminal/terminal-output'
 import {
-  endingOf, LOST_AFTER_MS, next, noTerminals, type LifecycleEffect, type LifecycleEvent, type LifecycleTimer
+  endingOf,
+  LOST_AFTER_MS,
+  next,
+  noTerminals,
+  type LifecycleEffect,
+  type LifecycleEvent,
+  type LifecycleTimer
 } from '../../shared/terminal/terminal-lifecycle'
 import { terminal } from '../../shared/contract/terminal'
 import { publish } from '../page/publish'
@@ -94,7 +100,8 @@ const perform: Performers = {
 function dispatch(event: LifecycleEvent, spawn?: Spawn): readonly LifecycleEffect[] {
   const step = next(lifecycle, event)
   lifecycle = step.state
-  for (const effect of step.effects) (perform[effect.kind] as (effect: LifecycleEffect, spawn?: Spawn) => void)(effect, spawn)
+  for (const effect of step.effects)
+    (perform[effect.kind] as (effect: LifecycleEffect, spawn?: Spawn) => void)(effect, spawn)
   for (const pty of runtimes.keys()) {
     if (!isKnown(pty)) runtimes.delete(pty)
   }
@@ -159,14 +166,16 @@ export function attachTerminal(
   log: Pick<Logger, 'info'>,
   scopeOf: ScopeOf
 ): boolean {
-  const effects = dispatch(
-    { type: 'attach', sessionId: session.id, owner: owner.id, size },
-    (effect) => openPty(platform, session, effect, owner, { ptyPort, log })
+  const effects = dispatch({ type: 'attach', sessionId: session.id, owner: owner.id, size }, (effect) =>
+    openPty(platform, session, effect, owner, { ptyPort, log })
   )
   const refused = effects.find((effect) => effect.kind === 'refused')
   // Neben einem endenden `claude attach` läuft kein neues: Der Aufrufer wartet vorher mit `terminalsEnded`.
   if (refused?.reason === 'ending') throw new Failed('busy', messages().failures.stop.detachIncomplete)
-  if (!refused) terminalsOfWindow.of(scopeOf(owner), () => ({ dispose: () => void dispatch({ type: 'detach-window', owner: owner.id }) }))
+  if (!refused)
+    terminalsOfWindow.of(scopeOf(owner), () => ({
+      dispose: () => void dispatch({ type: 'detach-window', owner: owner.id })
+    }))
   return !refused
 }
 
@@ -203,7 +212,17 @@ function openPty(
   })
   void pty.started.then(() => dispatch({ type: 'started', pty: id }))
   // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
-  return { pty, owner, timings, filter: startFilter(command.startMarker, (data) => cursor.push(data)), cursor, timers, settled, settle, log }
+  return {
+    pty,
+    owner,
+    timings,
+    filter: startFilter(command.startMarker, (data) => cursor.push(data)),
+    cursor,
+    timers,
+    settled,
+    settle,
+    log
+  }
 }
 
 export function writeTerminal(sessionId: string, data: string, owner: Page): void {
@@ -227,11 +246,7 @@ const screenRequests = new Map<number, ScreenRequest>()
 let lastScreenRequest = 0
 
 /** Nur das Fenster, das gefragt wurde, darf antworten. */
-export function terminalScreenReceived(
-  requestId: number,
-  screen: TerminalScreen,
-  from: Page
-): void {
+export function terminalScreenReceived(requestId: number, screen: TerminalScreen, from: Page): void {
   const request = screenRequests.get(requestId)
   if (request?.owner.id === from.id) request.answer(screen)
 }
@@ -262,8 +277,7 @@ export function terminalForRenaming(sessionId: string): RenameTerminal | undefin
   if (!attachment) return undefined
   const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
   return {
-    screen: async () =>
-      isCurrent() ? askScreen(attachment.owner, sessionId) : undefined,
+    screen: async () => (isCurrent() ? askScreen(attachment.owner, sessionId) : undefined),
     write(data) {
       if (!isCurrent()) return false
       attachment.pty.write(data)

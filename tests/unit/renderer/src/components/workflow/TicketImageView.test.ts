@@ -17,7 +17,12 @@ afterEach(() => vi.restoreAllMocks())
 
 async function mountImage(props: { src?: string; alt?: string; index?: number } = {}, reply: unknown = image) {
   const mounted = mountWithApp(TicketImageView, {
-    props: { ticketPath, src: props.src ?? 'assets/04-bildfehler-1.png', alt: props.alt ?? 'Screenshot 1', index: props.index ?? 1 },
+    props: {
+      ticketPath,
+      src: props.src ?? 'assets/04-bildfehler-1.png',
+      alt: props.alt ?? 'Screenshot 1',
+      index: props.index ?? 1
+    },
     api: { workflow: { ticketImage: () => Promise.resolve(reply as never) } }
   })
   await flushPromises()

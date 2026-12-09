@@ -2,7 +2,20 @@ import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
 import { expect, expectOnlyWindows, find, innerText, test } from '../support/harness.mjs'
-import { project, explorerRow, switchFolder, openFolder, startTitle, expectWindows, switchToNewWindow, environmentReady, showStartPage, withDialogs, pick, assetShot } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  switchFolder,
+  openFolder,
+  startTitle,
+  expectWindows,
+  switchToNewWindow,
+  environmentReady,
+  showStartPage,
+  withDialogs,
+  pick,
+  assetShot
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
@@ -68,7 +81,9 @@ nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
         // Ohne Sessions: kein Zähler, sondern was als Nächstes geht (L7, U4).
         await expect(find('.empty-raster h2')).toHaveText('Noch keine Sessions', innerText)
         await expect(find('.empty-raster p')).toHaveText(
-          'Schickst du eine Session im Terminal mit /bg in den Hintergrund, erscheint sie hier von selbst.', innerText)
+          'Schickst du eine Session im Terminal mit /bg in den Hintergrund, erscheint sie hier von selbst.',
+          innerText
+        )
         await expect(find('.empty-raster p code')).toHaveText('/bg', innerText)
         await expect(find('[aria-label="Sessions je Status"]')).not.toBeAttached()
         await explorerRow('leer').click()

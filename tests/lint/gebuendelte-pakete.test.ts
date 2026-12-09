@@ -35,7 +35,15 @@ function runtimeImports(text: string): string[] {
     const clause = (match[2] ?? '').trim()
     if (/^type\b/.test(clause)) continue
     const named = /^\{([^}]*)\}$/.exec(clause)?.[1]
-    if (named !== undefined && named.split(',').map((part) => part.trim()).filter(Boolean).every((part) => /^type\s/.test(part))) continue
+    if (
+      named !== undefined &&
+      named
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .every((part) => /^type\s/.test(part))
+    )
+      continue
     if (match[3]) found.push(match[3])
   }
   // import 'x' (Nebenwirkung, etwa CSS) und import('x')
@@ -45,7 +53,9 @@ function runtimeImports(text: string): string[] {
 }
 
 function bundledPackages(): string[] {
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+    dependencies: Record<string, string>
+  }
   const packages = new Set<string>()
   for (const file of [...sourceFiles(join(root, 'src', 'renderer')), ...sourceFiles(join(root, 'src', 'shared'))]) {
     for (const specifier of runtimeImports(readFileSync(file, 'utf8'))) {
@@ -63,7 +73,10 @@ describe('BUNDLED_IN_RENDERER', { timeout: 30_000 }, () => {
     const missing = bundled.filter((name) => !BUNDLED_IN_RENDERER.includes(name))
     const extra = BUNDLED_IN_RENDERER.filter((name) => !bundled.includes(name))
     expect(missing, `fehlt in scripts/quality/bundled-in-renderer.mjs: ${missing.join(', ')}`).toEqual([])
-    expect(extra, `steht in scripts/quality/bundled-in-renderer.mjs, wird aber nicht gebündelt: ${extra.join(', ')}`).toEqual([])
+    expect(
+      extra,
+      `steht in scripts/quality/bundled-in-renderer.mjs, wird aber nicht gebündelt: ${extra.join(', ')}`
+    ).toEqual([])
   })
 
   it('steht in .fallowrc.jsonc unter toolingDependencies, damit fallow sie nicht als "devDependency in Produktion" meldet', () => {
@@ -75,7 +88,11 @@ describe('BUNDLED_IN_RENDERER', { timeout: 30_000 }, () => {
   })
 
   it('liest Typ-Importe nicht als Laufzeit-Importe', () => {
-    expect(runtimeImports("import type { A } from 'a'\nimport { type B, type C } from 'b'\nimport { type D, e } from 'c'\nimport 'd/x.css'\nconst f = import('@e/f/g')")).toEqual(['c', 'd/x.css', '@e/f/g'])
+    expect(
+      runtimeImports(
+        "import type { A } from 'a'\nimport { type B, type C } from 'b'\nimport { type D, e } from 'c'\nimport 'd/x.css'\nconst f = import('@e/f/g')"
+      )
+    ).toEqual(['c', 'd/x.css', '@e/f/g'])
     expect(packageOf('@xyflow/vue/dist/base.css')).toBe('@xyflow/vue')
     expect(packageOf('shiki/langs')).toBe('shiki')
     expect(packageOf('./local')).toBeUndefined()

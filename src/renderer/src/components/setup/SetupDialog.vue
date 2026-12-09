@@ -108,7 +108,9 @@ const configured = computed(() => configuredPlan(plan.value))
 const notice = computed(() => configuredNotice(plan.value, result.value))
 const finished = computed(() => isFinished(result.value))
 const failure = computed(() => failureOf(result.value))
-const canSubmit = computed(() => canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value }))
+const canSubmit = computed(() =>
+  canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value })
+)
 
 /** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
 const groups = computed(() => groupPlan(items.value))
@@ -144,7 +146,8 @@ async function submit(): Promise<void> {
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
   // Ohne bereites Claude Code keine Einrichtungs-Session (app-rahmen/32).
-  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock)) await startSetupSession(result.value)
+  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock))
+    await startSetupSession(result.value)
 }
 
 /**
@@ -157,7 +160,11 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   notices.showNotice(t.value.setup.dialog.done(done.created.length))
   try {
     // Am Ticket „Einrichtung prüfen“, wenn es dazugehört.
-    await workflow.startSetupSession({ prompt: done.initPrompt, name: t.value.setup.dialog.sessionName, ticket: done.ticket })
+    await workflow.startSetupSession({
+      prompt: done.initPrompt,
+      name: t.value.setup.dialog.sessionName,
+      ticket: done.ticket
+    })
   } catch (error) {
     notices.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
   }
@@ -165,7 +172,14 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
 </script>
 
 <template>
-  <WorkflowDialog class="setup-dialog" :title="t.setup.dialog.title" wide :busy="busy" @close="emit('close')" @submit="submit">
+  <WorkflowDialog
+    class="setup-dialog"
+    :title="t.setup.dialog.title"
+    wide
+    :busy="busy"
+    @close="emit('close')"
+    @submit="submit"
+  >
     <div v-if="result?.kind === 'done'" class="outcome" role="status">
       <p>{{ t.setup.dialog.done(result.created.length) }}</p>
       <CreatedPaths :paths="result.created" />

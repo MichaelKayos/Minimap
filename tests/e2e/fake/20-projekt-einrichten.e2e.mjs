@@ -42,16 +42,22 @@ nordlicht(({ start, startPage }) => {
       await expect(setupDialog()).not.toBeAttached()
       await expect(find('.start-terminal')).toBeVisible()
       await access(join(fresh, '.minimap', 'setup.json'))
-      await waitUntil(async () => (await inPage(() =>
-        document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes('Vertraust du diesem Ordner?'))
+      await waitUntil(async () =>
+        (await inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')).includes(
+          'Vertraust du diesem Ordner?'
+        )
+      )
       await keys('j')
       await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
       // Die Session hängt am Ticket „Einrichtung prüfen“; die Spalte bleibt.
       const ticket = join(fresh, '.scratch', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md')
-      await waitUntil(async () => {
-        const text = await readFile(ticket, 'utf8')
-        return /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:')
-      }, { timeoutMsg: 'Session fehlt am Ticket „Einrichtung prüfen“' })
+      await waitUntil(
+        async () => {
+          const text = await readFile(ticket, 'utf8')
+          return /sessions: \["[^"]+"\]/.test(text) && !text.includes('stage:')
+        },
+        { timeoutMsg: 'Session fehlt am Ticket „Einrichtung prüfen“' }
+      )
       await expect(find('.bar .ticket-link')).toContainText('#01', innerText)
     })
   })

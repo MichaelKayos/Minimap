@@ -37,18 +37,29 @@ function saves(api: FakeApi): void {
 
 function applied(before: Ticket, change: TicketChange): Ticket {
   switch (change.kind) {
-    case 'stage': return { ...before, stage: change.stage }
-    case 'criterion': return { ...before, criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one)) }
-    case 'resolve': return { ...before, status: 'resolved', resolvedFrom: before.status }
-    case 'reopen': return { ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }
-    case 'archive': return { ...before, status: 'archived', archivedFrom: before.status }
-    case 'restore': return { ...before, status: before.archivedFrom, archivedFrom: '' }
-    default: return before
+    case 'stage':
+      return { ...before, stage: change.stage }
+    case 'criterion':
+      return {
+        ...before,
+        criteria: before.criteria.map((one, at) => (at === change.index ? { ...one, checked: change.checked } : one))
+      }
+    case 'resolve':
+      return { ...before, status: 'resolved', resolvedFrom: before.status }
+    case 'reopen':
+      return { ...before, status: before.resolvedFrom || 'needs-triage', resolvedFrom: '' }
+    case 'archive':
+      return { ...before, status: 'archived', archivedFrom: before.status }
+    case 'restore':
+      return { ...before, status: before.archivedFrom, archivedFrom: '' }
+    default:
+      return before
   }
 }
 
 const select = (wrapper: VueWrapper) => wrapper.get('#ticket-column').element as HTMLSelectElement
-const button = (wrapper: VueWrapper, label: string) => wrapper.findAll('button').find((one) => one.text().includes(label))
+const button = (wrapper: VueWrapper, label: string) =>
+  wrapper.findAll('button').find((one) => one.text().includes(label))
 const closeButton = (wrapper: VueWrapper) => button(wrapper, 'Ticket schließen')!
 
 describe('TicketDetails', () => {
@@ -57,7 +68,13 @@ describe('TicketDetails', () => {
     expect(wrapper.get('h2').text()).toBe('#02 Zwei')
     expect(wrapper.get('.status-comment').text()).toBe('mit Kommentar')
     expect(select(wrapper).value).toBe('ready')
-    expect([...select(wrapper).options].map((option) => option.value)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+    expect([...select(wrapper).options].map((option) => option.value)).toEqual([
+      'inbox',
+      'clarify',
+      'ready',
+      'build',
+      'verify'
+    ])
     expect(wrapper.get('#ticket-criteria').text()).toBe('Abnahmekriterien')
     expect(wrapper.find('.read-only').exists()).toBe(false)
   })
@@ -67,7 +84,11 @@ describe('TicketDetails', () => {
     saves(api)
     await wrapper.get('#ticket-column').setValue('build')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'stage', stage: 'build' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'build' }
+    })
     expect(select(wrapper).value).toBe('build')
     // Der Hinweis bietet „Rückgängig“ an.
     expect(wrapper.get('.ticket-notice').text()).toContain('#02 ist jetzt in „Bauen“.')
@@ -89,7 +110,11 @@ describe('TicketDetails', () => {
     saves(api)
     await button(wrapper, 'Erneut speichern')!.trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'stage', stage: 'verify' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: { kind: 'stage', stage: 'verify' }
+    })
   })
 
   it('erkennt eine parallele Änderung und wendet sie auf dem neuen Stand an', async () => {
@@ -113,7 +138,11 @@ describe('TicketDetails', () => {
     saves(api)
     await button(wrapper, 'Auf neuem Stand anwenden')!.trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenLastCalledWith({ path: path('02'), hash: 'h-neu', change: { kind: 'criterion', index: 0, label: 'a', checked: true } })
+    expect(api.workflow.update).toHaveBeenLastCalledWith({
+      path: path('02'),
+      hash: 'h-neu',
+      change: { kind: 'criterion', index: 0, label: 'a', checked: true }
+    })
     expect(wrapper.find('.ticket-notice.error').exists()).toBe(false)
   })
 
@@ -151,7 +180,9 @@ describe('TicketDetails', () => {
   })
 
   it('„Wieder öffnen“ nennt den Status vor dem Schließen', async () => {
-    const tickets = standardTickets().map((one) => (one.number === '01' ? { ...one, resolvedFrom: 'ready-for-agent' } : one))
+    const tickets = standardTickets().map((one) =>
+      one.number === '01' ? { ...one, resolvedFrom: 'ready-for-agent' } : one
+    )
     const { wrapper } = await openDetails('01', { tickets })
     expect(button(wrapper, 'Wieder öffnen')!.attributes('title')).toContain('ready-for-agent')
     expect(closeButton(wrapper)).toBeUndefined()
@@ -163,7 +194,9 @@ describe('TicketDetails', () => {
     const fields = wrapper.get('.fields').text()
     expect(fields).toContain('Klären')
     // Warum es keine Auswahl gibt, steht im Tooltip, nicht als Satz darunter.
-    expect(wrapper.get('.fields .value').attributes('title')).toBe('Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.')
+    expect(wrapper.get('.fields .value').attributes('title')).toBe(
+      'Folgt dem Status. Ändere den Status, um das Ticket zu verschieben.'
+    )
     // Das Statuswort ist ein Menü, der Blocker fehlt als Ticket.
     expect(wrapper.get('button.status-toggle').text()).toContain('wartet auf Angaben')
     expect(wrapper.get('.blockers').text()).toContain('#09')
@@ -212,11 +245,16 @@ describe('TicketDetails', () => {
   it('fügt ein Kriterium an und leert das Feld', async () => {
     const { wrapper, api } = await openDetails('02')
     api.workflow.update.mockImplementation(({ path: at }: { path: string }) =>
-      Promise.resolve({ kind: 'saved', ticket: useWorkflowStore().tickets.find((one) => one.path === at)! }))
+      Promise.resolve({ kind: 'saved', ticket: useWorkflowStore().tickets.find((one) => one.path === at)! })
+    )
     await wrapper.get('#ticket-new-criterion').setValue('  c  ')
     await wrapper.get('form.manual').trigger('submit')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: path('02'), hash: 'h02', change: { kind: 'addCriterion', label: 'c' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: path('02'),
+      hash: 'h02',
+      change: { kind: 'addCriterion', label: 'c' }
+    })
     expect((wrapper.get('#ticket-new-criterion').element as HTMLInputElement).value).toBe('')
   })
 
@@ -234,7 +272,10 @@ describe('TicketDetails', () => {
 
   it('ein Pfad außerhalb erscheint als Hinweis, nicht als Fehler', async () => {
     const { wrapper } = await openDetails('02')
-    await wrapper.findAll('button').find((one) => one.text().includes('Pfad eingeben'))!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text().includes('Pfad eingeben'))!
+      .trigger('click')
     await wrapper.get('#ticket-reference-path').setValue('../draussen.md')
     await wrapper.get('#ticket-reference-path').element.closest('form')!.dispatchEvent(new Event('submit'))
     await flushPromises()

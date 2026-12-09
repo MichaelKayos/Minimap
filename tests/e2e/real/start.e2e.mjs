@@ -13,36 +13,51 @@ const claudeDir = join(process.env.MINIMAP_E2E_ROOT, 'claude')
 /** Die Aufrufe des nachgebauten `claude`, in ihrer Reihenfolge. */
 async function calls() {
   const text = await readFile(join(claudeDir, 'fake-calls.jsonl'), 'utf8').catch(() => '')
-  return text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+  return text
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
 }
 
-const called = (...prefix) => async () =>
-  (await calls()).some((args) => prefix.every((part, index) => args[index] === part))
+const called =
+  (...prefix) =>
+  async () =>
+    (await calls()).some((args) => prefix.every((part, index) => args[index] === part))
 
 /** Der Text im Terminal des Vollbilds. */
-const terminalText = () => inPage(() => {
-  const terminal = document.querySelector('.fullscreen:not(.hidden) .host')?.minimapTerminal
-  if (!terminal) return ''
-  const buffer = terminal.buffer.active
-  const lines = []
-  for (let row = 0; row < buffer.length; row += 1) lines.push(buffer.getLine(row)?.translateToString(true) ?? '')
-  return lines.join('\n')
-})
+const terminalText = () =>
+  inPage(() => {
+    const terminal = document.querySelector('.fullscreen:not(.hidden) .host')?.minimapTerminal
+    if (!terminal) return ''
+    const buffer = terminal.buffer.active
+    const lines = []
+    for (let row = 0; row < buffer.length; row += 1) lines.push(buffer.getLine(row)?.translateToString(true) ?? '')
+    return lines.join('\n')
+  })
 
 /** Öffnet die Umgebung Polarstern von der Startseite und wechselt in ihr Fenster. */
 async function openPolarstern() {
   const known = windows()
   await find('button*=Polarstern').click()
-  const project = await waitUntil(() => windows().find((candidate) => !known.includes(candidate)),
-    { timeoutMsg: 'Die Umgebung öffnete kein Fenster.' })
+  const project = await waitUntil(() => windows().find((candidate) => !known.includes(candidate)), {
+    timeoutMsg: 'Die Umgebung öffnete kein Fenster.'
+  })
   await switchTo(project)
 }
 
 test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
   test('prüft claude beim Start über das nachgebaute Programm', async () => {
     await expect(find('h1=Startseite')).toBeVisible()
-    await waitUntil(called('attach', '--help'), { timeoutMsg: 'Die Prüfung beim Start lief nicht über das nachgebaute claude.' })
-    expect(await calls()).toEqual(expect.arrayContaining([['agents', '--json'], ['attach', '--help']]))
+    await waitUntil(called('attach', '--help'), {
+      timeoutMsg: 'Die Prüfung beim Start lief nicht über das nachgebaute claude.'
+    })
+    expect(await calls()).toEqual(
+      expect.arrayContaining([
+        ['agents', '--json'],
+        ['attach', '--help']
+      ])
+    )
   })
 
   test('startet eine Session, hängt sich an und gibt Eingaben weiter', async () => {
@@ -77,16 +92,23 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
     const openConsole = join(nodePty, 'prebuilds', `win32-${process.arch}`, 'conpty', 'OpenConsole.exe')
     const hidden = `${openConsole}.feinschliff21`
     const logs = await host.paths.logs()
-    const missingLogged = async () => (await readFile(join(logs, 'main.log'), 'utf8').catch(() => ''))
-      .split('\n').filter(Boolean).map((line) => JSON.parse(line))
-      .some((entry) => entry.operation?.startsWith('Mitgeliefertes ConPTY fehlt'))
-    const allTerminals = () => inPage(() => [...document.querySelectorAll('.host')].map((host) => {
-      const buffer = host.minimapTerminal?.buffer.active
-      if (!buffer) return ''
-      const lines = []
-      for (let row = 0; row < buffer.length; row += 1) lines.push(buffer.getLine(row)?.translateToString(true) ?? '')
-      return lines.join('\n')
-    }))
+    const missingLogged = async () =>
+      (await readFile(join(logs, 'main.log'), 'utf8').catch(() => ''))
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+        .some((entry) => entry.operation?.startsWith('Mitgeliefertes ConPTY fehlt'))
+    const allTerminals = () =>
+      inPage(() =>
+        [...document.querySelectorAll('.host')].map((host) => {
+          const buffer = host.minimapTerminal?.buffer.active
+          if (!buffer) return ''
+          const lines = []
+          for (let row = 0; row < buffer.length; row += 1)
+            lines.push(buffer.getLine(row)?.translateToString(true) ?? '')
+          return lines.join('\n')
+        })
+      )
     // Der Helfer prüft beim ersten Terminal und merkt es sich: Die Datei fehlt
     // darum schon beim Start der App.
     await rename(openConsole, hidden)
@@ -107,8 +129,11 @@ test.describe('Zweite Stufe: echte Plattform, nachgebautes claude', () => {
 
   // Nach den Fällen davor läuft die Session aus „startet eine Session …“ noch.
   test('fragt beim Beenden mit laufender Session im Fenster, nicht mit einer Meldung des Systems (app-rahmen/27)', async () => {
-    await waitUntil(() => inPage(() => [...document.querySelectorAll('.status-word')].some((word) => word.textContent.includes('läuft'))),
-      { timeout: 20_000, timeoutMsg: 'Keine Session hat den Status „läuft“.' })
+    await waitUntil(
+      () =>
+        inPage(() => [...document.querySelectorAll('.status-word')].some((word) => word.textContent.includes('läuft'))),
+      { timeout: 20_000, timeoutMsg: 'Keine Session hat den Status „läuft“.' }
+    )
     const native = await host.mockDialog('message')
     const question = find('dialog.quit-question')
     const appStillOpen = async () => expect(await host.window.count()).toBeGreaterThan(0)

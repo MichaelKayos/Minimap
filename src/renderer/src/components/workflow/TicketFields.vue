@@ -37,7 +37,11 @@ const fixedColumn = computed((): string | undefined => {
 })
 /** Ungeklärt oder wartet auf Angaben: Die Spalte folgt dem Status, verschoben wird über das Status-Menü (workflow-board/44). */
 const columnByStatus = computed(() => inTriage(props.ticket))
-const columnHint = computed(() => (config.value && columnFromStage(props.ticket, config.value) ? t.value.workflow.ticket.fromStage : t.value.workflow.ticket.fromStatus))
+const columnHint = computed(() =>
+  config.value && columnFromStage(props.ticket, config.value)
+    ? t.value.workflow.ticket.fromStage
+    : t.value.workflow.ticket.fromStatus
+)
 
 /** Das Statuswort eines Tickets, das nur zu lesen ist; im eingestellten Feature ohne den Hinweis zum Menü. */
 const statusTitle = computed(() => {
@@ -45,15 +49,19 @@ const statusTitle = computed(() => {
   return workflow.isSunset(props.ticket.feature) ? title : `${title}\n${t.value.workflow.statusMenu.closedHint}`
 })
 /** Der Tracker-Wert daneben, wenn das Wort ihn nicht schon zeigt. */
-const showToken = computed(() => !!props.ticket.status && workflow.statusLabel(props.ticket.status) !== props.ticket.status)
+const showToken = computed(
+  () => !!props.ticket.status && workflow.statusLabel(props.ticket.status) !== props.ticket.status
+)
 /** Die Statuszeile ohne das Wort vorn, falls dahinter ein Kommentar steht. */
 const statusComment = computed(() => statusCommentOf(props.ticket.statusText))
 
 const blockers = computed(() => (props.readOnly ? [] : openBlockers(props.ticket, workflow.tickets)))
-const linked = computed(() => props.ticket.sessions.map((id) => ({
-  id,
-  session: sessions.sessions?.find((session) => session.id === id)
-})))
+const linked = computed(() =>
+  props.ticket.sessions.map((id) => ({
+    id,
+    session: sessions.sessions?.find((session) => session.id === id)
+  }))
+)
 
 /* Scheitert das Speichern, zeigt das Feld wieder, was in der Datei steht. */
 async function setColumn(event: Event): Promise<void> {
@@ -88,7 +96,9 @@ async function setColumn(event: Event): Promise<void> {
       <dd>
         <!-- Offen: das Wort ist ein Menü (workflow-board/43). Geschlossen, archiviert, eingestellt: nur das Wort. -->
         <TicketStatusMenu v-if="!readOnly" :path="ticket.path" :status="ticket.status" :busy="busy" />
-        <span v-else-if="ticket.status" class="status-word" :title="statusTitle">{{ workflow.statusLabel(ticket.status) }}</span>
+        <span v-else-if="ticket.status" class="status-word" :title="statusTitle">{{
+          workflow.statusLabel(ticket.status)
+        }}</span>
         <span v-else class="muted">{{ t.workflow.ticket.noStatus }}</span>
         <code v-if="showToken" class="token">{{ ticket.status }}</code>
         <small v-if="statusComment" class="status-comment">{{ statusComment }}</small>

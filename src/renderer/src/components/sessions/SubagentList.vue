@@ -24,17 +24,15 @@ const summary = computed(() => {
   const running = all.filter((subagent) => subagent.status === 'running').length
   const state = running
     ? `${running} ${subagentLabel('running')}`
-    : all.every((subagent) => subagent.status === 'finished') ? subagentLabel('finished') : ''
+    : all.every((subagent) => subagent.status === 'finished')
+      ? subagentLabel('finished')
+      : ''
   return [subagentCount(all), state].filter(Boolean).join(' · ')
 })
 </script>
 
 <template>
-  <p
-    v-if="compact && subagents?.length"
-    class="subagents compact"
-    :title="subagentTooltip(subagents)"
-  >{{ summary }}</p>
+  <p v-if="compact && subagents?.length" class="subagents compact" :title="subagentTooltip(subagents)">{{ summary }}</p>
   <ul v-else-if="subagents?.length" class="subagents" :aria-label="t.environment.subagents.label">
     <li v-for="subagent in subagents" :key="subagent.id">
       <!-- Der Name stammt vom Model: nur als Text. -->

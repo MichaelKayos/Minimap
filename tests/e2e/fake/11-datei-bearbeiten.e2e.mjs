@@ -1,9 +1,36 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { Key, clickClosingWindow, expect, find, findAll, inPage, innerText, keys, pause, pointer, releaseInput, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import {
+  Key,
+  clickClosingWindow,
+  expect,
+  find,
+  findAll,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  switchTo,
+  test,
+  waitUntil,
+  windows
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, backToGrid, switchFolder, isMac, expectWindows, withDialogs, pick, preview, expectGrid } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  backToGrid,
+  switchFolder,
+  isMac,
+  expectWindows,
+  withDialogs,
+  pick,
+  preview,
+  expectGrid
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -21,8 +48,10 @@ nordlicht(({ openProject }) => {
     const colored = () => find('.code span[style*="color"]', preview())
 
     /** Ein Eintrag im File-Menü, so wie das Kürzel ihn auslöst. Echte Tasten erreichen das Menü von macOS nicht. */
-    const chooseInFileMenu = (label) => host.menu.click(['Datei', label], { window: projectName })
-      .then(({ accelerator, checked }) => [accelerator, checked])
+    const chooseInFileMenu = (label) =>
+      host.menu
+        .click(['Datei', label], { window: projectName })
+        .then(({ accelerator, checked }) => [accelerator, checked])
     const save = () => chooseInFileMenu('Speichern')
 
     /** Stellt die Schreibmarke ans Ende des Textfelds, das dabei den Fokus bekommt, und tippt. */
@@ -109,18 +138,26 @@ nordlicht(({ openProject }) => {
         await explorerRow('lang-bearbeiten.ts').click()
         await expect(editor()).toBeVisible()
         await typeAtEnd(['const ende = 1', Key.Enter, 'const noch = 2'])
-        await waitUntil(() => inPage(() => {
-          const body = document.querySelector('[aria-label="Inhalt der Datei"]')
-          return body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 30
-        }), { timeoutMsg: 'Die Schreibmarke ist nicht ins Bild gerückt.' })
+        await waitUntil(
+          () =>
+            inPage(() => {
+              const body = document.querySelector('[aria-label="Inhalt der Datei"]')
+              return body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 30
+            }),
+          { timeoutMsg: 'Die Schreibmarke ist nicht ins Bild gerückt.' }
+        )
         // Textfeld und Darstellung gleich groß: Die letzte Nummer steht neben der letzten Zeile.
         await expect(find('.gutter', preview())).toContainText('82', innerText)
         // Die Darstellung zieht nach dem Tippen einen Frame später nach: warten statt einmal messen.
-        await waitUntil(() => inPage(() => {
-          const field = document.querySelector('.file-preview textarea').scrollHeight
-          const layer = document.querySelector('.file-preview .layer').getBoundingClientRect().height
-          return Math.abs(field - layer) <= 2
-        }), { timeoutMsg: 'Textfeld und Darstellung sind nicht gleich hoch.' })
+        await waitUntil(
+          () =>
+            inPage(() => {
+              const field = document.querySelector('.file-preview textarea').scrollHeight
+              const layer = document.querySelector('.file-preview .layer').getBoundingClientRect().height
+              return Math.abs(field - layer) <= 2
+            }),
+          { timeoutMsg: 'Textfeld und Darstellung sind nicht gleich hoch.' }
+        )
         await leaveDiscarding()
         await expectGrid()
       })
@@ -162,10 +199,14 @@ nordlicht(({ openProject }) => {
         await typeAtEnd(' drei')
         await expect(editor()).toHaveValue('eins\nzwei drei')
         // Der Browser fasst die Eingabe in Schritten zusammen.
-        await inPage(() => { for (let i = 0; i < 6; i++) document.execCommand('undo') })
+        await inPage(() => {
+          for (let i = 0; i < 6; i++) document.execCommand('undo')
+        })
         await expect(editor()).toHaveValue('eins\nzwei')
         await expect(mark()).not.toBeAttached()
-        await inPage(() => { for (let i = 0; i < 6; i++) document.execCommand('redo') })
+        await inPage(() => {
+          for (let i = 0; i < 6; i++) document.execCommand('redo')
+        })
         await expect(editor()).toHaveValue('eins\nzwei drei')
         await expect(mark()).toBeVisible()
 
@@ -301,11 +342,12 @@ nordlicht(({ openProject }) => {
         await openProject()
         await explorerRow('stand.txt').click()
         await expect(editor()).toHaveValue(text('a'))
-        const state = () => inPage(() => {
-          const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
-          const scroller = document.querySelector('.file-preview [aria-label="Inhalt der Datei"]')
-          return { start: field.selectionStart, end: field.selectionEnd, top: scroller.scrollTop }
-        })
+        const state = () =>
+          inPage(() => {
+            const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
+            const scroller = document.querySelector('.file-preview [aria-label="Inhalt der Datei"]')
+            return { start: field.selectionStart, end: field.selectionEnd, top: scroller.scrollTop }
+          })
         await inPage(() => {
           const field = document.querySelector('.file-preview [aria-label="Text der Datei"]')
           const scroller = document.querySelector('.file-preview [aria-label="Inhalt der Datei"]')

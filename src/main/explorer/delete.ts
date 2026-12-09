@@ -57,7 +57,8 @@ async function deleteEntry(
   if (found.kind !== 'entry' && found.kind !== 'link') return { path: entry, result: 'gone' }
   if (permanent) {
     const removed = await files.remove(environmentPath, entry, { recursive: true })
-    if (removed === 'removed' || (await isGone(files, environmentPath, entry))) return { path: entry, result: 'deleted' }
+    if (removed === 'removed' || (await isGone(files, environmentPath, entry)))
+      return { path: entry, result: 'deleted' }
     return { path: entry, result: 'failed', reason: reasonText(removed, entry) }
   }
   try {
@@ -69,7 +70,12 @@ async function deleteEntry(
 }
 
 /** Was es heißt, dass der Papierkorb scheiterte: doch fort, gesperrt oder „kein Papierkorb“. */
-async function notTrashed(files: DeleteFiles, environmentPath: string, entry: string, reason: string): Promise<DeleteOutcome> {
+async function notTrashed(
+  files: DeleteFiles,
+  environmentPath: string,
+  entry: string,
+  reason: string
+): Promise<DeleteOutcome> {
   // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
   if (await isGone(files, environmentPath, entry)) return { path: entry, result: 'deleted' }
   if (isBlockedReason(reason)) return { path: entry, result: 'failed', reason }

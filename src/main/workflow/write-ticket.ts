@@ -3,9 +3,22 @@
  * Warteschlange und das Lesen eines Eintrags liegen in `write-queue.ts`.
  */
 import type { Language } from '../../shared/i18n'
-import { applyTicketChange, factsNeeded, type Change, type ChangeFacts, type NewTicket } from '../../shared/workflow/apply-change'
+import {
+  applyTicketChange,
+  factsNeeded,
+  type Change,
+  type ChangeFacts,
+  type NewTicket
+} from '../../shared/workflow/apply-change'
 import { featureInfo, folderSlug, readTicket } from '../../shared/workflow/markdown'
-import { type CreateResult, type Ticket, type TicketChange, type TicketImage, type TicketWriteResult, type WorkflowConfig } from '../../shared/workflow/model'
+import {
+  type CreateResult,
+  type Ticket,
+  type TicketChange,
+  type TicketImage,
+  type TicketWriteResult,
+  type WorkflowConfig
+} from '../../shared/workflow/model'
 import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
@@ -16,16 +29,28 @@ import { checkReference, namesIn, queueKey, readEntry, reasonText, serially } fr
 const CREATE_TRIES = 20
 
 /** Ist das Feature eingestellt (`Status: sunset` in `spec.md`)? */
-async function isFeatureSunset(files: EnvironmentFiles, environmentPath: string, config: WorkflowConfig, feature: string): Promise<boolean> {
+async function isFeatureSunset(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  config: WorkflowConfig,
+  feature: string
+): Promise<boolean> {
   const spec = await readEntry(files, environmentPath, joinPath(config.root, feature, 'spec.md'))
   return !!spec && featureInfo(feature, spec.text).sunset
 }
 
 /** Holt die Fakten, die `change` braucht (`factsNeeded`). */
-async function gatherFacts(files: EnvironmentFiles, environmentPath: string, config: WorkflowConfig, ticket: Ticket, change: Change): Promise<ChangeFacts> {
+async function gatherFacts(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  config: WorkflowConfig,
+  ticket: Ticket,
+  change: Change
+): Promise<ChangeFacts> {
   const needed = factsNeeded(change)
   const facts: ChangeFacts = {}
-  if (needed.reference !== undefined) facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
+  if (needed.reference !== undefined)
+    facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
   if (needed.board) facts.boardTickets = (await readWorkflow(files, environmentPath, config.root)).tickets
   if (needed.sunset) facts.featureSunset = await isFeatureSunset(files, environmentPath, config, ticket.feature)
   return facts
@@ -46,7 +71,9 @@ export async function updateTicket(
 ): Promise<TicketWriteResult> {
   const entry = ticketTarget(config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  return serially(queueKey(environmentPath, entry), () => writeTicket(files, environmentPath, config, entry, hash, change, language))
+  return serially(queueKey(environmentPath, entry), () =>
+    writeTicket(files, environmentPath, config, entry, hash, change, language)
+  )
 }
 
 /** `path`: das Ticket, relativ zur Umgebung (`ticketEntry`). `hash`: die Version, gegen die es schreibt. */
@@ -107,20 +134,34 @@ export async function createTicket(
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, issues), created }
   if (made === 'created') created.push(issues)
-  return serially(queueKey(environmentPath, issues), () => writeNewTicket(files, environmentPath, input, issues, created, language))
+  return serially(queueKey(environmentPath, issues), () =>
+    writeNewTicket(files, environmentPath, input, issues, created, language)
+  )
 }
 
 /** Legt `issues/assets` an, wenn es fehlt. Die Meldung, wenn es nicht geht oder dort kein Ordner ist. */
-async function prepareAssets(files: EnvironmentFiles, environmentPath: string, assets: string, created: string[]): Promise<string | undefined> {
+async function prepareAssets(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  assets: string,
+  created: string[]
+): Promise<string | undefined> {
   const made = await files.makeFolder(environmentPath, assets)
   if (typeof made === 'object') return reasonText(made.reason, assets)
   if (made === 'created') created.push(assets)
   // Ein Verweis an dieser Stelle könnte nach draußen führen.
-  return (await files.kind(environmentPath, assets, { follow: false })) === 'folder' ? undefined : reasonText('not-a-file', assets)
+  return (await files.kind(environmentPath, assets, { follow: false })) === 'folder'
+    ? undefined
+    : reasonText('not-a-file', assets)
 }
 
 /** Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
-async function namesFor(files: EnvironmentFiles, environmentPath: string, issues: string, assets: string | undefined): Promise<{ issues: string[]; assets: string[] } | Refused> {
+async function namesFor(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  issues: string,
+  assets: string | undefined
+): Promise<{ issues: string[]; assets: string[] } | Refused> {
   const names = await namesIn(files, environmentPath, issues)
   if (!Array.isArray(names)) return names
   const more = assets ? await namesIn(files, environmentPath, assets) : []
@@ -164,7 +205,7 @@ async function writeNewTicket(
   const slug = folderSlug(input.title) || 'ticket'
   const assets = assetsFolder(issues, input)
   const failed = (problem: string): CreateResult => ({ kind: 'failed', message: problem, created })
-  const assetsProblem = assets && await prepareAssets(files, environmentPath, assets, created)
+  const assetsProblem = assets && (await prepareAssets(files, environmentPath, assets, created))
   if (assetsProblem) return failed(assetsProblem)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
     const names = await namesFor(files, environmentPath, issues, assets)
@@ -176,4 +217,3 @@ async function writeNewTicket(
   }
   return failed(reasonText('exists', issues))
 }
-

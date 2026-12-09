@@ -21,9 +21,7 @@ describe('entryBudgetProblems', () => {
   })
 
   it('meldet ein Paket, das nicht im Start liegen darf', () => {
-    expect(entryBudgetProblems(report(900, ['vue', 'shiki']), budget)).toEqual([
-      expect.stringContaining('shiki')
-    ])
+    expect(entryBudgetProblems(report(900, ['vue', 'shiki']), budget)).toEqual([expect.stringContaining('shiki')])
   })
 
   it('meldet einen Einstieg, den der Bericht nicht kennt', () => {

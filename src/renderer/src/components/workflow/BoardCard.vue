@@ -43,9 +43,12 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
       <span class="card-top-end">
         <BoardTicketType v-if="showKind" :type="ticket.type" />
         <svg v-if="workable" class="grip" viewBox="0 0 12 12" aria-hidden="true">
-          <circle cx="4" cy="2.5" r="1" /><circle cx="8" cy="2.5" r="1" />
-          <circle cx="4" cy="6" r="1" /><circle cx="8" cy="6" r="1" />
-          <circle cx="4" cy="9.5" r="1" /><circle cx="8" cy="9.5" r="1" />
+          <circle cx="4" cy="2.5" r="1" />
+          <circle cx="8" cy="2.5" r="1" />
+          <circle cx="4" cy="6" r="1" />
+          <circle cx="8" cy="6" r="1" />
+          <circle cx="4" cy="9.5" r="1" />
+          <circle cx="8" cy="9.5" r="1" />
         </svg>
       </span>
     </div>
@@ -72,7 +75,9 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .card:hover {

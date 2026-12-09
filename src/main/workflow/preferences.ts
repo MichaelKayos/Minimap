@@ -19,7 +19,15 @@ const KEYS = {
 } as const
 
 /** Die Wahl, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createBoardPreferences({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
+export function createBoardPreferences({
+  appData,
+  broadcast,
+  log
+}: {
+  appData: AppData
+  broadcast: Broadcast
+  log: Pick<Logger, 'error'>
+}) {
   let current: BoardPreferences | undefined
 
   function boardPreferences(): BoardPreferences {

@@ -57,16 +57,15 @@ async function managedFileSettings(folder: string): Promise<Record<string, unkno
   } catch {
     // Den Ordner gibt es meist nicht.
   }
-  const files = [
-    join(folder, 'managed-settings.json'),
-    ...dropIns.map((name) => join(dropInFolder, name))
-  ]
+  const files = [join(folder, 'managed-settings.json'), ...dropIns.map((name) => join(dropInFolder, name))]
   return mergeManagedFiles(await Promise.all(files.map(readSettings)))
 }
 
 /** Die Vorgaben der Firma (`pickManaged`). Ein Profil aus der Geräteverwaltung liest die App nicht. */
 async function managedSettings(userFolder: string, systemFolder: string): Promise<Record<string, unknown>> {
-  return pickManaged(await readSettings(join(userFolder, 'remote-settings.json')), () => managedFileSettings(systemFolder))
+  return pickManaged(await readSettings(join(userFolder, 'remote-settings.json')), () =>
+    managedFileSettings(systemFolder)
+  )
 }
 
 /**
@@ -85,7 +84,9 @@ async function repositoryRoot(
 /** Die lokalen Dateien (`localSettingsFolders`). */
 async function localSettingsFiles(startFolder: string, places: SettingsPlaces): Promise<string[]> {
   const root = places.atRepositoryRoot ? await repositoryRoot(startFolder) : undefined
-  return localSettingsFolders(startFolder, root, places.home).map((folder) => join(folder, '.claude', 'settings.local.json'))
+  return localSettingsFolders(startFolder, root, places.home).map((folder) =>
+    join(folder, '.claude', 'settings.local.json')
+  )
 }
 
 export interface SettingsPlaces {

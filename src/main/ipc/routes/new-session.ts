@@ -4,14 +4,24 @@ import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-sess
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../environment/folders'
-import { startNewSession, type NewSessionDependencies, type RunInTerminal, type StartInput } from '../../sessions/new-session'
+import {
+  startNewSession,
+  type NewSessionDependencies,
+  type RunInTerminal,
+  type StartInput
+} from '../../sessions/new-session'
 import { forgetChoices, rememberChoices, startChoices, toChoices } from '../../sessions/new-session-choices'
 import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
-import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../terminal/start-terminal'
+import {
+  closeStartTerminal,
+  resizeStartTerminal,
+  runInStartTerminal,
+  writeStartTerminal
+} from '../../terminal/start-terminal'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'
@@ -21,7 +31,12 @@ import { disposeAll } from './dispose-all'
 import { environmentPathIn, reportSessionProgress } from './window'
 
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
-async function announceChoices(appData: AppData, files: EnvironmentFiles, sender: Page, environmentPath: string): Promise<void> {
+async function announceChoices(
+  appData: AppData,
+  files: EnvironmentFiles,
+  sender: Page,
+  environmentPath: string
+): Promise<void> {
   const choices = await startChoices(appData, files, environmentPath)
   if (!sender.isDestroyed()) publish(sender, newSession.choicesChanged, choices)
 }
@@ -36,7 +51,9 @@ function dialogInput(
   const choices = toChoices(request)
   try {
     rememberChoices(appData, environmentPath, choices)
-    void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) => log.error('Wahl melden', error))
+    void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) =>
+      log.error('Wahl melden', error)
+    )
   } catch (error) {
     // Der Start geht vor.
     log.error('Wahl für den Schnellstart merken', error)
@@ -45,8 +62,7 @@ function dialogInput(
 }
 
 export interface NewSessionRouteDependencies extends NewSessionDependencies {
-  platform: NewSessionDependencies['platform'] &
-    Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
+  platform: NewSessionDependencies['platform'] & Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
   pty: PtyPort
   appData: AppData
@@ -65,9 +81,13 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       timeOperation('sessions:start', async () => {
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-        const input = request ? dialogInput(dependencies, path, request, sender) : await startChoices(appData, files, path)
-        const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd, stop) =>
-          runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, dependencies.scopeOf, stop))
+        const input = request
+          ? dialogInput(dependencies, path, request, sender)
+          : await startChoices(appData, files, path)
+        const viaTerminal: RunInTerminal | undefined =
+          terminal &&
+          ((args, cwd, stop) =>
+            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, dependencies.scopeOf, stop))
         return startNewSession(
           dependencies,
           path,
@@ -102,9 +122,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
     }),
     router.handle(newSession.folders, (_input, sender) => listFolders(files, environmentPathOf(sender))),
     router.on(newSession.writeTerminal, ({ requestId, data }, sender) => writeStartTerminal(sender, requestId, data)),
-    router.on(newSession.resizeTerminal, ({ requestId, size }, sender) =>
-      resizeStartTerminal(sender, requestId, size)
-    ),
+    router.on(newSession.resizeTerminal, ({ requestId, size }, sender) => resizeStartTerminal(sender, requestId, size)),
     router.on(newSession.closeTerminal, ({ requestId }, sender) => closeStartTerminal(sender, requestId))
   ])
 }

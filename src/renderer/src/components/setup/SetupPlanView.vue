@@ -21,7 +21,9 @@ const unchangedRows = computed(() => props.groups.unchanged.map((item) => ({ kin
   <div class="plan-groups" :class="{ stale }">
     <SetupPlanGroup v-for="group in groups.changing" :key="group.id" :group="group" />
     <details v-if="groups.unchanged.length" class="unchanged">
-      <summary><AppIcon name="right" class="disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}</summary>
+      <summary>
+        <AppIcon name="right" class="disclosure" />{{ t.setup.dialog.unchanged(groups.unchanged.length) }}
+      </summary>
       <SetupPlanList :rows="unchangedRows" />
     </details>
   </div>

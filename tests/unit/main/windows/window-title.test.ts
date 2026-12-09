@@ -19,7 +19,11 @@ it('gilt nach der id der Seite, nicht nach dem Objekt des Fensters (technik/118)
   const id = window.webContents.id
   setBaseTitle(id, window, 'Nordlicht (2)')
   // Eine andere Hülle um dasselbe Fenster, wie sie ein anderes Backend je Aufruf liefern könnte.
-  const wrapper = { getTitle: () => window.title, setTitle: (title: string) => window.setTitle(title), isDestroyed: () => false }
+  const wrapper = {
+    getTitle: () => window.title,
+    setTitle: (title: string) => window.setTitle(title),
+    isDestroyed: () => false
+  }
   setTitleProgress(id, wrapper, 'Beenden …')
   expect(window.title).toBe('Nordlicht (2) – Beenden …')
 })

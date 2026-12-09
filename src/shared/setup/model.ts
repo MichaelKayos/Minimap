@@ -17,7 +17,19 @@ export const SETUP_VERSION = 1
 export const DEFAULT_TICKET_ROOT = '.scratch'
 
 /** Die eingebauten Vorlagen für Inhalte. */
-export const setupTemplateIds = ['agents', 'agents-section', 'claude-import', 'glossary', 'issue-tracker', 'triage-labels', 'domain', 'adr-readme', 'feature-spec', 'feature-ticket', 'init-session'] as const
+export const setupTemplateIds = [
+  'agents',
+  'agents-section',
+  'claude-import',
+  'glossary',
+  'issue-tracker',
+  'triage-labels',
+  'domain',
+  'adr-readme',
+  'feature-spec',
+  'feature-ticket',
+  'init-session'
+] as const
 export type SetupTemplateId = (typeof setupTemplateIds)[number]
 
 /** Woher der Inhalt kam: eingebaut oder eine Benutzervorlage im Benutzerdatenordner. */
@@ -81,7 +93,14 @@ export type SetupPlan =
 export type SetupFailure = 'outside' | 'changed' | 'exists' | 'error'
 
 export type SetupResult =
-  | { kind: 'done'; created: string[]; /** Die erste Nachricht der Einrichtungs-Session (Vorlage `init-session`, Platzhalter eingesetzt). */ initPrompt: string; /** Das Ticket „Einrichtung prüfen“, wenn es zu dieser Einrichtung gehört; die Einrichtungs-Session hängt daran. */ ticket?: string | undefined }
+  | {
+      kind: 'done'
+      created: string[]
+      /** Die erste Nachricht der Einrichtungs-Session (Vorlage `init-session`, Platzhalter eingesetzt). */ initPrompt: string
+      /** Das Ticket „Einrichtung prüfen“, wenn es zu dieser Einrichtung gehört; die Einrichtungs-Session hängt daran. */ ticket?:
+        | string
+        | undefined
+    }
   | { kind: 'configured'; newer: boolean }
   | { kind: 'invalid'; problem: SetupRootProblem }
   /**

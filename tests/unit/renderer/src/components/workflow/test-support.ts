@@ -10,7 +10,14 @@ import { snapshot as buildSnapshot } from '../../../../builders'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 
 // Umlaute als Zeichencodes: Der Wächter gegen festen Text (tests/lint/feste-texte.test.ts) sucht sie in Zeichenketten.
-const titles = { inbox: 'Eingang', clarify: 'Kl\u00e4ren', ready: 'Bereit', build: 'Bauen', verify: 'Nachpr\u00fcfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Kl\u00e4ren',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachpr\u00fcfen',
+  closed: 'Geschlossen'
+}
 
 interface WorkflowSeed {
   config?: Partial<WorkflowConfig>
@@ -29,7 +36,10 @@ export function seedWorkflow(seed: WorkflowSeed = {}): { pinia: Pinia; workflow:
   const pinia = createPinia()
   setActivePinia(pinia)
   const workflow = useWorkflowStore(pinia)
-  workflow.config = { ...defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}'), ...seed.config }
+  workflow.config = {
+    ...defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}'),
+    ...seed.config
+  }
   workflow.snapshot = buildSnapshot(seed.snapshot)
   workflow.templateLists = { repo: [], local: [], invalid: [], ...seed.lists }
   if (seed.featureId) workflow.featureId = seed.featureId

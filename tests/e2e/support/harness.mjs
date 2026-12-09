@@ -50,7 +50,10 @@ async function shutdown() {
   if (!app) return
   const process = app.process()
   await answerQuitQuestion(app)
-  const closed = app.close().then(() => true, () => false)
+  const closed = app.close().then(
+    () => true,
+    () => false
+  )
   const inTime = await Promise.race([closed, new Promise((done) => setTimeout(() => done(false), 15_000))])
   if (inTime || process.exitCode !== null) return
   console.warn('[harness] Die App endete nicht binnen 15 s und wird hart beendet.')
@@ -69,11 +72,21 @@ async function answerQuitQuestion(app) {
     app.evaluate(() => {
       globalThis.__minimapHost.dialog.message = () => Promise.resolve(0)
     }),
-    ...app.windows().filter((open) => !open.isClosed()).map((open) => open.evaluate(() => {
-      const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
-      new MutationObserver(keep).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] })
-      keep()
-    }))
+    ...app
+      .windows()
+      .filter((open) => !open.isClosed())
+      .map((open) =>
+        open.evaluate(() => {
+          const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
+          new MutationObserver(keep).observe(document.documentElement, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['open']
+          })
+          keep()
+        })
+      )
   ])
   // Ein Fenster, das gerade schließt oder hängt, hält das Beenden nicht auf.
   await Promise.race([armed.catch(() => {}), pause(2_000)])
@@ -110,7 +123,9 @@ export function page() {
 
 /** Alle offenen Fenster in der Reihenfolge ihres Öffnens (früher `getWindowHandles`). */
 export function windows() {
-  return electronApp().windows().filter((candidate) => !candidate.isClosed())
+  return electronApp()
+    .windows()
+    .filter((candidate) => !candidate.isClosed())
 }
 
 /**
@@ -396,7 +411,10 @@ export function screenshot(path) {
 const quote = (text) => {
   if (!text.includes('"')) return `"${text}"`
   if (!text.includes("'")) return `'${text}'`
-  return `concat(${text.split('"').map((part) => `"${part}"`).join(`, '"', `)})`
+  return `concat(${text
+    .split('"')
+    .map((part) => `"${part}"`)
+    .join(`, '"', `)})`
 }
 
 /**
@@ -408,14 +426,16 @@ const quote = (text) => {
  * - alles andere: CSS.
  */
 function selector(text) {
-  if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./')) return `xpath=${text.startsWith('//') ? `.${text}` : text}`
+  if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./'))
+    return `xpath=${text.startsWith('//') ? `.${text}` : text}`
   const match = /^([a-zA-Z0-9-]*)((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)(\*?)=([\s\S]+)$/.exec(text)
   if (!match || /[\s>~+]/.test(match[1] + match[2])) return text
   const [, tag, classes, attributes, partial, content] = match
   const conditions = []
   for (const [, sign, name] of classes.matchAll(/([.#])([\w-]+)/g)) {
-    conditions.push(sign === '#' ? `@id=${quote(name)}`
-      : `contains(concat(" ", normalize-space(@class), " "), ${quote(` ${name} `)})`)
+    conditions.push(
+      sign === '#' ? `@id=${quote(name)}` : `contains(concat(" ", normalize-space(@class), " "), ${quote(` ${name} `)})`
+    )
   }
   for (const [, name, value] of attributes.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
     conditions.push(value === undefined ? `@${name}` : `@${name}=${quote(value)}`)
@@ -461,8 +481,9 @@ export async function exists(locator) {
  * (app-rahmen/32). Ohne Fehler tut es nichts.
  */
 export async function ensureClaude() {
-  await waitUntil(async () => ['ok', 'failed'].includes(await find('.app-frame').getAttribute('data-claude')),
-    { timeoutMsg: 'Die Prüfung von Claude Code endete nicht.' })
+  await waitUntil(async () => ['ok', 'failed'].includes(await find('.app-frame').getAttribute('data-claude')), {
+    timeoutMsg: 'Die Prüfung von Claude Code endete nicht.'
+  })
   if (!(await exists(find('button.claude-warning')))) return
   await find('button.claude-warning').click()
   await find('dialog.claude-troubleshoot button.retry').click()
@@ -479,30 +500,41 @@ async function centerOf(locator) {
 // ---------------------------------------------------------------------------
 // Testgerüst: eine App je Worker, Fehlerbild und gesehene Texte je Fall
 
-export const test = base.extend(/** @type {*} */ ({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-  minimapApp: [async ({}, use) => {
-    await launch()
-    await use(session)
-    await shutdown()
-  }, { scope: 'worker', auto: true, timeout: 60_000 }],
-  // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
-  // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
-  // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-  minimapTest: [async ({}, use, testInfo) => {
-    if (process.env.MINIMAP_E2E_SEEN) await watchTexts().catch(() => {})
-    await use()
-    if (process.env.MINIMAP_E2E_SEEN) await saveTexts(testInfo.title).catch(() => {})
-    if (testInfo.status === testInfo.expectedStatus) return
-    const name = testInfo.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')
-    try {
-      await mkdir(process.env.MINIMAP_E2E_ARTIFACTS, { recursive: true })
-      await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS, `${name}.png`))
-    } catch (error) {
-      console.warn('Fehlerbild konnte nicht gespeichert werden', error.message)
-    }
-  }, { auto: true }]
-}))
+export const test = base.extend(
+  /** @type {*} */ ({
+    minimapApp: [
+      // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
+      async ({}, use) => {
+        await launch()
+        await use(session)
+        await shutdown()
+      },
+      { scope: 'worker', auto: true, timeout: 60_000 }
+    ],
+    // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
+    // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
+    minimapTest: [
+      // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
+      async ({}, use, testInfo) => {
+        if (process.env.MINIMAP_E2E_SEEN) await watchTexts().catch(() => {})
+        await use()
+        if (process.env.MINIMAP_E2E_SEEN) await saveTexts(testInfo.title).catch(() => {})
+        if (testInfo.status === testInfo.expectedStatus) return
+        const name = testInfo.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/-$/, '')
+        try {
+          await mkdir(process.env.MINIMAP_E2E_ARTIFACTS, { recursive: true })
+          await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS, `${name}.png`))
+        } catch (error) {
+          console.warn('Fehlerbild konnte nicht gespeichert werden', error.message)
+        }
+      },
+      { auto: true }
+    ]
+  })
+)
 
 /** Sammelt sichtbare Texte, `title` und `aria-label` jeder Seite und Menüs, Dialoge und Titel im Hauptprozess. */
 async function watchTexts() {
@@ -546,25 +578,40 @@ async function watchTexts() {
     }
     electron.webContents.getAllWebContents().forEach(follow)
     electron.app.on('web-contents-created', (_event, contents) => follow(contents))
-    const labels = (items) => items.forEach((item) => { if (item.label) seen.add(item.label); if (item.submenu) labels(item.submenu.items) })
+    const labels = (items) =>
+      items.forEach((item) => {
+        if (item.label) seen.add(item.label)
+        if (item.submenu) labels(item.submenu.items)
+      })
     const popup = electron.Menu.prototype.popup
-    electron.Menu.prototype.popup = function (...args) { labels(this.items); return popup.apply(this, args) }
+    electron.Menu.prototype.popup = function (...args) {
+      labels(this.items)
+      return popup.apply(this, args)
+    }
     // Meldungen über den Port `DialogHost` (`tests/fakes/system-host.ts`), nicht über Electron.
     const dialog = globalThis.__minimapHost.dialog
     const message = dialog.message
     dialog.message = function (page, options) {
-      if (options) [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
+      if (options)
+        [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
       return message.call(this, page, options)
     }
     const setTitle = electron.BrowserWindow.prototype.setTitle
-    electron.BrowserWindow.prototype.setTitle = function (title) { seen.add(title); return setTitle.call(this, title) }
+    electron.BrowserWindow.prototype.setTitle = function (title) {
+      seen.add(title)
+      return setTitle.call(this, title)
+    }
   })
 }
 
 async function saveTexts(title) {
   const texts = await main((electron) => {
     const seen = globalThis.__minimapSeen ?? new Set()
-    const labels = (items) => items.forEach((item) => { if (item.label) seen.add(item.label); if (item.submenu) labels(item.submenu.items) })
+    const labels = (items) =>
+      items.forEach((item) => {
+        if (item.label) seen.add(item.label)
+        if (item.submenu) labels(item.submenu.items)
+      })
     const menu = electron.Menu.getApplicationMenu()
     if (menu) labels(menu.items)
     electron.BrowserWindow.getAllWindows().forEach((window) => seen.add(window.getTitle()))

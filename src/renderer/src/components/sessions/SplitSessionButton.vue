@@ -25,7 +25,11 @@ function open(): void {
   <button
     type="button"
     class="button split-session"
-    :title="mainView.splitView.second ? t.environment.split.alreadySplit : shortcut.titled(t.environment.split.openBeside, 'openBeside')"
+    :title="
+      mainView.splitView.second
+        ? t.environment.split.alreadySplit
+        : shortcut.titled(t.environment.split.openBeside, 'openBeside')
+    "
     :aria-label="t.environment.split.beside"
     :aria-describedby="mainView.splitView.second ? reasonId : undefined"
     aria-haspopup="dialog"
@@ -39,7 +43,9 @@ function open(): void {
       <path d="M8 3v10" />
     </svg>
     <span class="label">{{ t.environment.split.beside }}</span>
-    <span v-if="mainView.splitView.second" :id="reasonId" class="visually-hidden">{{ t.environment.split.alreadySplit }}</span>
+    <span v-if="mainView.splitView.second" :id="reasonId" class="visually-hidden">{{
+      t.environment.split.alreadySplit
+    }}</span>
   </button>
 </template>
 
@@ -63,7 +69,7 @@ svg {
 
 .button.split-session[aria-disabled='true'] {
   color: var(--muted);
-  opacity: .48;
+  opacity: 0.48;
   cursor: default;
 }
 
@@ -73,10 +79,14 @@ svg {
 }
 
 @container (max-width: 310px) {
-  .split-session .label { display: none; }
+  .split-session .label {
+    display: none;
+  }
 }
 
 @container (max-width: 390px) {
-  .split-session:is(:disabled, [aria-disabled='true']) .label { display: none; }
+  .split-session:is(:disabled, [aria-disabled='true']) .label {
+    display: none;
+  }
 }
 </style>

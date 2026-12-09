@@ -92,8 +92,16 @@ describe('FileSearch', () => {
   it('gibt Eingaben an den Arbeits-Thread und reicht nur Dateilisten dieser Suche weiter', () => {
     const { wrapper, worker, api, searchId } = mountSearch()
     api.emit('search.files', { searchId, files: ['a.md'], done: false, truncated: false, unreadable: 0 })
-    api.emit('search.files', { searchId: searchId + 1, files: ['fremd.md'], done: true, truncated: false, unreadable: 0 })
-    expect(worker.posted).toEqual([{ kind: 'files', searchId, files: ['a.md'], done: false, truncated: false, unreadable: 0 }])
+    api.emit('search.files', {
+      searchId: searchId + 1,
+      files: ['fremd.md'],
+      done: true,
+      truncated: false,
+      unreadable: 0
+    })
+    expect(worker.posted).toEqual([
+      { kind: 'files', searchId, files: ['a.md'], done: false, truncated: false, unreadable: 0 }
+    ])
     wrapper.unmount()
   })
 

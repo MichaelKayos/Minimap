@@ -18,7 +18,15 @@ import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
 import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from './epic-field'
 import EpicField from './EpicField.vue'
 import {
-  canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath as pathOf, shownSlug as slugOf, slugProblemOf, typedAnything
+  canCreateFeature,
+  createFeatureRequest,
+  featureFailure,
+  featureSubject,
+  offersComplete,
+  resultPath as pathOf,
+  shownSlug as slugOf,
+  slugProblemOf,
+  typedAnything
 } from './new-feature-form'
 import StartSessionToggle from './StartSessionToggle.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
@@ -39,7 +47,11 @@ const problem = ref<string>()
  * Das Epic (workflow-board/50): im geöffneten Epic oder über „Neues Feature darin“
  * vorbelegt. „Neues Epic …“ legt es erst an, wenn das Feature angelegt wird.
  */
-const epic = ref<EpicChoice>(noEpicChoice(usableEpic(workflow.newFeatureEpic ?? (workflow.view === 'features' ? workflow.backEpic?.id : undefined))))
+const epic = ref<EpicChoice>(
+  noEpicChoice(
+    usableEpic(workflow.newFeatureEpic ?? (workflow.view === 'features' ? workflow.backEpic?.id : undefined))
+  )
+)
 const epicInvalid = ref(false)
 /** Das Epic, das dieser Dialog angelegt hat, solange das Feature noch nicht geschrieben ist: Wer abbricht, nimmt es wieder heraus. */
 const madeEpic = ref<string>()
@@ -51,7 +63,12 @@ const { startNow, template, withTemplate, picker, alt, choiceOf } = useCreateSta
 
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
 const confirming = ref(false)
-const fields = computed(() => ({ title: title.value, slug: slug.value, slugEdited: slugEdited.value, description: description.value }))
+const fields = computed(() => ({
+  title: title.value,
+  slug: slug.value,
+  slugEdited: slugEdited.value,
+  description: description.value
+}))
 const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.value) && !!epic.value.title.trim()))
 
 /** Schließen ohne geschriebenes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
@@ -75,7 +92,9 @@ const slugProblem = computed(() => {
 
 const canCreate = computed(() => canCreateFeature(fields.value, busy.value))
 const slugHint = computed(() => slugProblem.value ?? t.value.workflow.newFeature.slugHint)
-const sessionHint = computed(() => (startNow.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint))
+const sessionHint = computed(() =>
+  startNow.value ? t.value.workflow.newFeature.startSessionHint : t.value.workflow.newFeature.hint
+)
 const templateName = computed(() => template.value?.name ?? '')
 /** Für die Vorschau: das Feature, wie es entstehen wird, mit dem Ticket „Erstes Konzept“. */
 const subject = (): PromptSubject => featureSubject(root.value, fields.value, firstTickets[currentLanguage()].title)
@@ -90,11 +109,16 @@ function describe(result: Exclude<CreateResult, { kind: 'created' }>): string {
   const text = t.value.workflow.newFeature
   const failure = featureFailure(result)
   switch (failure.kind) {
-    case 'exists': return text.exists
-    case 'reserved': return text.reserved
-    case 'invalidRoot': return text.invalidRoot
-    case 'invalidName': return text.invalidName
-    case 'partial': return `${t.value.workflow.ticket.writeFailed(failure.message)} ${text.partial(failure.created)}`
+    case 'exists':
+      return text.exists
+    case 'reserved':
+      return text.reserved
+    case 'invalidRoot':
+      return text.invalidRoot
+    case 'invalidName':
+      return text.invalidName
+    case 'partial':
+      return `${t.value.workflow.ticket.writeFailed(failure.message)} ${text.partial(failure.created)}`
   }
 }
 
@@ -133,7 +157,12 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({
-        title: title.value.trim(), path: result.path, description: description.value.trim(), ticket: result.ticket, startSession: startNow.value, choice
+        title: title.value.trim(),
+        path: result.path,
+        description: description.value.trim(),
+        ticket: result.ticket,
+        startSession: startNow.value,
+        choice
       })
       return
     }
@@ -151,7 +180,17 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
   <WorkflowDialog :title="t.workflow.newFeature.title" :busy="busy" @close="requestClose" @submit="create()">
     <label class="field">
       <span class="caption">{{ t.workflow.newFeature.name }}</span>
-      <input v-model="title" type="text" maxlength="80" required autofocus @input="offerComplete = false; confirming = false" />
+      <input
+        v-model="title"
+        type="text"
+        maxlength="80"
+        required
+        autofocus
+        @input="
+          offerComplete = false;
+          confirming = false
+        "
+      />
     </label>
     <label class="field">
       <span class="caption">{{ t.workflow.newFeature.slug }}</span>
@@ -172,7 +211,9 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       <p id="feature-result" class="path">{{ resultPath }}</p>
     </div>
     <label class="field">
-      <span class="caption">{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
+      <span class="caption"
+        >{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span
+      >
       <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
     <EpicField v-if="workflow.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
@@ -190,7 +231,9 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
         <button v-if="offerComplete" type="button" class="button side-action" :disabled="busy" @click="create(true)">
           {{ t.workflow.newFeature.complete }}
         </button>
-        <button type="button" class="button quiet" :disabled="busy" @click="requestClose">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+        <button type="button" class="button quiet" :disabled="busy" @click="requestClose">
+          {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+        </button>
         <TemplateSplitButton
           v-if="withTemplate"
           entry="new-feature"

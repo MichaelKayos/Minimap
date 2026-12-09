@@ -87,13 +87,17 @@ describe('Was noch kein Bild ist', () => {
     screen.receive('\u001b[1t')
     screen.receive('\u001b[c\u001b[?1004h\u001b[?9001h')
     vi.advanceTimersByTime(330)
-    screen.receive('\u001b[?1049h\u001b[2J\u001b[H\u001b[?1004h\u001b[?2004h\u001b[?2031h\u001b[?1000h\u001b[?1002h' +
-      '\u001b[?1003h\u001b[?1006h\u001b[?25l\r\n  \u001b[2mAttaching…\u001b[0m\r\n')
+    screen.receive(
+      '\u001b[?1049h\u001b[2J\u001b[H\u001b[?1004h\u001b[?2004h\u001b[?2031h\u001b[?1000h\u001b[?1002h' +
+        '\u001b[?1003h\u001b[?1006h\u001b[?25l\r\n  \u001b[2mAttaching…\u001b[0m\r\n'
+    )
     vi.advanceTimersByTime(2)
     screen.receive('\u001b]7501;?\u0007')
     vi.advanceTimersByTime(3_000)
     expect(settled).not.toHaveBeenCalled()
-    screen.receive('\u001b[?25l\u001b[m\u001b[H\u001b[K\u001b[38;2;215;119;87m\r\n ▐\u001b[48;2;0;0;0m▛███▛█\u001b[m   \u001b[1mClaude Code')
+    screen.receive(
+      '\u001b[?25l\u001b[m\u001b[H\u001b[K\u001b[38;2;215;119;87m\r\n ▐\u001b[48;2;0;0;0m▛███▛█\u001b[m   \u001b[1mClaude Code'
+    )
     vi.advanceTimersByTime(150)
     expect(settled).toHaveBeenCalledOnce()
   })
@@ -186,7 +190,11 @@ describe('Aufgezeichneter Kaltstart (claude 2.1.336, Dienst vorher beendet)', ()
   const attach: { chunks: Chunk[] } = coldStart.steps[1]!
 
   /** Die Stücke mit ihren gemessenen Abständen. */
-  function replay(chunks: Chunk[], screen: { receive(data: string): void }, onChunk: (data: string) => void = () => {}): void {
+  function replay(
+    chunks: Chunk[],
+    screen: { receive(data: string): void },
+    onChunk: (data: string) => void = () => {}
+  ): void {
     let at = 0
     for (const chunk of chunks) {
       vi.advanceTimersByTime(chunk.ms - at)
@@ -199,7 +207,10 @@ describe('Aufgezeichneter Kaltstart (claude 2.1.336, Dienst vorher beendet)', ()
   it('was der Dienst beim Kaltstart zeigt, bevor die Session da ist, ist kein Bild', () => {
     const settled = vi.fn()
     const note = vi.fn()
-    const untilReady = background.chunks.slice(0, background.chunks.findIndex(({ data }) => data.startsWith('backgrounded')))
+    const untilReady = background.chunks.slice(
+      0,
+      background.chunks.findIndex(({ data }) => data.startsWith('backgrounded'))
+    )
     expect(untilReady.some(({ data }) => data.includes('Starting background service'))).toBe(true)
     replay(untilReady, settleDetector(settled, note))
     vi.advanceTimersByTime(5_000)

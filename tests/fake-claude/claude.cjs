@@ -25,9 +25,15 @@ const writeAgents = (agents) => writeFileSync(agentsFile, JSON.stringify(agents,
 function writeJob(agent, state) {
   const folder = join(claudeDir, 'jobs', agent.id)
   mkdirSync(folder, { recursive: true })
-  writeFileSync(join(folder, 'state.json'), JSON.stringify({
-    sessionId: agent.sessionId, cwd: agent.cwd, createdAt: new Date(agent.startedAt).toISOString(), state
-  }))
+  writeFileSync(
+    join(folder, 'state.json'),
+    JSON.stringify({
+      sessionId: agent.sessionId,
+      cwd: agent.cwd,
+      createdAt: new Date(agent.startedAt).toISOString(),
+      state
+    })
+  )
 }
 
 const fail = (text, code = 1) => {
@@ -48,13 +54,24 @@ if (command === 'agents' && rest[0] === '--json') {
   const name = rest.find((arg) => arg.startsWith('--name='))?.slice('--name='.length) ?? ''
   const id = randomBytes(4).toString('hex')
   const agent = {
-    pid: process.pid, id, cwd: process.cwd(), kind: 'background', startedAt: Date.now(),
-    sessionId: `${id}-0000-4000-8000-000000000000`, name, status: 'idle', state: 'working'
+    pid: process.pid,
+    id,
+    cwd: process.cwd(),
+    kind: 'background',
+    startedAt: Date.now(),
+    sessionId: `${id}-0000-4000-8000-000000000000`,
+    name,
+    status: 'idle',
+    state: 'working'
   }
   writeAgents([...readAgents(), agent])
   writeJob(agent, 'working')
   process.stderr.write(sample('bg.stderr.txt'))
-  process.stdout.write(sample('bg.stdout.txt').replaceAll('0b2bcfa8', id).replace(' · Aufnahme', name ? ` · ${name}` : ''))
+  process.stdout.write(
+    sample('bg.stdout.txt')
+      .replaceAll('0b2bcfa8', id)
+      .replace(' · Aufnahme', name ? ` · ${name}` : '')
+  )
 } else if (command === 'attach') {
   const agent = readAgents().find((known) => known.id === rest[0] && known.state !== 'stopped')
   if (!agent) fail(`No background session ${rest[0]}.`)

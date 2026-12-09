@@ -12,7 +12,7 @@ import {
   setEdgeFields,
   setEdgeStyle,
   setNodeFields,
-  setNodeStyle,
+  setNodeStyle
 } from '../../../../src/shared/canvas/edit'
 
 function node(id: string, extra: Record<string, unknown> = {}): CanvasNode {
@@ -46,7 +46,15 @@ describe('addNode', () => {
   })
 
   it('stellt bei Dateiknoten subpath hinter file', () => {
-    const { doc: next } = addNode(doc([]), { subpath: '#h', x: 0, y: 0, width: 1, height: 1, file: 'a.md', type: 'file' })
+    const { doc: next } = addNode(doc([]), {
+      subpath: '#h',
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      file: 'a.md',
+      type: 'file'
+    })
     expect(Object.keys(next.nodes[0]!)).toEqual(['id', 'type', 'file', 'subpath', 'x', 'y', 'width', 'height'])
   })
 
@@ -99,8 +107,8 @@ describe('removeItems', () => {
       [
         { id: 'e1', fromNode: 'a', toNode: 'b' },
         { id: 'e2', fromNode: 'b', toNode: 'c' },
-        { id: 'e3', fromNode: 'a', toNode: 'c' },
-      ],
+        { id: 'e3', fromNode: 'a', toNode: 'c' }
+      ]
     )
     const next = removeItems(d, ['a'], ['e2'])
     expect(next.nodes.map((n) => n.id)).toEqual(['b', 'c'])
@@ -173,10 +181,19 @@ describe('Kanten', () => {
       toSide: 'left',
       toNode: 'b',
       fromSide: 'right',
-      fromNode: 'a',
+      fromNode: 'a'
     })
     expect(id).toMatch(/^[0-9a-f]{16}$/)
-    expect(Object.keys(next.edges[0]!)).toEqual(['id', 'fromNode', 'fromSide', 'toNode', 'toSide', 'toEnd', 'color', 'label'])
+    expect(Object.keys(next.edges[0]!)).toEqual([
+      'id',
+      'fromNode',
+      'fromSide',
+      'toNode',
+      'toSide',
+      'toEnd',
+      'color',
+      'label'
+    ])
     expect(next.metadata).toBeUndefined()
   })
 
@@ -214,9 +231,9 @@ describe('Kanten', () => {
           fromEnd: 'none',
           toEnd: 'arrow',
           fromFloating: true,
-          toFloating: false,
-        },
-      ],
+          toFloating: false
+        }
+      ]
     )
     const next = flipEdge(d, 'e')
     expect(next.edges[0]!).toEqual({
@@ -228,7 +245,7 @@ describe('Kanten', () => {
       fromEnd: 'none',
       toEnd: 'arrow',
       fromFloating: false,
-      toFloating: true,
+      toFloating: true
     })
     expect(Object.keys(next.edges[0]!)).toEqual(Object.keys(d.edges[0]!))
   })

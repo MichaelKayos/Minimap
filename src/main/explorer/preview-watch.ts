@@ -111,9 +111,15 @@ export function showPreview(
   if (entry === undefined) return
   slots.set(
     slot,
-    watchPreview(files, environmentPath, entry, (preview) => {
-      const update: PreviewUpdate = { slot, path: entry, preview }
-      publish(contents, contract.update, update)
-    }, log)
+    watchPreview(
+      files,
+      environmentPath,
+      entry,
+      (preview) => {
+        const update: PreviewUpdate = { slot, path: entry, preview }
+        publish(contents, contract.update, update)
+      },
+      log
+    )
   )
 }

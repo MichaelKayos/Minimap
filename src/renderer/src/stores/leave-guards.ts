@@ -55,7 +55,10 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
    * Ohne Wächter läuft `fn` sofort. Das Versprechen erfüllt sich, wenn `fn` gelaufen ist oder der Wächter
    * abgelehnt hat: Wer danach den Fokus setzt, wartet darauf.
    */
-  function guarded<A extends unknown[]>(fn: (...args: A) => void, halves: Half[] = allHalves): (...args: A) => Promise<void> {
+  function guarded<A extends unknown[]>(
+    fn: (...args: A) => void,
+    halves: Half[] = allHalves
+  ): (...args: A) => Promise<void> {
     return (...args) => {
       if (!halves.some((half) => leaveGuards.has(half))) {
         fn(...args)

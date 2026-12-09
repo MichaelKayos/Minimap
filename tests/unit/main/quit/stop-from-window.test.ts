@@ -19,7 +19,10 @@ const scopes = createWindowScopes(vi.fn())
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('../../../../src/main/quit/stop-question', () => ({ askStop: vi.fn() }))
 vi.mock('../../../../src/main/terminal/terminals', () => ({ closeTerminal: vi.fn(), hasTerminalWork: vi.fn() }))
-vi.mock('../../../../src/main/windows/window-notice', () => ({ showNotice: vi.fn(), detailOf: (error: unknown) => String(error) }))
+vi.mock('../../../../src/main/windows/window-notice', () => ({
+  showNotice: vi.fn(),
+  detailOf: (error: unknown) => String(error)
+}))
 
 const id = 'window-session'
 const owner = { id: pageId(), isDestroyed: () => false } as Page
@@ -58,7 +61,10 @@ describe('Beenden aus einem Fenster', () => {
 
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toBe(true)
     expect(vi.mocked(askStop).mock.calls.map(([, , question]) => question)).toEqual([
-      { message: '„Entwurf“ läuft noch. Beenden?', detail: 'Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.' }
+      {
+        message: '„Entwurf“ läuft noch. Beenden?',
+        detail: 'Die Unterhaltung bleibt erhalten und lässt sich fortsetzen.'
+      }
     ])
     expect(deps.listedNow.mock.calls.flat()).toEqual([id, id])
     expect(deps.listedAfresh).toHaveBeenCalledOnce()

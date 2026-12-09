@@ -38,7 +38,12 @@ export function claudeStatusKeeper(
       .catch((error: unknown): ClaudeStatus => {
         // `checkClaude` fängt selbst; das hier wäre ein Fehler im Ablauf.
         onError(error)
-        return { state: 'failed', missing: error instanceof Error ? error.message : String(error), fix: { kind: 'install', command: '' }, details: '' }
+        return {
+          state: 'failed',
+          missing: error instanceof Error ? error.message : String(error),
+          fix: { kind: 'install', command: '' },
+          details: ''
+        }
       })
       .then((status) => {
         running = undefined

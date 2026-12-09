@@ -27,7 +27,13 @@ export function terminalTimings(ready?: Promise<unknown>): TerminalTimings {
   if (!write) return NOTHING
 
   const span = (operation: string, from: number, extra: { bytes?: number; count?: number } = {}): void =>
-    write({ operation, startedAt: Date.now() - (performance.now() - from), durationMs: performance.now() - from, failed: false, ...extra })
+    write({
+      operation,
+      startedAt: Date.now() - (performance.now() - from),
+      durationMs: performance.now() - from,
+      failed: false,
+      ...extra
+    })
 
   let start = performance.now()
   void ready?.then(() => {

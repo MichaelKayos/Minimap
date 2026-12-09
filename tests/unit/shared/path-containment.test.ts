@@ -24,11 +24,6 @@ describe('entryNamesAllowed', () => {
 
 describe('pathPlatformFor', () => {
   it('kennt Windows und macOS, alles andere vergleicht wie Linux', () => {
-    expect(['win32', 'darwin', 'linux', 'freebsd'].map(pathPlatformFor)).toEqual([
-      'win32',
-      'darwin',
-      'posix',
-      'posix'
-    ])
+    expect(['win32', 'darwin', 'linux', 'freebsd'].map(pathPlatformFor)).toEqual(['win32', 'darwin', 'posix', 'posix'])
   })
 })

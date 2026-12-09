@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { featureEpic, featureSpecMarkdown, newEpicId, setSpecEpic, unlistedEpicIds } from '../../../../src/shared/workflow/epics'
+import {
+  featureEpic,
+  featureSpecMarkdown,
+  newEpicId,
+  setSpecEpic,
+  unlistedEpicIds
+} from '../../../../src/shared/workflow/epics'
 import { featureInfo } from '../../../../src/shared/workflow/markdown'
 import { feature } from '../../builders'
 
@@ -34,7 +40,13 @@ describe('featureEpic: eingetragen, nicht eingetragen oder keins', () => {
   })
 
   it('nennt die nicht eingetragenen IDs je einmal, alphabetisch', () => {
-    const features = [feature({ epic: 'zoo' }), feature({ epic: 'welt' }), feature({ epic: 'acker' }), feature({ epic: 'zoo' }), feature()]
+    const features = [
+      feature({ epic: 'zoo' }),
+      feature({ epic: 'welt' }),
+      feature({ epic: 'acker' }),
+      feature({ epic: 'zoo' }),
+      feature()
+    ]
     expect(unlistedEpicIds(features, epics)).toEqual(['acker', 'zoo'])
   })
 })
@@ -69,7 +81,9 @@ describe('setSpecEpic: nur die Zeile epic: ändert sich', () => {
 
   it('setzt die Zeile in Anführungszeichen und lässt den Rest stehen', () => {
     const set = setSpecEpic(spec, 'farm-und-wirtschaft')
-    expect(set).toBe('---\ntitle: "Wege"\ndescription: "Pfade."\nstatus: active\nepic: "farm-und-wirtschaft"\n---\n\n# Wege\n\nText.\n')
+    expect(set).toBe(
+      '---\ntitle: "Wege"\ndescription: "Pfade."\nstatus: active\nepic: "farm-und-wirtschaft"\n---\n\n# Wege\n\nText.\n'
+    )
     expect(featureInfo('wege', set).epic).toBe('farm-und-wirtschaft')
     // Ein anderes Epic ersetzt die Zeile an ihrer Stelle.
     expect(setSpecEpic(set, 'welt')).toBe(set.replace('epic: "farm-und-wirtschaft"', 'epic: "welt"'))
@@ -91,7 +105,12 @@ describe('setSpecEpic: nur die Zeile epic: ändert sich', () => {
 
 describe('featureSpecMarkdown: eine neue spec.md mit Epic', () => {
   it('schreibt Titel, Beschreibung und Epic in die Frontmatter', () => {
-    const text = featureSpecMarkdown({ title: 'Wege', description: 'Pfade im Dorf.', epic: 'welt', ticketsHeading: 'Tickets' })
+    const text = featureSpecMarkdown({
+      title: 'Wege',
+      description: 'Pfade im Dorf.',
+      epic: 'welt',
+      ticketsHeading: 'Tickets'
+    })
     expect(text.startsWith('---\ntitle: "Wege"\ndescription: "Pfade im Dorf."\nepic: "welt"\n---\n')).toBe(true)
     expect(featureInfo('wege', text)).toMatchObject({ title: 'Wege', description: 'Pfade im Dorf.', epic: 'welt' })
     expect(featureSpecMarkdown({ title: 'Wege', description: '', ticketsHeading: 'Tickets' })).not.toContain('epic:')

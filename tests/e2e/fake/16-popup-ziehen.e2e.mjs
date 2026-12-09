@@ -1,15 +1,26 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, findAll, inPage, keys, pause, pointer, releaseInput, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  findAll,
+  inPage,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { project, backToGrid, sidebarTab, treeRow } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Session aus dem Raster-Popup daneben ziehen', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) =>
-      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const card = (number) => find(`[data-session="${idOf(number)}"]`)
@@ -30,31 +41,32 @@ nordlicht(({ openProject }) => {
         cwd: project,
         startedAt: Date.now()
       })
-      const others = JSON.parse(agents).filter(
-        ({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3)
-      )
-      await writeFile(
-        agentsFile,
-        JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')])
-      )
+      const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3))
+      await writeFile(agentsFile, JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')]))
     }
 
     const attachStarted = (attachId) =>
-      waitUntil(() => received(attachId).then(() => true, () => false))
+      waitUntil(() =>
+        received(attachId).then(
+          () => true,
+          () => false
+        )
+      )
 
-    const rects = () => inPage(() => {
-      const box = (element) => {
-        const rect = element?.getBoundingClientRect()
-        return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
-      }
-      return {
-        content: box(document.querySelector('.content')),
-        first: box(document.querySelector('.fullscreen:not(.second-half):not(.hidden)')),
-        second: box(document.querySelector('.second-half')),
-        reading: box(document.querySelector('.reading')),
-        preview: box(document.querySelector('.file-preview'))
-      }
-    })
+    const rects = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element?.getBoundingClientRect()
+          return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
+        }
+        return {
+          content: box(document.querySelector('.content')),
+          first: box(document.querySelector('.fullscreen:not(.second-half):not(.hidden)')),
+          second: box(document.querySelector('.second-half')),
+          reading: box(document.querySelector('.reading')),
+          preview: box(document.querySelector('.file-preview'))
+        }
+      })
 
     const isHalf = (box, content, side) =>
       Math.abs(box.width * 2 - content.width) <= 2 &&
@@ -127,8 +139,9 @@ nordlicht(({ openProject }) => {
       await expect(buttons).toHaveCount(2)
       for (const button of await buttons.all()) {
         await expect(button).toHaveAttribute('aria-disabled', 'true')
-        const reason = await button.evaluate((element) =>
-          document.getElementById(element.getAttribute('aria-describedby'))?.textContent ?? '')
+        const reason = await button.evaluate(
+          (element) => document.getElementById(element.getAttribute('aria-describedby'))?.textContent ?? ''
+        )
         expect(reason).toBe('Es sind bereits zwei Hälften geöffnet.')
       }
 

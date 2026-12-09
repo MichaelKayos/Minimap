@@ -25,7 +25,8 @@ function contentSecurityPolicy(): string {
 function webEntry(): Plugin {
   return {
     name: 'minimap-web-entry',
-    transformIndexHtml: (html) => html.replace('src="/src/main.ts"', `src="/@fs/${entry.replaceAll('\\', '/').replace(/^\//, '')}"`)
+    transformIndexHtml: (html) =>
+      html.replace('src="/src/main.ts"', `src="/@fs/${entry.replaceAll('\\', '/').replace(/^\//, '')}"`)
   }
 }
 

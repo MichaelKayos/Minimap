@@ -59,7 +59,18 @@ export async function createFeature(
   if (refusal) return refusal
   const problem = await writeFeatureFiles(files, environmentPath, folder, input, created, language)
   if (problem) return { kind: 'failed', message: problem, created }
-  return { kind: 'created', path: folder, ticket: await firstTicket(files, environmentPath, config, input.slug, language, input.startSession ?? config.featureSession) }
+  return {
+    kind: 'created',
+    path: folder,
+    ticket: await firstTicket(
+      files,
+      environmentPath,
+      config,
+      input.slug,
+      language,
+      input.startSession ?? config.featureSession
+    )
+  }
 }
 
 /** Was ein neues Feature mitbringt; siehe `createFeature`. */
@@ -77,17 +88,26 @@ interface NewFeature {
  * Der Basisordner. Fehlt er, entsteht er, aber nur, wenn der vorhandene Teil
  * des Pfads nicht nach draußen zeigt. `undefined`, wenn es ihn danach gibt.
  */
-async function ensureRoot(files: EnvironmentFiles, environmentPath: string, rootPath: string, created: string[]): Promise<CreateResult | undefined> {
+async function ensureRoot(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  rootPath: string,
+  created: string[]
+): Promise<CreateResult | undefined> {
   const root = await checkRoot(files, environmentPath, rootPath)
   if (!('problem' in root)) return undefined
   if (root.problem !== 'missing') return { kind: 'invalid', reason: 'root' }
   // Nichts entsteht außerhalb: Der Port prüft, wohin der vorhandene Teil des Pfads zeigt.
   const made = await files.makeFolder(environmentPath, rootPath, { parents: true })
   if (typeof made === 'object') {
-    return made.reason === 'outside' ? { kind: 'invalid', reason: 'root' } : { kind: 'failed', message: reasonText(made.reason, rootPath), created }
+    return made.reason === 'outside'
+      ? { kind: 'invalid', reason: 'root' }
+      : { kind: 'failed', message: reasonText(made.reason, rootPath), created }
   }
   created.push(rootPath)
-  return 'problem' in (await checkRoot(files, environmentPath, rootPath)) ? { kind: 'invalid', reason: 'root' } : undefined
+  return 'problem' in (await checkRoot(files, environmentPath, rootPath))
+    ? { kind: 'invalid', reason: 'root' }
+    : undefined
 }
 
 /**
@@ -106,12 +126,14 @@ async function claimFeatureFolder(
   if (!Array.isArray(names)) return { kind: 'failed', message: reasonText(names.reason, rootPath), created }
   if (!featureFolderTaken(names, input.slug)) {
     const made = await files.makeFolder(environmentPath, folder)
-    if (made === 'exists' || (typeof made === 'object' && made.reason === 'exists')) return { kind: 'exists', path: folder }
+    if (made === 'exists' || (typeof made === 'object' && made.reason === 'exists'))
+      return { kind: 'exists', path: folder }
     if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, folder), created }
     created.push(folder)
     return undefined
   }
-  if (!input.complete || typeof (await files.kind(environmentPath, folder)) === 'object') return { kind: 'exists', path: folder }
+  if (!input.complete || typeof (await files.kind(environmentPath, folder)) === 'object')
+    return { kind: 'exists', path: folder }
   return undefined
 }
 
@@ -125,7 +147,12 @@ async function writeFeatureFiles(
   language: Language
 ): Promise<string | undefined> {
   const spec = joinPath(folder, 'spec.md')
-  const text = featureSpecMarkdown({ title: input.title.trim(), description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
+  const text = featureSpecMarkdown({
+    title: input.title.trim(),
+    description: input.description.trim(),
+    epic: input.epic,
+    ticketsHeading: fileHeadings[language].tickets
+  })
   const made = await files.createExclusive(environmentPath, spec, text)
   if ('version' in made) created.push(spec)
   else if (made.reason !== 'exists' || !input.complete) return reasonText(made.reason, spec)
@@ -146,7 +173,12 @@ async function writeFeatureFiles(
  * einem Abschnitt und das Schreiben ist an den gelesenen Stand gebunden; hat
  * sich die Datei dazwischen geändert, bleibt sie, und das Anlegen meldet es.
  */
-function setExistingSpecEpic(files: EnvironmentFiles, environmentPath: string, spec: string, epic: string): Promise<string | undefined> {
+function setExistingSpecEpic(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  spec: string,
+  epic: string
+): Promise<string | undefined> {
   return serially(queueKey(environmentPath, spec), async () => {
     const current = await readEntry(files, environmentPath, spec)
     if (current === undefined) return undefined
@@ -157,4 +189,3 @@ function setExistingSpecEpic(files: EnvironmentFiles, environmentPath: string, s
     return written === 'changed' ? reasonText('changed', spec) : written.problem
   })
 }
-

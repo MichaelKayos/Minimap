@@ -1,9 +1,32 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, holdKey, inPage, innerText, keys, releaseKey, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  holdKey,
+  inPage,
+  innerText,
+  keys,
+  releaseKey,
+  test,
+  waitUntil
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, sessionHeading, backToGrid, rectsOfSession, expectLive, isWindows, isMac, withDialogs, recordDiagnostics, saveDiagnostics, capture } from './support/shared.mjs'
+import {
+  project,
+  sessionHeading,
+  backToGrid,
+  rectsOfSession,
+  expectLive,
+  isWindows,
+  isMac,
+  withDialogs,
+  recordDiagnostics,
+  saveDiagnostics,
+  capture
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -24,8 +47,13 @@ nordlicht(({ openProject }) => {
       await expectLive('Session wird gestartet …')
       const before = await rectsOfSession()
       /** Wo die Zeilen der Schrittliste stehen: Keine kommt, geht oder rückt (T6). */
-      const stepRows = () => inPage(() => [...document.querySelectorAll('.start-steps .label')]
-        .map((label) => { const { top, left } = label.getBoundingClientRect(); return [top, left] }))
+      const stepRows = () =>
+        inPage(() =>
+          [...document.querySelectorAll('.start-steps .label')].map((label) => {
+            const { top, left } = label.getBoundingClientRect()
+            return [top, left]
+          })
+        )
       const rowsBefore = await stepRows()
       expect(rowsBefore).toHaveLength(5)
       // Vor dem ersten Bild getippt: Es geht nicht verloren. Unter Linux schickt
@@ -61,15 +89,21 @@ nordlicht(({ openProject }) => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const failing = {
-      sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert01', kind: 'background',
-      status: 'idle', cwd: project, startedAt: Date.now()
+      sessionId: '00000000-0000-4000-8000-000000000003',
+      id: 'scheitert01',
+      kind: 'background',
+      status: 'idle',
+      cwd: project,
+      startedAt: Date.now()
     }
     const alert = () => find('.start-steps .failure .reason')
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
       await openProject()
       // Genau diese Kachel: Vom Fall davor kann noch ein Terminal offen sein.
-      await find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]').click()
+      await find(
+        '//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]'
+      ).click()
       // Der Grund aus dem Terminal steht am Schritt, ohne „Attaching…“ (T8).
       await expect(alert()).toContainText('Fehler: keine Verbindung zur Session.', innerText)
       await expect(alert()).toContainText('Später erneut versuchen.', innerText)
@@ -85,7 +119,9 @@ nordlicht(({ openProject }) => {
       await writeFile(agentsFile, agents)
       // Wer das Vollbild verlässt, schließt das gescheiterte Terminal.
       await backToGrid()
-      await expect(find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]][contains(@class,"has-live")]')).not.toBeAttached()
+      await expect(
+        find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]][contains(@class,"has-live")]')
+      ).not.toBeAttached()
     }
   })
 
@@ -93,11 +129,16 @@ nordlicht(({ openProject }) => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const failing = {
-      sessionId: '00000000-0000-4000-8000-000000000003', id: 'scheitert02', kind: 'background',
-      status: 'idle', cwd: project, startedAt: Date.now()
+      sessionId: '00000000-0000-4000-8000-000000000003',
+      id: 'scheitert02',
+      kind: 'background',
+      status: 'idle',
+      cwd: project,
+      startedAt: Date.now()
     }
     const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${failing.id}`)
-    const surface = () => find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//div[contains(@class,"surface")]')
+    const surface = () =>
+      find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//div[contains(@class,"surface")]')
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), failing]))
       await openProject()
@@ -107,8 +148,14 @@ nordlicht(({ openProject }) => {
       // Der Knopf hängt neu an: Das nachgebaute attach läuft wieder.
       await rm(fixture)
       await find('button=Erneut versuchen', surface()).click()
-      await waitUntil(() => readFile(fixture).then(() => true, () => false),
-        { timeoutMsg: 'Der Knopf hat nicht neu angehängt.' })
+      await waitUntil(
+        () =>
+          readFile(fixture).then(
+            () => true,
+            () => false
+          ),
+        { timeoutMsg: 'Der Knopf hat nicht neu angehängt.' }
+      )
       // Es geht im Raster weiter, ohne ins Vollbild zu springen.
       await expect(find('.terminal-frame')).not.toBeVisible()
       await expect(surface()).toContainText('Verbinden gescheitert', innerText)
@@ -118,78 +165,124 @@ nordlicht(({ openProject }) => {
   })
 
   // Nur unter Windows laufen die Terminals in einem eigenen Helfer.
-  ;(isWindows ? test : test.skip)('verbindet nach einem Absturz des Helfers alle Terminals von selbst neu', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const agents = await readFile(agentsFile, 'utf8')
-    const running = Array.from({ length: 3 }, (_, index) => ({
-      sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
-      id: `helfer${index}`, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
-    }))
-    const fixtures = running.map(({ id }) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`))
-    const allStarted = () => Promise.all(fixtures.map((file) => readFile(file).then(() => true, () => false)))
-      .then((found) => found.every(Boolean))
-    const allShown = () => inPage(() => {
-      const tiles = [...document.querySelectorAll('article.has-live')]
-      return tiles.length === 3 && tiles.every((tile) =>
-        tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface'))
-    })
-    try {
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
-      await openProject()
-      await waitUntil(allStarted)
-      await waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
-      await Promise.all(fixtures.map((file) => rm(file)))
-      // Wie oft der Hinweis erscheint: Er soll einmal kommen, nicht je Terminal.
-      await inPage(() => {
-        window.minimapNotices = 0
-        let shown = false
-        window.minimapNoticeSampler = setInterval(() => {
-          const now = !!document.querySelector('.operation-stack .window-notice')
-          if (now && !shown) window.minimapNotices += 1
-          shown = now
-        }, 50)
-      })
-      const killed = await host.process.kill('Minimap ConPTY')
-      expect(killed).toBe(true)
-      await expect(find('.operation-stack .window-notice')).toContainText('Verbindung zu den Terminals war kurz weg', innerText)
-      // Ohne Klick hängen alle drei neu an.
-      await waitUntil(allStarted, { timeout: 30_000, timeoutMsg: 'Nicht alle Terminals haben neu angehängt.' })
-      await waitUntil(allShown, { timeout: 30_000 }).catch(async () => {
-        const state = await inPage(() => [...document.querySelectorAll('article.tile.session')].map((tile) =>
-          `${tile.className} | ${tile.querySelector('h2')?.textContent.trim()} | ${tile.querySelector('.live')?.innerHTML.slice(0, 300)}`))
-        throw new Error(`Nicht jede Kachel zeigt wieder ihr Terminal.\n${state.join('\n')}`)
-      })
-      await expect(find('button=Erneut versuchen')).not.toBeAttached()
-      const notices = await inPage(() => { clearInterval(window.minimapNoticeSampler); return window.minimapNotices })
-      expect(notices).toBe(1)
-      await find('.operation-stack .window-notice button').click()
-      await expect(find('.operation-stack .window-notice')).not.toBeAttached()
-    } finally {
-      await writeFile(agentsFile, agents)
+  ;(isWindows ? test : test.skip)(
+    'verbindet nach einem Absturz des Helfers alle Terminals von selbst neu',
+    async () => {
+      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      const running = Array.from({ length: 3 }, (_, index) => ({
+        sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
+        id: `helfer${index}`,
+        kind: 'background',
+        status: 'idle',
+        cwd: project,
+        startedAt: Date.now()
+      }))
+      const fixtures = running.map(({ id }) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`))
+      const allStarted = () =>
+        Promise.all(
+          fixtures.map((file) =>
+            readFile(file).then(
+              () => true,
+              () => false
+            )
+          )
+        ).then((found) => found.every(Boolean))
+      const allShown = () =>
+        inPage(() => {
+          const tiles = [...document.querySelectorAll('article.has-live')]
+          return (
+            tiles.length === 3 &&
+            tiles.every(
+              (tile) => tile.querySelector('.host:not(.waiting) .xterm-screen') && !tile.querySelector('.surface')
+            )
+          )
+        })
+      try {
+        await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
+        await openProject()
+        await waitUntil(allStarted)
+        await waitUntil(allShown, { timeout: 30_000, timeoutMsg: 'Nicht jede Kachel zeigt ihr Terminal.' })
+        await Promise.all(fixtures.map((file) => rm(file)))
+        // Wie oft der Hinweis erscheint: Er soll einmal kommen, nicht je Terminal.
+        await inPage(() => {
+          window.minimapNotices = 0
+          let shown = false
+          window.minimapNoticeSampler = setInterval(() => {
+            const now = !!document.querySelector('.operation-stack .window-notice')
+            if (now && !shown) window.minimapNotices += 1
+            shown = now
+          }, 50)
+        })
+        const killed = await host.process.kill('Minimap ConPTY')
+        expect(killed).toBe(true)
+        await expect(find('.operation-stack .window-notice')).toContainText(
+          'Verbindung zu den Terminals war kurz weg',
+          innerText
+        )
+        // Ohne Klick hängen alle drei neu an.
+        await waitUntil(allStarted, { timeout: 30_000, timeoutMsg: 'Nicht alle Terminals haben neu angehängt.' })
+        await waitUntil(allShown, { timeout: 30_000 }).catch(async () => {
+          const state = await inPage(() =>
+            [...document.querySelectorAll('article.tile.session')].map(
+              (tile) =>
+                `${tile.className} | ${tile.querySelector('h2')?.textContent.trim()} | ${tile.querySelector('.live')?.innerHTML.slice(0, 300)}`
+            )
+          )
+          throw new Error(`Nicht jede Kachel zeigt wieder ihr Terminal.\n${state.join('\n')}`)
+        })
+        await expect(find('button=Erneut versuchen')).not.toBeAttached()
+        const notices = await inPage(() => {
+          clearInterval(window.minimapNoticeSampler)
+          return window.minimapNotices
+        })
+        expect(notices).toBe(1)
+        await find('.operation-stack .window-notice button').click()
+        await expect(find('.operation-stack .window-notice')).not.toBeAttached()
+      } finally {
+        await writeFile(agentsFile, agents)
+      }
     }
-  })
+  )
 
   test('zeigt im Vollbild „Neu verbinden“, wenn attach mit Fehler endet, und verbindet damit neu', async () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const broken = {
-      sessionId: '00000000-0000-4000-8000-000000000003', id: 'kaputt06', kind: 'background',
-      status: 'idle', cwd: project, startedAt: Date.now()
+      sessionId: '00000000-0000-4000-8000-000000000003',
+      id: 'kaputt06',
+      kind: 'background',
+      status: 'idle',
+      cwd: project,
+      startedAt: Date.now()
     }
     const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${broken.id}`)
     const banner = () => find('.terminal-frame .lost')
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), broken]))
       await openProject()
-      await find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]').click()
-      await waitUntil(() => readFile(fixture).then(() => true, () => false))
+      await find(
+        '//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//button[contains(@class,"open-session")]'
+      ).click()
+      await waitUntil(() =>
+        readFile(fixture).then(
+          () => true,
+          () => false
+        )
+      )
       await expect(find('.terminal-frame .host:not(.waiting)')).toBeAttached()
       await rm(fixture)
       await expect(banner()).toContainText('Code 1', innerText)
       await capture('vollbild-beendet')
       await find('button=Neu verbinden', banner()).click()
-      await waitUntil(() => readFile(fixture).then(() => true, () => false),
-        { timeoutMsg: '„Neu verbinden“ hat nicht neu angehängt.' })
+      await waitUntil(
+        () =>
+          readFile(fixture).then(
+            () => true,
+            () => false
+          ),
+        { timeoutMsg: '„Neu verbinden“ hat nicht neu angehängt.' }
+      )
       await expect(banner()).not.toBeAttached()
       await expect(find('.terminal-frame .host:not(.waiting)')).toBeAttached()
     } finally {
@@ -202,8 +295,12 @@ nordlicht(({ openProject }) => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
-      sessionId: '00000000-0000-4000-8000-000000000003', id: 'feedback-stop', kind: 'background',
-      status: 'idle', cwd: project, startedAt: Date.now()
+      sessionId: '00000000-0000-4000-8000-000000000003',
+      id: 'feedback-stop',
+      kind: 'background',
+      status: 'idle',
+      cwd: project,
+      startedAt: Date.now()
     }
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
@@ -211,7 +308,12 @@ nordlicht(({ openProject }) => {
         await openProject()
         // Erst wenn ihr Terminal anhängt, läuft sie hier sicher im Hintergrund.
         const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
-        await waitUntil(() => readFile(fixture).then(() => true, () => false))
+        await waitUntil(() =>
+          readFile(fixture).then(
+            () => true,
+            () => false
+          )
+        )
         await sessionHeading(sessionTitles.finished).click()
         const stop = find('button[aria-label="Beenden"]')
         await expect(stop).toBeEnabled()
@@ -233,11 +335,14 @@ nordlicht(({ openProject }) => {
         await expect(find('.operation-stack')).toContainText('Session beendet', innerText)
         expect(await message.calls()).toEqual([])
         const { events } = await saveDiagnostics(directory)
-        const operations = events.filter(({ operation }) => operation?.startsWith('sessions:stop.'))
+        const operations = events
+          .filter(({ operation }) => operation?.startsWith('sessions:stop.'))
           .map(({ operation }) => operation)
-        expect(operations).toEqual(isWindows
-          ? ['sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli']
-          : ['sessions:stop.lookup', 'sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli'])
+        expect(operations).toEqual(
+          isWindows
+            ? ['sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli']
+            : ['sessions:stop.lookup', 'sessions:stop.detach', 'sessions:stop.verify', 'sessions:stop.cli']
+        )
       })
     } finally {
       await writeFile(agentsFile, agents)
@@ -248,8 +353,12 @@ nordlicht(({ openProject }) => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
-      sessionId: '00000000-0000-4000-8000-000000000003', id: 'farbe01', kind: 'background',
-      status: 'idle', cwd: project, startedAt: Date.now()
+      sessionId: '00000000-0000-4000-8000-000000000003',
+      id: 'farbe01',
+      kind: 'background',
+      status: 'idle',
+      cwd: project,
+      startedAt: Date.now()
     }
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
@@ -259,24 +368,26 @@ nordlicht(({ openProject }) => {
       await find('article.has-live').click()
       await expect(find('.pane:not(.preview)')).toBeVisible()
       /** Die Zelle mit dem „F“ der farbigen Zeile und die Einstellungen des Terminals. */
-      const look = () => inPage(() => {
-        const terminal = document.querySelector('.pane:not(.preview) .host')?.minimapTerminal
-        if (!terminal) return undefined
-        const buffer = terminal.buffer.active
-        for (let row = 0; row < buffer.length; row += 1) {
-          const line = buffer.getLine(row)
-          const column = line?.translateToString().indexOf('Farbe') ?? -1
-          if (column < 0) continue
-          const cell = line.getCell(column)
-          return {
-            rgb: cell.isFgRGB(), color: cell.getFgColor(),
-            windowsPty: terminal.options.windowsPty ?? null,
-            font: terminal.options.fontFamily,
-            foreground: terminal.options.theme?.foreground
+      const look = () =>
+        inPage(() => {
+          const terminal = document.querySelector('.pane:not(.preview) .host')?.minimapTerminal
+          if (!terminal) return undefined
+          const buffer = terminal.buffer.active
+          for (let row = 0; row < buffer.length; row += 1) {
+            const line = buffer.getLine(row)
+            const column = line?.translateToString().indexOf('Farbe') ?? -1
+            if (column < 0) continue
+            const cell = line.getCell(column)
+            return {
+              rgb: cell.isFgRGB(),
+              color: cell.getFgColor(),
+              windowsPty: terminal.options.windowsPty ?? null,
+              font: terminal.options.fontFamily,
+              foreground: terminal.options.theme?.foreground
+            }
           }
-        }
-        return undefined
-      })
+          return undefined
+        })
       await waitUntil(async () => !!(await look()), { timeoutMsg: 'Die farbige Zeile kam nicht an.' })
       const seen = await look()
       expect(seen).toMatchObject({ rgb: true, color: 0xd77757, foreground: '#ebeff5' })

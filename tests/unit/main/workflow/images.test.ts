@@ -40,7 +40,10 @@ describe('Bilder am Ticket lesen (workflow-board/42)', () => {
   })
 
   it('lässt den Inhalt entscheiden: ein PNG namens .jpg zeigt sich als PNG', async () => {
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/png-als.jpg')).toMatchObject({ kind: 'image', mimeType: 'image/png' })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/png-als.jpg')).toMatchObject({
+      kind: 'image',
+      mimeType: 'image/png'
+    })
   })
 
   it('weist Inhalt ab, der kein erlaubtes Bild ist, auch mit Bild-Endung', async () => {
@@ -48,24 +51,42 @@ describe('Bilder am Ticket lesen (workflow-board/42)', () => {
   })
 
   it('meldet fehlende Dateien, zu große Bilder und Ordner', async () => {
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/fehlt.png')).toEqual({ kind: 'missing' })
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/gross.png')).toEqual({ kind: 'tooLarge' })
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/ordner.png')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/fehlt.png')).toEqual({
+      kind: 'missing'
+    })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/gross.png')).toEqual({
+      kind: 'tooLarge'
+    })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/ordner.png')).toEqual({
+      kind: 'refused'
+    })
   })
 
   it('weist Ziele außerhalb, Netz-Adressen, falsche Endungen und fremde Tickets ab', async () => {
-    expect(await readTicketImage(environmentFiles, environment, ticket, '../../../../draussen.png')).toEqual({ kind: 'refused' })
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'https://example.com/a.png')).toEqual({ kind: 'refused' })
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/notiz.txt')).toEqual({ kind: 'refused' })
-    expect(await readTicketImage(environmentFiles, environment, 'README.md', 'assets/ok.png')).toEqual({ kind: 'refused' })
-    expect(await readTicketImage(environmentFiles, environment, '../x/issues/01-a.md', 'assets/ok.png')).toEqual({ kind: 'refused' })
+    expect(await readTicketImage(environmentFiles, environment, ticket, '../../../../draussen.png')).toEqual({
+      kind: 'refused'
+    })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'https://example.com/a.png')).toEqual({
+      kind: 'refused'
+    })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/notiz.txt')).toEqual({
+      kind: 'refused'
+    })
+    expect(await readTicketImage(environmentFiles, environment, 'README.md', 'assets/ok.png')).toEqual({
+      kind: 'refused'
+    })
+    expect(await readTicketImage(environmentFiles, environment, '../x/issues/01-a.md', 'assets/ok.png')).toEqual({
+      kind: 'refused'
+    })
   })
 
   it('liest kein Bild über einen Verweis nach außen (technik/71)', async ({ skip }) => {
     const assets = join(environment, '.scratch/a/issues/assets')
     await symlink(outside, join(assets, 'raus'), process.platform === 'win32' ? 'junction' : 'dir')
     // Durch den Ordner-Verweis liegt der Pfad draußen: Für die Umgebung gibt es ihn nicht.
-    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/raus/geheim.png')).toEqual({ kind: 'missing' })
+    expect(await readTicketImage(environmentFiles, environment, ticket, 'assets/raus/geheim.png')).toEqual({
+      kind: 'missing'
+    })
     if (!(await tryFileSymlink(join(outside, 'geheim.png'), join(assets, 'raus.png')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }

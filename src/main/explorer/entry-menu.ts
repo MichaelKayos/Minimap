@@ -18,8 +18,10 @@ export function entryMenuItems(
   offer: EntryMenuOffer,
   actions: EntryMenuActions
 ): MenuItemConstructorOptions[] {
-  return menuEntries(entryMenuCommands, messages, { ...offer, host }, host).flatMap(({ id, label, enabled, separated }) => [
-    ...(separated ? [{ type: 'separator' } satisfies MenuItemConstructorOptions] : []),
-    { id, label, enabled, click: actions[id] }
-  ])
+  return menuEntries(entryMenuCommands, messages, { ...offer, host }, host).flatMap(
+    ({ id, label, enabled, separated }) => [
+      ...(separated ? [{ type: 'separator' } satisfies MenuItemConstructorOptions] : []),
+      { id, label, enabled, click: actions[id] }
+    ]
+  )
 }

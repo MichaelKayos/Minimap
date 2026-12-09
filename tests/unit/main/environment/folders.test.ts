@@ -33,7 +33,9 @@ describe('isFolder', () => {
 
 describe('resolveFolder', () => {
   it('liefert einen echten Unterordner', async () => {
-    expect(await resolveFolder(environmentFiles, environment, join('src', 'deep'))).toBe(join(environment, 'src', 'deep'))
+    expect(await resolveFolder(environmentFiles, environment, join('src', 'deep'))).toBe(
+      join(environment, 'src', 'deep')
+    )
   })
 
   it('lehnt .., eine Datei und Fehlendes ab', async () => {

@@ -6,7 +6,14 @@
  */
 import type { Messages } from '../../../shared/i18n'
 import {
-  efforts, modelAliases, models, permissionModes, type ClaudeDefaults, type Effort, type Model, type NewSessionChoices,
+  efforts,
+  modelAliases,
+  models,
+  permissionModes,
+  type ClaudeDefaults,
+  type Effort,
+  type Model,
+  type NewSessionChoices,
   type PermissionMode
 } from '../../../shared/new-session'
 

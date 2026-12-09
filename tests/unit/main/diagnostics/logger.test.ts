@@ -138,7 +138,14 @@ describe('Zeilen zum Stand', () => {
   it('schreibt Version und ConPTY des Helfers als eine Zeile', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     folderLog(folder).info('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
-    expect(lines()).toEqual([expect.objectContaining({ level: 'info', operation: 'ConPTY-Helfer gestartet', nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })])
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        level: 'info',
+        operation: 'ConPTY-Helfer gestartet',
+        nodePty: '1.2.0-beta.19',
+        conpty: 'mitgeliefert'
+      })
+    ])
   })
 })
 

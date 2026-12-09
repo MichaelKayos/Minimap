@@ -12,7 +12,9 @@ interface PrologueCase {
   expected: { da1: boolean; rest: string } | null
 }
 
-const cases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../../fixtures/pty', 'conpty-prologue.json'), 'utf8')) as PrologueCase[]
+const cases = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../../../../fixtures/pty', 'conpty-prologue.json'), 'utf8')
+) as PrologueCase[]
 
 describe('Vorspann des mitgelieferten ConPTY', () => {
   it.each(cases)('erkennt $input', ({ input, expected }) => {

@@ -18,7 +18,22 @@ import { setup } from './setup'
 import { terminal } from './terminal'
 import { workflow } from './workflow'
 
-export const contract = { app, environments, sessions, newSession, terminal, explorer, preview, canvas, search, clipboard, go, git, workflow, setup }
+export const contract = {
+  app,
+  environments,
+  sessions,
+  newSession,
+  terminal,
+  explorer,
+  preview,
+  canvas,
+  search,
+  clipboard,
+  go,
+  git,
+  workflow,
+  setup
+}
 
 /**
  * Was das Preload-Skript der Oberfläche unter `window.minimap` anbietet. Gebaut

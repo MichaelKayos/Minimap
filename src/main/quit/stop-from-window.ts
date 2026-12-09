@@ -56,7 +56,10 @@ async function stopWithTerminal({ deps, sessionId, title, contents, progress }: 
 }
 
 /** Ohne Terminal: Die Liste sagt, ob und unter welcher ID die Session läuft. */
-async function stopListed({ deps, sessionId, title, contents, progress }: StopRequest, fresh: boolean): Promise<boolean> {
+async function stopListed(
+  { deps, sessionId, title, contents, progress }: StopRequest,
+  fresh: boolean
+): Promise<boolean> {
   let running = await lookup(deps, sessionId, fresh)
   // Rückfrage nur bei Status *läuft*.
   if (running?.status === 'running') {

@@ -11,7 +11,9 @@ const eslint = eslintWithoutTypes()
 /** Die Befunde einer Vorlage, nur die Regel für `target`. */
 async function targetFindings(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath })
-  return (result?.messages ?? []).filter((message) => message.ruleId === 'vue/no-restricted-static-attribute').map((message) => message.message)
+  return (result?.messages ?? [])
+    .filter((message) => message.ruleId === 'vue/no-restricted-static-attribute')
+    .map((message) => message.message)
 }
 
 function vueFiles(directory: string): string[] {
@@ -27,14 +29,20 @@ function vueFiles(directory: string): string[] {
 // Das Limit lässt Platz für einen Lauf neben anderen (technik/152).
 describe('Links in der Oberfläche (app-rahmen/33)', { timeout: 30_000 }, () => {
   it('meldet target="_blank" in einer .vue-Datei', async () => {
-    const found = await targetFindings('src/renderer/src/components/Probe.vue', '<template>\n  <a href="https://example.org" target="_blank">Hilfe</a>\n</template>\n')
+    const found = await targetFindings(
+      'src/renderer/src/components/Probe.vue',
+      '<template>\n  <a href="https://example.org" target="_blank">Hilfe</a>\n</template>\n'
+    )
 
     expect(found).toHaveLength(1)
     expect(found[0]).toMatch(/openExternal/)
   })
 
   it('lässt andere Attribute und Vorlagen ohne target="_blank" durch', async () => {
-    const found = await targetFindings('src/renderer/src/components/Probe.vue', '<template>\n  <a href="https://example.org" rel="noreferrer">Hilfe</a>\n</template>\n')
+    const found = await targetFindings(
+      'src/renderer/src/components/Probe.vue',
+      '<template>\n  <a href="https://example.org" rel="noreferrer">Hilfe</a>\n</template>\n'
+    )
 
     expect(found).toEqual([])
   })

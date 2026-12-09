@@ -18,7 +18,8 @@ describe('createPendingFileFixes', () => {
   it('berichtigt den Pfad ab dem Vault und vergisst den Knoten danach', () => {
     const fixes = createPendingFileFixes()
     fixes.add('f', 'proj/vault/Notizen/a.md', 'file:1')
-    const resolved = (path: string): string | undefined => (path === 'proj/vault/Notizen/a.md' ? 'proj/vault/Notizen/a.md' : undefined)
+    const resolved = (path: string): string | undefined =>
+      path === 'proj/vault/Notizen/a.md' ? 'proj/vault/Notizen/a.md' : undefined
     // Der Vault ist hier `` (Pfad und Ziel gleich): nichts zu berichtigen.
     expect(fixes.settle(doc('proj/vault/Notizen/a.md'), resolved)).toEqual([])
     expect(fixes.settle(doc('proj/vault/Notizen/a.md'), () => 'x')).toEqual([])
@@ -27,7 +28,9 @@ describe('createPendingFileFixes', () => {
     const fixes = createPendingFileFixes()
     // Der Knoten steht zunächst wie gewählt (ab der Umgebung); aufgelöst liegt das Ziel unter dem Vault `v`.
     fixes.add('f', 'v/Notizen/a.md', 'file:7')
-    expect(fixes.settle(doc('v/Notizen/a.md'), () => 'v/v/Notizen/a.md')).toEqual([{ id: 'f', file: 'Notizen/a.md', undoGroup: 'file:7' }])
+    expect(fixes.settle(doc('v/Notizen/a.md'), () => 'v/v/Notizen/a.md')).toEqual([
+      { id: 'f', file: 'Notizen/a.md', undoGroup: 'file:7' }
+    ])
     expect(fixes.settle(doc('Notizen/a.md'), () => 'v/Notizen/a.md')).toEqual([])
   })
   it('hängt `..` an, wenn die Datei außerhalb des Vaults liegt', () => {

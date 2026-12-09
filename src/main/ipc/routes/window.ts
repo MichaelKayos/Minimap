@@ -7,7 +7,9 @@ import type { Page } from '../../ports/page'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 
-export function environmentPathIn(registry: Pick<WindowRegistry, 'environmentOf'>): (contents: Pick<Page, 'id'>) => string {
+export function environmentPathIn(
+  registry: Pick<WindowRegistry, 'environmentOf'>
+): (contents: Pick<Page, 'id'>) => string {
   return (contents) => {
     const environment = registry.environmentOf(contents)
     if (!environment) throw new Failed('gone', messages().failures.common.noEnvironment)

@@ -111,9 +111,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (waiting) waitingTurns.add(key)
     else waitingTurns.delete(key)
   })
-  watch(
-    [() => view.activeId, () => view.secondTerminalId, tileOrder, () => [...visibleTiles]],
-    () => attachTurns.update()
+  watch([() => view.activeId, () => view.secondTerminalId, tileOrder, () => [...visibleTiles]], () =>
+    attachTurns.update()
   )
 
   /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
@@ -562,8 +561,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
     else if (event === 'settled') {
       builds.set(sessionId, steps.finish(build, now))
-    }
-    else builds.set(sessionId, steps.fail(build, event.failure, now))
+    } else builds.set(sessionId, steps.fail(build, event.failure, now))
   }
 
   /** Was vor dem ersten Bild getippt wurde, einmal. */

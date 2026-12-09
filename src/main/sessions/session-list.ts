@@ -43,12 +43,14 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
     }
 
     const readVersion = version
-    const result = load().then((sessions) => {
-      if (readVersion === version) {
-        cached = { version: readVersion, startedAt, expiresAt: performance.now() + reuseMs, sessions }
-      }
-      return sessions
-    }).finally(() => (pending = undefined))
+    const result = load()
+      .then((sessions) => {
+        if (readVersion === version) {
+          cached = { version: readVersion, startedAt, expiresAt: performance.now() + reuseMs, sessions }
+        }
+        return sessions
+      })
+      .finally(() => (pending = undefined))
     pending = { version: readVersion, startedAt, result }
     return result
   }
@@ -66,8 +68,10 @@ export function cacheSessionList(reuseMs: number, load: () => Promise<LocatedSes
       return read()
     },
     beganSince(when: number): boolean {
-      return (pending?.version === version && pending.startedAt >= when) ||
+      return (
+        (pending?.version === version && pending.startedAt >= when) ||
         (cached?.version === version && cached.startedAt >= when)
+      )
     }
   }
 }
@@ -134,7 +138,10 @@ export async function overviewOf(
 }
 
 /** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */
-async function summaryOfIds(ids: string[], transcripts: TranscriptIndex): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
+async function summaryOfIds(
+  ids: string[],
+  transcripts: TranscriptIndex
+): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
   return summaryAcrossIds(own!, earlier)
 }
@@ -157,12 +164,14 @@ export async function sessionsOf(
   startedFrom?: StartedFromSource
 ): Promise<Session[]> {
   const current = await currentSessions(environmentPath, all, transcripts, activity)
-  const idsOf = (sessionId: string): string[] => [
-    sessionId,
-    ...(current.predecessors.get(sessionId) ?? [])
-  ]
+  const idsOf = (sessionId: string): string[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
   const byId = new Map(all.map((info) => [info.sessionId, info]))
-  const sorted = sortByStart(current.sessions, idsOf, (id) => byId.get(id)?.createdAt, (id) => activity.firstStartOf(id))
+  const sorted = sortByStart(
+    current.sessions,
+    idsOf,
+    (id) => byId.get(id)?.createdAt,
+    (id) => activity.firstStartOf(id)
+  )
   const sessions = await Promise.all(
     sorted.map(async (info) => {
       const ids = idsOf(info.sessionId)

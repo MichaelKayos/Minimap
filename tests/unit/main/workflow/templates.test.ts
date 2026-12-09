@@ -63,14 +63,23 @@ async function putLocal(file: string, text: string): Promise<void> {
 
 describe('Vorlagen lesen', () => {
   it('liest beide Ordner, jede Vorlage mit ihrer Herkunft und dem Kennzeichen ihres Stands', async () => {
-    const repoText = serializeTemplate(content('Review', { entries: ['ticket'], defaults: ['ticket'], target: 'verify' }))
+    const repoText = serializeTemplate(
+      content('Review', { entries: ['ticket'], defaults: ['ticket'], target: 'verify' })
+    )
     await putRepo('review.md', repoText)
     await putLocal('eigene.md', serializeTemplate(content('Eigene', { entries: ['new-bug'] })))
     const lists = await readTemplateLists(environmentFiles, environment, localFolder)
     expect(lists.repo).toEqual([
       {
-        id: 'review', origin: 'repo', name: 'Review', description: 'Beschreibung Review', entries: ['ticket'], defaults: ['ticket'],
-        target: 'verify', prompt: 'Prompt Review {{file}}', hash: sha256OfText(repoText)
+        id: 'review',
+        origin: 'repo',
+        name: 'Review',
+        description: 'Beschreibung Review',
+        entries: ['ticket'],
+        defaults: ['ticket'],
+        target: 'verify',
+        prompt: 'Prompt Review {{file}}',
+        hash: sha256OfText(repoText)
       }
     ])
     expect(lists.local.map(({ id, origin }) => ({ id, origin }))).toEqual([{ id: 'eigene', origin: 'local' }])
@@ -78,7 +87,11 @@ describe('Vorlagen lesen', () => {
   })
 
   it('ohne Ordner gibt es keine Vorlagen', async () => {
-    expect(await readTemplateLists(environmentFiles, environment, localFolder)).toEqual({ repo: [], local: [], invalid: [] })
+    expect(await readTemplateLists(environmentFiles, environment, localFolder)).toEqual({
+      repo: [],
+      local: [],
+      invalid: []
+    })
   })
 
   it('überspringt ungültige Dateien und behält die übrigen', async () => {
@@ -116,8 +129,12 @@ describe('Vorlagen lesen', () => {
     } catch {
       return // Ohne Recht für Verweise nicht prüfbar.
     }
-    expect((await readTemplates(environmentFiles, { origin: 'repo', environmentPath: environment })).templates).toEqual([])
-    expect(await writeTemplate(environmentFiles, { origin: 'repo', environmentPath: environment }, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
+    expect((await readTemplates(environmentFiles, { origin: 'repo', environmentPath: environment })).templates).toEqual(
+      []
+    )
+    expect(
+      await writeTemplate(environmentFiles, { origin: 'repo', environmentPath: environment }, 'neu', content('Neu'))
+    ).toEqual({ kind: 'refused' })
     expect(await readdir(outside)).toEqual(['fremd.md'])
   })
 
@@ -136,7 +153,9 @@ describe('Vorlagen lesen', () => {
     // danach der Port selbst, beim Löschen die zweite Prüfung (technik/109).
     const real = environmentFiles.checkReference.bind(environmentFiles)
     let calls = 0
-    const check = vi.spyOn(environmentFiles, 'checkReference').mockImplementation(async (at, path) => (++calls <= 2 ? path : real(at, path)))
+    const check = vi
+      .spyOn(environmentFiles, 'checkReference')
+      .mockImplementation(async (at, path) => (++calls <= 2 ? path : real(at, path)))
     try {
       const store = { origin: 'repo', environmentPath: environment } as const
       expect(await writeTemplate(environmentFiles, store, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
@@ -153,22 +172,35 @@ describe('Vorlagen schreiben', () => {
   it('legt Ordner und Datei im Repository an und liest sie gleich zurück', async () => {
     const store = { origin: 'repo' as const, environmentPath: environment }
     const result = await writeTemplate(environmentFiles, store, 'grilling', content('Grilling', { target: '' }), null)
-    expect(result).toMatchObject({ kind: 'saved', template: { id: 'grilling', origin: 'repo', name: 'Grilling', target: '' } })
+    expect(result).toMatchObject({
+      kind: 'saved',
+      template: { id: 'grilling', origin: 'repo', name: 'Grilling', target: '' }
+    })
     const text = await readFile(join(environment, '.minimap', 'templates', 'grilling.md'), 'utf8')
     expect(text).toBe(serializeTemplate(content('Grilling', { target: '' })))
     expect(result.kind === 'saved' && result.template.hash).toBe(sha256OfText(text))
-    expect((await readTemplates(environmentFiles, store)).templates).toEqual([result.kind === 'saved' && result.template])
+    expect((await readTemplates(environmentFiles, store)).templates).toEqual([
+      result.kind === 'saved' && result.template
+    ])
   })
 
   it('legt lokal an, auch wenn es den Ordner noch nicht gibt', async () => {
     const store = { origin: 'local' as const, folder: localFolder }
     expect((await writeTemplate(environmentFiles, store, 'eigene', content('Eigene'))).kind).toBe('saved')
-    expect((await readTemplates(environmentFiles, store)).templates.map(({ id, origin }) => `${id}:${origin}`)).toEqual(['eigene:local'])
+    expect((await readTemplates(environmentFiles, store)).templates.map(({ id, origin }) => `${id}:${origin}`)).toEqual(
+      ['eigene:local']
+    )
   })
 
   it('Anlegen überschreibt nie eine vorhandene Datei', async () => {
     await putRepo('review.md', 'von Hand')
-    const result = await writeTemplate(environmentFiles, { origin: 'repo', environmentPath: environment }, 'review', content('Review'), null)
+    const result = await writeTemplate(
+      environmentFiles,
+      { origin: 'repo', environmentPath: environment },
+      'review',
+      content('Review'),
+      null
+    )
     expect(result).toEqual({ kind: 'exists' })
     expect(await readFile(join(repoTemplatesFolder(environment), 'review.md'), 'utf8')).toBe('von Hand')
   })
@@ -220,10 +252,12 @@ describe('Vorlagen-Ordner beobachten', () => {
 
   /** Wartet, bis der Wächter (nach dem Anhängen) bereit ist, und vergisst frühere Meldungen. */
   const settle = (onChange: ReturnType<typeof vi.fn>): Promise<void> =>
-    new Promise((done) => setTimeout(() => {
-      onChange.mockClear()
-      done()
-    }, 400))
+    new Promise((done) =>
+      setTimeout(() => {
+        onChange.mockClear()
+        done()
+      }, 400)
+    )
 
   it('meldet neue, geänderte und gelöschte Dateien von außen', async () => {
     await mkdir(localFolder, { recursive: true })
@@ -292,14 +326,31 @@ describe('Vorlagen-Ordner beobachten', () => {
 })
 
 describe('eingebauten Satz anlegen', () => {
-  const builtin = builtinTemplates('de', defaultConfig({ inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }, 'P', 'F', 'B'))
+  const builtin = builtinTemplates(
+    'de',
+    defaultConfig(
+      {
+        inbox: 'Eingang',
+        clarify: 'Klären',
+        ready: 'Bereit',
+        build: 'Bauen',
+        verify: 'Nachprüfen',
+        closed: 'Geschlossen'
+      },
+      'P',
+      'F',
+      'B'
+    )
+  )
   const repo = (): { origin: 'repo'; environmentPath: string } => ({ origin: 'repo', environmentPath: environment })
 
   it('plant ohne zu schreiben: nichts entsteht, auch kein Ordner', async () => {
     const plan = await planBuiltinTemplates(environmentFiles, repo(), builtin)
     expect(plan).toEqual(builtin.map(({ id }) => ({ id, action: 'create' })))
     expect(await readdir(environment)).toEqual([])
-    expect(await planBuiltinTemplates(environmentFiles, { origin: 'local', folder: localFolder }, builtin)).toEqual(plan)
+    expect(await planBuiltinTemplates(environmentFiles, { origin: 'local', folder: localFolder }, builtin)).toEqual(
+      plan
+    )
     expect(await readdir(join(localFolder, '..')).catch(() => [])).toEqual([])
   })
 
@@ -309,7 +360,10 @@ describe('eingebauten Satz anlegen', () => {
     expect(done).toEqual(plan)
     const read = (await readTemplates(environmentFiles, repo())).templates
     expect(read.map(({ id }) => id).sort()).toEqual(builtin.map(({ id }) => id).sort())
-    expect(read.find(({ id }) => id === 'umsetzen')).toMatchObject({ target: 'verify', entries: ['ticket', 'new-ticket'] })
+    expect(read.find(({ id }) => id === 'umsetzen')).toMatchObject({
+      target: 'verify',
+      entries: ['ticket', 'new-ticket']
+    })
     expect(read.find(({ id }) => id === 'umsetzen')?.prompt).toBe(builtin.find(({ id }) => id === 'umsetzen')?.prompt)
   })
 

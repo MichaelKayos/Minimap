@@ -20,7 +20,7 @@ defineProps<{ label: string }>()
 
 /* Der Kreis selbst: `.spinner` in App.vue. */
 .indicator {
-  width: .85em;
-  height: .85em;
+  width: 0.85em;
+  height: 0.85em;
 }
 </style>

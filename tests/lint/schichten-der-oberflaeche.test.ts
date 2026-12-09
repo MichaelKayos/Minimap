@@ -16,7 +16,9 @@ function real(path: string): string {
 
 async function layerFindings(filePath: string, code: string): Promise<string[]> {
   // In einer Komponente steht der Text im Skript.
-  const text = filePath.endsWith('.vue') ? `<script setup lang="ts">\n${code}</script>\n<template><span /></template>\n` : code
+  const text = filePath.endsWith('.vue')
+    ? `<script setup lang="ts">\n${code}</script>\n<template><span /></template>\n`
+    : code
   const [result] = await eslint.lintText(text, { filePath })
   return (result?.messages ?? [])
     .filter((message) => message.ruleId === 'boundaries/dependencies')
@@ -32,27 +34,42 @@ const component = real('src/renderer/src/components/frame/AppIcon.vue')
 
 describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   it('verbietet einem reinen Modul vue, pinia und einen Store', async () => {
-    expect(await layerFindings(pure, "import { ref } from 'vue'\nexport const x = ref(1)\n")).toEqual([expect.stringMatching(/weder vue noch pinia/)])
-    expect(await layerFindings(pure, "import { defineStore } from 'pinia'\nexport const x = defineStore\n")).toEqual([expect.stringMatching(/weder vue noch pinia/)])
-    expect(await layerFindings(pure, "import { useSessionsStore } from '../stores/sessions'\nexport const x = useSessionsStore\n")).toEqual([
-      expect.stringMatching(/keinen Store/)
+    expect(await layerFindings(pure, "import { ref } from 'vue'\nexport const x = ref(1)\n")).toEqual([
+      expect.stringMatching(/weder vue noch pinia/)
     ])
+    expect(await layerFindings(pure, "import { defineStore } from 'pinia'\nexport const x = defineStore\n")).toEqual([
+      expect.stringMatching(/weder vue noch pinia/)
+    ])
+    expect(
+      await layerFindings(
+        pure,
+        "import { useSessionsStore } from '../stores/sessions'\nexport const x = useSessionsStore\n"
+      )
+    ).toEqual([expect.stringMatching(/keinen Store/)])
   })
 
   it('gilt auch in Unterordnern, die keine Schicht sind', async () => {
-    const found = await layerFindings(real('src/renderer/src/search/file-search-logic.ts'), "import { ref } from 'vue'\nexport const x = ref(1)\n")
+    const found = await layerFindings(
+      real('src/renderer/src/search/file-search-logic.ts'),
+      "import { ref } from 'vue'\nexport const x = ref(1)\n"
+    )
     expect(found).toEqual([expect.stringMatching(/weder vue noch pinia/)])
   })
 
   it('lässt Store, Composable und Komponente vue, pinia und Stores benutzen', async () => {
-    const code = "import { ref } from 'vue'\nimport { defineStore } from 'pinia'\nimport { useViewStore } from '../stores/view'\nexport const x = [ref, defineStore, useViewStore]\n"
+    const code =
+      "import { ref } from 'vue'\nimport { defineStore } from 'pinia'\nimport { useViewStore } from '../stores/view'\nexport const x = [ref, defineStore, useViewStore]\n"
     for (const file of [store, composable, component]) expect(await layerFindings(file, code)).toEqual([])
   })
 
   it('lässt den Einstieg vue und pinia benutzen, nur ihn (technik/158)', async () => {
-    const code = "import { createApp } from 'vue'\nimport { createPinia } from 'pinia'\nexport const x = [createApp, createPinia]\n"
+    const code =
+      "import { createApp } from 'vue'\nimport { createPinia } from 'pinia'\nexport const x = [createApp, createPinia]\n"
     expect(await layerFindings(entry, code)).toEqual([])
-    expect(await layerFindings(pure, code)).toEqual([expect.stringMatching(/weder vue noch pinia/), expect.stringMatching(/weder vue noch pinia/)])
+    expect(await layerFindings(pure, code)).toEqual([
+      expect.stringMatching(/weder vue noch pinia/),
+      expect.stringMatching(/weder vue noch pinia/)
+    ])
   })
 
   it('lässt niemanden den Einstieg importieren', async () => {
@@ -65,7 +82,10 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
   })
 
   it('verbietet einem Store eine Komponente', async () => {
-    const found = await layerFindings(store, "import AppIcon from '../components/frame/AppIcon.vue'\nexport const x = AppIcon\n")
+    const found = await layerFindings(
+      store,
+      "import AppIcon from '../components/frame/AppIcon.vue'\nexport const x = AppIcon\n"
+    )
     expect(found).toEqual([expect.stringMatching(/Store importiert keine Komponente/)])
   })
 
@@ -79,7 +99,8 @@ describe('Schichten der Oberfläche (technik/143)', { timeout: 30_000 }, () => {
 
   it('lässt Tests Quelltext und Testhilfen importieren', async () => {
     const test = real('tests/unit/renderer/src/components/workflow/test-support.ts')
-    const code = "import { ref } from 'vue'\nimport { useViewStore } from '../../../../../../src/renderer/src/stores/view'\nimport { snapshot } from '../../../../builders'\nexport const x = [ref, useViewStore, snapshot]\n"
+    const code =
+      "import { ref } from 'vue'\nimport { useViewStore } from '../../../../../../src/renderer/src/stores/view'\nimport { snapshot } from '../../../../builders'\nexport const x = [ref, useViewStore, snapshot]\n"
     expect(await layerFindings(test, code)).toEqual([])
   })
 })

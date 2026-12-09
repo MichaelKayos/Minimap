@@ -15,9 +15,30 @@ const folder = (path: string): OpenTarget => ({ path, folder: true, executable: 
 
 describe('Programme vor dem Öffnen erkennen (A11)', () => {
   it('fragt unter Windows bei allem, was kein Dokument ist', () => {
-    const programs = ['setup.exe', 'run.BAT', 'x.cmd', 'Link.lnk', 'a.js', 'b.vbs', 'c.ps1', 'd.msi',
-      'readme.hta', 'x.wsf', 'x.jse', 'x.vbe', 'x.cpl', 'x.msc', 'x.pif', 'x.application', 'x.appref-ms',
-      'x.settingcontent-ms', 'link.url', 'tool.py', 'LICENSE', 'docm.docm']
+    const programs = [
+      'setup.exe',
+      'run.BAT',
+      'x.cmd',
+      'Link.lnk',
+      'a.js',
+      'b.vbs',
+      'c.ps1',
+      'd.msi',
+      'readme.hta',
+      'x.wsf',
+      'x.jse',
+      'x.vbe',
+      'x.cpl',
+      'x.msc',
+      'x.pif',
+      'x.application',
+      'x.appref-ms',
+      'x.settingcontent-ms',
+      'link.url',
+      'tool.py',
+      'LICENSE',
+      'docm.docm'
+    ]
     for (const name of programs) expect(startsProgram('win32', file(`C:\\p\\${name}`)), name).toBe(true)
   })
 
@@ -79,14 +100,18 @@ describe('Rückfrage vor „Im Standardprogramm öffnen“ (A11)', () => {
 
   it('Abbrechen startet nichts und zeigt nichts', async () => {
     dialog.message.mockResolvedValue(2)
-    expect(await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)).toBeUndefined()
+    expect(
+      await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)
+    ).toBeUndefined()
     expect(shell.openPath).not.toHaveBeenCalled()
     expect(shell.reveal).not.toHaveBeenCalled()
   })
 
   it('die Vorgabe zeigt die Datei im Ordner, statt sie zu starten', async () => {
     dialog.message.mockResolvedValue(0)
-    expect(await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)).toBeUndefined()
+    expect(
+      await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)
+    ).toBeUndefined()
     expect(shell.reveal).toHaveBeenCalledWith(join(environment, 'start18.bat'))
     expect(shell.openPath).not.toHaveBeenCalled()
   })

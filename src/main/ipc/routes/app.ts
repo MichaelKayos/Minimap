@@ -68,7 +68,11 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.openExternal, ({ url }, sender) =>
-      openOutside(url, (address) => void shell.openUrl(address), () => linksOf(sender).take(Date.now()).allowed)
+      openOutside(
+        url,
+        (address) => void shell.openUrl(address),
+        () => linksOf(sender).take(Date.now()).allowed
+      )
     ),
     router.on(app.focusWindow, (_input, sender) => registry.focusPage(sender.id)),
     router.on(app.showMenu, (point, sender) => windows.showMenu(sender, point)),

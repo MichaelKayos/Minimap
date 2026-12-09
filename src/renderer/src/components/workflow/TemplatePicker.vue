@@ -30,7 +30,23 @@ import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
-import { closesPicker, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint, type TemplateChip } from './template-picker'
+import {
+  closesPicker,
+  initialSelection,
+  manyFiles,
+  moveInfo,
+  noTemplateOf,
+  pickedOf,
+  pickerTemplates,
+  selectedOf,
+  templateChips,
+  templateFilePath,
+  textOf,
+  withEdit,
+  withoutEdit,
+  withoutFileHint,
+  type TemplateChip
+} from './template-picker'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -59,7 +75,12 @@ const list = useTemplateRef('list')
 
 /** „Keine Vorlage“: leerer Prompt, gefüllt bleibt nur die Datei. */
 const noTemplate = computed<SessionTemplate>(() =>
-  noTemplateOf(props.entry, words.value.none, manyFiles(props.files) ? words.value.noneDescriptionFiles : words.value.noneDescription))
+  noTemplateOf(
+    props.entry,
+    words.value.none,
+    manyFiles(props.files) ? words.value.noneDescriptionFiles : words.value.noneDescription
+  )
+)
 const templates = computed(() => pickerTemplates(props.none, noTemplate.value, workflow.templatesOf(props.entry)))
 const standard = computed(() => workflow.defaultTemplate(props.entry))
 const selectedId = ref(initialSelection(props.none, standard.value, templates.value))
@@ -77,7 +98,9 @@ const text = computed({
 const edited = computed(() => text.value !== filled.value)
 
 /** Datei der Vorlage: im Repository, im Benutzerdatenordner oder keine (eingebaut). */
-const file = computed(() => (selected.value ? templateFilePath(selected.value.origin, selected.value.id, words.value.localPath) : undefined))
+const file = computed(() =>
+  selected.value ? templateFilePath(selected.value.origin, selected.value.id, words.value.localPath) : undefined
+)
 
 /** Statt der Datei: „Keine Vorlage“ erklärt sich, sonst ist die Vorlage eingebaut. */
 const withoutFile = computed(() => withoutFileHint(selected.value?.id, props.files, words.value))
@@ -120,17 +143,30 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 </script>
 
 <template>
-  <WorkflowDialog class="template-picker" :title="dialogTitle" @close="emit('close')" @submit="start()" @keydown="escape">
+  <WorkflowDialog
+    class="template-picker"
+    :title="dialogTitle"
+    @close="emit('close')"
+    @submit="start()"
+    @keydown="escape"
+  >
     <p v-if="context" class="hint">{{ context }}</p>
     <div class="picker-body">
       <fieldset ref="list" class="template-list">
         <legend class="visually-hidden">{{ words.list }}</legend>
-        <label v-for="template in templates" :key="template.id" class="template-option" :class="{ selected: isSelected(template) }">
+        <label
+          v-for="template in templates"
+          :key="template.id"
+          class="template-option"
+          :class="{ selected: isSelected(template) }"
+        >
           <input v-model="selectedId" type="radio" :name="ids.list" :value="template.id" />
           <span class="option-text">
             <span class="option-head">
               <span class="option-name">{{ template.name }}</span>
-              <span v-for="chip in chipsOf(template)" :key="chip.key" :class="chip.class" :title="chip.title">{{ chip.text }}</span>
+              <span v-for="chip in chipsOf(template)" :key="chip.key" :class="chip.class" :title="chip.title">{{
+                chip.text
+              }}</span>
             </span>
             <span v-if="template.description" class="option-description">{{ template.description }}</span>
           </span>
@@ -144,15 +180,34 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
         </p>
         <label class="field prompt-field">
           <span class="caption">{{ words.prompt }}</span>
-          <textarea :id="ids.prompt" v-model="text" rows="14" spellcheck="false" :aria-describedby="ids.hint"></textarea>
+          <textarea
+            :id="ids.prompt"
+            v-model="text"
+            rows="14"
+            spellcheck="false"
+            :aria-describedby="ids.hint"
+          ></textarea>
         </label>
-        <small :id="ids.hint">{{ words.editHint }} <strong v-if="edited" class="edited">{{ words.edited }}</strong></small>
+        <small :id="ids.hint"
+          >{{ words.editHint }} <strong v-if="edited" class="edited">{{ words.edited }}</strong></small
+        >
       </div>
     </div>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet side-action" :disabled="!edited" @click="reset">{{ words.reset }}</button>
-      <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button v-if="optionsLabel" type="button" class="button with-options" :disabled="!selected" :title="words.optionsHint" @click="start(true)">
+      <button type="button" class="button quiet side-action" :disabled="!edited" @click="reset">
+        {{ words.reset }}
+      </button>
+      <button type="button" class="button quiet" @click="emit('close')">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
+      <button
+        v-if="optionsLabel"
+        type="button"
+        class="button with-options"
+        :disabled="!selected"
+        :title="words.optionsHint"
+        @click="start(true)"
+      >
         {{ optionsLabel }}
       </button>
       <button type="submit" class="button primary" :disabled="!selected">

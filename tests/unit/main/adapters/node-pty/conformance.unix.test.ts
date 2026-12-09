@@ -38,7 +38,10 @@ const driver: ConformanceDriver = {
           if (mapped) process.signal(mapped)
         },
         onData: (listener: (data: string) => void) => (process.onData(listener), { dispose() {} }),
-        onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => (process.onExit(listener), { dispose() {} })
+        onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => (
+          process.onExit(listener),
+          { dispose() {} }
+        )
       }
     }
     const port = unixPty(log, spawn)

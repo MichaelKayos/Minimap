@@ -51,7 +51,9 @@ describe('EndedList', () => {
   })
 
   it('zeigt Zeit und letzte Nachricht je Eintrag', () => {
-    const { wrapper } = mountList([ended('a', { lastMessage: 'Fertig.', lastActivity: new Date(2026, 0, 2, 9, 30).getTime() })])
+    const { wrapper } = mountList([
+      ended('a', { lastMessage: 'Fertig.', lastActivity: new Date(2026, 0, 2, 9, 30).getTime() })
+    ])
     const time = wrapper.get('time')
     expect(time.attributes('datetime')).toBe(new Date(2026, 0, 2, 9, 30).toISOString())
     expect(time.attributes('title')).toBeTruthy()
@@ -73,7 +75,10 @@ describe('EndedList', () => {
     const { wrapper, api } = mountList([ended('a')])
     expect(wrapper.find('button.rename').exists()).toBe(true)
     api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
-    await wrapper.findAll('button').find((button) => button.text() === 'Fortsetzen')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Fortsetzen')!
+      .trigger('click')
     expect(api.sessions.resume).toHaveBeenCalledWith('a')
   })
 

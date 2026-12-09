@@ -33,7 +33,10 @@ export interface StyleChoice {
   change: (picked: string) => StyleChange
 }
 
-function options<V extends string>(values: readonly V[], labels: Record<V, string>): { value: string; label: string }[] {
+function options<V extends string>(
+  values: readonly V[],
+  labels: Record<V, string>
+): { value: string; label: string }[] {
   return values.map((value) => ({ value, label: labels[value] }))
 }
 

@@ -12,7 +12,10 @@ import { useSessionMenuStore } from '../../../../../../src/renderer/src/stores/s
 import SessionTile from '../../../../../../src/renderer/src/components/sessions/SessionTile.vue'
 
 /** Eine Kachel mit eigenem Store, den der Test vorher füllt. */
-function tile(shown: Session, options: { provisional?: boolean; prepare?: (terminals: ReturnType<typeof useTerminalsStore>) => void } = {}) {
+function tile(
+  shown: Session,
+  options: { provisional?: boolean; prepare?: (terminals: ReturnType<typeof useTerminalsStore>) => void } = {}
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const terminals = useTerminalsStore()
@@ -24,11 +27,19 @@ function tile(shown: Session, options: { provisional?: boolean; prepare?: (termi
   return { wrapper, terminals }
 }
 
-const running = session({ id: 's1', title: 'Startseite entwerfen', status: 'running', location: 'background', origin: 'cli' })
+const running = session({
+  id: 's1',
+  title: 'Startseite entwerfen',
+  status: 'running',
+  location: 'background',
+  origin: 'cli'
+})
 
 describe('SessionTile', () => {
   it('zeigt das Model kurz, ganz im Tooltip (sessions/40)', () => {
-    const { wrapper } = tile(session({ title: 'Review', status: 'needs-you', location: 'background', model: 'claude-sonnet-5-5' }))
+    const { wrapper } = tile(
+      session({ title: 'Review', status: 'needs-you', location: 'background', model: 'claude-sonnet-5-5' })
+    )
     const model = wrapper.get('.model')
     expect(model.text()).toBe('sonnet-5-5')
     expect(model.attributes('title')).toBe('claude-sonnet-5-5')
@@ -89,7 +100,10 @@ describe('SessionTile', () => {
       }
     })
     expect(wrapper.get('.surface').text()).toBe('Terminal wird verbunden …')
-    terminals.builds.set('s1', { ...attachBuild(0), steps: attachBuild(0).steps.map((step) => ({ ...step, state: 'done' as const })) })
+    terminals.builds.set('s1', {
+      ...attachBuild(0),
+      steps: attachBuild(0).steps.map((step) => ({ ...step, state: 'done' as const }))
+    })
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.surface').exists()).toBe(false)
     expect(wrapper.find('.live').exists()).toBe(true)
@@ -153,7 +167,13 @@ describe('SessionTile', () => {
   })
 
   it('nennt eine unbenannte Session nach ihrer letzten Nachricht', () => {
-    const { wrapper } = tile(session({ status: 'free', location: 'background', lastMessage: 'Ich habe die Tests angesehen und zwei Fehler gefunden.' }))
+    const { wrapper } = tile(
+      session({
+        status: 'free',
+        location: 'background',
+        lastMessage: 'Ich habe die Tests angesehen und zwei Fehler gefunden.'
+      })
+    )
     const title = wrapper.get('h2').text()
     expect(title).toMatch(/^Unbenannte Session: Ich habe die Tests angesehen und/)
     expect(wrapper.get('h2').attributes('title')).toBe(title)
@@ -162,7 +182,9 @@ describe('SessionTile', () => {
   it('ohne Terminal sagt sie, wo die Session läuft, oder zeigt ihre letzten Nachrichten', () => {
     const elsewhere = tile(session({ title: 'Woanders', status: 'free', location: 'terminal' })).wrapper
     expect(elsewhere.get('.summary .elsewhere').text()).toBe('Läuft in einem Terminal.')
-    const gone = tile(session({ title: 'Vorbei', status: 'free', location: 'nowhere', recentMessages: ['Eins', 'Zwei'] })).wrapper
+    const gone = tile(
+      session({ title: 'Vorbei', status: 'free', location: 'nowhere', recentMessages: ['Eins', 'Zwei'] })
+    ).wrapper
     expect(gone.get('.summary .transcript').element.textContent).toBe('Eins\nZwei')
     const background = tile(running).wrapper
     expect(background.get('.summary').find('p').exists()).toBe(false)
@@ -171,7 +193,10 @@ describe('SessionTile', () => {
   it('fasst die Subagents in der Fußzeile in einer Zeile zusammen, die Namen im Tooltip', () => {
     const { wrapper } = tile({
       ...running,
-      subagents: [{ id: 'a1', name: 'Explore', status: 'running' }, { id: 'a2', name: 'Plan', status: 'finished' }]
+      subagents: [
+        { id: 'a1', name: 'Explore', status: 'running' },
+        { id: 'a2', name: 'Plan', status: 'finished' }
+      ]
     })
     const line = wrapper.get('.tile-meta .subagents')
     expect(line.text()).toBe('2 Subagents · 1 läuft')

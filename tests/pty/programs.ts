@@ -35,14 +35,17 @@ export function printed(program: ConformanceProgram, cwd: string): string | unde
   }
 }
 
-
 /** Je Art eines Programms eine Funktion; so bildet ein Treiber die Programme ohne lange Verzweigung ab. */
 export type ProgramHandlers<A extends unknown[], R> = {
   [K in ConformanceProgram['kind']]: (program: ConformanceProgram & { kind: K }, ...rest: A) => R
 }
 
 /** Ruft die Funktion zur Art von `program`. */
-export function byKind<A extends unknown[], R>(handlers: ProgramHandlers<A, R>, program: ConformanceProgram, ...rest: A): R {
+export function byKind<A extends unknown[], R>(
+  handlers: ProgramHandlers<A, R>,
+  program: ConformanceProgram,
+  ...rest: A
+): R {
   const handle = handlers[program.kind] as (program: ConformanceProgram, ...rest: A) => R
   return handle(program, ...rest)
 }

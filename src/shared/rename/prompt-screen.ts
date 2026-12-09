@@ -53,10 +53,7 @@ function isTopLineOf(line: string, name: string | undefined): boolean {
  * Die Zeilen im Rahmen um die Schreibmarke, ohne das Zeichen davor. `undefined`:
  * Dort ist keine Eingabe, oder `isTopLine` lehnt die Linie darüber ab.
  */
-function inputLines(
-  screen: TerminalScreen,
-  isTopLine: (line: string) => boolean
-): string[] | undefined {
+function inputLines(screen: TerminalScreen, isTopLine: (line: string) => boolean): string[] | undefined {
   const textOf = (index: number): string => screen.rows[index]?.solid.trimEnd() ?? ''
   const isBottom = (index: number): boolean => BOTTOM_LINE.test(textOf(index))
   let first = screen.cursorRow
@@ -77,20 +74,22 @@ function isEmpty(screen: TerminalScreen, lines: string[] | undefined): boolean {
 
 /** Die Eingabe der Session mit diesem Namen ist leer. */
 export function showsEmptyPrompt(screen: TerminalScreen, name: string | undefined): boolean {
-  return isEmpty(screen, inputLines(screen, (line) => isTopLineOf(line, name)))
+  return isEmpty(
+    screen,
+    inputLines(screen, (line) => isTopLineOf(line, name))
+  )
 }
 
 /** Eine leere Eingabe, gleich unter welchem Namen. */
 export function showsEmptyInput(screen: TerminalScreen): boolean {
-  return isEmpty(screen, inputLines(screen, (line) => line.endsWith('─')))
+  return isEmpty(
+    screen,
+    inputLines(screen, (line) => line.endsWith('─'))
+  )
 }
 
 /** In der Eingabe steht genau dieser Befehl. */
-export function holdsCommand(
-  screen: TerminalScreen,
-  command: string,
-  name: string | undefined
-): boolean {
+export function holdsCommand(screen: TerminalScreen, command: string, name: string | undefined): boolean {
   const lines = inputLines(screen, (line) => isTopLineOf(line, name))
   return !!lines && matches(lines.join(''), command)
 }

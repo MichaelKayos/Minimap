@@ -2,16 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
 import type { Build } from '../../../../../src/renderer/src/start/start-steps'
 import {
-  availableSessions, badgeFor, capitalized, groupByStatus, openMarker, othersOf, rowAfterKey, shortcutLabel, startsFresh
+  availableSessions,
+  badgeFor,
+  capitalized,
+  groupByStatus,
+  openMarker,
+  othersOf,
+  rowAfterKey,
+  shortcutLabel,
+  startsFresh
 } from '../../../../../src/renderer/src/sessions/session-switcher'
 
-const build = (fields: Partial<Build> = {}): Build => ({
-  steps: [{ key: 'drawing', state: 'done' }],
-  startedAt: 0,
-  fresh: true,
-  waking: false,
-  ...fields
-} as Build)
+const build = (fields: Partial<Build> = {}): Build =>
+  ({
+    steps: [{ key: 'drawing', state: 'done' }],
+    startedAt: 0,
+    fresh: true,
+    waking: false,
+    ...fields
+  }) as Build
 
 describe('Was der Umschalter anbietet', () => {
   it('lässt Archiviertes, Unbekanntes und Session ohne Ort weg', () => {
@@ -35,7 +44,13 @@ describe('Gruppen nach Status', () => {
       session({ id: 'f', status: 'free' }),
       session({ id: 'n', status: 'needs-you' })
     ]
-    expect(groupByStatus(list).map(({ status }) => status)).toEqual(['needs-you', 'free', 'running', 'ended', undefined])
+    expect(groupByStatus(list).map(({ status }) => status)).toEqual([
+      'needs-you',
+      'free',
+      'running',
+      'ended',
+      undefined
+    ])
   })
 
   it('lässt leere Gruppen weg und behält die Reihenfolge innerhalb', () => {
@@ -101,7 +116,10 @@ describe('Zahl am Knopf', () => {
   })
 
   it('setzt ein Plus davor, wenn Chips schon Wartende zeigen und weitere bleiben', () => {
-    expect(badgeFor(2, state(['needs-you', 'needs-you'], 3, 5), needsYou)).toEqual({ attention: true, text: '+1 brauchen dich' })
+    expect(badgeFor(2, state(['needs-you', 'needs-you'], 3, 5), needsYou)).toEqual({
+      attention: true,
+      text: '+1 brauchen dich'
+    })
   })
 
   it('zählt nur die Chips, die bei dieser Breite stehen', () => {

@@ -36,16 +36,27 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../../../src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/config-store', () => ({ saveWorkflowConfig: vi.fn(), storedWorkflowEntry: vi.fn(), workflowDefaults: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/config-store', () => ({
+  saveWorkflowConfig: vi.fn(),
+  storedWorkflowEntry: vi.fn(),
+  workflowDefaults: vi.fn()
+}))
 vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
-vi.mock('../../../../../src/shared/workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
+vi.mock('../../../../../src/shared/workflow/pending-links', () => ({
+  forgetLink: vi.fn(),
+  pendingLinks: vi.fn(),
+  rememberLink: vi.fn()
+}))
 vi.mock('../../../../../src/main/workflow/write-queue', () => ({ checkReference: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-feature', () => ({ createFeature: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-spec', () => ({ assignEpic: vi.fn(), editFeature: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-sunset', () => ({ setFeatureSunset: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write-ticket', () => ({ createTicket: vi.fn(), updateTicket: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/repo-config', () => ({ workflowConfigState: mocks.workflowConfigState, writeRepoConfig: mocks.writeRepoConfig }))
+vi.mock('../../../../../src/main/workflow/repo-config', () => ({
+  workflowConfigState: mocks.workflowConfigState,
+  writeRepoConfig: mocks.writeRepoConfig
+}))
 vi.mock('../../../../../src/main/workflow/templates', () => ({
   readTemplateLists: mocks.readTemplateLists,
   writeTemplate: mocks.writeTemplate,
@@ -77,14 +88,32 @@ const ost2 = contentsOf('ost-2')
 const west = contentsOf('west')
 
 /** Ruft eine Anfrage so auf, als käme sie aus einem Fenster der Umgebung `folder`. */
-const call = (entry: { channel: string }, input: unknown, folder = '/ost'): Promise<{ kind?: string; state?: unknown }> =>
-  Promise.resolve(handlers.get(entry.channel)!(input, { environment: folder } as unknown as WebContents)) as Promise<{ kind?: string; state?: unknown }>
+const call = (
+  entry: { channel: string },
+  input: unknown,
+  folder = '/ost'
+): Promise<{ kind?: string; state?: unknown }> =>
+  Promise.resolve(handlers.get(entry.channel)!(input, { environment: folder } as unknown as WebContents)) as Promise<{
+    kind?: string
+    state?: unknown
+  }>
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 /** Ein vollständiger Stand: Was die Route meldet, prüft `publish` im Entwicklungs-Build gegen den Vertrag. */
-const config = (source: 'repo' | 'local', extra: Partial<WorkflowConfigState> = {}): WorkflowConfigState =>
-  ({ config: defaultConfig(titles, 'p', 'f', 'b'), source, ...(source === 'repo' ? { hash: 'h1' } : {}), ...extra })
+const config = (source: 'repo' | 'local', extra: Partial<WorkflowConfigState> = {}): WorkflowConfigState => ({
+  config: defaultConfig(titles, 'p', 'f', 'b'),
+  source,
+  ...(source === 'repo' ? { hash: 'h1' } : {}),
+  ...extra
+})
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
@@ -99,24 +128,31 @@ beforeEach(() => {
   }
   state.windows = [windowOf('/ost', ost), windowOf('/ost', ost2), windowOf('/west', west)]
   state.templatesListener = undefined
-  mocks.readTemplateLists.mockImplementation((_files: unknown, path: string) => Promise.resolve({ repo: [], local: [], invalid: [], path }))
+  mocks.readTemplateLists.mockImplementation((_files: unknown, path: string) =>
+    Promise.resolve({ repo: [], local: [], invalid: [], path })
+  )
   const register = (entry: { channel: string }, handler: Handler): { dispose(): void } => {
     handlers.set(entry.channel, handler)
     return { dispose() {} }
   }
-  routeWorkflow({ handle: register, on: register } as unknown as AppRouter, {
-    files,
-    appData: {} as AppData,
-    appFiles: { file: (name: string) => `/profil/${name}` },
-    registry: {
-      // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
-      environmentOf: (sender: { environment?: string }) => (sender.environment ? { path: sender.environment, name: '' } : null),
-      environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
-    },
-    backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
-    preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
-    log: mocks.log
-  } as unknown as WorkflowParts)
+  routeWorkflow(
+    { handle: register, on: register } as unknown as AppRouter,
+    {
+      files,
+      appData: {} as AppData,
+      appFiles: { file: (name: string) => `/profil/${name}` },
+      registry: {
+        // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
+        environmentOf: (sender: { environment?: string }) =>
+          sender.environment ? { path: sender.environment, name: '' } : null,
+        environmentPages: () =>
+          state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
+      },
+      backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
+      preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() },
+      log: mocks.log
+    } as unknown as WorkflowParts
+  )
 })
 
 describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
@@ -215,7 +251,12 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
     await vi.waitFor(() => expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1))
 
     vi.clearAllMocks()
-    for (const result of [{ kind: 'missing' }, { kind: 'changed' }, { kind: 'refused' }, { kind: 'failed', message: 'x' }]) {
+    for (const result of [
+      { kind: 'missing' },
+      { kind: 'changed' },
+      { kind: 'refused' },
+      { kind: 'failed', message: 'x' }
+    ]) {
       mocks.deleteTemplate.mockResolvedValue(result)
       expect(await call(workflow.deleteTemplate, { origin: 'repo', id: 'a' })).toEqual(result)
     }
@@ -224,14 +265,22 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
   })
 
   it('Vorgaben anlegen: eine angelegte Datei liest neu, nur übersprungene nicht', async () => {
-    mocks.workflowConfigState.mockResolvedValue(config('local', { config: defaultConfig(titles, 'p {{file}}', 'f {{name}}', 'b {{name}}') }))
-    mocks.seedBuiltinTemplates.mockResolvedValue([{ id: 'a', action: 'skip', reason: 'exists' }, { id: 'b', action: 'create' }])
+    mocks.workflowConfigState.mockResolvedValue(
+      config('local', { config: defaultConfig(titles, 'p {{file}}', 'f {{name}}', 'b {{name}}') })
+    )
+    mocks.seedBuiltinTemplates.mockResolvedValue([
+      { id: 'a', action: 'skip', reason: 'exists' },
+      { id: 'b', action: 'create' }
+    ])
     await call(workflow.seedTemplates, { origin: 'repo' })
     await vi.waitFor(() => expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1))
     expect(sentTo(west, workflow.templatesChanged)).toEqual([])
 
     vi.clearAllMocks()
-    mocks.seedBuiltinTemplates.mockResolvedValue([{ id: 'a', action: 'skip', reason: 'exists' }, { id: 'b', action: 'skip', reason: 'failed' }])
+    mocks.seedBuiltinTemplates.mockResolvedValue([
+      { id: 'a', action: 'skip', reason: 'exists' },
+      { id: 'b', action: 'skip', reason: 'failed' }
+    ])
     await call(workflow.seedTemplates, { origin: 'repo' })
     await settle()
     expect(mocks.readTemplateLists).not.toHaveBeenCalled()
@@ -254,7 +303,9 @@ describe('Wächter der Vorlagen (Änderung von außen)', () => {
 
   it('liest für das Fenster, dessen Wächter etwas sah, und für keins sonst', async () => {
     state.templatesListener!('/ost', ost)
-    await vi.waitFor(() => expect(sentTo(ost, workflow.templatesChanged)).toEqual([{ repo: [], local: [], invalid: [], path: '/ost' }]))
+    await vi.waitFor(() =>
+      expect(sentTo(ost, workflow.templatesChanged)).toEqual([{ repo: [], local: [], invalid: [], path: '/ost' }])
+    )
     expect(sentTo(ost2, workflow.templatesChanged)).toEqual([])
     expect(sentTo(west, workflow.templatesChanged)).toEqual([])
   })

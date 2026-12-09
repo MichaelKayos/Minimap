@@ -10,7 +10,12 @@ import { relativePath } from '../../shared/workflow/paths'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** `src` wie im Markdown, relativ zum Ordner des Tickets `ticketPath`. */
-export async function readTicketImage(files: EnvironmentFiles, environmentPath: string, ticketPath: string, src: string): Promise<TicketImageFile> {
+export async function readTicketImage(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  ticketPath: string,
+  src: string
+): Promise<TicketImageFile> {
   const ticket = relativePath(ticketPath)
   if (!ticket || !ticketLocation(ticket)) return { kind: 'refused' }
   const asset = ticketAssetPath(ticket, src)
@@ -25,7 +30,9 @@ export async function readTicketImage(files: EnvironmentFiles, environmentPath: 
         return { kind: 'tooLarge' }
       // Ein Verweis nach außen ist da, aber nicht zu lesen; ein Ordner des Pfads, der hinausführt, findet nichts.
       case 'outside':
-        return (await files.kind(environmentPath, asset, { follow: false })) === 'link' ? { kind: 'refused' } : { kind: 'missing' }
+        return (await files.kind(environmentPath, asset, { follow: false })) === 'link'
+          ? { kind: 'refused' }
+          : { kind: 'missing' }
       case 'not-a-file':
       case 'failed':
         return { kind: 'refused' }

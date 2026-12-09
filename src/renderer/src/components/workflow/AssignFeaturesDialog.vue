@@ -36,14 +36,19 @@ const busy = ref(false)
 const problem = ref<string>()
 
 const candidates = computed(() => visibleFeatures(workflow.features, workflow.showSunset))
-const groups = computed(() => assignGroups(candidates.value, workflow.config?.epics ?? [], props.epicId, words.value.withoutEpic))
+const groups = computed(() =>
+  assignGroups(candidates.value, workflow.config?.epics ?? [], props.epicId, words.value.withoutEpic)
+)
 const total = computed(() => groups.value.reduce((sum, group) => sum + group.features.length, 0))
 const hasLoose = computed(() => groups.value.some((group) => !group.epic))
 const searching = computed(() => query.value.trim() !== '')
-const rows = computed(() => new Map(groups.value.map((group) => [group.epic, shownInGroup(group, query.value, checked.value)])))
+const rows = computed(
+  () => new Map(groups.value.map((group) => [group.epic, shownInGroup(group, query.value, checked.value)]))
+)
 const shown = computed(() => [...rows.value.values()].reduce((sum, one) => sum + one.length, 0))
 
-const isOpen = (group: AssignGroup): boolean => groupOpen(group, { hasLoose: hasLoose.value, searching: searching.value, opened: opened.value })
+const isOpen = (group: AssignGroup): boolean =>
+  groupOpen(group, { hasLoose: hasLoose.value, searching: searching.value, opened: opened.value })
 
 function toggleGroup(group: AssignGroup, event: Event): void {
   // Eine Suche öffnet die Gruppen von selbst; das gilt nicht als Wahl des Nutzers.
@@ -65,7 +70,9 @@ function check(group: AssignGroup, id: string, on: boolean): void {
 
 /** Die Kästchen, die man sieht: nicht in einer zugeklappten Gruppe. */
 const visibleInputs = (): HTMLInputElement[] =>
-  [...(list.value?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])].filter((input) => !input.closest('details:not([open])'))
+  [...(list.value?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])].filter(
+    (input) => !input.closest('details:not([open])')
+  )
 
 function fromSearch(event: KeyboardEvent): void {
   if (event.key !== 'ArrowDown') return
@@ -126,10 +133,20 @@ async function save(): Promise<void> {
       />
       <div ref="list" class="choice-list scroll" role="group" :aria-label="words.list" @keydown="inList">
         <template v-for="group in groups" :key="group.epic">
-          <div v-if="!group.epic" v-show="rows.get(group.epic)?.length" class="choice-group-wrap" role="group" :aria-label="group.title">
+          <div
+            v-if="!group.epic"
+            v-show="rows.get(group.epic)?.length"
+            class="choice-group-wrap"
+            role="group"
+            :aria-label="group.title"
+          >
             <p class="choice-group">{{ group.title }} ({{ group.features.length }})</p>
             <label v-for="feature in rows.get(group.epic)" :key="feature.id" class="choice line">
-              <input type="checkbox" :checked="checked.has(feature.id)" @change="check(group, feature.id, ($event.target as HTMLInputElement).checked)" />
+              <input
+                type="checkbox"
+                :checked="checked.has(feature.id)"
+                @change="check(group, feature.id, ($event.target as HTMLInputElement).checked)"
+              />
               <span class="choice-title">{{ feature.title }}</span>
               <span class="choice-sub">{{ feature.id }}/</span>
             </label>
@@ -149,7 +166,11 @@ async function save(): Promise<void> {
               <span class="switch-note">· {{ words.switchHint }}</span>
             </summary>
             <label v-for="feature in rows.get(group.epic)" :key="feature.id" class="choice line">
-              <input type="checkbox" :checked="checked.has(feature.id)" @change="check(group, feature.id, ($event.target as HTMLInputElement).checked)" />
+              <input
+                type="checkbox"
+                :checked="checked.has(feature.id)"
+                @change="check(group, feature.id, ($event.target as HTMLInputElement).checked)"
+              />
               <span class="choice-title">{{ feature.title }}</span>
               <span class="choice-sub">{{ feature.id }}/</span>
             </label>
@@ -165,7 +186,9 @@ async function save(): Promise<void> {
     <p v-else class="choice-empty">{{ words.none }}</p>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <button type="submit" class="button primary" :disabled="busy || !checked.size">
         {{ busy ? words.busy : words.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>

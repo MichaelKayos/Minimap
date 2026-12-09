@@ -418,17 +418,23 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
 
   it('bietet den Eintrag nur an, wenn es Dateien zu erwähnen gibt', () => {
     entryMenu.showEntryMenu('README.md', '@README.md', true, { sessionFiles: one('README.md', '@README.md') })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 })
+    )
     entryMenu.showEntryMenu('src', '@src', false, { sessionFiles: [] })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', newSession: false }))
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.not.objectContaining({ newSessionFiles: expect.anything() }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ newSessionFiles: expect.anything() })
+    )
     // Die Kopfzeile der Vorschau sagt nichts dazu: dort kein Eintrag.
     entryMenu.showEntryMenu('README.md', '@README.md', false)
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
   })
 
   it('öffnet mit der Wahl die Auswahl für die Datei des gezeigten Menüs, mit ihrer Erwähnung', () => {
-    entryMenu.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, { sessionFiles: one('docs/a b.md', '@"docs/a b.md"') })
+    entryMenu.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, {
+      sessionFiles: one('docs/a b.md', '@"docs/a b.md"')
+    })
     entryMenu.entryNewSessionChosen('anderes.md')
     expect(dialogs.fileSession).toBeUndefined()
     entryMenu.entryNewSessionChosen('docs/a b.md')
@@ -440,10 +446,15 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
   })
 
   it('nennt bei mehreren markierten Dateien deren Zahl und erwähnt alle, ohne die Ziele von „Löschen …“', () => {
-    const files = [{ path: 'a.md', mention: '@a.md' }, { path: 'docs/b c.md', mention: '@"docs/b c.md"' }]
+    const files = [
+      { path: 'a.md', mention: '@a.md' },
+      { path: 'docs/b c.md', mention: '@"docs/b c.md"' }
+    ]
     const targets = ['a.md', 'docs', 'docs/b c.md']
     entryMenu.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: true, newSessionFiles: 2 }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ newSession: true, newSessionFiles: 2 })
+    )
     entryMenu.entryNewSessionChosen('a.md')
     expect(dialogs.fileSession).toEqual({ paths: ['a.md', 'docs/b c.md'], mention: '@a.md @"docs/b c.md"' })
 
@@ -481,16 +492,22 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
     entryMenu.follow()
     await store.open('a')
     entryMenu.showEntryMenu('src', '@src', false)
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', canOpenBeside: false }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'src', canOpenBeside: false })
+    )
     entryMenu.showEntryMenu('README.md', '@README.md', true)
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', canOpenBeside: true }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'README.md', canOpenBeside: true })
+    )
 
     // Eine Wahl aus einem älteren Menü zählt nicht.
     chosen(api.explorer.onBesideChosen)('src')
     expect(mainView.splitView.second).toBeUndefined()
     chosen(api.explorer.onBesideChosen)('README.md')
     expect(mainView.activeId).toBe('a')
-    expect(mainView.splitView).toMatchObject({ second: { side: 'right', content: { kind: 'file', path: 'README.md' } } })
+    expect(mainView.splitView).toMatchObject({
+      second: { side: 'right', content: { kind: 'file', path: 'README.md' } }
+    })
     expect(mainView.secondPath).toBe('README.md')
   })
 })

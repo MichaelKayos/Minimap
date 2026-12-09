@@ -4,7 +4,14 @@
  */
 import { readFile } from 'node:fs/promises'
 import type { HistoryEntry } from '../../../shared/session'
-import { asTyped, isObject, MARKERS, messageLine, textOf, type Json } from '../../../shared/claude-data/transcript-lines'
+import {
+  asTyped,
+  isObject,
+  MARKERS,
+  messageLine,
+  textOf,
+  type Json
+} from '../../../shared/claude-data/transcript-lines'
 
 /** Namen der Werkzeuge, die einen Subagent starten. */
 const SUBAGENT_TOOLS = new Set(['Agent', 'Task'])
@@ -15,9 +22,7 @@ function toolEntry(block: Json): HistoryEntry | undefined {
   const kind = typeof input['subagent_type'] === 'string' ? input['subagent_type'] : undefined
   // Auch ein Werkzeug mit anderem Namen, das einen Subagent-Typ angibt.
   const subagent = SUBAGENT_TOOLS.has(block['name']) || kind !== undefined
-  const label = [input['description'], kind].find(
-    (value): value is string => typeof value === 'string' && value !== ''
-  )
+  const label = [input['description'], kind].find((value): value is string => typeof value === 'string' && value !== '')
   return { kind: 'tool', name: subagent && label ? label : block['name'], subagent }
 }
 

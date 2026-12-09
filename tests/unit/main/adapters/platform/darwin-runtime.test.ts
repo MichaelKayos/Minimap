@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseClaudeRuntime, RESOLVE_SCRIPT, type ClaudeRuntime } from '../../../../../src/main/adapters/platform/darwin-runtime'
+import {
+  parseClaudeRuntime,
+  RESOLVE_SCRIPT,
+  type ClaudeRuntime
+} from '../../../../../src/main/adapters/platform/darwin-runtime'
 
 /** Ausgabe des Skripts und erwartete Laufzeit, auch für eine zweite Implementierung (technik/62). */
 interface RuntimeCase {
@@ -10,7 +14,9 @@ interface RuntimeCase {
   expected: ClaudeRuntime
 }
 
-const cases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'darwin-runtime.json'), 'utf8')) as RuntimeCase[]
+const cases = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'darwin-runtime.json'), 'utf8')
+) as RuntimeCase[]
 
 describe('Claude Code einmal aus der Login-Shell auflösen', () => {
   // Bei einem Weg über die Shell gelten die Variablen der Shell auch, etwa für die Einstellungen.

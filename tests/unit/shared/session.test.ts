@@ -12,10 +12,12 @@ describe('renameBlock: warum sich eine Session nicht umbenennen lässt', () => {
   })
 
   it('in einer anderen App nennt der Grund diese App', () => {
-    expect(renameBlock({ location: 'terminal', status: 'free', hostApp: 'desktop' }, de))
-      .toBe('Läuft in der Claude-Desktop-App, dort umbenennen.')
-    expect(renameBlock({ location: 'terminal', status: 'free', hostApp: 'vscode' }, de))
-      .toBe('Läuft in VS Code, dort umbenennen.')
+    expect(renameBlock({ location: 'terminal', status: 'free', hostApp: 'desktop' }, de)).toBe(
+      'Läuft in der Claude-Desktop-App, dort umbenennen.'
+    )
+    expect(renameBlock({ location: 'terminal', status: 'free', hostApp: 'vscode' }, de)).toBe(
+      'Läuft in VS Code, dort umbenennen.'
+    )
   })
 
   it('mit der App angehängt geht es nur, wenn die Session frei ist', () => {
@@ -33,7 +35,8 @@ describe('renameBlock: warum sich eine Session nicht umbenennen lässt', () => {
   })
 
   it('ein unbekannter Ort sperrt mit eigenem Grund', () => {
-    expect(renameBlock({ location: undefined as never, status: 'free' }, de))
-      .toBe('Der Ort der Session ist noch unbekannt.')
+    expect(renameBlock({ location: undefined as never, status: 'free' }, de)).toBe(
+      'Der Ort der Session ist noch unbekannt.'
+    )
   })
 })

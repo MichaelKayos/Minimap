@@ -11,8 +11,16 @@ import {
 } from '../../../../../src/renderer/src/terminal/terminal-keys'
 
 const key = (input: Partial<KeyInput> & Pick<KeyInput, 'key'>): KeyInput => ({
-  type: 'keydown', code: '', ctrlKey: false, shiftKey: false, altKey: false, metaKey: false,
-  isComposing: false, keyCode: 0, altGraph: false, ...input
+  type: 'keydown',
+  code: '',
+  ctrlKey: false,
+  shiftKey: false,
+  altKey: false,
+  metaKey: false,
+  isComposing: false,
+  keyCode: 0,
+  altGraph: false,
+  ...input
 })
 
 describe('Tasten im Terminal unter Windows', () => {
@@ -60,8 +68,9 @@ describe('Tasten im Terminal unter Windows', () => {
 
   it('lässt AltGr, Strg+Alt und Akzent-Tasten unangetastet', () => {
     // AltGr+Q ergibt auf deutscher Tastatur @ und meldet Strg und Alt zugleich.
-    expect(keyActionOf(key({ key: '@', code: 'KeyQ', ctrlKey: true, altKey: true, altGraph: true }), false))
-      .toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: '@', code: 'KeyQ', ctrlKey: true, altKey: true, altGraph: true }), false)).toEqual({
+      kind: 'pass'
+    })
     expect(keyActionOf(key({ key: 'v', ctrlKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
     expect(keyActionOf(key({ key: 'Dead', code: 'Equal' }), false)).toEqual({ kind: 'pass' })
     expect(keyActionOf(key({ key: 'v', ctrlKey: true, isComposing: true }), false)).toEqual({ kind: 'pass' })
@@ -88,11 +97,21 @@ describe('Tasten je System', () => {
   })
 
   it('hängt unter Windows den Handler ein; ein Bild holt Claude Code mit Alt+V', () => {
-    expect(terminalKeysFor({ id: 'win32' })).toEqual({ pasteImage: '\u001bv', keyActionOf, mouseActionOf, droppedPathsText })
+    expect(terminalKeysFor({ id: 'win32' })).toEqual({
+      pasteImage: '\u001bv',
+      keyActionOf,
+      mouseActionOf,
+      droppedPathsText
+    })
   })
 
   it('hängt unter Linux denselben Handler ein; ein Bild holt Claude Code mit Strg+V', () => {
-    expect(terminalKeysFor({ id: 'linux' })).toEqual({ pasteImage: '\u0016', keyActionOf, mouseActionOf, droppedPathsText })
+    expect(terminalKeysFor({ id: 'linux' })).toEqual({
+      pasteImage: '\u0016',
+      keyActionOf,
+      mouseActionOf,
+      droppedPathsText
+    })
   })
 })
 

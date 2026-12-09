@@ -2,7 +2,18 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { exists, expect, find, inPage, innerText, keys, pause, pointer, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, backToGrid, showInFolder, menuOf, chooseInEntryMenu, restoreMenus, withDialogs, waitForCalls, capture } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  backToGrid,
+  showInFolder,
+  menuOf,
+  chooseInEntryMenu,
+  restoreMenus,
+  withDialogs,
+  waitForCalls,
+  capture
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -20,37 +31,41 @@ nordlicht(({ openProject }) => {
     })
 
     /** Die Mitte eines Textes im Terminal, in Koordinaten des Fensters. */
-    const centerOf = (text) => inPage((wanted) => {
-      // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
-      const host = document.querySelector('.pane:not(.preview) .host')
-      const terminal = host?.minimapTerminal
-      const cell = terminal?._core?._renderService?.dimensions?.css?.cell
-      const screen = host?.querySelector('.xterm-screen')?.getBoundingClientRect()
-      if (!terminal || !cell || !screen) return undefined
-      const buffer = terminal.buffer.active
-      for (let row = 0; row < terminal.rows; row += 1) {
-        const at = (buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? '').indexOf(wanted)
-        if (at < 0) continue
-        return {
-          x: Math.round(screen.x + (at + wanted.length / 2) * cell.width),
-          y: Math.round(screen.y + (row + 0.5) * cell.height)
+    const centerOf = (text) =>
+      inPage((wanted) => {
+        // Aus Puffer und Zellgröße gerechnet: Zeilen im DOM gibt es nur unter Windows, unter macOS zeichnet WebGL.
+        const host = document.querySelector('.pane:not(.preview) .host')
+        const terminal = host?.minimapTerminal
+        const cell = terminal?._core?._renderService?.dimensions?.css?.cell
+        const screen = host?.querySelector('.xterm-screen')?.getBoundingClientRect()
+        if (!terminal || !cell || !screen) return undefined
+        const buffer = terminal.buffer.active
+        for (let row = 0; row < terminal.rows; row += 1) {
+          const at = (buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? '').indexOf(wanted)
+          if (at < 0) continue
+          return {
+            x: Math.round(screen.x + (at + wanted.length / 2) * cell.width),
+            y: Math.round(screen.y + (row + 0.5) * cell.height)
+          }
         }
-      }
-      return undefined
-    }, text)
+        return undefined
+      }, text)
 
     /** Fährt über den Text, bis xterm den Link erkannt hat (das Ziel steht dann daneben). */
     async function hoverAndClick(text) {
       let point
-      await waitUntil(async () => {
-        point = await centerOf(text)
-        // Erst auf eine leere Zelle derselben Zeile: xterm meldet das Darüberfahren nur beim Wechsel der Zelle.
-        await pointer.move(point.x + 300, point.y)
-        await pause(50)
-        await pointer.move(point.x, point.y)
-        await pause(150)
-        return exists(find('.link-tip'))
-      }, { timeout: 10000, interval: 300 })
+      await waitUntil(
+        async () => {
+          point = await centerOf(text)
+          // Erst auf eine leere Zelle derselben Zeile: xterm meldet das Darüberfahren nur beim Wechsel der Zelle.
+          await pointer.move(point.x + 300, point.y)
+          await pause(50)
+          await pointer.move(point.x, point.y)
+          await pause(150)
+          return exists(find('.link-tip'))
+        },
+        { timeout: 10000, interval: 300 }
+      )
       return point
     }
 
@@ -64,16 +79,31 @@ nordlicht(({ openProject }) => {
     }
 
     test('fragt vor einem Link, dessen Text ein anderes Ziel nennt, und öffnet einen ehrlichen direkt', async () => {
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), {
-        sessionId: '00000000-0000-4000-8000-000000000003', id: 'link18', kind: 'background',
-        status: 'idle', cwd: project, startedAt: Date.now()
-      }]))
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...JSON.parse(agents),
+          {
+            sessionId: '00000000-0000-4000-8000-000000000003',
+            id: 'link18',
+            kind: 'background',
+            status: 'idle',
+            cwd: project,
+            startedAt: Date.now()
+          }
+        ])
+      )
       const external = await host.mockShell('openUrl')
       try {
         await external.resolveWith(undefined)
         await openProject()
         await find('article.has-live').click()
-        await waitUntil(() => received('link18').then(() => true, () => false))
+        await waitUntil(() =>
+          received('link18').then(
+            () => true,
+            () => false
+          )
+        )
         await waitUntil(async () => !!(await centerOf('docs.example.com/hilfe')))
 
         // Über dem Link steht sein echtes Ziel.

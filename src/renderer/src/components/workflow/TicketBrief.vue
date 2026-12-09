@@ -36,7 +36,8 @@ const rendered = shallowRef(new Map<string, string>())
 let renderer: ReturnType<typeof createRenderer> | undefined
 
 function render(): void {
-  if (renderer && texts.value.length) renderer.render({ kind: 'markdowns', texts: texts.value, uiLanguage: currentLanguage() })
+  if (renderer && texts.value.length)
+    renderer.render({ kind: 'markdowns', texts: texts.value, uiLanguage: currentLanguage() })
 }
 
 onMounted(() => {
@@ -59,7 +60,15 @@ const htmlOf = (text: string): string | undefined => rendered.value.get(text)
 
 <template>
   <section v-if="visible" class="section brief" aria-labelledby="ticket-brief">
-    <TicketBriefBlock v-if="showLead" :ticket-path="ticket.path" :heading="t.workflow.sections.brief" heading-id="ticket-brief" :text="lead.text" :html="htmlOf(lead.text)" :images="lead.images" />
+    <TicketBriefBlock
+      v-if="showLead"
+      :ticket-path="ticket.path"
+      :heading="t.workflow.sections.brief"
+      heading-id="ticket-brief"
+      :text="lead.text"
+      :html="htmlOf(lead.text)"
+      :images="lead.images"
+    />
     <TicketBriefBlock
       v-for="(section, index) in sections"
       :key="`${index}:${section.heading}`"

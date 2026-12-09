@@ -33,7 +33,12 @@ afterEach(() => rm(userData, { recursive: true, force: true }))
 describe('Board-Einstellungen in settings.json (workflow-board/39)', () => {
   it('gilt ohne Datei die Vorgabe: Board, alle Tickets, keine gemerkte Wahl', async () => {
     const { boardPreferences } = await start()
-    expect(boardPreferences()).toEqual({ openOnly: false, layout: 'board', ticketSession: undefined, bugSession: undefined })
+    expect(boardPreferences()).toEqual({
+      openOnly: false,
+      layout: 'board',
+      ticketSession: undefined,
+      bugSession: undefined
+    })
   })
 
   it('merkt „Danach Session starten“ je Dialog und liest es nach einem Neustart', async () => {
@@ -77,13 +82,24 @@ describe('Board-Einstellungen in settings.json (workflow-board/39)', () => {
     const { setBoardPreferences } = await start()
     setBoardPreferences({ bugSession: true })
     expect(sent).toEqual([
-      { channel: workflow.preferencesChanged.channel, value: { openOnly: false, layout: 'board', ticketSession: undefined, bugSession: true } }
+      {
+        channel: workflow.preferencesChanged.channel,
+        value: { openOnly: false, layout: 'board', ticketSession: undefined, bugSession: true }
+      }
     ])
   })
 
   it('ignoriert Werte falschen Typs in der Datei und eine kaputte Datei', async () => {
-    await writeFile(settingsFile(), JSON.stringify({ workflowTicketSession: 'ja', workflowLayout: 'raster', workflowOpenOnly: 1 }))
-    expect((await start()).boardPreferences()).toEqual({ openOnly: false, layout: 'board', ticketSession: undefined, bugSession: undefined })
+    await writeFile(
+      settingsFile(),
+      JSON.stringify({ workflowTicketSession: 'ja', workflowLayout: 'raster', workflowOpenOnly: 1 })
+    )
+    expect((await start()).boardPreferences()).toEqual({
+      openOnly: false,
+      layout: 'board',
+      ticketSession: undefined,
+      bugSession: undefined
+    })
     await writeFile(settingsFile(), '{kaputt')
     expect((await start()).boardPreferences().layout).toBe('board')
   })

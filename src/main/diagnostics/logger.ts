@@ -26,7 +26,12 @@ export function errorLine(operation: string, error: unknown, at: Date): string {
     operation,
     type: isError ? error.name : 'Error',
     message: error instanceof SyntaxError ? undefined : message.slice(0, MESSAGE_LIMIT),
-    frames: isError ? error.stack?.split('\n').slice(1, FRAME_LIMIT + 1).map((frame) => frame.trim()) : undefined
+    frames: isError
+      ? error.stack
+          ?.split('\n')
+          .slice(1, FRAME_LIMIT + 1)
+          .map((frame) => frame.trim())
+      : undefined
   })
 }
 
@@ -90,13 +95,15 @@ export function folderLog(folder: string | undefined) {
     uiError(report: UiErrorReport): void {
       const operation = `renderer: ${report.operation}`
       console.error(`${operation}:`, report.type, report.message ?? '')
-      write(() => JSON.stringify({
-        at: new Date().toISOString(),
-        operation,
-        type: report.type,
-        message: report.message,
-        frames: report.frames
-      }))
+      write(() =>
+        JSON.stringify({
+          at: new Date().toISOString(),
+          operation,
+          type: report.type,
+          message: report.message,
+          frames: report.frames
+        })
+      )
     }
   }
 }

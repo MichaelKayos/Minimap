@@ -122,10 +122,7 @@ export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
   sessions: T[],
   sessionId: string
 ): T | undefined {
-  return (
-    sessions.find(({ id }) => id === sessionId) ??
-    sessions.find(({ replaces }) => replaces?.includes(sessionId))
-  )
+  return sessions.find(({ id }) => id === sessionId) ?? sessions.find(({ replaces }) => replaces?.includes(sessionId))
 }
 
 /** Ergebnis von „Neue Session“. */

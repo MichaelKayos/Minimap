@@ -56,10 +56,7 @@ export function fileMention(path: string): string | undefined {
  * Inhalt, ein Schrägstrich am Ende ist nicht nötig. Bei einem Verweis nach
  * außen oder ohne Ziel läse claude ein Ziel, dem die App selbst nicht folgt.
  */
-export function entryMention(
-  link: 'inside' | 'outside' | 'broken' | undefined,
-  path: string
-): string | undefined {
+export function entryMention(link: 'inside' | 'outside' | 'broken' | undefined, path: string): string | undefined {
   if (link === 'outside' || link === 'broken') return undefined
   return fileMention(path)
 }

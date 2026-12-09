@@ -24,9 +24,7 @@ const isWindowsName = (name: string): boolean => !FORBIDDEN.test(name) && !isRes
  */
 export function entryNamesAllowed(entry: string, platform: PathPlatform): boolean {
   if (platform !== 'win32') return true
-  return entry
-    .split(/[\\/]/)
-    .every((part) => part === '' || part === '.' || part === '..' || isWindowsName(part))
+  return entry.split(/[\\/]/).every((part) => part === '' || part === '.' || part === '..' || isWindowsName(part))
 }
 
 /**
@@ -35,7 +33,11 @@ export function entryNamesAllowed(entry: string, platform: PathPlatform): boolea
  * werden absolute Pfade, `..`, leere Teile und Namen, die Windows nicht kennt.
  */
 export function relativePath(value: string, allowEmpty = false): string | undefined {
-  const path = value.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/\/+$/, '')
+  const path = value
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^(\.\/)+/, '')
+    .replace(/\/+$/, '')
   if (!path) return allowEmpty ? '' : undefined
   if (path.startsWith('/') || /^[a-z]:/i.test(path)) return undefined
   const valid = path.split('/').every((part) => part && part !== '.' && part !== '..' && isWindowsName(part))

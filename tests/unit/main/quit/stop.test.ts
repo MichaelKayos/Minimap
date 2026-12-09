@@ -66,14 +66,18 @@ describe('Session stoppen', () => {
       failure: { kind: 'elsewhere', message: 'Die Session läuft nicht im Hintergrund.' }
     })
     expect(closeTerminal).toHaveBeenCalledWith(id)
-    expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(deps.listedAfresh.mock.invocationCallOrder[0]!)
+    expect(vi.mocked(closeTerminal).mock.invocationCallOrder[0]).toBeLessThan(
+      deps.listedAfresh.mock.invocationCallOrder[0]!
+    )
     expect(deps.platform.runClaude).not.toHaveBeenCalled()
   })
 
   it('zeigt die Meldung von claude stop ohne Steuerfolgen (B11)', async () => {
     const deps = dependencies()
     deps.platform.runClaude.mockResolvedValue({
-      stdout: '', stderr: '\u001b[31mError:\u001b[39m no such session\u001b[0m\n', exitCode: 1
+      stdout: '',
+      stderr: '\u001b[31mError:\u001b[39m no such session\u001b[0m\n',
+      exitCode: 1
     })
     const error = await stopRunning(deps, id, undefined, background).catch((thrown: unknown) => thrown)
     expect(String(error)).toContain('Error: no such session')
@@ -107,7 +111,9 @@ describe('Session stoppen', () => {
       const deps = dependencies()
       const progress = vi.fn()
       vi.mocked(askStop).mockResolvedValue(true)
-      vi.mocked(closeTerminal).mockImplementation(async () => { expect(isStopping(id)).toBe(true) })
+      vi.mocked(closeTerminal).mockImplementation(async () => {
+        expect(isStopping(id)).toBe(true)
+      })
       deps.listedAfresh.mockImplementation(async () => {
         expect(closeTerminal).toHaveBeenCalledOnce()
         return background

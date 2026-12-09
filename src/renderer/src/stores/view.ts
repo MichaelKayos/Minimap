@@ -1,6 +1,16 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { fileOf, next, primaryOf, readingOf, secondOf, splitOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
+import {
+  fileOf,
+  next,
+  primaryOf,
+  readingOf,
+  secondOf,
+  splitOf,
+  terminalOf,
+  viaOf,
+  type ViewEvent
+} from '../shell/main-view'
 import * as split from '../sessions/split-view'
 import type { Half, Side } from '../sessions/split-view'
 import type { View } from '../shell/view-history'
@@ -46,7 +56,9 @@ export const useViewStore = defineStore('view', () => {
   /** Das Vollbild zeigt die neue Session, die noch keine ID hat. */
   const newSessionShown = computed(() => view.value.kind === 'starting')
   /** Statt des Rasters die archivierten oder die beendeten Sessions. */
-  const list = computed(() => (view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined))
+  const list = computed(() =>
+    view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined
+  )
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */

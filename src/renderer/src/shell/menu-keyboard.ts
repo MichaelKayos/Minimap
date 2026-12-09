@@ -24,15 +24,22 @@ type MenuKey = { kind: 'close' } | { kind: 'leave' } | { kind: 'focus'; index: n
 export function menuKey(event: Keys, at: number, count: number, words?: readonly string[]): MenuKey | undefined {
   const wrap = (index: number): number => (index + count) % count
   switch (event.key) {
-    case 'Escape': return { kind: 'close' }
-    case 'Tab': return { kind: 'leave' }
-    case 'ArrowDown': return { kind: 'focus', index: wrap(at + 1) }
+    case 'Escape':
+      return { kind: 'close' }
+    case 'Tab':
+      return { kind: 'leave' }
+    case 'ArrowDown':
+      return { kind: 'focus', index: wrap(at + 1) }
     // Ohne Fokus im Menü (`at` ist -1) beim letzten Eintrag.
-    case 'ArrowUp': return { kind: 'focus', index: wrap(at < 0 ? -1 : at - 1) }
-    case 'Home': return { kind: 'focus', index: 0 }
-    case 'End': return { kind: 'focus', index: wrap(-1) }
+    case 'ArrowUp':
+      return { kind: 'focus', index: wrap(at < 0 ? -1 : at - 1) }
+    case 'Home':
+      return { kind: 'focus', index: 0 }
+    case 'End':
+      return { kind: 'focus', index: wrap(-1) }
   }
-  if (!words || event.key.length !== 1 || !/\S/.test(event.key) || event.ctrlKey || event.metaKey || event.altKey) return undefined
+  if (!words || event.key.length !== 1 || !/\S/.test(event.key) || event.ctrlKey || event.metaKey || event.altKey)
+    return undefined
   // Tippen springt zum nächsten Wort mit diesem Anfang.
   const letter = event.key.toLocaleLowerCase()
   for (let step = 1; step <= words.length; step++) {

@@ -3,7 +3,13 @@
  * Änderung gilt nur für den gelesenen Stand der Datei.
  */
 import type { Language } from '../../shared/i18n'
-import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket, type WorkflowConfig } from '../../shared/workflow/model'
+import {
+  type EpicAssignment,
+  type Feature,
+  type FeatureEditResult,
+  type Ticket,
+  type WorkflowConfig
+} from '../../shared/workflow/model'
 import { joinPath } from '../../shared/workflow/paths'
 import { assignedEpicSpec, editedFeatureSpec, isFolderName } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
@@ -16,14 +22,12 @@ export async function findFeature(
   environmentPath: string,
   config: WorkflowConfig,
   id: string
-): Promise<
-  | { feature: Feature; tickets: Ticket[] }
-  | { kind: 'refused'; reason: 'gone' | 'outside' }
-> {
+): Promise<{ feature: Feature; tickets: Ticket[] } | { kind: 'refused'; reason: 'gone' | 'outside' }> {
   const { features, tickets } = await readWorkflow(files, environmentPath, config.root)
   const feature = features.find((one) => one.id === id)
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await files.kind(environmentPath, feature.path)) === 'object') return { kind: 'refused', reason: 'outside' }
+  if (typeof (await files.kind(environmentPath, feature.path)) === 'object')
+    return { kind: 'refused', reason: 'outside' }
   return { feature, tickets }
 }
 
@@ -32,14 +36,22 @@ export async function findFeature(
  * an, wenn es sie nicht gab. Sonst `'changed'`, und die Datei bleibt; bei
  * einem Fehler dessen Meldung.
  */
-export async function writeSpec(files: EnvironmentFiles, environmentPath: string, spec: string, current: TextVersion | undefined, next: string): Promise<'saved' | 'changed' | { problem: string }> {
-  const written = current === undefined
-    ? await files.createExclusive(environmentPath, spec, next)
-    : await files.writeText(environmentPath, spec, next, { version: current.version })
+export async function writeSpec(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  spec: string,
+  current: TextVersion | undefined,
+  next: string
+): Promise<'saved' | 'changed' | { problem: string }> {
+  const written =
+    current === undefined
+      ? await files.createExclusive(environmentPath, spec, next)
+      : await files.writeText(environmentPath, spec, next, { version: current.version })
   if ('version' in written) return 'saved'
-  return written.reason === 'changed' || written.reason === 'exists' ? 'changed' : { problem: reasonText(written.reason, spec) }
+  return written.reason === 'changed' || written.reason === 'exists'
+    ? 'changed'
+    : { problem: reasonText(written.reason, spec) }
 }
-
 
 /**
  * „Feature bearbeiten“: Name und Beschreibung in `spec.md`, wenn sie noch den
@@ -59,7 +71,8 @@ export async function editFeature(
   if ('kind' in found) return found
   const { feature } = found
   return writeFeatureSpec(files, environmentPath, joinPath(feature.path, 'spec.md'), input.hash, (current) =>
-    editedFeatureSpec(current, feature, input, language))
+    editedFeatureSpec(current, feature, input, language)
+  )
 }
 
 /**
@@ -103,7 +116,17 @@ export async function assignEpic(
   const { features } = await readWorkflow(files, environmentPath, config.root)
   const results: EpicAssignment[] = []
   for (const { feature: id, hash } of input.features) {
-    results.push({ feature: id, result: await assignEpicTo(files, environmentPath, features.find((one) => one.id === id), hash, input.epic, language) })
+    results.push({
+      feature: id,
+      result: await assignEpicTo(
+        files,
+        environmentPath,
+        features.find((one) => one.id === id),
+        hash,
+        input.epic,
+        language
+      )
+    })
   }
   return results
 }
@@ -117,7 +140,9 @@ async function assignEpicTo(
   language: Language
 ): Promise<FeatureEditResult> {
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await files.kind(environmentPath, feature.path)) === 'object') return { kind: 'refused', reason: 'outside' }
+  if (typeof (await files.kind(environmentPath, feature.path)) === 'object')
+    return { kind: 'refused', reason: 'outside' }
   return writeFeatureSpec(files, environmentPath, joinPath(feature.path, 'spec.md'), hash, (current) =>
-    assignedEpicSpec(current, feature, epic, language))
+    assignedEpicSpec(current, feature, epic, language)
+  )
 }

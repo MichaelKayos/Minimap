@@ -15,7 +15,9 @@ describe('SubagentList', () => {
     const { wrapper } = mountWithApp(SubagentList, { props: { subagents } })
     const list = wrapper.get('ul.subagents')
     expect(list.attributes('aria-label')).toBe('Subagents')
-    const rows = list.findAll('li').map((li) => [li.get('.name').text(), li.get('.state').text(), li.get('.state').classes()])
+    const rows = list
+      .findAll('li')
+      .map((li) => [li.get('.name').text(), li.get('.state').text(), li.get('.state').classes()])
     expect(rows).toEqual([
       ['Explore · Dateien suchen', 'läuft', ['state', 'subagent-running']],
       [hostile, 'fertig', ['state', 'subagent-finished']],
@@ -32,7 +34,11 @@ describe('SubagentList', () => {
   })
 
   it('ohne Subagents keine Liste, auch kein „keine Subagents“', () => {
-    expect(mountWithApp(SubagentList, { props: { subagents: [] } }).wrapper.find('ul').exists()).toBe(false)
+    expect(
+      mountWithApp(SubagentList, { props: { subagents: [] } })
+        .wrapper.find('ul')
+        .exists()
+    ).toBe(false)
     expect(mountWithApp(SubagentList, { props: {} }).wrapper.find('ul').exists()).toBe(false)
   })
 })

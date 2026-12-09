@@ -15,7 +15,12 @@ describe('SessionHeader', () => {
   it('zeigt Titel, Status, Model, Ort und Subagents einer Session', async () => {
     const html = await renderHtml(SessionHeader, {
       sessionId: 's1',
-      sessions: [session({ model: 'claude-opus', subagents: [{ id: 'a', name: 'Suche', status: 'running' }] as Session['subagents'] })]
+      sessions: [
+        session({
+          model: 'claude-opus',
+          subagents: [{ id: 'a', name: 'Suche', status: 'running' }] as Session['subagents']
+        })
+      ]
     })
     expect(html).toContain('<header class="bar status-running">')
     expect(html).toContain('<h1 class="title" title="Entwurf">\n<svg class="title-icon"')
@@ -46,7 +51,10 @@ describe('SessionHeader', () => {
   })
 
   it('lässt ein leeres Statuswort mit der Beschriftung „Status“ stehen', async () => {
-    const html = await renderHtml(SessionHeader, { sessionId: 's1', sessions: [session({ status: undefined, location: undefined })] })
+    const html = await renderHtml(SessionHeader, {
+      sessionId: 's1',
+      sessions: [session({ status: undefined, location: undefined })]
+    })
     expect(html).toContain('<span class="empty status-word" title="Status">')
     expect(html).not.toContain('button stop')
   })

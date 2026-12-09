@@ -4,12 +4,16 @@ import type { RecentEnvironment } from '../environment'
 import { event, none, nothing, request, schemaOf } from './define'
 import { filledPath } from './values'
 
-const recentEnvironments = schemaOf<RecentEnvironment[]>()(v.array(v.object({
-  name: v.string(),
-  path: v.string(),
-  openedAt: v.number(),
-  missing: v.exactOptional(v.literal(true))
-})))
+const recentEnvironments = schemaOf<RecentEnvironment[]>()(
+  v.array(
+    v.object({
+      name: v.string(),
+      path: v.string(),
+      openedAt: v.number(),
+      missing: v.exactOptional(v.literal(true))
+    })
+  )
+)
 
 export const environments = {
   /** Die zuletzt geöffneten Umgebungen, neueste zuerst. */

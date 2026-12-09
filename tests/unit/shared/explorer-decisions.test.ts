@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { extensionOf, previewClassOf, sameListing, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../src/shared/explorer'
+import {
+  extensionOf,
+  previewClassOf,
+  sameListing,
+  sortEntries,
+  type ExplorerEntry,
+  type ExplorerListing
+} from '../../../src/shared/explorer'
 import { isBlockedReason } from '../../../src/shared/explorer-delete'
 import { saveProblemText } from '../../../src/shared/explorer/save-problem'
 import { messagesFor } from '../../../src/shared/i18n'
@@ -76,13 +83,28 @@ describe('sameListing (technik/155)', () => {
     entries ? { folder: folderName, revision, entries } : { folder: folderName, revision }
 
   it.each<[string, ExplorerListing, ExplorerListing, boolean]>([
-    ['gleiche Einträge in anderer Reihenfolge', listing([file('a'), folder('b')]), listing([folder('b'), file('a')]), true],
+    [
+      'gleiche Einträge in anderer Reihenfolge',
+      listing([file('a'), folder('b')]),
+      listing([folder('b'), file('a')]),
+      true
+    ],
     ['ohne Unterschied', listing([file('a')]), listing([file('a')]), true],
     ['nur die revision unterscheidet sich', listing([file('a')], 'docs', 1), listing([file('a')], 'docs', 7), true],
     ['ein Eintrag mehr', listing([file('a')]), listing([file('a'), file('b')]), false],
     ['andere Art', listing([file('a')]), listing([folder('a')]), false],
-    ['anderer Verweis', listing([{ name: 'a', kind: 'file', link: 'inside' }]), listing([{ name: 'a', kind: 'file', link: 'broken' }]), false],
-    ['Verweis gegen keinen Verweis', listing([{ name: 'a', kind: 'file', link: 'inside' }]), listing([file('a')]), false],
+    [
+      'anderer Verweis',
+      listing([{ name: 'a', kind: 'file', link: 'inside' }]),
+      listing([{ name: 'a', kind: 'file', link: 'broken' }]),
+      false
+    ],
+    [
+      'Verweis gegen keinen Verweis',
+      listing([{ name: 'a', kind: 'file', link: 'inside' }]),
+      listing([file('a')]),
+      false
+    ],
     ['anderer Name', listing([file('a')]), listing([file('b')]), false],
     ['leerer Ordner', listing([]), listing([]), true],
     ['leer gegen nicht leer', listing([]), listing([file('a')]), false],

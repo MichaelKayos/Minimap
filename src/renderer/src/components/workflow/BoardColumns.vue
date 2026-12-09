@@ -35,7 +35,9 @@ function toggleInfo(column: string): void {
 }
 function infoText(column: string): string {
   const config = workflow.config
-  return config ? columnInfoText(column, config, t.value.workflow.board, workflow.statusLabel, workflow.phaseAction) : ''
+  return config
+    ? columnInfoText(column, config, t.value.workflow.board, workflow.statusLabel, workflow.phaseAction)
+    : ''
 }
 
 /* Ziehen zwischen Spalten. */
@@ -43,7 +45,9 @@ const DRAG_TYPE = 'application/x-minimap-ticket'
 const dragged = ref<string>()
 const over = ref<string>()
 const draggedTicket = computed(() => workflow.featureTickets.find(({ path }) => path === dragged.value))
-const draggedFrom = computed(() => (draggedTicket.value && workflow.config ? columnOf(draggedTicket.value, workflow.config) : undefined))
+const draggedFrom = computed(() =>
+  draggedTicket.value && workflow.config ? columnOf(draggedTicket.value, workflow.config) : undefined
+)
 
 function dragStart(event: DragEvent, ticket: Ticket): void {
   if (!event.dataTransfer || !canWorkOn(ticket, workflow.feature)) return
@@ -55,7 +59,8 @@ function dragStart(event: DragEvent, ticket: Ticket): void {
 /** Warum die gezogene Karte nicht in diese Spalte darf; die Archiv-Spalte nimmt nie etwas. */
 const refusalOf = (column: string): MoveRefusal | undefined =>
   dragRefusal(draggedTicket.value, draggedFrom.value, column, workflow.moveRefusalOf)
-const droppable = (column: string): boolean => canDrop(draggedTicket.value, draggedFrom.value, refusalOf(column), column)
+const droppable = (column: string): boolean =>
+  canDrop(draggedTicket.value, draggedFrom.value, refusalOf(column), column)
 const refused = (column: string): boolean => !!refusalOf(column)
 
 const columnClass = (column: BoardColumn): Record<string, boolean> => ({
@@ -89,7 +94,10 @@ function drop(event: DragEvent, column: string): void {
 /** Leere Spalte: beim Ziehen „Hier ablegen“, sonst der Hinweis aufs Ziehen, wo das geht. */
 function emptyText(column: string, archive: boolean): string {
   const closed = column === workflow.config?.mapping.resolved
-  return emptyColumnText({ droppable: droppable(column), archive, closed, sunset: !!workflow.feature?.sunset }, t.value.workflow.board)
+  return emptyColumnText(
+    { droppable: droppable(column), archive, closed, sunset: !!workflow.feature?.sunset },
+    t.value.workflow.board
+  )
 }
 
 function dragEnd(): void {
@@ -98,12 +106,17 @@ function dragEnd(): void {
 }
 
 /* „Archiv zeigen“ hängt die Spalte rechts an: Sie rollt ins Bild. */
-watch(() => workflow.showArchived, async (now) => {
-  if (!now || workflow.layout !== 'board') return
-  await nextTick()
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  columnsEl.value?.querySelector('.column.archive')?.scrollIntoView({ inline: 'end', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
-})
+watch(
+  () => workflow.showArchived,
+  async (now) => {
+    if (!now || workflow.layout !== 'board') return
+    await nextTick()
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    columnsEl.value
+      ?.querySelector('.column.archive')
+      ?.scrollIntoView({ inline: 'end', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }
+)
 
 /* Stehen rechts weitere Spalten, blendet der Rand sanft aus: Da kommt noch etwas. */
 const moreRight = ref(false)
@@ -117,7 +130,10 @@ watch(columnsEl, (el, before) => {
   if (el) resize.observe(el)
   measure()
 })
-watch(() => props.columns.length, () => void nextTick(measure))
+watch(
+  () => props.columns.length,
+  () => void nextTick(measure)
+)
 onBeforeUnmount(() => resize.disconnect())
 </script>
 
@@ -155,11 +171,16 @@ onBeforeUnmount(() => resize.disconnect())
           :aria-controls="`column-info-${column.id}`"
           @click="toggleInfo(column.id)"
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 9v4.5M10 6.5v.01" /></svg>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="M10 9v4.5M10 6.5v.01" />
+          </svg>
         </button>
         <span class="count">{{ column.cards.length }}</span>
       </div>
-      <p v-if="infoOpen === column.id" :id="`column-info-${column.id}`" class="column-info">{{ infoText(column.id) }}</p>
+      <p v-if="infoOpen === column.id" :id="`column-info-${column.id}`" class="column-info">
+        {{ infoText(column.id) }}
+      </p>
       <p v-if="refused(column.id)" class="column-refusal">
         <AppIcon name="lock" /> {{ t.workflow.moveRefusal[refusalOf(column.id)!] }}
       </p>
@@ -220,7 +241,10 @@ onBeforeUnmount(() => resize.disconnect())
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   scroll-snap-align: start;
-  transition: border-color 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    opacity 120ms ease;
 }
 
 /* Beim Ziehen: mögliche Ziele gestrichelt, das Ziel unter der Maus deutlich, abgelehnte gedämpft mit Grund. */
@@ -343,7 +367,10 @@ onBeforeUnmount(() => resize.disconnect())
   border: 1px solid transparent;
   border-radius: var(--radius-m);
   cursor: pointer;
-  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .add-ticket .ui-icon {

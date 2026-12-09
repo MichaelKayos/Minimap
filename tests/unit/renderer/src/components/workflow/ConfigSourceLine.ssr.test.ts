@@ -6,7 +6,9 @@ import { renderHtml } from '../render.testutil'
 import ConfigSourceLine from '../../../../../../src/renderer/src/components/workflow/ConfigSourceLine.vue'
 
 // Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
+vi.mock('../../../../../../src/renderer/src/app/api', () => ({
+  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) })
+}))
 
 interface Setup {
   source?: 'repo' | 'local'
@@ -22,7 +24,11 @@ function render(setup: Setup = {}): Promise<string> {
   const workflow = useWorkflowStore()
   workflow.configSource = setup.source ?? 'local'
   workflow.configProblem = setup.problem
-  return renderHtml(ConfigSourceLine, { dirty: setup.dirty ?? false, conflict: setup.conflict, busy: setup.busy ?? false }, (app) => app.use(pinia))
+  return renderHtml(
+    ConfigSourceLine,
+    { dirty: setup.dirty ?? false, conflict: setup.conflict, busy: setup.busy ?? false },
+    (app) => app.use(pinia)
+  )
 }
 
 describe('ConfigSourceLine', () => {

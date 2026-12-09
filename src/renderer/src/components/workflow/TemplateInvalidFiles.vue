@@ -10,7 +10,9 @@ const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
 const pathOf = (file: TemplateLists['invalid'][number]): string =>
-  file.origin === 'repo' ? `${REPO_TEMPLATES_PATH}/${file.file}` : t.value.workflow.templates.picker.localPath(file.file)
+  file.origin === 'repo'
+    ? `${REPO_TEMPLATES_PATH}/${file.file}`
+    : t.value.workflow.templates.picker.localPath(file.file)
 </script>
 
 <template>

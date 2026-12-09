@@ -88,7 +88,6 @@ export interface ActivityWatch {
   dispose(): void
 }
 
-
 /**
  * Fragt laufend ab, solange `wanted` das sagt, und meldet mit `changed` jede
  * Änderung an Status oder Ort. Die nächste Abfrage beginnt erst, wenn die
