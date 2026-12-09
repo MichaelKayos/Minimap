@@ -9,7 +9,7 @@ import {
   type PermissionMode
 } from '../../../shared/new-session'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { differsFromStandard, newSessionOptions } from '../new-session-options'
 import { isStartShortcut, optionSummary as summarize, startRequest, ticketLinkFor } from '../new-session-form'
 import { readableError, type ReadableError } from '../readable-error'
@@ -22,7 +22,7 @@ import TicketPreset from './TicketPreset.vue'
 import { reportError } from '../report-error'
 import { useEnvironmentStore } from '../stores/environment'
 import { useStartupStore } from '../stores/startup'
-import type { DialogPreset, TicketLink } from '../stores/dialogs'
+import type { DialogPreset, TicketLink } from '../dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein

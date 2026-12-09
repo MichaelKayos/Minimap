@@ -8,7 +8,7 @@
 import { isTicketImageType, ticketImageProblem, type TicketImageProblem } from '../../shared/workflow/images'
 import { MAX_TICKET_IMAGE_BYTES, MAX_TICKET_IMAGES, type TicketImage } from '../../shared/workflow/model'
 import { api } from './app/api'
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 
 /** Ein Bild zum Anzeigen, oder warum es fehlt, mit Text für die Oberfläche. */
 export type LoadedTicketImage = { url: string } | { problem: 'missing' | 'refused' | 'tooLarge' | 'failed'; text: string }

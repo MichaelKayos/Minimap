@@ -7,8 +7,8 @@
  * Texte nie auf Modulebene in Konstanten ablegen: Die schalten nicht um.
  */
 import { computed, ref, type ComputedRef } from 'vue'
-import { localeOf, messagesFor, type Language, type Messages } from '../../shared/i18n'
-import type { MinimapApi } from '../../shared/contract'
+import { localeOf, messagesFor, type Language, type Messages } from '../../../shared/i18n'
+import type { MinimapApi } from '../../../shared/contract'
 
 const language = ref<Language>('de')
 const messages = computed(() => messagesFor(language.value))

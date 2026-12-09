@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Ein Feature ohne Tickets: ein Hinweis mit dem ersten Schritt statt leerer Spalten; eingestellt nur der Hinweis. */
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 

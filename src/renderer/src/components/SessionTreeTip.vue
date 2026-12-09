@@ -6,7 +6,7 @@
  */
 import { useTemplateRef } from 'vue'
 import type { Session } from '../../../shared/session'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import type { TreeNode } from '../session-tree'
 import { sessionStatusWord, statusClass, waitingWord } from '../status'
 

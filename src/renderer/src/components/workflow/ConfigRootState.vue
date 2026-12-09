@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Unter dem Basisordner in „Workflow konfigurieren“: was die Prüfung ergab, oder der Hinweis, solange sie läuft. */
 import type { RootProblem } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../AppIcon.vue'
 
 defineProps<{

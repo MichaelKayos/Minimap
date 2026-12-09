@@ -6,7 +6,7 @@
  */
 import { computed, useTemplateRef } from 'vue'
 import type { SessionStatus } from '../../../shared/session'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useSessionsStore } from '../stores/sessions'
 import AppIcon from './AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'

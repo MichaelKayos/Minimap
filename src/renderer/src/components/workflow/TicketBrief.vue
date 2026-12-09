@@ -10,7 +10,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { currentLanguage, useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { createRenderer } from '../../preview/renderer'
 import { briefSections, showsLead, splitImages } from './ticket-brief'
 import TicketBriefBlock from './TicketBriefBlock.vue'

@@ -6,8 +6,8 @@ import { onMounted, onUnmounted, useTemplateRef } from 'vue'
 import type { TerminalSize } from '../../../shared/terminal'
 import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
-import { m } from '../i18n'
-import { loadTerminalFont } from '../terminal-font'
+import { m } from '../composables/use-i18n'
+import { loadTerminalFont } from '../composables/use-terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 
 /**

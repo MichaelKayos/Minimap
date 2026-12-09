@@ -2,7 +2,7 @@
 /** Unter der Liste im Reiter „Vorlagen“: Dateien, die sich nicht als Vorlage lesen ließen. */
 import { computed } from 'vue'
 import { REPO_TEMPLATES_PATH, type TemplateLists } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{ files: TemplateLists['invalid'] }>()
 

@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import { isArchived, isClosed, openBlockers } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import BoardDescription from './BoardDescription.vue'
 import BoardHint from './BoardHint.vue'

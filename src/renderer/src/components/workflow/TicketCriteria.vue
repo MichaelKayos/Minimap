@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import type { Criterion, Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { criteriaProgress, criterionChecked } from './ticket-view'

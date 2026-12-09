@@ -6,7 +6,7 @@
  */
 import { useTemplateRef } from 'vue'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { shortcutsFor } from '../shortcuts'
 
 const query = defineModel<string>({ required: true })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { de } from '../../../../src/shared/i18n/de'
-import { announce, buildAnnouncement, liveText } from '../../../../src/renderer/src/announcer'
-import { attachBuild, fail, finish, reach, startBuild } from '../../../../src/renderer/src/start-steps'
+import { de } from '../../../../../src/shared/i18n/de'
+import { announce, buildAnnouncement, liveText } from '../../../../../src/renderer/src/composables/use-announcer'
+import { attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/start-steps'
 
 describe('Ansagen eines Aufbaus (T17)', () => {
   it('sagt jeden Schritt einmal an, nicht bei jeder Änderung', () => {

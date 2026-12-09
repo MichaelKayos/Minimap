@@ -4,7 +4,7 @@
  * führt und wann Esc die Seitenleiste schließt. Reine Funktionen über den
  * Stand der Stores.
  */
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 import { isComplete, type Build } from './start-steps'
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */

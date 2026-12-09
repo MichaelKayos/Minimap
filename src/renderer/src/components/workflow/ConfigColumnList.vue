@@ -7,7 +7,7 @@
 import { computed } from 'vue'
 import { moveColumn, removeColumn } from '../../../../shared/workflow/config'
 import type { ColumnColor, WorkflowConfig } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigColorPicker from './ConfigColorPicker.vue'

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CANVAS_EDIT_BYTES, type CanvasDoc, type CanvasNode, type CanvasSaveResult } from '../../../../../src/shared/canvas/model'
 import { parseCanvas } from '../../../../../src/shared/canvas/parse'
 import { serializeCanvas } from '../../../../../src/shared/canvas/serialize'
-import { createCanvasDocument } from '../../../../../src/renderer/src/canvas/document'
+import { createCanvasDocument } from '../../../../../src/renderer/src/composables/use-canvas-document'
 
 // Stil der Texte wie in einer Datei von Obsidian.
 const seed = parseCanvas('{\n\t"nodes":[],\n\t"edges":[]\n}')

@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, triggerRef, watch } from 'vue'
 import { childPath, sortEntries, type ExplorerEntry, type ExplorerListing } from '../../../shared/explorer'
 import { api } from '../app/api'
-import { currentLocale } from '../i18n'
+import { currentLocale } from '../composables/use-i18n'
 
 /** So lange wartet der Baum höchstens darauf, eine Datei zeigen zu können. */
 const REVEAL_MS = 10_000

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die Canvas-Datei einer Hälfte. Der Zustand liegt in `canvas/document.ts`; hier kommen Wächter,
+ * Die Canvas-Datei einer Hälfte. Der Zustand liegt in `composables/use-canvas-document.ts`; hier kommen Wächter,
  * Dateiknoten und Markdown dazu, Vue Flow zeichnet, und das Bearbeiten (Ziehen, Größe, Kanten,
  * Textfeld, Leisten, Tasten) ruft nur die Schritte aus `shared/canvas/edit.ts` auf. Der Ausschnitt
  * passt sich nur beim ersten Stand an.
@@ -37,8 +37,8 @@ import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/con
 import { api } from '../../app/api'
 import { useWindowKey } from '../../composables/use-window-key'
 import type { CanvasTheme } from '../../canvas/colors'
-import { canvasContextKey, type CanvasContext } from '../../canvas/context'
-import { createCanvasDocument, type CanvasMode } from '../../canvas/document'
+import { canvasContextKey, type CanvasContext } from '../../composables/use-canvas-context'
+import { createCanvasDocument, type CanvasMode } from '../../composables/use-canvas-document'
 import { createConnector, type ConnectAction } from '../../canvas/connect'
 import { createDragSession, type DragEvent } from '../../canvas/drag'
 import { createPendingFileFixes } from '../../canvas/file-fix'
@@ -75,9 +75,9 @@ import {
 import { canLeave, flushWithRetries } from '../../canvas/leave'
 import { noticeActions, noticeView, type NoticeAction } from '../../canvas/notice'
 import { markdownSources, markerColors as colorsOfEdges } from '../../canvas/sources'
-import { createTextEdit } from '../../canvas/text-edit'
+import { createTextEdit } from '../../composables/use-text-edit'
 import { createWatchReporter } from '../../canvas/watch-files'
-import { currentLanguage, useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { useEditingStore } from '../../stores/editing'
 import { useLeaveGuardsStore } from '../../stores/leave-guards'
 import type { RenderJob } from '../../preview/render-job'

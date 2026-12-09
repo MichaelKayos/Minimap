@@ -2,12 +2,11 @@
  * Die Zähler über dem Raster und ihr Filter (U6, F14): je Status die Zahl der
  * Sessions; ein Klick zeigt nur Sessions mit diesem Status, ein zweiter wieder
  * alle. Ausgeblendete Kacheln bleiben im Raster, damit ihre Terminals angehängt
- * bleiben. Der Filter gilt je Fenster. Reine Funktionen und ein Composable für
- * den Zustand; Fokus und DOM bleiben in `EnvironmentView.vue`.
+ * bleiben. Der Filter gilt je Fenster. Reine Funktionen; der Zustand steht in
+ * `composables/use-status-filter.ts`, Fokus und DOM bleiben in `EnvironmentView.vue`.
  */
-import { ref, watch, type Ref } from 'vue'
 import { sessionStatuses, type Session, type SessionStatus } from '../../shared/session'
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 
 export interface StatusCount {
   status: SessionStatus
@@ -75,33 +74,4 @@ export function countTitle(status: SessionStatus, nextNeedsYou: string): string 
 /** Esc im Raster hebt einen Filter auf (F14). Ohne Filter oder schon behandelt geht Esc weiter. */
 export function clearsFilterOn(event: Pick<KeyboardEvent, 'key' | 'defaultPrevented'>, filter: SessionStatus | undefined): boolean {
   return event.key === 'Escape' && !event.defaultPrevented && !!filter
-}
-
-/**
- * Der Filter eines Fensters zu den Zählern `counts`. Er hebt sich selbst auf,
- * sobald keine Session mehr seinen Status hat.
- */
-export function useStatusFilter(counts: () => readonly StatusCount[]): {
-  filter: Ref<SessionStatus | undefined>
-  toggle: (status: SessionStatus) => void
-  clear: () => SessionStatus | undefined
-  filteredOut: (session: { status?: SessionStatus | undefined }) => boolean
-} {
-  const filter = ref<SessionStatus>()
-  watch(counts, (latest) => {
-    filter.value = filterAfterCounts(filter.value, latest)
-  })
-  return {
-    filter,
-    toggle: (status) => {
-      filter.value = toggledFilter(filter.value, status)
-    },
-    /** Hebt den Filter auf und sagt, welcher es war. */
-    clear: () => {
-      const before = filter.value
-      filter.value = undefined
-      return before
-    },
-    filteredOut: (session) => isFilteredOut(filter.value, session)
-  }
 }

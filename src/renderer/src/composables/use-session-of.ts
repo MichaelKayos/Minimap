@@ -1,5 +1,5 @@
 import { computed, type ComputedRef } from 'vue'
-import type { Session } from '../../shared/session'
+import type { Session } from '../../../shared/session'
 
 /**
  * Die Session zur ID aus den Props einer Komponente, gesucht in der Liste, die

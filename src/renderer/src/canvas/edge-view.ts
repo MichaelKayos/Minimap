@@ -1,5 +1,5 @@
 /** Was eine Kante aus ihren Daten für die Anzeige entscheidet; rein, ohne Oberfläche. */
-import { markerId } from './context'
+import { markerId } from './marker-id'
 import type { edgeStyle } from './style'
 
 const DASHES = { solid: undefined, 'long-dashed': '16 9', 'short-dashed': '6 6', dotted: '1 7' } as const

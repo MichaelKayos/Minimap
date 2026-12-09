@@ -7,8 +7,8 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { renameBlock, type Session } from '../../../shared/session'
-import { m, useMessages } from '../i18n'
-import { useNow } from '../now'
+import { m, useMessages } from '../composables/use-i18n'
+import { useNow } from '../composables/use-now'
 import { reportError } from '../report-error'
 import { readableError } from '../readable-error'
 import {

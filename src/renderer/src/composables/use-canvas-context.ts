@@ -1,11 +1,11 @@
 /** Was die Knoten und Kanten einer Canvas-Ansicht von ihr brauchen; über `provide`/`inject`. */
 import { inject, type InjectionKey } from 'vue'
 import type { FilePreview } from '../../../shared/explorer'
-import type { CanvasTheme } from './colors'
-import type { TextEdit } from './text-edit'
+import type { TextEdit } from './use-text-edit'
 
 export interface CanvasContext {
-  theme: CanvasTheme
+  /** Wie `CanvasTheme` in `canvas/colors.ts`; Composables kennen den Ordner `canvas/` nicht. */
+  theme: 'light' | 'dark'
   /** Macht Marker-Kennungen je Ansicht eindeutig; zwei Hälften teilen sich ein Dokument. */
   uid: string
   /** Das gerenderte HTML eines Textknotens (`n:<id>`) oder einer Markdown-Datei (`f:<pfad>`). */
@@ -32,13 +32,4 @@ export function useCanvasContext(): CanvasContext {
   const context = inject(canvasContextKey)
   if (!context) throw new Error('Keine Canvas-Ansicht')
   return context
-}
-
-/** Teil der Marker-Kennung, der die Farbe benennt; ohne Farbe `default`. */
-export function colorKey(color: string | undefined): string {
-  return color ? color.replace(/[^0-9a-z]/gi, '') : 'default'
-}
-
-export function markerId(uid: string, arrow: string, color: string | undefined): string {
-  return `${uid}-${arrow}-${colorKey(color)}`
 }

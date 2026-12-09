@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
-import { useMessages } from '../i18n'
-import { useSessionOf } from '../session-of'
+import { useMessages } from '../composables/use-i18n'
+import { useSessionOf } from '../composables/use-session-of'
 import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
 import { isActiveHalf, type Half } from '../split-view'
 import { originTitle, originWord, statusClass, statusHint } from '../status'

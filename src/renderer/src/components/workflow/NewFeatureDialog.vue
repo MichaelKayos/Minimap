@@ -9,7 +9,7 @@
 import { computed, ref } from 'vue'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
-import { currentLanguage, useMessages } from '../../i18n'
+import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'

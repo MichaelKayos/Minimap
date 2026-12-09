@@ -6,7 +6,7 @@
  * gleich darunter. Das Epic wird erst angelegt, wenn der Dialog bestätigt.
  */
 import { computed, nextTick, useId, useTemplateRef } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import { isEpicId } from '../../../../shared/workflow/config'
 import { epicOptions, NEW_EPIC, type EpicChoice } from './epic-field'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StopQuestion } from '../../../shared/session'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
 import ModalDialog from './ModalDialog.vue'
 

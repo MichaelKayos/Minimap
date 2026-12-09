@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { submitLabel as submitKey } from '../../setup-state'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../AppIcon.vue'

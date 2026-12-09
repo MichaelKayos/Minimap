@@ -1,6 +1,6 @@
 /** Vor jedem Test im Projekt `dom`: frische Fake-API, Sprache Deutsch. */
 import { beforeEach } from 'vitest'
-import { setLanguage } from '../../src/renderer/src/i18n'
+import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
 import { useFakeApi } from './api-module'
 import { createFakeApi } from './fake-api'
 

@@ -5,7 +5,7 @@
  * Geöffnet wird er aus „Feature bearbeiten“; Abbrechen führt dorthin zurück.
  */
 import { computed, ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { affectedTickets } from './feature-dialogs'

@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import type { TreeNode, TreeRow } from '../session-tree'
 import { statusClass } from '../status'
 import MarkedText from './MarkedText.vue'

@@ -5,7 +5,7 @@
  * Dateien, die sich nicht lesen ließen.
  */
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import type { rootNotices } from './feature-list'
 
 /** `notices`: die Hinweise aus `rootNotices`; `count`: alle unlesbaren Dateien, nicht nur die genannten. */

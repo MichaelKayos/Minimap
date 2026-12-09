@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Subagent } from '../../../shared/session'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { subagentCount } from '../session-facts'
 import { subagentLabel, subagentName } from '../status'
 

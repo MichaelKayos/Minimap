@@ -5,9 +5,9 @@ import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien), dazu die
- * 14 der Schichten der Oberfläche (technik/143, im Ticket so vorgesehen); popup-menu.ts
- * ging mit technik/137 als Composable nach composables/use-popup-menu.ts.
+ * Die Schlüssel von eslint-suppressions.json, Stand technik/110 (23 Dateien), dazu
+ * main.ts, der Einstieg der Oberfläche (technik/143); die übrigen Dateien der Schichten
+ * der Oberfläche gingen mit technik/137 und technik/157 in ihre Schicht.
  * Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden Verstoß
  * auf: Ohne diesen Deckel wüchse sie unbemerkt. Eine Datei, die ihren Eintrag verliert,
  * streicht man hier ebenfalls. Eine neue Datei kommt nicht hinzu: Der Verstoß wird
@@ -37,20 +37,8 @@ const allowedKeys = [
   'src/main/windows.ts',
   'src/main/workflow/templates.ts',
   'src/main/workflow/watch.ts',
-  // Schichten der Oberfläche (technik/143): heutige Verstöße gegen boundaries/dependencies.
-  'src/renderer/src/announcer.ts',
-  'src/renderer/src/canvas/context.ts',
-  'src/renderer/src/canvas/document.ts',
-  'src/renderer/src/canvas/text-edit.ts',
-  'src/renderer/src/i18n.ts',
-  'src/renderer/src/main.ts',
-  'src/renderer/src/new-session-form.ts',
-  'src/renderer/src/now.ts',
-  'src/renderer/src/preview/edit-model.ts',
-  'src/renderer/src/preview/editor-session.ts',
-  'src/renderer/src/session-of.ts',
-  'src/renderer/src/status-filter.ts',
-  'src/renderer/src/terminal-font.ts'
+  // Der Einstieg setzt vue und pinia auf (technik/143, technik/158).
+  'src/renderer/src/main.ts'
 ]
 
 describe('Liste der Unterdrückungen', () => {

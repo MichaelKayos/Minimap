@@ -13,7 +13,7 @@
 import { computed } from 'vue'
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore } from '../../stores/workflow'

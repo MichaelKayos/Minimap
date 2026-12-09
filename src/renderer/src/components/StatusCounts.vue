@@ -5,7 +5,7 @@
  */
 import type { SessionStatus } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { countDisabled, countTitle } from '../status-filter'
 import { statusClass, statusCountWord } from '../status'
 

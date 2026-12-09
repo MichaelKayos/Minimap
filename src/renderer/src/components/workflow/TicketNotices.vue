@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'

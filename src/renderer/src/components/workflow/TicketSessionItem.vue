@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../status'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../session-facts'

@@ -8,7 +8,7 @@
  */
 import { onMounted, useId, useTemplateRef } from 'vue'
 import { appShortcut } from '../../app/shortcut'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../AppIcon.vue'
 import ModalDialog from '../ModalDialog.vue'
 import { dialogKey, type DialogKeyEvent } from './dialog-keys'

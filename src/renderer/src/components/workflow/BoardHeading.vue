@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Name des Features mit „Feature bearbeiten“ und darunter der Ordner der Tickets, ein Klick zeigt ihn im Explorer. */
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useExplorerStore } from '../../stores/explorer'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'

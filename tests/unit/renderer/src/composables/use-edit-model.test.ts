@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { FilePreview, FileSaveResult } from '../../../../../src/shared/explorer'
-import { createEditModel } from '../../../../../src/renderer/src/preview/edit-model'
+import { createEditModel } from '../../../../../src/renderer/src/composables/use-edit-model'
 import { toLf } from '../../../../../src/shared/text-shape'
 
 const text = (content: string, hash: string, truncated = false): FilePreview => ({

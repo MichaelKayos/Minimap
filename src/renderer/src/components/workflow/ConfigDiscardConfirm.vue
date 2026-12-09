@@ -5,7 +5,7 @@
  * „Verwerfen“ (Gefahr). Für „Workflow konfigurieren“ und „Neues Feature“.
  */
 import { onMounted, useTemplateRef } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 const emit = defineEmits<{ keep: []; discard: [] }>()
 const t = useMessages()

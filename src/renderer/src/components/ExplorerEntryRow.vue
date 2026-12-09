@@ -3,7 +3,7 @@
  * Eine Zeile des Datei-Baums für Datei oder Ordner: Pfeil, Symbol, Name und das Zeichen für einen
  * Verweis. Rolle, Zustand und Ereignisse setzt der Baum (`FileExplorer.vue`) auf das `li`.
  */
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { visibleName } from '../mention'
 import FileGlyph from './FileGlyph.vue'
 

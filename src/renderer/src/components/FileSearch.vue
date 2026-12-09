@@ -11,7 +11,7 @@ import {
 } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../shared/explorer'
 import { queryPieces } from '../fuzzy'
-import { currentLocale, useMessages } from '../i18n'
+import { currentLocale, useMessages } from '../composables/use-i18n'
 import { visibleName } from '../mention'
 import { SHOWN_FILE_HITS, type FileHit } from '../search/file-index'
 import {

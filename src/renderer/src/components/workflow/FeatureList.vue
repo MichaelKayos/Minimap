@@ -23,7 +23,7 @@ import {
 import type { Feature } from '../../../../shared/workflow/model'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useWindowKey } from '../../composables/use-window-key'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useBacklogSectionsStore } from '../../stores/backlog-sections'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'

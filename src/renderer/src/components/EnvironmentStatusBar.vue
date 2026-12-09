@@ -2,7 +2,7 @@
 /** Die Fußzeile einer Umgebung (EnvironmentView.vue): Pfad des Ordners und, in einem Repo, der Git-Branch. */
 import { storeToRefs } from 'pinia'
 import { onBeforeUnmount, onMounted } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useGitBranchStore } from '../stores/git-branch'
 import AppIcon from './AppIcon.vue'
 

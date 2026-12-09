@@ -5,7 +5,7 @@
  * Optionen; daneben „Neu“ für Ticket und Bug. Nur in einem aktiven Feature.
  */
 import { computed } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../AppIcon.vue'

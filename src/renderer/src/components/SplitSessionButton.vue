@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { appShortcut as shortcut } from '../app/shortcut'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'
 

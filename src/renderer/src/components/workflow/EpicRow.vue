@@ -8,7 +8,7 @@
  */
 import { computed, nextTick, ref } from 'vue'
 import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ContextMenu, { type MenuItem } from '../ContextMenu.vue'

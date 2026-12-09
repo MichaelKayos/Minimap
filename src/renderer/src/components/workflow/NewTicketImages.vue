@@ -12,7 +12,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { ticketImageTypes, type TicketImage } from '../../../../shared/workflow/model'
 import { appShortcut } from '../../app/shortcut'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { ticketImageOf } from '../../workflow-images'
 import AppIcon from '../AppIcon.vue'
 import { carriesFiles, focusAfterRemove, pastedImages } from './ticket-images'

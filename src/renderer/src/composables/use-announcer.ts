@@ -4,8 +4,8 @@
  * einen Fehler je einmal an.
  */
 import { nextTick, ref } from 'vue'
-import type { Messages } from '../../shared/i18n/de'
-import { isComplete, stepLine, type Build } from './start-steps'
+import type { Messages } from '../../../shared/i18n/de'
+import { isComplete, stepLine, type Build } from '../start-steps'
 
 export const liveText = ref('')
 

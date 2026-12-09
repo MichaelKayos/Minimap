@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { listState } from '../session-actions'
 import { useSessionsStore } from '../stores/sessions'
 import AppIcon from './AppIcon.vue'

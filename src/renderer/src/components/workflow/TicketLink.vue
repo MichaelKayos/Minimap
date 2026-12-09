@@ -6,7 +6,7 @@
  * - sonst, wenn es offene Tickets gibt: „Verknüpfen …“ öffnet die Auswahl.
  */
 import { computed, ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import LinkTicketDialog from './LinkTicketDialog.vue'

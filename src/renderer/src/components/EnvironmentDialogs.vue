@@ -6,7 +6,7 @@
  * obersten Ebene; darum stehen sie ohne Hülle nebeneinander.
  */
 import { computed, defineAsyncComponent } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useEditingStore } from '../stores/editing'
 import { useSessionsStore } from '../stores/sessions'
 import { useDialogsStore } from '../stores/dialogs'

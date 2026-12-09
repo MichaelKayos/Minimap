@@ -5,7 +5,7 @@
  * ersten Treffer. Die Spalte des Tickets bleibt (`workflow.linkSession`).
  */
 import { computed, ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { statusLabel, statusTitle, useWorkflowStore } from '../../stores/workflow'
 import { anyOpenTicket, firstLinkable, linkGroups } from './link-ticket'
 import WorkflowDialog from './WorkflowDialog.vue'

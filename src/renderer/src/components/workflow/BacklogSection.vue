@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import type { AttentionCounts } from '../../../../shared/workflow/board'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../AppIcon.vue'
 import EpicChips from './EpicChips.vue'
 

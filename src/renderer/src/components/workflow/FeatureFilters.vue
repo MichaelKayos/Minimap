@@ -6,7 +6,7 @@
  */
 import { computed, useTemplateRef } from 'vue'
 import { appShortcut as shortcut } from '../../app/shortcut'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 
 const props = defineProps<{ sunsetCount: number; placeholder?: string | undefined }>()

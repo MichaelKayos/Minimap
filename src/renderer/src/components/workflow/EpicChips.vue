@@ -4,7 +4,7 @@
  * Status, das Wort steht immer dabei (`FeatureRow.vue`). Ohne beides nichts.
  */
 import type { AttentionCounts } from '../../../../shared/workflow/board'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{ attention: AttentionCounts }>()
 

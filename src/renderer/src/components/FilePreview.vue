@@ -2,11 +2,11 @@
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
-import { currentLanguage, useMessages } from '../i18n'
+import { currentLanguage, useMessages } from '../composables/use-i18n'
 import { fileMention, visibleName } from '../mention'
-import type { CanvasMode } from '../canvas/document'
+import type { CanvasMode } from '../composables/use-canvas-document'
 import { createEditorSession } from '../preview/editor-session'
-import type { Notice } from '../preview/edit-model'
+import type { Notice } from '../composables/use-edit-model'
 import { handlesEscape, leaveKind } from '../preview/escape'
 import {
   canvasBannerKey,

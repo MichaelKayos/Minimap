@@ -8,7 +8,7 @@
  * aus dem Suchfeld in die Liste. Geschrieben wird nur die Zeile `epic:`.
  */
 import { computed, ref, useTemplateRef } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from './assign-features'

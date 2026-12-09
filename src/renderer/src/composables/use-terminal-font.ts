@@ -1,6 +1,6 @@
 import { ref } from 'vue'
-import type { TerminalDrawing } from './terminal-look'
-import { reportError } from './report-error'
+import type { TerminalDrawing } from '../terminal-look'
+import { reportError } from '../report-error'
 
 let loading: Promise<void> | undefined
 

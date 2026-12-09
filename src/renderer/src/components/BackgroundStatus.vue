@@ -7,7 +7,7 @@
  * Angesagt wird nur das Scheitern, über den Live-Bereich (`stores/startup.ts`).
  */
 import { computed } from 'vue'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { useStartupStore } from '../stores/startup'
 import AppIcon from './AppIcon.vue'
 

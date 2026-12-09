@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import type { FolderList } from '../../../shared/new-session'
 import { fuzzyMatches } from '../fuzzy'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import {
   fieldText,
   hitsNote,

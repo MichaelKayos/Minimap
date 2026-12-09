@@ -7,7 +7,7 @@
  * ist, und gibt den Fokus dem Knopf zurück, der fragte.
  */
 import { computed, nextTick } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'

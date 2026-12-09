@@ -6,7 +6,7 @@
  * „· aktuell“. Geschrieben wird nur die Zeile `epic:` in der `spec.md` des Features.
  */
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import './choice-list.css'
 import { epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC } from './epic-field'

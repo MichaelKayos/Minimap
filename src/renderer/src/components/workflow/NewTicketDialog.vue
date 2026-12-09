@@ -9,7 +9,7 @@
  */
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { ticketTypes } from '../../../../shared/workflow/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import { useStartupStore } from '../../stores/startup'

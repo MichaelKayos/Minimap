@@ -8,7 +8,7 @@ import { api } from '../app/api'
 import { followValue } from '../../../shared/contract/follow-value'
 import { latest } from '../latest'
 import { readableError, type ReadableError } from '../readable-error'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { shortcutsFor } from '../shortcuts'
 import {
   ariaShortcut,

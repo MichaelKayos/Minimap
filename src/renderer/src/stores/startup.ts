@@ -10,9 +10,9 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { ClaudeProblem, ClaudeStatus } from '../../../shared/claude-check'
 import { followValue } from '../../../shared/contract/follow-value'
-import { announce } from '../announcer'
+import { announce } from '../composables/use-announcer'
 import { api } from '../app/api'
-import { m } from '../i18n'
+import { m } from '../composables/use-i18n'
 import { reportError } from '../report-error'
 
 /** Was der Statusbereich außer der Prüfung nennen kann. */

@@ -2,7 +2,7 @@
 import { onUnmounted } from 'vue'
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SessionListLabel from './SessionListLabel.vue'

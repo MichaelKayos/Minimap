@@ -2,7 +2,7 @@
 import type { RecentEnvironment } from '../../../shared/environment'
 import type { SessionOverview } from '../../../shared/session'
 import { formatTime, formatWhen } from '../format'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../status'
 import AppIcon from './AppIcon.vue'
 import StartCardLabel from './StartCardLabel.vue'

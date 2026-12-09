@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import type { SetupGroup } from './plan-groups'
 import SetupPlanList from './SetupPlanList.vue'
 

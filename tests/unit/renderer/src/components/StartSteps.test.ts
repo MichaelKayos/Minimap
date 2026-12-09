@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import { de } from '../../../../../src/shared/i18n/de'
 import { fail, finish, reach, startBuild, type Build } from '../../../../../src/renderer/src/start-steps'
-import { terminalFontReady } from '../../../../../src/renderer/src/terminal-font'
+import { terminalFontReady } from '../../../../../src/renderer/src/composables/use-terminal-font'
 import StartSteps from '../../../../../src/renderer/src/components/StartSteps.vue'
 
 let clock = 0

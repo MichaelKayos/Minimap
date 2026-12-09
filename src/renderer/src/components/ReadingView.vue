@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { HistoryEntry, Session } from '../../../shared/session'
-import { currentLanguage, useMessages } from '../i18n'
+import { currentLanguage, useMessages } from '../composables/use-i18n'
 import { textsToRender } from '../message-markdown'
 import { latest } from '../latest'
 import { readableError, type ReadableError } from '../readable-error'
@@ -15,7 +15,7 @@ import {
   topLineIndex
 } from '../preview/reading'
 import { createRenderer } from '../preview/renderer'
-import { useSessionOf } from '../session-of'
+import { useSessionOf } from '../composables/use-session-of'
 import { useTerminalsStore } from '../stores/terminals'
 import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../status'
 import MarkdownView from './MarkdownView.vue'

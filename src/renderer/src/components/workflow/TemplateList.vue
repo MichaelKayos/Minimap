@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import type { SessionTemplate, TemplateEntry, TemplateFileOrigin } from '../../../../shared/workflow/templates'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { templateKey, type templateList } from './template-form'
 import TemplateChip from './TemplateChip.vue'
 

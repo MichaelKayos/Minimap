@@ -13,7 +13,7 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { manualStatuses, type ManualStatus } from '../../../../shared/workflow/model'
 import { placeWithoutAnchor } from '../../anchor-placement'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'

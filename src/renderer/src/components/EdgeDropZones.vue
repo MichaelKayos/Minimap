@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { droppedTarget, isEdgeDrag } from '../file-drag'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import type { Side } from '../split-view'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'

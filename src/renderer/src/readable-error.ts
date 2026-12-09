@@ -6,7 +6,7 @@
  * unter „Details“.
  */
 import { remoteFailure, type FailureKind } from '../../shared/failure'
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 
 export interface ReadableError {
   text: string

@@ -3,14 +3,15 @@ import { onWindowNotice } from '../window-notices'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
 import type { Environment } from '../../../shared/environment'
-import { announce, buildAnnouncement } from '../announcer'
+import { announce, buildAnnouncement } from '../composables/use-announcer'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { measureAfterPaint } from '../performance'
 import { rasterTiles, tileAction, type RasterTile } from '../raster-tiles'
 import { gridKeyOf, nextTile } from '../grid-navigation'
 import { halfClass, shareStyle } from '../split-view'
-import { clearsFilterOn, countsShown, statusCounts, useStatusFilter } from '../status-filter'
+import { useStatusFilter } from '../composables/use-status-filter'
+import { clearsFilterOn, countsShown, statusCounts } from '../status-filter'
 import {
   closesDrawerOn,
   contextSessionIds,

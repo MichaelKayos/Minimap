@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { renameBlock, type Session } from '../../../shared/session'
 import { useDialogsStore } from '../stores/dialogs'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import AppIcon from './AppIcon.vue'
 
 /** ✎ auf der Kachel und in der Kopfzeile. Gesperrt sagt der Hinweis, warum. */

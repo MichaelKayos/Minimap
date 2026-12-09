@@ -10,7 +10,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { api } from '../../app/api'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { shortcutsFor } from '../../shortcuts'
 import { useOverlaysStore } from '../../stores/overlays'
 import { useTerminalsStore } from '../../stores/terminals'

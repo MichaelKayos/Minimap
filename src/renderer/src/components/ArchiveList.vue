@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useSessionsStore } from '../stores/sessions'
 import { useTerminalsStore } from '../stores/terminals'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import SessionListLabel from './SessionListLabel.vue'
 import SessionListPage from './SessionListPage.vue'
 

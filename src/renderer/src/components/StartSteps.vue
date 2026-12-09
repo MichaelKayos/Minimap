@@ -2,11 +2,11 @@
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { confirmsInTerminal, type Failure } from '../../../shared/failure'
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import {
   isComplete, isSlow, shownSteps, stepDuration, stepText, type Build
 } from '../start-steps'
-import { terminalFontReady } from '../terminal-font'
+import { terminalFontReady } from '../composables/use-terminal-font'
 import { terminalLookFor } from '../terminal-look'
 
 /**
@@ -80,7 +80,7 @@ onUnmounted(stopTicking)
     @keydown="keydown"
     @mousedown="mousedown"
   >
-    <!-- Angesagt wird im Live-Bereich des Fensters (announcer.ts), nicht hier. -->
+    <!-- Angesagt wird im Live-Bereich des Fensters (use-announcer.ts), nicht hier. -->
     <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">
         <span class="mark" aria-hidden="true"></span>

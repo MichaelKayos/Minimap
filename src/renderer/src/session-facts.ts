@@ -6,7 +6,7 @@
  * eine Session überall gleich heißt.
  */
 import type { Session, SessionStatus, Subagent } from '../../shared/session'
-import { m } from './i18n'
+import { m } from './composables/use-i18n'
 import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
 import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 

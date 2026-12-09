@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { api } from '../app/api'
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 import { measureAfterPaint } from '../performance'
 import { shortcutsFor } from '../shortcuts'
 import LoadingNotice from './LoadingNotice.vue'

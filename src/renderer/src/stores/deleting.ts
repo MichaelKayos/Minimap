@@ -10,7 +10,7 @@ import {
   type DeleteOutcome
 } from '../../../shared/explorer-delete'
 import { api } from '../app/api'
-import { m } from '../i18n'
+import { m } from '../composables/use-i18n'
 import type { Half } from '../split-view'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Werkzeugleiste des Boards: Suche, „Nur offene“, „Archiv zeigen“ und Board oder Liste. `focus` springt in die Suche. */
 import { ref } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 

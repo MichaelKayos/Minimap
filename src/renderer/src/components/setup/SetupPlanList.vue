@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SetupPlanItem } from '../../../../shared/setup/model'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../AppIcon.vue'
 import { templateName, type SetupRow } from './plan-groups'
 import SetupPlanRow from './SetupPlanRow.vue'

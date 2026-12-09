@@ -5,7 +5,7 @@
  * Knopf der Ansicht; bei offenen Details gibt er das Licht ab (One Light).
  */
 import { nextTick, ref, useId, watch } from 'vue'
-import { useMessages } from '../../i18n'
+import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import AppIcon from '../AppIcon.vue'
 import { menuKey, menuToggleKey } from './menu-keys'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMessages } from '../i18n'
+import { useMessages } from '../composables/use-i18n'
 
 /**
  * Über der Terminal-Fläche einer Kachel, bis das Bild steht: der laufende
