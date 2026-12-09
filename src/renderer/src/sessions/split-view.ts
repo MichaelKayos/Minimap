@@ -10,7 +10,7 @@
  * Änderungen, eine Leseansicht ihren Stand.
  */
 import type { PaneId } from '../../../shared/pane'
-import { minSize, type Direction, type Edge, type LayoutNode, type NodePath } from '../shell/layout'
+import { minSize, type Direction, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
 
 /** Ein Rechteck in Pixeln, gemessen an der linken oberen Ecke der Anordnung. */
 export interface Box {
@@ -121,6 +121,18 @@ export function arrange(root: LayoutNode, viewport: { width: number; height: num
   const out: Arrangement = { width, height, panes: new Map(), dividers: [] }
   placeNode(root, { x: 0, y: 0, width, height }, [], out)
   return out
+}
+
+/**
+ * Wohin ein neues Feld neben dem aktiven kommt (terminal/35): rechts, wenn das
+ * aktive Feld breit genug für zwei Felder der Mindestgröße ist, sonst darunter,
+ * auch wenn es dort ebenso eng wird; dann rollt die Anordnung (`arrange`). Ohne
+ * gemessenen Hauptbereich rechts.
+ */
+export function sideFor(layout: Layout, viewport: { width: number; height: number }): Edge {
+  const box = viewport.width > 0 ? arrange(layout.root, viewport).panes.get(layout.active) : undefined
+  const pane = { kind: 'pane', id: layout.active } as const
+  return !box || box.width >= 2 * minSize(pane, 'row') ? 'right' : 'bottom'
 }
 
 /** Wie breit der Streifen am äußeren Rand des Hauptbereichs ist, in Pixeln. */

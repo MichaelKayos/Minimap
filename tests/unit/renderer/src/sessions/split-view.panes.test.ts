@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { insertRoot, single, split, type Layout } from '../../../../../src/renderer/src/shell/layout'
-import { arrange, boxStyle, distribute, edgeAt, partAt } from '../../../../../src/renderer/src/sessions/split-view'
+import { arrange, boxStyle, distribute, edgeAt, partAt, sideFor } from '../../../../../src/renderer/src/sessions/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
 /** Links `p1`, rechts oben `p2`, rechts unten `p3`: drei Felder in zwei Richtungen. */
@@ -102,5 +102,27 @@ describe('partAt und boxStyle', () => {
 
   it('als Stil in Pixeln', () => {
     expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({ left: '1px', top: '2px', width: '3px', height: '4px' })
+  })
+})
+
+describe('sideFor: wohin ein neues Feld neben dem aktiven kommt (terminal/35)', () => {
+  it('breit genug für zwei Felder: rechts', () => {
+    expect(sideFor(single('p1', file), viewport)).toBe('right')
+    expect(sideFor(single('p1', file), { width: 480, height: 600 })).toBe('right')
+  })
+
+  it('zu schmal für zwei Felder nebeneinander: darunter', () => {
+    expect(sideFor(single('p1', file), { width: 479, height: 600 })).toBe('bottom')
+    // Es zählt das aktive Feld p3, nicht der ganze Hauptbereich: 958 / 2 = 479.
+    expect(sideFor(three, { width: 958, height: 600 })).toBe('bottom')
+    expect(sideFor(three, { width: 960, height: 600 })).toBe('right')
+  })
+
+  it('auch darunter zu wenig Platz: trotzdem darunter', () => {
+    expect(sideFor(single('p1', file), { width: 300, height: 200 })).toBe('bottom')
+  })
+
+  it('ohne gemessenen Hauptbereich: rechts', () => {
+    expect(sideFor(three, { width: 0, height: 0 })).toBe('right')
   })
 })
