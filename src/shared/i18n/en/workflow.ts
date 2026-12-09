@@ -133,8 +133,8 @@ export const workflow: Messages['workflow'] = {
   },
   board: {
     back: 'Feature Backlog',
-    backTitle: 'Back to the Feature Backlog (Alt+←)',
-    backToEpic: (title) => `Back to epic "${title}" (Alt+←)`,
+    backTitle: 'Back to the Feature Backlog',
+    backToEpic: (title) => `Back to epic "${title}"`,
     newTicket: 'New ticket',
     newBug: 'New bug',
     search: 'Search tickets',

@@ -4,8 +4,7 @@
  * (.scratch/workflow-board/issues/03-feature-uebersicht-und-board.md). Die
  * Ticket-Details stehen neben dem Board; bei schmaler Ansicht darüber.
  */
-import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
-import { useTerminalsStore } from '../../stores/terminals'
+import { nextTick, watch } from 'vue'
 import { useWorkflowStore } from '../../stores/workflow'
 import EditFeatureDialog from './EditFeatureDialog.vue'
 import EpicDialogs from './EpicDialogs.vue'
@@ -18,12 +17,9 @@ import TicketDetails from './TicketDetails.vue'
 import WorkflowBoard from './WorkflowBoard.vue'
 import WorkflowConfigDialog from './WorkflowConfigDialog.vue'
 
-
 defineProps<{ environmentPath?: string | undefined }>()
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
-const root = useTemplateRef('root')
 
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
 // „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.
@@ -34,28 +30,10 @@ watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : und
   heading?.focus({ preventScroll: true })
 }, { immediate: true })
 
-/**
- * Alt+← geht eine Ebene hoch (Entscheidung 18): vom Board ins Epic, aus dem es kam, sonst ins
- * Feature Backlog; vom Epic ins Feature Backlog. Nicht in Feldern und nicht, wo schon jemand
- * die Taste behandelt hat (Alt+← auf dem Titel einer Karte schiebt sie in die vorige Spalte).
- */
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'ArrowLeft' || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return
-  // Die Ansicht bleibt unter einem Vollbild eingehängt, nur verborgen: Dann gehört die Taste dem Vollbild.
-  const hidden = !root.value || root.value.style.display === 'none'
-  if (hidden || document.querySelector('dialog:modal') || terminals.dialogOpen || terminals.searchOpen || terminals.pickerOpen) return
-  const target = event.target
-  if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
-  if (workflow.view !== 'board' && !workflow.backEpic) return
-  event.preventDefault()
-  workflow.showParent()
-}
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div ref="root" class="workflow" :class="{ 'with-details': workflow.view === 'board' && !!workflow.ticketPath }">
+  <div class="workflow" :class="{ 'with-details': workflow.view === 'board' && !!workflow.ticketPath }">
     <FeatureList v-if="workflow.view === 'features'" :environment-path="environmentPath" />
     <template v-else-if="workflow.view === 'board'">
       <WorkflowBoard />

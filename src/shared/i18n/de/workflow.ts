@@ -140,8 +140,8 @@ export const workflow = {
   },
   board: {
     back: 'Feature Backlog',
-    backTitle: 'Zurück zum Feature Backlog (Alt+←)',
-    backToEpic: (title: string) => `Zurück ins Epic „${title}“ (Alt+←)`,
+    backTitle: 'Zurück zum Feature Backlog',
+    backToEpic: (title: string) => `Zurück ins Epic „${title}“`,
     newTicket: 'Neues Ticket',
     newBug: 'Neuer Bug',
     search: 'Tickets suchen',

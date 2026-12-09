@@ -53,3 +53,9 @@ Abweichungen vom Clickdummy, bewusst:
 Unverändert: `menu.features`, `environment.features`, `environment.backToFeatures` heißen weiter „Features“ (Menü „Gehe zu“; Test und E2E erwarten es).
 
 Sichtprüfung im Browser-Modus (`npm run dev:web`, Beispieldaten vorübergehend um zwei Epics, ein nicht eingetragenes und ein loses Feature ergänzt, 1280 px): Übersicht, Epic-Seite, Board mit „← Konto und Zugang“, Alt+← zurück, flache Suche mit „in …“ und eingeklappter Abschnitt entsprechen dem Clickdummy. Nicht gesehen: Aufmerksamkeitszeile und Zeile „brauchen dich“ (die Beispieldaten haben keine Sessions an Features; durch Tests abgedeckt), schmale Breite. E2E und Web-Rauchtest liefen nicht (nur Selektoren angepasst), macOS nicht.
+
+### Review, 9. Dezember 2026
+
+Ein Review (Opus) über 48–50 fand keinen Datenverlust; die Befunde sind behoben (Commit „Befunde aus dem Review behoben“). Alt+← kollidierte mit „Zurück“ im Ansichtsverlauf (app-rahmen/30): Auf Entscheidung des Nutzers bleibt Alt+← „Zurück“, der Handler in `WorkflowView.vue` und der Hinweis „(Alt+←)“ in den Tooltips sind entfernt (Entscheidung 18 angepasst). Eine Ebene hoch geht es über den Rückweg-Knopf.
+
+Beim vollen `npm run check` lief `tests/lint/grenzen.test.ts` unter Last zweimal in sein Zeitlimit (30 s), einzeln und im dritten vollen Lauf grün; nicht verursacht durch diese Änderungen.
