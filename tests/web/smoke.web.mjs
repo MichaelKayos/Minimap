@@ -58,7 +58,13 @@ test('Neue Session ist bedienbar', async ({ page }) => {
   console_.expectQuiet()
 })
 
-test('Statusmenü eines Tickets steht am Knopf (technik/145)', async ({ page }) => {
+test('Statusmenü eines Tickets steht am Knopf, Rückfall erzwungen (technik/145)', async ({ page }) => {
+  // Playwright-WebKit kennt `anchor-name`; ohne diesen Eingriff liefe der CSS-Weg, nicht der Rückfall.
+  await page.addInitScript(() => {
+    const css = globalThis.CSS
+    const supports = css.supports.bind(css)
+    css.supports = (...args) => (/anchor/.test(String(args[0])) ? false : supports(...args))
+  })
   const console_ = watchConsole(page)
   await page.goto('/')
   await page.getByRole('tab', { name: 'Sessions' }).click()
@@ -70,6 +76,7 @@ test('Statusmenü eines Tickets steht am Knopf (technik/145)', async ({ page }) 
   await toggle.click()
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
+  expect(await page.evaluate(() => globalThis.CSS.supports('anchor-name', '--a'))).toBe(false)
   const button = await toggle.boundingBox()
   const box = await menu.locator('xpath=..').boundingBox()
   // Unter dem Knopf (4px Abstand), oder bei knappem Platz darüber.

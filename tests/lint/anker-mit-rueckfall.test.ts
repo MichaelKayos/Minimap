@@ -1,5 +1,6 @@
-// Kein `anchor(` und kein `anchor-name` im Renderer ohne Rückfall (technik/145): Wo CSS
-// Anchor Positioning fehlt (Safari vor 27, WebKitGTK), setzt `placeWithoutAnchor` die Position.
+// Kein `anchor(`, `anchor-name`, `position-anchor` oder `position-area` im Renderer ohne Rückfall
+// (technik/145): Wo CSS Anchor Positioning fehlt (Safari vor 27, WebKitGTK), setzt
+// `placeWithoutAnchor` die Position. Verlangt wird ein echter Aufruf, kein Wort im Kommentar.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -14,10 +15,31 @@ function sources(dir: string): string[] {
   })
 }
 
-it('jede Datei mit anchor( oder anchor-name ruft placeWithoutAnchor auf', () => {
-  const uses = sources(root).filter(
-    (file) => !file.endsWith('anchor-placement.ts') && /\banchor\(|\banchor-name\b/.test(readFileSync(file, 'utf8')),
-  )
-  expect(uses.length).toBeGreaterThan(0)
-  expect(uses.filter((file) => !readFileSync(file, 'utf8').includes('placeWithoutAnchor'))).toEqual([])
+/** Entfernt Block-, Zeilen- und HTML-Kommentare, damit ein Wort darin nichts erfüllt. */
+function withoutComments(text: string): string {
+  return text
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+}
+
+const usesAnchor = /\banchor\(|\banchor-name\b|\bposition-anchor\b|\bposition-area\b/
+const callsFallback = /\bplaceWithoutAnchor\s*\(/
+
+function lacksFallback(text: string): boolean {
+  const code = withoutComments(text)
+  return usesAnchor.test(code) && !callsFallback.test(code)
+}
+
+it('jede Datei mit Anker-CSS ruft placeWithoutAnchor auf', () => {
+  const files = sources(root).filter((file) => !file.endsWith('anchor-placement.ts'))
+  expect(files.filter((file) => usesAnchor.test(withoutComments(readFileSync(file, 'utf8')))).length).toBeGreaterThan(0)
+  expect(files.filter((file) => lacksFallback(readFileSync(file, 'utf8')))).toEqual([])
+})
+
+it('erkennt fehlenden Aufruf, auch bei Kommentar und bei position-anchor allein', () => {
+  expect(lacksFallback('<script>// placeWithoutAnchor\nimport { placeWithoutAnchor } from "x"</script><style>.a{ anchor-name: --a }</style>')).toBe(true)
+  expect(lacksFallback('<style>.m { position-anchor: --x; position-area: bottom }</style>')).toBe(true)
+  expect(lacksFallback('<style>.m { top: anchor(bottom) }</style><script>/* placeWithoutAnchor( */</script>')).toBe(true)
+  expect(lacksFallback('<style>.m { top: anchor(bottom) }</style><script>placeWithoutAnchor(a, b, { align: "start" })</script>')).toBe(false)
 })

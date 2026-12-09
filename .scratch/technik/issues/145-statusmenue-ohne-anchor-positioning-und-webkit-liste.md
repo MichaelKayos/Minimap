@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 145: Statusmenü ohne Anchor Positioning; WebKit-Liste und Build-Ziel
 
@@ -21,8 +21,8 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 ## Abnahmekriterien
 
 - [x] Das Statusmenü steht in Playwright-WebKit am Knopf (Rauchtest).
-- [ ] Kein `anchor(` und kein `anchor-name` ohne Ersatzweg in `src/renderer` (Lint-Test oder Prüfung im Rauchtest).
-- [ ] Abschnitt F des Reviews nennt die neue Liste.
+- [x] Kein `anchor(` und kein `anchor-name` ohne Ersatzweg in `src/renderer` (Lint-Test oder Prüfung im Rauchtest).
+- [x] Abschnitt F des Reviews nennt die neue Liste.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -38,3 +38,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
   - Lint-Test zu schwach (Kriterium 2): Er prüft nur, ob der Text `placeWithoutAnchor` in der Datei vorkommt. Mutation: Aufruf und Import in `TicketStatusMenu.vue` entfernt, der Test bleibt grün, weil der Kommentar in Zeile 27 das Wort enthält. Er muss einen Aufruf verlangen (mindestens `placeWithoutAnchor(`, Kommentare ausgenommen). `position-anchor`/`position-area` allein fängt er nicht (Mutation mit `position-anchor: --x; position-area: bottom` blieb grün); mit aufnehmen.
   - Abschnitt F (Kriterium 3) nennt einen Test, den es nicht gibt: `tests/unit/renderer/src/anchor-rule.test.ts`; richtig ist `tests/lint/anker-mit-rueckfall.test.ts`. Ebenso falsch im Kopfkommentar von `src/renderer/src/anchor-placement.ts`: `tests/unit/renderer/anchor-placement-rule.test.ts`. Die Fundstellen der Liste sind unvollständig: `inert`, `overflow: clip` und `scrollbar-color` stehen auch in `EnvironmentView.vue`; entweder ergänzen oder als Beispiele kennzeichnen.
   - Hinweis zum Rauchtest (Kriterium 1 hält): Playwright-WebKit 27.2 kennt `anchor-name` (`CSS.supports('anchor-name', '--a')` ist true), der Rauchtest trifft also in WebKit den CSS-Weg, nicht den Rückfall. Den Rückfall in einer echten Engine prüft nur, wer `CSS.supports` für `anchor-name` per `page.addInitScript` auf false setzt (Inline-px schlagen dann das Stylesheet); empfohlen, und Abschnitt F soll nicht nahelegen, der Rückfall sei in WebKit geprüft.
+- 2026-12-09, Nacharbeit (Claude Sonnet 5.5): Lint-Test verlangt jetzt einen echten Aufruf `placeWithoutAnchor(` außerhalb von Kommentaren und erfasst auch `position-anchor` und `position-area`; ein zweiter Fall im Test belegt, dass Kommentar-Treffer und `position-anchor` allein durchfallen. Mutation geprüft: Aufruf in `TicketStatusMenu.vue` auskommentiert, der Test schlägt fehl; Datei mit nur `position-anchor`/`position-area`, der Test schlägt fehl; beides zurückgenommen. Abschnitt F nennt den richtigen Test (`tests/lint/anker-mit-rueckfall.test.ts`), ebenso der Kopfkommentar von `anchor-placement.ts`; die Fundstellen von `inert`, `overflow: clip` und `scrollbar-color` enthalten jetzt `EnvironmentView.vue`. Der Rauchtest überschreibt per `page.addInitScript` `CSS.supports` für Anker-Eigenschaften auf false (und prüft das), so dass in WebKit der Rückfall läuft; Abschnitt F sagt, dass das nur Playwright-WebKit unter Linux belegt. Geprüft: `VITEST_MAX_WORKERS=1 npm run check` grün, `npm run test:web` 10 von 10 (Chromium, WebKit), `npm run quality:change -- --base feature/fundament`: "No introduced issues in 4 changed files".

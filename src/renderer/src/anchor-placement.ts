@@ -3,7 +3,7 @@
  * (Safari vor 27, WebKitGTK): `anchor()` und `anchor-name` gelten nur mit
  * Unterstützung, sonst setzt dieser Helfer die Position in px. Mit Unterstützung
  * bleibt sie dem CSS überlassen. Jede Stelle, die `anchor()` nutzt, ruft ihn auf
- * (`tests/unit/renderer/anchor-placement-rule.test.ts` prüft das).
+ * (`tests/lint/anker-mit-rueckfall.test.ts` prüft das).
  */
 
 /** Abstand zwischen Knopf und Menü, wie `margin` im CSS. */
