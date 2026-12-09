@@ -51,6 +51,10 @@ export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
     writing: unsupported('writing'),
     resolve: unsupported('resolve'),
     readTextAt: unsupported('readTextAt'),
-    folderAt: unsupported('folderAt')
+    folderAt: unsupported('folderAt'),
+    hash: {
+      sha1OfBytes: (bytes) => createHash('sha1').update(bytes).digest('hex'),
+      sha256OfText: (text) => createHash('sha256').update(text, 'utf8').digest('hex')
+    }
   }
 }

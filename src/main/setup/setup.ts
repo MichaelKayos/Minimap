@@ -8,7 +8,6 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { sha256OfText } from '../hash'
 import { basename, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
@@ -55,13 +54,6 @@ export interface SetupContext {
   /** Fehlt, solange es session-templates/04 nicht gibt: Dann entstehen keine Startvorlagen. */
   sessionTemplates?: SessionTemplateSeeder | undefined
 }
-
-/**
- * Das Kennzeichen eines Vorlagentextes in `setup.json` (`setupHash`). Kein
- * Stand einer Datei, darum nicht die `version` des Datei-Ports: Es steht in der
- * Datei und muss über Versionen der App gleich bleiben.
- */
-const recordHash = setupHash(sha256OfText)
 
 /** Größer ist keine Vorlage, die ein Mensch pflegt. */
 const USER_TEMPLATE_BYTES = 1_000_000
@@ -163,6 +155,13 @@ interface FullPlan {
   initPrompt: string
 }
 
+/**
+ * Das Kennzeichen eines Vorlagentextes in `setup.json` (`setupHash`). Kein
+ * Stand einer Datei, darum nicht die `version` des Datei-Ports: Es steht in der
+ * Datei und muss über Versionen der App gleich bleiben.
+ */
+const recordHash = (files: EnvironmentFiles) => setupHash(files.hash.sha256OfText)
+
 async function fullPlan(files: EnvironmentFiles, environmentPath: string, wantedRoot: string | undefined, context: SetupContext):
   Promise<FullPlan | { problem: SetupRootProblem }> {
   const root = await ticketRoot(files, environmentPath, wantedRoot, context.language)
@@ -171,7 +170,7 @@ async function fullPlan(files: EnvironmentFiles, environmentPath: string, wanted
   const extra = await featureFiles(files, environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
   const probes = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(files, environmentPath, path)] as const)))
-  const { agentFile, steps } = planContent({ templates, files: probes, hash: recordHash, extra })
+  const { agentFile, steps } = planContent({ templates, files: probes, hash: recordHash(files), extra })
   return {
     root: root.root,
     locked: root.locked,

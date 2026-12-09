@@ -8,7 +8,6 @@ import { computed, ref, shallowRef } from 'vue'
 import { toLf } from '../../../shared/text-shape'
 import type { FilePreview, FileSaveResult } from '../../../shared/explorer'
 
-
 type TextPreview = Extract<FilePreview, { kind: 'text' }>
 
 /** Bearbeitbar ist, was die Vorschau ganz als Text erkennt. */

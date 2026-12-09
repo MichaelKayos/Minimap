@@ -33,6 +33,8 @@
  *
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
+import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
+
 
 /**
  * Warum ein Aufruf nicht ging:
@@ -162,6 +164,12 @@ export interface EntryStat {
 }
 
 export interface EnvironmentFiles {
+  /**
+   * Die Kennzeichen, die der Hauptprozess außerhalb der Adapter braucht: SHA-1
+   * der Bytes für Vorschau und Editor, SHA-256 des Textes für `setup.json`.
+   * Der Adapter rechnet sie an einer Stelle; die Typen stehen in `shared/text-shape`.
+   */
+  hash: { sha1OfBytes: Sha1OfBytes; sha256OfText: Sha256OfText }
   /**
    * Der Text der Datei `entry`, wenn sie eine normale Datei aus UTF-8 ohne
    * Nullbyte bis `maxBytes` ist; eine BOM bleibt im Text. Einem Verweis folgt

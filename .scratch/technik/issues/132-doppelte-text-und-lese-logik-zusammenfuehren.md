@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 132: Doppelte Text- und Lese-Logik zusammenführen
@@ -23,7 +23,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Je Thema eine Funktion; die genannten Stellen rufen sie.
+- [x] Je Thema eine Funktion; die genannten Stellen rufen sie.
 - [x] `fallow dupes` meldet für die genannten Dateien nichts.
 - [x] Kein Import von `node:util` in `new-session.ts` und `stop.ts`.
 - [x] `npm run check` grün.
@@ -42,3 +42,5 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 - 2026-12-09, Review: zurück in den Bau. Geprüft an 4ebcace3. Kriterien 2–4 halten: `fallow dupes` meldet keine der genannten Dateien; `new-session.ts` und `stop.ts` importieren `stripVTControlCharacters` aus `shared/vt-control`; `npm run check:full` der Welle an 4ebcace3 Exit 0 (467 Testdateien, 5226 Tests); gezielt `npx vitest run` über preview, text-shape, canvas, workflow, explorer, setup, node-files: 48 Dateien, 922 Tests grün. Zeilenenden, Dekodieren (`decodeText`, Verhalten der Vorschau mit `stripBom` gleich) und Frontmatter (`splitHead`; alle Aufrufer von `splitMarkdown` übergeben normalisierten Text) stehen je an einer Stelle. Keine neuen Unterdrückungen, kein Test geschwächt (der `normalizeLineEndings`-Test prüft jetzt `toLf`).
   - Offen bleibt Kriterium 1 beim Hashen: `sha256OfText` steht wörtlich zweimal (`src/main/hash.ts:14` und `src/main/adapters/node-files/write.ts:70`), `createHash` in zwei Modulen wie vorher. Das Kriterium ist innerhalb der Grenzregeln erfüllbar, das Ticket ist hier nicht falsch: Adapter dürfen andere Adapter importieren (`node-files` importiert schon `../platform`), der übrige Hauptprozess kennt Adapter nur als Typ und bekommt Werte vom Zusammenbau (`src/main/app`). Vorschlag: die drei Funktionen (`sha1OfBytes`, `sha256OfText`, `sha256OfBytes`) in einen eigenen Adapter (etwa `src/main/adapters/node-hash/`) legen, `node-files/write.ts` importiert von dort, Vorschau, Speichern und Einrichtung bekommen sie über ihre Abhängigkeiten bzw. `SetupContext` aus `src/main/app` gereicht; die Typen `Sha1OfBytes`/`Sha256OfText` in `shared/text-shape` sind dafür schon der Vertrag. `src/main/hash.ts` entfällt dann. Hält man das für zu groß, entscheidet ein Mensch, das Kriterium für das Hashen zu ändern; offen liegen lassen reicht nicht.
   - Kleinigkeiten: In `src/shared/workflow/templates.ts:201-208` steht `cleanPrompt` zwischen dem Doc-Kommentar von `serializeTemplate` und der Funktion; der Kommentar gehört jetzt zu keiner Funktion. `src/renderer/src/preview/edit-model.ts:10-11`: zwei Leerzeilen, wo `normalizeLineEndings` stand. `src/renderer/src/start-steps.ts:260,288` nutzt weiter `replace(/\r\n?/g, '\n')` (nicht genannt, könnte `toLf` nehmen).
+
+Review-Nachbesserung (Claude): Die Kennzeichen (`sha1OfBytes`, `sha256OfText`, `sha256OfBytes`) stehen jetzt nur in `src/main/adapters/node-hash/index.ts` (`grep -rn createHash src` trifft nur dieses Modul); `src/main/hash.ts` ist weg. `node-files` importiert sie von dort. Vorschau, Speichern und Einrichtung bekommen sie über den Port `EnvironmentFiles.hash`, den `node-files/text-files.ts` füllt; `compose.ts` bleibt unberührt, die Grenzen in eslint.config.js und .fallowrc.jsonc sind nicht gelockert. Test: `tests/unit/main/adapters/node-hash/node-hash.test.ts`, der Fake `memory-files` trägt `hash`. Außerdem: Doc-Kommentar von `serializeTemplate` wieder an der Funktion, doppelte Leerzeile in `edit-model.ts` entfernt. `VITEST_MAX_WORKERS=1 npm run check` Exit 0, `quality:change -- --base feature/fundament` ohne neue Befunde.

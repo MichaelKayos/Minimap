@@ -198,15 +198,15 @@ function listLines(key: string, values: readonly string[]): string {
   return values.length ? `${key}:\n${values.map((value) => `  - ${value}`).join('\n')}` : `${key}: []`
 }
 
+/** Der Prompt, wie er in die Datei kommt: LF, ohne Leerzeilen davor und Leerraum dahinter. */
+export const cleanPrompt = (prompt: string): string => toLf(prompt).replace(/^\n+/, '').replace(/\s+$/, '')
+
 /**
  * Der Text der Datei: Felder in fester Folge, Texte in doppelten
  * Anführungszeichen, Listen als `- …`-Zeilen, `target` nur, wenn es gesetzt
  * ist. Darunter der Prompt, mit Zeilenende am Schluss. `parseTemplate` liest
  * ihn unverändert zurück.
  */
-/** Der Prompt, wie er in die Datei kommt: LF, ohne Leerzeilen davor und Leerraum dahinter. */
-export const cleanPrompt = (prompt: string): string => toLf(prompt).replace(/^\n+/, '').replace(/\s+$/, '')
-
 export function serializeTemplate(template: TemplateContent): string {
   const entries = entriesOf(template.entries)
   const lines = [

@@ -24,9 +24,10 @@ import type {
 } from '../../ports/environment-files'
 import { decodeText } from '../../../shared/text-shape'
 import { kindOf, readBytesAt, readDir, type ReadResult } from './read'
+import { sha256OfBytes, sha256OfText } from '../node-hash'
 import { platform } from '../platform'
 import { checkReference, resolve } from './resolve'
-import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, sha256OfBytes, sha256OfText, writeUnlocked } from './write'
+import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, writeUnlocked } from './write'
 
 /** So groß darf ein Text ohne `maxBytes` sein. */
 const TEXT_BYTES = 1_000_000

@@ -4,12 +4,12 @@
  * hier nimmt aufgelöste Pfade; Auflösen und Prüfen stehen in `entries.ts`
  * und `resolve.ts`, zusammengefasst in `text-files.ts`.
  */
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { constants, realpathSync } from 'node:fs'
 import { chmod, link, lstat, mkdir, readdir, rename, rm, rmdir, unlink, writeFile, type FileHandle } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
-import type { Sha256OfText } from '../../../shared/text-shape'
+import { sha256OfBytes } from '../node-hash'
 import { pathPlatform, platform } from '../platform'
 import { openNoFollow } from './no-follow'
 
@@ -62,15 +62,6 @@ export async function marked<T>(target: string, run: () => Promise<T>): Promise<
     }
   }
 }
-
-/**
- * SHA-256 eines Textes in UTF-8: das Kennzeichen eines gelesenen Stands, mit
- * dem `writeText` (`{ sha256 }`) vergleicht (`Sha256OfText` in `text-shape`).
- */
-export const sha256OfText: Sha256OfText = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
-
-/** SHA-256 von Bytes, hex. */
-export const sha256OfBytes = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex')
 
 export const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
 
