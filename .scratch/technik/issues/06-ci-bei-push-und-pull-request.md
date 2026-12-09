@@ -8,7 +8,7 @@
 
 **Status:** ready-for-human — Luis: den Besitzer des Repositorys (`MichaelKayos`) bitten, unter Settings → Actions und in seinem Konto nachzusehen, warum keine Läufe starten; danach einen Pull Request mit absichtlichem Typfehler öffnen.
 
-- [ ] Typprüfung und Unit-Tests laufen bei jedem Push auf `macos-15` und `windows-2025`
+- [ ] Typprüfung und Unit-Tests laufen bei jedem Pull Request und bei jedem Push auf `main`, auf `macos-15` und `windows-2025`
 - [x] E2E läuft bei Pull Requests gegen `main` und lässt sich weiter von Hand starten
 - [x] Ein Pull Request mit einem Typfehler wird rot
 
@@ -24,3 +24,4 @@
   - Kriterium 2, abgehakt: „Electron E2E“ läuft bei Pull Requests gegen `main`, etwa Lauf 48380483050 (Ereignis `pull_request`, PR 20 `feature/new-areas-codebase-quality-session-templates` → `main`, macOS und Windows). Von Hand gestartet: Lauf 48396752805 (`workflow_dispatch` auf dem temporären Branch `politur/ci-159-fix`).
   - Kriterium 3, abgehakt: Lauf 48149933404 von „Prüfungen“ (Ereignis `pull_request`, PR 20, Commit `527a1dc7`, 8. Dezember) ist rot, weil `npm run typecheck` auf allen drei Jobs scheitert (`TS2322` in `TicketDetails.test.ts` und `TicketNotices.test.ts`). Ein eigener Pull Request mit absichtlichem Typfehler war damit nicht mehr nötig.
   - Kriterium 1, offen: „Prüfungen“ lief bis zum 8. Dezember bei jedem Push, auf macOS und Windows (etwa Lauf 47994126035, Push, beide grün; Lauf 48100905087, Push). Seit `3b2c0b88` („CI: Prüfungen bei Push nur auf main …“, 8. Dezember, 17:18 Uhr) läuft der Workflow bei Push nur noch auf `main`, dazu bei jedem Pull Request und von Hand; Grund steht in `checks.yml` (sonst lief jeder Push auf einen Branch mit Pull Request doppelt). Auf einem Branch mit Pull Request prüft damit jeder Push (etwa Lauf 48380482851 auf `90dec8f0`), auf einem Branch ohne Pull Request keiner. Ein Push auf `main` ist in GitHub noch nicht belegt. Das Kriterium in seinem Wortlaut gilt so nicht mehr; ob es an die Entscheidung aus `3b2c0b88` angepasst wird, entscheidet ein Mensch.
+- 2026-12-09, Koordinator (Politur): Kriterium 1 auf Wunsch von Luis an die Entscheidung aus `3b2c0b88` angepasst (Push nur noch auf `main`, dazu jeder Pull Request). Der Teil „jeder Pull Request“ ist belegt (Läufe von „Prüfungen“ auf PR 20, etwa 48149933404). Der Teil „Push auf `main`“ lässt sich erst belegen, wenn PR 20 zusammengeführt ist: Auf `main` steht noch die alte `checks.yml` ohne `3b2c0b88`. Das Kriterium bleibt bis dahin offen.
