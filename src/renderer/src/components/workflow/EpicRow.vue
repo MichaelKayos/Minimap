@@ -42,7 +42,8 @@ const items = computed<MenuItem[]>(() => {
 
 function show(x: number, y: number, opener: EventTarget | null): void {
   // Der Fokus kehrt zur Karte zurück oder zum ⋯-Knopf, je nachdem, woher das Menü kam.
-  menuOpener = opener instanceof HTMLElement ? opener.closest<HTMLElement>('.epic-card, .row-more') ?? undefined : undefined
+  menuOpener =
+    opener instanceof HTMLElement ? (opener.closest<HTMLElement>('.epic-card, .row-more') ?? undefined) : undefined
   menu.value = { id: ++menuCount, x, y }
 }
 
@@ -61,9 +62,10 @@ function fromButton(event: MouseEvent): void {
 function close(restoreFocus: boolean): void {
   menu.value = undefined
   // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus) void nextTick(() => {
-    if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
-  })
+  if (restoreFocus)
+    void nextTick(() => {
+      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
+    })
 }
 </script>
 

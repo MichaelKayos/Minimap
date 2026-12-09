@@ -74,7 +74,10 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     answer({ layout: remembered, missing: [] })
     await flushPromises()
     expect(view.activeFile).toBe('neu.md')
-    expect(fakeApi().app.setLayout).toHaveBeenLastCalledWith({ root: { kind: 'pane', content: { kind: 'file', path: 'neu.md' } }, active: 0 })
+    expect(fakeApi().app.setLayout).toHaveBeenLastCalledWith({
+      root: { kind: 'pane', content: { kind: 'file', path: 'neu.md' } },
+      active: 0
+    })
   })
 
   it('merkt jede Änderung, auch hinter dem Raster; das Vergrößern nicht; ohne Felder null', async () => {

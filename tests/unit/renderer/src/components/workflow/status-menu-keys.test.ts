@@ -4,7 +4,11 @@ import { menuKey } from '../../../../../../src/renderer/src/shell/menu-keyboard'
 /* Die Tasten im Statusmenü der Ticket-Details (workflow-board/43) entscheidet `menuKey` wie im Menü „Neu ▾“. */
 type Press = Parameters<typeof menuKey>[0]
 const press = (key: string, patch: Partial<Press> = {}): Press => ({
-  key, ctrlKey: false, metaKey: false, altKey: false, ...patch
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  ...patch
 })
 const words = ['Triagieren', 'Rückfrage', 'Bereit für Agent', 'Bereit für Mensch', 'In Arbeit']
 const statusMenuKey = (event: Press, at: number) => menuKey(event, at, words.length, words)

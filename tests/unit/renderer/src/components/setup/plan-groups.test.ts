@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { SetupPlanItem } from '../../../../../../src/shared/setup/model'
-import { groupPlan, rowsOf, splitPath, templateName, type SetupGroup, type SetupGroupId } from '../../../../../../src/renderer/src/components/setup/plan-groups'
+import {
+  groupPlan,
+  rowsOf,
+  splitPath,
+  templateName,
+  type SetupGroup,
+  type SetupGroupId
+} from '../../../../../../src/renderer/src/components/setup/plan-groups'
 
-const content = (path: string, action: SetupPlanItem['action'] = 'create', template?: SetupPlanItem['template']): SetupPlanItem =>
-  ({ path, kind: 'content', action, ...(template ? { template } : {}) })
+const content = (
+  path: string,
+  action: SetupPlanItem['action'] = 'create',
+  template?: SetupPlanItem['template']
+): SetupPlanItem => ({ path, kind: 'content', action, ...(template ? { template } : {}) })
 
 /** Ein Plan in der Folge, wie `itemsOf` ihn liefert. */
 const plan: SetupPlanItem[] = [
@@ -31,12 +41,20 @@ function group(items: SetupPlanItem[], id: SetupGroupId): SetupGroup {
 describe('Liste des Dialogs „Projekt einrichten“ (setup-onboarding/02)', () => {
   it('ordnet nach Zweck: Anweisungen, Tickets, Board', () => {
     expect(groupPlan(plan).changing.map(({ id }) => id)).toEqual(['agents', 'tickets', 'board'])
-    expect(group(plan, 'agents').items.map(({ path }) => path)).toEqual(['AGENTS.md', 'GLOSSARY.md', 'docs/agents/issue-tracker.md'])
+    expect(group(plan, 'agents').items.map(({ path }) => path)).toEqual([
+      'AGENTS.md',
+      'GLOSSARY.md',
+      'docs/agents/issue-tracker.md'
+    ])
   })
 
   it('stellt den Ticket-Ordner vor das erste Feature', () => {
     const tickets = group(plan, 'tickets')
-    expect(tickets.items.map(({ path }) => path)).toEqual(['.scratch', '.scratch/erste-schritte/spec.md', '.scratch/erste-schritte/issues/01-einrichtung-pruefen.md'])
+    expect(tickets.items.map(({ path }) => path)).toEqual([
+      '.scratch',
+      '.scratch/erste-schritte/spec.md',
+      '.scratch/erste-schritte/issues/01-einrichtung-pruefen.md'
+    ])
   })
 
   it('fasst die Startvorlagen zusammen und stellt die Konfiguration vor das Protokoll', () => {
@@ -52,7 +70,9 @@ describe('Liste des Dialogs „Projekt einrichten“ (setup-onboarding/02)', () 
   })
 
   it('lässt, was bleibt, aus den Gruppen heraus und Gruppen ohne Änderung weg', () => {
-    const { changing, unchanged } = groupPlan(plan.map((item) => (item.kind === 'content' ? item : { ...item, action: 'skip' as const })))
+    const { changing, unchanged } = groupPlan(
+      plan.map((item) => (item.kind === 'content' ? item : { ...item, action: 'skip' as const }))
+    )
     expect(changing.map(({ id }) => id)).toEqual(['agents', 'tickets'])
     expect(unchanged.map(({ path }) => path)).toContain('.minimap/setup.json')
     expect(groupPlan(plan).unchanged.map(({ path }) => path)).toEqual(['CLAUDE.md', '.minimap/templates/review.md'])
@@ -61,7 +81,10 @@ describe('Liste des Dialogs „Projekt einrichten“ (setup-onboarding/02)', () 
   it('trennt Ordner und Namen; ein Ordner ist ganz Name', () => {
     expect(splitPath(content('docs/agents/domain.md'))).toEqual({ folder: 'docs/agents/', name: 'domain.md' })
     expect(splitPath(content('AGENTS.md'))).toEqual({ folder: '', name: 'AGENTS.md' })
-    expect(splitPath({ path: 'docs/tickets', kind: 'folder', action: 'create' })).toEqual({ folder: '', name: 'docs/tickets/' })
+    expect(splitPath({ path: 'docs/tickets', kind: 'folder', action: 'create' })).toEqual({
+      folder: '',
+      name: 'docs/tickets/'
+    })
   })
 
   it('fasst neue Dateien eines Unterordners in einer Zeile zusammen, nicht aber oben liegende oder ergänzte', () => {
@@ -73,7 +96,21 @@ describe('Liste des Dialogs „Projekt einrichten“ (setup-onboarding/02)', () 
       content('docs/adr/README.md'),
       content('docs/agents/extra.md', 'section')
     ])
-    expect(rows.map((row) => (row.kind === 'item' ? row.item.path : `${row.folder}{${row.items.map(splitPath).map(({ name }) => name).join(',')}}`)))
-      .toEqual(['AGENTS.md', 'GLOSSARY.md', 'docs/agents/{issue-tracker.md,domain.md}', 'docs/adr/README.md', 'docs/agents/extra.md'])
+    expect(
+      rows.map((row) =>
+        row.kind === 'item'
+          ? row.item.path
+          : `${row.folder}{${row.items
+              .map(splitPath)
+              .map(({ name }) => name)
+              .join(',')}}`
+      )
+    ).toEqual([
+      'AGENTS.md',
+      'GLOSSARY.md',
+      'docs/agents/{issue-tracker.md,domain.md}',
+      'docs/adr/README.md',
+      'docs/agents/extra.md'
+    ])
   })
 })

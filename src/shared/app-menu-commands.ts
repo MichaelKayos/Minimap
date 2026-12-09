@@ -10,7 +10,10 @@ import { acceleratorOf, type MenuCommand } from './menu-keys'
 
 type PlatformId = HostInfo['id']
 
-const menuKey = (command: MenuCommand) => (host: PlatformId): string => acceleratorOf(host, command)
+const menuKey =
+  (command: MenuCommand) =>
+  (host: PlatformId): string =>
+    acceleratorOf(host, command)
 
 /** Was das Menü der App über den Stand weiß. */
 export interface AppMenuState {
@@ -25,13 +28,20 @@ export interface AppMenuState {
 
 const inEnvironment = (state: AppMenuState): boolean => state.inEnvironment
 const startsSession = (state: AppMenuState): boolean => state.inEnvironment && state.claudeReady
-const go = (command: MenuCommand & keyof Messages['menu']['go']): Command<AppMenuState> =>
-  ({ title: (m) => m.menu.go[command], keys: menuKey(command), enabled: inEnvironment })
+const go = (command: MenuCommand & keyof Messages['menu']['go']): Command<AppMenuState> => ({
+  title: (m) => m.menu.go[command],
+  keys: menuKey(command),
+  enabled: inEnvironment
+})
 
 /** Die Kennungen sind die `id` der Einträge im nativen Menü; E2E und `menu.ts` fragen danach. */
 export const appMenuCommands = {
   'new-session': { title: (m) => m.menu.file.newSession, keys: menuKey('newSession'), enabled: startsSession },
-  'new-session-dialog': { title: (m) => m.menu.file.newSessionDialog, keys: menuKey('newSessionDialog'), enabled: startsSession },
+  'new-session-dialog': {
+    title: (m) => m.menu.file.newSessionDialog,
+    keys: menuKey('newSessionDialog'),
+    enabled: startsSession
+  },
   'file-search': { title: (m) => m.menu.file.fileSearch, keys: menuKey('fileSearch'), enabled: inEnvironment },
   'open-folder': { title: (m) => m.menu.file.openFolder, keys: menuKey('openFolder') },
   'project-setup': { title: (m) => m.menu.file.setup, enabled: inEnvironment },

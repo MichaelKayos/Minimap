@@ -45,7 +45,10 @@ function grid(): Layout {
 
 describe('single: ein Feld ist das Vollbild', () => {
   it('ist aktiv, auch leer', () => {
-    expect(single('p1', terminal('a'))).toEqual({ root: { kind: 'pane', id: 'p1', content: terminal('a') }, active: 'p1' })
+    expect(single('p1', terminal('a'))).toEqual({
+      root: { kind: 'pane', id: 'p1', content: terminal('a') },
+      active: 'p1'
+    })
     expect(single('p1')).toEqual({ root: { kind: 'pane', id: 'p1' }, active: 'p1' })
   })
 })
@@ -119,7 +122,10 @@ describe('close: schließen mit Auflösen von Teilungen', () => {
     // Links bleibt p1 allein; die Spalte rechts bleibt geteilt.
     expect(after.root).toMatchObject({
       direction: 'row',
-      children: [{ kind: 'pane', id: 'p1' }, { kind: 'split', direction: 'column' }]
+      children: [
+        { kind: 'pane', id: 'p1' },
+        { kind: 'split', direction: 'column' }
+      ]
     })
     const flat = close(split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'bottom', 'p3'), 'p3')!
     expect(flat.root).toMatchObject({ kind: 'split', direction: 'row', shares: [50, 50] })
@@ -230,7 +236,8 @@ describe('neighbour: Nachbar in Richtung', () => {
 
 describe('setShare: die Grenze des Teilers', () => {
   const two = split(single('p1'), 'p1', 'right', 'p2')
-  const sharesOf = (layout: Layout): number[] | undefined => (layout.root.kind === 'split' ? layout.root.shares : undefined)
+  const sharesOf = (layout: Layout): number[] | undefined =>
+    layout.root.kind === 'split' ? layout.root.shares : undefined
 
   it('setzt den Teiler; ohne Grenze bis an den Rand der beiden Nachbarn', () => {
     expect(sharesOf(setShare(two, [], 0, 30))).toEqual([30, 70])
@@ -268,7 +275,8 @@ describe('setShare: die Grenze des Teilers', () => {
 })
 
 describe('der äußere Rand (app-rahmen/38)', () => {
-  const sharesOf = (layout: Layout): number[] | undefined => (layout.root.kind === 'split' ? layout.root.shares : undefined)
+  const sharesOf = (layout: Layout): number[] | undefined =>
+    layout.root.kind === 'split' ? layout.root.shares : undefined
 
   it('links eine Spalte über die ganze Höhe, die Hälfte, und das neue Feld ist aktiv', () => {
     const layout = insertRoot(split(single('p1'), 'p1', 'bottom', 'p2'), 'left', 'p3', file('x'))
@@ -378,7 +386,11 @@ describe('move: ein Feld verschieben (app-rahmen/40)', () => {
   it('der alte Platz geht an den Nachbarn', () => {
     const three = split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'right', 'p3')
     const after = move(three, 'p2', 'p1', 'top')
-    expect(after.root).toMatchObject({ direction: 'row', shares: [75, 25], children: [{ direction: 'column' }, { id: 'p3' }] })
+    expect(after.root).toMatchObject({
+      direction: 'row',
+      shares: [75, 25],
+      children: [{ direction: 'column' }, { id: 'p3' }]
+    })
   })
 
   it('auch in die Teilung hinein, aus der das Feld kommt', () => {
@@ -390,15 +402,26 @@ describe('move: ein Feld verschieben (app-rahmen/40)', () => {
     // Zwischen die Nachbarn und quer dazu.
     expect(ids(move(three, 'p3', 'p1', 'right'))).toEqual(['p1', 'p3', 'p2'])
     const across = move(three, 'p1', 'p2', 'bottom')
-    expect(across.root).toMatchObject({ direction: 'row', shares: [75, 25], children: [{ direction: 'column', children: [{ id: 'p2' }, { id: 'p1' }] }, { id: 'p3' }] })
+    expect(across.root).toMatchObject({
+      direction: 'row',
+      shares: [75, 25],
+      children: [{ direction: 'column', children: [{ id: 'p2' }, { id: 'p1' }] }, { id: 'p3' }]
+    })
   })
 
   it('an den äußeren Rand: Spalte über die ganze Höhe, Zeile über die ganze Breite', () => {
     const column = move(grid(), 'p4', 'root', 'right')
-    expect(column.root).toMatchObject({ direction: 'row', children: [{ direction: 'column' }, { id: 'p2' }, { id: 'p4' }] })
+    expect(column.root).toMatchObject({
+      direction: 'row',
+      children: [{ direction: 'column' }, { id: 'p2' }, { id: 'p4' }]
+    })
     expect(ids(column)).toEqual(['p1', 'p3', 'p2', 'p4'])
     const row = move(grid(), 'p4', 'root', 'bottom')
-    expect(row.root).toMatchObject({ direction: 'column', shares: [50, 50], children: [{ direction: 'row' }, { id: 'p4' }] })
+    expect(row.root).toMatchObject({
+      direction: 'column',
+      shares: [50, 50],
+      children: [{ direction: 'row' }, { id: 'p4' }]
+    })
     expect(row.active).toBe('p4')
     expect(ids(move(grid(), 'p3', 'root', 'left'))).toEqual(['p3', 'p1', 'p2', 'p4'])
   })
@@ -433,7 +456,10 @@ describe('Anordnungen aus dem Verlauf (app-rahmen/44)', () => {
   it('adoptIds: Was schon in einem Feld steht, behält dessen ID, auch als Leseansicht; anderes bekommt eine neue', () => {
     let next = 10
     const adopted = adoptIds(entry, now, () => `p${next++}`)
-    expect(panes(adopted).map(({ id, content }) => [id, content])).toEqual([['p5', s('x', true)], ['p10', f('b.md')]])
+    expect(panes(adopted).map(({ id, content }) => [id, content])).toEqual([
+      ['p5', s('x', true)],
+      ['p10', f('b.md')]
+    ])
     expect(adopted.active).toBe('p10')
     const none = adoptIds(entry, undefined, () => `p${next++}`)
     expect(panes(none).map(({ id }) => id)).toEqual(['p11', 'p12'])

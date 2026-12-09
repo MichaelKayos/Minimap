@@ -55,6 +55,8 @@ svg {
 }
 
 @container (max-width: 390px) {
-  .split-session .label { display: none; }
+  .split-session .label {
+    display: none;
+  }
 }
 </style>

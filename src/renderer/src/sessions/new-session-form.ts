@@ -22,7 +22,7 @@ export function optionSummary(
   standardShort: string
 ): string {
   const name = <Value extends string>(list: { value: Value | ''; label: string }[], value: Value | ''): string =>
-    value ? list.find((option) => option.value === value)?.label ?? value : standardShort
+    value ? (list.find((option) => option.value === value)?.label ?? value) : standardShort
   return [
     name(options.models, input.model),
     name(options.efforts, input.effort),

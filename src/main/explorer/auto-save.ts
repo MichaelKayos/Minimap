@@ -6,7 +6,15 @@ import type { Broadcast } from '../page/publish'
 import type { Logger } from '../ports/logger'
 
 /** Der Schalter, einmal im Zusammenbau angelegt. Er liest die Datei erst, wenn jemand fragt. */
-export function createAutoSave({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
+export function createAutoSave({
+  appData,
+  broadcast,
+  log
+}: {
+  appData: AppData
+  broadcast: Broadcast
+  log: Pick<Logger, 'error'>
+}) {
   let on: boolean | undefined
 
   function autoSaveOn(): boolean {

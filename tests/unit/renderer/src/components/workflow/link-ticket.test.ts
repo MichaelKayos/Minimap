@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { feature, ticket } from '../../../../builders'
-import { anyOpenTicket, firstLinkable, linkGroups, matchesTicket } from '../../../../../../src/renderer/src/components/workflow/link-ticket'
+import {
+  anyOpenTicket,
+  firstLinkable,
+  linkGroups,
+  matchesTicket
+} from '../../../../../../src/renderer/src/components/workflow/link-ticket'
 
 const alpha = feature({ id: 'alpha', title: 'Alpha' })
 const beta = feature({ id: 'beta', title: 'Beta Ändern' })
@@ -20,7 +25,14 @@ describe('matchesTicket', () => {
 })
 
 describe('linkGroups', () => {
-  const tickets = [t('alpha', '03'), t('alpha', '01'), t('beta', '02'), t('alt', '01'), t('alpha', '04', { status: 'resolved' }), t('alpha', '05', { status: 'archived' })]
+  const tickets = [
+    t('alpha', '03'),
+    t('alpha', '01'),
+    t('beta', '02'),
+    t('alt', '01'),
+    t('alpha', '04', { status: 'resolved' }),
+    t('alpha', '05', { status: 'archived' })
+  ]
 
   it('gruppiert nach Feature, ordnet nach Nummer und lässt Geschlossenes und eingestellte Features weg', () => {
     const groups = linkGroups([alpha, beta, eingestellt], tickets, 's', '')

@@ -38,7 +38,10 @@ export function resolveTemplates(
     if (!text.endsWith('\n')) text += '\n'
     // Ohne Kennzeichen fände eine spätere Einrichtung den Abschnitt nicht wieder.
     if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`
-    return [id, { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate] as const
+    return [
+      id,
+      { text, source: user === undefined ? 'builtin' : 'user', version: builtin.version } satisfies ResolvedTemplate
+    ] as const
   })
   const resolved = Object.fromEntries(entries) as Record<SetupTemplateId, ResolvedTemplate>
   // Die neue Agenten-Datei enthält den Abschnitt, wie ihn `agents-section` ergibt.
@@ -60,11 +63,16 @@ export function firstFeatureFiles(
   const names = firstFeature[language]
   if (entries === undefined) return []
   if (entries !== 'new') {
-    const others = entries.filter(({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link'))
+    const others = entries.filter(
+      ({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link')
+    )
     if (others.length) return []
   }
   const feature = `${root}/${names.folder}`
-  return [[`${feature}/spec.md`, 'feature-spec'], [`${feature}/issues/${names.ticket}`, 'feature-ticket']]
+  return [
+    [`${feature}/spec.md`, 'feature-spec'],
+    [`${feature}/issues/${names.ticket}`, 'feature-ticket']
+  ]
 }
 
 /**
@@ -72,10 +80,13 @@ export function firstFeatureFiles(
  * (`locked`, dann fest), sonst die Wahl im Dialog, sonst `.scratch`. Die Form
  * ist geprüft; ob es ihn gibt und wohin er zeigt, prüft der Aufrufer.
  */
-export function wantedRoot(locked: string | undefined, wanted: string | undefined): { root: string } | { problem: SetupRootProblem } {
+export function wantedRoot(
+  locked: string | undefined,
+  wanted: string | undefined
+): { root: string } | { problem: SetupRootProblem } {
   const value = locked ?? wanted ?? DEFAULT_TICKET_ROOT
   const root = relativePath(value)
-  if (root === undefined) return { problem: value.trim() ? pathProblem(value) ?? 'invalid' : 'invalid' }
+  if (root === undefined) return { problem: value.trim() ? (pathProblem(value) ?? 'invalid') : 'invalid' }
   return { root }
 }
 

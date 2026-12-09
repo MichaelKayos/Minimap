@@ -5,7 +5,13 @@ export const sidebar: SidebarMessages = {
   label: 'Sidebar',
   explorer: 'Explorer',
   sessions: 'Sessions',
-  nav: { label: 'Views', allSessions: 'All sessions', features: 'Feature Backlog', newSessionWithOptions: 'New session with options …', newFeature: 'New feature …' },
+  nav: {
+    label: 'Views',
+    allSessions: 'All sessions',
+    features: 'Feature Backlog',
+    newSessionWithOptions: 'New session with options …',
+    newFeature: 'New feature …'
+  },
   collapseAll: 'Collapse all',
   search: 'Search sessions',
   noMatch: (query) => `No session matches “${query}”.`,

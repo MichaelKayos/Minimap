@@ -20,8 +20,13 @@ const sessionNode = (extra: Partial<Session> = {}): SessionNode => ({
   hit: false,
   children: []
 })
-const row = (node: TreeNode<Session>, extra: Partial<TreeRow<Session>> = {}): TreeRow<Session> =>
-  ({ node, depth: 0, position: 1, siblings: 1, ...extra })
+const row = (node: TreeNode<Session>, extra: Partial<TreeRow<Session>> = {}): TreeRow<Session> => ({
+  node,
+  depth: 0,
+  position: 1,
+  siblings: 1,
+  ...extra
+})
 
 describe('MarkedText', () => {
   it('markiert die erste Stelle mit dem Gesuchten', async () => {
@@ -32,7 +37,9 @@ describe('MarkedText', () => {
 
 describe('SessionTreeRow', () => {
   it('markiert das Gesuchte im Titel einer Session', async () => {
-    const html = squeeze(await renderHtml(SessionTreeRow, { row: row(sessionNode()), query: 'prüf', active: true, current: false }))
+    const html = squeeze(
+      await renderHtml(SessionTreeRow, { row: row(sessionNode()), query: 'prüf', active: true, current: false })
+    )
     expect(html).toContain('class="row kind-session status-needs-you" tabindex="0"')
     expect(html).toContain('<span class="title">Datei <mark>prüf</mark>en</span>')
   })
@@ -46,8 +53,17 @@ describe('SessionTreeRow', () => {
       hit: true,
       children: [sessionNode()]
     }
-    const html = squeeze(await renderHtml(SessionTreeRow, { row: row(ticket, { expanded: false }), query: 'baum', active: false, current: false }))
-    expect(html).toContain('<span class="title" title="07 Baum zeigen"> <span class="number">07</span> <span class="ticket-title"> <mark>Baum</mark> zeigen</span> </span> </li>')
+    const html = squeeze(
+      await renderHtml(SessionTreeRow, {
+        row: row(ticket, { expanded: false }),
+        query: 'baum',
+        active: false,
+        current: false
+      })
+    )
+    expect(html).toContain(
+      '<span class="title" title="07 Baum zeigen"> <span class="number">07</span> <span class="ticket-title"> <mark>Baum</mark> zeigen</span> </span> </li>'
+    )
     expect(html).toContain('<path d="m8 5 5 5-5 5">')
   })
 })
@@ -56,7 +72,9 @@ describe('SessionTreeTip', () => {
   it('zeigt Titel, Status, Grund, Subagents, letzte Nachricht und Hinweis', async () => {
     const node = sessionNode({ subagents: [{}, {}] as never, lastMessage: 'Darf ich?' })
     const html = squeeze(await renderHtml(SessionTreeTip, { node, top: 10, left: 20 }))
-    expect(html).toMatch(/^<div id="session-tree-tip" class="tip" role="tooltip" style="top:10px;left:20px;"> <strong>Datei prüfen<\/strong> <span> <span class="status-needs-you status-word">braucht dich<\/span> · wartet auf deine Erlaubnis · 2 Subagents<\/span> <span class="last">„Darf ich\?“<\/span> <span class="hint">[^<]+<\/span> <\/div>$/)
+    expect(html).toMatch(
+      /^<div id="session-tree-tip" class="tip" role="tooltip" style="top:10px;left:20px;"> <strong>Datei prüfen<\/strong> <span> <span class="status-needs-you status-word">braucht dich<\/span> · wartet auf deine Erlaubnis · 2 Subagents<\/span> <span class="last">„Darf ich\?“<\/span> <span class="hint">[^<]+<\/span> <\/div>$/
+    )
   })
 
   it('lässt Grund, Subagents und Nachricht weg, wenn es sie nicht gibt', async () => {

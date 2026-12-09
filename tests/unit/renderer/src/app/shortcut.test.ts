@@ -24,22 +24,30 @@ describe.each([
 
     expect(shortcut.titled(view.switchFolder, 'openFolder')).toBe(`${view.switchFolder} (${folder})`)
     expect(shortcut.titled(view.backToGrid, 'backToGrid')).toBe(`${view.backToGrid} (${mod}+Shift+G)`)
-    expect(shortcut.titled(environment.pane.splitRight, 'splitRight')).toBe(`${environment.pane.splitRight} (${mod}+Shift+D)`)
-    expect(shortcut.titled(environment.pane.splitDown, 'splitDown')).toBe(`${environment.pane.splitDown} (${mod}+Shift+U)`)
-    expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')))
-      .toContain(`${mod}+N`)
-    expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')))
-      .toContain(`${mod}+Shift+N`)
+    expect(shortcut.titled(environment.pane.splitRight, 'splitRight')).toBe(
+      `${environment.pane.splitRight} (${mod}+Shift+D)`
+    )
+    expect(shortcut.titled(environment.pane.splitDown, 'splitDown')).toBe(
+      `${environment.pane.splitDown} (${mod}+Shift+U)`
+    )
+    expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))).toContain(
+      `${mod}+N`
+    )
+    expect(view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))).toContain(
+      `${mod}+Shift+N`
+    )
   })
 
   it('der Hinweis „Neue Session“ nennt beide Kürzel in der Sprache', async () => {
     const shortcut = await shortcutOn(host)
     const now = shortcut.command('newSession')
     const options = shortcut.command('newSessionDialog')
-    expect(messagesFor('de').environment.view.newSessionHint(now, options))
-      .toBe(`Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`)
-    expect(messagesFor('en').environment.view.newSessionHint(now, options))
-      .toBe(`Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
+    expect(messagesFor('de').environment.view.newSessionHint(now, options)).toBe(
+      `Klick oder ${mod}+N startet sofort, Alt+Klick oder ${mod}+Shift+N öffnet die Optionen`
+    )
+    expect(messagesFor('en').environment.view.newSessionHint(now, options)).toBe(
+      `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`
+    )
   })
 
   it('der Hinweis „Nächste Session“ nennt Strg+Umschalt+A bzw. Cmd+Shift+A', async () => {

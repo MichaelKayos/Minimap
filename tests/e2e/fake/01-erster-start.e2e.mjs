@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, innerText, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, innerText, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { isWindows, assetShot } from './support/shared.mjs'
 
@@ -8,7 +8,7 @@ import { isWindows, assetShot } from './support/shared.mjs'
 // Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
 test.describe('Erster Start ohne claude', () => {
   test('zeigt gleich die Startseite, unten rechts eine Warnung; die Fehlerbehebung nennt den Befehl und prüft erneut (app-rahmen/32)', async () => {
-    const flag = join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt')
+    const flag = join(e2eRoot, 'claude-fehlt')
     const dialog = find('dialog.claude-troubleshoot')
     try {
       // Die Startseite wartet nicht auf die Prüfung.
@@ -23,15 +23,23 @@ test.describe('Erster Start ohne claude', () => {
       // Unter Windows gehört der Befehl in PowerShell (U18).
       const shell = isWindows ? 'in PowerShell' : 'im Terminal'
       await expect(dialog).toContainText(`Installieren mit diesem Befehl ${shell}:`, innerText)
-      await expect(dialog).toContainText(isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash', innerText)
-      await expect(find('a=Hilfe zur Installation', dialog)).toHaveAttribute('href', 'https://code.claude.com/docs/en/setup')
+      await expect(dialog).toContainText(
+        isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash',
+        innerText
+      )
+      await expect(find('a=Hilfe zur Installation', dialog)).toHaveAttribute(
+        'href',
+        'https://code.claude.com/docs/en/setup'
+      )
       await host.clipboard.write('')
       await find('button=Kopieren', dialog).click()
       await expect(find('button=Kopiert', dialog)).toBeVisible()
-      await waitUntil(async () =>
-        (await host.clipboard.read()) ===
+      await waitUntil(
+        async () =>
+          (await host.clipboard.read()) ===
           (isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash'),
-      { timeoutMsg: 'Der Befehl kam nicht in die Zwischenablage.' })
+        { timeoutMsg: 'Der Befehl kam nicht in die Zwischenablage.' }
+      )
       await assetShot('claude-fehlt')
     } finally {
       await rm(flag, { force: true })

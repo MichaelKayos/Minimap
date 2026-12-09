@@ -118,7 +118,10 @@ export function steadyCursor(send: (data: string) => void, timers: BatchTimers =
       let out = first
       for (const part of rest) {
         const kind = part[0]
-        out += kind === 'l' || kind === 'h' ? replace(CURSOR_VISIBILITY + kind, kind) + part.slice(1) : CURSOR_VISIBILITY + part
+        out +=
+          kind === 'l' || kind === 'h'
+            ? replace(CURSOR_VISIBILITY + kind, kind) + part.slice(1)
+            : CURSOR_VISIBILITY + part
       }
       if (out) send(out)
     },

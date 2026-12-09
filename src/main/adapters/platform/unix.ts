@@ -45,8 +45,7 @@ const quoteForShell = (text: string): string =>
     .map((part) => (part ? `'${part}'` : ''))
     .join("\\'") || '""'
 
-const claudeCommand = (args: readonly string[]): string =>
-  ['claude', ...args.map(quoteForShell)].join(' ')
+const claudeCommand = (args: readonly string[]): string => ['claude', ...args.map(quoteForShell)].join(' ')
 
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
 export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
@@ -257,7 +256,11 @@ function runInLoginShell(
       if (exitCode === null || out === undefined || err === undefined) {
         // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
         const text = messages().failures
-        return new Error(exitCode === null ? text.platform.loginShellFailed : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`)
+        return new Error(
+          exitCode === null
+            ? text.platform.loginShellFailed
+            : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`
+        )
       }
       return { stdout: out, stderr: err, exitCode }
     }

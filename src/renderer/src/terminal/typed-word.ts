@@ -8,7 +8,10 @@ export class TypedWord {
   private typed = ''
   private typedAt = -Infinity
 
-  constructor(private readonly now: () => number = () => performance.now()) {}
+  private readonly now: () => number
+  constructor(now: () => number = () => performance.now()) {
+    this.now = now
+  }
 
   /** Tippt der Mensch gerade ein Wort? Dann gehört auch ein Leerzeichen zum Namen. */
   typing(): boolean {

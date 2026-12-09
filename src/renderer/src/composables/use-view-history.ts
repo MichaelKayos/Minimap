@@ -35,7 +35,10 @@ export function useViewHistory(): void {
 
   /** Das Epic gibt es noch: eingetragen oder von einem Feature genannt (solange Konfiguration und Stand fehlen, gilt es). */
   const epicExists = (id: string): boolean =>
-    !workflow.config || !workflow.snapshot || workflow.config.epics.some((one) => one.id === id) || workflow.features.some((one) => one.epic === id)
+    !workflow.config ||
+    !workflow.snapshot ||
+    workflow.config.epics.some((one) => one.id === id) ||
+    workflow.features.some((one) => one.epic === id)
 
   /**
    * Wie ein Inhalt heute aufgeht, wie beim Laden der gemerkten Anordnung
@@ -44,7 +47,10 @@ export function useViewHistory(): void {
    * weg. Solange die Liste der Sessions fehlt, bleiben alle.
    */
   function resolveToday(missing?: ReadonlySet<string>): Resolve {
-    return resolveWith(sessions.sessions ?? [], isReadOnly, { keepUnknown: !sessions.sessions, ...(missing ? { missing } : {}) })
+    return resolveWith(sessions.sessions ?? [], isReadOnly, {
+      keepUnknown: !sessions.sessions,
+      ...(missing ? { missing } : {})
+    })
   }
 
   function resolves(view: View): boolean {
@@ -52,7 +58,8 @@ export function useViewHistory(): void {
     if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
     if (view.kind !== 'open') return true
     if (view.via?.kind === 'board' && !featureExists(view.via.feature)) return false
-    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic)) return false
+    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic))
+      return false
     // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
     return !!refresh(view.layout, resolveToday())
   }

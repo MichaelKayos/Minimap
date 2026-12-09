@@ -31,6 +31,11 @@ export function listState(failed: boolean, items: readonly unknown[] | undefined
 }
 
 /** Ob „Umbenennen“ im Dialog gehen kann: Session da, nichts läuft, kein Grund dagegen, Name nicht leer. */
-export function canRename(state: { found: boolean; pending: boolean; blocked: string | undefined; cleanName: string }): boolean {
+export function canRename(state: {
+  found: boolean
+  pending: boolean
+  blocked: string | undefined
+  cleanName: string
+}): boolean {
   return state.found && !state.pending && !state.blocked && !!state.cleanName
 }

@@ -42,11 +42,18 @@ export const setup: Messages['setup'] = {
     languageHint: 'Applies to everything that is created. The app language stays as it is.',
     files: 'What happens',
     groups: {
-      agents: { title: 'Instructions for agents', hint: 'How agents work here: tickets, status words, terms and decisions.' },
+      agents: {
+        title: 'Instructions for agents',
+        hint: 'How agents work here: tickets, status words, terms and decisions.'
+      },
       tickets: { title: 'Tickets', hint: 'The folder the board reads; if it is empty, a first feature as well.' },
-      board: { title: 'Board and templates', hint: 'Columns, status mapping and session templates, shared in the repository.' }
+      board: {
+        title: 'Board and templates',
+        hint: 'Columns, status mapping and session templates, shared in the repository.'
+      }
     },
-    groupCount: (created: number, extended: number) => [created ? `${created} new` : '', extended ? `${extended} extended` : ''].filter(Boolean).join(' · '),
+    groupCount: (created: number, extended: number) =>
+      [created ? `${created} new` : '', extended ? `${extended} extended` : ''].filter(Boolean).join(' · '),
     templates: (count: number) => (count === 1 ? '1 session template' : `${count} session templates`),
     unchanged: (count: number) => `${entries(count)} already there, unchanged`,
     action: (action: SetupAction) => actions[action],
@@ -60,13 +67,15 @@ export const setup: Messages['setup'] = {
     cancel: 'Cancel',
     close: 'Close',
     done: (count: number) => `Set up. Created or extended: ${entries(count)}.`,
-    failed: (path: string, reason: SetupFailure, message?: string) => `Setup failed${path ? ` at ${path}` : ''}: ${reason === 'error' ? message ?? 'unknown error' : failures[reason]}`,
+    failed: (path: string, reason: SetupFailure, message?: string) =>
+      `Setup failed${path ? ` at ${path}` : ''}: ${reason === 'error' ? (message ?? 'unknown error') : failures[reason]}`,
     createdBefore: 'Created before it stopped:',
     nothingCreated: 'Nothing was created.',
     retry: 'Trying again continues without overwriting anything.',
     loadFailed: 'The folder could not be checked.',
     startSession: 'Start a setup session afterwards',
-    startSessionHint: "Claude asks about the project's goal, commands and terms, fills in the created files and checks that everything fits the board.",
+    startSessionHint:
+      "Claude asks about the project's goal, commands and terms, fills in the created files and checks that everything fits the board.",
     sessionName: 'Setup',
     sessionFailed: (message: string) => `The folder is set up, but the setup session could not start: ${message}`
   }

@@ -8,9 +8,20 @@ import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflo
 const reported = vi.hoisted(() => vi.fn())
 vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: reported }))
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const stateOf = (source: 'repo' | 'local'): WorkflowConfigState =>
-  ({ config: defaultConfig(titles, 'p', 'f', 'b'), source, hash: source === 'repo' ? 'h1' : undefined }) as WorkflowConfigState
+  ({
+    config: defaultConfig(titles, 'p', 'f', 'b'),
+    source,
+    hash: source === 'repo' ? 'h1' : undefined
+  }) as WorkflowConfigState
 
 let workflow: ReturnType<typeof useWorkflowStore>
 beforeEach(() => {
@@ -52,7 +63,11 @@ describe('setSunset: Feature einstellen und wiederbeleben', () => {
     expect(workflow.boardNotice?.text).toBe('Das Feature ist wieder aktiv. Tickets mit wontfix bleiben, wie sie sind.')
 
     expect(await workflow.revive('alpha', { restoreTickets: true })).toEqual({ ok: true })
-    expect(fakeApi().workflow.sunsetFeature).toHaveBeenLastCalledWith({ feature: 'alpha', reason: undefined, restoreTickets: true })
+    expect(fakeApi().workflow.sunsetFeature).toHaveBeenLastCalledWith({
+      feature: 'alpha',
+      reason: undefined,
+      restoreTickets: true
+    })
     expect(workflow.boardNotice?.text).toContain('3')
   })
 
@@ -90,7 +105,10 @@ describe('storeConfigInRepo: Im Repository speichern', () => {
   it('„saved“ übernimmt den Stand und meldet, dass die Datei jetzt gilt', async () => {
     const repo = stateOf('repo')
     fakeApi().workflow.storeConfigInRepo.mockResolvedValue({ kind: 'saved', state: repo })
-    expect(await workflow.storeConfigInRepo()).toEqual({ ok: true, message: 'Die Konfiguration liegt jetzt in `.minimap/workflow.json`.' })
+    expect(await workflow.storeConfigInRepo()).toEqual({
+      ok: true,
+      message: 'Die Konfiguration liegt jetzt in `.minimap/workflow.json`.'
+    })
     expect(workflow.configSource).toBe('repo')
     expect(workflow.configHash).toBe('h1')
   })

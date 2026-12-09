@@ -112,10 +112,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (waiting) waitingTurns.add(key)
     else waitingTurns.delete(key)
   })
-  watch(
-    [() => view.terminalIds, tileOrder, () => [...visibleTiles]],
-    () => attachTurns.update()
-  )
+  watch([() => view.terminalIds, tileOrder, () => [...visibleTiles]], () => attachTurns.update())
 
   /** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. */
   function turnKey(sessionId: string, attempt: number): string {
@@ -242,7 +239,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     const pane = view.paneOfSession(sessionId)
     if (pane !== undefined) {
       add(sessionId)
-      if (view.paneOfTerminal(sessionId) === undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
+      if (view.paneOfTerminal(sessionId) === undefined)
+        replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
       return view.activate(pane)
     }
     // Nur das aktive Feld wechselt.
@@ -559,12 +557,14 @@ export const useTerminalsStore = defineStore('terminals', () => {
     }
     add(sessionId)
     const pane = view.paneOfSession(sessionId)
-    if (pane !== undefined) view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: false } })
+    if (pane !== undefined)
+      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: false } })
   }
 
   /** Das Feld zeigt die Session als Leseansicht statt als Terminal. */
   function readIn(pane: PaneId | undefined, sessionId: string): void {
-    if (pane !== undefined) view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: true } })
+    if (pane !== undefined)
+      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: true } })
   }
 
   /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
@@ -643,8 +643,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     else if (event === 'turn') builds.set(sessionId, steps.startClock(build, 'connecting', now))
     else if (event === 'settled') {
       builds.set(sessionId, steps.finish(build, now))
-    }
-    else builds.set(sessionId, steps.fail(build, event.failure, now))
+    } else builds.set(sessionId, steps.fail(build, event.failure, now))
   }
 
   /** Was vor dem ersten Bild getippt wurde, einmal. */

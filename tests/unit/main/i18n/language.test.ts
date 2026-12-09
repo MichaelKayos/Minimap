@@ -16,7 +16,10 @@ const log = { error: vi.fn(), info: vi.fn() }
 /** Ein frisches Objekt: wie ein neuer Start der App. */
 const fresh = async () => {
   const { createLanguage } = await import('../../../../src/main/i18n/language')
-  return createLanguage(createAppData((name) => `${electron.userData}/${name}`), log)
+  return createLanguage(
+    createAppData((name) => `${electron.userData}/${name}`),
+    log
+  )
 }
 
 describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {

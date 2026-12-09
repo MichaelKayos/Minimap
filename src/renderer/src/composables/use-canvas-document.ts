@@ -197,7 +197,8 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     }
     const merged = mergeCanvas(base.doc, doc.value, other)
     base = baseFrom(theirs, layout, hash)
-    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
+    if (merged.conflicts.length > 0)
+      notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
     setMine(merged.doc)
   }
 
@@ -355,7 +356,8 @@ export function createCanvasDocument(deps: CanvasDocumentDeps): CanvasDocument {
     const merged = mergeCanvas(before, doc.value, base.doc)
     held.old = recordOf(base.doc, held.id)
     held.waiting = false
-    if (merged.conflicts.length > 0) notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
+    if (merged.conflicts.length > 0)
+      notice.value = { kind: 'overwritten', conflicts: merged.conflicts, mine: doc.value }
     setMine(merged.doc)
   }
 

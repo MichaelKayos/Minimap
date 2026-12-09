@@ -47,7 +47,8 @@ const scroller = useTemplateRef('scroller')
 const viewport = ref({ width: 0, height: 0 })
 
 const arrangement = computed(() =>
-  mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined)
+  mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined
+)
 /** Raster, Liste oder Board liegen vorn; die Anordnung wartet dahinter. */
 const away = computed(() => !mainView.layout)
 
@@ -56,7 +57,8 @@ const scrolled = ref({ x: 0, y: 0 })
 watch(
   () => mainView.maximized,
   (pane) => {
-    if (pane !== undefined && scroller.value) scrolled.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
+    if (pane !== undefined && scroller.value)
+      scrolled.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
   },
   { flush: 'sync' }
 )
@@ -115,7 +117,13 @@ watch(
 
 <template>
   <div class="layout-area" :class="{ away }" :inert="away" :aria-hidden="away || undefined">
-    <div ref="scroller" class="arrangement" :class="{ maximized: mainView.maximized !== undefined }" role="group" :aria-label="t.environment.pane.arrangement">
+    <div
+      ref="scroller"
+      class="arrangement"
+      :class="{ maximized: mainView.maximized !== undefined }"
+      role="group"
+      :aria-label="t.environment.pane.arrangement"
+    >
       <div
         v-if="arrangement"
         class="canvas"
@@ -130,7 +138,11 @@ watch(
           @back="emit('back')"
           @stage="(id, stage) => emit('stage', id, stage)"
         />
-        <SplitDivider v-for="divider in mainView.maximized === undefined ? arrangement.dividers : []" :key="divider.key" :divider="divider" />
+        <SplitDivider
+          v-for="divider in mainView.maximized === undefined ? arrangement.dividers : []"
+          :key="divider.key"
+          :divider="divider"
+        />
       </div>
     </div>
     <EdgeDropZones v-if="drag.zonesShown" />

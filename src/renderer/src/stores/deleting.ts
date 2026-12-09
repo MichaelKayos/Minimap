@@ -127,7 +127,9 @@ export const useDeletingStore = defineStore('deleting', () => {
   async function deleteConfirmed(targets: string[], deleted: string[]): Promise<void> {
     const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
     const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
-    const failures: DeleteOutcome[] = outcomes.filter((outcome) => outcome.result === 'failed' || outcome.result === 'refused')
+    const failures: DeleteOutcome[] = outcomes.filter(
+      (outcome) => outcome.result === 'failed' || outcome.result === 'refused'
+    )
     for (const outcome of outcomes) if (isGone(outcome)) deleted.push(outcome.path)
     if (noTrash.length && (await confirmPermanent(noTrash))) {
       const permanent = await api.explorer.delete({ paths: noTrash, permanent: true })

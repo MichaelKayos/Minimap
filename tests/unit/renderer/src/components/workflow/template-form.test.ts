@@ -23,7 +23,11 @@ import {
   type TemplateStep
 } from '../../../../../../src/renderer/src/components/workflow/template-form'
 
-const template = (id: string, origin: SessionTemplate['origin'], extra: Partial<SessionTemplate> = {}): SessionTemplate => ({
+const template = (
+  id: string,
+  origin: SessionTemplate['origin'],
+  extra: Partial<SessionTemplate> = {}
+): SessionTemplate => ({
   id,
   origin,
   name: id,
@@ -35,7 +39,11 @@ const template = (id: string, origin: SessionTemplate['origin'], extra: Partial<
   ...extra
 })
 
-const lists = (repo: SessionTemplate[], local: SessionTemplate[] = [], invalid: TemplateLists['invalid'] = []): TemplateLists => ({ repo, local, invalid })
+const lists = (
+  repo: SessionTemplate[],
+  local: SessionTemplate[] = [],
+  invalid: TemplateLists['invalid'] = []
+): TemplateLists => ({ repo, local, invalid })
 
 describe('slugOf und uniqueTemplateId', () => {
   it('macht aus dem Namen eine gültige ID, mit ausgeschriebenen Umlauten', () => {
@@ -49,7 +57,9 @@ describe('slugOf und uniqueTemplateId', () => {
   })
 
   it('hängt eine Zahl an, wenn es die ID an einem der beiden Orte schon gibt', () => {
-    const taken = takenIds(lists([template('review', 'repo')], [template('review-2', 'local')], [{ origin: 'local', file: 'review-3.md' }]))
+    const taken = takenIds(
+      lists([template('review', 'repo')], [template('review-2', 'local')], [{ origin: 'local', file: 'review-3.md' }])
+    )
     expect(uniqueTemplateId('Review', taken)).toBe('review-4')
     expect(uniqueTemplateId('Neu', taken)).toBe('neu')
     expect(uniqueTemplateId('???', new Set())).toBe('vorlage')
@@ -165,7 +175,13 @@ describe('savePlan', () => {
     expect(steps).toEqual([
       { kind: 'write', origin: 'repo', id: 'b', content: contentOf(draft), hash: 'hash-repo-b' },
       // Nur der neu markierte Einstieg; new-bug bleibt bei a. Die lokale bleibt unberührt.
-      { kind: 'write', origin: 'repo', id: 'a', content: contentOf({ ...a, defaults: ['new-bug'] }), hash: 'hash-repo-a' }
+      {
+        kind: 'write',
+        origin: 'repo',
+        id: 'a',
+        content: contentOf({ ...a, defaults: ['new-bug'] }),
+        hash: 'hash-repo-a'
+      }
     ])
   })
 
@@ -180,7 +196,11 @@ describe('savePlan', () => {
     const other = template('o', 'local', { defaults: ['ticket'] })
     const steps = savePlan({ ...draftOf(a, 'repo'), origin: 'local' }, a, lists([a], [other]))
     // Die alte Datei geht gleich nach dem Schreiben, vor den anderen Vorlagen.
-    expect(steps.map(({ kind, origin, id }) => `${kind} ${origin} ${id}`)).toEqual(['write local a', 'delete repo a', 'write local o'])
+    expect(steps.map(({ kind, origin, id }) => `${kind} ${origin} ${id}`)).toEqual([
+      'write local a',
+      'delete repo a',
+      'write local o'
+    ])
   })
 })
 
@@ -188,17 +208,32 @@ describe('templateList', () => {
   it('zeigt verdeckte Repo-Vorlagen, markiert Standards und eingebaute nur, wo sie noch gelten', () => {
     const repo = template('a', 'repo', { name: 'Alpha', defaults: ['ticket'] })
     const local = template('a', 'local', { name: 'Alpha', entries: ['ticket'], defaults: ['ticket'] })
-    const builtinBug = template('bug-diagnose', 'builtin', { name: 'Bug-Diagnose', entries: ['bug-ticket'], defaults: ['bug-ticket'] })
-    const builtinTicket = template('ticket-bearbeiten', 'builtin', { name: 'Ticket bearbeiten', entries: ['ticket'], defaults: ['ticket'] })
+    const builtinBug = template('bug-diagnose', 'builtin', {
+      name: 'Bug-Diagnose',
+      entries: ['bug-ticket'],
+      defaults: ['bug-ticket']
+    })
+    const builtinTicket = template('ticket-bearbeiten', 'builtin', {
+      name: 'Ticket bearbeiten',
+      entries: ['ticket'],
+      defaults: ['ticket']
+    })
     const items = templateList(lists([repo], [local]), [builtinBug, builtinTicket])
-    expect(items.map(({ template: { origin, id } }) => `${origin}:${id}`)).toEqual(['repo:a', 'local:a', 'builtin:bug-diagnose'])
+    expect(items.map(({ template: { origin, id } }) => `${origin}:${id}`)).toEqual([
+      'repo:a',
+      'local:a',
+      'builtin:bug-diagnose'
+    ])
     expect(items[0]).toMatchObject({ shadowed: true, defaultFor: [] })
     expect(items[1]).toMatchObject({ shadowed: false, defaultFor: ['ticket'] })
     expect(items[2]).toMatchObject({ defaultFor: ['bug-ticket'] })
   })
 
   it('zeigt ohne Dateien den ganzen eingebauten Satz', () => {
-    const builtin = [template('x', 'builtin', { name: 'X' }), template('y', 'builtin', { name: 'Y', entries: ['new-bug'] })]
+    const builtin = [
+      template('x', 'builtin', { name: 'X' }),
+      template('y', 'builtin', { name: 'Y', entries: ['new-bug'] })
+    ]
     expect(templateList(lists([]), builtin)).toHaveLength(2)
   })
 })
@@ -210,13 +245,20 @@ describe('runSteps', () => {
   const other: TemplateStep = { kind: 'write', origin: 'local', id: 'o', content, hash: 'ho' }
 
   /** Nachgebaut: Ergebnisse je `<Art> <ID>`, alles andere gelingt; merkt sich die Folge. */
-  function io(results: Record<string, Awaited<ReturnType<TemplateIo['write']>> | Awaited<ReturnType<TemplateIo['remove']>>> = {}) {
+  function io(
+    results: Record<string, Awaited<ReturnType<TemplateIo['write']>> | Awaited<ReturnType<TemplateIo['remove']>>> = {}
+  ) {
     const calls: string[] = []
     const fake: TemplateIo = {
       write: async (origin, id) => {
         calls.push(`write ${id}`)
         const result = results[`write ${id}`]
-        return (result as Awaited<ReturnType<TemplateIo['write']>> | undefined) ?? { kind: 'saved', template: template(id, origin, { hash: 'neu' }) }
+        return (
+          (result as Awaited<ReturnType<TemplateIo['write']>> | undefined) ?? {
+            kind: 'saved',
+            template: template(id, origin, { hash: 'neu' })
+          }
+        )
       },
       remove: async (_origin, id) => {
         calls.push(`delete ${id}`)
@@ -234,14 +276,21 @@ describe('runSteps', () => {
 
   it('hält an, wenn es die Vorlage am Ziel schon gibt', async () => {
     const { fake, calls } = io({ 'write a': { kind: 'exists' } })
-    expect(await runSteps([main, remove], fake)).toMatchObject({ kind: 'refused', failure: { result: { kind: 'exists' } } })
+    expect(await runSteps([main, remove], fake)).toMatchObject({
+      kind: 'refused',
+      failure: { result: { kind: 'exists' } }
+    })
     expect(calls).toEqual(['write a'])
   })
 
   it('zählt die Vorlage als gespeichert, auch wenn ein späterer Schritt scheitert, und macht weiter', async () => {
     const { fake, calls } = io({ 'write o': { kind: 'changed' } })
     const outcome = await runSteps([main, remove, other], fake)
-    expect(outcome).toMatchObject({ kind: 'saved', template: { id: 'a', hash: 'neu' }, failures: [{ step: other, result: { kind: 'changed' } }] })
+    expect(outcome).toMatchObject({
+      kind: 'saved',
+      template: { id: 'a', hash: 'neu' },
+      failures: [{ step: other, result: { kind: 'changed' } }]
+    })
     // Das Verschieben ist vollständig: Die alte Datei ist gelöscht, keine Kopie bleibt.
     expect(calls).toEqual(['write a', 'delete a', 'write o'])
   })
@@ -302,7 +351,9 @@ describe('listsReaction', () => {
   const items = (all: TemplateLists, extra: SessionTemplate[] = []) => templateList(all, extra)
 
   it('öffnet ohne offenen Entwurf die erste, außer eine neue ist offen', () => {
-    expect(listsReaction(undefined, undefined, false, lists([read]), items(lists([read])))).toEqual({ kind: 'openFirst' })
+    expect(listsReaction(undefined, undefined, false, lists([read]), items(lists([read])))).toEqual({
+      kind: 'openFirst'
+    })
     expect(listsReaction(undefined, 'new', false, lists([read]), items(lists([read])))).toEqual({ kind: 'none' })
   })
 
@@ -310,7 +361,10 @@ describe('listsReaction', () => {
     const same = lists([{ ...read }])
     expect(listsReaction(read, 'repo:a', false, same, items(same))).toEqual({ kind: 'source', template: same.repo[0] })
     const changed = lists([{ ...read, hash: 'neu' }])
-    expect(listsReaction(read, 'repo:a', false, changed, items(changed))).toEqual({ kind: 'open', template: changed.repo[0] })
+    expect(listsReaction(read, 'repo:a', false, changed, items(changed))).toEqual({
+      kind: 'open',
+      template: changed.repo[0]
+    })
     expect(listsReaction(read, 'repo:a', true, changed, items(changed))).toEqual({ kind: 'conflict' })
     expect(listsReaction(read, 'repo:a', false, lists([]), [])).toEqual({ kind: 'openFirst' })
     expect(listsReaction(read, 'repo:a', true, lists([]), [])).toEqual({ kind: 'conflict' })
@@ -319,7 +373,10 @@ describe('listsReaction', () => {
   it('öffnet nach „Vorlagen anlegen“ statt der Vorgabe die Datei gleicher ID, lokal vor Repo', () => {
     const repo = template('b', 'repo')
     const local = template('b', 'local')
-    expect(listsReaction(builtin, 'builtin:b', false, lists([repo], [local]), [])).toEqual({ kind: 'open', template: local })
+    expect(listsReaction(builtin, 'builtin:b', false, lists([repo], [local]), [])).toEqual({
+      kind: 'open',
+      template: local
+    })
     expect(listsReaction(builtin, 'builtin:b', false, lists([repo]), [])).toEqual({ kind: 'open', template: repo })
     expect(listsReaction(builtin, 'builtin:b', true, lists([repo]), [])).toEqual({ kind: 'none' })
   })
@@ -337,7 +394,9 @@ describe('seedQuestionEntries (session-templates/09)', () => {
     template('b-ticket', 'builtin', { entries: ['ticket', 'new-bug'] }),
     template('b-session', 'builtin', { entries: ['session'] })
   ]
-  const draft = (entries: SessionTemplate['entries']) => ({ ...draftOf(template('neu', 'local', { entries }), 'local') })
+  const draft = (entries: SessionTemplate['entries']) => ({
+    ...draftOf(template('neu', 'local', { entries }), 'local')
+  })
 
   it('nennt die angebotenen Einstiege, die sonst ihre Vorgaben verlören', () => {
     expect(seedQuestionEntries(draft(['ticket', 'session']), lists([]), builtin)).toEqual(['ticket', 'session'])
@@ -365,7 +424,12 @@ describe('runSave (session-templates/09)', () => {
   const content = contentOf(template('a', 'local'))
   const steps: TemplateStep[] = [{ kind: 'write', origin: 'local', id: 'a', content, hash: null }]
 
-  function setup(write: Awaited<ReturnType<TemplateIo['write']>> = { kind: 'saved', template: template('a', 'local', { hash: 'neu' }) }) {
+  function setup(
+    write: Awaited<ReturnType<TemplateIo['write']>> = {
+      kind: 'saved',
+      template: template('a', 'local', { hash: 'neu' })
+    }
+  ) {
     const calls: string[] = []
     const fake: TemplateIo = {
       write: async (_origin, id) => (calls.push(`write ${id}`), write),

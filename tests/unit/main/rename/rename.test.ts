@@ -54,8 +54,7 @@ function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}
   } satisfies RenameDependencies
 }
 
-const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') =>
-  renameSession(deps, '/projekt', id, name)
+const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') => renameSession(deps, '/projekt', id, name)
 
 const free: ListedNow = { location: 'background', status: 'free', name: 'Alt' }
 const notFree = { ok: false, failure: { kind: 'busy', message: 'Geht, sobald die Session frei ist.' } }
@@ -96,7 +95,10 @@ describe('Umbenennen im Terminal der App', () => {
   it('tippt nichts, wenn die Session laut Abfrage in einem Terminal läuft', async () => {
     const terminal = fakeTerminal()
     const deps = setup({ listed: { eins: { ...free, location: 'terminal' } }, terminal })
-    expect(await rename(deps)).toEqual({ ok: false, failure: { kind: 'elsewhere', message: 'Im Terminal /rename tippen.' } })
+    expect(await rename(deps)).toEqual({
+      ok: false,
+      failure: { kind: 'elsewhere', message: 'Im Terminal /rename tippen.' }
+    })
     expect(terminal.written).toEqual([])
   })
 
@@ -112,7 +114,10 @@ describe('Umbenennen im Terminal der App', () => {
     const terminal = fakeTerminal()
     terminal.input = 'angefangen'
     const result = await rename(setup({ listed: { eins: free }, terminal }))
-    expect(result).toEqual({ ok: false, failure: { kind: 'not-ready', message: expect.stringContaining('nicht leer') } })
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'not-ready', message: expect.stringContaining('nicht leer') }
+    })
     expect(terminal.written).toEqual([])
   })
 
@@ -131,7 +136,10 @@ describe('Umbenennen im Terminal der App', () => {
       return true
     }
     const result = await rename(setup({ listed: { eins: free }, terminal }))
-    expect(result).toEqual({ ok: false, failure: { kind: 'not-ready', message: expect.stringContaining('nicht abgeschickt') } })
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'not-ready', message: expect.stringContaining('nicht abgeschickt') }
+    })
     expect(terminal.written).toEqual(['/rename Neu'])
   })
 
@@ -155,7 +163,10 @@ describe('Umbenennen im Terminal der App', () => {
       return true
     }
     const result = await rename(setup({ listed: { eins: free }, terminal }))
-    expect(result).toEqual({ ok: false, failure: { kind: 'not-ready', message: expect.stringContaining('im Vollbild prüfen') } })
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'not-ready', message: expect.stringContaining('im Vollbild prüfen') }
+    })
     expect(terminal.written).toEqual(['/rename Neu', '\r'])
   })
 
@@ -164,8 +175,7 @@ describe('Umbenennen im Terminal der App', () => {
   it('braucht nach Enter nur die leere Eingabe, nicht den Namen im Rahmen', async () => {
     const terminal = fakeTerminal()
     const screen = terminal.screen
-    terminal.screen = async () =>
-      terminal.written.includes('\r') ? promptScreen('nach den Emojis─', '') : screen()
+    terminal.screen = async () => (terminal.written.includes('\r') ? promptScreen('nach den Emojis─', '') : screen())
     expect(await rename(setup({ listed: { eins: free }, terminal }))).toEqual({ ok: true })
   })
 
@@ -176,7 +186,10 @@ describe('Umbenennen im Terminal der App', () => {
     terminal.screen = async () =>
       terminal.written.includes('\r') ? { rows: [], cursorRow: 0, cursorColumn: 0 } : screen()
     const result = await rename(setup({ listed: { eins: free }, terminal }))
-    expect(result).toEqual({ ok: false, failure: { kind: 'not-ready', message: expect.stringContaining('im Vollbild prüfen') } })
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'not-ready', message: expect.stringContaining('im Vollbild prüfen') }
+    })
   })
 
   it('meldet, wenn das attach inzwischen weg ist', async () => {

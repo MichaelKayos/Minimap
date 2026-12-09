@@ -1,14 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../../fixtures/terminal-lifecycle/cases.json'
 import {
-  beginEnding, endingOf, next, noTerminals, stepEnding, type Lifecycle, type LifecycleEvent
+  beginEnding,
+  endingOf,
+  next,
+  noTerminals,
+  stepEnding,
+  type Lifecycle,
+  type LifecycleEvent
 } from '../../../../src/shared/terminal/terminal-lifecycle'
 
 /** Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend. */
 function processesPerSession(state: Lifecycle): Record<string, number> {
-  const sessions = new Set([...Object.keys(state.attached), ...Object.values(state.ending).map(({ sessionId }) => sessionId)])
-  return Object.fromEntries([...sessions].map((sessionId) =>
-    [sessionId, (sessionId in state.attached ? 1 : 0) + endingOf(state, sessionId).length]))
+  const sessions = new Set([
+    ...Object.keys(state.attached),
+    ...Object.values(state.ending).map(({ sessionId }) => sessionId)
+  ])
+  return Object.fromEntries(
+    [...sessions].map((sessionId) => [
+      sessionId,
+      (sessionId in state.attached ? 1 : 0) + endingOf(state, sessionId).length
+    ])
+  )
 }
 
 describe('Lebenszyklus der Terminals (fixtures/terminal-lifecycle)', () => {
@@ -31,7 +44,10 @@ describe('Beenden: bitten, nach 3 s hart beenden (auch fürs Start-Terminal)', (
     expect(begun.effects).toEqual([{ kind: 'kill', mode: 'terminate' }])
     const started = stepEnding(begun.ending, { type: 'started' })
     expect(started.effects).toEqual([{ kind: 'set-timer', timer: 'force', ms: 3_000 }])
-    expect(stepEnding(started.ending, { type: 'timeout', timer: 'force' }).effects.at(-1)).toEqual({ kind: 'kill', mode: 'force' })
+    expect(stepEnding(started.ending, { type: 'timeout', timer: 'force' }).effects.at(-1)).toEqual({
+      kind: 'kill',
+      mode: 'force'
+    })
   })
 
   it('ist es vorbei, ändert kein Ereignis mehr etwas', () => {

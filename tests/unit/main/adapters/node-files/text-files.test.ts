@@ -61,7 +61,10 @@ function disturb(target: string, steps: NonNullable<Case['disturb']>): void {
       if (step.error) throw busy(step.error)
       return (await real(...args)) as undefined
     }
-    const mock = vi.mocked(fs[step.at]) as unknown as { mockImplementation(f: typeof run): void; mockImplementationOnce(f: typeof run): void }
+    const mock = vi.mocked(fs[step.at]) as unknown as {
+      mockImplementation(f: typeof run): void
+      mockImplementationOnce(f: typeof run): void
+    }
     if (step.always) mock.mockImplementation(run)
     else mock.mockImplementationOnce(run)
   }
@@ -87,7 +90,8 @@ async function verify(target: string, example: Case): Promise<void> {
   if (example.after) expect(await readFile(target, 'utf8')).toBe(example.after.text)
   if (example.after?.mode) expect(((await stat(target)).mode & 0o777).toString(8)).toBe(example.after.mode)
   expect((await readdir(folder)).sort()).toEqual(example.files ?? (example.after ? ['a.md'] : []))
-  for (const [name, count] of Object.entries(example.calls ?? {})) expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
+  for (const [name, count] of Object.entries(example.calls ?? {}))
+    expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
 }
 
 describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => {
@@ -170,8 +174,16 @@ describe('Einträge der Umgebung (technik/109)', () => {
 
   it('update ändert unter der Sperre und schreibt nichts ohne Änderung', async () => {
     await writeFile(join(folder, 'a.md'), 'eins')
-    expect(await files.update(folder, 'a.md', (text) => `${text} zwei`)).toEqual({ text: 'eins zwei', version: sha256('eins zwei'), written: true })
-    expect(await files.update(folder, 'a.md', () => undefined)).toEqual({ text: 'eins zwei', version: sha256('eins zwei'), written: false })
+    expect(await files.update(folder, 'a.md', (text) => `${text} zwei`)).toEqual({
+      text: 'eins zwei',
+      version: sha256('eins zwei'),
+      written: true
+    })
+    expect(await files.update(folder, 'a.md', () => undefined)).toEqual({
+      text: 'eins zwei',
+      version: sha256('eins zwei'),
+      written: false
+    })
     const change = vi.fn((text: string) => text)
     expect(await files.update(folder, 'fehlt.md', change)).toEqual({ reason: 'missing' })
     expect(change).not.toHaveBeenCalled()
@@ -219,7 +231,9 @@ describe('createExclusive, makeFolder, remove, list', () => {
     expect(await files.createExclusive(folder, 'a.md', 'eins')).toEqual({ version: sha256('eins') })
     expect(await files.createExclusive(folder, 'a.md', 'zwei')).toEqual({ reason: 'exists' })
     expect(await readFile(join(folder, 'a.md'), 'utf8')).toBe('eins')
-    expect(await files.createExclusive(folder, 'b.png', new Uint8Array([1, 2, 3]))).toMatchObject({ version: expect.any(String) })
+    expect(await files.createExclusive(folder, 'b.png', new Uint8Array([1, 2, 3]))).toMatchObject({
+      version: expect.any(String)
+    })
     expect([...(await readFile(join(folder, 'b.png')))]).toEqual([1, 2, 3])
     expect(await files.createExclusive(folder, '../c.md', 'x')).toEqual({ reason: 'outside' })
   })

@@ -68,7 +68,8 @@ export const environment: EnvironmentMessages = {
     showAll: 'Show all',
     filterHint: 'Show only these. Click again to show all.',
     filterHintNext: (shortcut) => `Show only these. Click again to show all. Next one that needs you: ${shortcut}`,
-    newSessionHint: (now, options) => `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
+    newSessionHint: (now, options) =>
+      `Click or press ${now} to start right away. Alt+click or ${options} opens the options.`,
     withOptions: 'With options',
     loadFailed: (error) => `Could not load the sessions: ${error}`,
     loading: 'Loading sessions …',
@@ -138,7 +139,12 @@ export const environment: EnvironmentMessages = {
     beside: 'Open beside',
     openBeside: 'Open a session beside this one',
     divider: 'Divider between the panes',
-    zone: { left: 'Open on the left', right: 'Open on the right', top: 'Open at the top', bottom: 'Open at the bottom' },
+    zone: {
+      left: 'Open on the left',
+      right: 'Open on the right',
+      top: 'Open at the top',
+      bottom: 'Open at the bottom'
+    },
     outer: {
       left: 'Open at the far left, full height',
       right: 'Open at the far right, full height',
@@ -181,7 +187,8 @@ export const environment: EnvironmentMessages = {
     waitingForTurn: 'Waiting to connect …',
     reconnect: 'Reconnect',
     nothingToPaste: 'Nothing to paste: the clipboard holds no text, image or files.',
-    reconnected: 'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
+    reconnected:
+      'The connection to the terminals dropped for a moment. Minimap is reconnecting them; the sessions kept running.',
     endedHere: (title) =>
       `"${title}": The terminal was detached or the session ended, so Minimap is showing the grid again.`
   },

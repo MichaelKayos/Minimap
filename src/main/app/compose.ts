@@ -184,7 +184,15 @@ export function compose(
     log
   })
   own(sessions)
-  const { continuationOf, environmentSessions, forgetLocation, invalidateSessionMetadata, listedAfresh, schedulePush, sessionIdOfAttachId } = sessions
+  const {
+    continuationOf,
+    environmentSessions,
+    forgetLocation,
+    invalidateSessionMetadata,
+    listedAfresh,
+    schedulePush,
+    sessionIdOfAttachId
+  } = sessions
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
@@ -198,7 +206,8 @@ export function compose(
 
   /** Alle Anfragen der Oberfläche laufen über den Vertrag (`shared/contract`). */
   const router = createRouter(shell.ipc, fromAppWindow(windows.isAppPage), log.error, (sender, error) =>
-    showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) }))
+    showNotice(dialog, sender, { message: messages().failures.router.messageFailed, detail: detailOf(error) })
+  )
 
   const resumeDependencies: ResumeDependencies = {
     cli,
@@ -240,57 +249,61 @@ export function compose(
   own({ dispose: () => pty.shutdown() })
 
   function handleRequests(): void {
-    own(routeAll(router, {
-      platform,
-      cli,
-      claudeStatus,
-      data: claudeData,
-      sessionIdOf: sessionIdOfAttachId,
-      pty,
-      sessions: {
-        resume: resumeDependencies,
-        stop: { ...stopDependencies, dialog, scopeOf },
-        rename: renameDependencies,
-        archive: {
-          sessionsOf: (path) => environmentSessions(path, { fresh: true }),
-          archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
-          schedulePush: invalidateSessionMetadata
-        }
-      },
-      windows: {
-        showStartPage: windows.showStartWindow,
-        showMenu: (page, point) => showAppMenuOn(platform.id, page, point)
-      },
-      gitFiles,
-      files,
-      registry,
-      scopes,
-      system,
-      appData,
-      appFiles,
-      list: sessions,
-      opener,
-      language,
-      claudeReady,
-      autoSave,
-      sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
-      sidebarCollapsed,
-      sidebarTabs: createSidebarTabs(appData, log),
-      layouts: createLayoutStore(appData, log),
-      backlog: createBacklogSections(appData, log),
-      preferences: createBoardPreferences({ appData, broadcast, log }),
-      log,
-      startReport
-    }))
+    own(
+      routeAll(router, {
+        platform,
+        cli,
+        claudeStatus,
+        data: claudeData,
+        sessionIdOf: sessionIdOfAttachId,
+        pty,
+        sessions: {
+          resume: resumeDependencies,
+          stop: { ...stopDependencies, dialog, scopeOf },
+          rename: renameDependencies,
+          archive: {
+            sessionsOf: (path) => environmentSessions(path, { fresh: true }),
+            archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
+            schedulePush: invalidateSessionMetadata
+          }
+        },
+        windows: {
+          showStartPage: windows.showStartWindow,
+          showMenu: (page, point) => showAppMenuOn(platform.id, page, point)
+        },
+        gitFiles,
+        files,
+        registry,
+        scopes,
+        system,
+        appData,
+        appFiles,
+        list: sessions,
+        opener,
+        language,
+        claudeReady,
+        autoSave,
+        sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
+        sidebarCollapsed,
+        sidebarTabs: createSidebarTabs(appData, log),
+        layouts: createLayoutStore(appData, log),
+        backlog: createBacklogSections(appData, log),
+        preferences: createBoardPreferences({ appData, broadcast, log }),
+        log,
+        startReport
+      })
+    )
   }
 
   /** Ändern sich die Terminals, ändern sich auch Ort und Status der Sessions. */
   function followAttachments(): void {
-    own(onAttachmentsChanged((exitedId) => {
-      // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
-      if (exitedId) forgetLocation(exitedId)
-      schedulePush()
-    }))
+    own(
+      onAttachmentsChanged((exitedId) => {
+        // Vor dem Melden: Sonst hängt sich das Fenster nach altem Stand neu an.
+        if (exitedId) forgetLocation(exitedId)
+        schedulePush()
+      })
+    )
   }
 
   shell.useDarkTheme()
@@ -304,12 +317,23 @@ export function compose(
     pendingExits: pendingTerminalExits,
     waitMs: QUIT_WAIT_MS
   })
-  const quitting = quitFlow({ on: events.on, quit: shell.quit.bind(shell) }, {
-    ask: () => mayQuit({ ...stopDependencies, openSessions: sessions.openWindowSessions, dialog, windows: registry, scopeOf, log }),
-    steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
-    log,
-    stepLimitMs: QUIT_STEP_LIMIT_MS
-  })
+  const quitting = quitFlow(
+    { on: events.on, quit: shell.quit.bind(shell) },
+    {
+      ask: () =>
+        mayQuit({
+          ...stopDependencies,
+          openSessions: sessions.openWindowSessions,
+          dialog,
+          windows: registry,
+          scopeOf,
+          log
+        }),
+      steps: appQuitSteps({ terminals, finishRecording: diagnostics.finishDiagnostics, pty }),
+      log,
+      stepLimitMs: QUIT_STEP_LIMIT_MS
+    }
+  )
 
   const lifecycle = {
     platform: platform.id,
@@ -323,45 +347,53 @@ export function compose(
     if (shell.isReady()) windows.bringAppToFront()
   })
 
-  shell.whenReady().then(() => {
-    // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-    if (disposed) return
-    startReport.ready()
-    // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
-    own(shell.restrictPermissions(allowsPermission))
-    language.useChosenLanguage()
-    // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
-    pty.warmUp()
-    handleRequests()
-    followAttachments()
-    own(installMenu({
-      shell,
-      platform,
-      appFiles,
-      autoSave,
-      opener,
-      broadcast,
-      diagnostics,
-      host: system,
-      windows,
-      registry,
-      language,
-      claudeReady,
-      sidebar: sidebarCollapsed,
-      log
-    }))
-    windows.showStartWindow()
-    startReport.window(registry.startPage()?.id)
-    // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
-    claudeStatus.start()
-    followWindowLifecycle(events, 'activate', lifecycle)
-  }).catch((error: unknown) => {
-    // Sonst bliebe ein Prozess ohne Fenster zurück.
-    log.error('Start der App', error)
-    const text = messages().dialogs.appStart
-    dialog.fatal(text.failed, text.detail(error instanceof Error ? error.message : String(error), appFiles.logFolder()))
-    shell.exit(1)
-  })
+  shell
+    .whenReady()
+    .then(() => {
+      // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
+      if (disposed) return
+      startReport.ready()
+      // Die Seite bekommt kein Recht; Zwischenablage und Links laufen über den Vertrag.
+      own(shell.restrictPermissions(allowsPermission))
+      language.useChosenLanguage()
+      // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
+      pty.warmUp()
+      handleRequests()
+      followAttachments()
+      own(
+        installMenu({
+          shell,
+          platform,
+          appFiles,
+          autoSave,
+          opener,
+          broadcast,
+          diagnostics,
+          host: system,
+          windows,
+          registry,
+          language,
+          claudeReady,
+          sidebar: sidebarCollapsed,
+          log
+        })
+      )
+      windows.showStartWindow()
+      startReport.window(registry.startPage()?.id)
+      // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.
+      claudeStatus.start()
+      followWindowLifecycle(events, 'activate', lifecycle)
+    })
+    .catch((error: unknown) => {
+      // Sonst bliebe ein Prozess ohne Fenster zurück.
+      log.error('Start der App', error)
+      const text = messages().dialogs.appStart
+      dialog.fatal(
+        text.failed,
+        text.detail(error instanceof Error ? error.message : String(error), appFiles.logFolder())
+      )
+      shell.exit(1)
+    })
 
   // Auf macOS bleibt die App ohne Fenster im Dock.
   followWindowLifecycle(events, 'window-all-closed', lifecycle)

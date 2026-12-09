@@ -1,0 +1,16 @@
+# Terminals im Hauptprozess: Regeln und Fallen
+
+Gilt zusammen mit `src/main/sessions/CLAUDE.md`; dort steht die Regel „nie zwei Prozesse in eine Session“ mit allen Stellen, die sie durchsetzen. Begriffe: [GLOSSARY.md](../../../GLOSSARY.md) (Terminal-Helfer, Start-Terminal, Bereich eines Fensters). Der Helfer unter Windows: [ADR 0008](../../../docs/adr/0008-ein-pty-helfer-fuer-alle-terminals-unter-windows.md).
+
+## Regeln
+
+- Was wann geschieht (Besitz, Größe, Beenden in Stufen, Fristen), entscheidet `next` in `src/shared/terminal/terminal-lifecycle.ts`; `src/main/terminal/terminals.ts` führt nur Wirkungen aus. Neue Fälle zuerst in `fixtures/terminal-lifecycle/cases.json`. Quelle: Commit `0c2638ef`, `.scratch/technik/issues/129-terminal-lebenszyklus-als-reine-funktion.md`.
+- Ein Terminal endet mit dem Bereich seines Fensters (Schließen, Absturz, Neuladen): `WindowPart` und `scopeOf` aus `src/main/page/window-scope.ts`. Kein PTY ohne Besitzer.
+- PTY nur über den Port `src/main/ports/pty.ts`; seine Zusagen (`spawn` wirft nie, spätes `onExit`, `shutdown` beendet jedes Terminal mit `host-lost`) stehen dort, geprüft in `tests/pty/`. Quelle: `.scratch/technik/issues/114-pty-port-offene-zusagen-und-startmarke-als-daten.md`.
+
+## Bekannte Fallen
+
+- **Anhängen über ein Neuladen.** Lädt die Seite während eines Anhängens neu, darf für die alte Seite kein PTY starten; die neue meldet sonst Erfolg ohne Prozess, das Terminal bleibt leer. Der Bereich wird vor dem ersten `await` festgehalten (`attach` in `src/main/ipc/routes/terminal.ts`). Quelle: `.scratch/terminal/issues/23-anhaengen-waehrend-des-neuladens.md`, Commit `dbaf34dd`. Von Hand mit echter App noch nicht geprüft (Kriterium dort offen).
+- **`/clear`.** Die Oberfläche setzt das Terminal auf die neue ID (`followRenamed` in `src/renderer/src/stores/terminals.ts`); der Vertrag hat keinen Kanal zum Lösen des alten. Ob Claude Code das alte `attach` beendet, ist nicht belegt: Im schlechten Fall laufen zwei `claude attach` für einen Job. Nicht behoben. Quelle: `docs/review/foundation-review-2.md` 3.6, Paket 1.6 in `.scratch/technik/specs/politur.md`; Beobachtung zu `/clear` im Commit `e3698ec2`.
+- **Start-Terminal.** `runInStartTerminal` in `src/main/terminal/start-terminal.ts` ist eine zweite, schwächere Ausführung der Ende-Wirkungen (`endGently` in `terminal-pty.ts`, ohne Lebenszyklus): Das Ergebnis kommt nur bei `exit`; überlebt der Prozess das harte Beenden, steht nur `lost` im Protokoll und der Start hängt. Nicht behoben. Quelle: `docs/review/foundation-review-2.md` 3.7, Paket 1.7 in `.scratch/technik/specs/politur.md`; Aufteilung in Commit `0c2638ef`.
+- **Absturz des Helfers (Windows).** Alle Terminals enden zugleich mit `host-lost`; der Helfer startet neu, außer er stürzt in der ersten Sekunde ab. Die Oberfläche verbindet jedes Terminal von selbst neu, höchstens einmal je Minute (`src/renderer/src/sessions/reconnect.ts`, nur bei `host-lost`, über die Schlange des Anhängens). Die Session läuft weiter; ein Ende mit `host-lost` ist nicht das Ende der Session. Quelle: ADR 0008, `.scratch/sessions/issues/31-kacheln-im-aufbau-und-nach-fehlern.md`. Unter macOS und Linux gibt es keinen Helfer, `host-lost` entsteht dort nur beim Beenden der App (`shutdown`), siehe technik/114.

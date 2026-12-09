@@ -6,7 +6,10 @@
 export class RecentCache<Key, Value> {
   readonly #entries = new Map<Key, Value>()
 
-  constructor(readonly limit: number) {}
+  readonly limit: number
+  constructor(limit: number) {
+    this.limit = limit
+  }
 
   get size(): number {
     return this.#entries.size

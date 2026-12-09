@@ -11,10 +11,12 @@ import { memoryFiles } from '../../../fakes/memory-files'
 /** Ein Wächter (Port `FileWatcher`), von Hand bedient. */
 class FakeWatcher {
   closed = false
-  constructor(
-    readonly path: string,
-    private readonly on: (event: WatchEvent) => void
-  ) {}
+  readonly path: string
+  private readonly on: (event: WatchEvent) => void
+  constructor(path: string, on: (event: WatchEvent) => void) {
+    this.path = path
+    this.on = on
+  }
   touch(): void {
     this.on({ kind: 'touched', path: `${this.path}/x` })
   }
@@ -43,7 +45,8 @@ const files: FileWatcher = {
   }
 }
 vi.mock('../../../../src/main/workflow/read', () => ({
-  resolveRoot: async (_files: unknown, _environment: string, root: string) => (rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }),
+  resolveRoot: async (_files: unknown, _environment: string, root: string) =>
+    rootMissing ? { problem: 'missing' } : { path: `/env/${root}` },
   readWorkflow: async () => current
 }))
 /** Das Protokoll, das die Route sonst reicht. */
@@ -51,7 +54,12 @@ vi.mock('../../../../src/main/workflow/read', () => ({
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
-import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
+import {
+  onRepoConfigChange,
+  onTemplatesChange,
+  refreshWorkflow,
+  showWorkflow as show
+} from '../../../../src/main/workflow/watch'
 
 /** Das Lesen ist ersetzt: Der Datei-Port wird nur weitergereicht. */
 const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
@@ -62,10 +70,13 @@ let contents: WebContents
 const COLLECT = 120
 
 const slashed = (path: string): string => path.replace(/[\\]/g, '/')
-const configWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path).endsWith('.minimap/workflow.json'))!
+const configWatcher = (): FakeWatcher =>
+  watchers.find((watcher) => slashed(watcher.path).endsWith('.minimap/workflow.json'))!
 const folderWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path) === '/env/.scratch')!
 const published = (): PublishedWorkflowSnapshot[] =>
-  sent.filter((message) => message.channel === workflow.snapshot.channel).map((message) => message.value as PublishedWorkflowSnapshot)
+  sent
+    .filter((message) => message.channel === workflow.snapshot.channel)
+    .map((message) => message.value as PublishedWorkflowSnapshot)
 /** Die Stände ohne ihren Zähler; den prüft ein eigener Test. */
 const snapshots = (): WorkflowSnapshot[] => published().map(({ revision: _revision, ...snapshot }) => snapshot)
 

@@ -78,7 +78,9 @@ export const editorShape: ShapeRule = {
  * Datei gehen die Bytes des Ergebnisses in UTF-8 (`writeText`).
  */
 export function encodeLike(text: string, current: Uint8Array | undefined): string {
-  const shape = current ? editorShape.shapeOf(new TextDecoder('utf-8', { ignoreBOM: true }).decode(current)) : { bom: false, eol: '\n' as const }
+  const shape = current
+    ? editorShape.shapeOf(new TextDecoder('utf-8', { ignoreBOM: true }).decode(current))
+    : { bom: false, eol: '\n' as const }
   return editorShape.reshape(text, shape)
 }
 
@@ -110,4 +112,7 @@ export type Sha1OfBytes = (bytes: Uint8Array) => string
 export type Sha256OfText = (text: string) => string
 
 /** Das Kennzeichen in `setup.json`: `sha256:` und SHA-256 des Textes. */
-export const setupHash = (sha256: Sha256OfText): ((text: string) => string) => (text) => `sha256:${sha256(text)}`
+export const setupHash =
+  (sha256: Sha256OfText): ((text: string) => string) =>
+  (text) =>
+    `sha256:${sha256(text)}`

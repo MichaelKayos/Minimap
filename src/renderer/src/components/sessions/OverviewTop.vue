@@ -54,25 +54,25 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
           @click="emit('openLayout')"
         >
           <svg class="mini-layout" :viewBox="`0 0 ${MINIATURE.width} ${MINIATURE.height}`" aria-hidden="true">
-            <rect v-for="(rect, at) in rects" :key="at" :class="{ on: rect.active }" :x="rect.x" :y="rect.y" :width="rect.width" :height="rect.height" rx="1" />
+            <rect
+              v-for="(rect, at) in rects"
+              :key="at"
+              :class="{ on: rect.active }"
+              :x="rect.x"
+              :y="rect.y"
+              :width="rect.width"
+              :height="rect.height"
+              rx="1"
+            />
           </svg>
-          {{ t.environment.view.openLayout }} <span class="count">{{ t.environment.view.layoutPanes(rects.length) }}</span>
+          {{ t.environment.view.openLayout }}
+          <span class="count">{{ t.environment.view.layoutPanes(rects.length) }}</span>
         </button>
-        <button
-          type="button"
-          class="button"
-          :disabled="!ended"
-          @click="emit('list', 'ended')"
-        >
+        <button type="button" class="button" :disabled="!ended" @click="emit('list', 'ended')">
           <AppIcon name="history" /> {{ t.environment.view.ended(ended) }}
         </button>
         <!-- Wie „Beendet“: mit Zahl, bei 0 aus (U13). -->
-        <button
-          type="button"
-          class="button"
-          :disabled="!archived"
-          @click="emit('list', 'archive')"
-        >
+        <button type="button" class="button" :disabled="!archived" @click="emit('list', 'archive')">
           <AppIcon name="archive" /> {{ t.environment.view.archive(archived) }}
         </button>
       </div>
@@ -102,7 +102,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
   margin: 0;
   font-size: var(--text-display);
   font-weight: 690;
-  letter-spacing: -.035em;
+  letter-spacing: -0.035em;
   line-height: 1.2;
 }
 
@@ -130,7 +130,7 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
 
 .mini-layout rect.on {
   fill: var(--accent);
-  fill-opacity: .45;
+  fill-opacity: 0.45;
   stroke: var(--accent);
 }
 </style>

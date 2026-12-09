@@ -20,19 +20,23 @@ export const previewSlot = paneId
 /** Was nicht zu lesen ist; auch für eine Canvas. */
 export const unavailableReason = v.picklist(['missing', 'outside', 'unreadable'])
 
-export const filePreview = schemaOf<FilePreview>()(v.variant('kind', [
-  v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
-  v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
-  v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
-  v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
-]))
+export const filePreview = schemaOf<FilePreview>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
+    v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
+    v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
+    v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
+  ])
+)
 
 const previewUpdate = schemaOf<PreviewUpdate>()(v.object({ slot: previewSlot, path: v.string(), preview: filePreview }))
 
-const fileSaveResult = schemaOf<FileSaveResult>()(v.variant('ok', [
-  v.object({ ok: v.literal(true), hash: v.string() }),
-  v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
-]))
+const fileSaveResult = schemaOf<FileSaveResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), hash: v.string() }),
+    v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
+  ])
+)
 
 export const preview = {
   /**

@@ -84,13 +84,18 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     }),
     router.on(app.setLayout, (layout, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) layoutWriters.of(dependencies.scopes.scopeOf(sender), () => layouts.writer()).set(environment.path, layout)
+      if (environment)
+        layoutWriters.of(dependencies.scopes.scopeOf(sender), () => layouts.writer()).set(environment.path, layout)
     }),
     router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
     router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.openExternal, ({ url }, sender) =>
-      openOutside(url, (address) => void shell.openUrl(address), () => linksOf(sender).take(Date.now()).allowed)
+      openOutside(
+        url,
+        (address) => void shell.openUrl(address),
+        () => linksOf(sender).take(Date.now()).allowed
+      )
     ),
     router.on(app.focusWindow, (_input, sender) => registry.focusPage(sender.id)),
     router.on(app.showMenu, (point, sender) => windows.showMenu(sender, point)),

@@ -21,7 +21,12 @@ const name = computed(() => words.value.entryNames[props.row.entry])
 <template>
   <div class="entry-row" :class="{ on: row.on }">
     <label class="entry-toggle">
-      <input type="checkbox" :checked="row.on" :aria-label="words.offer(name)" @change="emit('toggle', ($event.target as HTMLInputElement).checked)" />
+      <input
+        type="checkbox"
+        :checked="row.on"
+        :aria-label="words.offer(name)"
+        @change="emit('toggle', ($event.target as HTMLInputElement).checked)"
+      />
       {{ name }}
     </label>
     <span class="entry-state">
@@ -33,7 +38,9 @@ const name = computed(() => words.value.entryNames[props.row.entry])
         class="link"
         :aria-label="words.makeDefaultLabel(name)"
         @click="emit('makeDefault')"
-      >{{ words.makeDefault }}</button>
+      >
+        {{ words.makeDefault }}
+      </button>
     </span>
   </div>
 </template>

@@ -101,6 +101,11 @@ describe('partAt und boxStyle', () => {
   })
 
   it('als Stil in Pixeln', () => {
-    expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({ left: '1px', top: '2px', width: '3px', height: '4px' })
+    expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({
+      left: '1px',
+      top: '2px',
+      width: '3px',
+      height: '4px'
+    })
   })
 })

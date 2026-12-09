@@ -77,7 +77,10 @@ async function remove(index: number): Promise<void> {
 
 /** Aus dem Dialog: ein Bild aus der Zwischenablage. Text geht vor, damit Einfügen in Felder bleibt, wie es ist. */
 function paste(event: ClipboardEvent): void {
-  const files = pastedImages(event.clipboardData ? { types: event.clipboardData.types, files: [...event.clipboardData.files] } : undefined, !!props.disabled)
+  const files = pastedImages(
+    event.clipboardData ? { types: event.clipboardData.types, files: [...event.clipboardData.files] } : undefined,
+    !!props.disabled
+  )
   if (!files) return
   event.preventDefault()
   void add(files)
@@ -133,7 +136,9 @@ defineExpose({ paste })
     <slot />
     <div class="image-hint">
       <small :id="hintId">{{ over ? t.workflow.images.dropNow : hint }}</small>
-      <button type="button" class="button quiet choose" :disabled="disabled" @click="picker?.click()">{{ t.workflow.images.choose }}</button>
+      <button type="button" class="button quiet choose" :disabled="disabled" @click="picker?.click()">
+        {{ t.workflow.images.choose }}
+      </button>
       <input ref="picker" type="file" :accept="accept" multiple hidden tabindex="-1" @change="picked" />
     </div>
     <ul v-if="images.length" class="thumbs" :aria-label="t.workflow.images.label">
@@ -245,7 +250,7 @@ defineExpose({ paste })
 }
 
 .thumb-remove:disabled {
-  opacity: .48;
+  opacity: 0.48;
   cursor: default;
 }
 

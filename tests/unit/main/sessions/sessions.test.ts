@@ -19,7 +19,11 @@ afterEach(() => {
 
 function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
-  const transcripts = { summaryOf: async () => ({}), neighboursOf: () => [], close: vi.fn() } as unknown as TranscriptIndex
+  const transcripts = {
+    summaryOf: async () => ({}),
+    neighboursOf: () => [],
+    close: vi.fn()
+  } as unknown as TranscriptIndex
   const archive = { isArchived: () => false, close: vi.fn() }
   const listAgents = vi.fn(async () => [])
   const data = {
@@ -42,7 +46,13 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
     recentEnvironments: () => [],
     log: { error: vi.fn() }
   })
-  return { sessions, transcripts, archive, listAgents, changed: (change?: TranscriptChange) => transcriptChanged(change) }
+  return {
+    sessions,
+    transcripts,
+    archive,
+    listAgents,
+    changed: (change?: TranscriptChange) => transcriptChanged(change)
+  }
 }
 
 it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Titel', async () => {

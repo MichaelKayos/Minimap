@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { isArchived, overviewFrom, sessionsInside, sortByStart, subagentsWithStatus, summaryAcrossIds } from '../../../../src/shared/sessions/session-list'
+import {
+  isArchived,
+  overviewFrom,
+  sessionsInside,
+  sortByStart,
+  subagentsWithStatus,
+  summaryAcrossIds
+} from '../../../../src/shared/sessions/session-list'
 
-const listed = (sessionId: string, cwd: string, extra: { createdAt?: number; lastModified?: number; archived?: boolean } = {}) =>
-  ({ sessionId, cwd, summary: sessionId, lastModified: 0, ...extra })
+const listed = (
+  sessionId: string,
+  cwd: string,
+  extra: { createdAt?: number; lastModified?: number; archived?: boolean } = {}
+) => ({ sessionId, cwd, summary: sessionId, lastModified: 0, ...extra })
 
 describe('sessionsInside', () => {
   const all = [listed('a', '/p'), listed('b', '/p/sub'), listed('c', '/anders'), listed('d', 'C:\\Projekt')]
@@ -22,7 +32,8 @@ describe('sessionsInside', () => {
       ['fremd', { cwd: '/anders', runningSince: 9 }]
     ]
     expect(sessionsInside('/p', all, background, 'posix')).toEqual([
-      all[0], all[1],
+      all[0],
+      all[1],
       { sessionId: 'neu', cwd: '/p', summary: 'Bauen', createdAt: 7, lastModified: 7 }
     ])
   })
@@ -62,7 +73,12 @@ describe('sortByStart', () => {
     const ids: Record<string, string[]> = { weiter: ['weiter', 'vorher'] }
     const created: Record<string, number> = { vorher: 20 }
     const firstStarts: Record<string, number> = { gesehen: 25 }
-    const sorted = sortByStart(sessions, (id) => ids[id] ?? [id], (id) => created[id], (id) => firstStarts[id])
+    const sorted = sortByStart(
+      sessions,
+      (id) => ids[id] ?? [id],
+      (id) => created[id],
+      (id) => firstStarts[id]
+    )
     expect(sorted.map((info) => info.sessionId)).toEqual(['a-gleich', 'b-gleich', 'weiter', 'gesehen', 'ohne', 'spaet'])
   })
 })
@@ -71,12 +87,19 @@ describe('summaryAcrossIds', () => {
   it('nimmt Nachrichten der früheren ID, solange die neue keine hat', () => {
     const own = { model: undefined, continuedIn: 'x' }
     const earlier = [{ model: 'opus', origin: 'cli' as const, lastMessage: 'alt', recentMessages: ['alt'] }]
-    expect(summaryAcrossIds(own, earlier)).toEqual({ model: 'opus', origin: 'cli', lastMessage: 'alt', recentMessages: ['alt'] })
+    expect(summaryAcrossIds(own, earlier)).toEqual({
+      model: 'opus',
+      origin: 'cli',
+      lastMessage: 'alt',
+      recentMessages: ['alt']
+    })
   })
 
   it('behält die eigene Nachricht, nimmt aber die Herkunft über alle IDs', () => {
-    expect(summaryAcrossIds({ lastMessage: 'neu' }, [{ origin: 'app' as const, lastMessage: 'alt' }]))
-      .toEqual({ lastMessage: 'neu', origin: 'app' })
+    expect(summaryAcrossIds({ lastMessage: 'neu' }, [{ origin: 'app' as const, lastMessage: 'alt' }])).toEqual({
+      lastMessage: 'neu',
+      origin: 'app'
+    })
     expect(summaryAcrossIds({ lastMessage: 'neu' }, [])).toEqual({ lastMessage: 'neu' })
   })
 })

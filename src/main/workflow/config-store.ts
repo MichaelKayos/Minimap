@@ -9,7 +9,12 @@ import { APP_FILES, type AppData } from '../ports/app-data'
 
 /** Was gilt, bis der Nutzer etwas speichert. Spaltennamen und Vorlage folgen der Sprache. */
 export function workflowDefaults(language: Language): WorkflowConfig {
-  return defaultConfig(messagesFor(language).workflow.defaultColumns, defaultPrompts[language], defaultFeaturePrompts[language], defaultBoardPrompts[language])
+  return defaultConfig(
+    messagesFor(language).workflow.defaultColumns,
+    defaultPrompts[language],
+    defaultFeaturePrompts[language],
+    defaultBoardPrompts[language]
+  )
 }
 
 /** Ohne gespeicherten Eintrag gilt die Vorgabe. Von Hand Geändertes wird geprüft. */

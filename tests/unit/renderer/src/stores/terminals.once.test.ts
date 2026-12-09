@@ -83,8 +83,13 @@ describe('Dateien', () => {
     await store.showFile('b.md')
     expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
     editing.register('p2', {
-      path: 'b.md', name: 'b.md', isDirty: () => true, canAutoSave: () => true,
-      save: vi.fn(() => Promise.resolve(true)), autoSave: vi.fn(() => Promise.resolve(true)), snapshot: () => undefined
+      path: 'b.md',
+      name: 'b.md',
+      isDirty: () => true,
+      canAutoSave: () => true,
+      save: vi.fn(() => Promise.resolve(true)),
+      autoSave: vi.fn(() => Promise.resolve(true)),
+      snapshot: () => undefined
     })
     await store.showFile('a.md')
     expect(editing.asking).toBeUndefined()

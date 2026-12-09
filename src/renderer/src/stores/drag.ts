@@ -112,9 +112,12 @@ export const useDragStore = defineStore('drag', () => {
    */
   function dropAtEdge(target: DropTarget, dropped: { path: string } | { sessionId: string } | { pane: PaneId }): void {
     if (zonesShown.value) {
-      const existing = 'pane' in dropped
-        ? dropped.pane
-        : 'path' in dropped ? view.paneOfFile(dropped.path) : view.paneOfSession(dropped.sessionId)
+      const existing =
+        'pane' in dropped
+          ? dropped.pane
+          : 'path' in dropped
+            ? view.paneOfFile(dropped.path)
+            : view.paneOfSession(dropped.sessionId)
       if (existing !== undefined) movePane(existing, target)
       else if ('path' in dropped) terminals.showFileAt(target, dropped.path)
       else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)

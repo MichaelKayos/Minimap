@@ -42,18 +42,37 @@ class FolderView {
   /** Der zuletzt gemeldete Stand. */
   private sent?: Omit<ExplorerListing, 'revision'>
 
+  private readonly files: EnvironmentFiles
+  private readonly environmentPath: string
+  private readonly folder: string
+  private readonly contents: Page
+  /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
+  private readonly entryTouched: (folder: string, name: string) => void
+  /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
+  private readonly nextRevision: () => number
+  private readonly fileWatcher: FileWatcher
+  private readonly log: Pick<Logger, 'error'>
   constructor(
-    private readonly files: EnvironmentFiles,
-    private readonly environmentPath: string,
-    private readonly folder: string,
-    private readonly contents: Page,
+    files: EnvironmentFiles,
+    environmentPath: string,
+    folder: string,
+    contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
-    private readonly entryTouched: (folder: string, name: string) => void,
+    entryTouched: (folder: string, name: string) => void,
     /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
-    private readonly nextRevision: () => number,
-    private readonly fileWatcher: FileWatcher,
-    private readonly log: Pick<Logger, 'error'>
+    nextRevision: () => number,
+    fileWatcher: FileWatcher,
+    log: Pick<Logger, 'error'>
   ) {
+    this.files = files
+    this.environmentPath = environmentPath
+    this.folder = folder
+    this.contents = contents
+    this.entryTouched = entryTouched
+    this.nextRevision = nextRevision
+    this.fileWatcher = fileWatcher
+    this.log = log
+
     this.attach()
     void this.read()
   }
@@ -189,6 +208,9 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log))
+    views.set(
+      folder,
+      new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log)
+    )
   }
 }

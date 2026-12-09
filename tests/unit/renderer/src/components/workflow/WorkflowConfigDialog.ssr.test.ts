@@ -7,15 +7,42 @@ import { renderHtml } from '../render.testutil'
 import WorkflowConfigDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
 
 // Die Brücke zum Hauptprozess: Jede Methode antwortet nie, damit nach dem Rendern nichts mehr geschieht.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => () => new Promise(() => undefined) }) }) }))
+vi.mock('../../../../../../src/renderer/src/app/api', () => ({
+  api: new Proxy({}, { get: () => new Proxy({}, { get: () => () => new Promise(() => undefined) }) })
+}))
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
-const ticket = (stage: string, status = 'ready-for-agent'): Ticket => ({
-  path: `.scratch/alpha/issues/0${stage.length}-t.md`, feature: 'alpha', number: '01', title: 'T', description: '', type: 'task',
-  status, statusText: '', stage, blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-  resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: ''
-} as Ticket)
+const ticket = (stage: string, status = 'ready-for-agent'): Ticket =>
+  ({
+    path: `.scratch/alpha/issues/0${stage.length}-t.md`,
+    feature: 'alpha',
+    number: '01',
+    title: 'T',
+    description: '',
+    type: 'task',
+    status,
+    statusText: '',
+    stage,
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: '',
+    hash: ''
+  }) as Ticket
 
 function render(patch: Partial<WorkflowConfig> = {}, tickets: Ticket[] = []): Promise<string> {
   const pinia = createPinia()
@@ -27,7 +54,11 @@ function render(patch: Partial<WorkflowConfig> = {}, tickets: Ticket[] = []): Pr
 }
 
 /** Der Text in einem Stück HTML, Leerraum zusammengefasst. */
-const textOf = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+const textOf = (html: string): string =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 /** Ein Element samt Inhalt, gefunden über den Anfang seines Tags, bis zum ersten passenden Ende. */
 const element = (html: string, start: string, end: string): string => {
   const at = html.indexOf(start)
@@ -42,8 +73,12 @@ describe('WorkflowConfigDialog', () => {
     const html = await render()
     expect(html).toContain('<dialog class="modal-dialog workflow-dialog wide workflow-config"')
     expect(html).toContain('<p class="intro">Gilt für diesen Ordner.</p>')
-    expect(html).toContain('<button id="workflow-tab-workflow" type="button" role="tab" aria-selected="true" aria-controls="workflow-panel-workflow" tabindex="0">')
-    expect(html).toContain('<button id="workflow-tab-templates" type="button" role="tab" aria-selected="false" aria-controls="workflow-panel-templates" tabindex="-1">')
+    expect(html).toContain(
+      '<button id="workflow-tab-workflow" type="button" role="tab" aria-selected="true" aria-controls="workflow-panel-workflow" tabindex="0">'
+    )
+    expect(html).toContain(
+      '<button id="workflow-tab-templates" type="button" role="tab" aria-selected="false" aria-controls="workflow-panel-templates" tabindex="-1">'
+    )
     expect(textOf(element(html, 'id="workflow-tab-templates"', '</button>'))).toContain('Vorlagen')
     expect(html).toContain('<section class="config-source"')
     expect(html).toContain('<input id="workflow-root" class="root-input" value=".scratch"')
@@ -77,7 +112,9 @@ describe('WorkflowConfigDialog', () => {
     // „Bereit“ hat nur ein geschlossenes Ticket mit stage: Es hält die Spalte nicht.
     expect(list[2]).not.toContain('keep-reason')
     expect(textOf(element(list[3]!, '<span class="keep-reason">', '</span>'))).toBe('hat Tickets')
-    expect(list[3]).toContain('aria-disabled="true" aria-label="Bauen bleibt: Offene Tickets stehen per stage in dieser Spalte."')
+    expect(list[3]).toContain(
+      'aria-disabled="true" aria-label="Bauen bleibt: Offene Tickets stehen per stage in dieser Spalte."'
+    )
     expect(textOf(element(list[5]!, '<span class="keep-reason">', '</span>'))).toBe('Abschlussspalte')
     expect(list[5]).toMatch(/<button type="button" class="icon-button" disabled aria-label="Geschlossen nach rechts"/)
     expect(textOf(element(html, '<small class="column-count">', '</small>'))).toBe('6 von 12 Spalten')
@@ -86,7 +123,9 @@ describe('WorkflowConfigDialog', () => {
 
   it('markiert eine Spalte ohne Namen als ungültig', async () => {
     const config = defaultConfig(titles, 'P', 'F', 'B')
-    const html = await render({ columns: config.columns.map((column) => (column.id === 'ready' ? { ...column, title: ' ' } : column)) })
+    const html = await render({
+      columns: config.columns.map((column) => (column.id === 'ready' ? { ...column, title: ' ' } : column))
+    })
     expect(rows(html)[2]).toContain('aria-invalid="true"')
     expect(rows(html)[1]).toContain('aria-invalid="false"')
   })

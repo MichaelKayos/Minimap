@@ -17,7 +17,12 @@ const t = useMessages()
 <template>
   <li>
     <AppIcon name="lock" />
-    <button v-if="blocker.ticket" type="button" class="text-button blocker" @click="workflow.openTicket(blocker.ticket.path)">
+    <button
+      v-if="blocker.ticket"
+      type="button"
+      class="text-button blocker"
+      @click="workflow.openTicket(blocker.ticket.path)"
+    >
       <span class="mono">{{ blockerLabel(blocker) }}</span> <span>{{ blocker.ticket.title }}</span>
     </button>
     <span v-else class="muted">{{ t.workflow.ticket.missingTicket(blockerLabel(blocker)) }}</span>

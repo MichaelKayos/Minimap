@@ -40,7 +40,12 @@ async function whereToWrite(files: EnvironmentFiles, environmentPath: string, en
 }
 
 /** Die Datei, wie sie jetzt ist: ihre Bytes bis eins über `PREVIEW_TEXT_BYTES` mit ihrer `version`, `absent` oder ein Grund, nicht zu schreiben. */
-async function currentOf(files: EnvironmentFiles, environmentPath: string, entry: string, exists: boolean): Promise<Current | 'absent' | { problem: string }> {
+async function currentOf(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  entry: string,
+  exists: boolean
+): Promise<Current | 'absent' | { problem: string }> {
   if (!exists) return 'absent'
   const read = await files.readBytes(environmentPath, entry, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
   if (!('reason' in read)) return { bytes: read.data, version: read.version }
@@ -48,7 +53,12 @@ async function currentOf(files: EnvironmentFiles, environmentPath: string, entry
     case 'missing':
       return 'absent'
     case 'not-a-file':
-      return { problem: (await files.kind(environmentPath, entry)) === 'folder' ? messages().failures.save.isFolder : messages().failures.save.notAFile }
+      return {
+        problem:
+          (await files.kind(environmentPath, entry)) === 'folder'
+            ? messages().failures.save.isFolder
+            : messages().failures.save.notAFile
+      }
     case 'outside':
     case 'too-large':
     case 'failed':
@@ -68,10 +78,20 @@ interface Current {
  * Datei, die `writeText` vor dem Umbenennen noch einmal prüft. Größer als
  * `PREVIEW_TEXT_BYTES` hat der Editor sie nie ganz geladen.
  */
-function expectationOf(files: EnvironmentFiles, current: Current | 'absent', expectedHash: string | null, overwrite: boolean): WriteExpectation | 'changed' {
+function expectationOf(
+  files: EnvironmentFiles,
+  current: Current | 'absent',
+  expectedHash: string | null,
+  overwrite: boolean
+): WriteExpectation | 'changed' {
   if (current === 'absent') return 'absent'
   if (overwrite) return 'any'
-  if (current.version === undefined || current.bytes.length > PREVIEW_TEXT_BYTES || files.hash.sha1OfBytes(current.bytes) !== expectedHash) return 'changed'
+  if (
+    current.version === undefined ||
+    current.bytes.length > PREVIEW_TEXT_BYTES ||
+    files.hash.sha1OfBytes(current.bytes) !== expectedHash
+  )
+    return 'changed'
   return { version: current.version }
 }
 
@@ -109,7 +129,8 @@ export async function saveFile(
   const shaped = encodeLike(text, current !== 'absent' && current.bytes.length ? current.bytes : undefined)
   const bytes = Buffer.from(shaped, 'utf8')
   if (bytes.length > PREVIEW_TEXT_BYTES) return failed(messages().failures.save.tooLarge)
-  if (current !== 'absent' && !(await mayChange(files, environmentPath, entry))) return failed(messages().failures.save.noPermission)
+  if (current !== 'absent' && !(await mayChange(files, environmentPath, entry)))
+    return failed(messages().failures.save.noPermission)
   const written = await files.writeText(environmentPath, entry, shaped, expect)
   if ('version' in written) return { ok: true, hash: files.hash.sha1OfBytes(bytes) }
   if (written.reason === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }

@@ -35,7 +35,8 @@ function start(event: PointerEvent): void {
   dragging.value = true
 }
 
-const widthAt = (event: PointerEvent): number => Math.min(max.value, Math.max(MIN_WIDTH, startWidth + event.clientX - startX))
+const widthAt = (event: PointerEvent): number =>
+  Math.min(max.value, Math.max(MIN_WIDTH, startWidth + event.clientX - startX))
 
 function move(event: PointerEvent): void {
   if (!dragging.value || (!moved && event.clientX === startX)) return
@@ -123,7 +124,9 @@ onBeforeUnmount(() => end())
   transition: background-color 120ms ease-out 150ms;
 }
 
-.resizer:hover::before { background: var(--line-accent); }
+.resizer:hover::before {
+  background: var(--line-accent);
+}
 
 .resizer.dragging::before,
 .resizer:focus-visible::before {
@@ -132,7 +135,9 @@ onBeforeUnmount(() => end())
 }
 
 /* Der Fokus zeigt die Linie; ein Rahmen um den schmalen Griff wäre kaum zu sehen. */
-.resizer:focus-visible { outline: none; }
+.resizer:focus-visible {
+  outline: none;
+}
 
 .resizer:focus-visible::before,
 .resizer.dragging::before {
@@ -150,13 +155,19 @@ onBeforeUnmount(() => end())
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .resizer::before { transition: none; }
+  .resizer::before {
+    transition: none;
+  }
 }
 
 @media (forced-colors: active) {
-  .resizer::before { background: CanvasText; }
+  .resizer::before {
+    background: CanvasText;
+  }
   .resizer:hover::before,
   .resizer.dragging::before,
-  .resizer:focus-visible::before { background: Highlight; }
+  .resizer:focus-visible::before {
+    background: Highlight;
+  }
 }
 </style>

@@ -84,7 +84,9 @@ export function readList(value: string | string[] | undefined): string[] {
 
 /** `**Label:** Wert` oder `Label: Wert` im Text eines Tickets. */
 function legacyField(body: string, label: string): string | undefined {
-  return new RegExp(`^(?:\\*\\*)?${escapeRegExp(label)}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'mi').exec(ticketPart(body))?.[1]?.trim()
+  return new RegExp(`^(?:\\*\\*)?${escapeRegExp(label)}:(?:\\*\\*)?[ \\t]*([^\\n]+)`, 'mi')
+    .exec(ticketPart(body))?.[1]
+    ?.trim()
 }
 
 /** Ein Abschnitt für Kommentare: Was darin steht, gehört nicht zu den Angaben des Tickets. */
@@ -172,10 +174,11 @@ export function splitBlockerId(id: string): { feature?: string | undefined; numb
  */
 export function legacyBlockers(line = ''): string[] {
   const ids = new Set<string>()
-  const plain = line
-    .replace(new RegExp(String.raw`\[(#?(?:${FEATURE_PREFIX}\/#?)?\d+)\]\([^)]*\)`, 'gi'), '$1')
-    .replace(/\([^)]*\)/g, '')
-    .split(';')[0] ?? ''
+  const plain =
+    line
+      .replace(new RegExp(String.raw`\[(#?(?:${FEATURE_PREFIX}\/#?)?\d+)\]\([^)]*\)`, 'gi'), '$1')
+      .replace(/\([^)]*\)/g, '')
+      .split(';')[0] ?? ''
   const range = /^\s*#?(\d+)\s*(?:bis|to|-|–)\s*#?(\d+)\s*$/i.exec(plain)
   if (range) {
     const first = Number(range[1])
@@ -243,7 +246,8 @@ function headingsOf(body: string): Heading[] {
     if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence
     else if (!fence) {
       const match = /^(#{1,6})[ \t]+(.+?)[ \t#]*$/.exec(line)
-      if (match) found.push({ level: match[1]!.length, text: match[2]!.trim(), start: offset, end: offset + line.length })
+      if (match)
+        found.push({ level: match[1]!.length, text: match[2]!.trim(), start: offset, end: offset + line.length })
     }
     offset += line.length + 1
   }
@@ -299,9 +303,10 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
     status: statusLineWord(statusText),
     statusText,
     stage: field('stage'),
-    blockedBy: blockedByField === undefined
-      ? legacyBlockers(legacyField(body, 'Blocked by'))
-      : readList(blockedByField).map((value) => blockerId(value) ?? pad(value.replace(/^#/, ''))),
+    blockedBy:
+      blockedByField === undefined
+        ? legacyBlockers(legacyField(body, 'Blocked by'))
+        : readList(blockedByField).map((value) => blockerId(value) ?? pad(value.replace(/^#/, ''))),
     criteria: criteriaOf(body),
     references: [...new Set(readList(frontmatterField(frontmatter, 'references')))],
     sessions: [...new Set(readList(frontmatterField(frontmatter, 'sessions')))],
@@ -318,7 +323,10 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
  * Titel, Beschreibung, ob es eingestellt ist und sein Epic: aus `spec.md`,
  * der Titel ersatzweise aus dem Ordnernamen.
  */
-export function featureInfo(id: string, spec: string | undefined): { title: string; description: string; sunset: boolean; sunsetReason: string; epic: string } {
+export function featureInfo(
+  id: string,
+  spec: string | undefined
+): { title: string; description: string; sunset: boolean; sunsetReason: string; epic: string } {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
   const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
@@ -343,7 +351,12 @@ function yamlValue(value: string | readonly string[]): string {
  * Setzt ein Feld im Frontmatter oder legt es an. Andere Felder bleiben, wie sie sind.
  * `quoted`: Text immer in Anführungszeichen, etwa `epic: "farm"`.
  */
-export function setField(markdown: string, name: string, value: string | readonly string[], options: { quoted?: boolean } = {}): string {
+export function setField(
+  markdown: string,
+  name: string,
+  value: string | readonly string[],
+  options: { quoted?: boolean } = {}
+): string {
   return edit(markdown, (text) => {
     const { frontmatter, body } = splitMarkdown(text)
     const line = `${name}: ${options.quoted ? JSON.stringify(value) : yamlValue(value)}`
@@ -529,7 +542,11 @@ export function setSunset(markdown: string, reason: string | undefined): string 
  * im Frontmatter, die Beschreibung nur dort. Die Überschrift ändert sich mit,
  * solange sie noch den alten Namen zeigt; der übrige Text bleibt.
  */
-export function editFeatureSpec(markdown: string, before: { title: string }, after: { title: string; description: string }): string {
+export function editFeatureSpec(
+  markdown: string,
+  before: { title: string },
+  after: { title: string; description: string }
+): string {
   const title = after.title.replace(/\s+/g, ' ').trim()
   const description = after.description.trim()
   const same = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
@@ -539,7 +556,12 @@ export function editFeatureSpec(markdown: string, before: { title: string }, aft
     const heading = /^#[ \t]+(.+)$/m.exec(parts.body)
     const shown = heading?.[1]?.replace(/\\([\\`*_[\]<>!#])/g, '$1') ?? ''
     if (!heading || !same(shown, before.title)) return text
-    return head + parts.body.slice(0, heading.index) + `# ${headingText(title)}` + parts.body.slice(heading.index + heading[0].length)
+    return (
+      head +
+      parts.body.slice(0, heading.index) +
+      `# ${headingText(title)}` +
+      parts.body.slice(heading.index + heading[0].length)
+    )
   })
   // Unverändertes bleibt, wie es geschrieben steht.
   const frontmatter = splitMarkdown(normalize(next)).frontmatter
@@ -566,13 +588,22 @@ export function appendComment(markdown: string, note: string): string {
 
 /** Eine Überschrift, die Markdown-Zeichen im Namen nicht auswertet. */
 function headingText(title: string): string {
-  return title.replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]<>!#]/g, '\\$&')
+  return title
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[\\`*_[\]<>!#]/g, '\\$&')
 }
 
 /** Der Text einer neuen `spec.md`. */
 export function featureMarkdown(title: string, description: string, ticketsHeading: string): string {
   title = title.replace(/\s+/g, ' ').trim()
-  const header = ['---', `title: ${JSON.stringify(title)}`, ...(description ? [`description: ${JSON.stringify(description)}`] : []), '---', '']
+  const header = [
+    '---',
+    `title: ${JSON.stringify(title)}`,
+    ...(description ? [`description: ${JSON.stringify(description)}`] : []),
+    '---',
+    ''
+  ]
   // Die Beschreibung nur im Frontmatter.
   return [...header, `# ${headingText(title)}`, '', `## ${ticketsHeading}`, '', '[issues/](issues/)', ''].join('\n')
 }
@@ -584,10 +615,13 @@ export function featureMarkdown(title: string, description: string, ticketsHeadi
 function sectionBody(text: string): string {
   return toLf(text)
     .split('\n')
-    .map((line) => line.trimEnd()
-      .replace(/^(\s*[-*+]\s+)\[([ xX])\]/, '$1\\[$2]')
-      .replace(/^(\s*)(#{1,6}\s)/, '$1\\$2')
-      .replace(/^(\s*)(\*\*)?(Status|Type|Blocked by|What to build):/i, '$1\\$2$3:'))
+    .map((line) =>
+      line
+        .trimEnd()
+        .replace(/^(\s*[-*+]\s+)\[([ xX])\]/, '$1\\[$2]')
+        .replace(/^(\s*)(#{1,6}\s)/, '$1\\$2')
+        .replace(/^(\s*)(\*\*)?(Status|Type|Blocked by|What to build):/i, '$1\\$2$3:')
+    )
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -621,7 +655,9 @@ export function ticketMarkdown(input: {
     ...sections.flatMap(({ heading, body }) => [`## ${heading}`, '', body, '']),
     `## ${input.criteriaHeading}`,
     '',
-    ...(input.criteria?.length ? [...input.criteria.map((label) => `- [ ] ${label.replace(/\s+/g, ' ').trim()}`), ''] : []),
+    ...(input.criteria?.length
+      ? [...input.criteria.map((label) => `- [ ] ${label.replace(/\s+/g, ' ').trim()}`), '']
+      : []),
     '## Comments',
     ''
   ].join('\n')

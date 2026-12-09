@@ -6,7 +6,19 @@
  */
 import { randomBytes } from 'node:crypto'
 import { constants, realpathSync } from 'node:fs'
-import { chmod, link, lstat, mkdir, readdir, rename, rm, rmdir, unlink, writeFile, type FileHandle } from 'node:fs/promises'
+import {
+  chmod,
+  link,
+  lstat,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  unlink,
+  writeFile,
+  type FileHandle
+} from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
 import { sha256OfBytes } from '../node-hash'
@@ -48,7 +60,9 @@ export function writing(environment: string): { busy: boolean; stamp: number } {
 
 /** Merkt, wann die App selbst nach `target` schreibt (`writing`), in jeder Umgebung, die es enthält. */
 export async function marked<T>(target: string, run: () => Promise<T>): Promise<T> {
-  const touched = [...environments.values()].filter(({ paths }) => paths.some((path) => containsPath(path, target, pathPlatform)))
+  const touched = [...environments.values()].filter(({ paths }) =>
+    paths.some((path) => containsPath(path, target, pathPlatform))
+  )
   for (const one of touched) {
     one.active++
     one.stamp++
@@ -102,7 +116,11 @@ async function refusal(target: string, expect: Exclude<TargetExpectation, 'absen
  * von `RENAME_PAUSE_MS`. Vor jedem Versuch gilt `expect` neu: Die Wiederholung
  * greift gerade dann, wenn ein anderes Programm die Datei hält und schreibt.
  */
-async function replaceWith(temp: string, target: string, expect: Exclude<TargetExpectation, 'absent'>): Promise<'saved' | 'changed'> {
+async function replaceWith(
+  temp: string,
+  target: string,
+  expect: Exclude<TargetExpectation, 'absent'>
+): Promise<'saved' | 'changed'> {
   for (let attempt = 1; ; attempt++) {
     const refused = await refusal(target, expect)
     if (refused) return refused
@@ -182,7 +200,10 @@ const locks = new Map<string, Promise<unknown>>()
  */
 export function locked<T>(target: string, run: () => Promise<T>): Promise<T> {
   const result = (locks.get(target) ?? Promise.resolve()).then(run, run)
-  const tail = result.then(() => undefined, () => undefined)
+  const tail = result.then(
+    () => undefined,
+    () => undefined
+  )
   locks.set(target, tail)
   void tail.then(() => {
     if (locks.get(target) === tail) locks.delete(target)
@@ -195,7 +216,11 @@ export function locked<T>(target: string, run: () => Promise<T>): Promise<T> {
  * passt nicht mehr (`{ sha256 }`), `exists`: Es gibt das Ziel (`'absent'`). Fehler
  * gehen weiter, die Temp-Datei nicht. Ohne Sperre: Der Aufrufer hält sie (`locked`).
  */
-export function writeUnlocked(target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'> {
+export function writeUnlocked(
+  target: string,
+  text: string,
+  expect: TargetExpectation
+): Promise<'saved' | 'changed' | 'exists'> {
   return marked(target, async () => {
     await sweep(target)
     const temp = join(dirname(target), tempName(basename(target), randomBytes(6).toString('hex')))
@@ -213,8 +238,11 @@ export function writeUnlocked(target: string, text: string, expect: TargetExpect
 }
 
 /** `writeUnlocked` unter der Sperre des Ziels. Der Port nimmt dafür `writeText`; die Fälle aus `fixtures/files/text-files.json` prüfen es hier. */
-export const writeTextAt = (target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'> =>
-  locked(target, () => writeUnlocked(target, text, expect))
+export const writeTextAt = (
+  target: string,
+  text: string,
+  expect: TargetExpectation
+): Promise<'saved' | 'changed' | 'exists'> => locked(target, () => writeUnlocked(target, text, expect))
 
 /** Legt eine Datei an, nie über eine vorhandene (`wx`). Text als UTF-8. */
 export function createExclusiveAt(target: string, data: string | Uint8Array): Promise<'created' | 'exists'> {

@@ -11,10 +11,7 @@ import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { errorText } from '../shell/readable-error'
 
-type ConfigOutcome =
-  | { kind: 'saved' }
-  | { kind: 'invalid' }
-  | { kind: 'changed' | 'failed'; message: string }
+type ConfigOutcome = { kind: 'saved' } | { kind: 'invalid' } | { kind: 'changed' | 'failed'; message: string }
 
 /** `ok`: geschrieben; sonst der Text für den Dialog. */
 type EpicWrite = { ok: true; id: string } | { ok: false; message: string }
@@ -48,7 +45,10 @@ export function epicActions({ config, features, saveConfig }: Deps) {
     const current = config()
     const text = m().workflow.epic
     if (!current) return { ok: false, message: text.notReady }
-    const outcome = await saveConfig({ ...current, epics: next }).catch((error: unknown) => ({ kind: 'failed' as const, message: errorText(error) }))
+    const outcome = await saveConfig({ ...current, epics: next }).catch((error: unknown) => ({
+      kind: 'failed' as const,
+      message: errorText(error)
+    }))
     if (outcome.kind === 'saved') return { ok: true }
     return { ok: false, message: outcome.kind === 'invalid' ? text.invalid : outcome.message }
   }
@@ -73,7 +73,9 @@ export function epicActions({ config, features, saveConfig }: Deps) {
   async function changeEpic(id: string, title: string, description: string): Promise<EpicWrite> {
     // Ein inzwischen gelöschtes Epic käme nicht wieder, und „gespeichert“ wäre gelogen.
     if (!epicsNow().some((one) => one.id === id)) return { ok: false, message: m().workflow.epic.gone }
-    const next = epicsNow().map((one) => (one.id === id ? { ...one, title: oneLine(title), description: oneLine(description) } : one))
+    const next = epicsNow().map((one) =>
+      one.id === id ? { ...one, title: oneLine(title), description: oneLine(description) } : one
+    )
     const written = await writeEpics(next)
     return written.ok ? { ok: true, id } : written
   }
@@ -116,7 +118,10 @@ export function epicActions({ config, features, saveConfig }: Deps) {
     const written = await writeEpics(epicsNow().filter((one) => one.id !== id))
     if (!written.ok) return written
     if (!members.length) return { ok: true, failed: [], members: 0 }
-    const result = await assign(members.map(({ id: feature }) => feature), '')
+    const result = await assign(
+      members.map(({ id: feature }) => feature),
+      ''
+    )
     if (!result.ok) return { ok: true, failed: members.map(({ title }) => title), members: members.length }
     return { ok: true, failed: result.failed, members: members.length }
   }

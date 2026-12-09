@@ -5,7 +5,16 @@
  * und welche Taste im Board etwas tut. Store-Abfragen und Texte kommen als
  * Parameter herein; `WorkflowBoard.vue` und die Komponenten des Boards binden nur.
  */
-import { columnOf, isArchived, isClosed, matchesQuery, type AttentionCounts, type MoveRefusal, type SessionPhase, type TicketSessionState } from '../../../../shared/workflow/board'
+import {
+  columnOf,
+  isArchived,
+  isClosed,
+  matchesQuery,
+  type AttentionCounts,
+  type MoveRefusal,
+  type SessionPhase,
+  type TicketSessionState
+} from '../../../../shared/workflow/board'
 import type { Messages } from '../../../../shared/i18n'
 import type { Feature, Ticket, WorkflowColumn, WorkflowConfig } from '../../../../shared/workflow/model'
 import { columnInfo, keyboardMove } from './BoardRules'
@@ -59,10 +68,12 @@ export function filterTickets(
   sessionState: (ticket: Ticket) => TicketSessionState,
   typeName: (type: string) => string
 ): { matching: Ticket[]; shown: Ticket[] } {
-  const matching = all.filter((ticket) =>
-    !(filter.openOnly && isClosed(ticket)) &&
-    (!filter.attention || sessionState(ticket) === filter.attention) &&
-    matchesQuery(ticket, filter.query, typeName(ticket.type)))
+  const matching = all.filter(
+    (ticket) =>
+      !(filter.openOnly && isClosed(ticket)) &&
+      (!filter.attention || sessionState(ticket) === filter.attention) &&
+      matchesQuery(ticket, filter.query, typeName(ticket.type))
+  )
   return { matching, shown: matching.filter((ticket) => filter.showArchived || !isArchived(ticket)) }
 }
 
@@ -92,11 +103,13 @@ export function boardColumns(
   sortForColumn: (cards: Ticket[]) => Ticket[]
 ): BoardColumn[] {
   const active = shown.filter((ticket) => !isArchived(ticket))
-  const columns = config.columns.map((column) => ({
-    ...column,
-    archive: false,
-    cards: sortForColumn(active.filter((ticket) => columnOf(ticket, config) === column.id))
-  })).filter((column) => !(options.openOnly && column.id === config.mapping.resolved && !column.cards.length))
+  const columns = config.columns
+    .map((column) => ({
+      ...column,
+      archive: false,
+      cards: sortForColumn(active.filter((ticket) => columnOf(ticket, config) === column.id))
+    }))
+    .filter((column) => !(options.openOnly && column.id === config.mapping.resolved && !column.cards.length))
   if (!options.showArchived || !options.archivedCount) return columns
   const archive = { id: ARCHIVE_COLUMN, title: options.archiveTitle, color: 'slate' as const, archive: true }
   return [...columns, { ...archive, cards: shown.filter(isArchived) }]
@@ -136,7 +149,13 @@ export function hintsOf(ticket: Pick<Ticket, 'criteria' | 'references' | 'sessio
   const all = ticket.criteria.length
   if (all) {
     const checked = ticket.criteria.filter((criterion) => criterion.checked).length
-    hints.push({ key: 'criteria', icon: 'check', text: `${checked}/${all}`, label: text.hintCriteria(checked, all), done: checked === all })
+    hints.push({
+      key: 'criteria',
+      icon: 'check',
+      text: `${checked}/${all}`,
+      label: text.hintCriteria(checked, all),
+      done: checked === all
+    })
   }
   if (ticket.references.length) {
     const count = ticket.references.length
@@ -177,7 +196,8 @@ export function columnInfoText(
   const info = columnInfo(column, config)
   if (info.closed) return text.columnClosed
   const parts: string[] = []
-  if (info.statuses.length) parts.push(text.columnStatuses(info.statuses.map((status) => `${statusLabel(status)} (${status})`).join(', ')))
+  if (info.statuses.length)
+    parts.push(text.columnStatuses(info.statuses.map((status) => `${statusLabel(status)} (${status})`).join(', ')))
   if (info.fallback) parts.push(text.columnFallback)
   if (info.phases.length) parts.push(text.columnSession(info.phases.map(phaseAction).join(', ')))
   if (info.target) parts.push(text.columnTarget)
@@ -200,7 +220,12 @@ export function dragRefusal(
 }
 
 /** Ob die gezogene Karte hier abgelegt werden darf. */
-export function canDrop(dragged: Ticket | undefined, from: string | undefined, refusal: MoveRefusal | undefined, column: string): boolean {
+export function canDrop(
+  dragged: Ticket | undefined,
+  from: string | undefined,
+  refusal: MoveRefusal | undefined,
+  column: string
+): boolean {
   return !!dragged && column !== from && !refusal
 }
 
@@ -217,7 +242,8 @@ export function emptyColumnText(
 export function moveRefusalText(refusal: MoveRefusal | 'edge' | 'sunset', id: string, text: WorkflowText): string {
   if (refusal === 'edge') return text.board.moveEdge(id)
   if (refusal === 'sunset') return text.board.moveRefused(id, text.startRefusal.sunset)
-  if (refusal === 'triage') return text.board.moveRefused(id, `${text.moveRefusal.triage}. ${text.moveRefusalHint.triage}`)
+  if (refusal === 'triage')
+    return text.board.moveRefused(id, `${text.moveRefusal.triage}. ${text.moveRefusalHint.triage}`)
   return text.board.moveRefused(id, text.moveRefusal[refusal])
 }
 
@@ -244,7 +270,12 @@ export function keyMovePlan(
   refusalOf: (column: string) => MoveRefusal | undefined
 ): { target: string } | { refusal: MoveRefusal | 'edge' | 'sunset' } {
   if (!canWorkOn(ticket, { sunset })) return { refusal: sunset ? 'sunset' : 'closed' }
-  return keyboardMove(config.columns.map((column) => column.id), columnOf(ticket, config), direction, refusalOf)
+  return keyboardMove(
+    config.columns.map((column) => column.id),
+    columnOf(ticket, config),
+    direction,
+    refusalOf
+  )
 }
 
 /** Was eine Taste im Board auslöst: in die Suche springen oder ein Ticket anlegen. */

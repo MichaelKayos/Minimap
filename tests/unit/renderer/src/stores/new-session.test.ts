@@ -60,7 +60,12 @@ describe('Start an einem Ticket (workflow-board/53)', () => {
 
 describe('„In Minimap bestätigen“', () => {
   const failed = (failure: { kind: string; message: string }) => {
-    terminals.newSession = { requestId: 1, request: { name: 'Neu' } as never, failure: failure as never, build: startBuild(0) }
+    terminals.newSession = {
+      requestId: 1,
+      request: { name: 'Neu' } as never,
+      failure: failure as never,
+      build: startBuild(0)
+    }
   }
 
   it('startet denselben Start noch einmal im Terminal', () => {

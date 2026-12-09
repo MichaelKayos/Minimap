@@ -8,7 +8,12 @@ import { spawn } from 'node-pty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectTimings, type TimedOperation } from '../../../../../src/shared/util/timing'
 import { startFilter } from '../../../../../src/shared/terminal/terminal-output'
-import { ClaudeNotStarted, createWindowsPlatform, readableWorkerFailure, windowsPlatform } from '../../../../../src/main/adapters/platform/win32'
+import {
+  ClaudeNotStarted,
+  createWindowsPlatform,
+  readableWorkerFailure,
+  windowsPlatform
+} from '../../../../../src/main/adapters/platform/win32'
 import { claudeEnvironment } from '../../../../../src/main/adapters/platform/win32-launch'
 
 /** Umgebung hinein, Umgebung für claude heraus, auch für eine zweite Implementierung (technik/62). */
@@ -122,11 +127,7 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
   }, 30_000)
 
   beforeEach(() => {
-    vi.stubEnv('PATH', [
-      'relativer-ordner',
-      `"${join(root, 'Test Programme')}"`,
-      process.env['PATH']
-    ].join(delimiter))
+    vi.stubEnv('PATH', ['relativer-ordner', `"${join(root, 'Test Programme')}"`, process.env['PATH']].join(delimiter))
   })
 
   afterEach(() => vi.unstubAllEnvs())
@@ -147,8 +148,10 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
   it('gibt Terminal und Aufrufen über Pipes dieselbe Umgebung mit TERM', async () => {
     vi.stubEnv('TERM', '')
     vi.stubEnv('COLORTERM', '')
-    expect(windowsPlatform.claudeTerminal(['attach', 'abc']).env)
-      .toMatchObject({ TERM: 'xterm-256color', COLORTERM: 'truecolor' })
+    expect(windowsPlatform.claudeTerminal(['attach', 'abc']).env).toMatchObject({
+      TERM: 'xterm-256color',
+      COLORTERM: 'truecolor'
+    })
     const script = 'console.log(JSON.stringify([process.env.TERM, process.env.COLORTERM]))'
     const result = await windowsPlatform.runClaude(['-e', script])
     expect(JSON.parse(result.stdout)).toEqual(['xterm-256color', 'truecolor'])

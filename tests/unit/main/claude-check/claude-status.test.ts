@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ClaudeCheckResult, ClaudeStatus } from '../../../../src/shared/claude-check'
 import { claudeStatusKeeper } from '../../../../src/main/claude-check/claude-status'
 
-const missing: ClaudeCheckResult = { ok: false, missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'npm i' }, details: 'nicht gefunden' }
+const missing: ClaudeCheckResult = {
+  ok: false,
+  missing: 'Claude Code fehlt.',
+  fix: { kind: 'install', command: 'npm i' },
+  details: 'nicht gefunden'
+}
 
 /** Eine Prüfung, deren Ergebnis der Test freigibt. */
 function controlledCheck() {
@@ -48,7 +53,12 @@ describe('Claude Code im Hintergrund prüfen (app-rahmen/32)', () => {
     keeper.start()
     release(missing)
     await vi.waitFor(() => expect(keeper.status().state).toBe('failed'))
-    expect(keeper.status()).toEqual({ state: 'failed', missing: 'Claude Code fehlt.', fix: missing.ok ? undefined : missing.fix, details: 'nicht gefunden' })
+    expect(keeper.status()).toEqual({
+      state: 'failed',
+      missing: 'Claude Code fehlt.',
+      fix: missing.ok ? undefined : missing.fix,
+      details: 'nicht gefunden'
+    })
 
     const first = keeper.recheck()
     const second = keeper.recheck()
@@ -61,7 +71,11 @@ describe('Claude Code im Hintergrund prüfen (app-rahmen/32)', () => {
 
   it('ein unerwarteter Wurf wird ein Fehler mit Meldung, kein hängender Stand', async () => {
     const onError = vi.fn()
-    const keeper = claudeStatusKeeper(() => Promise.reject(new Error('kaputt')), () => undefined, onError)
+    const keeper = claudeStatusKeeper(
+      () => Promise.reject(new Error('kaputt')),
+      () => undefined,
+      onError
+    )
     keeper.start()
     await vi.waitFor(() => expect(keeper.status().state).toBe('failed'))
     expect(keeper.status()).toMatchObject({ missing: 'kaputt' })

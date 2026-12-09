@@ -12,7 +12,14 @@ import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
 import { liveJobAttachId, startedSessionId } from './jobs'
 import { inProjectDirOrAnywhere } from './session-mutation'
-import { bypassDisclaimerAccepted, defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
+import {
+  bypassDisclaimerAccepted,
+  defaultsFrom,
+  settingsPlaces,
+  variableNames,
+  type SettingsSources,
+  type Variables
+} from './settings'
 import { transcriptCwds } from './transcript-cwd'
 import { watchTranscripts } from './transcripts'
 
@@ -35,8 +42,10 @@ interface SessionStore extends Pick<ClaudeData, 'renameSession' | 'archiveSessio
 
 const agentSdk: SessionStore = {
   listSessions: () => timeOperation('sdk.listSessions', () => listSessions()),
-  renameSession: (sessionId, title, dir) => inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
-  archiveSession: (sessionId, dir) => inProjectDirOrAnywhere(sessionId, dir, (options) => archiveSession(sessionId, options))
+  renameSession: (sessionId, title, dir) =>
+    inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
+  archiveSession: (sessionId, dir) =>
+    inProjectDirOrAnywhere(sessionId, dir, (options) => archiveSession(sessionId, options))
 }
 
 /**

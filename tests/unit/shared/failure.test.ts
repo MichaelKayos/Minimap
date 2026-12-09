@@ -31,7 +31,9 @@ describe('remoteFailure', () => {
   it('gibt bei einem fremden Fehler nichts', () => {
     expect(remoteFailure(new Error('Die Datei fehlt.'))).toBeUndefined()
     expect(remoteFailure(new Error('minimap-failure:kein JSON'))).toBeUndefined()
-    expect(remoteFailure(new Error('Text mit minimap-failure:{"kind":"gone","message":"x"} mitten drin'))).toBeUndefined()
+    expect(
+      remoteFailure(new Error('Text mit minimap-failure:{"kind":"gone","message":"x"} mitten drin'))
+    ).toBeUndefined()
   })
 
   it('sucht nicht hinter einem Vorsatz: Den nimmt der Transport weg', () => {

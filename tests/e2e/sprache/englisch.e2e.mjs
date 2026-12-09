@@ -2,13 +2,13 @@
 // vom ersten Bild an englisch; Menü und Fenster prüfen die Vitest-Tests der Sprache.
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, innerText, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, innerText, switchTo, test, waitUntil, windows, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
 // setup-onboarding/05: Die Dateien der Einrichtung entstehen in der Sprache, die der Dialog wählt, nicht in der der App.
 test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboarding/05)', () => {
   test('schreibt deutsche Dateien, obwohl die App englisch ist', async () => {
-    const folder = join(process.env.MINIMAP_E2E_ROOT, 'Westwind')
+    const folder = join(e2eRoot, 'Westwind')
     await rm(folder, { recursive: true, force: true })
     await mkdir(folder, { recursive: true })
     await expect(find('h1=Home')).toBeVisible()
@@ -17,13 +17,17 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
     try {
       await choose.resolveWith(folder)
       await find('button*=Open folder').click()
-      await switchTo(await waitUntil(() => windows().find((one) => !known.includes(one)), { timeoutMsg: 'Kein neues Fenster' }))
+      await switchTo(
+        await waitUntil(() => windows().find((one) => !known.includes(one)), { timeoutMsg: 'Kein neues Fenster' })
+      )
     } finally {
       await choose.restore()
     }
     // Erst wenn die Liste geladen ist, hört das Fenster auf das Menü.
     await expect(find('button*=Ended (')).toBeVisible()
-    await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), { timeoutMsg: 'Set Up Project … fehlt im Menü' })
+    await waitUntil(() => host.menu.clickIdIfEnabled('project-setup', { containing: 'Westwind' }), {
+      timeoutMsg: 'Set Up Project … fehlt im Menü'
+    })
     const dialog = find('dialog[open].setup-dialog')
     await expect(dialog).toBeVisible()
 
@@ -43,7 +47,9 @@ test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboard
     const setup = JSON.parse(await readFile(join(folder, '.minimap', 'setup.json'), 'utf8'))
     expect(setup.language).toBe('de')
     expect(await readFile(join(folder, 'docs', 'agents', 'issue-tracker.md'), 'utf8')).toContain('## Abnahmekriterien')
-    expect(await readFile(join(folder, '.scratch', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md'), 'utf8')).toContain('# 01: Einrichtung prüfen')
+    expect(
+      await readFile(join(folder, '.scratch', 'erste-schritte', 'issues', '01-einrichtung-pruefen.md'), 'utf8')
+    ).toContain('# 01: Einrichtung prüfen')
     const workflow = JSON.parse(await readFile(join(folder, '.minimap', 'workflow.json'), 'utf8'))
     expect(workflow.columns[0].title).toBe('Eingang')
     expect((await readdir(join(folder, '.minimap', 'templates'))).length).toBeGreaterThan(0)

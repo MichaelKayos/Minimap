@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { ticket } from '../../../../builders'
-import { affectedTickets, canSaveEdit, canSunset, editDirty, editEffect, restoresTickets, SHOWN_TICKETS } from '../../../../../../src/renderer/src/components/workflow/feature-dialogs'
+import {
+  affectedTickets,
+  canSaveEdit,
+  canSunset,
+  editDirty,
+  editEffect,
+  restoresTickets,
+  SHOWN_TICKETS
+} from '../../../../../../src/renderer/src/components/workflow/feature-dialogs'
 
 const alpha = { title: 'Alpha', description: 'Erstes Feature.' }
 
@@ -53,10 +61,18 @@ describe('editEffect', () => {
 })
 
 describe('affectedTickets', () => {
-  const many = (count: number) => Array.from({ length: count }, (_, index) => ticket({ number: String(index + 1).padStart(2, '0'), path: `t${index}.md` }))
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      ticket({ number: String(index + 1).padStart(2, '0'), path: `t${index}.md` })
+    )
 
   it('zählt nur offene Tickets', () => {
-    const { affected } = affectedTickets([...many(2), ticket({ status: 'resolved' }), ticket({ status: 'wontfix' }), ticket({ status: 'archived' })])
+    const { affected } = affectedTickets([
+      ...many(2),
+      ticket({ status: 'resolved' }),
+      ticket({ status: 'wontfix' }),
+      ticket({ status: 'archived' })
+    ])
     expect(affected).toHaveLength(2)
   })
 

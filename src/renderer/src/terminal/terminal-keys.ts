@@ -18,7 +18,18 @@ export interface KeyInput {
 
 export function keyInputOf(event: KeyboardEvent): KeyInput {
   const { type, key, code, ctrlKey, shiftKey, altKey, metaKey, isComposing, keyCode } = event
-  return { type, key, code, ctrlKey, shiftKey, altKey, metaKey, isComposing, keyCode, altGraph: event.getModifierState('AltGraph') }
+  return {
+    type,
+    key,
+    code,
+    ctrlKey,
+    shiftKey,
+    altKey,
+    metaKey,
+    isComposing,
+    keyCode,
+    altGraph: event.getModifierState('AltGraph')
+  }
 }
 
 export type TerminalAction =
@@ -81,7 +92,14 @@ export function keyActionOf(event: KeyInput, hasSelection: boolean): TerminalAct
  * aber nie ein AltGr-Zeichen. Mit Umschalt oder Cmd ist es eine andere Taste.
  */
 function switchesPane(event: KeyInput): boolean {
-  return event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey && !event.isComposing && event.key.startsWith('Arrow')
+  return (
+    event.ctrlKey &&
+    event.altKey &&
+    !event.shiftKey &&
+    !event.metaKey &&
+    !event.isComposing &&
+    event.key.startsWith('Arrow')
+  )
 }
 
 /** Eingabe-Editor, Akzent-Taste, AltGr und Cmd bleiben bei xterm.js. */
@@ -167,6 +185,9 @@ export function keepsRightButton(
  * Rechtsklick sie kopieren. Darum gehen Bewegungen ohne Taste nicht an claude,
  * solange etwas markiert ist (T14). `true`: xterm.js bekommt das Ereignis nicht.
  */
-export function keepsSelection(event: { buttons: number }, terminal: { hasKeys: boolean; hasSelection: boolean }): boolean {
+export function keepsSelection(
+  event: { buttons: number },
+  terminal: { hasKeys: boolean; hasSelection: boolean }
+): boolean {
   return event.buttons === 0 && terminal.hasKeys && terminal.hasSelection
 }

@@ -17,7 +17,10 @@ export const sessionDialogs: SessionDialogsMessages = {
       plan: { name: 'Plan only', explanation: 'Reads and proposes, changes nothing.' },
       auto: { name: 'Automatic', explanation: 'Decides what is safe without asking and asks about risky steps.' },
       dontAsk: { name: "Don't ask", explanation: 'Never asks. Skips whatever is not allowed beforehand.' },
-      bypassPermissions: { name: 'Allow everything', explanation: 'Does everything without any prompt, risky steps too.' }
+      bypassPermissions: {
+        name: 'Allow everything',
+        explanation: 'Does everything without any prompt, risky steps too.'
+      }
     },
     reset: 'Reset',
     resetHint: 'Forget the remembered choice for quick start',
@@ -51,7 +54,8 @@ export const sessionDialogs: SessionDialogsMessages = {
   },
   startupHint: {
     title: 'Claude Code is not ready',
-    intro: 'Starting and resuming sessions works once Claude Code is ready. Projects, the explorer and files keep working.',
+    intro:
+      'Starting and resuming sessions works once Claude Code is ready. Projects, the explorer and files keep working.',
     close: 'Close',
     install: (shell) => `Install it with this command ${shell}:`,
     update: (shell) => `Update it with this command ${shell}:`,

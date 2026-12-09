@@ -102,17 +102,14 @@ function reachable(history: History, step: -1 | 1, resolves: Resolves): number |
 }
 
 export const canBack = (history: History, resolves: Resolves): boolean => reachable(history, -1, resolves) !== undefined
-export const canForward = (history: History, resolves: Resolves): boolean => reachable(history, 1, resolves) !== undefined
+export const canForward = (history: History, resolves: Resolves): boolean =>
+  reachable(history, 1, resolves) !== undefined
 
 /**
  * Ein Schritt zurück (-1) oder vor (1). Einträge, die es nicht mehr gibt,
  * werden übersprungen. Gibt es keinen, bleibt alles, wie es ist (`undefined`).
  */
-export function go(
-  history: History,
-  step: -1 | 1,
-  resolves: Resolves
-): { history: History; view: View } | undefined {
+export function go(history: History, step: -1 | 1, resolves: Resolves): { history: History; view: View } | undefined {
   const index = reachable(history, step, resolves)
   if (index === undefined) return undefined
   return { history: { ...history, index }, view: history.entries[index]! }

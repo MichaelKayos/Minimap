@@ -28,17 +28,30 @@ export const start = {
   steps: {
     label: 'Aufbau der Session',
     // Jeder Schritt in drei Formen: laufend, fertig, gescheitert.
-    folder: { running: 'Startordner wird geprüft', done: 'Startordner geprüft', failed: 'Startordner konnte nicht geprüft werden' },
-    started: { running: 'Session wird gestartet', done: 'Session gestartet', failed: 'Session konnte nicht gestartet werden' },
+    folder: {
+      running: 'Startordner wird geprüft',
+      done: 'Startordner geprüft',
+      failed: 'Startordner konnte nicht geprüft werden'
+    },
+    started: {
+      running: 'Session wird gestartet',
+      done: 'Session gestartet',
+      failed: 'Session konnte nicht gestartet werden'
+    },
     found: { running: 'Session wird gesucht', done: 'Session gefunden', failed: 'Session wurde nicht gefunden' },
-    connecting: { running: 'Terminal wird verbunden', done: 'Terminal verbunden', failed: 'Terminal konnte nicht verbunden werden' },
+    connecting: {
+      running: 'Terminal wird verbunden',
+      done: 'Terminal verbunden',
+      failed: 'Terminal konnte nicht verbunden werden'
+    },
     drawing: { running: 'Claude Code wird geladen', done: 'Bereit', failed: 'Claude Code konnte nicht geladen werden' },
     waking: 'Session wird geweckt',
     service: 'Hintergrund-Dienst startet',
     typed: 'Schon getippt',
-    slow:'Das dauert länger als üblich.',
+    slow: 'Das dauert länger als üblich.',
     confirmTitle: 'In Minimap bestätigen',
-    confirmText: 'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
+    confirmText:
+      'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
     retry: 'Erneut versuchen',
     // Für Bildschirmleser: der Zustand vor dem Text des Schritts, und der Abschluss.
     state: { open: 'offen', running: 'läuft', done: 'erledigt', failed: 'gescheitert' },

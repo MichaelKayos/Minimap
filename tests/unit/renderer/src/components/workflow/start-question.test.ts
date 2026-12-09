@@ -3,7 +3,10 @@ import { session } from '../../../../builders'
 import { questionId, questionSession } from '../../../../../../src/renderer/src/components/workflow/start-question'
 
 describe('questionId', () => {
-  const tickets = [{ path: 'a/01.md', number: '01' }, { path: 'a/02.md', number: '02' }]
+  const tickets = [
+    { path: 'a/01.md', number: '01' },
+    { path: 'a/02.md', number: '02' }
+  ]
 
   it('nennt das Ticket mit seiner Nummer', () => {
     expect(questionId(tickets, 'a/02.md')).toBe('#02')

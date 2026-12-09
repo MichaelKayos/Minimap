@@ -11,11 +11,15 @@ afterEach(() => {
 })
 
 async function mountMenu(props: { status?: string; busy?: boolean } = {}) {
-  const result = mountWithApp(TicketStatusMenu, { props: { path: three, status: props.status ?? 'needs-info', busy: props.busy ?? false }, attach: true })
+  const result = mountWithApp(TicketStatusMenu, {
+    props: { path: three, status: props.status ?? 'needs-info', busy: props.busy ?? false },
+    attach: true
+  })
   mounted.push(result.wrapper)
   const workflow = openBoard()
   result.api.workflow.update.mockImplementation(() =>
-    Promise.resolve({ kind: 'saved', ticket: { ...standardTickets()[2]!, status: 'ready-for-agent' } }))
+    Promise.resolve({ kind: 'saved', ticket: { ...standardTickets()[2]!, status: 'ready-for-agent' } })
+  )
   await flushPromises()
   return { ...result, workflow }
 }
@@ -54,7 +58,11 @@ describe('TicketStatusMenu', () => {
     await wrapper.get('button.status-toggle').trigger('click')
     await items(wrapper)[2]!.trigger('click')
     await flushPromises()
-    expect(api.workflow.update).toHaveBeenCalledWith({ path: three, hash: 'h03', change: { kind: 'status', status: 'ready-for-agent' } })
+    expect(api.workflow.update).toHaveBeenCalledWith({
+      path: three,
+      hash: 'h03',
+      change: { kind: 'status', status: 'ready-for-agent' }
+    })
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
     expect(document.activeElement).toBe(wrapper.get('button.status-toggle').element)
     // #03 ist nicht offen: Der Hinweis steht unter dem Kopf des Boards.
@@ -106,11 +114,18 @@ describe('TicketStatusMenu ohne CSS Anchor Positioning (technik/145)', () => {
     vi.stubGlobal('innerHeight', 600)
     Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 })
     const { wrapper } = await mountMenu()
-    const box = (r: { top: number; bottom: number; left: number; right: number }) =>
-      () => ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
-    wrapper.get('button.status-toggle').element.getBoundingClientRect = box({ top: 100, bottom: 124, left: 80, right: 200 })
+    const box = (r: { top: number; bottom: number; left: number; right: number }) => () =>
+      ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
+    wrapper.get('button.status-toggle').element.getBoundingClientRect = box({
+      top: 100,
+      bottom: 124,
+      left: 80,
+      right: 200
+    })
     // Das Menü entsteht erst beim Öffnen: sein Maß kommt aus dem Prototyp.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(box({ top: 0, bottom: 200, left: 0, right: 220 }))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      box({ top: 0, bottom: 200, left: 0, right: 220 })
+    )
     await wrapper.get('button.status-toggle').trigger('click')
     await flushPromises()
     const menu = wrapper.get('.menu').element as HTMLElement

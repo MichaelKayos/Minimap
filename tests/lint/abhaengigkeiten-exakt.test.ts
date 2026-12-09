@@ -12,7 +12,7 @@ function rangeEntries(manifest: Partial<Record<(typeof sections)[number], Record
   return sections.flatMap((section) =>
     Object.entries(manifest[section] ?? {})
       .filter(([, version]) => !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version))
-      .map(([name, version]) => `${section}: ${name}@${version}`),
+      .map(([name, version]) => `${section}: ${name}@${version}`)
   )
 }
 
@@ -23,7 +23,16 @@ it('package.json enthält nur exakte Versionen', () => {
 
 it('erkennt Bereiche, Tags und Vorsilben', () => {
   const found = rangeEntries({
-    dependencies: { a: '^1.0.0', b: '~1.0.0', c: '1.0.0', d: '1.0.0-beta.2', e: '*', f: 'latest', g: '>=1.0.0', h: '1.x' },
+    dependencies: {
+      a: '^1.0.0',
+      b: '~1.0.0',
+      c: '1.0.0',
+      d: '1.0.0-beta.2',
+      e: '*',
+      f: 'latest',
+      g: '>=1.0.0',
+      h: '1.x'
+    }
   })
   expect(found).toEqual([
     'dependencies: a@^1.0.0',
@@ -31,6 +40,6 @@ it('erkennt Bereiche, Tags und Vorsilben', () => {
     'dependencies: e@*',
     'dependencies: f@latest',
     'dependencies: g@>=1.0.0',
-    'dependencies: h@1.x',
+    'dependencies: h@1.x'
   ])
 })

@@ -49,7 +49,10 @@ function questionText(count: number): Omit<QuitQuestion, 'requestId'> {
 }
 
 /** Die Meldung des Systems, wenn kein Fenster fragen kann. */
-async function askNatively(question: Omit<QuitQuestion, 'requestId'>, dialog: Pick<DialogHost, 'message'>): Promise<QuitChoice> {
+async function askNatively(
+  question: Omit<QuitQuestion, 'requestId'>,
+  dialog: Pick<DialogHost, 'message'>
+): Promise<QuitChoice> {
   const response = await dialog.message(null, {
     kind: 'question',
     message: question.message,

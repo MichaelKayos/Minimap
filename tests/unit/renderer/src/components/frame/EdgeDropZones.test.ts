@@ -21,7 +21,12 @@ function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   return { wrapper, dragStore, mainView, hoverEdge, dropAtEdge, fileDragEnded }
 }
 
-function drag(type: string, target: Element, data: DataTransfer, at: { clientX?: number; clientY?: number } = {}): DragEvent {
+function drag(
+  type: string,
+  target: Element,
+  data: DataTransfer,
+  at: { clientX?: number; clientY?: number } = {}
+): DragEvent {
   const event = new DragEvent(type, { bubbles: true, cancelable: true })
   // happy-dom übernimmt `dataTransfer` und die Lage nicht aus den Angaben.
   Object.defineProperty(event, 'dataTransfer', { value: data })
@@ -39,7 +44,12 @@ function fileData(kind: 'file' | 'folder' = 'file'): DataTransfer {
 describe('PaneDropZones: die vier Randzonen eines Feldes (app-rahmen/38)', () => {
   it('oben, unten, links und rechts je eine Zone, ohne Vorschau, solange nichts darüber schwebt', () => {
     const { wrapper } = mountZones(PaneDropZones)
-    expect(wrapper.findAll('.zone').map((zone) => zone.attributes('data-zone'))).toEqual(['left', 'right', 'top', 'bottom'])
+    expect(wrapper.findAll('.zone').map((zone) => zone.attributes('data-zone'))).toEqual([
+      'left',
+      'right',
+      'top',
+      'bottom'
+    ])
     expect(wrapper.find('.zone-target').exists()).toBe(false)
   })
 
@@ -118,7 +128,17 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
   function sized() {
     const mounted = mountZones(EdgeDropZones)
     const layer = mounted.wrapper.get('.outer-edges').element as HTMLElement
-    layer.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: 1000, height: 600, right: 1000, bottom: 600, toJSON: () => ({}) })
+    layer.getBoundingClientRect = () => ({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 600,
+      right: 1000,
+      bottom: 600,
+      toJSON: () => ({})
+    })
     Object.defineProperty(layer, 'clientWidth', { value: 1000 })
     Object.defineProperty(layer, 'clientHeight', { value: 600 })
     return mounted
@@ -126,7 +146,12 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
 
   it('an allen vier Seiten ein Streifen', () => {
     const { wrapper } = sized()
-    expect(wrapper.findAll('.outer').map((strip) => strip.attributes('data-outer'))).toEqual(['left', 'right', 'top', 'bottom'])
+    expect(wrapper.findAll('.outer').map((strip) => strip.attributes('data-outer'))).toEqual([
+      'left',
+      'right',
+      'top',
+      'bottom'
+    ])
   })
 
   it('in einer Ecke gilt der nähere Rand', () => {

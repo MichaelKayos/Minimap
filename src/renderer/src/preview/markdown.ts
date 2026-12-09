@@ -54,8 +54,7 @@ markdown.renderer.rules['fence'] = (tokens, index, options, env, renderer) => {
 }
 
 /** Die Sprache eines Code-Blocks: das erste Wort hinter dem Zaun. */
-const fenceLanguage = (info: string): string | undefined =>
-  languageOfAlias(info.trim().split(/\s+/)[0] ?? '')
+const fenceLanguage = (info: string): string | undefined => languageOfAlias(info.trim().split(/\s+/)[0] ?? '')
 
 interface MarkdownOptions {
   /** Ein Kopf aus YAML am Anfang zeigt die Eigenschaften der Datei. */

@@ -20,7 +20,9 @@ const t = useMessages()
         :aria-pressed="language === option"
         :disabled="disabled"
         @click="emit('choose', option)"
-      >{{ languageNames[option] }}</button>
+      >
+        {{ languageNames[option] }}
+      </button>
     </div>
     <small id="setup-language-hint">{{ t.setup.dialog.languageHint }}</small>
   </div>

@@ -17,18 +17,10 @@ export function routeEnvironments(router: AppRouter, opener: EnvironmentOpener):
   } = opener
   return disposeAll([
     router.handle(environments.recent, () => recentEnvironments()),
-    router.handle(environments.choose, (_input, sender) =>
-      chooseEnvironment(sender)
-    ),
-    router.handle(environments.open, (path, sender) =>
-      openRecentEnvironment(path, sender)
-    ),
-    router.handle(environments.openBeside, (path, sender) =>
-      openRecentEnvironmentBeside(path, sender)
-    ),
-    router.handle(environments.chooseBeside, (_input, sender) =>
-      chooseEnvironmentBeside(sender)
-    ),
+    router.handle(environments.choose, (_input, sender) => chooseEnvironment(sender)),
+    router.handle(environments.open, (path, sender) => openRecentEnvironment(path, sender)),
+    router.handle(environments.openBeside, (path, sender) => openRecentEnvironmentBeside(path, sender)),
+    router.handle(environments.chooseBeside, (_input, sender) => chooseEnvironmentBeside(sender)),
     router.handle(environments.forget, (path) => forgetRecentEnvironment(path)),
     router.handle(environments.restore, (entry) => restoreRecentEnvironment(entry))
   ])

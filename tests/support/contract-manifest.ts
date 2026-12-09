@@ -61,7 +61,9 @@ export function contractManifest(): Record<string, ManifestEntry> {
             ? { kind: entry.kind, input: convert(entry.input) }
             : { kind: entry.kind, output: convert(entry.value) }
     } catch (error) {
-      throw new Error(`Manifest für ${entry.channel}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+      throw new Error(`Manifest für ${entry.channel}: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error
+      })
     }
   }
   return manifest

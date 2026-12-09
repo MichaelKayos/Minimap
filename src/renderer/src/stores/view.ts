@@ -1,7 +1,23 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, type PaneId } from '../../../shared/pane'
-import { adoptIds, followSession, neighbour, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, withSharesOf, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import {
+  adoptIds,
+  followSession,
+  neighbour,
+  paneById,
+  paneOfFile as findFilePane,
+  paneOfSession as findSessionPane,
+  panes as panesOf,
+  setShare,
+  setShares,
+  withSharesOf,
+  type Content,
+  type Edge,
+  type Layout,
+  type LayoutNode,
+  type NodePath
+} from '../shell/layout'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import { activePaneOf, fileOf, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
@@ -87,7 +103,8 @@ export const useViewStore = defineStore('view', () => {
     // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
     if (event.type === 'show' && parked.value && !layoutOf(view.value)) unpark()
     // Teilen, Schließen und jeder Wechsel der Ansicht stellen zuerst die Anordnung wieder her.
-    if (event.type !== 'show' && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate') maximized.value = undefined
+    if (event.type !== 'show' && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate')
+      maximized.value = undefined
     const after = next(view.value, event, paneIdOf(paneCount + 1))
     if (after === view.value) return
     paneCount += 1
@@ -101,7 +118,9 @@ export const useViewStore = defineStore('view', () => {
   /** Die Felder der Anordnung des Fensters, auch wenn sie gerade nicht zu sehen ist. */
   const arrangementPanes = computed(() => (arrangement.value ? panesOf(arrangement.value) : []))
   /** Die Sessions in der Anordnung des Fensters: Ihre Kacheln zeigen „in der Anordnung“. */
-  const sessionsInArrangement = computed(() => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : []))))
+  const sessionsInArrangement = computed(
+    () => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
+  )
 
   /**
    * Zurück zum Raster (app-rahmen/43): Die Anordnung geht aus dem Bild, bleibt
@@ -156,7 +175,9 @@ export const useViewStore = defineStore('view', () => {
   /** Der Hauptbereich zeigt die neue Session, die noch keine ID hat. */
   const newSessionShown = computed(() => view.value.kind === 'starting')
   /** Statt des Rasters die archivierten oder die beendeten Sessions. */
-  const list = computed(() => (view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined))
+  const list = computed(() =>
+    view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined
+  )
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
@@ -178,9 +199,13 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Die Sessions, die in einem Feld stehen, als Terminal oder Leseansicht: Sie lassen sich nicht noch einmal öffnen. */
-  const sessionsInPanes = computed(() => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : []))))
+  const sessionsInPanes = computed(
+    () => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
+  )
   /** Die Dateien, die in einem Feld stehen. */
-  const filesInPanes = computed(() => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'file' ? content.path : []))))
+  const filesInPanes = computed(
+    () => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'file' ? content.path : [])))
+  )
 
   /** Das Feld mit dem Terminal der Session. */
   function paneOfTerminal(sessionId: string): PaneId | undefined {

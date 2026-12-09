@@ -18,7 +18,10 @@ describe('lesbarer Fehler (U3)', () => {
   })
 
   it('zeigt einen Fehler der Oberfläche selbst mit seiner Meldung', () => {
-    expect(readableError(new TypeError('x ist kein Ordner.'))).toEqual({ text: 'x ist kein Ordner.', details: undefined })
+    expect(readableError(new TypeError('x ist kein Ordner.'))).toEqual({
+      text: 'x ist kein Ordner.',
+      details: undefined
+    })
   })
 
   it('zeigt bei einem Fehler mit Art den Text aus dem Katalog, ohne Details', () => {

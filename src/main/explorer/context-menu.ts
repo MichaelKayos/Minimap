@@ -52,29 +52,40 @@ export async function showEntryMenu(
     })
 
   const text = messages().dialogs.entryMenu
-  popupMenuOn(contents, Menu.buildFromTemplate(entryMenuItems(messages(), host, {
-    canInsert,
-    canOpenBeside,
-    inPane,
-    newSession,
-    newSessionFiles,
-    canStartSession: parts.claudeReady(),
-    canOpenDefault: !!found.target
-  }, {
-    'entry-insert': () => answer(explorer.insertChosen),
-    'entry-new-session': () => answer(explorer.newSessionChosen),
-    'entry-activate': activate,
-    'entry-beside': () => beside('right'),
-    'entry-below': () => beside('bottom'),
-    'entry-open-default': () =>
-      void withEntry(async () => {
-        const failure = await openEntry(parts, environmentPath, entry, contents)
-        if (failure) showError(text.openFailed(failure))
-      }),
-    'entry-show-in-folder': () => void withEntry(({ path }) => system.shell.reveal(path)),
-    // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-    'entry-copy-path': () => void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
-    // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
-    'entry-delete': () => answer(explorer.deleteChosen)
-  })))
+  popupMenuOn(
+    contents,
+    Menu.buildFromTemplate(
+      entryMenuItems(
+        messages(),
+        host,
+        {
+          canInsert,
+          canOpenBeside,
+          inPane,
+          newSession,
+          newSessionFiles,
+          canStartSession: parts.claudeReady(),
+          canOpenDefault: !!found.target
+        },
+        {
+          'entry-insert': () => answer(explorer.insertChosen),
+          'entry-new-session': () => answer(explorer.newSessionChosen),
+          'entry-activate': activate,
+          'entry-beside': () => beside('right'),
+          'entry-below': () => beside('bottom'),
+          'entry-open-default': () =>
+            void withEntry(async () => {
+              const failure = await openEntry(parts, environmentPath, entry, contents)
+              if (failure) showError(text.openFailed(failure))
+            }),
+          'entry-show-in-folder': () => void withEntry(({ path }) => system.shell.reveal(path)),
+          // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
+          'entry-copy-path': () =>
+            void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
+          // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
+          'entry-delete': () => answer(explorer.deleteChosen)
+        }
+      )
+    )
+  )
 }

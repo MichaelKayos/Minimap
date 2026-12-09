@@ -18,9 +18,11 @@ const problems = []
 const wanted = manifest.dependencies['node-pty']
 const packagedFile = join(nodePty, 'package.json')
 const packaged = existsSync(packagedFile) ? JSON.parse(readFileSync(packagedFile, 'utf8')).version : undefined
-if (packaged !== wanted) problems.push(`node-pty im Paket ist ${packaged ?? 'nicht vorhanden'}, package.json legt ${wanted} fest`)
+if (packaged !== wanted)
+  problems.push(`node-pty im Paket ist ${packaged ?? 'nicht vorhanden'}, package.json legt ${wanted} fest`)
 
-if (!existsSync(join(nodePty, 'prebuilds', 'linux-x64', 'pty.node'))) problems.push(`Im Paket fehlt pty.node in ${join(nodePty, 'prebuilds', 'linux-x64')}`)
+if (!existsSync(join(nodePty, 'prebuilds', 'linux-x64', 'pty.node')))
+  problems.push(`Im Paket fehlt pty.node in ${join(nodePty, 'prebuilds', 'linux-x64')}`)
 const prebuilds = existsSync(join(nodePty, 'prebuilds')) ? readdirSync(join(nodePty, 'prebuilds')) : []
 const foreign = prebuilds.filter((name) => !name.startsWith('linux-'))
 if (foreign.length) problems.push(`Im Paket liegen Binärdateien anderer Systeme: ${foreign.join(', ')}`)
@@ -50,4 +52,6 @@ if (problems.length) {
   for (const problem of problems) console.error(problem)
   process.exit(1)
 }
-console.log(`Paket enthält node-pty ${packaged} mit pty.node für linux-x64, ${manifest.name}, Lizenzen und ${appImage.slice(root.length + 1)}`)
+console.log(
+  `Paket enthält node-pty ${packaged} mit pty.node für linux-x64, ${manifest.name}, Lizenzen und ${appImage.slice(root.length + 1)}`
+)

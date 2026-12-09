@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '../../../../../src/shared/session'
-import { canTakeOver, groupHistory, isAtEnd, mergeRendered, toolLabel, toolSummary, topLineIndex } from '../../../../../src/renderer/src/preview/reading'
+import {
+  canTakeOver,
+  groupHistory,
+  isAtEnd,
+  mergeRendered,
+  toolLabel,
+  toolSummary,
+  topLineIndex
+} from '../../../../../src/renderer/src/preview/reading'
 
 describe('canTakeOver', () => {
   it('geht nur aus einem Terminal ohne Host-App', () => {
@@ -46,13 +54,22 @@ describe('mergeRendered', () => {
       jobLanguage: 'de',
       language: 'de'
     })
-    expect([...result.rendered]).toEqual([['a', '<p>a</p>'], ['b', null]])
+    expect([...result.rendered]).toEqual([
+      ['a', '<p>a</p>'],
+      ['b', null]
+    ])
     expect([...result.current]).toEqual(['a', 'b'])
   })
 
   it('wirft Texte weg, die die Session nicht mehr zeigt', () => {
     const result = mergeRendered({
-      before: base([['alt', '<p>alt</p>'], ['a', '<p>a</p>']], ['alt', 'a']),
+      before: base(
+        [
+          ['alt', '<p>alt</p>'],
+          ['a', '<p>a</p>']
+        ],
+        ['alt', 'a']
+      ),
       shown: new Set(['a']),
       texts: [],
       htmls: undefined,
@@ -100,7 +117,10 @@ describe('groupHistory', () => {
     const rows = groupHistory([tool('Read'), tool('Edit'), tool('Read', true), message('x'), tool('Bash')])
     expect(rows.map((row) => row.kind)).toEqual(['tools', 'message', 'tools'])
     expect(rows[0]).toMatchObject({
-      tools: [{ name: 'Read', count: 2 }, { name: 'Edit', count: 1 }],
+      tools: [
+        { name: 'Read', count: 2 },
+        { name: 'Edit', count: 1 }
+      ],
       count: 3,
       subagents: 1,
       key: 0
@@ -129,8 +149,11 @@ describe('toolLabel und toolSummary', () => {
 
   it('nennt Zahlen ab zwei Aufrufen und kürzt nach vier Werkzeugen', () => {
     const tools = [
-      { name: 'Read', count: 4 }, { name: 'Edit', count: 1 }, { name: 'Grep', count: 2 },
-      { name: 'Bash', count: 1 }, { name: 'mcp__a__wrap_up', count: 1 }
+      { name: 'Read', count: 4 },
+      { name: 'Edit', count: 1 },
+      { name: 'Grep', count: 2 },
+      { name: 'Bash', count: 1 },
+      { name: 'mcp__a__wrap_up', count: 1 }
     ]
     expect(toolSummary(tools)).toBe('Read ×4, Edit, Grep ×2, Bash …')
     expect(toolSummary(tools.slice(0, 2))).toBe('Read ×4, Edit')

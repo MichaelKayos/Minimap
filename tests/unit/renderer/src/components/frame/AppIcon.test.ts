@@ -12,7 +12,8 @@ describe('AppIcon', () => {
   })
 
   it('zeichnet je Name einen anderen Pfad', () => {
-    const d = (name: 'folder' | 'close' | 'right') => mountWithApp(AppIcon, { props: { name } }).wrapper.get('path').attributes('d')
+    const d = (name: 'folder' | 'close' | 'right') =>
+      mountWithApp(AppIcon, { props: { name } }).wrapper.get('path').attributes('d')
     expect(new Set([d('folder'), d('close'), d('right')]).size).toBe(3)
   })
 })

@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { templateFile } from './test-support'
 import { messagesFor } from '../../../../../../src/shared/i18n'
-import { closesPicker, filePathOf, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint } from '../../../../../../src/renderer/src/components/workflow/template-picker'
+import {
+  closesPicker,
+  filePathOf,
+  initialSelection,
+  manyFiles,
+  moveInfo,
+  noTemplateOf,
+  pickedOf,
+  pickerTemplates,
+  selectedOf,
+  templateChips,
+  templateFilePath,
+  textOf,
+  withEdit,
+  withoutEdit,
+  withoutFileHint
+} from '../../../../../../src/renderer/src/components/workflow/template-picker'
 
 const a = templateFile('a', { name: 'A' })
 const b = templateFile('b', { name: 'B' })
@@ -77,7 +93,9 @@ describe('Marken und Hinweis ohne Datei', () => {
 
   it('zeigt am Standard „Standard“ vor der Herkunft, an „Keine Vorlage“ nichts', () => {
     expect(templateChips(a, 'a', words).map(({ key }) => key)).toEqual(['standard', 'origin'])
-    expect(templateChips(b, 'a', words)).toEqual([{ key: 'origin', class: 'chip', title: words.originHint[b.origin], text: words.origin[b.origin] }])
+    expect(templateChips(b, 'a', words)).toEqual([
+      { key: 'origin', class: 'chip', title: words.originHint[b.origin], text: words.origin[b.origin] }
+    ])
     expect(templateChips(none, undefined, words)).toEqual([])
   })
 

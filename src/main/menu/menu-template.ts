@@ -112,8 +112,10 @@ export function menuTemplate(
   const m = messages.menu
   // Claude Code schaltet `menu.ts` nach (NEEDS_CLAUDE); das Menü entsteht wie bisher mit diesen Einträgen an.
   const state: AppMenuState = { host, inEnvironment, claudeReady: true, recording }
-  const onPage = (run: (page: Page | null) => void): MenuItemConstructorOptions['click'] =>
-    (_item, window) => run(actions.pageOf(window))
+  const onPage =
+    (run: (page: Page | null) => void): MenuItemConstructorOptions['click'] =>
+    (_item, window) =>
+      run(actions.pageOf(window))
   /** Ein Eintrag aus dem Register; ausgeblendete fallen weg. */
   const item = (
     id: AppMenuCommandId,
@@ -123,14 +125,16 @@ export function menuTemplate(
     const entry = commandOf(id)
     if (entry.visible && !entry.visible(state)) return []
     const accelerator = entry.keys?.(host)
-    return [{
-      id,
-      label: entry.title(messages, state),
-      ...(accelerator ? { accelerator } : {}),
-      enabled: enabledIn(id, state),
-      ...(click ? { click } : {}),
-      ...extra
-    }]
+    return [
+      {
+        id,
+        label: entry.title(messages, state),
+        ...(accelerator ? { accelerator } : {}),
+        enabled: enabledIn(id, state),
+        ...(click ? { click } : {}),
+        ...extra
+      }
+    ]
   }
   const appMenu: MenuItemConstructorOptions = {
     role: 'appMenu',
@@ -166,7 +170,10 @@ export function menuTemplate(
     ]
   }
   const goItem = (command: GoCommand): MenuItemConstructorOptions[] =>
-    item(`go-${command}`, onPage((page) => actions.go(page, command)))
+    item(
+      `go-${command}`,
+      onPage((page) => actions.go(page, command))
+    )
   const go: MenuItemConstructorOptions = {
     label: m.go.label,
     submenu: [
@@ -215,9 +222,18 @@ export function menuTemplate(
       ...item('sidebar-toggle', onPage(actions.toggleSidebar), { type: 'checkbox', checked: !sidebarCollapsed }),
       separator,
       // Nicht über die Rollen: Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
-      ...item('zoom-reset', onPage((page) => actions.zoom(page, 'reset'))),
-      ...item('zoom-in', onPage((page) => actions.zoom(page, 'in'))),
-      ...item('zoom-out', onPage((page) => actions.zoom(page, 'out'))),
+      ...item(
+        'zoom-reset',
+        onPage((page) => actions.zoom(page, 'reset'))
+      ),
+      ...item(
+        'zoom-in',
+        onPage((page) => actions.zoom(page, 'in'))
+      ),
+      ...item(
+        'zoom-out',
+        onPage((page) => actions.zoom(page, 'out'))
+      ),
       separator,
       { role: 'togglefullscreen', label: m.view.fullScreen },
       separator,

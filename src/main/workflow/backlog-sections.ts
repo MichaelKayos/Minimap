@@ -21,7 +21,8 @@ export function createBacklogSections(appData: AppData, log: Pick<Logger, 'error
   function fromFile(): Record<string, BacklogSection[]> {
     const stored = Object.entries(asObject(asObject(appData.read(APP_FILES.settings))[KEY]))
     const valid = stored.flatMap(([environment, sections]): [string, BacklogSection[]][] =>
-      Array.isArray(sections) ? [[environment, [...new Set(sections.filter((one) => v.is(sectionSchema, one)))]]] : [])
+      Array.isArray(sections) ? [[environment, [...new Set(sections.filter((one) => v.is(sectionSchema, one)))]]] : []
+    )
     return Object.fromEntries(valid)
   }
 

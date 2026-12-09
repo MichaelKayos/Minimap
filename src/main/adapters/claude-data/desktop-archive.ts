@@ -55,11 +55,7 @@ export async function watchDesktopArchive(
   }
 }
 
-async function watchArchiveFolder(
-  root: string,
-  changed: () => void,
-  logger: Logger
-): Promise<DesktopArchive> {
+async function watchArchiveFolder(root: string, changed: () => void, logger: Logger): Promise<DesktopArchive> {
   /** Je archivierendem Datensatz die ID seiner Session. */
   const archived = new Map<string, string>()
 

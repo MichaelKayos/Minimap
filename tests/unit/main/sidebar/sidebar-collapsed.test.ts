@@ -10,11 +10,12 @@ const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[] }))
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Objekt: wie ein neuer Start der App. */
-const fresh = async () => createSidebarCollapsed({
-  appData: createAppData((name) => `${electron.userData}/${name}`),
-  broadcast: (_event, value) => void electron.sent.push(value),
-  log
-})
+const fresh = async () =>
+  createSidebarCollapsed({
+    appData: createAppData((name) => `${electron.userData}/${name}`),
+    broadcast: (_event, value) => void electron.sent.push(value),
+    log
+  })
 
 describe('Seitenleiste eingeklappt merken (app-rahmen/31)', () => {
   let file: string

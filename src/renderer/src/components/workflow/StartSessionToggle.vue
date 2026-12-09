@@ -28,7 +28,12 @@ const hintText = computed(() => startup.sessionBlockText ?? props.hint)
 <template>
   <div class="session-choice">
     <label class="toggle">
-      <input v-model="shown" type="checkbox" :disabled="disabled || !!startup.sessionBlock" :aria-describedby="hintId" />
+      <input
+        v-model="shown"
+        type="checkbox"
+        :disabled="disabled || !!startup.sessionBlock"
+        :aria-describedby="hintId"
+      />
       {{ label }}
     </label>
     <small :id="hintId" class="toggle-hint">{{ hintText }}</small>

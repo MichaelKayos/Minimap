@@ -95,7 +95,11 @@ function filesOf(node: StoredNode): string[] {
 }
 
 /** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
-export function missingFiles(files: Pick<EnvironmentFiles, 'kind'>, environmentPath: string, layout: StoredLayout): Promise<string[]> {
+export function missingFiles(
+  files: Pick<EnvironmentFiles, 'kind'>,
+  environmentPath: string,
+  layout: StoredLayout
+): Promise<string[]> {
   return missingPaths(files, environmentPath, filesOf(layout.root))
 }
 

@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { onWindowNotice } from '../../shell/window-notices'
 import { appShortcut as shortcut } from '../../app/shortcut'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowReactive,
+  useTemplateRef,
+  watch
+} from 'vue'
 import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { api } from '../../app/api'
@@ -142,7 +152,11 @@ watch(
 )
 
 // Terminals hängen in der Reihenfolge des Rasters an (`attach-queue.ts`).
-watch(() => (store.inRaster ?? []).map(({ id }) => id), (ids) => terminals.setTileOrder(ids), { immediate: true })
+watch(
+  () => (store.inRaster ?? []).map(({ id }) => id),
+  (ids) => terminals.setTileOrder(ids),
+  { immediate: true }
+)
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 const fullscreen = computed(() => isFullscreen(mainView))
@@ -157,12 +171,16 @@ const baseBuild = computed(() => unfinishedBuild(baseShownBuild.value))
 watch(baseShownBuild, (next, previous) => announce(buildAnnouncement(previous, next, t.value)))
 
 /** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
-const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
-  sessions: store.inRaster,
-  all: store.sessions ?? [],
-  newSession: terminals.newSession,
-  builds: terminals.builds
-}))
+const tiles = computed(() =>
+  store.inRaster === undefined
+    ? []
+    : rasterTiles({
+        sessions: store.inRaster,
+        all: store.sessions ?? [],
+        newSession: terminals.newSession,
+        builds: terminals.builds
+      })
+)
 
 /** Was im Raster den Fokus trägt: „Neue Session“ und je sichtbare Kachel ihr Titel. */
 const tileTargets = '.new-session, .raster > article:not(.filtered-out) .open-session'
@@ -190,7 +208,8 @@ function openTile(tile: RasterTile): void {
 
 /** Der Start läuft im Terminal der App, weil Claude Code dort selbst nach einer Bestätigung fragt. */
 const startsInTerminal = computed(() =>
-  startsInAppTerminal({ newSessionShown: mainView.newSessionShown, newSession: terminals.newSession }))
+  startsInAppTerminal({ newSessionShown: mainView.newSessionShown, newSession: terminals.newSession })
+)
 /** Die Anfrage des Starts im Terminal der App; sonst keine. */
 const startRequestId = computed(() => (startsInTerminal.value ? terminals.newSession!.requestId : undefined))
 /** Startet die neue Session im Terminal der App, zeigt das Terminal statt der Schritte. */
@@ -263,7 +282,8 @@ async function searchSessions(): Promise<void> {
  */
 function searchesSessions(event: KeyboardEvent): boolean {
   if (!event[shortcut.modifier] || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'f') return false
-  const inSidebar = event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
+  const inSidebar =
+    event.target instanceof Node && !!document.getElementById('environment-explorer')?.contains(event.target)
   return inSidebar || workflow.view !== 'features'
 }
 
@@ -463,7 +483,9 @@ function closeSidebarForSession(): void {
   if (!drawerVisible.value) return
   closeSidebar()
   void nextTick(() => {
-    const field = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"] .xterm-helper-textarea`)
+    const field = content.value?.querySelector<HTMLElement>(
+      `[data-pane="${mainView.activePane}"] .xterm-helper-textarea`
+    )
     // Ein Terminal, das erst anhängt, holt sich die Tastatur selbst; bis dahin bleibt sie am Knopf.
     if (field) field.focus({ preventScroll: true })
     else drawer.focusToggle()
@@ -490,7 +512,8 @@ function onKeydown(event: KeyboardEvent): void {
 
 async function focusFilePreview(): Promise<void> {
   await nextTick()
-  content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"] .file-preview .body`)
+  content.value
+    ?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"] .file-preview .body`)
     ?.focus({ preventScroll: true })
 }
 
@@ -620,7 +643,10 @@ onMounted(() => {
   stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
 })
 // Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
-watch(() => props.environment.path, () => workflow.withoutEpic())
+watch(
+  () => props.environment.path,
+  () => workflow.withoutEpic()
+)
 onBeforeUnmount(() => {
   workflow.withoutEpic()
   stopGo?.()
@@ -632,7 +658,12 @@ onBeforeUnmount(() => {
 const counts = computed(() => statusCounts(store.sessions, store.inRaster))
 const showCounts = computed(() => countsShown(store.inRaster, counts.value))
 /** Die Zähler filtern das Raster, je Fenster (U6). */
-const { filter: statusFilter, toggle: toggleFilter, clear: clearFilter, filteredOut } = useStatusFilter(() => counts.value)
+const {
+  filter: statusFilter,
+  toggle: toggleFilter,
+  clear: clearFilter,
+  filteredOut
+} = useStatusFilter(() => counts.value)
 /** „Alle zeigen“ hebt den Filter auf; der Fokus geht an den Zähler, der ihn gesetzt hatte (F14). */
 async function showAll(): Promise<void> {
   const status = clearFilter()
@@ -649,10 +680,21 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
 
 <template>
   <div class="environment" :class="{ 'side-closed': sidebarClosed }" :style="sidebarStyle">
-    <button v-if="drawerVisible" class="sidebar-scrim" tabindex="-1" aria-hidden="true"
-      type="button" @click="closeSidebar(true)"></button>
-    <aside id="environment-explorer" class="explorer" :class="{ 'drawer-open': drawerVisible }"
-      :aria-label="t.sidebar.label" tabindex="-1">
+    <button
+      v-if="drawerVisible"
+      class="sidebar-scrim"
+      tabindex="-1"
+      aria-hidden="true"
+      type="button"
+      @click="closeSidebar(true)"
+    ></button>
+    <aside
+      id="environment-explorer"
+      class="explorer"
+      :class="{ 'drawer-open': drawerVisible }"
+      :aria-label="t.sidebar.label"
+      tabindex="-1"
+    >
       <SidePanel
         ref="sidePanel"
         :environment-name="environment.name"
@@ -670,84 +712,83 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         @features="showFeaturesFromTree"
         @new-session-dialog="newSessionDialogFromTree"
         @new-feature="newFeatureFromTree"
-
       />
     </aside>
     <main class="workspace" :aria-label="t.environment.view.workspace" :inert="drawerVisible">
       <div ref="content" class="content">
-      <!--
+        <!--
         Nur unsichtbar statt ausgeblendet: So behält das Raster seinen Stand,
         und die Kacheln samt Terminals behalten Platz und Größe.
       -->
-      <div
-        ref="overview"
-        class="overview"
-        :class="{ hidden: overviewHidden }"
-        @focusin="rememberOverviewFocus"
-        @keydown="clearFilterOnEscape"
-      >
-        <OverviewTop
-          ref="overviewTop"
-          :counts="counts"
-          :show-counts="showCounts"
-          :status-filter="statusFilter"
-          @list="showSessionList"
-          @open-layout="openArrangement"
-          @toggle="toggleFilter"
-          @show-all="showAll"
+        <div
+          ref="overview"
+          class="overview"
+          :class="{ hidden: overviewHidden }"
+          @focusin="rememberOverviewFocus"
+          @keydown="clearFilterOnEscape"
+        >
+          <OverviewTop
+            ref="overviewTop"
+            :counts="counts"
+            :show-counts="showCounts"
+            :status-filter="statusFilter"
+            @list="showSessionList"
+            @open-layout="openArrangement"
+            @toggle="toggleFilter"
+            @show-all="showAll"
+          />
+          <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
+            <NewSessionCard />
+            <RasterNotice :empty="!tiles.length" />
+            <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
+            <SessionTile
+              v-for="tile in tiles"
+              :key="tile.key"
+              :class="{ 'filtered-out': filteredOut(tile.session) }"
+              :session="tile.session"
+              :provisional="tile.provisional"
+              @open="openTile(tile)"
+              @slot="setTileSlot"
+            />
+          </div>
+        </div>
+        <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
+        <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
+        <WorkflowView v-if="workflow.view" v-show="!fullscreen" :environment-path="environment.path" />
+        <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
+        <PaneTerminal
+          v-if="mainView.newSessionShown"
+          ref="baseTerminal"
+          :placement="undefined"
+          :placement-style="undefined"
+          headed
+          :session-id="undefined"
+          :sessions="sessions"
+          :build="baseSteps"
+          fade="steps"
+          :failure="baseFailure"
+          :pane="undefined"
+          takes-keys
+          :start-request-id="startRequestId"
+          @ready="newSessions.startInTerminal"
+          @retry="newSessions.retryNewSession"
+          @confirm="newSessions.confirmNewSession"
+          @key="typeAheadBase"
         />
-        <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
-          <NewSessionCard />
-          <RasterNotice :empty="!tiles.length" />
-          <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
-          <SessionTile
-            v-for="tile in tiles"
-            :key="tile.key"
-            :class="{ 'filtered-out': filteredOut(tile.session) }"
-            :session="tile.session"
-            :provisional="tile.provisional"
-            @open="openTile(tile)"
-            @slot="setTileSlot"
+        <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
+        <LayoutArea v-if="mainView.arrangement" :sessions="sessions" @back="backToGrid" @stage="setPaneStage" />
+        <SessionPicker v-if="drag.pickerOpen" :sessions="rasterSessions" />
+        <EnvironmentDialogs @open-found="openFound" />
+        <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
+        <div class="parking" inert>
+          <TerminalPane
+            v-for="id in terminals.openIds"
+            :key="terminalKey(id)"
+            :session-id="id"
+            :fullscreen="inPane(id)"
+            :target="targetOf(id)"
           />
         </div>
-      </div>
-      <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
-      <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-      <WorkflowView v-if="workflow.view" v-show="!fullscreen" :environment-path="environment.path" />
-      <!-- Die neue Session beim Start: noch ohne ID und ohne Feld. -->
-      <PaneTerminal
-        v-if="mainView.newSessionShown"
-        ref="baseTerminal"
-        :placement="undefined"
-        :placement-style="undefined"
-        headed
-        :session-id="undefined"
-        :sessions="sessions"
-        :build="baseSteps"
-        fade="steps"
-        :failure="baseFailure"
-        :pane="undefined"
-        takes-keys
-        :start-request-id="startRequestId"
-        @ready="newSessions.startInTerminal"
-        @retry="newSessions.retryNewSession"
-        @confirm="newSessions.confirmNewSession"
-        @key="typeAheadBase"
-      />
-      <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
-      <LayoutArea v-if="mainView.arrangement" :sessions="sessions" @back="backToGrid" @stage="setPaneStage" />
-      <SessionPicker v-if="drag.pickerOpen" :sessions="rasterSessions" />
-      <EnvironmentDialogs @open-found="openFound" />
-      <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->
-      <div class="parking" inert>
-        <TerminalPane
-          v-for="id in terminals.openIds"
-          :key="terminalKey(id)"
-          :session-id="id"
-          :fullscreen="inPane(id)"
-          :target="targetOf(id)"
-        />
-      </div>
       </div>
     </main>
     <EnvironmentStatusBar :path="environment.path" :inert="drawerVisible" />
@@ -932,12 +973,18 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
     z-index: 41;
   }
 
-  .explorer.drawer-open { display: flex; }
+  .explorer.drawer-open {
+    display: flex;
+  }
 }
 
 @container (max-width: 560px) {
-  .overview { --overview-padding: 14px; }
-  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  .overview {
+    --overview-padding: 14px;
+  }
+  .raster {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
 }
-
 </style>

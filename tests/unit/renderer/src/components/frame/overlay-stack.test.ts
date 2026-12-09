@@ -95,7 +95,9 @@ describe('Esc schließt nur das oberste Overlay (technik/137)', () => {
     expect(reading.closed()).toBe(true)
   })
 
-  const pairs = kinds.flatMap((top) => [undefined, ...kinds.filter((kind) => kind !== top)].map((below) => ({ below, top, under: below ?? 'nichts' })))
+  const pairs = kinds.flatMap((top) =>
+    [undefined, ...kinds.filter((kind) => kind !== top)].map((below) => ({ below, top, under: below ?? 'nichts' }))
+  )
 
   it.each(pairs)('$top über $under über der Leseansicht', async ({ below, top }) => {
     const reading = mountLayer('Leseansicht')

@@ -18,9 +18,12 @@ describe('Links im Terminal (A2)', () => {
   it('liest den Text eines Bereichs, auch über Zeilen', () => {
     const lines = ['Siehe docs.example', '.com/hilfe hier']
     const buffer = {
-      getLine: (y: number) => lines[y] === undefined ? undefined : {
-        translateToString: (_trim?: boolean, start = 0, end?: number) => lines[y]!.slice(start, end)
-      }
+      getLine: (y: number) =>
+        lines[y] === undefined
+          ? undefined
+          : {
+              translateToString: (_trim?: boolean, start = 0, end?: number) => lines[y]!.slice(start, end)
+            }
     }
     expect(textInRange(buffer, { start: { x: 7, y: 1 }, end: { x: 18, y: 1 } })).toBe('docs.example')
     expect(textInRange(buffer, { start: { x: 7, y: 1 }, end: { x: 10, y: 2 } })).toBe('docs.example.com/hilfe')

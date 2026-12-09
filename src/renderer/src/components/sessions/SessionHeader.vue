@@ -4,7 +4,14 @@ import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useSessionOf } from '../../composables/use-session-of'
-import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../../sessions/session-facts'
+import {
+  hasFailed,
+  isStarting,
+  startStatusText,
+  startTitle,
+  subagentCount,
+  subagentTooltip
+} from '../../sessions/session-facts'
 import type { PaneId } from '../../../../shared/pane'
 import { originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
@@ -41,20 +48,23 @@ const t = useMessages()
 const session = useSessionOf(props)
 const handle = usePaneHandle(() => props.pane)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
-const build = computed(() => props.sessionId === undefined
-  ? terminals.newSession?.build
-  : terminals.builds.get(props.sessionId))
+const build = computed(() =>
+  props.sessionId === undefined ? terminals.newSession?.build : terminals.builds.get(props.sessionId)
+)
 /**
  * Eine neue Session heißt „startet“, bis ihr Terminal das erste Bild zeigt,
  * oder „gescheitert“. Die Kopfzeile wechselt dabei nichts (L2, L5, T7).
  */
 const starting = computed(() => props.sessionId === undefined || isStarting(build.value))
-const failed = computed(() => starting.value &&
-  hasFailed(build.value, props.sessionId === undefined && !!terminals.newSession?.failure))
-const statusText = computed(() => startStatusText(session.value?.status, build.value, {
-  starting: starting.value,
-  failed: failed.value
-}))
+const failed = computed(
+  () => starting.value && hasFailed(build.value, props.sessionId === undefined && !!terminals.newSession?.failure)
+)
+const statusText = computed(() =>
+  startStatusText(session.value?.status, build.value, {
+    starting: starting.value,
+    failed: failed.value
+  })
+)
 /** Der gewünschte Name, sonst „Neue Session“, bleibt, bis die Session einen Titel hat. */
 const titleText = computed(() => startTitle(session.value, build.value, starting.value))
 /** Bis die Session bekannt ist, stehen ihre Knöpfe schon da, ausgegraut. */
@@ -91,11 +101,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           <bdi>{{ titleText }}</bdi>
         </h1>
         <p class="facts">
-          <span
-            class="status-word"
-            :class="{ empty: !statusText }"
-            :title="statusTitle"
-          >{{ statusText }}</span>
+          <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
           <span v-if="session?.model" class="fact" :title="t.environment.sessionHeader.model">{{ session.model }}</span>
           <span v-if="originText" class="fact" :title="originTitle(session ?? {})">
             {{ originText }}
@@ -105,12 +111,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         </p>
       </div>
       <div class="actions">
-        <button
-          v-if="takeOver"
-          type="button"
-          class="button"
-          @click="$emit('take-over')"
-        >
+        <button v-if="takeOver" type="button" class="button" @click="$emit('take-over')">
           {{ t.environment.sessionHeader.takeOver }}
         </button>
         <ResumeButton :session="session" />
@@ -126,7 +127,13 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         >
           <AppIcon name="more" />
         </button>
-        <PaneMenu v-else-if="pane !== undefined || session" :pane="pane" :session="session" :stoppable="stoppable" :popup="!!sessionId" />
+        <PaneMenu
+          v-else-if="pane !== undefined || session"
+          :pane="pane"
+          :session="session"
+          :stoppable="stoppable"
+          :popup="!!sessionId"
+        />
         <button
           v-if="mainView.isSplit"
           type="button"
@@ -275,16 +282,26 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
 
 /* Schmale Felder: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben immer. */
 @container (max-width: 390px) {
-  .bar-content { gap: 6px; }
-  .facts { overflow: hidden; }
-  .facts .fact { display: none; }
+  .bar-content {
+    gap: 6px;
+  }
+  .facts {
+    overflow: hidden;
+  }
+  .facts .fact {
+    display: none;
+  }
 }
 
 /* Noch schmaler: Das Raster-Popup steht nur noch im ⋯-Menü (Vorschlag aus dem Clickdummy). */
 @container (max-width: 330px) {
   .actions :deep(.split-session),
-  .actions :deep(.maximize-pane) { display: none; }
-  .title { font-size: var(--text-m); }
+  .actions :deep(.maximize-pane) {
+    display: none;
+  }
+  .title {
+    font-size: var(--text-m);
+  }
 }
 
 @container (max-width: 245px) {
@@ -299,8 +316,13 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
     align-items: baseline;
     gap: 5px;
   }
-  .title { flex: 1; font-size: var(--text-m); }
-  .facts { margin: 0; }
+  .title {
+    flex: 1;
+    font-size: var(--text-m);
+  }
+  .facts {
+    margin: 0;
+  }
   .actions {
     max-width: 100%;
     padding: 2px;

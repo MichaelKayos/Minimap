@@ -3,9 +3,7 @@ import { cleanSessionName } from '../../../src/shared/session-name'
 
 describe('cleanSessionName', () => {
   it('lässt einen gewöhnlichen Namen, wie er ist', () => {
-    expect(cleanSessionName('Login-Fehler: Über & "so" (neu) @heute')).toBe(
-      'Login-Fehler: Über & "so" (neu) @heute'
-    )
+    expect(cleanSessionName('Login-Fehler: Über & "so" (neu) @heute')).toBe('Login-Fehler: Über & "so" (neu) @heute')
   })
 
   it('macht aus allem, was etwas abschicken oder auslösen könnte, Leerraum', () => {
@@ -14,9 +12,7 @@ describe('cleanSessionName', () => {
       'a b c [Ad [201~e f g h i'
     )
     // Zeilen- und Absatztrenner, gedrehte Schreibrichtung, unsichtbare Zeichen.
-    expect(cleanSessionName('a\u2028b\u2029c\u202ed\u200be\u200df\ufeffg\ue000h')).toBe(
-      'a b c d e f g h'
-    )
+    expect(cleanSessionName('a\u2028b\u2029c\u202ed\u200be\u200df\ufeffg\ue000h')).toBe('a b c d e f g h')
     // Ein halbes Zeichenpaar.
     expect(cleanSessionName('a\ud800b')).toBe('a b')
   })

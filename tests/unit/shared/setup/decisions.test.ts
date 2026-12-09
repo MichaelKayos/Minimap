@@ -31,7 +31,17 @@ describe('firstFeatureFiles', () => {
   it('ein vorhandenes anderes Feature verhindert es, Verstecktes, Dateien und das eigene nicht', () => {
     expect(firstFeatureFiles('.scratch', [{ name: 'andere', kind: 'folder' }], 'de')).toEqual([])
     expect(firstFeatureFiles('.scratch', [{ name: 'l', kind: 'link' }], 'de')).toEqual([])
-    expect(firstFeatureFiles('.scratch', [{ name: '.git', kind: 'folder' }, { name: 'x.md', kind: 'file' }, { name: folder, kind: 'folder' }], 'de')).toHaveLength(2)
+    expect(
+      firstFeatureFiles(
+        '.scratch',
+        [
+          { name: '.git', kind: 'folder' },
+          { name: 'x.md', kind: 'file' },
+          { name: folder, kind: 'folder' }
+        ],
+        'de'
+      )
+    ).toHaveLength(2)
   })
   it('ein nicht lesbarer Ordner bekommt keines', () => {
     expect(firstFeatureFiles('.scratch', undefined, 'de')).toEqual([])
@@ -52,7 +62,13 @@ describe('wantedRoot', () => {
 
 describe('planItems', () => {
   it('Ordner, Vorlagen, workflow.json und setup.json am Ende', () => {
-    const items = planItems({ root: '.scratch', steps: [], folder: false, workflow: true, templates: [{ path: 't', action: 'create' }] })
+    const items = planItems({
+      root: '.scratch',
+      steps: [],
+      folder: false,
+      workflow: true,
+      templates: [{ path: 't', action: 'create' }]
+    })
     expect(items).toEqual([
       { path: '.scratch', kind: 'folder', action: 'create' },
       { path: 't', kind: 'template', action: 'create' },

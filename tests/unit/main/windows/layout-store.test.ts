@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import type { AppData } from '../../../../src/main/ports/app-data'
-import { createLayoutStore, LAYOUT_WRITE_DELAY_MS, missingFiles, missingPaths } from '../../../../src/main/windows/layout-store'
+import {
+  createLayoutStore,
+  LAYOUT_WRITE_DELAY_MS,
+  missingFiles,
+  missingPaths
+} from '../../../../src/main/windows/layout-store'
 import type { StoredLayout } from '../../../../src/shared/contract/stored-layout'
 
 let folder: string
@@ -108,13 +113,17 @@ describe('layouts.json (app-rahmen/43)', () => {
 
 describe('missingFiles', () => {
   it('nennt die Dateien der Anordnung, die es nicht mehr als Datei gibt', async () => {
-    const kind = vi.fn((_environment: string, path: string) => Promise.resolve(path === 'docs/notiz.md' ? ('folder' as const) : ('file' as const)))
+    const kind = vi.fn((_environment: string, path: string) =>
+      Promise.resolve(path === 'docs/notiz.md' ? ('folder' as const) : ('file' as const))
+    )
     expect(await missingFiles({ kind }, environment, twoPanes)).toEqual(['docs/notiz.md'])
     expect(kind).toHaveBeenCalledWith(environment, 'docs/notiz.md')
   })
 
   it('missingPaths: dasselbe für beliebige Pfade, etwa bei Zurück und Vor (app-rahmen/44); eine abgewiesene Nachfrage zählt als fehlend', async () => {
-    const kind = vi.fn((_environment: string, path: string) => (path === 'weg.md' ? Promise.reject(new Error('nein')) : Promise.resolve('file' as const)))
+    const kind = vi.fn((_environment: string, path: string) =>
+      path === 'weg.md' ? Promise.reject(new Error('nein')) : Promise.resolve('file' as const)
+    )
     expect(await missingPaths({ kind }, environment, ['da.md', 'weg.md'])).toEqual(['weg.md'])
   })
 })

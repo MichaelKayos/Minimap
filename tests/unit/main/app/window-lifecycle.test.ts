@@ -1,7 +1,11 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import type { PlatformId } from '../../../../src/main/ports/host-platform'
-import { followWindowLifecycle, quitsWhenAllClosed, showsStartOnActivate } from '../../../../src/main/app/window-lifecycle'
+import {
+  followWindowLifecycle,
+  quitsWhenAllClosed,
+  showsStartOnActivate
+} from '../../../../src/main/app/window-lifecycle'
 
 function setup(platform: PlatformId, openWindows = 0) {
   const app = new EventEmitter()

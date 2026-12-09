@@ -3,9 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { confirmsInTerminal, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import {
-  isComplete, isSlow, shownSteps, stepDuration, stepText, type Build
-} from '../../start/start-steps'
+import { isComplete, isSlow, shownSteps, stepDuration, stepText, type Build } from '../../start/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
 
@@ -45,10 +43,14 @@ function stopTicking(): void {
   ticker = undefined
 }
 
-watch(() => props.build, () => {
-  now.value = performance.now()
-  ticker ??= setInterval(tick, 200)
-}, { immediate: true })
+watch(
+  () => props.build,
+  () => {
+    now.value = performance.now()
+    ticker ??= setInterval(tick, 200)
+  },
+  { immediate: true }
+)
 
 function keydown(event: KeyboardEvent): void {
   if (event.target !== root.value) return
@@ -85,8 +87,10 @@ onUnmounted(stopTicking)
       <li v-for="step in shown" :key="step.key" :class="step.state">
         <span class="mark" aria-hidden="true"></span>
         <span class="visually-hidden">{{ t.start.steps.state[step.state] }}: </span>
-        <span class="label">{{ stepText(step, build) }}<span
-          v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span></span>
+        <span class="label"
+          >{{ stepText(step, build)
+          }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span></span
+        >
         <template v-if="step.state === 'failed'">
           <div class="failure">
             <p class="reason">{{ build.failure }}</p>
@@ -164,14 +168,14 @@ onUnmounted(stopTicking)
 }
 
 .running .mark::before {
-  width: .8em;
-  height: .8em;
+  width: 0.8em;
+  height: 0.8em;
   box-sizing: border-box;
   border: 2px solid var(--line);
   border-top-color: var(--accent);
   border-radius: 50%;
   content: '';
-  animation: turn .9s linear infinite;
+  animation: turn 0.9s linear infinite;
 }
 
 .failed {
@@ -184,7 +188,7 @@ onUnmounted(stopTicking)
 }
 
 .duration {
-  margin-inline-start: .6em;
+  margin-inline-start: 0.6em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -207,7 +211,7 @@ onUnmounted(stopTicking)
   margin: 14px 0 0 calc(1.4em + 10px);
   max-width: 70ch;
   color: var(--muted);
-  opacity: .7;
+  opacity: 0.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -229,10 +233,14 @@ onUnmounted(stopTicking)
 }
 
 @keyframes turn {
-  to { transform: rotate(1turn); }
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .running .mark::before { animation: none; }
+  .running .mark::before {
+    animation: none;
+  }
 }
 </style>

@@ -7,7 +7,8 @@ import { openView } from '../../../builders'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const session = (id: string, reading = false): Content => ({ kind: 'session', id, reading })
-const sharesOf = (layout: Layout | undefined): number[] | undefined => (layout?.root.kind === 'split' ? layout.root.shares : undefined)
+const sharesOf = (layout: Layout | undefined): number[] | undefined =>
+  layout?.root.kind === 'split' ? layout.root.shares : undefined
 const ids = (): string[] => view.panes.map(({ id }) => id)
 
 let view: ReturnType<typeof useViewStore>
@@ -161,7 +162,15 @@ describe('was der Hauptbereich zeigt', () => {
     view.set({
       kind: 'open',
       layout: {
-        root: { kind: 'split', direction: 'column', shares: [50, 50], children: [{ kind: 'pane', id: 'p1', content: file('b.md') }, { kind: 'pane', id: 'p9', content: file('c.md') }] },
+        root: {
+          kind: 'split',
+          direction: 'column',
+          shares: [50, 50],
+          children: [
+            { kind: 'pane', id: 'p1', content: file('b.md') },
+            { kind: 'pane', id: 'p9', content: file('c.md') }
+          ]
+        },
         active: 'p9'
       }
     })

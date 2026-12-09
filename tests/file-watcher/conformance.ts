@@ -70,7 +70,10 @@ export function fileWatcherConformance(name: string, create: () => FileWatcher):
       await watch(root)
 
       await rename(join(root, 'alt.txt'), join(root, 'neu.txt'))
-      await vi.waitFor(() => expect(touched()).toEqual(expect.arrayContaining([join(root, 'alt.txt'), join(root, 'neu.txt')])), WAIT)
+      await vi.waitFor(
+        () => expect(touched()).toEqual(expect.arrayContaining([join(root, 'alt.txt'), join(root, 'neu.txt')])),
+        WAIT
+      )
     })
 
     it('meldet eine atomar ersetzte Datei', async () => {
@@ -132,21 +135,24 @@ export function fileWatcherConformance(name: string, create: () => FileWatcher):
     })
 
     // Windows ersetzt mit `rename` keinen vorhandenen Ordner (EPERM); den Fall dort deckt „gelöscht und ersetzt“ oben ab.
-    it.skipIf(process.platform === 'win32')('meldet rescan, wenn ein anderer Ordner an die Stelle der Wurzel umbenannt wird, und folgt ihm', async () => {
-      const root = join(base, 'root')
-      await mkdir(root)
-      await watch(root)
+    it.skipIf(process.platform === 'win32')(
+      'meldet rescan, wenn ein anderer Ordner an die Stelle der Wurzel umbenannt wird, und folgt ihm',
+      async () => {
+        const root = join(base, 'root')
+        await mkdir(root)
+        await watch(root)
 
-      // Ein leerer Ordner lässt sich ohne Löschen ersetzen.
-      const next = join(base, 'neu')
-      await mkdir(next)
-      await rename(next, root)
-      await vi.waitFor(() => expect(rescans()).toBeGreaterThan(0), WAIT)
-      await pause(150)
-      events = []
-      await writeFile(join(root, 'c.txt'), '1')
-      await vi.waitFor(() => expect(touched()).toContain(join(root, 'c.txt')), WAIT)
-    })
+        // Ein leerer Ordner lässt sich ohne Löschen ersetzen.
+        const next = join(base, 'neu')
+        await mkdir(next)
+        await rename(next, root)
+        await vi.waitFor(() => expect(rescans()).toBeGreaterThan(0), WAIT)
+        await pause(150)
+        events = []
+        await writeFile(join(root, 'c.txt'), '1')
+        await vi.waitFor(() => expect(touched()).toContain(join(root, 'c.txt')), WAIT)
+      }
+    )
 
     it('beobachtet eine Datei als Wurzel, auch bevor es sie gibt', async () => {
       await mkdir(join(base, '.minimap'))
@@ -192,7 +198,13 @@ export function fileWatcherConformance(name: string, create: () => FileWatcher):
       const root = join(base, 'root')
       await mkdir(join(root, 'p', 'behalten'), { recursive: true })
       await mkdir(join(root, 'p', 'anderes'), { recursive: true })
-      await watch(root, { depth: 2, keep: [{ depth: 1, name: 'behalten' }, { depth: 2, suffix: '.json' }] })
+      await watch(root, {
+        depth: 2,
+        keep: [
+          { depth: 1, name: 'behalten' },
+          { depth: 2, suffix: '.json' }
+        ]
+      })
 
       await writeFile(join(root, 'p', 'anderes', 'a.json'), '1')
       await writeFile(join(root, 'p', 'behalten', 'a.txt'), '1')

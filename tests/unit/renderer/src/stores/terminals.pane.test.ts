@@ -11,14 +11,24 @@ const api = vi.hoisted(() => {
     host: { id: 'win32' as const },
     terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
     sessions: {
-      resume: vi.fn(), stop: vi.fn(), answerStop: vi.fn(), showMenu: vi.fn(),
-      onMenuChosen: listen(), onProgress: listen(), onStopQuestion: listen()
+      resume: vi.fn(),
+      stop: vi.fn(),
+      answerStop: vi.fn(),
+      showMenu: vi.fn(),
+      onMenuChosen: listen(),
+      onProgress: listen(),
+      onStopQuestion: listen()
     },
     newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
     search: { onRequested: listen() },
     explorer: {
-      showMenu: vi.fn(), onInsertChosen: listen(), onBesideChosen: listen(), onActivateChosen: listen(), onNewSessionChosen: listen(),
-      onDeleteChosen: listen(), delete: vi.fn()
+      showMenu: vi.fn(),
+      onInsertChosen: listen(),
+      onBesideChosen: listen(),
+      onActivateChosen: listen(),
+      onNewSessionChosen: listen(),
+      onDeleteChosen: listen(),
+      delete: vi.fn()
     },
     clipboard: { readText: vi.fn() },
     app: { onLeaveRequested: vi.fn(), answerLeave: vi.fn() },

@@ -22,11 +22,7 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
 </script>
 
 <template>
-  <button
-    type="button"
-    class="feature-row"
-    :class="{ sunset: feature.sunset, 'needs-you': attention.needsYou }"
-  >
+  <button type="button" class="feature-row" :class="{ sunset: feature.sunset, 'needs-you': attention.needsYou }">
     <span class="label">
       <span class="name">
         <strong>{{ feature.title }}</strong>
@@ -55,10 +51,15 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
         <span class="counts">
           <span class="count-group">
             <span :class="{ zero: !stats.open }"><strong>{{ stats.open }}</strong> {{ t.workflow.counts.open }}</span>
-            <span v-if="stats.blocked" class="blocked">{{ t.workflow.counts.blockedOf('lead') }} <AppIcon name="lock" /><strong>{{ stats.blocked }}</strong> {{ t.workflow.counts.blocked }}{{ t.workflow.counts.blockedOf('trail') }}</span>
+            <span v-if="stats.blocked" class="blocked"
+              >{{ t.workflow.counts.blockedOf('lead') }} <AppIcon name="lock" /><strong>{{ stats.blocked }}</strong>
+              {{ t.workflow.counts.blocked }}{{ t.workflow.counts.blockedOf('trail') }}</span
+            >
           </span>
           <span class="separator" aria-hidden="true">·</span>
-          <span :class="{ zero: !stats.closed }"><strong>{{ stats.closed }}</strong> {{ t.workflow.counts.closed }}</span>
+          <span :class="{ zero: !stats.closed }"
+            ><strong>{{ stats.closed }}</strong> {{ t.workflow.counts.closed }}</span
+          >
         </span>
       </template>
       <span v-else class="none">{{ t.workflow.features.noTickets }}</span>
@@ -86,7 +87,9 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 /* Offenes Kontextmenü: Die Zeile bleibt markiert, solange es zu ihr gehört. */
@@ -272,7 +275,9 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
 
 .go {
   color: var(--hidden);
-  transition: color 120ms ease, transform 120ms ease;
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
 }
 
 .feature-row:hover .go,

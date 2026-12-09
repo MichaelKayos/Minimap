@@ -11,7 +11,12 @@ import {
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { differsFromStandard, newSessionOptions } from '../../sessions/new-session-options'
-import { isStartShortcut, optionSummary as summarize, startRequest, ticketLinkFor } from '../../sessions/new-session-form'
+import {
+  isStartShortcut,
+  optionSummary as summarize,
+  startRequest,
+  ticketLinkFor
+} from '../../sessions/new-session-form'
 import { readableError, type ReadableError } from '../../shell/readable-error'
 import { shortcutsFor } from '../../shell/shortcuts'
 import AppIcon from '../frame/AppIcon.vue'
@@ -68,28 +73,20 @@ const options = computed(() => newSessionOptions(t.value, defaults.value))
 
 // Die Einstellungen eines Projekts hängen am Startordner, der Effort auch am
 // Model. Erst wenn die gemerkte Wahl da ist, steht beides fest.
-watch(
-  [ready, () => input.folder, () => input.model],
-  async ([isReady, folder, model], _previous, onCleanup) => {
-    if (!isReady) return
-    let outdated = false
-    onCleanup(() => (outdated = true))
-    defaults.value = {}
-    const found = await api
-      .newSession.claudeDefaults({ folder, model: model || undefined })
-      .catch((error: unknown) => {
-        reportError('Claude-Einstellungen lesen', error)
-        return {}
-      })
-    if (!outdated) defaults.value = found
-  }
-)
+watch([ready, () => input.folder, () => input.model], async ([isReady, folder, model], _previous, onCleanup) => {
+  if (!isReady) return
+  let outdated = false
+  onCleanup(() => (outdated = true))
+  defaults.value = {}
+  const found = await api.newSession.claudeDefaults({ folder, model: model || undefined }).catch((error: unknown) => {
+    reportError('Claude-Einstellungen lesen', error)
+    return {}
+  })
+  if (!outdated) defaults.value = found
+})
 
 async function load(): Promise<void> {
-  const [form, environment] = await Promise.all([
-    api.newSession.form(),
-    environments.load()
-  ])
+  const [form, environment] = await Promise.all([api.newSession.form(), environments.load()])
   environmentName.value = environment?.name ?? ''
   input.folder = form.choices.folder
   input.model = form.choices.model ?? ''
@@ -100,8 +97,8 @@ async function load(): Promise<void> {
 
 onMounted(() => {
   load().catch((error: unknown) => (failure.value = readableError(error)))
-  api
-    .newSession.folders()
+  api.newSession
+    .folders()
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
 })
@@ -117,12 +114,14 @@ const pickedMode = computed(() => options.value.permissionModes.find((option) =>
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
 /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
-const changed = computed(() => differsFromStandard({
-  folder: input.folder,
-  model: input.model || undefined,
-  effort: input.effort || undefined,
-  permissionMode: input.permissionMode || undefined
-}))
+const changed = computed(() =>
+  differsFromStandard({
+    folder: input.folder,
+    model: input.model || undefined,
+    effort: input.effort || undefined,
+    permissionMode: input.permissionMode || undefined
+  })
+)
 
 /** Zurück auf „Standard“, auch für den Schnellstart: Die gemerkte Wahl ist vergessen. */
 async function reset(): Promise<void> {
@@ -166,7 +165,12 @@ function keydown(event: KeyboardEvent): void {
           {{ t.workflow.start.subtitle(preset.ticket.phase.action, preset.ticket.label) }}
         </p>
       </div>
-      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="$emit('cancel')">
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        @click="$emit('cancel')"
+      >
         <AppIcon name="close" />
       </button>
     </header>
@@ -179,12 +183,16 @@ function keydown(event: KeyboardEvent): void {
 
       <!-- Immer: erst Name und Auftrag, dann ein Trenner, dann Modell, Rechte und zuletzt der Startordner. -->
       <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+        <span class="caption"
+          >{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
+        >
         <input v-model="input.name" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+        <span class="caption"
+          >{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
+        >
         <textarea v-model="input.prompt" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
 
@@ -247,12 +255,7 @@ function keydown(event: KeyboardEvent): void {
 
       <div class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
-        <FolderSearch
-          ref="folderSearch"
-          v-model="input.folder"
-          :list="folders"
-          :environment-name="environmentName"
-        />
+        <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
       </div>
     </div>
 
@@ -269,7 +272,9 @@ function keydown(event: KeyboardEvent): void {
         </button>
         <span id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
       </template>
-      <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
+      <button type="button" class="button quiet" @click="$emit('cancel')">
+        {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+      </button>
       <button
         type="button"
         class="button primary start"

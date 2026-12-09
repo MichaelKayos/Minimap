@@ -65,7 +65,10 @@ export const useNoticesStore = defineStore('notices', () => {
     clearTimeout(timers.get(item.id))
     timers.delete(item.id)
     if (!item.ttl || holds.size) return
-    timers.set(item.id, setTimeout(() => close(item.id), item.ttl))
+    timers.set(
+      item.id,
+      setTimeout(() => close(item.id), item.ttl)
+    )
   }
 
   /** Zeigt einen Hinweis und löst den gleicher Art ab. Gibt seine ID zurück. */
@@ -144,5 +147,18 @@ export const useNoticesStore = defineStore('notices', () => {
     return found && { sessionId: found.subject ?? '', title: found.text, success: found.tone === 'success' }
   })
 
-  return { items, ofKind, show, close, closeKind, hold, notice, showNotice, pendingStops, stopNotice, showStopped, takeUndo }
+  return {
+    items,
+    ofKind,
+    show,
+    close,
+    closeKind,
+    hold,
+    notice,
+    showNotice,
+    pendingStops,
+    stopNotice,
+    showStopped,
+    takeUndo
+  }
 })

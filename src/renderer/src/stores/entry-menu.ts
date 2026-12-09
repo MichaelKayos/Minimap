@@ -20,9 +20,7 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
    */
   const insertables = shallowReactive(new Map<string, (text: string) => void>())
   /** Die Session, in die „In Session einfügen“ einfügt, falls es eine gibt. */
-  const insertTargetId = computed(() =>
-    insertTarget(view.layout, new Set(insertables.keys()))
-  )
+  const insertTargetId = computed(() => insertTarget(view.layout, new Set(insertables.keys())))
   /** Fügt Text wie beim Einfügen aus der Zwischenablage ein. `false`: Es gibt kein Ziel mehr. */
   function insertText(text: string): boolean {
     const id = insertTargetId.value
@@ -42,7 +40,12 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
   let entryMenu:
-    | { path: string; mention: string | undefined; targets: string[]; sessionFiles: { path: string; mention: string }[] }
+    | {
+        path: string
+        mention: string | undefined
+        targets: string[]
+        sessionFiles: { path: string; mention: string }[]
+      }
     | undefined
 
   /**
@@ -57,7 +60,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     path: string,
     mention: string | undefined,
     canOpenBeside: boolean,
-    { targets = [path], sessionFiles = [], inPane = false }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[]; inPane?: boolean } = {}
+    {
+      targets = [path],
+      sessionFiles = [],
+      inPane = false
+    }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[]; inPane?: boolean } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
     api.explorer.showMenu({
@@ -78,7 +85,10 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(files.map((file) => file.path), files.map((file) => file.mention).join(' '))
+    dialogs.openFileSession(
+      files.map((file) => file.path),
+      files.map((file) => file.mention).join(' ')
+    )
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */

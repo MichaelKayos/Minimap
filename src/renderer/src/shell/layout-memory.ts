@@ -25,7 +25,13 @@ export function toStored(layout: Layout): StoredLayout | undefined {
   for (const pane of panes(layout)) if (kept && !pane.content) kept = close(kept, pane.id)
   if (!kept) return undefined
   const { active } = kept
-  return { root: storeNode(kept.root), active: Math.max(0, panes(kept).findIndex(({ id }) => id === active)) }
+  return {
+    root: storeNode(kept.root),
+    active: Math.max(
+      0,
+      panes(kept).findIndex(({ id }) => id === active)
+    )
+  }
 }
 
 /** Anteile, die zusammen 100 ergeben; ohne brauchbare gleich verteilt. */
@@ -46,7 +52,12 @@ export function refresh(layout: Layout, resolve: Resolve): Layout | undefined {
   for (const pane of panes(layout)) {
     if (!now || !pane.content) continue
     const today = resolve(pane.content)
-    if (!today || seen.some((one) => sameContent(one, today) || (one.kind === 'session' && today.kind === 'session' && one.id === today.id))) {
+    if (
+      !today ||
+      seen.some(
+        (one) => sameContent(one, today) || (one.kind === 'session' && today.kind === 'session' && one.id === today.id)
+      )
+    ) {
       now = close(now, pane.id)
       continue
     }
@@ -66,7 +77,12 @@ export function fromStored(stored: StoredLayout, firstId: number, resolve: Resol
   const build = (node: StoredNode): LayoutNode =>
     node.kind === 'pane'
       ? { kind: 'pane', id: paneIdOf(next++), content: node.content }
-      : { kind: 'split', direction: node.direction, children: node.children.map(build), shares: normalized(node.shares) }
+      : {
+          kind: 'split',
+          direction: node.direction,
+          children: node.children.map(build),
+          shares: normalized(node.shares)
+        }
   const root = build(stored.root)
   const order = panes({ root, active: paneIdOf(firstId) })
   return refresh({ root, active: (order[stored.active] ?? order[0]!).id }, resolve)
@@ -74,7 +90,8 @@ export function fromStored(stored: StoredLayout, firstId: number, resolve: Resol
 
 /** Wie viele IDs eine gemerkte Anordnung braucht. */
 export function storedPaneCount(stored: StoredLayout): number {
-  const count = (node: StoredNode): number => (node.kind === 'pane' ? 1 : node.children.reduce((sum, child) => sum + count(child), 0))
+  const count = (node: StoredNode): number =>
+    node.kind === 'pane' ? 1 : node.children.reduce((sum, child) => sum + count(child), 0)
   return count(stored.root)
 }
 
@@ -117,7 +134,13 @@ export function miniature(layout: Layout): MiniatureRect[] {
   const walk = (node: LayoutNode, x: number, y: number, width: number, height: number): void => {
     if (node.kind === 'pane') {
       const round = (value: number): number => Math.round(value * 10) / 10
-      out.push({ x: round(x + 0.5), y: round(y + 0.5), width: round(Math.max(1, width - 1)), height: round(Math.max(1, height - 1)), active: node.id === layout.active })
+      out.push({
+        x: round(x + 0.5),
+        y: round(y + 0.5),
+        width: round(Math.max(1, width - 1)),
+        height: round(Math.max(1, height - 1)),
+        active: node.id === layout.active
+      })
       return
     }
     let offset = 0

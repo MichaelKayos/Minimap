@@ -1,4 +1,13 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -78,7 +87,9 @@ beforeEach(() => {
   target = createFakeWindow()
   windows.known.push(target)
   windows.showEnvironmentWindow.mockImplementation((environment: Environment) => ({
-    page: target.webContents, opened: true, environment
+    page: target.webContents,
+    opened: true,
+    environment
   }))
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -114,7 +125,11 @@ describe('Umgebung öffnen', () => {
     await openEnvironment(join(root, 'gibt-es-nicht'), pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(origin.close).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(host.dialog, origin.webContents, expect.objectContaining({ message: expect.any(String), detail: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(
+      host.dialog,
+      origin.webContents,
+      expect.objectContaining({ message: expect.any(String), detail: expect.any(String) })
+    )
   })
 
   it('weist eine Datei als Ordner ab und nennt den Pfad', async () => {
@@ -332,7 +347,11 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     const origin = createFakeWindow()
     await openRecentEnvironmentBeside(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(host.dialog, origin.webContents, expect.objectContaining({ message: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(
+      host.dialog,
+      origin.webContents,
+      expect.objectContaining({ message: expect.any(String) })
+    )
     expect(origin.close).not.toHaveBeenCalled()
   })
 

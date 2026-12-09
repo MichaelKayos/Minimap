@@ -57,25 +57,29 @@ const claudeProblem = {
   details: v.string()
 }
 
-const claudeStatus = schemaOf<ClaudeStatus>()(v.variant('state', [
-  v.object({ state: v.literal('checking') }),
-  v.object({ state: v.literal('ok') }),
-  v.object({ state: v.literal('failed'), ...claudeProblem })
-]))
+const claudeStatus = schemaOf<ClaudeStatus>()(
+  v.variant('state', [
+    v.object({ state: v.literal('checking') }),
+    v.object({ state: v.literal('ok') }),
+    v.object({ state: v.literal('failed'), ...claudeProblem })
+  ])
+)
 
 // Nur der Typ aus `../i18n`: Der Wert zöge die Kataloge in den Preload.
 const language = schemaOf<Language>()(v.picklist(['de', 'en']))
 
 const environment = schemaOf<Environment>()(v.object({ name: v.string(), path: v.string() }))
 
-const quitQuestion = schemaOf<QuitQuestion>()(v.object({
-  requestId: v.number(),
-  message: v.string(),
-  detail: v.string(),
-  keep: v.string(),
-  stop: v.string(),
-  cancel: v.string()
-}))
+const quitQuestion = schemaOf<QuitQuestion>()(
+  v.object({
+    requestId: v.number(),
+    message: v.string(),
+    detail: v.string(),
+    keep: v.string(),
+    stop: v.string(),
+    cancel: v.string()
+  })
+)
 
 export const app = {
   /**
@@ -122,7 +126,12 @@ export const app = {
    */
   layout: request('app.layout', {
     in: none,
-    out: v.nullable(v.object({ layout: storedLayout, missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)) }))
+    out: v.nullable(
+      v.object({
+        layout: storedLayout,
+        missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES))
+      })
+    )
   }),
   /**
    * Welche dieser Pfade es in der Umgebung dieses Fensters nicht mehr als Datei
@@ -145,7 +154,10 @@ export const app = {
    * Eine Meldung des Hauptprozesses, die zu diesem Fenster gehört, etwa ein
    * gescheitertes Beenden (U8). Das Fenster zeigt sie als Hinweis.
    */
-  notice: event('app.notice', schemaOf<WindowNotice>()(v.object({ message: v.string(), detail: v.exactOptional(v.string()) }))),
+  notice: event(
+    'app.notice',
+    schemaOf<WindowNotice>()(v.object({ message: v.string(), detail: v.exactOptional(v.string()) }))
+  ),
   /** Ein Fehler der Oberfläche, fürs Protokoll des Hauptprozesses (A15). */
   reportError: message('app.report-error', { in: uiErrorReportSchema }),
   /**

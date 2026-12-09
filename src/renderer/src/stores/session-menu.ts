@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import type { SessionProgress } from '../../../shared/session-progress'
-import { menuEntries, sessionMenuCommands, type MenuEntry, type SessionMenuCommandId, type SessionMenuState } from '../../../shared/commands'
+import {
+  menuEntries,
+  sessionMenuCommands,
+  type MenuEntry,
+  type SessionMenuCommandId,
+  type SessionMenuState
+} from '../../../shared/commands'
 import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
@@ -84,7 +90,11 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   function showMenu(session: Session): void {
     api.sessions.showMenu({
       sessionId: session.id,
-      entries: entries(session, 'tile').map(({ id, plainLabel, enabled }) => ({ action: id, label: plainLabel, enabled }))
+      entries: entries(session, 'tile').map(({ id, plainLabel, enabled }) => ({
+        action: id,
+        label: plainLabel,
+        enabled
+      }))
     })
   }
 

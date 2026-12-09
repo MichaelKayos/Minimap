@@ -251,7 +251,8 @@ function keepSelection(event: MouseEvent): void {
 function fit(): void {
   if (!host.value?.clientWidth || !host.value.clientHeight) return
   // Für die E2E: wie oft ein Terminal neu rechnet.
-  if (__MINIMAP_E2E__) Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
+  if (__MINIMAP_E2E__)
+    Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
   fitAddon.fit()
 }
 
@@ -404,11 +405,7 @@ async function attach(): Promise<void> {
     }
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
-    resizes = resizeThrottle(
-      (next) => api.terminal.resize({ sessionId, size: next }),
-      sizing.resizeIntervalMs,
-      size
-    )
+    resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
     const attached = await api.terminal.attach({ sessionId, size })
     if (!attached) store.attachDone(turn)
     await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
@@ -463,8 +460,8 @@ function dragOver(event: DragEvent): void {
 
 function dragLeave(event: DragEvent): void {
   const surface = event.currentTarget
-  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node &&
-      surface.contains(event.relatedTarget)) return
+  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node && surface.contains(event.relatedTarget))
+    return
   dragOverTerminal.value = false
 }
 
@@ -553,9 +550,12 @@ watch(
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(() => drag.dragging, (dragging) => {
-  if (!dragging) dragOverTerminal.value = false
-})
+watch(
+  () => drag.dragging,
+  (dragging) => {
+    if (!dragging) dragOverTerminal.value = false
+  }
+)
 
 onUnmounted(() => {
   unmounted = true
@@ -590,7 +590,12 @@ onUnmounted(() => {
     </div>
   </Teleport>
   <Teleport to="body">
-    <p v-if="linkTip" class="link-tip" role="tooltip" :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }">
+    <p
+      v-if="linkTip"
+      class="link-tip"
+      role="tooltip"
+      :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }"
+    >
       {{ linkTip.uri }}
     </p>
   </Teleport>

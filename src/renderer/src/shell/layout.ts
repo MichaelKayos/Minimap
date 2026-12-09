@@ -11,9 +11,7 @@
 import type { PaneId } from '../../../shared/pane'
 
 /** Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
-export type Content =
-  | { kind: 'file'; path: string }
-  | { kind: 'session'; id: string; reading: boolean }
+export type Content = { kind: 'file'; path: string } | { kind: 'session'; id: string; reading: boolean }
 
 /** Ein Feld. Ohne `content` ist es leer. */
 export interface Pane {
@@ -108,12 +106,17 @@ function withRoot(layout: Layout, root: LayoutNode): Layout {
 }
 
 /** Ob zwei Felder dasselbe zeigen; zwei leere auch. */
-export const sameContent = (a: Content | undefined, b: Content | undefined): boolean => JSON.stringify(a) === JSON.stringify(b)
+export const sameContent = (a: Content | undefined, b: Content | undefined): boolean =>
+  JSON.stringify(a) === JSON.stringify(b)
 
 /** Das Feld zeigt `content`, ohne `content` ist es leer. */
 export function replace(layout: Layout, id: PaneId, content: Content | undefined): Layout {
-  return withRoot(layout, mapPanes(layout.root, (pane) =>
-    pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content) : pane))
+  return withRoot(
+    layout,
+    mapPanes(layout.root, (pane) =>
+      pane.id === id && !sameContent(pane.content, content) ? paneOf(id, content) : pane
+    )
+  )
 }
 
 /** Das Feld wird aktiv. Ein unbekanntes Feld ändert nichts. */
@@ -126,17 +129,21 @@ export function activate(layout: Layout, id: PaneId): Layout {
  * zeigt sie unter der neuen ID weiter, als Terminal oder Leseansicht wie vorher.
  */
 export function followSession(layout: Layout, from: string, to: string): Layout {
-  return withRoot(layout, mapPanes(layout.root, (pane) =>
-    pane.content?.kind === 'session' && pane.content.id === from
-      ? paneOf(pane.id, { ...pane.content, id: to })
-      : pane))
+  return withRoot(
+    layout,
+    mapPanes(layout.root, (pane) =>
+      pane.content?.kind === 'session' && pane.content.id === from ? paneOf(pane.id, { ...pane.content, id: to }) : pane
+    )
+  )
 }
 
 /** `added` neben `target` an der Seite `edge`; die beiden teilen sich dessen Platz je zur Hälfte. */
 function insert(node: LayoutNode, target: PaneId, edge: Edge, added: Pane): LayoutNode {
   const pair = (one: LayoutNode): LayoutNode[] => (comesFirst(edge) ? [added, one] : [one, added])
   if (node.kind === 'pane') {
-    return node.id === target ? { kind: 'split', direction: directionOf(edge), children: pair(node), shares: [50, 50] } : node
+    return node.id === target
+      ? { kind: 'split', direction: directionOf(edge), children: pair(node), shares: [50, 50] }
+      : node
   }
   const at = node.children.findIndex((child) => contains(child, target))
   const child = node.children[at]
@@ -272,7 +279,8 @@ export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: 
   if (!pane || target === id || (target !== 'root' && !paneById(layout, target))) return layout
   const rest = close(layout, id)
   if (!rest) return layout
-  const moved = target === 'root' ? insertRoot(rest, edge, id, pane.content) : split(rest, target, edge, id, pane.content)
+  const moved =
+    target === 'root' ? insertRoot(rest, edge, id, pane.content) : split(rest, target, edge, id, pane.content)
   return arrangementOf(moved.root) === arrangementOf(layout.root) ? layout : moved
 }
 
@@ -292,9 +300,10 @@ function place(node: LayoutNode, rect: Rect, out: Map<PaneId, Rect>): void {
   let offset = 0
   node.children.forEach((child, at) => {
     const part = node.shares[at]! / 100
-    const sub = node.direction === 'row'
-      ? { ...rect, x: rect.x + offset * rect.width, width: part * rect.width }
-      : { ...rect, y: rect.y + offset * rect.height, height: part * rect.height }
+    const sub =
+      node.direction === 'row'
+        ? { ...rect, x: rect.x + offset * rect.width, width: part * rect.width }
+        : { ...rect, y: rect.y + offset * rect.height, height: part * rect.height }
     offset += part
     place(child, sub, out)
   })
@@ -376,7 +385,10 @@ export function setShare(
   const first = clamp(position, low, high) - start
   if (first === node.shares[index]) return layout
   const shares = node.shares.with(index, first).with(index + 1, both - first)
-  return withRoot(layout, changeAt(layout.root, path, (at) => ({ ...at, shares })))
+  return withRoot(
+    layout,
+    changeAt(layout.root, path, (at) => ({ ...at, shares }))
+  )
 }
 
 /**
@@ -388,7 +400,10 @@ export function setShares(layout: Layout, path: NodePath, shares: readonly numbe
   const node = nodeAt(layout.root, path)
   if (node?.kind !== 'split' || shares.length !== node.children.length) return layout
   if (shares.every((share, at) => share === node.shares[at])) return layout
-  return withRoot(layout, changeAt(layout.root, path, (at) => ({ ...at, shares: [...shares] })))
+  return withRoot(
+    layout,
+    changeAt(layout.root, path, (at) => ({ ...at, shares: [...shares] }))
+  )
 }
 
 function shapeOf(node: LayoutNode): string {
@@ -402,7 +417,11 @@ export function sameShape(a: Layout, b: Layout): boolean {
 
 function copyShares(node: LayoutNode, from: LayoutNode): LayoutNode {
   if (node.kind === 'pane' || from.kind === 'pane') return node
-  return { ...node, shares: [...from.shares], children: node.children.map((child, at) => copyShares(child, from.children[at]!)) }
+  return {
+    ...node,
+    shares: [...from.shares],
+    children: node.children.map((child, at) => copyShares(child, from.children[at]!))
+  }
 }
 
 /** `layout` mit den Anteilen von `from`. Beide haben dieselbe Gestalt (`sameShape`), sonst bleibt `layout`. */
@@ -421,7 +440,9 @@ export function evenShares(layout: Layout): Layout {
 }
 
 function sketch(node: LayoutNode): unknown {
-  return node.kind === 'pane' ? (node.content ?? null) : { direction: node.direction, children: node.children.map(sketch) }
+  return node.kind === 'pane'
+    ? (node.content ?? null)
+    : { direction: node.direction, children: node.children.map(sketch) }
 }
 
 /**

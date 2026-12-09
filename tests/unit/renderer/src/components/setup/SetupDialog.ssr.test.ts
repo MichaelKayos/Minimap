@@ -14,7 +14,9 @@ describe('SetupDialog', () => {
 
   it('zeigt vor dem ersten Plan Feld, Sprache, Wahl und „Wird geprüft“, Einrichten gesperrt', async () => {
     const html = await renderHtml(SetupDialog, { environmentName: 'Ostlicht' })
-    expect(html).toMatch(/<div class="fields">\n<p class="intro">[^<]*Ostlicht[^<]*<\/p>\n<div class="choices">\n<div class="field root-field">/)
+    expect(html).toMatch(
+      /<div class="fields">\n<p class="intro">[^<]*Ostlicht[^<]*<\/p>\n<div class="choices">\n<div class="field root-field">/
+    )
     expect(html).not.toContain('outcome')
     expect(html).toContain(
       '<input id="setup-root" value="" type="text" spellcheck="false" maxlength="400" required autofocus aria-invalid="false" aria-describedby="setup-root-state">\n' +

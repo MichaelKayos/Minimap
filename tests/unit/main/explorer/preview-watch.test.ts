@@ -37,9 +37,7 @@ function watch(path: string): void {
 async function shows(expected: string): Promise<void> {
   await vi.waitFor(() => {
     const last = seen.at(-1)
-    expect(
-      last?.kind === 'text' ? last.text : last?.kind === 'unavailable' ? last.reason : last?.kind
-    ).toBe(expected)
+    expect(last?.kind === 'text' ? last.text : last?.kind === 'unavailable' ? last.reason : last?.kind).toBe(expected)
   })
 }
 
@@ -159,7 +157,9 @@ describe('showPreview', () => {
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
     const slotsOf = (path: string): unknown[] =>
-      send.mock.calls.filter(([, update]) => (update as { path: string }).path === path).map(([, update]) => (update as { slot: string }).slot)
+      send.mock.calls
+        .filter(([, update]) => (update as { path: string }).path === path)
+        .map(([, update]) => (update as { slot: string }).slot)
     showPreview(environmentFiles, environment, 'p1', 'a.txt', contents, scopes.scopeOf, log)
     showPreview(environmentFiles, environment, 'p7', 'b.txt', contents, scopes.scopeOf, log)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))

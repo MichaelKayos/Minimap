@@ -32,7 +32,8 @@ const api = vi.hoisted(() => {
     explorer: {
       showMenu: vi.fn(),
       onInsertChosen: listen(),
-      onBesideChosen: listen(), onActivateChosen: listen(),
+      onBesideChosen: listen(),
+      onActivateChosen: listen(),
       onNewSessionChosen: listen(),
       onDeleteChosen: listen(),
       delete: vi.fn()
@@ -62,11 +63,15 @@ let sessionMenu: ReturnType<typeof useSessionMenuStore>
 function showFileBeside(path: string): void {
   entryMenu.follow()
   entryMenu.showEntryMenu(path, undefined, true)
-  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({ path, edge: 'right' })
+  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({
+    path,
+    edge: 'right'
+  })
 }
 
 /** Nach dem Alter: das erste Feld und, wenn geteilt, das jüngste. */
-const byNumber = (): ReturnType<typeof useViewStore>['panes'] => [...mainView.panes].sort((a, b) => paneNumber(a.id) - paneNumber(b.id))
+const byNumber = (): ReturnType<typeof useViewStore>['panes'] =>
+  [...mainView.panes].sort((a, b) => paneNumber(a.id) - paneNumber(b.id))
 const base = () => byNumber()[0]
 const beside = () => (mainView.panes.length > 1 ? byNumber().at(-1) : undefined)
 /** Die Felder von links nach rechts: welches das erste, welches das jüngste ist. */
@@ -277,16 +282,25 @@ describe('Felder in zwei Richtungen und am äußeren Rand (app-rahmen/38)', () =
 
 describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
   const entries = (): { action: string; label: string; enabled: boolean }[] =>
-    (api.sessions.showMenu.mock.calls.at(-1)![0] as { entries: { action: string; label: string; enabled: boolean }[] }).entries
+    (api.sessions.showMenu.mock.calls.at(-1)![0] as { entries: { action: string; label: string; enabled: boolean }[] })
+      .entries
 
   it('bei einer Session im Terminal steht der Grund im Eintrag, und er ist aus', () => {
     sessionMenu.showMenu(session('t', 'terminal'))
-    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen: Im Terminal /rename tippen.', enabled: false })
+    expect(entries()).toContainEqual({
+      action: 'session-rename',
+      label: 'Umbenennen: Im Terminal /rename tippen.',
+      enabled: false
+    })
   })
 
   it('bei einer Session in einer anderen App nennt der Grund die App', () => {
     sessionMenu.showMenu(session('t', 'terminal', { hostApp: 'vscode' }))
-    expect(entries()).toContainEqual({ action: 'session-rename', label: 'Umbenennen: Läuft in VS Code, dort umbenennen.', enabled: false })
+    expect(entries()).toContainEqual({
+      action: 'session-rename',
+      label: 'Umbenennen: Läuft in VS Code, dort umbenennen.',
+      enabled: false
+    })
   })
 
   it('bei einer freien Session mit der App angehängt geht er', () => {
@@ -301,7 +315,10 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
 
   it('gewählt öffnet er den Dialog nur, wenn das gerade geht', () => {
     sessionMenu.follow()
-    const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: { sessionId: string; action: string }) => void
+    const chosen = api.sessions.onMenuChosen.mock.calls[0]![0] as (choice: {
+      sessionId: string
+      action: string
+    }) => void
     store.syncWithSessions([session('t', 'terminal'), session('f', 'app', { status: 'free' })])
 
     chosen({ sessionId: 't', action: 'session-rename' })
@@ -312,10 +329,8 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
 })
 
 describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
-  const canInsert = (): boolean =>
-    (api.explorer.showMenu.mock.calls.at(-1)![0] as { canInsert: boolean }).canInsert
-  const chosen = (path: string): void =>
-    (api.explorer.onInsertChosen.mock.calls[0]![0] as (path: string) => void)(path)
+  const canInsert = (): boolean => (api.explorer.showMenu.mock.calls.at(-1)![0] as { canInsert: boolean }).canInsert
+  const chosen = (path: string): void => (api.explorer.onInsertChosen.mock.calls[0]![0] as (path: string) => void)(path)
 
   it('ist die Datei in der zweiten Hälfte aktiv, ist der Eintrag aus; ein Klick in die Session schaltet ihn ein', async () => {
     entryMenu.follow()
@@ -454,7 +469,10 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
     await twoPanes()
     paneDragStarted('p2')
     drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { pane: 'p2' })
-    expect(contents()).toEqual([['p2', 'file'], ['p1', 'session']])
+    expect(contents()).toEqual([
+      ['p2', 'file'],
+      ['p1', 'session']
+    ])
     expect(mainView.activePane).toBe('p2')
     expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'x.md' })
     expect(drag.dragging).toBeUndefined()
@@ -490,10 +508,16 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
     await twoPanes()
     dragStarted('file')
     drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { path: 'x.md' })
-    expect(contents()).toEqual([['p2', 'file'], ['p1', 'session']])
+    expect(contents()).toEqual([
+      ['p2', 'file'],
+      ['p1', 'session']
+    ])
     dragStarted('session')
     drag.dropAtEdge({ pane: 'root', edge: 'left' }, { sessionId: 'a' })
-    expect(contents()).toEqual([['p1', 'session'], ['p2', 'file']])
+    expect(contents()).toEqual([
+      ['p1', 'session'],
+      ['p2', 'file']
+    ])
     expect(mainView.activePane).toBe('p1')
   })
 })

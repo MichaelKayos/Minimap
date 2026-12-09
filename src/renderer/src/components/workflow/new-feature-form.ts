@@ -51,13 +51,25 @@ export function featureSubject(root: string, fields: FeatureFields, firstTicketT
   const path = `${root}/${shownSlug(fields)}`
   return {
     kind: 'feature',
-    feature: { title: fields.title.trim(), path, description: fields.description.trim(), ticket: `${path}/issues/01-${folderSlug(firstTicketTitle)}.md` }
+    feature: {
+      title: fields.title.trim(),
+      path,
+      description: fields.description.trim(),
+      ticket: `${path}/issues/01-${folderSlug(firstTicketTitle)}.md`
+    }
   }
 }
 
 /** Die Anfrage an den Hauptprozess. */
 export function createFeatureRequest(fields: FeatureFields, complete: boolean, startSession: boolean, epic?: string) {
-  return { slug: shownSlug(fields), title: fields.title.trim(), description: fields.description.trim(), complete, startSession, ...(epic ? { epic } : {}) }
+  return {
+    slug: shownSlug(fields),
+    title: fields.title.trim(),
+    description: fields.description.trim(),
+    complete,
+    startSession,
+    ...(epic ? { epic } : {})
+  }
 }
 
 /** Was ein Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt; der Text kommt aus dem Katalog. */

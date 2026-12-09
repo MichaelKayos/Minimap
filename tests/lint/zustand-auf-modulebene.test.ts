@@ -28,14 +28,16 @@ function parse(file: string): ts.SourceFile {
 }
 
 const exported = (node: ts.Node): boolean =>
-  ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+  ts.canHaveModifiers(node) &&
+  !!ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
 
 /** Exportierte Funktionen und Konstanten, deren Name mit `provide` oder `init` beginnt. */
 function setters(source: ts.SourceFile): string[] {
   const names = source.statements.flatMap((statement) => {
     if (!exported(statement)) return []
     if (ts.isFunctionDeclaration(statement) && statement.name) return [statement.name.text]
-    if (ts.isVariableStatement(statement)) return statement.declarationList.declarations.map((declaration) => declaration.name.getText(source))
+    if (ts.isVariableStatement(statement))
+      return statement.declarationList.declarations.map((declaration) => declaration.name.getText(source))
     return []
   })
   return names.filter((name) => /^(provide|init)[A-Z]/.test(name))
@@ -73,20 +75,25 @@ describe('Zustand auf Modulebene im Hauptprozess (technik/124)', () => {
   })
 
   it('zählt let, Map und Set, aber nicht const mit anderem Wert, und findet exportierte Setter', () => {
-    const source = ts.createSourceFile('probe.ts', [
-      'let a = 1',
-      'let b, c',
-      'const d = new Map<string, number>()',
-      'const e = new Set([1])',
-      'const f = new WeakMap()',
-      'const g = 2',
-      'const h = new Date()',
-      'function inner() { let i = 1; return i }',
-      'export function provideThing(): void {}',
-      'export const initOther = (): void => {}',
-      'export function provider(): void {}',
-      'function initHidden(): void {}'
-    ].join('\n'), ts.ScriptTarget.Latest, true)
+    const source = ts.createSourceFile(
+      'probe.ts',
+      [
+        'let a = 1',
+        'let b, c',
+        'const d = new Map<string, number>()',
+        'const e = new Set([1])',
+        'const f = new WeakMap()',
+        'const g = 2',
+        'const h = new Date()',
+        'function inner() { let i = 1; return i }',
+        'export function provideThing(): void {}',
+        'export const initOther = (): void => {}',
+        'export function provider(): void {}',
+        'function initHidden(): void {}'
+      ].join('\n'),
+      ts.ScriptTarget.Latest,
+      true
+    )
 
     expect(moduleState(source)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
     expect(setters(source)).toEqual(['provideThing', 'initOther'])

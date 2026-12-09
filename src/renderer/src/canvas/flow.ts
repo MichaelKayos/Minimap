@@ -16,7 +16,10 @@ export type CanvasNodeData = {
   node: CanvasNode
 }
 
-export function toFlow(doc: CanvasDoc, opts: { collapsed: Set<string> }): { nodes: Node<CanvasNodeData>[]; edges: Edge<CanvasEdgeData>[] } {
+export function toFlow(
+  doc: CanvasDoc,
+  opts: { collapsed: Set<string> }
+): { nodes: Node<CanvasNodeData>[]; edges: Edge<CanvasEdgeData>[] } {
   const hidden = new Set<string>()
   for (const id of opts.collapsed) for (const inner of groupContents(doc, id)) hidden.add(inner)
   const byId = new Map(doc.nodes.map((n) => [n.id, n]))
@@ -143,7 +146,10 @@ export function keepSelected<T extends { id: string; selected?: boolean }>(next:
  * Der sichtbare Ausschnitt in Canvas-Koordinaten aus Verschiebung, Zoom und Größe der Fläche;
  * `undefined`, solange die Fläche nicht gemessen ist.
  */
-export function viewRect(viewport: { x: number; y: number; zoom: number }, size: { width: number; height: number }): Rect | undefined {
+export function viewRect(
+  viewport: { x: number; y: number; zoom: number },
+  size: { width: number; height: number }
+): Rect | undefined {
   const { x, y, zoom } = viewport
   const { width, height } = size
   if (!(width > 0 && height > 0 && zoom > 0)) return undefined

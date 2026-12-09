@@ -199,10 +199,16 @@ export function showCanvas(
   if (entry === undefined) return
   part.slots.set(slot, {
     path: entry,
-    closeCanvas: watchCanvas(files, environmentPath, entry, (state) => {
-      const update: CanvasUpdate = { slot, path: entry, state }
-      publish(contents, contract.update, update)
-    }, log)
+    closeCanvas: watchCanvas(
+      files,
+      environmentPath,
+      entry,
+      (state) => {
+        const update: CanvasUpdate = { slot, path: entry, state }
+        publish(contents, contract.update, update)
+      },
+      log
+    )
   })
 }
 

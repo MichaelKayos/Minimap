@@ -1,0 +1,100 @@
+# Architektur im Überblick
+
+Stand: 9. Dezember 2026 (Branch feature/fundament, nach codebase-quality/71). Beschreibt den Ist-Zustand, nicht das Zielbild. Gründe: [ADR 0015](adr/0015-hauptprozess-als-duenne-schicht.md) (dünner Hauptprozess, Ports), [ADR 0014](adr/0014-ausgaben-und-ereignisse-als-schemas.md) (Vertrag als Schemas), [ADR 0010](adr/0010-komponententests-mit-happy-dom.md) (Logik neben der Komponente). Rezepte für häufige Änderungen: [docs/howto/](howto/README.md). Begriffe: [GLOSSARY.md](../GLOSSARY.md), Abschnitt „Für Entwickler“.
+
+Kein Umzug in Ordner `features`: Die Ordner bleiben, wie sie sind (Entscheidung in `.scratch/technik/issues/135-entscheidung-ordnerumzug-features.md`).
+
+## Schichten und Ordner
+
+Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und Pinia). `src/shared` läuft in beiden und ohne Electron. Die Spalte „Darf importieren“ nennt die Zonen aus `.fallowrc.jsonc`.
+
+**Hauptprozess** (`src/main/`)
+
+| Ordner | Was hinein gehört | Darf importieren |
+|---|---|---|
+| `src/main/index.ts` | Einstieg: `compose(hostParts(), hostShell)` | alles (Zone app) |
+| `src/main/app/` | Zusammenbau `src/main/app/compose.ts` (Teile `AppParts`, gibt ein `Disposable` zurück), echte Teile `src/main/app/host-parts.ts`, Lebenszyklus von Fenster und Beenden | alles |
+| `src/main/ports/` | Schnittstellen zu Fremdem oder Langsamem (Dateien, PTY, Claude CLI, Electron …). Nur Daten, `Uint8Array`, Rückrufe, `Disposable` | shared |
+| `src/main/adapters/` | Umsetzung je Port, ein Ordner je Bibliothek, etwa `src/main/adapters/electron/`, `src/main/adapters/node-files/`, `src/main/adapters/node-pty/`, `src/main/adapters/chokidar/` | ports, shared |
+| `src/main/ipc/` | `src/main/ipc/router.ts` (prüft Absender und Eingabe), Routen je Bereich des Vertrags in `src/main/ipc/routes/`, gesammelt in `src/main/ipc/routes/all.ts` | main, ports, shared |
+| `src/main/page/` | Was der Hauptprozess von einer Seite weiß: `src/main/page/publish.ts` (`publish` an eine Seite, `broadcaster` an alle), `src/main/page/window-scope.ts` (Bereich je Fenster) | wie Funktionen |
+| Funktionen: alle übrigen Ordner, etwa `src/main/sessions/`, `src/main/explorer/`, `src/main/workflow/`, `src/main/sidebar/`, `src/main/menu/`, `src/main/windows/` | Lesen, Schreiben, Beobachten, Starten über Ports; Zustand als Objekt aus einer Funktion `create…`, die der Zusammenbau aufruft | ports, shared; Adapter nur als Typ; nichts aus `src/main/ipc/` |
+
+**Preload und shared**
+
+| Ordner | Was hinein gehört | Darf importieren |
+|---|---|---|
+| `src/preload/` | `src/preload/index.ts` legt `window.minimap` an: `createApi(transport)` aus `src/shared/contract/client.ts`. Nichts je Kanal | shared |
+| `src/shared/contract/` | Der Vertrag: je Bereich eine Datei, gesammelt in `src/shared/contract/index.ts`; Bausteine in `src/shared/contract/define.ts` | nur shared |
+| `src/shared/` (übrig) | Typen und Entscheidungen als reine Funktionen; Katalog `src/shared/i18n/de/` und `src/shared/i18n/en/`; Befehls-Register `src/shared/commands.ts`, `src/shared/app-menu-commands.ts`, Kürzel `src/shared/menu-keys.ts` | nur shared |
+
+**Oberfläche** (`src/renderer/src/`)
+
+| Ordner | Was hinein gehört | Darf importieren |
+|---|---|---|
+| `src/renderer/src/main.ts`, `src/renderer/src/App.vue` | Einstieg; niemand importiert die Datei `src/renderer/src/main.ts` (Zone renderer-entry, nur `index.html` lädt sie) | alles der Oberfläche außer dem Einstieg |
+| `src/renderer/src/app/` | `src/renderer/src/app/api.ts`: einziger Zugriff auf `window.minimap` | reine Module, shared |
+| `src/renderer/src/stores/` | Pinia: Zustand, `api.*`-Aufrufe, die Daten ändern, `follow()` für Ereignisse | app, composables, reine Module, shared; keine Komponente |
+| `src/renderer/src/composables/` | `use-…` für Komponenten, etwa `src/renderer/src/composables/use-overlay.ts` | app, stores, reine Module, shared; keine Komponente |
+| `src/renderer/src/components/` | `.vue` je Bereich, etwa `src/renderer/src/components/frame/`, `src/renderer/src/components/dialogs/`; `api.*` nur nach Erlaubnisliste | app, stores, composables, reine Module, shared |
+| reine Module: `src/renderer/src/shell/`, `src/renderer/src/sessions/`, `src/renderer/src/explorer/`, `src/renderer/src/preview/`, `src/renderer/src/search/`, `src/renderer/src/canvas/`, `src/renderer/src/terminal/`, `src/renderer/src/start/`, `src/renderer/src/workflow/` | TypeScript ohne `vue`, `pinia` und Store: Entscheidungen der Oberfläche | app, composables, shared |
+
+## Was wohin gehört
+
+- **Entscheidung** (was geschieht, welcher Wert, welcher Text): reine Funktion in `src/shared`. Zeit kommt als Parameter; kein Dateisystem, kein Node, kein Electron.
+- **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Kein Setter auf Modulebene (`provide…`, `init…`); `let`, `Map` und `Set` auf Modulebene sind gedeckelt.
+- **Verkehr zwischen Oberfläche und Hauptprozess**: nur über den Vertrag: `request` (Ergebnis), `message` (ohne Warten), `event` (vom Hauptprozess). Wann Anfrage, wann Nachricht: Kommentar oben in `src/shared/contract/define.ts`.
+- **Text der Oberfläche**: im Katalog, deutsch und englisch ([ADR 0005](adr/0005-eigener-katalog-statt-vue-i18n.md)). Logs bleiben deutsch.
+- **Ändern aus der Oberfläche**: im Store. Komponenten rufen `api.*` nur aus `componentApiAllowed` in `eslint.config.js`; Ereignisse (`on…`) und `api.host` immer.
+- **Logik einer Komponente**: in ein reines Modul oder eine `.ts` neben der Komponente, nicht in die `.vue`.
+- **Tasten am Fenster**: `useWindowKey` aus `src/renderer/src/composables/use-window-key.ts`. Overlays melden sich im Stapel an (`src/renderer/src/stores/overlays.ts`); `src/renderer/src/components/dialogs/ModalDialog.vue` tut das selbst.
+- **Gemerkter Zustand der Oberfläche**: über `api.*` in die App-Daten, nie `localStorage`.
+
+## Richtung → Werkzeug
+
+Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries` in `.fallowrc.jsonc`) besitzt die Richtungen zwischen den Zonen: wer welche Datei importiert. Die Unit-Tests unter `tests/unit/` liegen in Spiegelzonen (`test-main`, `test-shared` …) und erben die Richtungen ihres Ordners. **ESLint** (`eslint.config.js`) besitzt die Listen erlaubter Module und Aufrufe: `allowedModules` (Modul → erlaubte Globs, für `no-restricted-imports` und `import()`) und `allowedCalls` (für `no-restricted-syntax`); daraus entsteht je Ort ein Block. Zwei Richtungen im Hauptprozess bleiben bei ESLint, weil ihre Ratsche in `eslint-suppressions.json` je Datei zählt, was eine Zone nicht kann: Adapter nur als Typ und Board und Einrichtung ohne Explorer.
+
+| Regel | Werkzeug | Test |
+|---|---|---|
+| shared importiert nichts aus main, preload, Oberfläche | fallow | `tests/lint/richtungen.test.ts` |
+| ports nur shared; adapters nur ports und shared | fallow | `tests/lint/richtungen.test.ts` |
+| Nur app und ipc importieren aus `src/main/ipc/`; nur der Einstieg kennt app | fallow | `tests/lint/richtungen.test.ts` |
+| Preload und Oberfläche importieren nichts aus `src/main/` | fallow | `tests/lint/richtungen.test.ts` |
+| Schichten der Oberfläche: Store und Composable ohne Komponente, reines Modul ohne Store und Komponente, API-Zugang ohne Store, niemand importiert den Einstieg | fallow | `tests/lint/richtungen.test.ts` |
+| `src/` importiert nichts aus `tests/`; Unit-Tests wie ihr Ordner | fallow | `tests/lint/richtungen.test.ts` |
+| Funktionen importieren Adapter nur als Typ | ESLint (`allowedModules.adapters`), Ratsche | `tests/lint/grenzen.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
+| Board und Einrichtung importieren nichts aus dem Explorer | ESLint (`allowedModules.explorer`) | `tests/lint/grenzen.test.ts` |
+| `electron` nur in `src/main/app/`, `src/main/adapters/electron/` und `src/preload/` | ESLint (`allowedModules.electron`), Ratsche | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| Node-Module nicht in shared, ports und Oberfläche; `node:fs`, `node:child_process` nur in adapters und app; Board und Einrichtung nur über den Port `environmentFiles` | ESLint (`node`, `fs`, `childProcess`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| `node-pty`, `chokidar`, Agent SDK, Claude-Dateien, Plattform-Objekt nur in ihrem Adapter bzw. im Zusammenbau | ESLint (`allowedModules`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| Reine Module der Oberfläche ohne `vue`, `pinia` | ESLint (`allowedModules.vue`) | `tests/lint/schichten-der-oberflaeche.test.ts` |
+| `ipcMain`, `app.getPath` und Verwandte nur im Zusammenbau (und ipc bzw. der Hülle der App) | ESLint (`allowedCalls`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
+| `process.platform` nur in der Auswahl der Plattform | ESLint (`no-restricted-properties`) | `tests/lint/grenzen.test.ts` |
+| Komponente ändert nichts am Backend | ESLint (`allowedCalls.componentApi`) | `tests/lint/komponenten-ohne-schreiben.test.ts` |
+| Oberfläche ohne Host-APIs, `localStorage`, eigenes `keydown` am Fenster, `target="_blank"` | ESLint | `tests/lint/grenzen.test.ts`, `tests/lint/speicher-der-oberflaeche.test.ts`, `tests/lint/fenster-tasten.test.ts` |
+| E2E-Fälle greifen nur über den Treiber in den Hauptprozess | ESLint | – |
+| Zustand auf Modulebene im Hauptprozess gedeckelt, kein `provide…`/`init…` | Test | `tests/lint/zustand-auf-modulebene.test.ts` |
+| Text der Oberfläche aus dem Katalog | Test | `tests/lint/feste-texte.test.ts` |
+| Fixtures unter `fixtures/`, Unit-Tests unter `tests/unit/` | Test | `tests/lint/fixtures-ort.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
+| Toter Code, Import-Zyklen | fallow, blockiert | – |
+| Budget des Einstiegs | `npm run budget` nach `npm run build` | `tests/unit/scripts/entry-budget.test.ts` |
+
+`npm run quality` (`scripts/quality/quality.mjs`) blockiert bei totem Code, Zyklen und Grenzen; Duplikate, Komplexität und CRAP berichtet es nur (bis codebase-quality/06). `npm run quality:change` blockiert jeden neuen Befund gegenüber der Basis.
+
+Vor dem Verschieben einer Datei: `eslint-suppressions.json` zählt je Datei; ein Umzug einer Datei mit Ausnahme bricht die Ratsche. Die Lint-Tests nennen keine echten Dateien unter `src/` (codebase-quality/74).
+
+## Fehler und Ergebnisse
+
+Heutiger Stand; das Muster legt Paket 2.12 fest.
+
+- Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` in `src/main/ports/environment-files.ts`, etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`.
+- Aktionen an Sessions liefern `{ ok: true, … }` oder `{ ok: false, failure }` mit `Failure` aus `src/shared/failure.ts` (`kind: FailureKind`, `message`).
+- Wirft ein Handler, macht `src/main/ipc/router.ts` daraus mit `ipcError` einen markierten Fehler; die Oberfläche liest ihn mit `remoteFailure`. Ein `Failed` trägt seine Art, alles andere wird `unexpected`.
+- Daneben gibt es weitere `*Result`-Typen mit eigener Form (Review `docs/review/foundation-review-2.md`, Abschnitt 7).
+
+## Tests
+
+- Unit-Tests: `tests/unit/` spiegelt `src/` (`tests/unit/main/`, `tests/unit/renderer/src/`, `tests/unit/shared/`). Vier Vitest-Projekte in `vitest.config.ts`: node, lint (Regeltests unter `tests/lint/`), dom (happy-dom, Fake-API statt `src/renderer/src/app/api.ts`), ssr (Dateien `*.ssr.test.ts`).
+- Hilfen: `tests/unit/mount.ts` (`mountWithApp`), `tests/unit/fake-api.ts`, `tests/unit/builders.ts`, `tests/unit/fake-window.ts`; Ersatzteile für Ports in `tests/fakes/`; Konformitätssuiten in `tests/files/`, `tests/file-watcher/`, `tests/pty/`.
+- Sprachneutrale Fixtures für eine zweite Implementierung: `fixtures/`, ein Ordner je Bereich. Daten des E2E-Beispielprojekts: `tests/e2e/fixtures/`.
+- E2E unter `tests/e2e/`, siehe [electron-testing.md](electron-testing.md). PTY-Suite (`*.pty.test.ts`) mit `vitest.pty.config.ts`.

@@ -59,7 +59,11 @@ export function terminalLookFor(host: HostInfo, reducedMotion = !!motion()?.matc
   }
 }
 
-/** Zieht `cursorBlink` nach, das xterm.js nur beim Anlegen liest (terminal/27). Gibt das Abmelden zurück. */
+/**
+ * Zieht `cursorBlink` nach, das xterm.js nur beim Anlegen liest (terminal/27). Gibt das Abmelden zurück.
+ * Das Ereignis kommt erst mit dem nächsten Bild; die Schreibmarke des DOM-Zeichners hält bis dahin
+ * eine Regel in `App.vue` an (technik/159).
+ */
 export function blinkFollowsMotion(terminal: { options: ITerminalOptions }, query = motion()): () => void {
   const follow = ({ matches }: { matches: boolean }): void => {
     terminal.options.cursorBlink = !matches

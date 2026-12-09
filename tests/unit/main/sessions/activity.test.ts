@@ -20,7 +20,13 @@ it.each([
     return { exitCode: 0, stdout: '[]', stderr: '' }
   })
 
-  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, vi.fn(), () => false, () => false)
+  watchActivity(
+    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    () => true,
+    vi.fn(),
+    () => false,
+    () => false
+  )
 
   await vi.advanceTimersByTimeAsync(next - 1)
   expect(runClaude).toHaveBeenCalledTimes(1)
@@ -36,7 +42,13 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
     throw new Error('Fenster schon zu')
   })
   let wanted: () => boolean = () => true
-  watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => wanted(), changed, () => false, () => false)
+  watchActivity(
+    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    () => wanted(),
+    changed,
+    () => false,
+    () => false
+  )
 
   await vi.advanceTimersByTimeAsync(0)
   expect(changed).toHaveBeenCalledTimes(1)
@@ -56,7 +68,13 @@ describe('Abbau (technik/148)', () => {
   it('nach dispose ist kein Zeitgeber mehr offen, und es folgt keine Abfrage', async () => {
     vi.useFakeTimers()
     const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: '[]', stderr: '' }))
-    const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, vi.fn(), () => false, () => false)
+    const watch = watchActivity(
+      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      () => true,
+      vi.fn(),
+      () => false,
+      () => false
+    )
     await vi.advanceTimersByTimeAsync(0)
     expect(vi.getTimerCount()).toBe(1)
 
@@ -70,11 +88,20 @@ describe('Abbau (technik/148)', () => {
   it('eine laufende Abfrage plant danach keine neue und meldet nichts', async () => {
     vi.useFakeTimers()
     let answer = (): void => {}
-    const runClaude = vi.fn(() => new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve) => {
-      answer = () => resolve({ exitCode: 0, stdout: '[{"sessionId":"s1","status":"busy"}]', stderr: '' })
-    }))
+    const runClaude = vi.fn(
+      () =>
+        new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve) => {
+          answer = () => resolve({ exitCode: 0, stdout: '[{"sessionId":"s1","status":"busy"}]', stderr: '' })
+        })
+    )
     const changed = vi.fn()
-    const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, changed, () => false, () => false)
+    const watch = watchActivity(
+      { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+      () => true,
+      changed,
+      () => false,
+      () => false
+    )
     await vi.advanceTimersByTimeAsync(0)
 
     watch.dispose()
@@ -100,7 +127,13 @@ function watchWith(answers: (unknown[] | Error)[], openInApp: (sessionId: string
     if (answer instanceof Error) throw answer
     return { exitCode: 0, stdout: JSON.stringify(answer), stderr: '' }
   })
-  const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, changed, openInApp, () => false)
+  const watch = watchActivity(
+    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    () => true,
+    changed,
+    openInApp,
+    () => false
+  )
   /** Lässt die Abfrage Nummer `n` (ab 1) laufen. */
   const afterPoll = (n: number) => vi.advanceTimersByTimeAsync(n === 1 ? 0 : 2_000)
   return { watch, changed, runClaude, afterPoll }

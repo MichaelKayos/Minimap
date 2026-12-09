@@ -52,7 +52,8 @@ export const failures = {
   newSession: {
     workspaceTrust: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
     bypassDisclaimer: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
-    bypassDeclined: 'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
+    bypassDeclined:
+      'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
     endedInTerminal: (command: string, exitCode: number | null) =>
       `„${command}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`,
     notAFolder: (folder: string) => `Der Startordner „${folder}“ liegt nicht im geöffneten Ordner.`,
@@ -97,7 +98,8 @@ export const failures = {
     claudeTimeout: 'Zeitlimit für Claude Code überschritten.',
     claudeEnded: 'Claude Code wurde vorzeitig beendet.',
     workerEnded: (code: number) => `CLI-Arbeits-Thread wurde beendet (Code ${code}).`,
-    workerNoMemory: (detail: string) => `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,
+    workerNoMemory: (detail: string) =>
+      `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,
     loginShellTimeout: 'Zeitlimit der Login-Shell überschritten.',
     loginShellFailed: 'Die Login-Shell hat den Befehl nicht ausgeführt.'
   },

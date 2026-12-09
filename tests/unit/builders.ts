@@ -30,16 +30,44 @@ export function session(fields: Partial<Session> = {}): Session {
 
 export function ticket(fields: Partial<Ticket> = {}): Ticket {
   return {
-    path: '.scratch/alpha/issues/01-ticket.md', feature: 'alpha', number: '01', title: 'Ticket', description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [],
-    archivedFrom: '', resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
+    path: '.scratch/alpha/issues/01-ticket.md',
+    feature: 'alpha',
+    number: '01',
+    title: 'Ticket',
+    description: '',
+    type: 'task',
+    status: 'ready-for-agent',
+    statusText: '',
+    stage: '',
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: '',
+    hash: '',
+    ...fields
   }
 }
 
 export function feature(fields: Partial<Feature> = {}): Feature {
   return {
-    id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
+    id: 'alpha',
+    path: '.scratch/alpha',
+    title: 'Alpha',
+    description: '',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    specHash: '',
+    ...fields
   }
 }
 

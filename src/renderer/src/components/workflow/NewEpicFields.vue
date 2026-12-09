@@ -18,7 +18,9 @@ const input = useTemplateRef('input')
 const hintId = useId()
 
 const words = computed(() => t.value.workflow.epic.field)
-const idHint = computed(() => (title.value.trim() ? words.value.idFixed(workflow.epicWork.idFor(title.value)) : words.value.idHint))
+const idHint = computed(() =>
+  title.value.trim() ? words.value.idFixed(workflow.epicWork.idFor(title.value)) : words.value.idHint
+)
 
 defineExpose({ focus: (): void => input.value?.focus() })
 </script>
@@ -27,7 +29,15 @@ defineExpose({ focus: (): void => input.value?.focus() })
   <div class="new-epic-fields">
     <label class="field">
       <span class="caption">{{ words.newTitle }}</span>
-      <input ref="input" v-model="title" type="text" maxlength="80" autocomplete="off" :aria-invalid="invalid || undefined" :aria-describedby="hintId" />
+      <input
+        ref="input"
+        v-model="title"
+        type="text"
+        maxlength="80"
+        autocomplete="off"
+        :aria-invalid="invalid || undefined"
+        :aria-describedby="hintId"
+      />
     </label>
     <label class="field">
       <span class="caption">{{ words.newDescription }} <small>{{ t.workflow.newTicket.optional }}</small></span>

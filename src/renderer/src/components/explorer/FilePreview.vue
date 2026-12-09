@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../../app/shortcut'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../../shared/explorer'
 import type { PaneId } from '../../../../shared/pane'
 import { previewSlots } from '../../shell/pane-slots'
@@ -121,15 +131,16 @@ const noticeText = computed(() => {
 })
 
 // Wird es eingeschaltet, während es Änderungen gibt, speichert es auch diese.
-watch(() => edits.autoSave, (on) => session.autoSaveChanged(on))
+watch(
+  () => edits.autoSave,
+  (on) => session.autoSaveChanged(on)
+)
 
 /** Der Hauptprozess meldet jeden neuen Stand der Datei. */
 function received(update: FilePreview): void {
   const field = content.value?.area
   const caret =
-    field && document.activeElement === field
-      ? { start: field.selectionStart, end: field.selectionEnd }
-      : undefined
+    field && document.activeElement === field ? { start: field.selectionStart, end: field.selectionEnd } : undefined
   model.accept(update)
   // Auch wenn der Editor den Stand nicht übernimmt: Bis hier war nichts zu sehen.
   if (!preview.value) preview.value = update
@@ -235,7 +246,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="file-preview">
     <header class="bar" :class="{ 'active-pane': split && active }" v-bind="handle">
-      <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="leave('back')">
+      <button
+        v-if="!sharedToolbar"
+        type="button"
+        class="button back"
+        :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')"
+        @click="leave('back')"
+      >
         {{ t.files.preview.back }}
       </button>
       <div class="file-label">
@@ -406,7 +423,9 @@ onBeforeUnmount(() => {
 
 /* Unter 390 px bleibt der Name; „ungespeichert“ und der Pfad fallen weg wie Model und Ort einer Session. */
 @container (max-width: 390px) {
-  .path-line { display: none; }
+  .path-line {
+    display: none;
+  }
 }
 
 /* Aktiv, wenn mehr als ein Feld offen ist: dieselbe Hervorhebung wie die Kopfzeile einer Session. */

@@ -7,7 +7,9 @@ import { timeOperation } from '../../../../src/shared/util/timing'
 const electron = { userData: '' }
 vi.mock('electron', () => ({
   app: {
-    getAppMetrics: () => [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 }, extra: 'weg' }]
+    getAppMetrics: () => [
+      { pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 }, extra: 'weg' }
+    ]
   },
   contentTracing: {
     startRecording: vi.fn(async () => undefined),
@@ -20,10 +22,14 @@ const log = { error: vi.fn(), info: vi.fn() }
 import { contentTracing } from 'electron'
 import { createDiagnostics } from '../../../../src/main/diagnostics/diagnostics'
 
-const { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } = createDiagnostics({
-  file: (name: string) => `${electron.userData}/${name}`,
-  info: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
-}, log)
+const { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } =
+  createDiagnostics(
+    {
+      file: (name: string) => `${electron.userData}/${name}`,
+      info: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
+    },
+    log
+  )
 
 const lines = (): Record<string, unknown>[] => {
   const [recording] = readdirSync(diagnosticFolder())
@@ -54,7 +60,9 @@ describe('Diagnose-Aufzeichnung', () => {
     expect(events.map((event) => event['kind'])).toEqual(['start', 'span', 'sample', 'stop'])
     expect(events[0]).toMatchObject({ version: '9.9.9', platform: 'win32', arch: process.arch })
     expect(events[1]).toMatchObject({ operation: 'test.span', failed: false })
-    expect(events[2]).toMatchObject({ processes: [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 } }] })
+    expect(events[2]).toMatchObject({
+      processes: [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 } }]
+    })
     expect(events[2]).toHaveProperty('mainLoopP99Ms')
     expect(events[3]).toMatchObject({ dropped: 0 })
     expect(contentTracing.stopRecording).toHaveBeenCalledWith(expect.stringMatching(/chromium\.pftrace$/))

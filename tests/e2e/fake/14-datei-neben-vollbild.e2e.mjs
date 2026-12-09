@@ -1,16 +1,42 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canvasPlan, projectName, sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, findAll, fromCenter, inPage, innerText, keys, pause, pointer, releaseInput, restartApp, test, textOf, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  findAll,
+  fromCenter,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  restartApp,
+  test,
+  textOf,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, backToGrid, goTo, sidebarTab, treeRow, menuOf, chooseInEntryMenu, restoreMenus, expectLive } from './support/shared.mjs'
+import {
+  project,
+  backToGrid,
+  goTo,
+  sidebarTab,
+  treeRow,
+  menuOf,
+  chooseInEntryMenu,
+  restoreMenus,
+  expectLive
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Datei neben das Vollbild ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) =>
-      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const second = 'zweite-notiz.md'
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const terminalHost = () => find('.pane:not(.preview) .host')
@@ -36,21 +62,27 @@ nordlicht(({ openProject }) => {
     }
 
     const attachStarted = (attachId) =>
-      waitUntil(() => received(attachId).then(() => true, () => false))
+      waitUntil(() =>
+        received(attachId).then(
+          () => true,
+          () => false
+        )
+      )
 
     /** Breite und Lage des Hauptbereichs, damit „halbiert“ messbar ist. */
-    const rects = () => inPage(() => {
-      const box = (element) => {
-        const rect = element?.getBoundingClientRect()
-        return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
-      }
-      return {
-        content: box(document.querySelector('.content')),
-        session: box(document.querySelector('.fullscreen:not(.hidden)')),
-        previews: [...document.querySelectorAll('.file-preview')].map(box),
-        terminal: box(document.querySelector('.pane:not(.preview) .host'))
-      }
-    })
+    const rects = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element?.getBoundingClientRect()
+          return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
+        }
+        return {
+          content: box(document.querySelector('.content')),
+          session: box(document.querySelector('.fullscreen:not(.hidden)')),
+          previews: [...document.querySelectorAll('.file-preview')].map(box),
+          terminal: box(document.querySelector('.pane:not(.preview) .host'))
+        }
+      })
 
     /** Die Hälfte liegt links oder rechts und ist halb so breit wie der Hauptbereich. */
     const isHalf = (box, content, side) =>
@@ -98,7 +130,8 @@ nordlicht(({ openProject }) => {
         // Ein Klick in die Session macht sie aktiv.
         await terminalHost().click()
         await waitUntil(async () =>
-          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled))
+          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled)
+        )
         await chooseInEntryMenu('In Session einfügen')
         await waitUntil(async () => (await received('geteilt8')).includes(second))
         expect(await received('geteilt8')).toBe(`\x1b[200~@${second} \x1b[201~`)
@@ -283,7 +316,9 @@ nordlicht(({ openProject }) => {
       expect((await rects()).session.width).toBeGreaterThan(240)
 
       // Tastatursteuerung behält den Fokus am Teiler, auch neben einem Terminal; Home geht an die Grenze.
-      await inPage(() => document.querySelector('[role="separator"]:not([aria-controls="environment-explorer"])').focus())
+      await inPage(() =>
+        document.querySelector('[role="separator"]:not([aria-controls="environment-explorer"])').focus()
+      )
       await keys(Key.Home)
       const low = Number(await divider().getAttribute('aria-valuemin'))
       expect(Math.abs(low - (240 / now.content.width) * 100)).toBeLessThanOrEqual(1)
@@ -324,18 +359,32 @@ nordlicht(({ openProject }) => {
     const fields = () => findAll('section.field')
 
     /** Hauptbereich, rollender Bereich und die Felder in ihrer Reihenfolge, gerundet. */
-    const layoutBoxes = () => inPage(() => {
-      const box = (element) => {
-        const rect = element.getBoundingClientRect()
-        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
-      }
-      const scroller = document.querySelector('.arrangement')
-      return {
-        area: box(scroller),
-        scroll: { width: scroller.scrollWidth, height: scroller.scrollHeight, clientWidth: scroller.clientWidth, clientHeight: scroller.clientHeight },
-        fields: [...document.querySelectorAll('section.field')].map((field) => ({ ...box(field), active: field.classList.contains('active') }))
-      }
-    })
+    const layoutBoxes = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element.getBoundingClientRect()
+          return {
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height)
+          }
+        }
+        const scroller = document.querySelector('.arrangement')
+        return {
+          area: box(scroller),
+          scroll: {
+            width: scroller.scrollWidth,
+            height: scroller.scrollHeight,
+            clientWidth: scroller.clientWidth,
+            clientHeight: scroller.clientHeight
+          },
+          fields: [...document.querySelectorAll('section.field')].map((field) => ({
+            ...box(field),
+            active: field.classList.contains('active')
+          }))
+        }
+      })
     const near = (a, b) => Math.abs(a - b) <= 2
 
     /** Zieht `row` an den äußeren Rand des Hauptbereichs, 10 px vor der Kante, und bleibt dort. */
@@ -369,7 +418,9 @@ nordlicht(({ openProject }) => {
       await expect(fields()).toHaveCount(1)
       try {
         // „Rechts daneben öffnen“ im Menü der Datei: rechts ein neues, aktives Feld.
-        expect((await menuOf(fileRow(second))).map(([label]) => label)).toEqual(expect.arrayContaining(['Rechts daneben öffnen', 'Darunter öffnen']))
+        expect((await menuOf(fileRow(second))).map(([label]) => label)).toEqual(
+          expect.arrayContaining(['Rechts daneben öffnen', 'Darunter öffnen'])
+        )
         await chooseInEntryMenu('Rechts daneben öffnen')
         await expect(fields()).toHaveCount(2)
         // „Darunter öffnen“: unter dem aktiven Feld, also rechts unten.
@@ -379,13 +430,18 @@ nordlicht(({ openProject }) => {
       } finally {
         await restoreMenus()
       }
-      const { area, fields: [left, top, bottom] } = await layoutBoxes()
+      const {
+        area,
+        fields: [left, top, bottom]
+      } = await layoutBoxes()
       expect(near(left.height, area.height) && near(left.x, area.x)).toBe(true)
       expect(near(top.x, left.x + left.width) && near(bottom.x, top.x)).toBe(true)
       expect(near(bottom.y, top.y + top.height)).toBe(true)
       expect(bottom.active).toBe(true)
       // Je Teilung ein Teiler: senkrecht zwischen den Spalten, waagerecht zwischen den Zeilen.
-      await expect(find('[role="separator"][aria-orientation="vertical"][aria-label="Teiler zwischen den Feldern"]')).toBeVisible()
+      await expect(
+        find('[role="separator"][aria-orientation="vertical"][aria-label="Teiler zwischen den Feldern"]')
+      ).toBeVisible()
       await expect(find('[role="separator"][aria-orientation="horizontal"]')).toBeVisible()
       await expect(find('section.field.active .file-preview h1')).toContainText(third, innerText)
 
@@ -498,21 +554,27 @@ nordlicht(({ openProject }) => {
     const maximizeButton = (scope) => find('button.maximize-pane', scope)
 
     /** Der Hauptbereich und die Felder in ihrer Reihenfolge: Platz, ob sichtbar, ob aktiv. */
-    const arrangement = () => inPage(() => {
-      const box = (element) => {
-        const rect = element.getBoundingClientRect()
-        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
-      }
-      return {
-        area: box(document.querySelector('.arrangement')),
-        fields: [...document.querySelectorAll('section.field')].map((field) => ({
-          ...box(field),
-          hidden: getComputedStyle(field).visibility === 'hidden',
-          active: field.classList.contains('active')
-        })),
-        dividers: document.querySelectorAll('[role="separator"][aria-label="Teiler zwischen den Feldern"]').length
-      }
-    })
+    const arrangement = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element.getBoundingClientRect()
+          return {
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height)
+          }
+        }
+        return {
+          area: box(document.querySelector('.arrangement')),
+          fields: [...document.querySelectorAll('section.field')].map((field) => ({
+            ...box(field),
+            hidden: getComputedStyle(field).visibility === 'hidden',
+            active: field.classList.contains('active')
+          })),
+          dividers: document.querySelectorAll('[role="separator"][aria-label="Teiler zwischen den Feldern"]').length
+        }
+      })
     const near = (a, b) => Math.abs(a - b) <= 2
     const sameBox = (a, b) => near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height)
 
@@ -539,7 +601,9 @@ nordlicht(({ openProject }) => {
       await expect(fields()).toHaveCount(1)
       await expect(find('button.maximize-pane')).not.toBeAttached()
       await goTo('maximize')
-      const { fields: [only] } = await arrangement()
+      const {
+        fields: [only]
+      } = await arrangement()
       expect(only.hidden).toBe(false)
       await expect(find('button.maximize-pane')).not.toBeAttached()
     })
@@ -578,7 +642,10 @@ nordlicht(({ openProject }) => {
       await openTwoFields()
       const before = await arrangement()
       await goTo('maximize')
-      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute('aria-label', 'Anordnung wiederherstellen')
+      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute(
+        'aria-label',
+        'Anordnung wiederherstellen'
+      )
       await keys(Key.Escape)
       await expect(find('section.field.active button.maximize-pane')).toHaveAttribute('aria-label', 'Vergrößern')
       await expect(fields()).toHaveCount(2)
@@ -587,12 +654,17 @@ nordlicht(({ openProject }) => {
 
     test('das Terminal im vergrößerten Feld passt seine Größe an und bleibt angehängt', async () => {
       // Eine Session läuft im Hintergrund, damit ihre Kachel ein Terminal hat.
-      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
       const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(3))
-      await writeFile(agentsFile, JSON.stringify([...others,
-        { sessionId: idOf(3), id: 'vergr03', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...others,
+          { sessionId: idOf(3), id: 'vergr03', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }
+        ])
+      )
       try {
         await maximizeTerminal()
       } finally {
@@ -617,7 +689,9 @@ nordlicht(({ openProject }) => {
       await waitUntil(async () => (await cols()) > before, { timeoutMsg: 'Das Terminal ist nicht breiter geworden.' })
       await expect(terminal).toBeVisible()
       await goTo('maximize')
-      await waitUntil(async () => (await cols()) === before, { timeoutMsg: 'Das Terminal hat nach dem Wiederherstellen nicht seine alte Größe.' })
+      await waitUntil(async () => (await cols()) === before, {
+        timeoutMsg: 'Das Terminal hat nach dem Wiederherstellen nicht seine alte Größe.'
+      })
       expect(await arrangement()).toEqual(boxBefore)
     }
 
@@ -629,7 +703,9 @@ nordlicht(({ openProject }) => {
       await expect(find('h1=Leeres Feld')).toBeVisible()
       const { fields: boxes } = await arrangement()
       expect(boxes.some(({ hidden }) => hidden)).toBe(false)
-      const labels = await inPage(() => [...document.querySelectorAll('button.maximize-pane')].map((button) => button.getAttribute('aria-label')))
+      const labels = await inPage(() =>
+        [...document.querySelectorAll('button.maximize-pane')].map((button) => button.getAttribute('aria-label'))
+      )
       expect(labels).toEqual(['Vergrößern', 'Vergrößern', 'Vergrößern'])
     })
   })
@@ -640,26 +716,38 @@ nordlicht(({ openProject }) => {
     const pane = (id) => `section[data-pane="${id}"]`
     /** Der Griff eines Feldes mit Datei: die Beschriftung in der Kopfzeile, keiner der Knöpfe. */
     const fileHandle = (id) => find(`${pane(id)} .file-label`)
-    const order = () => inPage(() => [...document.querySelectorAll('section.field')].map((field) => field.getAttribute('data-pane')))
+    const order = () =>
+      inPage(() => [...document.querySelectorAll('section.field')].map((field) => field.getAttribute('data-pane')))
     /** Die IDs der Felder in Lesereihenfolge beim Start: Jedes Fenster zählt sie weiter, sie sind nicht fest. */
     const f = { a: '', b: '', c: '' }
     const near = (a, b) => Math.abs(a - b) <= 2
 
     /** Der Hauptbereich und jedes Feld nach seiner ID, gerundet. */
-    const boxes = () => inPage(() => {
-      const box = (element) => {
-        const rect = element.getBoundingClientRect()
-        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
-      }
-      return {
-        area: box(document.querySelector('.arrangement')),
-        fields: Object.fromEntries([...document.querySelectorAll('section.field')].map((field) => [field.getAttribute('data-pane'), {
-          ...box(field),
-          active: field.classList.contains('active'),
-          hidden: getComputedStyle(field).visibility === 'hidden'
-        }]))
-      }
-    })
+    const boxes = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element.getBoundingClientRect()
+          return {
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height)
+          }
+        }
+        return {
+          area: box(document.querySelector('.arrangement')),
+          fields: Object.fromEntries(
+            [...document.querySelectorAll('section.field')].map((field) => [
+              field.getAttribute('data-pane'),
+              {
+                ...box(field),
+                active: field.classList.contains('active'),
+                hidden: getComputedStyle(field).visibility === 'hidden'
+              }
+            ])
+          )
+        }
+      })
 
     /** Drei Felder: README links (p1), rechts oben die zweite Datei (p2) und unten die dritte (p3, aktiv). */
     async function openThreeFields() {
@@ -689,7 +777,9 @@ nordlicht(({ openProject }) => {
 
     /** Eine Stelle in der Randzone `side` des Feldes `id`: innerhalb des Viertels, fern vom äußeren Streifen. */
     async function zoneOf(id, side) {
-      const { fields: { [id]: box } } = await boxes()
+      const {
+        fields: { [id]: box }
+      } = await boxes()
       return {
         top: [box.x + box.width / 2, box.y + 40],
         bottom: [box.x + box.width / 2, box.y + box.height - 40],
@@ -712,7 +802,9 @@ nordlicht(({ openProject }) => {
     test('Kopfzeile auf die Randzone eines Feldes ziehen: Das Feld wandert, der alte Platz geht an den Nachbarn', async () => {
       await openThreeFields()
       // Dasselbe Feld, nur umgehängt: Dieses Element darf nach dem Verschieben nicht neu entstanden sein.
-      await inPage((id) => { document.querySelector(`section[data-pane="${id}"] .file-preview`).keptElement = true }, f.c)
+      await inPage((id) => {
+        document.querySelector(`section[data-pane="${id}"] .file-preview`).keptElement = true
+      }, f.c)
       const [x, y] = await zoneOf(f.a, 'top')
       await dragFieldTo(fileHandle(f.c), x, y)
       // Nur die anderen Felder zeigen ihre Randzonen; die Vorschau liegt über der Zone, geteilt wird erst beim Loslassen.
@@ -731,7 +823,12 @@ nordlicht(({ openProject }) => {
       expect(near(fields.p2.height, area.height)).toBe(true)
       expect(fields.p3.active).toBe(true)
       await expect(find(`${pane(f.c)} .file-preview h1`)).toContainText(third, innerText)
-      expect(await inPage((id) => document.querySelector(`section[data-pane="${id}"] .file-preview`).keptElement === true, f.c)).toBe(true)
+      expect(
+        await inPage(
+          (id) => document.querySelector(`section[data-pane="${id}"] .file-preview`).keptElement === true,
+          f.c
+        )
+      ).toBe(true)
       // Danach liegen keine Randzonen mehr über den Feldern.
       await expect(find('.drop-zones')).not.toBeAttached()
     })
@@ -817,7 +914,10 @@ nordlicht(({ openProject }) => {
       ;[f.a, f.b] = await order()
       const handle = find(`${pane(f.a)} header[data-pane-handle]`)
       await expect(handle).toHaveAttribute('draggable', 'true')
-      await expect(handle).toHaveAttribute('aria-label', 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen')
+      await expect(handle).toHaveAttribute(
+        'aria-label',
+        'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
+      )
       // Auch das leere Feld hat ihn.
       await expect(find(`${pane(f.b)} header[data-pane-handle]`)).toBeAttached()
     })
@@ -843,12 +943,24 @@ nordlicht(({ openProject }) => {
     })
 
     test('eine Session im Terminal wandert, ohne sich neu aufzubauen', async () => {
-      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
       const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(3))
-      await writeFile(agentsFile, JSON.stringify([...others,
-        { sessionId: idOf(3), id: 'verschieben03', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...others,
+          {
+            sessionId: idOf(3),
+            id: 'verschieben03',
+            kind: 'background',
+            status: 'idle',
+            cwd: project,
+            startedAt: Date.now()
+          }
+        ])
+      )
       try {
         await openProject()
         await find('article.has-live').click()
@@ -857,7 +969,9 @@ nordlicht(({ openProject }) => {
         await goTo('splitRight')
         await expect(findAll('section.field')).toHaveCount(2)
         ;[f.a, f.b] = await order()
-        await inPage(() => { document.querySelector('.pane:not(.preview) .host').keptElement = true })
+        await inPage(() => {
+          document.querySelector('.pane:not(.preview) .host').keptElement = true
+        })
         // Das Terminal (p1) auf die Randzone unten des leeren Feldes rechts (p2) ziehen.
         const [x, y] = await zoneOf(f.b, 'bottom')
         await dragFieldTo(find(`${pane(f.a)} .identity`), x, y)
@@ -876,9 +990,8 @@ nordlicht(({ openProject }) => {
   })
 
   test.describe('Jede Session und Datei nur in einem Feld (app-rahmen/39)', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) =>
-      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const fields = () => findAll('section.field')
@@ -898,17 +1011,17 @@ nordlicht(({ openProject }) => {
         cwd: project,
         startedAt: Date.now()
       })
-      const others = JSON.parse(agents).filter(
-        ({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3)
-      )
-      await writeFile(
-        agentsFile,
-        JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')])
-      )
+      const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3))
+      await writeFile(agentsFile, JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')]))
     }
 
     const attachStarted = (attachId) =>
-      waitUntil(() => received(attachId).then(() => true, () => false))
+      waitUntil(() =>
+        received(attachId).then(
+          () => true,
+          () => false
+        )
+      )
 
     /** Beginnt, `row` zu ziehen, und bleibt über der Randzone des Feldes am Rand stehen. */
     async function dragToEdge(row, side) {
@@ -1044,7 +1157,7 @@ nordlicht(({ openProject }) => {
   })
   test.describe('Anordnung je Umgebung merken (app-rahmen/43)', () => {
     const note = 'anordnung-notiz.txt'
-    const layoutsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'layouts.json')
+    const layoutsFile = join(e2eRoot, 'profile', 'layouts.json')
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const fields = () => findAll('section.field')
@@ -1053,14 +1166,20 @@ nordlicht(({ openProject }) => {
     const editor = () => find(`section.field .file-preview [aria-label="Text der Datei"]`)
 
     /** Die Felder in ihrer Reihenfolge: Platz, ob aktiv, ob sichtbar. */
-    const fieldBoxes = () => inPage(() => [...document.querySelectorAll('section.field')].map((field) => {
-      const rect = field.getBoundingClientRect()
-      return {
-        x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
-        active: field.classList.contains('active'),
-        visible: field.checkVisibility({ visibilityProperty: true })
-      }
-    }))
+    const fieldBoxes = () =>
+      inPage(() =>
+        [...document.querySelectorAll('section.field')].map((field) => {
+          const rect = field.getBoundingClientRect()
+          return {
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+            active: field.classList.contains('active'),
+            visible: field.checkVisibility({ visibilityProperty: true })
+          }
+        })
+      )
     /** Was in `layouts.json` für die Umgebung steht. */
     const remembered = async () => {
       const stored = JSON.parse(await readFile(layoutsFile, 'utf8').catch(() => '{}'))
@@ -1111,15 +1230,24 @@ nordlicht(({ openProject }) => {
       expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
       // Der Knopf vor „Beendet“ mit der Miniatur: zwei Felder, das linke gefüllt.
       await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
-      const buttons = await inPage(() => [...document.querySelectorAll('.list-buttons button')].map((button) => button.textContent.trim()))
+      const buttons = await inPage(() =>
+        [...document.querySelectorAll('.list-buttons button')].map((button) => button.textContent.trim())
+      )
       expect(buttons[0]).toContain('Anordnung öffnen')
       expect(buttons[1]).toContain('Beendet')
       await expect(findAll('svg.mini-layout rect', openLayout())).toHaveCount(2)
-      const on = await inPage(() => [...document.querySelectorAll('button.open-layout rect')].map((rect) => rect.classList.contains('on')))
+      const on = await inPage(() =>
+        [...document.querySelectorAll('button.open-layout rect')].map((rect) => rect.classList.contains('on'))
+      )
       expect(on).toEqual([true, false])
       // Gemerkt wird ohne ungespeicherte Änderungen, mit Pfaden relativ zur Umgebung.
-      await waitUntil(async () => (await remembered())?.active === 0, { timeoutMsg: 'layouts.json nennt das linke Feld nicht als aktiv.' })
-      expect(panesOf((await remembered()).root)).toEqual([{ kind: 'file', path: 'README.md' }, { kind: 'file', path: note }])
+      await waitUntil(async () => (await remembered())?.active === 0, {
+        timeoutMsg: 'layouts.json nennt das linke Feld nicht als aktiv.'
+      })
+      expect(panesOf((await remembered()).root)).toEqual([
+        { kind: 'file', path: 'README.md' },
+        { kind: 'file', path: note }
+      ])
 
       await openLayout().click()
       await expect(fields().nth(0)).toBeVisible()
@@ -1187,7 +1315,16 @@ nordlicht(({ openProject }) => {
         const free = await inPage(() => {
           const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
           const isPane = (x, y) => document.elementFromPoint(x, y)?.classList.contains('vue-flow__pane')
-          for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100], [-250, 0], [250, 0]]) {
+          for (const [dx, dy] of [
+            [0, 150],
+            [0, -150],
+            [250, 100],
+            [-250, 100],
+            [250, -100],
+            [-250, -100],
+            [-250, 0],
+            [250, 0]
+          ]) {
             if (isPane(pane.x + pane.width / 2 + dx, pane.y + pane.height / 2 + dy)) return { x: dx, y: dy }
           }
           return null
@@ -1241,10 +1378,13 @@ nordlicht(({ openProject }) => {
       await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
       await expect(fields()).toHaveCount(2)
       await backToGrid()
-      await waitUntil(async () => {
-        const stored = await remembered()
-        return stored?.active === 0 && panesOf(stored.root).length === 2
-      }, { timeoutMsg: 'layouts.json hat die Anordnung nicht.' })
+      await waitUntil(
+        async () => {
+          const stored = await remembered()
+          return stored?.active === 0 && panesOf(stored.root).length === 2
+        },
+        { timeoutMsg: 'layouts.json hat die Anordnung nicht.' }
+      )
 
       // Nach dem Neustart: zuerst das Raster, Knopf und Kacheln wie vorher.
       await restartApp()
@@ -1270,8 +1410,12 @@ nordlicht(({ openProject }) => {
     const note = 'tastatur-notiz.txt'
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const fields = () => findAll('section.field')
-    const activeIndex = () => inPage(() => [...document.querySelectorAll('section.field')].findIndex((field) => field.classList.contains('active')))
-    const expectActive = (index) => waitUntil(async () => (await activeIndex()) === index, { timeoutMsg: `Feld ${index + 1} ist nicht aktiv.` })
+    const activeIndex = () =>
+      inPage(() =>
+        [...document.querySelectorAll('section.field')].findIndex((field) => field.classList.contains('active'))
+      )
+    const expectActive = (index) =>
+      waitUntil(async () => (await activeIndex()) === index, { timeoutMsg: `Feld ${index + 1} ist nicht aktiv.` })
 
     /** README.md links (1), die zweite Datei rechts oben (2), darunter ein leeres Feld (3, aktiv). */
     async function openThreeFields() {
@@ -1338,10 +1482,15 @@ nordlicht(({ openProject }) => {
       await goTo('paneUp')
       await expectActive(1)
       await goTo('maximize')
-      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute('aria-label', 'Anordnung wiederherstellen')
+      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute(
+        'aria-label',
+        'Anordnung wiederherstellen'
+      )
       await goTo('paneLeft')
       await expectActive(0)
-      const hidden = await inPage(() => [...document.querySelectorAll('section.field')].map((field) => getComputedStyle(field).visibility === 'hidden'))
+      const hidden = await inPage(() =>
+        [...document.querySelectorAll('section.field')].map((field) => getComputedStyle(field).visibility === 'hidden')
+      )
       expect(hidden).toEqual([false, false, false])
       await expect(find('button.maximize-pane[aria-label="Anordnung wiederherstellen"]')).not.toBeAttached()
     })
@@ -1350,20 +1499,25 @@ nordlicht(({ openProject }) => {
       await openThreeFields()
       // Weitere Felder rechts, bis die Mindestbreite den Hauptbereich zum Rollen bringt.
       for (let more = 0; more < 4; more += 1) await goTo('splitRight')
-      await waitUntil(() => inPage(() => {
-        const area = document.querySelector('.arrangement')
-        return area.scrollWidth > area.clientWidth
-      }), { timeoutMsg: 'Der Hauptbereich rollt nicht.' })
+      await waitUntil(
+        () =>
+          inPage(() => {
+            const area = document.querySelector('.arrangement')
+            return area.scrollWidth > area.clientWidth
+          }),
+        { timeoutMsg: 'Der Hauptbereich rollt nicht.' }
+      )
       const count = await inPage(() => document.querySelectorAll('section.field').length)
       // Ganz nach links: das erste Feld ist das einzige, das man sieht.
       for (let step = 0; step < count; step += 1) await goTo('paneLeft')
-      const inView = (index) => inPage((index) => {
-        const area = document.querySelector('.arrangement').getBoundingClientRect()
-        const field = document.querySelectorAll('section.field')[index].getBoundingClientRect()
-        // Ein Feld, das breiter ist als der Ausschnitt, ist im Bild, wenn ein Stück davon zu sehen ist.
-        const visible = Math.min(field.right, area.right) - Math.max(field.left, area.left)
-        return visible >= Math.min(field.width, 200) - 1
-      }, index)
+      const inView = (index) =>
+        inPage((index) => {
+          const area = document.querySelector('.arrangement').getBoundingClientRect()
+          const field = document.querySelectorAll('section.field')[index].getBoundingClientRect()
+          // Ein Feld, das breiter ist als der Ausschnitt, ist im Bild, wenn ein Stück davon zu sehen ist.
+          const visible = Math.min(field.right, area.right) - Math.max(field.left, area.left)
+          return visible >= Math.min(field.width, 200) - 1
+        }, index)
       await waitUntil(() => inView(0), { timeoutMsg: 'Das erste Feld ist nicht im Bild.' })
       // Wieder nach rechts: Jedes Mal, wenn das Nachbarfeld aktiv wird, ist es zu sehen.
       for (let step = 0; step < count; step += 1) {
@@ -1436,21 +1590,31 @@ nordlicht(({ openProject }) => {
 
     test('jeder Teiler ist ein Schieberegler mit Fokus und Tasten', async () => {
       await openThreeFields()
-      const dividers = await inPage(() => [...document.querySelectorAll('[role="separator"][aria-label="Teiler zwischen den Feldern"]')].map((divider) => ({
-        tabindex: divider.getAttribute('tabindex'),
-        now: divider.getAttribute('aria-valuenow'),
-        orientation: divider.getAttribute('aria-orientation')
-      })))
+      const dividers = await inPage(() =>
+        [...document.querySelectorAll('[role="separator"][aria-label="Teiler zwischen den Feldern"]')].map(
+          (divider) => ({
+            tabindex: divider.getAttribute('tabindex'),
+            now: divider.getAttribute('aria-valuenow'),
+            orientation: divider.getAttribute('aria-orientation')
+          })
+        )
+      )
       // Drei Felder, zwei Teilungen: zwei Teiler, beide mit Tastatur erreichbar.
       expect(dividers).toHaveLength(2)
       expect(dividers.every(({ tabindex }) => tabindex === '0')).toBe(true)
-      const horizontal = find('[role="separator"][aria-label="Teiler zwischen den Feldern"][aria-orientation="horizontal"]')
+      const horizontal = find(
+        '[role="separator"][aria-label="Teiler zwischen den Feldern"][aria-orientation="horizontal"]'
+      )
       await horizontal.focus()
       const before = Number(await horizontal.getAttribute('aria-valuenow'))
       await keys(Key.ArrowDown)
-      await waitUntil(async () => Number(await horizontal.getAttribute('aria-valuenow')) === before + 3, { timeoutMsg: 'Pfeil runter bewegt den Teiler nicht um 3 %.' })
+      await waitUntil(async () => Number(await horizontal.getAttribute('aria-valuenow')) === before + 3, {
+        timeoutMsg: 'Pfeil runter bewegt den Teiler nicht um 3 %.'
+      })
       await keys(Key.Home)
-      await waitUntil(async () => Number(await horizontal.getAttribute('aria-valuenow')) < before, { timeoutMsg: 'Pos1 setzt den Teiler nicht an die Grenze.' })
+      await waitUntil(async () => Number(await horizontal.getAttribute('aria-valuenow')) < before, {
+        timeoutMsg: 'Pos1 setzt den Teiler nicht an die Grenze.'
+      })
     })
   })
 
@@ -1458,7 +1622,7 @@ nordlicht(({ openProject }) => {
     const second = 'zurueck-zwei.md'
     const third = 'zurueck-drei.md'
     const note = 'zurueck-notiz.txt'
-    const layoutsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'layouts.json')
+    const layoutsFile = join(e2eRoot, 'profile', 'layouts.json')
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const fields = () => findAll('section.field')
     const backButton = () => find('button.history-back')
@@ -1468,21 +1632,28 @@ nordlicht(({ openProject }) => {
     const restoreButton = () => find('button.maximize-pane[aria-label="Anordnung wiederherstellen"]')
 
     /** Die Felder in Lesereihenfolge: Datei (leer ohne), ob aktiv, Breite; dazu die Breite des Hauptbereichs. */
-    const shown = () => inPage(() => ({
-      area: Math.round(document.querySelector('.arrangement').getBoundingClientRect().width),
-      fields: [...document.querySelectorAll('section.field')].map((field) => ({
-        name: field.querySelector('.file-label h1')?.getAttribute('title') ?? '',
-        active: field.classList.contains('active'),
-        width: Math.round(field.getBoundingClientRect().width)
+    const shown = () =>
+      inPage(() => ({
+        area: Math.round(document.querySelector('.arrangement').getBoundingClientRect().width),
+        fields: [...document.querySelectorAll('section.field')].map((field) => ({
+          name: field.querySelector('.file-label h1')?.getAttribute('title') ?? '',
+          active: field.classList.contains('active'),
+          width: Math.round(field.getBoundingClientRect().width)
+        }))
       }))
-    }))
     /** Wartet, bis die Felder diese Dateien zeigen und, bei mehreren, das Feld `active` aktiv ist. */
     async function expectFields(names, active) {
       let last
-      await waitUntil(async () => {
-        last = (await shown()).fields
-        return JSON.stringify(last.map(({ name }) => name)) === JSON.stringify(names) && (active === undefined || last[active]?.active === true)
-      }, { timeoutMsg: `Erwartet ${JSON.stringify(names)} mit Feld ${active} aktiv.` }).catch((error) => {
+      await waitUntil(
+        async () => {
+          last = (await shown()).fields
+          return (
+            JSON.stringify(last.map(({ name }) => name)) === JSON.stringify(names) &&
+            (active === undefined || last[active]?.active === true)
+          )
+        },
+        { timeoutMsg: `Erwartet ${JSON.stringify(names)} mit Feld ${active} aktiv.` }
+      ).catch((error) => {
         throw new Error(`${error.message} Zu sehen: ${JSON.stringify(last)}`)
       })
     }
@@ -1554,10 +1725,20 @@ nordlicht(({ openProject }) => {
       await backButton().click()
       await expectFields(['README.md', second], 1)
       // Was Zurück zeigt, ist die Anordnung des Fensters und wird so gemerkt.
-      await waitUntil(async () => {
-        const stored = await remembered()
-        return stored?.active === 1 && JSON.stringify(panesOf(stored.root)) === JSON.stringify([{ kind: 'file', path: 'README.md' }, { kind: 'file', path: second }])
-      }, { timeoutMsg: 'layouts.json hat die wiederhergestellte Anordnung nicht.' })
+      await waitUntil(
+        async () => {
+          const stored = await remembered()
+          return (
+            stored?.active === 1 &&
+            JSON.stringify(panesOf(stored.root)) ===
+              JSON.stringify([
+                { kind: 'file', path: 'README.md' },
+                { kind: 'file', path: second }
+              ])
+          )
+        },
+        { timeoutMsg: 'layouts.json hat die wiederhergestellte Anordnung nicht.' }
+      )
 
       // Vor geht denselben Weg zurück.
       await expect(forwardButton()).toBeEnabled()
@@ -1636,7 +1817,10 @@ nordlicht(({ openProject }) => {
         await backButton().click()
         await expectFields(['README.md'])
         await expect(askDialog()).not.toBeAttached()
-        const { area, fields: [only] } = await shown()
+        const {
+          area,
+          fields: [only]
+        } = await shown()
         expect(near(only.width, area)).toBe(true)
         // Der nächste Schritt zurück zeigt etwas anderes, nicht dieselbe Anordnung noch einmal.
         await backButton().click()
@@ -1656,22 +1840,28 @@ nordlicht(({ openProject }) => {
       await fileRow('README.md').click()
       // Leere Felder rechts, bis die Mindestbreite den Hauptbereich zum Rollen bringt.
       for (let more = 0; more < 6; more += 1) await goTo('splitRight')
-      await waitUntil(() => inPage(() => {
-        const area = document.querySelector('.arrangement')
-        return area.scrollWidth > area.clientWidth
-      }), { timeoutMsg: 'Der Hauptbereich rollt nicht.' })
+      await waitUntil(
+        () =>
+          inPage(() => {
+            const area = document.querySelector('.arrangement')
+            return area.scrollWidth > area.clientWidth
+          }),
+        { timeoutMsg: 'Der Hauptbereich rollt nicht.' }
+      )
       const count = await inPage(() => document.querySelectorAll('section.field').length)
       for (let step = 0; step < count; step += 1) await goTo('paneLeft')
       await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
-      const firstInView = () => inPage(() => {
-        const area = document.querySelector('.arrangement').getBoundingClientRect()
-        const field = document.querySelector('section.field').getBoundingClientRect()
-        return Math.min(field.right, area.right) - Math.max(field.left, area.left) >= Math.min(field.width, 200) - 1
-      })
-      const scrollAway = () => inPage(() => {
-        const area = document.querySelector('.arrangement')
-        area.scrollTo(area.scrollWidth, 0)
-      })
+      const firstInView = () =>
+        inPage(() => {
+          const area = document.querySelector('.arrangement').getBoundingClientRect()
+          const field = document.querySelector('section.field').getBoundingClientRect()
+          return Math.min(field.right, area.right) - Math.max(field.left, area.left) >= Math.min(field.width, 200) - 1
+        })
+      const scrollAway = () =>
+        inPage(() => {
+          const area = document.querySelector('.arrangement')
+          area.scrollTo(area.scrollWidth, 0)
+        })
       // Ersetzen im ersten Feld: dieselbe ID, dieselbe Zahl der Felder.
       await fileRow(second).click()
       await expect(find('section.field:nth-of-type(1) .file-label h1')).toHaveAttribute('title', second)

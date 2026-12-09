@@ -69,7 +69,14 @@ it('öffnet http und https im Browser (A2)', () => {
 it('öffnet weder andere Schemas noch Adressen mit Zugangsdaten', () => {
   const open = openRoute()
   const sender = page()
-  for (const url of ['file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'ms-settings:privacy', 'https://user:geheim@example.com/', 'nur Text', '']) {
+  for (const url of [
+    'file:///C:/Windows/System32/calc.exe',
+    'javascript:alert(1)',
+    'ms-settings:privacy',
+    'https://user:geheim@example.com/',
+    'nur Text',
+    ''
+  ]) {
     open(url, sender)
   }
   expect(openExternal).not.toHaveBeenCalled()

@@ -52,16 +52,14 @@ const keepRatio = computed(() => !!node.value.ratio)
 const measured = computed(() => !!props.width && !!props.height)
 
 // --- Gruppe ---
-const background = computed(() => (isGroup.value && node.value.background ? context.image(node.value.background) : undefined))
+const background = computed(() =>
+  isGroup.value && node.value.background ? context.image(node.value.background) : undefined
+)
 const backgroundStyle = computed(() => groupBackgroundStyle(background.value, node.value.backgroundStyle))
 </script>
 
 <template>
-  <div
-    class="canvas-node"
-    :class="rootClass"
-    :style="rootStyle"
-  >
+  <div class="canvas-node" :class="rootClass" :style="rootStyle">
     <NodeResizer
       v-if="canEdit"
       :is-visible="selected"
@@ -284,5 +282,4 @@ const backgroundStyle = computed(() => groupBackgroundStyle(background.value, no
 .canvas-node.selected.type-group {
   border-color: var(--accent);
 }
-
 </style>

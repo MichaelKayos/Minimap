@@ -140,9 +140,9 @@ function parseScalar(text: string): string | number | boolean | null | undefined
 
 function unquote(text: string): string {
   if (/^".*"$/.test(text)) {
-    return text.slice(1, -1).replace(/\\(["\\nt])/g, (_, char: string) =>
-      char === 'n' ? '\n' : char === 't' ? '\t' : char
-    )
+    return text
+      .slice(1, -1)
+      .replace(/\\(["\\nt])/g, (_, char: string) => (char === 'n' ? '\n' : char === 't' ? '\t' : char))
   }
   if (/^'.*'$/.test(text)) return text.slice(1, -1).replace(/''/g, "'")
   return text
@@ -218,7 +218,9 @@ export function renderProperties(properties: Property[], { escape, isWebAddress,
     } else if (kind === 'tags' || kind === 'list') {
       const items = Array.isArray(value)
         ? value
-        : String(value).split(kind === 'tags' ? /[\s,]+/ : /,\s*/).filter(Boolean)
+        : String(value)
+            .split(kind === 'tags' ? /[\s,]+/ : /,\s*/)
+            .filter(Boolean)
       shown = items.map((item) => (isWebAddress(item) ? link(item) : pill(item, kind === 'tags'))).join('')
     } else if (kind === 'link') {
       shown = link(String(value))

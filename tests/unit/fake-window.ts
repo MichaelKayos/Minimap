@@ -60,7 +60,9 @@ export interface FakeWindow extends EventEmitter {
 
 let nextId = 1
 
-export function createFakeWebContents(fields: Partial<Pick<FakeWebContents, 'url' | 'loading' | 'crashed'>> = {}): FakeWebContents {
+export function createFakeWebContents(
+  fields: Partial<Pick<FakeWebContents, 'url' | 'loading' | 'crashed'>> = {}
+): FakeWebContents {
   const contents = new EventEmitter() as FakeWebContents
   Object.assign(contents, {
     id: nextId++,
@@ -85,7 +87,9 @@ export function createFakeWebContents(fields: Partial<Pick<FakeWebContents, 'url
   return contents
 }
 
-export function createFakeWindow(fields: Partial<Pick<FakeWindow, 'title' | 'bounds' | 'normalBounds' | 'focused' | 'maximized'>> = {}): FakeWindow {
+export function createFakeWindow(
+  fields: Partial<Pick<FakeWindow, 'title' | 'bounds' | 'normalBounds' | 'focused' | 'maximized'>> = {}
+): FakeWindow {
   const window = new EventEmitter() as FakeWindow
   const bounds = fields.bounds ?? { x: 0, y: 0, width: 1200, height: 800 }
   const webContents = createFakeWebContents()

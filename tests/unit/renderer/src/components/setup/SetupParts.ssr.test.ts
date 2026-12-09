@@ -32,9 +32,16 @@ describe('Teile von „Projekt einrichten“', () => {
 
   it('fasst neue Dateien eines Ordners in eine Zeile und klappt die Startvorlagen ein', async () => {
     const rows = rowsOf([item('content', 'docs/agents/a.md', 'create'), item('content', 'docs/agents/b.md', 'create')])
-    const html = await renderHtml(SetupPlanList, { rows, templates: [item('template', '.minimap/templates/review.md', 'create')] })
-    expect(html).toContain('<li class="action-create folder-row">\n<code class="dir">docs/agents/</code>\n<ul class="names">')
-    expect(html).toMatch(/<li class="templates">\n<details>\n<summary>[\s\S]*<ul class="template-names">\n<li>\n<code>review<\/code>/)
+    const html = await renderHtml(SetupPlanList, {
+      rows,
+      templates: [item('template', '.minimap/templates/review.md', 'create')]
+    })
+    expect(html).toContain(
+      '<li class="action-create folder-row">\n<code class="dir">docs/agents/</code>\n<ul class="names">'
+    )
+    expect(html).toMatch(
+      /<li class="templates">\n<details>\n<summary>[\s\S]*<ul class="template-names">\n<li>\n<code>review<\/code>/
+    )
   })
 
   it('bietet nach getaner Arbeit nur „Schließen“', async () => {

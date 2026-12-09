@@ -9,8 +9,7 @@ function fakeListen() {
     handlers.set(channel, [...(handlers.get(channel) ?? []), handler])
     return () => undefined
   })
-  const emit = (channel: string, value: unknown): void =>
-    handlers.get(channel)?.forEach((handler) => handler(value))
+  const emit = (channel: string, value: unknown): void => handlers.get(channel)?.forEach((handler) => handler(value))
   return { listen, emit }
 }
 

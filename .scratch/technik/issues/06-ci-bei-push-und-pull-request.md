@@ -6,11 +6,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human — Luis: den Besitzer des Repositorys (`MichaelKayos`) bitten, unter Settings → Actions und in seinem Konto nachzusehen, warum keine Läufe starten; danach einen Pull Request mit absichtlichem Typfehler öffnen.
+**Status:** ready-for-human — CI läuft wieder (Läufe auf PR 20); offen ist nur Kriterium 1 für den Push auf `main`, belegbar nach dem Merge von PR 20.
 
-- [ ] Typprüfung und Unit-Tests laufen bei jedem Push auf `macos-15` und `windows-2025`
-- [ ] E2E läuft bei Pull Requests gegen `main` und lässt sich weiter von Hand starten
-- [ ] Ein Pull Request mit einem Typfehler wird rot
+- [ ] Typprüfung und Unit-Tests laufen bei jedem Pull Request und bei jedem Push auf `main`, auf `macos-15` und `windows-2025`
+- [x] E2E läuft bei Pull Requests gegen `main` und lässt sich weiter von Hand starten
+- [x] Ein Pull Request mit einem Typfehler wird rot
 
 ## Comments
 - **Umgesetzt (3. Dezember 2026), nicht in GitHub geprüft.** Neuer Workflow `.github/workflows/checks.yml` („Prüfungen“): `npm ci`, `npm run typecheck`, `npm test` auf `macos-15` und `windows-2025` bei jedem Push, jedem Pull Request und von Hand. `electron-e2e.yml` läuft jetzt zusätzlich bei Pull Requests gegen `main`. Beide brechen den Lauf für einen überholten Stand derselben Referenz ab. `docs/electron-testing.md` beschreibt das.
@@ -20,3 +20,8 @@
 - **Gegenprobe (4. Dezember 2026):** Ein minimaler Workflow (`ubuntu-latest`, `on: push` und `workflow_dispatch`, nur `echo`) auf `codex/windows-diagnostics` (Commit `e4cb306`) erzeugte in zwei Minuten keinen Lauf; er ist wieder entfernt. Auslöser stehen in `checks.yml` und `electron-e2e.yml` auf diesem Branch schon seit Arbeitspaket 0.1. Am YAML liegt es nicht.
 - Feinschliff 23 (4. Dezember 2026): Status auf `ready-for-human`. Am Code ist nichts mehr zu tun, es hängt am Besitzer des Repositorys. Bis dahin ersetzt `npm run check` (lokal) die Prüfungen aus CI, `npm run check:full` dazu E2E, `build:win` und den Start des Pakets (`technik/24`, `technik/29`). Gelaufen ist das nur lokal unter Windows.
 - Review 8. Dezember 2026: Am Code stimmt der Stand weiter. `checks.yml` läuft bei `push`, `pull_request` und `workflow_dispatch` auf `macos-15` und `windows-2025`, inzwischen mit `typecheck`, `lint`, `npm test` und `npm run quality` sowie einem zusätzlichen Lauf unter macOS mit Node 26 (`technik/07`). `electron-e2e.yml` läuft bei Pull Requests gegen `main` und von Hand. Die drei Kriterien bleiben offen, weil kein Lauf in GitHub belegt ist (Blockade des Besitzers, siehe oben).
+- **Geprüft gegen GitHub (9. Dezember 2026, technik/159):** Die Blockade ist weg, Actions läuft im Repository. Belege:
+  - Kriterium 2, abgehakt: „Electron E2E“ läuft bei Pull Requests gegen `main`, etwa Lauf 48380483050 (Ereignis `pull_request`, PR 20 `feature/new-areas-codebase-quality-session-templates` → `main`, macOS und Windows). Von Hand gestartet: Lauf 48396752805 (`workflow_dispatch` auf dem temporären Branch `politur/ci-159-fix`).
+  - Kriterium 3, abgehakt: Lauf 48149933404 von „Prüfungen“ (Ereignis `pull_request`, PR 20, Commit `527a1dc7`, 8. Dezember) ist rot, weil `npm run typecheck` auf allen drei Jobs scheitert (`TS2322` in `TicketDetails.test.ts` und `TicketNotices.test.ts`). Ein eigener Pull Request mit absichtlichem Typfehler war damit nicht mehr nötig.
+  - Kriterium 1, offen: „Prüfungen“ lief bis zum 8. Dezember bei jedem Push, auf macOS und Windows (etwa Lauf 47994126035, Push, beide grün; Lauf 48100905087, Push). Seit `3b2c0b88` („CI: Prüfungen bei Push nur auf main …“, 8. Dezember, 17:18 Uhr) läuft der Workflow bei Push nur noch auf `main`, dazu bei jedem Pull Request und von Hand; Grund steht in `checks.yml` (sonst lief jeder Push auf einen Branch mit Pull Request doppelt). Auf einem Branch mit Pull Request prüft damit jeder Push (etwa Lauf 48380482851 auf `90dec8f0`), auf einem Branch ohne Pull Request keiner. Ein Push auf `main` ist in GitHub noch nicht belegt. Das Kriterium in seinem Wortlaut gilt so nicht mehr; ob es an die Entscheidung aus `3b2c0b88` angepasst wird, entscheidet ein Mensch.
+- 2026-12-09, Koordinator (Politur): Kriterium 1 auf Wunsch von Luis an die Entscheidung aus `3b2c0b88` angepasst (Push nur noch auf `main`, dazu jeder Pull Request). Der Teil „jeder Pull Request“ ist belegt (Läufe von „Prüfungen“ auf PR 20, etwa 48149933404). Der Teil „Push auf `main`“ lässt sich erst belegen, wenn PR 20 zusammengeführt ist: Auf `main` steht noch die alte `checks.yml` ohne `3b2c0b88`. Das Kriterium bleibt bis dahin offen.

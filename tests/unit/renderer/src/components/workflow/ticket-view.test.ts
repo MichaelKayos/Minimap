@@ -19,20 +19,44 @@ import {
 import { ticket } from './workflow-fixture'
 
 const text = messagesFor('de').workflow
-const start = (fields: Partial<NextStart> = {}): NextStart => ({ phase: 'build', canStart: true, preferOpen: false, ...fields })
+const start = (fields: Partial<NextStart> = {}): NextStart => ({
+  phase: 'build',
+  canStart: true,
+  preferOpen: false,
+  ...fields
+})
 
 describe('ticketAccess', () => {
   it('ein offenes Ticket lässt sich bearbeiten', () => {
-    expect(ticketAccess(ticket('02'), false)).toEqual({ archived: false, readOnly: false, reopenable: false, reason: undefined })
+    expect(ticketAccess(ticket('02'), false)).toEqual({
+      archived: false,
+      readOnly: false,
+      reopenable: false,
+      reason: undefined
+    })
   })
 
   it('geschlossen: nur lesen, „Wieder öffnen“', () => {
-    expect(ticketAccess(ticket('01', { status: 'resolved' }), false)).toEqual({ archived: false, readOnly: true, reopenable: true, reason: 'closed' })
+    expect(ticketAccess(ticket('01', { status: 'resolved' }), false)).toEqual({
+      archived: false,
+      readOnly: true,
+      reopenable: true,
+      reason: 'closed'
+    })
   })
 
   it('archiviert geht vor eingestellt, eingestellt vor geschlossen; beides ohne „Wieder öffnen“', () => {
-    expect(ticketAccess(ticket('04', { status: 'archived' }), true)).toMatchObject({ archived: true, readOnly: true, reopenable: false, reason: 'archived' })
-    expect(ticketAccess(ticket('01', { status: 'resolved' }), true)).toMatchObject({ readOnly: true, reopenable: false, reason: 'sunset' })
+    expect(ticketAccess(ticket('04', { status: 'archived' }), true)).toMatchObject({
+      archived: true,
+      readOnly: true,
+      reopenable: false,
+      reason: 'archived'
+    })
+    expect(ticketAccess(ticket('01', { status: 'resolved' }), true)).toMatchObject({
+      readOnly: true,
+      reopenable: false,
+      reason: 'sunset'
+    })
     expect(ticketAccess(ticket('02'), true)).toMatchObject({ readOnly: true, reason: 'sunset' })
   })
 })
@@ -59,12 +83,23 @@ describe('statusComment', () => {
 describe('criteriaProgress und criterionChecked', () => {
   it('zählt und rundet den Anteil', () => {
     expect(criteriaProgress([])).toEqual({ checked: 0, percent: 0 })
-    expect(criteriaProgress([{ label: 'a', checked: true }, { label: 'b', checked: false }, { label: 'c', checked: false }])).toEqual({ checked: 1, percent: 33 })
+    expect(
+      criteriaProgress([
+        { label: 'a', checked: true },
+        { label: 'b', checked: false },
+        { label: 'c', checked: false }
+      ])
+    ).toEqual({ checked: 1, percent: 33 })
     expect(criteriaProgress([{ label: 'a', checked: true }])).toEqual({ checked: 1, percent: 100 })
   })
 
   it('liest den Haken an Stelle und Text; ein verschobenes Kriterium zählt nicht', () => {
-    const one = ticket('02', { criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }] })
+    const one = ticket('02', {
+      criteria: [
+        { label: 'a', checked: true },
+        { label: 'b', checked: false }
+      ]
+    })
     expect(criterionChecked(one, 0, 'a')).toBe(true)
     expect(criterionChecked(one, 1, 'b')).toBe(false)
     expect(criterionChecked(one, 1, 'a')).toBe(false)
@@ -83,7 +118,13 @@ describe('nextSession', () => {
 })
 
 describe('detailsKey', () => {
-  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({ key, defaultPrevented: false, shiftKey: false, altKey: false, ...fields })
+  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({
+    key,
+    defaultPrevented: false,
+    shiftKey: false,
+    altKey: false,
+    ...fields
+  })
   const free = { modifier: true, covered: false, canPrimary: true }
 
   it('Esc schließt, auch ohne Modifikator', () => {
@@ -112,7 +153,9 @@ describe('pendingText', () => {
     expect(pendingText(undefined, text)).toBe('')
     const change = { path: 'x', change: { kind: 'resolve' as const }, description: 'Ticket schließen' }
     expect(pendingText({ ...change, reason: 'changed' }, text)).toBe(text.pending.conflict('Ticket schließen'))
-    expect(pendingText({ ...change, reason: 'failed', message: 'EACCES' }, text)).toBe(text.pending.failed('Ticket schließen', text.ticket.writeFailed('EACCES')))
+    expect(pendingText({ ...change, reason: 'failed', message: 'EACCES' }, text)).toBe(
+      text.pending.failed('Ticket schließen', text.ticket.writeFailed('EACCES'))
+    )
     expect(pendingText({ ...change, reason: 'failed', message: 'EACCES' }, text)).toContain('Speichern gescheitert')
   })
 })
@@ -122,15 +165,24 @@ describe('cardState', () => {
   const base = { next: start(), session: undefined, blocked: false }
 
   it('erledigt geht vor allem und bietet nichts an', () => {
-    const closed = cardState(ticket('01', { status: 'resolved' }), { ...base, session: running, next: start({ preferOpen: true }) })
+    const closed = cardState(ticket('01', { status: 'resolved' }), {
+      ...base,
+      session: running,
+      next: start({ preferOpen: true })
+    })
     expect(closed).toMatchObject({ word: 'closed', preferOpen: false, showSession: false })
     expect(cardState(ticket('04', { status: 'archived' }), base).word).toBe('archived')
   })
 
   it('eine Session, die dich braucht, steht vor Blockern; eine andere dahinter', () => {
-    expect(cardState(ticket('02'), { ...base, session: running, next: start({ preferOpen: true }), blocked: true }))
-      .toMatchObject({ word: 'session', preferOpen: true, showSession: true, canStart: false })
-    expect(cardState(ticket('02'), { ...base, session: running, blocked: true })).toMatchObject({ word: 'blocked', showSession: true, canStart: true })
+    expect(
+      cardState(ticket('02'), { ...base, session: running, next: start({ preferOpen: true }), blocked: true })
+    ).toMatchObject({ word: 'session', preferOpen: true, showSession: true, canStart: false })
+    expect(cardState(ticket('02'), { ...base, session: running, blocked: true })).toMatchObject({
+      word: 'blocked',
+      showSession: true,
+      canStart: true
+    })
     expect(cardState(ticket('02'), { ...base, session: running }).word).toBe('session')
   })
 
@@ -174,13 +226,22 @@ describe('sessionTicket', () => {
   })
 
   it('verknüpft: das Ticket', () => {
-    expect(sessionTicket('s1', [linked], [alpha], [{ sessionId: 's1', path: 'x' }])).toEqual({ kind: 'linked', ticket: linked })
+    expect(sessionTicket('s1', [linked], [alpha], [{ sessionId: 's1', path: 'x' }])).toEqual({
+      kind: 'linked',
+      ticket: linked
+    })
   })
 
   it('gescheitert: Feature und Nummer, oder der Pfad, wenn das Ticket fehlt', () => {
     const open = ticket('04')
-    expect(sessionTicket('s2', [open], [alpha], [{ sessionId: 's2', path: open.path }])).toEqual({ kind: 'failed', label: 'Alpha #04' })
-    expect(sessionTicket('s2', [], [alpha], [{ sessionId: 's2', path: 'weg.md' }])).toEqual({ kind: 'failed', label: 'weg.md' })
+    expect(sessionTicket('s2', [open], [alpha], [{ sessionId: 's2', path: open.path }])).toEqual({
+      kind: 'failed',
+      label: 'Alpha #04'
+    })
+    expect(sessionTicket('s2', [], [alpha], [{ sessionId: 's2', path: 'weg.md' }])).toEqual({
+      kind: 'failed',
+      label: 'weg.md'
+    })
   })
 
   it('bietet Verknüpfen nur mit offenem Ticket in laufendem Feature an', () => {

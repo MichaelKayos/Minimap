@@ -79,8 +79,7 @@ export function ruleKeeps(rule: WatchRule, parts: readonly string[]): boolean {
       rules.length === 0 ||
       rules.some(
         (keep) =>
-          (keep.name === undefined || keep.name === name) &&
-          (keep.suffix === undefined || name.endsWith(keep.suffix))
+          (keep.name === undefined || keep.name === name) && (keep.suffix === undefined || name.endsWith(keep.suffix))
       )
     )
   })

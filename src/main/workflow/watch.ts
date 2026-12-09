@@ -36,7 +36,10 @@ export function onRepoConfigChange(listener: (environmentPath: string, contents:
  */
 let templateWatch: { localFolder: string; listener: (environmentPath: string, contents: Page) => void } | undefined
 
-export function onTemplatesChange(localFolder: string, listener: (environmentPath: string, contents: Page) => void): void {
+export function onTemplatesChange(
+  localFolder: string,
+  listener: (environmentPath: string, contents: Page) => void
+): void {
   templateWatch = { localFolder, listener }
 }
 
@@ -47,13 +50,24 @@ export function onTemplatesChange(localFolder: string, listener: (environmentPat
  */
 const localTemplateWatches = new Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>()
 
-function watchLocalTemplates(folder: string, changed: () => void, watcher: FileWatcher, log: Pick<Logger, 'error'>): TemplateFolderWatch {
+function watchLocalTemplates(
+  folder: string,
+  changed: () => void,
+  watcher: FileWatcher,
+  log: Pick<Logger, 'error'>
+): TemplateFolderWatch {
   let shared = localTemplateWatches.get(folder)
   if (!shared) {
     const listeners = new Set<() => void>()
-    const watch = watchTemplateFolder(folder, () => {
-      for (const listener of listeners) listener()
-    }, log, undefined, watcher)
+    const watch = watchTemplateFolder(
+      folder,
+      () => {
+        for (const listener of listeners) listener()
+      },
+      log,
+      undefined,
+      watcher
+    )
     shared = { watch, listeners }
     localTemplateWatches.set(folder, shared)
   }
@@ -69,10 +83,12 @@ function watchLocalTemplates(folder: string, changed: () => void, watcher: FileW
 }
 
 /** `touched` und `rescan` heißen: Es kann sich etwas geändert haben. Fehler stehen nur im Protokoll. */
-const changedOn = (path: string, changed: () => void, log: Pick<Logger, 'error'>) => (event: WatchEvent): void => {
-  if (event.kind === 'error') log.error(`Beobachten von ${path}`, event.message)
-  else if (event.kind !== 'ready') changed()
-}
+const changedOn =
+  (path: string, changed: () => void, log: Pick<Logger, 'error'>) =>
+  (event: WatchEvent): void => {
+    if (event.kind === 'error') log.error(`Beobachten von ${path}`, event.message)
+    else if (event.kind !== 'ready') changed()
+  }
 
 class WorkflowOfWindow implements Disposable {
   private watcher?: FileWatch | undefined
@@ -96,12 +112,16 @@ class WorkflowOfWindow implements Disposable {
   /** Der Zähler der Stände dieses Fensters; jeder Stand, der hinausgeht, bekommt den nächsten (technik/149). */
   private revision = 0
 
-  constructor(
-    private readonly contents: Page,
-    private readonly files: EnvironmentFiles,
-    private readonly fileWatcher: FileWatcher,
-    private readonly log: Pick<Logger, 'error'>
-  ) {}
+  private readonly contents: Page
+  private readonly files: EnvironmentFiles
+  private readonly fileWatcher: FileWatcher
+  private readonly log: Pick<Logger, 'error'>
+  constructor(contents: Page, files: EnvironmentFiles, fileWatcher: FileWatcher, log: Pick<Logger, 'error'>) {
+    this.contents = contents
+    this.files = files
+    this.fileWatcher = fileWatcher
+    this.log = log
+  }
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
   show(environmentPath: string, root: string): void {
@@ -170,7 +190,11 @@ class WorkflowOfWindow implements Disposable {
     const target = 'path' in resolved ? resolved.path : watchable ? join(environmentPath, root) : undefined
     if (target) {
       // Feature-Ordner, `issues/` und die Dateien darin.
-      this.watcher = this.fileWatcher.watch(target, { depth: 2 }, changedOn(target, () => this.schedule(), this.log))
+      this.watcher = this.fileWatcher.watch(
+        target,
+        { depth: 2 },
+        changedOn(target, () => this.schedule(), this.log)
+      )
     }
     await this.read()
   }

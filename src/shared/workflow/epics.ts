@@ -15,9 +15,7 @@ import type { Feature, WorkflowEpic } from './model'
  * (das Epic ist *nicht eingetragen*: ID ohne Titel, kein stilles „ohne Epic“),
  * `undefined` ohne `epic:`.
  */
-type FeatureEpic =
-  | { kind: 'listed'; epic: WorkflowEpic }
-  | { kind: 'unlisted'; id: string }
+type FeatureEpic = { kind: 'listed'; epic: WorkflowEpic } | { kind: 'unlisted'; id: string }
 
 export function featureEpic(feature: Pick<Feature, 'epic'>, epics: readonly WorkflowEpic[]): FeatureEpic | undefined {
   if (!feature.epic) return undefined
@@ -27,7 +25,9 @@ export function featureEpic(feature: Pick<Feature, 'epic'>, epics: readonly Work
 
 /** Die IDs der Epics, die nur über `epic:` bekannt sind, alphabetisch (Entscheidung 6). */
 export function unlistedEpicIds(features: readonly Pick<Feature, 'epic'>[], epics: readonly WorkflowEpic[]): string[] {
-  const unlisted = new Set(features.map((feature) => featureEpic(feature, epics)).flatMap((one) => (one?.kind === 'unlisted' ? [one.id] : [])))
+  const unlisted = new Set(
+    features.map((feature) => featureEpic(feature, epics)).flatMap((one) => (one?.kind === 'unlisted' ? [one.id] : []))
+  )
   return [...unlisted].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
@@ -62,7 +62,12 @@ export function setSpecEpic(markdown: string, id: string | undefined): string {
 }
 
 /** Der Text einer neuen `spec.md` mit Titel, Beschreibung und, falls angegeben, Epic. */
-export function featureSpecMarkdown(input: { title: string; description: string; epic?: string | undefined; ticketsHeading: string }): string {
+export function featureSpecMarkdown(input: {
+  title: string
+  description: string
+  epic?: string | undefined
+  ticketsHeading: string
+}): string {
   const text = featureMarkdown(input.title, input.description, input.ticketsHeading)
   return input.epic ? setSpecEpic(text, input.epic) : text
 }

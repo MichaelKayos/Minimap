@@ -12,7 +12,9 @@ const t = useMessages()
 <template>
   <div class="ticket-preset">
     <p v-if="ticket.phase" class="phase-explain">{{ ticket.phase.explain }}</p>
-    <p class="ticket-path"><AppIcon name="file" /> <span>{{ t.workflow.start.preset(ticket.label) }} · <code>{{ ticket.path }}</code></span></p>
+    <p class="ticket-path">
+      <AppIcon name="file" /> <span>{{ t.workflow.start.preset(ticket.label) }} · <code>{{ ticket.path }}</code></span>
+    </p>
     <p v-if="ticket.alreadyLinked" class="linked-notice">{{ t.workflow.start.alreadyLinked }}</p>
   </div>
 </template>

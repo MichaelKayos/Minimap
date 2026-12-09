@@ -33,8 +33,11 @@ export function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>, 
   if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
     return Promise.resolve(true)
   }
-  return questions.ask(contents, scopeOf, (requestId) => publish(contents, app.leaveRequested, requestId), () =>
-    askNatively(contents, dialog)
+  return questions.ask(
+    contents,
+    scopeOf,
+    (requestId) => publish(contents, app.leaveRequested, requestId),
+    () => askNatively(contents, dialog)
   )
 }
 

@@ -29,7 +29,8 @@ const api = vi.hoisted(() => {
     explorer: {
       showMenu: vi.fn(),
       onInsertChosen: listen(),
-      onBesideChosen: listen(), onActivateChosen: listen(),
+      onBesideChosen: listen(),
+      onActivateChosen: listen(),
       onNewSessionChosen: listen(),
       onDeleteChosen: listen(),
       delete: vi.fn()
@@ -42,7 +43,12 @@ const api = vi.hoisted(() => {
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const running = (id: string): Session => ({
-  id, cwd: '/umgebung', lastActivity: 0, archived: false, location: 'background', title: `Titel ${id}`
+  id,
+  cwd: '/umgebung',
+  lastActivity: 0,
+  archived: false,
+  location: 'background',
+  title: `Titel ${id}`
 })
 const ended = (id: string): Session => ({ ...running(id), location: 'nowhere' })
 
@@ -57,7 +63,10 @@ let editing: ReturnType<typeof useEditingStore>
 function showFileBeside(path: string): void {
   entryMenu.follow()
   entryMenu.showEntryMenu(path, undefined, true)
-  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({ path, edge: 'right' })
+  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({
+    path,
+    edge: 'right'
+  })
 }
 
 beforeEach(() => {

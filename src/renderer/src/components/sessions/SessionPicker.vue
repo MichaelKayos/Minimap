@@ -30,7 +30,9 @@ const selectedId = ref<string>()
 let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
-const openHere = computed(() => openHereIds(mainView.panes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined))))
+const openHere = computed(() =>
+  openHereIds(mainView.panes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined)))
+)
 /** Für ein leeres Feld: Die Session kommt hinein, statt daneben. */
 const into = computed(() => drag.pickerFor?.mode === 'into')
 const edges: { edge: Edge; label: 'openLeft' | 'openRight' | 'openTop' | 'openBottom' }[] = [
@@ -44,7 +46,11 @@ const selected = computed(() => props.sessions.find(({ id }) => id === selectedI
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
-  return titleFor(titleOf(session), { openHere: openHere.value.has(session.id), unavailable: unavailable(session) }, t.value.environment.picker)
+  return titleFor(
+    titleOf(session),
+    { openHere: openHere.value.has(session.id), unavailable: unavailable(session) },
+    t.value.environment.picker
+  )
 }
 
 function dragStart(event: DragEvent, session: Session): void {
@@ -79,7 +85,13 @@ const texts = computed(() => {
 const choices = computed(() =>
   into.value
     ? [{ key: 'into', edge: undefined, label: t.value.environment.picker.openInto, run: chooseInto }]
-    : edges.map(({ edge, label }) => ({ key: edge, edge, label: t.value.environment.picker[label], run: () => choose(edge) })))
+    : edges.map(({ edge, label }) => ({
+        key: edge,
+        edge,
+        label: t.value.environment.picker[label],
+        run: () => choose(edge)
+      }))
+)
 /** Noch keine Session gewählt, oder die gewählte geht nicht. */
 const cannotChoose = computed(() => !selected.value || unavailable(selected.value))
 
@@ -124,18 +136,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    class="backdrop"
-    :class="{ dragging: drag.picker === 'dragging' }"
-    @click.self="dismiss"
-  >
-    <div
-      ref="popup"
-      class="popup"
-      role="dialog"
-      :aria-label="texts.title"
-      tabindex="-1"
-    >
+  <div class="backdrop" :class="{ dragging: drag.picker === 'dragging' }" @click.self="dismiss">
+    <div ref="popup" class="popup" role="dialog" :aria-label="texts.title" tabindex="-1">
       <h2 class="heading">{{ texts.title }}</h2>
       <p class="hint">{{ texts.hint }}</p>
       <div class="grid">
@@ -170,7 +172,12 @@ onMounted(() => {
       </div>
       <!-- Von Anfang an da, damit der Hinweis stimmt und das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
       <div class="placement">
-        <button type="button" class="button quiet cancel" :title="`${t.environment.picker.cancel} (Esc)`" @click="dismiss">
+        <button
+          type="button"
+          class="button quiet cancel"
+          :title="`${t.environment.picker.cancel} (Esc)`"
+          @click="dismiss"
+        >
           {{ t.environment.picker.cancel }}
         </button>
         <span>{{ selected ? titleOf(selected) : t.environment.picker.chooseFirst }}</span>
@@ -327,5 +334,4 @@ onMounted(() => {
   overflow-wrap: anywhere;
   font-size: var(--text-s);
 }
-
 </style>

@@ -1,15 +1,27 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, findAll, inPage, keys, pause, pointer, releaseInput, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  findAll,
+  inPage,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  test,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { project, backToGrid, sidebarTab, treeRow } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Session aus dem Raster-Popup daneben ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) =>
-      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const card = (number) => find(`[data-session="${idOf(number)}"]`)
@@ -31,31 +43,41 @@ nordlicht(({ openProject }) => {
         cwd: project,
         startedAt: Date.now()
       })
-      const others = JSON.parse(agents).filter(
-        ({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3)
-      )
-      await writeFile(
-        agentsFile,
-        JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')])
-      )
+      const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(1) && sessionId !== idOf(3))
+      await writeFile(agentsFile, JSON.stringify([...others, background(1, 'popup01'), background(3, 'popup03')]))
     }
 
     const attachStarted = (attachId) =>
-      waitUntil(() => received(attachId).then(() => true, () => false))
+      waitUntil(() =>
+        received(attachId).then(
+          () => true,
+          () => false
+        )
+      )
 
     /** Der Hauptbereich und die Felder von links nach rechts, mit dem, was sie zeigen. */
-    const rects = () => inPage(() => {
-      const box = (element) => {
-        const rect = element?.getBoundingClientRect()
-        return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
-      }
-      const shows = (field) =>
-        field.querySelector('.reading') ? 'reading' : field.querySelector('.file-preview') ? 'file' : field.querySelector('.fullscreen') ? 'terminal' : 'empty'
-      return {
-        content: box(document.querySelector('.content')),
-        fields: [...document.querySelectorAll('section.field')].map((field) => ({ ...box(field), shows: shows(field) }))
-      }
-    })
+    const rects = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element?.getBoundingClientRect()
+          return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
+        }
+        const shows = (field) =>
+          field.querySelector('.reading')
+            ? 'reading'
+            : field.querySelector('.file-preview')
+              ? 'file'
+              : field.querySelector('.fullscreen')
+                ? 'terminal'
+                : 'empty'
+        return {
+          content: box(document.querySelector('.content')),
+          fields: [...document.querySelectorAll('section.field')].map((field) => ({
+            ...box(field),
+            shows: shows(field)
+          }))
+        }
+      })
 
     const isHalf = (box, content, side) =>
       Math.abs(box.width * 2 - content.width) <= 2 &&
@@ -207,10 +229,12 @@ nordlicht(({ openProject }) => {
       await find('.placement button[data-edge="bottom"]').click()
       await expect(fields()).toHaveCount(2)
       await attachStarted('popup01')
-      const boxes = await inPage(() => [...document.querySelectorAll('section.field')].map((field) => {
-        const { y, height } = field.getBoundingClientRect()
-        return { y: Math.round(y), height: Math.round(height) }
-      }))
+      const boxes = await inPage(() =>
+        [...document.querySelectorAll('section.field')].map((field) => {
+          const { y, height } = field.getBoundingClientRect()
+          return { y: Math.round(y), height: Math.round(height) }
+        })
+      )
       // Untereinander, je die Hälfte der Höhe.
       expect(boxes[1].y).toBe(boxes[0].y + boxes[0].height)
       expect(Math.abs(boxes[0].height - boxes[1].height)).toBeLessThanOrEqual(1)

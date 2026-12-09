@@ -23,7 +23,11 @@ interface WindowLifecycle {
 }
 
 /** `window-all-closed` darf vor `ready` angemeldet werden, `activate` erst danach. */
-export function followWindowLifecycle(app: LifecycleApp, event: 'window-all-closed' | 'activate', deps: WindowLifecycle): void {
+export function followWindowLifecycle(
+  app: LifecycleApp,
+  event: 'window-all-closed' | 'activate',
+  deps: WindowLifecycle
+): void {
   if (event === 'window-all-closed') {
     app.on(event, () => {
       if (quitsWhenAllClosed(deps.platform)) deps.requestQuit()

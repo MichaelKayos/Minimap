@@ -10,9 +10,12 @@ import { compose } from '../../../src/main/app/compose'
 import { platform } from '../../fakes/platform'
 import { replaceableSystemHost } from '../../fakes/system-host'
 
-compose({
-  platform,
-  files: environmentFiles,
-  gitFiles: nodeGitFiles,
-  logged: (log) => ({ claudeData: claudeData(platform, log), ...replaceableSystemHost(log) })
-}, electronAppShell)
+compose(
+  {
+    platform,
+    files: environmentFiles,
+    gitFiles: nodeGitFiles,
+    logged: (log) => ({ claudeData: claudeData(platform, log), ...replaceableSystemHost(log) })
+  },
+  electronAppShell
+)

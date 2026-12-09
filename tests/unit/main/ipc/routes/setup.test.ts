@@ -62,16 +62,20 @@ function routes(): Route {
     },
     registry: {
       // Das Fenster, das fragt, trägt den Ordner im Feld `environment`.
-      environmentOf: (sender: { environment?: string }) => (sender.environment ? { path: sender.environment, name: '' } : null),
+      environmentOf: (sender: { environment?: string }) =>
+        sender.environment ? { path: sender.environment, name: '' } : null,
       environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
     },
     log
   } as unknown as SetupParts
   routeSetup({ handle: register, on: register } as unknown as AppRouter, parts)
-  return { call: (entry, folder) => handlers.get(entry.channel)!({}, { environment: folder } as unknown as WebContents) }
+  return {
+    call: (entry, folder) => handlers.get(entry.channel)!({}, { environment: folder } as unknown as WebContents)
+  }
 }
 
-const status = (route: Route, folder: string): Promise<SetupStatus> => route.call(setup.status, folder) as Promise<SetupStatus>
+const status = (route: Route, folder: string): Promise<SetupStatus> =>
+  route.call(setup.status, folder) as Promise<SetupStatus>
 
 let counter = 0
 beforeEach(() => {
@@ -111,7 +115,12 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
     environment: { path },
     contents: { isDestroyed: () => destroyed, send: (channel, value) => void sent.push([name, channel, value]) }
   })
-  state.windows = [window('C:/Westwind', 'eins'), window('C:/Westwind', 'zwei'), window('C:/Ostlicht', 'fremd'), window('C:/Westwind', 'zu', true)]
+  state.windows = [
+    window('C:/Westwind', 'eins'),
+    window('C:/Westwind', 'zwei'),
+    window('C:/Ostlicht', 'fremd'),
+    window('C:/Westwind', 'zu', true)
+  ]
   seed({ setupOffered: ['C:/Westwind'] })
   const route = routes()
   route.call(setup.dismissHint, 'C:/Westwind')
@@ -119,7 +128,10 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
   // Gemerkt in settings.json, nicht im Ordner; das Angebot bleibt stehen.
   expect(settings()).toEqual({ setupOffered: ['C:/Westwind'], setupHintDismissed: ['C:/Westwind'] })
   const now: SetupStatus = { configured: false, hintDismissed: true, offered: true }
-  expect(sent).toEqual([['eins', setup.statusChanged.channel, now], ['zwei', setup.statusChanged.channel, now]])
+  expect(sent).toEqual([
+    ['eins', setup.statusChanged.channel, now],
+    ['zwei', setup.statusChanged.channel, now]
+  ])
   // Ein zweites Ausblenden schreibt keinen doppelten Eintrag.
   route.call(setup.dismissHint, 'C:/Westwind')
   await vi.waitFor(() => expect(sent).toHaveLength(4))
