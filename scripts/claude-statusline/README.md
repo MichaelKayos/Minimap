@@ -3,15 +3,15 @@
 A status line for Claude Code, for working on Minimap. It is personal setup, not part of the app, and it changes nothing in Claude Code's configuration unless you install it yourself.
 
 ```
-Opus 5.5 · high │ statusline rework │ Minimap on feature/fundament (1 uncommitted) │ PR #42 ✗ changes requested
-cache warm 4m left │ board 78 to review +3 new │ $1.23 · +120 −30 · 45m
+Opus 5.5 │ effort high │ branch feature/fundament (1 uncommitted, ↑2 to push) │ worktree wave-3
+PR #42 ✗ changes requested │ cache warm 4m left │ board 78 to review +3 new │ $1.23 · +120 −30 · 45m
 Session limit  ███████▋░░░░  64%  resets 17:40 (in 3h 00m) · ⚠ runs out in 1h 07m (32%/h)
 Weekly limit   ███▋░░░░░░░░  30%  resets Sat 09:00 (in 3d) · ✓ lasts (8%/day)
 Context        ██████████▍░  86%  125k tokens · auto-compact at 100% · nearly full – try /compact
 ```
 
-- **Line 1, where you are:** model, effort level, `fast` and `no thinking` when they apply, the vim mode, the session's name and agent, the project, the branch with "clean" or the number of uncommitted files, commits to push or pull, the worktree, and the pull request (or GitLab merge request) with its review state. In terminals that support it, the pull request number is a link (Ctrl-click or Cmd-click).
-- **Line 2, what is going on:** the prompt cache, the board's review queue, and this session's cost, changed lines and time.
+- **Line 1, where you are:** model, effort level, the branch with "clean" or the number of uncommitted files and commits to push or pull, and the worktree.
+- **Line 2, what is going on:** the pull request (or GitLab merge request) with its review state, the prompt cache, the board's review queue, and this session's cost, changed lines and time. In terminals that support it, the pull request number is a link (Ctrl-click or Cmd-click).
 - **Gauge rows:** the 5-hour session limit, the weekly limit, the spend limit of a gateway if there is one, and the context window. Each limit shows its reset time, its burn rate and whether it lasts until the reset at that rate.
 
 ### Colours
@@ -24,7 +24,7 @@ Bars and their percentages are green below 50 %, yellow from 50 to 80 % and red 
 
 ### Width
 
-Claude Code passes the terminal width. When a line does not fit, the least important items are left out first: on line 2 time, changed lines, cost, cache; on line 1 session name, worktree, vim mode, pull request. Gauge rows drop the reset countdown first, then the reset time, and keep the forecast with its burn rate as long as possible.
+Claude Code passes the terminal width. When a line does not fit, the least important items are left out first: on line 2 time, changed lines, cost, cache, then board and pull request. Line 1 keeps all its items and shortens a long branch name. Gauge rows drop the reset countdown first, then the reset time, and keep the forecast with its burn rate as long as possible.
 
 ## Board count
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Claude Code status line.
 
-  1   Where:  model · effort │ session │ project on branch (state) │ worktree │ PR
-  2   Work:   prompt cache │ board │ cost · lines · time
+  1   Where:  model │ effort │ branch (state) │ worktree
+  2   Work:   pull request │ prompt cache │ board │ cost · lines · time
   3-  Gauges: session limit, weekly limit (spend limit), context window, each
               with its bar, reset and burn rate
 
@@ -393,40 +393,32 @@ def render(d, cols):
     cwd = s("workspace", "current_dir") or s("cwd")
     project = s("workspace", "project_dir")
 
-    # Line 1: where am I
+    # Line 1: model, effort, branch, worktree
     l1 = []
     model = s("model", "display_name")
     if model:
-        bits = [f"{BOLD}{CYAN}{model}{RST}", s("effort", "level")]
-        if g("fast_mode") is True:
-            bits.append("fast")
-        if g("thinking", "enabled") is False:
-            bits.append("no thinking")
-        l1.append((0, join(MID, bits)))
-    vim = s("vim", "mode")
-    if vim:
-        l1.append((2, f"{BOLD}{vim}{RST}"))
-    name = s("session_name")
-    agent = s("agent", "name")
-    if name or agent:
-        who = join(MID, [cut(name, 28), f"{label('agent')} {agent}" if agent else ""])
-        l1.append((5, who))
+        l1.append((0, f"{BOLD}{CYAN}{model}{RST}"))
+    effort = s("effort", "level")
+    if effort:
+        l1.append((0, f"{label('effort')} {effort}"))
     if cwd:
-        where = f"{BOLD}{os.path.basename(os.path.normpath(cwd))}{RST}"
         st = git_state(cwd, session)
         if st:
             branch, changed, ahead, behind = st
-            branch = cut(branch, max(16, min(48, cols // 4)))
             state = [f"{YELLOW}{changed} uncommitted{RST}" if changed else f"{GREEN}clean{RST}"]
             if ahead:
                 state.append(f"{CYAN}↑{ahead} to push{RST}")
             if behind:
                 state.append(f"{MAG}↓{behind} to pull{RST}")
-            where += f" {label('on')} {branch} {label('(')}{', '.join(state)}{label(')')}"
-        l1.append((0, where))
-        wt = s("worktree", "name") or s("workspace", "git_worktree")
-        if wt:
-            l1.append((4, f"{label('worktree')} {MAG}{wt}{RST}"))
+            state = f"{label('(')}{', '.join(state)}{label(')')}"
+            l1.append((0, (branch, state)))
+    wt = s("worktree", "name") or s("workspace", "git_worktree")
+    if wt:
+        l1.append((0, f"{label('worktree')} {MAG}{wt}{RST}"))
+    l1 = fit_branch(l1, cols)
+
+    # Pull request, first item of line 2
+    pr = ""
     pr_num = s("pr", "number")
     if pr_num:
         is_mr = s("pr", "kind") == "mr"
@@ -437,7 +429,7 @@ def render(d, cols):
             "pending": f"{YELLOW}awaiting review{RST}",
             "draft": f"{YELLOW}draft{RST}",
         }.get(s("pr", "review_state").lower(), s("pr", "review_state").replace("_", " "))
-        l1.append((1, join(" ", [tag, state])))
+        pr = join(" ", [tag, state])
 
     # Limits and context: a gauge row each
     limits = []
@@ -464,7 +456,7 @@ def render(d, cols):
                          ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) or None
 
     # Line 2: what's going on
-    l2 = []
+    l2 = [(1, pr)]
 
     pc = g("prompt_cache")
     if isinstance(pc, dict):
@@ -519,6 +511,17 @@ def render(d, cols):
     return "\n".join(filter(None, [fit(l1, cols), fit(l2, cols, TAIL)] + rows))
 
 
+def fit_branch(items, cols):
+    """Line 1 keeps all its items: a long branch name gives way first."""
+    def build(limit):
+        return [(p, f"{label('branch')} {cut(t[0], limit)} {t[1]}" if isinstance(t, tuple) else t)
+                for p, t in items]
+
+    branch = next((t[0] for _, t in items if isinstance(t, tuple)), "")
+    over = width(join(BAR, [t for _, t in build(len(branch))])) - cols
+    return build(max(8, len(branch) - over) if over > 0 else len(branch))
+
+
 def columns():
     try:
         c = int(os.environ.get("COLUMNS", ""))
@@ -542,7 +545,7 @@ def demo():
         "five_hour": {"used_percentage": 18, "resets_at": NOW + 3 * 3600},
         "seven_day": {"used_percentage": 30, "resets_at": NOW + 3 * 86400}},
         context_window={"used_percentage": 35, "context_window_size": 200000})
-    busy = dict(base, session_name="statusline rework",
+    busy = dict(base, worktree={"name": "wave-3"},
                 pr={"number": 42, "review_state": "changes_requested"},
                 prompt_cache={"warm": True, "caching_observed": True, "expires_at": NOW + 40},
                 rate_limits={
