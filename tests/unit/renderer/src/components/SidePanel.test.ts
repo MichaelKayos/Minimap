@@ -2,23 +2,26 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
+import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
 import SidePanel from '../../../../../src/renderer/src/components/SidePanel.vue'
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {
   mounted?.unmount()
   mounted = undefined
-  localStorage.clear()
 })
 
 async function panel() {
-  localStorage.setItem('minimap.sidebar.tab', JSON.stringify({ '/projekte/demo': 'sessions' }))
   const { wrapper } = mountWithApp(SidePanel, {
     props: { environmentName: 'demo', environmentPath: '/projekte/demo', narrow: false, place: 'grid' },
-    api: { newSession: { choices: () => Promise.resolve({ folder: '' }) } },
+    api: {
+      app: { sidebarTabs: () => Promise.resolve({ '/projekte/demo': 'sessions' }) },
+      newSession: { choices: () => Promise.resolve({ folder: '' }) }
+    },
     stubs: { FileExplorer: true, SidebarResizer: true }
   })
   mounted = wrapper
+  useSidebarStore().follow()
   await flushPromises()
   return wrapper
 }

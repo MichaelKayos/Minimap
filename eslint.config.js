@@ -327,6 +327,11 @@ const nodeGlobals = nodeGlobalNames.map((name) => ({
   name,
   message: `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
 }))
+/** Der Speicher des Webview hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144). `window.localStorage` trifft `checkGlobalObject`. */
+const webviewStorage = ['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({
+  name,
+  message: `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
+}))
 /** Mit `checkGlobalObject` auch als `window.open`, `globalThis.open`, `self.open`. */
 const rendererGlobals = {
   checkGlobalObject: true,
@@ -339,6 +344,7 @@ const rendererGlobals = {
       name,
       message: `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
     })),
+    ...webviewStorage,
     ...nodeGlobals
   ]
 }

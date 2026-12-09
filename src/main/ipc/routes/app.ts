@@ -9,6 +9,7 @@ import { rateLimitPer } from '../../rate-limit'
 import type { Page } from '../../ports/page'
 import { setSidebarCollapsed, sidebarCollapsed } from '../../sidebar-collapsed'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
+import { setSidebarTab, sidebarTabs } from '../../sidebar-tabs'
 import { shellHost } from '../../system-host'
 import { LINKS_PER_WINDOW, openOutside } from '../../window-guards'
 import { windowRegistry } from '../../window-registry'
@@ -44,6 +45,8 @@ export function routeApp(
     router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
     router.handle(app.sidebarCollapsed, () => sidebarCollapsed()),
     router.on(app.setSidebarCollapsed, (collapsed) => setSidebarCollapsed(collapsed)),
+    router.handle(app.sidebarTabs, () => sidebarTabs()),
+    router.on(app.setSidebarTab, ({ folder, tab }) => setSidebarTab(folder, tab)),
     router.on(app.reportError, (report, sender) => reportUiError(sender, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.openExternal, ({ url }, sender) =>

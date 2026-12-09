@@ -13,6 +13,7 @@ vi.mock('../../../../../src/main/logger', () => ({ reportUiError: vi.fn() }))
 vi.mock('../../../../../src/main/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
 vi.mock('../../../../../src/main/sidebar-collapsed', () => ({ setSidebarCollapsed: vi.fn(), sidebarCollapsed: vi.fn() }))
 vi.mock('../../../../../src/main/sidebar-width', () => ({ setSidebarWidth: vi.fn(), sidebarWidth: vi.fn() }))
+vi.mock('../../../../../src/main/sidebar-tabs', () => ({ setSidebarTab: vi.fn(), sidebarTabs: vi.fn() }))
 
 /** Die Nachricht „Link öffnen“, wie sie aus einem Fenster kommt. */
 function openRoute(): (url: string, sender: WebContents) => void {
