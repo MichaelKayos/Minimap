@@ -24,6 +24,7 @@ export type MenuCommand =
   | 'nextNeedsYou'
   | 'splitRight'
   | 'splitDown'
+  | 'maximize'
 
 /** Windows und Linux: Strg, und Strg+Umschalt dort, wo Strg allein `claude` gehört. */
 const CONTROL: { [command in MenuCommand]: string } = {
@@ -41,7 +42,9 @@ const CONTROL: { [command in MenuCommand]: string } = {
   nextNeedsYou: 'Control+Shift+A',
   // Das aktive Feld teilen (app-rahmen/38); bis dahin „Daneben öffnen …“.
   splitRight: 'Control+Shift+D',
-  splitDown: 'Control+Shift+U'
+  splitDown: 'Control+Shift+U',
+  // Das aktive Feld vergrößern und zurück (app-rahmen/42).
+  maximize: 'Control+Shift+M'
 }
 
 /** Als Wert je System, nicht als Zweig: So bleibt jedes System für sich prüfbar. */
@@ -58,7 +61,8 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
     sessions: 'Command+Shift+S',
     nextNeedsYou: 'Command+Shift+A',
     splitRight: 'Command+Shift+D',
-    splitDown: 'Command+Shift+U'
+    splitDown: 'Command+Shift+U',
+    maximize: 'Command+Shift+M'
   },
   win32: CONTROL,
   linux: CONTROL

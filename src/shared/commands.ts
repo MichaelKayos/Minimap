@@ -172,6 +172,8 @@ export interface PaneMenuState {
   popup: boolean
   /** Mehr als ein Feld ist offen. */
   closable: boolean
+  /** Dieses Feld füllt gerade den ganzen Hauptbereich (app-rahmen/42). */
+  maximized: boolean
 }
 
 const inPane = (s: PaneMenuState): boolean => s.inPane
@@ -195,6 +197,12 @@ export const paneMenuCommands = {
     visible: inPane
   },
   'pane-split-down': { title: (m) => m.environment.pane.splitDown, keys: (host) => acceleratorOf(host, 'splitDown'), visible: inPane },
+  // Unter 330 px steht der Knopf nicht mehr in der Kopfzeile, nur noch hier.
+  'pane-maximize': {
+    title: (m, s) => (s.maximized ? m.environment.pane.restore : m.environment.pane.maximize),
+    keys: (host) => acceleratorOf(host, 'maximize'),
+    visible: (s) => s.inPane && s.closable
+  },
   'pane-close': { title: (m) => m.environment.pane.close, visible: (s) => s.inPane && s.closable, separated: true }
 } as const satisfies Group<string, PaneMenuState>
 

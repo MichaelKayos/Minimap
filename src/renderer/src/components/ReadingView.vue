@@ -17,6 +17,7 @@ import {
 import { createRenderer } from '../preview/renderer'
 import { useSessionOf } from '../composables/use-session-of'
 import { useTerminalsStore } from '../stores/terminals'
+import { useViewStore } from '../stores/view'
 import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../status'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -44,6 +45,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
+const mainView = useViewStore()
 const session = useSessionOf(props)
 const history = shallowRef<HistoryEntry[]>()
 const failure = ref<ReadableError>()
@@ -181,6 +183,11 @@ watch([() => props.sessionId, () => session.value?.lastActivity], load, { immedi
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`).
   if (!handlesEscape(event, props.active)) return
+  // Ein vergrößertes Feld stellt zuerst die Anordnung wieder her (app-rahmen/42).
+  if (mainView.restore()) {
+    event.preventDefault()
+    return
+  }
   if (leaveKind(props.split) === 'close') emit('close')
   else emit('back')
 }

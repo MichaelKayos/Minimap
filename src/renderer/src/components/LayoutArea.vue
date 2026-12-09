@@ -6,12 +6,15 @@
  * selbst stehen flach im Dokument, nach ihrer ID: So bleibt ein Feld dieselbe
  * Ansicht, wenn sich der Baum um es herum ändert. Reicht der Platz für die
  * Mindestgröße der Felder nicht, wird die Anordnung größer, und der Hauptbereich
- * rollt; ein neues oder aktiv gewordenes Feld wird ins Bild gerollt.
+ * rollt; ein neues oder aktiv gewordenes Feld wird ins Bild gerollt. Ein
+ * vergrößertes Feld (app-rahmen/42) füllt den sichtbaren Ausschnitt; die übrigen
+ * bleiben, wo und wie groß sie sind, nur unsichtbar, damit ihre Terminals und
+ * Dateien weiterleben.
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../composables/use-i18n'
-import { arrange } from '../split-view'
+import { arrange, type Box } from '../split-view'
 import { useDragStore } from '../stores/drag'
 import { useViewStore } from '../stores/view'
 import LayoutPane from './LayoutPane.vue'
@@ -36,6 +39,22 @@ const viewport = ref({ width: 0, height: 0 })
 
 const arrangement = computed(() =>
   mainView.layout ? arrange(mainView.layout.root, viewport.value) : undefined)
+
+/** Wohin der Hauptbereich beim Vergrößern gerollt war: Das vergrößerte Feld deckt genau diesen Ausschnitt. */
+const scrolled = ref({ x: 0, y: 0 })
+watch(
+  () => mainView.maximized,
+  (pane) => {
+    if (pane !== undefined && scroller.value) scrolled.value = { x: scroller.value.scrollLeft, y: scroller.value.scrollTop }
+  },
+  { flush: 'sync' }
+)
+
+/** Wo das Feld liegt: an seiner Stelle in der Anordnung, vergrößert auf dem ganzen Ausschnitt. */
+function boxOf(id: string): Box {
+  if (mainView.maximized === id) return { ...scrolled.value, ...viewport.value }
+  return arrangement.value!.panes.get(id)!
+}
 
 function measure(): void {
   const box = scroller.value
@@ -65,7 +84,7 @@ watch(
 
 <template>
   <div class="layout-area">
-    <div ref="scroller" class="arrangement" role="group" :aria-label="t.environment.pane.arrangement">
+    <div ref="scroller" class="arrangement" :class="{ maximized: mainView.maximized !== undefined }" role="group" :aria-label="t.environment.pane.arrangement">
       <div
         v-if="arrangement"
         class="canvas"
@@ -75,12 +94,12 @@ watch(
           v-for="pane in mainView.panes"
           :key="pane.id"
           :pane="pane"
-          :box="arrangement.panes.get(pane.id)!"
+          :box="boxOf(pane.id)"
           :sessions="sessions"
           @back="emit('back')"
           @stage="(id, stage) => emit('stage', id, stage)"
         />
-        <SplitDivider v-for="divider in arrangement.dividers" :key="divider.key" :divider="divider" />
+        <SplitDivider v-for="divider in mainView.maximized === undefined ? arrangement.dividers : []" :key="divider.key" :divider="divider" />
       </div>
     </div>
     <EdgeDropZones v-if="drag.zonesShown" />
@@ -98,6 +117,11 @@ watch(
   position: absolute;
   inset: 0;
   overflow: auto;
+}
+
+/* Vergrößert rollt der Hauptbereich nicht: Das Feld deckt den Ausschnitt, wo er war. */
+.arrangement.maximized {
+  overflow: hidden;
 }
 
 .canvas {

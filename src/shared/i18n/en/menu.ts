@@ -30,7 +30,8 @@ export const menu: MenuMessages = {
     sessions: 'Sessions',
     nextNeedsYou: 'Next Session That Needs You',
     splitRight: 'Split Right',
-    splitDown: 'Split Down'
+    splitDown: 'Split Down',
+    maximize: 'Maximize or Restore Pane'
   },
   edit: {
     label: 'Edit',

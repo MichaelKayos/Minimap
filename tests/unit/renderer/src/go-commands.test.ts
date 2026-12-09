@@ -10,6 +10,7 @@ const canOpen = (candidate: Session): boolean => candidate.location !== undefine
 const state = (more: Partial<GoState> = {}): GoState => ({
   covered: false,
   hasLayout: true,
+  multiplePanes: true,
   sessions: [],
   currentId: undefined,
   canOpen,
@@ -25,15 +26,20 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   })
 
   it('ein Dialog oder die Suche behält die Tastatur: nichts geschieht', () => {
-    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'splitRight', 'splitDown'] as const) {
+    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'splitRight', 'splitDown', 'maximize'] as const) {
       expect(planGo(command, state({ covered: true }))).toEqual({ do: 'nothing' })
     }
   })
 
+  it('Vergrößern gibt es nur mit mehr als einem Feld; sonst tut das Kürzel nichts (app-rahmen/42)', () => {
+    expect(planGo('maximize', state())).toEqual({ do: 'pane', action: 'maximize' })
+    expect(planGo('maximize', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
+  })
+
   describe('Rechts teilen und Unten teilen', () => {
     it('teilt das aktive Feld, sobald eine Anordnung offen ist', () => {
-      expect(planGo('splitRight', state())).toEqual({ do: 'split', edge: 'right' })
-      expect(planGo('splitDown', state())).toEqual({ do: 'split', edge: 'bottom' })
+      expect(planGo('splitRight', state())).toEqual({ do: 'pane', action: { split: 'right' } })
+      expect(planGo('splitDown', state())).toEqual({ do: 'pane', action: { split: 'bottom' } })
     })
 
     it('im Raster sagt ein Hinweis, was fehlt', () => {

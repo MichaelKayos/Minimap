@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Content, Layout } from '../../../../../src/renderer/src/layout'
+import type { ViewEvent } from '../../../../../src/renderer/src/main-view'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { openView } from '../../../builders'
 
@@ -172,5 +173,70 @@ describe('was der Hauptbereich zeigt', () => {
     expect([view.activeTerminal, view.activeReading, view.activeFile]).toEqual(['a', undefined, undefined])
     view.dispatch({ type: 'show', content: session('a', true) })
     expect([view.activeTerminal, view.activeReading]).toEqual([undefined, 'a'])
+  })
+})
+
+describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
+  it('mit nur einem Feld geschieht nichts', () => {
+    view.toggleMaximized()
+    expect(view.maximized).toBeUndefined()
+    expect(view.restore()).toBe(false)
+  })
+
+  it('vergrößert das aktive Feld und stellt es wieder her, ohne die Ansicht zu ändern', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    const before = view.view
+    view.toggleMaximized()
+    expect(view.maximized).toBe('p2')
+    expect(view.view).toBe(before)
+    expect(view.panes).toHaveLength(2)
+    view.toggleMaximized()
+    expect(view.maximized).toBeUndefined()
+    expect(view.view).toBe(before)
+  })
+
+  it('der Knopf eines anderen Feldes macht es zuerst aktiv', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    view.toggleMaximized('p1')
+    expect([view.maximized, view.activePane]).toEqual(['p1', 'p1'])
+  })
+
+  it('restore meldet, ob etwas vergrößert war', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    view.toggleMaximized()
+    expect(view.restore()).toBe(true)
+    expect(view.maximized).toBeUndefined()
+  })
+
+  it('Teilen, Schließen, ein anderes aktives Feld und das Verlassen heben es auf', () => {
+    const events: Array<() => ViewEvent> = [
+      () => ({ type: 'split', edge: 'bottom' }),
+      () => ({ type: 'close', pane: view.panes[0]!.id }),
+      () => ({ type: 'activate', pane: view.panes[0]!.id }),
+      () => ({ type: 'leave' })
+    ]
+    for (const event of events) {
+      view.dispatch({ type: 'show', content: file('a.md') })
+      view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+      view.toggleMaximized()
+      expect(view.maximized).toBeDefined()
+      view.dispatch(event())
+      expect(view.maximized).toBeUndefined()
+    }
+  })
+
+  it('eine Datei im vergrößerten Feld öffnen lässt es vergrößert', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    view.toggleMaximized()
+    view.dispatch({ type: 'show', content: file('c.md'), keepSplit: true })
+    expect(view.maximized).toBe('p2')
+    expect(view.activeFile).toBe('c.md')
+  })
+
+  it('Zurück und Vor heben es auf', () => {
+    view.dispatch({ type: 'split', edge: 'right', content: file('b.md') })
+    view.toggleMaximized()
+    view.set(view.view)
+    expect(view.maximized).toBeUndefined()
   })
 })

@@ -30,6 +30,8 @@ import {
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore } from '../stores/editing'
 import { useEntryMenuStore } from '../stores/entry-menu'
+import { useViewStore } from '../stores/view'
+import MaximizeButton from './MaximizeButton.vue'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
@@ -63,6 +65,7 @@ const emit = defineEmits<{ back: []; close: [] }>()
 
 const entryMenu = useEntryMenuStore()
 const t = useMessages()
+const mainView = useViewStore()
 const edits = useEditingStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
@@ -184,6 +187,11 @@ function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). In
   // der geteilten Ansicht schließt Esc nur dieses Feld.
   if (!handlesEscape(event, props.active)) return
+  // Ein vergrößertes Feld stellt zuerst die Anordnung wieder her (app-rahmen/42).
+  if (mainView.restore()) {
+    event.preventDefault()
+    return
+  }
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
   leave()
@@ -255,6 +263,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <SplitSessionButton :pane="pane" />
+        <MaximizeButton v-if="pane !== undefined" :pane="pane" />
         <button
           type="button"
           class="button more"

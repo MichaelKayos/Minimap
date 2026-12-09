@@ -5090,6 +5090,148 @@ ${before}`)
       }
     })
   })
+  test.describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
+    const second = 'vergroessern-zwei.md'
+    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
+    const fields = () => findAll('section.field')
+    const maximizeButton = (scope) => find('button.maximize-pane', scope)
+
+    /** Der Hauptbereich und die Felder in ihrer Reihenfolge: Platz, ob sichtbar, ob aktiv. */
+    const arrangement = () => inPage(() => {
+      const box = (element) => {
+        const rect = element.getBoundingClientRect()
+        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
+      }
+      return {
+        area: box(document.querySelector('.arrangement')),
+        fields: [...document.querySelectorAll('section.field')].map((field) => ({
+          ...box(field),
+          hidden: getComputedStyle(field).visibility === 'hidden',
+          active: field.classList.contains('active')
+        })),
+        dividers: document.querySelectorAll('[role="separator"][aria-label="Teiler zwischen den Feldern"]').length
+      }
+    })
+    const near = (a, b) => Math.abs(a - b) <= 2
+    const sameBox = (a, b) => near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height)
+
+    /** Zwei Felder: README.md links, die zweite Datei rechts (aktiv). */
+    async function openTwoFields() {
+      await openProject()
+      await fileRow('README.md').click()
+      await menuOf(fileRow(second))
+      await chooseInEntryMenu('Rechts daneben öffnen')
+      await expect(fields()).toHaveCount(2)
+    }
+
+    test.beforeAll(async () => {
+      await writeFile(join(project, second), 'zwei')
+    })
+
+    test.afterAll(async () => {
+      await rm(join(project, second), { force: true })
+    })
+
+    test('mit einem Feld gibt es keinen Knopf, und das Kürzel tut nichts', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await expect(fields()).toHaveCount(1)
+      await expect(find('button.maximize-pane')).not.toBeAttached()
+      await goTo('maximize')
+      const { fields: [only] } = await arrangement()
+      expect(only.hidden).toBe(false)
+      await expect(find('button.maximize-pane')).not.toBeAttached()
+    })
+
+    test('Kürzel und Knopf vergrößern das aktive Feld und stellen die Anordnung samt Teilerlage wieder her', async () => {
+      await openTwoFields()
+      const before = await arrangement()
+      expect(before.dividers).toBe(1)
+      const active = find('section.field.active')
+      await expect(maximizeButton(active)).toHaveAttribute('aria-label', 'Vergrößern')
+
+      // Kürzel: das aktive Feld füllt den Hauptbereich, das andere bleibt, wie es ist, nur unsichtbar.
+      await goTo('maximize')
+      const zoomed = await arrangement()
+      expect(sameBox(zoomed.fields[1], zoomed.area)).toBe(true)
+      expect(zoomed.fields[1].hidden).toBe(false)
+      expect(zoomed.fields[0].hidden).toBe(true)
+      expect(sameBox(zoomed.fields[0], before.fields[0])).toBe(true)
+      expect(zoomed.dividers).toBe(0)
+      await expect(maximizeButton(active)).toHaveAttribute('aria-label', 'Anordnung wiederherstellen')
+      await expect(find('section.field.active .file-preview h1')).toContainText(second, innerText)
+
+      // Derselbe Weg zurück: die Felder liegen wieder an ihrer Stelle.
+      await goTo('maximize')
+      expect(await arrangement()).toEqual(before)
+      await expect(maximizeButton(active)).toHaveAttribute('aria-label', 'Vergrößern')
+
+      // Der Knopf tut dasselbe.
+      await maximizeButton(active).click()
+      expect(sameBox((await arrangement()).fields[1], before.area)).toBe(true)
+      await maximizeButton(active).click()
+      expect(await arrangement()).toEqual(before)
+    })
+
+    test('Esc in einer Datei stellt die Anordnung wieder her, ohne ein Feld zu schließen', async () => {
+      await openTwoFields()
+      const before = await arrangement()
+      await goTo('maximize')
+      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute('aria-label', 'Anordnung wiederherstellen')
+      await keys(Key.Escape)
+      await expect(find('section.field.active button.maximize-pane')).toHaveAttribute('aria-label', 'Vergrößern')
+      await expect(fields()).toHaveCount(2)
+      expect(await arrangement()).toEqual(before)
+    })
+
+    test('das Terminal im vergrößerten Feld passt seine Größe an und bleibt angehängt', async () => {
+      // Eine Session läuft im Hintergrund, damit ihre Kachel ein Terminal hat.
+      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
+      const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(3))
+      await writeFile(agentsFile, JSON.stringify([...others,
+        { sessionId: idOf(3), id: 'vergr03', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      try {
+        await maximizeTerminal()
+      } finally {
+        await writeFile(agentsFile, agents)
+      }
+    })
+
+    async function maximizeTerminal() {
+      await openProject()
+      await find('article.has-live').click()
+      const terminal = find('.pane:not(.preview) .host')
+      await expect(terminal).toBeVisible()
+      const cols = () => inPage(() => document.querySelector('.pane:not(.preview) .host')?.minimapTerminal?.cols)
+      await goTo('splitRight')
+      await expect(fields()).toHaveCount(2)
+      // Ein Klick ins Terminal macht sein Feld wieder aktiv.
+      await terminal.click()
+      await expect(find('section.field.active .pane:not(.preview) .host')).toBeVisible()
+      const before = await waitUntil(cols)
+      const boxBefore = await arrangement()
+      await goTo('maximize')
+      await waitUntil(async () => (await cols()) > before, { timeoutMsg: 'Das Terminal ist nicht breiter geworden.' })
+      await expect(terminal).toBeVisible()
+      await goTo('maximize')
+      await waitUntil(async () => (await cols()) === before, { timeoutMsg: 'Das Terminal hat nach dem Wiederherstellen nicht seine alte Größe.' })
+      expect(await arrangement()).toEqual(boxBefore)
+    }
+
+    test('Teilen hebt das Vergrößern auf', async () => {
+      await openTwoFields()
+      await goTo('maximize')
+      await goTo('splitDown')
+      await expect(fields()).toHaveCount(3)
+      await expect(find('h1=Leeres Feld')).toBeVisible()
+      const { fields: boxes } = await arrangement()
+      expect(boxes.some(({ hidden }) => hidden)).toBe(false)
+      const labels = await inPage(() => [...document.querySelectorAll('button.maximize-pane')].map((button) => button.getAttribute('aria-label')))
+      expect(labels).toEqual(['Vergrößern', 'Vergrößern', 'Vergrößern'])
+    })
+  })
   test.describe('Jede Session und Datei nur in einem Feld (app-rahmen/39)', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>

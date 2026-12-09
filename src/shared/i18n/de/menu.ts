@@ -41,7 +41,8 @@ export const menu = {
     sessions: 'Sessions',
     nextNeedsYou: 'Nächste Session, die dich braucht',
     splitRight: 'Rechts teilen',
-    splitDown: 'Unten teilen'
+    splitDown: 'Unten teilen',
+    maximize: 'Feld vergrößern oder wiederherstellen'
   },
   edit: {
     label: 'Bearbeiten',

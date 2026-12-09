@@ -39,6 +39,8 @@ const readingId = computed(() => readingOf(props.pane.content))
 const filePath = computed(() => fileOf(props.pane.content))
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
+/** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
+const covered = computed(() => mainView.maximized !== undefined && mainView.maximized !== props.pane.id)
 const hasKeys = computed(() => mainView.activePane === props.pane.id)
 
 const shownBuild = computed(() => (terminalId.value ? terminals.builds.get(terminalId.value) : undefined))
@@ -84,7 +86,8 @@ function typeAhead(event: KeyboardEvent): void {
 <template>
   <section
     class="field"
-    :class="{ active: current }"
+    :class="{ active: current, covered, maximized: mainView.maximized === pane.id }"
+    :inert="covered"
     :style="boxStyle(box)"
     :data-pane="pane.id"
     @pointerdown.capture="activate"
@@ -149,6 +152,15 @@ function typeAhead(event: KeyboardEvent): void {
 .field.active {
   outline: 1px solid var(--line-accent);
   outline-offset: -1px;
+}
+
+/* Nicht `display: none`: Das Terminal behält seine Größe und seinen Platz. */
+.field.covered {
+  visibility: hidden;
+}
+
+.field.maximized {
+  z-index: 1;
 }
 
 .field > :deep(*:not(.drop-zones)) {

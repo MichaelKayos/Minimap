@@ -10,6 +10,7 @@ import { stopOption, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
+import MaximizeButton from './MaximizeButton.vue'
 import PaneMenu from './PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
@@ -17,8 +18,9 @@ import SplitSessionButton from './SplitSessionButton.vue'
 /**
  * Die Kopfzeile eines Feldes mit einer Session (app-rahmen/38, Plan „Kopfzeile
  * eines Feldes“): Titel, darunter Status als Wort, Model, Ort, Subagents und das
- * verknüpfte Ticket; rechts Raster-Popup, ⋯ (Umbenennen, Beenden, Teilen,
- * Schließen) und ✕. Unter 330 px steht das Raster-Popup nur noch im ⋯-Menü.
+ * verknüpfte Ticket; rechts Raster-Popup, Vergrößern, ⋯ (Umbenennen, Beenden,
+ * Teilen, Vergrößern, Schließen) und ✕. Unter 330 px stehen Raster-Popup und
+ * Vergrößern nur noch im ⋯-Menü.
  */
 const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
@@ -111,6 +113,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
         </button>
         <ResumeButton :session="session" />
         <SplitSessionButton v-if="sessionId || placeholderButtons" :pane="pane" :disabled="!sessionId" />
+        <MaximizeButton :pane="pane" />
         <!-- Bis die Session bekannt ist, steht ⋯ schon da, ausgegraut. -->
         <button
           v-if="placeholderButtons"
@@ -277,7 +280,8 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
 
 /* Noch schmaler: Das Raster-Popup steht nur noch im ⋯-Menü (Vorschlag aus dem Clickdummy). */
 @container (max-width: 330px) {
-  .actions :deep(.split-session) { display: none; }
+  .actions :deep(.split-session),
+  .actions :deep(.maximize-pane) { display: none; }
   .title { font-size: var(--text-m); }
 }
 

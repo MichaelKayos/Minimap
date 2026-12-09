@@ -14,6 +14,7 @@ import { useDragStore } from '../stores/drag'
 import { useNewSessionStore } from '../stores/new-session'
 import { useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
+import MaximizeButton from './MaximizeButton.vue'
 import PaneMenu from './PaneMenu.vue'
 
 const props = defineProps<{ pane: PaneId }>()
@@ -46,6 +47,7 @@ function chooseFile(): void {
         <p class="facts">{{ t.environment.pane.emptyFacts }}</p>
       </div>
       <div class="actions">
+        <MaximizeButton :pane="pane" />
         <PaneMenu :pane="pane" :popup="false" />
         <button
           v-if="mainView.isSplit"

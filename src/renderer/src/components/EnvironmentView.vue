@@ -39,7 +39,7 @@ import { useNoticesStore } from '../stores/notices'
 import { useWorkflowStore } from '../stores/workflow'
 import { useOverlaysStore } from '../stores/overlays'
 import type { GoCommand } from '../../../shared/contract/go'
-import { planGo } from '../go-commands'
+import { planGo, type PaneAction } from '../go-commands'
 import { useViewHistory } from '../composables/use-view-history'
 import { useWindowKey } from '../composables/use-window-key'
 import ArchiveList from './ArchiveList.vue'
@@ -317,6 +317,7 @@ function goTo(command: GoCommand): void {
     // Die Dateisuche lädt nach und steht bis dahin nicht im Stapel.
     covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
     hasLayout: !!mainView.layout,
+    multiplePanes: mainView.isSplit,
     sessions: tiles.value.map(({ session }) => session),
     currentId: activeContextSessionId.value,
     canOpen
@@ -340,11 +341,20 @@ function goTo(command: GoCommand): void {
     case 'notice':
       showGoNotice(plan.notice)
       return
-    case 'split':
-      // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.
-      drag.closePicker()
-      mainView.dispatch({ type: 'split', edge: plan.edge })
+    case 'pane':
+      goInPane(plan.action)
   }
+}
+
+/** Teilen und Vergrößern des aktiven Feldes (aus `planGo`). */
+function goInPane(action: PaneAction): void {
+  if (action === 'maximize') {
+    mainView.toggleMaximized()
+    return
+  }
+  // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.
+  drag.closePicker()
+  mainView.dispatch({ type: 'split', edge: action.split })
 }
 
 /**

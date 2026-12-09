@@ -157,7 +157,9 @@ export const environment: EnvironmentMessages = {
     rename: 'Rename …',
     splitRight: 'Split right',
     splitDown: 'Split down',
-    arrangement: 'Pane layout'
+    arrangement: 'Pane layout',
+    maximize: 'Maximize',
+    restore: 'Restore layout'
   },
   subagents: {
     label: 'Subagents',

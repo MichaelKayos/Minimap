@@ -55,7 +55,8 @@ const items = computed(() => {
     stoppable: !!session && props.stoppable,
     stopping: !!session && notices.pendingStops.has(session.id),
     popup,
-    closable: view.isSplit
+    closable: view.isSplit,
+    maximized: view.maximized === pane
   }
   const split = (edge: 'right' | 'bottom'): void => {
     if (pane !== undefined) view.dispatch({ type: 'split', pane, edge })
@@ -66,6 +67,7 @@ const items = computed(() => {
     'pane-beside': () => pane !== undefined && drag.openPicker(pane),
     'pane-split-right': () => split('right'),
     'pane-split-down': () => split('bottom'),
+    'pane-maximize': () => view.toggleMaximized(pane),
     'pane-close': () => pane !== undefined && void terminals.closePane(pane)
   })
 })

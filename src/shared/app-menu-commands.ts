@@ -51,6 +51,7 @@ export const appMenuCommands = {
   'go-nextNeedsYou': go('nextNeedsYou'),
   'go-splitRight': go('splitRight'),
   'go-splitDown': go('splitDown'),
+  'go-maximize': go('maximize'),
   // Unter macOS steht „Über Minimap“ als Rolle im App-Menü.
   about: { title: (m) => m.menu.help.about, visible: ({ host }) => host !== 'darwin' },
   'log-folder': { title: (m) => m.menu.help.logFolder },

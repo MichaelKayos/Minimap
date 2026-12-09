@@ -7,6 +7,9 @@
 import type { GoCommand } from '../../shared/contract/go'
 import type { Session } from '../../shared/session'
 
+/** Was das aktive Feld tut. */
+export type PaneAction = 'maximize' | { split: 'right' | 'bottom' }
+
 /** Was die Ansicht jetzt tun soll. */
 type GoPlan =
   /** Ein Dialog oder die Suche liegt darüber und behält die Tastatur. */
@@ -19,14 +22,16 @@ type GoPlan =
   | { do: 'openSession'; session: Session }
   /** Ein Hinweis statt einer Aktion; `notice` ist der Schlüssel in `environment.view`. */
   | { do: 'notice'; notice: 'noneNeedsYou' | 'besideNeedsContent' }
-  /** Das aktive Feld teilen: Das neue Feld ist leer und aktiv (app-rahmen/38). */
-  | { do: 'split'; edge: 'right' | 'bottom' }
+  /** Am aktiven Feld: teilen (das neue Feld ist leer und aktiv, app-rahmen/38) oder vergrößern und wiederherstellen (app-rahmen/42). */
+  | { do: 'pane'; action: PaneAction }
 
 export interface GoState {
   /** Dialog oder Dateisuche liegt darüber (technik/137). */
   covered: boolean
   /** Der Hauptbereich zeigt eine Anordnung von Feldern. */
   hasLayout: boolean
+  /** Es gibt mehr als ein Feld: Nur dann lässt sich eines vergrößern. */
+  multiplePanes: boolean
   /** Die Sessions des Rasters in der Folge ihrer Kacheln. */
   sessions: Session[]
   /** Die Session, die gerade im Vordergrund ist, falls es eine gibt. */
@@ -64,7 +69,9 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
     case 'splitRight':
     case 'splitDown':
       return state.hasLayout
-        ? { do: 'split', edge: command === 'splitRight' ? 'right' : 'bottom' }
+        ? { do: 'pane', action: { split: command === 'splitRight' ? 'right' : 'bottom' } }
         : { do: 'notice', notice: 'besideNeedsContent' }
+    case 'maximize':
+      return state.multiplePanes ? { do: 'pane', action: 'maximize' } : { do: 'nothing' }
   }
 }

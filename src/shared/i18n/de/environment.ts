@@ -177,7 +177,9 @@ export const environment = {
     rename: 'Umbenennen …',
     splitRight: 'Rechts teilen',
     splitDown: 'Unten teilen',
-    arrangement: 'Anordnung der Felder'
+    arrangement: 'Anordnung der Felder',
+    maximize: 'Vergrößern',
+    restore: 'Anordnung wiederherstellen'
   },
   subagents: {
     label: 'Subagents',

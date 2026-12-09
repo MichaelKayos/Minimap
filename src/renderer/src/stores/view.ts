@@ -26,15 +26,24 @@ export const useViewStore = defineStore('view', () => {
    * gedrosselt an, damit die PTY nicht bei jedem Pixel eine neue bekommt.
    */
   const dividerMoving = ref(false)
-  /** Wie viele Feld-IDs dieses Fenster schon vergeben hat: Keine kommt zweimal. */
+  /**
+   * Das Feld, das den ganzen Hauptbereich füllt (app-rahmen/42). Nur die Oberfläche
+   * des Fensters: nicht in `View`, also weder im Verlauf noch in `layouts.json`.
+   */
+  const maximized = ref<PaneId>()
+  /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
 
   function apply(after: View): void {
     view.value = after
+    // Nur das aktive Feld bleibt vergrößert; ist es weg oder wechselt die Tastatur, endet das Vergrößern.
+    const layout = layoutOf(after)
+    if (maximized.value !== undefined && (!layout || layout.active !== maximized.value)) maximized.value = undefined
   }
 
   /** Die Ansicht wechselt, etwa bei Zurück und Vor. Eine schon offene Teilung behält ihre Anteile. */
   function set(after: View): void {
+    maximized.value = undefined
     // Kommt eine Anordnung von außen, vergibt das Fenster danach nur höhere IDs.
     const restored = layoutOf(after)
     if (restored) paneCount = Math.max(paneCount, ...panesOf(restored).map(({ id }) => paneNumber(id)))
@@ -42,6 +51,8 @@ export const useViewStore = defineStore('view', () => {
   }
 
   function dispatch(event: ViewEvent): void {
+    // Teilen, Schließen und jeder Wechsel der Ansicht stellen zuerst die Anordnung wieder her.
+    if (event.type !== 'show' && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate') maximized.value = undefined
     const after = next(view.value, event, paneIdOf(paneCount + 1))
     if (after === view.value) return
     paneCount += 1
@@ -106,6 +117,22 @@ export const useViewStore = defineStore('view', () => {
     return pane !== undefined && pane === activePane.value
   }
 
+  /** Das aktive Feld füllt den Hauptbereich, oder die Anordnung ist wieder da. Mit nur einem Feld geschieht nichts. */
+  function toggleMaximized(pane: PaneId | undefined = activePane.value): void {
+    if (maximized.value !== undefined) maximized.value = undefined
+    else if (isSplit.value && pane !== undefined) {
+      activate(pane)
+      maximized.value = pane
+    }
+  }
+
+  /** Stellt die Anordnung wieder her; `true`, wenn etwas vergrößert war (für Esc). */
+  function restore(): boolean {
+    const was = maximized.value !== undefined
+    maximized.value = undefined
+    return was
+  }
+
   /** Ein Klick in ein Feld macht es aktiv. Ohne Feld geschieht nichts. */
   function activate(pane: PaneId | undefined): void {
     if (pane !== undefined) dispatch({ type: 'activate', pane })
@@ -167,6 +194,9 @@ export const useViewStore = defineStore('view', () => {
     paneOfTerminal,
     hasKeys,
     activate,
+    maximized,
+    toggleMaximized,
+    restore,
     dividerMoving,
     moveDivider,
     takeShares,

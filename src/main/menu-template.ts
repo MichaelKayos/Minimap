@@ -177,7 +177,8 @@ export function menuTemplate(
       ...goItem('nextNeedsYou'),
       separator,
       ...goItem('splitRight'),
-      ...goItem('splitDown')
+      ...goItem('splitDown'),
+      ...goItem('maximize')
     ]
   }
   const edit: MenuItemConstructorOptions = {
