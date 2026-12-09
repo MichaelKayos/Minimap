@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 104: Abhängigkeiten exakt festlegen; Ablauf für Upgrades; Vorabversionen als Risiko führen
@@ -24,7 +24,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
 
 - [x] `package.json` enthält nur exakte Versionen; `npm ci` und `npm ls --depth=0` sind grün.
 - [x] Der Test scheitert bei einem Bereich.
-- [ ] Der Ablauf und der ADR sind geschrieben.
+- [x] Der Ablauf und der ADR sind geschrieben.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -40,3 +40,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.2. Plan:
   - ADR 0013 behauptet, den Grund für 27 habe „damals niemand festgehalten“. Das stimmt nicht: Commit 398fdc7 nennt ihn („npm audit meldete 29 Funde (10 hoch) … electron-builder ist erst ab 27.0.0-alpha.17 sauber“, verwundbare Unterabhängigkeiten wie minimatch/glob/tar). Der Entwurf verlangt die ADR „mit Grund“. Grund eintragen und die Ausstiegsbedingung daran knüpfen: Wechsel auf die stabile Fassung erst, wenn sie bei `npm audit` ebenso sauber ist (Prüfschritt `npm audit` ergänzen). Den Satz zu `electronFuses`/`fileOptions` als Grund streichen oder als Nebenfrage kennzeichnen.
   - Toter Link in beiden neuen Dokumenten: `docs/abhaengigkeiten-aktualisieren.md` und `docs/adr/0013-…` verweisen auf `0006-node-pty-1-2-beta-wegen-des-gemeinsamen-pty-helfers.md`; die Datei heißt `docs/adr/0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md`.
   - Danach `npm run quality:change` ausführen und den Beleg hier nennen.
+- 2026-12-09, Nacharbeit nach dem Review (Branch `fund/technik-104b`, nur Dokumente und Ticket): ADR 0013 nennt jetzt den Grund aus Commit 398fdc7 (`npm audit` 29 Funde, 10 hoch; electron-builder erst ab 27.0.0-alpha.17 sauber, verwundbares minimatch/glob/tar); die Spekulation zu `electronFuses`/`fileOptions` als Grund ist gestrichen (sie bleibt nur als Prüfpunkt im Changelog-Schritt). Ausstiegsbedingung: die stabile Fassung muss bei `npm audit` ebenso sauber sein; `npm audit` ist Schritt 1 und 2 der Ausstiegsschritte und Teil von Schritt 5 des Ablaufs. Toter Link auf ADR 0006 in beiden Dokumenten auf `0006-node-pty-1-2-beta-wegen-gemeinsamem-pty-helfer.md` korrigiert; alle vier Links beider Dateien geprüft und vorhanden. Der frühere Kommentar „Grund steht nirgends“ oben ist damit überholt. Lauf: `npx vitest run tests/lint` 12 Dateien, 146 Tests bestanden; `npm run quality:change -- --base feature/fundament`: keine Befunde in 2 geänderten Dateien; `npm audit` im Arbeitsstand: 0 Funde. Der volle `npm run check` lief auf Anweisung nicht neu (nur Dokumente und Ticket geändert; Grün am Stand 14b702b laut Review).
