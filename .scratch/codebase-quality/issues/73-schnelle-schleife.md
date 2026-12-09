@@ -23,3 +23,10 @@ Bezug: Review 7. **Was:** `npm run check:fast` (Typprüfung, oxlint, betroffene 
 ## Comments
 
 - 2026-12-09, angelegt aus dem Plan Politur, Welle 0.
+- 2026-12-09, umgesetzt (Kriterien nicht abgehakt, Prüfung offen):
+  - **Neu:** `npm run check:fast` (`typecheck`, `oxlint`, `vitest run --changed` auf `node`, `dom`, `ssr`, ohne Coverage), `npm run test:watch`, Vitest-Projekt `lint` für `tests/lint/**/*.test.ts` (aus `node` ausgenommen). Coverage bleibt allein in `npm test`, also in `check`. CLAUDE.md unter „Commands“ ergänzt.
+  - **Entscheidung Basis:** `--changed` ohne Ref vergleicht mit dem Arbeitsbaum (unversionierte und uncommittete Änderungen). `--changed main` taugt hier nicht: `main` liegt 1755 Dateien hinter `feature/fundament`, es liefe alles. Nach dem Commit läuft nichts; wer gegen einen Ref prüfen will, ruft `npm run check:fast -- --changed <ref>` (bei einem Skript mit `&&`-Kette hängt das Argument am letzten Befehl, also an vitest). `lint` ist nicht dabei: Die Regeltests starten ESLint und gehören zu `check`. Ändert sich `vitest.config.ts` oder `package.json`, startet Vitest alle Tests.
+  - **Zeit `check:fast`** (8 Kerne, 7 GB, einzeln gemessen): Änderung an einer Blattdatei (`src/shared/title-bar.ts`, 46 Tests): 21,7 s. Ungünstigster Fall, Änderung an `src/shared/commands.ts` (importiert fast überall, 464 Testdateien): 57 s und 61 s inklusive Typprüfung (19,6 s) und oxlint (0,3 s). Beides unter 90 s.
+  - **Einzelprojekte** (`npx vitest run --project <name>`): `node` 201 Dateien, 12 s; `lint` 21 Dateien, 9 s; `ssr` 30 Dateien, 2,6 s; `dom` 233 Dateien, 44 s. Alle grün.
+  - **Testdateien vorher/nachher** (`vitest list --filesOnly`): vorher `node` 222 (davon 21 unter `tests/lint/`), `dom` 233, `ssr` 30, gesamt 485. Nachher `node` 201, `lint` 21, `dom` 233, `ssr` 30, gesamt 485. Gleicher Umfang, `npm test` und `check` führen alle vier Projekte aus. `npm run check` selbst wurde nicht gelaufen (Speicher, parallele Agenten).
+  - CI (`.github/workflows/checks.yml`) unverändert: Kein gerufener Skriptname hat sich geändert.
