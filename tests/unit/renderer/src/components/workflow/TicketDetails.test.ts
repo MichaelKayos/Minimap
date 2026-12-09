@@ -52,7 +52,12 @@ function applied(before: Ticket, change: TicketChange): Ticket {
       return { ...before, status: 'archived', archivedFrom: before.status }
     case 'restore':
       return { ...before, status: before.archivedFrom, archivedFrom: '' }
-    default:
+    case 'addCriterion':
+    case 'addReference':
+    case 'linkSession':
+    case 'removeCriterion':
+    case 'removeReference':
+    case 'status':
       return before
   }
 }

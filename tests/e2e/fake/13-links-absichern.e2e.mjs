@@ -1,6 +1,18 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { exists, expect, find, inPage, innerText, keys, pause, pointer, test, waitUntil } from '../support/harness.mjs'
+import {
+  exists,
+  expect,
+  find,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  pointer,
+  test,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
   project,
@@ -18,8 +30,8 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Links und Öffnen absichern (Feinschliff 18)', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     let agents
 
     test.beforeAll(async () => {
@@ -178,7 +190,7 @@ nordlicht(({ openProject }) => {
           await menuOf(explorerRow('start18.bat'))
           await chooseInEntryMenu('Im Standardprogramm öffnen')
           await waitForCalls(openPath, 1)
-          expect((await openPath.calls())[0][0]).toMatch(/start18\.bat$/)
+          expect((await openPath.calls())[0]?.[0]).toMatch(/start18\.bat$/)
         })
       } finally {
         await restoreMenus()

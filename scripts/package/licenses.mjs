@@ -49,7 +49,7 @@ const sections = [...found]
   }))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
   .filter(
-    (item, index, all) => index === 0 || item.name !== all[index - 1].name || item.version !== all[index - 1].version
+    (item, index, all) => index === 0 || item.name !== all[index - 1]?.name || item.version !== all[index - 1]?.version
   )
 
 const out = [

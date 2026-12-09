@@ -5,10 +5,22 @@
 import { readdir, readFile, rename } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { expect, find, inPage, Key, keys, restartApp, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import {
+  expect,
+  find,
+  inPage,
+  Key,
+  keys,
+  restartApp,
+  switchTo,
+  test,
+  waitUntil,
+  windows,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
-const claudeDir = join(process.env.MINIMAP_E2E_ROOT, 'claude')
+const claudeDir = join(e2eRoot, 'claude')
 
 /** Die Aufrufe des nachgebauten `claude`, in ihrer Reihenfolge. */
 async function calls() {

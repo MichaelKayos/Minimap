@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, innerText, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, innerText, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { isWindows, assetShot } from './support/shared.mjs'
 
@@ -8,7 +8,7 @@ import { isWindows, assetShot } from './support/shared.mjs'
 // Später ginge es nicht mehr, denn eine gelungene Prüfung gilt bis zum Ende der App.
 test.describe('Erster Start ohne claude', () => {
   test('zeigt gleich die Startseite, unten rechts eine Warnung; die Fehlerbehebung nennt den Befehl und prüft erneut (app-rahmen/32)', async () => {
-    const flag = join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt')
+    const flag = join(e2eRoot, 'claude-fehlt')
     const dialog = find('dialog.claude-troubleshoot')
     try {
       // Die Startseite wartet nicht auf die Prüfung.

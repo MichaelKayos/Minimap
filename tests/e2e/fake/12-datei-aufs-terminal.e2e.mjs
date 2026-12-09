@@ -17,7 +17,8 @@ import {
   releaseInput,
   releaseKey,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
@@ -34,8 +35,8 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Datei aufs Terminal ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const spaced = 'Meine Notiz (alt).md'
     // Windows lässt Steuerzeichen im Dateinamen schon beim Anlegen nicht zu.
     const hostile = isWindows ? undefined : 'boese\rrm -rf x.md'
@@ -93,7 +94,9 @@ nordlicht(({ openProject }) => {
     test.afterAll(async () => {
       await writeFile(agentsFile, agents)
       await Promise.all(
-        [spaced, hostile, outside].filter(Boolean).map((name) => rm(join(project, name), { force: true }))
+        [spaced, hostile, outside]
+          .flatMap((name) => (name ? [name] : []))
+          .map((name) => rm(join(project, name), { force: true }))
       )
       // Der Ordner ist leer: `rmdir` löscht nur so einen.
       if (hostileFolder) await rmdir(join(project, hostileFolder))

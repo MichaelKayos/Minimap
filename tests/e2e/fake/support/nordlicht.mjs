@@ -12,7 +12,8 @@ import {
   switchTo,
   test,
   waitUntil,
-  windows
+  windows,
+  e2eRoot
 } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 import {
@@ -43,9 +44,9 @@ export function nordlicht(define) {
     let seededAgents
 
     test.beforeAll(async () => {
-      seededAgents = await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')
+      seededAgents = await readFile(join(e2eRoot, 'agents.json'), 'utf8')
       // Lief der Fall „Erster Start ohne claude“ nicht, etwa mit `--grep`, steht noch dessen Seite da.
-      await rm(join(process.env.MINIMAP_E2E_ROOT, 'claude-fehlt'), { force: true })
+      await rm(join(e2eRoot, 'claude-fehlt'), { force: true })
       await ensureClaude()
       // Jede Datei beginnt hier neu: Die Datei davor ließ eine Umgebung oder die Startseite offen.
       await showOnlyStartPage()
@@ -85,7 +86,7 @@ export function nordlicht(define) {
     test.afterEach(async () => {
       // Bricht Playwright einen Fall wegen der Zeit ab, läuft dessen `finally` nicht mehr rechtzeitig:
       // Seine Sessions blieben sonst in der Liste, und die Fälle danach griffen deren Kacheln.
-      await writeFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), seededAgents)
+      await writeFile(join(e2eRoot, 'agents.json'), seededAgents)
       keptWindow = await reusableProjectWindow()
       if (keptWindow) {
         try {
@@ -102,7 +103,7 @@ export function nordlicht(define) {
           return
         } catch (error) {
           // Der Weg von vorher über die Startseite. Er kostet mehr, geht aber immer.
-          console.warn(`Umgebungsfenster nicht weiterverwendet: ${error.message}`)
+          console.warn(`Umgebungsfenster nicht weiterverwendet: ${error instanceof Error ? error.message : error}`)
           keptWindow = undefined
         }
       }

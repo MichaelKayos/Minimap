@@ -2,13 +2,13 @@
 // vom ersten Bild an englisch; Menü und Fenster prüfen die Vitest-Tests der Sprache.
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, innerText, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, innerText, switchTo, test, waitUntil, windows, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
 // setup-onboarding/05: Die Dateien der Einrichtung entstehen in der Sprache, die der Dialog wählt, nicht in der der App.
 test.describe('Projekt einrichten mit anderer Sprache der Dateien (setup-onboarding/05)', () => {
   test('schreibt deutsche Dateien, obwohl die App englisch ist', async () => {
-    const folder = join(process.env.MINIMAP_E2E_ROOT, 'Westwind')
+    const folder = join(e2eRoot, 'Westwind')
     await rm(folder, { recursive: true, force: true })
     await mkdir(folder, { recursive: true })
     await expect(find('h1=Home')).toBeVisible()

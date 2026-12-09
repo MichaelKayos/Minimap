@@ -11,7 +11,8 @@ import {
   keys,
   releaseKey,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
@@ -31,7 +32,7 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test('zeigt das Terminal erst, wenn sein Bild steht, und gibt vorher Getipptes weiter', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     try {
       await openProject()
@@ -75,7 +76,7 @@ nordlicht(({ openProject }) => {
       await expect(find('.terminal-frame .host:not(.waiting)')).toBeAttached()
       await expect(find('.fullscreen:not(.hidden) .bar .status-word')).not.toHaveText('startet', innerText)
       expect(await rectsOfSession()).toEqual(before)
-      const fixture = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-langsam')
+      const fixture = join(e2eRoot, 'eingabe-langsam')
       await waitUntil(async () => (await readFile(fixture, 'utf8').catch(() => '')).includes('klick'))
       expect(await readFile(fixture, 'utf8')).toContain(`\x1b[200~${early} klick\x1b[201~`)
       // Steht das Bild, liegt der Fokus im Terminal.
@@ -86,7 +87,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt den Grund, wenn attach vor dem ersten Bild endet, und versucht es erneut', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const failing = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -126,7 +127,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt auf der Kachel, wenn attach scheitert, und hängt über den Knopf neu an', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const failing = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -136,7 +137,7 @@ nordlicht(({ openProject }) => {
       cwd: project,
       startedAt: Date.now()
     }
-    const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${failing.id}`)
+    const fixture = join(e2eRoot, `eingabe-${failing.id}`)
     const surface = () =>
       find('//article[.//h2[normalize-space(.)="Startseite entwerfen"]]//div[contains(@class,"surface")]')
     try {
@@ -168,7 +169,7 @@ nordlicht(({ openProject }) => {
   ;(isWindows ? test : test.skip)(
     'verbindet nach einem Absturz des Helfers alle Terminals von selbst neu',
     async () => {
-      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       const running = Array.from({ length: 3 }, (_, index) => ({
         sessionId: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, '0')}`,
@@ -178,7 +179,7 @@ nordlicht(({ openProject }) => {
         cwd: project,
         startedAt: Date.now()
       }))
-      const fixtures = running.map(({ id }) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`))
+      const fixtures = running.map(({ id }) => join(e2eRoot, `eingabe-${id}`))
       const allStarted = () =>
         Promise.all(
           fixtures.map((file) =>
@@ -246,7 +247,7 @@ nordlicht(({ openProject }) => {
   )
 
   test('zeigt im Vollbild „Neu verbinden“, wenn attach mit Fehler endet, und verbindet damit neu', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const broken = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -256,7 +257,7 @@ nordlicht(({ openProject }) => {
       cwd: project,
       startedAt: Date.now()
     }
-    const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${broken.id}`)
+    const fixture = join(e2eRoot, `eingabe-${broken.id}`)
     const banner = () => find('.terminal-frame .lost')
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), broken]))
@@ -292,7 +293,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt Fortschritt und Ergebnis beim Beenden einer Session', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -307,7 +308,7 @@ nordlicht(({ openProject }) => {
       await withDialogs(async ({ message }) => {
         await openProject()
         // Erst wenn ihr Terminal anhängt, läuft sie hier sicher im Hintergrund.
-        const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
+        const fixture = join(e2eRoot, `eingabe-${running.id}`)
         await waitUntil(() =>
           readFile(fixture).then(
             () => true,
@@ -350,7 +351,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt die Farben aus claude attach und stellt xterm.js auf die Plattform ein', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
       sessionId: '00000000-0000-4000-8000-000000000003',

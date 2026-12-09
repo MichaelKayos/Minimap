@@ -94,7 +94,8 @@ function leftover() {
     .map(Number)
     .filter((pid) => Number.isInteger(pid) && pid !== process.pid)
     .map(processOf)
-    .filter((found) => found && (found.exe.startsWith(unpacked) || found.command.includes(work)))
+    .filter((found) => found !== undefined && (found.exe.startsWith(unpacked) || found.command.includes(work)))
+    .map((found) => /** @type {NonNullable<typeof found>} */ (found))
     .map(({ pid, command, exe }) => ({ pid, name: command.split(' ')[0] || exe }))
 }
 

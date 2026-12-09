@@ -13,7 +13,8 @@ import {
   pause,
   screenshot,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
@@ -53,7 +54,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt den Start in einem Rahmen und lässt Claude Code dort nach dem Vertrauen fragen', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const question = () => find('.start-terminal')
     /** Was das Terminal zeigt, als Text. */
@@ -106,7 +107,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('behält die Größe des Terminals beim Umzug zwischen Kachel und Vollbild', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -125,7 +126,7 @@ nordlicht(({ openProject }) => {
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
-      const fixture = join(process.env.MINIMAP_E2E_ROOT, `eingabe-${running.id}`)
+      const fixture = join(e2eRoot, `eingabe-${running.id}`)
       await waitUntil(() =>
         readFile(fixture).then(
           () => true,
@@ -146,7 +147,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('zeigt nach Platzhaltern und synchronisierter Ausgabe das Bild und zeichnet nach einer Größenänderung neu (Feinschliff 21)', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     // `echt` in terminal-fixture.cjs: Platzhalter, dann jedes Bild in ESC[?2026h … ESC[?2026l.
     const running = {
@@ -171,7 +172,11 @@ nordlicht(({ openProject }) => {
       const shown = await screen()
       return !!shown && shown.text.includes(`Größe ${shown.size}`)
     }
-    const windowSize = () => host.window.size({ containing: 'Nordlicht' })
+    const windowSize = async () => {
+      const size = await host.window.size({ containing: 'Nordlicht' })
+      if (!size) throw new Error('Das Fenster Nordlicht hat keine Größe.')
+      return size
+    }
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), running]))
       await openProject()
@@ -222,7 +227,7 @@ nordlicht(({ openProject }) => {
 
   // Feinschliff 10: Was über dem Terminal liegt, in Pixeln, bei 1200 × 800.
   test('misst die Leisten über dem Terminal im Vollbild', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -283,7 +288,7 @@ nordlicht(({ openProject }) => {
 
   // Feinschliff 10 (L3, U17): eine Session ohne Titel und ohne erste Frage, nur mit einer Antwort.
   test('nennt eine unbenannte Session überall gleich', async () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const agentsFile = join(root, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const sessionId = '00000000-0000-4000-8000-000000000010'
@@ -343,7 +348,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('hängt zehn Sessions an, bis jede Kachel ihr Terminal zeigt', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = Array.from({ length: 10 }, (_, index) => ({
       sessionId: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
@@ -395,7 +400,7 @@ nordlicht(({ openProject }) => {
    * (`attachLimitFor`), die dritte wartet auf ihre Reihe.
    */
   async function withHeldAttaches(run) {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const held = Array.from({ length: 3 }, (_, index) => ({
       sessionId: `00000000-0000-4000-8000-0000000021${String(index).padStart(2, '0')}`,
@@ -405,7 +410,7 @@ nordlicht(({ openProject }) => {
       cwd: project,
       startedAt: Date.now() + index
     }))
-    const release = join(process.env.MINIMAP_E2E_ROOT, 'eingabe-')
+    const release = join(e2eRoot, 'eingabe-')
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...held]))
       await openProject()
@@ -510,7 +515,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('rechnet beim Ziehen am Fensterrand die Kacheln erst am Ende neu', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = Array.from({ length: 10 }, (_, index) => ({
       sessionId: `00000000-0000-4000-8000-0000000004${String(index).padStart(2, '0')}`,
@@ -549,7 +554,7 @@ nordlicht(({ openProject }) => {
 
   test('bleibt bedienbar, wenn drei Sessions zugleich je 5 MB ausgeben', async () => {
     test.setTimeout(180_000)
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const ids = ['flut0', 'flut1', 'flut2', 'echo0']
     const running = ids.map((id, index) => ({
@@ -560,8 +565,8 @@ nordlicht(({ openProject }) => {
       cwd: project,
       startedAt: Date.now()
     }))
-    const fixture = (id) => join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)
-    const echoSession = running[3].sessionId
+    const fixture = (id) => join(e2eRoot, `eingabe-${id}`)
+    const echoSession = running[3]?.sessionId
     try {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), ...running]))
       await openProject()
@@ -587,7 +592,7 @@ nordlicht(({ openProject }) => {
               const stop = window.minimap.terminal.onData(session, ({ data }) => {
                 if (!data.includes(mark)) return
                 stop()
-                done()
+                done(undefined)
               })
               window.minimap.terminal.write({ sessionId: session, data: mark })
             })
@@ -652,7 +657,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('behält bei zwanzig Sessions in jeder Kachel Bild und Spaltenzahl', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = Array.from({ length: 20 }, (_, index) => ({
       sessionId: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, '0')}`,
@@ -697,7 +702,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('misst das Raster mit zwanzig Sessions bei 1920 × 1080 und 1200 × 800', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const many = (count) =>
       Array.from({ length: count }, (_, index) => ({
@@ -799,7 +804,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('filtert das Raster über die Zähler, mit der Tastatur, ohne Terminals zu verlieren', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const live = {
       sessionId: '00000000-0000-4000-8000-000000000003',
@@ -872,7 +877,7 @@ nordlicht(({ openProject }) => {
   })
 
   test('beendet eine Session über das Quadrat auf der Kachel', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const running = {
       sessionId: '00000000-0000-4000-8000-000000000003',

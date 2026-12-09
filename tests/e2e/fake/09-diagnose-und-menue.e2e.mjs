@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
-import { expect, find, inPage, launchedAt, switchTo, test, waitUntil, windows } from '../support/harness.mjs'
+import { expect, find, inPage, launchedAt, switchTo, test, waitUntil, windows, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
   project,
@@ -40,7 +40,7 @@ nordlicht(({ openProject }) => {
         .split('\n')
         .filter(Boolean)
         .map((line) => JSON.parse(line))
-        .filter((entry) => entry.operation === 'start' && Date.parse(entry.at) >= since)
+        .filter((entry) => entry.operation === 'start' && Date.parse(entry.at) >= (since ?? 0))
     }
     await waitUntil(async () => (await starts()).length > 0, { timeoutMsg: 'Die Zeile start fehlt in main.log.' })
     const lines = await starts()
@@ -63,7 +63,7 @@ nordlicht(({ openProject }) => {
         .map((line) => JSON.parse(line))
     }
     // Eine Session im Hintergrund, damit eine Kachel ein Terminal zeigt.
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     await writeFile(
       agentsFile,

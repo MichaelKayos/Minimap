@@ -16,7 +16,10 @@ export class WindowScope implements Disposable {
   private readonly resources = new Set<Disposable>()
   private ended = false
 
-  constructor(private readonly log: (operation: string, error: unknown) => void) {}
+  private readonly log: (operation: string, error: unknown) => void
+  constructor(log: (operation: string, error: unknown) => void) {
+    this.log = log
+  }
 
   get alive(): boolean {
     return !this.ended

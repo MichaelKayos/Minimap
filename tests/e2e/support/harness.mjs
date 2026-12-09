@@ -12,6 +12,8 @@ export { expect }
 
 const root = process.env.MINIMAP_E2E_ROOT
 if (!root) throw new Error('Starte die Suite mit npm run test:e2e.')
+/** Das Verzeichnis dieses Laufs (Testprofil, Projekte, Protokolle); der Läufer setzt es. */
+export const e2eRoot = root
 const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 const real = stage === 'real'
 
@@ -22,21 +24,31 @@ export const defaultTimeout = 10_000
 // App und Fenster
 
 /** Zustand der laufenden App dieses Workers. `launchedAt`: wann das Gerüst sie gestartet hat. */
+/** @type {{ app: import('@playwright/test').ElectronApplication | undefined, current: import('@playwright/test').Page | undefined, launchedAt: number | undefined }} */
 const session = { app: undefined, current: undefined, launchedAt: undefined }
+
+/** Die Umgebung dieses Prozesses ohne die Namen, die keinen Wert haben (Playwright nimmt nur Texte). */
+function definedEnvironment() {
+  /** @type {Record<string, string>} */
+  const env = {}
+  for (const [name, value] of Object.entries(process.env)) if (value !== undefined) env[name] = value
+  return env
+}
 
 /** Startet Minimap mit dem Testprofil, wie zuvor der Electron-Dienst von WebdriverIO. */
 async function launch() {
   const entry = resolve(import.meta.dirname, `../../../${real ? 'out-e2e-real' : 'out-e2e'}/main/index.js`)
   session.launchedAt = Date.now()
   const app = await _electron.launch({
-    args: [entry, `--user-data-dir=${join(root, 'profile')}`, '--force-device-scale-factor=1'],
-    env: { ...process.env },
+    args: [entry, `--user-data-dir=${join(e2eRoot, 'profile')}`, '--force-device-scale-factor=1'],
+    env: definedEnvironment(),
     timeout: 30_000
   })
   forwardLogs(app)
   session.app = app
-  session.current = await app.firstWindow()
-  await session.current.bringToFront()
+  const first = await app.firstWindow()
+  session.current = first
+  await first.bringToFront()
   return app
 }
 
@@ -167,7 +179,8 @@ export async function clickClosingWindow(locator) {
   try {
     await locator.click()
   } catch (error) {
-    if (!closing.isClosed() || !/has been closed/.test(error.message)) throw error
+    if (!closing.isClosed() || !/has been closed/.test(String(error instanceof Error ? error.message : error)))
+      throw error
   }
 }
 
@@ -243,7 +256,7 @@ export async function waitUntil(
     }
     if (Date.now() >= end) {
       const message = timeoutMsg ?? `waitUntil: Bedingung nach ${timeout} ms nicht erfüllt`
-      throw new Error(last ? `${message} (zuletzt: ${last.message})` : message)
+      throw new Error(last ? `${message} (zuletzt: ${last instanceof Error ? last.message : String(last)})` : message)
     }
     await pause(interval)
   }
@@ -322,6 +335,7 @@ async function typeForeign(character) {
 
 /** Gedrückte Tasten und Maustasten, für `releaseInput` (früher `releaseActions`). */
 const pressed = { keys: new Set(), buttons: new Set() }
+/** @type {('left' | 'middle' | 'right')[]} */
 const buttonNames = ['left', 'middle', 'right']
 
 /** Hält eine Taste gedrückt, bis `releaseKey` oder `releaseInput` (früher `action('key').down(…).perform(true)`). */
@@ -360,12 +374,12 @@ export const pointer = {
   },
   /** `button`: 0 links, 1 Mitte, 2 rechts, wie bei WebdriverIO, oder Playwright-Namen. */
   async down({ button = 0 } = {}) {
-    const name = typeof button === 'number' ? buttonNames[button] : button
+    const name = (typeof button === 'number' ? buttonNames[button] : button) ?? 'left'
     await page().mouse.down({ button: name })
     pressed.buttons.add(name)
   },
   async up({ button = 0 } = {}) {
-    const name = typeof button === 'number' ? buttonNames[button] : button
+    const name = (typeof button === 'number' ? buttonNames[button] : button) ?? 'left'
     await page().mouse.up({ button: name })
     pressed.buttons.delete(name)
   }
@@ -429,8 +443,8 @@ function selector(text) {
   if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./'))
     return `xpath=${text.startsWith('//') ? `.${text}` : text}`
   const match = /^([a-zA-Z0-9-]*)((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)(\*?)=([\s\S]+)$/.exec(text)
-  if (!match || /[\s>~+]/.test(match[1] + match[2])) return text
-  const [, tag, classes, attributes, partial, content] = match
+  if (!match || /[\s>~+]/.test((match[1] ?? '') + (match[2] ?? ''))) return text
+  const [, tag, classes = '', attributes = '', partial, content] = match
   const conditions = []
   for (const [, sign, name] of classes.matchAll(/([.#])([\w-]+)/g)) {
     conditions.push(
@@ -525,10 +539,10 @@ export const test = base.extend(
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/-$/, '')
         try {
-          await mkdir(process.env.MINIMAP_E2E_ARTIFACTS, { recursive: true })
-          await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS, `${name}.png`))
+          await mkdir(process.env.MINIMAP_E2E_ARTIFACTS ?? '', { recursive: true })
+          await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS ?? '', `${name}.png`))
         } catch (error) {
-          console.warn('Fehlerbild konnte nicht gespeichert werden', error.message)
+          console.warn('Fehlerbild konnte nicht gespeichert werden', error instanceof Error ? error.message : error)
         }
       },
       { auto: true }
@@ -619,5 +633,5 @@ async function saveTexts(title) {
     seen.clear()
     return all
   }).catch(() => [])
-  await appendFile(process.env.MINIMAP_E2E_SEEN, JSON.stringify({ stage, title, texts }) + '\n')
+  await appendFile(process.env.MINIMAP_E2E_SEEN ?? '', JSON.stringify({ stage, title, texts }) + '\n')
 }

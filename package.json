@@ -18,7 +18,7 @@
     "build": "electron-vite build",
     "build:win": "npm run build && node scripts/package/licenses.mjs && electron-builder --win --x64 --dir --publish never && node scripts/package/check-win-package.mjs",
     "build:linux": "npm run build && node scripts/package/licenses.mjs && electron-builder --linux --publish never && node scripts/package/check-linux-package.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tests/e2e/tsconfig.e2e.json && vue-tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tests/e2e/tsconfig.e2e.json && vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.scripts.json",
     "format": "oxfmt src tests scripts \"*.{js,mjs,ts,json,jsonc}\"",
     "format:check": "oxfmt --check src tests scripts \"*.{js,mjs,ts,json,jsonc}\"",
     "lint": "oxlint && eslint .",

@@ -12,15 +12,16 @@ import {
   releaseInput,
   test,
   textOf,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { project, backToGrid, menuOf, chooseInEntryMenu, restoreMenus } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Datei neben das Vollbild ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const second = 'zweite-notiz.md'
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const terminalHost = () => find('.pane:not(.preview) .host')

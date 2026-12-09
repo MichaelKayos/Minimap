@@ -22,7 +22,7 @@ const grep = process.env.MINIMAP_E2E_GREP
 export default defineConfig({
   testDir: import.meta.dirname,
   testMatch: specs,
-  grep,
+  ...(grep ? { grep } : {}),
   // Eine App, ein Fenster vorn: Die Fälle laufen nacheinander in einem Worker.
   workers: 1,
   fullyParallel: false,

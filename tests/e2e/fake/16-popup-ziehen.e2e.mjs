@@ -12,15 +12,16 @@ import {
   pointer,
   releaseInput,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { project, backToGrid, sidebarTab, treeRow } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Session aus dem Raster-Popup daneben ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const card = (number) => find(`[data-session="${idOf(number)}"]`)

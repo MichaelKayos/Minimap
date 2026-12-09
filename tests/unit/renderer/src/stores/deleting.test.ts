@@ -57,7 +57,7 @@ async function question() {
 
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
-    terminals.showFile('plan.canvas')
+    await terminals.showFile('plan.canvas')
     guards.registerLeaveGuard(
       'primary',
       () => Promise.resolve(true),
@@ -75,7 +75,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
   })
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
-    terminals.showFile('plan.canvas')
+    await terminals.showFile('plan.canvas')
     guards.registerLeaveGuard(
       'primary',
       () => Promise.resolve(true),
@@ -110,7 +110,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
   }
 
   it('ein Ordner mit offener Datei: eine Rückfrage, die sie nennt; danach ist die Ansicht zu', async () => {
-    terminals.showFile('loesch-ordner/datei.txt')
+    await terminals.showFile('loesch-ordner/datei.txt')
     const run = deleting.remove(['loesch-ordner'])
     const ask = await question()
     expect(ask.message).toBe('„loesch-ordner“ in den Papierkorb verschieben?')
@@ -206,7 +206,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
 
   it('gibt Gelöschtes und schon Fortes zurück, meldet Gescheitertes und Abgelehntes und schließt die Ansicht', async () => {
     answers({ 'a.md': 'deleted', 'b.md': 'gone', 'c.md': 'failed', 'd.md': 'refused' })
-    terminals.showFile('a.md')
+    await terminals.showFile('a.md')
     const run = deleting.remove(['a.md', 'b.md', 'c.md', 'd.md'])
     expect(deleting.current).toEqual({ targets: ['a.md', 'b.md', 'c.md', 'd.md'] })
     // Eine Rückfrage zur Zeit.

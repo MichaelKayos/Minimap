@@ -128,7 +128,10 @@ export class BestHits<T> {
   /** So viele Treffer gab es insgesamt. */
   total = 0
 
-  constructor(private readonly limit: number) {}
+  private readonly limit: number
+  constructor(limit: number) {
+    this.limit = limit
+  }
 
   add(value: T, score: number, length: number): void {
     this.total++

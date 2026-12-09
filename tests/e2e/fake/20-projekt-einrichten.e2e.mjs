@@ -1,12 +1,12 @@
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, find, inPage, innerText, keys, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, inPage, innerText, keys, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { openFolder, switchToNewWindow, environmentReady, withDialogs, pick } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ start, startPage }) => {
   test.describe('Projekt einrichten (setup-onboarding/01)', () => {
-    const folder = (name) => join(process.env.MINIMAP_E2E_ROOT, name)
+    const folder = (name) => join(e2eRoot, name)
     const setupDialog = () => find('dialog[open].setup-dialog')
     /** Öffnet einen Ordner über „Ordner öffnen“ mit ersetzter Auswahl. */
     const openOther = async (path) => {
@@ -20,7 +20,7 @@ nordlicht(({ start, startPage }) => {
     const submit = () => find('button[type="submit"]', setupDialog())
     /** Der Haken „Danach eine Einrichtungs-Session starten“ (setup-onboarding/02). */
     const sessionToggle = () => find('.session-choice input[type="checkbox"]', setupDialog())
-    const settingsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'settings.json')
+    const settingsFile = join(e2eRoot, 'profile', 'settings.json')
     /** Schaltet in `settings.json` das Öffnen von selbst ein oder aus; die übrigen Einstellungen bleiben. */
     const autoOffer = async (on) => {
       const settings = JSON.parse(await readFile(settingsFile, 'utf8').catch(() => '{}'))

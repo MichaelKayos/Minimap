@@ -1,14 +1,14 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, keys, test, waitUntil } from '../support/harness.mjs'
+import { Key, expect, find, keys, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project, sessionHeading, backToGrid } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Umbenennen', () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const agentsFile = join(root, 'agents.json')
     const sessionId = '00000000-0000-4000-8000-000000000003'
     const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
