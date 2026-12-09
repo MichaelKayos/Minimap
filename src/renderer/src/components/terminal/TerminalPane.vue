@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../sessions/attach-outcome'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -389,7 +389,7 @@ async function afterAttach(sessionId: string, next: ReturnType<typeof attachFoll
 /** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
 async function settleAttach(sessionId: string, attached: boolean): Promise<void> {
   // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
-  if (attached && unmounted && !store.openIds.includes(sessionId)) store.detach(sessionId)
+  if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
   if (!attached) store.attachDone(turn)
   await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
 }
