@@ -1,5 +1,5 @@
 ---
-stage: verify
+stage: build
 ---
 # 152: Tests, die unter Last ihr Zeitlimit reißen
 
@@ -27,10 +27,10 @@ Bezug: Plan [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit); Lint-Tests
 
 ## Abnahmekriterien
 
-- [x] Laufzeiten vorher und nachher (allein und unter Last) stehen unter `## Comments`.
+- [ ] Laufzeiten vorher und nachher (allein und unter Last) stehen unter `## Comments`.
 - [x] `oberflaeche-links.test.ts` und `speicher-der-oberflaeche.test.ts` bauen ESLint einmal je Datei und linten alle Dateien in einem Aufruf; kein Zeitlimit wurde erhöht.
-- [x] Die Ursache der Hook-Zeitlimits in `session-names` und `workflow-notices` steht unter `## Comments`.
-- [x] Fünf Läufe von `npm run check` hintereinander mit `VITEST_MAX_WORKERS=1` neben einem zweiten laufenden `npm run check` sind grün.
+- [ ] Die Ursache der Hook-Zeitlimits in `session-names` und `workflow-notices` steht unter `## Comments`.
+- [ ] Fünf Läufe von `npm run check` hintereinander mit `VITEST_MAX_WORKERS=1` neben einem zweiten laufenden `npm run check` sind grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -44,3 +44,9 @@ Bezug: Plan [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit); Lint-Tests
   - **Hook-Ursache (nicht nachgestellt):** `session-names.test.ts` und `workflow-notices.test.ts` haben keinen eigenen Hook, nur reine Funktionen. Der einzige Hook ist das `beforeEach` aus `tests/unit/setup-dom.ts` (`useFakeApi(createFakeApi())`, `setLanguage('de')`) im Projekt `dom` (Pool `vmThreads`). Er ist selbst billig; das Zeitlimit von 10 s reißt nur, wenn der Worker beim ersten Test einer Datei (frischer VM-Kontext, Import der Setup-Datei und der Sprachtexte) unter Last aushungert. Das ist eine Vermutung, kein Befund: Es ließ sich in fünf Läufen nicht nachstellen. Geändert wurde nichts. Vorschlag, falls es wiederkehrt: Hook-Namen und Dauer protokollieren (`--reporter=verbose` mit `--hookTimeout` nur zur Diagnose) und prüfen, ob `use-i18n` beim Import schwer ist.
   - **Nicht geprüft:** E2E, Windows, macOS. `eslint` meldet bei jedem Lauf die Warnung zu `mode: 'full'` (`renderer-entry`, technik/158); unverändert.
   - `npm run quality:change -- --base feature/fundament`: „No issues in 2 changed files“.
+
+- 2026-12-09, Review: zurück in den Bau. Der Umbau selbst hält: Beide Fälle rufen `lintFiles` einmal mit allen Dateien, kein Zeitlimit, Skip, Retry oder Suppress dazu; `npx vitest run` der beiden Dateien grün (3,1 s). Gegenprobe: `target="_blank"` in `AppIcon.vue` und `localStorage.getItem` in `SidePanel.vue` lassen die beiden Fälle rot werden, die Prüfung ist also nicht schwächer geworden. Kriterium 2 und 5 bleiben angehakt. Wieder offen:
+  - **Kriterium 1:** „vorher und nachher (allein und unter Last)“ – vorher unter Last fehlt, und „nachher unter Last“ ist nicht die verlangte Last (kein belegter zweiter `npm run check`). Zu tun: in einem eigenen Worktree auf dem alten Stand (`dbf7d84a^`) die beiden Lint-Dateien mit `VITEST_MAX_WORKERS=1` laufen lassen, während in einem zweiten Worktree ein `VITEST_MAX_WORKERS=1 npm run check` läuft; dasselbe auf dem neuen Stand. Werte (Dauer des Falls und der Datei) vorher/nachher hier eintragen. Zwei parallele Läufe mit `VITEST_MAX_WORKERS=1` haben auf der Maschine (7 GB) schon funktioniert.
+  - **Kriterium 3:** Verlangt ist die Ursache; eingetragen ist eine Vermutung („kein Befund“). Das Protokoll des gescheiterten Laufs liegt vor (Scratchpad der Koordination, `c132.log`): `HookTimeoutError: Hook timed out in 10000ms` bei `tests/unit/setup-dom.ts:21` – also das `beforeEach` aus `setup-dom.ts`, nicht der Aufbau des Pools; Datei 10115 ms für einen Test, Lauf 336 s. Zu tun: den Hook damit benennen und unter der Last aus Kriterium 4 nachstellen oder messen, was im ersten `beforeEach` einer Datei unter `vmThreads` so lange dauert (Import von `use-i18n`/`fake-api` im frischen VM-Kontext, happy-dom je Worker nach ADR 0010). Lässt es sich nicht nachstellen, das mit der Zahl der Versuche unter echter Last festhalten und den Vorschlag nach dem Entwurf (was sich ändern müsste) konkret machen. Für `workflow-notices` fehlt ein Protokoll; dann steht das so da.
+  - **Kriterium 4:** Wortlaut ist „neben einem zweiten laufenden `npm run check`“; laut Kommentar ist das nicht belegt. Zu tun: fünf Läufe `VITEST_MAX_WORKERS=1 npm run check` nacheinander, während in einem zweiten Worktree durchgehend ein zweiter `npm run check` läuft (z. B. in einer Schleife), mit Exit-Code und Dauer je Lauf und den Zeiten der vier genannten Dateien.
+  - Nebenbei (Entwurf, kein Kriterium): `speicher-der-oberflaeche` hat schon vor diesem Ticket 30 s am `describe`, nicht das Vorgabelimit von 5 s wie im Ticket steht. Beide `describe` liegen über der Vorgabe und haben keinen Kommentar, warum; der Entwurf verlangt einen. Bitte ergänzen (ohne das Limit zu ändern).
