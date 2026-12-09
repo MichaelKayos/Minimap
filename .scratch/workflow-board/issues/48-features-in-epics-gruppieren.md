@@ -66,4 +66,4 @@ GLOSSARY.md hat seit dem 9. Dezember 2026 die Einträge **Epic** und **Feature B
 
 Eigene Festlegungen, nicht in der Spec: höchstens 200 Epics, Beschreibung höchstens 1000 Zeichen (die IPC-Prüfung braucht eine Grenze). Leere `epics` und leere Beschreibungen werden nicht geschrieben; ein handgeschriebenes `"epics": []` verschwindet beim nächsten Speichern. `setSpecEpic` prüft die ID nicht, Aufrufer geben IDs aus `newEpicId` oder `epics`.
 
-Offen, nicht umgesetzt: Beim Verschieben der lokalen Konfiguration ins Repository („Im Repository speichern“) kommen unbekannte Schlüssel des lokalen Eintrags nicht mit (Anlegen, kein Zurückschreiben).
+Nachgezogen auf Wunsch des Nutzers: „Im Repository speichern“ nimmt unbekannte Schlüssel des lokalen Eintrags mit (`writeRepoConfig(…, carried)`, `storedWorkflowEntry`; Test „nimmt beim Anlegen im Repository unbekannte Schlüssel des lokalen Eintrags mit“).

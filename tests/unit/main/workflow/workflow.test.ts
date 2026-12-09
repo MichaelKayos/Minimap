@@ -685,6 +685,16 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     ])
   })
 
+  it('nimmt beim Anlegen im Repository unbekannte Schlüssel des lokalen Eintrags mit (workflow-board/48)', async () => {
+    const epics = [{ id: 'farm', title: 'Farm', description: '' }]
+    const carried = { ...config, epics: [{ id: 'farm', title: 'Farm', farbe: 'moss' }], team: 'Dorf' }
+    expect(await writeRepoConfig(environment, { ...config, epics }, null, false, carried)).toMatchObject({ kind: 'saved' })
+    const written = JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')) as Record<string, unknown>
+    expect(written).toMatchObject({ team: 'Dorf', epics: [{ id: 'farm', title: 'Farm', farbe: 'moss' }] })
+    // Bekannte Schlüssel des lokalen Eintrags gelten nicht als unbekannt: ohne Vorlagen in der Datei bleibt `prompt` draußen.
+    expect(written).not.toHaveProperty('prompt')
+  })
+
   it('fällt bei ungültigen Werten bekannter Schlüssel weiter auf die Vorgabe zurück und behält unbekannte (workflow-board/48)', async () => {
     await put('.minimap/workflow.json', JSON.stringify({ version: 1, root: 42, columns: 'kaputt', epics: 'keine Liste', team: 'Dorf' }))
     const state = await workflowConfigState(local(), environment, 'de')

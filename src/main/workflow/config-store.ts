@@ -19,6 +19,11 @@ export function workflowConfig(data: AppData, environmentPath: string, language:
   return stored === undefined ? defaults : normalizeConfig(stored, defaults)
 }
 
+/** Der gespeicherte lokale Eintrag, so wie er in der Datei steht, samt unbekannter Schlüssel. */
+export function storedWorkflowEntry(data: AppData, environmentPath: string): unknown {
+  return asObject(data.read(APP_FILES.workflow))[environmentPath]
+}
+
 /**
  * Speichert die geprüfte Konfiguration. Schlüssel des bisherigen Eintrags,
  * die die App nicht kennt, bleiben dahinter stehen, auch in den Einträgen von

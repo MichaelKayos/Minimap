@@ -10,7 +10,7 @@ import { resolveEntry } from '../../explorer/entries'
 import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
-import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-store'
+import { saveWorkflowConfig, storedWorkflowEntry, workflowDefaults } from '../../workflow/config-store'
 import { readTicketImage } from '../../workflow/images'
 import { resolveRoot } from '../../workflow/read'
 import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
@@ -155,7 +155,8 @@ export function routeWorkflow(router: AppRouter): Disposable {
       const environmentPath = environmentPathOf(sender)
       const before = await stateOf(environmentPath)
       if (before.source === 'repo') return { kind: 'exists' as const, state: before }
-      const written = await writeRepoConfig(environmentPath, before.config, null, !(await hasFileTemplates(environmentPath)))
+      const carried = before.source === 'local' ? storedWorkflowEntry(appData(), environmentPath) : undefined
+      const written = await writeRepoConfig(environmentPath, before.config, null, !(await hasFileTemplates(environmentPath)), carried)
       const after = await stateOf(environmentPath)
       if (written.kind === 'refused') return { kind: 'refused' as const }
       if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }

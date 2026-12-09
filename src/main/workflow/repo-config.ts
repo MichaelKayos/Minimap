@@ -57,6 +57,11 @@ export async function workflowConfigState(data: AppData, environmentPath: string
  * der Datei; Schlüssel daraus, die die App nicht kennt, bleiben (`withUnknownKeys`).
  */
 export function repoConfigText(config: WorkflowConfig, withPrompts = true, previous?: string): string {
+  return configText(config, withPrompts, parsed(previous))
+}
+
+/** Wie `repoConfigText`, mit dem bisherigen Stand schon als Wert (Datei oder lokaler Eintrag). */
+function configText(config: WorkflowConfig, withPrompts: boolean, previous: unknown): string {
   const ordered = {
     version: REPO_CONFIG_VERSION,
     root: config.root,
@@ -69,7 +74,7 @@ export function repoConfigText(config: WorkflowConfig, withPrompts = true, previ
     ...(config.epics.length ? { epics: config.epics.map(({ id, title, description }) => ({ id, title, ...(description ? { description } : {}) })) } : {}),
     ...(withPrompts ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt } : {})
   }
-  return `${JSON.stringify(withUnknownKeys(ordered, parsed(previous)), null, 2)}\n`
+  return `${JSON.stringify(withUnknownKeys(ordered, previous), null, 2)}\n`
 }
 
 /** Der bisherige Inhalt der Datei, `undefined` ohne sie oder bei kaputtem JSON. */
@@ -104,12 +109,15 @@ async function createRepoConfig(target: string, text: string): Promise<RepoWrite
  * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das
  * Kennzeichen des gelesenen Stands; `null` legt die Datei an und überschreibt
  * nie eine vorhandene („Im Repository speichern“). `withPrompts`: siehe `repoConfigText`.
+ * `carried`: beim Anlegen der bisherige lokale Eintrag; Schlüssel daraus, die
+ * die App nicht kennt, kommen mit ins Repository (workflow-board/48).
  */
 export async function writeRepoConfig(
   environmentPath: string,
   config: WorkflowConfig,
   expected: string | null,
-  withPrompts = true
+  withPrompts = true,
+  carried?: unknown
 ): Promise<RepoWriteResult> {
   // Auch `.minimap` darf nicht über einen Verweis nach draußen führen.
   if ((await checkReference(environmentPath, REPO_CONFIG_PATH)) === undefined) return { kind: 'refused' }
@@ -119,7 +127,7 @@ export async function writeRepoConfig(
     if (found && !found.target) return { kind: 'refused' }
     const current = found?.target ? await readText(found.target) : undefined
     // Unbekannte Schlüssel kommen aus dem gelesenen Stand; ob es noch der erwartete ist, prüft `unchanged`.
-    const text = repoConfigText(config, withPrompts, current)
+    const text = configText(config, withPrompts, current !== undefined ? parsed(current) : expected === null ? carried : undefined)
     try {
       if (expected === null) return found ? { kind: 'exists' } : await createRepoConfig(target, text)
       const unchanged = (now: string | undefined): boolean => now !== undefined && sha256OfText(now) === expected
