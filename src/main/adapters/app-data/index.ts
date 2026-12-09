@@ -56,7 +56,7 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): 
   }
 
   function save(path: string, value: unknown): void {
-    if (!isPlainObject(value)) throw new TypeError(`app-data: ${path} muss ein Objekt sein`)
+    if (!isPlainObject(value)) throw new TypeError(`app-data: ${path} must be a JSON object`)
     writeJsonFile(path, { version: VERSION, ...value }, retry)
   }
 
