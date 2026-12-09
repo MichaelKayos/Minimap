@@ -12,9 +12,8 @@
 //
 // Aufruf: node scripts/measure/measure-pty-start.mjs <vertrauter Ordner> [runs]
 import { createRequire } from 'node:module'
-import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
+import { findClaudeExe } from '../lib/claude-exe.mjs'
 import { runChild } from '../lib/run-child.mjs'
 
 const [folderArg, runsArg = '10'] = process.argv.slice(2)
@@ -26,11 +25,8 @@ const require = createRequire(join(import.meta.dirname, '..', '..', 'package.jso
 const pty = require('node-pty')
 const version = require('node-pty/package.json').version
 
-/** claude.exe im PATH oder in ~/.local/bin, wie die App ohne npm-Shim. */
 const folder = folderArg
-const found = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
-  .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe'))
-  .find((file) => existsSync(file))
+const found = findClaudeExe()
 if (!found) {
   console.error('claude.exe nicht gefunden')
   process.exit(2)

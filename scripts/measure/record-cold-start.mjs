@@ -9,10 +9,10 @@
 //
 // Aufruf: node scripts/measure/record-cold-start.mjs <vertrauter Ordner> <Ausgabe.json>
 import { spawn as spawnChild } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
+import { findClaudeExe } from '../lib/claude-exe.mjs'
 
 const [folderArg, target] = process.argv.slice(2)
 if (!folderArg || !target || process.platform !== 'win32') {
@@ -22,9 +22,7 @@ if (!folderArg || !target || process.platform !== 'win32') {
 const require = createRequire(join(import.meta.dirname, '..', '..', 'package.json'))
 const pty = require('node-pty')
 const folder = folderArg
-const found = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
-  .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe'))
-  .find((file) => existsSync(file))
+const found = findClaudeExe()
 if (!found) throw new Error('claude.exe nicht gefunden')
 const claude = found
 

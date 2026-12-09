@@ -35,6 +35,9 @@ function collect(name, from) {
 
 for (const name of [...Object.keys(manifest.dependencies), ...bundledInRenderer]) collect(name, root)
 
+/** @param {{ name: string, version: string } | undefined} item */
+const key = (item) => `${item?.name}@${item?.version}`
+
 function licenseText(dir) {
   const file = readdirSync(dir).find((entry) => /^(licen[cs]e|copying|notice)(\.|$)/i.test(entry))
   return file ? readFileSync(join(dir, file), 'utf8').trim() : undefined
@@ -48,9 +51,7 @@ const sections = [...found]
     text: licenseText(dir)
   }))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
-  .filter(
-    (item, index, all) => index === 0 || item.name !== all[index - 1]?.name || item.version !== all[index - 1]?.version
-  )
+  .filter((item, index, all) => index === 0 || key(item) !== key(all[index - 1]))
 
 const out = [
   `Lizenzen der Pakete in ${manifest.productName ?? 'Minimap'} ${manifest.version}`,
