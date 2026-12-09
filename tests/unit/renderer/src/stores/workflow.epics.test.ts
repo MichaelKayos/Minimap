@@ -100,7 +100,7 @@ describe('Epic öffnen (workflow-board/49)', () => {
 
   it('wartet mit dem Urteil, bis Stand und Konfiguration gelesen sind', async () => {
     const fresh = useWorkflowStore(createPinia())
-    fresh.epicId = 'welt'
+    fresh.showEpic('welt')
     fresh.snapshot = snapshot({ features: gameFeatures })
     await nextTick()
     expect(fresh.epicId).toBe('welt')

@@ -8,6 +8,8 @@ import { useNow } from '../now'
 import { hasFailed, isStarting, pulseDelay, startStatusText, startTitle, tileOrigin, tileSummary, tileSurface } from '../session-facts'
 import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../status'
 import { canOpen, useTerminalsStore } from '../stores/terminals'
+import { useNewSessionStore } from '../stores/new-session'
+import { useSessionMenuStore } from '../stores/session-menu'
 import AppIcon from './AppIcon.vue'
 import TicketLink from './workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
@@ -20,9 +22,17 @@ const props = defineProps<{
   /** Eine neue Session, die die Liste noch nicht kennt: Daten aus dem Start (T16). Ohne ID hat sie noch keine. */
   provisional?: boolean
 }>()
-const emit = defineEmits<{ open: [] }>()
+const emit = defineEmits<{
+  open: []
+  /** Die Stelle auf der Kachel für das Terminal der Session, oder `undefined`: keine mehr. */
+  slot: [sessionId: string, element: HTMLElement | undefined]
+}>()
 
 const terminals = useTerminalsStore()
+
+const newSessions = useNewSessionStore()
+
+const sessionMenu = useSessionMenuStore()
 const t = useMessages()
 const now = useNow()
 
@@ -41,11 +51,11 @@ const hasSurface = computed(() => hasTerminal.value || !!props.provisional)
 const slot = useTemplateRef('slot')
 // Ohne ID gibt es noch kein Terminal, das hierher ziehen könnte.
 watch([slot, () => props.session.id], ([element, id], [, before]) => {
-  if (before && before !== id) terminals.setTileSlot(before, undefined)
-  if (id) terminals.setTileSlot(id, element ?? undefined)
+  if (before && before !== id) emit('slot', before, undefined)
+  if (id) emit('slot', id, element ?? undefined)
 }, { flush: 'post' })
 onUnmounted(() => {
-  if (props.session.id) terminals.setTileSlot(props.session.id, undefined)
+  if (props.session.id) emit('slot', props.session.id, undefined)
 })
 
 // Sichtbare Kacheln hängen vor den übrigen an (`attach-queue.ts`).
@@ -96,7 +106,7 @@ const openLabel = computed(() =>
 const statusTitle = computed(() => sessionStatusTitle(props.session) ?? t.value.environment.tile.status)
 
 function showMenu(): void {
-  if (!props.provisional) terminals.showMenu(props.session)
+  if (!props.provisional) sessionMenu.showMenu(props.session)
 }
 
 function open(): void {
@@ -105,7 +115,7 @@ function open(): void {
 
 /** Neue Session: der Start noch einmal; sonst das Terminal neu anhängen. */
 function retry(): void {
-  if (!props.session.id) void terminals.retryNewSession()
+  if (!props.session.id) void newSessions.retryNewSession()
   else terminals.retryAttach(props.session.id)
 }
 </script>

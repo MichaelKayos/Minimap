@@ -1,49 +1,83 @@
 /**
- * Konformitätssuite für `PtyPort`-Adapter (technik/81). Die Fälle stehen als
- * Daten in `conformance-cases.json`; hier steht, wie man sie gegen einen
- * Adapter ausführt. Ein Adapter bringt nur einen `ConformanceDriver` mit, der
- * die abstrakten Programme (`sleep`, `print`, …) auf sich abbildet: der
- * echte Adapter auf `/bin/sh`, der `FakePty` auf Aufrufe von `output`/`exit`.
+ * Konformitätssuite für `PtyPort`-Adapter (technik/81, 115). Die Fälle stehen
+ * als Daten in `fixtures/pty/conformance-cases.json`; hier steht, wie man sie
+ * gegen einen Adapter ausführt. Ein Adapter bringt nur einen
+ * `ConformanceDriver` mit, der die abstrakten Programme (`programs.ts`) auf
+ * sich abbildet.
  */
 import { describe, expect, it } from 'vitest'
 import type { PtyExit, PtyHandle } from '../../src/main/ports/pty'
-import cases from './conformance-cases.json'
+import cases from '../../fixtures/pty/conformance-cases.json'
+import { printed, type ConformanceProgram } from './programs'
 
-export type ConformanceProgram =
-  | { kind: 'sleep' | 'echo-input' | 'stubborn' | 'size-report' | 'missing' }
-  | { kind: 'exit'; code: number }
-  | { kind: 'print'; text: string; code: number }
-  | { kind: 'split-utf8'; text: string }
+type KillMode = Parameters<PtyHandle['kill']>[0]
 
 type Step =
   | { waitStarted: true }
   | { write: string }
   | { resize: [number, number] }
-  | { kill: 'hangup' | 'terminate' | 'force' }
+  | { kill: KillMode }
   | { waitData: string }
   | { waitExit: true }
   | { pause: number }
   | { assertRunning: true }
+  | { listen: string; throws?: boolean }
+  | { unlisten: string }
+  | { shutdown: true }
+  | { passStartLimit: true }
+  | { crashHelper: true }
 
 interface Expectation {
   started?: boolean | 'settles'
   exitCount?: number
   exit?: Record<string, unknown>
-  output?: { contains?: string; equals?: string; noReplacement?: boolean; wholeCodePoints?: boolean }
-  exitCodeNotZero?: boolean
+  /** Das Programm ließ sich nicht starten: `exited` mit Code ≠ 0, oder `open-failed` mit `started: false`. */
+  failedStart?: boolean
+  output?: { contains?: string; equals?: string; whole?: boolean; noReplacement?: boolean; wholeCodePoints?: boolean }
+  /** Was beim Programm an Beenden ankam: nichts, oder je Art höchstens einmal und mindestens eins. */
+  rawKills?: 'none' | 'once-per-mode'
+  /** Je Zuhörer aus einem `listen`-Schritt: wie oft das Ende und welche Ausgabe kam. */
+  listeners?: Record<string, { exits: number; output?: string }>
 }
 
 interface ConformanceCase {
   name: string
+  /** `helper`: nur für Adapter, deren Terminals in einem Helfer laufen. */
+  needs?: 'helper'
   program: ConformanceProgram
   size?: [number, number]
   steps?: Step[]
   expect: Expectation
+  /** Ein zweites Terminal derselben Sitzung, gleichzeitig gestartet, mit eigener Erwartung. */
+  alongside?: { program: ConformanceProgram; expect: Expectation }
+}
+
+/** Ein gestartetes Terminal und was beim Programm an rohen Kills ankam (Signal, Schließen …). */
+interface DriverTerminal {
+  pty: PtyHandle
+  readonly rawKills: readonly string[]
+}
+
+/** Ein Port eines Adapters für einen Fall. */
+interface ConformanceSession {
+  /** Arbeitsordner jedes Terminals der Sitzung. */
+  readonly workDir: string
+  spawn(program: ConformanceProgram, cols: number, rows: number): DriverTerminal
+  /** `PtyPort.shutdown`. */
+  shutdown(): void
+  /** Nur bei Adaptern mit Helfer. */
+  helper?: {
+    /** Lässt die Zeit verstreichen, nach der ein Terminal, das nicht steht, aufgegeben wird. */
+    passStartLimit(): void
+    /** Der Helfer endet unerwartet. */
+    crash(): void
+  }
+  /** Räumt Reste weg, auch nach einem gescheiterten Fall. */
+  cleanup(): void
 }
 
 export interface ConformanceDriver {
-  /** Startet das Programm in einer PTY der Größe `cols` × `rows`. `cleanup` räumt Reste weg. */
-  start(program: ConformanceProgram, cols: number, rows: number): { pty: PtyHandle; cleanup(): void }
+  open(): ConformanceSession
 }
 
 const WAIT_MS = 5000
@@ -65,34 +99,97 @@ function hasLoneSurrogate(text: string): boolean {
   return /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text)
 }
 
-/** Was ein Lauf beobachtet: Ausgabe, Enden, ob nach einem Ende noch Ausgabe kam, und ob das Programm startete. */
-interface Observed {
+/** Ein Zuhörer, angemeldet von der Suite oder einem `listen`-Schritt. */
+interface Listener {
   chunks: string[]
   exits: PtyExit[]
-  dataAfterExit: boolean
-  startedValue: boolean | undefined
+  /** Kam das Ende während der Anmeldung? Der Port verspricht: nie. */
+  exitDuringSubscribe: boolean
+  dispose(): void
 }
 
-function observe(pty: PtyHandle): Observed {
-  const seen: Observed = { chunks: [], exits: [], dataAfterExit: false, startedValue: undefined }
-  void pty.started.then((value) => (seen.startedValue = value))
-  pty.onData((text) => {
-    if (seen.exits.length) seen.dataAfterExit = true
-    seen.chunks.push(text)
+/** Was ein Lauf an einem Terminal beobachtet. */
+interface Observed extends Listener {
+  terminal: DriverTerminal
+  /** Kam nach einem Ende noch Ausgabe? */
+  dataAfterExit: boolean
+  startedValue: boolean | undefined
+  named: Map<string, Listener>
+}
+
+const emptyListener = (): Listener => ({ chunks: [], exits: [], exitDuringSubscribe: false, dispose: () => {} })
+
+/** Meldet `seen` am Terminal an. `throws`: Der Zuhörer wirft bei jedem Ereignis, nachdem er es notiert hat. */
+function listen<T extends Listener>(pty: PtyHandle, seen: T, throws = false): T {
+  const fail = (): void => {
+    if (throws) throw new Error('Zuhörer wirft absichtlich')
+  }
+  const data = pty.onData((text) => (seen.chunks.push(text), fail()))
+  let subscribing = true
+  const exit = pty.onExit((value) => {
+    if (subscribing) seen.exitDuringSubscribe = true
+    seen.exits.push(value)
+    fail()
   })
-  pty.onExit((exit) => seen.exits.push(exit))
+  subscribing = false
+  seen.dispose = () => (data.dispose(), exit.dispose())
   return seen
 }
 
-async function playStep(pty: PtyHandle, seen: Observed, step: Step): Promise<void> {
-  if ('waitStarted' in step) await until(() => seen.startedValue !== undefined, 'started')
-  else if ('write' in step) pty.write(step.write)
-  else if ('resize' in step) pty.resize(...step.resize)
-  else if ('kill' in step) pty.kill(step.kill)
-  else if ('waitData' in step) await until(() => seen.chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`)
-  else if ('waitExit' in step) await until(() => seen.exits.length > 0, 'Ende')
-  else if ('pause' in step) await sleep(step.pause)
-  else expect(seen.exits, 'das Programm sollte noch laufen').toHaveLength(0)
+function observe(terminal: DriverTerminal): Observed {
+  const { pty } = terminal
+  const initial: Observed = { ...emptyListener(), terminal, dataAfterExit: false, startedValue: undefined, named: new Map() }
+  const seen = listen(pty, initial)
+  void pty.started.then((value) => (seen.startedValue = value))
+  // Nach `listen`: Ausgabe, die nach dem Ende noch kommt, fällt hier auf.
+  pty.onData(() => {
+    if (seen.exits.length) seen.dataAfterExit = true
+  })
+  return seen
+}
+
+/** Ein laufender Fall: die Sitzung, das Terminal, das die Schritte treiben, und alle Terminals. */
+interface Run {
+  session: ConformanceSession
+  main: Observed
+  all: Observed[]
+}
+
+/** Die Schritte; jeder Schritt ist ein Objekt mit genau einem dieser Schlüssel (dazu höchstens Optionen). */
+type KeysOf<T> = T extends unknown ? keyof T : never
+type StepKey = Exclude<KeysOf<Step>, 'throws'>
+type StepOf<K extends StepKey> = Extract<Step, Record<K, unknown>>
+
+const steps: { [K in StepKey]: (run: Run, step: StepOf<K>) => void | Promise<void> } = {
+  waitStarted: ({ main }) => until(() => main.startedValue !== undefined, 'started'),
+  write: ({ main }, step) => main.terminal.pty.write(step.write),
+  resize: ({ main }, step) => main.terminal.pty.resize(...step.resize),
+  kill: ({ main }, step) => main.terminal.pty.kill(step.kill),
+  waitData: ({ main }, step) => until(() => main.chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`),
+  waitExit: ({ main }) => until(() => main.exits.length > 0, 'Ende'),
+  pause: (_run, step) => sleep(step.pause),
+  assertRunning: ({ main }) => void expect(main.exits, 'das Programm sollte noch laufen').toHaveLength(0),
+  listen: ({ main }, step) => void main.named.set(step.listen, listen(main.terminal.pty, emptyListener(), step.throws)),
+  unlisten: ({ main }, step) => main.named.get(step.unlisten)?.dispose(),
+  shutdown({ session, all }) {
+    session.shutdown()
+    // Der Port verspricht: Jedes lebende Terminal endet noch während des Aufrufs.
+    for (const seen of all) expect(seen.exits, 'Ende während shutdown()').toHaveLength(1)
+  },
+  passStartLimit: ({ session }) => helperOf(session).passStartLimit(),
+  crashHelper: ({ session }) => helperOf(session).crash()
+}
+
+function helperOf(session: ConformanceSession): NonNullable<ConformanceSession['helper']> {
+  if (!session.helper) throw new Error('Der Fall braucht einen Adapter mit Helfer')
+  return session.helper
+}
+
+function playStep(run: Run, step: Step): void | Promise<void> {
+  const key = (Object.keys(step) as StepKey[]).find((name) => name in steps)
+  const play = key && (steps[key] as (run: Run, step: Step) => void | Promise<void>)
+  if (!play) throw new Error(`Unbekannter Schritt ${JSON.stringify(step)}`)
+  return play(run, step)
 }
 
 async function checkStarted(started: Expectation['started'], seen: Observed): Promise<void> {
@@ -103,50 +200,101 @@ async function checkStarted(started: Expectation['started'], seen: Observed): Pr
 function checkExit(want: Expectation, exits: PtyExit[]): void {
   if (want.exitCount !== undefined) expect(exits).toHaveLength(want.exitCount)
   if (want.exit) expect(exits[0]).toMatchObject(want.exit)
-  if (want.exitCodeNotZero) {
-    const first = exits[0]
-    expect(first?.kind).toBe('exited')
-    expect(first?.kind === 'exited' ? first.code : 0).not.toBe(0)
-  }
 }
 
-function checkOutput(want: NonNullable<Expectation['output']>, chunks: string[]): void {
+/**
+ * Ein Programm, das sich nicht starten ließ: wie node-pty `exited` mit Code ≠ 0
+ * (node-pty schreibt vorher den Fehler von execvp ins Terminal), oder `open-failed` ohne Start.
+ */
+function checkFailedStart(seen: Observed): void {
+  const [first] = seen.exits
+  if (first?.kind === 'open-failed') return void expect(seen.startedValue).toBe(false)
+  expect(first?.kind).toBe('exited')
+  expect(first?.kind === 'exited' ? first.code : 0, 'Exit-Code').not.toBe(0)
+}
+
+/** Gilt für jedes Terminal: `exited` heißt, es gab einen Prozess; `open-failed` und `start-timeout`, es gab keinen. */
+function checkStartedMatchesExit(seen: Observed): void {
+  const kind = seen.exits[0]?.kind
+  if (kind === 'exited') expect(seen.startedValue, 'started bei exited').toBe(true)
+  if (kind === 'open-failed' || kind === 'start-timeout') expect(seen.startedValue, `started bei ${kind}`).toBe(false)
+}
+
+function checkOutput(want: NonNullable<Expectation['output']>, chunks: string[], whole: string | undefined): void {
   const output = chunks.join('')
   if (want.contains !== undefined) expect(output).toContain(want.contains)
   if (want.equals !== undefined) expect(output).toBe(want.equals)
+  if (want.whole) {
+    if (whole === undefined) throw new Error('Für dieses Programm steht die Ausgabe nicht fest')
+    // Byte für Byte; nur CR LF der PTY (onlcr) zählt als Zeilenumbruch.
+    const got = output.replaceAll('\r\n', '\n')
+    expect(got.length, 'Länge der Ausgabe').toBe(whole.length)
+    expect(got === whole, 'Ausgabe gleicht dem, was das Programm schrieb').toBe(true)
+  }
   if (want.noReplacement) expect(output).not.toContain('�')
   if (want.wholeCodePoints) {
     for (const chunk of chunks) expect(hasLoneSurrogate(chunk), `zerschnittenes Zeichen in ${JSON.stringify(chunk)}`).toBe(false)
   }
 }
 
-async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
-  const [cols, rows] = test.size ?? DEFAULT_SIZE
-  const { pty, cleanup } = driver.start(test.program, cols, rows)
-  try {
-    const seen = observe(pty)
-    for (const step of test.steps ?? []) await playStep(pty, seen, step)
-    await until(() => seen.exits.length > 0, 'Ende')
-    await sleep(SETTLE_MS)
-    const want = test.expect
-
-    await checkStarted(want.started, seen)
-    checkExit(want, seen.exits)
-    // Gilt für jeden Fall: nach dem Ende kommt keine Ausgabe mehr.
-    expect(seen.dataAfterExit, 'Ausgabe nach dem Ende').toBe(false)
-    if (want.output) checkOutput(want.output, seen.chunks)
-  } finally {
-    cleanup()
+function checkRawKills(want: Expectation['rawKills'], kills: readonly string[]): void {
+  if (want === 'none') expect(kills, 'rohe Kills').toEqual([])
+  if (want === 'once-per-mode') {
+    expect(kills.length, 'mindestens ein rohes Kill').toBeGreaterThan(0)
+    expect(new Set(kills).size, `rohe Kills ${kills.join(', ')}`).toBe(kills.length)
   }
 }
 
-/** Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer. */
-export function registerConformance(driver: ConformanceDriver): void {
+function checkListeners(want: Expectation['listeners'], named: Map<string, Listener>): void {
+  for (const [name, { exits, output }] of Object.entries(want ?? {})) {
+    const seen = named.get(name)
+    expect(seen, `Zuhörer ${name}`).toBeDefined()
+    expect(seen?.exits, `Enden bei ${name}`).toHaveLength(exits)
+    if (output !== undefined) expect(seen?.chunks.join(''), `Ausgabe bei ${name}`).toBe(output)
+  }
+}
+
+async function checkTerminal(seen: Observed, want: Expectation, whole: string | undefined): Promise<void> {
+  await checkStarted(want.started, seen)
+  checkExit(want, seen.exits)
+  if (want.failedStart) checkFailedStart(seen)
+  if (want.output) checkOutput(want.output, seen.chunks, whole)
+  checkRawKills(want.rawKills, seen.terminal.rawKills)
+  checkListeners(want.listeners, seen.named)
+  // Gilt für jeden Fall: nach dem Ende keine Ausgabe, kein Ende während einer Anmeldung, started passt zum Ende.
+  expect(seen.dataAfterExit, 'Ausgabe nach dem Ende').toBe(false)
+  for (const listener of [seen, ...seen.named.values()]) expect(listener.exitDuringSubscribe, 'Ende während onExit()').toBe(false)
+  checkStartedMatchesExit(seen)
+}
+
+async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
+  const session = driver.open()
+  try {
+    const [cols, rows] = test.size ?? DEFAULT_SIZE
+    const main = observe(session.spawn(test.program, cols, rows))
+    const other = test.alongside && observe(session.spawn(test.alongside.program, cols, rows))
+    const run: Run = { session, main, all: other ? [main, other] : [main] }
+    for (const step of test.steps ?? []) await playStep(run, step)
+    await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
+    await sleep(SETTLE_MS)
+    await checkTerminal(main, test.expect, printed(test.program, session.workDir))
+    if (other && test.alongside) await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
+  } finally {
+    session.cleanup()
+  }
+}
+
+/**
+ * Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer.
+ * Fälle mit `needs: helper` laufen nur, wenn der Treiber `helper` meldet.
+ */
+export function registerConformance(driver: ConformanceDriver, options: { helper?: boolean } = {}): void {
   for (const test of cases.cases as ConformanceCase[]) {
+    if (test.needs === 'helper' && !options.helper) continue
     it(test.name, () => runCase(driver, test), 15_000)
   }
 }
 
-export function describeConformance(name: string, driver: ConformanceDriver, skip = false): void {
-  describe.skipIf(skip)(name, () => registerConformance(driver))
+export function describeConformance(name: string, driver: ConformanceDriver, options: { skip?: boolean; helper?: boolean } = {}): void {
+  describe.skipIf(options.skip ?? false)(name, () => registerConformance(driver, options))
 }

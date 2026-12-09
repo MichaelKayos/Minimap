@@ -15,7 +15,8 @@ import path, { join } from 'node:path'
 import { asObject } from '../../../shared/as-object'
 import { claudeDefaults, type SettingsFile, type Variables } from '../../../shared/claude-settings'
 import type { ClaudeDefaults, Model } from '../../../shared/new-session'
-import { locateGit, nodeGitFiles, type GitFiles } from '../node-files/git-files'
+import { nodeGitFiles } from '../node-files/git-files'
+import { locateGit, type GitFiles } from '../../ports/git-files'
 
 export { variableNames, type Variables } from '../../../shared/claude-settings'
 

@@ -2,7 +2,7 @@
 import type { BigIntStats, Stats } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { ruleKeeps, type FileWatcher, type WatchRule } from '../../ports/file-watcher'
+import { ruleKeeps, type FileWatch, type FileWatcher, type WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import { fileWatcher } from '../chokidar/file-watcher'
 
@@ -21,7 +21,8 @@ const markOf = (stats: Stats): string => `${stats.dev}:${stats.ino}:${stats.size
 
 /**
  * Beginnt zu beobachten. Das Promise ist erfüllt, sobald die vorhandenen
- * Dateien erfasst sind. Danach meldet `changed` jede Änderung.
+ * Dateien erfasst sind. Danach meldet `changed` jede Änderung, bis `close()`
+ * des Griffs.
  */
 export function watchFolder<Change>(
   root: string,
@@ -29,8 +30,9 @@ export function watchFolder<Change>(
   changed: (change?: Change) => void,
   logger: Logger,
   watcher: FileWatcher = fileWatcher
-): Promise<void> {
+): Promise<FileWatch> {
   return new Promise((resolve) => {
+    let closed = false
     /** Ab `ready` zählen die Meldungen des Wächters; davor erfasst der Durchgang alles. */
     let watching = false
     /** Je erfasster Datei ihr Stand. Meldet der Wächter sie ohne Änderung, bleibt alles, wie es ist. */
@@ -38,6 +40,7 @@ export function watchFolder<Change>(
     /** Eins nach dem anderen, damit kein älterer Stand einen neueren überholt. */
     let queue = Promise.resolve()
     const serially = (job: () => Promise<void>): void => {
+      if (closed) return
       queue = queue.then(job).catch((error: unknown) => logger.error(`Beobachten von ${root}`, error))
     }
     const partsOf = (path: string): string[] => relative(root, path).split(sep)
@@ -54,7 +57,7 @@ export function watchFolder<Change>(
       if (mark) known.set(file, mark)
       else known.delete(file)
       const change = folder.update(partsOf(file), file, !stats, stats)
-      if (change !== false && notify) changed(change)
+      if (change !== false && notify && !closed) changed(change)
     }
 
     /** Die Dateien unter `from` nach der Regel. */
@@ -96,7 +99,8 @@ export function watchFolder<Change>(
       }
     }
 
-    watcher.watch(root, rule, (event) => {
+    /** Der Griff des Wächters, aufbewahrt fürs Beenden. */
+    const attached = watcher.watch(root, rule, (event) => {
       switch (event.kind) {
         case 'ready':
           watching = true
@@ -105,15 +109,15 @@ export function watchFolder<Change>(
             try {
               await scan(root, false)
             } finally {
-              resolve()
+              resolve(handle)
             }
           })
           break
         case 'rescan':
-          // Der Ordner entstand erst jetzt, verschwand oder ist ein anderer: alles neu.
+          // Ereignisse können verloren sein, etwa weil der Ordner erst jetzt entstand: alles neu.
           serially(async () => {
             await scan(root, false)
-            changed()
+            if (!closed) changed()
           })
           break
         case 'touched':
@@ -124,5 +128,11 @@ export function watchFolder<Change>(
           break
       }
     })
+    const handle: FileWatch = {
+      close() {
+        closed = true
+        attached.close()
+      }
+    }
   })
 }

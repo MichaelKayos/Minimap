@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { isInside, resolveFolder } from '../../../src/main/folders'
+import { isFolder, resolveFolder } from '../../../src/main/folders'
 
 // Unter Windows brauchen Ordner-Verweise Junctions; die Fälle mit Verweisen laufen dort als Junction.
 const linkType = process.platform === 'win32' ? 'junction' : 'dir'
@@ -21,12 +21,12 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-describe('isInside', () => {
-  it('zählt die Umgebung und ihre Unterordner, nicht den Nachbarn mit gleichem Anfang', () => {
-    expect(isInside(environment, environment)).toBe(true)
-    expect(isInside(environment, join(environment, 'src', 'deep'))).toBe(true)
-    expect(isInside(environment, join(root, 'env-other'))).toBe(false)
-    expect(isInside(environment, root)).toBe(false)
+describe('isFolder', () => {
+  it('erkennt einen Ordner, auch außerhalb einer Umgebung, und sonst nichts', async () => {
+    await writeFile(join(environment, 'file.txt'), '')
+    expect(await isFolder(join(root, 'env-other'))).toBe(true)
+    expect(await isFolder(join(environment, 'file.txt'))).toBe(false)
+    expect(await isFolder(join(root, 'fehlt'))).toBe(false)
   })
 })
 
@@ -60,8 +60,6 @@ describe('resolveFolder', () => {
       await symlink(nfd, join(nfc, 'sibling'), 'dir')
       await symlink(nfc, join(nfd, 'sibling'), 'dir')
 
-      expect(isInside(nfc, nfd)).toBe(false)
-      expect(isInside(nfd, nfc)).toBe(false)
       expect(await resolveFolder(nfc, 'sibling')).toBeUndefined()
       expect(await resolveFolder(nfd, 'sibling')).toBeUndefined()
     }

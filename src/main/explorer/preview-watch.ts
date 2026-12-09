@@ -2,37 +2,33 @@
  * Hält die offene Vorschau aktuell. Die App sieht regelmäßig nach dieser einen
  * Datei. Anders als ein Wächter merkt sie so auch, wenn die Datei ersetzt wird,
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
+ *
+ * Bewusst nicht über den Port `FileWatcher` (technik/121): Der folgt einem
+ * Verweis auf dem Weg zur Datei nicht, solange sich an ihr nichts tut, und
+ * die Vorschau muss ohnehin das eigene Schreiben der App abwarten. Der
+ * Zeitgeber läuft nur, solange eine Vorschau offen ist (höchstens zwei je
+ * Fenster), und fragt je Durchgang nur den Stand dieser einen Datei ab.
  */
-import { realpath, stat } from 'node:fs/promises'
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../ipc/publish'
 import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
 import { timeOperation } from '../../shared/timing'
-import { resolveEntry } from './entries'
 import { readPreview } from './preview'
 import { logError } from '../logger'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
-import { environmentFiles } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
 
-/** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
+/**
+ * Ändert sich, sobald sich ändert, was die Vorschau zeigt: der Stand der Datei
+ * (`EntryStat.stamp`), sonst der Grund, warum es keinen gibt (fehlt, nach außen).
+ */
 export async function stateOf(environmentPath: string, entry: string): Promise<string> {
-  const found = await resolveEntry(environmentPath, entry)
-  if (!found) return 'fehlt'
-  if (!found.target) {
-    // Nach außen oder ins Leere: Die Vorschau nennt verschiedene Gründe.
-    const outside = await realpath(found.path).catch(() => undefined)
-    return outside === undefined ? 'ohne Ziel' : 'nach außen'
-  }
-  try {
-    const { dev, ino, mode, size, mtimeNs, ctimeNs } = await stat(found.target, { bigint: true })
-    return [found.target, dev, ino, mode, size, mtimeNs, ctimeNs].join(':')
-  } catch {
-    return 'fehlt'
-  }
+  const found = await environmentFilesPort().stat(environmentPath, entry)
+  return 'reason' in found ? found.reason : found.stamp
 }
 
 /**
@@ -53,14 +49,14 @@ export function watchPreview(
     try {
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
       // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
-      const { busy, stamp } = environmentFiles.writing()
+      const { busy, stamp } = environmentFilesPort().writing(environmentPath)
       const state = busy ? shown : await stateOf(environmentPath, entry)
       if (!closed && state !== shown) {
         const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
         if (closed) return
         // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
         // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
-        const writing = environmentFiles.writing()
+        const writing = environmentFilesPort().writing(environmentPath)
         if (writing.busy || writing.stamp !== stamp) {
           timer = setTimeout(() => void check(), checkMs)
           return

@@ -8,6 +8,15 @@ import { matchesFeature, type AttentionCounts } from './board'
 import { featureEpic, unlistedEpicIds } from './epics'
 import type { Feature, WorkflowEpic } from './model'
 
+/** Die einklappbaren Abschnitte des Feature Backlogs: die Epics und die Features ohne Epic. */
+export const BACKLOG_SECTIONS = ['epics', 'loose'] as const
+export type BacklogSection = (typeof BACKLOG_SECTIONS)[number]
+
+/** Der Abschnitt klappt zu, war er offen, und auf, war er zu. */
+export function toggled(sections: readonly BacklogSection[], section: BacklogSection): BacklogSection[] {
+  return sections.includes(section) ? sections.filter((one) => one !== section) : [...sections, section]
+}
+
 /**
  * Features, bei denen eine Session dich braucht, zuerst, dann die mit laufender
  * Session; sonst bleibt die Folge (nach Name, wie gelesen).

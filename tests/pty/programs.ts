@@ -1,0 +1,48 @@
+/**
+ * Die abstrakten Programme der PTY-Konformitätssuite (technik/81, 115) und was
+ * sie ausgeben. Jeder Treiber bildet sie auf sich ab: der echte Unix-Adapter auf
+ * `/bin/sh`, die Schleifen-Treiber auf `scriptedProcess`, das Fake-PTY auf
+ * Aufrufe von `output` und `exit`. Die Beschreibung steht in
+ * `fixtures/pty/conformance-cases.json`.
+ */
+export type ConformanceProgram =
+  | { kind: 'sleep' | 'echo-input' | 'stubborn' | 'size-report' | 'missing' | 'unopenable' | 'never-starts' }
+  | { kind: 'exit'; code: number }
+  | { kind: 'print'; text: string; code: number }
+  | { kind: 'repeat'; text: string; times: number }
+  | { kind: 'split-utf8'; text: string }
+  | { kind: 'cut'; text: string; at: number }
+  | { kind: 'show-launch'; args: string[]; probe: string }
+
+/** Was `show-launch` ausgibt: jedes Argument, dann Arbeitsordner und `MINIMAP_PROBE`, je in eckigen Klammern. */
+export function launchReport(args: readonly string[], cwd: string, probe: string): string {
+  return [...args, cwd, probe].map((part) => `[${part}]`).join('')
+}
+
+/** Der Text, den das Programm ausgibt, wenn es ungestört läuft; `undefined`, wenn das nicht feststeht. */
+export function printed(program: ConformanceProgram, cwd: string): string | undefined {
+  switch (program.kind) {
+    case 'print':
+    case 'split-utf8':
+    case 'cut':
+      return program.text
+    case 'repeat':
+      return program.text.repeat(program.times)
+    case 'show-launch':
+      return launchReport(program.args, cwd, program.probe)
+    default:
+      return undefined
+  }
+}
+
+
+/** Je Art eines Programms eine Funktion; so bildet ein Treiber die Programme ohne lange Verzweigung ab. */
+export type ProgramHandlers<A extends unknown[], R> = {
+  [K in ConformanceProgram['kind']]: (program: ConformanceProgram & { kind: K }, ...rest: A) => R
+}
+
+/** Ruft die Funktion zur Art von `program`. */
+export function byKind<A extends unknown[], R>(handlers: ProgramHandlers<A, R>, program: ConformanceProgram, ...rest: A): R {
+  const handle = handlers[program.kind] as (program: ConformanceProgram, ...rest: A) => R
+  return handle(program, ...rest)
+}

@@ -108,6 +108,12 @@
   transform: rotate(90deg);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .workflow-dialog details.choice-group-wrap > summary .chev {
+    transition: none;
+  }
+}
+
 .workflow-dialog .choice.line {
   grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;

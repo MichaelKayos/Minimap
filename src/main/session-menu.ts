@@ -6,7 +6,7 @@ import { Menu } from 'electron'
 import { sessions } from '../shared/contract/sessions'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
-import { windowRefOf } from './windows'
+import { popupMenuOn } from './windows'
 import type { SessionMenuChoice, SessionMenuEntry } from '../shared/session'
 
 export function showSessionMenu(
@@ -14,9 +14,8 @@ export function showSessionMenu(
   entries: SessionMenuEntry[],
   contents: Page
 ): void {
-  const window = windowRefOf(contents)
-  if (!window) return
-  Menu.buildFromTemplate(
+  if (contents.isDestroyed()) return
+  popupMenuOn(contents, Menu.buildFromTemplate(
     entries.map(({ action, label, enabled }) => ({
       label,
       enabled,
@@ -25,5 +24,5 @@ export function showSessionMenu(
         if (!contents.isDestroyed()) publish(contents, sessions.menuChosen, choice)
       }
     }))
-  ).popup({ window })
+  ))
 }

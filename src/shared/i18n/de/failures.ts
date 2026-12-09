@@ -114,6 +114,7 @@ export const failures = {
     noPermission: 'Dafür fehlen die Rechte.',
     readOnly: 'Das Laufwerk ist nur lesbar.',
     diskFull: 'Es ist kein Speicherplatz mehr frei.',
+    notSaved: 'Die Datei ließ sich nicht speichern.',
     isFolder: 'Das ist ein Ordner.',
     existsNow: 'Die Datei gibt es inzwischen.',
     invalidInput: 'Die Eingabe ist ungültig.',

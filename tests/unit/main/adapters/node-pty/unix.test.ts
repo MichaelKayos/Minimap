@@ -146,4 +146,87 @@ describe('PTY unter Unix (node-pty)', () => {
     node.emit('data', 'x')
     expect(data).toEqual([])
   })
+
+  it('Ein Zuhörer, der wirft, hält die anderen nicht auf (Zusage am Port)', () => {
+    const { node, pty, log, exits } = setup()
+    const data: string[] = []
+    pty.onData(() => { throw new Error('Zuhörer kaputt') })
+    pty.onData((text) => data.push(text))
+    pty.onExit(() => { throw new Error('Zuhörer kaputt') })
+    const later: PtyExit[] = []
+    pty.onExit((exit) => later.push(exit))
+    node.emit('data', 'x')
+    node.emit('exit', { exitCode: 0 })
+    expect(data).toEqual(['x'])
+    expect(exits).toHaveLength(1)
+    expect(later).toHaveLength(1)
+    expect(log.error).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Zusagen des PTY-Ports unter Unix', () => {
+  it('spawn wirft nie: scheitert node-pty, ist started false und das Ende open-failed', async () => {
+    const log = { error: vi.fn(), info: vi.fn() }
+    const port = unixPty(log, () => { throw new Error('EACCES') })
+    let pty: ReturnType<typeof port.spawn> | undefined
+    expect(() => (pty = port.spawn(request))).not.toThrow()
+    const exits: PtyExit[] = []
+    pty!.onExit((exit) => exits.push(exit))
+    await expect(pty!.started).resolves.toBe(false)
+    expect(exits).toEqual([{ kind: 'open-failed', error: 'Error: EACCES' }])
+    expect(log.error).toHaveBeenCalledWith('Terminal öffnen', expect.any(Error))
+    // force wartet auf started und schickt dann nichts; nichts wirft.
+    pty!.kill('force')
+    pty!.write('x')
+    pty!.resize(1, 1)
+  })
+
+  it('wer sich nach dem Ende anmeldet, bekommt es nachgeliefert, genau einmal und nicht während des Aufrufs', async () => {
+    const { node, pty } = setup()
+    node.emit('exit', { exitCode: 4 })
+    const late: PtyExit[] = []
+    pty.onExit((exit) => late.push(exit))
+    expect(late).toEqual([])
+    await Promise.resolve()
+    expect(late).toEqual([{ kind: 'exited', code: 4, beforeOutput: true, killed: false }])
+    node.emit('exit', { exitCode: 5 })
+    await Promise.resolve()
+    expect(late).toHaveLength(1)
+  })
+
+  it('ein nach dem Ende angemeldeter Zuhörer, der sich gleich wieder abmeldet, hört nichts', async () => {
+    const { node, pty } = setup()
+    node.emit('exit', { exitCode: 0 })
+    const late: PtyExit[] = []
+    pty.onExit((exit) => late.push(exit)).dispose()
+    await Promise.resolve()
+    expect(late).toEqual([])
+  })
+
+  it('shutdown: jedes lebende Terminal endet genau einmal mit host-lost, SIGHUP geht an den Prozess', () => {
+    const nodes: ReturnType<typeof fakeNodePty>[] = []
+    const log = { error: vi.fn(), info: vi.fn() }
+    const port = unixPty(log, (...args) => {
+      const node = fakeNodePty()
+      nodes.push(node)
+      return node.spawn(...args)
+    })
+    const ended = port.spawn(request)
+    const living = port.spawn(request)
+    const endedExits: PtyExit[] = []
+    const livingExits: PtyExit[] = []
+    ended.onExit((exit) => endedExits.push(exit))
+    living.onExit((exit) => livingExits.push(exit))
+    nodes[0]!.emit('exit', { exitCode: 0 })
+
+    port.shutdown()
+    expect(endedExits).toEqual([{ kind: 'exited', code: 0, beforeOutput: true, killed: false }])
+    expect(livingExits).toEqual([{ kind: 'host-lost' }])
+    expect(nodes.map((node) => node.calls.kill)).toEqual([[], ['SIGHUP']])
+
+    // Das späte Ende des Prozesses und ein zweites shutdown ändern nichts.
+    nodes[1]!.emit('exit', { exitCode: 0, signal: 1 })
+    port.shutdown()
+    expect(livingExits).toHaveLength(1)
+  })
 })

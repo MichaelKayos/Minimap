@@ -2,20 +2,17 @@
  * Alle Dateien einer Umgebung für die Suche nach Dateinamen, ohne Ausnahmen,
  * also auch in `.git` und `node_modules`. Gelesen werden nur Namen.
  */
-import type { Dirent } from 'node:fs'
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
 import { childPath, MAX_SEARCH_FILES, type FileListChunk } from '../../shared/explorer'
-import { isFolder, PARALLEL_READS } from '../folders'
+import type { FileReason } from '../ports/environment-files'
+import { PARALLEL_READS } from '../folders'
+import { listWithLinks } from './entries'
 
-/** So viele Verweise eines Ordners prüft sie gleichzeitig. */
-const PARALLEL_LINKS = 32
 /** Spätestens nach dieser Zeit kommt, was bis dahin gefunden ist. */
 const CHUNK_MS = 100
 const CHUNK_FILES = 20_000
 
-/** Inzwischen gelöscht oder ersetzt. Dann fehlt nichts. */
-const GONE = new Set(['ENOENT', 'ENOTDIR'])
+/** Inzwischen gelöscht oder ersetzt (auch durch einen Verweis). Dann fehlt nichts. */
+const GONE: ReadonlySet<FileReason> = new Set(['missing', 'not-a-file', 'outside'])
 
 interface Found {
   files: string[]
@@ -24,31 +21,20 @@ interface Found {
   unreadable?: boolean
 }
 
-async function contentsOf(root: string, folder: string): Promise<Found> {
+async function contentsOf(environmentPath: string, folder: string): Promise<Found> {
   const found: Found = { files: [], folders: [] }
-  let entries: Dirent[]
-  try {
-    entries = await readdir(join(root, folder), { withFileTypes: true })
-  } catch (error) {
-    found.unreadable = !GONE.has((error as NodeJS.ErrnoException).code ?? '')
+  const entries = await listWithLinks(environmentPath, folder)
+  if (!Array.isArray(entries)) {
+    found.unreadable = !GONE.has(entries.reason)
     return found
   }
-  const links: Dirent[] = []
-  for (const entry of entries) {
-    if (entry.isSymbolicLink()) links.push(entry)
+  for (const { name, kind, link } of entries) {
     // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
     // Was in ihr liegt, findet sie an seiner eigenen Stelle.
-    else if (entry.isDirectory()) found.folders.push(childPath(folder, entry.name))
-    else found.files.push(childPath(folder, entry.name))
-  }
-  // Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im
-  // Baum, auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
-  for (let next = 0; next < links.length; next += PARALLEL_LINKS) {
-    const batch = links.slice(next, next + PARALLEL_LINKS)
-    const folders = await Promise.all(batch.map(({ name }) => isFolder(join(root, folder, name))))
-    batch.forEach(({ name }, index) => {
-      if (!folders[index]) found.files.push(childPath(folder, name))
-    })
+    if (kind === 'folder') found.folders.push(childPath(folder, name))
+    // Ein Verweis auf einen Ordner ist keine Datei. Jeder andere zählt, wie im
+    // Baum, auch ohne Ziel oder mit einem Ziel außerhalb der Umgebung.
+    else if (typeof link !== 'object' || link.kind !== 'folder') found.files.push(childPath(folder, name))
   }
   return found
 }

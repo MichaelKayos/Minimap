@@ -7,6 +7,7 @@ import {
   htmlFor,
   isCanvasUsable,
   isImageShown,
+  isMarkdownName,
   isOwnUpdate,
   isRenderPending,
   isTruncated,
@@ -145,32 +146,41 @@ describe('lineNumbers', () => {
 })
 
 describe('renderJobOf', () => {
-  it('stellt Markdown dar und färbt Code ein', () => {
-    expect(renderJobOf({ text: '# x', asMarkdown: true, language: 'markdown', uiLanguage: 'de' })).toEqual({
+  it('stellt Markdown dar und gibt den Dateinamen für den Code mit', () => {
+    expect(renderJobOf({ text: '# x', asMarkdown: true, fileName: 'a.md', uiLanguage: 'de' })).toEqual({
       kind: 'markdown',
       text: '# x',
       uiLanguage: 'de'
     })
-    expect(renderJobOf({ text: 'a', asMarkdown: false, language: 'ts', uiLanguage: 'de' })).toEqual({
+    expect(renderJobOf({ text: 'a', asMarkdown: false, fileName: 'a.ts', uiLanguage: 'de' })).toEqual({
       kind: 'code',
       text: 'a',
-      language: 'ts'
+      fileName: 'a.ts'
     })
   })
 
-  it('hat keinen Auftrag ohne Text oder bekannte Sprache', () => {
-    expect(renderJobOf({ text: undefined, asMarkdown: true, language: 'markdown', uiLanguage: 'de' })).toBeUndefined()
-    expect(renderJobOf({ text: 'a', asMarkdown: false, language: undefined, uiLanguage: 'de' })).toBeUndefined()
-    expect(renderJobOf({ text: '', asMarkdown: false, language: 'ts', uiLanguage: 'de' })).toEqual({
+  it('hat keinen Auftrag ohne Text', () => {
+    expect(renderJobOf({ text: undefined, asMarkdown: true, fileName: 'a.md', uiLanguage: 'de' })).toBeUndefined()
+    expect(renderJobOf({ text: '', asMarkdown: false, fileName: 'a.ts', uiLanguage: 'de' })).toEqual({
       kind: 'code',
       text: '',
-      language: 'ts'
+      fileName: 'a.ts'
     })
   })
 })
 
+describe('isMarkdownName', () => {
+  it.each(['README.md', 'Notiz.MD', 'a.markdown', '.md'])('erkennt %s', (name) => {
+    expect(isMarkdownName(name)).toBe(true)
+  })
+
+  it.each(['md', 'a.mdx', 'a.md.txt', 'notiz.txt'])('lässt %s als Code oder Text', (name) => {
+    expect(isMarkdownName(name)).toBe(false)
+  })
+})
+
 describe('Ergebnis der Darstellung', () => {
-  const code = { kind: 'code', text: 'a', language: 'ts' } as const
+  const code = { kind: 'code', text: 'a', fileName: 'a.ts' } as const
   it('gilt nur für einen Auftrag derselben Art', () => {
     expect(htmlFor({ kind: 'code', html: '<b>' }, code)).toBe('<b>')
     expect(htmlFor({ kind: 'markdown', html: '<b>' }, code)).toBeUndefined()

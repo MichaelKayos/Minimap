@@ -39,6 +39,34 @@ export function onTemplatesChange(localFolder: string, listener: (environmentPat
   templateWatch = { localFolder, listener }
 }
 
+/**
+ * Der lokale Vorlagenordner ist für alle Fenster derselbe: ein Wächter je
+ * Prozess, solange ihn ein Fenster braucht. Je Ordner die Fenster, die von
+ * einer Änderung erfahren.
+ */
+const localTemplateWatches = new Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>()
+
+function watchLocalTemplates(folder: string, changed: () => void, files: FileWatcher): TemplateFolderWatch {
+  let shared = localTemplateWatches.get(folder)
+  if (!shared) {
+    const listeners = new Set<() => void>()
+    const watch = watchTemplateFolder(folder, () => {
+      for (const listener of listeners) listener()
+    }, undefined, files)
+    shared = { watch, listeners }
+    localTemplateWatches.set(folder, shared)
+  }
+  const { listeners, watch } = shared
+  listeners.add(changed)
+  return {
+    close(): void {
+      if (!listeners.delete(changed) || listeners.size > 0) return
+      watch.close()
+      localTemplateWatches.delete(folder)
+    }
+  }
+}
+
 /** `touched` und `rescan` heißen: Es kann sich etwas geändert haben. Fehler stehen nur im Protokoll. */
 const changedOn = (path: string, changed: () => void) => (event: WatchEvent): void => {
   if (event.kind === 'error') logError(`Beobachten von ${path}`, event.message)
@@ -114,9 +142,10 @@ class WorkflowOfWindow implements Disposable {
     const changed = (): void => {
       if (!this.closed && !this.contents.isDestroyed()) listener(environmentPath, this.contents)
     }
-    this.templateWatchers = [repoTemplatesFolder(environmentPath), localFolder].map((folder) =>
-      watchTemplateFolder(folder, changed, undefined, this.files)
-    )
+    this.templateWatchers = [
+      watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, undefined, this.files),
+      watchLocalTemplates(localFolder, changed, this.files)
+    ]
   }
 
   /** Neuer Wächter für denselben Ordner. Ein unveränderter Stand geht nicht noch einmal ans Fenster. */

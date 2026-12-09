@@ -3,6 +3,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { api } from './app/api'
 import { followLanguage } from './i18n'
+import { measureStartup } from './performance'
 import { reportError, reportUncaught, sendErrorsTo } from './report-error'
 import { loadTerminalFont } from './terminal-font'
 import { terminalDrawingFor } from './terminal-look'
@@ -15,6 +16,9 @@ void loadTerminalFont(terminalDrawingFor(api.host).font)
 // Fehler der Oberfläche gehen ins Protokoll des Hauptprozesses (A15).
 sendErrorsTo((report) => api.app.reportError(report))
 reportUncaught(window)
+// Ein Abonnent, der wirft, wirft im Preload-Skript; ausdrücklich hierher, statt dort neu geworfen.
+api.onListenerError((error) => reportError('Abonnent eines Ereignisses', error))
 const app = createApp(App)
 app.config.errorHandler = (error, _instance, info) => reportError(`Vue: ${info}`, error)
 app.use(createPinia()).mount('#app')
+measureStartup('minimap.start.first-paint')

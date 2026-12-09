@@ -5,7 +5,7 @@ import type { WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CanvasState } from '../../../../src/shared/canvas/model'
 import type { CanvasFilePreview } from '../../../../src/shared/contract/canvas'
-import type { FilePreview } from '../../../../src/shared/explorer'
+import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../src/shared/explorer'
 import { endScopeOf } from '../../../../src/main/ipc/window-scope'
 import {
   nodeCanvasFiles,
@@ -66,20 +66,22 @@ describe('watchCanvasFiles', () => {
     const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
     closers.push(watcher.close)
     watcher.set(['a.md', 'b.md'])
-    await vi.waitFor(() => expect(batches).toHaveLength(1))
-    expect(Object.keys(batches[0] ?? {}).sort()).toEqual(['a.md', 'b.md'])
-    expect(textOf(batches[0]?.['a.md'])).toBe('A')
+    await vi.waitFor(() => expect(batches).toHaveLength(2))
+    // Ein Ereignis je Datei.
+    const first = Object.assign({}, ...batches) as Record<string, CanvasFilePreview>
+    expect(Object.keys(first).sort()).toEqual(['a.md', 'b.md'])
+    expect(textOf(first['a.md'])).toBe('A')
     // Der aufgelöste Pfad: Vault-Wurzel plus Pfad im Knoten.
-    expect(batches[0]?.['a.md']?.path).toBe('vault/a.md')
+    expect(first['a.md']?.path).toBe('vault/a.md')
 
     await pause()
-    expect(batches).toHaveLength(1)
+    expect(batches).toHaveLength(2)
 
     await writeFile(join(environment, 'vault', 'b.md'), 'B neu')
     // Ein halb geschriebener Zwischenstand kann davor kommen.
     await vi.waitFor(() => expect(textOf(batches.at(-1)?.['b.md'])).toBe('B neu'))
     // Nur der neue Stand.
-    for (const batch of batches.slice(1)) expect(Object.keys(batch)).toEqual(['b.md'])
+    for (const batch of batches.slice(2)) expect(Object.keys(batch)).toEqual(['b.md'])
   })
 
   it('ersetzt die Menge und meldet nur Neues', async () => {
@@ -114,9 +116,35 @@ describe('watchCanvasFiles', () => {
       watcher.set(names)
       // Mehrere Prüfabstände: Auch später kommt nichts mehr dazu.
       await vi.advanceTimersByTimeAsync(100)
-      expect(batches).toHaveLength(1)
-      expect(Object.keys(batches[0] ?? {})).toEqual(names.slice(0, 50))
+      expect(batches).toHaveLength(50)
+      expect(batches.flatMap((batch) => Object.keys(batch))).toEqual(names.slice(0, 50))
       expect([...asked].sort()).toEqual(names.slice(0, 50).sort())
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sendet 50 Bilder an der Größengrenze in je einem Ereignis, nie über einer Vorschau', async () => {
+    vi.useFakeTimers()
+    try {
+      const names = Array.from({ length: 50 }, (_, index) => `n${index}.png`)
+      const data = new Uint8Array(PREVIEW_IMAGE_BYTES)
+      const inMemory: CanvasFiles = {
+        vaultRoot: async () => '',
+        state: async () => 'fest',
+        preview: async () => ({ kind: 'image', mimeType: 'image/png', data })
+      }
+      const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), inMemory, 20)
+      closers.push(watcher.close)
+      watcher.set(names)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(batches).toHaveLength(50)
+      for (const batch of batches) {
+        const previews = Object.values(batch)
+        expect(previews).toHaveLength(1)
+        const preview = previews[0]?.preview
+        expect(preview?.kind === 'image' ? preview.data.byteLength : 0).toBeLessThanOrEqual(PREVIEW_IMAGE_BYTES)
+      }
     } finally {
       vi.useRealTimers()
     }

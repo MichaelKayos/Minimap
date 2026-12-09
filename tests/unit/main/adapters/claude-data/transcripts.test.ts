@@ -11,11 +11,15 @@ vi.mock('../../../../../src/main/adapters/claude-data/watch-folder', () => ({ wa
 vi.mock('../../../../../src/main/adapters/claude-data/jsonl-reader', () => ({ readTranscriptSummary: vi.fn() }))
 vi.mock('../../../../../src/main/adapters/claude-data/history', () => ({ readHistoryFile: vi.fn() }))
 
+/** Der Griff des nachgebauten Wächters. */
+const closed = { close: (): void => undefined }
+
 it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächters', async () => {
   const cwd = resolve('projekt')
   const stats = { mtimeMs: 1_767_000_000_001n, mtimeNs: 1_767_000_000_001_250_000n } as BigIntStats
   vi.mocked(watchFolder).mockImplementation(async (root, folder) => {
     folder.update(['projekt', 'abc.jsonl'], resolve(root, 'projekt', 'abc.jsonl'), false, stats)
+    return closed
   })
 
   const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn(), info: vi.fn() })
@@ -32,6 +36,7 @@ describe('Änderungen an den Dateien', () => {
     let update!: Parameters<typeof watchFolder>[1]['update']
     vi.mocked(watchFolder).mockImplementation(async (_root, folder) => {
       update = folder.update
+      return closed
     })
     const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn(), info: vi.fn() })
     return { index, update }
@@ -119,6 +124,7 @@ it('liest die erste Zeile neu, wenn die Datei ersetzt oder gekürzt wurde', asyn
     let update!: (parts: string[], file: string, removed: boolean, stats?: Stats) => unknown
     vi.mocked(watchFolder).mockImplementation(async (_root, folder) => {
       update = folder.update
+      return closed
     })
     const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() })
     const parts = ['p', 'kind.jsonl']

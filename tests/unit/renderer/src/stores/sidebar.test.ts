@@ -9,7 +9,9 @@ const api = vi.hoisted(() => ({
     onSidebarWidthChanged: vi.fn(),
     sidebarCollapsed: vi.fn(),
     setSidebarCollapsed: vi.fn(),
-    onSidebarCollapsedChanged: vi.fn()
+    onSidebarCollapsedChanged: vi.fn(),
+    sidebarTabs: vi.fn(),
+    setSidebarTab: vi.fn()
   }
 }))
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
@@ -26,6 +28,8 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     api.app.sidebarCollapsed.mockReset().mockResolvedValue(false)
     api.app.setSidebarCollapsed.mockReset()
     api.app.onSidebarCollapsedChanged.mockReset()
+    api.app.sidebarTabs.mockReset().mockResolvedValue({})
+    api.app.setSidebarTab.mockReset()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -109,5 +113,23 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
     sidebar.setCollapsed(false)
     expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+  })
+  it('merkt den Reiter je Ordner über den Hauptprozess und lädt ihn nach dem Neustart (technik/144)', async () => {
+    api.app.sidebarTabs.mockResolvedValue({ '/projekte/a': 'sessions' })
+    const sidebar = useSidebarStore()
+    sidebar.follow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sidebar.tabOf('/projekte/a')).toBe('sessions')
+    expect(sidebar.tabOf('/projekte/b')).toBe('explorer')
+    sidebar.setTab('/projekte/b', 'sessions')
+    expect(sidebar.tabOf('/projekte/b')).toBe('sessions')
+    expect(api.app.setSidebarTab).toHaveBeenCalledExactlyOnceWith({ folder: '/projekte/b', tab: 'sessions' })
+    // Ein neuer Start: Der Hauptprozess liefert, was er gemerkt hat.
+    setActivePinia(createPinia())
+    api.app.sidebarTabs.mockResolvedValue({ '/projekte/a': 'sessions', '/projekte/b': 'sessions' })
+    const restarted = useSidebarStore()
+    restarted.follow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(restarted.tabOf('/projekte/b')).toBe('sessions')
   })
 })

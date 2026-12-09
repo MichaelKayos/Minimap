@@ -1,6 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
+import type { FakeApiOverrides } from '../../../../fake-api'
 import { mountWithApp } from '../../../../mount'
 import { snapshot } from '../../../../builders'
 import { gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
@@ -11,18 +12,17 @@ import WorkflowBoard from '../../../../../../src/renderer/src/components/workflo
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const mounted: VueWrapper[] = []
 
-beforeEach(() => localStorage.clear())
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
 })
 
-async function mountList(environmentPath: string | undefined = 'C:/a') {
-  const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath } })
+async function mountList(environmentPath: string | undefined = 'C:/a', api: FakeApiOverrides = {}) {
+  const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath }, api })
   mounted.push(result.wrapper)
   const workflow = useWorkflowStore()
   workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
   workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
-  workflow.view = 'features'
+  workflow.showFeatures()
   await flushPromises()
   return { ...result, workflow }
 }
@@ -71,7 +71,7 @@ describe('FeatureList mit Epics: Bedienung', () => {
   })
 
   it('klappt die Abschnitte über ihre Überschrift ein, zeigt dann Zahl und Chips und merkt es je Umgebung', async () => {
-    const { wrapper } = await mountList('C:/a')
+    const { wrapper, api } = await mountList('C:/a')
     expect(toggle(wrapper, 'epics').attributes('aria-expanded')).toBe('true')
     await toggle(wrapper, 'epics').trigger('click')
     expect(toggle(wrapper, 'epics').attributes('aria-expanded')).toBe('false')
@@ -80,12 +80,14 @@ describe('FeatureList mit Epics: Bedienung', () => {
     expect(wrapper.get('#section-epics .count').text()).toBe('8')
     expect(toggle(wrapper, 'loose').attributes('aria-expanded')).toBe('true')
 
-    // Dieselbe Umgebung: neu geöffnet bleibt es eingeklappt; eine andere beginnt offen.
+    // Gemerkt im Hauptprozess (technik/144): dieselbe Umgebung bleibt neu geöffnet eingeklappt, eine andere beginnt offen.
+    expect(api.workflow.setBacklogCollapsed).toHaveBeenLastCalledWith({ environment: 'C:/a', sections: ['epics'] })
+    const remembered = { workflow: { backlogCollapsed: () => Promise.resolve({ 'C:/a': ['epics' as const] }) } }
     mounted.pop()!.unmount()
-    const again = await mountList('C:/a')
+    const again = await mountList('C:/a', remembered)
     expect(toggle(again.wrapper, 'epics').attributes('aria-expanded')).toBe('false')
     mounted.pop()!.unmount()
-    const other = await mountList('C:/b')
+    const other = await mountList('C:/b', remembered)
     expect(toggle(other.wrapper, 'epics').attributes('aria-expanded')).toBe('true')
 
     await toggle(other.wrapper, 'loose').trigger('click')

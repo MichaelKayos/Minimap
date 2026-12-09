@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { endScopeOf, scopeOf, trackWindowScopes, WindowPart, WindowScope } from '../../../../src/main/ipc/window-scope'
+import { endScopeOf, rateLimitPerPage, scopeOf, trackWindowScopes, WindowPart, WindowScope } from '../../../../src/main/ipc/window-scope'
 
 const resource = (name: string, order: string[] = []) => ({
   dispose: vi.fn(() => void order.push(name))
@@ -73,8 +73,25 @@ describe('WindowPart', () => {
   })
 })
 
+describe('Grenze je Seite', () => {
+  it('zählt je Seite für sich und nach id, nicht nach Objekt', () => {
+    const limit = rateLimitPerPage(1, 1000)
+    const first = new FakeContents()
+    const same = Object.assign(new FakeContents(), { id: first.id })
+    const other = new FakeContents()
+
+    expect(limit(first).take(0).allowed).toBe(true)
+    expect(limit(same).take(1).allowed).toBe(false)
+    expect(limit(other).take(1).allowed).toBe(true)
+    endScopeOf(first)
+    endScopeOf(other)
+  })
+})
+
 /** Wie WebContents: Ereignisse und ob es zerstört ist. */
 class FakeContents extends EventEmitter {
+  static next = 0
+  id = ++FakeContents.next
   destroyed = false
   isDestroyed(): boolean {
     return this.destroyed
@@ -103,6 +120,33 @@ describe('Fenster-Bereich je Seite', () => {
     expect(before.alive).toBe(false)
     expect(scopeOf(contents)).not.toBe(before)
     expect(scopeOf(contents).alive).toBe(true)
+  })
+
+  it('hält zwei Objekte mit derselben id für dieselbe Seite', () => {
+    const first = new FakeContents()
+    const second = Object.assign(new FakeContents(), { id: first.id })
+
+    const held = scopeOf(first)
+    expect(scopeOf(second)).toBe(held)
+    endScopeOf(second)
+
+    expect(held.alive).toBe(false)
+    expect(scopeOf(first).alive).toBe(true)
+  })
+
+  it('hält nach dem Ende des Bereichs keinen Eintrag der Seite', () => {
+    const contents = new FakeContents()
+    const before = scopeOf(contents)
+    const limit = rateLimitPerPage(1, 1000)
+    limit(contents).take(0)
+
+    endScopeOf(contents)
+
+    expect(before.alive).toBe(false)
+    expect(limit(contents).take(1).allowed).toBe(true)
+    // Eine zerstörte Seite bekommt keinen Eintrag, der nie wieder endet.
+    const gone = Object.assign(new FakeContents(), { destroyed: true })
+    expect(scopeOf(gone)).not.toBe(scopeOf(gone))
   })
 
   it('gibt einer zerstörten Seite einen beendeten Bereich', () => {

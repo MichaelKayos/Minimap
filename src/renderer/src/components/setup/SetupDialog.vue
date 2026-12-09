@@ -31,7 +31,8 @@ import {
   shouldStartSession
 } from '../../setup-state'
 import { currentLanguage, useMessages } from '../../i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { latest } from '../../latest'
+import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
@@ -44,7 +45,7 @@ import SetupPlanView from './SetupPlanView.vue'
 const props = defineProps<{ environmentName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
-const terminals = useTerminalsStore()
+const notices = useNoticesStore()
 const workflow = useWorkflowStore()
 /** Nach dem Einrichten eine Einrichtungs-Session starten; vorbelegt. */
 const startSession = ref(true)
@@ -60,13 +61,13 @@ const busy = ref(false)
 const result = ref<SetupResult>()
 const loadFailed = ref(false)
 
-let check = 0
+const nextCheck = latest()
 async function load(wanted: string | undefined): Promise<void> {
-  const mine = ++check
+  const isLatest = nextCheck()
   checking.value = true
   try {
     const latest = await api.setup.plan(planInput(wanted, language.value))
-    if (mine !== check) return
+    if (!isLatest()) return
     plan.value = latest
     loadFailed.value = false
     if (latest.kind === 'ready') {
@@ -75,9 +76,9 @@ async function load(wanted: string | undefined): Promise<void> {
       if (wanted === undefined || latest.rootLocked) root.value = latest.root
     }
   } catch {
-    if (mine === check) loadFailed.value = true
+    if (isLatest()) loadFailed.value = true
   } finally {
-    if (mine === check) checking.value = false
+    if (isLatest()) checking.value = false
   }
 }
 
@@ -153,12 +154,12 @@ async function submit(): Promise<void> {
  */
 async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): Promise<void> {
   emit('close')
-  terminals.showNotice(t.value.setup.dialog.done(done.created.length))
+  notices.showNotice(t.value.setup.dialog.done(done.created.length))
   try {
     // Am Ticket „Einrichtung prüfen“, wenn es dazugehört.
     await workflow.startSetupSession({ prompt: done.initPrompt, name: t.value.setup.dialog.sessionName, ticket: done.ticket })
   } catch (error) {
-    terminals.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
+    notices.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
   }
 }
 </script>

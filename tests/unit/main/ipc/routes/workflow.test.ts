@@ -32,9 +32,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../../../src/main/app-files', () => ({ appFile: (name: string) => `/profil/${name}` }))
 vi.mock('../../../../../src/main/app-data', () => ({ appData: () => ({}) }))
 vi.mock('../../../../../src/main/logger', () => ({ logError: mocks.logError }))
-vi.mock('../../../../../src/main/windows', () => ({
-  environmentOf: () => null,
-  environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
+vi.mock('../../../../../src/main/window-registry', () => ({
+  windowRegistry: () => ({
+    environmentOf: () => null,
+    environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
+  })
 }))
 vi.mock('../../../../../src/main/ipc/routes/window', () => ({ environmentPathOf: (sender: { environment: string }) => sender.environment }))
 vi.mock('../../../../../src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))

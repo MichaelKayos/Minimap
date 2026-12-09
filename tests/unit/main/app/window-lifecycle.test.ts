@@ -5,7 +5,7 @@ import { followWindowLifecycle, quitsWhenAllClosed, showsStartOnActivate } from 
 
 function setup(platform: PlatformId, openWindows = 0) {
   const app = new EventEmitter()
-  const deps = { platform, openWindowCount: () => openWindows, showStartWindow: vi.fn(), quit: vi.fn() }
+  const deps = { platform, openWindowCount: () => openWindows, showStartWindow: vi.fn(), requestQuit: vi.fn() }
   followWindowLifecycle(app, 'window-all-closed', deps)
   followWindowLifecycle(app, 'activate', deps)
   return { app, deps }
@@ -20,7 +20,7 @@ describe('Fenster-Lebenszyklus der App', () => {
     expect(quitsWhenAllClosed(platform)).toBe(quits)
     const { app, deps } = setup(platform)
     app.emit('window-all-closed')
-    expect(deps.quit).toHaveBeenCalledTimes(quits ? 1 : 0)
+    expect(deps.requestQuit).toHaveBeenCalledTimes(quits ? 1 : 0)
   })
 
   it('zeigt bei „activate“ ohne Fenster die Startseite, sonst nichts', () => {
@@ -39,6 +39,6 @@ describe('Fenster-Lebenszyklus der App', () => {
     app.emit('window-all-closed')
     expect(deps.showStartWindow).not.toHaveBeenCalled()
     app.emit('activate')
-    expect(deps.quit).not.toHaveBeenCalled()
+    expect(deps.requestQuit).not.toHaveBeenCalled()
   })
 })

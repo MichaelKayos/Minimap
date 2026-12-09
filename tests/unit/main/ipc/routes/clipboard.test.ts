@@ -8,7 +8,7 @@ import { routeClipboard } from '../../../../../src/main/ipc/routes/clipboard'
 const focused = vi.hoisted(() => ({ contents: undefined as unknown }))
 const writeText = fakeSystemHost().clipboard.writeText
 
-vi.mock('../../../../../src/main/windows', () => ({ focusedPage: () => focused.contents ?? null }))
+vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ focusedPage: () => focused.contents ?? null }) }))
 vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 /** Die Anfrage „schreiben“, wie sie aus einem Fenster kommt. */

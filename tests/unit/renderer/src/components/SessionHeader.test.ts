@@ -6,6 +6,7 @@ import { unexpected } from '../../../../../src/shared/failure'
 import type { Session, Subagent } from '../../../../../src/shared/session'
 import { attachBuild, fail, startBuild } from '../../../../../src/renderer/src/start-steps'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
 import SessionHeader from '../../../../../src/renderer/src/components/SessionHeader.vue'
 
 type Props = { sessionId?: string; sessions: Session[]; reading?: boolean; takeOver?: boolean }
@@ -106,8 +107,8 @@ describe('SessionHeader', () => {
   })
 
   it('beendet eine laufende Session über den Knopf, in der Leseansicht ohne ihn', async () => {
-    const { wrapper, terminals } = header({ sessionId: 's1', sessions: [finished] })
-    const stop = vi.spyOn(terminals, 'stop').mockResolvedValue()
+    const { wrapper } = header({ sessionId: 's1', sessions: [finished] })
+    const stop = vi.spyOn(useSessionMenuStore(), 'stop').mockResolvedValue()
     const button = wrapper.get('button.stop[title="Beenden"]')
     await button.trigger('click')
     expect(stop).toHaveBeenCalledWith(finished)

@@ -5,6 +5,7 @@ import type { RecentEnvironment } from '../../../shared/environment'
 import type { WindowNotice } from '../../../shared/contract/app'
 import type { SessionOverviews } from '../../../shared/session'
 import { api } from '../app/api'
+import { latest } from '../latest'
 import { readableError, type ReadableError } from '../readable-error'
 import { useMessages } from '../i18n'
 import { shortcutsFor } from '../shortcuts'
@@ -33,7 +34,7 @@ const actionFailure = ref<{ action: 'openFailed' | 'forgetFailed' | 'restoreFail
 const overviews = ref<SessionOverviews>({})
 const overviewUnavailable = ref(false)
 const opening = ref<string>()
-let overviewRevision = 0
+const nextOverviews = latest()
 /** Jede Umgebung mit ihrer Übersicht, soweit es schon eine gibt. */
 const cards = computed(() => startCards(environments.value, overviews.value))
 /** Wie viele Ordner eine Session haben, die dich braucht: Das steht zuerst da. */
@@ -53,15 +54,15 @@ const undoButton = useTemplateRef<HTMLButtonElement>('undoButton')
 let focusAfterForget: number | undefined
 
 async function loadOverviews(): Promise<void> {
-  const revision = ++overviewRevision
+  const isLatest = nextOverviews()
   try {
     const loaded = await api.sessions.overviews()
     // Eine spätere Anfrage oder Meldung kann schneller gewesen sein.
-    if (revision !== overviewRevision) return
+    if (!isLatest()) return
     overviews.value = loaded
     overviewUnavailable.value = false
   } catch {
-    if (revision !== overviewRevision) return
+    if (!isLatest()) return
     overviewUnavailable.value = true
   }
 }
@@ -98,7 +99,7 @@ onMounted(() => {
       void restoreFocus()
     }),
     api.sessions.onOverviewsChanged((latest) => {
-      overviewRevision += 1
+      nextOverviews()
       overviews.value = latest
       overviewUnavailable.value = false
     }),

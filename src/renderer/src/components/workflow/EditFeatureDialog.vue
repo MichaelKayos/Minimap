@@ -6,7 +6,6 @@
  * Feature auch eingestellt und wiederbelebt.
  */
 import { computed, ref } from 'vue'
-import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -100,7 +99,7 @@ async function save(): Promise<void> {
       epic.value = noEpicChoice(added.id)
     }
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
-    const result = await api.workflow.editFeature({
+    const result = await workflow.saveFeature({
       feature: feature.id,
       hash: feature.specHash,
       title: title.value.trim(),

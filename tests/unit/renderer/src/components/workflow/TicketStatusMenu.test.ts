@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import TicketStatusMenu from '../../../../../../src/renderer/src/components/workflow/TicketStatusMenu.vue'
 import { openBoard, standardTickets } from '../../../../../../src/renderer/src/components/workflow/workflow-fixture'
@@ -97,5 +97,25 @@ describe('TicketStatusMenu', () => {
     expect(busy.wrapper.get('button.status-toggle').attributes('disabled')).toBeDefined()
     const none = await mountMenu({ status: '' })
     expect(none.wrapper.get('.word').classes()).toContain('none')
+  })
+})
+
+describe('TicketStatusMenu ohne CSS Anchor Positioning (technik/145)', () => {
+  it('setzt das Menü in px unter den Knopf', async () => {
+    vi.stubGlobal('CSS', { supports: () => false })
+    vi.stubGlobal('innerHeight', 600)
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 })
+    const { wrapper } = await mountMenu()
+    const box = (r: { top: number; bottom: number; left: number; right: number }) =>
+      () => ({ ...r, width: r.right - r.left, height: r.bottom - r.top, x: r.left, y: r.top, toJSON: () => ({}) }) as DOMRect
+    wrapper.get('button.status-toggle').element.getBoundingClientRect = box({ top: 100, bottom: 124, left: 80, right: 200 })
+    // Das Menü entsteht erst beim Öffnen: sein Maß kommt aus dem Prototyp.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(box({ top: 0, bottom: 200, left: 0, right: 220 }))
+    await wrapper.get('button.status-toggle').trigger('click')
+    await flushPromises()
+    const menu = wrapper.get('.menu').element as HTMLElement
+    expect([menu.style.top, menu.style.left]).toEqual(['128px', '74px'])
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 })

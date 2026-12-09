@@ -16,7 +16,7 @@ beforeEach(() => {
 
 async function mountLink(sessionId: string | undefined, tickets: Ticket[], setup: (workflow: ReturnType<typeof openBoard>) => void = () => undefined) {
   const workflow = openBoard({ tickets })
-  workflow.view = undefined
+  workflow.close()
   setup(workflow)
   const mounted = mountWithApp(TicketLink, { props: { sessionId }, pinia, stubs: { LinkTicketDialog: true } })
   await flushPromises()

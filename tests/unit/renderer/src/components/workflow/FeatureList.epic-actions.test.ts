@@ -1,17 +1,16 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import { mountWithApp } from '../../../../mount'
 import { snapshot } from '../../../../builders'
 import { gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const mounted: VueWrapper[] = []
 
-beforeEach(() => localStorage.clear())
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
 })
@@ -22,7 +21,7 @@ async function mountList(features = gameFeatures) {
   const workflow = useWorkflowStore()
   workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
   workflow.snapshot = snapshot({ features, tickets: gameTickets })
-  workflow.view = 'features'
+  workflow.showFeatures()
   await flushPromises()
   return { ...result, workflow }
 }
@@ -180,7 +179,7 @@ describe('Menü der Feature-Karte: Epic', () => {
     expect(labels()).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …', 'Epic …', 'Aus Epic entfernen'])
     await choose('Aus Epic entfernen')
     expect(api.workflow.assignEpic).toHaveBeenCalledWith({ epic: '', features: [{ feature: 'dorf', hash: '' }] })
-    expect(useTerminalsStore().notice?.text).toBe('Dorf steht wieder direkt in der Übersicht.')
+    expect(useNoticesStore().notice?.text).toBe('Dorf steht wieder direkt in der Übersicht.')
   })
 
   it('setzt den Fokus nach „Aus Epic entfernen“ auf die nächste Zeile, bei der letzten auf die vorherige', async () => {
@@ -227,6 +226,6 @@ describe('Menü der Feature-Karte: Epic', () => {
     await flushPromises()
     await featureMore(wrapper, 'Dorf').trigger('click')
     await choose('Aus Epic entfernen')
-    expect(useTerminalsStore().notice?.text).toContain('Bei Dorf blieb die spec.md unverändert')
+    expect(useNoticesStore().notice?.text).toContain('Bei Dorf blieb die spec.md unverändert')
   })
 })

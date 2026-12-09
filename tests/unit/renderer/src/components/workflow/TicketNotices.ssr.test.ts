@@ -2,6 +2,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { useMessages } from '../../../../../../src/renderer/src/i18n'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
 import TicketNotices from '../../../../../../src/renderer/src/components/workflow/TicketNotices.vue'
@@ -19,10 +20,12 @@ const t = useMessages()
 
 let pinia: Pinia
 let workflow: ReturnType<typeof useWorkflowStore>
+let notices: ReturnType<typeof useNoticesStore>
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   workflow = useWorkflowStore()
+  notices = useNoticesStore()
 })
 
 const render = (busy = false): Promise<string> => renderHtml(TicketNotices, { ticket, busy }, (app) => app.use(pinia))
@@ -60,26 +63,26 @@ describe('TicketNotices', () => {
   })
 
   it('sagt einen Erfolg höflich an, einen Fehler sofort und einen Hinweis neutral', async () => {
-    workflow.ticketNotice = { text: 'Gespeichert', error: false }
+    notices.show({ kind: 'ticket', tone: 'success', text: 'Gespeichert', ttl: 0 })
     let html = await render()
     expect(html).toMatch(/<div class="(ticket-notice success|success ticket-notice)" role="status">/)
     expect(html).toContain('<p>Gespeichert</p>')
     expect(html).toContain(`class="icon-button dismiss" aria-label="${t.value.workflow.ticketDetails.dismiss}" title="${t.value.workflow.ticketDetails.dismiss}"`)
     expect(html).not.toContain('notice-action')
 
-    workflow.ticketNotice = { text: 'Kaputt', error: true, action: { kind: 'undoRemove', label: 'Nochmal', run: () => undefined } }
+    notices.show({ kind: 'ticket', tone: 'error', text: 'Kaputt', action: { kind: 'undoRemove', label: 'Nochmal', run: () => undefined }, ttl: 0 })
     html = await render()
     expect(html).toMatch(/<div class="(ticket-notice error|error ticket-notice)" role="alert">/)
     expect(html).toContain('<button type="button" class="text-button notice-action">Nochmal</button>')
 
-    workflow.ticketNotice = { text: 'Erst triagieren', error: true, hint: true }
+    notices.show({ kind: 'ticket', tone: 'hint', text: 'Erst triagieren', ttl: 0 })
     html = await render()
     expect(html).toMatch(/<div class="(ticket-notice hint|hint ticket-notice)" role="status">/)
   })
 
   it('lässt eine Meldung weg, die nur wiederholt, was der Kasten zur Änderung sagt', async () => {
     workflow.pending = new Map([[path, { path, change: { kind: 'resolve' }, reason: 'changed', description: 'Schließen' }]])
-    workflow.ticketNotice = { text: t.value.workflow.pending.conflict('Schließen'), error: true }
+    notices.show({ kind: 'ticket', tone: 'error', text: t.value.workflow.pending.conflict('Schließen'), ttl: 0 })
     const html = await render()
     expect(html.match(/class="ticket-notice/g)).toHaveLength(1)
     expect(html).not.toContain('dismiss')

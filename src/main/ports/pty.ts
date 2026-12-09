@@ -23,7 +23,13 @@ export interface PtySpawnRequest {
 }
 
 export interface PtyHandle {
-  /** true: läuft; false: nie gestartet. Erfüllt sich immer. */
+  /**
+   * true: Der Adapter hat den Prozess angelegt; Eingabe, Größe und `force`
+   * erreichen ihn. Scheitert das Programm danach noch (etwa weil es fehlt),
+   * kommt das als `exited` mit `beforeOutput`. false: Es gab nie einen Prozess;
+   * das Ende ist dann `open-failed`, `start-timeout` oder `host-lost`.
+   * Erfüllt sich immer, spätestens mit dem Ende.
+   */
   readonly started: Promise<boolean>
   /** Nach dem Ende ohne Wirkung. */
   write(data: string): void
@@ -35,21 +41,39 @@ export interface PtyHandle {
    * auf `started`.
    */
   kill(mode: 'hangup' | 'terminate' | 'force'): void
-  /** Nur ganze Codepunkte; Stücke dürfen zusammengefasst sein. */
+  /**
+   * Nur ganze Codepunkte; Stücke dürfen zusammengefasst sein. Ein Zuhörer, der
+   * wirft, hält die anderen nicht auf.
+   */
   onData(listener: (text: string) => void): Disposable
-  /** Genau einmal, nach der letzten Ausgabe. */
+  /**
+   * Genau einmal, nach der letzten Ausgabe. Wer sich nach dem Ende anmeldet,
+   * bekommt es nachgeliefert, im nächsten Mikrotask. Ein Zuhörer, der wirft,
+   * hält die anderen nicht auf.
+   *
+   * Die Fakten in `exited` bedeuten auf jedem System dasselbe:
+   * `beforeOutput`: Das Programm endete, bevor Ausgabe von ihm ankam; was die
+   * Plattform selbst vorschiebt (der Vorspann des ConPTY), zählt nicht.
+   * `killed`: Die App hat das Ende mit `kill` verlangt. Beendet der Adapter
+   * selbst eine PTY, etwa nach einem Fehler an ihrer Leitung, zählt das nicht.
+   */
   onExit(listener: (exit: PtyExit) => void): Disposable
 }
 
 export interface PtyPort {
   /**
-   * Startet den Prozess. Lässt er sich gar nicht erst anlegen, darf das wie
-   * bei node-pty sofort werfen; einen Handle gibt es dann nicht.
+   * Startet den Prozess. Wirft nie: Lässt sich die PTY gar nicht anlegen, kommt
+   * ein Handle mit `started: false`, dessen Ende `open-failed` ist.
    */
   spawn(request: PtySpawnRequest): PtyHandle
   /** Bereitet vor, was das erste Terminal sonst abwarten müsste. */
   warmUp(): void
   /** Ob das Beenden der App auf das Ende der Terminals warten muss. */
   readonly waitsForExitsOnQuit: boolean
+  /**
+   * Beim Beenden der App. Jedes Terminal, das dann noch lebt, endet genau
+   * einmal, noch während des Aufrufs, mit `host-lost`; danach kommt von ihm
+   * nichts mehr.
+   */
   shutdown(): void
 }

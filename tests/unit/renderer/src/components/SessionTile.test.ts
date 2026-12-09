@@ -7,6 +7,8 @@ import { unexpected } from '../../../../../src/shared/failure'
 import type { Session } from '../../../../../src/shared/session'
 import { attachBuild, fail, startBuild } from '../../../../../src/renderer/src/start-steps'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
+import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
 import SessionTile from '../../../../../src/renderer/src/components/SessionTile.vue'
 
 /** Eine Kachel mit eigenem Store, den der Test vorher füllt. */
@@ -131,7 +133,7 @@ describe('SessionTile', () => {
     terminals.newSession = { requestId: 1, build: fail(start, 'kaputt', 1), failure: unexpected('kaputt') }
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.status-word').text()).toBe('gescheitert')
-    const retryNewSession = vi.spyOn(terminals, 'retryNewSession').mockResolvedValue()
+    const retryNewSession = vi.spyOn(useNewSessionStore(), 'retryNewSession').mockResolvedValue()
     await wrapper.get('.surface button').trigger('click')
     expect(retryNewSession).toHaveBeenCalled()
   })
@@ -178,8 +180,8 @@ describe('SessionTile', () => {
   })
 
   it('öffnet das Kontextmenü, außer auf einer startenden Kachel', async () => {
-    const { wrapper, terminals } = tile(running)
-    const showMenu = vi.spyOn(terminals, 'showMenu').mockImplementation(() => {})
+    const { wrapper } = tile(running)
+    const showMenu = vi.spyOn(useSessionMenuStore(), 'showMenu').mockImplementation(() => {})
     await wrapper.trigger('contextmenu')
     expect(showMenu).toHaveBeenCalledWith(running)
 
@@ -189,7 +191,7 @@ describe('SessionTile', () => {
         store.newSession = { requestId: 1, build: startBuild(0) }
       }
     })
-    const startingMenu = vi.spyOn(starting.terminals, 'showMenu').mockImplementation(() => {})
+    const startingMenu = vi.spyOn(useSessionMenuStore(), 'showMenu').mockImplementation(() => {})
     await starting.wrapper.trigger('contextmenu')
     expect(startingMenu).not.toHaveBeenCalled()
   })

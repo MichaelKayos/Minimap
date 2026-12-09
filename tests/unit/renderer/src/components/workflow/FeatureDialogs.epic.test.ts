@@ -60,8 +60,7 @@ describe('Neues Feature: Feld „Epic“', () => {
 
   it('ist im geöffneten Epic vorbelegt und schickt das Epic mit', async () => {
     const { wrapper, api } = mountNew(({ workflow }) => {
-      workflow.view = 'features'
-      workflow.epicId = 'welt'
+      workflow.showEpic('welt')
     })
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('welt')
     await wrapper.get('input[type="text"]').setValue('Neu')

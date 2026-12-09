@@ -31,6 +31,10 @@ export interface QuitQuestion {
   cancel: string
 }
 
+/** Die Reiter der Seitenleiste (session-baum-seitenleiste/42): Explorer oder Sessions. */
+export const SIDEBAR_TABS = ['explorer', 'sessions'] as const
+export type SidebarTab = (typeof SIDEBAR_TABS)[number]
+
 /** Eine Stelle in der Seite, in CSS-Pixeln, ganzzahlig, wie sie ein Knopf liefert. */
 const pagePoint = v.strictObject({
   x: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000)),
@@ -69,6 +73,12 @@ export const app = {
   setSidebarCollapsed: message('app.set-sidebar-collapsed', { in: v.boolean() }),
   /** Die Seitenleiste wurde ein- oder ausgeklappt, auch in einem anderen Fenster. Geht an alle Fenster. */
   sidebarCollapsedChanged: event('app.sidebar-collapsed-changed', type<boolean>()),
+  /** Der zuletzt gewählte Reiter je Ordner der Umgebung; leer, solange der Nutzer keinen gewählt hat. */
+  sidebarTabs: request('app.sidebar-tabs', { in: none, out: type<Record<string, SidebarTab>>() }),
+  /** Der Nutzer hat in diesem Ordner einen Reiter der Seitenleiste gewählt. */
+  setSidebarTab: message('app.set-sidebar-tab', {
+    in: v.strictObject({ folder: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)), tab: v.picklist(SIDEBAR_TABS) })
+  }),
   /** „Ansicht → Seitenleiste“ wurde gewählt: Das Fenster vorn tut, was sein Knopf in der Titelzeile tut. */
   sidebarToggleRequested: event('app.sidebar-toggle-requested', type<void>()),
   /**

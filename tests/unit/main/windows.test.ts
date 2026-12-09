@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../fake-window'
+import { session } from '../builders'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -43,7 +44,14 @@ vi.mock('electron', async () => {
       return window as unknown as BrowserWindow
     }
   }
-  return { app: electron.app, BrowserWindow, Menu: { getApplicationMenu: () => electron.menu }, shell: { openExternal: electron.openExternal } }
+  return {
+    app: electron.app,
+    BrowserWindow,
+    Menu: { getApplicationMenu: () => electron.menu },
+    shell: { openExternal: electron.openExternal },
+    // Für den Punkt am Fenster (`attention-window.ts`).
+    nativeImage: { createFromBitmap: () => ({}) }
+  }
 })
 
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
@@ -60,6 +68,11 @@ let windows: Windows
 
 const environment = { path: '/a/nordlicht', name: 'nordlicht' }
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
+/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
+const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
+/** Öffnet die Umgebung und gibt ihr Fenster zurück. */
+const openWindow = (shown: { path: string; name: string }): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
+const registry = () => windows.electronWindows
 
 beforeEach(async () => {
   vi.resetModules()
@@ -78,7 +91,8 @@ afterEach(() => vi.useRealTimers())
 
 describe('Umgebungs-Fenster', () => {
   it('öffnet ein Fenster mit Titel, gemerkter Größe und Lage und sicheren Einstellungen', () => {
-    const { window, opened } = windows.showEnvironmentWindow(environment)
+    const { page, opened } = windows.showEnvironmentWindow(environment)
+    const window = windowOf(page)
     expect(opened).toBe(true)
     expect(electron.options[0]).toMatchObject({
       title: 'nordlicht – Minimap',
@@ -101,10 +115,10 @@ describe('Umgebungs-Fenster', () => {
 
   it('die offene Umgebung kommt nach vorn, auch minimiert, und es entsteht kein zweites Fenster', () => {
     const first = windows.showEnvironmentWindow(environment)
-    const window = first.window as unknown as FakeWindow & { minimized: boolean; restore: ReturnType<typeof vi.fn> }
+    const window = windowOf(first.page) as FakeWindow & { minimized: boolean; restore: ReturnType<typeof vi.fn> }
     window.minimized = true
     const again = windows.showEnvironmentWindow(environment)
-    expect(again).toEqual({ window: first.window, page: first.page, opened: false })
+    expect(again).toEqual({ page: first.page, opened: false })
     expect(created()).toHaveLength(1)
     expect(window.restore).toHaveBeenCalledOnce()
     expect(window.show).toHaveBeenCalledOnce()
@@ -112,23 +126,23 @@ describe('Umgebungs-Fenster', () => {
   })
 
   it('nimmt die Umgebung nach dem Schließen heraus; ein neues Öffnen baut ein neues Fenster', () => {
-    const { window } = windows.showEnvironmentWindow(environment)
-    expect(windows.environmentOf((window as unknown as FakeWindow).webContents as never)).toEqual(environment)
-    ;(window as unknown as FakeWindow).emit('closed')
-    expect(windows.environmentPages()).toEqual([])
+    const window = openWindow(environment)
+    expect(registry().environmentOf(window.webContents)).toEqual(environment)
+    window.emit('closed')
+    expect(registry().environmentPages()).toEqual([])
     expect(windows.showEnvironmentWindow(environment).opened).toBe(true)
   })
 
   it('kennt Umgebung und Seite je Fenster', () => {
-    const one = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
-    const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).window as unknown as FakeWindow
-    expect(windows.environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
-    expect(windows.environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
-    expect(windows.environmentPages().map((entry) => entry.page)).toEqual([one.webContents, two.webContents])
+    const one = openWindow(environment)
+    const two = openWindow({ path: '/b', name: 'b' })
+    expect(registry().environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
+    expect(registry().environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
+    expect(registry().environmentPages().map((entry) => entry.page)).toEqual([one.webContents, two.webContents])
   })
 
   it('lässt den Titel der Seite den Namen nicht ersetzen und hält die Seite in der App', () => {
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const window = openWindow(environment)
     const title = { preventDefault: vi.fn() }
     window.emit('page-title-updated', title)
     expect(title.preventDefault).toHaveBeenCalled()
@@ -140,7 +154,7 @@ describe('Umgebungs-Fenster', () => {
   })
 
   it('lehnt jedes `window.open` ab und öffnet nichts; Links gehen über `app.openExternal`', () => {
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const window = openWindow(environment)
     const handler = window.webContents.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
     expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
     expect(handler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
@@ -161,7 +175,7 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
   })
 
   it('setzt die Fensterknöpfe nach dem Laden auf die Höhe beim Zoom des Fensters', () => {
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow & {
+    const window = openWindow(environment) as FakeWindow & {
       setTitleBarOverlay: ReturnType<typeof vi.fn>
     }
     electron.zoomFactor = 1.728
@@ -202,7 +216,8 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
   })
 
   it('öffnet das App-Menü am Fenster der Seite, in Pixeln des Fensters (☰ und Alt allein)', () => {
-    const { window, page } = windows.showEnvironmentWindow(environment)
+    const { page } = windows.showEnvironmentWindow(environment)
+    const window = windowOf(page)
     electron.zoomFactor = 1.2
     windows.showAppMenuOn('win32', page, { x: 6, y: 35 })
     expect(electron.menu!.popup).toHaveBeenCalledExactlyOnceWith({ window, x: 7, y: 42 })
@@ -224,7 +239,7 @@ describe('Rückfrage beim Schließen', () => {
 
   it('hält das Fenster an, fragt, und schließt bei „ja“', async () => {
     leave.askToLeave.mockResolvedValue(true)
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const window = openWindow(environment)
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).toHaveBeenCalled()
@@ -236,7 +251,7 @@ describe('Rückfrage beim Schließen', () => {
 
   it('lässt das Fenster bei „Abbrechen“ offen und fragt danach wieder', async () => {
     leave.askToLeave.mockResolvedValue(false)
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const window = openWindow(environment)
     window.emit('close', closeEvent())
     await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
     await Promise.resolve()
@@ -249,7 +264,7 @@ describe('Rückfrage beim Schließen', () => {
   it('fragt nur einmal, solange die Antwort aussteht', async () => {
     let answer!: (allowed: boolean) => void
     leave.askToLeave.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const window = openWindow(environment)
     const first = closeEvent()
     const second = closeEvent()
     window.emit('close', first)
@@ -263,7 +278,7 @@ describe('Rückfrage beim Schließen', () => {
   it('schließt ein Fenster nicht, das inzwischen zerstört ist', async () => {
     let answer!: (allowed: boolean) => void
     leave.askToLeave.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const window = openWindow(environment)
     window.emit('close', closeEvent())
     window.destroy()
     answer(true)
@@ -272,9 +287,9 @@ describe('Rückfrage beim Schließen', () => {
     expect(window.close).not.toHaveBeenCalled()
   })
 
-  it('fragt nach allowClosing nicht mehr (die App beendet sich)', () => {
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
-    windows.allowClosing()
+  it('fragt nicht mehr, wenn der Ablauf zum Beenden die Rückfrage hinter sich hat', () => {
+    const window = openWindow(environment)
+    windows.closeWithoutAskingWhen(() => true)
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).not.toHaveBeenCalled()
@@ -297,13 +312,13 @@ describe('Startseite und nach vorn holen', () => {
     expect(created()).toHaveLength(1)
     expect(electron.options[0]).toMatchObject({ title: 'Minimap' })
     expect(created()[0]!.focus).toHaveBeenCalledOnce()
-    expect(windows.startPage()).toBe(created()[0]!.webContents)
+    expect(registry().startPage()).toBe(created()[0]!.webContents)
   })
 
   it('baut die Startseite nach dem Schließen neu auf', () => {
     windows.showStartWindow()
     created()[0]!.emit('closed')
-    expect(windows.startPage()).toBeUndefined()
+    expect(registry().startPage()).toBeNull()
     windows.showStartWindow()
     expect(created()).toHaveLength(2)
   })
@@ -319,7 +334,7 @@ describe('Startseite und nach vorn holen', () => {
     windows.bringAppToFront()
     expect(created()).toHaveLength(1)
 
-    const other = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    const other = openWindow(environment)
     const focused = Object.assign(createFakeWindow(), { isMinimized: () => false, restore: vi.fn() })
     electron.focused = focused
     windows.bringAppToFront()
@@ -332,13 +347,12 @@ describe('Startseite und nach vorn holen', () => {
     expect(other.focus).toHaveBeenCalled()
   })
 
-  it('focusPage holt das Fenster zu einer Seite nach vorn, auch über eine andere Hülle mit derselben id', () => {
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
-    windows.focusPage(asContents(window.webContents))
+  it('focusPage holt das Fenster zu einer Seite nach vorn, nur nach ihrer id', () => {
+    const window = openWindow(environment)
+    registry().focusPage(window.webContents.id)
     expect(window.focus).toHaveBeenCalledOnce()
-    windows.focusPage({ id: window.webContents.id })
-    expect(window.focus).toHaveBeenCalledTimes(2)
-    windows.focusPage(asContents(createFakeWindow().webContents))
+    registry().focusPage(createFakeWindow().webContents.id)
+    expect(window.focus).toHaveBeenCalledOnce()
   })
 
   it('isAppPage: im Paket nur die Seite der App', () => {
@@ -346,57 +360,103 @@ describe('Startseite und nach vorn holen', () => {
   })
 })
 
-describe('Register nach Seite (technik/75)', () => {
+describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('environmentOf: die Umgebung einer Seite, nach ihrer id; die Startseite und fremde Seiten haben keine', () => {
     const page = windows.showEnvironmentWindow(environment).page
     windows.showStartWindow()
-    const start = windows.startPage()!
+    const start = registry().startPage()!
 
-    expect(windows.environmentOf(page)).toEqual(environment)
-    expect(windows.environmentOf({ id: page.id })).toEqual(environment)
-    expect(windows.environmentOf(start)).toBeNull()
-    expect(windows.environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
+    expect(registry().environmentOf(page)).toEqual(environment)
+    expect(registry().environmentOf({ id: page.id })).toEqual(environment)
+    expect(registry().environmentOf(start)).toBeNull()
+    expect(registry().environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
   })
 
   it('environmentOf: Ein zerstörtes Fenster zeigt keine Umgebung mehr', () => {
-    const { window, page } = windows.showEnvironmentWindow(environment)
-    ;(window as unknown as FakeWindow).destroy()
-    expect(windows.environmentOf(page)).toBeNull()
+    const { page } = windows.showEnvironmentWindow(environment)
+    windowOf(page).destroy()
+    expect(registry().environmentOf(page)).toBeNull()
   })
 
   it('focusedPage: die Seite im Fenster mit Fokus, ohne Fokus null', () => {
-    expect(windows.focusedPage()).toBeNull()
-    const window = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
+    expect(registry().focusedPage()).toBeNull()
+    const window = openWindow(environment)
     electron.focused = window
-    expect(windows.focusedPage()).toBe(window.webContents)
+    expect(registry().focusedPage()).toBe(window.webContents)
   })
 
   it('environmentPages: die Seiten aller Umgebungs-Fenster mit ihrer Umgebung, ohne die Startseite', () => {
     windows.showStartWindow()
     const one = windows.showEnvironmentWindow(environment).page
     const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).page
-    expect(windows.environmentPages()).toEqual([
+    expect(registry().environmentPages()).toEqual([
       { environment, page: one },
       { environment: { path: '/b', name: 'b' }, page: two }
     ])
   })
 
-  it('windowRefOf und pageOfWindow führen von der Seite zum Fenster und zurück', () => {
-    const { window, page } = windows.showEnvironmentWindow(environment)
-    expect(windows.windowRefOf(page)).toBe(window)
+  it('windowOfPage und pageOfWindow führen von der Seite zum Fenster und zurück', () => {
+    const { page } = windows.showEnvironmentWindow(environment)
+    const window = asWindow(windowOf(page))
+    expect(windows.windowOfPage(page)).toBe(window)
     expect(windows.pageOfWindow(window)).toBe(page)
     expect(windows.pageOfWindow(undefined)).toBeNull()
     expect(windows.pageOfWindow(asWindow(createFakeWindow()))).toBeNull()
-    ;(window as unknown as FakeWindow).destroy()
-    expect(windows.windowRefOf(page)).toBeNull()
+    windowOf(page).destroy()
+    expect(windows.windowOfPage(page)).toBeNull()
     expect(windows.pageOfWindow(window)).toBeNull()
   })
 
-  it('appPages und openWindows: nur offene Fenster', () => {
-    const one = windows.showEnvironmentWindow(environment).window as unknown as FakeWindow
-    const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).window as unknown as FakeWindow
+  it('pages: die Seiten aller offenen Fenster, auch der Startseite', () => {
+    windows.showStartWindow()
+    const one = openWindow(environment)
+    const two = openWindow({ path: '/b', name: 'b' })
     one.destroy()
-    expect(windows.appPages()).toEqual([two.webContents])
-    expect(windows.openWindows()).toEqual([two])
+    expect(registry().pages()).toEqual([created()[0]!.webContents, two.webContents])
+  })
+
+  it('closePage schließt das Fenster der Seite nach ihrer id; ohne Fenster geschieht nichts', () => {
+    const window = openWindow(environment)
+    windows.closeWithoutAskingWhen(() => true)
+    registry().closePage(createFakeWindow().webContents.id)
+    expect(window.close).not.toHaveBeenCalled()
+    registry().closePage(window.webContents.id)
+    expect(window.close).toHaveBeenCalledOnce()
+    expect(registry().environmentPages()).toEqual([])
+  })
+
+  it('setProgress zeigt den Fortschritt in Taskleiste und Titel und nimmt ihn wieder weg', () => {
+    const window = openWindow(environment)
+    const id = window.webContents.id
+    window.title = 'nordlicht – Minimap'
+    registry().setProgress(id, 'Sessions werden beendet …')
+    expect(window.setProgressBar).toHaveBeenLastCalledWith(2, { mode: 'indeterminate' })
+    expect(window.title).toBe('nordlicht – Minimap – Sessions werden beendet …')
+    registry().setProgress(id, undefined)
+    expect(window.setProgressBar).toHaveBeenLastCalledWith(-1)
+    expect(window.title).toBe('nordlicht – Minimap')
+    // Ein Fenster, das inzwischen zu ist, bleibt still.
+    window.destroy()
+    registry().setProgress(id, 'später')
+    expect(window.setProgressBar).toHaveBeenCalledTimes(2)
+  })
+
+  it('showAttention zeigt die wartenden Sessions am Fenster der Seite', () => {
+    const window = openWindow(environment)
+    registry().showAttention(window.webContents.id, 'nordlicht', [session({ id: 'a', status: 'running' })])
+    registry().showAttention(window.webContents.id, 'nordlicht', [session({ id: 'a', status: 'needs-you' })])
+    expect(window.title).toBe('(1) nordlicht – Minimap')
+    expect(window.flashFrame).toHaveBeenCalledWith(true)
+    registry().showAttention(createFakeWindow().webContents.id, 'fremd', [session({ id: 'b', status: 'needs-you' })])
+    expect(window.flashFrame).toHaveBeenCalledOnce()
+  })
+
+  it('popupMenuOn zeigt ein Menü im Fenster der Seite, ohne Fenster nicht', () => {
+    const { page } = windows.showEnvironmentWindow(environment)
+    const menu = { popup: vi.fn() }
+    windows.popupMenuOn(page, menu as never)
+    expect(menu.popup).toHaveBeenCalledExactlyOnceWith({ window: windowOf(page) })
+    windows.popupMenuOn({ id: -1 }, menu as never)
+    expect(menu.popup).toHaveBeenCalledOnce()
   })
 })

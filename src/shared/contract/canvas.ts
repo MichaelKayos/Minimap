@@ -41,6 +41,10 @@ export const canvas = {
   watchFiles: message('canvas.watch-files', {
     in: v.object({ slot, canvasPath: path, files: v.pipe(v.array(path), v.maxLength(MAX_CANVAS_FILES)) })
   }),
-  /** Der neue Stand von Dateiknoten, je Pfad wie im Knoten. Zuerst alle, danach die geänderten. */
+  /**
+   * Der neue Stand von Dateiknoten, je Pfad wie im Knoten. Zuerst alle, danach
+   * die geänderten, je Datei ein Ereignis (eine Vorschau kann 20 MiB groß sein).
+   * Die Oberfläche setzt den Stand je Datei.
+   */
   files: event('canvas.files', type<{ slot: PreviewSlot; files: Record<string, CanvasFilePreview> }>())
 }

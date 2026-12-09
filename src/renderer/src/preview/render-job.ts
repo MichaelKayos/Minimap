@@ -7,7 +7,8 @@ import type { Language } from '../../../shared/i18n'
  */
 export type RenderJob =
   | { kind: 'markdown'; text: string; uiLanguage: Language }
-  | { kind: 'code'; text: string; language: string }
+  /** Welche Sprache zur Datei passt, bestimmt der Arbeits-Thread; ohne eine bleibt der Text ohne Farben. */
+  | { kind: 'code'; text: string; fileName: string }
   /** Viele Texte auf einmal, etwa die Nachrichten einer Session. */
   | { kind: 'markdowns'; texts: string[]; uiLanguage: Language }
 

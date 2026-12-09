@@ -1,5 +1,6 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
+import { BACKLOG_SECTIONS, type BacklogSection } from '../workflow/backlog'
 import { isEpicId, MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_EPIC_DESCRIPTION, MAX_EPIC_TITLE, MAX_EPICS, MAX_PROMPT_TEMPLATE } from '../workflow/config'
 import {
   columnColors,
@@ -186,6 +187,18 @@ export const workflow = {
   }),
   /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
   preferencesChanged: event('workflow.preferences-changed', type<BoardPreferences>()),
+  /**
+   * Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49,
+   * Entscheidung 5), gemerkt in den Einstellungen des Nutzers (technik/144); leer, solange nichts gewählt ist.
+   */
+  backlogCollapsed: request('workflow.backlog-collapsed', { in: none, out: type<Record<string, BacklogSection[]>>() }),
+  /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
+  setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
+    in: v.strictObject({
+      environment: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)),
+      sections: v.pipe(v.array(v.picklist(BACKLOG_SECTIONS)), v.maxLength(BACKLOG_SECTIONS.length))
+    })
+  }),
   /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
   checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | null>() }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */

@@ -6,9 +6,13 @@ import type { Environment } from '../../../../../src/shared/environment'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import { feature, snapshot } from '../../../builders'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useViewHistoryStore } from '../../../../../src/renderer/src/stores/view-history'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 import EnvironmentView from '../../../../../src/renderer/src/components/EnvironmentView.vue'
+
+// Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
+vi.mock('../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({ default: { render: () => null } }))
 
 /** Zurück und Vor (app-rahmen/30) über die echte Umgebung: Raster, Datei, Features. */
 const stubs = {
@@ -39,6 +43,7 @@ async function view() {
   const workflow = useWorkflowStore()
   vi.spyOn(workflow, 'follow').mockImplementation(() => {})
   const terminals = useTerminalsStore()
+  const mainView = useViewStore()
   const { wrapper } = mountWithApp(EnvironmentView, {
     props: { environment },
     api: { sessions: { list: () => Promise.resolve([]) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
@@ -48,12 +53,12 @@ async function view() {
   })
   mounted = wrapper
   await settle()
-  return { terminals, workflow, history: useViewHistoryStore() }
+  return { terminals, mainView, workflow, history: useViewHistoryStore() }
 }
 
 describe('EnvironmentView: Verlauf der Ansichten', () => {
   it('Raster → Datei → Features; Zurück, Zurück, Vor, Vor', async () => {
-    const { terminals, workflow, history } = await view()
+    const { terminals, mainView, workflow, history } = await view()
     expect(history.hasBack).toBe(false)
 
     await terminals.showFile('notiz.md')
@@ -67,22 +72,22 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
 
     await history.back()
     await settle()
-    expect(terminals.previewPath).toBe('notiz.md')
+    expect(mainView.previewPath).toBe('notiz.md')
     expect(workflow.view).toBeUndefined()
     expect(history.hasForward).toBe(true)
 
     await history.back()
     await settle()
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
     expect(workflow.view).toBeUndefined()
     expect(history.hasBack).toBe(false)
 
     await history.forward()
     await settle()
-    expect(terminals.previewPath).toBe('notiz.md')
+    expect(mainView.previewPath).toBe('notiz.md')
     await history.forward()
     await settle()
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
     expect(workflow.view).toBe('features')
     expect(history.hasForward).toBe(false)
   })

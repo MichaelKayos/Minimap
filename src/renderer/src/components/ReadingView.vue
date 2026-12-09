@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import type { HistoryEntry, Session } from '../../../shared/session'
 import { currentLanguage, useMessages } from '../i18n'
 import { textsToRender } from '../message-markdown'
+import { latest } from '../latest'
 import { readableError, type ReadableError } from '../readable-error'
 import { handlesEscape, leaveKind } from '../preview/escape'
 import {
@@ -16,6 +17,8 @@ import {
 import { createRenderer } from '../preview/renderer'
 import { useSessionOf } from '../session-of'
 import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useDragStore } from '../stores/drag'
 import { sessionStatusWord, statusClass, statusHint, waitingWord } from '../status'
 import MarkdownView from './MarkdownView.vue'
 import SessionHeader from './SessionHeader.vue'
@@ -40,6 +43,10 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const terminals = useTerminalsStore()
+
+const dialogs = useDialogsStore()
+
+const drag = useDragStore()
 const t = useMessages()
 const session = useSessionOf(props)
 const history = shallowRef<HistoryEntry[]>()
@@ -156,20 +163,20 @@ watch(currentLanguage, () => {
   renderMore()
 })
 
-let requested = 0
+const nextRequest = latest()
 async function load(): Promise<void> {
-  const thisRequest = ++requested
+  const isLatest = nextRequest()
   try {
     const entries = await api.sessions.history(props.sessionId)
     // Eine spätere Abfrage ist neuer.
-    if (thisRequest !== requested) return
+    if (!isLatest()) return
     await keepingPlace(() => {
       history.value = entries
       failure.value = undefined
     })
     renderMore()
   } catch (error) {
-    if (thisRequest === requested) failure.value = readableError(error)
+    if (isLatest()) failure.value = readableError(error)
   }
 }
 
@@ -179,10 +186,10 @@ watch([() => props.sessionId, () => session.value?.lastActivity], load, { immedi
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm.
   const blocked = () =>
-    terminals.dialogOpen ||
-    terminals.pickerOpen ||
-    terminals.searchOpen ||
-    !!terminals.renameId ||
+    dialogs.dialogOpen ||
+    drag.pickerOpen ||
+    dialogs.searchOpen ||
+    !!dialogs.renameId ||
     !!document.querySelector('dialog:modal')
   if (!handlesEscape(event, props.active, blocked)) return
   if (leaveKind(props.split || props.secondary) === 'close') emit('close')

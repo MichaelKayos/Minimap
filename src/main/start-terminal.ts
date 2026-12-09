@@ -14,7 +14,7 @@ import type { Page } from './ports/page'
 import type { ShellResult } from './ports/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { exitCodeOfPty, ptyEnvironment } from './terminal-pty'
+import { exitCodeOfPty, ptyEnvironment, terminalOutput } from './terminal-pty'
 
 interface StartTerminal {
   owner: Page
@@ -96,7 +96,8 @@ export function runInStartTerminal(
       publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
     }
   })
-  const output = command.outputFilter((data) => {
+  // Wie beim Anhängen: Kommt die Marke nicht, zeigt es nach der Zeit alles.
+  const output = terminalOutput(command.startMarker, (data) => {
     collected += data
     if (collected.length > COLLECTED_LIMIT) collected = collected.slice(-COLLECTED_LIMIT)
     cursor.push(data)

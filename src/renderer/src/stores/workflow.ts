@@ -60,8 +60,13 @@ import { errorText } from '../readable-error'
 import { reportError } from '../report-error'
 import { noticeTone } from '../workflow-notices'
 import { useSessionsStore } from './sessions'
+import { viaOf } from '../main-view'
+import type { TicketLink } from './dialogs'
+import { useNewSessionStore } from './new-session'
+import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
+import { useTerminalsStore } from './terminals'
+import { useViewStore } from './view'
 import { epicActions } from './workflow-epics'
-import { useTerminalsStore, type TicketLink } from './terminals'
 
 type WorkflowView = 'features' | 'board'
 
@@ -128,12 +133,6 @@ type SaveConfigOutcome =
   | Extract<SaveConfigResult, { kind: 'invalid' }>
   | { kind: 'changed' | 'failed'; message: string }
 
-interface NoticeAction {
-  kind: NoticeActionKind
-  label: string
-  run: () => void
-}
-
 /** Ein Hinweis in den Ticket-Details oder unter dem Kopf des Boards. */
 interface WorkflowNotice {
   text: string
@@ -146,10 +145,6 @@ interface WorkflowNotice {
   hint?: boolean | undefined
   action?: NoticeAction | undefined
 }
-
-/** So lange bleibt ein Erfolg stehen; mit einer Aktion (etwa „Rückgängig“) etwas länger. Fehler bleiben. */
-const NOTICE_MS = 6_000
-const NOTICE_ACTION_MS = 10_000
 
 /** Die Änderung in Worten, für Hinweise zu nicht Gespeichertem. */
 function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
@@ -193,6 +188,9 @@ function phaseExplain(phase: SessionPhase): string {
 
 export const useWorkflowStore = defineStore('workflow', () => {
   const terminals = useTerminalsStore()
+  const newSessions = useNewSessionStore()
+  const notices = useNoticesStore()
+  const mainView = useViewStore()
   const sessionsStore = useSessionsStore()
 
   const snapshot = shallowRef<WorkflowSnapshot>()
@@ -203,15 +201,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const configHash = ref<string>()
   /** Es gibt `.minimap/workflow.json`, aber sie taugt nicht; dann gilt die lokale. */
   const configProblem = ref<WorkflowConfigState['problem']>()
-  const view = ref<WorkflowView>()
+  /** Features oder Board, auch unter einem Vollbild: aus der Ansicht des Hauptbereichs (technik/136). */
+  const view = computed<WorkflowView | undefined>(() => mainView.workflowView)
   const featureId = ref<string>()
   /**
    * Das geöffnete Epic (workflow-board/49): in der Übersicht ihre Seite, im Board
-   * das Epic, aus dem das Feature geöffnet wurde (der Rückweg). Nicht gemerkt
-   * über Neustart oder Umgebungswechsel; verschwindet das Epic, geht es still
-   * zurück nach oben.
+   * das Epic, aus dem das Feature geöffnet wurde (der Rückweg). Teil der Ansicht
+   * des Hauptbereichs (technik/136). Nicht gemerkt über Neustart oder
+   * Umgebungswechsel; verschwindet das Epic, geht es still zurück nach oben.
    */
-  const epicId = ref<string>()
+  const epicId = computed(() => mainView.epic)
   const ticketPath = ref<string>()
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
@@ -230,7 +229,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Eingestellte Features in der Übersicht zeigen. */
   const showSunset = ref(false)
   /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
-  const ticketNotice = shallowRef<WorkflowNotice>()
   /** Nicht gespeicherte Änderungen, je Ticket. */
   const pending = shallowRef(new Map<string, PendingChange>())
   /**
@@ -308,7 +306,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * anderen Tickets, unter dem Kopf des Boards: Eine Ecke läge über den
    * Ticket-Details.
    */
-  const boardNotice = shallowRef<WorkflowNotice>()
   /** Tickets, an denen gerade geschrieben wird: keine zweite Änderung am selben Ticket. */
   const saving = ref(new Set<string>())
   const isBusy = (path: string): boolean => saving.value.has(path)
@@ -321,19 +318,29 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Die gescheiterten Verknüpfungen eines Tickets. */
   const failedLinksOf = (path: string): PendingLink[] => failedLinks.value.filter((link) => link.path === path)
 
-  let ticketTimer: ReturnType<typeof setTimeout> | undefined
-  let boardTimer: ReturnType<typeof setTimeout> | undefined
+  /** Der Hinweis einer Art, wie die Oberfläche ihn kennt. */
+  function workflowNoticeOf(kind: 'ticket' | 'board'): WorkflowNotice | undefined {
+    const item = notices.ofKind(kind)
+    if (!item) return undefined
+    return { text: item.text, error: item.tone !== 'success', ...(item.tone === 'hint' ? { hint: true } : {}), action: item.action }
+  }
+  /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
+  const ticketNotice = computed(() => workflowNoticeOf('ticket'))
+  /**
+   * Ergebnis von Einstellen und Wiederbeleben, Verschieben und Hinweise zu
+   * anderen Tickets, unter dem Kopf des Boards: Eine Ecke läge über den
+   * Ticket-Details.
+   */
+  const boardNotice = computed(() => workflowNoticeOf('board'))
+
   /** Setzt einen Hinweis. Ein Erfolg verschwindet nach einer Weile von selbst, ein Fehler bleibt. */
   function showNotice(where: 'ticket' | 'board', notice: WorkflowNotice | undefined): void {
-    const target = where === 'ticket' ? ticketNotice : boardNotice
-    clearTimeout(where === 'ticket' ? ticketTimer : boardTimer)
-    target.value = notice
-    if (!notice || notice.error) return
-    const timer = setTimeout(() => {
-      if (target.value === notice) target.value = undefined
-    }, notice.action ? NOTICE_ACTION_MS : NOTICE_MS)
-    if (where === 'ticket') ticketTimer = timer
-    else boardTimer = timer
+    if (!notice) {
+      notices.closeKind(where)
+      return
+    }
+    const ttl = notice.error ? NOTICE_TTL.stays : notice.action ? NOTICE_TTL.withAction : NOTICE_TTL.success
+    notices.show({ kind: where, tone: noticeTone(notice), text: notice.text, action: notice.action, ttl })
   }
 
   /** Eine Aktion, nach der der Hinweis verschwindet. */
@@ -379,11 +386,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   })
   // Das geöffnete Epic ist weg (gelöscht, von außen entfernt): still nach oben.
   watch([snapshot, config, epicId], () => {
-    if (epicId.value && snapshot.value && config.value && !backEpic.value) {
-      epicId.value = undefined
-      if (view.value === 'features') featureQuery.value = ''
-    }
+    if (epicId.value && snapshot.value && config.value && !backEpic.value) withoutEpic()
   })
+  // Wer ein Epic in der Übersicht verlässt oder ein anderes öffnet, beginnt ohne dessen Suche; auch bei Zurück und Vor.
+  watch(epicId, () => {
+    if (view.value === 'features') featureQuery.value = ''
+  }, { flush: 'sync' })
   const featureTickets = computed(() =>
     tickets.value.filter((ticket) => ticket.feature === featureId.value).sort((a, b) => Number(a.number) - Number(b.number)))
   const ticket = computed(() => tickets.value.find(({ path }) => path === ticketPath.value))
@@ -497,13 +505,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       reportError('Workflow lesen', error)
       useSnapshot({ root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] })
     })
-    terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }))
+    newSessions.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }))
   }
 
   /** Ein Hinweis zu einer Änderung: im Board unter dem Kopf, sonst im Fenster. */
   function notifyPage(text: string): void {
     if (view.value === 'board') notifyBoard(text)
-    else terminals.showNotice(text)
+    else notices.showNotice(text)
   }
 
   const epicWork = epicActions({ config: () => config.value, features: () => features.value, saveConfig })
@@ -613,30 +621,37 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openWhenRead = undefined
   }
 
-  /** Das Feature Backlog, ganz oben. Wer ein Epic verlässt, beginnt ohne dessen Suche. */
-  function showFeatures(): void {
+  /** Was aus dem Board geht, räumt auf: das eben Angelegte, das offene Ticket, in der Übersicht den Hinweis. */
+  function leaveBoard(now: WorkflowView | undefined): void {
     forgetWaiting()
-    showNotice('board', undefined)
-    view.value = 'features'
+    if (now === 'features') showNotice('board', undefined)
     ticketPath.value = undefined
-    if (epicId.value) featureQuery.value = ''
-    epicId.value = undefined
   }
 
   /** Die Seite eines Epics: dieselbe Übersicht mit nur seinen Features. */
   function showEpic(id: string): void {
-    forgetWaiting()
-    showNotice('board', undefined)
-    view.value = 'features'
-    ticketPath.value = undefined
-    if (epicId.value !== id) featureQuery.value = ''
-    epicId.value = id
+    leaveBoard('features')
+    mainView.dispatch({ type: 'features', epic: id })
+  }
+
+  /** Dieselbe Ansicht ohne Epic: die Übersicht ganz oben, das Board ohne Rückweg ins Epic. */
+  function withoutEpic(): void {
+    if (!epicId.value) return
+    const via = viaOf(mainView.view)
+    if (via?.kind === 'board') mainView.dispatch({ type: 'board', feature: via.feature })
+    else if (via?.kind === 'features') mainView.dispatch({ type: 'features' })
   }
 
   /** Eine Ebene hoch (Alt+←): vom Board ins Epic, aus dem es kam, sonst ins Feature Backlog, vom Epic nach oben. */
   function showParent(): void {
     if (view.value === 'board' && backEpic.value) showEpic(backEpic.value.id)
     else if (view.value === 'board' || epicId.value) showFeatures()
+  }
+
+  /** Das Feature Backlog, ganz oben. */
+  function showFeatures(): void {
+    leaveBoard('features')
+    mainView.dispatch({ type: 'features' })
   }
 
   function setOpenOnly(value: boolean): void {
@@ -663,8 +678,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function showBoard(id: string): void {
     selectFeature(id)
     // Der Rückweg führt nur ins Epic, zu dem das Feature gehört (nicht bei der Suche, nicht aus einer Session).
-    if (epicId.value && features.value.find((one) => one.id === id)?.epic !== epicId.value) epicId.value = undefined
-    view.value = 'board'
+    const epic = epicId.value && features.value.find((one) => one.id === id)?.epic === epicId.value ? epicId.value : undefined
+    mainView.dispatch({ type: 'board', feature: id, epic })
   }
 
   /** „Feature bearbeiten“ aus der Übersicht: wählt das Feature, ohne die Ansicht zu wechseln. */
@@ -674,11 +689,21 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   function close(): void {
-    forgetWaiting()
-    view.value = undefined
-    epicId.value = undefined
-    ticketPath.value = undefined
+    leaveBoard(undefined)
+    mainView.dispatch({ type: 'closeBoard' })
   }
+
+  // Zurück und Vor setzen die Ansicht selbst (technik/136): Das Board folgt ihr.
+  const boardFeature = computed(() => {
+    const via = viaOf(mainView.view)
+    return via?.kind === 'board' ? via.feature : undefined
+  })
+  watch(boardFeature, (id) => {
+    if (id !== undefined) selectFeature(id)
+  }, { flush: 'sync' })
+  watch(view, (now) => {
+    if (now !== 'board') leaveBoard(now)
+  }, { flush: 'sync' })
 
   function openTicket(path: string): void {
     const found = tickets.value.find((one) => one.path === path)
@@ -746,6 +771,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /** Blendet den Hinweis der Ticket-Details aus. */
+  /** „Schließen“ am Hinweis unter dem Kopf des Boards. */
+  function dismissBoardNotice(): void {
+    showNotice('board', undefined)
+  }
+
   function dismissNotice(): void {
     showNotice('ticket', undefined)
   }
@@ -776,7 +806,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       notifyBoard(text.elsewhere(id, waiting.description), true,
         action('board', 'openTicket', text.openTicket, () => openTicket(waiting.path)))
     } else {
-      terminals.showNotice(text.elsewhere(id, waiting.description))
+      notices.showNotice(text.elsewhere(id, waiting.description))
     }
   }
 
@@ -785,7 +815,22 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const notice: WorkflowNotice = { text, error, ...(hint ? { hint } : {}) }
     if (path === ticketPath.value) showNotice('ticket', notice)
     else if (view.value === 'board') showNotice('board', notice)
-    else terminals.showNotice(text)
+    else notices.showNotice(text)
+  }
+
+  /** Legt ein Ticket an; das Ergebnis und die Fehler deutet der Dialog. */
+  function writeTicket(request: Parameters<typeof api.workflow.createTicket>[0]): ReturnType<typeof api.workflow.createTicket> {
+    return api.workflow.createTicket(request)
+  }
+
+  /** Legt ein Feature an; das Ergebnis und die Fehler deutet der Dialog. */
+  function writeFeature(request: Parameters<typeof api.workflow.createFeature>[0]): ReturnType<typeof api.workflow.createFeature> {
+    return api.workflow.createFeature(request)
+  }
+
+  /** Ändert Titel und Beschreibung eines Features; das Ergebnis und die Fehler deutet der Dialog. */
+  function saveFeature(request: Parameters<typeof api.workflow.editFeature>[0]): ReturnType<typeof api.workflow.editFeature> {
+    return api.workflow.editFeature(request)
   }
 
   /**
@@ -947,7 +992,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function ticketDialog(found: Ticket, template: SessionTemplate, prompt: string): void {
     const target = moveOf(found, template)
     const phase = phaseOf(found)
-    terminals.openDialog({
+    newSessions.openDialog({
       name: sessionName(found),
       prompt,
       ticket: {
@@ -984,10 +1029,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
     try {
       const { choices } = await api.newSession.form()
-      await terminals.startNewSession({ ...choices, folder: '', name: sessionName(found), prompt }, { path, stage })
+      await newSessions.startNewSession({ ...choices, folder: '', name: sessionName(found), prompt }, { path, stage })
     } catch (error) {
       reportError('Session zum Ticket starten', error)
-      terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
+      notices.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
     }
   }
 
@@ -1000,7 +1045,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   async function startSetupSession(start: { prompt: string; name: string; ticket?: string | undefined }, wait = 5000): Promise<void> {
     const linked = start.ticket !== undefined && (await ticketRead(start.ticket, wait))
     const { choices } = await api.newSession.form()
-    await terminals.startNewSession({ ...choices, folder: '', name: start.name, prompt: start.prompt }, linked ? { path: start.ticket! } : undefined)
+    await newSessions.startNewSession({ ...choices, folder: '', name: start.name, prompt: start.prompt }, linked ? { path: start.ticket! } : undefined)
   }
 
   /** Wartet, bis das Board das Ticket kennt. `false` nach `wait` ms. */
@@ -1047,11 +1092,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const { title, path, description } = feature
       const prompt = promptOf(feature.choice ?? { template }, { kind: 'feature', feature: { title, path, description, ticket: feature.ticket } })
       // „Mit Optionen…“: derselbe Prompt und dieselbe Verknüpfung, Ordner und Modell im Dialog.
-      if (feature.choice?.withOptions) return terminals.openDialog({ name: feature.title, prompt, link: ticket })
-      await terminals.startNewSession({ ...choices, folder: '', name: feature.title, prompt }, ticket)
+      if (feature.choice?.withOptions) return newSessions.openDialog({ name: feature.title, prompt, link: ticket })
+      await newSessions.startNewSession({ ...choices, folder: '', name: feature.title, prompt }, ticket)
     } catch (error) {
       reportError('Session zum Feature starten', error)
-      terminals.showNotice(m().workflow.newFeature.sessionFailed(errorText(error)))
+      notices.showNotice(m().workflow.newFeature.sessionFailed(errorText(error)))
     }
   }
 
@@ -1067,12 +1112,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (!owner || owner.sunset || !settings || !template) return
     try {
       const prompt = promptOf(choice ?? { template }, { kind: 'board', feature: owner })
-      if (choice?.withOptions) return terminals.openDialog({ name: owner.title, prompt })
+      if (choice?.withOptions) return newSessions.openDialog({ name: owner.title, prompt })
       const { choices } = await api.newSession.form()
-      await terminals.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
+      await newSessions.startNewSession({ ...choices, folder: '', name: owner.title, prompt })
     } catch (error) {
       reportError('Session im Feature starten', error)
-      terminals.showNotice(m().workflow.board.sessionFailed(errorText(error)))
+      notices.showNotice(m().workflow.board.sessionFailed(errorText(error)))
     }
   }
 
@@ -1095,7 +1140,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           api.workflow.forgetLink({ sessionId: link.sessionId })
         }
         // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
-        if (terminals.notice?.text === m().workflow.ticket.linkFailed) terminals.closeNotice()
+        notices.closeKind('link-failed')
         return true
       }
       if (result?.kind !== 'changed' || !result.ticket) break
@@ -1104,7 +1149,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const remembered: PendingLink = { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
-    terminals.showNotice(m().workflow.ticket.linkFailed)
+    notices.show({ kind: 'link-failed', tone: 'error', text: m().workflow.ticket.linkFailed, ttl: NOTICE_TTL.window })
     return false
   }
 
@@ -1213,6 +1258,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     configHash,
     configProblem,
     saveConfig,
+    writeTicket,
+    writeFeature,
+    saveFeature,
     storeConfigInRepo,
     templateLists,
     templates,
@@ -1238,6 +1286,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     epicId,
     backEpic,
     showEpic,
+    withoutEpic,
     showParent,
     feature,
     features,
@@ -1308,6 +1357,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     notify,
     notifyHint,
     dismissNotice,
+    dismissBoardNotice,
     notifyBoard,
     update,
     reapply,

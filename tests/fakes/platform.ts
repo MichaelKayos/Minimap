@@ -96,7 +96,7 @@ export const platform: HostPlatform = {
           join(fixtureRoot, 'agents.json')
         ],
         env: process.env,
-        outputFilter: (forward) => ({ receive: forward, release() {} })
+        startMarker: null
       }
     }
     if (command !== 'attach' || !attachId || !/^[\w-]+$/.test(attachId)) {
@@ -109,7 +109,7 @@ export const platform: HostPlatform = {
         file: node,
         args: [resolve(import.meta.dirname, '../../tests/e2e/fake-claude-prompt.cjs'), ...call],
         env: process.env,
-        outputFilter: (forward) => ({ receive: forward, release() {} })
+        startMarker: null
       }
     }
     return {
@@ -120,7 +120,7 @@ export const platform: HostPlatform = {
         attachId
       ],
       env: process.env,
-      outputFilter: (forward) => ({ receive: forward, release() {} })
+      startMarker: null
     }
   },
   async shellVariables() {

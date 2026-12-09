@@ -95,7 +95,7 @@ async function finish(active: Recording): Promise<void> {
 }
 
 /**
- * Ein Schritt beim Beenden der App (`app/quit-pipeline.ts`): Läuft eine
+ * Ein Schritt beim Beenden der App (`app/quit-flow.ts`): Läuft eine
  * Aufzeichnung, wird sie gespeichert. Chromium leert seinen Trace-Puffer beim
  * Stoppen; das Fenster darf schon geschlossen sein. Ohne Aufzeichnung nichts.
  */

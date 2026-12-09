@@ -8,9 +8,9 @@
 import { computed } from 'vue'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
+import { useNewSessionStore } from '../stores/new-session'
 import { useSessionsStore } from '../stores/sessions'
 import { useStartupStore } from '../stores/startup'
-import { useTerminalsStore } from '../stores/terminals'
 import { useWorkflowStore } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
 import { visibleFeatures } from './workflow/feature-list'
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 const t = useMessages()
 const sessions = useSessionsStore()
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
+const newSessions = useNewSessionStore()
 /** Solange Claude Code nicht bereit ist, ist das Plus bei „Alle Sessions“ aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 
@@ -51,7 +51,7 @@ const needsYou = computed(() => workflow.needsYouTotal)
         :disabled="!!startup.sessionBlock"
         :aria-label="t.sidebar.nav.newSessionWithOptions"
         :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'newSessionDialog')"
-        @click="terminals.openDialog()"
+        @click="newSessions.openDialog()"
       >
         <AppIcon name="plus" />
       </button>

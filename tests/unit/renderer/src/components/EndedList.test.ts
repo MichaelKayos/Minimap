@@ -1,3 +1,4 @@
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
@@ -63,9 +64,9 @@ describe('EndedList', () => {
   })
 
   it('öffnet einen Eintrag in der Leseansicht', async () => {
-    const { wrapper, terminals } = mountList([ended('a')])
+    const { wrapper } = mountList([ended('a')])
     await wrapper.get('button.title').trigger('click')
-    expect(terminals.readingId).toBe('a')
+    expect(useViewStore().readingId).toBe('a')
   })
 
   it('hat je Eintrag „Umbenennen“ und „Fortsetzen“', async () => {

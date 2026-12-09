@@ -2,6 +2,9 @@
 //   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
 //   `fallow architecture --cycles` (Import-Zyklen) und `fallow architecture --boundaries` (Grenzen
 //   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc); ein Befund beendet das Skript mit Exit 1.
+//   Dazu das Budget für den Einstieg der Oberfläche (scripts/entry-budget.json, technik/142):
+//   `fallow list --entry-weight` darf über der Toleranz nicht wachsen, und Pakete wie vue-flow
+//   und shiki laden nicht vor dem ersten Bild.
 //   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
 //   den Exit-Code nicht, bis codebase-quality/06 entschieden ist.
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
@@ -19,9 +22,10 @@
 // und `fallow dupes` lehnen --coverage ab („unexpected argument“, Exit 2), die Variable lesen nur
 // health, audit und der kombinierte Lauf. Eigene Angaben (--coverage oder FALLOW_COVERAGE) gehen vor.
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { entryBudgetProblems } from './lib/entry-budget.mjs'
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../coverage/coverage-final.json', import.meta.url))
@@ -79,6 +83,27 @@ function mergeBase() {
   process.exit(2)
 }
 
+// Das Budget für den Einstieg; 0 eingehalten, 1 verletzt, 2 fallow lieferte keinen lesbaren Bericht.
+function entryBudget() {
+  console.error('\n> Budget für den Einstieg (fallow list --entry-weight)')
+  const budget = JSON.parse(readFileSync(new URL('./entry-budget.json', import.meta.url), 'utf8'))
+  const result = spawnSync(
+    process.execPath,
+    [bin, 'list', '--entry-weight', budget.entry, '--format', 'json', '--quiet'],
+    { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 }
+  )
+  let report
+  try {
+    report = JSON.parse(result.stdout)
+  } catch {
+    console.error(`fallow list lieferte keinen lesbaren Bericht (Status ${result.status}).\n${result.stderr}`)
+    return 2
+  }
+  const problems = entryBudgetProblems(report, budget)
+  for (const problem of problems) console.error(problem)
+  return problems.length > 0 ? 1 : 0
+}
+
 if (args[0] === '--change') {
   const rest = args.slice(1)
   // Ein eigenes --base (etwa der Zweig, auf dem aufgebaut wird) geht vor.
@@ -89,6 +114,8 @@ if (args.length > 0) process.exit(reporting(args))
 
 // Blockierend: erster Befund oder Fehler beendet den Lauf. Reihenfolge: erst die blockierenden Schritte,
 // dann die berichtenden, damit ein Befund nicht hinter langer Ausgabe verschwindet.
+const budgetStatus = entryBudget()
+if (budgetStatus !== 0) process.exit(budgetStatus)
 for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries']]) {
   const status = step(blocking)
   if (status !== 0) process.exit(status)

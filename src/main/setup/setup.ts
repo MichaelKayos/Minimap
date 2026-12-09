@@ -8,7 +8,8 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { basename, dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { basename, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
   DEFAULT_TICKET_ROOT,
@@ -24,16 +25,17 @@ import {
   type SetupRootProblem,
   type SetupTemplateId
 } from '../../shared/setup/model'
+import type { FileReason } from '../ports/environment-files'
 import { builtinTemplates, fillPlaceholders, fillSection, firstFeature, userTemplateFile } from '../../shared/setup/templates'
 import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
 import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
 import { setupHash, stripBom } from '../../shared/text-shape'
-import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
-import { readText, resolveRoot } from '../workflow/read'
+import { checkRoot } from '../workflow/read'
 import { checkReference, serially } from '../workflow/write'
 
 /**
@@ -59,6 +61,13 @@ export interface SetupContext {
   sessionTemplates?: SessionTemplateSeeder | undefined
 }
 
+/**
+ * Das Kennzeichen eines Vorlagentextes in `setup.json` (`setupHash`). Kein
+ * Stand einer Datei, darum nicht die `version` des Datei-Ports: Es steht in der
+ * Datei und muss über Versionen der App gleich bleiben.
+ */
+const recordHash = setupHash((text) => createHash('sha256').update(text, 'utf8').digest('hex'))
+
 /** Größer ist keine Vorlage, die ein Mensch pflegt. */
 const USER_TEMPLATE_BYTES = 1_000_000
 
@@ -73,12 +82,11 @@ class StepFailure extends Error {
 
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
 export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
-  const found = await files.resolveEntry(environmentPath, SETUP_PATH)
-  if (!found) return { configured: false }
-  const text = found.target ? await readText(found.target) : undefined
+  if (!(await exists(environmentPath, SETUP_PATH))) return { configured: false }
+  const read = await environmentFilesPort().readText(environmentPath, SETUP_PATH)
   let version: unknown
   try {
-    version = text === undefined ? undefined : (JSON.parse(stripBom(text)) as { version?: unknown }).version
+    version = 'reason' in read ? undefined : (JSON.parse(stripBom(read.text)) as { version?: unknown }).version
   } catch {
     version = undefined
   }
@@ -89,7 +97,7 @@ export async function setupState(environmentPath: string): Promise<{ configured:
 async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
-    const text = await files.readText(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
+    const text = await environmentFilesPort().readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
     if (text !== undefined) return stripBom(text)
   }
   return undefined
@@ -120,10 +128,10 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
   Promise<Array<readonly [string, SetupTemplateId]>> {
   const names = firstFeature[language]
   if (folder) {
-    const resolved = await resolveRoot(environmentPath, root)
-    if (!('path' in resolved)) return []
-    const entries = await files.readDir(resolved.path).catch(() => undefined)
-    if (!entries) return []
+    const checked = await checkRoot(environmentPath, root)
+    if ('problem' in checked) return []
+    const entries = await environmentFilesPort().list(environmentPath, checked.root)
+    if (!Array.isArray(entries)) return []
     const others = entries.filter(({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link'))
     if (others.length) return []
   }
@@ -134,15 +142,14 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
 async function probe(environmentPath: string, path: string): Promise<Probe> {
   if ((await checkReference(environmentPath, path)) === undefined) return { kind: 'other' }
-  const found = await files.resolveEntry(environmentPath, path)
-  if (!found) return { kind: 'missing' }
-  const text = found.target ? await readText(found.target) : undefined
-  return text === undefined ? { kind: 'other' } : { kind: 'file', text }
+  const read = await environmentFilesPort().readText(environmentPath, path)
+  if ('text' in read) return { kind: 'file', text: read.text }
+  return read.reason === 'missing' && (await environmentFilesPort().kind(environmentPath, path, { follow: false })) !== 'link' ? { kind: 'missing' } : { kind: 'other' }
 }
 
-/** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? */
+/** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? Ein Verweis zählt, auch einer nach draußen. */
 async function exists(environmentPath: string, path: string): Promise<boolean> {
-  return !!(await files.resolveEntry(environmentPath, path))
+  return typeof (await environmentFilesPort().kind(environmentPath, path, { follow: false })) === 'string'
 }
 
 /**
@@ -158,9 +165,9 @@ async function ticketRoot(environmentPath: string, wanted: string | undefined, l
   const value = locked ? repo.config.root : wanted ?? DEFAULT_TICKET_ROOT
   const root = relativePath(value)
   if (root === undefined) return { problem: value.trim() ? pathProblem(value) ?? 'invalid' : 'invalid' }
-  const resolved = await resolveRoot(environmentPath, root)
-  if ('path' in resolved) return { root, locked, folder: true, config: configOf(root) }
-  if (resolved.problem !== 'missing') return { problem: resolved.problem }
+  const checked = await checkRoot(environmentPath, root)
+  if ('root' in checked) return { root, locked, folder: true, config: configOf(root) }
+  if (checked.problem !== 'missing') return { problem: checked.problem }
   if ((await checkReference(environmentPath, root)) === undefined) return { problem: 'outside' }
   return { root, locked, folder: false, config: configOf(root) }
 }
@@ -187,7 +194,7 @@ async function fullPlan(environmentPath: string, wantedRoot: string | undefined,
   const extra = await featureFiles(environmentPath, root.root, root.folder, context.language)
   const paths = [...CONTENT_PATHS, ...extra.map(([path]) => path)]
   const files = Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await probe(environmentPath, path)] as const)))
-  const { agentFile, steps } = planContent({ templates, files, hash: setupHash(sha256OfText), extra })
+  const { agentFile, steps } = planContent({ templates, files, hash: recordHash, extra })
   return {
     root: root.root,
     locked: root.locked,
@@ -222,29 +229,35 @@ export async function planSetup(environmentPath: string, root: string | undefine
 
 /** Legt eine Datei an, die es noch nicht gibt; nur im Ordner. `false`: Es gibt sie schon. */
 async function createFile(environmentPath: string, path: string, text: string): Promise<boolean> {
-  if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
-  const target = join(environmentPath, ...path.split('/'))
-  return serially(target, async () => {
-    try {
-      await files.makeFolder(dirname(target), { parents: true })
-      // Zwischen Prüfen und Anlegen kann ein Verweis entstanden sein.
-      if ((await checkReference(environmentPath, path)) === undefined) throw new StepFailure('outside')
-      return (await files.createExclusive(target, text)) === 'created'
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
-      throw error
-    }
+  return serially(join(environmentPath, ...path.split('/')), async () => {
+    const parent = path.split('/').slice(0, -1).join('/')
+    const folder = parent ? await environmentFilesPort().makeFolder(environmentPath, parent, { parents: true }) : 'exists'
+    if (typeof folder === 'object') throw failureOf(folder.reason)
+    const created = await environmentFilesPort().createExclusive(environmentPath, path, text)
+    if ('version' in created) return true
+    if (created.reason === 'exists') return false
+    throw failureOf(created.reason)
   })
 }
 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
 async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
-  const found = await files.resolveEntry(environmentPath, path)
-  if (!found?.target) throw new StepFailure('outside')
-  const real = found.target
-  await serially(real, async () => {
-    if ((await files.writeText(real, text, { sha256: sha256OfText(before) })) !== 'saved') throw new StepFailure('changed')
+  let changed = false
+  const result = await environmentFilesPort().update(environmentPath, path, (current) => {
+    changed = current !== before
+    return changed ? undefined : text
   })
+  if ('reason' in result) throw failureOf(result.reason)
+  if (changed) throw new StepFailure('changed')
+}
+
+/** Die Gründe des Datei-Ports, die die Oberfläche selbst in Worte fasst; die übrigen sind `error`. */
+const STEP_FAILURES: Partial<Record<FileReason, Exclude<SetupFailure, 'error'>>> = { outside: 'outside', changed: 'changed', missing: 'changed', exists: 'exists' }
+
+/** Der Fehler eines Schritts zu einem Grund des Datei-Ports. */
+function failureOf(reason: FileReason): Error {
+  const failure = STEP_FAILURES[reason]
+  return failure ? new StepFailure(failure) : new Error(reason)
 }
 
 /**
@@ -306,8 +319,8 @@ async function writeStep(environmentPath: string, step: ContentStep): Promise<bo
 async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
   run.current = plan.root
   if (plan.folder) return
-  if ((await checkReference(run.environmentPath, plan.root)) === undefined) throw new StepFailure('outside')
-  await files.makeFolder(join(run.environmentPath, ...plan.root.split('/')), { parents: true })
+  const made = await environmentFilesPort().makeFolder(run.environmentPath, plan.root, { parents: true })
+  if (typeof made === 'object') throw failureOf(made.reason)
   run.created.push(plan.root)
 }
 

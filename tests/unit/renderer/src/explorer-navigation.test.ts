@@ -8,12 +8,12 @@ import {
   pageTarget,
   rightTarget,
   scrollTopToShow,
-  TYPE_AHEAD_MS,
   TypeAhead,
   type KeyPress,
   type NavigableRow,
   type TreeRow
 } from '../../../../src/renderer/src/explorer-navigation'
+import { TYPE_AHEAD_MS } from '../../../../src/renderer/src/typed-word'
 
 const entry = (name: string): NavigableRow => ({ kind: 'file', name })
 const note: NavigableRow = { kind: 'note' }

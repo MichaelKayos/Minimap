@@ -78,7 +78,9 @@ import { createTextEdit } from '../../canvas/text-edit'
 import { createWatchReporter } from '../../canvas/watch-files'
 import { currentLanguage, useMessages } from '../../i18n'
 import { useEditingStore } from '../../stores/editing'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useDialogsStore } from '../../stores/dialogs'
+import { useDragStore } from '../../stores/drag'
+import { useLeaveGuardsStore } from '../../stores/leave-guards'
 import type { RenderJob } from '../../preview/render-job'
 import { createRenderer } from '../../preview/renderer'
 import FileSearch from '../FileSearch.vue'
@@ -98,7 +100,9 @@ const props = defineProps<{
 const emit = defineEmits<{ mode: [mode: CanvasMode]; close: [] }>()
 
 const t = useMessages()
-const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+const drag = useDragStore()
+const guards = useLeaveGuardsStore()
 const editing = useEditingStore()
 /** Die App ist immer dunkel (`nativeTheme.themeSource`). */
 const theme: CanvasTheme = 'dark'
@@ -500,7 +504,7 @@ function dragStop(event: DragEvent): void {
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
   // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.
-  if (document.querySelector('dialog:modal') || terminals.pickerOpen || terminals.dialogOpen || terminals.searchOpen) return false
+  if (document.querySelector('dialog:modal') || drag.pickerOpen || dialogs.dialogOpen || dialogs.searchOpen) return false
   // Nur, wenn der Fokus in dieser Hälfte liegt oder nirgends (Baum, Teiler, Leisten anderer Hälften gehören sich selbst).
   const element = root.value
   if (!element || element.getClientRects().length === 0) return false
@@ -609,7 +613,7 @@ onMounted(() => {
   // Vor FilePreview: Esc mit Auswahl hebt nur sie auf und schließt nicht die Hälfte.
   window.addEventListener('keydown', onKeydown, true)
   window.addEventListener('beforeunload', onUnload)
-  terminals.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
+  guards.registerLeaveGuard(props.half, confirmLeave, hasUnsaved)
   unsubscribe.push(
     api.canvas.onUpdate((update) => {
       // Kann noch zur vorigen Canvas gehören oder zur anderen Hälfte.
@@ -627,7 +631,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
   window.removeEventListener('beforeunload', onUnload)
-  terminals.unregisterLeaveGuard(props.half, confirmLeave)
+  guards.unregisterLeaveGuard(props.half, confirmLeave)
   for (const off of unsubscribe) off()
   // Vor der nächsten Canvas, sonst beendete diese deren Beobachtung.
   api.canvas.show({ slot: props.half })

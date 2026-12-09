@@ -3,9 +3,7 @@
  * Das spart einen Prozess und geht auch ohne installiertes Git.
  */
 import path from 'node:path'
-import { locateGit, nodeGitFiles, type GitFiles } from '../adapters/node-files/git-files'
-
-export { nodeGitFiles, type GitFiles } from '../adapters/node-files/git-files'
+import { locateGit, type GitFiles } from '../ports/git-files'
 
 const HEADS = 'refs/heads/'
 const HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/i
@@ -17,7 +15,7 @@ const SHORT_HASH_LENGTH = 7
  */
 export async function readGitBranch(
   start: string,
-  files: GitFiles = nodeGitFiles,
+  files: GitFiles,
   paths: path.PlatformPath = path
 ): Promise<string | undefined> {
   try {

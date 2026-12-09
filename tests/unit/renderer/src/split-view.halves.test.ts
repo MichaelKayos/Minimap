@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { activate, drop, halfClass, hover, isActiveHalf, resize, shareStyle, whole } from '../../../../src/renderer/src/split-view'
+import { halfClass, isActiveHalf, resize, shareStyle, type Half, type Side, type SplitView } from '../../../../src/renderer/src/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
-const split = drop(whole, 'right', file)
+const whole: SplitView = { active: 'primary' }
+const split: SplitView = { active: 'secondary', second: { side: 'right', content: file } }
+const activate = (view: SplitView, active: Half): SplitView => ({ ...view, active })
+const hover = (view: SplitView, hovering: Side): SplitView => ({ ...view, hovering })
 
 describe('isActiveHalf', () => {
   it('nur geteilt ist eine Hälfte hervorgehoben', () => {

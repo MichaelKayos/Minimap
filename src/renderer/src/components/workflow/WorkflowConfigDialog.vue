@@ -21,8 +21,10 @@ import { MAX_COLUMNS } from '../../../../shared/workflow/config'
 import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../i18n'
+import { latest } from '../../latest'
 import { errorText } from '../../readable-error'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useEnvironmentStore } from '../../stores/environment'
+import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
@@ -43,14 +45,14 @@ import WorkflowDialog from './WorkflowDialog.vue'
 const emit = defineEmits<{ close: [] }>()
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
+const notices = useNoticesStore()
 const t = useMessages()
 
 const draft = shallowRef<WorkflowConfig | undefined>(workflow.config && structuredClone(workflow.config))
 /** Der Stand, von dem der Entwurf ausging: Gegen ihn zählt „geändert“. */
 const base = shallowRef<WorkflowConfig | undefined>(workflow.config)
 const environmentName = ref('')
-void api.app.environment().then((environment) => (environmentName.value = environment?.name ?? ''))
+void useEnvironmentStore().load().then((environment) => (environmentName.value = environment?.name ?? ''))
 const busy = ref(false)
 const failure = ref<string>()
 
@@ -121,15 +123,15 @@ function requestClose(): void {
 /* Der Basisordner wird beim Tippen geprüft. */
 const rootProblem = ref<RootProblem>()
 const rootChecked = ref(false)
-let check = 0
+const nextCheck = latest()
 watch(() => draft.value?.root, async (root) => {
   rootChecked.value = false
   if (root === undefined) return
-  const mine = ++check
+  const isLatest = nextCheck()
   // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
   const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative).then((problem) => problem ?? undefined))
   const found = typeof pending === 'string' ? pending : await pending
-  if (mine !== check) return
+  if (!isLatest()) return
   rootProblem.value = found
   rootChecked.value = true
 }, { immediate: true })
@@ -213,7 +215,7 @@ async function save(): Promise<void> {
       failure.value = effect.message
       return
     }
-    terminals.showNotice(t.value.workflow.config.saved)
+    notices.showNotice(t.value.workflow.config.saved)
     emit('close')
   } catch (error) {
     failure.value = t.value.workflow.ticket.writeFailed(errorText(error))

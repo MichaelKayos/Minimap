@@ -1,71 +1,40 @@
 /** Einträge des Explorers löschen (dateien/24): in den Papierkorb, nur auf Wunsch endgültig. */
-import { randomBytes } from 'node:crypto'
-import { lstat, rename, rm, rmdir, unlink } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
 import type { DeleteOutcome } from '../../shared/explorer-delete'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
-import { isInside } from '../folders'
+import { environmentFilesPort } from '../environment-files'
+import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 
-const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** Was das Löschen vom System braucht; in Tests ersetzt. */
+/** Was der Datei-Port zum Löschen beiträgt. */
+type DeleteFiles = Pick<EnvironmentFiles, 'resolve' | 'remove' | 'probeMove' | 'kind'>
+
+/** Was das Löschen braucht; in Tests ersetzt. */
 export interface DeleteOps {
-  /** `shell.trashItem`: verschiebt den Eintrag selbst, bei einem Verweis den Verweis. */
+  /** `ShellHost.trash`: verschiebt den Eintrag selbst, bei einem Verweis den Verweis. */
   trash(path: string): Promise<void>
-  /** Endgültig löschen, ohne einem Verweis zu folgen. */
-  remove(path: string): Promise<void>
-  /** Warum sich der Eintrag nicht bewegen lässt, oder `undefined`, wenn doch. Ohne Angabe `probeMove`. */
-  probe?(path: string): Promise<string | undefined>
+  /** Endgültig löschen und prüfen, ob sich ein Eintrag bewegen lässt. Ohne Angabe der Datei-Port. */
+  files?: DeleteFiles
 }
 
 /**
- * Lässt sich der Eintrag bewegen? Benennt ihn kurz um und zurück. Die Fehler von
- * `shell.trashItem` sagen das nicht: Unter Windows heißt eine gesperrte Datei nur
- * „Operation was aborted“. Das Umbenennen meldet EBUSY, EPERM oder EACCES.
- */
-export async function probeMove(path: string): Promise<string | undefined> {
-  const probe = join(dirname(path), `.${basename(path)}.minimap-${randomBytes(6).toString('hex')}.probe`)
-  try {
-    await rename(path, probe)
-  } catch (error) {
-    return reasonOf(error)
-  }
-  try {
-    await rename(probe, path)
-    return undefined
-  } catch (error) {
-    return `${reasonOf(error)} (${basename(probe)})`
-  }
-}
-
-/** Endgültig löschen. Ein Verweis (auch eine Junction unter Windows) geht nur als Verweis. */
-export async function removeEntry(path: string): Promise<void> {
-  const info = await lstat(path)
-  if (!info.isSymbolicLink()) {
-    // `rm` folgt Verweisen im Ordner nicht, es löscht nur sie selbst.
-    await rm(path, { recursive: true, force: false })
-    return
-  }
-  try {
-    await unlink(path)
-  } catch (error) {
-    // Eine Junction oder ein Verweis auf einen Ordner unter Windows: `rmdir` löscht
-    // nur den Verweis, nie den Inhalt des Ziels. Anderswo scheitert es, dann zählt der erste Fehler.
-    await rmdir(path).catch(() => {
-      throw error
-    })
-  }
-}
-
-/**
- * Gesperrt oder keine Rechte: Daran ändert auch endgültiges Löschen nichts. Sagt es
- * die Meldung nicht, prüft `probe`. Erst was sich bewegen lässt und trotzdem nicht in
- * den Papierkorb ging, zählt als „kein Papierkorb“; dann fragt die Oberfläche eigens.
+ * Gesperrt oder keine Rechte, nach der Meldung des Papierkorbs (Text des
+ * Systems, keine Codes): Daran ändert auch endgültiges Löschen nichts. Sagt es
+ * die Meldung nicht, prüft `probeMove` des Ports. Erst was sich bewegen lässt
+ * und trotzdem nicht in den Papierkorb ging, zählt als „kein Papierkorb“; dann
+ * fragt die Oberfläche eigens.
  */
 const BLOCKED =
-  /\b(EACCES|EPERM|EBUSY|ENOTEMPTY|EROFS)\b|access is denied|zugriff verweigert|permission|berechtigung|being used by another process|von einem anderen prozess verwendet|in use|locked|gesperrt|read-only|schreibgeschützt|not permitted/i
+  /access is denied|zugriff verweigert|permission|berechtigung|being used by another process|von einem anderen prozess verwendet|in use|locked|gesperrt|read-only|schreibgeschützt|not permitted/i
 
-const exists = (path: string): Promise<boolean> => lstat(path).then(() => true, () => false)
+/** Der Grund für die Oberfläche: `<Grund>: <Eintrag>`, wie beim Board (technik/109). */
+const reasonText = (refused: Refused & { leftAs?: string | undefined }, entry: string): string =>
+  `${refused.reason}: ${entry}${refused.leftAs === undefined ? '' : ` (${refused.leftAs})`}`
+
+/** Ist der Eintrag fort? Ein Verweis zählt als er selbst. */
+const isGone = async (files: DeleteFiles, environmentPath: string, entry: string): Promise<boolean> => {
+  const found = await files.kind(environmentPath, entry, { follow: false })
+  return typeof found === 'object' && found.reason === 'missing'
+}
 
 /**
  * Löscht die Einträge, je für sich: Scheitert einer, gehen die anderen trotzdem.
@@ -90,36 +59,32 @@ async function deleteEntry(
   permanent: boolean,
   ops: DeleteOps
 ): Promise<DeleteOutcome> {
-  const full = join(environmentPath, entry)
-  // Schon dem Namen nach außerhalb: abgelehnt, auch wenn es dort nichts gibt.
-  if (entry === '' || full === join(environmentPath) || !isInside(environmentPath, full)) {
-    return { path: entry, result: 'refused' }
-  }
-  // Auch die Umgebung selbst unter anderem Namen (etwa `../UMGEBUNG` unter
-  // Windows oder macOS) lehnt `resolve` ab; ein Verweis auf sie ist nur ein Verweis.
+  const files = ops.files ?? environmentFilesPort()
+  // Auch die Umgebung selbst, auch unter anderem Namen (etwa `../UMGEBUNG` unter
+  // Windows oder macOS), lehnt `resolve` ab; ein Verweis auf sie ist nur ein Verweis.
   const found = await files.resolve(environmentPath, entry)
-  // Fehlt er, war er schon weg. Sonst lag er über einen Verweis außerhalb.
-  if (found.kind !== 'entry' && found.kind !== 'link') return { path: entry, result: (await exists(full)) ? 'refused' : 'gone' }
+  if (found.kind === 'outside') return { path: entry, result: 'refused' }
+  // Fehlt er oder sein Ordner, war er schon weg.
+  if (found.kind !== 'entry' && found.kind !== 'link') return { path: entry, result: 'gone' }
+  if (permanent) {
+    const removed = await files.remove(environmentPath, entry, { recursive: true })
+    if (removed === 'removed' || (await isGone(files, environmentPath, entry))) return { path: entry, result: 'deleted' }
+    return { path: entry, result: 'failed', reason: reasonText(removed, entry) }
+  }
   try {
-    await (permanent ? ops.remove(found.path) : ops.trash(found.path))
+    await ops.trash(found.path)
     return { path: entry, result: 'deleted' }
   } catch (error) {
-    return failedOutcome(entry, found.path, reasonOf(error), permanent, ops)
+    return notTrashed(files, environmentPath, entry, messageOf(error))
   }
 }
 
-/** Was ein gescheitertes Löschen heißt: doch fort, gesperrt oder „kein Papierkorb“. */
-async function failedOutcome(
-  entry: string,
-  path: string,
-  reason: string,
-  permanent: boolean,
-  ops: DeleteOps
-): Promise<DeleteOutcome> {
+/** Was es heißt, dass der Papierkorb scheiterte: doch fort, gesperrt oder „kein Papierkorb“. */
+async function notTrashed(files: DeleteFiles, environmentPath: string, entry: string, reason: string): Promise<DeleteOutcome> {
   // Manches System meldet einen Fehler, obwohl der Eintrag schon fort ist.
-  if (!(await exists(path))) return { path: entry, result: 'deleted' }
-  if (permanent || BLOCKED.test(reason)) return { path: entry, result: 'failed', reason }
-  const blocked = await (ops.probe ?? probeMove)(path)
-  if (blocked !== undefined) return { path: entry, result: 'failed', reason: blocked }
+  if (await isGone(files, environmentPath, entry)) return { path: entry, result: 'deleted' }
+  if (BLOCKED.test(reason)) return { path: entry, result: 'failed', reason }
+  const probe = await files.probeMove(environmentPath, entry)
+  if (probe !== 'movable') return { path: entry, result: 'failed', reason: reasonText(probe, entry) }
   return { path: entry, result: 'no-trash', reason }
 }

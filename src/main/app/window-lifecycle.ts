@@ -18,14 +18,15 @@ interface WindowLifecycle {
   platform: PlatformId
   openWindowCount(): number
   showStartWindow(): void
-  quit(): void
+  /** Über den Ablauf beim Beenden (`quit-flow.ts`), also mit Rückfrage. */
+  requestQuit(): void
 }
 
 /** `window-all-closed` darf vor `ready` angemeldet werden, `activate` erst danach. */
 export function followWindowLifecycle(app: LifecycleApp, event: 'window-all-closed' | 'activate', deps: WindowLifecycle): void {
   if (event === 'window-all-closed') {
     app.on(event, () => {
-      if (quitsWhenAllClosed(deps.platform)) deps.quit()
+      if (quitsWhenAllClosed(deps.platform)) deps.requestQuit()
     })
   } else {
     app.on(event, () => {

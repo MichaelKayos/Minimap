@@ -15,14 +15,11 @@ import type { TerminalScreen, TerminalScreenRequest, TerminalSize } from '../sha
 import { attachCommand, type AttachId } from './adapters/claude-cli'
 import type { HostPlatform } from './ports/host-platform'
 import type { PtyHandle, PtyPort } from './ports/pty'
-import { exitCodeOfPty, ptyEnvironment } from './terminal-pty'
+import { exitCodeOfPty, ptyEnvironment, terminalOutput } from './terminal-pty'
 import type { RenameTerminal } from './rename/rename'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
 import { logInfo } from './logger'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
-
-/** Fängt der Befehl so lange nicht an, wird alles gezeigt, etwa eine Rückfrage der Shell. */
-const SHOW_ALL_AFTER_MS = 10_000
 
 interface Attachment {
   pty: PtyHandle
@@ -119,10 +116,9 @@ export function attachTerminal(
   const cursor = steadyCursor((data) => {
     if (isCurrent()) send(terminalData, { sessionId: session.id, data })
   })
-  const output = command.outputFilter((data) => cursor.push(data))
-  const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
+  const output = terminalOutput(command.startMarker, (data) => cursor.push(data))
   attachment.stopOutput = () => {
-    clearTimeout(showAllTimeout)
+    output.stop()
     cursor.end()
   }
   pty.onData((data) => {
@@ -131,7 +127,7 @@ export function attachTerminal(
   })
   pty.onExit((exit) => {
     timings.exited()
-    clearTimeout(showAllTimeout)
+    output.stop()
     if (!isCurrent()) return
     // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal.
     const notice = terminalNotice(exit)

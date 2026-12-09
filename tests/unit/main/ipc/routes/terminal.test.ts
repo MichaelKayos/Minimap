@@ -6,7 +6,6 @@ import { mayAttach } from '../../../../../src/main/new-session'
 import { releaseResume, resumeClaimFor } from '../../../../../src/main/resume'
 import { listedAfresh, listedNow, sessionInEnvironment } from '../../../../../src/main/sessions'
 import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminals'
-import { environmentOf, focusPage } from '../../../../../src/main/windows'
 import { publish } from '../../../../../src/main/ipc/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { endScopeOf, scopeOf } from '../../../../../src/main/ipc/window-scope'
@@ -32,7 +31,11 @@ vi.mock('../../../../../src/main/terminals', () => ({
   terminalsEnded: async () => {},
   writeTerminal: vi.fn()
 }))
-vi.mock('../../../../../src/main/windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }))
+const { environmentOf, focusPage } = vi.hoisted(() => ({
+  environmentOf: vi.fn<(page: { id: number }) => { path: string; name: string } | null>(),
+  focusPage: vi.fn<(pageId: number) => void>()
+}))
+vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ environmentOf, focusPage }) }))
 vi.mock('../../../../../src/main/ipc/publish', () => ({ publish: vi.fn() }))
 
 const done = vi.fn()
@@ -48,7 +51,7 @@ beforeEach(() => {
   vi.mocked(listedAfresh).mockResolvedValue(undefined)
   vi.mocked(terminalOwner).mockReturnValue(undefined)
   vi.mocked(attachTerminal).mockReturnValue(true)
-  vi.mocked(environmentOf).mockReturnValue({ path: '/umgebung' } as ReturnType<typeof environmentOf>)
+  environmentOf.mockReturnValue({ path: '/umgebung', name: 'umgebung' })
   liveJobAttachId.mockResolvedValue(undefined)
   vi.mocked(sessionInEnvironment).mockResolvedValue(true)
 })
@@ -180,7 +183,7 @@ describe('Entscheidungen beim Anhängen', () => {
 
   it('wirft „elsewhere“, wenn das Fenster keine Umgebung hat', async () => {
     vi.mocked(listedNow).mockResolvedValue({ attachId: 'kurz' } as never)
-    vi.mocked(environmentOf).mockReturnValue(null)
+    environmentOf.mockReturnValue(null)
     const thrown = await attachRoute()('s', window()).catch((error: unknown) => error)
     expect((thrown as Failed).failure.kind).toBe('elsewhere')
     expect(attachTerminal).not.toHaveBeenCalled()
@@ -222,7 +225,7 @@ describe('Session in einem anderen Fenster zeigen', () => {
     const owner = window()
     vi.mocked(terminalOwner).mockReturnValue(owner)
     expect(await showTerminalElsewhere('s', window())).toBe(true)
-    expect(focusPage).toHaveBeenCalledWith(owner)
+    expect(focusPage).toHaveBeenCalledWith(owner.id)
     expect(publish).toHaveBeenCalledWith(owner, terminal.show, 's')
   })
 

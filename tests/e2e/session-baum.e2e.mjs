@@ -149,6 +149,9 @@ test.describe('Session-Baum (sessions/42)', () => {
     await openProject()
     await expect(tab('sessions')).toHaveAttribute('aria-selected', 'true')
     await expect(find('#session-tree')).toBeVisible()
+    // Der Reiter bleibt im Profil: Den Explorer wieder einstellen, damit die Fälle danach nicht betroffen sind.
+    await tab('explorer').click()
+    await expect(tab('explorer')).toHaveAttribute('aria-selected', 'true')
   })
 
   test('zeigt die Sessions als Baum, fasst Beendete zusammen und öffnet eine Session im Vollbild', async () => {

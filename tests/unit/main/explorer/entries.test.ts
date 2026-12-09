@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { isInside, listFolders, resolveFolder } from '../../../../src/main/folders'
+import { listFolders, resolveFolder } from '../../../../src/main/folders'
 import { readEntries, resolveEntry } from '../../../../src/main/explorer/entries'
 
 const windows = process.platform === 'win32'
@@ -27,30 +27,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true })
-})
-
-describe('isInside: liegt ein Pfad in der Umgebung? (Q8)', () => {
-  it('lehnt .., andere Laufwerke und UNC-Pfade ab', () => {
-    expect(isInside(env, join(env, 'src'))).toBe(true)
-    expect(isInside(env, env)).toBe(true)
-    expect(isInside(env, join(env, '..'))).toBe(false)
-    expect(isInside(env, join(env, '..', 'Draußen'))).toBe(false)
-    expect(isInside(env, join(env, 'src', '..', '..'))).toBe(false)
-    // Ein Ordner, der nur so anfängt wie die Umgebung.
-    expect(isInside(env, `${env}-Kopie`)).toBe(false)
-    if (windows) {
-      const other = env.startsWith('C') ? 'D:\\Projekt' : 'C:\\Projekt'
-      expect(isInside(env, other)).toBe(false)
-      expect(isInside(env, '\\\\server\\freigabe\\datei')).toBe(false)
-    }
-  })
-
-  // Nur macOS behandelt beide als denselben Ordner; unter Linux und NTFS sind es zwei (technik/54).
-  it('vergleicht Umlaute zerlegt und zusammengesetzt nur unter macOS gleich', () => {
-    const nfd = join(root, 'Übung'.normalize('NFD'))
-    const nfc = join(root, 'Übung'.normalize('NFC'), 'x')
-    expect(isInside(nfd, nfc)).toBe(process.platform === 'darwin')
-  })
 })
 
 describe('Startordner prüfen (folders.ts)', () => {
@@ -93,10 +69,19 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   })
 
   it('zeigt Ordner vor Dateien und markiert Verweise nach innen und außen', async () => {
-    expect(await readEntries(env, env)).toEqual([
+    expect(await readEntries(env, '')).toEqual([
       { name: 'nach-draussen', kind: 'folder', link: 'outside' },
       { name: 'nach-innen', kind: 'folder', link: 'inside' },
       { name: 'src', kind: 'folder' }
     ])
+    expect(await readEntries(env, 'src')).toEqual([
+      { name: 'tief', kind: 'folder' },
+      { name: 'a.ts', kind: 'file' }
+    ])
+  })
+
+  it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {
+    await expect(readEntries(env, 'nach-draussen')).rejects.toThrow('outside: nach-draussen')
+    await expect(readEntries(env, 'fehlt')).rejects.toThrow('missing: fehlt')
   })
 })

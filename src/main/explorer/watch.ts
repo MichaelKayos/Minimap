@@ -3,7 +3,6 @@
  * ohne seine Unterordner. Mehr wird weder gelesen noch beobachtet, darum bleibt
  * auch `node_modules` flüssig.
  */
-import { stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
@@ -29,8 +28,6 @@ const PAUSE_PER_READ = 3
 /** Ein gezeigter Ordner eines Fensters. */
 class FolderView {
   private watcher?: FileWatch | undefined
-  /** Inode und Pfad des beobachteten Ordners. */
-  private watchedKey?: string | undefined
   /** Nicht neu starten: Bei ständigen Änderungen käme sonst nie etwas an. */
   private readonly collector = collect(
     () => Math.max(COLLECT_MS, PAUSE_PER_READ * this.readMs),
@@ -52,21 +49,16 @@ class FolderView {
     private readonly entryTouched: (folder: string, name: string) => void,
     private readonly files: FileWatcher
   ) {
+    this.attach()
     void this.read()
   }
 
   /**
-   * Beobachtet den Ordner, der jetzt an dieser Stelle liegt. Wurde er gelöscht
-   * und neu angelegt oder zeigt ein Verweis woanders hin, meldet der alte
-   * Wächter nichts mehr. Ließ er sich nicht auflösen, beobachtet die App die
-   * Stelle, an der er liegen sollte: Entsteht er dort, meldet der Wächter das.
+   * Beobachtet die Stelle des Ordners. Fehlt er, wird er gelöscht und neu
+   * angelegt oder ersetzt, folgt ihm der Wächter (Port `FileWatcher`).
    */
-  private async follow(path: string | undefined): Promise<void> {
-    const target = path ?? join(this.environmentPath, this.folder)
-    const key = path ? `${(await stat(path)).ino}:${path}` : `?:${target}`
-    if (this.closed || key === this.watchedKey) return
-    this.watcher?.close()
-    this.watchedKey = key
+  private attach(): void {
+    const target = join(this.environmentPath, this.folder)
     this.watcher = this.files.watch(target, { depth: 0 }, (event) => {
       switch (event.kind) {
         case 'touched':
@@ -78,6 +70,7 @@ class FolderView {
         case 'rescan':
           this.schedule()
           break
+        // Der Wächter hängt danach selbst neu an und meldet `rescan`.
         case 'error':
           logError(`Beobachten von ${target}`, event.message)
           break
@@ -88,6 +81,18 @@ class FolderView {
   schedule(): void {
     if (this.closed) return
     this.collector.touch()
+  }
+
+  /**
+   * Im Ordner darüber hat sich der Eintrag dieses Ordners (oder eines darüber)
+   * geändert. Zeigt ein Verweis nun woanders hin, merkt das der Wächter nicht
+   * von selbst: neu anhängen und neu lesen.
+   */
+  reattach(): void {
+    if (this.closed) return
+    this.watcher?.close()
+    this.attach()
+    this.schedule()
   }
 
   /** Immer nur einer zur Zeit, damit kein alter Stand den neuen überholt. */
@@ -103,8 +108,7 @@ class FolderView {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
       await timeOperation('explorer.read-folder', async () => {
         const path = await resolveFolder(this.environmentPath, this.folder)
-        await this.follow(path)
-        if (path) listing.entries = await readEntries(this.environmentPath, path)
+        if (path) listing.entries = await readEntries(this.environmentPath, this.folder)
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
@@ -160,7 +164,7 @@ export function showExplorerFolders(
   const entryTouched = (folder: string, name: string): void => {
     const touched = childPath(folder, name)
     for (const [shown, view] of views) {
-      if (shown === touched || shown.startsWith(`${touched}/`)) view.schedule()
+      if (shown === touched || shown.startsWith(`${touched}/`)) view.reattach()
     }
   }
   const wanted = new Set(folders)

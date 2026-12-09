@@ -1,7 +1,10 @@
 /**
  * Hält die offene Canvas und ihre Dateiknoten aktuell. Wie bei der Vorschau
  * sieht die App regelmäßig nach, damit sie auch Ersetzen, Löschen und Verweise
- * bemerkt.
+ * bemerkt. Bewusst nicht über den Port `FileWatcher`, aus denselben Gründen wie
+ * dort (technik/121); dazu lägen die Dateiknoten verstreut im Vault, je einer
+ * bräuchte einen eigenen Wächter. Die Zeitgeber laufen nur, solange die Canvas
+ * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab.
  */
 import type { Page } from '../ports/page'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
@@ -84,7 +87,7 @@ function inVault(vault: string, file: string): string {
 
 /**
  * Sieht mit einem Zeitgeber nach den Dateiknoten einer Canvas. Meldet beim
- * ersten Mal alle, danach nur, was sich geändert hat.
+ * ersten Mal alle, danach nur, was sich geändert hat, je Datei ein Ereignis.
  */
 export function watchCanvasFiles(
   environmentPath: string,
@@ -110,15 +113,15 @@ export function watchCanvasFiles(
         const state = `${entry}|${await access.state(environmentPath, entry)}`
         if (known.get(file) !== state) changed.push([file, entry, state])
       }
-      const previews: Record<string, CanvasFilePreview> = {}
       for (const [file, entry, state] of changed) {
         const preview = await access.preview(environmentPath, entry)
         // Inzwischen ersetzt: Das nächste Mal.
         if (closed || !files.includes(file)) continue
         known.set(file, state)
-        previews[file] = { path: entry, preview }
+        // Ein Ereignis je Datei: höchstens eine Vorschau (bis `PREVIEW_IMAGE_BYTES`)
+        // im Speicher und in einer Nachricht, nicht bis zu 50 auf einmal.
+        show({ [file]: { path: entry, preview } })
       }
-      if (!closed && Object.keys(previews).length > 0) show(previews)
     } catch (error) {
       logError(`Dateien der Canvas ${canvasEntry}`, error)
     }

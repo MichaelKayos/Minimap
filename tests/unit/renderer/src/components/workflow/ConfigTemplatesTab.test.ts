@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { SeedEntry, SessionTemplate, TemplateFileOrigin } from '../../../../../../src/shared/workflow/templates'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import ConfigTemplatesTab from '../../../../../../src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
 import { seedWorkflow, settle, templateFile } from '../../../../../../src/renderer/src/components/workflow/test-support'
 
@@ -61,7 +61,7 @@ function planOf(workflow: Workflow, files: Map<string, SessionTemplate>, origin:
 function mountTab(existing: SessionTemplate[] = []) {
   const seeded = seedWorkflow()
   const files = fakeFiles(seeded.workflow, existing)
-  const notice = vi.spyOn(useTerminalsStore(seeded.pinia), 'showNotice').mockImplementation(() => undefined)
+  const notice = vi.spyOn(useNoticesStore(seeded.pinia), 'showNotice').mockImplementation(() => undefined)
   const mounted = mountWithApp(ConfigTemplatesTab, { pinia: seeded.pinia, api: { workflow: files.handlers as never }, attach: true })
   return { ...mounted, ...seeded, files: files.files, outside: files.outside, notice }
 }

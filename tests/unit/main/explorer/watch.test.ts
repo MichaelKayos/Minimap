@@ -109,6 +109,12 @@ describe('Der Baum folgt dem Dateisystem (dateien/22)', () => {
     // Das Ereignis kam in der Umgebung für den Eintrag `a`: Auch `a/b` darunter ist davon betroffen.
     touched(fake.watchers.find((watcher) => watcher.path === environment), 'a')
     await vi.waitFor(() => expect(lastNames('a/b')).toEqual(['x.txt', 'y.txt']))
+    // Ein Verweis auf dem Weg kann nun woanders hinzeigen: `a/b` wird neu beobachtet, an derselben Stelle.
+    expect(fake.watchers.map(({ path, closed }) => [path, closed])).toEqual([
+      [environment, false],
+      [join(environment, 'a', 'b'), true],
+      [join(environment, 'a', 'b'), false]
+    ])
   })
 
   it('meldet einen Ordner, der sich nicht lesen lässt, ohne Einträge', async () => {

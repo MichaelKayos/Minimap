@@ -5,12 +5,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { readPreview } from '../../../../src/main/explorer/preview'
 import { saveFile } from '../../../../src/main/explorer/save'
 
-/** Solange `on`, scheitert jedes Schreiben von Bytes, wie bei einem Absturz mitten im Speichern. */
-const abort = vi.hoisted(() => ({ on: false }))
+/** Solange `on`, scheitert jedes Schreiben von Bytes mit `code`, wie bei einem Absturz mitten im Speichern. */
+const abort = vi.hoisted(() => ({ on: false, code: 'EIO' }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
-  const failing = (): Promise<never> => Promise.reject(Object.assign(new Error('EIO: Abbruch'), { code: 'EIO' }))
+  const failing = (): Promise<never> => Promise.reject(Object.assign(new Error(`${abort.code}: Abbruch`), { code: abort.code }))
   return {
     ...real,
     open: async (...args: Parameters<typeof real.open>) => {
@@ -30,6 +30,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   abort.on = false
+  abort.code = 'EIO'
 })
 
 afterAll(() => rm(environment, { recursive: true, force: true }))
@@ -44,5 +45,23 @@ describe('saveFile bei einem Abbruch (dateien/25)', () => {
     abort.on = false
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
     expect(await readFile(join(environment, 'a.txt'), 'utf8')).toBe('alter Inhalt\n')
+  })
+
+  // Aus den Gründen des Datei-Ports (technik/111): voll, nur lesbar, ohne Rechte, sonst eine Meldung aus dem Katalog.
+  it.each([
+    ['ENOSPC', 'Es ist kein Speicherplatz mehr frei.'],
+    ['EROFS', 'Das Laufwerk ist nur lesbar.'],
+    ['EACCES', 'Dafür fehlen die Rechte.'],
+    ['EIO', 'Die Datei ließ sich nicht speichern.']
+  ])('meldet %s mit eigenem Text und lässt die Datei, wie sie war', async (code, message) => {
+    await writeFile(join(environment, 'b.txt'), 'alter Inhalt\n')
+    const preview = await readPreview(environment, 'b.txt')
+    if (preview.kind !== 'text') throw new Error('Kein Text')
+    abort.on = true
+    abort.code = code
+    const result = await saveFile(environment, 'b.txt', 'neuer Inhalt\n', preview.hash, false)
+    abort.on = false
+    expect(result).toEqual({ ok: false, reason: 'failed', message })
+    expect(await readFile(join(environment, 'b.txt'), 'utf8')).toBe('alter Inhalt\n')
   })
 })

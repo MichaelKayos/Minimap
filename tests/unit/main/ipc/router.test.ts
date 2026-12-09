@@ -5,7 +5,7 @@ import { environments } from '../../../../src/shared/contract/environments'
 import { sessions } from '../../../../src/shared/contract/sessions'
 import { terminal } from '../../../../src/shared/contract/terminal'
 import { MAX_NAME, MAX_TERMINAL_TEXT } from '../../../../src/shared/contract/values'
-import { remoteFailure } from '../../../../src/shared/failure'
+import { Failed, remoteFailure } from '../../../../src/shared/failure'
 import { useLanguage } from '../../../../src/shared/i18n/current'
 import { createRouter, type RouterIpc, type IpcEventLike } from '../../../../src/main/ipc/router'
 
@@ -118,6 +118,21 @@ describe('Router für Anfragen', () => {
     expect(log).toHaveBeenCalledWith('Anfrage test.open', expect.objectContaining({
       message: expect.stringMatching(/^Ungültige Eingabe für test\.open/)
     }))
+  })
+
+  it('markiert jeden Fehler eines Handlers: mit Art als diese, sonst als unexpected', async () => {
+    const { ipc, handlers } = fakeIpc()
+    const router = createRouter(ipc, isAppFrame, vi.fn())
+    router.handle(open, () => {
+      throw new Failed('gone', 'Weg.')
+    })
+    router.handle(recent, () => Promise.reject(new TypeError('x ist kein Ordner.')))
+
+    const withKind: unknown = await Promise.resolve(handlers.get('test.open')?.(fromApp, '/a')).catch((error) => error)
+    const plain: unknown = await Promise.resolve(handlers.get('test.recent')?.(fromApp)).catch((error) => error)
+
+    expect(remoteFailure(withKind)).toEqual({ kind: 'gone', message: 'Weg.' })
+    expect(remoteFailure(plain)).toEqual({ kind: 'unexpected', message: 'x ist kein Ordner.' })
   })
 
   it('lehnt auf Englisch ab, wenn die App Englisch spricht', async () => {
