@@ -2,7 +2,7 @@
 // dem ein Fall der Vereinigung fehlt, lassen `npm run lint` scheitern. ESLint prüft
 // den Text, als stünde er in einer echten Datei: Nur die kennt ein tsconfig, und
 // ohne tsconfig gibt es keine Typen.
-import { existsSync } from 'node:fs'
+import { globSync } from 'node:fs'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
@@ -22,15 +22,17 @@ async function findings(filePath: string, code: string): Promise<string[]> {
     .map((message) => `${message.ruleId}`)
 }
 
-function real(path: string): string {
-  if (!existsSync(path)) throw new Error(`${path} gibt es nicht mehr. Der Test braucht eine echte Datei.`)
-  return path
+/** Eine Datei, die es gibt und die ein tsconfig kennt: Nur dann gibt es Typen. Das Muster nennt den Ordner, nicht die Datei. */
+function real(glob: string): string {
+  const found = globSync(glob).find((file) => !/\.(test|d)\.ts$/.test(file))
+  if (found === undefined) throw new Error(`Keine Datei für ${glob}. Der Test braucht eine echte Datei.`)
+  return found
 }
 
-const main = real('src/main/environment/folders.ts')
-const shared = real('src/shared/host.ts')
-const renderer = real('src/renderer/src/shell/format.ts')
-const vue = real('src/renderer/src/components/frame/AppIcon.vue')
+const main = real('src/main/**/*.ts')
+const shared = real('src/shared/**/*.ts')
+const renderer = real('src/renderer/src/**/*.ts')
+const vue = real('src/renderer/src/**/*.vue')
 const files = [main, shared, renderer, vue]
 
 /** Der Text als Inhalt der Datei; in .vue-Dateien steht er im Skript. */

@@ -390,6 +390,16 @@ textarea,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Global: Übergänge und Animationen enden sofort, auch wo eine Komponente keine eigene Regel hat. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .spinner {
     animation: none;
   }

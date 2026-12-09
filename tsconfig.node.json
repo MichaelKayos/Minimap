@@ -30,6 +30,7 @@
     "tests/unit/builders.ts",
     "tests/unit/main/**/*.ts",
     "tests/unit/preload/**/*.ts",
+    "tests/unit/scripts/**/*.ts",
     "tests/unit/shared/**/*.ts"
   ]
 }

@@ -12,32 +12,32 @@
 // deutsch, Text für oder von `claude` wird nie übersetzt (.scratch/app-rahmen/specs/i18n.md,
 // Abschnitt 3).
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join, matchesGlob, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const root = process.cwd()
 
-/** Datei (mit /) und ein Stück der Zeile, das die Ausnahme trifft. */
+/** Muster der Datei (nur ihr Name, damit ein Umzug nichts bricht) und ein Stück der Zeile, das die Ausnahme trifft. */
 const allowed: { file: string; text: string; why: string }[] = [
-  { file: 'src/main/ipc/routes/terminal.ts', text: 'Keine kurze ID', why: 'Log, erste Zeile des Satzes' },
+  { file: '**/terminal.ts', text: 'Keine kurze ID', why: 'Log, erste Zeile des Satzes' },
   {
-    file: 'src/main/adapters/platform/unix.ts',
+    file: '**/unix.ts',
     text: 'Variablen der Login-Shell',
     why: 'Log: Der Fehler geht nur ins Protokoll'
   },
   {
-    file: 'src/main/adapters/platform/index.ts',
+    file: '**/index.ts',
     text: 'Minimap läuft nur unter macOS, Windows und Linux',
     why: 'Beim Laden des Moduls, bevor es eine Sprache gibt'
   },
-  { file: 'src/main/ipc/routes/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
+  { file: '**/terminal.ts', text: 'vom Fortsetzen', why: 'Log, zweite Zeile' },
   {
-    file: 'src/shared/contract/define.ts',
+    file: '**/define.ts',
     text: 'passt nicht zum Vertrag',
     why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (technik/125)'
   },
   {
-    file: 'src/main/adapters/node-files/no-follow.ts',
+    file: '**/no-follow.ts',
     text: 'too many symbolic links',
     why: 'Unter Windows dieselbe Meldung wie die des Systems (ELOOP) unter macOS und Linux'
   },
@@ -58,7 +58,7 @@ const allowed: { file: string; text: string; why: string }[] = [
     'Wir beginnen das Feature',
     'Prüfe nach, was umgesetzt wurde'
   ].map((text) => ({
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text,
     why: 'Text für claude: Vorgabe der ersten Nachricht'
   })),
@@ -70,55 +70,55 @@ const allowed: { file: string; text: string; why: string }[] = [
     'Prüfe die Arbeit zu',
     'Setze {{datei}} um'
   ].map((text) => ({
-    file: 'src/shared/workflow/builtin-templates.ts',
+    file: '**/builtin-templates.ts',
     text,
     why: 'Text für claude: Startvorlage, deutsche Fassung'
   })),
   // Das erste Ticket eines neuen Features steht in seiner Datei, deutsch oder englisch.
   ...['Ziel, Nutzer, Umfang', 'Die Spezifikation beschreibt', 'Offene Fragen sind', 'Die ersten Tickets sind'].map(
     (text) => ({
-      file: 'src/shared/workflow/prompt.ts',
+      file: '**/prompt.ts',
       text,
       why: 'Text der Ticket-Datei „Erstes Konzept“, nicht der Oberfläche'
     })
   ),
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Auf wontfix gesetzt',
     why: 'Vermerk in der Ticket-Datei beim Einstellen eines Features, nicht der Oberfläche'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'wiederhergestellt, weil das Feature wiederbelebt wurde',
     why: 'Vermerk in der Ticket-Datei beim Wiederbeleben eines Features, nicht der Oberfläche'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Behebe den Fehler im Ticket',
     why: 'Auftrag eines Bug-Tickets an claude, nicht der Oberfläche'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Schritte zum Nachstellen',
     why: 'Überschrift in der Datei eines Bug-Tickets, nicht der Oberfläche'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Ein Test stellt den Fehler nach',
     why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Mit den Schritten zum Nachstellen',
     why: 'Kriterium in der Datei eines Bug-Tickets, nicht der Oberfläche'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Hake danach jedes erfüllte',
     why: 'Text für claude: Bau-Auftrag endet in „Nachprüfen“ (workflow-board/40)'
   },
   {
-    file: 'src/shared/workflow/prompt.ts',
+    file: '**/prompt.ts',
     text: 'Zurück heißt: Setze im Frontmatter',
     why: 'Text für claude: Nachprüfen gibt nach „Bauen“ zurück (workflow-board/40)'
   }
@@ -238,8 +238,12 @@ function errorFindings(file: string, text: string): string[] {
   )
 }
 
+/** Ein Fund hat die Form `datei:zeile: text`; die Ausnahme trifft ihn, wenn Muster und Text passen. */
+const matches = (finding: string, { file, text }: { file: string; text: string }): boolean =>
+  matchesGlob(finding.slice(0, finding.indexOf(':')), file) && finding.includes(text)
+
 function isAllowed(finding: string): boolean {
-  return allowed.some(({ file, text }) => finding.startsWith(`${file}:`) && finding.includes(text))
+  return allowed.some((exception) => matches(finding, exception))
 }
 
 function findingsOf(file: string, text: string): string[] {
@@ -258,9 +262,7 @@ describe('Fester Text an der Oberfläche', () => {
 
   it('jede Ausnahme wird noch gebraucht', () => {
     const findings = sources.flatMap(({ file, text }) => findingsOf(file, text))
-    const unused = allowed.filter(
-      ({ file, text }) => !findings.some((finding) => finding.startsWith(`${file}:`) && finding.includes(text))
-    )
+    const unused = allowed.filter((exception) => !findings.some((finding) => matches(finding, exception)))
     expect(unused).toEqual([])
   })
 

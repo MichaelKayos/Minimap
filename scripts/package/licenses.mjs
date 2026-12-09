@@ -6,11 +6,14 @@
 // `node scripts/package/licenses.mjs`
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { BUNDLED_IN_RENDERER } from '../quality/bundled-in-renderer.mjs'
+import { toolingDependencies } from '../lib/bundled-packages.mjs'
 
 const root = resolve(import.meta.dirname, '..', '..')
 const target = join(root, 'build', 'licenses')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+// Die Pakete, die Vite bündelt (devDependencies): eine Liste in .fallowrc.jsonc, nach dem Build geprüft von
+// scripts/quality/entry-budget.mjs.
+const bundledInRenderer = toolingDependencies(readFileSync(join(root, '.fallowrc.jsonc'), 'utf8'))
 
 /** Sucht ein Paket wie Node: im eigenen node_modules, dann weiter oben. */
 function packageDir(name, from) {
@@ -30,7 +33,7 @@ function collect(name, from) {
   for (const dependency of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) collect(dependency, dir)
 }
 
-for (const name of [...Object.keys(manifest.dependencies), ...BUNDLED_IN_RENDERER]) collect(name, root)
+for (const name of [...Object.keys(manifest.dependencies), ...bundledInRenderer]) collect(name, root)
 
 function licenseText(dir) {
   const file = readdirSync(dir).find((entry) => /^(licen[cs]e|copying|notice)(\.|$)/i.test(entry))

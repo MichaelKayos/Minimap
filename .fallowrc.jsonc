@@ -38,8 +38,8 @@
   // unter toolingDependencies nimmt nur diese Meldung weg; ungenutzt würden sie weiter gemeldet
   // (anders als bei ignoreDependencies). Weder rules noch overrides taugen dafür: Die Regel gilt für das
   // ganze Projekt und schaltet sich nur für alle Pakete zugleich ab.
-  // Die Liste steht auch in scripts/quality/bundled-in-renderer.mjs (BUNDLED_IN_RENDERER); tests/lint/gebuendelte-pakete.test.ts
-  // hält beide im Gleichschritt.
+  // Die einzige Liste: scripts/package/licenses.mjs liest sie für die Lizenzdatei, und scripts/quality/entry-budget.mjs
+  // prüft nach `npm run build`, dass jedes gebündelte Paket aus devDependencies hier steht (codebase-quality/74).
   "framework": [
     {
       "name": "vite-gebuendelte-ui-pakete",
