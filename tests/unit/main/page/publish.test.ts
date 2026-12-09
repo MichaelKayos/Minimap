@@ -45,3 +45,20 @@ describe('publish im Entwicklungs-Build (technik/125)', () => {
     error.mockRestore()
   })
 })
+
+describe('publish und zerstörte Seiten (technik/165)', () => {
+  it('schickt einer zerstörten Seite nichts, auch wenn der Aufrufer nicht prüft', () => {
+    const gone = page(true)
+    publish(gone, app.sidebarWidthChanged, 300)
+    expect(gone.send).not.toHaveBeenCalled()
+  })
+
+  it('prüft erst beim Senden: Eine Seite, die nach dem Warten zerstört ist, bekommt nichts', async () => {
+    let destroyed = false
+    const target = { isDestroyed: () => destroyed, send: vi.fn() }
+    await Promise.resolve()
+    destroyed = true
+    publish(target, app.sidebarWidthChanged, 300)
+    expect(target.send).not.toHaveBeenCalled()
+  })
+})

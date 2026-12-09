@@ -18,11 +18,16 @@ export function routeEnvironments(
     openRecentEnvironment,
     openRecentEnvironmentBeside,
     recentEnvironments,
+    refreshMissing,
     restoreRecentEnvironment
   } = opener
   return disposeAll(
     [
-      router.handle(environments.recent, () => recentEnvironments()),
+      router.handle(environments.recent, () => {
+        // Die Liste kommt sofort; fehlende Ordner meldet `refreshMissing` danach.
+        void refreshMissing().catch((error: unknown) => log.error('Ordner der Umgebungen prüfen', error))
+        return recentEnvironments()
+      }),
       router.handle(environments.choose, (_input, sender) => chooseEnvironment(sender)),
       router.handle(environments.open, (path, sender) => openRecentEnvironment(path, sender)),
       router.handle(environments.openBeside, (path, sender) => openRecentEnvironmentBeside(path, sender)),

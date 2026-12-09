@@ -38,7 +38,7 @@ async function announceChoices(
   environmentPath: string
 ): Promise<void> {
   const choices = await startChoices(appData, files, environmentPath)
-  if (!sender.isDestroyed()) publish(sender, newSession.choicesChanged, choices)
+  publish(sender, newSession.choicesChanged, choices)
 }
 
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */

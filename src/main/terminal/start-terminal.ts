@@ -92,9 +92,7 @@ export function runInStartTerminal(
   let collected = ''
   // Nur fürs Fenster: Das Ergebnis bekommt die Ausgabe, wie sie kam (terminal/26).
   const cursor = steadyCursor((data) => {
-    if (!owner.isDestroyed()) {
-      publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
-    }
+    publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
   })
   // Wie beim Anhängen: Kommt die Marke nicht, zeigt es nach der Zeit alles.
   const output = terminalOutput(command.startMarker, (data) => {
@@ -118,7 +116,7 @@ export function runInStartTerminal(
       output.release()
       cursor.end()
       // Ging es nicht wie gewohnt zu Ende, schreibt das Fenster den Grund ins Terminal.
-      if (!owner.isDestroyed()) publish(owner, newSession.terminalExit, { requestId, exit } satisfies StartTerminalExit)
+      publish(owner, newSession.terminalExit, { requestId, exit } satisfies StartTerminalExit)
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)
       resolve({ stdout: collected, stderr: '', exitCode: exitCodeOfPty(exit) })

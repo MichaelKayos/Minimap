@@ -89,7 +89,7 @@ const perform: Performers = {
   'end-output': ({ pty }) => runtime(pty)?.cursor.end(),
   'report-exit'({ pty, sessionId, exit, stopping }) {
     const owner = runtime(pty)?.owner
-    if (owner && !owner.isDestroyed()) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
+    if (owner) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
   },
   changed: ({ exitedId }) => changed(exitedId),
   refused() {},
@@ -198,7 +198,7 @@ function openPty(
   })
   const timings = terminalTimings(pty.started)
   const cursor = steadyCursor((data) => {
-    if (!owner.isDestroyed()) publish(owner, terminal.data, { sessionId: session.id, data })
+    publish(owner, terminal.data, { sessionId: session.id, data })
   })
   let settle!: () => void
   const settled = new Promise<void>((resolve) => (settle = resolve))

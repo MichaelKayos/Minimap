@@ -52,8 +52,11 @@ export interface WorkflowParts {
   log: Logger
 }
 
+/** Was die Zuhörer des Boards brauchen (`followWorkflow`). */
+type FollowParts = Pick<WorkflowParts, 'files' | 'appData' | 'appFiles' | 'scopeOf' | 'log'>
+
 /** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
-const localTemplatesFolder = (parts: WorkflowParts): string => parts.appFiles.file(LOCAL_TEMPLATES_FOLDER)
+const localTemplatesFolder = (parts: FollowParts): string => parts.appFiles.file(LOCAL_TEMPLATES_FOLDER)
 
 const templateStore = (parts: WorkflowParts, origin: TemplateFileOrigin, environmentPath: string): TemplateStore =>
   origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder(parts) }
@@ -68,9 +71,9 @@ async function seedSet(parts: WorkflowParts, environmentPath: string): Promise<R
 }
 
 /** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
-async function publishTemplatesTo(parts: WorkflowParts, contents: Page, environmentPath: string): Promise<void> {
+async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: string): Promise<void> {
   const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
-  if (!contents.isDestroyed()) publish(contents, workflow.templatesChanged, lists)
+  publish(contents, workflow.templatesChanged, lists)
 }
 
 /**
@@ -98,7 +101,7 @@ async function hasFileTemplates(parts: WorkflowParts, environmentPath: string): 
 }
 
 /** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
-const stateOf = (parts: WorkflowParts, environmentPath: string): Promise<WorkflowConfigState> =>
+const stateOf = (parts: FollowParts, environmentPath: string): Promise<WorkflowConfigState> =>
   workflowConfigState(parts.appData, parts.files, environmentPath, processLanguage())
 
 const configOf = async (parts: WorkflowParts, environmentPath: string): Promise<WorkflowConfigState['config']> =>
@@ -113,7 +116,7 @@ function publishConfig(parts: WorkflowParts, environmentPath: string, state: Wor
 }
 
 function publishConfigTo(
-  parts: WorkflowParts,
+  parts: FollowParts,
   contents: Page,
   environmentPath: string,
   state: WorkflowConfigState
@@ -130,19 +133,33 @@ function publishLinks(parts: WorkflowParts, environmentPath: string, links: Retu
   }
 }
 
+/**
+ * Was von außen am Board geschieht, erfahren die Fenster: Die Zuhörer entstehen
+ * im Zusammenbau (`app/compose.ts`, mit `own()`) und werden mit der App frei.
+ */
+export function followWorkflow(parts: FollowParts): Disposable {
+  return disposeAll(
+    [
+      // `.minimap/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
+      onRepoConfigChange((environmentPath, contents) => {
+        void stateOf(parts, environmentPath)
+          .then((state) => publishConfigTo(parts, contents, environmentPath, state))
+          .catch((error: unknown) => parts.log.error('Konfiguration des Boards lesen', error))
+      }),
+      // Vorlagen von außen geändert: Das Fenster, dessen Wächter es sah, liest neu.
+      onTemplatesChange(localTemplatesFolder(parts), (environmentPath, contents) => {
+        void publishTemplatesTo(parts, contents, environmentPath).catch((error: unknown) =>
+          parts.log.error('Vorlagen lesen', error)
+        )
+      })
+    ],
+    parts.log
+  )
+}
+
 export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposable {
   const { files, appData, registry, backlog, preferences } = parts
   const environmentPathOf = environmentPathIn(registry)
-  // `.minimap/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
-  onRepoConfigChange((environmentPath, contents) => {
-    void stateOf(parts, environmentPath).then((state) => publishConfigTo(parts, contents, environmentPath, state))
-  })
-  // Vorlagen von außen geändert: Das Fenster, dessen Wächter es sah, liest neu.
-  onTemplatesChange(localTemplatesFolder(parts), (environmentPath, contents) => {
-    void publishTemplatesTo(parts, contents, environmentPath).catch((error: unknown) =>
-      parts.log.error('Vorlagen lesen', error)
-    )
-  })
   return disposeAll(
     [
       router.handle(workflow.show, async (_input, sender) => {
