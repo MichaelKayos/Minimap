@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 144: Zustand der Seitenleiste aus `localStorage` in die App-Daten
@@ -22,7 +22,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.3. Plan:
 ## Abnahmekriterien
 
 - [x] Kein `localStorage` in `src/renderer` (Lint mit Test).
-- [ ] Der Zustand überlebt einen Neustart (Komponententest gegen den Fake; E2E-Stufe `fake`).
+- [x] Der Zustand überlebt einen Neustart (Komponententest gegen den Fake; E2E-Stufe `fake`).
 - [x] `npm run check` grün.
 
 ## Comments
@@ -41,3 +41,8 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 5.3. Plan:
 - 2026-12-09, Review: Lint-Regel (Mutation `localStorage.getItem('x')` in `stores/sidebar.ts`: eslint meldet, Lint-Test schlägt fehl), Vertrag (`folder` 1 bis 1000 Zeichen, `tab` als Picklist), Hauptprozess (ungültige Einträge und kaputte Datei fallen auf leer, Test vorhanden), Schreiben über den Store, die fünf genannten Testdateien (27 Tests) und das Weglassen der Übernahme (Ticket nennt sie nur im Entwurf; Begründung stimmig) halten. E2E der Welle bei 5b1443a grün. Es fehlt:
   - `tests/e2e/minimap.e2e.mjs` Zeile 381: Der Reset `localStorage.removeItem('minimap.sidebar.tab')` läuft ins Leere und steht als toter, irreführender Code in `showOnlyStartPage`; das Kommentar dort stimmt nicht mehr. Entfernen, oder den Reiter über den Vertrag zurücksetzen, damit jeder Fall wieder sicher beim Explorer beginnt (der Reiter bleibt jetzt in `settings.json` des Profils).
   - Kriterium 2 bleibt offen: Es gibt keinen E2E-Fall, der den Reiter über einen Neustart prüft; die Einheitstests allein erfüllen die Forderung "E2E-Stufe `fake`" nicht. Fall ergänzen (oder die Forderung im Ticket begründet auf die Einheitstests beschränken) und dann abhaken.
+- 2026-12-09, Nacharbeit nach dem Review (Bauen, Zustand 1060470 von `feature/fundament` als Basis):
+  - Kriterium 2 abgehakt. Der E2E-Fall gibt es schon: „wechselt per Klick, Menü und Tastatur zwischen Explorer und Sessions und merkt den Reiter“ in `tests/e2e/session-baum.e2e.mjs`. Er wählt die Sessions, startet die App über `restartApp()` neu und prüft, dass der Reiter Sessions bleibt. Das Review hat ihn übersehen. Einen zweiten, gleichen Fall habe ich nicht ergänzt. Neu ist nur, dass er am Ende den Explorer wieder einstellt, damit die Fälle danach nicht betroffen sind.
+  - Der tote Reset `localStorage.removeItem('minimap.sidebar.tab')` samt falschem Kommentar in `showOnlyStartPage` (`tests/e2e/minimap.e2e.mjs`) ist entfernt. Ein Reset über den Vertrag war nicht nötig: Der Fall, der den Reiter wechselt, stellt den Explorer am Ende wieder ein.
+  - Ergebnisse (Linux): `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0; 443 Dateien, 4858 Tests bestanden, 15 übersprungen; fallow berichtet nur). `npm run quality:change -- --base feature/fundament`: „No issues in 2 changed files“. E2E mit Filter `--stage=fake`: „merkt den Reiter“ 1/1 bestanden, „öffnet die Umgebung einmal“ 1/1 bestanden (je nach Lauf vor und nach dem Rebase).
+  - Nicht geprüft: die vollständige E2E-Stufe `fake` und die Stufe `real`, Windows, macOS, CI. Ob jeder andere Fall den Reiter so hinterlässt, dass der nächste beim Explorer beginnt, ist nur für die zwei oben geänderten Fälle belegt.

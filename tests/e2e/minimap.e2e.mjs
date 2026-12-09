@@ -377,8 +377,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   /** Die Startseite als einziges Fenster. */
   async function showOnlyStartPage() {
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
-    // Der Reiter der Seitenleiste gilt je Ordner und bleibt im Profil: Jeder Fall beginnt wieder mit dem Explorer.
-    await findStartWindow().then((handle) => switchTo(handle)).then(() => inPage(() => localStorage.removeItem('minimap.sidebar.tab')))
     // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
     startWindow = await findStartWindow()
     let stuck = false
