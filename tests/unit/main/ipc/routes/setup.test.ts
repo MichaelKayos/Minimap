@@ -93,7 +93,7 @@ it('merkt das Angebot je Ordner in settings.json, einmal, und lässt andere Eins
   const route = routes()
   route.call(setup.markOffered, 'C:/Ostlicht')
   route.call(setup.markOffered, 'C:/Ostlicht')
-  expect(settings()).toEqual({ theme: 'dunkel', setupOffered: ['C:/Ostlicht'] })
+  expect(settings()).toEqual({ version: 1, theme: 'dunkel', setupOffered: ['C:/Ostlicht'] })
   expect(await status(route, 'C:/Ostlicht')).toMatchObject({ offered: true, hintDismissed: false })
   // Ein anderer Ordner ist davon unberührt.
   expect(await status(route, 'C:/Westwind')).toMatchObject({ offered: false })
@@ -126,7 +126,7 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
   route.call(setup.dismissHint, 'C:/Westwind')
   await vi.waitFor(() => expect(sent).toHaveLength(2))
   // Gemerkt in settings.json, nicht im Ordner; das Angebot bleibt stehen.
-  expect(settings()).toEqual({ setupOffered: ['C:/Westwind'], setupHintDismissed: ['C:/Westwind'] })
+  expect(settings()).toEqual({ version: 1, setupOffered: ['C:/Westwind'], setupHintDismissed: ['C:/Westwind'] })
   const now: SetupStatus = { configured: false, hintDismissed: true, offered: true }
   expect(sent).toEqual([
     ['eins', setup.statusChanged.channel, now],
@@ -150,7 +150,7 @@ it('liest eine kaputte settings.json als leer', async () => {
   const route = routes()
   expect(await status(route, 'C:/Ostlicht')).toEqual({ configured: false, hintDismissed: false, offered: false })
   route.call(setup.markOffered, 'C:/Ostlicht')
-  expect(settings()).toEqual({ setupOffered: ['C:/Ostlicht'] })
+  expect(settings()).toEqual({ version: 1, setupOffered: ['C:/Ostlicht'] })
 })
 
 it('ignoriert Einträge in settings.json, die keine Ordner sind', async () => {

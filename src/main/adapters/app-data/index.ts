@@ -3,6 +3,7 @@ import { renameSync } from 'node:fs'
 import { asObject } from '../../../shared/util/as-object'
 import type { AppData, AppFile } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
+import { platform } from '../platform'
 import { readJsonFileChecked, writeJsonFile } from './json-file'
 
 /** Die Fassung der Dateien, die diese App schreibt. Eine Datei ohne `version` gilt als Fassung 1. */
@@ -13,44 +14,67 @@ function isNewer(value: unknown): boolean {
   return typeof version === 'number' && version > VERSION
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
- * `pathOf` nennt den Pfad einer Datei. Alle Zugriffe laufen synchron: Lesen, Ändern und
- * Schreiben von `setKey` und `update` kann kein anderer Aufruf unterbrechen, die Schreibzugriffe je
- * Datei stehen damit in einer Reihe. Ein zweiter Prozess schreibt nicht mit: `compose`
- * lässt nur eine Instanz je Profil zu.
+ * Jede Datei ist ein Objekt und trägt `version`. Fassung 1 ohne `version` kannte
+ * `environments.json` als Liste; sie wird beim Lesen zu `{ entries }`.
  */
+function normalised(file: AppFile, value: unknown): unknown {
+  return file === 'environments.json' && Array.isArray(value) ? { entries: value } : value
+}
+
+/** Der Inhalt ohne `version`: Die Aufrufer sehen nur ihre Schlüssel. */
+function withoutVersion(value: unknown): unknown {
+  if (!isPlainObject(value)) return value
+  const { version: _version, ...rest } = value
+  return rest
+}
+
 export function createAppData(pathOf: (file: AppFile) => string, log?: Logger): AppData {
+  const retry = { retryBusy: platform.id === 'win32' }
+
   /** Der Inhalt zum Ändern; `undefined`, wenn nichts geschrieben werden darf (neuere Fassung). */
-  function contentToChange(path: string): { value: unknown } | undefined {
-    const { value, corrupt } = readJsonFileChecked(path)
+  function contentToChange(file: AppFile, path: string): { value: unknown } | undefined {
+    const read = readJsonFileChecked(path)
+    const value = normalised(file, read.value)
     if (isNewer(value)) {
       log?.info('app-data.newer-version', { file: path })
       return undefined
     }
-    if (corrupt) {
+    // Gültiges JSON in falscher Form (Liste, Zahl, `null`) gilt wie eine kaputte Datei.
+    const wrongShape = !read.corrupt && value !== undefined && !isPlainObject(value)
+    if (read.corrupt || wrongShape) {
       // Die kaputte Datei bleibt als Sicherung, bevor etwas an ihre Stelle tritt.
       const backup = `${path}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
       renameSync(path, backup)
-      log?.info('app-data.corrupt', { file: path, backup })
+      log?.info('app-data.corrupt', { file: path, backup, ...(wrongShape ? { reason: 'wrong-shape' } : {}) })
+      return { value: undefined }
     }
-    return { value }
+    return { value: withoutVersion(value) }
+  }
+
+  function save(path: string, value: unknown): void {
+    if (!isPlainObject(value)) throw new TypeError(`app-data: ${path} muss ein Objekt sein`)
+    writeJsonFile(path, { version: VERSION, ...value }, retry)
   }
 
   return {
-    read: (file) => readJsonFileChecked(pathOf(file)).value,
+    read: (file) => withoutVersion(normalised(file, readJsonFileChecked(pathOf(file)).value)),
     setKey(file, key, value) {
       const path = pathOf(file)
-      const current = contentToChange(path)
+      const current = contentToChange(file, path)
       if (!current) return
       const next = { ...asObject(current.value) }
       if (value === undefined) delete next[key]
       else next[key] = value
-      writeJsonFile(path, next)
+      save(path, next)
     },
     update(file, change) {
       const path = pathOf(file)
-      const current = contentToChange(path)
-      if (current) writeJsonFile(path, change(current.value))
+      const current = contentToChange(file, path)
+      if (current) save(path, change(current.value))
     }
   }
 }

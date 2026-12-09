@@ -18,7 +18,7 @@ function writer(file: string, name: string, count: number): Promise<{ code: numb
     resolve(import.meta.dirname, '../../../../../src/main/adapters/app-data/json-file.ts')
   ).href
   const script = `const { writeJsonFile } = await import(${JSON.stringify(module)});
-for (let i = 1; i <= ${count}; i++) writeJsonFile(${JSON.stringify(file)}, { writer: ${JSON.stringify(name)}, i })`
+for (let i = 1; i <= ${count}; i++) writeJsonFile(${JSON.stringify(file)}, { writer: ${JSON.stringify(name)}, i }, { retryBusy: process.platform === 'win32' })`
   return new Promise((done) => {
     execFile(process.execPath, ['--input-type=module', '-e', script], (error, _stdout, stderr) =>
       done({ code: error ? Number(error.code ?? 1) : 0, stderr })

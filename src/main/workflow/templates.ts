@@ -185,10 +185,11 @@ export async function deleteTemplate(
     const found = await existing(files, store, id)
     if (found === 'none') return { kind: 'missing' }
     if (found === 'other') return { kind: 'refused' }
-    if (expected !== undefined && (await readFileOf(files, store, id))?.version !== expected) return { kind: 'changed' }
-    const removed = await files.remove(root, entry)
+    // Die Bedingung gilt beim Löschen selbst: Zwischen Lesen und Löschen kann ein anderes Programm schreiben.
+    const removed = await files.remove(root, entry, expected === undefined ? {} : { expect: { version: expected } })
     if (removed === 'removed') return { kind: 'deleted' }
     if (removed.reason === 'missing') return { kind: 'missing' }
+    if (removed.reason === 'changed') return { kind: 'changed' }
     return removed.reason === 'outside'
       ? { kind: 'refused' }
       : { kind: 'failed', message: reasonText(removed.reason, entry) }

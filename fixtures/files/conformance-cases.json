@@ -329,6 +329,28 @@
       ]
     },
     {
+      "name": "remove mit version löscht nur, wenn die Datei noch den Stand hat, sonst changed",
+      "tree": "basic",
+      "steps": [
+        { "call": "readText", "args": ["a.md"], "result": { "text": "eins", "version": "$alt" } },
+        { "call": "writeText", "args": ["a.md", "zwei", "any"], "result": { "version": "$neu" } },
+        { "call": "remove", "args": ["a.md", { "expect": { "version": "$alt" } }], "result": { "reason": "changed" } },
+        { "call": "remove", "args": ["a.md", { "expect": { "version": "$neu" } }], "result": "removed" },
+        { "call": "remove", "args": ["a.md", { "expect": { "version": "$neu" } }], "result": { "reason": "missing" } },
+        { "call": "remove", "args": ["same.md", { "expect": { "version": "$neu" } }], "result": { "reason": "changed" } }
+      ],
+      "after": [
+        { "path": "env/same.md", "kind": "file", "text": "eins" },
+        { "path": "env/bom.md", "kind": "file", "text": "﻿alt\r\nneu\r\n" },
+        { "path": "env/bin", "kind": "file", "bytes": [65, 0, 66] },
+        { "path": "env/kaputt", "kind": "file", "bytes": [255, 254, 65] },
+        { "path": "env/gross.txt", "kind": "file", "text": "xxxxxxxxxxxxxxxxxxxx" },
+        { "path": "env/ordner/b.md", "kind": "file", "text": "b" },
+        { "path": "env/ordner/tief/c.md", "kind": "file", "text": "c" },
+        { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
+      ]
+    },
+    {
       "name": "remove löscht einen Verweis, nie sein Ziel, auch nicht rekursiv in einem Ordner",
       "tree": "links",
       "steps": [

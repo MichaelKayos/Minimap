@@ -65,7 +65,7 @@ function pageOf(window: FakeWindow): Page {
   return window.webContents as unknown as Page
 }
 const recentFile = () => join(electron.userData, 'environments.json')
-const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8'))
+const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8')).entries
 
 /** Ein Ordner unter `root`, schon aufgelöst (macOS liefert sonst /var statt /private/var). */
 function folder(name: string): string {

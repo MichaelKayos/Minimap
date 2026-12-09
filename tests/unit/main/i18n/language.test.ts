@@ -48,7 +48,7 @@ describe('Sprache merken und wieder lesen (app-rahmen/06)', () => {
     first.onLanguageChanged((next) => heard.push(next))
     first.setLanguageSetting('en')
     expect(heard).toEqual(['en'])
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ anderes: 1, language: 'en' })
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, anderes: 1, language: 'en' })
 
     const restarted = await fresh()
     expect(restarted.languageSetting()).toBe('en')
