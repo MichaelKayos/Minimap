@@ -287,9 +287,9 @@ describe('Rückfrage beim Schließen', () => {
     expect(window.close).not.toHaveBeenCalled()
   })
 
-  it('fragt nach allowClosing nicht mehr (die App beendet sich)', () => {
+  it('fragt nicht mehr, wenn der Ablauf zum Beenden die Rückfrage hinter sich hat', () => {
     const window = openWindow(environment)
-    windows.allowClosing()
+    windows.closeWithoutAskingWhen(() => true)
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).not.toHaveBeenCalled()
@@ -417,7 +417,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
 
   it('closePage schließt das Fenster der Seite nach ihrer id; ohne Fenster geschieht nichts', () => {
     const window = openWindow(environment)
-    windows.allowClosing()
+    windows.closeWithoutAskingWhen(() => true)
     registry().closePage(createFakeWindow().webContents.id)
     expect(window.close).not.toHaveBeenCalled()
     registry().closePage(window.webContents.id)

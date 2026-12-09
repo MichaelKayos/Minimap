@@ -74,6 +74,17 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(files.map((file) => file.split(sep).join('/'))).toEqual(['main/adapters/node-pty/win32/pty.ts'])
   })
 
+  it('app.quit() steht an genau einer Stelle, im Ablauf zum Beenden (technik/120)', () => {
+    const code = (text: string): string[] => text.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+    const calls = readdirSync('src/main', { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .flatMap((file) => code(readFileSync(join('src/main', file), 'utf8'))
+        .filter((line) => /\.quit\(\)/.test(line))
+        .map(() => `main/${file.split(sep).join('/')}`))
+
+    expect(calls).toEqual(['main/app/quit-flow.ts'])
+  })
+
   it('WebContents, BrowserWindow, BaseWindow und WindowRef stehen nur in der Fensterhülle und den Menüs (technik/75, technik/118)', () => {
     // Die nativen Menüs bleiben vorerst bei Electron; sie bekommen die Seite, nicht das Fenster.
     const shell = ['main/windows.ts', 'main/menu.ts', 'main/menu-template.ts', 'main/session-menu.ts', 'main/explorer/context-menu.ts']

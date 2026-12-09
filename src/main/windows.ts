@@ -40,11 +40,15 @@ function windowHost(): PlatformId {
   return host
 }
 
-/** Die App beendet sich: Die Fenster fragen nicht mehr, das ist schon geschehen. */
-let quitting = false
+/**
+ * Ob die App sich beendet. Dann fragen die Fenster nicht mehr, das tat die
+ * Rückfrage mit derselben Frage (`quit.ts`). Der Zustand liegt im Ablauf
+ * `app/quit-flow.ts`; `compose` reicht ihn herein.
+ */
+let quitting: () => boolean = () => false
 
-export function allowClosing(): void {
-  quitting = true
+export function closeWithoutAskingWhen(isQuitting: () => boolean): void {
+  quitting = isQuitting
 }
 
 /**
@@ -56,7 +60,7 @@ function askBeforeClosing(window: BrowserWindow): void {
   let confirmed = false
   let asking = false
   window.on('close', (event) => {
-    if (quitting || confirmed) return
+    if (quitting() || confirmed) return
     event.preventDefault()
     if (asking) return
     asking = true

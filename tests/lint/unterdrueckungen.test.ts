@@ -37,7 +37,6 @@ const allowedKeys = [
   'src/main/menu.ts',
   'src/main/new-session.ts',
   'src/main/open-environment.ts',
-  'src/main/quit.ts',
   'src/main/session-menu.ts',
   'src/main/sessions/index.ts',
   'src/main/sessions/session-list.ts',

@@ -124,11 +124,6 @@
       "count": 2
     }
   },
-  "src/main/quit.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/session-menu.ts": {
     "no-restricted-imports": {
       "count": 1
