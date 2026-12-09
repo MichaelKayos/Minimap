@@ -59,17 +59,6 @@
               "pty": 1
             },
             {
-              "kind": "set-timer",
-              "pty": 1,
-              "timer": "force",
-              "ms": 3000
-            },
-            {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -83,6 +72,17 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -253,11 +253,6 @@
               "pty": 1
             },
             {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -271,6 +266,11 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -394,11 +394,6 @@
               "pty": 1
             },
             {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -412,6 +407,11 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -499,17 +499,6 @@
               "pty": 1
             },
             {
-              "kind": "set-timer",
-              "pty": 1,
-              "timer": "force",
-              "ms": 3000
-            },
-            {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -523,6 +512,17 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -616,17 +616,6 @@
               "pty": 1
             },
             {
-              "kind": "set-timer",
-              "pty": 1,
-              "timer": "force",
-              "ms": 3000
-            },
-            {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -640,6 +629,17 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -1678,11 +1678,6 @@
               "pty": 1
             },
             {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -1696,6 +1691,11 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -1840,11 +1840,6 @@
               "pty": 1
             },
             {
-              "kind": "kill",
-              "pty": 1,
-              "mode": "hangup"
-            },
-            {
               "kind": "report-exit",
               "pty": 1,
               "sessionId": "s",
@@ -1858,6 +1853,11 @@
             },
             {
               "kind": "changed"
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
             }
           ]
         },
@@ -1880,6 +1880,146 @@
             "sessionId": "s"
           },
           "effects": []
+        }
+      ]
+    },
+    {
+      "note": "Schließen, der Prozess endet sofort auf hangup: Das Fenster erfährt das Beenden vor dem Kill, denn ein sofortiges Ende räumt die PTY schon im Kill weg",
+      "steps": [
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 1,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 1,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "started",
+            "pty": 1
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "close",
+            "sessionId": "s"
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "show-all"
+            },
+            {
+              "kind": "end-output",
+              "pty": 1
+            },
+            {
+              "kind": "report-exit",
+              "pty": 1,
+              "sessionId": "s",
+              "exit": {
+                "kind": "exited",
+                "code": 0,
+                "beforeOutput": false,
+                "killed": true
+              },
+              "stopping": true
+            },
+            {
+              "kind": "changed"
+            },
+            {
+              "kind": "set-timer",
+              "pty": 1,
+              "timer": "force",
+              "ms": 3000
+            },
+            {
+              "kind": "kill",
+              "pty": 1,
+              "mode": "hangup"
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "exit",
+            "pty": 1,
+            "exit": {
+              "kind": "exited",
+              "code": 0,
+              "beforeOutput": false,
+              "killed": true
+            }
+          },
+          "effects": [
+            {
+              "kind": "clear-timer",
+              "pty": 1,
+              "timer": "force"
+            },
+            {
+              "kind": "settled",
+              "pty": 1
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "attach",
+            "sessionId": "s",
+            "owner": 2,
+            "size": {
+              "cols": 80,
+              "rows": 24
+            }
+          },
+          "effects": [
+            {
+              "kind": "spawn",
+              "sessionId": "s",
+              "pty": 2,
+              "size": {
+                "cols": 80,
+                "rows": 24
+              }
+            },
+            {
+              "kind": "set-timer",
+              "pty": 2,
+              "timer": "show-all",
+              "ms": 10000
+            },
+            {
+              "kind": "changed"
+            }
+          ]
         }
       ]
     }

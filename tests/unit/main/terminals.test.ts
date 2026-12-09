@@ -277,6 +277,26 @@ describe('Wem ein Terminal gehört', () => {
     expect(owner.send.mock.calls).toHaveLength(1)
     expect(hasTerminalWork('getrennt-test')).toBe(false)
   })
+
+  it('endet der Prozess sofort auf hangup, meldet das Schließen dem Fenster trotzdem das Beenden', async () => {
+    const ptys = fakePtyPort({ onKill: (pty) => pty.exit() })
+    const owner = window()
+    const changes: Array<string | undefined> = []
+    const listening = onAttachmentsChanged((exitedId) => changes.push(exitedId))
+    try {
+      attachTerminal(platform, { id: 'sofort-test', attachId: checkedAttachId('abc'), cwd: '' },
+        { cols: 80, rows: 24 }, owner, ptys.port)
+      await closeTerminal('sofort-test')
+
+      expect(owner.send.mock.calls).toEqual([
+        [terminal.exit.channel, { sessionId: 'sofort-test', exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true }]
+      ])
+      expect(changes).toEqual([undefined, undefined])
+      expect(hasTerminalWork('sofort-test')).toBe(false)
+    } finally {
+      listening.dispose()
+    }
+  })
 })
 
 describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {

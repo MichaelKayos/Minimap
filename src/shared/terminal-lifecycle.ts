@@ -301,8 +301,12 @@ function exit(state: Lifecycle, { pty, exit: how }: { pty: number; exit: PtyExit
   }
 }
 
-/** Trennt das Terminal der Session: Es beendet nur den `attach`-Prozess, nie die Session. */
-function detach(state: Lifecycle, sessionId: string): LifecycleStep {
+/**
+ * Trennt das Terminal der Session: Es beendet nur den `attach`-Prozess, nie die Session.
+ * `notices` stehen vor dem Beenden: Endet der Prozess sofort auf den Kill, räumt
+ * sein Ende die PTY schon darin weg, und was danach käme, fände sie nicht mehr.
+ */
+function detach(state: Lifecycle, sessionId: string, notices: readonly LifecycleEffect[] = []): LifecycleStep {
   const open = state.attached[sessionId]
   if (!open) return same(state)
   const { pty } = open
@@ -313,7 +317,7 @@ function detach(state: Lifecycle, sessionId: string): LifecycleStep {
       attached: without(state.attached, sessionId),
       ending: { ...state.ending, [pty]: { sessionId, ending: begun.ending } }
     },
-    effects: [{ kind: 'clear-timer', pty, timer: 'show-all' }, { kind: 'end-output', pty }, ...forPty(pty, begun.effects)]
+    effects: [{ kind: 'clear-timer', pty, timer: 'show-all' }, { kind: 'end-output', pty }, ...notices, ...forPty(pty, begun.effects)]
   }
 }
 
@@ -325,18 +329,14 @@ function detachAll(state: Lifecycle, sessionIds: readonly string[]): LifecycleSt
   }, same(state))
 }
 
+/** Meldet dem Fenster das Beenden vor dem Kill (siehe `detach`). */
 function close(state: Lifecycle, { sessionId }: { sessionId: string }): LifecycleStep {
   const open = state.attached[sessionId]
   if (!open) return same(state)
-  const step = detach(state, sessionId)
-  return {
-    state: step.state,
-    effects: [
-      ...step.effects,
-      { kind: 'report-exit', pty: open.pty, sessionId, exit: STOPPING_EXIT, stopping: true },
-      { kind: 'changed' }
-    ]
-  }
+  return detach(state, sessionId, [
+    { kind: 'report-exit', pty: open.pty, sessionId, exit: STOPPING_EXIT, stopping: true },
+    { kind: 'changed' }
+  ])
 }
 
 function detachWindow(state: Lifecycle, { owner }: { owner: number }): LifecycleStep {
