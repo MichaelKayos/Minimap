@@ -9,13 +9,12 @@
  */
 import { computed, ref, shallowRef, useTemplateRef } from 'vue'
 import { ticketTypes } from '../../../../shared/workflow/model'
+import { useCreateStart } from '../../composables/use-create-start'
 import { useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
-import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
-import { createAltSubmit } from './alt-submit'
 import { createProblem, createTicketRequest, missingFields, startedTyping, submitLabelKind, ticketResultPath } from './new-ticket-form'
 import NewTicketImages, { type NewTicketImage } from './NewTicketImages.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
@@ -49,17 +48,11 @@ const busy = ref(false)
 // Letzte Wahl in diesem Dialog (Ticket und Bug getrennt), sonst die Ordner-Einstellung (workflow-board/39).
 const sessionKind = props.bug ? 'bug' : 'ticket'
 const startSession = ref(workflow.sessionDefault(sessionKind))
-/** Was gilt und was der Haken zeigt: Ohne bereites Claude Code ist er aus und leer (app-rahmen/32). */
-const startup = useStartupStore()
-const startNow = computed({
-  get: () => startSession.value && !startup.sessionBlock,
-  set: (value: boolean) => (startSession.value = value)
-})
 const problem = ref<string>()
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
 const result = computed(() => ticketResultPath(workflow.feature?.path, workflow.featureTickets.map((ticket) => ticket.number), title.value))
 const entry = props.bug ? 'new-bug' : 'new-ticket'
-const template = computed(() => workflow.defaultTemplate(entry))
+const { startup, startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart(entry, startSession)
 const submitLabel = computed(() => {
   const kind = submitLabelKind(busy.value, startNow.value, !!template.value)
   return kind === 'busy' ? t.value.workflow.newTicket.busy : kind === 'template' ? t.value.workflow.templates.picker.createWith(template.value!.name) : text.value.create
@@ -69,8 +62,6 @@ const blocked = computed(() => busy.value || !ready.value)
 const missingShown = computed(() => started.value && !ready.value)
 const describedBy = computed(() => (missingShown.value ? 'new-ticket-missing' : undefined))
 const missingText = computed(() => t.value.workflow.newTicket.missing(missing.value))
-const withTemplate = computed(() => startNow.value && !!template.value)
-const picker = computed(() => t.value.workflow.templates.picker)
 const pickerContext = computed(() => (props.bug ? picker.value.forNewBug : picker.value.forNewTicket))
 const templateTitle = computed(() => (ready.value
   ? `${picker.value.startWith(template.value?.name ?? '')}. ${picker.value.altHint}`
@@ -92,14 +83,8 @@ const subject = (): PromptSubject => ({
  * startet (mit Haken) die Standard-Vorlage. Ein unveränderter Text wird erst
  * mit dem wirklichen Ticket gefüllt, ein geänderter gilt wörtlich.
  */
-/**
- * Alt+Klick auf „Anlegen + …“ (session-templates/11): Der Klick kommt vor dem
- * Abschicken und merkt sich die Taste; `create` öffnet dann nach dem Anlegen den
- * Dialog „Neue Session“ mit der Standard-Vorlage statt gleich zu starten.
- */
-const alt = createAltSubmit()
 async function create(picked?: TemplateChoice): Promise<void> {
-  const choice = picked ?? (alt.take() ? workflow.optionsChoice(entry) : undefined)
+  const choice = choiceOf(picked)
   const feature = workflow.featureId
   if (busy.value || !feature || !ready.value) return
   busy.value = true

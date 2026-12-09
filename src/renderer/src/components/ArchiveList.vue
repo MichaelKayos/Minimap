@@ -4,6 +4,7 @@ import { useTerminalsStore } from '../stores/terminals'
 import { useMessages } from '../composables/use-i18n'
 import SessionListLabel from './SessionListLabel.vue'
 import SessionListPage from './SessionListPage.vue'
+import './session-list-title.css'
 
 /** Die archivierten Sessions der Umgebung. Ein Eintrag öffnet die Leseansicht (U13). */
 defineEmits<{ back: [] }>()
@@ -42,13 +43,6 @@ const t = useMessages()
   min-height: 54px;
   /* Ohne seitlichen Abstand: Der Text steht an der Kante der Überschrift (F18). */
   padding: 8px 0;
-  font: inherit;
-  font-weight: 630;
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
 }
 
 .row-arrow {

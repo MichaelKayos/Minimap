@@ -20,17 +20,25 @@ interface TicketFlags {
   busy: Ref<boolean>
 }
 
-export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, busy }: TicketFlags) {
+/**
+ * Der nächste Start des Tickets und die verknüpfte Session dazu, für Karte und Details;
+ * `off` (nur Details): Es gibt keinen, etwa weil das Ticket nur zu lesen ist.
+ */
+export function useNextSession(ticket: Ref<Ticket | undefined>, off?: Ref<boolean>) {
   const workflow = useWorkflowStore()
   const sessions = useSessionsStore()
+  const next = computed(() => (ticket.value && !off?.value ? workflow.nextStart(ticket.value) : undefined))
+  const session = computed(() => nextSession(next.value, sessions.sessions))
+  return { next, session }
+}
+
+export function useTicketNextStep(ticket: Ref<Ticket | undefined>, { closed, busy }: TicketFlags) {
+  const workflow = useWorkflowStore()
   const terminals = useTerminalsStore()
 
   const refusal = computed(() => (ticket.value ? closeRefusal(ticket.value, workflow.tickets) : 'closed'))
-  const next = computed(() => (ticket.value && !closed.value ? workflow.nextStart(ticket.value) : undefined))
-  const openFirst = computed(() => {
-    const session = next.value?.preferOpen ? nextSession(next.value, sessions.sessions) : undefined
-    return session && canOpen(session) ? session : undefined
-  })
+  const { next, session } = useNextSession(ticket, closed)
+  const openFirst = computed(() => (next.value?.preferOpen && session.value && canOpen(session.value) ? session.value : undefined))
   /* Der Start mit der Standard-Vorlage der Karte; der Pfeil daneben wählt eine andere. */
   const entry = computed(() => (ticket.value ? ticketEntry(ticket.value) : 'ticket'))
   const template = computed(() => workflow.defaultTemplate(entry.value))

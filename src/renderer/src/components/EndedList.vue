@@ -7,6 +7,7 @@ import RenameButton from './RenameButton.vue'
 import ResumeButton from './ResumeButton.vue'
 import SessionListLabel from './SessionListLabel.vue'
 import SessionListPage from './SessionListPage.vue'
+import './session-list-title.css'
 
 /** Die beendeten Sessions der Umgebung, jede mit „Fortsetzen“. */
 defineEmits<{ back: [] }>()
@@ -65,13 +66,6 @@ onUnmounted(() => {
   min-width: 0;
   /* Ohne seitlichen Abstand: Der Text steht an der Kante der Überschrift (F18). */
   padding: 6px 0;
-  font: inherit;
-  font-weight: 630;
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
   overflow-wrap: anywhere;
 }
 
