@@ -4,7 +4,7 @@
 
 **Type:** bug
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Was passiert
 
@@ -35,3 +35,4 @@ Eine Taste, die der Baum mit Fokus erhält, springt zum passenden Eintrag, auch 
   - Vermutung, nicht bestätigt: `navigate()` in `src/renderer/src/components/FileExplorer.vue` (um Zeile 257) kehrt früh zurück, solange `cursorIndex` fehlt; der hängt an `height` und `scrollTop`, die erst nach dem Layout gemessen werden (`cursorRowIndex` in `src/renderer/src/explorer-view.ts`).
   - Kleinste Behebung im Test: vor `keys('p')` warten, bis `#environment-explorer .row.cursor` da ist. Die Behebung im Produkt (keine Taste verwerfen, solange der Cursor noch berechnet wird) braucht erst die Bestätigung der Ursache.
   - Betrifft `technik/106` und `technik/103`: Deren Kriterien „`npm run test:e2e` grün“ und „`npm run check:full` grün“ bleiben bis dahin offen.
+- 2026-12-09, Koordination: Entscheidung des Nutzers in der Triage: Behebung im Test, damit E2E grün wird. Der E2E-Fall wartet, bis der Baum bereit ist, bevor er tippt; das Produkt bleibt unverändert. Ob das kurze Fenster nach dem Laden im Produkt behoben werden soll, bleibt offen (ein Folgeticket, falls gewünscht).
