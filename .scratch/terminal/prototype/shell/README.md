@@ -6,13 +6,17 @@ Die Sessions und Tickets sind an dieses Repo angelehnt (Stand 9. Dezember 2026).
 
 ## Zum Durchklicken
 
-1. **Karte „Neue Session“:** Rechts in der Zeile unter dem großen Knopf steht „Neues Terminal“. Ein Klick (oder `Strg+Umschalt+`` `) öffnet eine Shell im Vollbild, die Schreibmarke steht sofort in ihr.
-2. **In der Shell:** `npm run dev` setzt den Titel auf „npm run dev“ (wie eine Titel-Sequenz), `Strg+C` hält an. `exit` schließt die Kachel (Code 0), `exit 1` lässt sie mit „beendet (Code 1)“, „Schließen“ und „Neu öffnen“ stehen. Außerdem gehen `git status`, `npm test` und `clear`.
-3. **Raster:** Shells stehen in der Reihenfolge der Erstellung zwischen den Sessions. Sie haben einen Rahmen ohne Statusfarbe, das Terminal-Zeichen vor dem Titel, *offen* als Wort und den Startordner in Mono. Die Zähler über dem Raster und „Alle Sessions“ zählen nur Sessions.
-4. **Schließen:** Das × an einer offenen Shell fragt nach („… ist noch offen. Schließen?“). An einer beendeten schließt es ohne Rückfrage.
-5. **Seitenleiste, Reiter „Sessions“:** Die Gruppe „Terminals“ steht ganz unten, nach „Ohne Ticket“. Die Zeilen tragen das Terminal-Zeichen statt eines Status-Punkts, eine beendete Shell zeigt „Code n“. Die Suche findet auch Shells.
-6. **Reiter „Explorer“:** Rechtsklick auf einen Ordner zeigt „Terminal hier öffnen“.
-7. **Prototyp-Leiste** (oben rechts): Hier lösen „Minimap beenden“, „Neu laden“ und „Fenster schließen / Ordner wechseln“ die Rückfragen aus. Schalter gibt es für „Claude Code nicht gefunden“ (die Karte ist aus, „Neues Terminal“ bleibt an), „Viele“ (12 Shells, 14 Sessions), das System (Windows `pwsh` / macOS `zsh`) und „Eine Session arbeitet noch“. Das Protokoll zeigt, was im Hauptprozess geschähe (PTY starten, Prozessbaum beenden).
+Seit Runde 3 folgt der Clickdummy den **Feldern** aus `app-rahmen/36` (Plan `.scratch/app-rahmen/specs/felder.md`, gebaut in den Tickets 37 bis 44 auf dem Zweig `worktree-triage-app-rahmen-36`). Kopfzeile, leeres Feld, „Anordnung öffnen“, „in der Anordnung“ und „im Feld“ sind von dort kopiert (`LayoutPane.vue`, `SessionHeader.vue`, `EmptyPane.vue`, `OverviewTop.vue`, `SessionTile.vue`, `SessionTreeRow.vue`). Vereinfacht: Die Felder liegen in einer Ebene, alle nebeneinander oder alle untereinander.
+
+1. **Karte „Neue Session“:** „Neues Terminal“ (oder `Strg+Umschalt+`` `) öffnet eine Shell. Gibt es eine Anordnung, ersetzt sie das aktive Feld, sonst steht sie im Vollbild. Die Schreibmarke steht sofort in ihr.
+2. **Kopfzeile der Shell:** Terminal-Zeichen und Titel, darunter *offen* als Wort, `pwsh` und der Startordner. Rechts „Daneben“, Vergrößern (nur geteilt), ⋯ und ✕ (nur geteilt).
+3. **✕ schließt das Feld, nicht die Shell.** Sie läuft als Kachel im Raster weiter. Die Shell selbst schließt man mit „Terminal schließen …“ im ⋯-Menü oder mit × auf der Kachel.
+4. **Leeres Feld** (⋯ › „Rechts teilen“, `Strg+Umschalt+D`/`U`): „Session wählen“, „Neue Session“, **„Neues Terminal“**, „Datei wählen“.
+5. **In der Shell:** `npm run dev` setzt den Titel, `Strg+C` hält an. `exit` schließt Kachel und Feld (Code 0), `exit 1` lässt beide mit „beendet (Code 1)“ und „Neu öffnen“ stehen. Außerdem `git status`, `npm test`, `clear`.
+6. **Zurück zum Raster** („Alle Sessions“): Die Anordnung wird geparkt. Oben steht „Anordnung öffnen · n Felder“ mit Miniatur. Kacheln in ihr tragen „in der Anordnung“, Zeilen im Baum „im Feld“, auch Shells. Ein Klick darauf macht ihr Feld aktiv.
+7. **Seitenleiste, Reiter „Sessions“:** Die Gruppe „Terminals“ steht ganz unten. Shells tragen das Terminal-Zeichen, eine beendete zeigt „Code n“.
+8. **Reiter „Explorer“:** Rechtsklick auf einen Ordner zeigt „Terminal hier öffnen“.
+9. **Prototyp-Leiste:** löst die Rückfragen aus (Beenden, Neu laden, Fenster schließen) und hat Schalter für „Claude Code nicht gefunden“, „Viele“, das System und „Eine Session arbeitet noch“. Das Protokoll zeigt, was der Hauptprozess täte.
 
 ## Direkt in einen Zustand
 
@@ -23,6 +27,9 @@ Die Sessions und Tickets sind an dieses Repo angelehnt (Stand 9. Dezember 2026).
 - `#os=mac`: macOS mit `zsh`
 - `#tab=explorer`, `#menu`: Explorer mit offenem Kontextmenü
 - `#full=t3`: die Shell „npm run dev“ im Vollbild
+- `#split`: Shell und Session nebeneinander, die Shell aktiv
+- `#stack`: Session, Shell und ein leeres Feld untereinander
+- `#parked`: Raster mit geparkter Anordnung („Anordnung öffnen“)
 - `#search=npm`: Suche im Baum
 - `#dialog=close` / `quit` / `quit-shells` / `reload` / `window`: die Rückfragen
 - `&panel`: öffnet die Prototyp-Leiste
@@ -31,4 +38,4 @@ Teile lassen sich verbinden, etwa `#ended&dialog=quit-shells&panel`.
 
 ## Nur angedeutet
 
-Titelzeile, „Mit Optionen“, „Vorlage wählen …“, die Vollbild-Ansicht einer Session und der Explorer sind nicht ausgebaut. Das Terminalbild ist Text, kein xterm.
+Titelzeile, „Mit Optionen“, „Vorlage wählen …“, das Terminal einer Session, „Datei wählen“, Teiler, Ziehen an Randzonen und der Explorer sind nicht ausgebaut. Das Terminalbild ist Text, kein xterm.

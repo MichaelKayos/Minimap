@@ -242,22 +242,73 @@ button, input, select, textarea { font: inherit; }
 .shell .tile-meta { height: auto; min-height: 20px; }
 .shell.ended .live { opacity: .72; }
 
-/* Vollbild einer Shell (angelehnt an SessionHeader.vue / TerminalHalf.vue) */
-.fullscreen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.full-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-height: 62px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.full-head .back { flex: none; }
-.full-head .what { display: grid; gap: 1px; min-width: 0; flex: 1; }
-.full-head h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-l); font-weight: 700; min-width: 0; }
-.full-head h1 .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.full-head h1 .ui-icon { color: var(--muted); }
-.full-head .facts-line { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: var(--text-s); }
-.full-head .facts-line .mono { font-family: var(--mono); }
-.full-head .actions { display: flex; gap: 6px; }
+/* Anordnung und Felder (app-rahmen/36; LayoutArea.vue, LayoutPane.vue). Hier eine Ebene, als Flex statt absolut. */
+.layout { flex: 1; min-height: 0; display: flex; --header-height: 62px; }
+.layout.dir-row { flex-direction: row; }
+.layout.dir-col { flex-direction: column; }
+.field { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-width: 240px; min-height: 160px; overflow: hidden; background: var(--base); }
+.layout.dir-row > .field + .field { border-left: 1px solid var(--line); }
+.layout.dir-col > .field + .field { border-top: 1px solid var(--line); }
+.field.active { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+.layout.has-max > .field.covered { display: none; }
+
+/* Kopfzeile eines Feldes (SessionHeader.vue) */
+.bar { box-sizing: border-box; flex: 0 0 var(--header-height); min-width: 0; padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--sidebar); container-type: inline-size; }
+.bar.active-pane { background: var(--accent-bg); box-shadow: inset 0 2px var(--accent); }
+.bar-content { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bar .identity, .bar .title, .bar .title bdi { min-width: 0; }
+.bar .identity { overflow: hidden; }
+.bar .title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.bar .title bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar .title-icon, .bar .actions svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.bar .facts { display: flex; align-items: center; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.bar .facts > * { flex: none; }
+.bar .status-word::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
+.bar .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.bar .fact.mono { font-family: var(--mono); }
+.bar .actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.bar .actions .button { display: inline-flex; align-items: center; gap: 5px; min-height: 29px; padding: 3px 7px; font-size: var(--text-s); white-space: nowrap; }
+.bar .actions .pane-more { width: 30px; padding: 0; justify-content: center; }
+.bar .actions .pane-more svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+/* Neu: Zustand einer Shell als Wort, ohne Punkt. */
+.bar .shell-word { color: var(--text); font-weight: 600; }
+.bar .shell-word.ended { color: var(--red); }
+@container (max-width: 390px) {
+  .bar .facts { overflow: hidden; }
+  .bar .facts .fact { display: none; }
+}
+@container (max-width: 330px) {
+  .bar .actions .split-session, .bar .actions .maximize-pane { display: none; }
+  .bar .title { font-size: var(--text-m); }
+}
+
+/* Leeres Feld (EmptyPane.vue) */
+.empty-body { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 0; padding: 12px; text-align: center; }
+.empty-body .question { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.empty-body .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.empty-body .choices .ui-icon { width: 14px; height: 14px; }
+
+/* Terminal im Feld */
 .term-frame { flex: 1; min-height: 0; margin: 8px; padding: 12px; background: var(--base); border-radius: var(--radius-m); overflow: auto; cursor: text; }
 .term-frame .screen { padding: 0; font-size: 13px; overflow: visible; white-space: pre-wrap; }
 .prompt-line { display: flex; font: 13px/1.45 var(--mono); color: #c9d1dc; }
 .prompt-line span { white-space: pre; }
 .prompt-line input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: transparent; border: 0; outline: none; font: inherit; caret-color: var(--text); }
+
+/* „Anordnung öffnen“ (OverviewTop.vue) und „in der Anordnung“ (SessionTile.vue), app-rahmen/43 */
+.open-layout .count { color: var(--muted); }
+.mini-layout { flex: none; width: 22px; height: 15px; }
+.mini-layout rect { fill: none; stroke: currentColor; stroke-width: 1; }
+.mini-layout rect.on { fill: var(--accent); fill-opacity: .45; stroke: var(--accent); }
+.in-layout { margin: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+
+/* „im Feld“ im Baum (SessionTreeRow.vue, app-rahmen/39) */
+.row.in-field { color: var(--muted); cursor: default; }
+.row.in-field:hover { background: none; }
+.row.in-field.current { background: var(--selected); }
+.in-field .dot { opacity: .6; }
+.in-field-label { color: var(--hidden); white-space: nowrap; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
 
 /* Dialoge (shell/dialog.css, QuitQuestionDialog.vue) */
 .modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
@@ -341,6 +392,8 @@ button, input, select, textarea { font: inherit; }
     </div>
     <h2>Befehle in der Shell</h2>
     <p><code>npm run dev</code>, <code>git status</code>, <code>npm test</code>, <code>exit</code>, <code>exit 1</code>, <code>clear</code>; Strg+C hält an.</p>
+    <h2>Felder</h2>
+    <p>Strg+Umschalt+D rechts teilen, U unten teilen, W Feld schließen, M vergrößern. „Alle Sessions“ parkt die Anordnung.</p>
     <h2>Rückfragen auslösen</h2>
     <div class="proto-row">
       <button type="button" class="button" data-act="ask-quit">Minimap beenden</button>
@@ -413,10 +466,16 @@ function stressData () {
 
 /* ---------- Zustand ---------- */
 
+/*
+ * Die Anordnung (app-rahmen/36, Plan felder.md): Felder neben- oder untereinander,
+ * genau eins aktiv. Hier vereinfacht: eine Ebene, alle Felder in einer Richtung.
+ * Ein Feld zeigt eine Session, eine Shell oder ist leer. Zurück zum Raster parkt
+ * die Anordnung; „Anordnung öffnen“ holt sie wieder.
+ */
 const S = {
   tab: 'sessions',
-  view: 'grid', // 'grid' | 'full' | 'gone'
-  fullId: null,
+  view: 'grid', // 'grid' | 'layout' | 'gone'
+  layout: null, // { dir: 'row' | 'col', panes: [{ id, ref }], active, max }
   claude: true,
   stress: false,
   os: 'win',
@@ -429,6 +488,7 @@ const S = {
   dialog: null,
   log: [],
   seq: 100,
+  paneSeq: 0,
   gone: null
 }
 
@@ -473,11 +533,19 @@ function shellTitle (sh) {
 const shellWord = (sh) => (sh.state === 'open' ? 'offen' : 'beendet (Code ' + sh.code + ')')
 const openShells = () => S.shells.filter((sh) => sh.state === 'open')
 const byId = (id) => S.shells.find((x) => x.id === id) || S.sessions.find((x) => x.id === id)
+const titleOf = (x) => (x.kind === 'shell' ? shellTitle(x) : x.title)
 const matches = (title) => !S.query.trim() || title.toLowerCase().includes(S.query.trim().toLowerCase())
 const absFolder = (sh) => S.os === 'win'
   ? 'C:\\Projects\\Minimap' + (sh.folder ? '\\' + sh.folder.replaceAll('/', '\\') : '')
   : '~/Projects/minimap' + (sh.folder ? '/' + sh.folder : '')
 const promptOf = (sh) => S.os === 'win' ? 'PS ' + absFolder(sh) + '> ' : folderName(sh).toLowerCase() + ' % '
+
+/* Anordnung */
+const paneWith = (ref) => S.layout?.panes.find((p) => p.ref === ref)
+const inLayout = (ref) => !!paneWith(ref)
+const activePane = () => S.layout?.panes.find((p) => p.id === S.layout.active)
+const isSplit = () => !!S.layout && S.layout.panes.length > 1
+const newPane = (ref) => ({ id: 'p' + (++S.paneSeq), ref: ref ?? null })
 
 function writeLog (file, text) {
   S.log.unshift({ file, text })
@@ -487,26 +555,77 @@ function writeLog (file, text) {
 
 /* ---------- Handlungen ---------- */
 
+/*
+ * Öffnen wie in app-rahmen/36, Q8 bis Q10: Steht es schon in einem Feld, wird
+ * dieses aktiv. Sonst ersetzt es das aktive Feld. Ohne Anordnung ist es das Vollbild.
+ */
+function openItem (ref) {
+  const there = paneWith(ref)
+  if (there) {
+    S.layout.active = there.id
+  } else if (S.layout) {
+    activePane().ref = ref
+  } else {
+    const p = newPane(ref)
+    S.layout = { dir: null, panes: [p], active: p.id, max: null }
+  }
+  S.view = 'layout'
+  S.menu = null
+  render()
+  focusPrompt()
+}
+
 function newShell (folder) {
   const sh = { id: 't' + (++S.seq), kind: 'shell', order: S.seq, osc: null, folder: folder || '', state: 'open', code: null, running: null, since: new Date().toTimeString().slice(0, 5), lines: [] }
   S.shells.push(sh)
   writeLog('PTY-Port (terminal/29)', (S.os === 'win'
     ? 'starte pwsh.exe -NoLogo (pwsh auf PATH, sonst powershell.exe)\n'
     : 'starte $SHELL -l (zsh)\n') + 'Ordner: ' + absFolder(sh) + '\nUmgebung bereinigt wie für claude (terminal/06), ohne Claude-Zusätze\nFenster-Bereich: endet mit dem Fenster')
-  openFull(sh.id)
-}
-
-function openFull (id) {
-  S.view = 'full'
-  S.fullId = id
-  S.menu = null
-  render()
-  focusPrompt()
+  openItem(sh.id)
 }
 
 function backToGrid () {
   S.view = 'grid'
-  S.fullId = null
+  S.menu = null
+  render()
+}
+
+/* Teilen (app-rahmen/38): Das neue Feld ist leer und wird aktiv. Hier nur in einer Richtung. */
+function split (dir) {
+  const L = S.layout
+  if (!L || (L.dir && L.dir !== dir && L.panes.length > 1)) return
+  L.dir = dir
+  const at = L.panes.findIndex((p) => p.id === L.active)
+  const p = newPane(null)
+  L.panes.splice(at + 1, 0, p)
+  L.active = p.id
+  L.max = null
+  render()
+}
+
+/* ✕ schließt das Feld, nicht die Shell: Sie lebt als Kachel im Raster weiter. */
+function closePane (id) {
+  const L = S.layout
+  if (!L) return
+  const at = L.panes.findIndex((p) => p.id === id)
+  if (at < 0) return
+  L.panes.splice(at, 1)
+  if (!L.panes.length) { S.layout = null; S.view = 'grid'; render(); return }
+  if (L.active === id) L.active = L.panes[Math.max(0, at - 1)].id
+  if (L.max === id) L.max = null
+  if (L.panes.length === 1) L.dir = null
+  render()
+  focusPrompt()
+}
+
+function dropRef (ref) {
+  const p = paneWith(ref)
+  if (p) closePane(p.id)
+}
+
+function toggleMax (id) {
+  if (!isSplit()) return
+  S.layout.max = S.layout.max === id ? null : id
   render()
 }
 
@@ -514,8 +633,8 @@ function removeShell (id, why) {
   const sh = byId(id)
   S.shells = S.shells.filter((x) => x.id !== id)
   writeLog('PTY-Port (terminal/30, terminal/25)', 'beende Prozessbaum von „' + shellTitle(sh) + '“' + (sh.running ? ' (mit ' + sh.running + ')' : '') + '\n' + (S.os === 'win' ? 'Job-Objekt schließen' : 'SIGHUP an die Prozessgruppe, nach 1 s SIGKILL') + '\nGrund: ' + why)
-  if (S.fullId === id) { S.view = 'grid'; S.fullId = null }
-  render()
+  if (inLayout(id)) dropRef(id)
+  else render()
 }
 
 function endShell (sh, code) {
@@ -523,12 +642,12 @@ function endShell (sh, code) {
   sh.osc = null
   if (code === 0) {
     S.shells = S.shells.filter((x) => x.id !== sh.id)
-    writeLog('Shell endete (terminal/30)', '„exit“ mit Code 0: Kachel verschwindet')
-    if (S.fullId === sh.id) { S.view = 'grid'; S.fullId = null }
+    writeLog('Shell endete (terminal/30)', '„exit“ mit Code 0: Kachel und Feld verschwinden')
+    if (inLayout(sh.id)) return dropRef(sh.id)
   } else {
     sh.state = 'ended'
     sh.code = code
-    writeLog('Shell endete (terminal/30)', 'Code ' + code + ': Kachel bleibt mit „beendet (Code ' + code + ')“')
+    writeLog('Shell endete (terminal/30)', 'Code ' + code + ': Kachel und Feld bleiben mit „beendet (Code ' + code + ')“')
   }
   render()
 }
@@ -540,7 +659,7 @@ function reopen (id) {
   sh.lines = []
   writeLog('PTY-Port (terminal/30)', 'neue Shell an derselben Stelle, Ordner ' + absFolder(sh))
   render()
-  if (S.view === 'full') focusPrompt()
+  focusPrompt()
 }
 
 function runCommand (sh, cmd) {
@@ -553,7 +672,7 @@ function runCommand (sh, cmd) {
   if (c === 'npm run dev') {
     sh.running = 'npm run dev'
     sh.osc = 'npm run dev'
-    sh.lines.push(line('> minimap@0.1.0 dev'), line('> electron-vite dev'), line(''), line('  ✓ main and preload built in 790 ms', 'ok'), line('  ➜  Local:   http://localhost:5173/'), line('  (Strg+C hält an)', 'dim'))
+    sh.lines.push(line('> minimap@0.1.0 dev'), line('> electron-vite dev'), line(''), line('  ✓ main and preload built in 790 ms', 'ok'), line('  ➜  Local:   http://localhost:5173/'))
     writeLog('Titel (terminal/34)', 'OSC 2 gesetzt: „npm run dev“')
     return render()
   }
@@ -565,13 +684,13 @@ function runCommand (sh, cmd) {
     sh.lines.push(line(' FAIL  src/main/terminals.test.ts', 'err'), line(' Test Files  1 failed | 48 passed', 'err'))
     return render()
   }
-  sh.lines.push(line(c.split(' ')[0] + ': im Clickdummy nicht nachgebaut (versuche npm run dev, git status, npm test, exit, exit 1)', 'dim'))
+  sh.lines.push(line(c.split(' ')[0] + ': im Clickdummy nicht nachgebaut', 'dim'))
   render()
 }
 
 function interrupt (sh) {
   if (!sh.running) return
-  sh.lines.push(line('^C'), line('Abgebrochen.', 'dim'))
+  sh.lines.push(line('^C'))
   sh.running = null
   sh.osc = null
   render()
@@ -583,8 +702,10 @@ function plural (n, one, many) { return n === 1 ? '1 ' + one : n + ' ' + many }
 
 function askClose (id) {
   const sh = byId(id)
-  if (sh.state === 'ended') return removeShell(id, 'Schließen einer beendeten Kachel')
+  if (sh.state === 'ended') return removeShell(id, 'Schließen einer beendeten Shell')
   S.dialog = { kind: 'close', id }
+  S.menu = null
+  renderMenu()
   renderDialog()
 }
 
@@ -641,12 +762,13 @@ function answerDialog (answer) {
   const d = S.dialog
   S.dialog = null
   closeDialogElement()
-  if (!d || answer === 'cancel') return
+  if (!d || answer === 'cancel') { focusPrompt(); return }
   if (d.kind === 'close') return removeShell(d.id, 'Rückfrage beim Schließen bestätigt')
   const n = openShells().length
   const what = { quit: 'Minimap beendet', reload: 'Seite neu geladen', window: 'Fenster geschlossen' }[d.kind]
   writeLog('Fenster-Bereich endet (terminal/31)', what + (d.kind === 'quit' ? (answer === 'keep' ? ', Sessions laufen im Hintergrund weiter' : ', laufende Session beendet') : '') + '\n' + plural(n, 'Shell', 'Shells') + ': Prozessbaum beendet')
   S.shells = []
+  S.layout = null
   S.gone = what
   S.view = 'gone'
   render()
@@ -689,17 +811,23 @@ function treeRows () {
 const CHEVRON_OPEN = '<svg viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>'
 const CHEVRON_CLOSED = '<svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg>'
 
+/* „im Feld“ wie SessionTreeRow.vue in app-rahmen/39: gedämpft, ein Klick macht das Feld aktiv. */
+const isCurrent = (ref) => S.view === 'layout' && activePane()?.ref === ref
+const fieldLabel = (ref) => (inLayout(ref) ? '<span class="in-field-label"> · im Feld</span>' : '')
+
 function rowHtml (r) {
   const style = `style="--depth:${r.depth}"`
   if (r.kind === 'session') {
     const s = r.session
-    return `<li role="treeitem" class="row kind-session status-${s.status} ${S.fullId === s.id ? 'current' : ''}" ${style} data-act="open-session" data-id="${s.id}" aria-label="${esc(s.title)}, ${STATUS_WORD[s.status]}" title="${esc(s.title)} · ${STATUS_WORD[s.status]}" tabindex="-1">
-      <span class="chevron"></span><span class="title">${esc(s.title)}</span><span class="dot" aria-hidden="true"></span></li>`
+    const placed = inLayout(s.id)
+    return `<li role="treeitem" class="row kind-session status-${s.status} ${isCurrent(s.id) ? 'current' : ''} ${placed ? 'in-field' : ''}" ${style} data-act="open" data-id="${s.id}" ${placed ? 'aria-disabled="true"' : ''} aria-label="${esc(s.title)}, ${STATUS_WORD[s.status]}${placed ? ', im Feld' : ''}" title="${esc(s.title)} · ${STATUS_WORD[s.status]}" tabindex="-1">
+      <span class="chevron"></span><span class="title">${esc(s.title)}${fieldLabel(s.id)}</span><span class="dot" aria-hidden="true"></span></li>`
   }
   if (r.kind === 'shell') {
     const sh = r.shell
-    return `<li role="treeitem" class="row kind-shell ${sh.state} ${S.fullId === sh.id ? 'current' : ''}" ${style} data-act="open-shell" data-id="${sh.id}" aria-label="${esc(shellTitle(sh))}, Terminal, ${shellWord(sh)}" title="${esc(shellTitle(sh))} · Terminal, ${shellWord(sh)} · ${esc(folderLabel(sh))}" tabindex="-1">
-      <span class="chevron"></span>${icon('terminal', 'shell-icon')}<span class="title">${esc(shellTitle(sh))}</span>${sh.state === 'ended' ? `<span class="exit-code">Code ${sh.code}</span>` : ''}</li>`
+    const placed = inLayout(sh.id)
+    return `<li role="treeitem" class="row kind-shell ${sh.state} ${isCurrent(sh.id) ? 'current' : ''} ${placed ? 'in-field' : ''}" ${style} data-act="open" data-id="${sh.id}" ${placed ? 'aria-disabled="true"' : ''} aria-label="${esc(shellTitle(sh))}, Terminal, ${shellWord(sh)}${placed ? ', im Feld' : ''}" title="${esc(shellTitle(sh))} · ${shellWord(sh)} · ${esc(folderLabel(sh))}" tabindex="-1">
+      <span class="chevron"></span>${icon('terminal', 'shell-icon')}<span class="title">${esc(shellTitle(sh))}${fieldLabel(sh.id)}</span>${sh.state === 'ended' ? `<span class="exit-code">Code ${sh.code}</span>` : ''}</li>`
   }
   if (r.kind === 'ticket') {
     return `<li role="treeitem" class="row kind-ticket" ${style}><span class="chevron">${CHEVRON_OPEN}</span><span class="title"><span class="number">${esc(r.number)}</span> ${esc(r.title)}</span></li>`
@@ -740,27 +868,29 @@ function screenHtml (sh, max) {
   return out
 }
 
+const layoutNote = (ref) => (inLayout(ref) ? '<p class="in-layout">in der Anordnung</p>' : '')
+
 function sessionTile (s) {
-  return `<article class="tile session status-${s.status}" data-act="open-session" data-id="${s.id}">
+  return `<article class="tile session status-${s.status}" data-act="open" data-id="${s.id}">
     <div class="heading"><h2 class="title"><button type="button" class="open-session" aria-label="${esc(s.title)} öffnen"><span class="text">${esc(s.title)}</span></button></h2></div>
     <p class="facts"><span class="status-word">${STATUS_WORD[s.status]}</span><span class="model">${s.model}</span><time>${esc(s.when)}</time></p>
     <p class="message">${esc(s.message)}</p>
     <div class="live"><pre class="screen"><span class="dim">Claude Code · ${s.model}</span>\n${esc(s.message)}</pre></div>
-    <footer class="tile-meta"><span>In der App</span>${s.ticket ? `<span class="ticket">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''}</footer>
+    <footer class="tile-meta"><span>In der App</span>${layoutNote(s.id)}${s.ticket ? `<span class="ticket">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''}</footer>
   </article>`
 }
 
 function shellTile (sh) {
   const ended = sh.state === 'ended'
-  return `<article class="tile session shell ${ended ? 'ended' : 'open'}" data-act="open-shell" data-id="${sh.id}" aria-label="Terminal ${esc(shellTitle(sh))}, ${shellWord(sh)}">
+  return `<article class="tile session shell ${ended ? 'ended' : 'open'}" data-act="open" data-id="${sh.id}" aria-label="Terminal ${esc(shellTitle(sh))}, ${shellWord(sh)}">
     <div class="heading">
       <h2 class="title"><button type="button" class="open-session" aria-label="${esc(shellTitle(sh))} öffnen">${icon('terminal')}<span class="text">${esc(shellTitle(sh))}</span></button></h2>
       <button type="button" class="icon-button" data-act="close-shell" data-id="${sh.id}" aria-label="Terminal schließen" title="Terminal schließen">${icon('close')}</button>
     </div>
     <p class="facts"><span class="shell-word">${shellWord(sh)}</span><span class="model">${shellName()}</span><time>seit ${esc(sh.since)}</time></p>
-    <p class="message folder" title="Startordner">${esc(folderLabel(sh))}</p>
+    <p class="message folder">${esc(folderLabel(sh))}</p>
     <div class="live"><pre class="screen">${screenHtml(sh, 7)}</pre></div>
-    <footer class="tile-meta">${ended
+    <footer class="tile-meta">${layoutNote(sh.id)}${ended
       ? `<span class="ended-actions"><button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button></span>`
       : ''}</footer>
   </article>`
@@ -781,14 +911,31 @@ function newCard () {
   </div>`
 }
 
+/* „Anordnung öffnen“ mit Miniatur (OverviewTop.vue, app-rahmen/43), solange eine geparkt ist. */
+function miniature () {
+  const L = S.layout
+  const n = L.panes.length
+  const W = 22
+  const H = 15
+  return `<svg class="mini-layout" viewBox="0 0 ${W} ${H}" aria-hidden="true">${L.panes.map((p, i) => {
+    const row = L.dir !== 'col'
+    const x = row ? 0.5 + i * (W - 1) / n : 0.5
+    const y = row ? 0.5 : 0.5 + i * (H - 1) / n
+    const w = row ? (W - 1) / n - 1 : W - 1
+    const h = row ? H - 1 : (H - 1) / n - 1
+    return `<rect class="${p.id === L.active ? 'on' : ''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>`
+  }).join('')}</svg>`
+}
+
 function renderGrid () {
   const counts = { 'needs-you': 0, running: 0, free: 0 }
   for (const s of S.sessions) counts[s.status]++
   const items = [...S.sessions, ...S.shells].sort((a, b) => a.order - b.order)
+  const kept = S.layout ? `<button type="button" class="button open-layout" data-act="open-layout" title="Die gemerkte Anordnung öffnen">${miniature()}Anordnung öffnen <span class="count">· ${S.layout.panes.length} ${S.layout.panes.length === 1 ? 'Feld' : 'Felder'}</span></button>` : ''
   return `<div class="overview">
     <div class="top">
       <div class="overview-title"><h1 tabindex="-1">Sessions</h1>
-        <div class="list-buttons"><button type="button" class="button">${icon('history')} Beendet (12)</button><button type="button" class="button">${icon('archive')} Archiv (4)</button></div></div>
+        <div class="list-buttons">${kept}<button type="button" class="button">${icon('history')} Beendet (12)</button><button type="button" class="button">${icon('archive')} Archiv (4)</button></div></div>
       <ul class="counts" aria-label="Sessions nach Status">
         <li class="status-needs-you"><span class="status-dot"></span><span><strong class="status-word">${counts['needs-you']}</strong> braucht dich</span></li>
         <li class="status-running"><span class="status-dot"></span><span><strong class="status-word">${counts.running}</strong> läuft</span></li>
@@ -799,30 +946,76 @@ function renderGrid () {
   </div>`
 }
 
-function renderFull () {
-  const sh = byId(S.fullId)
-  if (!sh || sh.kind !== 'shell') {
-    const s = sh
-    return `<div class="fullscreen"><div class="full-head"><button type="button" class="button quiet back" data-act="grid">${icon('back')} Alle Sessions</button>
-      <div class="what"><h1><span class="text">${esc(s.title)}</span></h1><div class="facts-line status-${s.status}"><span class="status-word">${STATUS_WORD[s.status]}</span><span>${s.model}</span></div></div></div>
-      <div class="term-frame"><pre class="screen"><span class="dim">Hier stünde das Terminal der Session. Der Clickdummy zeigt nur Shells im Vollbild.</span></pre></div></div>`
-  }
+/* ---------- Darstellung: Anordnung und Felder (LayoutPane.vue, SessionHeader.vue, EmptyPane.vue) ---------- */
+
+const SPLIT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M8 3v10"/></svg>'
+const MAX_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2h4v4m0-4-5 5M6 14H2v-4m0 4 5-5"/></svg>'
+const RESTORE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2m8-4v4h4M6 14v-4H2m8 4v-4h4"/></svg>'
+const CLOSE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>'
+const MORE_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></svg>'
+const TERM_TITLE_ICON = '<svg class="title-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m4.5 6 2 2-2 2m4 0h3"/></svg>'
+
+function paneActions (p, extra) {
+  const split = isSplit()
+  const maxed = S.layout.max === p.id
+  return `<div class="actions">${extra || ''}
+    ${p.ref ? `<button type="button" class="button split-session" data-act="split" data-dir="row" title="Rechts teilen (Strg+Umschalt+D)">${SPLIT_ICON}<span class="label">Daneben</span></button>` : ''}
+    ${split ? `<button type="button" class="button quiet maximize-pane" data-act="maximize" data-pane="${p.id}" title="${maxed ? 'Anordnung wiederherstellen' : 'Vergrößern'} (Strg+Umschalt+M)" aria-label="${maxed ? 'Anordnung wiederherstellen' : 'Vergrößern'}">${maxed ? RESTORE_ICON : MAX_ICON}</button>` : ''}
+    <button type="button" class="button quiet pane-more" data-act="pane-menu" data-pane="${p.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen" aria-haspopup="menu">${MORE_ICON}</button>
+    ${split ? `<button type="button" class="button close-pane" data-act="close-pane" data-pane="${p.id}" title="Feld schließen" aria-label="Feld schließen">${CLOSE_ICON}</button>` : ''}
+  </div>`
+}
+
+function shellPane (p, sh, active) {
   const ended = sh.state === 'ended'
-  return `<div class="fullscreen">
-    <div class="full-head">
-      <button type="button" class="button quiet back" data-act="grid">${icon('back')} Alle Sessions</button>
-      <div class="what"><h1>${icon('terminal')}<span class="text">${esc(shellTitle(sh))}</span></h1>
-        <div class="facts-line"><span class="shell-word" style="color:${ended ? 'var(--red)' : 'var(--text)'};font-weight:600">${shellWord(sh)}</span><span>${shellName()}</span><span class="mono">${esc(folderLabel(sh))}</span></div></div>
-      <div class="actions">${ended
-        ? `<button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button>`
-        : `<button type="button" class="button" data-act="close-shell" data-id="${sh.id}">${icon('close')} Terminal schließen</button>`}</div>
-    </div>
+  return `<header class="bar ${active ? 'active-pane' : ''}"><div class="bar-content">
+      <div class="identity"><h1 class="title">${TERM_TITLE_ICON}<bdi>${esc(shellTitle(sh))}</bdi></h1>
+        <p class="facts"><span class="shell-word ${ended ? 'ended' : ''}">${shellWord(sh)}</span><span class="fact">${shellName()}</span><span class="fact mono">${esc(folderLabel(sh))}</span></p></div>
+      ${paneActions(p, ended ? `<button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button>` : '')}
+    </div></header>
     <div class="term-frame" data-act="focus-prompt">
       <pre class="screen">${sh.lines.map((l) => `<span class="${l.cls}">${esc(l.text)}</span>`).join('\n')}</pre>
-      ${!ended && !sh.running ? `<label class="prompt-line"><span>${esc(promptOf(sh))}</span><input id="prompt" autocomplete="off" spellcheck="false" aria-label="Eingabe in ${esc(shellTitle(sh))}"></label>` : ''}
-      ${!ended && sh.running ? '<input id="prompt" class="visually-hidden" aria-label="Laufendes Programm, Strg+C hält an">' : ''}
-    </div>
-  </div>`
+      ${!ended && !sh.running ? `<label class="prompt-line"><span>${esc(promptOf(sh))}</span><input class="prompt" data-ref="${sh.id}" autocomplete="off" spellcheck="false" aria-label="Eingabe in ${esc(shellTitle(sh))}"></label>` : ''}
+      ${!ended && sh.running ? `<input class="prompt visually-hidden" data-ref="${sh.id}" aria-label="${esc(sh.running)} läuft, Strg+C hält an">` : ''}
+    </div>`
+}
+
+function sessionPane (p, s, active) {
+  return `<header class="bar status-${s.status} ${active ? 'active-pane' : ''}"><div class="bar-content">
+      <div class="identity"><h1 class="title">${TERM_TITLE_ICON}<bdi>${esc(s.title)}</bdi></h1>
+        <p class="facts"><span class="status-word">${STATUS_WORD[s.status]}</span><span class="fact">${s.model}</span><span class="fact">In der App</span>${s.ticket ? `<span class="fact mono">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''}</p></div>
+      ${paneActions(p)}
+    </div></header>
+    <div class="term-frame"><pre class="screen"><span class="dim">Claude Code · ${s.model}</span>\n${esc(s.message)}</pre></div>`
+}
+
+/* Leeres Feld (EmptyPane.vue). Neu: „Neues Terminal“ neben „Neue Session“. */
+function emptyPane (p, active) {
+  return `<header class="bar ${active ? 'active-pane' : ''}"><div class="bar-content">
+      <div class="identity"><h1 class="title"><bdi>Leeres Feld</bdi></h1><p class="facts">Session, Terminal oder Datei wählen</p></div>
+      ${paneActions(p)}
+    </div></header>
+    <div class="empty-body">
+      <p class="question">Was soll hier stehen?</p>
+      <div class="choices">
+        <button type="button" class="button" data-act="choose-session">Session wählen</button>
+        <button type="button" class="button" ${S.claude ? '' : 'disabled'} data-act="new-session">Neue Session</button>
+        <button type="button" class="button" data-act="new-shell">${icon('terminal')}Neues Terminal</button>
+        <button type="button" class="button" data-act="choose-file">Datei wählen</button>
+      </div>
+    </div>`
+}
+
+function renderLayout () {
+  const L = S.layout
+  const panes = L.panes.map((p) => {
+    const active = isSplit() && p.id === L.active
+    const item = p.ref ? byId(p.ref) : null
+    const body = !item ? emptyPane(p, active) : item.kind === 'shell' ? shellPane(p, item, active) : sessionPane(p, item, active)
+    const covered = L.max && L.max !== p.id
+    return `<section class="field ${active ? 'active' : ''} ${covered ? 'covered' : ''}" data-pane="${p.id}" ${covered ? 'inert' : ''}>${body}</section>`
+  }).join('')
+  return `<div class="layout ${L.dir === 'col' ? 'dir-col' : 'dir-row'} ${L.max ? 'has-max' : ''}" aria-label="Anordnung der Felder">${panes}</div>`
 }
 
 function renderWorkspace () {
@@ -831,7 +1024,7 @@ function renderWorkspace () {
     el.innerHTML = `<div class="gone"><div><p>${esc(S.gone)}.</p><button type="button" class="button" data-act="reset">Clickdummy zurücksetzen</button></div></div>`
     return
   }
-  el.innerHTML = S.view === 'full' ? renderFull() : renderGrid()
+  el.innerHTML = S.view === 'layout' && S.layout ? renderLayout() : renderGrid()
 }
 
 function renderStatusBar () {
@@ -843,19 +1036,48 @@ function renderLog () {
   const el = document.getElementById('write-log')
   el.innerHTML = S.log.length
     ? S.log.map((e) => `<li><span class="file">${esc(e.file)}</span><pre>${esc(e.text)}</pre></li>`).join('')
-    : '<li><p>Noch nichts. Öffne ein Terminal oder schließe eins.</p></li>'
+    : '<li><p>Noch nichts.</p></li>'
+}
+
+/* Kontextmenü (ContextMenu.vue): Ordner im Explorer und ⋯ eines Feldes. */
+function folderMenu (folder, x, y) {
+  S.menu = { x, y, label: folder, items: [
+    { label: 'Neue Session hier …', disabled: !S.claude },
+    { label: 'Terminal hier öffnen', act: 'shell-here', data: folder },
+    { sep: true },
+    { label: 'Im Explorer des Systems zeigen' }
+  ] }
+  renderMenu()
+}
+
+function paneMenu (pid, x, y) {
+  const L = S.layout
+  const p = L.panes.find((q) => q.id === pid)
+  const item = p.ref ? byId(p.ref) : null
+  const canRow = !(L.dir === 'col' && L.panes.length > 1)
+  const canCol = !(L.dir === 'row' && L.panes.length > 1)
+  const items = [
+    { label: 'Rechts teilen', kbd: 'Strg+Umschalt+D', act: 'split', data: 'row', disabled: !canRow },
+    { label: 'Unten teilen', kbd: 'Strg+Umschalt+U', act: 'split', data: 'col', disabled: !canCol }
+  ]
+  if (item?.kind === 'shell') {
+    items.push({ sep: true })
+    if (item.state === 'ended') items.push({ label: 'Neu öffnen', act: 'reopen', data: item.id })
+    items.push({ label: 'Terminal schließen …', act: 'close-shell', data: item.id, danger: item.state === 'open' })
+  }
+  if (item?.kind === 'session') items.push({ sep: true }, { label: 'Beenden …', danger: true })
+  S.menu = { x, y, label: 'Aktionen des Feldes', items }
+  renderMenu()
 }
 
 function renderMenu () {
   const root = document.getElementById('menu-root')
   if (!S.menu) { root.innerHTML = ''; return }
-  root.innerHTML = `<div class="context-menu" role="menu" aria-label="${esc(S.menu.folder)}" style="left:${S.menu.x}px;top:${S.menu.y}px">
-    <button type="button" role="menuitem" aria-disabled="${!S.claude}">Neue Session hier …</button>
-    <button type="button" role="menuitem" data-act="shell-here" data-folder="${esc(S.menu.folder)}">Terminal hier öffnen</button>
-    <div class="separator"></div>
-    <button type="button" role="menuitem">Im Explorer des Systems zeigen</button>
-  </div>`
-  root.querySelector('[data-act="shell-here"]').focus()
+  const m = S.menu
+  root.innerHTML = `<div class="context-menu" role="menu" aria-label="${esc(m.label)}" style="left:${Math.min(m.x, innerWidth - 240)}px;top:${m.y}px">${m.items.map((it) => it.sep
+    ? '<div class="separator"></div>'
+    : `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" ${it.disabled ? 'aria-disabled="true"' : ''} ${it.act && !it.disabled ? `data-menu="${it.act}" data-arg="${esc(it.data)}"` : ''}><span>${esc(it.label)}</span>${it.kbd ? `<kbd>${it.kbd}</kbd>` : ''}</button>`).join('')}</div>`
+  root.querySelector('[data-menu]')?.focus()
 }
 
 function closeDialogElement () {
@@ -892,13 +1114,45 @@ function render () {
 }
 
 function focusPrompt () {
-  const input = document.getElementById('prompt')
-  if (input) input.focus()
+  if (S.view !== 'layout' || !S.layout) return
+  const pane = document.querySelector(`.field[data-pane="${S.layout.active}"]`)
+  pane?.querySelector('.prompt')?.focus()
 }
 
 /* ---------- Ereignisse ---------- */
 
+function activateField (el) {
+  const field = el.closest?.('.field')
+  if (!field || !S.layout || S.layout.active === field.dataset.pane) return false
+  S.layout.active = field.dataset.pane
+  return true
+}
+
+document.addEventListener('pointerdown', (e) => {
+  // Wie LayoutPane.vue: Ein Druck in ein Feld macht es aktiv.
+  if (activateField(e.target)) {
+    renderSidebar()
+    document.querySelectorAll('.field').forEach((f) => {
+      const on = isSplit() && f.dataset.pane === S.layout.active
+      f.classList.toggle('active', on)
+      f.querySelector('.bar')?.classList.toggle('active-pane', on)
+    })
+  }
+}, true)
+
 document.addEventListener('click', (e) => {
+  const menuItem = e.target.closest('[data-menu]')
+  if (menuItem) {
+    const act = menuItem.dataset.menu
+    const arg = menuItem.dataset.arg
+    S.menu = null
+    renderMenu()
+    if (act === 'shell-here') newShell(arg)
+    else if (act === 'split') split(arg)
+    else if (act === 'reopen') reopen(arg)
+    else if (act === 'close-shell') askClose(arg)
+    return
+  }
   if (S.menu && !e.target.closest('.context-menu')) { S.menu = null; renderMenu() }
   const el = e.target.closest('[data-act]')
   if (!el) return
@@ -906,14 +1160,20 @@ document.addEventListener('click', (e) => {
   const id = el.dataset.id
   if (act === 'tab') { S.tab = el.dataset.tab; renderSidebar() }
   else if (act === 'grid') backToGrid()
+  else if (act === 'open-layout') { S.view = 'layout'; render(); focusPrompt() }
   else if (act === 'new-shell') { e.stopPropagation(); newShell('') }
   else if (act === 'new-session') writeLog('Neue Session', 'wie heute; nicht Teil dieses Clickdummys')
+  else if (act === 'choose-session') { const s = S.sessions.find((x) => !inLayout(x.id)); if (s) openItem(s.id) }
+  else if (act === 'choose-file') writeLog('Datei wählen', 'nicht Teil dieses Clickdummys')
   else if (act === 'close-shell') { e.stopPropagation(); askClose(id) }
   else if (act === 'reopen') { e.stopPropagation(); reopen(id) }
-  else if (act === 'open-shell' || act === 'open-session') openFull(id)
+  else if (act === 'open') openItem(id)
+  else if (act === 'split') split(el.dataset.dir)
+  else if (act === 'maximize') toggleMax(el.dataset.pane)
+  else if (act === 'close-pane') closePane(el.dataset.pane)
+  else if (act === 'pane-menu') { const r = el.getBoundingClientRect(); e.stopPropagation(); paneMenu(el.dataset.pane, r.right - 220, r.bottom + 4) }
   else if (act === 'toggle-group') { const k = el.dataset.key; S.collapsed.has(k) ? S.collapsed.delete(k) : S.collapsed.add(k); renderSidebar() }
-  else if (act === 'folder-menu') { const r = el.getBoundingClientRect(); S.menu = { folder: el.dataset.folder, x: r.left + 40, y: r.bottom }; e.stopPropagation(); renderMenu() }
-  else if (act === 'shell-here') { const f = el.dataset.folder; S.menu = null; newShell(f) }
+  else if (act === 'folder-menu') { const r = el.getBoundingClientRect(); e.stopPropagation(); folderMenu(el.dataset.folder, r.left + 40, r.bottom) }
   else if (act === 'focus-prompt') focusPrompt()
   else if (act === 'ask-quit') ask('quit')
   else if (act === 'ask-reload') ask('reload')
@@ -925,8 +1185,7 @@ document.addEventListener('contextmenu', (e) => {
   const el = e.target.closest('[data-act="folder-menu"]')
   if (!el) return
   e.preventDefault()
-  S.menu = { folder: el.dataset.folder, x: e.clientX, y: e.clientY }
-  renderMenu()
+  folderMenu(el.dataset.folder, e.clientX, e.clientY)
 })
 
 document.addEventListener('input', (e) => {
@@ -941,17 +1200,25 @@ document.addEventListener('input', (e) => {
 })
 
 document.addEventListener('keydown', (e) => {
+  const mod = (e.ctrlKey || e.metaKey) && e.shiftKey
   // „Neues Terminal“: Strg+Umschalt+` (Ticket 33). Physische Taste, wie ein Accelerator sie sähe.
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'Backquote') { e.preventDefault(); newShell(''); return }
+  if (mod && e.code === 'Backquote') { e.preventDefault(); newShell(''); return }
+  // Kürzel der Felder (app-rahmen/36, Q15), nur in der Anordnung.
+  if (mod && S.view === 'layout' && S.layout) {
+    const k = e.key.toLowerCase()
+    if (k === 'd') { e.preventDefault(); split('row'); return }
+    if (k === 'u') { e.preventDefault(); split('col'); return }
+    if (k === 'w') { e.preventDefault(); if (isSplit()) closePane(S.layout.active); return }
+    if (k === 'm') { e.preventDefault(); toggleMax(S.layout.active); return }
+  }
   if (e.key === 'Escape' && S.menu) { S.menu = null; renderMenu(); return }
-  if (e.target.id === 'prompt') {
-    const sh = byId(S.fullId)
+  if (e.target.classList?.contains('prompt')) {
+    const sh = byId(e.target.dataset.ref)
     if (!sh) return
-    if (e.ctrlKey && e.key.toLowerCase() === 'c') { e.preventDefault(); interrupt(sh); focusPrompt(); return }
+    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'c') { e.preventDefault(); interrupt(sh); focusPrompt(); return }
     if (e.key === 'Enter' && !sh.running) {
       e.preventDefault()
-      const value = e.target.value
-      runCommand(sh, value)
+      runCommand(sh, e.target.value)
       focusPrompt()
     }
   }
@@ -968,10 +1235,15 @@ function writeHash () {
   if (!S.claude) parts.push('claude=off')
   if (S.os !== 'win') parts.push('os=' + S.os)
   if (S.tab !== 'sessions') parts.push('tab=' + S.tab)
-  if (S.view === 'full' && S.fullId) parts.push('full=' + S.fullId)
+  if (S.view === 'layout' && S.layout && S.layout.panes.length === 1 && S.layout.panes[0].ref) parts.push('full=' + S.layout.panes[0].ref)
   if (!document.getElementById('proto-panel').hidden) parts.push('panel')
   // Nur die Raute ändern: So geht es unter file:// und in Vorschauen, die die Seite als data:-URL zeigen.
   try { history.replaceState(null, '', '#' + parts.join('&')) } catch { /* Vorschau ohne History */ }
+}
+
+function layoutOf (refs, dir, active) {
+  const panes = refs.map((r) => newPane(r))
+  return { dir: panes.length > 1 ? dir : null, panes, active: panes[active || 0].id, max: null }
 }
 
 function applyHash () {
@@ -986,8 +1258,13 @@ function applyHash () {
   if (params.has('empty')) S.shells = []
   if (params.has('search')) S.query = params.get('search')
   S.view = 'grid'
-  S.fullId = null
-  if (params.get('full') && byId(params.get('full'))) { S.view = 'full'; S.fullId = params.get('full') }
+  S.layout = null
+  const full = params.get('full')
+  if (full && byId(full)) { S.layout = layoutOf([full]); S.view = 'layout' }
+  if (params.has('split') && !S.stress) { S.layout = layoutOf(['t3', 's2'], 'row', 0); S.view = 'layout' }
+  if (params.has('stack') && !S.stress) { S.layout = layoutOf(['s1', 't5', null], 'col', 2); S.view = 'layout' }
+  if (params.has('parked') && S.layout) S.view = 'grid'
+  if (params.has('parked') && !S.layout && !S.stress) S.layout = layoutOf(['t3', 's2'], 'row', 0)
   document.getElementById('opt-stress').checked = S.stress
   document.getElementById('opt-claude').checked = !S.claude
   document.getElementById('opt-os').value = S.os
@@ -1001,8 +1278,8 @@ function applyHash () {
   else if (dialog === 'quit-shells') { S.sessionRunning = false; document.getElementById('opt-running').checked = false; ask('quit') }
   else if (dialog === 'reload') ask('reload')
   else if (dialog === 'window') ask('window')
-  if (params.has('menu')) { S.tab = 'explorer'; S.menu = { folder: 'src', x: 120, y: 160 }; render() }
-  if (S.view === 'full') focusPrompt()
+  if (params.has('menu')) { S.tab = 'explorer'; render(); folderMenu('src', 120, 160) }
+  focusPrompt()
 }
 
 const panel = document.getElementById('proto-panel')
@@ -1014,7 +1291,7 @@ function setPanel (open) {
 toggleBtn.addEventListener('click', () => { setPanel(panel.hidden); writeHash() })
 document.getElementById('proto-close').addEventListener('click', () => { setPanel(false); writeHash() })
 document.getElementById('opt-claude').addEventListener('change', (e) => { S.claude = !e.target.checked; render() })
-document.getElementById('opt-stress').addEventListener('change', (e) => { S.stress = e.target.checked; loadData(); S.view = 'grid'; S.fullId = null; render() })
+document.getElementById('opt-stress').addEventListener('change', (e) => { S.stress = e.target.checked; loadData(); S.view = 'grid'; S.layout = null; render() })
 document.getElementById('opt-os').addEventListener('change', (e) => { S.os = e.target.value; render() })
 document.getElementById('opt-running').addEventListener('change', (e) => { S.sessionRunning = e.target.checked })
 document.getElementById('proto-reset').addEventListener('click', reset)
