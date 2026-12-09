@@ -8,6 +8,7 @@ import { unexpected, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { latest } from '../shell/latest'
 import { readingOf } from '../shell/main-view'
+import { resolveWith } from '../shell/layout-memory'
 import { errorText } from '../shell/readable-error'
 import { reconnects } from '../sessions/reconnect'
 import { canOpen } from '../sessions/session-facts'
@@ -235,6 +236,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const activeScope = (): PaneId[] => (view.activePane === undefined ? [] : [view.activePane])
 
   function show(sessionId: string): void {
+    // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43); dann gilt dasselbe wie in ihr.
+    view.unpark()
     // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld, wird dieses aktiv.
     const pane = view.paneOfSession(sessionId)
     if (pane !== undefined) {
@@ -255,6 +258,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   function syncWithSessions(sessions: Session[]): void {
     followRenamed(sessions)
+    // Die behaltene Anordnung folgt neuen IDs und verliert Archiviertes; was die Liste noch nicht kennt, bleibt.
+    view.refreshParked(resolveWith(sessions, isReadOnly, { keepUnknown: true }))
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
@@ -350,9 +355,27 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (stillWanted()) show(sessionId)
   }
 
-  /** Zurück ins Raster: Alle Felder gehen. */
-  function backToGrid(): void {
-    leaving('all', back)
+  /**
+   * Zurück ins Raster (app-rahmen/43): Die Anordnung bleibt mit allem darin
+   * erhalten und fragt darum nichts, auch keine Canvas. Ohne Anordnung, etwa
+   * beim Start einer neuen Session, geht das Vollbild.
+   */
+  function backToGrid(): Promise<void> {
+    if (view.layout) view.park()
+    else back()
+    return Promise.resolve()
+  }
+
+  /**
+   * Die behaltene Anordnung geht ganz, etwa weil Zurück und Vor eine andere
+   * zeigen: Ungespeichertes darin fragt vorher, einzeln. `false`: „Abbrechen“,
+   * alles bleibt.
+   */
+  async function dropArrangement(): Promise<boolean> {
+    if (!view.parked) return true
+    if (!(await guards.confirmAll())) return false
+    view.dropParked()
+    return true
   }
 
   /** Zeigt die Datei im Hauptbereich, statt Raster oder Session. */
@@ -371,8 +394,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   const replaceWithFile = guards.guarded(showFile)
-  /** Eine Datei in ihrem Feld oder im aktiven (Explorer, Cmd+P, Board): Das bestehende Feld zu aktivieren, fragt nichts. */
+  /**
+   * Eine Datei in ihrem Feld oder im aktiven (Explorer, Cmd+P, Board): Das
+   * bestehende Feld zu aktivieren, fragt nichts. Aus dem Raster kommt dabei die
+   * behaltene Anordnung zurück (app-rahmen/43).
+   */
   function showFileGuarded(path: string): Promise<void> {
+    view.unpark()
     return activateFileField(path) ? Promise.resolve() : replaceWithFile(path)
   }
 
@@ -387,6 +415,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * sich dort.
    */
   function showFileBeside(path: string, edge: Edge = 'right'): void {
+    view.unpark()
     if (!view.layout) return showFile(path)
     view.dispatch({ type: 'split', edge, content: { kind: 'file', path } })
   }
@@ -407,6 +436,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * zum Löschen hat Ungespeichertes schon genannt (dateien/24).
    */
   function closeDeletedFiles(gone: (path: string) => boolean): void {
+    view.refreshParked((content) => (content.kind === 'file' && gone(content.path) ? undefined : content))
     for (const pane of view.panes) {
       const path = pane.content?.kind === 'file' ? pane.content.path : undefined
       if (path === undefined || !gone(path)) continue
@@ -486,6 +516,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const guardedOpenSession = guards.guarded(openSession)
   /** Eine Session in ihrem Feld oder im aktiven: Das bestehende Feld zu aktivieren, fragt eine Canvas nicht. */
   function openSessionGuarded(session: Session): Promise<void> {
+    // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
+    view.unpark()
     const pane = view.paneOfSession(session.id)
     // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es: der übliche Weg.
     const asTerminal = view.paneOfTerminal(session.id) !== undefined
@@ -496,6 +528,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
   async function switchSession(session: Session): Promise<void> {
+    view.unpark()
     const isLatest = nextSwitch()
     const before = view.view
     const pane = view.paneOfSession(session.id)
@@ -710,7 +743,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
     buildEnded,
     retryAttach,
     open: guards.guardedAsync(open),
-    back: guards.guarded(backToGrid),
+    back: backToGrid,
+    dropArrangement,
     fail,
     follow,
     syncWithSessions,

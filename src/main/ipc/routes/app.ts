@@ -14,7 +14,9 @@ import type { SidebarWidth } from '../../sidebar/sidebar-width'
 import type { SidebarTabs } from '../../sidebar/sidebar-tabs'
 import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../windows/window-guards'
 import type { AppRouter } from '../sender'
-import type { Disposable, WindowScopes } from '../../page/window-scope'
+import { WindowPart, type Disposable, type WindowScopes } from '../../page/window-scope'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import { missingFiles, type LayoutStore, type LayoutWriter } from '../../windows/layout-store'
 import { disposeAll } from './dispose-all'
 
 /**
@@ -33,12 +35,16 @@ export interface AppRouteDependencies {
   windows: AppWindowShell
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
   /** Die Grenzen je Fenster (`page/window-scope.ts`). */
-  scopes: Pick<WindowScopes, 'rateLimitPerPage'>
+  scopes: Pick<WindowScopes, 'rateLimitPerPage' | 'scopeOf'>
   shell: Pick<ShellHost, 'openUrl'>
   language: Pick<AppLanguage, 'chosenLanguage'>
   sidebarWidth: SidebarWidth
   sidebarCollapsed: Pick<SidebarCollapsed, 'sidebarCollapsed' | 'setSidebarCollapsed'>
   sidebarTabs: SidebarTabs
+  /** Die Anordnung je Umgebung (app-rahmen/43). */
+  layouts: LayoutStore
+  /** Ob die Dateien einer gemerkten Anordnung noch da sind. */
+  files: Pick<EnvironmentFiles, 'kind'>
   /** Das Protokoll des Prozesses; dort landen auch die Fehler der Oberfläche (A15). */
   log: Pick<FolderLog, 'info' | 'uiError'>
   /** Schreibt die Zeile `start` (technik/151). */
@@ -51,6 +57,9 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
   const linksOf = dependencies.scopes.rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
   const errorsOf = dependencies.scopes.rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
   const reportUiError = uiErrorReporter(dependencies.log)
+  // Je Fenster ein Schreiber; schließt das Fenster, schreibt er, was noch wartet.
+  const layoutWriters = new WindowPart<LayoutWriter>()
+  const { layouts, files } = dependencies
 
   return disposeAll([
     router.handle(app.claudeStatus, () => claude.status()),
@@ -64,6 +73,15 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     router.on(app.setSidebarCollapsed, (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed)),
     router.handle(app.sidebarTabs, () => sidebarTabs.sidebarTabs()),
     router.on(app.setSidebarTab, ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab)),
+    router.handle(app.layout, async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      const layout = environment && layouts.remembered(environment.path)
+      return environment && layout ? { layout, missing: await missingFiles(files, environment.path, layout) } : null
+    }),
+    router.on(app.setLayout, (layout, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (environment) layoutWriters.of(dependencies.scopes.scopeOf(sender), () => layouts.writer()).set(environment.path, layout)
+    }),
     router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
     router.on(app.reportStart, (report, sender) => dependencies.startReport.rendered(sender.id, report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),

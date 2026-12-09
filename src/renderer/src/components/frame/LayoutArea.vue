@@ -9,7 +9,9 @@
  * rollt; ein neues oder aktiv gewordenes Feld wird ins Bild gerollt. Ein
  * vergrößertes Feld (app-rahmen/42) füllt den sichtbaren Ausschnitt; die übrigen
  * bleiben, wo und wie groß sie sind, nur unsichtbar, damit ihre Terminals und
- * Dateien weiterleben.
+ * Dateien weiterleben. Verdeckt das Raster die Anordnung (app-rahmen/43), bleibt
+ * sie ebenso stehen, nur unsichtbar und ohne Tastatur: So behalten Dateien ihre
+ * ungespeicherten Änderungen und eine Canvas ihren Stand.
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
@@ -38,7 +40,9 @@ const scroller = useTemplateRef('scroller')
 const viewport = ref({ width: 0, height: 0 })
 
 const arrangement = computed(() =>
-  mainView.layout ? arrange(mainView.layout.root, viewport.value) : undefined)
+  mainView.arrangement ? arrange(mainView.arrangement.root, viewport.value) : undefined)
+/** Raster, Liste oder Board liegen vorn; die Anordnung wartet dahinter. */
+const away = computed(() => !mainView.layout)
 
 /** Wohin der Hauptbereich beim Vergrößern gerollt war: Das vergrößerte Feld deckt genau diesen Ausschnitt. */
 const scrolled = ref({ x: 0, y: 0 })
@@ -83,7 +87,7 @@ watch(
 </script>
 
 <template>
-  <div class="layout-area">
+  <div class="layout-area" :class="{ away }" :inert="away" :aria-hidden="away || undefined">
     <div ref="scroller" class="arrangement" :class="{ maximized: mainView.maximized !== undefined }" role="group" :aria-label="t.environment.pane.arrangement">
       <div
         v-if="arrangement"
@@ -91,7 +95,7 @@ watch(
         :style="{ width: `${arrangement.width}px`, height: `${arrangement.height}px` }"
       >
         <LayoutPane
-          v-for="pane in mainView.panes"
+          v-for="pane in mainView.arrangementPanes"
           :key="pane.id"
           :pane="pane"
           :box="boxOf(pane.id)"
@@ -111,6 +115,11 @@ watch(
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+
+/* Nicht `display: none`: Die Felder behalten Größe und Platz, ihre Terminals keine neue Größe. */
+.layout-area.away {
+  visibility: hidden;
 }
 
 .arrangement {

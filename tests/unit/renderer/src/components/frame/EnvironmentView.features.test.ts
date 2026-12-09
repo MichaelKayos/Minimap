@@ -73,22 +73,18 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
     expect(workflow.view).toBe('features')
   })
 
-  it('bleibt im Vollbild und zeigt die Features nicht, solange eine Datei mit Änderungen fragt', async () => {
+  it('zeigt die Features ohne Rückfrage; die Datei mit Änderungen bleibt in der Anordnung dahinter (app-rahmen/43)', async () => {
     const { api, mainView, edits, showFeatures, workflow } = await view()
     mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
     edits.register('p1', dirtyGuard())
     api.emit('go.requested', 'features')
     await flushPromises()
-    // Das Zurück wartet auf die Antwort der Rückfrage: Die Vorschau bleibt.
-    expect(edits.asking).toBeDefined()
-    expect(mainView.activeFile).toBe('notiz.txt')
-    expect(showFeatures).not.toHaveBeenCalled()
-    expect(workflow.view).not.toBe('features')
-    // Mit „Abbrechen“ bleibt alles, wie es war.
-    edits.asking!.resolve('cancel')
-    await flushPromises()
-    expect(mainView.activeFile).toBe('notiz.txt')
-    expect(showFeatures).not.toHaveBeenCalled()
+    expect(edits.asking).toBeUndefined()
+    expect(mainView.activeFile).toBeUndefined()
+    expect(showFeatures).toHaveBeenCalled()
+    expect(workflow.view).toBe('features')
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'notiz.txt' }])
+    expect(edits.hasUnsaved()).toBe(true)
   })
 })
 

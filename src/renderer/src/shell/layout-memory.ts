@@ -1,0 +1,133 @@
+/**
+ * Die Anordnung merken und wieder laden (app-rahmen/43, Plan
+ * `.scratch/app-rahmen/specs/felder.md`, „Merken je Umgebung“). Reine Logik ohne
+ * Vue: `toStored` macht aus einer Anordnung, was in `layouts.json` steht (ohne
+ * leere Felder, ohne IDs, das aktive Feld als Stelle); `fromStored` baut daraus
+ * wieder eine, mit neuen IDs. `refresh` bringt die Inhalte auf den Stand von
+ * heute: Was es nicht mehr gibt, fällt weg, und die Nachbarn bekommen den Platz.
+ */
+import type { StoredLayout, StoredNode } from '../../../shared/contract/stored-layout'
+import { paneIdOf } from '../../../shared/pane'
+import { sessionByAnyId, type Session } from '../../../shared/session'
+import { close, panes, replace, sameContent, type Content, type Layout, type LayoutNode } from './layout'
+
+/** Wie ein Inhalt heute aufgeht; `undefined`: Es gibt ihn nicht mehr, sein Feld fällt weg. */
+export type Resolve = (content: Content) => Content | undefined
+
+function storeNode(node: LayoutNode): StoredNode {
+  if (node.kind === 'pane') return { kind: 'pane', content: node.content! }
+  return { kind: 'split', direction: node.direction, children: node.children.map(storeNode), shares: [...node.shares] }
+}
+
+/** Die Anordnung, wie sie gemerkt wird: ohne leere Felder. Bleibt keins, gibt es nichts zu merken. */
+export function toStored(layout: Layout): StoredLayout | undefined {
+  let kept: Layout | undefined = layout
+  for (const pane of panes(layout)) if (kept && !pane.content) kept = close(kept, pane.id)
+  if (!kept) return undefined
+  const { active } = kept
+  return { root: storeNode(kept.root), active: Math.max(0, panes(kept).findIndex(({ id }) => id === active)) }
+}
+
+/** Anteile, die zusammen 100 ergeben; ohne brauchbare gleich verteilt. */
+function normalized(shares: readonly number[]): number[] {
+  const sum = shares.reduce((total, share) => total + share, 0)
+  return sum > 0 ? shares.map((share) => (share * 100) / sum) : shares.map(() => 100 / shares.length)
+}
+
+/**
+ * Jedes Feld zeigt, was `resolve` aus seinem Inhalt macht. Ein Feld, für das
+ * nichts bleibt, schließt; ebenso eins, dessen Inhalt schon ein Feld davor zeigt
+ * (etwa die alte und die neue ID derselben Session). Leere Felder bleiben.
+ * Bleibt kein Feld, gibt es keine Anordnung.
+ */
+export function refresh(layout: Layout, resolve: Resolve): Layout | undefined {
+  let now: Layout | undefined = layout
+  const seen: Content[] = []
+  for (const pane of panes(layout)) {
+    if (!now || !pane.content) continue
+    const today = resolve(pane.content)
+    if (!today || seen.some((one) => sameContent(one, today) || (one.kind === 'session' && today.kind === 'session' && one.id === today.id))) {
+      now = close(now, pane.id)
+      continue
+    }
+    seen.push(today)
+    now = replace(now, pane.id, today)
+  }
+  return now
+}
+
+/**
+ * Die gemerkte Anordnung mit neuen IDs ab `p<firstId>`, auf dem Stand von heute
+ * (`refresh`). Das aktive Feld ist das an der gemerkten Stelle; fällt es weg,
+ * wird ein Nachbar aktiv wie beim Schließen.
+ */
+export function fromStored(stored: StoredLayout, firstId: number, resolve: Resolve): Layout | undefined {
+  let next = firstId
+  const build = (node: StoredNode): LayoutNode =>
+    node.kind === 'pane'
+      ? { kind: 'pane', id: paneIdOf(next++), content: node.content }
+      : { kind: 'split', direction: node.direction, children: node.children.map(build), shares: normalized(node.shares) }
+  const root = build(stored.root)
+  const order = panes({ root, active: paneIdOf(firstId) })
+  return refresh({ root, active: (order[stored.active] ?? order[0]!).id }, resolve)
+}
+
+/** Wie viele IDs eine gemerkte Anordnung braucht. */
+export function storedPaneCount(stored: StoredLayout): number {
+  const count = (node: StoredNode): number => (node.kind === 'pane' ? 1 : node.children.reduce((sum, child) => sum + count(child), 0))
+  return count(stored.root)
+}
+
+/**
+ * Wie eine Session heute aufgeht: unter ihrer neuen ID, falls sie eine hat
+ * (`replaces`), als Leseansicht, wenn sie nicht hier laufen kann
+ * (`readOnly`). Archivierte fallen weg, ebenso Dateien aus `missing`.
+ * Unbekannte Sessions fallen weg; mit `keepUnknown` bleiben sie, etwa
+ * solange eine Liste nur noch nicht alles kennt.
+ */
+export function resolveWith(
+  sessions: readonly Session[],
+  readOnly: (session: Session) => boolean,
+  { missing = new Set<string>(), keepUnknown = false }: { missing?: ReadonlySet<string>; keepUnknown?: boolean } = {}
+): Resolve {
+  return (content) => {
+    if (content.kind === 'file') return missing.has(content.path) ? undefined : content
+    const session = sessionByAnyId([...sessions], content.id)
+    if (!session) return keepUnknown ? content : undefined
+    if (session.archived) return undefined
+    return { kind: 'session', id: session.id, reading: readOnly(session) }
+  }
+}
+
+/** Ein Feld der Miniatur im Knopf „Anordnung öffnen“, in den Maßen von `MINIATURE`. */
+interface MiniatureRect {
+  x: number
+  y: number
+  width: number
+  height: number
+  active: boolean
+}
+
+/** Die Miniatur ist so groß wie im Clickdummy: 22 × 15. */
+export const MINIATURE = { width: 22, height: 15 } as const
+
+/** Jedes Feld als Rechteck mit einem halben Punkt Abstand; das aktive ist markiert. */
+export function miniature(layout: Layout): MiniatureRect[] {
+  const out: MiniatureRect[] = []
+  const walk = (node: LayoutNode, x: number, y: number, width: number, height: number): void => {
+    if (node.kind === 'pane') {
+      const round = (value: number): number => Math.round(value * 10) / 10
+      out.push({ x: round(x + 0.5), y: round(y + 0.5), width: round(Math.max(1, width - 1)), height: round(Math.max(1, height - 1)), active: node.id === layout.active })
+      return
+    }
+    let offset = 0
+    node.children.forEach((child, at) => {
+      const part = node.shares[at]! / 100
+      if (node.direction === 'row') walk(child, x + offset * width, y, width * part, height)
+      else walk(child, x, y + offset * height, width, height * part)
+      offset += part
+    })
+  }
+  walk(layout.root, 0, 0, MINIATURE.width, MINIATURE.height)
+  return out
+}

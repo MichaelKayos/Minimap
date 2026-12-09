@@ -29,6 +29,7 @@ export function nordlicht(define) {
       await ensureClaude()
       // Jede Datei beginnt hier neu: Die Datei davor ließ eine Umgebung oder die Startseite offen.
       await showOnlyStartPage()
+      await forgetLayouts()
       await expect(find('h1=Startseite')).toBeVisible()
     })
 
@@ -67,6 +68,8 @@ export function nordlicht(define) {
           // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
           await host.viewport.clear()
           await host.media.emulate({ reducedMotion: null })
+          // Jeder Fall beginnt ohne gemerkte Anordnung (app-rahmen/43): Das Neuladen schreibt, was wartet.
+          await inPage(() => window.minimap.app.setLayout(null))
           // Neu laden beendet, was die Seite im Hauptprozess hielt (`page/window-scope.ts`), und
           // Canvas schreibt Offenes weg, wie beim Schließen. Vor dem nächsten Fall, nicht in ihm.
           await keptWindow.reload()
@@ -81,7 +84,13 @@ export function nordlicht(define) {
         }
       }
       await showOnlyStartPage()
+      await forgetLayouts()
     })
+
+    /** Ohne Fenster der Umgebung: Die nächste beginnt ohne gemerkte Anordnung (app-rahmen/43). */
+    function forgetLayouts() {
+      return rm(join(process.env.MINIMAP_E2E_ROOT, 'profile', 'layouts.json'), { force: true })
+    }
 
     /**
      * Wartet, bis der Hauptprozess die Sessions der Vorlage wieder als einzige laufende kennt.
@@ -133,6 +142,7 @@ export function nordlicht(define) {
       if (keptWindow) {
         keptWindow = undefined
         await showOnlyStartPage()
+        await forgetLayouts()
       }
       return startWindow
     }

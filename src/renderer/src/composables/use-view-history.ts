@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { api } from '../app/api'
 import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../shell/history-keys'
 import { terminalOf } from '../shell/main-view'
-import { panes, replace, type Content } from '../shell/layout'
+import { layoutKey, panes, replace, type Content } from '../shell/layout'
 import { useDragStore } from '../stores/drag'
 import { useSessionsStore } from '../stores/sessions'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
@@ -75,11 +75,15 @@ export function useViewHistory(): void {
 
   async function show(view: View): Promise<void> {
     drag.closePicker()
-    // Erst aus dem Vollbild: Eine Datei mit Änderungen fragt, und bei „Abbrechen“ bleibt alles.
+    // Erst aus dem Vollbild; die Anordnung bleibt dabei erhalten (app-rahmen/43).
     await terminals.back()
     if (isFullscreen(shown)) return
     const target = restored(view)
+    // Ist es die behaltene Anordnung, kommt sie zurück, wie sie ist (dieselben Felder, samt ungespeicherten Änderungen).
+    if (target.kind === 'open' && shown.parked && layoutKey(target.layout) === layoutKey(shown.parked)) return shown.set({ ...target, layout: shown.parked })
     if (await shownElsewhere(target)) return
+    // Eine andere Anordnung löst die behaltene ab: Ungespeichertes darin fragt vorher (bis app-rahmen/44).
+    if (target.kind === 'open' && !(await terminals.dropArrangement())) return
     shown.set(target)
   }
 

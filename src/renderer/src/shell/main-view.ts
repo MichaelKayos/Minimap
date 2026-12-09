@@ -46,6 +46,11 @@ export type ViewEvent =
   | { type: 'close'; pane: PaneId }
   /** Die Session hat eine neue ID (`/clear`): Ihr Feld folgt ihr. */
   | { type: 'follow'; from: string; to: string }
+  /**
+   * Die behaltene Anordnung kommt zurück (app-rahmen/43), so wie sie war; ein
+   * Board darunter bleibt darunter.
+   */
+  | { type: 'arrange'; layout: Layout }
   | { type: 'grid' }
   | { type: 'list'; kind: 'archive' | 'ended' }
   /**
@@ -168,6 +173,8 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return closePane(view, event.pane)
     case 'follow':
       return inLayout(view, (layout) => layouts.followSession(layout, event.from, event.to))
+    case 'arrange':
+      return withVia({ kind: 'open', layout: event.layout }, viaOf(view))
     case 'grid':
       return { kind: 'grid' }
     case 'list':

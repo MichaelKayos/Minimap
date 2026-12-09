@@ -22,6 +22,7 @@ import { isResuming, type ResumeDependencies } from '../sessions/resume'
 import { createSessions } from '../sessions'
 import { createSidebarCollapsed } from '../sidebar/sidebar-collapsed'
 import { createSidebarTabs } from '../sidebar/sidebar-tabs'
+import { createLayoutStore } from '../windows/layout-store'
 import { createSidebarWidth } from '../sidebar/sidebar-width'
 import { isStopping, type StopDependencies } from '../quit/stop'
 import {
@@ -275,6 +276,7 @@ export function compose(
       sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
       sidebarCollapsed,
       sidebarTabs: createSidebarTabs(appData, log),
+      layouts: createLayoutStore(appData, log),
       backlog: createBacklogSections(appData, log),
       preferences: createBoardPreferences({ appData, broadcast, log }),
       log,

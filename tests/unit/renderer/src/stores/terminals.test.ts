@@ -349,19 +349,22 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
     expect(mainView.activeFile).toBeUndefined()
   })
 
-  it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
+  it('Zurück fragt den Wächter nicht, die Anordnung bleibt; der Dateiwechsel wartet, bis er zustimmt (app-rahmen/43)', async () => {
     store.showFile('a.canvas')
     let answer = false
     const guard = vi.fn(() => Promise.resolve(answer))
     guards.registerLeaveGuard('p1', guard)
-    store.back()
-    await Promise.resolve()
-    await Promise.resolve()
+    await store.back()
+    expect(guard).not.toHaveBeenCalled()
+    expect(mainView.activeFile).toBeUndefined()
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }])
+    // Der Wechsel bringt die Anordnung zurück und fragt erst dann.
+    await store.showFile('b.md')
     expect(guard).toHaveBeenCalled()
     expect(mainView.activeFile).toBe('a.canvas')
     answer = true
-    store.showFile('b.md')
-    await vi.waitFor(() => expect(mainView.activeFile).toBe('b.md'))
+    await store.showFile('b.md')
+    expect(mainView.activeFile).toBe('b.md')
   })
 
   it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
@@ -376,7 +379,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
     store.showFile('a.canvas')
     guards.registerLeaveGuard('p1', () => Promise.resolve(false))
-    await store.back()
+    await store.showFile('b.md')
     expect(mainView.activeFile).toBe('a.canvas')
   })
 

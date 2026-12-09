@@ -119,7 +119,7 @@ Quelle: [Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md) (Variante
 - **Ein Fenster pro Umgebung.**
 - **Keine Tabs.** Mehrere Sessions laufen über das Raster und die Wechsel-Kästchen.
 
-> **Geplant, ersetzt die geteilte Ansicht:** [Felder im Hauptbereich](../../app-rahmen/specs/felder.md). Der Hauptbereich lässt sich beliebig oft neben- und untereinander in Felder teilen, die Anordnung wird je Umgebung gemerkt. „Keine Tabs“ bleibt. Die Abschnitte 5.3, 5.4, 7.2, 8.2, 8.4, 9.1 und 10 werden mit den Tickets 38, 39, 41 und 43 angepasst; 5.3, 7.2 und 9.1 sind mit 39 angepasst (jede Session und Datei nur in einem Feld), für die übrigen gilt bis dahin der Text hier.
+> **Geplant, ersetzt die geteilte Ansicht:** [Felder im Hauptbereich](../../app-rahmen/specs/felder.md). Der Hauptbereich lässt sich beliebig oft neben- und untereinander in Felder teilen, die Anordnung wird je Umgebung gemerkt. „Keine Tabs“ bleibt. Die Abschnitte 5.3, 5.4, 7.2, 8.2, 8.4, 9.1 und 10 werden mit den Tickets 38, 39, 41 und 43 angepasst; 5.3, 7.2 und 9.1 sind mit 39 angepasst (jede Session und Datei nur in einem Feld), die Rückfragen in 8.2 mit 43 (zurück zum Raster fragt nicht mehr), für die übrigen gilt bis dahin der Text hier.
 
 ### 5.1 Startseite
 
@@ -347,7 +347,8 @@ Ergänzt beim Bau von [Textdatei direkt in der Vorschau bearbeiten](../../dateie
 
 **Ungespeicherte Änderungen nicht verlieren**
 
-- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie verlässt, mit **Speichern**, **Verwerfen** und **Abbrechen**: Esc, „◀ Raster“, eine andere Datei oder Session in demselben Feld (Explorer, Cmd+P, Session-Wechsel), Schließen des Feldes (✕), „Neue Session“, Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Ohne ungespeicherte Änderungen fragt die App nie.
+- Hat eine Datei ungespeicherte Änderungen, fragt die App bei jedem Weg, der sie aus ihrem Feld nimmt, mit **Speichern**, **Verwerfen** und **Abbrechen**: eine andere Datei oder Session in demselben Feld (Explorer, Cmd+P, Session-Wechsel, Kachel, „Neue Session“), Schließen des Feldes (✕), Wechseln oder Schließen der Umgebung, Schließen des Fensters und Cmd+Q. Bei mehreren Dateien einzeln. Ohne ungespeicherte Änderungen fragt die App nie.
+- Zurück zum Raster (Cmd/Ctrl+Shift+G, „Alle Sessions“, „◀ Raster“, Esc) fragt nicht, auch keine Canvas: Die Anordnung bleibt mit allen ungespeicherten Änderungen erhalten, solange das Fenster offen ist, und kommt über „Anordnung öffnen“, eine Kachel oder den Explorer zurück (app-rahmen/43, [Plan der Felder](../../app-rahmen/specs/felder.md), „Zurück zum Raster und ungespeicherte Änderungen“).
 - „Speichern“ speichert und geht dann den Weg. Scheitert das Speichern, bleibt die Datei offen. „Verwerfen“ geht den Weg ohne Schreiben. „Abbrechen“ und Esc im Dialog lassen alles, wie es war.
 - Mehrere geänderte Dateien (geteilte Ansicht, mehrere Fenster) fragt die App einzeln, eine nach der anderen. Mit „Abbrechen“ bei einer bleibt alles offen. Gespeichert wird erst, wenn alle entschieden sind.
 - Beim Wechseln der Umgebung öffnet sich das neue Fenster, bevor das alte fragt. Bricht man dort ab, bleiben beide offen.

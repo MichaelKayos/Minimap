@@ -65,11 +65,16 @@ nordlicht(({ openProject }) => {
       await Promise.all(created.splice(0).map((file) => rm(file, { force: true })))
     })
 
-    /** Verlässt die Vorschau und verwirft dabei alles, was noch offen ist. */
+    /**
+     * Verlässt die Vorschau und verwirft dabei alles, was noch offen ist. Zurück zum Raster fragt
+     * nicht mehr, die Anordnung bleibt (app-rahmen/43): Erst eine andere Datei im Feld fragt.
+     */
     async function leaveDiscarding() {
+      await make('verworfen.txt', 'verworfen')
+      await explorerRow('verworfen.txt').click()
+      await choose('Verwerfen')
+      await expect(editor()).toHaveValue('verworfen')
       await keys(Key.Escape)
-      await expect(dialog()).toBeVisible()
-      await find('button=Verwerfen', dialog()).click()
     }
 
     test.describe('Bearbeiten und Speichern', () => {
@@ -189,39 +194,53 @@ nordlicht(({ openProject }) => {
     })
 
     test.describe('Ungespeicherte Änderungen nicht verlieren', () => {
-      test('fragt bei Esc und lässt mit „Abbrechen“ alles, wie es war', async () => {
+      test('fragt nicht beim Zurück ins Raster, aber wenn eine andere Datei sie ersetzt; „Abbrechen“ lässt alles, wie es war (app-rahmen/43)', async () => {
         const file = await make('rueckfrage.txt', 'eins')
+        await make('andere.txt', 'andere')
         await openProject()
         await explorerRow('rueckfrage.txt').click()
         await typeAtEnd(' zwei')
+        // Esc und Zurück zum Raster fragen nicht: Die Änderungen bleiben in der Anordnung.
         await keys(Key.Escape)
-        await expect(dialog()).toBeVisible()
+        await expectGrid()
+        await expect(dialog()).not.toBeAttached()
+        await explorerRow('rueckfrage.txt').click()
+        await expect(editor()).toHaveValue('eins zwei')
+        await expect(mark()).toBeVisible()
+
+        // Eine andere Datei im Feld fragt; „Abbrechen“ lässt alles, wie es war.
+        await explorerRow('andere.txt').click()
         await expect(dialog()).toContainText('ungespeicherte Änderungen', innerText)
         await choose('Abbrechen')
         await expect(editor()).toHaveValue('eins zwei')
         await expect(mark()).toBeVisible()
 
         // Esc im Dialog bricht ab.
-        await keys(Key.Escape)
+        await explorerRow('andere.txt').click()
         await expect(dialog()).toBeVisible()
         await keys(Key.Escape)
         await expect(dialog()).not.toBeAttached()
         await expect(editor()).toHaveValue('eins zwei')
 
         // „Verwerfen“ verlässt die Datei, ohne zu schreiben.
-        await keys(Key.Escape)
+        await explorerRow('andere.txt').click()
         await choose('Verwerfen')
-        await expectGrid()
+        await expect(editor()).toHaveValue('andere')
         expect(await read(file)).toBe('eins')
 
-        // „Speichern“ schreibt und verlässt sie.
+        // „Speichern“ schreibt und verlässt sie; Zurück zum Raster dazwischen fragt nicht.
         await explorerRow('rueckfrage.txt').click()
         await expect(editor()).toHaveValue('eins')
         await typeAtEnd('!')
         await backToGrid()
-        await choose('Speichern')
         await expectGrid()
+        await expect(dialog()).not.toBeAttached()
+        await explorerRow('andere.txt').click()
+        await choose('Speichern')
+        await expect(editor()).toHaveValue('andere')
         expect(await read(file)).toBe('eins!')
+        await keys(Key.Escape)
+        await expectGrid()
       })
 
       test('fragt beim Wechseln der Umgebung, bevor das alte Fenster sich schließt', async () => {

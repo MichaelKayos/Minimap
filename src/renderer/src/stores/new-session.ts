@@ -68,9 +68,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (!startup.requireClaude()) return Promise.resolve()
     // Eine offene Anordnung bleibt: Die neue Session ersetzt das aktive Feld (app-rahmen/39).
     if (view.layout && view.activePane !== undefined) return startInActivePane(view.activePane, request, ticket)
-    return new Promise((resolve) => {
-      guards.leaving('all', () => resolve(startNewSessionNow(request, ticket)))
-    })
+    // Ohne gezeigte Anordnung verlässt keine Datei ihr Feld: Eine behaltene bleibt, wie sie ist (app-rahmen/43).
+    return startNewSessionNow(request, ticket)
   }
 
   async function startNewSessionNow(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
@@ -111,7 +110,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
     terminals.newSession = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     terminals.add(result.sessionId)
-    if (wanted) terminals.activate(result.sessionId)
+    // Mit behaltener Anordnung ersetzt die Session dort das aktive Feld, wie ein Klick auf ihre Kachel (app-rahmen/43).
+    if (wanted && view.parked) terminals.show(result.sessionId)
+    else if (wanted) terminals.activate(result.sessionId)
     // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
     if (current.ticket) linkTicket?.(current.ticket, result.sessionId)
   }
@@ -222,8 +223,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function openDialog(preset?: DialogPreset): void {
     if (dialogs.busy() || dialogs.stopQuestion || !startup.requireClaude()) return
     // Mit offener Anordnung bleibt sie stehen; erst der Start ersetzt das aktive Feld und fragt dort.
-    if (view.layout) return openDialogNow(preset)
-    guards.leaving('all', () => openDialogNow(preset))
+    // Ohne gezeigte verlässt nichts ein Feld; eine behaltene bleibt (app-rahmen/43).
+    openDialogNow(preset)
   }
 
   function openDialogNow(preset?: DialogPreset): void {

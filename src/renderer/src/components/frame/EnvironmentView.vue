@@ -38,6 +38,7 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import { useOverlaysStore } from '../../stores/overlays'
+import { useLayoutMemoryStore } from '../../stores/layout-memory'
 import type { GoCommand } from '../../../../shared/contract/go'
 import { planGo, type PaneAction } from '../../shell/go-commands'
 import { useViewHistory } from '../../composables/use-view-history'
@@ -76,6 +77,7 @@ const notices = useNoticesStore()
 const explorer = useExplorerStore()
 const workflow = useWorkflowStore()
 const overlays = useOverlaysStore()
+const layoutMemory = useLayoutMemoryStore()
 const t = useMessages()
 const edits = useEditingStore()
 const deleting = useDeletingStore()
@@ -499,6 +501,18 @@ function leaveList(): void {
   if (list.value) mainView.dispatch({ type: 'grid' })
 }
 
+/**
+ * „Anordnung öffnen“ (app-rahmen/43): die behaltene Anordnung, wie sie war; die
+ * Tastatur geht an ihr zuletzt aktives Feld.
+ */
+async function openArrangement(): Promise<void> {
+  mainView.unpark()
+  await nextTick()
+  const pane = content.value?.querySelector<HTMLElement>(`[data-pane="${mainView.activePane}"]`)
+  const target = pane?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? pane
+  target?.focus({ preventScroll: true })
+}
+
 function showSessionList(kind: 'archive' | 'ended'): void {
   workflow.close()
   mainView.dispatch({ type: 'list', kind })
@@ -590,6 +604,7 @@ onMounted(() => {
   entryMenu.follow()
   workflow.follow()
   store.follow()
+  layoutMemory.follow()
   sidebarWidth.follow()
   stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)
@@ -669,6 +684,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           :show-counts="showCounts"
           :status-filter="statusFilter"
           @list="showSessionList"
+          @open-layout="openArrangement"
           @toggle="toggleFilter"
           @show-all="showAll"
         />
@@ -710,7 +726,8 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         @confirm="newSessions.confirmNewSession"
         @key="typeAheadBase"
       />
-      <LayoutArea v-if="mainView.layout" :sessions="sessions" @back="backToGrid" @stage="setPaneStage" />
+      <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->
+      <LayoutArea v-if="mainView.arrangement" :sessions="sessions" @back="backToGrid" @stage="setPaneStage" />
       <SessionPicker v-if="drag.pickerOpen" :sessions="rasterSessions" />
       <EnvironmentDialogs @open-found="openFound" />
       <!-- Hier entstehen die Terminals und warten, solange sie keinen Platz haben. -->

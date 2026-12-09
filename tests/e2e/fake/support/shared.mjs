@@ -242,7 +242,8 @@ export async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSH
 export const preview = () => find('[aria-label="Inhalt der Datei"]')
 export const coloredCode =() => find('.code span[style*="color"]', preview())
 export async function expectGrid() {
-  await expect(preview()).not.toBeAttached()
+  // Die Anordnung bleibt hinter dem Raster stehen, nur unsichtbar (app-rahmen/43).
+  await expect(preview()).not.toBeVisible()
   await expect(sessionHeading(sessionTitles.active)).toBeVisible()
 }
 

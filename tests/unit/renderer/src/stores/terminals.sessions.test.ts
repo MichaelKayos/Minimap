@@ -100,7 +100,7 @@ function dragStarted(kind: 'file' | 'session'): void {
 }
 
 describe('Zurück ins Raster aus der Teilung', () => {
-  it('verlässt beide Hälften, und die Session bleibt angehängt', async () => {
+  it('behält die Anordnung hinter dem Raster; die Session kommt in ihr Feld zurück (app-rahmen/43)', async () => {
     await store.open('a')
     showFileBeside('README.md')
     await vi.waitFor(() => expect(beside()).toBeDefined())
@@ -108,15 +108,16 @@ describe('Zurück ins Raster aus der Teilung', () => {
     await store.back()
     expect(mainView.activeTerminal).toBeUndefined()
     expect(mainView.activeFile).toBeUndefined()
-    expect(beside()).toBeUndefined()
-    expect(mainView.isSplit).toBe(false)
+    expect(mainView.layout).toBeUndefined()
+    expect(mainView.arrangementPanes).toHaveLength(2)
     // Die Kachel zeigt das Terminal weiter.
     expect(store.openIds).toEqual(['a'])
 
-    // Dieselbe Session öffnet sich wieder im Vollbild, ohne Teilung.
+    // Dieselbe Session öffnet die Anordnung wieder, mit ihrem Feld aktiv; die Datei steht noch daneben.
     await store.open('a')
     expect(mainView.activeTerminal).toBe('a')
-    expect(beside()).toBeUndefined()
+    expect(beside()).toBeDefined()
+    expect(mainView.isSplit).toBe(true)
     expect(store.openIds).toEqual(['a'])
   })
 })

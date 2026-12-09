@@ -11,6 +11,7 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useSessionMenuStore } from '../../stores/session-menu'
+import { useViewStore } from '../../stores/view'
 import AppIcon from '../frame/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
 import RenameButton from './RenameButton.vue'
@@ -34,7 +35,10 @@ const terminals = useTerminalsStore()
 const newSessions = useNewSessionStore()
 
 const sessionMenu = useSessionMenuStore()
+const view = useViewStore()
 const t = useMessages()
+/** Die Session steht in der Anordnung hinter dem Raster (app-rahmen/43): Ein Klick führt in ihr Feld. */
+const inLayout = computed(() => !!props.session.id && view.sessionsInArrangement.has(props.session.id))
 const now = useNow()
 
 // Neu gesetzt, sobald der Status wechselt.
@@ -181,6 +185,7 @@ function retry(): void {
       </p>
       <!-- Die Subagents vor dem Ticket: „Verknüpfen“ steht so immer ganz rechts. -->
       <SubagentList :subagents="session.subagents" compact />
+      <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
       <TicketLink v-if="!provisional" :session-id="session.id" />
     </footer>
   </article>
@@ -443,6 +448,13 @@ function retry(): void {
   color: var(--text);
   padding-top: 5px;
   border-top: 1px solid var(--line);
+}
+
+.in-layout {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
 }
 
 .tile-meta {

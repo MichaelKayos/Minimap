@@ -1,4 +1,5 @@
 ---
+stage: verify
 references:
   - .scratch/app-rahmen/specs/felder.md
 ---
@@ -43,19 +44,29 @@ Heute fragt `backToGrid()` in `stores/terminals.ts` über `leaving(allHalves, ba
 
 ## Abnahmekriterien
 
-- [ ] Mit gemerkter Anordnung steht im Kopf der Übersicht „Sessions“ vor „Beendet“ der Knopf „Anordnung öffnen · n Felder“ mit Miniatur; ein Klick öffnet die Anordnung unverändert mit dem zuletzt aktiven Feld; ohne Anordnung fehlt er; Kacheln in der Anordnung zeigen „in der Anordnung“ (E2E, auch nach einem Neustart)
+- [x] Mit gemerkter Anordnung steht im Kopf der Übersicht „Sessions“ vor „Beendet“ der Knopf „Anordnung öffnen · n Felder“ mit Miniatur; ein Klick öffnet die Anordnung unverändert mit dem zuletzt aktiven Feld; ohne Anordnung fehlt er; Kacheln in der Anordnung zeigen „in der Anordnung“ (E2E, auch nach einem Neustart)
 
-- [ ] Ein Klick auf eine Kachel öffnet die Anordnung: Steht die Session schon in einem Feld, wird es aktiv, sonst ersetzt sie das aktive Feld
-- [ ] Zurück zum Raster und wieder hinein: Felder, Teilerlage, aktives Feld und ungespeicherte Änderungen einer Datei sind unverändert da, ohne Rückfrage, auch mit einer geänderten Canvas (E2E mit `npm run test:e2e`)
-- [ ] Ersetzen, Schließen, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragen bei ungespeicherten Änderungen einzeln; „Abbrechen“ lässt alles offen
-- [ ] Nach einem Neustart der App zeigt die Umgebung zuerst das Raster; ein Klick auf eine Kachel einer gemerkten Session öffnet die gemerkte Anordnung mit diesem Feld aktiv (E2E)
-- [ ] Eine gemerkte, inzwischen beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld; eine gelöschte Datei oder archivierte Session fällt weg, die Nachbarn bekommen den Platz (Unit-Test des Ladens)
-- [ ] `layouts.json` hat `version`, wird atomar über `AppData` geschrieben, gedrosselt und beim Schließen des Fensters; eine kaputte oder neuere Datei wird ignoriert (Unit-Test)
-- [ ] Eine gemerkte Session mit neuer ID (`replaces`) steht nach dem Laden im selben Feld (Unit-Test)
-- [ ] Leere Felder und das Vergrößern werden nicht gemerkt; Pfade stehen relativ zur Umgebung
-- [ ] Spezifikation Session-App 8.2 angepasst
-- [ ] `npm run check` grün
+- [x] Ein Klick auf eine Kachel öffnet die Anordnung: Steht die Session schon in einem Feld, wird es aktiv, sonst ersetzt sie das aktive Feld
+- [x] Zurück zum Raster und wieder hinein: Felder, Teilerlage, aktives Feld und ungespeicherte Änderungen einer Datei sind unverändert da, ohne Rückfrage, auch mit einer geänderten Canvas (E2E mit `npm run test:e2e`)
+- [x] Ersetzen, Schließen, Umgebung wechseln oder schließen, Fenster schließen und Cmd+Q fragen bei ungespeicherten Änderungen einzeln; „Abbrechen“ lässt alles offen
+- [x] Nach einem Neustart der App zeigt die Umgebung zuerst das Raster; ein Klick auf eine Kachel einer gemerkten Session öffnet die gemerkte Anordnung mit diesem Feld aktiv (E2E)
+- [x] Eine gemerkte, inzwischen beendete Session steht als Leseansicht mit „Fortsetzen“ im Feld; eine gelöschte Datei oder archivierte Session fällt weg, die Nachbarn bekommen den Platz (Unit-Test des Ladens)
+- [x] `layouts.json` hat `version`, wird atomar über `AppData` geschrieben, gedrosselt und beim Schließen des Fensters; eine kaputte oder neuere Datei wird ignoriert (Unit-Test)
+- [x] Eine gemerkte Session mit neuer ID (`replaces`) steht nach dem Laden im selben Feld (Unit-Test)
+- [x] Leere Felder und das Vergrößern werden nicht gemerkt; Pfade stehen relativ zur Umgebung
+- [x] Spezifikation Session-App 8.2 angepasst
+- [x] `npm run check` grün
 
 ## Comments
 
 - 2026-12-09: Knopf „Anordnung öffnen“ beim Clickdummy entschieden ([`prototype/felder/`](../prototype/felder/README.md), `#grid`).
+- 2026-12-09 (Umsetzung):
+  - **Aufbau:** Die Anordnung lebt im View-Store weiter, solange Raster, Liste oder Board vorn liegen (`parked`, `arrangement`, `park()`, `unpark()`, `offerRemembered()`, `refreshParked()`, `dropParked()` in `stores/view.ts`). `LayoutArea` bleibt dabei gemountet, nur `visibility: hidden` und `inert`: Dateien behalten Entwürfe und Rückfragen (ihre Wächter bleiben angemeldet, darum fragen Fenster schließen, Umgebung wechseln und Cmd+Q weiter einzeln), eine Canvas ihren Stand. Terminals hängen dann wieder an ihrer Kachel. Es gibt höchstens eine Anordnung je Fenster.
+  - **Merken:** Vertrag `app.layout` / `app.setLayout` (`shared/contract/stored-layout.ts`, Schema mit Grenzen, nur relative Pfade ohne `..`), Route in `ipc/routes/app.ts`, Schlüssel ist die Umgebung des Fensters aus dem Register, nie ein Pfad der Oberfläche. `main/windows/layout-store.ts` schreibt über `AppData.update` gedrosselt (500 ms) mit einem Schreiber je Fenster, den der Bereich des Fensters beim Schließen, Neuladen oder Absturz leert. Renderer: `stores/layout-memory.ts` (lädt erst, wenn die Sessions da sind; schreibt erst nach dem Laden), reine Logik in `shell/layout-memory.ts` (`toStored`, `fromStored`, `refresh`, `resolveWith`, `miniature`).
+  - **Esc:** Esc in einer einzelnen Datei oder Leseansicht geht denselben Weg wie zurück zum Raster und fragt darum auch nicht mehr; Esc in einem geteilten Feld schließt es weiter mit Rückfrage. Den Rest regelt 41.
+  - **Über das Ticket hinaus, damit es bei einer Anordnung je Fenster bleibt:** „Neue Session“ aus dem Raster mit behaltener Anordnung startet wie bisher im Vollbild und ersetzt danach das aktive Feld der Anordnung (über `terminals.show`, mit Rückfrage bei ungespeicherter Datei); „Fortsetzen“ im Menü der Kachel öffnet die Leseansicht wie ein Klick auf die Kachel (`openSession`) statt alle Felder zu schließen. Zurück und Vor (bis 44): Ist das Ziel die behaltene Anordnung, kommt sie unverändert zurück; eine andere Anordnung fragt vorher nach Ungespeichertem in der behaltenen (`terminals.dropArrangement`).
+  - **Grenzen:** Eine Leseansicht in der behaltenen Anordnung folgt einer neuen ID beim nächsten Abgleich der Sessions (`refreshParked`), nicht erst beim Öffnen. Eine Session, die hinter dem Raster endet, steht beim Öffnen als Leseansicht im Feld (wie nach einem Neustart), statt dass ihr Feld schließt. Verschobene Dateien fallen erst beim nächsten Laden weg (wie gelöschte).
+  - **E2E-Rahmen:** `fake/support/nordlicht.mjs` setzt die gemerkte Anordnung zwischen den Fällen zurück (`setLayout(null)` vor dem Neuladen, `layouts.json` löschen ohne Fenster); `expectGrid` prüft „nicht sichtbar“ statt „nicht im Dokument“. `11-datei-bearbeiten`: Der Fall zur Rückfrage bei Esc prüft jetzt Q11 (keine Rückfrage beim Zurück, Rückfrage beim Ersetzen), `leaveDiscarding` verwirft über eine andere Datei. Die volle Suite lief nicht (nur die Läufe unten); andere Fälle, die nach einer Teilung über eine Kachel ins Vollbild wollen, könnten jetzt die Anordnung sehen.
+  - **Prüfung:** `npm run check` grün (492 Dateien, 5456 Tests; fallow ohne Befund). `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates`: Exit 0, nichts schlechter als die Basis (der Hinweis `css-dead-surface .top` in EnvironmentView.vue gilt für eine Regel, die schon in der Basis steht; „in der Anordnung“ hängt darum per `hidden` statt `v-if` an der Kachel). Einstieg: eager 1337289 Bytes bei 1315076 und Toleranz 0,1, Budget unverändert.
+  - **E2E (nur Stufe „fake“):** `app-rahmen/43` 5 bestanden (2 Fälle in `11-datei-bearbeiten`/`14-datei-neben-vollbild` umgeschrieben, 3 neu in `14`: Anordnung öffnen mit Teilerlage und Ungespeichertem, Canvas, Kacheln und Neustart). Gegenprobe: `app-rahmen/38` 4, `39` 2, `40` 7, `42` 5, „Datei bearbeiten“ 9 (darin Umgebung wechseln, Fenster schließen, App beenden), „Datei neben das Vollbild ziehen“ 6, „Explorer“ 5, alle bestanden. Der Fall „verlässt mit ◀ Raster beide Hälften“ prüft jetzt das Gegenteil (Teilung bleibt hinter dem Raster).
+  - **Nicht geprüft:** macOS (Cmd+Q dort nur über den gemeinsamen Weg mit Windows), ein echtes `claude` (nur der Fake), Schließen mit ✕ nur über die bestehenden Fälle von 40/42.

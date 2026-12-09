@@ -95,9 +95,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     if (action === 'session-stop') void stop(session)
     else if (action === 'session-rename') dialogs.openRename(session)
     else if (action === 'session-resume') {
-      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert.
-      terminals.read(sessionId)
-      void terminals.resume(sessionId)
+      // In der Leseansicht ist auch die Meldung zu sehen, falls es scheitert. Sie ersetzt nur das
+      // aktive Feld, wie ein Klick auf die Kachel; eine behaltene Anordnung kommt dabei zurück (app-rahmen/43).
+      void terminals.openSession(session).then(() => terminals.resume(sessionId))
     } else if (action === 'session-open') void terminals.openSession(session)
   }
 

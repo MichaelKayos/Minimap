@@ -67,6 +67,12 @@ export const environment = {
     sessions: 'Sessions',
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
+    /** Der Knopf vor „Beendet“, solange es eine gemerkte Anordnung gibt (app-rahmen/43). */
+    openLayout: 'Anordnung öffnen',
+    layoutPanes: (count: number) => `· ${count} ${count === 1 ? 'Feld' : 'Felder'}`,
+    openLayoutTitle: 'Die gemerkte Anordnung öffnen',
+    /** Auf der Kachel einer Session, die in der Anordnung steht. */
+    inLayout: 'in der Anordnung',
     countsLabel: 'Sessions je Status',
     showAll: 'Alle zeigen',
     /** Die Zähler sind Filter (U6). */

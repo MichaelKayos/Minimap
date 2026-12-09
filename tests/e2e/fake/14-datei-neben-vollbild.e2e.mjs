@@ -1,7 +1,8 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, findAll, inPage, innerText, keys, pause, pointer, releaseInput, test, textOf, waitUntil } from '../support/harness.mjs'
+import { canvasPlan, projectName, sessionTitles } from '../fixtures/fixtures.mjs'
+import { Key, expect, find, findAll, fromCenter, inPage, innerText, keys, pause, pointer, releaseInput, restartApp, test, textOf, waitUntil } from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
 import { project, backToGrid, goTo, sidebarTab, treeRow, menuOf, chooseInEntryMenu, restoreMenus } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
@@ -192,7 +193,7 @@ nordlicht(({ openProject }) => {
       await expect(find('.fullscreen:not(.hidden)')).not.toBeAttached()
     })
 
-    test('verlässt mit ◀ Raster beide Hälften und lässt die Session angehängt', async () => {
+    test('behält mit ◀ Raster die Teilung hinter dem Raster und lässt die Session angehängt (app-rahmen/43)', async () => {
       await runInBackground('geteilt6')
       await openProject()
       await tile().click()
@@ -203,13 +204,15 @@ nordlicht(({ openProject }) => {
 
       await backToGrid()
       await expect(tile()).toBeVisible()
-      expect(await previews().count()).toBe(0)
-      // Dieselbe Session öffnet sich wieder im Vollbild, ohne Teilung.
+      // Die Anordnung bleibt unsichtbar stehen (app-rahmen/43).
+      await expect(find('.file-preview')).not.toBeVisible()
+      // Die Session kommt in ihr Feld zurück, die Datei steht noch daneben.
       await tile().click()
       await expect(terminalHost()).toBeVisible()
+      await expect(find('.file-preview')).toBeVisible()
       const now = await rects()
-      expect(now.session.width).toBe(now.content.width)
-      expect(await previews().count()).toBe(0)
+      expect(isHalf(now.session, now.content, 'left')).toBe(true)
+      expect(await previews().count()).toBe(1)
     })
 
     test('verschiebt den Teiler bis zur Mindestbreite von 240 px und beginnt jede Teilung bei 50/50', async () => {
@@ -1037,6 +1040,199 @@ nordlicht(({ openProject }) => {
       } finally {
         await sidebarTab('explorer').click()
       }
+    })
+  })
+  test.describe('Anordnung je Umgebung merken (app-rahmen/43)', () => {
+    const note = 'anordnung-notiz.txt'
+    const layoutsFile = join(process.env.MINIMAP_E2E_ROOT, 'profile', 'layouts.json')
+    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
+    const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
+    const fields = () => findAll('section.field')
+    const openLayout = () => find('button.open-layout')
+    const askDialog = () => find('dialog.ask-dialog')
+    const editor = () => find(`section.field .file-preview [aria-label="Text der Datei"]`)
+
+    /** Die Felder in ihrer Reihenfolge: Platz, ob aktiv, ob sichtbar. */
+    const fieldBoxes = () => inPage(() => [...document.querySelectorAll('section.field')].map((field) => {
+      const rect = field.getBoundingClientRect()
+      return {
+        x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
+        active: field.classList.contains('active'),
+        visible: field.checkVisibility({ visibilityProperty: true })
+      }
+    }))
+    /** Was in `layouts.json` für die Umgebung steht. */
+    const remembered = async () => {
+      const stored = JSON.parse(await readFile(layoutsFile, 'utf8').catch(() => '{}'))
+      return Object.entries(stored).find(([key]) => key !== 'version')?.[1]
+    }
+    const panesOf = (node) => (node.kind === 'pane' ? [node.content] : node.children.flatMap(panesOf))
+
+    test.beforeAll(async () => {
+      await writeFile(join(project, note), 'notiz')
+    })
+
+    test.afterAll(async () => {
+      await rm(join(project, note), { force: true })
+    })
+
+    test('Zurück zum Raster fragt nicht; „Anordnung öffnen“ bringt Felder, Teilerlage, aktives Feld und Ungespeichertes unverändert zurück', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      try {
+        await menuOf(fileRow(note))
+        await chooseInEntryMenu('Rechts daneben öffnen')
+      } finally {
+        await restoreMenus()
+      }
+      await expect(fields()).toHaveCount(2)
+      await expect(editor()).toHaveValue('notiz')
+      await inPage(() => {
+        const field = document.querySelector('section.field.active textarea')
+        field.focus()
+        field.setSelectionRange(field.value.length, field.value.length)
+      })
+      await keys(' neu')
+      await expect(find('section.field.active .unsaved')).toBeVisible()
+      // Der Teiler zwei Schritte nach rechts, dann wird das linke Feld aktiv.
+      await find('[role="separator"][aria-label="Teiler zwischen den Feldern"]').focus()
+      await keys(Key.ArrowRight, Key.ArrowRight)
+      await fields().nth(0).click()
+      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+      const before = await fieldBoxes()
+      expect(before[0].width).toBeGreaterThan(before[1].width)
+      // Die Datei bleibt dieselbe Ansicht: eine Marke an ihrem Element überlebt nur, wenn nichts neu lädt.
+      await inPage(() => (document.querySelectorAll('section.field .file-preview')[1].dataset.e2e = 'gleich'))
+
+      // Cmd/Ctrl+Shift+G: ohne Rückfrage ins Raster, die Anordnung bleibt unsichtbar stehen.
+      await backToGrid()
+      await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
+      await expect(askDialog()).not.toBeAttached()
+      expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
+      // Der Knopf vor „Beendet“ mit der Miniatur: zwei Felder, das linke gefüllt.
+      await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      const buttons = await inPage(() => [...document.querySelectorAll('.list-buttons button')].map((button) => button.textContent.trim()))
+      expect(buttons[0]).toContain('Anordnung öffnen')
+      expect(buttons[1]).toContain('Beendet')
+      await expect(findAll('svg.mini-layout rect', openLayout())).toHaveCount(2)
+      const on = await inPage(() => [...document.querySelectorAll('button.open-layout rect')].map((rect) => rect.classList.contains('on')))
+      expect(on).toEqual([true, false])
+      // Gemerkt wird ohne ungespeicherte Änderungen, mit Pfaden relativ zur Umgebung.
+      await waitUntil(async () => (await remembered())?.active === 0, { timeoutMsg: 'layouts.json nennt das linke Feld nicht als aktiv.' })
+      expect(panesOf((await remembered()).root)).toEqual([{ kind: 'file', path: 'README.md' }, { kind: 'file', path: note }])
+
+      await openLayout().click()
+      await expect(fields().nth(0)).toBeVisible()
+      expect(await fieldBoxes()).toEqual(before)
+      await expect(askDialog()).not.toBeAttached()
+      await expect(editor()).toHaveValue('notiz neu')
+      await expect(find('section.field:nth-of-type(2) .file-preview')).toHaveAttribute('data-e2e', 'gleich')
+
+      // „Alle Sessions“ über dem Session-Baum geht denselben Weg.
+      await sidebarTab('sessions').click()
+      try {
+        await find('button*=Alle Sessions').click()
+        await expect(openLayout()).toBeVisible()
+        await expect(askDialog()).not.toBeAttached()
+      } finally {
+        await sidebarTab('explorer').click()
+      }
+      await openLayout().click()
+      await expect(editor()).toHaveValue('notiz neu')
+
+      // Speichern, damit nichts offen bleibt.
+      await fields().nth(1).click()
+      await host.menu.click(['Datei', 'Speichern'], { window: projectName })
+      await expect(find('section.field .unsaved')).not.toBeAttached()
+      expect(await readFile(join(project, note), 'utf8')).toBe('notiz neu')
+      await writeFile(join(project, note), 'notiz')
+    })
+
+    test('eine geänderte Canvas fragt beim Zurück zum Raster nicht und steht unverändert wieder da', async () => {
+      const canvasFile = join(project, 'plan.canvas')
+      try {
+        await openProject()
+        await fileRow('plan.canvas').click()
+        await expect(find('.canvas-view .vue-flow__node').first()).toBeVisible()
+        // Eine freie Stelle der Fläche für einen neuen Textknoten.
+        const free = await inPage(() => {
+          const pane = document.querySelector('.vue-flow__pane').getBoundingClientRect()
+          const isPane = (x, y) => document.elementFromPoint(x, y)?.classList.contains('vue-flow__pane')
+          for (const [dx, dy] of [[0, 150], [0, -150], [250, 100], [-250, 100], [250, -100], [-250, -100], [-250, 0], [250, 0]]) {
+            if (isPane(pane.x + pane.width / 2 + dx, pane.y + pane.height / 2 + dy)) return { x: dx, y: dy }
+          }
+          return null
+        })
+        expect(free).not.toBeNull()
+        await find('.vue-flow__pane').dblclick({ position: await fromCenter(find('.vue-flow__pane'), free) })
+        await expect(find('.canvas-view textarea')).toBeFocused()
+        await keys('Entwurf')
+        await inPage(() => (document.querySelector('.canvas-view').dataset.e2e = 'gleich'))
+
+        await backToGrid()
+        await expect(openLayout()).toBeVisible()
+        await expect(askDialog()).not.toBeAttached()
+        await openLayout().click()
+        await expect(find('.canvas-view')).toBeVisible()
+        await expect(askDialog()).not.toBeAttached()
+        // Dieselbe Ansicht mit dem neuen Knoten: nichts neu geladen.
+        await expect(find('.canvas-view')).toHaveAttribute('data-e2e', 'gleich')
+        await expect(find('.canvas-view')).toContainText('Entwurf', innerText)
+        await keys(Key.Escape)
+      } finally {
+        await writeFile(canvasFile, canvasPlan)
+      }
+    })
+
+    test('ohne Anordnung kein Knopf; eine Kachel führt in ihr Feld oder ersetzt das aktive; nach dem Neustart erst das Raster', async () => {
+      await openProject()
+      await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
+      await expect(openLayout()).not.toBeAttached()
+      await expect(find('.in-layout:not([hidden])')).not.toBeAttached()
+
+      // Erste Session als Leseansicht, daneben ein leeres Feld (aktiv).
+      await tileOf(sessionTitles.review).click()
+      await expect(find('.reading')).toBeVisible()
+      await goTo('splitRight')
+      await expect(fields()).toHaveCount(2)
+      await backToGrid()
+      await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      await expect(find('.in-layout', tileOf(sessionTitles.review))).toHaveText('in der Anordnung', innerText)
+      await expect(find('.in-layout', tileOf(sessionTitles.active))).not.toBeVisible()
+
+      // Eine Kachel, deren Session in keinem Feld steht: Sie ersetzt das aktive (leere) Feld.
+      await tileOf(sessionTitles.active).click()
+      await expect(fields()).toHaveCount(2)
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+      await expect(find('h1=Leeres Feld')).not.toBeAttached()
+      await expect(findAll('section.field .reading')).toHaveCount(2)
+      await backToGrid()
+      // Eine Kachel, deren Session schon in einem Feld steht: Ihr Feld wird aktiv.
+      await tileOf(sessionTitles.review).click()
+      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+      await expect(fields()).toHaveCount(2)
+      await backToGrid()
+      await waitUntil(async () => {
+        const stored = await remembered()
+        return stored?.active === 0 && panesOf(stored.root).length === 2
+      }, { timeoutMsg: 'layouts.json hat die Anordnung nicht.' })
+
+      // Nach dem Neustart: zuerst das Raster, Knopf und Kacheln wie vorher.
+      await restartApp()
+      await openProject()
+      await expect(find(`h2=${sessionTitles.active}`)).toBeVisible()
+      expect((await fieldBoxes()).every(({ visible }) => !visible)).toBe(true)
+      await expect(openLayout()).toHaveText('Anordnung öffnen · 2 Felder', innerText)
+      await expect(find('.in-layout', tileOf(sessionTitles.review))).toBeVisible()
+      await expect(find('.in-layout', tileOf(sessionTitles.active))).toBeVisible()
+      // Ein Klick auf die Kachel der Session im zuletzt nicht aktiven Feld: die Anordnung mit diesem Feld aktiv.
+      await tileOf(sessionTitles.active).click()
+      await expect(fields()).toHaveCount(2)
+      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+      await expect(findAll('section.field .reading')).toHaveCount(2)
+      // „Anordnung öffnen“ fehlt, solange sie zu sehen ist; hinter dem Raster ist sie wieder da.
+      await backToGrid()
+      await expect(openLayout()).toBeVisible()
     })
   })
 })

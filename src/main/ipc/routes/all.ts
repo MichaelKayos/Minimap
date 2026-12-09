@@ -19,6 +19,7 @@ import type { Sessions } from '../../sessions'
 import type { SidebarCollapsed } from '../../sidebar/sidebar-collapsed'
 import type { SidebarTabs } from '../../sidebar/sidebar-tabs'
 import type { SidebarWidth } from '../../sidebar/sidebar-width'
+import type { LayoutStore } from '../../windows/layout-store'
 import type { SystemHost } from '../../host/system-host'
 import type { BacklogSections } from '../../workflow/backlog-sections'
 import type { BoardPreferencesStore } from '../../workflow/preferences'
@@ -65,6 +66,7 @@ export interface RouteDependencies {
   sidebarWidth: SidebarWidth
   sidebarCollapsed: SidebarCollapsed
   sidebarTabs: SidebarTabs
+  layouts: LayoutStore
   backlog: BacklogSections
   preferences: BoardPreferencesStore
   /** Das Protokoll des Prozesses (technik/147). */

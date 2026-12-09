@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { followSession, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
+import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
 import type { View } from '../shell/view-history'
 
@@ -31,11 +33,22 @@ export const useViewStore = defineStore('view', () => {
    * des Fensters: nicht in `View`, also weder im Verlauf noch in `layouts.json`.
    */
   const maximized = ref<PaneId>()
+  /**
+   * Die Anordnung, solange Raster, Liste oder Board sie verdecken (app-rahmen/43):
+   * Zurück zum Raster gibt sie nicht auf. Ihre Felder bleiben im Fenster, mit
+   * Terminals, Dateien samt ungespeicherten Änderungen und Canvas, und kommen
+   * über „Anordnung öffnen“, eine Kachel oder den Explorer zurück. Nicht in
+   * `View`, also nicht im Verlauf. Es gibt höchstens eine Anordnung: gezeigt
+   * (`layout`) oder behalten (`parked`).
+   */
+  const parked = shallowRef<Layout>()
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
 
   function apply(after: View): void {
     view.value = after
+    // Zeigt der Hauptbereich eine Anordnung, ist es die einzige.
+    if (after.kind === 'open') parked.value = undefined
     // Nur das aktive Feld bleibt vergrößert; ist es weg oder wechselt die Tastatur, endet das Vergrößern.
     const layout = layoutOf(after)
     if (maximized.value !== undefined && (!layout || layout.active !== maximized.value)) maximized.value = undefined
@@ -51,6 +64,10 @@ export const useViewStore = defineStore('view', () => {
   }
 
   function dispatch(event: ViewEvent): void {
+    // Auch die behaltene Anordnung folgt einer Session auf ihre neue ID.
+    if (event.type === 'follow' && parked.value) parked.value = followSession(parked.value, event.from, event.to)
+    // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
+    if (event.type === 'show' && parked.value && !layoutOf(view.value)) unpark()
     // Teilen, Schließen und jeder Wechsel der Ansicht stellen zuerst die Anordnung wieder her.
     if (event.type !== 'show' && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate') maximized.value = undefined
     const after = next(view.value, event, paneIdOf(paneCount + 1))
@@ -61,6 +78,52 @@ export const useViewStore = defineStore('view', () => {
 
   /** Die Anordnung der offenen Ansicht. */
   const layout = computed(() => layoutOf(view.value))
+  /** Die Anordnung des Fensters, gezeigt oder behalten. */
+  const arrangement = computed(() => layout.value ?? parked.value)
+  /** Die Felder der Anordnung des Fensters, auch wenn sie gerade nicht zu sehen ist. */
+  const arrangementPanes = computed(() => (arrangement.value ? panesOf(arrangement.value) : []))
+  /** Die Sessions in der Anordnung des Fensters: Ihre Kacheln zeigen „in der Anordnung“. */
+  const sessionsInArrangement = computed(() => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : []))))
+
+  /**
+   * Zurück zum Raster (app-rahmen/43): Die Anordnung geht aus dem Bild, bleibt
+   * aber, wie sie ist; ein Board darunter kommt wieder nach vorn. Das Vergrößern
+   * endet. Ohne Anordnung geschieht nichts.
+   */
+  function park(): void {
+    const now = view.value
+    if (now.kind !== 'open') return
+    maximized.value = undefined
+    view.value = next(now, { type: 'leave' }, paneIdOf(paneCount + 1))
+    parked.value = now.layout
+  }
+
+  /** „Anordnung öffnen“: Die behaltene Anordnung kommt unverändert zurück, mit dem zuletzt aktiven Feld. */
+  function unpark(): void {
+    const kept = parked.value
+    if (kept && !layoutOf(view.value)) dispatch({ type: 'arrange', layout: kept })
+  }
+
+  /** Die behaltene Anordnung geht ganz, etwa bevor Zurück und Vor eine andere zeigen. */
+  function dropParked(): void {
+    parked.value = undefined
+  }
+
+  /** Die behaltene Anordnung auf dem Stand von heute (`refresh`): Was es nicht mehr gibt, fällt weg. */
+  function refreshParked(resolve: Resolve): void {
+    if (parked.value) parked.value = refresh(parked.value, resolve)
+  }
+
+  /**
+   * Die gemerkte Anordnung der Umgebung steht bereit (`layouts.json`), mit neuen
+   * IDs. Hat das Fenster inzwischen schon eine, bleibt es bei der.
+   */
+  function offerRemembered(stored: StoredLayout, resolve: Resolve): void {
+    if (arrangement.value) return
+    const restored = fromStored(stored, paneCount + 1, resolve)
+    paneCount += storedPaneCount(stored)
+    parked.value = restored
+  }
   /** Alle Felder in Lesereihenfolge; ohne Anordnung keins. */
   const panes = computed(() => (layout.value ? panesOf(layout.value) : []))
   /** Das Feld mit der Tastatur. */
@@ -173,6 +236,15 @@ export const useViewStore = defineStore('view', () => {
     set,
     dispatch,
     layout,
+    parked,
+    arrangement,
+    arrangementPanes,
+    sessionsInArrangement,
+    park,
+    unpark,
+    dropParked,
+    refreshParked,
+    offerRemembered,
     panes,
     activePane,
     active,

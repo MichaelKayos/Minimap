@@ -71,5 +71,10 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
     }
   }
 
-  return { leaving, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
+  /** Alle Felder gehen: erst jede Canvas, dann jede Datei mit Änderungen, einzeln. `false`: „Abbrechen“. */
+  async function confirmAll(): Promise<boolean> {
+    return (await mayLeave('all')) && (await editing.confirmLeave('all'))
+  }
+
+  return { leaving, confirmAll, registerLeaveGuard, unregisterLeaveGuard, hasGuardedUnsaved, guarded, guardedAsync }
 })

@@ -59,6 +59,10 @@ export const environment: EnvironmentMessages = {
     sessions: 'Sessions',
     ended: (count) => `Ended (${count})`,
     archive: (count) => `Archive (${count})`,
+    openLayout: 'Open layout',
+    layoutPanes: (count) => `· ${count} ${count === 1 ? 'pane' : 'panes'}`,
+    openLayoutTitle: 'Open the remembered layout',
+    inLayout: 'in the layout',
     countsLabel: 'Sessions by status',
     /** Once above the grid while a session runs in a terminal (app-rahmen/21). Around `<code>/bg</code>`. */
     showAll: 'Show all',
