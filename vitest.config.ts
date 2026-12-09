@@ -26,6 +26,8 @@ const exclude = [...configDefaults.exclude, '.claude/worktrees/**', '**/*.pty.te
 
 export default defineConfig({
   test: {
+    // Ein vergessenes `.only` lässt den Lauf scheitern, auch ohne gesetztes CI.
+    allowOnly: false,
     // Am Ende: welche Tests übersprungen wurden und warum.
     reporters: ['default', './tests/skipped-reporter.ts'],
     projects: [
@@ -80,7 +82,14 @@ export default defineConfig({
       // Das Vue-Plugin der Projekte dom und ssr übersetzt die Komponenten, und die SSR-Tests (render.testutil.ts) laden
       // viele davon. Sie erreichen nur den Weg bis vor onMounted; Handler und Logik nach dem
       // Einhängen bleiben bei 0 %, bis Tests sie aufrufen.
-      include: ['src/**/*.ts', 'src/**/*.vue', 'scripts/**/*.mjs']
+      include: ['src/**/*.ts', 'src/**/*.vue', 'scripts/**/*.mjs'],
+      // Untergrenze für den übertragbaren Kern (codebase-quality/68). Stand 8.12.: shared 87,5 %
+      // Anweisungen und 86,0 % Zweige, main/ports 87,5 % und 90,0 %. Die Schwellen liegen darunter,
+      // damit die Abdeckung nur durch Tests, nicht durch Zufall unter die Grenze fällt.
+      thresholds: {
+        'src/shared/**': { statements: 85, branches: 80 },
+        'src/main/ports/**': { statements: 85 }
+      }
     }
   }
 })

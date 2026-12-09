@@ -84,13 +84,13 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
     if (section === 'host' || section === 'language') api[section] = entries
     else api[section] = mockSection(section, entries as Record<string, unknown>, counts, sessions)
   }
-  api.pathOfFile = vi.fn(() => '')
+  api['pathOfFile'] = vi.fn(() => '')
   applyOverrides(api, overrides)
 
-  api.emit = (name: string, value: unknown) => fake.emit(channelOf(name), value)
-  api.emitFor = (name: string, sessionId: string, value: SessionEvents[SessionEvent]) =>
+  api['emit'] = (name: string, value: unknown) => fake.emit(channelOf(name), value)
+  api['emitFor'] = (name: string, sessionId: string, value: SessionEvents[SessionEvent]) =>
     fake.emit(channelOf(name), { ...value, sessionId })
-  api.listeners = (name: string) => counts.get(name) ?? sessions.get(name)?.size ?? 0
+  api['listeners'] = (name: string) => counts.get(name) ?? sessions.get(name)?.size ?? 0
 
   return api as unknown as FakeApi
 }

@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     name: 'pty',
+    allowOnly: false,
     environment: 'node',
     include: ['tests/unit/main/**/*.pty.test.ts'],
     exclude: ['.claude/worktrees/**', '**/node_modules/**'],

@@ -82,7 +82,7 @@ export function parseCanvas(text: string): ParseResult {
   const root = raw as Record<string, unknown>
   const layout = detectLayout(text, root)
   // Fehlende Listen hängen hinten an; hadNodes/hadEdges lassen sie beim Schreiben wieder weg.
-  root.nodes ??= []
-  root.edges ??= []
+  root['nodes'] ??= []
+  root['edges'] ??= []
   return { ok: true, file: { doc: root as CanvasDoc, layout } }
 }

@@ -57,7 +57,7 @@ describe('Fehlertoleranz', () => {
 describe('Herkunft', () => {
   const from = (line: string, entrypoint: string | undefined): string => {
     const entry = JSON.parse(line) as Record<string, unknown>
-    entry.entrypoint = entrypoint
+    entry['entrypoint'] = entrypoint
     return JSON.stringify(entry)
   }
   const originOf = (...entries: string[]) => summarizeTranscript(transcript(...entries)).origin

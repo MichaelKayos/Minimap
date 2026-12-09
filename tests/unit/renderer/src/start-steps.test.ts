@@ -31,7 +31,7 @@ describe('Aufbau einer neuen Session', () => {
 
   it('der laufende Schritt scheitert mit Meldung, danach bewegt sich nichts mehr', () => {
     const build = fail(reach(startBuild(0), 'started', 100), 'Workspace not trusted', 300)
-    expect(states(build).started).toBe('failed')
+    expect(states(build)['started']).toBe('failed')
     expect(currentStep(build)?.key).toBe('started')
     expect(build.failure).toBe('Workspace not trusted')
     expect(reach(build, 'found', 400)).toBe(build)
@@ -59,7 +59,7 @@ describe('Start und ein schon laufendes Terminal', () => {
   })
 
   it('ohne Terminal: Es wird verbunden', () => {
-    expect(states(continueWith(started, undefined, 200)).connecting).toBe('running')
+    expect(states(continueWith(started, undefined, 200))['connecting']).toBe('running')
   })
 })
 

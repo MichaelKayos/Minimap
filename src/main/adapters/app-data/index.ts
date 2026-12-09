@@ -9,7 +9,7 @@ import { readJsonFileChecked, writeJsonFile } from './json-file'
 const VERSION = 1
 
 function isNewer(value: unknown): boolean {
-  const version = asObject(value).version
+  const version = asObject(value)['version']
   return typeof version === 'number' && version > VERSION
 }
 

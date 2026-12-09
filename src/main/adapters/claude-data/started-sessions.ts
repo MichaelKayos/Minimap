@@ -25,21 +25,21 @@ export function newStartScan(): StartScan {
 }
 
 function timeOf(entry: Json): number | undefined {
-  const parsed = typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+  const parsed = typeof entry['timestamp'] === 'string' ? Date.parse(entry['timestamp']) : NaN
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
 function blocksOf(entry: Json): Json[] {
-  const message = entry.message
-  const content = isObject(message) ? message.content : undefined
+  const message = entry['message']
+  const content = isObject(message) ? message['content'] : undefined
   return Array.isArray(content) ? content.filter(isObject) : []
 }
 
 function rememberCommands(entry: Json, scan: StartScan): void {
   for (const block of blocksOf(entry)) {
     const { id, name, input } = block
-    if (block.type !== 'tool_use' || typeof id !== 'string' || typeof name !== 'string') continue
-    const command = isObject(input) ? input.command : undefined
+    if (block['type'] !== 'tool_use' || typeof id !== 'string' || typeof name !== 'string') continue
+    const command = isObject(input) ? input['command'] : undefined
     if (!SHELL_TOOLS.has(name) || typeof command !== 'string' || !BG_COMMAND.test(command)) continue
     scan.set(id, timeOf(entry))
     if (scan.size > COMMANDS_KEPT) scan.delete(scan.keys().next().value!)
@@ -50,7 +50,7 @@ function resultText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
   return content
-    .map((part) => (isObject(part) && typeof part.text === 'string' ? part.text : ''))
+    .map((part) => (isObject(part) && typeof part['text'] === 'string' ? part['text'] : ''))
     .join('\n')
 }
 
@@ -61,11 +61,11 @@ function attachIdsIn(text: string): string[] {
 function startsOfResults(entry: Json, scan: StartScan): StartedSession[] {
   const resultAt = timeOf(entry)
   return blocksOf(entry).flatMap((block) => {
-    const id = block.tool_use_id
-    if (block.type !== 'tool_result' || typeof id !== 'string' || !scan.has(id)) return []
+    const id = block['tool_use_id']
+    if (block['type'] !== 'tool_result' || typeof id !== 'string' || !scan.has(id)) return []
     const commandAt = scan.get(id)
     scan.delete(id)
-    return attachIdsIn(resultText(block.content)).map((attachId) => ({ attachId, commandAt, resultAt }))
+    return attachIdsIn(resultText(block['content'])).map((attachId) => ({ attachId, commandAt, resultAt }))
   })
 }
 
@@ -81,8 +81,8 @@ export function collectStarts(text: string, scan: StartScan): StartedSession[] {
     if (!line.includes('--bg') && !line.includes('backgrounded')) continue
     const entry = parseLine(line)
     if (!entry) continue
-    if (entry.type === 'assistant') rememberCommands(entry, scan)
-    else if (entry.type === 'user') starts.push(...startsOfResults(entry, scan))
+    if (entry['type'] === 'assistant') rememberCommands(entry, scan)
+    else if (entry['type'] === 'user') starts.push(...startsOfResults(entry, scan))
   }
   return starts
 }
@@ -117,8 +117,8 @@ export interface DerivedFrom {
 }
 
 function sourceId(sessions: unknown[], via: string): string | undefined {
-  const source = sessions.find((entry) => isObject(entry) && entry.via === via && typeof entry.id === 'string')
-  return isObject(source) ? (source.id as string) : undefined
+  const source = sessions.find((entry) => isObject(entry) && entry['via'] === via && typeof entry['id'] === 'string')
+  return isObject(source) ? (source['id'] as string) : undefined
 }
 
 /**
@@ -133,10 +133,10 @@ function sourceId(sessions: unknown[], via: string): string | undefined {
 export function derivedFromIn(line: string): DerivedFrom {
   if (!line.includes('derived-from')) return {}
   const entry = parseLine(line)
-  if (!entry || entry.type !== 'derived-from' || !Array.isArray(entry.sessions)) return {}
-  const clearedFrom = sourceId(entry.sessions, 'clear')
+  if (!entry || entry['type'] !== 'derived-from' || !Array.isArray(entry['sessions'])) return {}
+  const clearedFrom = sourceId(entry['sessions'], 'clear')
   if (clearedFrom) return { clearedFrom }
-  const launchedFrom = sourceId(entry.sessions, 'launch')
+  const launchedFrom = sourceId(entry['sessions'], 'launch')
   return launchedFrom ? { launchedFrom } : {}
 }
 

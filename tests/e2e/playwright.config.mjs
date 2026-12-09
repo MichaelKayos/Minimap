@@ -26,10 +26,12 @@ export default defineConfig({
   // Eine App, ein Fenster vorn: Die Fälle laufen nacheinander in einem Worker.
   workers: 1,
   fullyParallel: false,
+  // Ein vergessenes `test.only` lässt den Lauf scheitern.
+  forbidOnly: true,
   retries: 0,
   timeout: 45_000,
   expect: { timeout: 10_000 },
   outputDir: join(process.env.MINIMAP_E2E_ARTIFACTS ?? join(root, 'artifacts'), 'playwright'),
-  // result.json prüft run.mjs: mindestens ein bestandener Fall, keiner gescheitert.
+  // result.json prüft run.mjs: mindestens so viele bestandene Fälle wie in run.mjs je Stufe verlangt, keiner gescheitert.
   reporter: [['list'], ['json', { outputFile: join(root, 'result.json') }]]
 })

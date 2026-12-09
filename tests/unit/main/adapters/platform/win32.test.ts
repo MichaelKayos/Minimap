@@ -124,7 +124,7 @@ describe.runIf(process.platform === 'win32')('Windows-Plattform', () => {
     vi.stubEnv('PATH', [
       'relativer-ordner',
       `"${join(root, 'Test Programme')}"`,
-      process.env.PATH
+      process.env['PATH']
     ].join(delimiter))
   })
 

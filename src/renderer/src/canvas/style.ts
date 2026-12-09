@@ -21,9 +21,9 @@ export function nodeStyle(node: CanvasNode): {
 } {
   const a = node.styleAttributes ?? {}
   return {
-    shape: pick(SHAPES, a.shape) ?? 'rectangle',
-    border: pick(BORDERS, a.border) ?? 'solid',
-    align: pick(TEXT_ALIGNS, a.textAlign) ?? 'left'
+    shape: pick(SHAPES, a['shape']) ?? 'rectangle',
+    border: pick(BORDERS, a['border']) ?? 'solid',
+    align: pick(TEXT_ALIGNS, a['textAlign']) ?? 'left'
   }
 }
 
@@ -36,9 +36,9 @@ export function edgeStyle(edge: CanvasEdge): {
 } {
   const a = edge.styleAttributes ?? {}
   return {
-    path: pick(PATHS, a.path) ?? 'solid',
-    arrow: pick(ARROWS, a.arrow) ?? 'triangle',
-    pathfinding: pick(PATHFINDING, a.pathfindingMethod) ?? 'bezier',
+    path: pick(PATHS, a['path']) ?? 'solid',
+    arrow: pick(ARROWS, a['arrow']) ?? 'triangle',
+    pathfinding: pick(PATHFINDING, a['pathfindingMethod']) ?? 'bezier',
     // JSON Canvas: ohne Angabe zeigt die Kante nur am Ziel einen Pfeil.
     fromEnd: edge.fromEnd === 'arrow' ? 'arrow' : 'none',
     toEnd: edge.toEnd === 'none' ? 'none' : 'arrow'

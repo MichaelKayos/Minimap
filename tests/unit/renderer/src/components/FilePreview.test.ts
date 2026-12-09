@@ -43,7 +43,7 @@ async function open(preview: Preview, { path = 'docs/notiz.txt', props = {}, att
     attach
   })
   views.push(mounted.wrapper)
-  const slot = (props.half as 'primary' | 'secondary' | undefined) ?? 'primary'
+  const slot = (props['half'] as 'primary' | 'secondary' | undefined) ?? 'primary'
   const send = async (next: Preview) => {
     mounted.api.emit('preview.update', { slot, path, preview: next })
     await flushPromises()

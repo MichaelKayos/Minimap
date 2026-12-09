@@ -160,8 +160,8 @@ describe('mergeCanvas', () => {
     const theirs = doc([node('a')], [], { metadata: { version: '1.0-1.0', a: 1, b: 3 }, foo: 1, bar: 5 })
     const { doc: merged, conflicts } = mergeCanvas(base, mine, theirs)
     expect(merged.metadata).toEqual({ version: '1.0-1.0', a: 2, b: 3 })
-    expect(merged.foo).toBe(2)
-    expect(merged.bar).toBe(5)
+    expect(merged['foo']).toBe(2)
+    expect(merged['bar']).toBe(5)
     expect(conflicts).toEqual([])
   })
 

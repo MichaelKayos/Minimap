@@ -103,7 +103,7 @@ function normalizeMapping(
 ): Pick<WorkflowConfig, 'mapping' | 'fallback' | 'sessionTarget'> {
   const has = (id: unknown): id is string => typeof id === 'string' && usable.some((column) => column.id === id)
   const mappingInput = (input.mapping && typeof input.mapping === 'object' ? input.mapping : {}) as Record<string, unknown>
-  const resolved = [mappingInput.resolved, fallback.mapping.resolved].find(has) ?? usable.at(-1)!.id
+  const resolved = [mappingInput['resolved'], fallback.mapping.resolved].find(has) ?? usable.at(-1)!.id
   const isOpen = (id: unknown): id is string => has(id) && id !== resolved
   const openId = (id: unknown, otherwise: string): string => [id, otherwise].find(isOpen) ?? usable.find((column) => column.id !== resolved)!.id
   const fallbackColumn = openId(input.fallback, fallback.fallback)

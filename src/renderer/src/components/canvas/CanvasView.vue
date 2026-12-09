@@ -450,7 +450,7 @@ function onReconnectEnd(): void {
 /** Der Knoten unter dem Punkt und die Seite, deren Rand ihm am nächsten liegt. */
 function dropTarget(event: { clientX: number; clientY: number }): { node: string; side: Side } | undefined {
   const element = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.vue-flow__node')
-  const id = element && surface.value?.contains(element) ? element.dataset.id : undefined
+  const id = element && surface.value?.contains(element) ? element.dataset['id'] : undefined
   const target = id === undefined ? undefined : getInternalNode(id)
   if (!target || target.hidden) return undefined
   const box = { ...target.internals.positionAbsolute, width: target.measured.width ?? 0, height: target.measured.height ?? 0 }

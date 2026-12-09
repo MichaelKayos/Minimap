@@ -31,7 +31,7 @@ export function subagentIdOf(metaFile: string): string {
 }
 
 function nameOf(meta: Json): string {
-  const [name, type, description] = [meta.name, meta.agentType, meta.description].map((value) =>
+  const [name, type, description] = [meta['name'], meta['agentType'], meta['description']].map((value) =>
     typeof value === 'string' ? cleanSessionName(value) : ''
   )
   return name || [type, description].filter(Boolean).join(' · ') || UNREAD_META.name
@@ -41,7 +41,7 @@ function nameOf(meta: Json): string {
 export function readSubagentMeta(text: string): SubagentMeta | undefined {
   const meta = parseLine(text)
   if (!meta) return undefined
-  return { name: nameOf(meta), ended: meta.finished === true || meta.stoppedByUser === true }
+  return { name: nameOf(meta), ended: meta['finished'] === true || meta['stoppedByUser'] === true }
 }
 
 /** `undefined`, wenn die Datei nicht oder noch nicht ganz zu lesen ist. */
@@ -82,7 +82,7 @@ function tagContent(text: string, tag: string): string | undefined {
 function notificationEnd(entry: Json): string | undefined {
   // Dieselbe Meldung steht noch einmal da, sobald die Session sie liest, dann
   // womöglich erst nach einem Fortsetzen. Nur beim Einreihen stimmt die Zeit.
-  if (entry.type !== 'queue-operation' || entry.operation !== 'enqueue') return undefined
+  if (entry['type'] !== 'queue-operation' || entry['operation'] !== 'enqueue') return undefined
   const { content } = entry
   if (typeof content !== 'string' || !content.startsWith('<task-notification>')) return undefined
   // Ab hier steht Text vom Model, der Tags nachmachen kann.
@@ -94,12 +94,12 @@ function notificationEnd(entry: Json): string | undefined {
 function eventOf(entry: Json): { id: string; ended: boolean } | undefined {
   const notified = notificationEnd(entry)
   if (notified) return { id: notified, ended: true }
-  const result = entry.type === 'user' ? entry.toolUseResult : undefined
+  const result = entry['type'] === 'user' ? entry['toolUseResult'] : undefined
   if (!isObject(result)) return undefined
-  if (typeof result.resumedAgentId === 'string') return { id: result.resumedAgentId, ended: false }
-  if (typeof result.agentId !== 'string') return undefined
-  if (result.status === 'async_launched') return { id: result.agentId, ended: false }
-  if (result.status === 'completed') return { id: result.agentId, ended: true }
+  if (typeof result['resumedAgentId'] === 'string') return { id: result['resumedAgentId'], ended: false }
+  if (typeof result['agentId'] !== 'string') return undefined
+  if (result['status'] === 'async_launched') return { id: result['agentId'], ended: false }
+  if (result['status'] === 'completed') return { id: result['agentId'], ended: true }
   return undefined
 }
 
@@ -119,7 +119,7 @@ export function collectEndings(text: string, endings: Endings): void {
     const entry = parseLine(line)
     const event = entry && eventOf(entry)
     if (!event) continue
-    const parsed = typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+    const parsed = typeof entry['timestamp'] === 'string' ? Date.parse(entry['timestamp']) : NaN
     addEnding(endings, event.id, { at: Number.isFinite(parsed) ? parsed : 0, ended: event.ended })
   }
 }

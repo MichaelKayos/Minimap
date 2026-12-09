@@ -88,7 +88,7 @@ it('merkt das Angebot je Ordner in settings.json, einmal, und lässt andere Eins
   // Ein anderer Ordner ist davon unberührt.
   expect(await status(route, 'C:/Westwind')).toMatchObject({ offered: false })
   route.call(setup.markOffered, 'C:/Westwind')
-  expect(settings().setupOffered).toEqual(['C:/Ostlicht', 'C:/Westwind'])
+  expect(settings()['setupOffered']).toEqual(['C:/Ostlicht', 'C:/Westwind'])
 })
 
 it('gilt mit setupAutoOffer false als angeboten, auch ohne Eintrag (6793)', async () => {
@@ -117,7 +117,7 @@ it('blendet den Hinweis je Ordner aus und meldet den neuen Stand allen offenen F
   // Ein zweites Ausblenden schreibt keinen doppelten Eintrag.
   route.call(setup.dismissHint, 'C:/Westwind')
   await vi.waitFor(() => expect(sent).toHaveLength(4))
-  expect(settings().setupHintDismissed).toEqual(['C:/Westwind'])
+  expect(settings()['setupHintDismissed']).toEqual(['C:/Westwind'])
   // Ein anderer Ordner behält seinen Hinweis.
   expect(await status(route, 'C:/Ostlicht')).toMatchObject({ hintDismissed: false })
 })

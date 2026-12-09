@@ -10,15 +10,15 @@ import { asTyped, isObject, MARKERS, messageLine, textOf, type Json } from '../.
 const SUBAGENT_TOOLS = new Set(['Agent', 'Task'])
 
 function toolEntry(block: Json): HistoryEntry | undefined {
-  if (block.type !== 'tool_use' || typeof block.name !== 'string' || !block.name) return undefined
-  const input = isObject(block.input) ? block.input : {}
-  const kind = typeof input.subagent_type === 'string' ? input.subagent_type : undefined
+  if (block['type'] !== 'tool_use' || typeof block['name'] !== 'string' || !block['name']) return undefined
+  const input = isObject(block['input']) ? block['input'] : {}
+  const kind = typeof input['subagent_type'] === 'string' ? input['subagent_type'] : undefined
   // Auch ein Werkzeug mit anderem Namen, das einen Subagent-Typ angibt.
-  const subagent = SUBAGENT_TOOLS.has(block.name) || kind !== undefined
-  const label = [input.description, kind].find(
+  const subagent = SUBAGENT_TOOLS.has(block['name']) || kind !== undefined
+  const label = [input['description'], kind].find(
     (value): value is string => typeof value === 'string' && value !== ''
   )
-  return { kind: 'tool', name: subagent && label ? label : block.name, subagent }
+  return { kind: 'tool', name: subagent && label ? label : block['name'], subagent }
 }
 
 /** Der ganze Verlauf. Gedanken und Ergebnisse von Werkzeugen fehlen. */
@@ -34,10 +34,10 @@ export function readHistory(text: string): HistoryEntry[] {
 /** Die Zeilen eines Beitrags: das Getippte, bei einer Antwort jeder Block. */
 function entriesOf({ role, message }: NonNullable<ReturnType<typeof messageLine>>): HistoryEntry[] {
   if (role === 'user') {
-    const typed = asTyped(textOf(message.content)).trim()
+    const typed = asTyped(textOf(message['content'])).trim()
     return typed && !MARKERS.test(typed) ? [{ kind: 'message', role, text: typed }] : []
   }
-  const blocks: unknown[] = Array.isArray(message.content) ? message.content : [message.content]
+  const blocks: unknown[] = Array.isArray(message['content']) ? message['content'] : [message['content']]
   return blocks.flatMap((block) => assistantEntry(block) ?? [])
 }
 

@@ -146,8 +146,8 @@ function withStyle<T extends { styleAttributes?: Record<string, unknown> }>(
   if (value === undefined || value === defaults[key]) delete style[key]
   else style[key] = value
   const out: Rec = { ...rec }
-  if (Object.keys(style).length === 0) delete out.styleAttributes
-  else out.styleAttributes = style
+  if (Object.keys(style).length === 0) delete out['styleAttributes']
+  else out['styleAttributes'] = style
   return out as T
 }
 
