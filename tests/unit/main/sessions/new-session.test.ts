@@ -110,7 +110,8 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
 
 describe('Warten auf offene Starts (sessions/46)', () => {
   const environmentA = import.meta.dirname
-  const environmentB = join(import.meta.dirname, '..')
+  /** Eine Geschwisterumgebung: Keine enthält die andere. */
+  const environmentB = join(import.meta.dirname, '..', 'ipc')
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
   const page = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
 
@@ -161,6 +162,21 @@ describe('Warten auf offene Starts (sessions/46)', () => {
       // Danach gehört die Session Fenster A: B darf sie nicht anhängen.
       expect(await attached).toBe(false)
       expect(await mayAttach('neue-session', a, environmentA)).toEqual({ attachId: 'e122b841' })
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+
+  it.each([
+    ['in einem Unterordner der Umgebung des Fragenden', join(environmentA, '..')],
+    ['in einem Oberordner der Umgebung des Fragenden', join(environmentA, 'unterordner')]
+  ])('ein Start %s hält das Anhängen auf: Seine Session kann zu beiden gehören', async (_, askingEnvironment) => {
+    const a = page()
+    const start = openStart(a, environmentA)
+    try {
+      expect(await answerOrWait(mayAttach('andere-session', page(), askingEnvironment))).toBe('wartet')
     } finally {
       start.finish()
       await start.result
