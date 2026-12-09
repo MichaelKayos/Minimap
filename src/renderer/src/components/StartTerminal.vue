@@ -8,7 +8,7 @@ import { terminalNotice } from '../../../shared/terminal-notice'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { loadTerminalFont } from '../composables/use-terminal-font'
-import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
+import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal-look'
 
 /**
  * Das Terminal, in dem `claude --bg` beim Start einer neuen Session nach einer
@@ -22,7 +22,7 @@ const host = useTemplateRef('host')
 const terminal = new Terminal(terminalLookFor(api.host))
 const fitAddon = new FitAddon()
 terminal.loadAddon(fitAddon)
-const cleanups: (() => void)[] = []
+const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
 
 function fit(): void {
   if (host.value?.clientWidth && host.value.clientHeight) fitAddon.fit()

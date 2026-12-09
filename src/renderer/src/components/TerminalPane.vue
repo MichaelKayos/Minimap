@@ -19,7 +19,7 @@ import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useViewStore } from '../stores/view'
 import { loadTerminalFont } from '../composables/use-terminal-font'
-import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
+import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
 import {
   keepsRightButton,
@@ -99,7 +99,7 @@ const terminal = new Terminal({
 const fitAddon = new FitAddon()
 /** Eigene Tasten für Einfügen, Kopieren und Umschalt+Enter. Nur unter Windows. */
 const keys = terminalKeysFor(api.host)
-const cleanups: (() => void)[] = []
+const cleanups: (() => void)[] = [blinkFollowsMotion(terminal)]
 
 /** Ganz unten in einer neuen Zeile: Die Kachel zeigt nur die unteren Zeilen. */
 const toBottomLine = '\x1b[0m\x1b[999;1H\r\n'

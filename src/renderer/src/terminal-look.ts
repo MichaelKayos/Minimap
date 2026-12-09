@@ -34,17 +34,16 @@ const theme = {
 type TerminalLook = Required<Pick<ITerminalOptions, 'fontFamily' | 'fontSize' | 'cursorBlink'>> &
   Pick<ITerminalOptions, 'windowsPty'> & { theme: typeof theme }
 
-/** Wie das System Bewegung will. Ohne Fenster (Tests) wie ohne Wunsch. */
-function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+/** Der Wunsch nach weniger Bewegung, ohne Fenster (Tests) keiner. */
+const motion = (): MediaQueryList | undefined =>
+  typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined
 
 /**
  * So sehen alle Terminals der App aus. Die Zeichenbreite der Schrift bestimmt
  * die Spaltenzahl: Menlo gibt es unter Windows nicht. Die Schreibmarke blinkt
  * gleichmäßig (terminal/26), außer das System will weniger Bewegung.
  */
-export function terminalLookFor(host: HostInfo, reducedMotion = prefersReducedMotion()): TerminalLook {
+export function terminalLookFor(host: HostInfo, reducedMotion = !!motion()?.matches): TerminalLook {
   const base = { fontSize: 13, cursorBlink: !reducedMotion, theme }
   if (host.id === 'darwin') return { ...base, fontFamily: 'Menlo, monospace' }
   // Linux: Menlo gibt es nicht, die mitgelieferte Schrift schon (`terminalDrawingFor`).
@@ -58,6 +57,16 @@ export function terminalLookFor(host: HostInfo, reducedMotion = prefersReducedMo
       ...(host.windowsBuild === undefined ? {} : { buildNumber: host.windowsBuild })
     }
   }
+}
+
+/** Zieht `cursorBlink` nach, das xterm.js nur beim Anlegen liest (terminal/27). Gibt das Abmelden zurück. */
+export function blinkFollowsMotion(terminal: { options: ITerminalOptions }, query = motion()): () => void {
+  const follow = ({ matches }: { matches: boolean }): void => {
+    terminal.options.cursorBlink = !matches
+  }
+  if (query) follow(query)
+  query?.addEventListener('change', follow)
+  return () => query?.removeEventListener('change', follow)
 }
 
 export interface TerminalDrawing {
