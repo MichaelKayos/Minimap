@@ -5,8 +5,8 @@
  * hier zu Gründen (`FileReason`); Codes und Meldungen des Systems bleiben hier.
  */
 import { randomBytes } from 'node:crypto'
-import { constants } from 'node:fs'
-import { access, lstat, readdir, rename, stat as statOf } from 'node:fs/promises'
+import { constants, type Stats } from 'node:fs'
+import { access, link, lstat, readdir, readlink, rename, stat as statOf, symlink, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type {
   BytesRefusal,
@@ -258,11 +258,39 @@ const PROBE_STALE_MS = 60 * 60 * 1000
 const PROBE_NAME = /^\.(.+)\.minimap-[0-9a-f]{12}\.probe$/
 
 /**
+ * Benennt eine Probe zurück, ohne zu überschreiben, was inzwischen unter dem
+ * Namen entstanden ist: `rename` überschriebe unter POSIX eine Datei ohne
+ * Rückfrage. Eine Datei bekommt den Namen mit `link` (scheitert mit `EEXIST`
+ * an allem, was dort liegt) und verliert dann den Probenamen; ohne harte
+ * Verweise (FAT, exFAT, manche Netzlaufwerke) bleibt sie als Probe liegen,
+ * lieber als zu überschreiben. Ein Verweis entsteht neu mit `symlink`, das
+ * ebenso an allem scheitert; unter Windows (Art des Verweises, Rechte) bleibt
+ * er liegen. Ein Ordner geht nur mit `rename`: Unter POSIX ersetzt das nur
+ * einen leeren Ordner (sonst `ENOTEMPTY`, auf eine Datei `ENOTDIR`), unter
+ * Windows gar nichts. Die Lücke ist also ein leerer Ordner, der zwischen der
+ * Prüfung und dem Umbenennen entsteht: Er geht verloren, Inhalt nicht.
+ */
+async function restoreProbe(probe: string, original: string, found: Stats): Promise<void> {
+  if (found.isDirectory()) {
+    await rename(probe, original)
+    return
+  }
+  if (found.isSymbolicLink()) {
+    if (platform.id === 'win32') return
+    await symlink(await readlink(probe), original)
+  } else {
+    await link(probe, original)
+  }
+  await unlink(probe)
+}
+
+/**
  * Eine `.probe`-Datei ist der Eintrag selbst unter dem Namen der Probe, nicht
  * ein Rest: Bricht die App zwischen Umbenennen und Zurückbenennen ab, liegt er
  * dort, und löschen darf ihn niemand. Aufräumen heißt zurückbenennen, wenn der
- * Name wieder frei ist. Frisch Umbenanntes (Änderungszeit unter einer Stunde)
- * gehört einer laufenden Probe und bleibt.
+ * Name wieder frei ist, ohne zu überschreiben (`restoreProbe`). Frisch
+ * Umbenanntes (Änderungszeit unter einer Stunde) gehört einer laufenden Probe
+ * und bleibt.
  */
 async function restoreProbes(folder: string): Promise<void> {
   const names = await readdir(folder).catch(() => [] as string[])
@@ -276,7 +304,7 @@ async function restoreProbes(folder: string): Promise<void> {
       () => true,
       () => false
     )
-    if (!taken) await rename(probe, join(folder, original)).catch(() => undefined)
+    if (!taken) await restoreProbe(probe, join(folder, original), found).catch(() => undefined)
   }
 }
 
