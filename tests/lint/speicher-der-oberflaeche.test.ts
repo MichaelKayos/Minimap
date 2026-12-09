@@ -13,6 +13,9 @@ async function storageUses(filePath: string, code: string): Promise<string[]> {
 
 const renderer = 'src/renderer/src/components/Probe.ts'
 
+// Zeitlimit über der Vorgabe (5 s): Der erste Fall baut die ESLint-Konfiguration
+// kalt auf (rund 0,6 s allein, unter Last mehr); die Fälle danach sind kurz
+// (technik/152).
 describe('Kein Speicher des Webview in der Oberfläche (technik/144)', { timeout: 30_000 }, () => {
   it.each([
     "localStorage.getItem('a')",

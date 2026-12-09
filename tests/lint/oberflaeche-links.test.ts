@@ -22,6 +22,9 @@ function vueFiles(directory: string): string[] {
   })
 }
 
+// Zeitlimit über der Vorgabe (5 s): Der letzte Fall lintet alle Vorlagen unter
+// src/renderer in einem Aufruf (allein rund 3 s), und ESLint startet je Datei kalt.
+// Das Limit lässt Platz für einen Lauf neben anderen (technik/152).
 describe('Links in der Oberfläche (app-rahmen/33)', { timeout: 30_000 }, () => {
   it('meldet target="_blank" in einer .vue-Datei', async () => {
     const found = await targetFindings('src/renderer/src/components/Probe.vue', '<template>\n  <a href="https://example.org" target="_blank">Hilfe</a>\n</template>\n')
