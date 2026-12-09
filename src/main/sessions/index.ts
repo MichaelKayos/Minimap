@@ -13,6 +13,7 @@ import type {
   TranscriptIndex
 } from '../ports/claude-data'
 import type { ClaudeCli } from '../ports/claude-cli'
+import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
 import { cacheSessionList, isSessionInside, overviewOf, sessionsOf, type StartedFromSource } from './session-list'
@@ -30,7 +31,9 @@ interface SessionSources {
   cli: Pick<ClaudeCli, 'listAgents'>
   data: ClaudeData
   appData: AppData
-  registry: Pick<WindowRegistry, 'startPage' | 'environmentPages' | 'showAttention'>
+  registry: Pick<WindowRegistry, 'startPage' | 'environmentPages' | 'showAttention' | 'focusedPage'>
+  /** Ein Fenster der App bekommt den Fokus. Die Abfrage des Status läuft dann sofort (sessions/47). */
+  onFocus(listener: () => void): Disposable
   /** Hat die App ein Terminal der Session offen? (`terminals.ts`) */
   isAttached(sessionId: string): boolean
   /** Hält die App die Session gerade an? (`stop.ts`) */
@@ -53,6 +56,7 @@ export function createSessions({
   isAttached,
   isStopping,
   recentEnvironments,
+  onFocus,
   log
 }: SessionSources) {
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
@@ -75,6 +79,8 @@ export function createSessions({
 
   let transcripts: Promise<TranscriptIndex> | undefined
   let desktopArchive: Promise<DesktopArchive> | undefined
+  let jobs: Promise<{ close(): void }> | undefined
+  let focusListener: Disposable | undefined
   let activity: ActivityWatch | undefined
   let pushTimer: NodeJS.Timeout | undefined
   /** Der laufende Lauf von `push`. */
@@ -102,6 +108,8 @@ export function createSessions({
   }
 
   function transcriptChanged(change?: TranscriptChange): void {
+    // Auch Metadaten und Subagents: Jede Datei von Claude kann einen Statuswechsel bedeuten.
+    activity?.wake()
     if (!change || change === 'metadata') return invalidateSessionMetadata()
     if (change === 'append' && sessionListReuseMs > 0 && !disposed) {
       lastAppendAt = performance.now()
@@ -121,7 +129,24 @@ export function createSessions({
 
   // Ohne offenes Fenster ruht die Abfrage.
   function watchedActivity(): ActivityWatch {
-    activity ??= watchActivity({ cli, data, log }, hasOpenWindow, schedulePush, isAttached, isStopping)
+    if (!activity) {
+      const created = watchActivity(
+        { cli, data, log },
+        hasOpenWindow,
+        schedulePush,
+        isAttached,
+        isStopping,
+        () => registry.focusedPage() !== null
+      )
+      activity = created
+      // Nach dem Abbau startet nichts mehr.
+      if (!disposed) {
+        // Ohne den Wächter bleibt die Abfrage bei ihrem Takt: Ein Fehler hier ist nur zu protokollieren.
+        jobs = data.watchJobs(() => created.wake())
+        jobs.catch((error: unknown) => log.error('Jobs beobachten', error))
+        focusListener = onFocus(() => created.wake())
+      }
+    }
     // Erst nach dem Abbau verlangt, etwa von einer laufenden Anfrage: Sie fragt nicht laufend ab.
     if (disposed) activity.dispose()
     return activity
@@ -312,6 +337,8 @@ export function createSessions({
     const closed = (error: unknown) => log.error('Sessions abbauen', error)
     transcripts?.then((index) => index.close()).catch(closed)
     desktopArchive?.then((archive) => archive.close()).catch(closed)
+    jobs?.then((watching) => watching.close()).catch(closed)
+    focusListener?.dispose()
   }
 
   return {
