@@ -502,7 +502,7 @@ function dragStop(event: DragEvent): void {
 }
 
 // --- Tasten ---
-/** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Hälften haben Vorrang. */
+/** Gehört die Taste dieser Canvas? Ein Dialog darüber und andere Felder haben Vorrang. */
 function ownsKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || !usable.value) return false
   // Liegt ein Dialog darüber (etwa die Dateisuche), gehören ihm die Tasten.

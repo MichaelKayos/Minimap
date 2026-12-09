@@ -112,9 +112,9 @@ describe('Zahl am Knopf', () => {
 })
 
 describe('Beschriftung und Namen', () => {
-  it('setzt Name, Status und andere Hälfte zusammen', () => {
-    expect(shortcutLabel('Alpha', 'läuft', true, 'andere Hälfte')).toBe('Alpha · läuft · andere Hälfte')
-    expect(shortcutLabel('Alpha', 'läuft', false, 'andere Hälfte')).toBe('Alpha · läuft')
+  it('setzt Name, Status und Nebenan geöffnet zusammen', () => {
+    expect(shortcutLabel('Alpha', 'läuft', true, 'Nebenan geöffnet')).toBe('Alpha · läuft · Nebenan geöffnet')
+    expect(shortcutLabel('Alpha', 'läuft', false, 'Nebenan geöffnet')).toBe('Alpha · läuft')
   })
 
   it('lässt einen leeren Status weg', () => {
@@ -128,7 +128,7 @@ describe('Beschriftung und Namen', () => {
 
   it('markiert die aktive und die nebenan geöffnete Session, sonst nichts', () => {
     expect(openMarker('a', 'a', 'b')).toBe('current')
-    expect(openMarker('b', 'a', 'b')).toBe('otherHalf')
+    expect(openMarker('b', 'a', 'b')).toBe('beside')
     expect(openMarker('c', 'a', 'b')).toBeUndefined()
     expect(openMarker('a', 'a', 'a')).toBe('current')
   })

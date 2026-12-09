@@ -125,7 +125,7 @@ export const environment = {
       (waiting ? ` · ${needsYou(waiting)}` : ''),
     activeCount: (count: number) => `${count} aktiv`,
     current: 'Aktuell',
-    otherHalf: 'Nebenan geöffnet',
+    beside: 'Nebenan geöffnet',
     empty: 'Keine aktiven Sessions in diesem Ordner.'
   },
   picker: {

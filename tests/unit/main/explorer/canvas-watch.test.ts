@@ -198,4 +198,28 @@ describe('showCanvas', () => {
     expect(send).toHaveBeenCalledTimes(2)
     endScopeOf(contents)
   })
+
+  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/37)', async () => {
+    await writeFile(join(environment, 'a.canvas'), 'eins')
+    await writeFile(join(environment, 'b.canvas'), 'B')
+    const { contents, send } = page()
+    const slotsOf = (path: string): unknown[] =>
+      send.mock.calls
+        .filter(([, update]) => (update as { path: string }).path === path)
+        .map(([, update]) => (update as { slot: string }).slot)
+    showCanvas(environment, 'p1', 'a.canvas', contents)
+    showCanvas(environment, 'p7', 'b.canvas', contents)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(slotsOf('a.canvas')).toEqual(['p1'])
+    expect(slotsOf('b.canvas')).toEqual(['p7'])
+
+    // Das Feld p7 schließt: Die Oberfläche meldet es ohne Pfad.
+    showCanvas(environment, 'p7', undefined, contents)
+    await writeFile(join(environment, 'b.canvas'), 'B, länger')
+    await writeFile(join(environment, 'a.canvas'), 'zwei, länger')
+    await vi.waitFor(() => expect(slotsOf('a.canvas')).toEqual(['p1', 'p1']))
+    await new Promise((done) => setTimeout(done, 700))
+    expect(slotsOf('b.canvas')).toEqual(['p7'])
+    endScopeOf(contents)
+  })
 })
