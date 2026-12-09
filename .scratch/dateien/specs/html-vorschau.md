@@ -92,6 +92,9 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 - Liegt der Fokus im Rahmen, erreichen Esc und andere Tasten, auf die die Oberfläche selbst hört, die App nicht. Ein Klick außerhalb des Rahmens holt sie zurück. Kürzel aus dem Menü der App wirken weiter.
 - Dateien, die `localStorage` ohne Absicherung nutzen, brechen an dieser Stelle ab. Ebenso `history.pushState` mit einem anderen Pfad.
 - Dateien mit Teilen vom CDN erscheinen unvollständig. Ausweg: „Im Standardprogramm öffnen“.
+- Der Klick-Wächter für `target="_blank"` greift erst nach `did-frame-finish-load`; ein Klick davor geht verloren (Chromium verwirft ihn still).
+- Strg+Klick unter macOS ist die Geste fürs Kontextmenü: keine Leiste, nichts öffnet, wie bei einem Rechtsklick.
+- Mehr als fünf Link-Anfragen je Fenster in zehn Sekunden verfallen still (4.3).
 
 ### 4.5 Wie dicht „kein Netz“ ist
 
@@ -103,6 +106,11 @@ Nicht von der CSP gedeckt und eigens zu prüfen:
 - `<link rel="dns-prefetch">` und `preconnect`: könnten einen Namen auflösen oder eine Verbindung öffnen, ohne etwas zu laden.
 
 Bleibt eine dieser Lücken offen, steht sie mit Begründung im ADR, und der Nutzer entscheidet, ob das reicht. Eine harte Sperre auf Ebene der Session gäbe nur Weg C.
+
+Befund (Ticket 19, gemessen in Electron 45, Einzelheiten in [ADR 0016](../../../docs/adr/0016-html-vorschau-fuehrt-skripte-im-abgeschotteten-rahmen-aus.md)):
+
+- `preconnect` erreicht den Lauscher nicht. `dns-prefetch` löst im Netzprotokoll keinen Namen auf, auch ohne `X-DNS-Prefetch-Control: off`; eine Gegenprobe mit Auflösung fehlt.
+- **WebRTC ist offen:** Electron 45 kennt `webrtc 'block'` nicht. Aus dem Rahmen kommen ein STUN-Paket über UDP und eine TURN-Verbindung über TCP am Lauscher an. Die Richtlinie für WebRTC-Adressen allein hält TURN über TCP nicht auf; zusammen mit einem toten Proxy für die Standard-Session blieb an einer Adresse im lokalen Netz alles aus. Die Entscheidung des Nutzers steht aus.
 
 ## 5. Vom Umsetzenden zu klären
 
@@ -121,6 +129,6 @@ Bleibt eine dieser Lücken offen, steht sie mit Begründung im ADR, und der Nutz
 
 ## 7. Doku
 
-- ADR 0009: „HTML-Vorschau führt Skripte in einem abgeschotteten Rahmen aus“, mit den verworfenen Wegen und den Grenzen aus 4.4.
+- ADR 0016 (0009 war schon vergeben): „HTML-Vorschau führt Skripte in einem abgeschotteten Rahmen aus“, mit den verworfenen Wegen und den Grenzen aus 4.4.
 - `GLOSSARY.md`: Begriff für das Ticket der Vorschau, falls er im Code bleibt.
 - `README.md` und `docs/user-flows.md`, wo sie die Vorschau beschreiben.

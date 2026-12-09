@@ -270,16 +270,17 @@ Die Kachel zeigt die Subagents einer Session mit Name und Subagent-Status (*läu
 
 ## 18. Datei-Vorschau
 
-1. Die Kopfzeile zeigt **← Raster**, Dateiname (mit `*`, solange es ungespeicherte Änderungen gibt), Pfad, bei Markdown **Gerendert** und **Quelltext**, dazu **Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
+1. Die Kopfzeile zeigt **← Raster**, Dateiname (mit `*`, solange es ungespeicherte Änderungen gibt), Pfad, bei Markdown und HTML **Gerendert** und **Quelltext**, dazu **Daneben**, **⋯** und in einer Hälfte ✕. **⋯** öffnet dasselbe Menü wie der Rechtsklick im Explorer: **In Session einfügen**, **Im Standardprogramm öffnen**, **Im Finder zeigen** (Windows: **Im Datei-Explorer zeigen**), **Pfad kopieren**.
 2. Text und Code erscheinen mit Syntaxfarben, wo die Sprache bekannt ist, und mit Zeilennummern. Die Nummern bleiben beim waagerechten Scrollen stehen und kommen beim Kopieren nicht mit.
 3. Markdown erscheint gerendert, ohne Zeilennummern. Links ins Netz öffnen den Browser. Bilder aus dem Netz lädt die App nicht.
-4. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
-5. Sonderfälle:
+4. HTML-Dateien (`.html`, `.htm`) erscheinen gerendert wie im Browser, mit laufenden Skripten, in einem abgeschotteten Rahmen: ohne Netz, ohne Nachbardateien (`style.css` daneben lädt nicht), ohne Zugriff auf die App. Will die Seite einen Link nach außen öffnen, auch mit `target="_blank"`, erscheint darüber die Leiste „Die Seite möchte *Adresse* öffnen.“ mit **Im Browser öffnen** und **Schließen**; erst der Knopf öffnet den Browser. **Quelltext** zeigt den Code mit Farben. Über 20 MB: „Keine Vorschau“, der Quelltext zeigt den Anfang. Liegt der Fokus im Rahmen, holt ein Klick außerhalb Esc und die übrigen Tasten zurück.
+5. Bilder (png, jpg, gif, svg, webp) bis 20 MB erscheinen als Bild.
+6. Sonderfälle:
    - Text über 1 MB: nur der Anfang, mit Hinweis und **Im Standardprogramm öffnen**.
    - Binärdateien, PDFs, größere Bilder: „Keine Vorschau“ und **Im Standardprogramm öffnen**.
    - Datei fehlt, Verweis nach außen, nicht lesbar: „Keine Vorschau“ mit Grund, ohne Knopf.
-6. Ändert sich die Datei, lädt die Vorschau von selbst neu.
-7. Esc führt im Vollbild zurück ins Raster und schließt in einer geteilten Ansicht nur diese Hälfte. Bei ungespeicherten Änderungen kommt vorher die Rückfrage (Ablauf 18a).
+7. Ändert sich die Datei, lädt die Vorschau von selbst neu.
+8. Esc führt im Vollbild zurück ins Raster und schließt in einer geteilten Ansicht nur diese Hälfte. Bei ungespeicherten Änderungen kommt vorher die Rückfrage (Ablauf 18a).
 
 ## 18a. Datei bearbeiten
 

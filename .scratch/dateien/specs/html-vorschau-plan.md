@@ -38,7 +38,7 @@
 | `src/renderer/src/preview/html-mode.ts` (neu) | Was die Vorschau bei HTML zeigt | 03 |
 | `src/renderer/src/components/HtmlView.vue` (neu) | Der Rahmen | 03 |
 | `src/renderer/src/components/FilePreview.vue` | Umschalter, Leiste | 03 |
-| `tests/e2e/…`, `docs/adr/0009-…`, `GLOSSARY.md`, `README.md`, `docs/user-flows.md` | Nachweis und Doku | 05 |
+| `tests/e2e/…`, `docs/adr/0016-…` (0009 war vergeben), `GLOSSARY.md`, `README.md`, `docs/user-flows.md` | Nachweis und Doku | 05 |
 
 ## Tickets, in dieser Reihenfolge
 

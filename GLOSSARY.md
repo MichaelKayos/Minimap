@@ -179,3 +179,7 @@ _Avoid_: Fenster-Kontext, Session (die ist etwas anderes)
 **Kurze ID**:
 Die ID, unter der Claude Code eine Session im Hintergrund für `claude attach`, `stop` und `rm` führt, etwa `0b2bcfa8`. Die volle ID (`SessionId`) nennen Transkripte und `claude agents`; die kurze nur Sessions im Hintergrund. Im Code `AttachId`, geprüft nur im Adapter `adapters/claude-cli/`.
 _Avoid_: Attach-ID, Job-ID
+
+**Ticket (der Vorschau)**:
+Ein zufälliger, nicht erratbarer Wert (32 Bytes als Hex), den der Hauptprozess für eine Hälfte eines Fensters und die HTML-Datei darin ausstellt. Die Adresse des Rahmens der HTML-Vorschau (`minimap-preview://<Ticket>/?v=<Version>`) nennt nur das Ticket, keinen Pfad; wer es nicht kennt, bekommt nichts. Es gilt, solange diese Hälfte diese Datei zeigt, und endet mit dem Wechsel der Datei und mit dem Fenster-Bereich. Im Code `preview-tickets.ts`. Nicht zu verwechseln mit einem Ticket des Workflow-Boards, der Markdown-Datei unter `.scratch/<Bereich>/issues/`. Siehe ADR 0016.
+_Avoid_: Token, Schlüssel
