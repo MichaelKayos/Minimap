@@ -25,9 +25,10 @@ Heute gibt es kein Kürzel zum Wechseln der Hälfte, nur Klick und Fokus. Esc in
    - Cmd+Alt+Pfeil (macOS) beziehungsweise Ctrl+Alt+Pfeil (Windows, Linux) macht das Nachbarfeld in Pfeilrichtung aktiv.
    - Gemeint ist das Feld, das an der Mitte der Kante des aktiven Feldes angrenzt. Ohne Nachbarn passiert nichts.
    - Ist ein Feld vergrößert (42), stellt das Kürzel zuerst die Anordnung wieder her.
+   - Rollt der Hauptbereich (38), wird das neue aktive Feld ins Bild gerollt.
    - Die App fängt das vor dem Terminal ab. In `terminal-keys.ts` gehen nur Pfeiltasten mit Ctrl+Alt nicht mehr durch; AltGr-Zeichen bleiben beim Terminal.
 2. **Schließen:** Cmd/Ctrl+Shift+W schließt das aktive Feld, wie ✕. Cmd/Ctrl+W bleibt beim Fenster.
-3. **Menü „Gehe zu“:** Alle Kürzel des Plans stehen dort: D, U, W, M, Nachbarfeld in vier Richtungen. Sie stehen auch in der Liste der Kürzel in der Spezifikation Session-App, Abschnitt 10.
+3. **Menü „Gehe zu“** (`shared/menu-keys.ts`; Cmd/Ctrl+Shift+D ist dort heute `openBeside` und wird in 38 zu „Rechts teilen“; Shift+U, Shift+W, Shift+M und Alt+Pfeil sind frei; Cmd/Ctrl+W und Cmd/Ctrl+M bleiben bei den Rollen `close` und `minimize`): Alle Kürzel des Plans stehen dort: D, U, W, M, Nachbarfeld in vier Richtungen. Sie stehen auch in der Liste der Kürzel in der Spezifikation Session-App, Abschnitt 10.
 4. **Esc:**
    - In einer Datei oder Leseansicht hebt Esc das vorübergehende Vollbild auf (das baut 42) und führt sonst zurück zum Raster, ohne Rückfrage und ohne Abbau der Anordnung (das baut 43).
    - Esc schließt nie ein Feld.
@@ -41,6 +42,7 @@ Heute gibt es kein Kürzel zum Wechseln der Hälfte, nur Klick und Fokus. Esc in
 
 - [ ] Cmd/Ctrl+Alt+Pfeil wechselt in alle vier Richtungen zum angrenzenden Feld, auch aus einem Terminal heraus; ohne Nachbarn nichts (Unit-Test „Nachbar in Richtung“, E2E aus einem Terminal)
 - [ ] Cmd/Ctrl+Alt+Pfeil aus einem vergrößerten Feld stellt zuerst die Anordnung wieder her
+- [ ] Rollt der Hauptbereich, ist das neu aktive Feld nach dem Wechsel im Bild
 - [ ] AltGr-Zeichen (`\ [ ] { } @ | ~` auf deutscher Tastatur) kommen unter Windows weiter im Terminal an (Unit-Test in `terminal-keys`)
 - [ ] Cmd/Ctrl+Shift+W schließt das aktive Feld mit Rückfrage bei ungespeicherten Änderungen; Cmd/Ctrl+W schließt weiter das Fenster
 - [ ] Esc schließt in keinem Fall ein Feld; in Datei oder Leseansicht führt es ohne Rückfrage zurück zum Raster, und die Anordnung bleibt; im Terminal geht es an claude (E2E mit `npm run test:e2e`)

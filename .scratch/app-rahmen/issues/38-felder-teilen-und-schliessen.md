@@ -72,5 +72,5 @@ Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“, „Teile
 
 ## Comments
 
-- 2026-12-09: Clickdummy unter [`prototype/felder/`](../prototype/felder/README.md). Offen als Vorschlag, nicht entschieden: In Feldern unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü (siehe README).
+- 2026-12-09: Clickdummy unter [`prototype/felder/`](../prototype/felder/README.md). In Feldern unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü: Vorschlag aus dem Clickdummy, im Plan aufgenommen, vom Nutzer nicht ausdrücklich bestätigt; wird gebaut, Rückmeldung in der Prüfung.
 - 2026-12-09, beim Clickdummy entschieden: äußerer Rand an allen vier Seiten; zweizeilige Kopfzeile mit Ticket statt einer Zeile von 32 px; keine Grenze für die Zahl der Felder (Nachbarn geben Platz ab, dann rollt der Hauptbereich). Das löst die Regel „ohne Platz keine Randzone“ aus Q5 ab.

@@ -13,16 +13,19 @@ references:
 
 ## Ausgangslage
 
-Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“ und „Aufbau“. Heute steckt die Teilung in `src/renderer/src/split-view.ts`. `Half` reicht in etwa 45 Dateien des Renderers, darunter:
+Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Modell“ und „Aufbau“. Stand 2026-12-09 (nach technik/136):
 
-- `stores/terminals.ts`, `stores/editing.ts`, `stores/deleting.ts` und `view-history.ts`
-- `EnvironmentView.vue` (`targetOf`)
-- `TerminalHalf.vue` und `SecondHalf.vue`
-- die Vorschau- und Canvas-Slots in `shared/contract/preview.ts` und `canvas.ts`
+- Die offene Ansicht samt zweiter Hälfte hält der Store `stores/view.ts`; Änderungen laufen über den Reducer `next(view, ViewEvent)` in `main-view.ts`. `split-view.ts` enthält nur noch Zeichenlogik.
+- `Half` steckt in 18 Dateien unter `src/` (falsche Treffer: `workflow/ticket-view.ts`, `shared/i18n/en/files.ts`):
+  - Stores: `terminals.ts`, `leave-guards.ts` (`allHalves`), `editing.ts`, `deleting.ts`, `view.ts`, `drag.ts`
+  - Logik: `split-view.ts`, `main-view.ts`, `view-history.ts`, `insert-target.ts`
+  - Komponenten: `EnvironmentView.vue` (`targetOf`), `SecondHalf.vue`, `SessionHeader.vue`, `TerminalHalf.vue`, `FilePreview.vue`, `ReadingView.vue`
+  - Verträge: `shared/explorer.ts` (`PreviewSlot`), `contract/preview.ts`, `contract/canvas.ts`; der Hauptprozess hält Wächter je Slot in `main/explorer/preview-watch.ts` und `canvas-watch.ts`
+- Dazu 22 Unit-Tests, die `Half` nutzen.
 
 Dieses Ticket baut nur um, damit 38 bis 44 auf einem Modell aufsetzen.
 
-Seit PR 20 (`e3698ec2`) bekommt eine Session nach `/clear` eine neue ID, und `followRenamed`/`moveTerminal` in `stores/terminals.ts` hängen Kachel, Vollbild und zweite Hälfte an diese ID um (`split.replaceSecond`). Das Modell muss das für jedes Feld können.
+Seit PR 20 (`e3698ec2`) bekommt eine Session nach `/clear` eine neue ID, und `followRenamed`/`moveTerminal` in `stores/terminals.ts` hängen Kachel, Vollbild und zweite Hälfte an diese ID um (über `show` mit `keepSplit` beziehungsweise `second`); `followReading`/`moveReading` tun das für die Leseansicht nach `/bg`. Das Modell muss das für jedes Feld können.
 
 ## Was gebaut wird
 
@@ -53,7 +56,7 @@ Seit PR 20 (`e3698ec2`) bekommt eine Session nach `/clear` eine neue ID, und `fo
 - [ ] Das Modul der Anordnung ist frei von Vue und hat Unit-Tests für Teilen in vier Richtungen, Schließen mit Auflösen von Teilungen, Ersetzen, Nachbar in Richtung, Feld nach Inhalt und die Grenze des Teilers
 - [ ] `/clear` in einer Session in einem Feld: Das Feld bleibt und folgt der neuen ID (Unit-Test im Modell; der bestehende Test zu `/clear` bleibt grün)
 - [ ] Die Slots von Vorschau und Canvas sind Feld-IDs; der Hauptprozess prüft sie und räumt Wächter beim Schließen eines Feldes ab (Unit-Test)
-- [ ] Alle bestehenden E2E-Tests zur Teilung (dateien/06, sessions/24, 05, 17, 30) laufen mit `npm run test:e2e` unverändert grün. Fehlschläge, die schon vorher bestanden (etwa dateien/26, erste Taste nach dem Neuladen), stehen mit Nachweis unter Comments
+- [ ] Alle bestehenden E2E-Tests zur Teilung laufen mit `npm run test:e2e` unverändert grün (`tests/e2e/minimap.e2e.mjs`: „Datei neben das Vollbild ziehen“ für dateien/06 und 05, „Session aus dem Raster-Popup daneben ziehen“ für sessions/24, „schreibt nur in die aktive Hälfte“; `tests/e2e/session-baum.e2e.mjs` „Daneben öffnen“). 17 und 30 sind nur als Unit-Tests abgedeckt; diese bleiben grün. Fehlschläge, die schon vorher bestanden (etwa dateien/26, erste Taste nach dem Neuladen), stehen mit Nachweis unter Comments
 - [ ] Für den Nutzer ändert sich nichts. Dateien/06, sessions/24 und 05 gelten weiter, der Code-Review vergleicht mit ihren Kriterien
 - [ ] `npm run check` grün, auch mit den fallow-Grenzen und den tsconfig-Schaltern aus codebase-quality/63, 67, 68
 

@@ -9,7 +9,7 @@ references:
 
 **Type:** task
 
-**Blocked by:** 37
+**Blocked by:** 37, 38
 
 **Status:** ready-for-agent
 
@@ -17,7 +17,7 @@ references:
 
 Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Einmaligkeit“ und „Öffnen und Ersetzen“. Entscheidungen 4, 8, 9, 10 und 21 aus [36](36-mehrere-files-und-terminals-in-einer-vie.md).
 
-Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften. Für Dateien gibt es keine solche Sperre: `split.drop`, `showFileBeside` und `showFileNow` vergleichen keine Pfade. Zwei Vorschauen derselben Datei haben dann getrennte Entwürfe, und `carry` legt beide unter demselben Pfad ab.
+Heute verhindert `show()` in `stores/terminals.ts` eine Session in zwei Hälften. Der Session-Baum (`SessionTreeRow.vue`) ist heute keine Quelle zum Ziehen, und der Explorer markiert offene Dateien nicht; ausgegraut wird bisher nur im Raster-Popup (`SessionPicker.vue`). Beides kommt hier neu, auf den Randzonen und dem Kontextmenü aus 38. Für Dateien gibt es keine solche Sperre: `split.drop`, `showFileBeside` und `showFileNow` vergleichen keine Pfade. Zwei Vorschauen derselben Datei haben dann getrennte Entwürfe, und `carry` legt beide unter demselben Pfad ab.
 
 ## Was gebaut wird
 

@@ -64,5 +64,5 @@ Auch für Bildschirmfotos:
 
 ## Was der Clickdummy vorschlägt, ohne dass es entschieden ist
 
-- **Schmale Felder** (unter 330 px): Raster-Popup und Vergrößern wandern ins ⋯-Menü, damit der Titel lesbar bleibt. Das Statuswort bleibt immer ganz.
+- **Schmale Felder** (unter 330 px, im Plan aufgenommen, noch nicht ausdrücklich bestätigt): Raster-Popup und Vergrößern wandern ins ⋯-Menü, damit der Titel lesbar bleibt. Das Statuswort bleibt immer ganz.
 - **Neues Feld beim Teilen:** Liegt das geteilte Feld schon in einer Teilung derselben Richtung, kommt das neue Feld in diese Teilung, statt eine weitere zu verschachteln. Es teilt sich den Platz mit dem geteilten Feld.

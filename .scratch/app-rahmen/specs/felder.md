@@ -12,7 +12,7 @@ Der Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie i
 |---|---|---|
 | [37](../issues/37-anordnung-als-modell-ohne-sichtbare-aenderung.md) | Anordnung als Modell, ohne sichtbare Änderung | – |
 | [38](../issues/38-felder-teilen-und-schliessen.md) | Felder teilen und schließen | 37 |
-| [39](../issues/39-jede-session-und-datei-nur-einmal.md) | Jede Session und Datei nur in einem Feld | 37 |
+| [39](../issues/39-jede-session-und-datei-nur-einmal.md) | Jede Session und Datei nur in einem Feld | 37, 38 |
 | [40](../issues/40-feld-an-der-kopfzeile-verschieben.md) | Feld an der Kopfzeile verschieben | 38, 42 |
 | [41](../issues/41-felder-per-tastatur-und-ansage.md) | Felder per Tastatur, Esc, Ansage | 38, 42, 43 |
 | [42](../issues/42-feld-voruebergehend-vergroessern.md) | Feld vorübergehend vergrößern | 38 |
@@ -76,7 +76,7 @@ Entscheidung beim Clickdummy, 2026-12-09:
   - Zweite Zeile bei einer Session: Statuswort mit Punkt, Model, Ort (App oder CLI), Subagents und das **verknüpfte Ticket** (`TicketLink.vue`: Feature und Nummer, Klick öffnet es im Board). Ohne Ticket steht dort „Verknüpfen …“.
   - Zweite Zeile bei einer Datei: „ungespeichert“, wenn das zutrifft, und der Pfad.
   - Rechts die Knöpfe: Raster-Popup, Vergrößern, ⋯ und ✕.
-  - Schmale Felder wie heute unter 390 px: Model, Ort und Subagents fallen weg; **Statuswort und Ticket bleiben immer**. Unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü.
+  - Schmale Felder wie heute unter 390 px: Model, Ort und Subagents fallen weg; **Statuswort und Ticket bleiben immer**. Unter 330 px wandern Raster-Popup und Vergrößern ins ⋯-Menü (Vorschlag aus dem Clickdummy, vom Nutzer nicht ausdrücklich bestätigt; 38 baut ihn, Rückmeldung in der Prüfung).
 - **Das ⋯-Menü** enthält Umbenennen, Beenden oder Fortsetzen; bei einer Datei Speichern. Dazu Rechts teilen, Unten teilen, Vergrößern und Feld schließen.
 - **Das aktive Feld** hat die Fläche `--accent-bg` mit der Linie oben wie heute `.bar.active-half`, dazu einen Rahmen in `--line-accent`.
 
@@ -164,11 +164,14 @@ Bleibt: „Keine Tabs“, eine Session nur einmal, Loslassen in der Mitte eines 
 
 ## Aufbau
 
-- **Reine Logik:** `split-view.ts` wird zu einem Modul für die Anordnung (Baum, Teilen, Schließen, Verschieben, Ersetzen, Nachbar in Richtung, Mindestgröße, Normalisieren), ohne Vue, mit Unit-Tests. `Half` (`'primary' | 'secondary'`) fällt weg, an seine Stelle tritt die ID des Feldes.
-- **Stores:** `terminals.ts` (aktives Feld, Terminal-Ziele, `targetOf` in `EnvironmentView.vue`), `editing.ts` (Guards je Feld, Entwürfe je Pfad), `deleting.ts`, Canvas-Guards im Terminals-Store und `view-history.ts` arbeiten mit Feld-IDs.
+- **Stand nach technik/136 (2026-12-09 geprüft):** Die offene Ansicht samt zweiter Hälfte hält der Store `stores/view.ts` (`useViewStore`, `view`, `divider`, `hovering`); Änderungen laufen über den reinen Reducer `next(view, ViewEvent)` in `main-view.ts` (Ereignisse `show`, `split`, `second`, `activate`, `close` u. a.). `split-view.ts` enthält nur noch Zeichenlogik (`placement`, `shares`, `minShare`). Rückfragen hängen je Hälfte in `stores/leave-guards.ts`. `Half` steckt in 18 Dateien unter `src/` und 22 Unit-Tests.
+- **Reine Logik:** `main-view.ts` und `split-view.ts` werden zu einem Modul für die Anordnung (Baum, Teilen, Schließen, Verschieben, Ersetzen, Nachbar in Richtung, Mindestgröße, Normalisieren), ohne Vue, mit Unit-Tests. `Half` (`'primary' | 'secondary'`) fällt weg, an seine Stelle tritt die ID des Feldes.
+- **Stores:** `view.ts` (Baum statt `second`), `leave-guards.ts` (je Feld statt `allHalves`), `terminals.ts` (aktives Feld, Terminal-Ziele, `targetOf` in `EnvironmentView.vue`), `editing.ts` (Guards je Feld, Entwürfe je Pfad), `deleting.ts`, `drag.ts`, `insert-target.ts` und `view-history.ts` arbeiten mit Feld-IDs.
 - **Verträge:** Die Slots von Vorschau und Canvas (`shared/contract/preview.ts`, `canvas.ts`) sind heute `'primary' | 'secondary'`; sie werden zur Feld-ID (geprüfte Zeichenkette). Der Hauptprozess hält Wächter je Slot, so dass nichts anderes sich ändert.
 - **Oberfläche:** Eine rekursive Komponente rendert Teilungen und Felder; `TerminalHalf.vue` und `SecondHalf.vue` gehen in einer Feld-Komponente auf. `SplitDivider.vue` bekommt die Richtung, `EdgeDropZones.vue` vier Zonen je Feld.
-- **Speichern:** neuer Port im Hauptprozess für `layouts.json` (`AppData`), IPC zum Lesen und Schreiben je Umgebung.
+- **Speichern:** kein neuer Port: ein neuer Eintrag `layouts` in `APP_FILES` (`main/ports/app-data.ts`, schreibt atomar), geschrieben mit `setKey`/`update` je Umgebung wie `new-session-choices.ts` und `window-state-store.ts`, dazu Vertrag und Route (`app.layout`/`app.setLayout` o. ä.). Der Aufruf liegt in einem Store, denn die Lint-Regel aus technik/138 verbietet `api.*` in Komponenten.
+- **Tastatur:** Cmd/Ctrl+Shift+D ist heute `openBeside` („Daneben öffnen“, `shared/menu-keys.ts`) und wird zu „Rechts teilen“; Shift+U, Shift+W, Shift+M und Cmd/Ctrl+Alt+Pfeil sind frei. Abfangen vor xterm: Capture-Listener in `EnvironmentView.vue` und `terminal-keys.ts` (Ctrl+Alt geht heute durch).
+- **Ziehen:** Der Session-Baum (`SessionTreeRow.vue`) ist heute keine Quelle zum Ziehen; das kommt mit 39 neu. Der Explorer zieht nur Zeilen mit Erwähnung (`FileExplorer.vue`, `isDraggable`) und markiert offene Dateien nicht.
 
 ## Risiken
 

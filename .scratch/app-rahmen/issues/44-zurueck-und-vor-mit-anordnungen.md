@@ -37,6 +37,7 @@ Heute hält ein Eintrag „offen“ in `view-history.ts` `primary` und `second` 
 
 - [ ] Teilen, Schließen, Verschieben und Ersetzen erzeugen je einen Eintrag; Zurück stellt die vorige Anordnung mit ihrem aktiven Feld wieder her (Unit-Test in `view-history`, E2E mit `npm run test:e2e`, drei Schritte)
 - [ ] Wechsel des aktiven Feldes, Ziehen eines Teilers und Vergrößern erzeugen keinen Eintrag
+- [ ] Rollt der Hauptbereich, ist das aktive Feld nach dem Wiederherstellen im Bild
 - [ ] Wiederherstellen mit ungespeicherten Änderungen einer verdrängten Datei fragt nach; „Abbrechen“ lässt Anordnung und Verlauf unverändert
 - [ ] Inhalte, die es nicht mehr gibt, fallen beim Wiederherstellen weg, ohne Fehler
 - [ ] Die Grenze von 50 Einträgen und das Zurücksetzen beim Wechsel der Umgebung bleiben

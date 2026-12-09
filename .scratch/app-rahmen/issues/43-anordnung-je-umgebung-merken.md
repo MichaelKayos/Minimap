@@ -5,7 +5,7 @@ references:
 
 # 43: Anordnung je Umgebung merken
 
-**What to build:** Minimap merkt sich die Anordnung je Umgebung in `layouts.json` im Benutzerdatenordner. Zurück zum Raster fragt nicht mehr nach ungespeicherten Änderungen, denn die Anordnung bleibt erhalten.
+**What to build:** Minimap merkt sich die Anordnung je Umgebung im Benutzerdatenordner (neuer Eintrag `layouts` in `APP_FILES`, Datei `layouts.json`). Zurück zum Raster fragt nicht mehr nach ungespeicherten Änderungen, denn die Anordnung bleibt erhalten.
 
 **Type:** task
 
@@ -17,7 +17,7 @@ references:
 
 Plan: [`specs/felder.md`](../specs/felder.md), Abschnitte „Zurück zum Raster und ungespeicherte Änderungen“ und „Merken je Umgebung“. Entscheidungen 7, 11, 12, 18 und 19 aus [36](36-mehrere-files-und-terminals-in-einer-vie.md).
 
-Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leaving(allHalves, …)` nach. Andere Dateien je Umgebung im Benutzerdatenordner: `window-state.json` und `workflow.json` über `AppData` (`main/ports/app-data.ts`).
+Heute fragt `backToGrid()` in `stores/terminals.ts` über `leaving(allHalves, back)` (`stores/leave-guards.ts`) nach und gibt die Teilung auf. Andere Dateien je Umgebung im Benutzerdatenordner: `window-state.json` und `workflow.json` über `AppData` (`main/ports/app-data.ts`).
 
 ## Was gebaut wird
 
@@ -29,7 +29,7 @@ Heute setzt `backToGrid()` die Teilung auf `whole` und fragt vorher über `leavi
    - Gefragt wird nur noch, wenn eine Datei mit ungespeicherten Änderungen ihr Feld verlässt: ersetzt, geschlossen, beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q.
    - Bei mehreren Dateien einzeln, wie heute in `confirmLeave`. Das gilt auch für die Rückfragen einer Canvas (`leaveGuards` und `unsavedChecks` im Terminals-Store): Zurück zum Raster fragt auch dort nicht mehr.
 3. **Speichern:**
-   - Neuer Eintrag `layouts.json` in `AppData` mit `{ version: 1, [Pfad der Umgebung]: Anordnung }`.
+   - Neuer Eintrag `layouts: 'layouts.json'` in `APP_FILES` (`main/ports/app-data.ts`) mit `{ version: 1, [Pfad der Umgebung]: Anordnung }`, geschrieben mit `setKey`/`update` wie `new-session-choices.ts`; kein neuer Port. Vertrag und Route im Bereich `app`; der Renderer ruft sie nur aus einem Store (Lint-Regel technik/138).
    - Die Anordnung umfasst Baum, Inhalte (Session-ID und ob Leseansicht, Pfad relativ zur Umgebung), Anteile der Teiler und das aktive Feld. Leere Felder und das Vergrößern gehören nicht dazu.
    - Geschrieben wird atomar und gedrosselt (etwa 500 ms) nach jeder Änderung und beim Schließen des Fensters. Der Weg läuft über einen IPC-Eintrag im Vertrag.
 4. **Laden beim Öffnen der Umgebung:**
