@@ -29,7 +29,9 @@ Minimap is an open-source desktop app (MIT) for macOS (Apple silicon), Windows x
 
 - `npm install`, `npm run dev`, `npm run build`
 - `npm run format`: formats source and configuration with oxfmt (`.oxfmtrc.json`); `npm run format:check` only checks. Run `npm run format` before committing.
-- `npm run check`: dependencies, format check, typecheck, lint, unit tests and quality (fallow: dead code and import cycles block; duplicates, complexity and CRAP only report until `codebase-quality/06`). Run it before moving a ticket to review. Never run two `npm run check` side by side: the machine has 7 GB.
+- `npm run check:fast`: typecheck, oxlint and the unit tests (projects `node`, `dom`, `ssr`) affected by uncommitted changes (`vitest --changed`), no coverage, no ESLint rules tests. Inner loop while working, about 20 s plus the tests; commit first and it runs none (`-- --changed <ref>` compares with a ref). Not a substitute for `check`.
+- `npm run test:watch`: vitest watch mode for `node`, `dom`, `ssr`. Single projects: `npx vitest run --project node|dom|ssr|lint` (`lint` runs the `tests/lint/` rules, which start ESLint and are slow).
+- `npm run check`: dependencies, format check, typecheck, lint, unit tests and quality (fallow: dead code and import cycles block; duplicates, complexity and CRAP only report until `codebase-quality/06`). Only `check` (via `npm test`) measures coverage. It stays the condition before moving a ticket to review. Never run two `npm run check` side by side: the machine has 7 GB.
 - `npm run quality:change`: `fallow audit` against the merge base with `main` (`-- --base <ref>` for another base). A change must not add a finding. Run it before moving a ticket to review.
 - `npm run check:full`: adds E2E and builds, checks and starts the package of the current system (Windows, Linux). Only on request. It does not check the macOS package yet (`technik/45`).
 - `npm run test:e2e`: E2E alone.
