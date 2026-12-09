@@ -70,7 +70,7 @@ const configState: WorkflowConfigState = { config, source: 'local' }
 
 const feature: Feature = {
   id: 'anmeldung', path: '.scratch/anmeldung', title: 'Anmeldung', description: 'Wie sich Nutzer anmelden.', hasSpec: true,
-  hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: 'spec'
+  hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: 'spec'
 }
 
 function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket {

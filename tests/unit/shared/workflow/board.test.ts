@@ -137,7 +137,7 @@ describe('Blockaden und Zähler', () => {
 })
 
 describe('Feature-Suche', () => {
-  const feature = { id: 'ai-workflow', path: '.scratch/workflow-board', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+  const feature = { id: 'ai-workflow', path: '.scratch/workflow-board', title: 'Workflow-Board', description: 'Tickets neben dem Raster.', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
 
   it('findet Name, Ordner und Beschreibung ohne Rücksicht auf Groß- und Kleinschreibung', () => {
     expect(matchesFeature(feature, '')).toBe(true)
@@ -223,13 +223,13 @@ describe('Pfade und erste Nachricht', () => {
   ])('%s', (input, expected) => expect(relativePath(input)).toBe(expected))
 
   it('kennt {{ticket}} als Pfad des Tickets, wie {{datei}}', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
     expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe('.scratch/f/issues/02-t.md|.scratch/f/issues/02-t.md')
   })
 
   it('füllt die Vorlage mit Ticket, Spezifikation, Referenzen und Auftrag', () => {
     const t = ticket('02', { type: 'research', references: ['docs/a.md'] })
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
       'P .scratch/f/issues/02-t.md .scratch/f/spec.md Dateireferenzen:\n- docs/a.md\n\nRecherchiere die Frage anhand von Primärquellen. Halte Befunde und offene Punkte im Ticket fest. {{unbekannt}}'
     )
@@ -237,7 +237,7 @@ describe('Pfade und erste Nachricht', () => {
   })
 
   it('verlangt in der Triage keine Umsetzung: Erst der Status, dann der Typ', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
     const real = { ...config, prompt: defaultPrompts.en }
     const fresh = sessionPrompt(ticket('01', { status: 'needs-triage' }), feature, real, 'en')
     expect(fresh).toContain('Triage the ticket following docs/agents/triage-labels.md; do not implement it yet.')
@@ -360,7 +360,7 @@ describe('Triage-Regel', () => {
   })
 
   it('gibt „Nachprüfen“ den Prüf-Auftrag', () => {
-    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+    const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
     const real = { ...config, prompt: defaultPrompts.de }
     const review = sessionPrompt(ticket('05', { stage: 'verify' }), feature, real, 'de')
     expect(review).toContain('Prüfe nach, was umgesetzt wurde, setze nichts Neues um.')
@@ -460,7 +460,7 @@ describe('Status vor stage (workflow-board/44)', () => {
 })
 
 describe('Nachprüfen schließt (workflow-board/40)', () => {
-  const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: '' }
+  const feature = { id: 'f', path: '.scratch/f', title: 'F', description: '', hasSpec: true, hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: '' }
   const real = { ...config, prompt: defaultPrompts.de }
 
   it('findet die Spalte „Nachprüfen“, ohne sie keine', () => {

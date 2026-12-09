@@ -1,6 +1,6 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
-import { MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_PROMPT_TEMPLATE } from '../workflow/config'
+import { isEpicId, MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_EPIC_DESCRIPTION, MAX_EPIC_TITLE, MAX_EPICS, MAX_PROMPT_TEMPLATE } from '../workflow/config'
 import {
   columnColors,
   manualStatuses,
@@ -55,7 +55,16 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
   ticketSession: v.boolean(),
   featureSession: v.boolean(),
   featurePrompt: text(MAX_PROMPT_TEMPLATE),
-  boardPrompt: text(MAX_PROMPT_TEMPLATE)
+  boardPrompt: text(MAX_PROMPT_TEMPLATE),
+  /** Dieselben Grenzen wie `normalizeConfig`, damit jede gelesene Konfiguration auch gespeichert werden kann. */
+  epics: v.pipe(
+    v.array(v.object({
+      id: v.pipe(v.string(), v.check((id) => isEpicId(id))),
+      title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
+      description: text(MAX_EPIC_DESCRIPTION)
+    })),
+    v.maxLength(MAX_EPICS)
+  )
 })
 
 const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))

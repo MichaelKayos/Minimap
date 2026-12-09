@@ -1,4 +1,5 @@
 ---
+stage: verify
 sessions: ["5716db53-222d-4856-9312-698c19f7a1a9"]
 ---
 
@@ -33,14 +34,14 @@ Nicht gewollt: ein Zwischenordner im Dateisystem, Tickets, die direkt an einem E
 ## Abnahmekriterien
 
 - [x] Eine Entscheidung zu den offenen Fragen steht in diesem Ticket unter `## Comments` oder in einer Spezifikation unter `specs/`, bevor gebaut wird (Triage zu `ready-for-agent`). Sie steht in `spec.md` des Bereichs, „Epics (Ticket 48)“.
-- [ ] Das Feature-Modell (`src/shared/workflow/`) trägt das Epic aus `epic: "<id>"` in der Frontmatter der `spec.md`. Ein Feature ohne die Zeile oder ohne `spec.md` hat kein Epic. Ein Test zeigt beides.
-- [ ] Die Workflow-Konfiguration liest `epics` als Liste von `{ id, title, description }` in ihrer Reihenfolge, aus `.minimap/workflow.json` wie aus der lokalen Konfiguration. Ungültige Einträge (ID nicht nach Entscheidung 17, doppelte ID, Titel fehlt oder zu lang) fallen weg, die übrigen bleiben; ein Test zeigt das.
-- [ ] Beim Schreiben der Konfiguration (Repo-Datei und lokal) bleiben `epics` und alle Schlüssel erhalten, die die App nicht kennt, auf oberster Ebene und in den Einträgen von `epics`, hinter den bekannten in ihrer bisherigen Reihenfolge. Ein Test schreibt eine Datei mit unbekannten Schlüsseln über „Workflow konfigurieren“ zurück und findet sie unverändert.
-- [ ] Ein Feature, dessen `epic:` keinen Eintrag in `epics` hat, ist im Modell als unbekanntes Epic erkennbar (ID ohne Titel), nicht still ohne Epic.
-- [ ] Die Zuordnung steht nur in der `spec.md` (Entscheidung 2); `docs/agents/issue-tracker.md` sagt das. Verschieben oder Umbenennen eines Feature-Ordners ändert seine Zuordnung nicht.
-- [ ] `docs/agents/issue-tracker.md` beschreibt `epic:` in der `spec.md` und `epics` in `workflow.json` (Felder, Regeln, unbekannte Schlüssel bleiben). `GLOSSARY.md` hat einen Eintrag **Epic** und führt „Epic“ beim Eintrag *Feature* nicht mehr unter *Avoid*; in diesem Repo fasst ein Epic Bereiche zusammen.
-- [ ] Die eingebauten Anleitungen unter `src/shared/setup/content/` (de, en) und die Startvorlagen in `src/shared/workflow/builtin-templates.ts`, die Features anlegen, nennen `epic:` als optionale Zeile.
-- [ ] `npm run check` ist grün.
+- [x] Das Feature-Modell (`src/shared/workflow/`) trägt das Epic aus `epic: "<id>"` in der Frontmatter der `spec.md`. Ein Feature ohne die Zeile oder ohne `spec.md` hat kein Epic. Ein Test zeigt beides.
+- [x] Die Workflow-Konfiguration liest `epics` als Liste von `{ id, title, description }` in ihrer Reihenfolge, aus `.minimap/workflow.json` wie aus der lokalen Konfiguration. Ungültige Einträge (ID nicht nach Entscheidung 17, doppelte ID, Titel fehlt oder zu lang) fallen weg, die übrigen bleiben; ein Test zeigt das.
+- [x] Beim Schreiben der Konfiguration (Repo-Datei und lokal) bleiben `epics` und alle Schlüssel erhalten, die die App nicht kennt, auf oberster Ebene und in den Einträgen von `epics`, hinter den bekannten in ihrer bisherigen Reihenfolge. Ein Test schreibt eine Datei mit unbekannten Schlüsseln über „Workflow konfigurieren“ zurück und findet sie unverändert.
+- [x] Ein Feature, dessen `epic:` keinen Eintrag in `epics` hat, ist im Modell als unbekanntes Epic erkennbar (ID ohne Titel), nicht still ohne Epic.
+- [x] Die Zuordnung steht nur in der `spec.md` (Entscheidung 2); `docs/agents/issue-tracker.md` sagt das. Verschieben oder Umbenennen eines Feature-Ordners ändert seine Zuordnung nicht.
+- [x] `docs/agents/issue-tracker.md` beschreibt `epic:` in der `spec.md` und `epics` in `workflow.json` (Felder, Regeln, unbekannte Schlüssel bleiben). `GLOSSARY.md` hat einen Eintrag **Epic** und führt „Epic“ beim Eintrag *Feature* nicht mehr unter *Avoid*; in diesem Repo fasst ein Epic Bereiche zusammen.
+- [x] Die eingebauten Anleitungen unter `src/shared/setup/content/` (de, en) und die Startvorlagen in `src/shared/workflow/builtin-templates.ts`, die Features anlegen, nennen `epic:` als optionale Zeile.
+- [x] `npm run check` ist grün.
 
 ## Comments
 
@@ -53,3 +54,16 @@ Entscheidungen stehen in `.scratch/workflow-board/spec.md` unter „Epics (Ticke
 - `repoConfigText` (`src/main/workflow/repo-config.ts`) baut ein festes Objekt und lässt unbekannte Schlüssel heute weg; `normalizeConfig` (`src/shared/workflow/config.ts`) und die lokale Konfiguration (`src/main/workflow/config-store.ts`) ebenso.
 
 GLOSSARY.md hat seit dem 9. Dezember 2026 die Einträge **Epic** und **Feature Backlog**; „Epic“ steht beim Eintrag *Feature* nicht mehr unter *Avoid*. Der Glossar-Teil des Doku-Kriteriums ist damit erledigt, `docs/agents/issue-tracker.md`, die eingebauten Anleitungen und die Startvorlagen fehlen noch.
+
+### Umsetzung, 9. Dezember 2026
+
+`npm run check` grün (412 Testdateien, 4336 Tests, 31 übersprungen). Umgesetzt mit Subagents (Datenschicht Opus, Doku Sonnet).
+
+- Modell: `Feature.epic` (`''` = kein Epic), `WorkflowConfig.epics` mit `WorkflowEpic { id, title, description }` (`src/shared/workflow/model.ts`). Ein nicht eingetragenes Epic erkennt `featureEpic(feature, epics)` in `src/shared/workflow/epics.ts` (`listed` / `unlisted` / kein Epic), weil Features und Konfiguration getrennt in den Renderer kommen; `unlistedEpicIds` liefert sie alphabetisch (Entscheidung 6).
+- Unbekannte Schlüssel laufen nicht durch Modell und IPC, sondern werden beim Schreiben aus der gespeicherten Datei bzw. dem lokalen Eintrag ergänzt (`withUnknownKeys` in `config.ts`; `repoConfigText`, `config-store.ts`), oben und je `epics`-Eintrag nach ID.
+- Hilfen für 49/50: `newEpicId`, `setSpecEpic` (schreibt `epic: "<id>"` in Anführungszeichen, liest beides), `featureSpecMarkdown`.
+- Startvorlagen: `builtin-templates.ts` legt keine `spec.md` an, sondern verweist auf `docs/agents/issue-tracker.md`; dort und in den eingebauten Anleitungen (de, en) steht `epic:`.
+
+Eigene Festlegungen, nicht in der Spec: höchstens 200 Epics, Beschreibung höchstens 1000 Zeichen (die IPC-Prüfung braucht eine Grenze). Leere `epics` und leere Beschreibungen werden nicht geschrieben; ein handgeschriebenes `"epics": []` verschwindet beim nächsten Speichern. `setSpecEpic` prüft die ID nicht, Aufrufer geben IDs aus `newEpicId` oder `epics`.
+
+Offen, nicht umgesetzt: Beim Verschieben der lokalen Konfiguration ins Repository („Im Repository speichern“) kommen unbekannte Schlüssel des lokalen Eintrags nicht mit (Anlegen, kein Zurückschreiben).

@@ -17,7 +17,7 @@ vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({ 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const feature: Feature = {
   id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', specHash: ''
+  sunset: false, sunsetReason: '', epic: '', specHash: ''
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {

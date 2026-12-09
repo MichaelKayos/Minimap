@@ -8,7 +8,7 @@
  */
 import { dirname, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
-import { normalizeConfig } from '../../shared/workflow/config'
+import { normalizeConfig, withUnknownKeys } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
 import type { AppData } from '../ports/app-data'
 import { environmentFiles as files, sha256OfText } from '../adapters/node-files/text-files'
@@ -53,8 +53,10 @@ export async function workflowConfigState(data: AppData, environmentPath: string
  * Folge, damit Änderungen im Diff klein bleiben, und mit Zeilenende am Schluss.
  * `withPrompts: false` lässt `prompt`, `featurePrompt` und `boardPrompt` weg:
  * Sobald es Datei-Vorlagen gibt, sind sie keine Quelle mehr (Ticket 04).
+ * `epics` steht nur drin, wenn es Epics gibt. `previous`: der bisherige Text
+ * der Datei; Schlüssel daraus, die die App nicht kennt, bleiben (`withUnknownKeys`).
  */
-export function repoConfigText(config: WorkflowConfig, withPrompts = true): string {
+export function repoConfigText(config: WorkflowConfig, withPrompts = true, previous?: string): string {
   const ordered = {
     version: REPO_CONFIG_VERSION,
     root: config.root,
@@ -64,9 +66,20 @@ export function repoConfigText(config: WorkflowConfig, withPrompts = true): stri
     sessionTarget: config.sessionTarget,
     ticketSession: config.ticketSession,
     featureSession: config.featureSession,
+    ...(config.epics.length ? { epics: config.epics.map(({ id, title, description }) => ({ id, title, ...(description ? { description } : {}) })) } : {}),
     ...(withPrompts ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt } : {})
   }
-  return `${JSON.stringify(ordered, null, 2)}\n`
+  return `${JSON.stringify(withUnknownKeys(ordered, parsed(previous)), null, 2)}\n`
+}
+
+/** Der bisherige Inhalt der Datei, `undefined` ohne sie oder bei kaputtem JSON. */
+function parsed(text: string | undefined): unknown {
+  if (text === undefined) return undefined
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
 }
 
 type RepoWriteResult =
@@ -101,11 +114,12 @@ export async function writeRepoConfig(
   // Auch `.minimap` darf nicht über einen Verweis nach draußen führen.
   if ((await checkReference(environmentPath, REPO_CONFIG_PATH)) === undefined) return { kind: 'refused' }
   const target = join(environmentPath, ...REPO_CONFIG_PATH.split('/'))
-  const text = repoConfigText(config, withPrompts)
   return serially(target, async (): Promise<RepoWriteResult> => {
     const found = await files.resolveEntry(environmentPath, REPO_CONFIG_PATH)
     if (found && !found.target) return { kind: 'refused' }
     const current = found?.target ? await readText(found.target) : undefined
+    // Unbekannte Schlüssel kommen aus dem gelesenen Stand; ob es noch der erwartete ist, prüft `unchanged`.
+    const text = repoConfigText(config, withPrompts, current)
     try {
       if (expected === null) return found ? { kind: 'exists' } : await createRepoConfig(target, text)
       const unchanged = (now: string | undefined): boolean => now !== undefined && sha256OfText(now) === expected

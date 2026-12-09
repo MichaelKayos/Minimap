@@ -14,7 +14,7 @@ vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const alpha: Feature = {
   id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', specHash: ''
+  sunset: false, sunsetReason: '', epic: '', specHash: ''
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {

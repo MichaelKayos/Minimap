@@ -1,15 +1,17 @@
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import * as v from 'valibot'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { workflow } from '../../../../src/shared/contract/workflow'
 import { columnOf } from '../../../../src/shared/workflow/board'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
+import { defaultConfig, normalizeConfig } from '../../../../src/shared/workflow/config'
 import type { Ticket } from '../../../../src/shared/workflow/model'
 import { bugCriteria } from '../../../../src/shared/workflow/prompt'
 import { environmentFiles, sha256OfText } from '../../../../src/main/adapters/node-files/text-files'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import type { AppData } from '../../../../src/main/ports/app-data'
-import { workflowConfig, saveWorkflowConfig } from '../../../../src/main/workflow/config-store'
+import { workflowConfig, saveWorkflowConfig, workflowDefaults } from '../../../../src/main/workflow/config-store'
 import { readTicketImage } from '../../../../src/main/workflow/images'
 import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } from '../../../../src/main/workflow/repo-config'
 import { readWorkflow, resolveRoot } from '../../../../src/main/workflow/read'
@@ -72,6 +74,18 @@ describe('Einlesen', () => {
     ])
     // Ohne Status landet die Karte in der Auffangspalte.
     expect(columnOf(snapshot.tickets[1]!, config)).toBe('inbox')
+  })
+
+  it('liest das Epic eines Features aus spec.md; ohne die Zeile oder ohne spec.md hat es keins (workflow-board/48)', async () => {
+    await put('.scratch/a/spec.md', '---\ntitle: Alpha\nepic: "farm"\n---\n# Alpha\n')
+    await put('.scratch/b/spec.md', '---\ntitle: Beta\n---\n# Beta\n')
+    await mkdir(join(environment, '.scratch/c/issues'), { recursive: true })
+    const snapshot = await readWorkflow(environment, '.scratch')
+    expect(snapshot.features.map(({ id, epic }) => ({ id, epic }))).toEqual([
+      { id: 'a', epic: 'farm' },
+      { id: 'b', epic: '' },
+      { id: 'c', epic: '' }
+    ])
   })
 
   it('meldet unlesbare Dateien mit Pfad und zeigt die übrigen', async () => {
@@ -629,6 +643,57 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
     expect(written).not.toHaveProperty('boardPrompt')
     // Die Datei bleibt lesbar; die Texte fallen auf die Vorgabe zurück.
     expect(await readRepoConfig(environment, 'de')).toMatchObject({ kind: 'ok' })
+  })
+
+  it('liest epics aus .minimap/workflow.json und lässt ungültige Einträge weg (workflow-board/48)', async () => {
+    await put('.minimap/workflow.json', JSON.stringify({ version: 1, epics: [{ id: 'farm', title: 'Farm' }, { id: 'farm', title: 'Doppelt' }, { id: 'Welt', title: 'Welt' }, { id: 'dorf', title: 'Dorf', description: 'Häuser.' }] }))
+    const state = await workflowConfigState(local(), environment, 'de')
+    expect(state.config.epics).toEqual([{ id: 'farm', title: 'Farm', description: '' }, { id: 'dorf', title: 'Dorf', description: 'Häuser.' }])
+  })
+
+  it('behält beim Speichern über „Workflow konfigurieren“ epics und unbekannte Schlüssel unverändert (workflow-board/48)', async () => {
+    const epics = [{ id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.' }, { id: 'welt', title: 'Welt', description: '' }]
+    // Die bekannten Schlüssel in der Folge der App, die unbekannten dahinter.
+    const file = {
+      ...(JSON.parse(repoConfigText({ ...config, epics })) as Record<string, unknown>),
+      epics: [
+        { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.', farbe: 'moss', eigen: { tief: [1, 2] } },
+        { id: 'welt', title: 'Welt', notiz: 'bleibt' }
+      ],
+      team: 'Dorf',
+      zusatz: { a: 1 }
+    }
+    const text = `${JSON.stringify(file, null, 2)}\n`
+    await put('.minimap/workflow.json', text)
+    // Derselbe Weg wie der Dialog: Stand lesen, über IPC schicken (Prüfung des Vertrags), prüfen, schreiben.
+    const state = await workflowConfigState(local(), environment, 'de')
+    expect(state.config.epics.map(({ id }) => id)).toEqual(['farm', 'welt'])
+    const sent = v.parse(workflow.saveConfig.input, { config: structuredClone(state.config), hash: state.hash })
+    const wanted = normalizeConfig(sent.config, workflowDefaults('de'))
+    expect(await writeRepoConfig(environment, wanted, state.hash!)).toMatchObject({ kind: 'saved' })
+    expect(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')).toBe(text)
+
+    // Eine Änderung lässt die unbekannten Schlüssel hinter den bekannten stehen.
+    const again = await workflowConfigState(local(), environment, 'de')
+    const changed = { ...again.config, root: 'docs', epics: [{ ...again.config.epics[1]!, title: 'Welt neu' }, again.config.epics[0]!] }
+    expect(await writeRepoConfig(environment, changed, again.hash!, false)).toMatchObject({ kind: 'saved' })
+    const written = JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')) as Record<string, unknown>
+    expect(Object.keys(written)).toEqual(['version', 'root', 'columns', 'mapping', 'fallback', 'sessionTarget', 'ticketSession', 'featureSession', 'epics', 'team', 'zusatz'])
+    expect(written.epics).toEqual([
+      { id: 'welt', title: 'Welt neu', notiz: 'bleibt' },
+      { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.', farbe: 'moss', eigen: { tief: [1, 2] } }
+    ])
+  })
+
+  it('fällt bei ungültigen Werten bekannter Schlüssel weiter auf die Vorgabe zurück und behält unbekannte (workflow-board/48)', async () => {
+    await put('.minimap/workflow.json', JSON.stringify({ version: 1, root: 42, columns: 'kaputt', epics: 'keine Liste', team: 'Dorf' }))
+    const state = await workflowConfigState(local(), environment, 'de')
+    expect(state.config).toEqual(workflowDefaults('de'))
+    expect(await writeRepoConfig(environment, state.config, state.hash!)).toMatchObject({ kind: 'saved' })
+    const written = JSON.parse(await readFile(join(environment, '.minimap/workflow.json'), 'utf8')) as Record<string, unknown>
+    expect(written).toMatchObject({ root: '.scratch', team: 'Dorf' })
+    expect(written).not.toHaveProperty('epics')
+    expect(Object.keys(written).at(-1)).toBe('team')
   })
 
   it('schreibt nicht durch einen Verweis nach draußen', async () => {
