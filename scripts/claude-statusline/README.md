@@ -73,7 +73,7 @@ Requirements: Python 3 and `git`.
 3. Check the result without a session:
 
    ```sh
-   python3 ~/.claude/statusline.py --demo
+   python3 ~/.claude/statusline.py --demo   # Windows: python instead of python3
    ```
 
 Running sessions pick up the status line at their next redraw. If one does not, restart it with `claude --continue`.

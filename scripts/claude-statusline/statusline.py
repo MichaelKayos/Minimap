@@ -129,7 +129,10 @@ def cut(s, n):
         out.append(s[i])
         w += cw
         i += 1
-    return "".join(out) + f"…{RST}\033]8;;\a"
+    text = "".join(out)
+    # Close a link only when the cut text opened one and did not close it.
+    opened = text.count("\033]8;;") % 2 == 1
+    return text + f"…{RST}" + ("\033]8;;\a" if opened else "")
 
 
 TAIL = 3  # items from this priority on are session details, joined by · not │
@@ -508,7 +511,7 @@ def render(d, cols):
     if cost is not None:
         l2.append((3, f"${cost:.2f}"))
     if added or removed:
-        l2.append((4, f"{GREEN}+{added or 0}{RST} {RED}−{removed or 0}{RST}"))
+        l2.append((4, f"+{added or 0} −{removed or 0}"))
     if dur_ms is not None:
         l2.append((5, dur(dur_ms // 1000)))
 
