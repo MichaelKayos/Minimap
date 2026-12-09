@@ -558,6 +558,17 @@ describe('Epics zuordnen (workflow-board/50)', () => {
     expect(await specOf('d')).toContain('epic: "meer"')
   })
 
+  it('Ergänzen eines Teilzustands setzt das Epic in der vorhandenen spec.md und ändert nur diese Zeile (workflow-board/50)', async () => {
+    await put('.scratch/teil/spec.md', '---\ntitle:   "Teil  eins"\nepic: "meer"\n---\n\n# Teil eins\n\nText.\n')
+    expect(await createFeature(environment, noSession, { slug: 'teil', title: 'Teil eins', description: '', complete: true, epic: 'welt' }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/teil' })
+    expect(await specOf('teil')).toBe('---\ntitle:   "Teil  eins"\nepic: "welt"\n---\n\n# Teil eins\n\nText.\n')
+    // Ohne epic bleibt die Datei, wie sie ist.
+    expect(await createFeature(environment, noSession, { slug: 'teil', title: 'Teil eins', description: '', complete: true }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/teil' })
+    expect(await specOf('teil')).toContain('epic: "welt"')
+  })
+
   it('legt ein neues Feature mit epic: an und ändert Feature bearbeiten die Zeile nur, wenn epic mitkommt', async () => {
     expect(await createFeature(environment, noSession, { slug: 'neu', title: 'Neu', description: 'Kurz.', epic: 'welt' }, 'de'))
       .toEqual({ kind: 'created', path: '.scratch/neu' })
@@ -786,6 +797,16 @@ describe('Konfiguration im Repository (workflow-board/41)', () => {
       { id: 'welt', title: 'Welt neu', notiz: 'bleibt' },
       { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder und Handel.', farbe: 'moss', eigen: { tief: [1, 2] } }
     ])
+  })
+
+  it('repoConfigText ohne Vorlagen schreibt epics und lässt unbekannte Schlüssel stehen (workflow-board/48)', () => {
+    const epics = [{ id: 'farm', title: 'Farm', description: 'Felder.' }]
+    const previous = JSON.stringify({ version: 1, team: 'Dorf', zusatz: { a: 1 } })
+    const written = JSON.parse(repoConfigText({ ...config, epics }, false, previous)) as Record<string, unknown>
+    expect(written.epics).toEqual([{ id: 'farm', title: 'Farm', description: 'Felder.' }])
+    expect(written).toMatchObject({ team: 'Dorf', zusatz: { a: 1 } })
+    expect(written).not.toHaveProperty('prompt')
+    expect(Object.keys(written).slice(-3)).toEqual(['epics', 'team', 'zusatz'])
   })
 
   it('nimmt beim Anlegen im Repository unbekannte Schlüssel des lokalen Eintrags mit (workflow-board/48)', async () => {

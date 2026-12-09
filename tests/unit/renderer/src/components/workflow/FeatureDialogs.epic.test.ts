@@ -11,10 +11,11 @@ const epics = [
   { id: 'farm', title: 'Farm', description: '' }
 ]
 const alpha = feature({ id: 'alpha', title: 'Alpha', description: 'Erstes.', path: '.scratch/alpha', epic: 'welt', specHash: 'h1' })
+const kaputt = feature({ id: 'kaputt', title: 'Kaputt', path: '.scratch/kaputt', epic: 'Farm Wirtschaft', specHash: 'h3' })
 const portale = feature({ id: 'portale', title: 'Portale', path: '.scratch/portale', epic: 'aussenwelt' })
 
 function mountNew(setup: (seeded: ReturnType<typeof seedWorkflow>) => void = () => undefined, createFeature: () => Promise<CreateResult> = () => Promise.resolve({ kind: 'created', path: '.scratch/neu' })) {
-  const seeded = seedWorkflow({ config: { epics, featureSession: false }, snapshot: { features: [alpha, portale] } })
+  const seeded = seedWorkflow({ config: { epics, featureSession: false }, snapshot: { features: [alpha, portale, kaputt] } })
   setup(seeded)
   vi.spyOn(seeded.workflow, 'startFeatureSession').mockResolvedValue()
   vi.spyOn(seeded.workflow, 'openCreatedFeature').mockImplementation(() => undefined)
@@ -74,6 +75,36 @@ describe('Neues Feature: Feld „Epic“', () => {
       workflow.newFeatureEpic = 'aussenwelt'
     })
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('aussenwelt')
+    wrapper.unmount()
+  })
+
+  it('bietet keine von Hand geschriebene ungültige Epic-ID an und belegt sie auch nicht vor', async () => {
+    const { wrapper, api } = mountNew(({ workflow }) => {
+      workflow.newFeatureEpic = 'Farm Wirtschaft'
+    })
+    expect(optionTexts(wrapper)).not.toContain('Farm Wirtschaft (nicht eingetragen)')
+    expect((select(wrapper).element as HTMLSelectElement).value).toBe('')
+    await wrapper.get('input[type="text"]').setValue('Neu')
+    await send(wrapper)
+    expect(api.workflow.createFeature).toHaveBeenCalledWith({ slug: 'neu', title: 'Neu', description: '', complete: false, startSession: false })
+    wrapper.unmount()
+  })
+
+  it('nimmt bei Abbruch nach einem gescheiterten Anlegen das eben angelegte leere Epic wieder heraus', async () => {
+    const { wrapper, api } = mountNew(() => undefined, () => Promise.resolve({ kind: 'exists', path: '.scratch/neu' }))
+    await wrapper.get('input[type="text"]').setValue('Neu')
+    await select(wrapper).setValue('+new')
+    await settle()
+    await wrapper.get('.new-epic-fields input').setValue('Eigenes')
+    await send(wrapper)
+    await send(wrapper)
+    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Abbrechen'))!.trigger('click')
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Verwerfen'))!.trigger('click')
+    await settle()
+    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(2)
+    expect(api.workflow.saveConfig.mock.calls[1]![0].config.epics.map(({ id }) => id)).toEqual(['welt', 'farm'])
+    expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
   })
 
@@ -155,6 +186,34 @@ describe('Feature bearbeiten: Feld „Epic“', () => {
     await wrapper.get('input[type="text"]').setValue('Alpha 2')
     await send(wrapper as never)
     expect(api.workflow.editFeature).toHaveBeenCalledWith({ feature: 'alpha', hash: 'h1', title: 'Alpha 2', description: 'Erstes.' })
+    wrapper.unmount()
+  })
+
+  it('zeigt eine ungültige Epic-ID des Features nur an und schickt sie nicht mit', async () => {
+    const seeded = seedWorkflow({ featureId: 'kaputt', config: { epics }, snapshot: { features: [alpha, portale, kaputt] } })
+    const editFeature = vi.fn((): Promise<FeatureEditResult> => Promise.resolve({ kind: 'saved' }))
+    const { wrapper } = mountWithApp(EditFeatureDialog, { pinia: seeded.pinia, api: { workflow: { editFeature } }, attach: true })
+    const box = wrapper.get('select').element as HTMLSelectElement
+    expect(box.value).toBe('Farm Wirtschaft')
+    expect(wrapper.findAll('option').find((option) => option.element.value === 'Farm Wirtschaft')?.attributes('disabled')).toBeDefined()
+    await wrapper.get('input[type="text"]').setValue('Kaputt 2')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(editFeature).toHaveBeenCalledWith({ feature: 'kaputt', hash: 'h3', title: 'Kaputt 2', description: '' })
+    wrapper.unmount()
+  })
+
+  it('nimmt bei Abbruch nach einem gescheiterten Speichern das eben angelegte leere Epic wieder heraus', async () => {
+    const { wrapper, api } = mountEdit(() => Promise.resolve({ kind: 'changed' }))
+    await select(wrapper as never).setValue('+new')
+    await settle()
+    await wrapper.get('.new-epic-fields input').setValue('Außen')
+    await send(wrapper as never)
+    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Abbrechen'))!.trigger('click')
+    await settle()
+    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(2)
+    expect(api.workflow.saveConfig.mock.calls[1]![0].config.epics.map(({ id }) => id)).toEqual(['welt', 'farm'])
     wrapper.unmount()
   })
 

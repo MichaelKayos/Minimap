@@ -232,6 +232,32 @@ describe('WorkflowConfigDialog: Schließen und Reiter', () => {
     wrapper.unmount()
   })
 
+  it('speichert nach einer Änderung der Epics von außen und „Weiter bearbeiten“ die aktuellen Epics, nicht die alten (workflow-board/50)', async () => {
+    const saveConfig = vi.fn((input: { config: WorkflowConfig }) => Promise.resolve({ kind: 'saved', state: { config: input.config, source: 'local' } }))
+    const { wrapper, workflow } = await mountDialog({ saveConfig })
+    await wrapper.get('input[aria-label="Name der Spalte 2"]').setValue('Anders')
+    const fresh = [{ id: 'farm', title: 'Farm', description: '' }]
+    workflow.config = { ...workflow.config!, epics: fresh }
+    await settle()
+    // Nur die Epics änderten sich: kein Streit, der Entwurf bleibt.
+    expect(wrapper.find('.discard-question').exists()).toBe(false)
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(saveConfig).toHaveBeenCalledTimes(1)
+    expect(saveConfig.mock.calls[0]![0].config.epics).toEqual(fresh)
+    expect(saveConfig.mock.calls[0]![0].config.columns[1]!.title).toBe('Anders')
+    wrapper.unmount()
+  })
+
+  it('zählt eine Änderung nur der Epics nicht als Änderung des Entwurfs (workflow-board/50)', async () => {
+    const { wrapper, workflow } = await mountDialog()
+    workflow.config = { ...workflow.config!, epics: [{ id: 'farm', title: 'Farm', description: '' }] }
+    await settle()
+    await named(wrapper, 'Abbrechen')!.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('wechselt die Reiter mit Pfeiltasten, Pos1 und Ende und zeigt je einen Bereich', async () => {
     const { wrapper } = await mountDialog()
     const tabs = () => wrapper.findAll('[role="tab"]')

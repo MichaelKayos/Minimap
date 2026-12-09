@@ -71,9 +71,20 @@ export function epicActions({ config, features, saveConfig }: Deps) {
 
   /** Titel und Beschreibung eines Epics ändern; die ID und alle `spec.md` bleiben. */
   async function changeEpic(id: string, title: string, description: string): Promise<EpicWrite> {
+    // Ein inzwischen gelöschtes Epic käme nicht wieder, und „gespeichert“ wäre gelogen.
+    if (!epicsNow().some((one) => one.id === id)) return { ok: false, message: m().workflow.epic.gone }
     const next = epicsNow().map((one) => (one.id === id ? { ...one, title: oneLine(title), description: oneLine(description) } : one))
     const written = await writeEpics(next)
     return written.ok ? { ok: true, id } : written
+  }
+
+  /**
+   * Nimmt ein Epic wieder heraus, das ein Dialog eben angelegt hat, wenn sein
+   * Feature nicht geschrieben wurde: nur, solange es noch kein Feature hat.
+   */
+  async function discardEmptyEpic(id: string): Promise<void> {
+    if (features().some((one) => one.epic === id) || !epicsNow().some((one) => one.id === id)) return
+    await writeEpics(epicsNow().filter((one) => one.id !== id))
   }
 
   /** `epic:` in diesen Features setzen (`epic` leer: entfernen). Der Stand je Feature ist der gelesene (`specHash`). */
@@ -110,5 +121,5 @@ export function epicActions({ config, features, saveConfig }: Deps) {
     return { ok: true, failed: result.failed, members: members.length }
   }
 
-  return { idFor, addEpic, changeEpic, assign, removeEpic }
+  return { idFor, addEpic, changeEpic, assign, removeEpic, discardEmptyEpic }
 }

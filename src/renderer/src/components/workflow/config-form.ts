@@ -14,10 +14,16 @@ export function keepReason(config: WorkflowConfig, id: string, usedStages: reado
   return undefined
 }
 
-/** Geändert gegenüber dem gespeicherten Stand? Beide sind reine Daten aus JSON. */
+/**
+ * Geändert gegenüber dem gespeicherten Stand? Beide sind reine Daten aus JSON.
+ * `epics` zählt nicht: Der Dialog hat dafür keine Oberfläche, und Epics ändern
+ * sich an anderer Stelle (beim Speichern gilt immer der aktuelle Stand).
+ */
 export function isDirty(draft: WorkflowConfig | undefined, saved: WorkflowConfig | undefined): boolean {
   if (!draft || !saved) return false
-  return JSON.stringify(draft) !== JSON.stringify(saved)
+  const { epics: _draftEpics, ...draftRest } = draft
+  const { epics: _savedEpics, ...savedRest } = saved
+  return JSON.stringify(draftRest) !== JSON.stringify(savedRest)
 }
 
 /** Ein Hinweis, zerlegt: `{{…}}` und Text in Backticks erscheinen als Code. */

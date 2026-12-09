@@ -378,6 +378,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const backEpic = computed(() => {
     const id = epicId.value
     if (!id || !snapshot.value || !config.value) return undefined
+    // Auf dem Board gilt das Epic nur, solange das offene Feature noch dazugehört (sonst führt „Zurück“ in ein fremdes Epic).
+    if (view.value === 'board' && feature.value?.epic !== id) return undefined
     const entry = config.value.epics.find((one) => one.id === id)
     if (entry) return { id, title: entry.title }
     return features.value.some((one) => one.epic === id) ? { id, title: id } : undefined

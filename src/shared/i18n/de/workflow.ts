@@ -436,6 +436,7 @@ export const workflow = {
     notReady: 'Die Einstellungen werden noch gelesen.',
     invalid: 'Der Basisordner der Einstellungen ist nicht mehr gültig. Prüfe „Workflow konfigurieren“.',
     tooMany: 'Mehr Epics sind nicht möglich.',
+    gone: 'Das Epic gibt es nicht mehr.',
     invalidId: (id: string) =>
       `„${id}“ ist keine gültige Epic-ID (Kleinbuchstaben, Ziffern, - und _, höchstens 40 Zeichen). Ändere epic: in den spec.md der Features.`,
     /** Features, deren spec.md nicht geschrieben wurde. */

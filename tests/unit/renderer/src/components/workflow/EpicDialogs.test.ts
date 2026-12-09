@@ -252,6 +252,23 @@ describe('„Epic …“ an einem Feature', () => {
   })
 })
 
+describe('„Epic …“: Abbruch nach gescheitertem Zuordnen (workflow-board/50)', () => {
+  it('nimmt das eben angelegte leere Epic wieder heraus', async () => {
+    const { wrapper, api } = mountDialog({ kind: 'pick', feature: 'ideen' })
+    api.workflow.assignEpic.mockResolvedValueOnce([{ feature: 'ideen', result: { kind: 'changed' } }])
+    await wrapper.findAll<HTMLInputElement>('input[type="radio"]')[4]!.setValue(true)
+    await settle()
+    await wrapper.get('.new-epic-fields input').setValue('Neu')
+    await send(wrapper)
+    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Abbrechen'))!.trigger('click')
+    await settle()
+    expect(api.workflow.saveConfig).toHaveBeenCalledTimes(2)
+    expect(api.workflow.saveConfig.mock.calls[1]![0].config.epics.map(({ id }) => id)).toEqual(['welt', 'farm'])
+    wrapper.unmount()
+  })
+})
+
 describe('„Features zuordnen“ (Entscheidung 21)', () => {
   const rows = (wrapper: Wrapper) => wrapper.findAll<HTMLInputElement>('input[type="checkbox"]')
   const groupOf = (wrapper: Wrapper, name: string) => wrapper.get(`[aria-label="${name}"]`)

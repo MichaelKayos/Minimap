@@ -67,6 +67,17 @@ describe('Epic öffnen (workflow-board/49)', () => {
     expect(workflow.view).toBe('features')
   })
 
+  it('nennt auf dem Board kein Epic mehr, wenn das Feature inzwischen zu einem anderen gehört oder keines mehr hat (workflow-board/50)', () => {
+    workflow.showEpic('welt')
+    workflow.showBoard('dorf')
+    expect(workflow.backEpic).toEqual({ id: 'welt', title: 'Welt' })
+    workflow.snapshot = snapshot({ features: gameFeatures.map((one) => (one.id === 'dorf' ? { ...one, epic: 'farm' } : one)) })
+    expect(workflow.backEpic).toBeUndefined()
+    workflow.showParent()
+    expect(workflow.view).toBe('features')
+    expect(workflow.epicId).toBeUndefined()
+  })
+
   it('nennt ein Epic ohne Eintrag bei seiner ID', () => {
     workflow.showEpic('aussenwelt')
     expect(workflow.backEpic).toEqual({ id: 'aussenwelt', title: 'aussenwelt' })

@@ -6,7 +6,7 @@
  * der Oberfläche (`ContextMenu`), mit Pfeiltasten; Esc gibt den Fokus zurück.
  * Die Übersicht, ihre Abschnitte, die Suche und die Seite eines Epics nutzen sie.
  */
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { Feature } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
 import { useStartupStore } from '../../stores/startup'
@@ -35,6 +35,42 @@ const statsOf = (id: string): FeatureStats => props.stats.get(id) ?? NO_STATS
 const menu = ref<{ id: number; feature: Feature; x: number; y: number }>()
 let menuCount = 0
 let menuOpener: HTMLElement | undefined
+const list = useTemplateRef<HTMLElement>('list')
+
+/**
+ * Wohin der Fokus geht, wenn die Zeile aus der Liste verschwindet (aus dem Epic
+ * entfernt oder in ein anderes gelegt): die nächste Zeile, sonst die
+ * vorherige, sonst die Überschrift der Liste. Sonst fiele er auf `body`.
+ */
+let departing: { id: string; neighbours: string[] } | undefined
+
+function planFocus(feature: Feature): void {
+  const at = props.features.findIndex(({ id }) => id === feature.id)
+  departing = { id: feature.id, neighbours: [props.features[at + 1]?.id, props.features[at - 1]?.id].flatMap((id) => id ?? []) }
+}
+
+function focusAfterDeparture(): void {
+  const plan = departing
+  if (!plan) return
+  // Ein Dialog hat den Fokus noch: danach noch einmal.
+  if (document.querySelector('dialog[open]')) return void document.addEventListener('close', () => void nextTick(focusAfterDeparture), { capture: true, once: true })
+  const active = document.activeElement
+  departing = undefined
+  // Der Fokus ist schon an einer sinnvollen Stelle: nicht wegnehmen.
+  if (active && active !== document.body && active.isConnected) return
+  const row = plan.neighbours.map((id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`)).find((one) => !!one)
+  const heading = props.labelledby ? document.getElementById(props.labelledby) : null
+  if (!row && heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
+  ;(row ?? heading)?.focus()
+}
+
+watch(() => props.features, (now) => {
+  if (departing && !now.some(({ id }) => id === departing?.id)) void nextTick(focusAfterDeparture)
+})
+// Die letzte Zeile ging: Die Liste verschwindet mit ihrem Aufrufer.
+onBeforeUnmount(() => {
+  if (departing) void nextTick(focusAfterDeparture)
+})
 
 const menuItems = computed<MenuItem[]>(() => {
   const feature = menu.value?.feature
@@ -52,7 +88,14 @@ const menuItems = computed<MenuItem[]>(() => {
       title: startBlocked
     },
     { label: words.edit, run: () => workflow.editFeature(feature.id), separated: true },
-    { label: words.epic, run: () => (workflow.epicDialog = { kind: 'pick', feature: feature.id }), disabled: !workflow.config },
+    {
+      label: words.epic,
+      run: () => {
+        if (inOpenEpic) planFocus(feature)
+        workflow.epicDialog = { kind: 'pick', feature: feature.id }
+      },
+      disabled: !workflow.config
+    },
     ...(inOpenEpic ? [{ label: words.removeFromEpic, run: () => void removeFromEpic(feature) }] : [])
   ]
 })
@@ -60,6 +103,7 @@ const menuItems = computed<MenuItem[]>(() => {
 /** „Aus Epic entfernen“: nur die Zeile `epic:` der `spec.md` verschwindet. */
 async function removeFromEpic(feature: Feature): Promise<void> {
   const text = t.value.workflow.epic
+  planFocus(feature)
   const result = await workflow.epicWork.assign([feature.id], '')
   workflow.notifyPage(!result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title))
 }
@@ -92,11 +136,12 @@ function closeMenu(restoreFocus: boolean): void {
 </script>
 
 <template>
-  <ul :id="listId" class="feature-list" :aria-labelledby="labelledby">
+  <ul :id="listId" ref="list" class="feature-list" :aria-labelledby="labelledby">
     <li v-for="feature in features" :key="feature.id">
       <FeatureRow
         :feature="feature"
         :stats="statsOf(feature.id)"
+        :data-feature="feature.id"
         :epic="epicOf?.(feature)"
         :class="{ 'menu-open': menu?.feature.id === feature.id }"
         @click="workflow.showBoard(feature.id)"

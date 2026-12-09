@@ -65,6 +65,21 @@ describe('Epics anlegen (workflow-board/50)', () => {
     expect(fakeApi().workflow.assignEpic).not.toHaveBeenCalled()
   })
 
+  it('meldet beim Bearbeiten eines inzwischen gelöschten Epics einen Fehler und schreibt nichts', async () => {
+    workflow.config = { ...workflow.config!, epics: gameEpics.filter(({ id }) => id !== 'welt') }
+    expect(await workflow.epicWork.changeEpic('welt', 'Weltkarte', 'Neu.')).toEqual({ ok: false, message: 'Das Epic gibt es nicht mehr.' })
+    expect(fakeApi().workflow.saveConfig).not.toHaveBeenCalled()
+  })
+
+  it('nimmt ein leeres, eben angelegtes Epic wieder heraus, ein Epic mit Features nicht', async () => {
+    await workflow.epicWork.addEpic('Neu', '')
+    await workflow.epicWork.discardEmptyEpic('neu')
+    expect(savedEpics().map(({ id }) => id)).toEqual(gameEpics.map(({ id }) => id))
+    fakeApi().workflow.saveConfig.mockClear()
+    await workflow.epicWork.discardEmptyEpic('welt')
+    expect(fakeApi().workflow.saveConfig).not.toHaveBeenCalled()
+  })
+
   it('meldet einen Fehler beim Speichern der Konfiguration', async () => {
     fakeApi().workflow.saveConfig.mockResolvedValue({ kind: 'failed', message: 'Platte voll' })
     expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({ ok: false, message: expect.stringContaining('Platte voll') })

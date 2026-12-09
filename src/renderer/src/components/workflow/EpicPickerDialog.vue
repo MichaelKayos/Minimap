@@ -29,6 +29,13 @@ const newDescription = ref('')
 const busy = ref(false)
 const problem = ref<string>()
 const titleMissing = ref(false)
+/** Das Epic, das dieser Dialog angelegt hat, solange das Zuordnen fehlte: Wer abbricht, nimmt es wieder heraus. */
+const madeEpic = ref<string>()
+
+function leave(): void {
+  if (madeEpic.value) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+  emit('close')
+}
 
 const words = computed(() => t.value.workflow.epic)
 const options = computed(() => epicOptions(workflow.config?.epics ?? [], workflow.features))
@@ -51,7 +58,7 @@ async function save(): Promise<void> {
     fields.value?.focus()
     return
   }
-  if (value.value === current) return emit('close')
+  if (value.value === current) return leave()
   busy.value = true
   problem.value = undefined
   try {
@@ -65,6 +72,7 @@ async function save(): Promise<void> {
       }
       // Gelingt das Zuordnen danach nicht, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
       epic = created.id
+      madeEpic.value = created.id
       value.value = epic
       epicTitle = newTitle.value.trim()
     }
@@ -77,6 +85,7 @@ async function save(): Promise<void> {
       problem.value = words.value.notSaved(result.failed)
       return
     }
+    if (madeEpic.value && madeEpic.value !== epic) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
     emit('close')
     workflow.notifyPage(epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value))
   } finally {
@@ -86,7 +95,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog :title="words.pick.title(featureTitle)" :busy="busy" @close="emit('close')" @submit="save">
+  <WorkflowDialog :title="words.pick.title(featureTitle)" :busy="busy" @close="leave" @submit="save">
     <div ref="group" class="choice-list" role="radiogroup" :aria-label="words.pick.group">
       <label class="choice">
         <input type="radio" name="epic" value="" :checked="value === ''" @change="choose('')" />
@@ -110,7 +119,7 @@ async function save(): Promise<void> {
     </template>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="leave">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
       <button type="submit" class="button primary" :disabled="busy">{{ busy ? words.pick.busy : words.pick.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd></button>
     </template>
   </WorkflowDialog>

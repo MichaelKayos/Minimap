@@ -373,9 +373,26 @@ async function claimFeatureFolder(
 /** Schreibt `spec.md` und legt `issues/` an. Mit `complete` bleibt eine vorhandene `spec.md` stehen. */
 async function writeFeatureFiles(target: string, folder: string, input: NewFeature, created: string[], language: Language): Promise<void> {
   const spec = featureSpecMarkdown({ title: input.title.trim(), description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
-  if ((await files.createExclusive(join(target, 'spec.md'), spec)) === 'created') created.push(joinPath(folder, 'spec.md'))
+  const specPath = join(target, 'spec.md')
+  if ((await files.createExclusive(specPath, spec)) === 'created') created.push(joinPath(folder, 'spec.md'))
   else if (!input.complete) throw Object.assign(new Error(`EEXIST: ${joinPath(folder, 'spec.md')}`), { code: 'EEXIST' })
+  else if (input.epic) await setExistingSpecEpic(specPath, input.epic)
   if ((await files.makeFolder(join(target, 'issues'))) === 'created') created.push(joinPath(folder, 'issues'))
+}
+
+/**
+ * Beim Ergänzen eines Teilzustands: Das gewählte Epic kommt in die vorhandene
+ * `spec.md`; nur die Zeile `epic:` ändert sich. Lesen und Schreiben liegen in
+ * einem Abschnitt und das Schreiben ist an den gelesenen Stand gebunden; hat
+ * sich die Datei dazwischen geändert, bleibt sie, und das Anlegen meldet es.
+ */
+async function setExistingSpecEpic(spec: string, epic: string): Promise<void> {
+  await serially(spec, async () => {
+    const current = await readText(spec)
+    if (current === undefined) return
+    const next = setSpecEpic(current, epic)
+    if (next !== current && (await writeSpec(spec, current, next)) !== 'saved') throw new Error(`ECHANGED: ${spec}`)
+  })
 }
 
 /** Das Feature samt Ordner und allen Tickets, oder warum es nicht geht. */

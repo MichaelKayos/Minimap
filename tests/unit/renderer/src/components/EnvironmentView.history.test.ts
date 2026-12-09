@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import type { Environment } from '../../../../../src/shared/environment'
+import { defaultConfig } from '../../../../../src/shared/workflow/config'
+import { feature, snapshot } from '../../../builders'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useViewHistoryStore } from '../../../../../src/renderer/src/stores/view-history'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
@@ -83,6 +85,26 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
     expect(terminals.previewPath).toBeUndefined()
     expect(workflow.view).toBe('features')
     expect(history.hasForward).toBe(false)
+  })
+
+  it('Zurück landet nicht auf einem Epic, das es inzwischen nicht mehr gibt (workflow-board/50)', async () => {
+    const { terminals, workflow, history } = await view()
+    const titles = { inbox: 'E', clarify: 'K', ready: 'B', build: 'B', verify: 'N', closed: 'G' }
+    workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: [{ id: 'welt', title: 'Welt', description: '' }] }
+    workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })] })
+    workflow.showEpic('welt')
+    await settle()
+    await terminals.showFile('notiz.md')
+    await settle()
+    // Das Epic wird gelöscht: kein Eintrag mehr, kein Feature nennt es.
+    workflow.config = { ...workflow.config, epics: [] }
+    workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf' })] })
+    await settle()
+    await history.back()
+    await settle()
+    // Der Eintrag „Epic Welt“ ist tot und wird übersprungen: Es geht ins Raster, nicht in eine leere Übersicht.
+    expect(workflow.epicId).toBeUndefined()
+    expect(workflow.view).toBeUndefined()
   })
 
   it('ein neuer Wechsel nach Zurück verwirft das Vor', async () => {

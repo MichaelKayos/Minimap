@@ -32,6 +32,14 @@ const reviveProblem = ref<string>()
 /** Das Epic (workflow-board/50): `epic:` in der `spec.md`; „Neues Epic …“ entsteht erst beim Speichern. */
 const epic = ref<EpicChoice>(noEpicChoice(workflow.feature?.epic ?? ''))
 const epicInvalid = ref(false)
+/** Das Epic, das dieser Dialog angelegt hat, solange das Speichern fehlte: Wer abbricht, nimmt es wieder heraus. */
+const madeEpic = ref<string>()
+
+/** Schließen ohne gespeichertes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
+function leave(): void {
+  if (madeEpic.value) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+  emit('close')
+}
 const epicDirty = computed(() => epicChanged(epic.value, workflow.feature?.epic ?? ''))
 const dirty = computed(() => editDirty(workflow.feature, title.value, description.value, epicDirty.value))
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
@@ -88,6 +96,7 @@ async function save(): Promise<void> {
       }
       // Scheitert das Speichern danach, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
       epicId = added.id
+      madeEpic.value = added.id
       epic.value = noEpicChoice(added.id)
     }
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
@@ -100,6 +109,8 @@ async function save(): Promise<void> {
     })
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
+      if (madeEpic.value && madeEpic.value !== epicId) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+      madeEpic.value = undefined
       workflow.notifyBoard(text.saved)
       emit('close')
       return
@@ -114,7 +125,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog :title="t.workflow.editFeature.title" :busy="busy" @close="emit('close')" @submit="save">
+  <WorkflowDialog :title="t.workflow.editFeature.title" :busy="busy" @close="leave" @submit="save">
     <label class="field">
       <span class="caption">{{ t.workflow.editFeature.name }}</span>
       <input v-model="title" type="text" maxlength="80" required autofocus />
@@ -162,7 +173,7 @@ async function save(): Promise<void> {
       >
         <AppIcon name="archive" /> {{ t.workflow.board.sunsetFeature }}
       </button>
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="leave">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
       <button
         type="submit"
         class="button primary"

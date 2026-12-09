@@ -16,7 +16,7 @@ import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { createAltSubmit } from './alt-submit'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
-import { epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from './epic-field'
+import { epicChoiceReady, isNewEpic, noEpicChoice, usableEpic, type EpicChoice } from './epic-field'
 import EpicField from './EpicField.vue'
 import {
   canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath as pathOf, shownSlug as slugOf, slugProblemOf, typedAnything
@@ -41,8 +41,10 @@ const problem = ref<string>()
  * Das Epic (workflow-board/50): im geöffneten Epic oder über „Neues Feature darin“
  * vorbelegt. „Neues Epic …“ legt es erst an, wenn das Feature angelegt wird.
  */
-const epic = ref<EpicChoice>(noEpicChoice(workflow.newFeatureEpic ?? (workflow.view === 'features' ? workflow.backEpic?.id : undefined) ?? ''))
+const epic = ref<EpicChoice>(noEpicChoice(usableEpic(workflow.newFeatureEpic ?? (workflow.view === 'features' ? workflow.backEpic?.id : undefined))))
 const epicInvalid = ref(false)
+/** Das Epic, das dieser Dialog angelegt hat, solange das Feature noch nicht geschrieben ist: Wer abbricht, nimmt es wieder heraus. */
+const madeEpic = ref<string>()
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
@@ -56,8 +58,14 @@ const confirming = ref(false)
 const fields = computed(() => ({ title: title.value, slug: slug.value, slugEdited: slugEdited.value, description: description.value }))
 const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.value) && !!epic.value.title.trim()))
 
+/** Schließen ohne geschriebenes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
+function leave(): void {
+  if (madeEpic.value) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+  emit('close')
+}
+
 function requestClose(): void {
-  if (!typed.value || busy.value) return emit('close')
+  if ((!typed.value && !madeEpic.value) || busy.value) return leave()
   confirming.value = !confirming.value
 }
 
@@ -124,10 +132,14 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       }
       // Scheitert das Anlegen des Features danach, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
       epicId = added.id
+      madeEpic.value = added.id
       epic.value = noEpicChoice(added.id)
     }
     const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
     if (result.kind === 'created') {
+      // Hat man nach dem Fehler ein anderes Epic gewählt, bleibt das angelegte leer: raus damit.
+      if (madeEpic.value && madeEpic.value !== epicId) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+      madeEpic.value = undefined
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({
@@ -182,7 +194,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
     />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
+      <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="leave" />
       <template v-else>
         <!-- Eine Nebenaktion steht links abseits (DESIGN.md, Dialoge). -->
         <button v-if="offerComplete" type="button" class="button side-action" :disabled="busy" @click="create(true)">

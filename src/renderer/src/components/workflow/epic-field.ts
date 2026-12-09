@@ -3,6 +3,7 @@
  * Vue (workflow-board/50): welche Epics zur Wahl stehen, wann die Eingaben für
  * ein neues Epic reichen und welches Epic am Ende gilt.
  */
+import { isEpicId } from '../../../../shared/workflow/config'
 import { unlistedEpicIds } from '../../../../shared/workflow/epics'
 import type { Feature, WorkflowEpic } from '../../../../shared/workflow/model'
 
@@ -32,9 +33,16 @@ interface EpicOption {
 export function epicOptions(epics: readonly WorkflowEpic[], features: readonly Pick<Feature, 'epic'>[]): EpicOption[] {
   return [
     ...epics.map(({ id, title }) => ({ id, title, listed: true })),
-    ...unlistedEpicIds(features, epics).map((id) => ({ id, title: id, listed: false }))
+    ...unlistedEpicIds(features, epics).filter((id) => isEpicId(id)).map((id) => ({ id, title: id, listed: false }))
   ]
 }
+
+/**
+ * Eine ID aus `epic:` für Vorbelegung und Auswahl: nur, wenn sie eine gültige
+ * Epic-ID ist. Eine von Hand geschriebene („Farm Wirtschaft“) ginge im Vertrag
+ * der Schreibwege unter; dort gilt „Kein Epic“.
+ */
+export const usableEpic = (id: string | undefined): string => (id && isEpicId(id) ? id : '')
 
 /** Reichen die Eingaben? Ein neues Epic braucht einen Titel. */
 export const epicChoiceReady = (choice: EpicChoice): boolean => choice.value !== NEW_EPIC || !!choice.title.trim()
