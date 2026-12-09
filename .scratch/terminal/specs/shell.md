@@ -27,6 +27,7 @@ Entschieden im Grilling vom 9. Dezember 2026.
 | 17 | Kürzel | `Strg+Umschalt+`` / `⌘+Umschalt+`` (wie VS Code), Menüeintrag unter „Neue Session“. |
 | 18 | Umgebung wechseln | Schließt der Wechsel das Fenster (Startseite, Liste, Dialog: `openEnvironment` ohne `keepOrigin`), gilt die Rückfrage aus 9. Der Umschalter der Titelzeile lässt das Fenster offen; die Shells bleiben. |
 | 19 | Gleiche Titel | Tragen mehrere Shells denselben Titel, bekommt jede ab der zweiten eine Nummer: „Terminal · src (2)“. Die Nummer bleibt, solange die Shell den Titel trägt; schließt eine, rücken die anderen nicht nach. Eine neue nimmt die kleinste freie Nummer. Entschieden am Clickdummy (Ticket 28). |
+| 20 | Keine Erklärtexte | Kachel, Vollbild, Baum und Rückfragen tragen keine erklärenden Sätze („Endet mit dem Fenster“, „Letzte Ausgabe bleibt lesbar“, erklärende Tooltips). Rückfragen sagen es im Titel; eine Erklärung bleibt nur, wo die App sie heute schon hat („Die Sessions laufen weiter.“). Entschieden am Clickdummy (Ticket 28). |
 
 ## Tickets
 

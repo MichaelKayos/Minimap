@@ -258,7 +258,6 @@ button, input, select, textarea { font: inherit; }
 .prompt-line { display: flex; font: 13px/1.45 var(--mono); color: #c9d1dc; }
 .prompt-line span { white-space: pre; }
 .prompt-line input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: transparent; border: 0; outline: none; font: inherit; caret-color: var(--text); }
-.term-hint { margin: 0 8px 8px; color: var(--hidden); font-size: var(--text-s); }
 
 /* Dialoge (shell/dialog.css, QuitQuestionDialog.vue) */
 .modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
@@ -340,6 +339,8 @@ button, input, select, textarea { font: inherit; }
     <div class="proto-row">
       <label>System <select id="opt-os"><option value="win">Windows</option><option value="mac">macOS</option></select></label>
     </div>
+    <h2>Befehle in der Shell</h2>
+    <p><code>npm run dev</code>, <code>git status</code>, <code>npm test</code>, <code>exit</code>, <code>exit 1</code>, <code>clear</code>; Strg+C hält an.</p>
     <h2>Rückfragen auslösen</h2>
     <div class="proto-row">
       <button type="button" class="button" data-act="ask-quit">Minimap beenden</button>
@@ -597,12 +598,12 @@ function ask (kind) {
 
 function dialogContent (d) {
   const n = openShells().length
-  const shellsSentence = n ? (n === 1 ? '1 Terminal wird geschlossen' : n + ' Terminals werden geschlossen') + '; was darin läuft, endet.' : ''
+  const shellsSentence = n ? (n === 1 ? '1 Terminal wird geschlossen.' : n + ' Terminals werden geschlossen.') : ''
   if (d.kind === 'close') {
     const sh = byId(d.id)
     return {
       title: '„' + shellTitle(sh) + '“ ist noch offen. Schließen?',
-      detail: ['Die Shell endet mit allem, was in ihr läuft' + (sh.running ? ', auch „' + sh.running + '“.' : '.')],
+      detail: [],
       buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Terminal schließen', 'confirm']]
     }
   }
@@ -618,20 +619,20 @@ function dialogContent (d) {
     return {
       cls: 'quit-question',
       title: 'Minimap beenden? ' + (n === 1 ? '1 Terminal ist' : n + ' Terminals sind') + ' noch offen.',
-      detail: ['Terminals laufen nicht im Hintergrund weiter: Was in ihnen läuft, endet, auch ein Dev-Server.'],
+      detail: [],
       buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Beenden', 'confirm']]
     }
   }
   if (d.kind === 'reload') {
     return {
       title: 'Neu laden? ' + (n === 1 ? '1 Terminal wird' : n + ' Terminals werden') + ' geschlossen.',
-      detail: ['Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder. Terminals enden mit dem Neuladen, mit allem, was in ihnen läuft.'],
+      detail: ['Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.'],
       buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Neu laden', 'confirm']]
     }
   }
   return {
     title: 'Fenster schließen? ' + (n === 1 ? '1 Terminal ist' : n + ' Terminals sind') + ' noch offen.',
-    detail: ['Die Sessions laufen weiter. Terminals enden mit dem Fenster, mit allem, was in ihnen läuft. Der Umschalter in der Titelzeile öffnet den Ordner daneben und fragt nicht.'],
+    detail: ['Die Sessions laufen weiter.'],
     buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Fenster schließen', 'confirm']]
   }
 }
@@ -715,9 +716,8 @@ function renderSidebar () {
   if (S.tab === 'explorer') {
     const folders = ['.scratch', 'docs', 'src', 'tests']
     el.innerHTML = tabs + `<div class="tab-panel"><div class="tools"><label class="search-field">${icon('search')}<input type="search" placeholder="Datei suchen" aria-label="Datei suchen"></label></div>
-      <div class="scroller"><ul class="files" role="tree" aria-label="Dateien">${folders.map((f) => `<li role="treeitem" class="row" style="--depth:0" data-act="folder-menu" data-folder="${f}" title="Rechtsklick: Kontextmenü"><span class="chevron">${CHEVRON_CLOSED}</span>${icon('folder', 'file-icon')}<span class="title">${f}</span></li>`).join('')}
-      <li role="treeitem" class="row" style="--depth:0"><span class="chevron"></span><span class="title">package.json</span></li></ul>
-      <p class="tree-empty" style="font-size:var(--text-s)">Rechtsklick auf einen Ordner: „Terminal hier öffnen“ (Ticket 33).</p></div></div>`
+      <div class="scroller"><ul class="files" role="tree" aria-label="Dateien">${folders.map((f) => `<li role="treeitem" class="row" style="--depth:0" data-act="folder-menu" data-folder="${f}"><span class="chevron">${CHEVRON_CLOSED}</span>${icon('folder', 'file-icon')}<span class="title">${f}</span></li>`).join('')}
+      <li role="treeitem" class="row" style="--depth:0"><span class="chevron"></span><span class="title">package.json</span></li></ul></div></div>`
     return
   }
   const rows = treeRows()
@@ -757,11 +757,11 @@ function shellTile (sh) {
       <h2 class="title"><button type="button" class="open-session" aria-label="${esc(shellTitle(sh))} öffnen">${icon('terminal')}<span class="text">${esc(shellTitle(sh))}</span></button></h2>
       <button type="button" class="icon-button" data-act="close-shell" data-id="${sh.id}" aria-label="Terminal schließen" title="Terminal schließen">${icon('close')}</button>
     </div>
-    <p class="facts"><span class="shell-word" title="${ended ? 'Die Shell hat sich mit einem Fehler beendet. Die letzte Ausgabe bleibt lesbar.' : 'Die Shell ist offen.'}">${shellWord(sh)}</span><span class="model">${shellName()}</span><time>seit ${esc(sh.since)}</time></p>
+    <p class="facts"><span class="shell-word">${shellWord(sh)}</span><span class="model">${shellName()}</span><time>seit ${esc(sh.since)}</time></p>
     <p class="message folder" title="Startordner">${esc(folderLabel(sh))}</p>
     <div class="live"><pre class="screen">${screenHtml(sh, 7)}</pre></div>
     <footer class="tile-meta">${ended
-      ? `<span class="note">Letzte Ausgabe bleibt lesbar</span><span class="ended-actions"><button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button></span>`
+      ? `<span class="ended-actions"><button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button></span>`
       : ''}</footer>
   </article>`
 }
@@ -776,7 +776,7 @@ function newCard () {
     <div class="new-actions">
       <button type="button" class="button quiet new-options" ${off ? 'disabled' : ''}>Mit Optionen</button>
       <button type="button" class="button quiet new-options" ${off ? 'disabled' : ''}>Vorlage wählen … ${icon('down')}</button>
-      <button type="button" class="button quiet new-options new-terminal" data-act="new-shell" title="Neues Terminal (${keyLabel()}): eine Shell ohne Claude im Ordner Minimap">${icon('terminal')}Neues Terminal</button>
+      <button type="button" class="button quiet new-options new-terminal" data-act="new-shell" title="Neues Terminal (${keyLabel()})">${icon('terminal')}Neues Terminal</button>
     </div>
   </div>`
 }
@@ -822,14 +822,13 @@ function renderFull () {
       ${!ended && !sh.running ? `<label class="prompt-line"><span>${esc(promptOf(sh))}</span><input id="prompt" autocomplete="off" spellcheck="false" aria-label="Eingabe in ${esc(shellTitle(sh))}"></label>` : ''}
       ${!ended && sh.running ? '<input id="prompt" class="visually-hidden" aria-label="Laufendes Programm, Strg+C hält an">' : ''}
     </div>
-    <p class="term-hint">Clickdummy: <code>npm run dev</code>, <code>git status</code>, <code>npm test</code>, <code>exit</code>, <code>exit 1</code>, <code>clear</code>; Strg+C hält ein laufendes Programm an.</p>
   </div>`
 }
 
 function renderWorkspace () {
   const el = document.getElementById('workspace')
   if (S.view === 'gone') {
-    el.innerHTML = `<div class="gone"><div><p>${esc(S.gone)}. Offene Shells sind beendet; Sessions laufen weiter.</p><button type="button" class="button" data-act="reset">Clickdummy zurücksetzen</button></div></div>`
+    el.innerHTML = `<div class="gone"><div><p>${esc(S.gone)}.</p><button type="button" class="button" data-act="reset">Clickdummy zurücksetzen</button></div></div>`
     return
   }
   el.innerHTML = S.view === 'full' ? renderFull() : renderGrid()
