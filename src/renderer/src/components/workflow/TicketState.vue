@@ -9,8 +9,6 @@
  * Läuft am Ticket schon eine Session, fragt der Start erst nach
  * (`workflow.requestStart`, session-templates/11). Alt+Klick öffnet statt
  * des Starts den Dialog „Neue Session“ mit der Standard-Vorlage.
- * Startet eine Session im Hintergrund (workflow-board/39), steht statt des
- * Starts leise „Session startet …“, bis sie am Ticket hängt.
  */
 import { computed } from 'vue'
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
@@ -39,7 +37,6 @@ const next = computed(() => workflow.nextStart(props.ticket))
 const state = computed(() => cardState(props.ticket, {
   next: next.value,
   session: nextSession(next.value, sessions.sessions),
-  starting: workflow.isStarting(props.ticket.path),
   blocked: props.blockers.length > 0
 }))
 const word = computed(() => state.value.word)
@@ -71,9 +68,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
     </span>
     <span v-else-if="word === 'closed'" class="state closed" :title="workflow.statusTitle('resolved')">
       <AppIcon name="check" /> {{ workflow.statusLabel('resolved') }}
-    </span>
-    <span v-else-if="word === 'starting'" class="state starting">
-      <AppIcon name="terminal" /> {{ t.workflow.startingSession.label }}
     </span>
     <span v-else-if="sessionWord" class="state session" :class="sessionWord.className" :title="sessionWord.hint">
       <span class="status-dot" aria-hidden="true"></span> {{ sessionWord.text }}
@@ -146,10 +140,6 @@ const shownSession = computed(() => (showSession.value ? session.value : undefin
   flex-shrink: 0;
   border-radius: var(--radius-round);
   background: var(--status-color, var(--muted));
-}
-
-.state.starting {
-  color: var(--text);
 }
 
 .state.none {

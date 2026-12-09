@@ -8,7 +8,6 @@
 import { computed } from 'vue'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
-import { useNewSessionStore } from '../stores/new-session'
 import { useSessionsStore } from '../stores/sessions'
 import { useStartupStore } from '../stores/startup'
 import { useWorkflowStore } from '../stores/workflow'
@@ -21,6 +20,8 @@ defineProps<{
 }>()
 const emit = defineEmits<{
   'all-sessions': []
+  /** Das Plus neben „Alle Sessions“: der Dialog „Neue Session“ über dem Raster. */
+  'new-session-dialog': []
   features: []
   /** Das Plus neben „Features“. */
   'new-feature': []
@@ -29,7 +30,6 @@ const emit = defineEmits<{
 const t = useMessages()
 const sessions = useSessionsStore()
 const workflow = useWorkflowStore()
-const newSessions = useNewSessionStore()
 /** Solange Claude Code nicht bereit ist, ist das Plus bei „Alle Sessions“ aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 
@@ -51,7 +51,7 @@ const needsYou = computed(() => workflow.needsYouTotal)
         :disabled="!!startup.sessionBlock"
         :aria-label="t.sidebar.nav.newSessionWithOptions"
         :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'newSessionDialog')"
-        @click="newSessions.openDialog()"
+        @click="emit('new-session-dialog')"
       >
         <AppIcon name="plus" />
       </button>

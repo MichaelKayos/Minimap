@@ -119,18 +119,12 @@ describe('pendingText', () => {
 
 describe('cardState', () => {
   const running = session({ id: 's1', status: 'running', location: 'grid' as never })
-  const base = { next: start(), session: undefined, starting: false, blocked: false }
+  const base = { next: start(), session: undefined, blocked: false }
 
   it('erledigt geht vor allem und bietet nichts an', () => {
     const closed = cardState(ticket('01', { status: 'resolved' }), { ...base, session: running, next: start({ preferOpen: true }) })
     expect(closed).toMatchObject({ word: 'closed', preferOpen: false, showSession: false })
     expect(cardState(ticket('04', { status: 'archived' }), base).word).toBe('archived')
-  })
-
-  it('startet gerade: kein zweiter Start', () => {
-    expect(cardState(ticket('02'), { ...base, starting: true })).toMatchObject({ word: 'starting', canStart: false })
-    // Mit verknüpfter Session gilt der Start als fertig.
-    expect(cardState(ticket('02'), { ...base, starting: true, session: running }).word).toBe('session')
   })
 
   it('eine Session, die dich braucht, steht vor Blockern; eine andere dahinter', () => {

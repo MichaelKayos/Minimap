@@ -35,7 +35,8 @@ it('jede Datei mit Anker-CSS ruft placeWithoutAnchor auf', () => {
   const files = sources(root).filter((file) => !file.endsWith('anchor-placement.ts'))
   expect(files.filter((file) => usesAnchor.test(withoutComments(readFileSync(file, 'utf8')))).length).toBeGreaterThan(0)
   expect(files.filter((file) => lacksFallback(readFileSync(file, 'utf8')))).toEqual([])
-})
+  // Liest den ganzen Quellbaum: Unter voller Last von `npm run check` reichen 5 s nicht.
+}, 30_000)
 
 it('erkennt fehlenden Aufruf, auch bei Kommentar und bei position-anchor allein', () => {
   expect(lacksFallback('<script>// placeWithoutAnchor\nimport { placeWithoutAnchor } from "x"</script><style>.a{ anchor-name: --a }</style>')).toBe(true)

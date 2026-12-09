@@ -281,6 +281,16 @@ export function ancestorKeys(nodes: readonly TreeNode[], key: string): string[] 
 }
 
 /** Die erste Session in Baumfolge, etwa für Enter im Suchfeld. */
+/**
+ * Alle Sessions unter einem Knoten, auch tiefer liegende. Für „Alle archivieren“
+ * auf „n beendet“: Die Kinder einer archivierten Session tauchten sonst oben wieder auf.
+ */
+export function sessionsUnder<S extends TreeSession>(node: TreeNode<S>): S[] {
+  const own = node.kind === 'session' ? [node.session] : []
+  const children: readonly TreeNode<S>[] = node.children
+  return [...own, ...children.flatMap((child) => sessionsUnder(child))]
+}
+
 export function firstSession<S extends TreeSession>(rows: readonly TreeRow<S>[]): SessionNode<S> | undefined {
   return rows.find((row): row is TreeRow<S> & { node: SessionNode<S> } => row.node.kind === 'session')?.node
 }

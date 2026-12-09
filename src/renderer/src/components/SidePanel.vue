@@ -36,6 +36,7 @@ const emit = defineEmits<{
   'new-ticket-session': [path: string]
   'new-session': []
   'all-sessions': []
+  'new-session-dialog': []
   features: []
   /** Das Plus neben „Features“: dort den Dialog „Neues Feature“ öffnen. */
   'new-feature': []
@@ -174,6 +175,7 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
           <SidebarViews
             :place="place"
             @all-sessions="emit('all-sessions')"
+            @new-session-dialog="emit('new-session-dialog')"
             @features="emit('features')"
             @new-feature="emit('new-feature')"
           />
