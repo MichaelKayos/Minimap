@@ -15,6 +15,7 @@ Echt sind die Dateinamen aus diesem Repo und die Ticketnummern in den Titeln der
    - Rechtsklick auf eine Datei: „Rechts daneben öffnen“, „Darunter öffnen“.
    - Ctrl+Shift+D und Ctrl+Shift+U (auf dem Mac Cmd) teilen das aktive Feld in ein leeres Feld mit „Session wählen“, „Neue Session“ und „Datei wählen“.
    - Der Knopf mit dem Raster-Symbol in der Kopfzeile öffnet das Raster-Popup. Eine Kachel daraus an eine Randzone ziehen.
+   - Eine Session aus dem Session-Baum der Seitenleiste ziehen. Sessions, die schon in der Anordnung stehen, sind dort ausgegraut und lassen sich nicht ziehen; ein Klick macht ihr Feld aktiv.
 3. **Felder:**
    - Klick macht ein Feld aktiv. Ctrl+Alt+Pfeil wechselt zum Nachbarfeld.
    - Die Kopfzeile ziehen verschiebt das Feld.
@@ -57,6 +58,7 @@ Auch für Bildschirmfotos:
 | `#edge=left` | Datei schwebt am äußeren linken Rand (Spalte über die ganze Höhe) |
 | `#edge=bottom` | Datei schwebt am äußeren unteren Rand (Zeile über die ganze Breite) |
 | `#sessions` | Seitenleiste auf „Sessions“ |
+| `#sessions&layout=three` | Session-Baum mit ausgegrauten Sessions, die in der Anordnung stehen |
 
 `&panel` öffnet die Leiste dazu.
 

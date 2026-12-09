@@ -118,6 +118,11 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .row:hover { background: var(--hover); }
 .row.selected { color: var(--text); background: var(--selected); }
 .row.in-field .name::after { content: ' · im Feld'; color: var(--hidden); }
+/* Session in der Anordnung (Entscheidung 2026-12-09): ausgegraut wie die Karten im Raster-Popup, nicht ziehbar; Statuswort bleibt lesbar. */
+.row.in-layout { color: var(--muted); cursor: default; }
+.row.in-layout .name::after { content: ' · im Feld'; color: var(--hidden); }
+.row.in-layout .dot-word { opacity: .6; }
+.row.in-layout:hover { background: none; }
 .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .row .glyph { color: var(--muted); }
 .row.folder .glyph { color: var(--hidden); }
@@ -709,7 +714,7 @@ function renderSide() {
   const side = $('#side');
   if (S.side === 'sessions') {
     side.innerHTML = `<div class="nav"><div class="row" style="--depth:0" data-nav="grid"><span class="glyph">${ICON.term}</span><span class="name">Alle Sessions</span></div></div>
-      <div class="scroller"><ul class="tree">${S.sessions.map((s) => `<li><div class="row${fieldWith({ kind: 'session', id: s.id }) ? ' in-field' : ''}" style="--depth:0" data-session="${s.id}" draggable="true"><span class="name">${esc(s.title)}</span>${dotWord(s.status)}</div></li>`).join('')}</ul></div>`;
+      <div class="scroller"><ul class="tree">${S.sessions.map((s) => { const inL = !!fieldWith({ kind: 'session', id: s.id }); return `<li><div class="row${inL ? ' in-layout' : ''}" style="--depth:0" data-session="${s.id}" ${inL ? 'aria-disabled="true" draggable="false" title="Steht schon in einem Feld der Anordnung. Klick macht dieses Feld aktiv."' : 'draggable="true" title="Klick öffnet im aktiven Feld · ziehen an den Rand eines Feldes teilt"'}><span class="name">${esc(s.title)}</span>${dotWord(s.status)}</div></li>`; }).join('')}</ul></div>`;
   } else {
     const rows = []; const seen = new Set();
     [...S.files].sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => {
@@ -943,6 +948,7 @@ function paintHover() {
 document.addEventListener('dragstart', (e) => {
   const t = e.target.closest('[data-file],[data-session],[data-card],[data-handle]');
   if (!t) return;
+  if (t.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
   if (t.dataset.file) S.drag = { kind: 'file', c: { kind: 'file', path: t.dataset.file } };
   else if (t.dataset.session || t.dataset.card) S.drag = { kind: 'session', c: { kind: 'session', id: t.dataset.session || t.dataset.card } };
   else S.drag = { kind: 'field', id: t.dataset.handle };

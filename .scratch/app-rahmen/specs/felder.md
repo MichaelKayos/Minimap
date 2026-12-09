@@ -59,6 +59,7 @@ Gibt es noch keine Anordnung, entsteht sie mit einem Feld (Vollbild). Aus dem Bo
   - Ist der Hauptbereich schon in dieser Richtung geteilt, bekommt der Neue einen gleichen Anteil (bei drei Spalten ein Viertel), und die übrigen werden anteilig kleiner. Sonst teilt er sich je zur Hälfte.
   - Der Streifen geht den Randzonen der Felder vor; in einer Ecke gilt der nähere Rand.
 - **Raster-Popup:** Der Knopf in der Kopfzeile (`SplitSessionButton.vue`, sessions/24) steht in jedem Feld mit Session oder Datei und ist immer bedienbar, weil es immer Platz gibt (siehe Mindestgröße). Sessions, die schon in einem Feld stehen, bleiben im Popup ausgegraut.
+- **Session-Baum in der Seitenleiste** (Entscheidung beim Clickdummy, 2026-12-09): Sessions lassen sich auch aus dem Baum an eine Randzone oder den äußeren Rand ziehen. Steht eine Session schon in der Anordnung, ist ihre Zeile ausgegraut (Statuswort bleibt lesbar, dazu „· im Feld“) und lässt sich nicht ziehen; ein Klick macht ihr Feld aktiv.
 - **Kontextmenü** im Explorer: „Rechts daneben öffnen“ und „Darunter öffnen“ (bisher „Daneben öffnen“). Die Datei öffnet sich im neuen Feld neben dem aktiven Feld.
 - **Kürzel:** Cmd/Ctrl+Shift+D teilt das aktive Feld nach rechts, Cmd/Ctrl+Shift+U nach unten. Das neue Feld ist leer und zeigt die Auswahl.
 - **Leeres Feld:** zeigt „Session wählen“, „Neue Session“ und „Datei wählen“. Es bleibt leer, bis man wählt oder es schließt, und wird nicht gemerkt.
