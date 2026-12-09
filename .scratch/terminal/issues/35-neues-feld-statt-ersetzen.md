@@ -16,13 +16,15 @@ Plan: [Shell](../specs/shell.md), Entscheidung 22. Ändert im Plan `app-rahmen/s
 - Steht es schon in einem Feld, wird dieses aktiv (unverändert aus `app-rahmen/39`).
 - Ist das aktive Feld leer, wird es gefüllt.
 - Ohne Anordnung: Vollbild wie heute. Ist eine Anordnung geparkt, öffnet sie sich und bekommt das neue Feld.
-- Offen: Was passiert, wenn rechts neben dem aktiven Feld kein Platz für zwei Felder der Mindestgröße (240 × 160) ist? Naheliegend: darunter. Passt auch das nicht, ist noch zu entscheiden.
+- Ist rechts neben dem aktiven Feld kein Platz für zwei Felder der Mindestgröße (240 × 160), kommt das neue Feld darunter (entschieden 2026-12-09).
+- Offen: Was passiert, wenn auch darunter kein Platz ist?
 
 ## Abnahmekriterien
 
 - [ ] „Neues Terminal“ und „Neue Session“ (Schnellstart und Dialog) öffnen in einem neuen Feld rechts neben dem aktiven; das neue Feld wird aktiv, das bisherige bleibt unverändert.
 - [ ] Ein Klick auf eine Kachel oder Zeile im Baum, deren Session oder Shell in keinem Feld steht, öffnet sie ebenso in einem neuen Feld.
 - [ ] Dateien (normaler Klick im Explorer, `Cmd/Strg+P`) öffnen ebenso in einem neuen Feld; eine Datei mit ungespeicherten Änderungen verlässt dabei kein Feld, es gibt also keine Rückfrage.
+- [ ] Ist rechts kein Platz für zwei Felder der Mindestgröße, öffnet das neue Feld unter dem aktiven (Test).
 - [ ] Ein leeres aktives Feld wird gefüllt, statt ein weiteres anzulegen.
 - [ ] Ohne Anordnung öffnet es im Vollbild; eine geparkte Anordnung öffnet sich mit dem neuen Feld.
 - [ ] Der Plan `app-rahmen/specs/felder.md` ist an die neue Regel angepasst (Tabelle „Öffnen“, Kontextmenü „Rechts daneben öffnen“, Zeilen zu 5.3, 7.2, 9.1 und Datei-Klick).
