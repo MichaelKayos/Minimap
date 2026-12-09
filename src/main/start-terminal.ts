@@ -7,6 +7,7 @@
 import { newSession } from '../shared/contract/new-session'
 import type { StartTerminalData, TerminalSize } from '../shared/terminal'
 import { terminalNotice } from '../shared/terminal-notice'
+import { steadyCursor } from '../shared/terminal-output'
 import { publish } from './ipc/publish'
 import { scopeOf } from './ipc/window-scope'
 import type { Page } from './ports/page'
@@ -89,13 +90,17 @@ export function runInStartTerminal(
   running.set(key, terminal)
 
   let collected = ''
+  // Nur fürs Fenster: Das Ergebnis bekommt die Ausgabe, wie sie kam (terminal/26).
+  const cursor = steadyCursor((data) => {
+    if (!owner.isDestroyed()) {
+      publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
+    }
+  })
   // Wie beim Anhängen: Kommt die Marke nicht, zeigt es nach der Zeit alles.
   const output = terminalOutput(command.startMarker, (data) => {
     collected += data
     if (collected.length > COLLECTED_LIMIT) collected = collected.slice(-COLLECTED_LIMIT)
-    if (!owner.isDestroyed()) {
-      publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
-    }
+    cursor.push(data)
   })
   pty.onData((data) => output.receive(data))
 
@@ -114,6 +119,7 @@ export function runInStartTerminal(
       const notice = terminalNotice(exit)
       if (notice) output.receive(notice)
       output.release()
+      cursor.end()
       if (running.get(key) === terminal) running.delete(key)
       scope.disown(cancel)
       resolve({ stdout: collected, stderr: '', exitCode: exitCodeOfPty(exit) })

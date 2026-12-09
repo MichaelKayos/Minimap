@@ -21,7 +21,7 @@ export function ticket(fields: Partial<Ticket> = {}): Ticket {
 export function feature(fields: Partial<Feature> = {}): Feature {
   return {
     id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', specHash: '', ...fields
+    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
   }
 }
 

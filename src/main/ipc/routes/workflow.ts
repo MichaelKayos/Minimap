@@ -10,16 +10,17 @@ import { resolveEntry } from '../../explorer/entries'
 import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
-import { saveWorkflowConfig, workflowDefaults } from '../../workflow/config-store'
+import { saveWorkflowConfig, storedWorkflowEntry, workflowDefaults } from '../../workflow/config-store'
 import { readTicketImage } from '../../workflow/images'
 import { resolveRoot } from '../../workflow/read'
 import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
 import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
+import { backlogCollapsed, setBacklogCollapsed } from '../../workflow/backlog-sections'
 import { boardPreferences, setBoardPreferences } from '../../workflow/preferences'
 import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import { deleteTemplate, planBuiltinTemplates, readTemplateLists, seedBuiltinTemplates, type TemplateStore, writeTemplate } from '../../workflow/templates'
 import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
-import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
+import { assignEpic, checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { logError } from '../../logger'
@@ -113,6 +114,8 @@ export function routeWorkflow(router: AppRouter): Disposable {
     router.handle(workflow.config, (_input, sender) => stateOf(environmentPathOf(sender))),
     router.handle(workflow.preferences, () => boardPreferences()),
     router.on(workflow.setPreferences, (change) => setBoardPreferences(change)),
+    router.handle(workflow.backlogCollapsed, () => backlogCollapsed()),
+    router.on(workflow.setBacklogCollapsed, ({ environment, sections }) => setBacklogCollapsed(environment, sections)),
     router.handle(workflow.checkRoot, async (root, sender) => {
       const resolved = await resolveRoot(environmentPathOf(sender), root)
       return 'problem' in resolved ? resolved.problem : null
@@ -155,7 +158,8 @@ export function routeWorkflow(router: AppRouter): Disposable {
       const environmentPath = environmentPathOf(sender)
       const before = await stateOf(environmentPath)
       if (before.source === 'repo') return { kind: 'exists' as const, state: before }
-      const written = await writeRepoConfig(environmentPath, before.config, null, !(await hasFileTemplates(environmentPath)))
+      const carried = before.source === 'local' ? storedWorkflowEntry(appData(), environmentPath) : undefined
+      const written = await writeRepoConfig(environmentPath, before.config, null, !(await hasFileTemplates(environmentPath)), carried)
       const after = await stateOf(environmentPath)
       if (written.kind === 'refused') return { kind: 'refused' as const }
       if (written.kind === 'failed') return { kind: 'failed' as const, message: written.message }
@@ -187,6 +191,12 @@ export function routeWorkflow(router: AppRouter): Disposable {
     router.handle(workflow.editFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await editFeature(environmentPath, await configOf(environmentPath), input, processLanguage())
+      refreshWorkflow(sender)
+      return result
+    }),
+    router.handle(workflow.assignEpic, async (input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await assignEpic(environmentPath, await configOf(environmentPath), input, processLanguage())
       refreshWorkflow(sender)
       return result
     }),

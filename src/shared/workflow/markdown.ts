@@ -315,10 +315,10 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
 }
 
 /**
- * Titel, Beschreibung und ob es eingestellt ist: aus `spec.md`, ersatzweise
- * aus dem Ordnernamen.
+ * Titel, Beschreibung, ob es eingestellt ist und sein Epic: aus `spec.md`,
+ * der Titel ersatzweise aus dem Ordnernamen.
  */
-export function featureInfo(id: string, spec: string | undefined): { title: string; description: string; sunset: boolean; sunsetReason: string } {
+export function featureInfo(id: string, spec: string | undefined): { title: string; description: string; sunset: boolean; sunsetReason: string; epic: string } {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
   const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
@@ -326,7 +326,9 @@ export function featureInfo(id: string, spec: string | undefined): { title: stri
   const fallback = id.replace(/[-_]+/g, ' ').replace(/^./u, (letter) => letter.toLocaleUpperCase())
   // Die Beschreibung steht nur im Frontmatter, nie im Text.
   const description = fieldText(frontmatter, 'description')
-  return { title: title || fallback, description, sunset, sunsetReason }
+  // Das Epic steht nur im Frontmatter (workflow-board/48).
+  const epic = fieldText(frontmatter, 'epic').trim()
+  return { title: title || fallback, description, sunset, sunsetReason, epic }
 }
 
 /** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest. */
@@ -337,11 +339,14 @@ function yamlValue(value: string | readonly string[]): string {
     : JSON.stringify(value)
 }
 
-/** Setzt ein Feld im Frontmatter oder legt es an. Andere Felder bleiben, wie sie sind. */
-export function setField(markdown: string, name: string, value: string | readonly string[]): string {
+/**
+ * Setzt ein Feld im Frontmatter oder legt es an. Andere Felder bleiben, wie sie sind.
+ * `quoted`: Text immer in Anführungszeichen, etwa `epic: "farm"`.
+ */
+export function setField(markdown: string, name: string, value: string | readonly string[], options: { quoted?: boolean } = {}): string {
   return edit(markdown, (text) => {
     const { frontmatter, body } = splitMarkdown(text)
-    const line = `${name}: ${yamlValue(value)}`
+    const line = `${name}: ${options.quoted ? JSON.stringify(value) : yamlValue(value)}`
     if (frontmatter === undefined) return `---\n${line}\n---\n\n${body}`
     // Auch die `- …`-Zeilen einer Liste darunter.
     const pattern = new RegExp(`^${escapeRegExp(name)}:[^\\n]*(?:\\n[ \\t]*-[ \\t]+[^\\n]*)*`, 'm')

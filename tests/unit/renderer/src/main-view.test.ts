@@ -63,7 +63,17 @@ const transitions: [string, View, ViewEvent, View][] = [
   ['Board schließen', board, { type: 'closeBoard' }, grid],
   ['Features schließen', features, { type: 'closeBoard' }, grid],
   ['Board unter dem Vollbild schließen', open(terminal('a'), viaBoard), { type: 'closeBoard' }, open(terminal('a'))],
-  ['Board schließen im Archiv: nichts', archive, { type: 'closeBoard' }, archive]
+  ['Board schließen im Archiv: nichts', archive, { type: 'closeBoard' }, archive],
+  // Epics (workflow-board/49): die Seite des Epics und der Rückweg aus dem Board gehören zur Ansicht
+  ['Seite eines Epics', features, { type: 'features', epic: 'welt' }, { kind: 'features', epic: 'welt' }],
+  ['aus dem Epic nach oben', { kind: 'features', epic: 'welt' }, { type: 'features' }, features],
+  ['Board aus dem Epic, mit Rückweg', { kind: 'features', epic: 'welt' }, { type: 'board', feature: 'f', epic: 'welt' },
+    { kind: 'board', feature: 'f', epic: 'welt' }],
+  ['Session aus dem Epic: Es bleibt darunter', { kind: 'features', epic: 'welt' }, { type: 'show', content: terminal('a') },
+    open(terminal('a'), { via: { kind: 'features', epic: 'welt' } })],
+  ['zurück ins Board mit Epic', open(terminal('a'), { via: { kind: 'board', feature: 'f', epic: 'welt' } }), { type: 'leave' },
+    { kind: 'board', feature: 'f', epic: 'welt' }],
+  ['Epic schließen', { kind: 'features', epic: 'welt' }, { type: 'closeBoard' }, grid]
 ]
 
 describe('next: die Übergänge des Hauptbereichs (technik/136)', () => {
@@ -110,6 +120,7 @@ describe('was eine Ansicht zeigt', () => {
     expect(viaOf(features)).toEqual({ kind: 'features' })
     expect(viaOf(open(file('x'), viaFeatures))).toEqual({ kind: 'features' })
     expect(viaOf(grid)).toBeUndefined()
+    expect(viaOf({ kind: 'board', feature: 'f', epic: 'welt' })).toEqual({ kind: 'board', feature: 'f', epic: 'welt' })
   })
 
   it('die Teilung zum Zeichnen: Teiler nur geteilt, Schweben nur ungeteilt', () => {

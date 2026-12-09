@@ -71,6 +71,24 @@ describe('claude --bg im Terminal des Fensters', () => {
     expect(owner.eventNames()).toEqual([])
   })
 
+  it('verbirgt die Schreibmarke im Fenster nicht für ein Bild, das Ergebnis behält die Ausgabe (terminal/26)', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner, sent } = window()
+      const ptys = fakePorts()
+      const run = runInStartTerminal(platform, ['--bg'], 'C:\\projekt', size, owner, 8, ptys.port)
+      const pty = ptys.last()
+      pty.output('\x1b[?25lTrust?')
+      vi.advanceTimersByTime(100)
+      pty.output('\x1b[?25h')
+      pty.exit({ code: 0 })
+      await expect(run).resolves.toMatchObject({ stdout: '\x1b[?25lTrust?\x1b[?25h' })
+      expect(sent).toEqual([{ channel: newSession.terminalData.channel, value: { requestId: 8, data: 'Trust?' } }])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
     const { owner } = window()
     const same = { id: owner.id, isDestroyed: () => false } as Page

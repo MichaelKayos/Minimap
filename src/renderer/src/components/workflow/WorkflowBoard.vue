@@ -143,7 +143,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section ref="page" class="workflow-page board-page" aria-labelledby="board-title">
     <header>
-      <button type="button" class="button quiet back" @click="workflow.showFeatures()">
+      <!-- Aus einem Epic geöffnet, führt „zurück“ ins Epic; sonst ins Feature Backlog (workflow-board/49). -->
+      <button
+        v-if="workflow.backEpic"
+        type="button"
+        class="button quiet back"
+        :title="t.workflow.board.backToEpic(workflow.backEpic.title)"
+        @click="workflow.showEpic(workflow.backEpic.id)"
+      >
+        <AppIcon name="back" /> {{ workflow.backEpic.title }}
+      </button>
+      <button v-else type="button" class="button quiet back" :title="t.workflow.board.backTitle" @click="workflow.showFeatures()">
         <AppIcon name="back" /> {{ t.workflow.board.back }}
       </button>
       <div class="title-row">

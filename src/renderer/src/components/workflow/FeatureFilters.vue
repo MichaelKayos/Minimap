@@ -9,13 +9,14 @@ import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 
-defineProps<{ sunsetCount: number }>()
+const props = defineProps<{ sunsetCount: number; placeholder?: string | undefined }>()
 const emit = defineEmits<{ submit: [] }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
 const input = useTemplateRef('input')
 
+const label = computed(() => props.placeholder ?? t.value.workflow.features.search)
 const searchKey = computed(() => shortcut.label('F'))
 const searchKeyShortcuts = shortcut.modifier === 'metaKey' ? 'Meta+F' : 'Control+F'
 
@@ -33,8 +34,8 @@ defineExpose({
         v-model="workflow.featureQuery"
         type="search"
         class="search"
-        :placeholder="t.workflow.features.search"
-        :aria-label="t.workflow.features.search"
+        :placeholder="label"
+        :aria-label="label"
         :aria-keyshortcuts="searchKeyShortcuts"
         aria-controls="feature-list"
         @keydown.enter.prevent="emit('submit')"

@@ -16,7 +16,7 @@ const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: '
 function feature(id: string, fields: Partial<Feature> = {}): Feature {
   return {
     id, path: `.scratch/${id}`, title: id.toUpperCase(), description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', specHash: '', ...fields
+    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
   }
 }
 

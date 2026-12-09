@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import { byAttention, codeParts, firstLine, footerNote, isDirty, keepReason } from '../../../../../../src/renderer/src/components/workflow/config-form'
+import { codeParts, firstLine, footerNote, isDirty, keepReason } from '../../../../../../src/renderer/src/components/workflow/config-form'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'a', 'b', 'c')
@@ -22,15 +22,6 @@ describe('isDirty', () => {
     expect(isDirty(structuredClone(config), config)).toBe(false)
     expect(isDirty({ ...config, prompt: 'x' }, config)).toBe(true)
     expect(isDirty(undefined, config)).toBe(false)
-  })
-})
-
-describe('byAttention', () => {
-  it('stellt Features, die dich brauchen, vor die mit laufender Session und lässt sonst die Folge', () => {
-    const features = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
-    const counts: Record<string, { needsYou: number; running: number }> = { b: { needsYou: 0, running: 1 }, d: { needsYou: 2, running: 0 } }
-    const order = byAttention(features, (id) => counts[id] ?? { needsYou: 0, running: 0 }).map(({ id }) => id)
-    expect(order).toEqual(['d', 'b', 'a', 'c'])
   })
 })
 

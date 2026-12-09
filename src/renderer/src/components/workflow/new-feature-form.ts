@@ -56,8 +56,8 @@ export function featureSubject(root: string, fields: FeatureFields, firstTicketT
 }
 
 /** Die Anfrage an den Hauptprozess. */
-export function createFeatureRequest(fields: FeatureFields, complete: boolean, startSession: boolean) {
-  return { slug: shownSlug(fields), title: fields.title.trim(), description: fields.description.trim(), complete, startSession }
+export function createFeatureRequest(fields: FeatureFields, complete: boolean, startSession: boolean, epic?: string) {
+  return { slug: shownSlug(fields), title: fields.title.trim(), description: fields.description.trim(), complete, startSession, ...(epic ? { epic } : {}) }
 }
 
 /** Was ein Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt; der Text kommt aus dem Katalog. */

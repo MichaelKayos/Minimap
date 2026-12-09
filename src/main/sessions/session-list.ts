@@ -107,7 +107,8 @@ async function currentSessions(
         transcripts.summaryOf(sessionId),
         transcripts.clearedFrom(sessionId)
       ])
-      return { sessionId, continuedIn, clearedFrom }
+      // Im Hintergrund vermerkt das Transkript `/clear` nicht. Dann gilt, was die Abfragen sahen.
+      return { sessionId, continuedIn, clearedFrom: clearedFrom ?? activity.clearedFrom(sessionId) }
     })
   )
   const { replaced, predecessors } = continuationsAmong(

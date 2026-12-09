@@ -69,6 +69,12 @@ export interface ActivityWatch {
   /** Die gelisteten Sessions im Hintergrund, nach der ID der Session. */
   inBackground(): [string, ListedDetails][]
   /**
+   * Nach `/clear` läuft eine Session im Hintergrund unter neuer ID weiter, mit
+   * derselben ID für `claude attach`. Kein Transkript vermerkt das. Zur neuen
+   * ID die alte, wie die Abfragen seit dem Start der App es gesehen haben.
+   */
+  clearedFrom(sessionId: string): string | undefined
+  /**
    * Nach dem Ende eines `attach` zeigt der bisherige Stand vielleicht noch eine
    * Session, die gerade beendet wurde. Darum fehlt ihr Ort, bis eine Abfrage
    * gelingt, die erst danach begonnen hat. So hängt sich kein Fenster nach
@@ -98,6 +104,13 @@ export function watchActivity(
   let failures = 0
   /** Sessions, deren Ort veraltet ist, mit dem Zeitpunkt, seit dem er das ist. */
   const forgotten = new Map<string, number>()
+
+  /** Nach der neuen ID die alte, für Sessions im Hintergrund nach `/clear`. */
+  const cleared = new Map<string, string>()
+  /** Die alten IDs davon, solange sie nicht wieder gelistet sind. */
+  const clearedAway = new Set<string>()
+  /** Das alte `attach` einer Session nach `/clear` zeigt schon die neue ID. Für die alte zählt es nicht mehr. */
+  const inApp = (sessionId: string): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
 
   /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
   let attachQuery: Promise<Map<string, TrackedActivity>> | undefined
@@ -138,11 +151,25 @@ export function watchActivity(
         })
       )
     )
+    noteCleared(found)
     for (const [sessionId, { runningSince }] of found) {
       if (runningSince === undefined) continue
       firstStarts.set(sessionId, Math.min(runningSince, firstStarts.get(sessionId) ?? Infinity))
     }
     return found
+  }
+
+  /** Dieselbe ID für `claude attach` unter neuer ID: Die alte läuft nicht mehr. */
+  function noteCleared(found: Map<string, TrackedActivity>): void {
+    const before = new Map<string, string>()
+    for (const [sessionId, { attachId }] of sessions ?? []) if (attachId) before.set(attachId, sessionId)
+    for (const [sessionId, { attachId }] of found) {
+      clearedAway.delete(sessionId)
+      const earlier = attachId && before.get(attachId)
+      if (!earlier || earlier === sessionId || found.has(earlier)) continue
+      cleared.set(sessionId, earlier)
+      clearedAway.add(earlier)
+    }
   }
 
   async function listedNow(sessionId: string): Promise<ListedNow | undefined> {
@@ -227,7 +254,7 @@ export function watchActivity(
       // Während des Beendens fehlt der Ort: So hängt sich kein Fenster an.
       if (isStopping(sessionId)) return { ...known, location: undefined, hostApp: undefined }
       // Die Host-App gehört zum Ort *Terminal*. Mit einem anderen Ort fällt sie weg.
-      if (openInApp(sessionId)) return { ...known, location: 'app', hostApp: undefined }
+      if (inApp(sessionId)) return { ...known, location: 'app', hostApp: undefined }
       if (!forgotten.has(sessionId)) return known
       return { ...known, location: undefined, hostApp: undefined }
     },
@@ -258,6 +285,7 @@ export function watchActivity(
       return [...listed].find(([, activity]) => activity.attachId === attachId)?.[0]
     },
     detailsOf,
+    clearedFrom: (sessionId) => cleared.get(sessionId),
     firstStartOf: (sessionId) => firstStarts.get(sessionId),
     inBackground: () =>
       [...(sessions ?? [])]

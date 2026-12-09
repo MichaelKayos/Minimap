@@ -259,6 +259,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * wechseln. Archivierte haben keine Kachel und werden nicht angehängt.
    */
   function syncWithSessions(sessions: Session[]): void {
+    followRenamed(sessions)
     for (const { id, archived, location } of sessions) {
       if (location === 'background' && !archived) add(id)
       // Läuft sie nirgends oder in einem fremden Terminal, zählt der Fehler
@@ -270,6 +271,27 @@ export const useTerminalsStore = defineStore('terminals', () => {
     followReading('primary', sessions, lastSessions)
     followReading('secondary', sessions, lastSessions)
     lastSessions = sessions
+  }
+
+  /**
+   * Hält offene Terminals bei ihrer Session, wenn diese eine neue ID bekommt,
+   * etwa nach `/clear`. Kachel, Vollbild und Hälfte gehen an die neue ID über.
+   * Deren `attach` löst das alte ab. Dessen Ende zählt dann nicht mehr.
+   */
+  function followRenamed(sessions: Session[]): void {
+    for (const old of openIds.value) {
+      const renamed = sessions.find(({ id, replaces }) => id !== old && replaces?.includes(old))
+      if (renamed) moveTerminal(old, renamed.id)
+    }
+  }
+
+  function moveTerminal(old: string, next: string): void {
+    const ids = openIds.value
+    openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
+    failed.delete(old)
+    const content: Content = { kind: 'session', id: next, reading: false }
+    if (view.activeId === old) view.dispatch({ type: 'show', content, keepSplit: true })
+    if (view.secondTerminalId === old) view.dispatch({ type: 'second', content })
   }
 
   /**

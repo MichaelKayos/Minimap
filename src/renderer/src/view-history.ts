@@ -8,7 +8,7 @@
 import type { Content, Half, Side } from './split-view'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
-type Via = { kind: 'features' } | { kind: 'board'; feature: string }
+type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
 
 /**
  * Eine Ansicht des Hauptbereichs. `open`: Session, Leseansicht oder Datei im
@@ -20,8 +20,8 @@ export type View =
   | { kind: 'grid' }
   | { kind: 'archive' }
   | { kind: 'ended' }
-  | { kind: 'features' }
-  | { kind: 'board'; feature: string }
+  | { kind: 'features'; epic?: string }
+  | { kind: 'board'; feature: string; epic?: string }
   | {
       kind: 'open'
       primary: Content

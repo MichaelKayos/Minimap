@@ -33,6 +33,7 @@ description: "One sentence: what the feature is or does for the user."
 - `title` is the feature's name. Keep it equal to the first `# ` heading: the board changes the heading together with the name only while the two match.
 - `description` is one sentence, without Markdown, at most about 160 characters. It is read **only** from the frontmatter; the board does not fall back to the first paragraph, so a spec without it shows no description. Do not repeat it as a paragraph in the body.
 - Write both as double-quoted strings.
+- `epic: "<id>"` is an optional line that puts the feature into an epic listed under `epics` in `.minimap/workflow.json`. Leave it out when the feature has no epic.
 - A feature that is no longer pursued gets `Status: sunset` and an optional `Sunset reason:` line (see `triage-labels.md`). Do not add any other status line to a spec.
 
 ### Ticket: `issues/<NN>-<slug>.md`

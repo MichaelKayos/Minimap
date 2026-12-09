@@ -62,6 +62,19 @@ export interface WorkflowColumn {
   color: ColumnColor
 }
 
+/**
+ * Ein Epic: eine Gruppe von Features, nur als Ansicht (workflow-board/48).
+ * Die Zuordnung steht als `epic: "<id>"` in der `spec.md` eines Features,
+ * hier nur Titel, Beschreibung und Reihenfolge.
+ */
+export interface WorkflowEpic {
+  /** Entsteht beim Anlegen aus dem Titel und bleibt danach fest, wie die `id` einer Spalte. */
+  id: string
+  title: string
+  /** Ein Satz ohne Markdown, leer ohne Beschreibung. */
+  description: string
+}
+
 /** Was die App je Umgebung speichert. */
 export interface WorkflowConfig {
   /** Der Basisordner der Features, relativ zur Umgebung, ohne `/` am Ende. */
@@ -86,6 +99,8 @@ export interface WorkflowConfig {
   featurePrompt: string
   /** Vorlage für die erste Nachricht von „Neue Session“ im Board eines Features. */
   boardPrompt: string
+  /** Die Epics in der Reihenfolge der Übersicht. */
+  epics: WorkflowEpic[]
 }
 
 /**
@@ -176,6 +191,12 @@ export interface Feature {
   sunset: boolean
   /** Der Grund dazu (`Sunset reason`), sonst leer. */
   sunsetReason: string
+  /**
+   * Die Epic-ID aus `epic:` im Frontmatter von `spec.md`, wie sie dort steht;
+   * leer ohne die Zeile oder ohne `spec.md`. Ob es dazu einen Eintrag in
+   * `WorkflowConfig.epics` gibt, sagt `featureEpic` (`epics.ts`).
+   */
+  epic: string
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
 }
@@ -247,6 +268,12 @@ export type FeatureEditResult =
   | { kind: 'changed' }
   | { kind: 'refused'; reason: 'outside' | 'gone' }
   | { kind: 'failed'; message: string }
+
+/** Ergebnis von „Features zuordnen“: je Feature, was mit seiner `spec.md` geschah. */
+export interface EpicAssignment {
+  feature: string
+  result: FeatureEditResult
+}
 
 export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */

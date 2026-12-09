@@ -78,7 +78,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Vergrößern', 'CommandOrControl+Plus'],
       ['Verkleinern', 'CommandOrControl+-'],
       ['Zurück zu den Sessions', `${mod}+Shift+G`],
-      ['Features', `${mod}+Shift+F`],
+      ['Feature Backlog', `${mod}+Shift+F`],
       ['Explorer', `${mod}+Shift+E`],
       ['Sessions', `${mod}+Shift+S`],
       ['Nächste Session, die dich braucht', `${mod}+Shift+A`],
@@ -95,14 +95,14 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
     expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Seitenleiste', 'Zurück zu den Sessions',
-      'Features', 'Explorer', 'Sessions', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
+      'Feature Backlog', 'Explorer', 'Sessions', 'Nächste Session, die dich braucht', 'Daneben öffnen …', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })
 
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
     all.find((item) => item.label === 'Daneben öffnen …')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(null, 'openBeside')
-    all.find((item) => item.label === 'Features')!.click!(undefined as never, undefined, undefined as never)
+    all.find((item) => item.label === 'Feature Backlog')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(null, 'features')
   })
 

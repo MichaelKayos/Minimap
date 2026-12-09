@@ -49,6 +49,8 @@ export const useViewStore = defineStore('view', () => {
   const list = computed(() => (view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined))
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
+  /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
+  const epic = computed(() => viaOf(view.value)?.epic)
   const splitView = computed(() => splitOf(view.value, { divider: divider.value, hovering: hovering.value }))
   /** Die Datei in der zweiten Hälfte. */
   const secondPath = computed(() => fileOf(second.value?.content))
@@ -100,6 +102,7 @@ export const useViewStore = defineStore('view', () => {
     newSessionShown,
     list,
     workflowView,
+    epic,
     splitView,
     secondPath,
     secondSession,

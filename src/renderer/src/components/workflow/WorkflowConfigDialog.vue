@@ -201,7 +201,7 @@ async function save(): Promise<void> {
   // Wer trotz Hinweis speichert, hat sich für den Entwurf entschieden.
   if (conflict.value) keepEditing()
   try {
-    const effect = saveEffect(await workflow.saveConfig({ ...draft.value, root: savedRoot(draft.value.root) }))
+    const effect = saveEffect(await workflow.saveConfig({ ...draft.value, root: savedRoot(draft.value.root), epics: workflow.config?.epics ?? draft.value.epics }))
     if (effect.kind === 'rootProblem') {
       rootProblem.value = effect.problem
       return

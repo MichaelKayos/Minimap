@@ -36,7 +36,7 @@ export const menu = {
   go: {
     label: 'Gehe zu',
     backToGrid: 'Zurück zu den Sessions',
-    features: 'Features',
+    features: 'Feature Backlog',
     explorer: 'Explorer',
     sessions: 'Sessions',
     nextNeedsYou: 'Nächste Session, die dich braucht',

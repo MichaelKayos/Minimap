@@ -71,7 +71,7 @@ const configState: WorkflowConfigState = { config, source: 'local' }
 
 const feature: Feature = {
   id: 'anmeldung', path: '.scratch/anmeldung', title: 'Anmeldung', description: 'Wie sich Nutzer anmelden.', hasSpec: true,
-  hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', specHash: 'spec'
+  hasMap: false, hasIssues: true, sunset: false, sunsetReason: '', epic: '', specHash: 'spec'
 }
 
 function ticket(number: string, title: string, fields: Partial<Ticket>): Ticket {
@@ -129,6 +129,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(setup.status, same(status))
   answer(workflow.config, same(configState))
   answer(workflow.preferences, same({ openOnly: false, layout: 'board' }))
+  answer(workflow.backlogCollapsed, same({}))
   answer(workflow.pendingLinks, same([]))
   answer(workflow.templates, same({ repo: [], local: [], invalid: [] }))
   answer(workflow.checkRoot, same(null))

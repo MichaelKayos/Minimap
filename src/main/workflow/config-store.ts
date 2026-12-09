@@ -1,7 +1,7 @@
 /** Merkt sich die Workflow-Einstellungen je Umgebung in einer JSON-Datei. */
 import type { Language } from '../../shared/i18n'
 import { messagesFor } from '../../shared/i18n'
-import { defaultConfig, normalizeConfig } from '../../shared/workflow/config'
+import { defaultConfig, normalizeConfig, withUnknownKeys } from '../../shared/workflow/config'
 import type { WorkflowConfig } from '../../shared/workflow/model'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../shared/workflow/prompt'
 import { asObject } from '../../shared/as-object'
@@ -19,6 +19,16 @@ export function workflowConfig(data: AppData, environmentPath: string, language:
   return stored === undefined ? defaults : normalizeConfig(stored, defaults)
 }
 
+/** Der gespeicherte lokale Eintrag, so wie er in der Datei steht, samt unbekannter Schlüssel. */
+export function storedWorkflowEntry(data: AppData, environmentPath: string): unknown {
+  return asObject(data.read(APP_FILES.workflow))[environmentPath]
+}
+
+/**
+ * Speichert die geprüfte Konfiguration. Schlüssel des bisherigen Eintrags,
+ * die die App nicht kennt, bleiben dahinter stehen, auch in den Einträgen von
+ * `epics` (workflow-board/48); zurück kommt nur die geprüfte Konfiguration.
+ */
 export function saveWorkflowConfig(
   data: AppData,
   environmentPath: string,
@@ -26,6 +36,7 @@ export function saveWorkflowConfig(
   language: Language
 ): WorkflowConfig {
   const next = normalizeConfig(config, workflowDefaults(language))
-  data.setKey(APP_FILES.workflow, environmentPath, next)
+  const previous = asObject(data.read(APP_FILES.workflow))[environmentPath]
+  data.setKey(APP_FILES.workflow, environmentPath, withUnknownKeys({ ...next }, previous))
   return next
 }

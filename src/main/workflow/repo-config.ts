@@ -8,7 +8,7 @@
  */
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
-import { normalizeConfig } from '../../shared/workflow/config'
+import { normalizeConfig, withUnknownKeys } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
 import { stripBom } from '../../shared/text-shape'
 import type { AppData } from '../ports/app-data'
@@ -56,8 +56,15 @@ export async function workflowConfigState(data: AppData, environmentPath: string
  * Folge, damit Änderungen im Diff klein bleiben, und mit Zeilenende am Schluss.
  * `withPrompts: false` lässt `prompt`, `featurePrompt` und `boardPrompt` weg:
  * Sobald es Datei-Vorlagen gibt, sind sie keine Quelle mehr (Ticket 04).
+ * `epics` steht nur drin, wenn es Epics gibt. `previous`: der bisherige Text
+ * der Datei; Schlüssel daraus, die die App nicht kennt, bleiben (`withUnknownKeys`).
  */
-export function repoConfigText(config: WorkflowConfig, withPrompts = true): string {
+export function repoConfigText(config: WorkflowConfig, withPrompts = true, previous?: string): string {
+  return configText(config, withPrompts, parsed(previous))
+}
+
+/** Wie `repoConfigText`, mit dem bisherigen Stand schon als Wert (Datei oder lokaler Eintrag). */
+function configText(config: WorkflowConfig, withPrompts: boolean, previous: unknown): string {
   const ordered = {
     version: REPO_CONFIG_VERSION,
     root: config.root,
@@ -67,9 +74,20 @@ export function repoConfigText(config: WorkflowConfig, withPrompts = true): stri
     sessionTarget: config.sessionTarget,
     ticketSession: config.ticketSession,
     featureSession: config.featureSession,
+    ...(config.epics.length ? { epics: config.epics.map(({ id, title, description }) => ({ id, title, ...(description ? { description } : {}) })) } : {}),
     ...(withPrompts ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt } : {})
   }
-  return `${JSON.stringify(ordered, null, 2)}\n`
+  return `${JSON.stringify(withUnknownKeys(ordered, previous), null, 2)}\n`
+}
+
+/** Der bisherige Inhalt der Datei, `undefined` ohne sie oder bei kaputtem JSON. */
+function parsed(text: string | undefined): unknown {
+  if (text === undefined) return undefined
+  try {
+    return JSON.parse(stripBom(text)) as unknown
+  } catch {
+    return undefined
+  }
 }
 
 type RepoWriteResult =
@@ -85,15 +103,16 @@ type RepoWriteResult =
  * Schreibt die Konfiguration nach `.minimap/workflow.json`. `expected`: das
  * Kennzeichen des gelesenen Stands; `null` legt die Datei samt Ordner an und
  * überschreibt nie eine vorhandene („Im Repository speichern“). `withPrompts`:
- * siehe `repoConfigText`.
+ * siehe `repoConfigText`. `carried`: beim Anlegen der bisherige lokale Eintrag;
+ * Schlüssel daraus, die die App nicht kennt, kommen mit ins Repository (workflow-board/48).
  */
 export async function writeRepoConfig(
   environmentPath: string,
   config: WorkflowConfig,
   expected: string | null,
-  withPrompts = true
+  withPrompts = true,
+  carried?: unknown
 ): Promise<RepoWriteResult> {
-  const text = repoConfigText(config, withPrompts)
   return serially(join(environmentPath, ...REPO_CONFIG_PATH.split('/')), async (): Promise<RepoWriteResult> => {
     if (expected === null) {
       // Auch `.minimap` darf nicht über einen Verweis nach draußen führen; das prüft der Port.
@@ -102,6 +121,8 @@ export async function writeRepoConfig(
     }
     const current = await environmentFilesPort().readText(environmentPath, REPO_CONFIG_PATH)
     if ('reason' in current && current.reason !== 'missing') return writeOutcome(current.reason, REPO_CONFIG_PATH)
+    // Unbekannte Schlüssel kommen aus dem gelesenen Stand; ob es noch der erwartete ist, prüft die `version`.
+    const text = configText(config, withPrompts, 'text' in current ? parsed(current.text) : expected === null ? carried : undefined)
     if (expected === null) {
       if ('text' in current) return { kind: 'exists' }
       const created = await environmentFilesPort().createExclusive(environmentPath, REPO_CONFIG_PATH, text)

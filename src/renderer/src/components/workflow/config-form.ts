@@ -1,9 +1,7 @@
 /**
  * Regeln der Feature-Übersicht und von „Workflow konfigurieren“, ohne Vue:
- * warum eine Spalte bleiben muss, ob ein Entwurf geändert ist, die Folge der
- * Features nach „braucht dich“ und Hinweistexte mit `Code`.
+ * warum eine Spalte bleiben muss, ob ein Entwurf geändert ist und Hinweistexte mit `Code`.
  */
-import type { AttentionCounts } from '../../../../shared/workflow/board'
 import type { WorkflowConfig } from '../../../../shared/workflow/model'
 
 /** Warum eine Spalte nicht entfernt werden kann, oder `undefined`: Sie kann weg. */
@@ -16,24 +14,16 @@ export function keepReason(config: WorkflowConfig, id: string, usedStages: reado
   return undefined
 }
 
-/** Geändert gegenüber dem gespeicherten Stand? Beide sind reine Daten aus JSON. */
+/**
+ * Geändert gegenüber dem gespeicherten Stand? Beide sind reine Daten aus JSON.
+ * `epics` zählt nicht: Der Dialog hat dafür keine Oberfläche, und Epics ändern
+ * sich an anderer Stelle (beim Speichern gilt immer der aktuelle Stand).
+ */
 export function isDirty(draft: WorkflowConfig | undefined, saved: WorkflowConfig | undefined): boolean {
   if (!draft || !saved) return false
-  return JSON.stringify(draft) !== JSON.stringify(saved)
-}
-
-/**
- * Features, bei denen eine Session dich braucht, zuerst, dann die mit laufender
- * Session; sonst bleibt die Folge (nach Name, wie gelesen).
- */
-export function byAttention<T extends { id: string }>(features: readonly T[], attentionOf: (id: string) => AttentionCounts): T[] {
-  const rank = (id: string): number => {
-    const { needsYou, running } = attentionOf(id)
-    return needsYou ? 0 : running ? 1 : 2
-  }
-  return features.map((feature, index) => ({ feature, index, rank: rank(feature.id) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map(({ feature }) => feature)
+  const { epics: _draftEpics, ...draftRest } = draft
+  const { epics: _savedEpics, ...savedRest } = saved
+  return JSON.stringify(draftRest) !== JSON.stringify(savedRest)
 }
 
 /** Ein Hinweis, zerlegt: `{{…}}` und Text in Backticks erscheinen als Code. */

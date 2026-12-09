@@ -11,7 +11,8 @@ import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import type { FeatureStats } from './feature-list'
 
-const props = defineProps<{ feature: Feature; stats: FeatureStats }>()
+/** `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). */
+const props = defineProps<{ feature: Feature; stats: FeatureStats; epic?: string | undefined }>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
@@ -32,6 +33,7 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
         <span v-if="feature.sunset" class="badge">{{ t.workflow.features.sunsetBadge }}</span>
       </span>
       <span v-if="feature.description" class="description">{{ feature.description }}</span>
+      <span v-if="epic" class="in-epic">{{ t.workflow.features.epics.inEpic }} <b>{{ epic }}</b></span>
       <span class="path">{{ feature.path }}/</span>
     </span>
     <span class="progress">
@@ -155,6 +157,17 @@ const attentionShown = computed(() => !!attention.value.needsYou || !!attention.
   font-size: var(--text-s);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Bei der Suche: in welchem Epic das Feature liegt. */
+.in-epic {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.in-epic b {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* Auf Hover reicht `hidden` nicht für 4.5:1. */

@@ -33,10 +33,16 @@ export function useViewHistory(): void {
   const sessionExists = (id: string): boolean => !sessions.sessions || !!sessionOf(id)
   const featureExists = (id: string): boolean => workflow.features.some((one) => one.id === id)
 
+  /** Das Epic gibt es noch: eingetragen oder von einem Feature genannt (solange Konfiguration und Stand fehlen, gilt es). */
+  const epicExists = (id: string): boolean =>
+    !workflow.config || !workflow.snapshot || workflow.config.epics.some((one) => one.id === id) || workflow.features.some((one) => one.epic === id)
+
   function resolves(view: View): boolean {
-    if (view.kind === 'board') return featureExists(view.feature)
+    if (view.kind === 'features') return !view.epic || epicExists(view.epic)
+    if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
     if (view.kind !== 'open') return true
     if (view.via?.kind === 'board' && !featureExists(view.via.feature)) return false
+    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic)) return false
     return contentsOf(view).every((content) => content.kind === 'file' || sessionExists(content.id))
   }
 

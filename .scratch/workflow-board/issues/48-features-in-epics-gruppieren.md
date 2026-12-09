@@ -1,10 +1,15 @@
+---
+stage: verify
+sessions: ["5716db53-222d-4856-9312-698c19f7a1a9"]
+---
+
 # 48: Features in Epics gruppieren
 
-**What to build:** Das Workflow-Board kann Features zu Epics zusammenfassen: die Feature-Übersicht zeigt sie gruppiert und einklappbar, die Ordner unter `.scratch/` bleiben flach.
+**What to build:** Grundlage für Epics: das Board liest `epic:` aus der `spec.md` eines Features und `epics` aus der Workflow-Konfiguration, schreibt die Konfiguration ohne Verlust unbekannter Schlüssel zurück, und Doku und Vorlagen kennen den Begriff.
 
 **Type:** task
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 ## Hintergrund
 
@@ -12,40 +17,53 @@ Im Spiel-Repo (`yet-another-game`) lagen 43 Feature-Ordner unter `.scratch/`, vi
 
 Dort wurde die Gruppe zuerst als Zwischenordner (`.scratch/<gruppe>/<feature>/issues/`) gebaut. Das passt nicht zum Tracker-Format: Minimap und `docs/agents/issue-tracker.md` kennen nur Feature → Tickets. Am Ende wurden die Gruppen selbst zu Features, und die früheren Features wurden zu „Bereichen“ darin (`areas/`, `specs/`, ein gemeinsamer `issues/`-Ordner). Das kostet die feine Zuordnung: Aus dem Board lässt sich nicht mehr sehen, zu welchem Teil ein Ticket gehört, und Tickets mussten umnummeriert werden.
 
-Gewünscht ist die Gruppierung als Ansicht, nicht als Ordnerebene: Features bleiben so, wie der Tracker sie kennt, und das Board fasst sie zu **Epics** zusammen, wo man das möchte.
+Gewünscht ist die Gruppierung als Ansicht, nicht als Ordnerebene: Features bleiben so, wie der Tracker sie kennt, und das Board fasst sie zu **Epics** zusammen, wo man das möchte. Epics sind Container für thematisch zusammengehörige Features; ein Feature muss in keinem Epic liegen.
 
-## Vorschlag
+## Entscheidungen
 
-Offene Punkte stehen unten. Als Ausgangspunkt:
+Das Grilling vom 9. Dezember 2026 hat alle offenen Fragen entschieden; die 21 Entscheidungen stehen in [`../spec.md`](../spec.md) unter „Epics (Ticket 48)“. Die Arbeit ist geteilt (Entscheidung 16):
 
-- **Zuordnung am Feature.** Ein Feature trägt in der Frontmatter seiner `spec.md` eine optionale Zeile `epic: "farm-and-economy"` (doppelt in Anführungszeichen, wie `title` und `description`). Die Zuordnung wandert mit dem Feature, der Ordner bleibt, wo er ist. Ohne die Zeile liegt das Feature unter „Ohne Epic“, und alles verhält sich wie heute.
-- **Stammdaten des Epics.** Titel, Beschreibung, Farbe und Reihenfolge stehen im Repo, damit das Team sie teilt, zum Beispiel unter `epics` in `.minimap/workflow.json`: `{ "id": "farm-and-economy", "title": "Farm und Wirtschaft", "description": "…" }`. Ein Epic ohne Eintrag wird mit seiner ID als Namen gezeigt und mit einem Hinweis markiert.
-- **Feature-Übersicht.** Die Übersicht zeigt je Epic einen einklappbaren Kopf mit Titel, Beschreibung und Zählern (offene Tickets, was dich braucht, geschlossene), darunter die Feature-Karten. Der eingeklappte Zustand wird je Umgebung gemerkt. Die Listenansicht (`24`) und die Suche (`10`) kennen Epics ebenfalls: Eine Suche nach dem Epic-Titel findet seine Features.
-- **Zuweisen.** Im Dialog „Feature bearbeiten“ (`18`) und beim Anlegen eines Features (`05`) lässt sich das Epic wählen oder neu anlegen. Hat ein Feature noch keine `spec.md`, legt das Board sie an, wie beim Anlegen eines Features.
-- **Epic-Ansicht (zweite Stufe).** Ein Klick auf den Kopf öffnet ein Board über alle Tickets der Features des Epics, mit dem Feature als Filter oder Beschriftung auf der Karte. Das darf in ein eigenes Ticket, wenn es den Umfang sprengt.
+- **48** (dieses Ticket): Daten und Doku, Entscheidungen 1–4 und 17.
+- [49](49-epic-karten-in-der-feature-uebersicht.md): Epic-Karten in der Feature-Übersicht.
+- [50](50-epics-anlegen-und-features-zuordnen.md): Epics anlegen, bearbeiten, löschen und Features zuordnen.
+- [51](51-epics-oberflaeche-pruefen.md): Oberfläche auf macOS und Windows prüfen.
+- [52](52-board-ueber-ein-epic.md): Board über alle Tickets eines Epics (später).
 
-Nicht gewollt: ein Zwischenordner im Dateisystem, Tickets, die direkt an einem Epic hängen, verschachtelte Epics, ein eigenes Statuswort für Epics. `**Blocked by:**` ändert sich nicht: Es nennt weiter Tickets, auch über Epic-Grenzen (`sessions/28`).
-
-## Offene Fragen
-
-- **Wo steht die Zuordnung?** Vorschlag oben: `epic:` in der `spec.md` des Features. Alternative: nur in `.minimap/workflow.json` (`epics[].features: ["pets", "quests"]`), dann braucht kein Feature eine `spec.md`, aber ein umbenannter Ordner bricht die Zuordnung. Im Spiel-Repo hat jedes Feature eine Beschreibungsdatei, aber nicht alle eine `spec.md`; das spricht für eine Lösung, die beides lesen kann, mit klarer Vorrangregel.
-- **Name.** `GLOSSARY.md` führt „Epic“ unter *Avoid* beim Eintrag Feature. Entweder bleibt „Epic“ als Begriff und der Eintrag wird geändert, oder wir wählen einen deutschen Namen („Themenfeld“, „Gruppe“) und „Epic“ bleibt nur das englische Wort. Ein Epic ist kein Bereich (siehe *Bereich* in diesem Repo, das die Features selbst so nennt): hier prüfen, ob sich beides sauber trennen lässt.
-- **Sessions-Reiter.** Soll er Features unter ihrem Epic zeigen (Ebene mehr) oder unverändert bleiben?
-- **„Was dich braucht“** (`33`): Zählt der Epic-Kopf mit, und führt ein Klick zum ersten Ticket, das dich braucht?
-- **Einstellen** (`16`): Was passiert mit einem Epic, dessen Features alle eingestellt sind? Vorschlag: Es zeigt sich unter den eingestellten Features und verschwindet aus der offenen Übersicht, ohne eigenen Zustand.
-- **Epic-Zustand ohne Features.** Ein Epic in `workflow.json`, dem kein Feature mehr zugeordnet ist, wird nicht gezeigt (oder grau); zu klären.
+Nicht gewollt: ein Zwischenordner im Dateisystem, Tickets, die direkt an einem Epic hängen, verschachtelte Epics, ein eigenes Statuswort für Epics, eine Zuordnung in `workflow.json`. `**Blocked by:**` ändert sich nicht: Es nennt weiter Tickets, auch über Epic-Grenzen (`sessions/28`).
 
 ## Abnahmekriterien
 
-- [ ] Eine Entscheidung zu den offenen Fragen steht in diesem Ticket unter `## Comments` oder in einer Spezifikation unter `specs/`, bevor gebaut wird (Triage zu `ready-for-agent`).
-- [ ] Ein Feature mit `epic: "<id>"` in der Frontmatter seiner `spec.md` erscheint in der Feature-Übersicht unter diesem Epic; ein Feature ohne die Zeile erscheint unter „Ohne Epic“. In einem Repo ganz ohne Epics sieht die Übersicht aus wie heute.
-- [ ] Der Epic-Kopf zeigt Titel, Beschreibung und die Zähler offener und geschlossener Tickets sowie dessen, was dich braucht. Der Status ist auch als Wort lesbar, nie nur als Farbe. Der Kopf lässt sich ein- und ausklappen, der Zustand bleibt je Umgebung erhalten.
-- [ ] Epic-Titel, -Beschreibung und -Reihenfolge werden aus `.minimap/workflow.json` gelesen und beim Schreiben unverändert zurückgeschrieben, auch Schlüssel, die die App nicht kennt. Ungültige Einträge fallen auf die Vorgabe zurück, wie die übrigen Schlüssel der Datei.
-- [ ] Im Dialog „Feature bearbeiten“ und beim Anlegen eines Features lässt sich ein Epic wählen, ändern, entfernen und neu anlegen. Das Board ändert nur die Zeile `epic:` und lässt `title`, `description` und den Rest der Datei unverändert. Ein Feature ohne `spec.md` bekommt dabei eine mit Titel und Beschreibung.
-- [ ] Die Listenansicht und die Feature-Suche kennen Epics. Eine Suche nach dem Titel eines Epics zeigt seine Features.
-- [ ] Ein Feature mit einer unbekannten Epic-ID wird unter dieser ID mit einem Hinweis gezeigt, nicht unterschlagen und nicht still unter „Ohne Epic“.
-- [ ] Beide Zuordnungsorte, soweit gewählt, haben eine feste Vorrangregel, die in `docs/agents/issue-tracker.md` steht. Verschieben oder Umbenennen eines Feature-Ordners ändert seine Zuordnung nicht, wenn sie in der `spec.md` steht.
-- [ ] `docs/agents/issue-tracker.md` beschreibt `epic:` und den Epic-Eintrag in `workflow.json`. `GLOSSARY.md` führt den Begriff und widerspricht sich nicht mehr bei „Epic“. Die eingebauten Anleitungen unter `src/shared/setup/content/` und die Startvorlagen (`feature-klaeren`, `idee-zu-feature`) nennen Epics, wo sie Features anlegen.
-- [ ] Ein Test mit einem Repo-Muster wie dem Spiel-Repo (viele kleine Features, sieben Epics, ein Feature ohne `spec.md`) zeigt die Gruppierung und bleibt grün unter `npm run check`. Die Prüfung der Oberfläche auf beiden Systemen geht als eigenes Ticket an einen Menschen (`ready-for-human`).
+- [x] Eine Entscheidung zu den offenen Fragen steht in diesem Ticket unter `## Comments` oder in einer Spezifikation unter `specs/`, bevor gebaut wird (Triage zu `ready-for-agent`). Sie steht in `spec.md` des Bereichs, „Epics (Ticket 48)“.
+- [x] Das Feature-Modell (`src/shared/workflow/`) trägt das Epic aus `epic: "<id>"` in der Frontmatter der `spec.md`. Ein Feature ohne die Zeile oder ohne `spec.md` hat kein Epic. Ein Test zeigt beides.
+- [x] Die Workflow-Konfiguration liest `epics` als Liste von `{ id, title, description }` in ihrer Reihenfolge, aus `.minimap/workflow.json` wie aus der lokalen Konfiguration. Ungültige Einträge (ID nicht nach Entscheidung 17, doppelte ID, Titel fehlt oder zu lang) fallen weg, die übrigen bleiben; ein Test zeigt das.
+- [x] Beim Schreiben der Konfiguration (Repo-Datei und lokal) bleiben `epics` und alle Schlüssel erhalten, die die App nicht kennt, auf oberster Ebene und in den Einträgen von `epics`, hinter den bekannten in ihrer bisherigen Reihenfolge. Ein Test schreibt eine Datei mit unbekannten Schlüsseln über „Workflow konfigurieren“ zurück und findet sie unverändert.
+- [x] Ein Feature, dessen `epic:` keinen Eintrag in `epics` hat, ist im Modell als unbekanntes Epic erkennbar (ID ohne Titel), nicht still ohne Epic.
+- [x] Die Zuordnung steht nur in der `spec.md` (Entscheidung 2); `docs/agents/issue-tracker.md` sagt das. Verschieben oder Umbenennen eines Feature-Ordners ändert seine Zuordnung nicht.
+- [x] `docs/agents/issue-tracker.md` beschreibt `epic:` in der `spec.md` und `epics` in `workflow.json` (Felder, Regeln, unbekannte Schlüssel bleiben). `GLOSSARY.md` hat einen Eintrag **Epic** und führt „Epic“ beim Eintrag *Feature* nicht mehr unter *Avoid*; in diesem Repo fasst ein Epic Bereiche zusammen.
+- [x] Die eingebauten Anleitungen unter `src/shared/setup/content/` (de, en) und die Startvorlagen in `src/shared/workflow/builtin-templates.ts`, die Features anlegen, nennen `epic:` als optionale Zeile.
+- [x] `npm run check` ist grün.
 
 ## Comments
+
+### Grilling, 9. Dezember 2026
+
+Entscheidungen stehen in `.scratch/workflow-board/spec.md` unter „Epics (Ticket 48)“. Keine offenen Fragen mehr. Befunde aus dem Code, die für die Umsetzung zählen:
+
+- Features werden in `src/main/workflow/read.ts` (`readWorkflow`, `featureContents`) erkannt; Titel und Beschreibung kommen aus `featureInfo` (`src/shared/workflow/markdown.ts`), die Beschreibung nur aus der Frontmatter.
+- Frontmatter wird feldweise geändert (`setField`, `removeField` in `markdown.ts`), der Rest der Datei bleibt.
+- `repoConfigText` (`src/main/workflow/repo-config.ts`) baut ein festes Objekt und lässt unbekannte Schlüssel heute weg; `normalizeConfig` (`src/shared/workflow/config.ts`) und die lokale Konfiguration (`src/main/workflow/config-store.ts`) ebenso.
+
+GLOSSARY.md hat seit dem 9. Dezember 2026 die Einträge **Epic** und **Feature Backlog**; „Epic“ steht beim Eintrag *Feature* nicht mehr unter *Avoid*. Der Glossar-Teil des Doku-Kriteriums ist damit erledigt, `docs/agents/issue-tracker.md`, die eingebauten Anleitungen und die Startvorlagen fehlen noch.
+
+### Umsetzung, 9. Dezember 2026
+
+`npm run check` grün (412 Testdateien, 4336 Tests, 31 übersprungen). Umgesetzt mit Subagents (Datenschicht Opus, Doku Sonnet).
+
+- Modell: `Feature.epic` (`''` = kein Epic), `WorkflowConfig.epics` mit `WorkflowEpic { id, title, description }` (`src/shared/workflow/model.ts`). Ein nicht eingetragenes Epic erkennt `featureEpic(feature, epics)` in `src/shared/workflow/epics.ts` (`listed` / `unlisted` / kein Epic), weil Features und Konfiguration getrennt in den Renderer kommen; `unlistedEpicIds` liefert sie alphabetisch (Entscheidung 6).
+- Unbekannte Schlüssel laufen nicht durch Modell und IPC, sondern werden beim Schreiben aus der gespeicherten Datei bzw. dem lokalen Eintrag ergänzt (`withUnknownKeys` in `config.ts`; `repoConfigText`, `config-store.ts`), oben und je `epics`-Eintrag nach ID.
+- Hilfen für 49/50: `newEpicId`, `setSpecEpic` (schreibt `epic: "<id>"` in Anführungszeichen, liest beides), `featureSpecMarkdown`.
+- Startvorlagen: `builtin-templates.ts` legt keine `spec.md` an, sondern verweist auf `docs/agents/issue-tracker.md`; dort und in den eingebauten Anleitungen (de, en) steht `epic:`.
+
+Eigene Festlegungen, nicht in der Spec: höchstens 200 Epics, Beschreibung höchstens 1000 Zeichen (die IPC-Prüfung braucht eine Grenze). Leere `epics` und leere Beschreibungen werden nicht geschrieben; ein handgeschriebenes `"epics": []` verschwindet beim nächsten Speichern. `setSpecEpic` prüft die ID nicht, Aufrufer geben IDs aus `newEpicId` oder `epics`.
+
+Nachgezogen auf Wunsch des Nutzers: „Im Repository speichern“ nimmt unbekannte Schlüssel des lokalen Eintrags mit (`writeRepoConfig(…, carried)`, `storedWorkflowEntry`; Test „nimmt beim Anlegen im Repository unbekannte Schlüssel des lokalen Eintrags mit“).

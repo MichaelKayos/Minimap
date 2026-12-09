@@ -11,7 +11,7 @@ vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}
 function feature(fields: Partial<Feature> = {}): Feature {
   return {
     id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: 'Erste Stufe', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', specHash: '', ...fields
+    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
   }
 }
 

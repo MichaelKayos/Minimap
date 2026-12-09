@@ -58,4 +58,22 @@ describe('Workflow-Einstellungen je Umgebung', () => {
     saveWorkflowConfig(data, '/env/a', saved, 'de')
     expect(await readFile(file, 'utf8')).toBe(text)
   })
+
+  it('behält epics und unbekannte Schlüssel der lokalen Konfiguration beim Speichern (workflow-board/48)', async () => {
+    const defaults = workflowDefaults('de')
+    const stored = {
+      ...defaults,
+      epics: [{ id: 'farm', title: 'Farm', description: 'Felder.', farbe: 'moss' }, { id: 'kaputt' }],
+      team: 'Dorf'
+    }
+    await writeFile(file, JSON.stringify({ '/env/a': stored }))
+    const read = workflowConfig(data, '/env/a', 'de')
+    expect(read.epics).toEqual([{ id: 'farm', title: 'Farm', description: 'Felder.' }])
+    const saved = saveWorkflowConfig(data, '/env/a', { ...read, root: 'docs' }, 'de')
+    expect(saved).not.toHaveProperty('team')
+    const written = (JSON.parse(await readFile(file, 'utf8')) as Record<string, Record<string, unknown>>)['/env/a']!
+    expect(Object.keys(written)).toEqual([...Object.keys(defaults), 'team'])
+    expect(written).toMatchObject({ root: 'docs', team: 'Dorf', epics: [{ id: 'farm', title: 'Farm', description: 'Felder.', farbe: 'moss' }] })
+    expect(workflowConfig(data, '/env/a', 'de')).toEqual(saved)
+  })
 })

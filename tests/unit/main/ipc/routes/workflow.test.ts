@@ -40,13 +40,13 @@ vi.mock('../../../../../src/main/window-registry', () => ({
 }))
 vi.mock('../../../../../src/main/ipc/routes/window', () => ({ environmentPathOf: (sender: { environment: string }) => sender.environment }))
 vi.mock('../../../../../src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/config-store', () => ({ saveWorkflowConfig: vi.fn(), workflowDefaults: vi.fn() }))
+vi.mock('../../../../../src/main/workflow/config-store', () => ({ saveWorkflowConfig: vi.fn(), storedWorkflowEntry: vi.fn(), workflowDefaults: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
 vi.mock('../../../../../src/shared/workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/preferences', () => ({ boardPreferences: vi.fn(), setBoardPreferences: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write', () => ({
-  checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()
+  assignEpic: vi.fn(), checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()
 }))
 vi.mock('../../../../../src/main/workflow/repo-config', () => ({ workflowConfigState: mocks.workflowConfigState, writeRepoConfig: mocks.writeRepoConfig }))
 vi.mock('../../../../../src/main/workflow/templates', () => ({
@@ -137,7 +137,7 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
     mocks.workflowConfigState.mockResolvedValueOnce(before).mockResolvedValue(after)
     mocks.writeRepoConfig.mockResolvedValue({ kind: 'saved', hash: 'h1' })
     expect(await call(workflow.storeConfigInRepo, undefined)).toEqual({ kind: 'saved', state: after })
-    expect(mocks.writeRepoConfig).toHaveBeenCalledWith('/ost', before.config, null, true)
+    expect(mocks.writeRepoConfig).toHaveBeenCalledWith('/ost', before.config, null, true, undefined)
     expect(sentTo(ost, workflow.configChanged)).toEqual([after])
     expect(sentTo(ost2, workflow.configChanged)).toEqual([after])
     expect(sentTo(west, workflow.configChanged)).toEqual([])
@@ -156,11 +156,11 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
     mocks.workflowConfigState.mockResolvedValue(config('local'))
     mocks.writeRepoConfig.mockResolvedValue({ kind: 'refused' })
     await call(workflow.storeConfigInRepo, undefined)
-    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith('/ost', expect.anything(), null, true)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith('/ost', expect.anything(), null, true, undefined)
 
     mocks.readTemplateLists.mockResolvedValue({ repo: [], local: [{ id: 'x' }], invalid: [] })
     await call(workflow.storeConfigInRepo, undefined)
-    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith('/ost', expect.anything(), null, false)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith('/ost', expect.anything(), null, false, undefined)
   })
 })
 

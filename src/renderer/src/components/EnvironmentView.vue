@@ -62,7 +62,7 @@ import TerminalPane from './TerminalPane.vue'
 // Erst beim Öffnen des Boards.
 const WorkflowView = defineAsyncComponent(() => import('./workflow/WorkflowView.vue'))
 
-defineProps<{ environment: Environment }>()
+const props = defineProps<{ environment: Environment }>()
 
 const store = useSessionsStore()
 const sidebarWidth = useSidebarStore()
@@ -193,6 +193,7 @@ const secondFade = fadeOnlyWithin(() => secondSessionShown.value)
 /** Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz. */
 const tiles = computed(() => store.inRaster === undefined ? [] : rasterTiles({
   sessions: store.inRaster,
+  all: store.sessions ?? [],
   newSession: terminals.newSession,
   builds: terminals.builds
 }))
@@ -398,12 +399,16 @@ function goTo(command: GoCommand): void {
   }
 }
 
-/** „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst. */
-async function showFeaturesFromMenu(): Promise<void> {
+/**
+ * „Gehe zu → Features“: auch aus dem Vollbild; eine Canvas mit Änderungen fragt erst.
+ * `false`, wenn man dort geblieben ist.
+ */
+async function showFeaturesFromMenu(): Promise<boolean> {
   drag.closePicker()
   await terminals.back()
-  if (!showsFeaturesAfterBack(mainView)) return
+  if (!showsFeaturesAfterBack(mainView)) return false
   workflow.showFeatures()
+  return true
 }
 
 /** Welche Übersicht zu sehen ist, für die Einträge über dem Session-Baum. */
@@ -423,6 +428,15 @@ function showGridFromTree(): void {
 function showFeaturesFromTree(): void {
   closeSidebar()
   void showFeaturesFromMenu()
+}
+
+/**
+ * Das Plus neben „Features“: in die Features und dort „Neues Feature“, denn der
+ * Dialog gehört zur Feature-Ansicht (WorkflowView.vue). Bleibt man, wo man war, kein Dialog.
+ */
+async function newFeatureFromTree(): Promise<void> {
+  closeSidebar()
+  if (await showFeaturesFromMenu()) workflow.openNewFeature()
 }
 
 /**
@@ -616,7 +630,10 @@ onMounted(() => {
   // Meldungen des Hauptprozesses für dieses Fenster (U8).
   stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
 })
+// Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
+watch(() => props.environment.path, () => workflow.withoutEpic())
 onBeforeUnmount(() => {
+  workflow.withoutEpic()
   stopGo?.()
   stopNotices?.()
   stopSidebarToggle?.()
@@ -662,6 +679,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
         :place="place"
         @all-sessions="showGridFromTree"
         @features="showFeaturesFromTree"
+        @new-feature="newFeatureFromTree"
 
       />
     </aside>
@@ -704,7 +722,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
       </div>
       <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
       <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />
-      <WorkflowView v-if="workflow.view" v-show="!fullscreen" />
+      <WorkflowView v-if="workflow.view" v-show="!fullscreen" :environment-path="environment.path" />
       <TerminalHalf
         ref="primaryHalf"
         :placement="primaryPlacement"

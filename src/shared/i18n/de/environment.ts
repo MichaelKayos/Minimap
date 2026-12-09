@@ -62,8 +62,8 @@ export const environment = {
     /** Der Zurück-Knopf im Vollbild nennt sein Ziel, wenn es nicht das Raster ist. */
     backToBoard: (feature: string) => `Zurück zum Board ${feature}`,
     board: (feature: string) => `Board ${feature}`,
-    backToFeatures: 'Zurück zu den Features',
-    features: 'Features',
+    backToFeatures: 'Zurück zum Feature Backlog',
+    features: 'Feature Backlog',
     sessions: 'Sessions',
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,

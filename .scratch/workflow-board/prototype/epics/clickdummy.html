@@ -1,0 +1,1448 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature Backlog mit Epics – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  --page-top-back: 14px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--base);
+  color: var(--text);
+  font: var(--text-base)/1.5 var(--sans);
+}
+
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+
+.ui-icon { width: 16px; height: 16px; flex: none; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* Knöpfe (App.vue) */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 34px; padding: 6px 11px; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m);
+  cursor: pointer; white-space: nowrap;
+}
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.button.quiet.danger-text { color: var(--red); }
+.button.quiet.danger-text:hover { background: var(--red-bg); color: var(--red); }
+
+/* Rahmen der App: Titelzeile und Hauptbereich */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar {
+  display: flex; align-items: center; gap: 10px; height: var(--title-bar-height);
+  padding: 0 12px; background: var(--sidebar); border-bottom: 1px solid var(--line);
+  font-size: var(--text-m); color: var(--muted);
+}
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .tabs { display: flex; gap: 2px; margin-inline-start: 12px; }
+.title-bar .tab { padding: 3px 10px; border-radius: var(--radius-m); }
+.title-bar .tab.current { color: var(--text); background: var(--hover); }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+
+.app-view { position: relative; flex: 1; min-height: 0; display: flex; }
+
+/* Workflow (WorkflowView.vue) */
+.workflow { container: workflow / inline-size; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.workflow-page { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.workflow-page > header {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: var(--page-top) var(--page-inline) 12px; overflow: hidden; scrollbar-gutter: stable;
+}
+.workflow-page.with-back > header { padding-top: var(--page-top-back); gap: 4px; }
+.workflow-page .title-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; width: 100%; }
+.workflow-page h1 { margin: 0; font-size: var(--text-display); line-height: 1.2; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.workflow-page .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.workflow-page > .body { position: relative; flex: 1; min-height: 0; padding: 4px var(--page-inline) 18px; overflow: auto; scrollbar-gutter: stable; }
+
+.heading { display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 280px); flex: 1 1 0; }
+.meta > span { white-space: nowrap; }
+.heading .name-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; color: var(--muted); font-size: var(--text-s); }
+.meta code { font-family: var(--mono); font-size: var(--text-s); overflow-wrap: anywhere; }
+.page-description { margin: 2px 0 0; max-width: 70ch; color: var(--muted); font-size: var(--text-m); }
+
+.icon-button {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius-s); cursor: pointer;
+}
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Pfad zurück: wie „← Features“ im Board, mit dem Epic als zweiter Stufe */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: -8px; }
+.crumbs .button { min-height: 28px; padding: 0 8px; }
+.crumbs .sep { color: var(--hidden); font-size: var(--text-s); padding: 0 2px; }
+
+/* Felder */
+.workflow :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+.workflow-dialog :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-height: 34px; padding: 6px 8px; font: inherit; color: var(--text);
+  background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m);
+}
+.workflow :is(input, select, textarea)::placeholder,
+.workflow-dialog :is(input, select, textarea)::placeholder { color: var(--muted); }
+.workflow-dialog :is(input, select, textarea)[aria-invalid='true'] { border-color: var(--red); }
+.workflow-dialog textarea { resize: vertical; }
+:is(input[type='checkbox'], input[type='radio']) { accent-color: var(--accent); }
+
+/* Suche und Filter (FeatureFilters.vue) */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.search-field { position: relative; display: flex; flex: 0 1 360px; min-width: 0; }
+.search { min-width: 0; width: 100%; padding-inline-end: 64px; }
+.search:hover:not(:focus) { border-color: var(--line-hover); }
+.search:focus-visible { border-color: var(--line-accent); }
+.search-field kbd {
+  position: absolute; top: 50%; right: 8px; padding: 0 4px; color: var(--hidden);
+  font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s); transform: translateY(-50%); pointer-events: none;
+}
+.search:focus + kbd, .search:not(:placeholder-shown) + kbd { display: none; }
+.toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 34px; margin-inline-start: -8px;
+  padding: 0 8px; color: var(--muted); font-size: var(--text-m); border-radius: var(--radius-m); cursor: pointer;
+}
+.toggle:hover { color: var(--text); background: var(--hover); }
+
+.list-heading { margin: 6px 0 8px; color: var(--muted); font-size: var(--text-s); }
+.status-line { margin: 0 0 12px; color: var(--muted); font-size: var(--text-m); }
+.status-line strong { color: var(--text); font-weight: 600; }
+
+/* Liste */
+.feature-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.feature-list li { position: relative; }
+.feature-list + .feature-list { margin-top: 20px; }
+
+.row-more {
+  position: absolute; top: 50%; right: 10px; display: grid; place-items: center;
+  width: 28px; height: 28px; padding: 0; color: var(--muted); background: transparent;
+  border: 0; border-radius: var(--radius-s); cursor: pointer; transform: translateY(-50%);
+}
+.row-more:hover, .row-more.open { color: var(--text); background: var(--selected); }
+
+/* Feature-Zeile (FeatureRow.vue) */
+.feature-row {
+  --meta: clamp(240px, 30%, 300px);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--meta) 16px; align-items: center;
+  gap: 12px 16px; width: 100%; padding: 12px 48px 12px 16px; font: inherit; color: inherit;
+  text-align: left; background: transparent; border: 1px solid var(--line); border-radius: var(--radius-m);
+  cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.feature-row:hover, .feature-row.menu-open,
+.feature-list li:has(.row-more:hover) .feature-row:not(.needs-you) { background: var(--hover); border-color: var(--line-hover); }
+.feature-row.needs-you { background: var(--amber-bg); border-color: var(--amber-line-strong); }
+.feature-row.needs-you:hover { background: var(--amber-bg-strong); }
+
+.label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.name strong { font-size: var(--text-base); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.badge { padding: 0 8px; color: var(--muted); font-size: var(--text-s); line-height: 1.5; white-space: nowrap; border: 1px solid var(--line-strong); border-radius: var(--radius-round); }
+.description {
+  display: -webkit-box; overflow: hidden; color: var(--muted); font-size: var(--text-m); line-height: 1.45;
+  overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.path { overflow: hidden; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); white-space: nowrap; text-overflow: ellipsis; }
+.feature-row:hover .path, .feature-row.needs-you .path { color: var(--muted); }
+.in-epic { color: var(--muted); font-size: var(--text-s); }
+.needs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 6px 0 0; font-size: var(--text-s); }
+.needs-line .names { color: var(--text); }
+.needs-line .in { color: var(--muted); }
+.in-epic b { color: var(--text); font-weight: 600; }
+
+.progress { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.attention { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-s); white-space: nowrap; }
+.chip .dot { width: 7px; height: 7px; background: var(--status-color); border-radius: var(--radius-round); }
+.status-needs-you { --status-color: var(--amber); }
+.status-running { --status-color: var(--blue); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+.bar { display: flex; height: 4px; overflow: hidden; background: var(--line); border-radius: var(--radius-round); }
+.bar > span { height: 100%; }
+.bar .done { background: var(--muted); }
+.bar .stuck { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 4px); }
+
+.counts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; color: var(--muted); font-size: var(--text-s); }
+.count-group, .counts .blocked { white-space: nowrap; }
+.counts strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.counts .zero, .counts .zero strong { color: var(--hidden); }
+.counts .blocked .ui-icon { width: 12px; height: 12px; margin-inline-end: 2px; vertical-align: -1px; }
+.separator { color: var(--hidden); }
+.none { color: var(--hidden); font-size: var(--text-s); text-align: end; }
+
+.go { color: var(--hidden); transition: color 120ms ease, transform 120ms ease; }
+.feature-row:hover .go, .feature-row:focus-visible .go { color: var(--accent); transform: translateX(2px); }
+.feature-row.sunset .name strong { color: var(--muted); }
+.feature-row.sunset .bar .done, .feature-row.sunset .bar .stuck { background: var(--hidden); }
+
+/*
+ * Epic-Karte: ein Behälter, keine Feature-Karte mit Lücke. Kopf wie eine
+ * Feature-Zeile (Titel, Fortschritt über alle Tickets, Zähler), darunter eine
+ * Zeile, welche Features darin dich brauchen oder laufen. Die Höhe hängt nicht
+ * von der Zahl der Features ab; alle Features zeigt das geöffnete Epic.
+ */
+.epic-card {
+  display: block; width: 100%; padding: 14px 48px 12px 16px; font: inherit; color: inherit; text-align: left;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l);
+  cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.epic-card:hover, .epic-card.menu-open,
+.feature-list li:has(> .row-more:hover) .epic-card:not(.needs-you) { background: var(--hover); border-color: var(--line-hover); }
+.epic-card.needs-you { border-color: var(--amber-line-strong); }
+.epic-card.needs-you:hover { background: var(--amber-bg); }
+.epic-card + .row-more { top: 14px; transform: none; }
+
+.epic-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) clamp(240px, 30%, 300px) 16px; align-items: center; gap: 12px 16px; }
+.epic-glyph {
+  display: grid; place-items: center; width: 36px; height: 36px; align-self: start;
+  color: var(--accent); background: var(--accent-bg); border: 1px solid var(--line-strong); border-radius: var(--radius-m);
+}
+.epic-glyph .ui-icon { width: 18px; height: 18px; }
+.epic-glyph.unknown { color: var(--muted); background: transparent; }
+.epic-card .label { gap: 2px; }
+.epic-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.epic-title strong { font-size: var(--text-l); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.epic-title .id { font-family: var(--mono); font-size: var(--text-base); font-weight: 400; color: var(--text); }
+.epic-title .kind { color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.epic-card .description { -webkit-line-clamp: 1; line-clamp: 1; }
+.epic-card .label { min-width: 0; }
+.epic-card:hover .go, .epic-card:focus-visible .go { color: var(--accent); transform: translateX(2px); }
+.epic-state { color: var(--muted); font-size: var(--text-s); text-align: end; }
+.epic-note { color: var(--muted); }
+
+/* Wer im Epic dich braucht oder läuft: eine Zeile, Namen gekappt, nie abgeschnitten mitten in einer Gruppe. */
+.epic-attention { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; font-size: var(--text-s); }
+.epic-attention .grp { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.epic-attention .chip { flex: none; }
+.epic-attention .names { color: var(--text); }
+.epic-attention .more { color: var(--muted); }
+
+/* Abschnitte der Übersicht */
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 4px; }
+.section-head h2 { margin: 0; font-size: var(--text-l); font-weight: 700; }
+.section-toggle {
+  display: inline-flex; align-items: center; gap: 8px; margin-left: -8px; padding: 2px 10px 2px 6px;
+  font: inherit; color: var(--text); background: transparent; border: 0; border-radius: var(--radius-m); cursor: pointer;
+}
+.section-toggle:hover { background: var(--hover); }
+.section-toggle .chev { color: var(--muted); transition: transform 120ms ease; }
+.section-toggle[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.section-toggle:hover .chev { color: var(--text); }
+.section-toggle .count { color: var(--muted); font-size: var(--text-s); font-weight: 400; }
+.section-head .attention { justify-content: flex-start; }
+.section.collapsed + .section { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .section-toggle .chev { transition: none; } }
+.section-note { margin: 0 0 12px; overflow: hidden; color: var(--muted); font-size: var(--text-m); white-space: nowrap; text-overflow: ellipsis; }
+.section-note code { font-family: var(--mono); font-size: var(--text-s); color: var(--text); }
+.section + .section { margin-top: 28px; }
+
+/* Kopf im geöffneten Epic: dasselbe Symbol, darunter der Stand */
+.epic-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 6px; width: min(100%, 640px); }
+.epic-summary .bar { flex: 1 1 200px; min-width: 120px; }
+.epic-summary .counts, .epic-summary .attention { justify-content: flex-start; }
+
+/* Platzhalter für ein Board */
+.board-placeholder {
+  display: grid; place-items: center; min-height: 240px; padding: 24px; color: var(--muted);
+  text-align: center; border: 1px dashed var(--line-strong); border-radius: var(--radius-l);
+}
+.empty { padding: 28px 0; color: var(--muted); }
+.empty p { margin: 0 0 12px; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu {
+  position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m);
+}
+.context-menu [role='menuitem'] {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%;
+  min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0;
+  border-radius: var(--radius-s); font: inherit; font-size: var(--text-m); text-align: left; cursor: pointer;
+}
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']),
+.context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger { color: var(--red); }
+.context-menu .separator-line { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Dialoge (dialog.css, WorkflowDialog.vue) */
+.modal-dialog {
+  max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-l);
+}
+.modal-dialog::backdrop { background: var(--backdrop); }
+.workflow-dialog { width: min(528px, calc(100vw - 24px)); overflow: hidden; }
+.workflow-dialog.narrow { width: min(440px, calc(100vw - 24px)); }
+.workflow-dialog[open] { display: flex; flex-direction: column; }
+.workflow-dialog > form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.workflow-dialog .dialog-heading, .workflow-dialog .dialog-actions {
+  display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px;
+}
+.workflow-dialog .dialog-heading { border-bottom: 1px solid var(--line); }
+.workflow-dialog .dialog-actions { flex-wrap: wrap; justify-content: flex-end; border-top: 1px solid var(--line); }
+.workflow-dialog .dialog-actions .lead { margin-inline-end: auto; }
+.workflow-dialog .dialog-heading .close { width: 30px; height: 30px; min-height: 0; padding: 0; }
+.workflow-dialog h1 { margin: 0; font-size: var(--text-l); }
+.workflow-dialog .fields { display: flex; flex: 1 1 auto; flex-direction: column; gap: 11px; min-height: 0; padding: 14px 16px; overflow-y: auto; }
+.workflow-dialog .field { display: flex; flex-shrink: 0; flex-direction: column; gap: 4px; }
+.workflow-dialog .caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.workflow-dialog .caption small { font-weight: 400; }
+.workflow-dialog .hint, .workflow-dialog small { margin: 0; color: var(--muted); font-size: var(--text-s); overflow-wrap: anywhere; }
+.workflow-dialog .path-preview { margin: 0; font-family: var(--mono); font-size: var(--text-s); overflow-wrap: anywhere; color: var(--text); }
+.workflow-dialog .error { margin: 0; color: var(--red); font-size: var(--text-m); }
+.workflow-dialog .question { margin: 0; }
+.workflow-dialog .detail { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.workflow-dialog .detail code, .workflow-dialog .question code { font-family: var(--mono); font-size: var(--text-s); }
+.affected { margin: 0; padding: 8px 12px; list-style: none; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); font-size: var(--text-m); }
+.affected li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.affected code { color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+
+/* Auswahl des Epics: Liste mit Optionsfeldern */
+.choice-list { display: grid; gap: 2px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--inset); }
+.choice { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 7px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.choice:hover { background: var(--hover); }
+.choice input { margin: 3px 0 0; }
+.choice .choice-title { font-weight: 600; }
+.choice .choice-sub { grid-column: 2; color: var(--muted); font-size: var(--text-s); }
+/* Zuordnen mit vielen Features: Suche oben, Liste scrollt, Gruppen nach Herkunft, Zahl der gewählten unten. */
+.assign-search { width: 100%; margin-bottom: 8px; }
+.choice-list.scroll { max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.choice-group { margin: 6px 8px 2px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.choice-group-wrap:first-child .choice-group { margin-top: 2px; }
+details.choice-group-wrap > summary { display: flex; align-items: center; gap: 6px; padding: 4px 8px; margin-top: 4px; border-radius: var(--radius-s); color: var(--muted); font-size: var(--text-s); font-weight: 600; cursor: pointer; list-style: none; }
+details.choice-group-wrap > summary::-webkit-details-marker { display: none; }
+details.choice-group-wrap > summary:hover { background: var(--hover); color: var(--text); }
+details.choice-group-wrap > summary .chev { transition: transform 120ms ease; }
+details.choice-group-wrap[open] > summary .chev { transform: rotate(90deg); }
+.choice.line { grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; padding: 5px 8px; }
+.choice.line input { margin: 0; }
+.choice.line .choice-title { font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.choice.line .choice-sub { grid-column: 3; font-family: var(--mono); white-space: nowrap; }
+.choice-empty { margin: 8px; color: var(--muted); font-size: var(--text-s); }
+.assign-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; color: var(--muted); font-size: var(--text-s); }
+.muted-note { font-weight: 400; }
+.assign-foot strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.choice.current .choice-title::after { content: " · aktuell"; color: var(--muted); font-weight: 400; font-size: var(--text-s); }
+.new-epic-fields[hidden] { display: none; }
+.new-epic-fields { display: grid; gap: 11px; padding: 10px 12px 12px; margin-top: -4px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-m) var(--radius-m); }
+
+/* Prototyp-Leiste: gehört nicht zur App */
+.proto-panel {
+  position: fixed; right: 12px; bottom: 12px; z-index: 80; width: min(420px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px); display: flex; flex-direction: column;
+  background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l);
+  font-size: var(--text-m);
+}
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel header strong { font-size: var(--text-m); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .toggle { margin: 0; min-height: 28px; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+.write-log .del { color: var(--red); }
+.write-log .add { color: var(--green); }
+
+/* Schmal bis mittel: Zähler unter den Namen (wie FeatureRow.vue) */
+@container workflow (max-width: 720px) {
+  .feature-row { grid-template-columns: minmax(0, 1fr) 16px; padding: 12px 44px 12px 12px; }
+  .epic-head { grid-template-columns: 36px minmax(0, 1fr) 16px; }
+  .epic-head .progress { grid-row: 2; grid-column: 1 / -1; }
+  .epic-card { padding-right: 44px; padding-left: 12px; }
+  .go { grid-row: 1; grid-column: -2; align-self: start; margin-top: 2px; }
+  .progress { grid-row: 2; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .attention, .counts { justify-content: flex-start; }
+  .bar { flex: 0 1 120px; min-width: 48px; }
+  .none, .epic-state { text-align: start; }
+  .row-more { top: 8px; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-row, .go { transition: none; }
+  .feature-row:hover .go, .feature-row:focus-visible .go { transform: none; }
+}
+@media (forced-colors: active) { .chip .dot { border: 1px solid CanvasText; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 20 20"><path d="m10 3 7 4-7 4-7-4 7-4ZM3 10l7 4 7-4"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 20 20"><path d="M7 8.5h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2ZM7 8.5V6a3 3 0 0 1 6 0v2.5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></symbol>
+    <symbol id="i-right" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 20 20"><path d="M4 10h11m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-rename" viewBox="0 0 20 20"><path d="M4 13.5v2.8h2.8l8.4-8.4-2.8-2.8L4 13.5Zm7-7 2.8 2.8m-1.4-4.2 1.5-1.5 2.8 2.8-1.5 1.5"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 20 20"><path d="M10 3.5 17.5 16.5h-15L10 3.5ZM10 8.5v3.5M10 14.2v.1"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <nav class="tabs" aria-label="Ansicht (nur Andeutung)">
+      <span class="tab">Sessions</span>
+      <span class="tab current">Feature Backlog</span>
+    </nav>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <main class="app-view">
+    <div class="workflow" id="app"></div>
+  </main>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Epics</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Die Bereiche und Ticketzahlen stammen aus diesem Repo (9.12.2026), die Sessions und die Epics sind erfunden. Nichts wird gespeichert.</p>
+    <div class="proto-row">
+      <label class="toggle"><input type="checkbox" id="opt-noepics"> Ohne Epics (wie heute)</label>
+      <label class="toggle"><input type="checkbox" id="opt-sunset"> „Planen“ ganz eingestellt</label>
+      <label class="toggle"><input type="checkbox" id="opt-game"> Viele Features (Spiel-Repo-Muster)</label>
+    </div>
+    <div class="proto-row">
+      <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
+    </div>
+    <h2>Was geschrieben würde</h2>
+    <ul class="write-log" id="write-log"><li><p>Noch nichts. Lege ein Epic an oder ordne ein Feature zu.</p></li></ul>
+  </div>
+</aside>
+
+<div id="menu-root"></div>
+<div id="dialog-root"></div>
+
+<script>
+'use strict'
+
+/* ---------- Daten ---------- */
+// Bereiche aus .scratch/ dieses Repos; Sessions (needsYou, running) und Blockaden sind erfunden.
+const FEATURES0 = [
+  { id: 'app-rahmen', title: 'App-Rahmen', description: 'Startseite, Fenster, Menüs, Tastaturbedienung, Sprache, Barrierefreiheit und Statusleiste.', open: 11, blocked: 1, closed: 19, epic: null },
+  { id: 'codebase-quality', title: 'Codebase & Quality', description: 'This is a cross-cutting feature to track and improve the overall quality.', open: 56, blocked: 4, closed: 5, epic: 'fundament' },
+  { id: 'dateien', title: 'Dateien und Vorschau', description: 'Explorer, Dateisuche, Vorschau für Text, Markdown und HTML, Bearbeiten und Dateien an Sessions übergeben.', open: 10, blocked: 0, closed: 15, epic: 'arbeitsflaeche', running: 1 },
+  { id: 'integrationen', title: 'Integrationen', description: 'Was Minimap von Werkzeugen außerhalb liest oder an sie gibt, bisher Git: Branch in der Statusleiste, Git-Stand im Dateibaum, Ordner aus Git klonen.', open: 5, blocked: 0, closed: 1, epic: 'aussenwelt' },
+  { id: 'kosten', title: 'Kosten und Analytics', description: 'Tokens und geschätzte Kosten aus den Sessions eines Ordners, aufgeschlüsselt nach Ordner, Feature, Ticket, Session und Modell.', open: 10, blocked: 2, closed: 0, epic: 'planen' },
+  { id: 'session-templates', title: 'Session Templates', description: 'As a user, I want to manage and maintain session templates.', open: 11, blocked: 0, closed: 1, epic: 'planen' },
+  { id: 'sessions', title: 'Sessions', description: 'Sessions finden, starten, im Raster und im Vollbild bedienen, fortsetzen, übernehmen, umbenennen und beenden.', open: 8, blocked: 0, closed: 37, epic: 'arbeitsflaeche', running: 2 },
+  { id: 'setup-onboarding', title: 'Setup & Onboarding', description: 'Einen Ordner für die Arbeit mit Agenten einrichten und neue Nutzer durch die ersten Schritte mit Minimap führen.', open: 5, blocked: 0, closed: 0, epic: null },
+  { id: 'technik', title: 'Technik', description: 'Architektur, Tests, CI, Paket und Robustheit des Hauptprozesses: was den Rest trägt.', open: 117, blocked: 6, closed: 28, epic: 'fundament', needsYou: 1 },
+  { id: 'terminal', title: 'Terminal', description: 'Das eingebettete Terminal: PTY, Tastatur, Zwischenablage, Schrift, Größe und Tempo auf macOS und Windows.', open: 16, blocked: 0, closed: 9, epic: 'arbeitsflaeche', needsYou: 1 },
+  { id: 'workflow-board', title: 'Workflow-Board', description: 'Das Workflow-Board zeigt die Features und Tickets eines Ordners als Kanban-Board und startet aus einer Karte eine Session.', open: 9, blocked: 3, closed: 43, epic: 'planen', running: 1 }
+]
+// `epics` in .minimap/workflow.json
+const EPICS0 = [
+  { id: 'arbeitsflaeche', title: 'Arbeitsfläche', description: 'Wo die Arbeit mit Sessions, Terminal und Dateien passiert.' },
+  { id: 'planen', title: 'Planen und Steuern', description: 'Tickets, Vorlagen und Kosten: was Agenten bekommen und was es kostet.' },
+  { id: 'fundament', title: 'Fundament', description: 'Architektur, Tests und Codequalität, die den Rest tragen.' },
+  { id: 'teamarbeit', title: 'Teamarbeit', description: 'Sessions, Backlog und Entscheidungen im Team teilen.' }
+]
+
+// Zweiter Datensatz, erfunden nach dem Muster des Spiel-Repos: viele kleine Features, sieben Epics, eines mit 12 Features.
+const GAME_EPICS = [
+  { id: 'farm', title: 'Farm und Wirtschaft', description: 'Felder, Tiere, Handel und Geld.', names: ['Felder', 'Bewässerung', 'Saatgut', 'Ernte', 'Tiere', 'Stall', 'Markt', 'Preise', 'Lager', 'Werkzeuge', 'Jahreszeiten', 'Wetter'] },
+  { id: 'welt', title: 'Welt', description: 'Karte, Orte, Tag und Nacht.', names: ['Karte', 'Dorf', 'Wald', 'Fluss', 'Tag und Nacht', 'Wege'] },
+  { id: 'charaktere', title: 'Charaktere', description: 'Figuren, Beziehungen und Dialoge.', names: ['Spielerfigur', 'Nachbarn', 'Beziehungen', 'Dialoge', 'Haustiere', 'Kleidung', 'Animationen', 'Stimmen'] },
+  { id: 'geschichte', title: 'Geschichte', description: 'Kapitel, Aufgaben und Ereignisse.', names: ['Kapitel', 'Quests', 'Feste', 'Tagebuch'] },
+  { id: 'zuschauer', title: 'Zuschauer und Steuerung', description: 'Stream, Chat und Eingaben.', names: ['Chat-Befehle', 'Abstimmungen', 'Spenden', 'Overlay', 'Gamepad'] },
+  { id: 'darstellung', title: 'Darstellung', description: 'Grafik, Licht und Oberfläche.', names: ['Licht', 'Schatten', 'Partikel', 'HUD', 'Menüs', 'Schriften', 'Kamera'] },
+  { id: 'plattform', title: 'Plattform', description: 'Build, Speichern und Leistung.', names: ['Speicherstände', 'Build', 'Leistung'] }
+]
+function gameData() {
+  let n = 0
+  const rnd = () => ((n = (n * 9301 + 49297) % 233280) / 233280)
+  const features = []
+  for (const e of GAME_EPICS) {
+    for (const name of e.names) {
+      const total = 2 + Math.floor(rnd() * 18)
+      const closed = Math.floor(total * rnd())
+      const f = { id: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-'), title: name, description: '', open: total - closed, closed, blocked: rnd() > 0.8 ? 1 + Math.floor(rnd() * 2) : 0, epic: e.id }
+      const r = rnd()
+      if (r > 0.93) f.needsYou = 1
+      else if (r > 0.82) f.running = 1
+      features.push(f)
+    }
+  }
+  features.push({ id: 'ideen', title: 'Ideen', description: 'Sammelstelle für Einfälle ohne Platz.', open: 7, closed: 0, blocked: 0, epic: null, needsYou: 1 })
+  features.push({ id: 'werkzeuge-intern', title: 'Interne Werkzeuge', description: 'Editor und Debug-Ansichten.', open: 3, closed: 2, blocked: 0, epic: null })
+  return { features, epics: GAME_EPICS.map(({ names, ...e }) => e) }
+}
+
+const clone = (v) => JSON.parse(JSON.stringify(v))
+// Eingeklappte Abschnitte je Umgebung (in der App: app-data, Schlüssel = Pfad der Umgebung).
+const ENV = 'C:/Projects/Minimap'
+const COLLAPSE_KEY = 'minimap.backlog.collapsed'
+function loadCollapsed() {
+  try { return JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}')[ENV] ?? [] } catch { return [] }
+}
+function saveCollapsed(list) {
+  try {
+    const all = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}')
+    all[ENV] = list
+    localStorage.setItem(COLLAPSE_KEY, JSON.stringify(all))
+  } catch { /* ohne Speicher: gilt nur bis zum Neuladen */ }
+}
+let S
+let DATASET = new URLSearchParams(location.hash.slice(1)).has('game') ? 'game' : 'minimap'
+function reset() {
+  S = {
+    ...(DATASET === 'game' ? gameData() : { features: clone(FEATURES0), epics: clone(EPICS0) }),
+    view: { name: 'overview' }, // overview | epic {id} | board {id, from}
+    query: '',
+    showSunset: false,
+    collapsed: loadCollapsed(),
+    noEpics: false,
+    planSunset: false,
+    status: '',
+    log: []
+  }
+}
+reset()
+
+/* ---------- Hilfen ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const icon = (name, cls = '') => `<svg class="ui-icon ${cls}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`
+const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+const slug = (title) => title.toLowerCase()
+  .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'epic'
+function uniqueId(base, taken) {
+  let id = base, n = 2
+  while (taken.includes(id)) id = `${base.slice(0, 37)}-${n++}`
+  return id
+}
+
+const isSunset = (f) => f.sunset || (S.planSunset && f.epic === 'planen')
+const visibleFeatures = () => S.features.filter((f) => S.showSunset || !isSunset(f))
+const epicById = (id) => S.epics.find((e) => e.id === id)
+const epicTitle = (id) => epicById(id)?.title ?? id
+const byAttention = (a, b) => (b.needsYou ?? 0) - (a.needsYou ?? 0) || (b.running ?? 0) - (a.running ?? 0) || a.title.localeCompare(b.title, 'de')
+const epicsActive = () => !S.noEpics
+
+/** Alle Epics, die die Übersicht zeigt: eingetragene in ihrer Reihenfolge, dann unbekannte alphabetisch. */
+function shownEpics() {
+  const known = S.epics.map((e) => ({ ...e, known: true }))
+  const unknownIds = [...new Set(S.features.map((f) => f.epic).filter((id) => id && !epicById(id)))].sort()
+  return [...known, ...unknownIds.map((id) => ({ id, title: id, description: '', known: false }))]
+}
+
+function sums(features) {
+  return features.reduce((s, f) => ({
+    open: s.open + f.open, blocked: s.blocked + f.blocked, closed: s.closed + f.closed,
+    needsYou: s.needsYou + (f.needsYou ?? 0), running: s.running + (f.running ?? 0)
+  }), { open: 0, blocked: 0, closed: 0, needsYou: 0, running: 0 })
+}
+
+function matches(f, q) {
+  const hay = [f.title, f.id, f.description, f.epic ? epicTitle(f.epic) : ''].join(' ').toLowerCase()
+  return hay.includes(q)
+}
+
+function logWrite(file, lines) {
+  S.log.unshift({ file, lines })
+  renderLog()
+}
+
+/* ---------- Bausteine ---------- */
+function attentionChips(a) {
+  if (!a.needsYou && !a.running) return ''
+  return `<span class="attention">
+    ${a.needsYou ? `<span class="chip status-needs-you"><span class="dot" aria-hidden="true"></span><span class="status-word">${a.needsYou} braucht dich</span></span>` : ''}
+    ${a.running ? `<span class="chip status-running"><span class="dot" aria-hidden="true"></span><span class="status-word">${a.running} läuft</span></span>` : ''}
+  </span>`
+}
+
+function counts(s) {
+  return `<span class="counts">
+    <span class="count-group">
+      <span class="${s.open ? '' : 'zero'}"><strong>${s.open}</strong> offen</span>
+      ${s.blocked ? `<span class="blocked">(${icon('lock')}<strong>${s.blocked}</strong> blockiert)</span>` : ''}
+    </span>
+    <span class="separator" aria-hidden="true">·</span>
+    <span class="${s.closed ? '' : 'zero'}"><strong>${s.closed}</strong> geschlossen</span>
+  </span>`
+}
+
+function featureRow(f, { showEpic = false } = {}) {
+  const total = f.open + f.closed
+  const done = total ? Math.round((f.closed / total) * 100) : 0
+  const stuck = total ? Math.round((f.blocked / total) * 100) : 0
+  const epicLine = showEpic && f.epic && epicsActive()
+    ? `<span class="in-epic">in <b>${esc(epicTitle(f.epic))}</b></span>` : ''
+  return `<li>
+    <button type="button" class="feature-row ${isSunset(f) ? 'sunset' : ''} ${f.needsYou ? 'needs-you' : ''}" data-open-feature="${f.id}" data-menu-feature="${f.id}">
+      <span class="label">
+        <span class="name"><strong>${esc(f.title)}</strong>${isSunset(f) ? '<span class="badge">Eingestellt</span>' : ''}</span>
+        ${f.description ? `<span class="description">${esc(f.description)}</span>` : ''}
+        ${epicLine}
+        <span class="path">.scratch/${esc(f.id)}/</span>
+      </span>
+      <span class="progress">
+        ${attentionChips(f)}
+        ${total ? `<span class="bar" aria-hidden="true"><span class="done" style="width:${done}%"></span><span class="stuck" style="width:${stuck}%"></span></span>${counts(f)}` : '<span class="none">Keine Tickets</span>'}
+      </span>
+      <span class="visually-hidden">, Board öffnen</span>
+      ${icon('arrow', 'go')}
+    </button>
+    <button type="button" class="row-more" data-more-feature="${f.id}" aria-haspopup="menu" aria-label="Aktionen für ${esc(f.title)}" title="Aktionen für ${esc(f.title)}">${icon('more')}</button>
+  </li>`
+}
+
+function bar(s, cls = '') {
+  const total = s.open + s.closed
+  if (!total) return ''
+  const done = Math.round((s.closed / total) * 100)
+  const stuck = Math.round((s.blocked / total) * 100)
+  return `<span class="bar ${cls}" aria-hidden="true"><span class="done" style="width:${done}%"></span><span class="stuck" style="width:${stuck}%"></span></span>`
+}
+
+const NAMES_PER_GROUP = 2
+/** Eine Zeile: „braucht dich Wege, Kamera +1 · läuft Dorf“. Nur wenn etwas los ist. */
+function attentionLine(members) {
+  const group = (list, cls, word) => {
+    if (!list.length) return ''
+    const names = list.slice(0, NAMES_PER_GROUP).map((f) => esc(f.title)).join(', ')
+    const more = list.length > NAMES_PER_GROUP ? ` <span class="more">+${list.length - NAMES_PER_GROUP}</span>` : ''
+    return `<span class="grp"><span class="chip ${cls}"><span class="dot" aria-hidden="true"></span><span class="status-word">${word}</span></span><span class="names">${names}</span>${more}</span>`
+  }
+  const sorted = members.slice().sort(byAttention)
+  const needs = group(sorted.filter((f) => f.needsYou), 'status-needs-you', 'braucht dich:')
+  const runs = group(sorted.filter((f) => f.running && !f.needsYou), 'status-running', 'läuft:')
+  return needs || runs ? `<span class="epic-attention">${needs}${runs}</span>` : ''
+}
+
+function epicRow(e, { compact = false } = {}) {
+  const all = S.features.filter((f) => f.epic === e.id)
+  const members = all.filter((f) => S.showSunset || !isSunset(f))
+  const s = sums(members)
+  // Mit Aufmerksamkeitszeile stehen „braucht dich“/„läuft“ dort, mit Namen; rechts nur der Stand der Tickets.
+  let right = `${compact ? attentionChips(s) : ''}${bar(s)}${counts(s)}`
+  if (!all.length) right = '<span class="epic-state">Noch keine Features</span>'
+  else if (!members.length) right = '<span class="epic-state">Alle Features eingestellt</span>'
+  const kind = `Epic · ${plural(all.length, 'Feature', 'Features')}`
+  const title = e.known
+    ? `<strong>${esc(e.title)}</strong><span class="kind">${kind}</span>`
+    : `<strong class="id">${esc(e.id)}</strong><span class="kind">${kind} · ohne Eintrag</span>`
+  const desc = e.known
+    ? (e.description ? `<span class="description">${esc(e.description)}</span>` : '')
+    : `<span class="description epic-note">Titel und Beschreibung fehlen in workflow.json. Öffnen, um es einzutragen.</span>`
+  return `<li>
+    <button type="button" class="epic-card ${s.needsYou ? 'needs-you' : ''}" data-open-epic="${e.id}" data-menu-epic="${e.id}">
+      <span class="epic-head">
+        <span class="epic-glyph ${e.known ? '' : 'unknown'}" aria-hidden="true">${icon(e.known ? 'layers' : 'warning')}</span>
+        <span class="label"><span class="epic-title">${title}</span>${desc}${compact ? '' : attentionLine(members)}</span>
+        <span class="progress">${right}</span>
+        ${icon('arrow', 'go')}
+      </span>
+      <span class="visually-hidden">, Epic öffnen</span>
+    </button>
+    <button type="button" class="row-more" data-more-epic="${e.id}" aria-haspopup="menu" aria-label="Aktionen für Epic ${esc(e.title)}" title="Aktionen für Epic ${esc(e.title)}">${icon('more')}</button>
+  </li>`
+}
+
+function filters(placeholder) {
+  const sunsetCount = S.features.filter(isSunset).length
+  return `<div class="filters">
+    <span class="search-field">
+      <input type="search" class="search" id="search" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(S.query)}">
+      <kbd aria-hidden="true">Strg+F</kbd>
+    </span>
+    ${sunsetCount ? `<label class="toggle"><input type="checkbox" id="show-sunset" ${S.showSunset ? 'checked' : ''}> Eingestellte zeigen (${sunsetCount})</label>` : ''}
+  </div>`
+}
+
+function statusLine() {
+  return S.status ? `<p class="status-line" role="status">${S.status}</p>` : '<p class="visually-hidden" role="status"></p>'
+}
+
+/** Ein einklappbarer Abschnitt der Übersicht. Eingeklappt bleibt sichtbar, wie viele und ob etwas dich braucht. */
+function section(id, title, count, s, body) {
+  const open = !S.collapsed.includes(id)
+  return `<section class="section ${open ? '' : 'collapsed'}" aria-labelledby="sec-${id}">
+    <div class="section-head">
+      <h2 id="sec-${id}"><button type="button" class="section-toggle" data-toggle-section="${id}" aria-expanded="${open}" aria-controls="sec-body-${id}">
+        ${icon('right', 'chev')}<span>${title}</span><span class="count">${count}</span></button></h2>
+      ${open ? '' : attentionChips(s)}
+    </div>
+    <div id="sec-body-${id}" ${open ? '' : 'hidden'}>${body}</div>
+  </section>`
+}
+
+/* ---------- Seiten ---------- */
+function overviewPage() {
+  const visible = visibleFeatures()
+  const q = S.query.trim().toLowerCase()
+  const openTotal = sums(visible).open
+  let list
+  if (q) {
+    const epics = epicsActive() ? shownEpics().filter((e) => [e.title, e.id, e.description].join(' ').toLowerCase().includes(q)) : []
+    const feats = visible.filter((f) => matches(f, q)).sort(byAttention)
+    const n = epics.length + feats.length
+    list = `<p class="list-heading" role="status">${n ? `${n} Treffer: ${plural(epics.length, 'Epic', 'Epics')}, ${plural(feats.length, 'Feature', 'Features')}` : 'Keine Treffer'}</p>
+      ${epics.length ? `<ul class="feature-list">${epics.map((e) => epicRow(e, { compact: true })).join('')}</ul>` : ''}
+      ${feats.length ? `<ul class="feature-list">${feats.map((f) => featureRow(f, { showEpic: true })).join('')}</ul>` : ''}
+      ${n ? '' : `<div class="empty"><p>Kein Epic und kein Feature passt zu „${esc(S.query)}“.</p></div>`}`
+  } else if (epicsActive()) {
+    const loose = visible.filter((f) => !f.epic).sort(byAttention)
+    const epics = shownEpics()
+    const epicFeatures = visible.filter((f) => f.epic)
+    list = `${section('epics', 'Epics', epics.length, sums(epicFeatures),
+        `<p class="section-note" title="Ein Epic fasst thematisch verwandte Features zusammen. Es ist nur eine Ansicht: Die Zuordnung steht als epic: in der spec.md des Features, die Ordner bleiben, wie sie sind.">Thematisch zusammengehörige Features. Ein Klick öffnet das Epic mit allen seinen Features.</p>
+        <ul class="feature-list">${epics.map((e) => epicRow(e)).join('')}</ul>`)}
+      ${loose.length ? section('loose', 'Weitere Features', loose.length, sums(loose),
+        `<ul class="feature-list">${loose.map((f) => featureRow(f)).join('')}</ul>`) : ''}`
+  } else {
+    list = `<ul class="feature-list">${visible.slice().sort(byAttention).map((f) => featureRow(f)).join('')}</ul>`
+  }
+  const epicCount = epicsActive() ? shownEpics().length : 0
+  // Ruhige Zeile: wer dich braucht, mit Epic in Klammern; feste Reihenfolge der Karten bleibt.
+  const needy = q ? [] : visible.filter((f) => f.needsYou).sort(byAttention)
+  const needsLine = needy.length
+    ? `<p class="needs-line"><span class="chip status-needs-you"><span class="dot" aria-hidden="true"></span><span class="status-word">${needy.length === 1 ? '1 Feature braucht dich:' : `${needy.length} Features brauchen dich:`}</span></span>
+        <span class="names">${needy.map((f) => `${esc(f.title)}${f.epic && epicsActive() ? ` <span class="in">(${esc(epicTitle(f.epic))})</span>` : ''}`).join(', ')}</span></p>`
+    : ''
+  return `<section class="workflow-page" aria-labelledby="page-title">
+    <header>
+      <div class="title-row">
+        <div class="heading">
+          <h1 id="page-title" tabindex="-1">Feature Backlog</h1>
+          <p class="meta"><code>.scratch/</code><span aria-hidden="true">·</span>
+            ${epicCount ? `<span>${plural(epicCount, 'Epic', 'Epics')}</span><span aria-hidden="true">·</span>` : ''}
+            <span>${plural(visible.length, 'Feature', 'Features')}</span><span aria-hidden="true">·</span>
+            <span>${plural(openTotal, 'offenes Ticket', 'offene Tickets')}</span></p>
+          ${needsLine}
+        </div>
+        <div class="actions">
+          <button type="button" class="button quiet" data-action="noop" title="Nicht Teil des Clickdummys">${icon('settings')} Workflow konfigurieren</button>
+          ${epicsActive() ? `<button type="button" class="button" data-action="new-epic">${icon('plus')} Neues Epic</button>` : ''}
+          <button type="button" class="button" data-action="new-feature">${icon('plus')} Neues Feature</button>
+        </div>
+      </div>
+    </header>
+    <div class="body">
+      ${statusLine()}
+      ${filters('Features und Epics suchen')}
+      ${list}
+    </div>
+  </section>`
+}
+
+function epicPage(id) {
+  const e = shownEpics().find((x) => x.id === id)
+  const all = S.features.filter((f) => f.epic === id)
+  const visible = all.filter((f) => S.showSunset || !isSunset(f))
+  const q = S.query.trim().toLowerCase()
+  const list = (q ? visible.filter((f) => matches(f, q)) : visible).sort(byAttention)
+  let body
+  if (!all.length) {
+    body = `<div class="empty"><p>Noch keine Features in diesem Epic.</p>
+      <div class="actions"><button type="button" class="button" data-action="new-feature">${icon('plus')} Neues Feature</button>
+      <button type="button" class="button quiet" data-action="assign-into">Bestehende Features zuordnen …</button></div></div>`
+  } else if (!visible.length) {
+    body = `<div class="empty"><p>Alle Features dieses Epics sind eingestellt. „Eingestellte zeigen“ blendet sie ein.</p></div>`
+  } else {
+    body = `${q ? `<p class="list-heading" role="status">${plural(list.length, 'Treffer', 'Treffer')} in diesem Epic</p>` : ''}
+      <ul class="feature-list">${list.map((f) => featureRow(f)).join('')}</ul>
+      ${q && !list.length ? `<div class="empty"><p>Kein Feature in diesem Epic passt zu „${esc(S.query)}“.</p></div>` : ''}`
+  }
+  const s = sums(visible)
+  return `<section class="workflow-page with-back" aria-labelledby="page-title">
+    <header>
+      <nav class="crumbs" aria-label="Pfad"><button type="button" class="button quiet" data-action="to-overview" title="Zum Feature Backlog (Alt+←)">${icon('back')} Feature Backlog</button></nav>
+      <div class="title-row">
+        <div class="heading">
+          <div class="name-line">
+            <h1 id="page-title" tabindex="-1">${e.known ? esc(e.title) : `<span style="font-family:var(--mono);font-weight:400">${esc(e.id)}</span>`}</h1>
+            ${e.known ? `<button type="button" class="icon-button" data-action="edit-epic" aria-label="Epic bearbeiten" title="Epic bearbeiten">${icon('rename')}</button>` : ''}
+          </div>
+          <p class="meta"><span>Epic</span><span aria-hidden="true">·</span><code>${esc(e.id)}</code><span aria-hidden="true">·</span>
+            <span>${plural(all.length, 'Feature', 'Features')}</span></p>
+          ${e.known && e.description ? `<p class="page-description">${esc(e.description)}</p>` : ''}
+          ${!e.known ? `<p class="page-description epic-note">Dieses Epic steht in <code>epic:</code> von ${plural(all.length, 'Feature', 'Features')}, aber nicht in <code>workflow.json</code>.</p>` : ''}
+          ${visible.length ? `<div class="epic-summary">${attentionChips(s)}${bar(s)}${counts(s)}</div>` : ''}
+        </div>
+        <div class="actions">
+          ${!e.known ? `<button type="button" class="button" data-action="register-epic">Eintragen …</button>` : ''}
+          ${all.length && e.known ? `<button type="button" class="button quiet" data-action="assign-into">Features zuordnen …</button>` : ''}
+          ${all.length ? `<button type="button" class="button" data-action="new-feature">${icon('plus')} Neues Feature</button>` : ''}
+        </div>
+      </div>
+    </header>
+    <div class="body">
+      ${statusLine()}
+      ${all.length ? filters('Features in diesem Epic suchen') : ''}
+      ${body}
+    </div>
+  </section>`
+}
+
+function boardPage(id, from) {
+  const f = S.features.find((x) => x.id === id)
+  const fromEpic = from && from !== 'overview' && epicsActive() ? shownEpics().find((e) => e.id === from) : null
+  return `<section class="workflow-page with-back" aria-labelledby="page-title">
+    <header>
+      <nav class="crumbs" aria-label="Pfad">
+        ${fromEpic
+          ? `<button type="button" class="button quiet" data-open-epic="${fromEpic.id}" title="Zurück ins Epic (Alt+←)">${icon('back')} ${esc(fromEpic.title)}</button>`
+          : `<button type="button" class="button quiet" data-action="to-overview" title="Zum Feature Backlog (Alt+←)">${icon('back')} Feature Backlog</button>`}
+      </nav>
+      <div class="title-row">
+        <div class="heading">
+          <div class="name-line">
+            <h1 id="page-title" tabindex="-1">${esc(f.title)}</h1>
+            <button type="button" class="icon-button" data-action="edit-feature" data-id="${f.id}" aria-label="Feature bearbeiten" title="Feature bearbeiten">${icon('rename')}</button>
+          </div>
+          <p class="meta"><code>.scratch/${esc(f.id)}/issues/</code>${f.epic && epicsActive() ? `<span aria-hidden="true">·</span><span>Epic ${esc(epicTitle(f.epic))}</span>` : ''}</p>
+        </div>
+      </div>
+    </header>
+    <div class="body">
+      ${statusLine()}
+      <div class="board-placeholder"><p>Hier steht das Board des Features.<br>Es gehört nicht zum Clickdummy, nur der Weg hin und zurück.</p></div>
+    </div>
+  </section>`
+}
+
+/* ---------- Rendern ---------- */
+const app = document.getElementById('app')
+function render({ focusTitle = false } = {}) {
+  const active = document.activeElement
+  const keepSearch = active && active.id === 'search'
+  const caret = keepSearch ? active.selectionStart : 0
+  const v = S.view
+  if (v.name === 'epic' && (!epicsActive() || !shownEpics().some((e) => e.id === v.id))) S.view = { name: 'overview' }
+  const view = S.view
+  app.innerHTML = view.name === 'epic' ? epicPage(view.id) : view.name === 'board' ? boardPage(view.id, view.from) : overviewPage()
+  if (keepSearch) {
+    const s = document.getElementById('search')
+    if (s) { s.focus(); s.setSelectionRange(caret, caret) }
+  } else if (focusTitle) {
+    document.getElementById('page-title')?.focus()
+  }
+}
+
+function go(view) {
+  S.view = view
+  S.query = ''
+  S.status = ''
+  render({ focusTitle: true })
+}
+
+function renderLog() {
+  const el = document.getElementById('write-log')
+  if (!S.log.length) { el.innerHTML = '<li><p>Noch nichts. Lege ein Epic an oder ordne ein Feature zu.</p></li>'; return }
+  el.innerHTML = S.log.slice(0, 12).map((w) => `<li><span class="file">${esc(w.file)}</span><pre>${w.lines.map((l) => `<span class="${l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : ''}">${esc(l)}</span>`).join('\n')}</pre></li>`).join('')
+}
+
+/* ---------- Kontextmenü ---------- */
+let menuState = null
+function openMenu(items, x, y, opener) {
+  closeMenu(false)
+  const root = document.getElementById('menu-root')
+  root.innerHTML = `<div class="context-menu" role="menu" style="left:${x}px;top:${y}px">${items.map((it, i) => it.sep
+    ? '<div class="separator-line" role="separator"></div>'
+    : `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" data-i="${i}" ${it.disabled ? 'aria-disabled="true"' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>${esc(it.label)}</button>`).join('')}</div>`
+  const el = root.firstElementChild
+  const box = el.getBoundingClientRect()
+  if (box.right > innerWidth - 8) el.style.left = `${innerWidth - box.width - 8}px`
+  if (box.bottom > innerHeight - 8) el.style.top = `${y - box.height - 8}px`
+  menuState = { items, opener }
+  opener?.closest('li')?.querySelector('.feature-row, .epic-card')?.classList.add('menu-open')
+  el.querySelector('[role=menuitem]:not([aria-disabled])')?.focus()
+}
+function closeMenu(restore = true) {
+  if (!menuState) return
+  const { opener } = menuState
+  document.getElementById('menu-root').innerHTML = ''
+  document.querySelectorAll('.menu-open').forEach((n) => n.classList.remove('menu-open'))
+  menuState = null
+  if (restore && opener?.isConnected && !document.querySelector('dialog[open]')) opener.focus()
+}
+
+function featureMenu(f) {
+  const inEpic = S.view.name === 'epic' && f.epic === S.view.id
+  const items = [
+    { label: 'Board öffnen', run: () => go({ name: 'board', id: f.id, from: S.view.name === 'epic' ? S.view.id : 'overview' }) },
+    { label: 'Session im Feature starten', disabled: true, title: 'Nicht Teil des Clickdummys' },
+    { sep: true },
+    { label: 'Bearbeiten …', run: () => editFeatureDialog(f.id) }
+  ]
+  if (epicsActive()) items.push({ label: 'Epic …', run: () => pickEpicDialog(f.id) })
+  if (inEpic) items.push({ label: 'Aus Epic entfernen', run: () => setEpic(f.id, null, true) })
+  return items
+}
+function epicMenu(e) {
+  const items = [{ label: 'Öffnen', run: () => go({ name: 'epic', id: e.id }) }]
+  if (!e.known) return [...items, { sep: true }, { label: 'Eintragen …', run: () => newEpicDialog({ registerId: e.id }) }]
+  return [...items,
+    { label: 'Neues Feature darin …', run: () => newFeatureDialog(e.id) },
+    { label: 'Features zuordnen …', run: () => assignIntoDialog(e.id) },
+    { sep: true },
+    { label: 'Epic bearbeiten …', run: () => editEpicDialog(e.id) },
+    { label: 'Epic löschen …', danger: true, run: () => deleteEpicDialog(e.id) }]
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (menuState) {
+    const buttons = [...document.querySelectorAll('.context-menu [role=menuitem]:not([aria-disabled])')]
+    const i = buttons.indexOf(document.activeElement)
+    if (ev.key === 'Escape') { ev.preventDefault(); closeMenu(true) }
+    else if (ev.key === 'ArrowDown') { ev.preventDefault(); buttons[(i + 1) % buttons.length]?.focus() }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); buttons[(i - 1 + buttons.length) % buttons.length]?.focus() }
+    else if (ev.key === 'Tab') closeMenu(false)
+    return
+  }
+  if (ev.altKey && ev.key === 'ArrowLeft' && !document.querySelector('dialog[open]')) {
+    ev.preventDefault()
+    const v = S.view
+    if (v.name === 'board' && v.from && v.from !== 'overview' && epicsActive()) go({ name: 'epic', id: v.from })
+    else if (v.name !== 'overview') go({ name: 'overview' })
+    return
+  }
+  const mod = ev.ctrlKey || ev.metaKey
+  if (mod && ev.key.toLowerCase() === 'f' && !document.querySelector('dialog[open]')) {
+    const s = document.getElementById('search')
+    if (s) { ev.preventDefault(); s.focus(); s.select() }
+  }
+  if ((ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) && document.activeElement?.closest?.('.feature-row, .epic-card')) {
+    ev.preventDefault()
+    const row = document.activeElement.closest('.feature-row, .epic-card')
+    const box = row.getBoundingClientRect()
+    showMenuFor(row, box.left + 24, box.bottom)
+  }
+})
+document.addEventListener('mousedown', (ev) => { if (menuState && !ev.target.closest('.context-menu')) closeMenu(false) })
+
+function showMenuFor(el, x, y) {
+  const fid = el.dataset.menuFeature || el.dataset.moreFeature
+  const eid = el.dataset.menuEpic || el.dataset.moreEpic
+  if (fid) openMenu(featureMenu(S.features.find((f) => f.id === fid)), x, y, el)
+  else if (eid) openMenu(epicMenu(shownEpics().find((e) => e.id === eid)), x, y, el)
+}
+
+/* ---------- Klicks ---------- */
+document.addEventListener('click', (ev) => {
+  const mi = ev.target.closest('.context-menu [role=menuitem]')
+  if (mi) {
+    const it = menuState?.items[+mi.dataset.i]
+    if (!it || it.disabled) return
+    closeMenu(false)
+    it.run()
+    return
+  }
+  const tog = ev.target.closest('[data-toggle-section]')
+  if (tog && app.contains(tog)) {
+    const id = tog.dataset.toggleSection
+    S.collapsed = S.collapsed.includes(id) ? S.collapsed.filter((x) => x !== id) : [...S.collapsed, id]
+    saveCollapsed(S.collapsed)
+    render()
+    app.querySelector(`[data-toggle-section="${id}"]`)?.focus()
+    return
+  }
+  const t = ev.target.closest('[data-more-feature],[data-more-epic],[data-open-feature],[data-open-epic],[data-action]')
+  if (!t || !app.contains(t)) return
+  if (t.dataset.moreFeature || t.dataset.moreEpic) {
+    const box = t.getBoundingClientRect()
+    showMenuFor(t, box.left, box.bottom + 4)
+    return
+  }
+  if (t.dataset.openFeature) return go({ name: 'board', id: t.dataset.openFeature, from: S.view.name === 'epic' ? S.view.id : 'overview' })
+  if (t.dataset.openEpic) return go({ name: 'epic', id: t.dataset.openEpic })
+  switch (t.dataset.action) {
+    case 'to-overview': return go({ name: 'overview' })
+    case 'new-epic': return newEpicDialog()
+    case 'new-feature': return newFeatureDialog(S.view.name === 'epic' ? S.view.id : null)
+    case 'edit-epic': return editEpicDialog(S.view.id)
+    case 'register-epic': return newEpicDialog({ registerId: S.view.id })
+    case 'edit-feature': return editFeatureDialog(t.dataset.id)
+    case 'assign-into': return assignIntoDialog(S.view.id)
+  }
+})
+app.addEventListener('contextmenu', (ev) => {
+  const row = ev.target.closest('.feature-row, .epic-card')
+  if (!row) return
+  ev.preventDefault()
+  showMenuFor(row, ev.clientX, ev.clientY)
+})
+app.addEventListener('input', (ev) => {
+  if (ev.target.id === 'search') { S.query = ev.target.value; render() }
+})
+app.addEventListener('change', (ev) => {
+  if (ev.target.id === 'show-sunset') { S.showSunset = ev.target.checked; render() }
+})
+app.addEventListener('keydown', (ev) => {
+  if (ev.target.id === 'search' && ev.key === 'Enter') {
+    ev.preventDefault()
+    app.querySelector('.epic-card, .feature-row')?.click()
+  }
+})
+
+/* ---------- Änderungen ---------- */
+function setEpic(featureId, epicId, announce) {
+  const f = S.features.find((x) => x.id === featureId)
+  const before = f.epic
+  if (before === epicId) return
+  f.epic = epicId
+  logWrite(`.scratch/${f.id}/spec.md`, [
+    ...(before ? [`- epic: "${before}"`] : []),
+    ...(epicId ? [`+ epic: "${epicId}"`] : [])
+  ])
+  if (announce) {
+    S.status = epicId
+      ? `<strong>${esc(f.title)}</strong> liegt jetzt in <strong>${esc(epicTitle(epicId))}</strong>.`
+      : `<strong>${esc(f.title)}</strong> ist aus dem Epic entfernt und steht wieder direkt in der Übersicht.`
+    render()
+  }
+}
+
+function addEpic(title, description, forcedId) {
+  const id = forcedId ?? uniqueId(slug(title), S.epics.map((e) => e.id))
+  S.epics.push({ id, title, description })
+  logWrite('.minimap/workflow.json', [
+    `  "epics": [ …`,
+    `+   { "id": "${id}", "title": "${title}"${description ? `, "description": "${description}"` : ''} }`,
+    `  ]`
+  ])
+  return id
+}
+
+/* ---------- Dialoge ---------- */
+function dialog({ title, body, actions, narrow = false, onSubmit, onOpen }) {
+  const root = document.getElementById('dialog-root')
+  root.innerHTML = `<dialog class="modal-dialog workflow-dialog ${narrow ? 'narrow' : ''}" aria-labelledby="dlg-title">
+    <form method="dialog" novalidate>
+      <header class="dialog-heading"><h1 id="dlg-title">${title}</h1>
+        <button type="button" class="button quiet close" data-close aria-label="Dialog schließen">${icon('close')}</button></header>
+      <div class="fields">${body}</div>
+      <div class="dialog-actions">${actions}</div>
+    </form>
+  </dialog>`
+  const dlg = root.firstElementChild
+  const opener = document.activeElement
+  const form = dlg.querySelector('form')
+  dlg.addEventListener('click', (ev) => { if (ev.target.closest('[data-close]')) dlg.close() })
+  dlg.addEventListener('close', () => { root.innerHTML = ''; if (opener?.isConnected) opener.focus(); else document.getElementById('page-title')?.focus() })
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault()
+    if (onSubmit(form, dlg) !== false) dlg.close()
+  })
+  dlg.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); form.requestSubmit() }
+  })
+  dlg.showModal()
+  onOpen?.(dlg)
+  dlg.querySelector('[autofocus]')?.focus()
+  return dlg
+}
+
+const cancelBtn = '<button type="button" class="button" data-close>Abbrechen <kbd>Esc</kbd></button>'
+
+function epicOptions(selected) {
+  return `<option value="" ${!selected ? 'selected' : ''}>Kein Epic</option>
+    ${S.epics.map((e) => `<option value="${e.id}" ${selected === e.id ? 'selected' : ''}>${esc(e.title)}</option>`).join('')}
+    ${selected && !epicById(selected) ? `<option value="${selected}" selected>${esc(selected)} (nicht eingetragen)</option>` : ''}
+    <option value="__new">Neues Epic …</option>`
+}
+
+function epicSelectField(selected) {
+  return `<label class="field"><span class="caption">Epic <small>optional</small></span>
+      <select name="epic" id="epic-select">${epicOptions(selected)}</select></label>
+    <div class="new-epic-fields" id="new-epic-fields" hidden>
+      <label class="field"><span class="caption">Titel des neuen Epics</span><input name="newTitle" maxlength="80" autocomplete="off"></label>
+      <label class="field"><span class="caption">Beschreibung <small>optional</small></span><input name="newDescription" autocomplete="off"></label>
+      <small id="new-epic-id"></small>
+    </div>`
+}
+function wireEpicSelect(dlg) {
+  const sel = dlg.querySelector('#epic-select')
+  const box = dlg.querySelector('#new-epic-fields')
+  const title = dlg.querySelector('[name=newTitle]')
+  const idHint = dlg.querySelector('#new-epic-id')
+  const sync = () => {
+    box.hidden = sel.value !== '__new'
+    sel.style.borderBottomLeftRadius = sel.style.borderBottomRightRadius = box.hidden ? '' : '0'
+    idHint.textContent = title.value.trim() ? `ID: ${uniqueId(slug(title.value), S.epics.map((e) => e.id))} (bleibt fest)` : 'Die ID entsteht aus dem Titel und bleibt danach fest.'
+    if (!box.hidden && document.activeElement === sel) {} // Fokus bleibt in der Auswahl
+  }
+  sel.addEventListener('change', () => { sync(); if (!box.hidden) title.focus() })
+  title.addEventListener('input', sync)
+  sync()
+}
+function readEpicChoice(form) {
+  const v = form.epic.value
+  if (v !== '__new') return { ok: true, id: v || null }
+  const t = form.newTitle.value.trim()
+  if (!t) { form.newTitle.setAttribute('aria-invalid', 'true'); form.newTitle.focus(); return { ok: false } }
+  return { ok: true, id: addEpic(t, form.newDescription.value.trim()), created: true }
+}
+
+function newFeatureDialog(presetEpic) {
+  dialog({
+    title: 'Neues Feature',
+    body: `<label class="field"><span class="caption">Name</span><input name="title" required autofocus autocomplete="off" placeholder="z. B. Benachrichtigungen"></label>
+      <label class="field"><span class="caption">Beschreibung <small>optional</small></span><textarea name="description" rows="2"></textarea></label>
+      ${epicsActive() ? epicSelectField(presetEpic) : ''}
+      <div class="field"><span class="caption">Ordner</span><p class="path-preview" id="folder-preview">.scratch/…/</p></div>`,
+    actions: `${cancelBtn}<button type="submit" class="button primary">Anlegen <kbd>Strg+Enter</kbd></button>`,
+    onOpen: (dlg) => {
+      if (epicsActive()) wireEpicSelect(dlg)
+      const t = dlg.querySelector('[name=title]'), p = dlg.querySelector('#folder-preview')
+      t.addEventListener('input', () => { p.textContent = `.scratch/${slug(t.value) === 'epic' ? '…' : slug(t.value)}/` })
+    },
+    onSubmit: (form) => {
+      const title = form.title.value.trim()
+      if (!title) { form.title.setAttribute('aria-invalid', 'true'); form.title.focus(); return false }
+      const choice = epicsActive() ? readEpicChoice(form) : { ok: true, id: null }
+      if (!choice.ok) return false
+      const id = uniqueId(slug(title), S.features.map((f) => f.id))
+      S.features.push({ id, title, description: form.description.value.trim(), open: 0, blocked: 0, closed: 0, epic: choice.id })
+      logWrite(`.scratch/${id}/spec.md (neu)`, ['+ ---', `+ title: "${title}"`, ...(form.description.value.trim() ? [`+ description: "${form.description.value.trim()}"`] : []), ...(choice.id ? [`+ epic: "${choice.id}"`] : []), '+ ---'])
+      S.status = choice.id
+        ? `Feature <strong>${esc(title)}</strong> angelegt in <strong>${esc(epicTitle(choice.id))}</strong>.`
+        : `Feature <strong>${esc(title)}</strong> angelegt.`
+      render()
+    }
+  })
+}
+
+function editFeatureDialog(fid) {
+  const f = S.features.find((x) => x.id === fid)
+  dialog({
+    title: 'Feature bearbeiten',
+    body: `<label class="field"><span class="caption">Name</span><input name="title" value="${esc(f.title)}" autofocus autocomplete="off"></label>
+      <label class="field"><span class="caption">Beschreibung <small>optional</small></span><textarea name="description" rows="2">${esc(f.description)}</textarea></label>
+      ${epicsActive() ? epicSelectField(f.epic) : ''}
+      <div class="field"><span class="caption">Ordner</span><p class="path-preview">.scratch/${esc(f.id)}/</p><small>Der Ordner bleibt, wie er ist. Das Epic steht als <code>epic:</code> in seiner spec.md.</small></div>`,
+    actions: `${cancelBtn}<button type="submit" class="button primary">Speichern <kbd>Strg+Enter</kbd></button>`,
+    onOpen: (dlg) => { if (epicsActive()) wireEpicSelect(dlg) },
+    onSubmit: (form) => {
+      const title = form.title.value.trim()
+      if (!title) { form.title.setAttribute('aria-invalid', 'true'); form.title.focus(); return false }
+      const choice = epicsActive() ? readEpicChoice(form) : { ok: true, id: f.epic }
+      if (!choice.ok) return false
+      const lines = []
+      if (title !== f.title) lines.push(`- title: "${f.title}"`, `+ title: "${title}"`)
+      const d = form.description.value.trim()
+      if (d !== f.description) lines.push(`- description: "${f.description}"`, `+ description: "${d}"`)
+      if (lines.length) logWrite(`.scratch/${f.id}/spec.md`, lines)
+      f.title = title; f.description = d
+      if (choice.id !== f.epic) setEpic(f.id, choice.id, true)
+      else render()
+    }
+  })
+}
+
+function pickEpicDialog(fid) {
+  const f = S.features.find((x) => x.id === fid)
+  const opts = [{ id: '', title: 'Kein Epic', sub: 'Das Feature steht direkt in der Übersicht.' },
+    ...S.epics.map((e) => ({ id: e.id, title: e.title, sub: plural(S.features.filter((x) => x.epic === e.id).length, 'Feature', 'Features') }))]
+  dialog({
+    title: `Epic für „${esc(f.title)}“`,
+    narrow: true,
+    body: `<div class="choice-list" role="radiogroup" aria-label="Epic">
+        ${opts.map((o) => `<label class="choice ${(f.epic ?? '') === o.id ? 'current' : ''}"><input type="radio" name="epic" value="${o.id}" ${(f.epic ?? '') === o.id ? 'checked' : ''}>
+          <span class="choice-title">${esc(o.title)}</span><span class="choice-sub">${esc(o.sub)}</span></label>`).join('')}
+        <label class="choice"><input type="radio" name="epic" value="__new"><span class="choice-title">Neues Epic …</span><span class="choice-sub">Titel und Beschreibung hier eingeben.</span></label>
+      </div>
+      <div class="new-epic-fields" id="new-epic-fields" hidden style="margin-top:-12px">
+        <label class="field"><span class="caption">Titel des neuen Epics</span><input name="newTitle" maxlength="80" autocomplete="off"></label>
+        <label class="field"><span class="caption">Beschreibung <small>optional</small></span><input name="newDescription" autocomplete="off"></label>
+        <small id="new-epic-id"></small>
+      </div>`,
+    actions: `${cancelBtn}<button type="submit" class="button primary">Zuordnen <kbd>Strg+Enter</kbd></button>`,
+    onOpen: (dlg) => {
+      const box = dlg.querySelector('#new-epic-fields'), title = dlg.querySelector('[name=newTitle]'), hint = dlg.querySelector('#new-epic-id')
+      const sync = () => {
+        box.hidden = dlg.querySelector('input[name=epic]:checked')?.value !== '__new'
+        hint.textContent = title.value.trim() ? `ID: ${uniqueId(slug(title.value), S.epics.map((e) => e.id))} (bleibt fest)` : 'Die ID entsteht aus dem Titel und bleibt danach fest.'
+      }
+      dlg.querySelectorAll('input[name=epic]').forEach((r) => r.addEventListener('change', () => { sync(); if (!box.hidden) title.focus() }))
+      title.addEventListener('input', sync)
+      sync()
+      dlg.querySelector('input[name=epic]:checked')?.focus()
+    },
+    onSubmit: (form) => {
+      const v = form.querySelector('input[name=epic]:checked')?.value ?? ''
+      let id = v || null
+      if (v === '__new') {
+        const t = form.newTitle.value.trim()
+        if (!t) { form.newTitle.setAttribute('aria-invalid', 'true'); form.newTitle.focus(); return false }
+        id = addEpic(t, form.newDescription.value.trim())
+      }
+      setEpic(f.id, id, true)
+      if (id === f.epic) render()
+    }
+  })
+}
+
+function assignIntoDialog(eid) {
+  const e = epicById(eid)
+  const byTitle = (a, b) => a.title.localeCompare(b.title, 'de')
+  const loose = S.features.filter((f) => !f.epic).sort(byTitle)
+  // Auch Features in nicht eingetragenen Epics (nur über epic: bekannt) gehören dazu.
+  const otherIds = [...S.epics.map((x) => x.id), ...new Set(S.features.map((f) => f.epic).filter(Boolean))].filter((id, i, a) => id !== eid && a.indexOf(id) === i)
+  const others = otherIds.map((id) => ({ e: { id, title: epicTitle(id) }, list: S.features.filter((f) => f.epic === id).sort(byTitle) })).filter((g) => g.list.length)
+  const total = loose.length + others.reduce((n, g) => n + g.list.length, 0)
+  // Eine Zeile je Feature; die Herkunft sagt die Gruppe. Andere Epics sind zugeklappt, die Suche klappt sie auf.
+  const choice = (f) => `<label class="choice line" data-hay="${esc([f.title, f.id, f.epic ? epicTitle(f.epic) : ''].join(' ').toLowerCase())}">
+      <input type="checkbox" name="pick" value="${f.id}"><span class="choice-title">${esc(f.title)}</span>
+      <span class="choice-sub">${esc(f.id)}/</span></label>`
+  const group = (label, list) => `<div class="choice-group-wrap" role="group" aria-label="${esc(label)}"><p class="choice-group">${esc(label)} (${list.length})</p>${list.map(choice).join('')}</div>`
+  const fold = (label, list) => `<details class="choice-group-wrap" role="group" aria-label="${esc(label)}"><summary>${icon('right', 'chev')}${esc(label)} (${list.length}) <span class="muted-note">· wechseln von dort</span></summary>${list.map(choice).join('')}</details>`
+  dialog({
+    title: `Features in „${esc(e.title)}“`,
+    narrow: true,
+    body: `<input type="search" class="search assign-search" name="filter" placeholder="${total} Features durchsuchen" aria-label="Features durchsuchen" autocomplete="off">
+      <div class="choice-list scroll" id="assign-list">
+        ${loose.length ? group('Ohne Epic', loose) : ''}
+        ${others.map((g) => (loose.length ? fold : group)(`In ${g.e.title}`, g.list)).join('')}
+        <p class="choice-empty" hidden>Kein Feature passt.</p>
+      </div>
+      <p class="assign-foot"><span><strong id="assign-count">0</strong> ausgewählt</span><span>Ein Feature liegt in höchstens einem Epic.</span></p>`,
+    actions: `${cancelBtn}<button type="submit" class="button primary">Zuordnen <kbd>Strg+Enter</kbd></button>`,
+    onOpen: (dlg) => {
+      const input = dlg.querySelector('[name=filter]')
+      const list = dlg.querySelector('#assign-list')
+      const update = () => {
+        const q = input.value.trim().toLowerCase()
+        let shown = 0
+        list.querySelectorAll('details.choice-group-wrap').forEach((g) => {
+          if (q) { if (!g.dataset.wasOpen) g.dataset.wasOpen = g.open ? '1' : '0'; g.open = true }
+          else if (g.dataset.wasOpen) { g.open = g.dataset.wasOpen === '1' || !!g.querySelector('input:checked'); delete g.dataset.wasOpen }
+        })
+        list.querySelectorAll('.choice-group-wrap').forEach((g) => {
+          let n = 0
+          g.querySelectorAll('.choice').forEach((c) => {
+            // Gewählte bleiben sichtbar, auch wenn sie nicht zur Suche passen.
+            const hit = !q || c.dataset.hay.includes(q) || c.querySelector('input').checked
+            c.hidden = !hit
+            if (hit) n++
+          })
+          g.hidden = !n
+          shown += n
+        })
+        list.querySelector('.choice-empty').hidden = shown > 0
+        dlg.querySelector('#assign-count').textContent = list.querySelectorAll('input:checked').length
+      }
+      input.addEventListener('input', update)
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); list.querySelector('.choice:not([hidden]) input')?.focus() }
+      })
+      list.addEventListener('change', () => { dlg.querySelector('#assign-count').textContent = list.querySelectorAll('input:checked').length })
+      input.focus()
+    },
+    onSubmit: (form) => {
+      const picked = [...form.querySelectorAll('input[name=pick]:checked')].map((i) => i.value)
+      picked.forEach((id) => setEpic(id, eid, false))
+      S.status = picked.length ? `${plural(picked.length, 'Feature', 'Features')} in <strong>${esc(e.title)}</strong> zugeordnet.` : ''
+      render()
+    }
+  })
+}
+
+function newEpicDialog({ registerId } = {}) {
+  dialog({
+    title: registerId ? `Epic „${esc(registerId)}“ eintragen` : 'Neues Epic',
+    narrow: true,
+    body: `<label class="field"><span class="caption">Titel</span><input name="title" required maxlength="80" autofocus autocomplete="off" placeholder="z. B. Farm und Wirtschaft"></label>
+      <label class="field"><span class="caption">Beschreibung <small>optional</small></span><textarea name="description" rows="2" placeholder="Ein Satz: was die Features darin verbindet."></textarea></label>
+      <div class="field"><span class="caption">ID</span><p class="path-preview" id="id-preview">${registerId ? esc(registerId) : '…'}</p>
+        <small>${registerId ? 'Die ID kommt aus den spec.md der Features und bleibt.' : 'Entsteht aus dem Titel und bleibt danach fest, auch wenn du den Titel änderst.'}</small></div>
+      <small>Gespeichert in <code>.minimap/workflow.json</code> unter <code>epics</code>. Danach öffnet sich das Epic, und du kannst Features zuordnen.</small>`,
+    actions: `${cancelBtn}<button type="submit" class="button primary">${registerId ? 'Eintragen' : 'Anlegen'} <kbd>Strg+Enter</kbd></button>`,
+    onOpen: (dlg) => {
+      if (registerId) return
+      const t = dlg.querySelector('[name=title]'), p = dlg.querySelector('#id-preview')
+      t.addEventListener('input', () => { p.textContent = t.value.trim() ? uniqueId(slug(t.value), S.epics.map((e) => e.id)) : '…' })
+    },
+    onSubmit: (form) => {
+      const title = form.title.value.trim()
+      if (!title) { form.title.setAttribute('aria-invalid', 'true'); form.title.focus(); return false }
+      const id = addEpic(title, form.description.value.trim(), registerId)
+      if (registerId) {
+        S.status = `Epic <strong>${esc(title)}</strong> eingetragen.`
+        render()
+        return
+      }
+      S.view = { name: 'epic', id }
+      S.query = ''
+      S.status = `Epic <strong>${esc(title)}</strong> angelegt. Ordne Features zu oder lege eines darin an.`
+      render({ focusTitle: true })
+    }
+  })
+}
+
+function editEpicDialog(eid) {
+  const e = epicById(eid)
+  dialog({
+    title: 'Epic bearbeiten',
+    narrow: true,
+    body: `<label class="field"><span class="caption">Titel</span><input name="title" value="${esc(e.title)}" maxlength="80" autofocus autocomplete="off"></label>
+      <label class="field"><span class="caption">Beschreibung <small>optional</small></span><textarea name="description" rows="2">${esc(e.description)}</textarea></label>
+      <div class="field"><span class="caption">ID</span><p class="path-preview">${esc(e.id)}</p><small>Bleibt fest. Ein neuer Titel ändert keine spec.md.</small></div>`,
+    actions: `<button type="button" class="button quiet danger-text lead" data-delete>Epic löschen …</button>${cancelBtn}<button type="submit" class="button primary">Speichern <kbd>Strg+Enter</kbd></button>`,
+    onOpen: (dlg) => dlg.querySelector('[data-delete]').addEventListener('click', () => { dlg.close(); deleteEpicDialog(eid) }),
+    onSubmit: (form) => {
+      const title = form.title.value.trim()
+      if (!title) { form.title.setAttribute('aria-invalid', 'true'); form.title.focus(); return false }
+      const d = form.description.value.trim()
+      const lines = []
+      if (title !== e.title) lines.push(`-   "title": "${e.title}"`, `+   "title": "${title}"`)
+      if (d !== e.description) lines.push(`-   "description": "${e.description}"`, `+   "description": "${d}"`)
+      if (lines.length) logWrite(`.minimap/workflow.json (epics → ${e.id})`, lines)
+      e.title = title; e.description = d
+      render()
+    }
+  })
+}
+
+function deleteEpicDialog(eid) {
+  const e = epicById(eid)
+  const members = S.features.filter((f) => f.epic === eid)
+  dialog({
+    title: `Epic „${esc(e.title)}“ löschen?`,
+    narrow: true,
+    body: members.length
+      ? `<p class="question">${plural(members.length, 'Feature kommt', 'Features kommen')} zurück in die Übersicht, ihre Tickets bleiben unverändert.</p>
+         <ul class="affected">${members.map((f) => `<li><span>${esc(f.title)}</span><code>${esc(f.id)}/spec.md</code></li>`).join('')}</ul>
+         <p class="detail">Aus diesen spec.md wird nur die Zeile <code>epic: "${esc(e.id)}"</code> entfernt, aus <code>workflow.json</code> der Eintrag des Epics.</p>`
+      : `<p class="question">Das Epic hat keine Features. Nur der Eintrag in <code>workflow.json</code> wird entfernt.</p>`,
+    actions: `${cancelBtn}<button type="submit" class="button danger">Epic löschen</button>`,
+    onSubmit: () => {
+      members.forEach((f) => setEpic(f.id, null, false))
+      S.epics = S.epics.filter((x) => x.id !== eid)
+      logWrite('.minimap/workflow.json', [`- { "id": "${e.id}", "title": "${e.title}", … }`])
+      S.view = { name: 'overview' }
+      S.status = `Epic <strong>${esc(e.title)}</strong> gelöscht${members.length ? `. ${plural(members.length, 'Feature steht', 'Features stehen')} wieder direkt in der Übersicht.` : '.'}`
+      render({ focusTitle: true })
+    }
+  })
+}
+
+/* ---------- Prototyp-Leiste ---------- */
+const panel = document.getElementById('proto-panel')
+const toggleBtn = document.getElementById('proto-toggle')
+function setPanel(open) { panel.hidden = !open; toggleBtn.setAttribute('aria-expanded', String(open)) }
+toggleBtn.addEventListener('click', () => setPanel(panel.hidden))
+document.getElementById('proto-close').addEventListener('click', () => setPanel(false))
+document.getElementById('opt-noepics').addEventListener('change', (ev) => { S.noEpics = ev.target.checked; S.status = ''; render() })
+document.getElementById('opt-sunset').addEventListener('change', (ev) => { S.planSunset = ev.target.checked; render() })
+document.getElementById('opt-game').checked = DATASET === 'game'
+document.getElementById('opt-game').addEventListener('change', (ev) => {
+  DATASET = ev.target.checked ? 'game' : 'minimap'
+  const keep = S.collapsed
+  reset()
+  S.collapsed = keep
+  renderLog(); render({ focusTitle: true })
+})
+document.getElementById('proto-reset').addEventListener('click', () => {
+  saveCollapsed([])
+  reset()
+  document.getElementById('opt-noepics').checked = false
+  document.getElementById('opt-sunset').checked = false
+  renderLog(); render({ focusTitle: true })
+})
+
+// Einstieg über die Adresse, zum Teilen und für Bildschirmfotos: #collapsed=epics,loose, #epic=<id>, #feature=<id>, #search=<text>, #dialog=new-epic|new-feature|edit-epic|delete-epic|pick
+const hash = new URLSearchParams(location.hash.slice(1))
+if (hash.get('epic')) S.view = { name: 'epic', id: hash.get('epic') }
+if (hash.get('feature')) S.view = { name: 'board', id: hash.get('feature'), from: hash.get('epic') ?? 'overview' }
+if (hash.get('search')) S.query = hash.get('search')
+if (hash.has('collapsed')) S.collapsed = hash.get('collapsed').split(',').filter(Boolean)
+if (hash.has('panel')) setPanel(true)
+render()
+const d = hash.get('dialog')
+if (d === 'new-epic') newEpicDialog()
+if (d === 'new-feature') newFeatureDialog(S.view.name === 'epic' ? S.view.id : null)
+if (d === 'edit-epic') editEpicDialog(S.view.id)
+if (d === 'delete-epic') deleteEpicDialog(S.view.id)
+if (d === 'assign') assignIntoDialog(S.view.id)
+if (d === 'pick') pickEpicDialog(hash.get('of') ?? 'kosten')
+</script>
+</body>
+</html>

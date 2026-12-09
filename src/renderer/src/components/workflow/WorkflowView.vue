@@ -7,6 +7,7 @@
 import { defineAsyncComponent, nextTick, watch } from 'vue'
 import { useWorkflowStore } from '../../stores/workflow'
 import EditFeatureDialog from './EditFeatureDialog.vue'
+import EpicDialogs from './EpicDialogs.vue'
 import FeatureList from './FeatureList.vue'
 import NewFeatureDialog from './NewFeatureDialog.vue'
 import NewTicketDialog from './NewTicketDialog.vue'
@@ -15,6 +16,8 @@ import SunsetFeatureDialog from './SunsetFeatureDialog.vue'
 import TicketDetails from './TicketDetails.vue'
 import WorkflowBoard from './WorkflowBoard.vue'
 
+defineProps<{ environmentPath?: string | undefined }>()
+
 // Erst beim Öffnen der Konfiguration.
 const WorkflowConfigDialog = defineAsyncComponent(() => import('./WorkflowConfigDialog.vue'))
 
@@ -22,16 +25,18 @@ const workflow = useWorkflowStore()
 
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
 // „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.
-watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : undefined], async () => {
+// Das Öffnen und Verlassen eines Epics ist ein Wechsel (ein Epic ist eine eigene Seite).
+watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : undefined, workflow.view === 'features' ? workflow.backEpic?.id : undefined], async () => {
   await nextTick()
   const heading = document.querySelector<HTMLElement>(workflow.view === 'board' ? '#board-title' : '#features-title')
   heading?.focus({ preventScroll: true })
 }, { immediate: true })
+
 </script>
 
 <template>
   <div class="workflow" :class="{ 'with-details': workflow.view === 'board' && !!workflow.ticketPath }">
-    <FeatureList v-if="workflow.view === 'features'" />
+    <FeatureList v-if="workflow.view === 'features'" :environment-path="environmentPath" />
     <template v-else-if="workflow.view === 'board'">
       <WorkflowBoard />
       <TicketDetails />
@@ -42,6 +47,7 @@ watch(() => [workflow.view, workflow.view === 'board' ? workflow.featureId : und
     <NewTicketDialog v-if="workflow.newBugOpen" bug @close="workflow.newBugOpen = false" />
     <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
     <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
+    <EpicDialogs />
     <StartQuestionDialog v-if="workflow.startQuestion" :key="workflow.startQuestion.path" :question="workflow.startQuestion" />
   </div>
 </template>

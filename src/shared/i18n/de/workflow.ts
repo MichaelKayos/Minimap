@@ -40,8 +40,8 @@ export const workflow = {
     stone: 'Stein'
   },
   features: {
-    title: 'Features',
-    open: 'Features',
+    title: 'Feature Backlog',
+    open: 'Feature Backlog',
     openHint: 'Features und Tickets dieses Ordners',
     back: 'Sessions',
     newFeature: 'Neues Feature',
@@ -69,12 +69,62 @@ export const workflow = {
     showSunset: (count: number) => `Eingestellte zeigen (${count})`,
     sunsetBadge: 'Eingestellt',
     allSunset: 'Alle Features in diesem Ordner sind eingestellt.',
+    /** Epics im Feature Backlog (workflow-board/49). */
+    epics: {
+      sectionTitle: 'Epics',
+      sectionNote: 'Thematisch zusammengehörige Features. Ein Klick öffnet das Epic mit allen seinen Features.',
+      looseTitle: 'Weitere Features',
+      /** Die Überschrift eines Abschnitts als Schalter. */
+      toggle: (title: string, open: boolean) => `${title} ${open ? 'einklappen' : 'ausklappen'}`,
+      count: (count: number) => (count === 1 ? '1 Epic' : `${count} Epics`),
+      noun: 'Epic',
+      kind: (features: number) => (features ? `Epic · ${features === 1 ? '1 Feature' : `${features} Features`}` : 'Epic'),
+      unlisted: 'ohne Eintrag',
+      unlistedNote: 'Titel und Beschreibung fehlen in workflow.json. Öffnen, um es einzutragen.',
+      unlistedPage: (features: number) =>
+        `Dieses Epic steht in epic: von ${features === 1 ? '1 Feature' : `${features} Features`}, aber nicht in workflow.json.`,
+      noFeatures: 'Noch keine Features',
+      allSunset: 'Alle Features eingestellt',
+      openSuffix: 'Epic öffnen',
+      needsYou: 'braucht dich:',
+      running: 'läuft:',
+      more: (count: number) => `+${count}`,
+      inEpic: 'in',
+      searchAll: 'Features und Epics suchen',
+      searchEpic: 'Features in diesem Epic suchen',
+      hits: (epics: number, features: number) =>
+        `${epics + features} Treffer: ${epics === 1 ? '1 Epic' : `${epics} Epics`}, ${features === 1 ? '1 Feature' : `${features} Features`}`,
+      noMatchAny: (query: string) => `Kein Epic und kein Feature passt zu „${query}“.`,
+      shownInEpic: (shown: number) => (shown === 1 ? '1 Treffer in diesem Epic' : `${shown} Treffer in diesem Epic`),
+      noMatchInEpic: (query: string) => `Kein Feature in diesem Epic passt zu „${query}“.`,
+      pageEmpty: 'Noch keine Features in diesem Epic.',
+      pageAllSunset: 'Alle Features dieses Epics sind eingestellt. „Eingestellte zeigen“ blendet sie ein.',
+      needsLine: (count: number) => (count === 1 ? '1 Feature braucht dich:' : `${count} Features brauchen dich:`),
+      /** Aktionen am Epic (workflow-board/50). */
+      newEpic: 'Neues Epic',
+      assign: 'Features zuordnen …',
+      assignExisting: 'Bestehende Features zuordnen …',
+      register: 'Eintragen …',
+      editLabel: 'Epic bearbeiten',
+      /** Das ⋯-Menü der Epic-Karte. */
+      menu: {
+        label: (title: string) => `Aktionen für Epic ${title}`,
+        open: 'Öffnen',
+        newFeature: 'Neues Feature darin …',
+        assign: 'Features zuordnen …',
+        edit: 'Epic bearbeiten …',
+        delete: 'Epic löschen …',
+        register: 'Eintragen …'
+      }
+    },
     /** Das Rechtsklick-Menü einer Zeile der Übersicht. */
     menu: {
       label: (title: string) => `Aktionen für ${title}`,
       open: 'Board öffnen',
       startSession: 'Neue Session in diesem Feature',
       edit: 'Feature bearbeiten …',
+      epic: 'Epic …',
+      removeFromEpic: 'Aus Epic entfernen',
       sunset: 'Das Feature ist eingestellt.'
     }
   },
@@ -89,7 +139,9 @@ export const workflow = {
     label: 'Tickets je Zustand'
   },
   board: {
-    back: 'Features',
+    back: 'Feature Backlog',
+    backTitle: 'Zurück zum Feature Backlog',
+    backToEpic: (title: string) => `Zurück ins Epic „${title}“`,
     newTicket: 'Neues Ticket',
     newBug: 'Neuer Bug',
     search: 'Tickets suchen',
@@ -294,6 +346,102 @@ export const workflow = {
     hint: (column: string) => `Bekommt die nächste Nummer, Status needs-triage, Spalte „${column}“, dazu Kriterien für die Behebung.`,
     create: 'Bug anlegen',
     created: (path: string) => `Bug ${path} angelegt.`
+  },
+  /** Epics anlegen, bearbeiten, löschen und Features zuordnen (workflow-board/50). */
+  epic: {
+    /** Das Feld „Epic“ in „Neues Feature“ und „Feature bearbeiten“. */
+    field: {
+      label: 'Epic',
+      none: 'Kein Epic',
+      newEpic: 'Neues Epic …',
+      unlisted: (id: string) => `${id} (nicht eingetragen)`,
+      newTitle: 'Titel des neuen Epics',
+      newDescription: 'Beschreibung',
+      idFixed: (id: string) => `ID: ${id} (bleibt fest)`,
+      idHint: 'Die ID entsteht aus dem Titel und bleibt danach fest.',
+      titleMissing: 'Das neue Epic braucht einen Titel.'
+    },
+    newEpic: {
+      title: 'Neues Epic',
+      name: 'Titel',
+      namePlaceholder: 'z. B. Farm und Wirtschaft',
+      description: 'Beschreibung',
+      descriptionPlaceholder: 'Ein Satz: was die Features darin verbindet.',
+      id: 'ID',
+      idHint: 'Entsteht aus dem Titel und bleibt danach fest, auch wenn du den Titel änderst.',
+      storedIn: 'Gespeichert in den Einstellungen des Workflows unter epics (.minimap/workflow.json, wenn es sie gibt). Danach öffnet sich das Epic, und du kannst Features zuordnen.',
+      create: 'Anlegen',
+      busy: 'Wird gespeichert …',
+      created: (title: string) => `Epic ${title} angelegt. Ordne Features zu oder lege eines darin an.`
+    },
+    register: {
+      title: (id: string) => `Epic „${id}“ eintragen`,
+      idHint: 'Die ID kommt aus den spec.md der Features und bleibt.',
+      submit: 'Eintragen',
+      registered: (title: string) => `Epic ${title} eingetragen.`
+    },
+    edit: {
+      title: 'Epic bearbeiten',
+      idHint: 'Bleibt fest. Ein neuer Titel ändert keine spec.md.',
+      save: 'Speichern',
+      unchanged: 'Nichts geändert.',
+      saved: 'Epic gespeichert.',
+      delete: 'Epic löschen …'
+    },
+    delete: {
+      title: (title: string) => `Epic „${title}“ löschen?`,
+      question: (count: number) =>
+        `${count === 1 ? '1 Feature kommt' : `${count} Features kommen`} zurück in die Übersicht, ihre Tickets bleiben unverändert.`,
+      questionEmpty: 'Das Epic hat keine Features. Nur sein Eintrag in den Einstellungen wird entfernt.',
+      detail: (id: string) => `Aus diesen spec.md wird nur die Zeile epic: "${id}" entfernt, aus den Einstellungen der Eintrag des Epics.`,
+      confirm: 'Epic löschen',
+      busy: 'Wird gelöscht …',
+      deleted: (title: string, count: number) =>
+        count ? `Epic ${title} gelöscht. ${count === 1 ? '1 Feature steht' : `${count} Features stehen`} wieder direkt in der Übersicht.` : `Epic ${title} gelöscht.`,
+      /** Der Eintrag ist weg, aber `epic:` blieb in diesen Features stehen. */
+      partial: (title: string, features: readonly string[]) =>
+        `Epic ${title} gelöscht, aber bei ${features.join(', ')} blieb epic: in der spec.md stehen: Sie hat sich inzwischen geändert oder ließ sich nicht schreiben. ${features.length === 1 ? 'Das Feature erscheint' : 'Die Features erscheinen'} unter der ID des Epics, mit Hinweis.`
+    },
+    /** „Epic …“ an einer Feature-Karte. */
+    pick: {
+      title: (feature: string) => `Epic für „${feature}“`,
+      group: 'Epic',
+      noneHint: 'Das Feature steht direkt in der Übersicht.',
+      features: (count: number) => (count === 1 ? '1 Feature' : `${count} Features`),
+      newHint: 'Titel und Beschreibung hier eingeben.',
+      current: 'aktuell',
+      submit: 'Zuordnen',
+      busy: 'Wird gespeichert …',
+      assigned: (feature: string, epic: string) => `${feature} gehört jetzt zu ${epic}.`,
+      removed: (feature: string) => `${feature} steht wieder direkt in der Übersicht.`
+    },
+    /** „Features zuordnen“: Mehrfachauswahl mit Suche (Entscheidung 21). */
+    assign: {
+      title: (epic: string) => `Features in „${epic}“`,
+      search: (count: number) => `${count} Features durchsuchen`,
+      searchLabel: 'Features durchsuchen',
+      list: 'Features zum Zuordnen',
+      withoutEpic: 'Ohne Epic',
+      inEpic: (title: string) => `In ${title}`,
+      switchHint: 'wechseln von dort',
+      selected: (count: number) => `${count} ausgewählt`,
+      onlyOne: 'Ein Feature liegt in höchstens einem Epic.',
+      noMatch: 'Kein Feature passt.',
+      none: 'Es gibt keine anderen Features.',
+      submit: 'Zuordnen',
+      busy: 'Wird gespeichert …',
+      assigned: (count: number, epic: string) => `${count === 1 ? '1 Feature' : `${count} Features`} in ${epic} zugeordnet.`
+    },
+    /** Hinweise nach dem Schreiben. */
+    notReady: 'Die Einstellungen werden noch gelesen.',
+    invalid: 'Der Basisordner der Einstellungen ist nicht mehr gültig. Prüfe „Workflow konfigurieren“.',
+    tooMany: 'Mehr Epics sind nicht möglich.',
+    gone: 'Das Epic gibt es nicht mehr.',
+    invalidId: (id: string) =>
+      `„${id}“ ist keine gültige Epic-ID (Kleinbuchstaben, Ziffern, - und _, höchstens 40 Zeichen). Ändere epic: in den spec.md der Features.`,
+    /** Features, deren spec.md nicht geschrieben wurde. */
+    notSaved: (features: readonly string[]) =>
+      `Bei ${features.join(', ')} blieb die spec.md unverändert: Sie hat sich inzwischen geändert oder ließ sich nicht schreiben.`
   },
   newFeature: {
     title: 'Neues Feature',
@@ -517,7 +665,7 @@ export const workflow = {
     word: 'braucht dich',
     count: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
     running: (count: number) => (count === 1 ? '1 läuft' : `${count} laufen`),
-    featuresButton: (count: number) => (count === 1 ? 'Features: 1 Ticket braucht dich' : `Features: ${count} Tickets brauchen dich`),
+    featuresButton: (count: number) => (count === 1 ? 'Feature Backlog: 1 Ticket braucht dich' : `Feature Backlog: ${count} Tickets brauchen dich`),
     label: 'Sessions an Tickets'
   },
   // Eine nicht gespeicherte Änderung: was sie war und was man tun kann.

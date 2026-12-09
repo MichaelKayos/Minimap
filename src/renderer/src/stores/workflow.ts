@@ -66,6 +66,7 @@ import { useNewSessionStore } from './new-session'
 import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
 import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
+import { epicActions } from './workflow-epics'
 
 type WorkflowView = 'features' | 'board'
 
@@ -203,6 +204,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Features oder Board, auch unter einem Vollbild: aus der Ansicht des Hauptbereichs (technik/136). */
   const view = computed<WorkflowView | undefined>(() => mainView.workflowView)
   const featureId = ref<string>()
+  /**
+   * Das geöffnete Epic (workflow-board/49): in der Übersicht ihre Seite, im Board
+   * das Epic, aus dem das Feature geöffnet wurde (der Rückweg). Teil der Ansicht
+   * des Hauptbereichs (technik/136). Nicht gemerkt über Neustart oder
+   * Umgebungswechsel; verschwindet das Epic, geht es still zurück nach oben.
+   */
+  const epicId = computed(() => mainView.epic)
   const ticketPath = ref<string>()
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
@@ -277,6 +285,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const lastMove = shallowRef<{ path: string; from: string; to: string }>()
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
+  /** Das Epic, in dem „Neues Feature“ anlegt (⋯-Menü der Epic-Karte); sonst gilt das geöffnete Epic. */
+  const newFeatureEpic = ref<string>()
+  watch(newFeatureOpen, (open) => {
+    if (!open) newFeatureEpic.value = undefined
+  })
+  /** „Neues Feature“, mit `epic` vorbelegt. */
+  function openNewFeature(epic?: string): void {
+    newFeatureEpic.value = epic
+    newFeatureOpen.value = true
+  }
+  /**
+   * Der Dialog zu Epics, der gerade offen ist (workflow-board/50): `new`, `register`
+   * (ein nur über `epic:` bekanntes Epic eintragen), `edit`, `delete`, `assign`
+   * (Features in ein Epic) und `pick` („Epic …“ an einem Feature).
+   */
+  const epicDialog = shallowRef<
+    { kind: 'new' } | { kind: 'register' | 'edit' | 'delete' | 'assign'; id: string } | { kind: 'pick'; feature: string }
+  >()
   const newTicketOpen = ref(false)
   /** „Neuer Bug“: derselbe Dialog mit den Feldern eines Bugs. */
   const newBugOpen = ref(false)
@@ -355,6 +381,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const tickets = computed(() => snapshot.value?.tickets ?? [])
   const features = computed(() => snapshot.value?.features ?? [])
   const feature = computed(() => features.value.find(({ id }) => id === featureId.value))
+  /** Das Epic hinter `epicId`, solange es das gibt: eingetragen oder von einem Feature genannt. Erst wenn Stand und Konfiguration gelesen sind. */
+  const backEpic = computed(() => {
+    const id = epicId.value
+    if (!id || !snapshot.value || !config.value) return undefined
+    // Auf dem Board gilt das Epic nur, solange das offene Feature noch dazugehört (sonst führt „Zurück“ in ein fremdes Epic).
+    if (view.value === 'board' && feature.value?.epic !== id) return undefined
+    const entry = config.value.epics.find((one) => one.id === id)
+    if (entry) return { id, title: entry.title }
+    return features.value.some((one) => one.epic === id) ? { id, title: id } : undefined
+  })
+  // Das geöffnete Epic ist weg (gelöscht, von außen entfernt): still nach oben.
+  watch([snapshot, config, epicId], () => {
+    if (epicId.value && snapshot.value && config.value && !backEpic.value) withoutEpic()
+  })
+  // Wer ein Epic in der Übersicht verlässt oder ein anderes öffnet, beginnt ohne dessen Suche; auch bei Zurück und Vor.
+  watch(epicId, () => {
+    if (view.value === 'features') featureQuery.value = ''
+  }, { flush: 'sync' })
   const featureTickets = computed(() =>
     tickets.value.filter((ticket) => ticket.feature === featureId.value).sort((a, b) => Number(a.number) - Number(b.number)))
   const ticket = computed(() => tickets.value.find(({ path }) => path === ticketPath.value))
@@ -471,6 +515,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
     newSessions.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
   }
+
+  /** Ein Hinweis zu einer Änderung: im Board unter dem Kopf, sonst im Fenster. */
+  function notifyPage(text: string): void {
+    if (view.value === 'board') notifyBoard(text)
+    else notices.showNotice(text)
+  }
+
+  const epicWork = epicActions({ config: () => config.value, features: () => features.value, saveConfig })
 
   function useConfigState(next: WorkflowConfigState): void {
     config.value = next.config
@@ -591,6 +643,27 @@ export const useWorkflowStore = defineStore('workflow', () => {
     ticketPath.value = undefined
   }
 
+  /** Die Seite eines Epics: dieselbe Übersicht mit nur seinen Features. */
+  function showEpic(id: string): void {
+    leaveBoard('features')
+    mainView.dispatch({ type: 'features', epic: id })
+  }
+
+  /** Dieselbe Ansicht ohne Epic: die Übersicht ganz oben, das Board ohne Rückweg ins Epic. */
+  function withoutEpic(): void {
+    if (!epicId.value) return
+    const via = viaOf(mainView.view)
+    if (via?.kind === 'board') mainView.dispatch({ type: 'board', feature: via.feature })
+    else if (via?.kind === 'features') mainView.dispatch({ type: 'features' })
+  }
+
+  /** Eine Ebene hoch (Alt+←): vom Board ins Epic, aus dem es kam, sonst ins Feature Backlog, vom Epic nach oben. */
+  function showParent(): void {
+    if (view.value === 'board' && backEpic.value) showEpic(backEpic.value.id)
+    else if (view.value === 'board' || epicId.value) showFeatures()
+  }
+
+  /** Das Feature Backlog, ganz oben. */
   function showFeatures(): void {
     leaveBoard('features')
     mainView.dispatch({ type: 'features' })
@@ -619,7 +692,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function showBoard(id: string): void {
     selectFeature(id)
-    mainView.dispatch({ type: 'board', feature: id })
+    // Der Rückweg führt nur ins Epic, zu dem das Feature gehört (nicht bei der Suche, nicht aus einer Session).
+    const epic = epicId.value && features.value.find((one) => one.id === id)?.epic === epicId.value ? epicId.value : undefined
+    mainView.dispatch({ type: 'board', feature: id, epic })
   }
 
   /** „Feature bearbeiten“ aus der Übersicht: wählt das Feature, ohne die Ansicht zu wechseln. */
@@ -1263,6 +1338,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setStatus,
     view,
     featureId,
+    epicId,
+    backEpic,
+    showEpic,
+    withoutEpic,
+    showParent,
     feature,
     features,
     tickets,
@@ -1286,6 +1366,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     failedLinksOf,
     configOpen,
     newFeatureOpen,
+    newFeatureEpic,
+    openNewFeature,
+    epicDialog,
+    epicWork,
+    notifyPage,
     newTicketOpen,
     newBugOpen,
     sunsetOpen,

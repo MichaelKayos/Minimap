@@ -31,14 +31,17 @@ function provisional(id: string, build: Build): Session {
  * `sessions`: die Sessions des Rasters in der Folge der Liste (nach Startzeit).
  * Eine neue Session ohne Status zählt mit dem erwarteten; eine, die die
  * Erkennung noch nicht kennt, kommt mit Daten aus dem Start dazu, als
- * jüngste ans Ende ihres Status.
+ * jüngste ans Ende ihres Status. `all`: alle Sessions der Liste, auch
+ * archivierte und beendete. Eine davon kennt die Erkennung schon: Sie kommt
+ * nicht aus dem Start zurück ins Raster.
  */
 export function rasterTiles(input: {
   sessions: readonly Session[]
+  all: readonly Pick<Session, 'id'>[]
   newSession?: { build: Build } | undefined
   builds: ReadonlyMap<string, Build>
 }): RasterTile[] {
-  const listed = new Set(input.sessions.map(({ id }) => id))
+  const listed = new Set(input.all.map(({ id }) => id))
   const tiles: (RasterTile & { status: SessionStatus | undefined })[] = input.sessions.map((session) => {
     const build = input.builds.get(session.id)
     const status = session.status ?? (build?.fresh ? build.expected : undefined)

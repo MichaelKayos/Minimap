@@ -28,25 +28,28 @@ export type ViewEvent =
   | { type: 'close'; half: Half }
   | { type: 'grid' }
   | { type: 'list'; kind: 'archive' | 'ended' }
-  /** Features oder Board: unter einem Vollbild bleiben sie darunter liegen. */
-  | { type: 'features' }
-  | { type: 'board'; feature: string }
+  /**
+   * Features oder Board: unter einem Vollbild bleiben sie darunter liegen.
+   * `epic`: in der Übersicht die Seite des Epics, im Board der Rückweg dorthin (workflow-board/49).
+   */
+  | { type: 'features'; epic?: string | undefined }
+  | { type: 'board'; feature: string; epic?: string | undefined }
   /** Features und Board gehen; ein Vollbild bleibt, ohne etwas darunter. */
   | { type: 'closeBoard' }
 
 /** Das Board unter der Ansicht, auf das „◀“ zurückführt. */
 export function viaOf(view: View): Via | undefined {
   if (view.kind === 'open' || view.kind === 'starting') return view.via
-  if (view.kind === 'features') return { kind: 'features' }
-  if (view.kind === 'board') return { kind: 'board', feature: view.feature }
+  if (view.kind === 'features' || view.kind === 'board') return view
   return undefined
 }
+
+const withEpic = <T extends object>(view: T, epic: string | undefined): T & { epic?: string } => (epic ? { ...view, epic } : view)
 
 const withVia = <T extends object>(view: T, via: Via | undefined): T & { via?: Via } => (via ? { ...view, via } : view)
 
 /** Die Ansicht des Boards selbst, ohne Vollbild darüber. */
-const viewOfVia = (via: Via | undefined): View =>
-  !via ? { kind: 'grid' } : via.kind === 'board' ? { kind: 'board', feature: via.feature } : { kind: 'features' }
+const viewOfVia = (via: Via | undefined): View => via ?? { kind: 'grid' }
 
 /** Features oder Board: als Ansicht, oder unter einem Vollbild. */
 function workflow(view: View, via: Via | undefined): View {
@@ -93,9 +96,9 @@ export function next(view: View, event: ViewEvent): View {
     case 'list':
       return { kind: event.kind }
     case 'features':
-      return workflow(view, { kind: 'features' })
+      return workflow(view, withEpic({ kind: 'features' as const }, event.epic))
     case 'board':
-      return workflow(view, { kind: 'board', feature: event.feature })
+      return workflow(view, withEpic({ kind: 'board' as const, feature: event.feature }, event.epic))
     case 'closeBoard':
       return workflow(view, undefined)
   }

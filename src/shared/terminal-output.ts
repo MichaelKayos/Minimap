@@ -67,6 +67,69 @@ export function startFilter(startMarker: string | null, forward: (data: string) 
 /** Takt des Bündlers auf allen Systemen (Feinschliff 08). */
 export const OUTPUT_BATCH_MS = 5
 
+/** Der Anfang der beiden Folgen mit genau dem Parameter 25; dahinter `l` (verbergen) oder `h` (zeigen). */
+const CURSOR_VISIBILITY = '\x1b[?25'
+const HIDE_CURSOR = `${CURSOR_VISIBILITY}l`
+/** So lange darf die Schreibmarke verborgen sein, ohne dass man es sieht. Claude Code zeigt sie nach 100 ms wieder. */
+const HIDE_AFTER_MS = 150
+
+/**
+ * Eine ruhige Schreibmarke (terminal/26): Claude Code verbirgt sie bei jedem
+ * Bild und zeigt sie erst 100 ms später wieder. Das sah aus wie ein
+ * unregelmäßiges Blinken, und beim Tippen kam die Marke erst nach dem Zeichen.
+ * Ein Verbergen geht darum erst weiter, wenn nach `HIDE_AFTER_MS` kein Zeigen
+ * kam; kommt es vorher, fallen beide weg. Alles andere geht sofort weiter.
+ * Eine Folge, die über zwei Stücke geteilt ist, geht unverändert durch.
+ */
+export function steadyCursor(send: (data: string) => void, timers: BatchTimers = globalTimers): OutputBatcher {
+  /** Was das Terminal zuletzt bekommen hat. */
+  let shown = true
+  /** Ein zurückgehaltenes Verbergen. */
+  let timer: unknown
+  let held = false
+
+  const release = (): void => {
+    held = false
+    shown = false
+    send(HIDE_CURSOR)
+  }
+
+  function replace(sequence: string, kind: string): string {
+    if (kind === 'l') {
+      if (!shown) return sequence
+      if (!held) {
+        held = true
+        timer = timers.set(release, HIDE_AFTER_MS)
+      }
+      return ''
+    }
+    if (held) {
+      held = false
+      timers.clear(timer)
+      return ''
+    }
+    shown = true
+    return sequence
+  }
+
+  return {
+    push(data) {
+      const [first = '', ...rest] = data.split(CURSOR_VISIBILITY)
+      let out = first
+      for (const part of rest) {
+        const kind = part[0]
+        out += kind === 'l' || kind === 'h' ? replace(CURSOR_VISIBILITY + kind, kind) + part.slice(1) : CURSOR_VISIBILITY + part
+      }
+      if (out) send(out)
+    },
+    end() {
+      if (!held) return
+      timers.clear(timer)
+      release()
+    }
+  }
+}
+
 /** Zeitgeber für den Bündler; Tests geben eigene. */
 export interface BatchTimers {
   set(run: () => void, milliseconds: number): unknown

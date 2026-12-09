@@ -350,13 +350,13 @@ test.describe('Session-Baum (sessions/42)', () => {
   test('„Alle Sessions“ und „Features“ über dem Baum führen ins Raster und zu den Features und nennen, was dich braucht', async () => {
     await showSessions()
     const all = viewRow('Alle Sessions')
-    const features = viewRow('Features')
+    const features = viewRow('Feature Backlog')
     await expect(all).toHaveAttribute('aria-current', 'page')
     await expect(features).not.toHaveAttribute('aria-current', /.*/)
     try {
       // Am Ticket hängt die wartende Session: „Features“ nennt das statt der Zahl der Features.
       await seedTicket(sessionId(1))
-      await expect(features).toHaveAttribute('aria-label', 'Features: 1 Ticket braucht dich', { timeout: 20_000 })
+      await expect(features).toHaveAttribute('aria-label', 'Feature Backlog: 1 Ticket braucht dich', { timeout: 20_000 })
       await expect(find('.count.status-needs-you', features)).toHaveText('1 braucht dich', innerText)
 
       await features.click()

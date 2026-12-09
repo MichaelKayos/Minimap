@@ -161,6 +161,23 @@ it('schreibt den Hinweis zum Ende vor dem Ende ins Terminal, wie früher der Win
   ])
 })
 
+it('verbirgt die Schreibmarke nicht für das Bild, nach dem Claude Code sie 100 ms später wieder zeigt (terminal/26)', () => {
+  vi.useFakeTimers()
+  try {
+    const ptys = fakePtyPort()
+    const owner = window()
+    attachTerminal(platform, { id: 'marke-test', attachId: checkedAttachId('abc'), cwd: '' }, { cols: 80, rows: 24 }, owner, ptys.port)
+    ptys.last().output('\x1b[?25l\x1b[H> hallo\x1b[34;12H')
+    vi.advanceTimersByTime(100)
+    ptys.last().output('\x1b[?25h')
+    vi.advanceTimersByTime(500)
+    const sent = owner.send.mock.calls.filter(([channel]) => channel === terminalData.channel).map(([, value]) => value.data)
+    expect(sent).toEqual(['\x1b[H> hallo\x1b[34;12H'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 function window(): Page & { send: ReturnType<typeof vi.fn> } {
   return { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & { send: ReturnType<typeof vi.fn> }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultConfig, MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_PROMPT_TEMPLATE, normalizeConfig } from '../../../../src/shared/workflow/config'
+import { defaultConfig, MAX_COLUMN_TITLE, MAX_COLUMNS, MAX_EPIC_TITLE, MAX_PROMPT_TEMPLATE, normalizeConfig, withUnknownKeys } from '../../../../src/shared/workflow/config'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const config = defaultConfig(titles, 'P', 'F', 'B')
@@ -92,5 +92,78 @@ describe('normalizeConfig: Vorlagen und Schalter', () => {
   it('nimmt den Basisordner der Vorgabe, wenn die Angabe kein Text ist', () => {
     expect(normalizeConfig({ root: 5 }, config).root).toBe('.scratch')
     expect(normalizeConfig({ root: 'docs' }, config).root).toBe('docs')
+  })
+})
+
+describe('normalizeConfig: Epics (workflow-board/48)', () => {
+  it('liest epics als Liste in ihrer Reihenfolge, die Beschreibung ist optional', () => {
+    const epics = [
+      { id: 'farm-und-wirtschaft', title: ' Farm und Wirtschaft ', description: 'Felder, Tiere, Handel.' },
+      { id: 'welt_2', title: 'Welt' }
+    ]
+    expect(normalizeConfig({ epics }, config).epics).toEqual([
+      { id: 'farm-und-wirtschaft', title: 'Farm und Wirtschaft', description: 'Felder, Tiere, Handel.' },
+      { id: 'welt_2', title: 'Welt', description: '' }
+    ])
+    expect(config.epics).toEqual([])
+  })
+
+  it('lässt ungültige Einträge weg und behält die übrigen', () => {
+    const epics = [
+      { id: 'gut', title: 'Gut' },
+      { id: 'Gross', title: 'ID mit Großbuchstaben' },
+      { id: 'mit leerzeichen', title: 'ID mit Leerzeichen' },
+      { id: '-vorn', title: 'ID beginnt mit Strich' },
+      { id: 'x'.repeat(41), title: 'ID zu lang' },
+      { id: 'y'.repeat(40), title: 'ID genau 40 Zeichen' },
+      { id: 'gut', title: 'Doppelte ID' },
+      { id: 'ohne-titel' },
+      { id: 'leerer-titel', title: '   ' },
+      { id: 'titel-zu-lang', title: 't'.repeat(MAX_EPIC_TITLE + 1) },
+      { id: 'titel-genau', title: 't'.repeat(MAX_EPIC_TITLE) },
+      { id: 42, title: 'Zahl' },
+      null,
+      'kein Objekt',
+      { id: 'letztes', title: 'Letztes', description: 7 }
+    ]
+    expect(normalizeConfig({ epics }, config).epics.map(({ id }) => id)).toEqual(['gut', 'y'.repeat(40), 'titel-genau', 'letztes'])
+    expect(normalizeConfig({ epics }, config).epics.at(-1)).toEqual({ id: 'letztes', title: 'Letztes', description: '' })
+  })
+
+  it('nimmt ohne Liste die Vorgabe, eine leere Liste bleibt leer', () => {
+    const fallback = { ...config, epics: [{ id: 'a', title: 'A', description: '' }] }
+    expect(normalizeConfig({ epics: 'keine Liste' }, fallback).epics).toEqual(fallback.epics)
+    expect(normalizeConfig({}, fallback).epics).toEqual(fallback.epics)
+    expect(normalizeConfig({ epics: [] }, fallback).epics).toEqual([])
+  })
+})
+
+describe('withUnknownKeys: unbekannte Schlüssel bleiben (workflow-board/48)', () => {
+  it('hängt unbekannte Schlüssel hinter die bekannten, in ihrer bisherigen Reihenfolge', () => {
+    const previous = { zuerst: 1, root: 'alt', version: 1, epics: [], spaeter: { tief: true }, prompt: 'alt' }
+    const written = withUnknownKeys({ version: 1, root: 'neu', columns: [] }, previous)
+    expect(Object.keys(written)).toEqual(['version', 'root', 'columns', 'zuerst', 'spaeter'])
+    expect(written).toMatchObject({ root: 'neu', zuerst: 1, spaeter: { tief: true } })
+  })
+
+  it('behält unbekannte Schlüssel in den Einträgen von epics, nach gleicher ID', () => {
+    const previous = {
+      epics: [
+        { farbe: 'rot', id: 'a', title: 'Alt', reihenfolge: 3 },
+        { id: 'weg', title: 'Gelöscht', extra: true },
+        'kaputt'
+      ]
+    }
+    const written = withUnknownKeys({ epics: [{ id: 'a', title: 'Neu' }, { id: 'b', title: 'B' }] }, previous)
+    expect(written['epics']).toEqual([{ id: 'a', title: 'Neu', farbe: 'rot', reihenfolge: 3 }, { id: 'b', title: 'B' }])
+    expect(Object.keys((written['epics'] as object[])[0]!)).toEqual(['id', 'title', 'farbe', 'reihenfolge'])
+  })
+
+  it('übernimmt ohne bisherigen Stand nichts und legt __proto__ nur als gewöhnlichen Schlüssel an', () => {
+    expect(withUnknownKeys({ root: 'a' }, undefined)).toEqual({ root: 'a' })
+    expect(withUnknownKeys({ root: 'a' }, ['liste'])).toEqual({ root: 'a' })
+    const written = withUnknownKeys({ root: 'a' }, JSON.parse('{"__proto__": {"boese": true}}'))
+    expect(Object.getPrototypeOf(written)).toBe(Object.prototype)
+    expect(Object.keys(written)).toEqual(['root', '__proto__'])
   })
 })

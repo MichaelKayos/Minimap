@@ -1,6 +1,6 @@
 /** Die Workflow-Einstellungen je Umgebung: Standard, Prüfen und Ändern der Spalten. */
 import type { Language } from '../i18n'
-import { columnColors, legacyColumnColors, triageStatuses, type ColumnColor, type LegacyColumnColor, type TriageStatus, type WorkflowColumn, type WorkflowConfig } from './model'
+import { columnColors, legacyColumnColors, triageStatuses, type ColumnColor, type LegacyColumnColor, type TriageStatus, type WorkflowColumn, type WorkflowConfig, type WorkflowEpic } from './model'
 import { relativePath } from './paths'
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './prompt'
 
@@ -8,6 +8,10 @@ const DEFAULT_ROOT = '.scratch'
 export const MAX_COLUMNS = 12
 export const MAX_COLUMN_TITLE = 40
 export const MAX_PROMPT_TEMPLATE = 10_000
+/** Epics (workflow-board/48, Entscheidung 17): Titel höchstens 80 Zeichen, die Beschreibung ein Satz. */
+export const MAX_EPICS = 200
+export const MAX_EPIC_TITLE = 80
+export const MAX_EPIC_DESCRIPTION = 1_000
 
 /** Die Spalten des Clickdummys. Die Namen kommen aus dem Katalog der Sprache. */
 const defaultColumnIds = ['inbox', 'clarify', 'ready', 'build', 'verify', 'closed'] as const
@@ -64,11 +68,15 @@ export function defaultConfig(titles: Record<DefaultColumnId, string>, prompt: s
     ticketSession: true,
     featureSession: true,
     featurePrompt,
-    boardPrompt
+    boardPrompt,
+    epics: []
   }
 }
 
 const COLUMN_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/
+
+/** Eine Epic-ID wie eine Spalten-ID: Kleinbuchstaben, Ziffern, `-` und `_`, höchstens 40 Zeichen (Entscheidung 17). */
+export const isEpicId = (id: unknown): id is string => typeof id === 'string' && COLUMN_ID.test(id)
 
 type ConfigInput = Partial<Record<keyof WorkflowConfig, unknown>>
 
@@ -87,6 +95,26 @@ function normalizeColumns(raw: unknown): WorkflowColumn[] {
   const colors = migrateColumnColors(columns.map(({ color }) => color))
   columns.forEach((column, index) => (column.color = colors[index]!))
   return columns
+}
+
+/** Ein Epic-Eintrag, wenn ID und Titel taugen (Entscheidung 17); eine zu lange Beschreibung wird gekürzt. */
+function epicOf(entry: unknown): WorkflowEpic | undefined {
+  const epic = (entry && typeof entry === 'object' ? entry : {}) as Partial<Record<keyof WorkflowEpic, unknown>>
+  const title = typeof epic.title === 'string' ? epic.title.trim() : ''
+  if (!isEpicId(epic.id) || !title || title.length > MAX_EPIC_TITLE) return undefined
+  const description = typeof epic.description === 'string' ? epic.description.trim().slice(0, MAX_EPIC_DESCRIPTION) : ''
+  return { id: epic.id, title, description }
+}
+
+/**
+ * Die gültigen Epics aus `raw` in ihrer Reihenfolge, höchstens `MAX_EPICS`.
+ * Ein Eintrag fällt weg, wenn ID oder Titel nicht taugen oder die ID schon
+ * vorkam; die übrigen bleiben.
+ */
+function normalizeEpics(raw: unknown[]): WorkflowEpic[] {
+  const byId = new Map<string, WorkflowEpic>()
+  for (const epic of raw.map(epicOf)) if (epic && !byId.has(epic.id)) byId.set(epic.id, epic)
+  return [...byId.values()].slice(0, MAX_EPICS)
 }
 
 /** Ein ausdrücklich leeres Ziel bleibt leer; ohne Angabe gilt die Vorgabe, wenn sie eine offene Spalte ist. */
@@ -139,8 +167,48 @@ export function normalizeConfig(value: unknown, fallback: WorkflowConfig): Workf
     ticketSession: switchOf(input.ticketSession, fallback.ticketSession),
     featureSession: switchOf(input.featureSession, fallback.featureSession),
     featurePrompt: templateOf(input.featurePrompt, fallback.featurePrompt),
-    boardPrompt: templateOf(input.boardPrompt, fallback.boardPrompt)
+    boardPrompt: templateOf(input.boardPrompt, fallback.boardPrompt),
+    epics: Array.isArray(input.epics) ? normalizeEpics(input.epics as unknown[]) : fallback.epics.map((epic) => ({ ...epic }))
   }
+}
+
+/**
+ * Alle Schlüssel, die die App in der Workflow-Konfiguration kennt, auch die,
+ * die sie gerade nicht schreibt (`prompt` ohne Datei-Vorlagen weggelassen),
+ * und `version` der Repo-Datei. Alles andere ist unbekannt und bleibt.
+ */
+const configKeys: Record<keyof WorkflowConfig | 'version', true> = {
+  version: true, root: true, columns: true, mapping: true, fallback: true, sessionTarget: true, prompt: true,
+  ticketSession: true, featureSession: true, featurePrompt: true, boardPrompt: true, epics: true
+}
+const epicKeys: Record<keyof WorkflowEpic, true> = { id: true, title: true, description: true }
+const knownConfigKeys: ReadonlySet<string> = new Set(Object.keys(configKeys))
+const knownEpicKeys: ReadonlySet<string> = new Set(Object.keys(epicKeys))
+
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** Die Einträge von `previous`, deren Schlüssel nicht in `known` stehen, in ihrer Reihenfolge. */
+const unknownEntries = (previous: unknown, known: ReadonlySet<string>): [string, unknown][] =>
+  isRecord(previous) ? Object.entries(previous).filter(([key]) => !known.has(key)) : []
+
+/**
+ * Was geschrieben wird, mit den Schlüsseln aus dem bisherigen Stand
+ * `previous`, die die App nicht kennt (workflow-board/48, Entscheidung 4):
+ * auf oberster Ebene und in den Einträgen von `epics` (nach gleicher ID),
+ * je hinter den bekannten, in ihrer bisherigen Reihenfolge. `written` gibt
+ * die bekannten Schlüssel in ihrer Folge vor. Die unbekannten Schlüssel
+ * reisen nicht durch die Oberfläche, sie kommen beim Schreiben aus der Datei.
+ */
+export function withUnknownKeys(written: Record<string, unknown>, previous: unknown): Record<string, unknown> {
+  const previousEpics = isRecord(previous) && Array.isArray(previous['epics']) ? (previous['epics'] as unknown[]).filter(isRecord) : []
+  const epicEntries = (epic: unknown): unknown => {
+    if (!isRecord(epic)) return epic
+    const before = previousEpics.find((one) => one['id'] === epic['id'])
+    // `Object.fromEntries` legt auch einen Schlüssel `__proto__` als gewöhnlichen an.
+    return Object.fromEntries([...Object.entries(epic), ...unknownEntries(before, knownEpicKeys)])
+  }
+  const known = Object.entries(written).map(([key, value]): [string, unknown] => [key, key === 'epics' && Array.isArray(value) ? value.map(epicEntries) : value])
+  return Object.fromEntries([...known, ...unknownEntries(previous, knownConfigKeys)])
 }
 
 /** Eine neue Spalten-ID, die weder eine Spalte noch ein `stage` eines Tickets schon trägt. */

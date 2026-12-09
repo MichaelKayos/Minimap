@@ -24,7 +24,7 @@ const goTo = (command) => host.menu.clickIdOnPage(`go-${command}`, page())
  * sonst ins Raster. Die Leiste mit dem Knopf über dem Vollbild gibt es nicht mehr.
  */
 const backToGrid = () => goTo('backToGrid')
-/** „Gehe zu → Features“, wie der Eintrag „Features“ über dem Session-Baum. */
+/** „Gehe zu → Feature Backlog“, wie der Eintrag „Feature Backlog“ über dem Session-Baum. */
 const showFeatures = () => goTo('features')
 /** Der Knopf zurück ins Raster auf den Seiten „Beendet“ und „Archiv“. */
 const listBack = () => find('.session-list button.back')
@@ -4847,7 +4847,7 @@ ${before}`)
         await chooseLanguage('English')
         await expect(find('.new-session')).toHaveAttribute('title',
           `Click or press ${mod}+N to start right away. Alt+click or ${mod}+Shift+N opens the options.`)
-        await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText(['All sessions', 'Features'])
+        await expect(findAll('#sidebar-panel-sessions .view-row .name')).toHaveText(['All sessions', 'Feature Backlog'])
         await find('.list-buttons button:not([disabled])').click()
         await expect(listBack()).toHaveAttribute('title', `Back to sessions (${mod}+Shift+G)`)
         await listBack().click()
