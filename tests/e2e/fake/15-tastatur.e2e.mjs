@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
 import { Key, expect, find, findAll, inPage, innerText, keys, pause, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, backToGrid, listBack, isWindows, isMac, withDialogs, waitForCalls } from './support/shared.mjs'
+import { project, backToGrid, listBack, isWindows, isMac, withDialogs, waitForCalls, liveText } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -108,6 +108,44 @@ nordlicht(({ openProject }) => {
       await press('O', ['control'])
       await waitUntil(async () => (await received('kuerzel13')) === `${before}\x0f`,
         { timeoutMsg: 'Strg+O kam nicht bei claude an.' })
+    })
+
+    // Echte Tasten: Strg+Alt+Pfeil erreicht das Menü auch aus dem Terminal und geht nicht an claude (app-rahmen/41).
+    ;(isWindows ? test : test.skip)('Strg+Alt+Pfeil wechselt aus einem Terminal das Feld, ohne dass die PTY etwas bekommt (app-rahmen/41)', async () => {
+      await runInBackground('feld41')
+      await openProject()
+      await tile().click()
+      await attachStarted('feld41')
+      await backToTerminal()
+      const before = await received('feld41')
+      const activeIndex = () => inPage(() => [...document.querySelectorAll('section.field')].findIndex((field) => field.classList.contains('active')))
+      // Strg+Umschalt+D teilt rechts: Das neue, leere Feld ist aktiv.
+      await press('D', ctrlShift)
+      await expect(find('h1=Leeres Feld')).toBeVisible()
+      await waitUntil(async () => (await activeIndex()) === 1, { timeoutMsg: 'Das leere Feld ist nicht aktiv.' })
+      // Strg+Alt+Links: zurück ins Terminal links.
+      await press('Left', ['control', 'alt'])
+      await waitUntil(async () => (await activeIndex()) === 0, { timeoutMsg: 'Strg+Alt+Links hat das Feld nicht gewechselt.' })
+      await terminalFocused()
+      // Die Ansage nennt Nummer, Zahl der Felder und Titel (das nachgebaute attach liefert hier noch keinen Status).
+      await waitUntil(async () => (await liveText()).startsWith('Feld 1 von 2: '),
+        { timeoutMsg: `Die Ansage fehlt: „${await liveText()}“` })
+      // Aus dem Terminal heraus nach rechts, und ohne Nachbarn nach oben: nichts.
+      await press('Right', ['control', 'alt'])
+      await waitUntil(async () => (await activeIndex()) === 1, { timeoutMsg: 'Strg+Alt+Rechts hat das Feld nicht gewechselt.' })
+      await press('Left', ['control', 'alt'])
+      await waitUntil(async () => (await activeIndex()) === 0, { timeoutMsg: 'Strg+Alt+Links hat das Feld nicht gewechselt.' })
+      await press('Up', ['control', 'alt'])
+      await pause(200)
+      expect(await activeIndex()).toBe(0)
+      // Strg+Umschalt+W schließt das aktive Feld; das Terminal links bleibt allein zurück.
+      await press('Right', ['control', 'alt'])
+      await waitUntil(async () => (await activeIndex()) === 1, { timeoutMsg: 'Strg+Alt+Rechts hat das Feld nicht gewechselt.' })
+      await press('W', ctrlShift)
+      await expect(findAll('section.field')).toHaveCount(1)
+      await pause(300)
+      // Nichts davon kam als Zeichen bei claude an.
+      expect(await received('feld41')).toBe(before)
     })
 
     test('zeigt die Kürzel in den Tooltips', async () => {

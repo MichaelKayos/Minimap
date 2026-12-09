@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { followSession, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { followSession, neighbour, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
@@ -201,6 +201,17 @@ export const useViewStore = defineStore('view', () => {
     if (pane !== undefined) dispatch({ type: 'activate', pane })
   }
 
+  /**
+   * Das Nachbarfeld in Richtung `edge` wird aktiv (app-rahmen/41). Ohne Nachbarn
+   * geschieht nichts. Ein vergrößertes Feld stellt dabei die Anordnung wieder her:
+   * Das Vergrößern endet, sobald ein anderes Feld aktiv wird (`apply`).
+   */
+  function activateNeighbour(edge: Edge): void {
+    const now = layout.value
+    const next = now && neighbour(now, now.active, edge)
+    if (next !== undefined) activate(next)
+  }
+
   /** Die Anordnung ändert sich ohne neues Feld, etwa am Teiler. */
   function changeLayout(change: (layout: Layout) => Layout): void {
     const now = view.value
@@ -266,6 +277,7 @@ export const useViewStore = defineStore('view', () => {
     paneOfTerminal,
     hasKeys,
     activate,
+    activateNeighbour,
     maximized,
     toggleMaximized,
     restore,

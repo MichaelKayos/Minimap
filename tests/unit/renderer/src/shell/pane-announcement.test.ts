@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { paneIdOf } from '../../../../../src/shared/pane'
+import type { Pane } from '../../../../../src/renderer/src/shell/layout'
+import { paneAnnouncement, paneFacts } from '../../../../../src/renderer/src/shell/pane-announcement'
+
+const panes: Pane[] = [1, 2, 3, 4].map((n) => ({ kind: 'pane', id: paneIdOf(n) }))
+const facts = (pane: Pane) => ({ title: `Titel ${pane.id}`, status: pane.id === paneIdOf(2) ? 'braucht dich' : '' })
+const say = (number: number, count: number, title: string, status: string): string =>
+  `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`
+
+describe('Titel und Status eines Feldes (app-rahmen/41)', () => {
+  const session = (id: string) => ({ title: `Session ${id}`, status: 'läuft' })
+
+  it('nennt bei einer Datei den Namen ohne Pfad und kein Statuswort', () => {
+    expect(paneFacts({ kind: 'file', path: 'docs/plan/README.md' }, session, 'Leeres Feld')).toEqual({ title: 'README.md', status: '' })
+    expect(paneFacts({ kind: 'file', path: 'README.md' }, session, 'Leeres Feld')).toEqual({ title: 'README.md', status: '' })
+  })
+
+  it('nennt bei einer Session Titel und Status als Wort, als Terminal wie als Leseansicht', () => {
+    expect(paneFacts({ kind: 'session', id: 'a', reading: false }, session, 'Leeres Feld')).toEqual({ title: 'Session a', status: 'läuft' })
+    expect(paneFacts({ kind: 'session', id: 'b', reading: true }, session, 'Leeres Feld')).toEqual({ title: 'Session b', status: 'läuft' })
+  })
+
+  it('nennt ein leeres Feld beim Namen', () => {
+    expect(paneFacts(undefined, session, 'Leeres Feld')).toEqual({ title: 'Leeres Feld', status: '' })
+  })
+})
+
+describe('Ansage beim Wechsel des aktiven Feldes (app-rahmen/41)', () => {
+  it('nennt Nummer in Lesereihenfolge, Zahl der Felder, Titel und Status als Wort', () => {
+    expect(paneAnnouncement({ panes, active: paneIdOf(2), previous: paneIdOf(1) }, facts, say)).toBe(`Feld 2 von 4: Titel ${paneIdOf(2)}, braucht dich`)
+  })
+
+  it('lässt das Wort weg, wo es keins gibt', () => {
+    expect(paneAnnouncement({ panes, active: paneIdOf(4), previous: paneIdOf(1) }, facts, say)).toBe(`Feld 4 von 4: Titel ${paneIdOf(4)}`)
+  })
+
+  it('sagt nichts an ohne Vorgänger, ohne Wechsel, ohne aktives Feld und bei nur einem Feld', () => {
+    expect(paneAnnouncement({ panes, active: paneIdOf(2), previous: undefined }, facts, say)).toBeUndefined()
+    expect(paneAnnouncement({ panes, active: paneIdOf(2), previous: paneIdOf(2) }, facts, say)).toBeUndefined()
+    expect(paneAnnouncement({ panes, active: undefined, previous: paneIdOf(2) }, facts, say)).toBeUndefined()
+    expect(paneAnnouncement({ panes: panes.slice(0, 1), active: paneIdOf(1), previous: paneIdOf(2) }, facts, say)).toBeUndefined()
+  })
+})

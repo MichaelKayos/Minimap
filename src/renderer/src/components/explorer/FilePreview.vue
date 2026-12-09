@@ -186,8 +186,8 @@ function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). In
-  // der geteilten Ansicht schließt Esc nur dieses Feld.
+  // Liegt ein Overlay über dieser Ansicht, gehört Esc ihm (`useWindowKey`). Esc
+  // schließt nie ein Feld (app-rahmen/41): Es führt zurück zum Raster.
   if (!handlesEscape(event, props.active)) return
   // Ein vergrößertes Feld stellt zuerst die Anordnung wieder her (app-rahmen/42).
   if (mainView.restore()) {
@@ -196,7 +196,7 @@ function onKeydown(event: KeyboardEvent): void {
   }
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
-  leave()
+  leave('back')
 }
 
 // Rückte ihr Feld an einen anderen Platz, gelten ihre Änderungen weiter.

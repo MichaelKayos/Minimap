@@ -6,9 +6,10 @@
  */
 import type { GoCommand } from '../../../shared/contract/go'
 import type { Session } from '../../../shared/session'
+import type { Edge } from './layout'
 
-/** Was das aktive Feld tut. */
-export type PaneAction = 'maximize' | { split: 'right' | 'bottom' }
+/** Was das aktive Feld tut: vergrößern, schließen, teilen oder das Nachbarfeld in Richtung `edge` aktiv machen (app-rahmen/41). */
+export type PaneAction = 'maximize' | 'close' | { split: 'right' | 'bottom' } | { focus: Edge }
 
 /** Was die Ansicht jetzt tun soll. */
 type GoPlan =
@@ -22,7 +23,7 @@ type GoPlan =
   | { do: 'openSession'; session: Session }
   /** Ein Hinweis statt einer Aktion; `notice` ist der Schlüssel in `environment.view`. */
   | { do: 'notice'; notice: 'noneNeedsYou' | 'besideNeedsContent' }
-  /** Am aktiven Feld: teilen (das neue Feld ist leer und aktiv, app-rahmen/38) oder vergrößern und wiederherstellen (app-rahmen/42). */
+  /** Am aktiven Feld: teilen (das neue Feld ist leer und aktiv, app-rahmen/38), vergrößern und wiederherstellen (app-rahmen/42), schließen oder das Nachbarfeld wählen (app-rahmen/41). */
   | { do: 'pane'; action: PaneAction }
 
 export interface GoState {
@@ -52,6 +53,16 @@ export function nextNeedingYou(
   return next && next.id !== currentId ? next : undefined
 }
 
+/** Die Befehle am aktiven Feld und was sie tun; sie brauchen alle mehr als ein Feld. */
+const paneActions = {
+  maximize: 'maximize',
+  closePane: 'close',
+  paneLeft: { focus: 'left' },
+  paneRight: { focus: 'right' },
+  paneUp: { focus: 'top' },
+  paneDown: { focus: 'bottom' }
+} as const satisfies Record<string, PaneAction>
+
 export function planGo(command: GoCommand, state: GoState): GoPlan {
   if (state.covered) return { do: 'nothing' }
   switch (command) {
@@ -72,6 +83,11 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
         ? { do: 'pane', action: { split: command === 'splitRight' ? 'right' : 'bottom' } }
         : { do: 'notice', notice: 'besideNeedsContent' }
     case 'maximize':
-      return state.multiplePanes ? { do: 'pane', action: 'maximize' } : { do: 'nothing' }
+    case 'closePane':
+    case 'paneLeft':
+    case 'paneRight':
+    case 'paneUp':
+    case 'paneDown':
+      return state.multiplePanes ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
   }
 }

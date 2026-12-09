@@ -86,6 +86,11 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Rechts teilen', `${mod}+Shift+D`],
       ['Unten teilen', `${mod}+Shift+U`],
       ['Feld vergrößern oder wiederherstellen', `${mod}+Shift+M`],
+      ['Feld schließen', `${mod}+Shift+W`],
+      ['Feld links', `${mod}+Alt+Left`],
+      ['Feld rechts', `${mod}+Alt+Right`],
+      ['Feld darüber', `${mod}+Alt+Up`],
+      ['Feld darunter', `${mod}+Alt+Down`],
       ...(host === 'darwin' ? [] : [['Über Minimap', undefined]]),
       ['Protokoll-Ordner öffnen', undefined],
       ['Performance-Aufzeichnung starten', undefined],
@@ -98,7 +103,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
     expect(off).toEqual(['Neue Session', 'Neue Session mit Optionen …', 'Datei suchen …', 'Projekt einrichten …', 'Speichern', 'Seitenleiste', 'Zurück zu den Sessions',
-      'Feature Backlog', 'Explorer', 'Sessions', 'Nächste Session, die dich braucht', 'Rechts teilen', 'Unten teilen', 'Feld vergrößern oder wiederherstellen', 'Aufzeichnung speichern'])
+      'Feature Backlog', 'Explorer', 'Sessions', 'Nächste Session, die dich braucht', 'Rechts teilen', 'Unten teilen', 'Feld vergrößern oder wiederherstellen', 'Feld schließen', 'Feld links', 'Feld rechts', 'Feld darüber', 'Feld darunter', 'Aufzeichnung speichern'])
     expect(start.find((item) => item.label === 'Ordner öffnen …')?.enabled).not.toBe(false)
   })
 
@@ -107,6 +112,10 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(actions.go).toHaveBeenCalledWith(null, 'splitRight')
     all.find((item) => item.label === 'Unten teilen')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(null, 'splitDown')
+    all.find((item) => item.label === 'Feld rechts')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(null, 'paneRight')
+    all.find((item) => item.label === 'Feld schließen')!.click!(undefined as never, undefined, undefined as never)
+    expect(actions.go).toHaveBeenCalledWith(null, 'closePane')
     all.find((item) => item.label === 'Feature Backlog')!.click!(undefined as never, undefined, undefined as never)
     expect(actions.go).toHaveBeenCalledWith(null, 'features')
   })
@@ -285,8 +294,8 @@ describe('Menü aus dem Befehls-Register (technik/140)', () => {
   })
 
   it('leitet die Einträge für Umgebung und Claude Code aus `enabled` im Register ab', () => {
-    expect([...ENVIRONMENT_ONLY].sort()).toEqual(['file-search', 'go-backToGrid', 'go-explorer', 'go-features', 'go-maximize', 'go-nextNeedsYou',
-      'go-sessions', 'go-splitDown', 'go-splitRight', 'new-session', 'new-session-dialog', 'project-setup', 'save', 'sidebar-toggle'])
+    expect([...ENVIRONMENT_ONLY].sort()).toEqual(['file-search', 'go-backToGrid', 'go-closePane', 'go-explorer', 'go-features', 'go-maximize', 'go-nextNeedsYou',
+      'go-paneDown', 'go-paneLeft', 'go-paneRight', 'go-paneUp', 'go-sessions', 'go-splitDown', 'go-splitRight', 'new-session', 'new-session-dialog', 'project-setup', 'save', 'sidebar-toggle'])
     expect([...NEEDS_CLAUDE].sort()).toEqual(['new-session', 'new-session-dialog'])
   })
 })

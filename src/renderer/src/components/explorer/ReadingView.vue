@@ -5,7 +5,7 @@ import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { textsToRender } from '../../shell/message-markdown'
 import { latest } from '../../shell/latest'
 import { readableError, type ReadableError } from '../../shell/readable-error'
-import { handlesEscape, leaveKind } from '../../preview/escape'
+import { handlesEscape } from '../../preview/escape'
 import {
   canTakeOver as canTakeOverSession,
   groupHistory,
@@ -36,12 +36,11 @@ const props = withDefaults(
     sessions: Session[]
     /** In welchem Feld der Verlauf steht. */
     pane?: PaneId | undefined
-    split?: boolean
     active?: boolean
   }>(),
-  { pane: undefined, split: false, active: true }
+  { pane: undefined, active: true }
 )
-const emit = defineEmits<{ back: []; close: [] }>()
+const emit = defineEmits<{ back: [] }>()
 
 const terminals = useTerminalsStore()
 const t = useMessages()
@@ -188,8 +187,8 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault()
     return
   }
-  if (leaveKind(props.split) === 'close') emit('close')
-  else emit('back')
+  // Esc schließt nie ein Feld (app-rahmen/41): Es führt zurück zum Raster.
+  emit('back')
 }
 useWindowKey(onKeydown)
 onUnmounted(() => renderer.close())

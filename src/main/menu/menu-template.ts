@@ -178,7 +178,13 @@ export function menuTemplate(
       separator,
       ...goItem('splitRight'),
       ...goItem('splitDown'),
-      ...goItem('maximize')
+      ...goItem('maximize'),
+      ...goItem('closePane'),
+      separator,
+      ...goItem('paneLeft'),
+      ...goItem('paneRight'),
+      ...goItem('paneUp'),
+      ...goItem('paneDown')
     ]
   }
   const edit: MenuItemConstructorOptions = {

@@ -348,10 +348,18 @@ function goTo(command: GoCommand): void {
   }
 }
 
-/** Teilen und Vergrößern des aktiven Feldes (aus `planGo`). */
+/** Teilen, Vergrößern, Schließen und Nachbarfeld wählen am aktiven Feld (aus `planGo`). */
 function goInPane(action: PaneAction): void {
   if (action === 'maximize') {
     mainView.toggleMaximized()
+    return
+  }
+  if (action === 'close') {
+    void terminals.closePane(mainView.activePane)
+    return
+  }
+  if ('focus' in action) {
+    mainView.activateNeighbour(action.focus)
     return
   }
   // Das neue Feld ist leer und aktiv; es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“.

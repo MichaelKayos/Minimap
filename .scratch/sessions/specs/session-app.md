@@ -517,7 +517,11 @@ Ergänzt beim Bau von [Umbenennen](../issues/20-umbenennen.md):
 | Cmd+Enter / Esc | im Dialog: starten / abbrechen |
 | Cmd+P | Suche nach Dateinamen |
 | Cmd+S | Datei des aktiven Feldes speichern (Abschnitt 8.2) |
-| Esc | zurück zum Raster (aus der Dateivorschau; im Vollbild geht Esc an die Session) |
+| Cmd+Shift+D / Cmd+Shift+U | aktives Feld rechts / unten teilen (Gehe zu; Windows und Linux Strg+Umschalt statt Cmd+Shift) |
+| Cmd+Alt+Pfeil (Windows, Linux: Strg+Alt+Pfeil) | Nachbarfeld in Pfeilrichtung aktiv machen, auch aus einem Terminal |
+| Cmd+Shift+W | aktives Feld schließen, mit Rückfrage bei ungespeicherten Änderungen; Cmd+W schließt weiter das Fenster |
+| Cmd+Shift+M | aktives Feld vorübergehend vergrößern und zurück |
+| Esc | zurück zum Raster (aus der Dateivorschau und der Leseansicht, ohne Rückfrage; ein vergrößertes Feld stellt es zuerst wieder her; Esc schließt nie ein Feld; im Terminal geht Esc an die Session) |
 | Cmd+Q | App beenden (Abschnitt 9.7) |
 
 Auf Windows später jeweils Strg statt Cmd, gekapselt im Baustein „Plattform“.

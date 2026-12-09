@@ -126,10 +126,8 @@ function typeAhead(event: KeyboardEvent): void {
       :sessions="sessions"
       :pane="pane.id"
       :class="{ current }"
-      :split="mainView.isSplit"
       :active="hasKeys"
       @back="emit('back')"
-      @close="terminals.closePane(pane.id)"
     />
     <EmptyPane v-else :pane="pane.id" :class="{ current }" />
     <PaneDropZones v-if="drag.zonesShown && drag.draggedPane !== pane.id" :pane="pane.id" />

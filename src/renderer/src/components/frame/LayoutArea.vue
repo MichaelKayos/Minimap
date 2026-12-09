@@ -15,9 +15,15 @@
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
+import { announce } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
+import type { Pane } from '../../shell/layout'
+import { paneAnnouncement, paneFacts, type PaneFacts } from '../../shell/pane-announcement'
+import { startTitle } from '../../sessions/session-facts'
+import { sessionStatusWord } from '../../sessions/status'
 import { arrange, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
+import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import LayoutPane from './LayoutPane.vue'
 import SplitDivider from './SplitDivider.vue'
@@ -30,11 +36,12 @@ import SplitDivider from './SplitDivider.vue'
 const loadEdgeDropZones = (): Promise<typeof import('./EdgeDropZones.vue')> => import('./EdgeDropZones.vue')
 const EdgeDropZones = defineAsyncComponent(loadEdgeDropZones)
 
-defineProps<{ sessions: Session[] }>()
+const props = defineProps<{ sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
 
 const mainView = useViewStore()
 const drag = useDragStore()
+const terminals = useTerminalsStore()
 const t = useMessages()
 const scroller = useTemplateRef('scroller')
 const viewport = ref({ width: 0, height: 0 })
@@ -83,6 +90,26 @@ watch(
     scroller.value?.querySelector(`[data-pane="${pane}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   },
   { flush: 'post' }
+)
+
+/** Titel und Status des Feldes, wie seine Kopfzeile sie zeigt. */
+const factsOf = ({ content }: Pane): PaneFacts =>
+  paneFacts(
+    content,
+    (id) => {
+      const session = props.sessions.find((candidate) => candidate.id === id)
+      return { title: startTitle(session, terminals.builds.get(id), false), status: sessionStatusWord(session?.status) }
+    },
+    t.value.environment.pane.empty
+  )
+
+// Wird ein anderes Feld aktiv (Klick, Kürzel, Ersetzen), sagt der Ansager es an (app-rahmen/41).
+watch(
+  () => mainView.activePane,
+  (active, previous) => {
+    const text = paneAnnouncement({ panes: mainView.panes, active, previous }, factsOf, t.value.environment.pane.active)
+    announce(text)
+  }
 )
 </script>
 

@@ -162,6 +162,9 @@ export const environment: EnvironmentMessages = {
     splitRight: 'Split right',
     splitDown: 'Split down',
     arrangement: 'Pane layout',
+    /** Announced when the active pane changes (app-rahmen/41); `status` is the word, empty when missing. */
+    active: (number: number, count: number, title: string, status: string) =>
+      `Pane ${number} of ${count}: ${title}${status ? `, ${status}` : ''}`,
     maximize: 'Maximize',
     restore: 'Restore layout',
     handle: 'Move pane: drag the header onto the edge of another pane'

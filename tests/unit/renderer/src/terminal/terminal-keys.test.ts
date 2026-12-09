@@ -68,6 +68,31 @@ describe('Tasten im Terminal unter Windows', () => {
     expect(keyActionOf(key({ key: 'v', ctrlKey: true, keyCode: 229 }), false)).toEqual({ kind: 'pass' })
   })
 
+  it('lässt die AltGr-Zeichen der deutschen Tastatur beim Terminal (app-rahmen/41)', () => {
+    // Unter Windows melden `\ [ ] { } @ | ~` Strg und Alt zugleich, dazu AltGr.
+    const altGr = [['\\', 'Minus'], ['[', 'Digit8'], [']', 'Digit9'], ['{', 'Digit7'], ['}', 'Digit0'], ['@', 'KeyQ'], ['|', 'IntlBackslash'], ['~', 'BracketRight']] as const
+    for (const [character, code] of altGr) {
+      expect(keyActionOf(key({ key: character, code, ctrlKey: true, altKey: true, altGraph: true }), false)).toEqual({ kind: 'pass' })
+    }
+  })
+
+  it('gibt Strg+Alt+Pfeil an das Menü, auch wenn Chromium es als AltGr meldet (app-rahmen/41)', () => {
+    for (const arrow of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      expect(keyActionOf(key({ key: arrow, ctrlKey: true, altKey: true }), false)).toEqual({ kind: 'menu' })
+      expect(keyActionOf(key({ key: arrow, ctrlKey: true, altKey: true, altGraph: true }), false)).toEqual({ kind: 'menu' })
+    }
+    // Pfeile mit nur einer der beiden Tasten, mit Umschalt oder als keyup bleiben bei claude.
+    expect(keyActionOf(key({ key: 'ArrowLeft', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'ArrowLeft', altKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ key: 'ArrowLeft', ctrlKey: true, altKey: true, shiftKey: true }), false)).toEqual({ kind: 'pass' })
+    expect(keyActionOf(key({ type: 'keyup', key: 'ArrowLeft', ctrlKey: true, altKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
+  it('lässt Strg+Umschalt+W und +M für das Menü durch, Strg+W bleibt bei claude', () => {
+    expect(keyActionOf(key({ key: 'W', ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: 'menu' })
+    expect(keyActionOf(key({ key: 'w', ctrlKey: true }), false)).toEqual({ kind: 'pass' })
+  })
+
   it('lässt Alt+V durch: so liest Claude Code ein Bild selbst', () => {
     expect(keyActionOf(key({ key: 'v', altKey: true }), false)).toEqual({ kind: 'pass' })
   })

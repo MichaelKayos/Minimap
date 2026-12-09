@@ -184,6 +184,9 @@ export const environment = {
     splitRight: 'Rechts teilen',
     splitDown: 'Unten teilen',
     arrangement: 'Anordnung der Felder',
+    /** Ansage beim Wechsel des aktiven Feldes (app-rahmen/41); `status` ist das Wort, leer wenn es fehlt. */
+    active: (number: number, count: number, title: string, status: string) =>
+      `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`,
     maximize: 'Vergrößern',
     restore: 'Anordnung wiederherstellen',
     handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'

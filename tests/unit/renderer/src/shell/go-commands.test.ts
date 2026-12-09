@@ -26,7 +26,7 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   })
 
   it('ein Dialog oder die Suche behält die Tastatur: nichts geschieht', () => {
-    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'splitRight', 'splitDown', 'maximize'] as const) {
+    for (const command of ['backToGrid', 'features', 'explorer', 'sessions', 'nextNeedsYou', 'splitRight', 'splitDown', 'maximize', 'closePane', 'paneLeft', 'paneRight', 'paneUp', 'paneDown'] as const) {
       expect(planGo(command, state({ covered: true }))).toEqual({ do: 'nothing' })
     }
   })
@@ -34,6 +34,16 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   it('Vergrößern gibt es nur mit mehr als einem Feld; sonst tut das Kürzel nichts (app-rahmen/42)', () => {
     expect(planGo('maximize', state())).toEqual({ do: 'pane', action: 'maximize' })
     expect(planGo('maximize', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
+  })
+
+  it('Feld schließen und Nachbarfeld wählen brauchen mehr als ein Feld (app-rahmen/41)', () => {
+    expect(planGo('closePane', state())).toEqual({ do: 'pane', action: 'close' })
+    expect(planGo('closePane', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
+    expect(planGo('paneLeft', state())).toEqual({ do: 'pane', action: { focus: 'left' } })
+    expect(planGo('paneRight', state())).toEqual({ do: 'pane', action: { focus: 'right' } })
+    expect(planGo('paneUp', state())).toEqual({ do: 'pane', action: { focus: 'top' } })
+    expect(planGo('paneDown', state())).toEqual({ do: 'pane', action: { focus: 'bottom' } })
+    expect(planGo('paneDown', state({ multiplePanes: false }))).toEqual({ do: 'nothing' })
   })
 
   describe('Rechts teilen und Unten teilen', () => {

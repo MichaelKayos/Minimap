@@ -143,13 +143,13 @@ describe('FilePreview', () => {
       expect(wrapper.emitted('back')).toBeUndefined()
     })
 
-    it('schließt in der geteilten Ansicht mit Esc und dem ✕ nur die Hälfte', async () => {
+    it('Esc führt auch in der geteilten Ansicht zurück und schließt nie das Feld; nur das ✕ schließt es (app-rahmen/41)', async () => {
       const { wrapper } = await open(text('x'), { props: { split: true } })
       press('Escape')
-      expect(wrapper.emitted('close')).toHaveLength(1)
-      expect(wrapper.emitted('back')).toBeUndefined()
+      expect(wrapper.emitted('back')).toHaveLength(1)
+      expect(wrapper.emitted('close')).toBeUndefined()
       await wrapper.get('button.close').trigger('click')
-      expect(wrapper.emitted('close')).toHaveLength(2)
+      expect(wrapper.emitted('close')).toHaveLength(1)
     })
 
     it('geht mit dem Knopf zurück, außer die gemeinsame Kopfzeile hat ihn', async () => {

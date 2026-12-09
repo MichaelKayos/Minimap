@@ -42,7 +42,12 @@ export const menu = {
     nextNeedsYou: 'Nächste Session, die dich braucht',
     splitRight: 'Rechts teilen',
     splitDown: 'Unten teilen',
-    maximize: 'Feld vergrößern oder wiederherstellen'
+    maximize: 'Feld vergrößern oder wiederherstellen',
+    closePane: 'Feld schließen',
+    paneLeft: 'Feld links',
+    paneRight: 'Feld rechts',
+    paneUp: 'Feld darüber',
+    paneDown: 'Feld darunter'
   },
   edit: {
     label: 'Bearbeiten',
