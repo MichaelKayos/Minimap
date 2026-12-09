@@ -22,7 +22,7 @@
     "tests/web/entry.ts",
     "vite.config.web.ts",
     "tests/e2e/**/*.e2e.mjs",
-    "tests/e2e/main*.ts",
+    "tests/e2e/build/main*.ts",
     "tests/e2e/*.cjs",
     "tests/fake-claude/claude.cjs"
   ],

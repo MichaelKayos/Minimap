@@ -32,7 +32,7 @@ function reachesIntoMain(source: string): string[] {
 }
 
 it('findet die E2E-Fälle', () => {
-  expect(cases).toEqual(expect.arrayContaining(['minimap.e2e.mjs', 'session-baum.e2e.mjs', join('real', 'start.e2e.mjs')]))
+  expect(cases).toEqual(expect.arrayContaining([join('fake', '01-erster-start.e2e.mjs'), join('fake', '22-session-baum.e2e.mjs'), join('real', 'start.e2e.mjs')]))
 })
 
 it('kein E2E-Fall ruft main(, mockMain(, electronApp( oder cdp( (technik/83, 106)', () => {

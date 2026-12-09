@@ -3,12 +3,12 @@
 // tests/unit/renderer/src/session-tree.test.ts, hier nur die Wege durch die echte Oberfläche.
 import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { projectName, sessionTitles } from './fixtures.mjs'
+import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
 import {
   Key, ensureClaude, expect, find, findAll, inPage, innerText, keys, page, pointer, restartApp, switchTo, test, waitUntil,
   windows
-} from './support/harness.mjs'
-import { host } from './support/driver.mjs'
+} from '../support/harness.mjs'
+import { host } from '../support/driver.mjs'
 
 const root = process.env.MINIMAP_E2E_ROOT
 const project = join(root, projectName)

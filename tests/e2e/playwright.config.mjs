@@ -8,7 +8,7 @@ if (!root) throw new Error('Starte die Suite mit npm run test:e2e.')
 const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 /** Welche Specs zu welcher Stufe gehören. Die Sprach-Stufen laufen ohne festgenagelte Sprache (Feinschliff 21). */
 const specs = {
-  fake: /[\\/]e2e[\\/][^\\/]+\.e2e\.mjs$/,
+  fake: /[\\/]e2e[\\/]fake[\\/][^\\/]+\.e2e\.mjs$/,
   real: /[\\/]e2e[\\/]real[\\/][^\\/]+\.e2e\.mjs$/,
   sprache: /[\\/]e2e[\\/]sprache[\\/]gemerkt\.e2e\.mjs$/,
   englisch: /[\\/]e2e[\\/]sprache[\\/]englisch\.e2e\.mjs$/

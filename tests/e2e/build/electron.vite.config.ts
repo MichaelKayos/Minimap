@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
-import appConfig from '../../electron.vite.config'
+import appConfig from '../../../electron.vite.config'
 
 export default defineConfig({
   ...appConfig,
