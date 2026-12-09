@@ -21,7 +21,8 @@ export interface TransportUnderTest {
   emit(channel: string, value: unknown): void
 }
 
-const area = {
+/** Die Einträge, die die Suite braucht; ein Fake-Transport bekommt sie als `entries`. */
+export const area = {
   ask: request('t.ask', { in: v.optional(v.number()), out: type<string>() }),
   note: message('t.note', { in: v.number() }),
   changed: event('t.changed', type<number>())

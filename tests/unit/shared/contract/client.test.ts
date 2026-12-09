@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { contract } from '../../../../src/shared/contract'
 import { apiOf, connect, createApi, type Transport } from '../../../../src/shared/contract/client'
 import { event, message, none, request, type } from '../../../../src/shared/contract/define'
 import { createFakeTransport } from '../../../support/fake-transport'
@@ -272,8 +273,8 @@ describe('createApi', () => {
 
   it('bekommt bei asynchronem Anmelden ein Ereignis, das der Hauptprozess direkt nach der ersten Anfrage sendet', async () => {
     const fake = createFakeTransport({ asyncListen: true })
-    fake.handlers.set('sessions.list', () => {
-      fake.emit('sessions.changed', [])
+    fake.answer(contract.sessions.list, () => {
+      fake.emit(contract.sessions.changed, [])
       return []
     })
     const api = createApi(fake.transport)

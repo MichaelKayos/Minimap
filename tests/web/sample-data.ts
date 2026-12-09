@@ -6,6 +6,7 @@
  * mit einigen Tickets. Bewusst nicht: Terminals mit Ausgabe, Wächter, Schreiben
  * von Tickets, mehrere Fenster. Alles andere bekommt `undefined`.
  */
+import { contract } from '../../src/shared/contract'
 import type { Environment, RecentEnvironment } from '../../src/shared/environment'
 import type { ExplorerEntry, ExplorerListing, PreviewUpdate } from '../../src/shared/explorer'
 import { messagesFor } from '../../src/shared/i18n'
@@ -102,48 +103,50 @@ function later(run: () => void): void {
 
 export function createSampleTransport(view: WebView): FakeTransport {
   const fake = createFakeTransport({ host: { id: 'linux' }, language: 'de' })
-  const { handlers, emit } = fake
-  const answers: Record<string, unknown> = {
-    'app.claude-status': { state: 'ok' },
-    'app.recheck-claude': { state: 'ok' },
-    'clipboard.write-text': { ok: true },
-    'app.environment': view === 'start' ? null : environment,
-    'app.language': 'de',
-    'app.sidebar-width': null,
-    'environments.recent': recent,
-    'sessions.list': view === 'start' ? [] : sessions,
-    'sessions.overviews': { [environment.path]: { count: sessions.length, status: 'needs-you' }, '/beispiel/werkstatt': { count: 0 } },
-    'sessions.history': [{ kind: 'message', role: 'user', text: 'Prüfe die Anmeldung.' }],
-    'new-session.form': { choices: { folder: '' } },
-    'new-session.choices': { folder: '' },
-    'new-session.folders': { folders: ['.scratch', 'docs', 'src'], truncated: false },
-    'new-session.claude-defaults': {},
-    'terminal.attach': true,
-    'terminal.show-elsewhere': false,
-    'preview.auto-save': false,
-    'setup.status': status,
-    'workflow.config': configState,
-    'workflow.preferences': { openOnly: false, layout: 'board' },
-    'workflow.pending-links': [],
-    'workflow.templates': { repo: [], local: [], invalid: [] },
-    'workflow.check-root': null,
-    'workflow.existing': []
-  }
-  for (const [channel, answer] of Object.entries(answers)) handlers.set(channel, () => answer)
+  const { answer, emit } = fake
+  const { app, environments, sessions: sessionRoutes, newSession, terminal, explorer, preview, setup, workflow, clipboard } = contract
+  const same = <T>(value: T) => () => value
+  answer(app.claudeStatus, same({ state: 'ok' }))
+  answer(app.recheckClaude, same({ state: 'ok' }))
+  answer(clipboard.writeText, same({ ok: true }))
+  answer(app.environment, same(view === 'start' ? null : environment))
+  answer(app.language, same('de'))
+  answer(app.sidebarWidth, same(null))
+  answer(environments.recent, same(recent))
+  answer(sessionRoutes.list, same(view === 'start' ? [] : sessions))
+  answer(
+    sessionRoutes.overviews,
+    same({ [environment.path]: { count: sessions.length, status: 'needs-you' }, '/beispiel/werkstatt': { count: 0 } })
+  )
+  answer(sessionRoutes.history, same([{ kind: 'message', role: 'user', text: 'Prüfe die Anmeldung.' }]))
+  answer(newSession.form, same({ choices: { folder: '' } }))
+  answer(newSession.choices, same({ folder: '' }))
+  answer(newSession.folders, same({ folders: ['.scratch', 'docs', 'src'], truncated: false }))
+  answer(newSession.claudeDefaults, same({}))
+  answer(terminal.attach, same(true))
+  answer(terminal.showElsewhere, same(false))
+  answer(preview.autoSave, same(false))
+  answer(setup.status, same(status))
+  answer(workflow.config, same(configState))
+  answer(workflow.preferences, same({ openOnly: false, layout: 'board' }))
+  answer(workflow.pendingLinks, same([]))
+  answer(workflow.templates, same({ repo: [], local: [], invalid: [] }))
+  answer(workflow.checkRoot, same(null))
+  answer(workflow.existing, same({}))
 
-  handlers.set('explorer.show-folders', (folders) => {
-    for (const path of folders as string[]) {
+  answer(explorer.showFolders, (folders) => {
+    for (const path of folders) {
       const listing: ExplorerListing = { folder: path, entries: tree[path] ?? [] }
-      later(() => emit('explorer.listing', listing))
+      later(() => emit(explorer.listing, listing))
     }
   })
-  handlers.set('preview.show', (input) => {
-    const { slot, path } = input as { slot: PreviewUpdate['slot']; path?: string }
+  answer(preview.show, (input) => {
+    const { slot, path } = input
     if (path === undefined) return
     const text = texts[path]
-    const preview: PreviewUpdate['preview'] = text === undefined ? { kind: 'none' } : { kind: 'text', text, truncated: false, hash: path }
-    later(() => emit('preview.update', { slot, path, preview }))
+    const update: PreviewUpdate['preview'] = text === undefined ? { kind: 'none' } : { kind: 'text', text, truncated: false, hash: path }
+    later(() => emit(preview.update, { slot, path, preview: update }))
   })
-  handlers.set('workflow.show', () => later(() => emit('workflow.snapshot', snapshot)))
+  answer(workflow.show, () => later(() => emit(workflow.snapshot, snapshot)))
   return fake
 }

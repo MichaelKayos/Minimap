@@ -89,9 +89,9 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   api['pathOfFile'] = vi.fn(() => '')
   applyOverrides(api, overrides)
 
-  api['emit'] = (name: string, value: unknown) => fake.emit(channelOf(name), value)
+  api['emit'] = (name: string, value: unknown) => fake.emitChannel(channelOf(name), value)
   api['emitFor'] = (name: string, sessionId: string, value: SessionEvents[SessionEvent]) =>
-    fake.emit(channelOf(name), { ...value, sessionId })
+    fake.emitChannel(channelOf(name), { ...value, sessionId })
   api['listeners'] = (name: string) => counts.get(name) ?? sessions.get(name)?.size ?? 0
 
   return api as unknown as FakeApi
