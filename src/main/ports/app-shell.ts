@@ -47,6 +47,8 @@ export interface AppShellEvents {
   /** Ein zweiter Start mit demselben Profil; er selbst endet sofort. */
   'second-instance': () => void
   'web-contents-created': (event: unknown, page: CreatedPage) => void
+  /** Ein Fenster der App kommt nach vorn; das Menü schaltet danach seine Einträge (`menu.ts`). */
+  'browser-window-focus': () => void
 }
 
 /** Ordner und Angaben der App, wie `initAppFiles` sie braucht. */

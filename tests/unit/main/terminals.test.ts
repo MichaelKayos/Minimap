@@ -300,6 +300,33 @@ describe('Wem ein Terminal gehört', () => {
       listening.dispose()
     }
   })
+
+  it('nach dispose hört der Zuhörer nichts mehr; ein späterer bleibt vom alten Abbau unberührt (technik/148)', () => {
+    const ptys = fakePtyPort()
+    const owner = window()
+    const before: Array<string | undefined> = []
+    const after: Array<string | undefined> = []
+    const old = onAttachmentsChanged((exitedId) => before.push(exitedId))
+    old.dispose()
+    attachTerminal(platform, { id: 'abgebaut-test', attachId: checkedAttachId('abc'), cwd: '' },
+      { cols: 80, rows: 24 }, owner, ptys.port, log)
+    ptys.last().exit({ code: 0 })
+    expect(before).toEqual([])
+
+    const listening = onAttachmentsChanged((exitedId) => after.push(exitedId))
+    try {
+      // Ein zweites `dispose` des alten nimmt den neuen nicht ab.
+      old.dispose()
+      attachTerminal(platform, { id: 'abgebaut-test', attachId: checkedAttachId('abc'), cwd: '' },
+        { cols: 80, rows: 24 }, owner, ptys.port, log)
+      ptys.last().exit({ code: 0 })
+      expect(after).toEqual([undefined, 'abgebaut-test'])
+      expect(before).toEqual([])
+    } finally {
+      listening.dispose()
+      endScopeOf(owner)
+    }
+  })
 })
 
 describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {

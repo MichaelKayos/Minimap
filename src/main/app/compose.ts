@@ -6,7 +6,8 @@
  * falschen Hülle. Kein anderes Modul holt sich ein fertiges Plattform-Objekt.
  *
  * Was der Zusammenbau anmeldet, gibt er beim Abbau wieder frei (technik/123):
- * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer.
+ * Routen, Ereignisse der Hülle, Rechte und die eigenen Zuhörer, dazu die
+ * Zuhörer des Menüs, die Zeitgeber der Sessions und den PTY-Helfer (technik/148).
  */
 import { setTimeout as pause } from 'node:timers/promises'
 import { createAppFiles } from '../app-files'
@@ -176,6 +177,7 @@ export function compose(
     recentEnvironments: opener.recentEnvironments,
     log
   })
+  own(sessions)
   const { continuationOf, environmentSessions, forgetLocation, invalidateSessionMetadata, listedAfresh, schedulePush, sessionIdOfAttachId } = sessions
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
@@ -226,6 +228,9 @@ export function compose(
   // Unter Windows laufen Terminals in einem eigenen Prozess. Der Port startet
   // nichts von selbst: erst mit `warmUp` oder dem ersten Terminal.
   const pty = ptyPortFor(platform.id, { windows: windowsPty(log), unix: unixPty(log) })
+  // Der Abbau beendet den Helfer und jedes Terminal darin, wie der letzte Schritt
+  // beim Beenden. Hat das Beenden ihn schon beendet, ist das ohne Wirkung.
+  own({ dispose: () => pty.shutdown() })
 
   function handleRequests(): void {
     own(routeAll(router, {
@@ -320,7 +325,8 @@ export function compose(
     pty.warmUp()
     handleRequests()
     followAttachments()
-    installMenu({
+    own(installMenu({
+      shell,
       platform,
       appFiles,
       autoSave,
@@ -334,7 +340,7 @@ export function compose(
       claudeReady,
       sidebar: sidebarCollapsed,
       log
-    })
+    }))
     windows.showStartWindow()
     startReport.window(registry.startPage()?.id)
     // Nach dem ersten Fenster: Es lädt seine Projekte, während `claude` antwortet.

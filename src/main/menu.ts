@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { app, Menu } from 'electron'
+import { Menu } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
@@ -25,6 +25,8 @@ import type { ClaudeReady } from './claude-ready'
 import { ENVIRONMENT_ONLY, menuTemplate, NEEDS_CLAUDE, syncSidebarItem } from './menu-template'
 import { app as appContract } from '../shared/contract/app'
 import type { SidebarCollapsed } from './sidebar-collapsed'
+import type { AppShell } from './ports/app-shell'
+import type { Disposable } from './page/window-scope'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
 function request(page: Page | null, entry: EventEntry<void>): void {
@@ -46,10 +48,15 @@ interface MenuParts {
   claudeReady: ClaudeReady
   sidebar: SidebarCollapsed
   log: Pick<Logger, 'error'>
+  /** Die Ereignisse der App; das Menü meldet sich nur hierüber an, nicht direkt an `app` (technik/148). */
+  shell: Pick<AppShell, 'on'>
 }
 
-/** Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch. */
-export function installMenu(parts: MenuParts): void {
+/**
+ * Baut das Menü und baut es neu, sobald sich die Sprache ändert. Die Fenster erfahren es auch.
+ * Der Abbau nimmt jeden Zuhörer des Menüs wieder ab (technik/148).
+ */
+export function installMenu(parts: MenuParts): Disposable {
   const { platform, appFiles, autoSave, opener, broadcast, diagnostics, windows, registry, language, claudeReady, sidebar, log } = parts
   const { dialog, shell } = parts.host
 
@@ -183,11 +190,19 @@ export function installMenu(parts: MenuParts): void {
 
   buildMenu()
   // Erst nach dem Anlegen: Das Fenster einer Umgebung ist dann als solches bekannt.
-  app.on('browser-window-focus', () => setImmediate(updateEnvironmentItems))
-  claudeReady.onChanged(updateEnvironmentItems)
-  sidebar.onSidebarCollapsedSet(syncSidebarMenuItem)
-  language.onLanguageChanged((chosen) => {
-    buildMenu()
-    broadcast(appContract.languageChanged, chosen)
-  })
+  const focused = parts.shell.on('browser-window-focus', () => void setImmediate(updateEnvironmentItems))
+  const unsubscribe = [
+    claudeReady.onChanged(updateEnvironmentItems),
+    sidebar.onSidebarCollapsedSet(syncSidebarMenuItem),
+    language.onLanguageChanged((chosen) => {
+      buildMenu()
+      broadcast(appContract.languageChanged, chosen)
+    })
+  ]
+  return {
+    dispose() {
+      focused.dispose()
+      for (const stop of unsubscribe) stop()
+    }
+  }
 }

@@ -22,13 +22,23 @@ Bezug: [123](123-zusammenbau-mit-app-shell-port.md), Kommentar "Nicht abgebaut" 
 
 ## Abnahmekriterien
 
-- [ ] Nach dem Abbau hängt kein Zuhörer aus `menu.ts` mehr an der App; der Test von `compose` prüft das mit dem echten `installMenu` oder einem Fake, der Anmeldungen zählt.
-- [ ] Nach dem Abbau läuft kein Zeitgeber der Sessions mehr (Test mit falschen Zeitgebern: nach `dispose()` keine offenen Zeitgeber aus `sessions/`).
-- [ ] Der PTY-Helfer endet mit dem Abbau; Test mit dem nachgebauten `utilityProcess` aus `115`.
-- [ ] Fehlt das `own(...)` um `onAttachmentsChanged`, scheitert ein Test.
+- [x] Nach dem Abbau hängt kein Zuhörer aus `menu.ts` mehr an der App; der Test von `compose` prüft das mit dem echten `installMenu` oder einem Fake, der Anmeldungen zählt.
+- [x] Nach dem Abbau läuft kein Zeitgeber der Sessions mehr (Test mit falschen Zeitgebern: nach `dispose()` keine offenen Zeitgeber aus `sessions/`).
+- [x] Der PTY-Helfer endet mit dem Abbau; Test mit dem nachgebauten `utilityProcess` aus `115`.
+- [x] Fehlt das `own(...)` um `onAttachmentsChanged`, scheitert ein Test.
 - [ ] E2E-Stufe `fake` ist grün.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-09, angelegt aus der Nacharbeit zu `123` (Kommentar der Umsetzung "Nicht abgebaut", Hinweise des Reviews).
+- 2026-12-09, Umsetzung:
+  - **Menü:** `installMenu` meldet `browser-window-focus` über die Hülle an (`shell.on`, neues Ereignis in `AppShellEvents`; `menu.ts` importiert `app` nicht mehr) und gibt ein `Disposable` zurück, das auch die Zuhörer an `claudeReady`, Seitenleiste und Sprache abnimmt. `compose` übernimmt es mit `own(...)`.
+  - **Sessions:** `ActivityWatch.dispose()` sagt den geplanten Lauf von `poll` ab; ein laufender plant danach keinen neuen und meldet nichts. `createSessions(...).dispose()` beendet die Abfrage, löscht `pushTimer` und `metadataTimer`, `schedulePush` plant danach nichts mehr. `compose` macht `own(sessions)`.
+  - **PTY-Helfer:** `compose` besitzt den Port und macht `own({ dispose: () => pty.shutdown() })`, also denselben Schritt wie der letzte beim Beenden; ein zweiter Aufruf ist ohne Wirkung. Unter macOS und Linux endet damit jedes noch lebende Terminal mit `host-lost` (wie beim Beenden).
+  - **Tests:** `compose.test.ts` nutzt jetzt das echte `installMenu` über einem nachgebauten `Menu` und zählt Anmeldungen an der Hülle, Zuhörer an `onAttachmentsChanged` und an der Sprache; ein Fall unter `win32` mit dem nachgebauten `utilityProcess` prüft `kill` des Helfers beim Abbau und keinen Neustart danach. Gegenprobe: Ohne `own(...)` um `onAttachmentsChanged`, um `installMenu` oder um `pty.shutdown` scheitert je ein Test. Neu `tests/unit/main/sessions/sessions.test.ts` (falsche Zeitgeber, nach `dispose()` `vi.getTimerCount() === 0`), zwei Fälle in `activity.test.ts`, einer in `terminals.test.ts` für `dispose` des Zuhörers.
+  - **Abweichung, über den Entwurf hinaus:** `dispose()` der Sessions schließt auch die Wächter über Transkripte und Desktop-Archiv (`close()`), sofern sie schon liefen. Wird ein Wächter erst nach dem Abbau verlangt (eine Anfrage, die noch unterwegs war), bleibt er offen; eine Abfrage des Status, die erst nach dem Abbau verlangt wird, beendet sich dagegen sofort.
+  - Der Abbau in `compose` deckt die Sessions nur über den eigenen Test von `createSessions` ab, nicht über den Test von `compose` (dort laufen echte Zeitgeber).
+  - Nur mit Fakes unter Linux geprüft; über echtes Windows (Helfer, `browser-window-focus` von Electron) sagt das nichts. In der Produktion ruft niemand den Abbau auf (`main/index.ts`), er dient Tests und dem E2E-Einstieg.
+  - `VITEST_MAX_WORKERS=1 npm run check`: Exit 0. `npm run test:pty`: Exit 0. `npm run quality:change -- --base feature/fundament`: "No introduced issues in 9 changed files". Grenze in `tests/lint/zustand-auf-modulebene.test.ts` unverändert 26 (kein neuer Zustand auf Modulebene).
+  - Offen: E2E-Stufe `fake` nicht gelaufen (läuft beim Koordinator nach dem Zusammenführen); darum bleibt das Kriterium offen und das Ticket in `build`.

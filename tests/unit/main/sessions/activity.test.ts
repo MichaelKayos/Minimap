@@ -52,6 +52,40 @@ it('plant die nächste Abfrage auch nach einem Wurf außerhalb der Abfrage (A14)
   expect(runClaude).toHaveBeenCalledTimes(3)
 })
 
+describe('Abbau (technik/148)', () => {
+  it('nach dispose ist kein Zeitgeber mehr offen, und es folgt keine Abfrage', async () => {
+    vi.useFakeTimers()
+    const runClaude = vi.fn(async () => ({ exitCode: 0, stdout: '[]', stderr: '' }))
+    const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, vi.fn(), () => false, () => false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.getTimerCount()).toBe(1)
+
+    watch.dispose()
+
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(runClaude).toHaveBeenCalledTimes(1)
+  })
+
+  it('eine laufende Abfrage plant danach keine neue und meldet nichts', async () => {
+    vi.useFakeTimers()
+    let answer = (): void => {}
+    const runClaude = vi.fn(() => new Promise<{ exitCode: number; stdout: string; stderr: string }>((resolve) => {
+      answer = () => resolve({ exitCode: 0, stdout: '[{"sessionId":"s1","status":"busy"}]', stderr: '' })
+    }))
+    const changed = vi.fn()
+    const watch = watchActivity({ cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log }, () => true, changed, () => false, () => false)
+    await vi.advanceTimersByTimeAsync(0)
+
+    watch.dispose()
+    answer()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(changed).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
 /**
  * Jede Abfrage liefert die nächste Antwort aus `answers`. Eine Zeichenkette ist
  * die Liste als JSON, ein Fehler lässt die Abfrage scheitern. Abfragen laufen

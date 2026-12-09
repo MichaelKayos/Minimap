@@ -78,6 +78,8 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   let changedAgain = false
   let metadataTimer: NodeJS.Timeout | undefined
   let lastAppendAt = -Infinity
+  /** Nach `dispose`: kein Zeitgeber und keine Abfrage mehr (technik/148). */
+  let disposed = false
 
   // Beobachtet und abgefragt wird erst, wenn ein Fenster nach Sessions fragt.
   function watchedTranscripts(): Promise<TranscriptIndex> {
@@ -92,7 +94,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
 
   function transcriptChanged(change?: TranscriptChange): void {
     if (!change || change === 'metadata') return invalidateSessionMetadata()
-    if (change === 'append' && sessionListReuseMs > 0) {
+    if (change === 'append' && sessionListReuseMs > 0 && !disposed) {
       lastAppendAt = performance.now()
       // Nach dem letzten Schreiben auch den Titel aus dem SDK nachziehen.
       // Weitere Zeilen schieben den Termin nicht nach hinten.
@@ -117,6 +119,8 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
       isAttached,
       isStopping
     )
+    // Erst nach dem Abbau verlangt, etwa von einer laufenden Anfrage: Sie fragt nicht laufend ab.
+    if (disposed) activity.dispose()
     return activity
   }
 
@@ -219,6 +223,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   // Kein Aufschieben bei neuen Änderungen: Eine Session, die ununterbrochen
   // schreibt, käme sonst nie in der Oberfläche an.
   function schedulePush(): void {
+    if (disposed) return
     if (pushing) changedAgain = true
     else pushTimer ??= setTimeout(() => void startPush(), PUSH_DELAY_MS)
   }
@@ -282,7 +287,26 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
     }
   }
 
+  /**
+   * Der Abbau (technik/148): Die Abfrage des Status endet, die Zeitgeber fürs
+   * Melden und für die Titel auch, und die Wächter über Transkripte und Archiv
+   * schließen. Ein laufender Lauf von `push` endet noch, plant aber nichts mehr.
+   */
+  function dispose(): void {
+    if (disposed) return
+    disposed = true
+    activity?.dispose()
+    clearTimeout(pushTimer)
+    pushTimer = undefined
+    clearTimeout(metadataTimer)
+    metadataTimer = undefined
+    const closed = (error: unknown) => log.error('Sessions abbauen', error)
+    transcripts?.then((index) => index.close()).catch(closed)
+    desktopArchive?.then((archive) => archive.close()).catch(closed)
+  }
+
   return {
+    dispose,
     listedNow,
     listedAfresh,
     whereabouts,

@@ -1,9 +1,11 @@
 /**
  * Der Zusammenbau ohne Electron (technik/123): eine falsche Hülle statt `app`,
- * `ipcMain`, `session` und `nativeTheme`. Fenster und Menü bleiben bei Electron
- * (`windows.ts`, `menu.ts`) und sind hier ersetzt; sie zählen nur in der
- * Reihenfolge des Starts mit.
+ * `ipcMain`, `session` und `nativeTheme`. Die Fenster (`windows.ts`) sind hier
+ * ersetzt und zählen nur in der Reihenfolge des Starts mit. Das Menü ist das
+ * echte (`menu.ts`) über einem nachgebauten `Menu`; der PTY-Helfer unter Windows
+ * läuft über einen nachgebauten `utilityProcess` (technik/148).
  */
+import type { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,9 +22,27 @@ import { fakeSystemHost } from '../../fake-system-host'
 
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
 const started = vi.hoisted(() => ({ order: [] as string[], pages: [] as unknown[] }))
+/** Die gestarteten PTY-Helfer und die Zuhörer, die `onAttachmentsChanged` gerade hält. */
+const host = vi.hoisted(() => ({ helpers: [] as { kill: () => void }[], attachmentListeners: 0, languageListeners: 0 }))
 
-// Kein Modul darf Electron hier brauchen: Ein Zugriff schlüge fehl.
-vi.mock('electron', () => ({}))
+// Nur Menü und PTY-Helfer brauchen Electron, beide nachgebaut; jeder andere Zugriff schlüge fehl.
+vi.mock('electron', async () => {
+  const { EventEmitter: Emitter } = await import('node:events')
+  return {
+    Menu: {
+      buildFromTemplate: () => ({ getMenuItemById: () => null }),
+      setApplicationMenu: () => void started.order.push('menü'),
+      getApplicationMenu: () => null
+    },
+    utilityProcess: {
+      fork: () => {
+        const helper = Object.assign(new Emitter(), { postMessage: vi.fn(), kill: vi.fn(), stderr: new Emitter() })
+        host.helpers.push(helper)
+        return helper
+      }
+    }
+  }
+})
 vi.mock('../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
 vi.mock('../../../../src/main/windows', () => {
   const step = (name: string) => vi.fn(() => void started.order.push(name))
@@ -48,18 +68,47 @@ vi.mock('../../../../src/main/windows', () => {
       }
     }),
     showAppMenuOn: vi.fn(),
+    pageOfWindow: () => null,
     // Jede Seite im Test gehört zu einem Fenster der App (`ipc/sender.ts`).
     hasAppWindow: () => true
   }
 })
-vi.mock('../../../../src/main/menu', () => ({ installMenu: vi.fn(() => void started.order.push('menü')) }))
+// Zählt die Zuhörer: Fehlt im Zusammenbau das `own(...)` darum, bleibt einer nach dem Abbau.
+vi.mock('../../../../src/main/terminals', async (original) => {
+  const terminals = await original<typeof import('../../../../src/main/terminals')>()
+  return {
+    ...terminals,
+    onAttachmentsChanged: (listener: (exitedId?: string) => void) => {
+      const subscription = terminals.onAttachmentsChanged(listener)
+      host.attachmentListeners++
+      return {
+        dispose() {
+          host.attachmentListeners--
+          subscription.dispose()
+        }
+      }
+    }
+  }
+})
 vi.mock('../../../../src/main/language', async (original) => {
   const { createLanguage } = await original<typeof import('../../../../src/main/language')>()
   return {
-    createLanguage: (...given: Parameters<typeof createLanguage>) => ({
-      ...createLanguage(...given),
-      useChosenLanguage: vi.fn(() => void started.order.push('sprache'))
-    })
+    createLanguage: (...given: Parameters<typeof createLanguage>) => {
+      const language = createLanguage(...given)
+      return {
+        ...language,
+        useChosenLanguage: vi.fn(() => void started.order.push('sprache')),
+        // Zählt die Zuhörer des Menüs an der Sprache (technik/148).
+        onLanguageChanged: (listener: Parameters<typeof language.onLanguageChanged>[0]) => {
+          const stop = language.onLanguageChanged(listener)
+          host.languageListeners++
+          return () => {
+            host.languageListeners--
+            return stop()
+          }
+        }
+      }
+    }
   }
 })
 vi.mock('../../../../src/main/claude-check', () => ({
@@ -121,11 +170,12 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
   /** Löst ein Ereignis aus, wie die Hülle es täte. */
   const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
     (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
-  /** Was noch angemeldet ist: IPC, Ereignisse und Rechte. */
+  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und die Zuhörer an den Terminals. */
   const registered = () => ({
     ipc: handlers.size + listeners.size,
     events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
-    permissions: permissions.active
+    permissions: permissions.active,
+    attachments: host.attachmentListeners
   })
   /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
   const send = (channel: string, page: object, ...args: unknown[]): void => {
@@ -173,6 +223,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'minimap-compose-'))
   started.order.length = 0
   started.pages = []
+  host.helpers.length = 0
 })
 
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
@@ -198,6 +249,7 @@ describe('compose', () => {
       'hülle.rechte',
       'sprache',
       'menü',
+      'hülle.on:browser-window-focus',
       'fenster.start',
       // Nach dem ersten Fenster: Es lädt, während `claude` antwortet.
       'claude.prüfen',
@@ -213,15 +265,36 @@ describe('compose', () => {
     const composed = compose(parts(), shell)
     await settle()
     expect(registered().ipc).toBeGreaterThan(0)
-    expect(registered().events).toHaveLength(6)
+    expect(registered().events).toHaveLength(7)
+    expect(registered().events).toContain('browser-window-focus')
     expect(registered().permissions).toBe(1)
+    expect(registered().attachments).toBe(1)
+    expect(host.languageListeners).toBe(1)
     expect(processListeners()).toBe(before + 2)
 
     composed.dispose()
     composed.dispose()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    // Auch das Menü hört nicht mehr auf die Sprache.
+    expect(host.languageListeners).toBe(0)
     expect(processListeners()).toBe(before)
+  })
+
+  it('beendet unter Windows mit dem Abbau den PTY-Helfer, und er startet nicht neu (technik/148)', async () => {
+    const { shell } = fakeShell()
+
+    const composed = compose(parts('win32'), shell)
+    await settle()
+    expect(host.helpers).toHaveLength(1)
+    const [helper] = host.helpers as (EventEmitter & { kill: ReturnType<typeof vi.fn> })[]
+
+    composed.dispose()
+
+    expect(helper!.kill).toHaveBeenCalledOnce()
+    // Das Ende des Helfers kommt danach; es ist kein Absturz und startet keinen neuen.
+    helper!.emit('exit', 0)
+    expect(host.helpers).toHaveLength(1)
   })
 
   it('meldet nach einem Abbau vor „bereit“ nichts mehr an', async () => {
@@ -232,7 +305,7 @@ describe('compose', () => {
     ready()
     await settle()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
     expect(started.order).not.toContain('fenster.start')
   })
 
@@ -245,7 +318,7 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(0)
     expect(spy.info).not.toHaveBeenCalled()
     expect(host.logged).not.toHaveBeenCalled()
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
   })
 
   it('setzt unter Windows zuerst die App-ID', () => {
