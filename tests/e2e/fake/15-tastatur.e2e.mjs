@@ -12,7 +12,8 @@ import {
   keys,
   pause,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project, backToGrid, listBack, isWindows, isMac, withDialogs, waitForCalls } from './support/shared.mjs'
@@ -20,8 +21,8 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Mit der Tastatur durch die App (Feinschliff 13)', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const tile = () => find('article.has-live')
     const terminalFocused = () =>
       waitUntil(() => inPage(() => document.activeElement?.className === 'xterm-helper-textarea'), {

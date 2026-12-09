@@ -1,7 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { expect, expectOnlyWindows, find, innerText, test } from '../support/harness.mjs'
+import { expect, expectOnlyWindows, find, innerText, test, e2eRoot } from '../support/harness.mjs'
 import {
   project,
   explorerRow,
@@ -21,7 +21,7 @@ import { nordlicht } from './support/nordlicht.mjs'
 nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
   test.describe('Ordner öffnen und wechseln', () => {
     const otherName = 'Suedlicht'
-    const other = join(process.env.MINIMAP_E2E_ROOT, otherName)
+    const other = join(e2eRoot, otherName)
 
     test.beforeAll(() => mkdir(other, { recursive: true }))
     // Alle Fälle hier beginnen auf der Startseite.
@@ -37,7 +37,7 @@ nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
     })
 
     test('zeigt „Dieser Ordner lässt sich nicht öffnen.“ im Fenster und ohne System-Dialog, auf der Startseite wie in der Umgebung', async () => {
-      const missing = join(process.env.MINIMAP_E2E_ROOT, 'gibt-es-nicht')
+      const missing = join(e2eRoot, 'gibt-es-nicht')
       const cannotOpen = 'Dieser Ordner lässt sich nicht öffnen.'
       await withDialogs(async ({ choose, message }) => {
         await pick(choose, missing)
@@ -70,7 +70,7 @@ nordlicht(({ openProject, start, startPage, switchToProjectWindow }) => {
 
     test('sagt in einem leeren Ordner den nächsten Schritt, auch im Explorer', async () => {
       const emptyName = 'Leerlicht'
-      const empty = join(process.env.MINIMAP_E2E_ROOT, emptyName)
+      const empty = join(e2eRoot, emptyName)
       await mkdir(join(empty, 'leer'), { recursive: true })
       try {
         await withDialogs(async ({ choose }) => {

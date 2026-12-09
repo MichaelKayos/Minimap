@@ -80,12 +80,13 @@ test('Statusmenü eines Tickets steht am Knopf, Rückfall erzwungen (technik/145
   expect(await page.evaluate(() => globalThis.CSS.supports('anchor-name', '--a'))).toBe(false)
   const button = await toggle.boundingBox()
   const box = await menu.locator('xpath=..').boundingBox()
+  const viewport = page.viewportSize()
+  if (!button || !box || !viewport) throw new Error('Knopf, Menü oder Fenstergröße ohne Maße')
   // Unter dem Knopf (4px Abstand), oder bei knappem Platz darüber.
   const below = Math.abs(box.y - (button.y + button.height + 4)) <= 2
   const above = Math.abs(box.y + box.height - (button.y - 4)) <= 2
   expect(below || above).toBe(true)
   // Waagerecht: an der linken Kante des Knopfs, oder bei knappem Platz nach links gerückt, aber im Fenster und am Knopf.
-  const viewport = page.viewportSize()
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
   expect(box.x).toBeLessThanOrEqual(button.x + button.width)

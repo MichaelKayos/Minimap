@@ -19,11 +19,12 @@ import {
   switchTo,
   test,
   waitUntil,
-  windows
+  windows,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
-const root = process.env.MINIMAP_E2E_ROOT
+const root = e2eRoot
 const project = join(root, projectName)
 const transcripts = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))
 const agentsFile = join(root, 'agents.json')

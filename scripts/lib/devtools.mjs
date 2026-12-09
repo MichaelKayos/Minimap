@@ -23,7 +23,7 @@ export function devtools(port) {
   const connections = new Map()
 
   async function targets() {
-    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+    const list = /** @type {{ type: string }[]} */ (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json())
     return list.filter((target) => target.type === 'page')
   }
 

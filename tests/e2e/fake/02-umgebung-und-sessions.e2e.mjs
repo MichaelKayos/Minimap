@@ -12,7 +12,8 @@ import {
   keys,
   page,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
@@ -189,7 +190,7 @@ nordlicht(({ openProject, start, startPage }) => {
   })
 
   test('schließt mit Esc nur die Rückfrage zum Beenden, die Leseansicht bleibt (app-rahmen/34)', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     try {
       // Die arbeitende Session läuft im Hintergrund statt in einem Terminal: Nur dann fragt Beenden.
@@ -237,7 +238,7 @@ nordlicht(({ openProject, start, startPage }) => {
   })
 
   test('lässt die Stelle stehen, wenn darüber Nachrichten als Markdown erscheinen', async () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const sessionId = '00000000-0000-4000-8000-000000000003'
     const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
     const original = await readFile(transcript, 'utf8')
@@ -315,7 +316,7 @@ nordlicht(({ openProject, start, startPage }) => {
   })
 
   test('führt beendete Sessions hinter „Beendet“ und bringt eine fortgesetzte ins Raster', async () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const agents = await readFile(agentsFile, 'utf8')
     const finishedId = '00000000-0000-4000-8000-000000000003'
     try {

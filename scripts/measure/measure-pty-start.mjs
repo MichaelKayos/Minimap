@@ -17,8 +17,8 @@ import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { runChild } from '../lib/run-child.mjs'
 
-const [folder, runsArg = '10'] = process.argv.slice(2)
-if (!folder || process.platform !== 'win32') {
+const [folderArg, runsArg = '10'] = process.argv.slice(2)
+if (!folderArg || process.platform !== 'win32') {
   console.error('Aufruf unter Windows: node scripts/measure/measure-pty-start.mjs <vertrauter Ordner> [runs]')
   process.exit(2)
 }
@@ -27,13 +27,15 @@ const pty = require('node-pty')
 const version = require('node-pty/package.json').version
 
 /** claude.exe im PATH oder in ~/.local/bin, wie die App ohne npm-Shim. */
-const claude = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
+const folder = folderArg
+const found = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
   .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe'))
   .find((file) => existsSync(file))
-if (!claude) {
+if (!found) {
   console.error('claude.exe nicht gefunden')
   process.exit(2)
 }
+const claude = found
 
 const DA1_ANSWER = '\x1b[?1;2c'
 const PROLOGUE = /^(?:\x1b\[1t|\x1b\[0?c|\x1b\[\?1004h|\x1b\[\?9001h)+$/

@@ -28,6 +28,7 @@ async function mockMain(api, method) {
       const mocks = (globalThis.__minimapMocks ??= {})
       if (mocks[key]) port[method] = mocks[key].original
       const original = port[method]
+      /** @type {{ original: unknown, calls: unknown[][], implementation: (...args: unknown[]) => unknown }} */
       const mock = { original, calls: [], implementation: () => undefined }
       const plain = (value) =>
         JSON.parse(

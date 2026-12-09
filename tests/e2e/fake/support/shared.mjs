@@ -10,11 +10,12 @@ import {
   screenshot,
   switchTo,
   waitUntil,
-  windows
+  windows,
+  e2eRoot
 } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 
-export const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
+export const project = join(e2eRoot, projectName)
 export const projectCard = () => find(`button*=${projectName}`)
 export const explorerRow = (name) => find(`[role="treeitem"]*=${name}`)
 export const sessionHeading = (title) => find(`h2=${title}`)
@@ -228,7 +229,7 @@ export async function saveDiagnostics(directory) {
     folders
       .map((item) => item.name)
       .sort()
-      .at(-1)
+      .at(-1) ?? ''
   )
   const events = (await readFile(join(trace, 'operations.jsonl'), 'utf8'))
     .trim()

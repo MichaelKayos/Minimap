@@ -22,19 +22,21 @@ import { dirname, join } from 'node:path'
 import { claudeEnvironment, findClaudeLaunch } from '../../src/main/adapters/platform/win32-launch.ts'
 import { runChild } from '../lib/run-child.mjs'
 
-const [folder] = process.argv.slice(2)
-if (!folder || process.platform !== 'win32') {
+const [folderArg] = process.argv.slice(2)
+if (!folderArg || process.platform !== 'win32') {
   console.error('Aufruf unter Windows: node scripts/measure/measure-terminal.mjs <vertrauter Ordner>|--suchen')
   process.exit(2)
 }
-const launch = findClaudeLaunch(process.env.PATH ?? '', homedir())
-if (!launch) {
+const found = findClaudeLaunch(process.env.PATH ?? '', homedir())
+if (!found) {
   console.error('claude nicht gefunden: weder claude.exe noch ein claude.cmd mit erreichbarem Ziel im PATH.')
   process.exit(1)
 }
+const launch = found
+const folder = folderArg
 /** Die Argumente für `launch.file`: bei `claude.cmd` mit dem Skript für Node davor. */
 const claudeArgs = (args) => [...launch.prefixArgs, ...args]
-if (folder === '--suchen') {
+if (folderArg === '--suchen') {
   console.log(JSON.stringify(launch, null, 2))
   process.exit(0)
 }
@@ -87,7 +89,8 @@ async function quiet(state) {
 }
 
 async function attach(id, useConptyDll) {
-  const state = { raw: '', first: undefined, last: undefined, da1At: undefined, exited: undefined }
+  /** @type {{ raw: string, first?: number, last?: number, da1At?: number, exited?: number }} */
+  const state = { raw: '' }
   const started = performance.now()
   const p = pty.spawn(launch.file, claudeArgs(['attach', id]), {
     name: 'xterm-256color',
@@ -111,11 +114,12 @@ async function attach(id, useConptyDll) {
 
   const settled = await quiet(state)
   const build = { ...sequences(state.raw) }
+  /** @type {{ resizes: object[], [key: string]: unknown }} */
   const result = {
     useConptyDll,
     spawnBlockedMs: Math.round(spawnMs),
     firstOutputMs: state.first === undefined ? null : Math.round(state.first - started),
-    builtMs: settled ? Math.round(state.last - started) : null,
+    builtMs: settled && state.last !== undefined ? Math.round(state.last - started) : null,
     da1AskedAfterMs: state.da1At === undefined ? null : Math.round(state.da1At - started),
     build,
     resizes: []
@@ -126,7 +130,11 @@ async function attach(id, useConptyDll) {
     p.resize(size.cols, size.rows)
     await quiet(state)
     const raw = state.raw.slice(before)
-    result.resizes.push({ ...size, lastOutputMs: state.last > at ? Math.round(state.last - at) : 0, ...sequences(raw) })
+    result.resizes.push({
+      ...size,
+      lastOutputMs: (state.last ?? 0) > at ? Math.round((state.last ?? 0) - at) : 0,
+      ...sequences(raw)
+    })
   }
 
   const killAt = performance.now()

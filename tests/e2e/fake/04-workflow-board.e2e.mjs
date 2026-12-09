@@ -15,7 +15,8 @@ import {
   releaseKey,
   test,
   textOf,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
@@ -37,7 +38,7 @@ nordlicht(({ openProject, start }) => {
     // Die geteilte Workflow-Konfiguration liegt in `.minimap/`, unabhängig vom Basisordner.
     const minimapDir = join(project, '.minimap')
     const ticket = (name) => join(scratch, 'alpha', 'issues', name)
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+    const agentsFile = join(e2eRoot, 'agents.json')
     const card = (number) =>
       find(`//article[contains(@class, "card")][.//span[@class="ticket-id" and normalize-space(.)="#${number}"]]`)
     const details = () => find('aside.ticket-details')
@@ -259,7 +260,9 @@ nordlicht(({ openProject, start }) => {
       await openCard('02')
       await expect(details()).toContainText('mit Kommentar', innerText)
       await capture('workflow-ticket')
-      const [width, height] = await host.window.size({ containing: 'Nordlicht' })
+      const size = await host.window.size({ containing: 'Nordlicht' })
+      if (!size) throw new Error('Das Fenster Nordlicht hat keine Größe.')
+      const [width, height] = size
       const resize = (w, h) => host.window.resize({ containing: 'Nordlicht' }, w, h)
       try {
         // 1200 × 800 mit offenem Ticket: „Neue Session“ und „Neues Ticket“ bleiben in einer Zeile (workflow-board/28).
@@ -710,7 +713,7 @@ nordlicht(({ openProject, start }) => {
         await expect(find('.ticket-id=#01', find('section.column*=Umsetzen'))).toBeVisible()
       } finally {
         // Zurücksetzen für die anderen Fälle.
-        await rm(join(process.env.MINIMAP_E2E_ROOT, 'profile', 'workflow.json'), { force: true })
+        await rm(join(e2eRoot, 'profile', 'workflow.json'), { force: true })
       }
     })
 

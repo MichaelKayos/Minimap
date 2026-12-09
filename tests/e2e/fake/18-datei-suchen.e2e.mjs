@@ -12,7 +12,8 @@ import {
   pause,
   releaseKey,
   test,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project } from './support/shared.mjs'
@@ -20,7 +21,7 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Datei suchen', () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const agentsFile = join(root, 'agents.json')
     const search = () => find('dialog.file-search')
     const field = () => find('input', search())

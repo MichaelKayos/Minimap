@@ -1,13 +1,13 @@
 import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionTitles } from '../fixtures/fixtures.mjs'
-import { expect, find, inPage, innerText, pause, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, inPage, innerText, pause, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { project } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Subagents', () => {
-    const root = process.env.MINIMAP_E2E_ROOT
+    const root = e2eRoot
     const agentsFile = join(root, 'agents.json')
     const sessionId = '00000000-0000-4000-8000-000000000003'
     const projectFolder = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))

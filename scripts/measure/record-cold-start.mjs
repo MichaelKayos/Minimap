@@ -14,17 +14,19 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 
-const [folder, target] = process.argv.slice(2)
-if (!folder || !target || process.platform !== 'win32') {
+const [folderArg, target] = process.argv.slice(2)
+if (!folderArg || !target || process.platform !== 'win32') {
   console.error('Aufruf unter Windows: node scripts/measure/record-cold-start.mjs <vertrauter Ordner> <Ausgabe.json>')
   process.exit(2)
 }
 const require = createRequire(join(import.meta.dirname, '..', '..', 'package.json'))
 const pty = require('node-pty')
-const claude = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
+const folder = folderArg
+const found = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
   .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe'))
   .find((file) => existsSync(file))
-if (!claude) throw new Error('claude.exe nicht gefunden')
+if (!found) throw new Error('claude.exe nicht gefunden')
+const claude = found
 
 const DA1_ANSWER = '\x1b[?1;2c'
 

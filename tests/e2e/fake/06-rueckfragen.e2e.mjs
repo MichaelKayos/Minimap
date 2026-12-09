@@ -11,7 +11,8 @@ import {
   pause,
   test,
   textOf,
-  waitUntil
+  waitUntil,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project, backToGrid, isWindows, withDialogs, assetShot } from './support/shared.mjs'
@@ -21,7 +22,7 @@ nordlicht(({ openProject }) => {
   test.describe('Rückfragen und Hinweise (Feinschliff 16)', () => {
     test('erklärt jede Berechtigung im Dialog und zeigt die gemerkte Wahl auf der Karte', async () => {
       const choicesFile = (await host.paths.userData()) + '/new-session.json'
-      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       try {
         await openProject()
@@ -72,7 +73,7 @@ nordlicht(({ openProject }) => {
 
     /** Eine Session mit Transkript, die im Hintergrund läuft. Gibt die Aufräumarbeit zurück. */
     async function backgroundSession(sessionId, id, title) {
-      const root = process.env.MINIMAP_E2E_ROOT
+      const root = e2eRoot
       const agentsFile = join(root, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
@@ -108,7 +109,7 @@ nordlicht(({ openProject }) => {
     async function stopOnTile(title, id) {
       await waitUntil(
         () =>
-          readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)).then(
+          readFile(join(e2eRoot, `eingabe-${id}`)).then(
             () => true,
             () => false
           ),
@@ -156,7 +157,7 @@ nordlicht(({ openProject }) => {
         // Das Fortsetzen hängt wieder ein Terminal an: das der neuen ID.
         await waitUntil(
           () =>
-            readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16')).then(
+            readFile(join(e2eRoot, 'eingabe-weiter16')).then(
               () => true,
               () => false
             ),
@@ -165,7 +166,7 @@ nordlicht(({ openProject }) => {
         await expect(find('button.undo-stop')).not.toBeAttached()
       } finally {
         await cleanUp()
-        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16'), { force: true })
+        await rm(join(e2eRoot, 'eingabe-weiter16'), { force: true })
       }
     })
 
@@ -177,7 +178,7 @@ nordlicht(({ openProject }) => {
       try {
         await openProject()
         await waitUntil(() =>
-          readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-frage18')).then(
+          readFile(join(e2eRoot, 'eingabe-frage18')).then(
             () => true,
             () => false
           )
@@ -194,7 +195,7 @@ nordlicht(({ openProject }) => {
         await keys(Key.Enter)
         await expect(question).not.toBeAttached()
         await expect(find('.operation-stack')).not.toBeAttached()
-        expect(await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')).toContain('frage18')
+        expect(await readFile(join(e2eRoot, 'agents.json'), 'utf8')).toContain('frage18')
       } finally {
         await cleanUp()
       }

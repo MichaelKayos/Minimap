@@ -87,6 +87,7 @@ async function runStage(stage, prepare) {
     const config = join(import.meta.dirname, 'playwright.config.mjs')
     const command = [process.execPath, cli, 'test', '--config', config]
     const [file, ...args] = display ? [...display, ...command] : command
+    if (file === undefined) throw new Error('Kein Programm zum Starten der Suite.')
     const worker = spawn(file, args, { stdio: 'inherit', env })
     const [exitCode, signal] = await once(worker, 'close')
 

@@ -16,7 +16,8 @@ import {
   switchTo,
   test,
   waitUntil,
-  windows
+  windows,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import {
@@ -265,7 +266,7 @@ nordlicht(({ openProject }) => {
       })
 
       test('fragt beim Wechseln der Umgebung, bevor das alte Fenster sich schließt', async () => {
-        const folder = join(process.env.MINIMAP_E2E_ROOT, 'andere-umgebung')
+        const folder = join(e2eRoot, 'andere-umgebung')
         await mkdir(folder, { recursive: true })
         const file = await make('wechsel.txt', 'wechsel')
         const first = await openProject()
