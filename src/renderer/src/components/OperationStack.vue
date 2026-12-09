@@ -20,7 +20,13 @@ const sessionMenu = useSessionMenuStore()
 const startup = useStartupStore()
 const t = useMessages()
 
-const shown = computed(() => !!notices.pendingStops.size || !!notices.stopNotice || !!notices.notice)
+/** Hinweise des Fensters: die Meldungen und die gescheiterte Verknüpfung, je mit eigenem Schließen nach Art. */
+const windowNotices = computed(() =>
+  (['window', 'link-failed'] as const).flatMap((kind) => {
+    const item = notices.ofKind(kind)
+    return item ? [item] : []
+  }))
+const shown = computed(() => !!notices.pendingStops.size || !!notices.stopNotice || !!windowNotices.value.length)
 const stopResult = computed(() => (notices.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed))
 </script>
 
@@ -34,10 +40,10 @@ const stopResult = computed(() => (notices.stopNotice?.success ? t.value.environ
     @focusin="notices.hold('focus', true)"
     @focusout="notices.hold('focus', false)"
   >
-    <section v-if="notices.notice" class="operation window-notice" role="status">
-      <p>{{ notices.notice.text }}</p>
-      <p v-if="notices.notice.detail" class="notice-detail">{{ notices.notice.detail }}</p>
-      <button type="button" class="button quiet" @click="notices.closeKind('window')">{{ t.environment.view.closeNotice }}</button>
+    <section v-for="item in windowNotices" :key="item.id" class="operation window-notice" role="status">
+      <p>{{ item.text }}</p>
+      <p v-if="item.detail" class="notice-detail">{{ item.detail }}</p>
+      <button type="button" class="button quiet" @click="notices.close(item.id)">{{ t.environment.view.closeNotice }}</button>
     </section>
     <section v-for="[id, pending] in notices.pendingStops" :key="id" class="operation">
       <strong>{{ pending.title }}</strong>

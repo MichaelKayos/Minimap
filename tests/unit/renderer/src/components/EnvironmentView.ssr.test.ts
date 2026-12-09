@@ -172,4 +172,18 @@ describe('EnvironmentView', () => {
     expect(html).toMatch(/<\/section> <section class="operation"> <strong>Titel b<\/strong> <p class="loading-notice" role="status">.*?<\/p> <\/section> <section class="operation" role="status">/)
     expect(html).toMatch(/<aside class="operation-stack" aria-label="[^"]+"> <section class="operation window-notice" role="status"> <p>Erledigt<\/p> <p class="notice-detail">a b<\/p> <button type="button" class="button quiet">[^<]+<\/button> <\/section> <section class="operation">.*?<section class="operation" role="status"> <strong>Titel a<\/strong> <p>[^<]+<\/p> <button type="button" class="button quiet undo-stop"> <svg/)
   })
+
+  it('zeigt die gescheiterte Verknüpfung als Hinweis des Fensters und schließt sie nach Art, ohne andere', async () => {
+    const notices = useNoticesStore()
+    notices.showNotice('Erledigt')
+    notices.show({ kind: 'link-failed', tone: 'error', text: 'Verknüpfung gescheitert', ttl: 0 })
+    let html = await render()
+    expect(html).toMatch(/<section class="operation window-notice" role="status"> <p>Verknüpfung gescheitert<\/p>/)
+    expect(html).toContain('<p>Erledigt</p>')
+
+    notices.closeKind('link-failed')
+    html = await render()
+    expect(html).not.toContain('Verknüpfung gescheitert')
+    expect(html).toContain('<p>Erledigt</p>')
+  })
 })
