@@ -1,0 +1,222 @@
+{
+  "$comment": "Fälle der PTY-Konformitätssuite (technik/81, 115), sprachneutral: Programm, Schritte, Erwartung. Jeder PtyPort-Adapter muss sie bestehen; ein Rust-Adapter liest dieselbe Datei. Programme: sleep (still, läuft bis zum Beenden), echo-input (gibt Eingabe aus), print {text, code} (gibt text aus, endet mit code), exit {code}, repeat {text, times} (gibt text times-mal aus, endet mit 0), split-utf8 {text} (schickt die UTF-8-Bytes einzeln mit Pause), cut {text, at} (schickt text in zwei Stücken, geteilt nach at UTF-16-Einheiten, auch mitten in einem Zeichen; wo die Plattform Bytes liefert, mitten in dessen UTF-8-Bytes), stubborn (ignoriert hangup und terminate, meldet 'ready'), size-report (meldet nach kurzer Pause 'Zeilen Spalten'), missing (Datei gibt es nicht), unopenable (die PTY lässt sich nicht anlegen), never-starts (der Helfer meldet den Start nie), show-launch {args, probe} (bekommt args als Argumente und probe als Umgebungsvariable MINIMAP_PROBE und gibt aus: je Argument, dann Arbeitsordner, dann MINIMAP_PROBE in eckigen Klammern). Schritte: waitStarted, write, resize [cols, rows], kill (Art), waitData (Text), waitExit, pause (ms), assertRunning, listen (Name, optional throws: der Zuhörer wirft), unlisten (Name), shutdown (PtyPort.shutdown; jedes Terminal muss noch im Aufruf geendet haben), passStartLimit (die Zeit bis zum Aufgeben eines Starts verstreicht), crashHelper (der Helfer endet unerwartet). Nach den Schritten wartet die Suite auf das Ende jedes Terminals (höchstens 5 s) und dann 100 ms auf Nachzügler. Erwartung: started (true, false oder 'settles'), exitCount, exit (Teilvergleich mit dem Ende), failedStart (exited mit Code ungleich 0, oder open-failed mit started false), output {contains, equals, whole (gleicht Byte für Byte dem, was das Programm schrieb; CR LF zählt als LF), noReplacement, wholeCodePoints}, rawKills ('none' oder 'once-per-mode': was beim Programm an Signalen oder Schließen ankam), listeners (je Name: exits, output). Für jedes Terminal gilt außerdem: keine Ausgabe nach dem Ende, kein Ende während einer Anmeldung an onExit, exited nur mit started true, open-failed und start-timeout nur mit started false. alongside {program, expect}: ein zweites Terminal derselben Sitzung, gleich danach gestartet. needs 'helper': nur für Adapter, deren Terminals in einem Helfer laufen.",
+  "cases": [
+    {
+      "name": "started erfüllt sich mit true für ein laufendes Programm",
+      "program": {"kind": "sleep"},
+      "steps": [{"waitStarted": true}, {"assertRunning": true}, {"kill": "force"}],
+      "expect": {"started": true, "exitCount": 1}
+    },
+    {
+      "name": "ein Programm, das sich nicht starten lässt, endet genau einmal: exited mit Code ungleich 0 oder open-failed mit started false",
+      "program": {"kind": "missing"},
+      "expect": {"started": "settles", "exitCount": 1, "failedStart": true}
+    },
+    {
+      "name": "Echo: geschriebene Eingabe kommt als Ausgabe zurück",
+      "program": {"kind": "echo-input"},
+      "steps": [{"waitStarted": true}, {"write": "hallo\n"}, {"waitData": "hallo"}, {"kill": "force"}],
+      "expect": {"output": {"contains": "hallo"}, "exitCount": 1}
+    },
+    {
+      "name": "Exit-Code des Programms kommt als exited an",
+      "program": {"kind": "exit", "code": 3},
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "code": 3, "killed": false}}
+    },
+    {
+      "name": "Ende kommt nach der letzten Ausgabe, genau einmal",
+      "program": {"kind": "print", "text": "letzte-zeile", "code": 0},
+      "expect": {"exitCount": 1, "output": {"whole": true}, "exit": {"kind": "exited", "code": 0, "killed": false, "beforeOutput": false}}
+    },
+    {
+      "name": "ohne jede Ausgabe meldet das Ende beforeOutput: true",
+      "program": {"kind": "exit", "code": 0},
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "beforeOutput": true}}
+    },
+    {
+      "name": "ganze Codepunkte, auch wenn Bytes einzeln ankommen (Umlaut, Euro, Emoji)",
+      "program": {"kind": "split-utf8", "text": "ä€😀x"},
+      "expect": {"exitCount": 1, "output": {"contains": "ä€😀x", "noReplacement": true, "wholeCodePoints": true}}
+    },
+    {
+      "name": "write nach dem Ende ist ohne Wirkung und wirft nicht",
+      "program": {"kind": "exit", "code": 0},
+      "steps": [{"waitExit": true}, {"write": "zu spät\n"}, {"pause": 100}],
+      "expect": {"exitCount": 1, "output": {"equals": ""}}
+    },
+    {
+      "name": "resize nach dem Ende wirft nicht",
+      "program": {"kind": "exit", "code": 0},
+      "steps": [{"waitExit": true}, {"resize": [100, 30]}, {"resize": [1, 1]}],
+      "expect": {"exitCount": 1}
+    },
+    {
+      "name": "kill nach dem Ende ist ohne Wirkung und wirft nicht",
+      "program": {"kind": "exit", "code": 0},
+      "steps": [
+        {"waitExit": true},
+        {"kill": "hangup"},
+        {"kill": "terminate"},
+        {"kill": "force"},
+        {"pause": 100}
+      ],
+      "expect": {"exitCount": 1, "exit": {"killed": false}}
+    },
+    {
+      "name": "terminate beendet das Programm; das Ende meldet killed, auch bei doppeltem Aufruf",
+      "program": {"kind": "sleep"},
+      "steps": [{"waitStarted": true}, {"kill": "terminate"}, {"kill": "terminate"}],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}}
+    },
+    {
+      "name": "hangup beendet das Programm; das Ende meldet killed",
+      "program": {"kind": "sleep"},
+      "steps": [{"waitStarted": true}, {"kill": "hangup"}, {"kill": "hangup"}],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}}
+    },
+    {
+      "name": "force beendet ein Programm, das hangup und terminate ignoriert",
+      "program": {"kind": "stubborn"},
+      "steps": [
+        {"waitStarted": true},
+        {"waitData": "ready"},
+        {"kill": "hangup"},
+        {"kill": "terminate"},
+        {"pause": 300},
+        {"assertRunning": true},
+        {"kill": "force"},
+        {"kill": "force"}
+      ],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}}
+    },
+    {
+      "name": "force gleich nach spawn, noch vor started, beendet das Programm",
+      "program": {"kind": "sleep"},
+      "steps": [{"kill": "force"}],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}}
+    },
+    {
+      "name": "eine Größenänderung vor der ersten Ausgabe gilt",
+      "program": {"kind": "size-report"},
+      "size": [100, 30],
+      "steps": [{"resize": [120, 40]}],
+      "expect": {"exitCount": 1, "output": {"contains": "40 120"}}
+    },
+    {
+      "name": "1 MB Ausgabe, dann das Ende: alles kommt an, Byte für Byte, vor dem Ende",
+      "program": {"kind": "repeat", "text": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_", "times": 16384},
+      "expect": {"exitCount": 1, "output": {"whole": true}, "exit": {"kind": "exited", "code": 0, "killed": false}}
+    },
+    {
+      "name": "ein Stück, das auf einem einzelnen hohen Surrogat endet, kommt als ganze Codepunkte an",
+      "program": {"kind": "cut", "text": "a😀b", "at": 2},
+      "expect": {"exitCount": 1, "output": {"whole": true, "noReplacement": true, "wholeCodePoints": true}}
+    },
+    {
+      "name": "force, wenn started false wird, sendet nichts an das Programm",
+      "program": {"kind": "unopenable"},
+      "steps": [{"kill": "force"}],
+      "expect": {"started": false, "exitCount": 1, "exit": {"kind": "open-failed"}, "rawKills": "none"}
+    },
+    {
+      "name": "je Art kommt höchstens ein rohes Kill beim Programm an",
+      "program": {"kind": "stubborn"},
+      "steps": [
+        {"waitStarted": true},
+        {"waitData": "ready"},
+        {"kill": "hangup"},
+        {"kill": "hangup"},
+        {"kill": "terminate"},
+        {"kill": "terminate"},
+        {"pause": 200},
+        {"assertRunning": true},
+        {"kill": "force"},
+        {"kill": "force"},
+        {"kill": "hangup"}
+      ],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}, "rawKills": "once-per-mode"}
+    },
+    {
+      "name": "write vor started kommt in Reihenfolge an",
+      "program": {"kind": "echo-input"},
+      "steps": [
+        {"write": "a"},
+        {"write": "b"},
+        {"waitStarted": true},
+        {"write": "c"},
+        {"waitData": "abc"},
+        {"kill": "force"}
+      ],
+      "expect": {"exitCount": 1, "output": {"contains": "abc"}}
+    },
+    {
+      "name": "resize(0, 0) wirft nicht, das Programm läuft weiter",
+      "program": {"kind": "sleep"},
+      "steps": [
+        {"waitStarted": true},
+        {"resize": [0, 0]},
+        {"pause": 50},
+        {"assertRunning": true},
+        {"kill": "force"}
+      ],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}}
+    },
+    {
+      "name": "ein vor dem Ende abgemeldeter Zuhörer bekommt nichts mehr",
+      "program": {"kind": "print", "text": "letzte-zeile", "code": 0},
+      "steps": [{"listen": "weg"}, {"unlisten": "weg"}],
+      "expect": {"exitCount": 1, "output": {"whole": true}, "listeners": {"weg": {"exits": 0, "output": ""}}}
+    },
+    {
+      "name": "Abmelden nach dem Ende ist ohne Wirkung und wirft nicht",
+      "program": {"kind": "print", "text": "letzte-zeile", "code": 0},
+      "steps": [{"listen": "nachher"}, {"waitExit": true}, {"unlisten": "nachher"}, {"pause": 20}],
+      "expect": {"exitCount": 1, "listeners": {"nachher": {"exits": 1, "output": "letzte-zeile"}}}
+    },
+    {
+      "name": "wer sich nach dem Ende an onExit anmeldet, bekommt es nachgeliefert, genau einmal, nicht während der Anmeldung",
+      "program": {"kind": "exit", "code": 4},
+      "steps": [{"waitExit": true}, {"listen": "spät"}, {"pause": 20}],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "code": 4}, "listeners": {"spät": {"exits": 1, "output": ""}}}
+    },
+    {
+      "name": "ein Zuhörer, der wirft, hält die anderen nicht auf",
+      "program": {"kind": "print", "text": "letzte-zeile", "code": 0},
+      "steps": [{"listen": "wirft", "throws": true}, {"listen": "danach"}],
+      "expect": {"exitCount": 1, "output": {"whole": true}, "listeners": {"danach": {"exits": 1, "output": "letzte-zeile"}}}
+    },
+    {
+      "name": "shutdown() beendet jedes lebende Terminal genau einmal mit host-lost, noch im Aufruf",
+      "program": {"kind": "sleep"},
+      "alongside": {"program": {"kind": "sleep"}, "expect": {"exitCount": 1, "exit": {"kind": "host-lost"}}},
+      "steps": [{"waitStarted": true}, {"shutdown": true}, {"pause": 100}],
+      "expect": {"exitCount": 1, "exit": {"kind": "host-lost"}}
+    },
+    {
+      "name": "zwei Terminals vertauschen nie Ausgabe",
+      "program": {"kind": "repeat", "text": "eins-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "times": 2048},
+      "alongside": {"program": {"kind": "repeat", "text": "zwei-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", "times": 2048}, "expect": {"exitCount": 1, "output": {"whole": true}}},
+      "expect": {"exitCount": 1, "output": {"whole": true}}
+    },
+    {
+      "name": "Argumente mit Leerzeichen und Zeilenumbruch, Arbeitsordner und Umgebung kommen beim Programm an",
+      "program": {"kind": "show-launch", "args": ["mit Leerzeichen", "zwei\nZeilen", "", "ä € 😀", "\"'$HOME\\"], "probe": "Wert mit Leerzeichen"},
+      "expect": {"exitCount": 1, "output": {"whole": true}, "exit": {"kind": "exited", "code": 0}}
+    },
+    {
+      "name": "ein Terminal, dessen Start der Helfer nie meldet, endet nach der Frist mit start-timeout",
+      "needs": "helper",
+      "program": {"kind": "never-starts"},
+      "steps": [{"kill": "force"}, {"passStartLimit": true}],
+      "expect": {"started": false, "exitCount": 1, "exit": {"kind": "start-timeout"}, "rawKills": "none"}
+    },
+    {
+      "name": "endet der Helfer unerwartet, enden alle seine Terminals genau einmal mit host-lost",
+      "needs": "helper",
+      "program": {"kind": "sleep"},
+      "alongside": {"program": {"kind": "echo-input"}, "expect": {"exitCount": 1, "exit": {"kind": "host-lost"}}},
+      "steps": [{"waitStarted": true}, {"crashHelper": true}, {"waitExit": true}, {"pause": 100}],
+      "expect": {"exitCount": 1, "exit": {"kind": "host-lost"}}
+    }
+  ]
+}

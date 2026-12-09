@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 115: PTY-Konformität gegen die echten Adapter
 
 **What to build:** Die Konformitätssuite, die in `npm run check` läuft, prüft das Fake-PTY aus `tests/fakes/`, nicht `ptyHandle` und keinen der beiden Adapter. Der Windows-Adapter hat gar keine Prüfung. Die Suite läuft künftig im Check gegen beide Adapter mit einer Schleife statt eines echten PTY und prüft, was sie verspricht.
@@ -21,12 +24,21 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Die Suite läuft in `npm test` gegen beide Adapter über die Schleifen-Treiber und gegen das Fake-PTY; `npm run test:pty` weiter gegen echtes node-pty unter Unix.
-- [ ] Die neuen Fälle stehen in `conformance-cases.json` und sind grün.
-- [ ] Ein absichtlich abgeschnittenes letztes Stück lässt die Suite scheitern (geprüft, danach entfernt).
-- [ ] Unter Windows nicht ausgeführt: steht unter `## Comments`; `91` bleibt die Abnahme.
-- [ ] `npm run check` grün.
+- [x] Die Suite läuft in `npm test` gegen beide Adapter über die Schleifen-Treiber und gegen das Fake-PTY; `npm run test:pty` weiter gegen echtes node-pty unter Unix.
+- [x] Die neuen Fälle stehen in `conformance-cases.json` und sind grün.
+- [x] Ein absichtlich abgeschnittenes letztes Stück lässt die Suite scheitern (geprüft, danach entfernt).
+- [x] Unter Windows nicht ausgeführt: steht unter `## Comments`; `91` bleibt die Abnahme.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.6.
+- 2026-12-09, umgesetzt (nur Linux):
+  - Treiber: `conformance.unix.test.ts` (`unixPty` mit geskriptetem `spawn`) und `conformance.win32.test.ts` (`windowsPty` mit nachgebautem `utilityProcess`, darin der echte `ptyHost`; Nachrichten gehen später und als `structuredClone` wie über IPC) laufen in `npm test`. Das geskriptete Programm steht in `tests/pty/scripted.ts` (verhält sich wie node-pty: Ausgabe und Ende später, `resize` wirft bei Größen unter 1, Signale; `split-utf8` dekodiert wie node-pty mit `StringDecoder`). Die abstrakten Programme und was sie ausgeben in `tests/pty/programs.ts`. `conformance.unix.pty.test.ts` läuft weiter gegen echtes node-pty, jetzt mit einem Port je Fall, einem Arbeitsordner mit Leerzeichen und einem `spawn`, der die rohen Signale mitschreibt.
+  - Neue Fälle (15): 1 MB Ausgabe Byte für Byte (`output.whole`), Stück endet auf hohem Surrogat (`cut`), `force` bei `started: false` sendet nichts (`rawKills: none`), höchstens ein rohes Kill je Art, `write` vor `started` in Reihenfolge, `resize(0, 0)`, Abmelden vor und nach dem Ende, spätes `onExit` (nicht während der Anmeldung), werfender Zuhörer, `shutdown()` mit zwei lebenden Terminals (Ende noch im Aufruf), zwei Terminals ohne vertauschte Ausgabe, Argumente/Arbeitsordner/Umgebung (`show-launch`), `start-timeout` und `host-lost` (`needs: helper`, nur der Windows-Treiber). „Ende nach der letzten Ausgabe“ vergleicht jetzt die ganze Ausgabe statt `contains`. Für jedes Terminal prüft die Suite außerdem: kein Ende während `onExit()`, `exited` nur mit `started: true`, `open-failed`/`start-timeout` nur mit `false`.
+  - „Programm fehlt“: `failedStart` erlaubt `exited` mit Code ≠ 0 oder `open-failed` mit `started: false`. `beforeOutput: true` ließ sich nicht verlangen: Echtes node-pty schreibt den Fehler von execvp ins Terminal, bevor es endet.
+  - Fake-PTY (`tests/fakes/pty.ts`) erfüllt jetzt die Zusagen aus technik/114: spätes `onExit` im nächsten Mikrotask, werfende Zuhörer isoliert, `onKill` je Art höchstens einmal und `force` erst nach `started: true` (`kills` zählt weiter jeden Aufruf), `shutdown()` beendet lebende PTYs mit `host-lost`, eine Zeichenhälfte am Ende eines Stücks wartet auf das nächste. Neu: Option `onWrite` (für das Echo-Programm). Der Fake-Treiber nutzt jetzt `fakePtyPort` statt eines eigenen Handles. Fake: 28 Fälle, Unix-Schleife: 28, Windows-Schleife: 30, echtes node-pty: 28 (die zwei Helfer-Fälle laufen nur mit Helfer).
+  - Abgeschnittenes letztes Stück geprüft: `batch.end()` in `unix.ts` und `terminal.batch.end()` in `win32/host.ts` auskommentiert → „1 MB Ausgabe“ und „zwei Terminals“ scheitern in beiden Schleifen-Treibern und unter `test:pty` (dort auch `show-launch`); danach zurückgesetzt. Ebenso geprüft: ohne „je Art einmal“ und ohne nachgeliefertes `onExit` in `handle.ts` scheitern die passenden Fälle.
+  - Abweichungen vom Entwurf: `conformance-cases.json` liegt jetzt unter `fixtures/pty/` (Ort für sprachneutrale Fixtures, technik/105) statt `tests/pty/`; `docs/electron-testing.md` nennt Pfad, Treiber und Fälle. `unopenable` (PTY lässt sich nicht anlegen) ist unter Unix nachgestellt: node-pty wirft dort praktisch nie (fehlende Datei, fehlender Ordner, `cols: 0` enden alle als `exited`), der Treiber lässt `spawn` werfen. `cut` auf echtem node-pty teilt die UTF-8-Bytes mitten im Zeichen; eine einzelne Surrogat-Hälfte als String gibt es dort nicht. Die 30 s Startfrist im Windows-Treiber vergehen über `vi.useFakeTimers({ shouldAdvanceTime: true })`.
+  - Nicht ausgeführt: Windows (echtes ConPTY; technik/91 bleibt die Abnahme) und macOS. Der Windows-Adapter lief nur gegen die Schleife unter Linux.
+  - `VITEST_MAX_WORKERS=1 npm run check` grün (436 Dateien, 4772 bestanden, 15 übersprungen); `npm run test:pty` grün (28 bestanden, 1 übersprungen); `npm run quality:change -- --base feature/fundament`: „No issues in 12 changed files“, nach dem Rebase auf feature/fundament (5376676) erneut alle drei grün, dort „No issues in 13 changed files“ (ein erster Lauf meldete drei Komplexitätsbefunde in Testdateien, `command`, `run`, `script`; behoben mit Tabellen je Programmart, `byKind` in `programs.ts`).

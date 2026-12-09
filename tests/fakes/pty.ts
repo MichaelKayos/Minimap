@@ -22,6 +22,15 @@ export interface FakePty extends PtyHandle {
   readonly exited: boolean
 }
 
+/** Ruft einen Zuhörer; wirft er, hören die anderen trotzdem (wie der Adapter, der den Fehler ins Protokoll schreibt). */
+function call<T>(listener: (value: T) => void, value: T): void {
+  try {
+    listener(value)
+  } catch {
+    // Die Zusage des Ports: Ein werfender Zuhörer hält die anderen nicht auf.
+  }
+}
+
 function listeners<T>() {
   const all = new Set<(value: T) => void>()
   return {
@@ -29,15 +38,26 @@ function listeners<T>() {
       all.add(listener)
       return { dispose: () => void all.delete(listener) }
     },
-    emit: (value: T) => [...all].forEach((listener) => listener(value))
+    emit: (value: T) => [...all].forEach((listener) => call(listener, value))
   }
+}
+
+/** Endet mit der ersten Hälfte eines Zeichens aus zwei UTF-16-Einheiten. */
+function endsInHalf(text: string): boolean {
+  const last = text.charCodeAt(text.length - 1)
+  return last >= 0xd800 && last <= 0xdbff
 }
 
 export interface FakePtyOptions {
   /** Ob `started` sofort `true` ist, wie unter Unix. Sonst ruft der Test `start()`. */
   startedAtOnce?: boolean
-  /** Was `kill` tut, etwa das Terminal beenden. */
+  /**
+   * Was `kill` tut, etwa das Terminal beenden. Wie im Port: je Art höchstens
+   * einmal, nicht nach dem Ende, `force` erst, wenn `started` true wurde.
+   */
   onKill?(pty: FakePty, mode: KillMode): void
+  /** Was `write` beim Programm auslöst, etwa ein Echo. */
+  onWrite?(pty: FakePty, text: string): void
 }
 
 export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}): FakePty {
@@ -47,6 +67,11 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
   const started = new Promise<boolean>((resolve) => (markStarted = resolve))
   let exited = false
   let hadOutput = false
+  /** Die erste Hälfte eines Zeichens, bis die zweite kommt. */
+  let half = ''
+  /** Das Ende, für Zuhörer, die sich danach anmelden. */
+  let ending: PtyExit | undefined
+  const effective = new Set<KillMode>()
   const pty: FakePty = {
     request,
     written: [],
@@ -59,31 +84,57 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
     start: (running = true) => markStarted(running),
     output(text) {
       if (exited) return
+      let whole = half + text
+      half = ''
+      if (endsInHalf(whole)) {
+        half = whole.slice(-1)
+        whole = whole.slice(0, -1)
+      }
+      if (!whole) return
       hadOutput = true
-      data.emit(text)
+      data.emit(whole)
     },
     exit(exit = {}) {
       if (exited) return
+      // Wie der Bündler der Adapter: Was noch wartet, geht vor dem Ende.
+      if (half) data.emit(half)
       exited = true
       markStarted(false)
       const other = (value: typeof exit): value is Exclude<PtyExit, { kind: 'exited' }> =>
         value.kind !== undefined && value.kind !== 'exited'
-      exits.emit(other(exit)
+      ending = other(exit)
         ? exit
-        : { beforeOutput: !hadOutput, killed: pty.kills.length > 0, code: 0, ...exit, kind: 'exited' })
+        : { beforeOutput: !hadOutput, killed: pty.kills.length > 0, code: 0, ...exit, kind: 'exited' }
+      exits.emit(ending)
     },
     write(text) {
-      if (!exited) pty.written.push(text)
+      if (exited) return
+      pty.written.push(text)
+      options.onWrite?.(pty, text)
     },
     resize(cols, rows) {
       if (!exited) pty.resized.push([cols, rows])
     },
     kill(mode) {
       pty.kills.push(mode)
-      options.onKill?.(pty, mode)
+      if (exited || effective.has(mode)) return
+      effective.add(mode)
+      if (mode !== 'force') return options.onKill?.(pty, mode)
+      void started.then((running) => {
+        if (running && !exited) options.onKill?.(pty, mode)
+      })
     },
     onData: (listener) => data.add(listener),
-    onExit: (listener) => exits.add(listener)
+    onExit(listener) {
+      if (!ending) return exits.add(listener)
+      // Nachgeliefert im nächsten Mikrotask, wie im Port.
+      const exit = ending
+      let active = true
+      queueMicrotask(() => {
+        if (active) call(listener, exit)
+      })
+      return { dispose: () => void (active = false) }
+    }
   }
   if (options.startedAtOnce ?? true) markStarted(true)
   return pty
@@ -91,7 +142,8 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
 
 /**
  * Ein Port, der jede gestartete PTY aufhebt. `waitsForExitsOnQuit`: wie unter
- * Windows (Standard: wie unter macOS und Linux).
+ * Windows (Standard: wie unter macOS und Linux). `shutdown` beendet jede noch
+ * lebende PTY mit `host-lost`, wie der Port verspricht.
  */
 export function fakePtyPort(options: FakePtyOptions & { waitsForExitsOnQuit?: boolean } = {}) {
   const spawned: FakePty[] = []
@@ -105,7 +157,10 @@ export function fakePtyPort(options: FakePtyOptions & { waitsForExitsOnQuit?: bo
     },
     warmUp: () => void calls.warmUp++,
     waitsForExitsOnQuit: options.waitsForExitsOnQuit ?? false,
-    shutdown: () => void calls.shutdown++
+    shutdown() {
+      calls.shutdown++
+      for (const pty of spawned) pty.exit({ kind: 'host-lost' })
+    }
   }
   return {
     port,
