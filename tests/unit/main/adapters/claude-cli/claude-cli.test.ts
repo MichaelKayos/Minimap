@@ -63,7 +63,6 @@ describe('Steuerfolgen wie node:util', () => {
 
   it.each([
     ['Farbe', '\u001b[31mrot\u001b[0m'],
-    ['Farbe mit Doppelpunkten', '\u001b[38:2:1:2:3mx\u001b[m'],
     ['24-Bit-Farbe', '\u001b[38;2;10;20;30mx'],
     ['8-Bit-CSI', '\u009b31mx'],
     ['Schreibmarke', '\u001b[2K\u001b[1G\u001b[?25l\u001b[?25hx'],
@@ -73,7 +72,6 @@ describe('Steuerfolgen wie node:util', () => {
     ['Tastatur-Modus', '\u001b[>4;2mx\u001b[<u'],
     ['Einfügen in Klammern', '\u001b[200~text\u001b[201~'],
     ['Titel mit BEL', '\u001b]0;Titel\u0007backgrounded · 0b2bcfa8'],
-    ['Titel mit Windows-Pfad und ESC \\', '\u001b]0;C:\\Users\\a\u001b\\backgrounded'],
     ['Titel mit ST', '\u001b]2;x\u009cy'],
     ['Link', '\u001b]8;;https://example.com\u001b\\Link\u001b]8;;\u001b\\'],
     ['OSC ohne Ende', '\u001b]0;offen'],
@@ -82,5 +80,14 @@ describe('Steuerfolgen wie node:util', () => {
     ['leer', '']
   ])('liefert dasselbe für %s', (_name, text) => {
     expect(stripVTControlCharacters(text)).toBe(nodeStrip(text))
+  })
+
+  // Diese Folgen behandelt node:util erst ab Node 24.22 (Electron) so; die Engines erlauben ^24,
+  // ein älteres Node 24 würde den Vergleich scheitern lassen. Darum fest erwartet statt verglichen.
+  it.each([
+    ['Farbe mit Doppelpunkten', '\u001b[38:2:1:2:3mx\u001b[m', 'x'],
+    ['Titel mit Windows-Pfad und ESC \\', '\u001b]0;C:\\Users\\a\u001b\\backgrounded', 'backgrounded']
+  ])('entfernt %s wie node:util ab 24.22', (_name, text, expected) => {
+    expect(stripVTControlCharacters(text)).toBe(expected)
   })
 })
