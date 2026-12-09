@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan: [Fundament](../../technik/specs/fundament.md), Welle 4.
 
@@ -38,3 +38,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 - Einstieg (`fallow list --entry-weight`): vorher 1 253 951 Bytes, nachher 1 254 077 (+126); Grenze 1 254 643, Budget unverändert. Der neue Composable mit seinem Kopfkommentar wiegt mehr als das, was aus den Dialogen entfiel.
 - `fallow` meldet das Paar `NewTicketDialog.vue` mit `NewFeatureDialog.vue` (64 %) weiter als verstecktes Coupling; es kommt aus der Änderungsgeschichte und verschwindet erst mit der Zeit. Wo es keinen Import gibt, teilen beide nun `use-create-start.ts`.
 - Nicht geändert, aufgefallen: `NewTicketDialog.vue` und `NewFeatureDialog.vue` haben weiter je eigenes Markup für den Split-Button und den Haken; das Markup zusammenzulegen wäre eine eigene Änderung der Oberfläche.
+- 2026-12-09, Review: Alle Kriterien geprüft und erfüllt. (1) Die Liste mit zwei Quellen stand schon in `SessionListPage.vue`; übrig war nur die Gestaltung von `.title`, jetzt in `session-list-title.css`, das beide importieren. Die Klassen `.archive`/`.ended` stehen nur auf den beiden Listen, keine Überschneidung mit den Scoped-Regeln. (2) `use-create-start.ts` übernimmt Haken, Vorlage, Split-Button und Alt+Klick unverändert; `alt-submit.ts` liegt wegen der Zonen-Grenze richtig unter `src/renderer/src`. (3) `useNextSession` liegt zu Recht neben `useTicketNextStep` in `components/workflow/`, denn es braucht `nextSession` aus `ticket-view.ts` (ein Composable dürfte das nicht importieren); Verhalten gleich (`openFirst` wie vorher). Gezielte Unit-Tests (68 Dateien, 692 Tests), Typecheck und Lint der geänderten Dateien grün; E2E der Welle grün. Keine Unterdrückungen, kein Budget angehoben.
