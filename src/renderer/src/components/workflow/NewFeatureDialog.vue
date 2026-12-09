@@ -16,6 +16,8 @@ import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import { createAltSubmit } from './alt-submit'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
+import { epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from './epic-field'
+import EpicField from './EpicField.vue'
 import {
   canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath as pathOf, shownSlug as slugOf, slugProblemOf, typedAnything
 } from './new-feature-form'
@@ -35,6 +37,12 @@ const slugEdited = ref(false)
 const description = ref('')
 const busy = ref(false)
 const problem = ref<string>()
+/**
+ * Das Epic (workflow-board/50): im geöffneten Epic oder über „Neues Feature darin“
+ * vorbelegt. „Neues Epic …“ legt es erst an, wenn das Feature angelegt wird.
+ */
+const epic = ref<EpicChoice>(noEpicChoice(workflow.newFeatureEpic ?? (workflow.view === 'features' ? workflow.backEpic?.id : undefined) ?? ''))
+const epicInvalid = ref(false)
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
@@ -46,7 +54,7 @@ const startNow = computed(() => startSession.value && !startup.sessionBlock)
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
 const confirming = ref(false)
 const fields = computed(() => ({ title: title.value, slug: slug.value, slugEdited: slugEdited.value, description: description.value }))
-const typed = computed(() => typedAnything(fields.value))
+const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.value) && !!epic.value.title.trim()))
 
 function requestClose(): void {
   if (!typed.value || busy.value) return emit('close')
@@ -100,10 +108,25 @@ const alt = createAltSubmit()
 async function create(complete = false, picked?: TemplateChoice): Promise<void> {
   const choice = picked ?? (alt.take() ? workflow.optionsChoice('new-feature') : undefined)
   if (!canCreate.value) return
+  if (!epicChoiceReady(epic.value)) {
+    epicInvalid.value = true
+    return
+  }
   busy.value = true
   problem.value = undefined
   try {
-    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startNow.value))
+    let epicId = epic.value.value
+    if (isNewEpic(epic.value)) {
+      const added = await workflow.epicWork.addEpic(epic.value.title, epic.value.description)
+      if (!added.ok) {
+        problem.value = added.message
+        return
+      }
+      // Scheitert das Anlegen des Features danach, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
+      epicId = added.id
+      epic.value = noEpicChoice(added.id)
+    }
+    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
     if (result.kind === 'created') {
       emit('close')
       workflow.openCreatedFeature(shownSlug.value)
@@ -150,6 +173,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       <span class="caption">{{ t.workflow.newFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
       <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
+    <EpicField v-if="workflow.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
     <StartSessionToggle
       v-model="startSession"
       :label="t.workflow.newFeature.startSession"

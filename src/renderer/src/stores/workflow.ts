@@ -60,6 +60,7 @@ import { errorText } from '../readable-error'
 import { reportError } from '../report-error'
 import { noticeTone } from '../workflow-notices'
 import { useSessionsStore } from './sessions'
+import { epicActions } from './workflow-epics'
 import { useTerminalsStore, type TicketLink } from './terminals'
 
 type WorkflowView = 'features' | 'board'
@@ -286,6 +287,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const lastMove = shallowRef<{ path: string; from: string; to: string }>()
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
+  /** Das Epic, in dem „Neues Feature“ anlegt (⋯-Menü der Epic-Karte); sonst gilt das geöffnete Epic. */
+  const newFeatureEpic = ref<string>()
+  watch(newFeatureOpen, (open) => {
+    if (!open) newFeatureEpic.value = undefined
+  })
+  /** „Neues Feature“, mit `epic` vorbelegt. */
+  function openNewFeature(epic?: string): void {
+    newFeatureEpic.value = epic
+    newFeatureOpen.value = true
+  }
+  /**
+   * Der Dialog zu Epics, der gerade offen ist (workflow-board/50): `new`, `register`
+   * (ein nur über `epic:` bekanntes Epic eintragen), `edit`, `delete`, `assign`
+   * (Features in ein Epic) und `pick` („Epic …“ an einem Feature).
+   */
+  const epicDialog = shallowRef<
+    { kind: 'new' } | { kind: 'register' | 'edit' | 'delete' | 'assign'; id: string } | { kind: 'pick'; feature: string }
+  >()
   const newTicketOpen = ref(false)
   /** „Neuer Bug“: derselbe Dialog mit den Feldern eines Bugs. */
   const newBugOpen = ref(false)
@@ -482,6 +501,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
     // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
     terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
   }
+
+  /** Ein Hinweis zu einer Änderung: im Board unter dem Kopf, sonst im Fenster. */
+  function notifyPage(text: string): void {
+    if (view.value === 'board') notifyBoard(text)
+    else terminals.showNotice(text)
+  }
+
+  const epicWork = epicActions({ config: () => config.value, features: () => features.value, saveConfig })
 
   function useConfigState(next: WorkflowConfigState): void {
     config.value = next.config
@@ -1284,6 +1311,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     failedLinksOf,
     configOpen,
     newFeatureOpen,
+    newFeatureEpic,
+    openNewFeature,
+    epicDialog,
+    epicWork,
+    notifyPage,
     newTicketOpen,
     newBugOpen,
     sunsetOpen,

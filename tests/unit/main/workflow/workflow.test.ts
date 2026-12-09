@@ -15,7 +15,7 @@ import { workflowConfig, saveWorkflowConfig, workflowDefaults } from '../../../.
 import { readTicketImage } from '../../../../src/main/workflow/images'
 import { readRepoConfig, repoConfigText, workflowConfigState, writeRepoConfig } from '../../../../src/main/workflow/repo-config'
 import { readWorkflow, resolveRoot } from '../../../../src/main/workflow/read'
-import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../../../src/main/workflow/write'
+import { assignEpic, checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../../../src/main/workflow/write'
 
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
@@ -481,6 +481,109 @@ describe('Feature bearbeiten', () => {
     expect(await editFeature(environment, config, { feature: 'b', hash: '', title: 'Beta', description: '' }, 'de')).toEqual({ kind: 'saved' })
     expect((await readWorkflow(environment, '.scratch')).features.find(({ id }) => id === 'b')).toMatchObject({ title: 'Beta', hasSpec: true })
     expect(await editFeature(environment, config, { feature: 'fehlt', hash: '', title: 'X', description: '' }, 'de')).toEqual({ kind: 'refused', reason: 'gone' })
+  })
+})
+
+describe('Epics zuordnen (workflow-board/50)', () => {
+  const specOf = (id: string): Promise<string> => readFile(join(environment, '.scratch', id, 'spec.md'), 'utf8')
+  const hashesOf = async (): Promise<Record<string, string>> =>
+    Object.fromEntries((await readWorkflow(environment, '.scratch')).features.map(({ id, specHash }) => [id, specHash]))
+  const noSession = { ...config, featureSession: false }
+
+  it('setzt nur die Zeile epic: und lässt Titel, Beschreibung und den Rest der Datei, wie sie sind', async () => {
+    const original = '---\ntitle:   "Alpha  eins"\ndescription: Erstes Feature.\n---\n\n# Alpha eins\n\nText.\n'
+    await put('.scratch/a/spec.md', original)
+    const hashes = await hashesOf()
+    const results = await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'a', hash: hashes.a! }] }, 'de')
+    expect(results).toEqual([{ feature: 'a', result: { kind: 'saved' } }])
+    expect(await specOf('a')).toBe('---\ntitle:   "Alpha  eins"\ndescription: Erstes Feature.\nepic: "welt"\n---\n\n# Alpha eins\n\nText.\n')
+    expect((await readWorkflow(environment, '.scratch')).features[0]!.epic).toBe('welt')
+
+    // Ein anderes Epic ersetzt die Zeile, „kein Epic“ entfernt sie: danach steht die Datei wieder wie am Anfang.
+    await assignEpic(environment, config, { epic: 'meer', features: [{ feature: 'a', hash: (await hashesOf()).a! }] }, 'de')
+    expect(await specOf('a')).toContain('epic: "meer"')
+    await assignEpic(environment, config, { epic: '', features: [{ feature: 'a', hash: (await hashesOf()).a! }] }, 'de')
+    expect(await specOf('a')).toBe(original)
+  })
+
+  it('ändert eine spec.md ohne title: nicht (die Überschrift bleibt Quelle des Namens)', async () => {
+    await put('.scratch/a/spec.md', '# Nur Überschrift\n\nText.\n')
+    await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'a', hash: (await hashesOf()).a! }] }, 'de')
+    expect(await specOf('a')).toBe('---\nepic: "welt"\n---\n\n# Nur Überschrift\n\nText.\n')
+  })
+
+  it('legt für ein Feature ohne spec.md eine mit Titel, Beschreibung und Epic an; beim Entfernen bleibt es ohne', async () => {
+    await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
+    expect(await assignEpic(environment, config, { epic: '', features: [{ feature: 'b', hash: '' }] }, 'de'))
+      .toEqual([{ feature: 'b', result: { kind: 'saved' } }])
+    await expect(specOf('b')).rejects.toThrow()
+
+    expect(await assignEpic(environment, config, { epic: 'welt', features: [{ feature: 'b', hash: '' }] }, 'de'))
+      .toEqual([{ feature: 'b', result: { kind: 'saved' } }])
+    expect(await specOf('b')).toMatch(/^---\ntitle: "B"\nepic: "welt"\n---\n\n# B\n/)
+    expect((await readWorkflow(environment, '.scratch')).features[0]).toMatchObject({ hasSpec: true, epic: 'welt' })
+  })
+
+  it('schreibt nur auf den gelesenen Stand: eine inzwischen geänderte spec.md bleibt, die anderen werden zugeordnet', async () => {
+    await put('.scratch/a/spec.md', '# Alpha\n')
+    await put('.scratch/b/spec.md', '# Beta\n')
+    await put('.scratch/c/spec.md', '# Gamma\n')
+    const hashes = await hashesOf()
+    await put('.scratch/b/spec.md', '# Beta\n\nVon außen.\n')
+    const results = await assignEpic(environment, config, {
+      epic: 'welt',
+      features: [{ feature: 'a', hash: hashes.a! }, { feature: 'b', hash: hashes.b! }, { feature: 'c', hash: hashes.c! }, { feature: 'fehlt', hash: '' }]
+    }, 'de')
+    expect(results).toEqual([
+      { feature: 'a', result: { kind: 'saved' } },
+      { feature: 'b', result: { kind: 'changed' } },
+      { feature: 'c', result: { kind: 'saved' } },
+      { feature: 'fehlt', result: { kind: 'refused', reason: 'gone' } }
+    ])
+    expect(await specOf('b')).toBe('# Beta\n\nVon außen.\n')
+    expect(await specOf('a')).toContain('epic: "welt"')
+    expect(await specOf('c')).toContain('epic: "welt"')
+  })
+
+  it('Epic löschen: entfernt epic: aus allen Mitgliedern, ein gescheitertes Feature wird genannt und die anderen bleiben unberührt', async () => {
+    for (const id of ['a', 'b', 'c']) await put(`.scratch/${id}/spec.md`, `---\ntitle: "${id}"\nepic: "welt"\n---\n\n# ${id}\n`)
+    await put('.scratch/d/spec.md', '---\ntitle: "d"\nepic: "meer"\n---\n\n# d\n')
+    const hashes = await hashesOf()
+    await put('.scratch/b/spec.md', '---\ntitle: "b"\nepic: "welt"\n---\n\n# b\n\nNeu.\n')
+    const members = ['a', 'b', 'c'].map((feature) => ({ feature, hash: hashes[feature]! }))
+    const results = await assignEpic(environment, config, { epic: '', features: members }, 'de')
+    expect(results.filter(({ result }) => result.kind !== 'saved')).toEqual([{ feature: 'b', result: { kind: 'changed' } }])
+    expect(await specOf('a')).toBe('---\ntitle: "a"\n---\n\n# a\n')
+    expect(await specOf('b')).toContain('epic: "welt"')
+    expect(await specOf('d')).toContain('epic: "meer"')
+  })
+
+  it('legt ein neues Feature mit epic: an und ändert Feature bearbeiten die Zeile nur, wenn epic mitkommt', async () => {
+    expect(await createFeature(environment, noSession, { slug: 'neu', title: 'Neu', description: 'Kurz.', epic: 'welt' }, 'de'))
+      .toEqual({ kind: 'created', path: '.scratch/neu' })
+    expect(await specOf('neu')).toBe('---\ntitle: "Neu"\ndescription: "Kurz."\nepic: "welt"\n---\n\n# Neu\n\n## Tickets\n\n[issues/](issues/)\n')
+
+    const edit = (extra: { epic?: string }) => hashesOf().then((hashes) =>
+      editFeature(environment, noSession, { feature: 'neu', hash: hashes.neu!, title: 'Neu 2', description: 'Kurz.', ...extra }, 'de'))
+    expect(await edit({})).toEqual({ kind: 'saved' })
+    expect(await specOf('neu')).toContain('epic: "welt"')
+    expect(await edit({ epic: 'meer' })).toEqual({ kind: 'saved' })
+    expect(await specOf('neu')).toContain('epic: "meer"')
+    expect(await edit({ epic: '' })).toEqual({ kind: 'saved' })
+    expect(await specOf('neu')).not.toContain('epic')
+  })
+
+  it('prüft im Vertrag die Epic-ID: eine ID nach Entscheidung 17 oder leer, sonst nichts', () => {
+    const accepted = (epic: unknown) => v.safeParse(workflow.assignEpic.input, { epic, features: [{ feature: 'a', hash: '' }] }).success
+    expect([accepted('welt-2'), accepted(''), accepted('Welt'), accepted('a b'), accepted('x'.repeat(41))]).toEqual([true, true, false, false, false])
+    expect(v.safeParse(workflow.createFeature.input, { slug: 'a', title: 'A', description: '', epic: '' }).success).toBe(false)
+    expect(v.safeParse(workflow.editFeature.input, { feature: 'a', hash: '', title: 'A', description: '', epic: '' }).success).toBe(true)
+  })
+
+  it('legt bei Feature bearbeiten ohne spec.md eine mit dem Epic an', async () => {
+    await put('.scratch/b/issues/01-eins.md', ticketText('needs-triage'))
+    expect(await editFeature(environment, config, { feature: 'b', hash: '', title: 'Beta', description: 'Kurz.', epic: 'welt' }, 'de')).toEqual({ kind: 'saved' })
+    expect(await specOf('b')).toContain('epic: "welt"')
   })
 })
 

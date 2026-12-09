@@ -31,7 +31,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     const { wrapper, workflow } = await mountList()
     const start = vi.spyOn(workflow, 'startBoardSession').mockResolvedValue()
     await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
-    expect(entries().map((entry) => entry.textContent?.trim())).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …'])
+    expect(entries().map((entry) => entry.textContent?.trim())).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …', 'Epic …'])
     expect(rows(wrapper)[0]!.classes()).toContain('menu-open')
     entries()[1]!.click()
     expect(start).toHaveBeenCalledWith('alpha')
@@ -49,7 +49,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     const row = rows(wrapper)[0]!
     ;(row.element as HTMLElement).focus()
     await row.trigger('keydown', { key: 'F10', shiftKey: true })
-    expect(entries()).toHaveLength(3)
+    expect(entries()).toHaveLength(4)
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(entries()).toHaveLength(0)
@@ -64,7 +64,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     expect(more.element.closest('.feature-row')).toBeNull()
     ;(more.element as HTMLElement).focus()
     await more.trigger('click')
-    expect(entries()).toHaveLength(3)
+    expect(entries()).toHaveLength(4)
     expect(more.attributes('aria-expanded')).toBe('true')
     entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
@@ -133,12 +133,15 @@ describe('FeatureList', () => {
     expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
   })
 
-  it('„Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
+  it('„Neues Epic“, „Neues Feature“ und „Workflow konfigurieren“ öffnen ihre Dialoge; ohne „Zurück“ (das ist die Seitenleiste)', async () => {
     const { wrapper, workflow } = await mountList()
     const buttons = wrapper.findAll('.actions button')
+    expect(buttons.map((button) => button.text())).toEqual(['Workflow konfigurieren', 'Neues Epic', 'Neues Feature'])
     await buttons[0]!.trigger('click')
     expect(workflow.configOpen).toBe(true)
     await buttons[1]!.trigger('click')
+    expect(workflow.epicDialog).toEqual({ kind: 'new' })
+    await buttons[2]!.trigger('click')
     expect(workflow.newFeatureOpen).toBe(true)
     expect(wrapper.find('button.back').exists()).toBe(false)
   })

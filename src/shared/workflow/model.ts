@@ -269,6 +269,12 @@ export type FeatureEditResult =
   | { kind: 'refused'; reason: 'outside' | 'gone' }
   | { kind: 'failed'; message: string }
 
+/** Ergebnis von „Features zuordnen“: je Feature, was mit seiner `spec.md` geschah. */
+export interface EpicAssignment {
+  feature: string
+  result: FeatureEditResult
+}
+
 export type CreateResult =
   /** `ticket`: beim neuen Feature das Ticket „Erstes Konzept“, falls es entstand. */
   | { kind: 'created'; path: string; ticket?: string | undefined }

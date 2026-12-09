@@ -10,6 +10,7 @@ import {
   triageStatuses,
   type BoardPreferences,
   type CreateResult,
+  type EpicAssignment,
   type TicketImageFile,
   type WorkflowConfigState,
   type FeatureEditResult,
@@ -38,8 +39,13 @@ import { filledPath, MAX_NAME, path, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
+/** So viele Features ordnet die Oberfläche höchstens auf einmal einem Epic zu. */
+const MAX_ASSIGNED_FEATURES = 1_000
 
 const columnId = v.pipe(v.string(), v.maxLength(40))
+const epicId = v.pipe(v.string(), v.check((id) => isEpicId(id)))
+/** Die Zeile `epic:` einer `spec.md`: eine ID, oder leer für „kein Epic“. */
+const epicOrNone = v.union([v.literal(''), epicId])
 const text = (max: number): v.GenericSchema<string> => v.pipe(v.string(), v.maxLength(max))
 
 const config: v.GenericSchema<WorkflowConfig> = v.object({
@@ -59,7 +65,7 @@ const config: v.GenericSchema<WorkflowConfig> = v.object({
   /** Dieselben Grenzen wie `normalizeConfig`, damit jede gelesene Konfiguration auch gespeichert werden kann. */
   epics: v.pipe(
     v.array(v.object({
-      id: v.pipe(v.string(), v.check((id) => isEpicId(id))),
+      id: epicId,
       title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
       description: text(MAX_EPIC_DESCRIPTION)
     })),
@@ -215,7 +221,9 @@ export const workflow = {
       description: text(2_000),
       complete: v.optional(v.boolean()),
       /** Ersetzt für dieses Feature die Einstellung `featureSession`: das Ticket „Erstes Konzept“ und eine Session dazu. */
-      startSession: v.optional(v.boolean())
+      startSession: v.optional(v.boolean()),
+      /** Das Epic des neuen Features: kommt als `epic:` in die `spec.md` (workflow-board/50). */
+      epic: v.optional(epicId)
     }),
     out: type<CreateResult>()
   }),
@@ -225,9 +233,26 @@ export const workflow = {
       feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
       hash: text(128),
       title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_NAME)),
-      description: text(2_000)
+      description: text(2_000),
+      /** Fehlt: `epic:` bleibt, wie es ist; leer entfernt die Zeile (workflow-board/50). */
+      epic: v.optional(epicOrNone)
     }),
     out: type<FeatureEditResult>()
+  }),
+  /**
+   * Setzt `epic:` in der `spec.md` von Features (`epic` leer: entfernt es) und
+   * sonst nichts, je Feature nur über den gelesenen Stand `hash`. Das Ergebnis
+   * sagt je Feature, was geschah (workflow-board/50).
+   */
+  assignEpic: request('workflow.assign-epic', {
+    in: v.object({
+      epic: epicOrNone,
+      features: v.pipe(
+        v.array(v.object({ feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)), hash: text(128) })),
+        v.maxLength(MAX_ASSIGNED_FEATURES)
+      )
+    }),
+    out: type<EpicAssignment[]>()
   }),
   /**
    * Stellt ein Feature ein (`reason`, auch leer) oder belebt es wieder (ohne):

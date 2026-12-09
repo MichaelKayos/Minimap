@@ -44,7 +44,7 @@ vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }
 vi.mock('../../../../../src/shared/workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/preferences', () => ({ boardPreferences: vi.fn(), setBoardPreferences: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write', () => ({
-  checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()
+  assignEpic: vi.fn(), checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()
 }))
 vi.mock('../../../../../src/main/workflow/repo-config', () => ({ workflowConfigState: mocks.workflowConfigState, writeRepoConfig: mocks.writeRepoConfig }))
 vi.mock('../../../../../src/main/workflow/templates', () => ({

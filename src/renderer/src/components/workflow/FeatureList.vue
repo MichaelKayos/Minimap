@@ -27,7 +27,7 @@ import AppIcon from '../AppIcon.vue'
 import LoadingNotice from '../LoadingNotice.vue'
 import { collapsedSections, rememberCollapsed, toggled, type BacklogSection as SectionId } from './backlog-sections'
 import BacklogSection from './BacklogSection.vue'
-import EpicCard from './EpicCard.vue'
+import EpicRow from './EpicRow.vue'
 import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 import {
@@ -149,6 +149,20 @@ function configure(): void {
   if (workflow.config) workflow.configOpen = true
 }
 
+/* Epics anlegen, eintragen, bearbeiten und Features zuordnen (workflow-board/50): erst, wenn die Konfiguration gelesen ist. */
+function newEpic(): void {
+  if (workflow.config) workflow.epicDialog = { kind: 'new' }
+}
+function registerEpic(id: string): void {
+  if (workflow.config) workflow.epicDialog = { kind: 'register', id }
+}
+function editEpic(id: string): void {
+  if (workflow.config) workflow.epicDialog = { kind: 'edit', id }
+}
+function assignInto(id: string): void {
+  if (workflow.config) workflow.epicDialog = { kind: 'assign', id }
+}
+
 /* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Dialog. */
 function onKey(event: KeyboardEvent): void {
   if (!isSearchKey(event, event[shortcut.modifier], !!document.querySelector('dialog[open]')) || !search.value) return
@@ -169,7 +183,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </button>
       <div class="title-row">
         <div class="heading">
-          <h1 id="features-title" tabindex="-1" :class="openCard.listed ? undefined : 'epic-id'">{{ openCard.title }}</h1>
+          <div class="name-line">
+            <h1 id="features-title" tabindex="-1" :class="openCard.listed ? undefined : 'epic-id'">{{ openCard.title }}</h1>
+            <button
+              v-if="openCard.listed"
+              type="button"
+              class="icon-button edit"
+              :aria-label="t.workflow.features.epics.editLabel"
+              :title="t.workflow.features.epics.editLabel"
+              :aria-disabled="!workflow.config || undefined"
+              @click="editEpic(openCard.id)"
+            >
+              <AppIcon name="rename" />
+            </button>
+          </div>
           <p class="meta">
             <span>{{ t.workflow.features.epics.noun }}</span>
             <span aria-hidden="true">·</span>
@@ -185,6 +212,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <EpicChips :attention="openCard.sums" class="summary-chips" />
             <EpicStand :sums="openCard.sums" />
           </div>
+        </div>
+        <!-- Neben „Neues Feature“ immer „Features zuordnen …“; ein nicht eingetragenes Epic lässt sich hier eintragen (Entscheidung 18). -->
+        <div class="actions">
+          <button v-if="!openCard.listed" type="button" class="button" :aria-disabled="!workflow.config" :title="configureTitle" @click="registerEpic(openCard.id)">
+            {{ t.workflow.features.epics.register }}
+          </button>
+          <button type="button" class="button quiet" :aria-disabled="!workflow.config" :title="configureTitle" @click="assignInto(openCard.id)">
+            {{ t.workflow.features.epics.assign }}
+          </button>
+          <button type="button" class="button" @click="workflow.openNewFeature(openCard.id)">
+            <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
+          </button>
         </div>
       </div>
     </header>
@@ -227,7 +266,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           >
             <AppIcon name="settings" /> {{ t.workflow.features.configure }}
           </button>
-          <button v-if="workflow.features.length" type="button" class="button" @click="workflow.newFeatureOpen = true">
+          <button
+            v-if="workflow.features.length || epicMode"
+            type="button"
+            class="button quiet"
+            :aria-disabled="!workflow.config"
+            :title="configureTitle"
+            @click="newEpic"
+          >
+            <AppIcon name="layers" /> {{ t.workflow.features.epics.newEpic }}
+          </button>
+          <button v-if="workflow.features.length || epicMode" type="button" class="button" @click="workflow.openNewFeature()">
             <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
           </button>
         </div>
@@ -255,6 +304,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <FeatureListEmpty
             v-else
             kind="epic"
+            :epic-id="openCard.id"
             :query="workflow.featureQuery.trim()"
             :visible-count="openCard.members.length"
             :sunset-count="epicSunsetCount"
@@ -268,7 +318,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <div v-if="found.epics.length || found.features.length" id="feature-list" class="flat" aria-labelledby="feature-list-heading" role="group">
             <ul v-if="found.epics.length" class="card-list">
               <li v-for="card in found.epics" :key="card.id">
-                <EpicCard :card="card" compact @click="workflow.showEpic(card.id)" />
+                <EpicRow :card="card" compact />
               </li>
             </ul>
             <FeatureRows v-if="found.features.length" :features="found.features" :stats="stats" :epic-of="epicTitleOf" />
@@ -297,7 +347,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <p class="section-note">{{ t.workflow.features.epics.sectionNote }}</p>
             <ul class="card-list">
               <li v-for="card in cards" :key="card.id">
-                <EpicCard :card="card" @click="workflow.showEpic(card.id)" />
+                <EpicRow :card="card" />
               </li>
             </ul>
           </BacklogSection>
@@ -417,6 +467,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .epic-id {
   font-family: var(--mono);
   font-weight: 400;
+}
+
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name-line .edit {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+}
+
+.name-line .edit .ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.name-line .edit[aria-disabled='true'] {
+  opacity: 0.48;
+  cursor: default;
 }
 
 .page-description {

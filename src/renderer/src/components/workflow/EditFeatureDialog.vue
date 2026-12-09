@@ -11,6 +11,8 @@ import { useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
+import { epicChanged, epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from './epic-field'
+import EpicField from './EpicField.vue'
 import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from './feature-dialogs'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -27,7 +29,11 @@ const busy = computed(() => working.value !== undefined)
 const problem = ref<string>()
 const reviveProblem = ref<string>()
 /** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
-const dirty = computed(() => editDirty(workflow.feature, title.value, description.value))
+/** Das Epic (workflow-board/50): `epic:` in der `spec.md`; „Neues Epic …“ entsteht erst beim Speichern. */
+const epic = ref<EpicChoice>(noEpicChoice(workflow.feature?.epic ?? ''))
+const epicInvalid = ref(false)
+const epicDirty = computed(() => epicChanged(epic.value, workflow.feature?.epic ?? ''))
+const dirty = computed(() => editDirty(workflow.feature, title.value, description.value, epicDirty.value))
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
 const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
 const restoreTickets = ref(true)
@@ -65,12 +71,33 @@ async function revive(): Promise<void> {
 async function save(): Promise<void> {
   const feature = workflow.feature
   if (!feature || !canSaveEdit(title.value, dirty.value, busy.value)) return
+  if (!epicChoiceReady(epic.value)) {
+    epicInvalid.value = true
+    return
+  }
   working.value = 'save'
   problem.value = undefined
   const text = t.value.workflow.editFeature
   try {
+    let epicId = epic.value.value
+    if (isNewEpic(epic.value)) {
+      const added = await workflow.epicWork.addEpic(epic.value.title, epic.value.description)
+      if (!added.ok) {
+        problem.value = added.message
+        return
+      }
+      // Scheitert das Speichern danach, bleibt das Epic gewählt: Ein zweiter Versuch legt kein zweites an.
+      epicId = added.id
+      epic.value = noEpicChoice(added.id)
+    }
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
-    const result = await api.workflow.editFeature({ feature: feature.id, hash: feature.specHash, title: title.value.trim(), description: description.value })
+    const result = await api.workflow.editFeature({
+      feature: feature.id,
+      hash: feature.specHash,
+      title: title.value.trim(),
+      description: description.value,
+      ...(epicDirty.value ? { epic: epicId } : {})
+    })
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
       workflow.notifyBoard(text.saved)
@@ -96,6 +123,7 @@ async function save(): Promise<void> {
       <span class="caption">{{ t.workflow.editFeature.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
+    <EpicField v-if="workflow.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
     <div class="field">
       <span class="caption">{{ t.workflow.editFeature.folder }}</span>
       <p class="path">{{ workflow.feature?.path }}/</p>

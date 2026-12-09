@@ -41,6 +41,8 @@ const menuItems = computed<MenuItem[]>(() => {
   if (!feature) return []
   const words = t.value.workflow.features.menu
   const startBlocked = feature.sunset ? words.sunset : startup.sessionBlockText
+  // Im geöffneten Epic gehört „Aus Epic entfernen“ dazu (workflow-board/50).
+  const inOpenEpic = workflow.view === 'features' && !!workflow.epicId && feature.epic === workflow.epicId
   return [
     { label: words.open, run: () => workflow.showBoard(feature.id) },
     {
@@ -49,9 +51,18 @@ const menuItems = computed<MenuItem[]>(() => {
       disabled: !!startBlocked || !workflow.config,
       title: startBlocked
     },
-    { label: words.edit, run: () => workflow.editFeature(feature.id), separated: true }
+    { label: words.edit, run: () => workflow.editFeature(feature.id), separated: true },
+    { label: words.epic, run: () => (workflow.epicDialog = { kind: 'pick', feature: feature.id }), disabled: !workflow.config },
+    ...(inOpenEpic ? [{ label: words.removeFromEpic, run: () => void removeFromEpic(feature) }] : [])
   ]
 })
+
+/** „Aus Epic entfernen“: nur die Zeile `epic:` der `spec.md` verschwindet. */
+async function removeFromEpic(feature: Feature): Promise<void> {
+  const text = t.value.workflow.epic
+  const result = await workflow.epicWork.assign([feature.id], '')
+  workflow.notifyPage(!result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title))
+}
 
 function showMenu(feature: Feature, x: number, y: number, opener: EventTarget | null): void {
   // Der Fokus kehrt zur Zeile zurück oder zum ⋯-Knopf, je nachdem, woher das Menü kam.

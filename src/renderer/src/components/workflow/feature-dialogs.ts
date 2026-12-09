@@ -11,8 +11,13 @@ import type { Feature, FeatureEditResult, Ticket } from '../../../../shared/work
 export const SHOWN_TICKETS = 5
 
 /** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
-export function editDirty(feature: Pick<Feature, 'title' | 'description'> | undefined, title: string, description: string): boolean {
-  return !!feature && (title.trim() !== feature.title || description !== feature.description)
+export function editDirty(
+  feature: Pick<Feature, 'title' | 'description'> | undefined,
+  title: string,
+  description: string,
+  epicChanged = false
+): boolean {
+  return !!feature && (title.trim() !== feature.title || description !== feature.description || epicChanged)
 }
 
 /** Darf gespeichert werden? Es braucht einen Namen und eine Änderung. */

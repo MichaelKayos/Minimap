@@ -9,12 +9,14 @@ import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import { applyTicketChange, factsNeeded, newTicketText, type Change, type ChangeFacts, type NewTicket } from '../../shared/workflow/apply-change'
 import { isOpenWork, nextNumber, restorableTickets } from '../../shared/workflow/board'
+import { featureSpecMarkdown, setSpecEpic } from '../../shared/workflow/epics'
 import { editFeatureSpec, featureInfo, featureMarkdown, folderSlug, ISSUE_FILE, readTicket, setSunset, ticketLocation } from '../../shared/workflow/markdown'
 import { sniffImageType, TICKET_ASSETS, ticketImageName } from '../../shared/workflow/images'
 import {
   MAX_TICKET_IMAGE_BYTES,
   MAX_TICKET_IMAGES,
   type CreateResult,
+  type EpicAssignment,
   type Feature,
   type FeatureEditResult,
   type SunsetResult,
@@ -317,6 +319,8 @@ interface NewFeature {
   description: string
   complete?: boolean | undefined
   startSession?: boolean | undefined
+  /** Das Epic (workflow-board/50): kommt als `epic:` in die neue `spec.md`. */
+  epic?: string | undefined
 }
 
 /**
@@ -368,7 +372,7 @@ async function claimFeatureFolder(
 
 /** Schreibt `spec.md` und legt `issues/` an. Mit `complete` bleibt eine vorhandene `spec.md` stehen. */
 async function writeFeatureFiles(target: string, folder: string, input: NewFeature, created: string[], language: Language): Promise<void> {
-  const spec = featureMarkdown(input.title.trim(), input.description.trim(), fileHeadings[language].tickets)
+  const spec = featureSpecMarkdown({ title: input.title.trim(), description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
   if ((await files.createExclusive(join(target, 'spec.md'), spec)) === 'created') created.push(joinPath(folder, 'spec.md'))
   else if (!input.complete) throw Object.assign(new Error(`EEXIST: ${joinPath(folder, 'spec.md')}`), { code: 'EEXIST' })
   if ((await files.makeFolder(join(target, 'issues'))) === 'created') created.push(joinPath(folder, 'issues'))
@@ -534,11 +538,13 @@ async function rewrite(
 /**
  * „Feature bearbeiten“: Name und Beschreibung in `spec.md`, wenn sie noch den
  * Stand `hash` hat (leer: Es gab keine). Der Ordner bleibt, wie er ist.
+ * `epic` (workflow-board/50): fehlt es, bleibt die Zeile `epic:`, wie sie ist;
+ * `''` entfernt sie, eine ID setzt sie.
  */
 export async function editFeature(
   environmentPath: string,
   config: WorkflowConfig,
-  input: { feature: string; hash: string; title: string; description: string },
+  input: { feature: string; hash: string; title: string; description: string; epic?: string | undefined },
   language: Language
 ): Promise<FeatureEditResult> {
   if (relativePath(input.feature) !== input.feature || input.feature.includes('/') || !input.title.trim()) {
@@ -547,20 +553,66 @@ export async function editFeature(
   const found = await findFeature(environmentPath, config, input.feature)
   if ('kind' in found) return found
   const { feature, folder } = found
-  const spec = join(folder, 'spec.md')
+  return writeFeatureSpec(join(folder, 'spec.md'), input.hash, (current) => {
+    if (current === undefined) {
+      return featureSpecMarkdown({ title: input.title, description: input.description.trim(), epic: input.epic, ticketsHeading: fileHeadings[language].tickets })
+    }
+    const edited = editFeatureSpec(current, { title: feature.title }, { title: input.title, description: input.description })
+    return input.epic === undefined ? edited : setSpecEpic(edited, input.epic || undefined)
+  })
+}
+
+/** Liest `spec.md`, prüft den Stand `hash` und schreibt, was `next` daraus macht; ohne Änderung (`undefined` oder gleicher Text) bleibt die Datei. */
+function writeFeatureSpec(spec: string, hash: string, next: (current: string | undefined) => string | undefined): Promise<FeatureEditResult> {
   return serially(spec, async () => {
     const current = await readText(spec)
-    if ((current === undefined ? '' : sha256OfText(current)) !== input.hash) return { kind: 'changed' }
-    const before = { title: feature.title }
-    const after = { title: input.title, description: input.description }
-    const next = current === undefined
-      ? featureMarkdown(after.title, after.description.trim(), fileHeadings[language].tickets)
-      : editFeatureSpec(current, before, after)
-    if (next === current) return { kind: 'saved' }
+    if ((current === undefined ? '' : sha256OfText(current)) !== hash) return { kind: 'changed' as const }
+    const text = next(current)
+    if (text === undefined || text === current) return { kind: 'saved' as const }
     try {
-      return { kind: await writeSpec(spec, current, next) }
+      return { kind: await writeSpec(spec, current, text) }
     } catch (error) {
-      return { kind: 'failed', message: message(error) }
+      return { kind: 'failed' as const, message: message(error) }
     }
+  })
+}
+
+/**
+ * „Features zuordnen“, „Epic …“, „Aus Epic entfernen“ und das Löschen eines
+ * Epics (workflow-board/50): setzt in der `spec.md` jedes Features nur die
+ * Zeile `epic:` (`epic` leer: entfernt sie); Titel, Beschreibung und der Rest
+ * der Datei bleiben. Jedes Feature hat seinen gelesenen Stand `hash`; hat sich
+ * seine `spec.md` geändert, bleibt sie, wie sie ist, und das Ergebnis sagt
+ * `changed`. Ein Feature ohne `spec.md` bekommt eine mit Titel, Beschreibung
+ * und Epic; beim Entfernen gibt es dort nichts zu tun. Ein Fehler bei einem
+ * Feature hält die anderen nicht auf.
+ */
+export async function assignEpic(
+  environmentPath: string,
+  config: WorkflowConfig,
+  input: { epic: string; features: readonly { feature: string; hash: string }[] },
+  language: Language
+): Promise<EpicAssignment[]> {
+  const { features } = await readWorkflow(environmentPath, config.root)
+  const results: EpicAssignment[] = []
+  for (const { feature: id, hash } of input.features) {
+    results.push({ feature: id, result: await assignEpicTo(environmentPath, features.find((one) => one.id === id), hash, input.epic, language) })
+  }
+  return results
+}
+
+async function assignEpicTo(
+  environmentPath: string,
+  feature: Feature | undefined,
+  hash: string,
+  epic: string,
+  language: Language
+): Promise<FeatureEditResult> {
+  if (!feature) return { kind: 'refused', reason: 'gone' }
+  const folder = (await files.resolveEntry(environmentPath, feature.path))?.target
+  if (!folder) return { kind: 'refused', reason: 'outside' }
+  return writeFeatureSpec(join(folder, 'spec.md'), hash, (current) => {
+    if (current !== undefined) return setSpecEpic(current, epic || undefined)
+    return epic ? featureSpecMarkdown({ title: feature.title, description: feature.description, epic, ticketsHeading: fileHeadings[language].tickets }) : undefined
   })
 }

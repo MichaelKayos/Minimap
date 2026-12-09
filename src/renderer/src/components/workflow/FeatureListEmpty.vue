@@ -9,18 +9,42 @@ import AppIcon from '../AppIcon.vue'
 
 /**
  * `kind`: `epics` (Übersicht mit Epics: Suche ohne Treffer) und `epic` (Seite
- * eines Epics, ohne Weg „Neues Feature“); sonst die Übersicht ohne Epics.
+ * eines Epics mit `epicId`; ohne Features hier die Wege „Neues Feature“ und
+ * „Bestehende Features zuordnen …“); sonst die Übersicht ohne Epics.
  */
-defineProps<{ query: string; visibleCount: number; sunsetCount: number; missingInEmpty: boolean; root: string; kind?: 'epics' | 'epic' | undefined }>()
+defineProps<{
+  query: string
+  visibleCount: number
+  sunsetCount: number
+  missingInEmpty: boolean
+  root: string
+  kind?: 'epics' | 'epic' | undefined
+  epicId?: string | undefined
+}>()
 
 const workflow = useWorkflowStore()
 const t = useMessages()
+
+function assignInto(id: string): void {
+  if (workflow.config) workflow.epicDialog = { kind: 'assign', id }
+}
 </script>
 
 <template>
   <p v-if="kind === 'epics'" class="empty">{{ t.workflow.features.epics.noMatchAny(query) }}</p>
   <p v-else-if="kind === 'epic' && visibleCount" class="empty">{{ t.workflow.features.epics.noMatchInEpic(query) }}</p>
-  <p v-else-if="kind === 'epic'" class="empty">{{ sunsetCount ? t.workflow.features.epics.pageAllSunset : t.workflow.features.epics.pageEmpty }}</p>
+  <p v-else-if="kind === 'epic' && sunsetCount" class="empty">{{ t.workflow.features.epics.pageAllSunset }}</p>
+  <div v-else-if="kind === 'epic'" class="empty">
+    <p>{{ t.workflow.features.epics.pageEmpty }}</p>
+    <div v-if="epicId" class="empty-actions">
+      <button type="button" class="button primary" @click="workflow.openNewFeature(epicId)">
+        <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
+      </button>
+      <button type="button" class="button quiet" :aria-disabled="!workflow.config" @click="assignInto(epicId)">
+        {{ t.workflow.features.epics.assignExisting }}
+      </button>
+    </div>
+  </div>
   <p v-else-if="visibleCount" class="empty">{{ t.workflow.features.noMatch(query) }}</p>
   <p v-else-if="sunsetCount" class="empty">{{ t.workflow.features.allSunset }}</p>
   <div v-else class="empty">
@@ -77,5 +101,18 @@ div.empty .hint {
 
 .empty-action {
   margin-top: 8px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.empty-actions .button[aria-disabled='true'] {
+  opacity: 0.48;
+  cursor: default;
 }
 </style>

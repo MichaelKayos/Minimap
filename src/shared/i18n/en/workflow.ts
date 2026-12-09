@@ -77,7 +77,7 @@ export const workflow: Messages['workflow'] = {
       noun: 'Epic',
       kind: (features) => (features ? `Epic · ${features === 1 ? '1 feature' : `${features} features`}` : 'Epic'),
       unlisted: 'not listed',
-      unlistedNote: 'Title and description are missing in workflow.json.',
+      unlistedNote: 'Title and description are missing in workflow.json. Open it to list it.',
       unlistedPage: (features) =>
         `This epic is named in epic: of ${features === 1 ? '1 feature' : `${features} features`}, but is not in workflow.json.`,
       noFeatures: 'No features yet',
@@ -96,13 +96,29 @@ export const workflow: Messages['workflow'] = {
       noMatchInEpic: (query) => `No feature in this epic matches "${query}".`,
       pageEmpty: 'No features in this epic yet.',
       pageAllSunset: 'All features of this epic have been sunset. "Show sunsetted" brings them back.',
-      needsLine: (count) => (count === 1 ? '1 feature needs you:' : `${count} features need you:`)
+      needsLine: (count) => (count === 1 ? '1 feature needs you:' : `${count} features need you:`),
+      newEpic: 'New epic',
+      assign: 'Assign features …',
+      assignExisting: 'Assign existing features …',
+      register: 'List it …',
+      editLabel: 'Edit epic',
+      menu: {
+        label: (title) => `Actions for epic ${title}`,
+        open: 'Open',
+        newFeature: 'New feature in it …',
+        assign: 'Assign features …',
+        edit: 'Edit epic …',
+        delete: 'Delete epic …',
+        register: 'List it …'
+      }
     },
     menu: {
       label: (title) => `Actions for ${title}`,
       open: 'Open board',
       startSession: 'New session in this feature',
       edit: 'Edit feature …',
+      epic: 'Epic …',
+      removeFromEpic: 'Remove from epic',
       sunset: 'This feature has been sunset.'
     }
   },
@@ -321,6 +337,94 @@ export const workflow: Messages['workflow'] = {
     hint: (column) => `Gets the next number, status needs-triage, column "${column}", plus criteria for the fix.`,
     create: 'Create bug',
     created: (path) => `Created bug ${path}.`
+  },
+  epic: {
+    field: {
+      label: 'Epic',
+      none: 'No epic',
+      newEpic: 'New epic …',
+      unlisted: (id) => `${id} (not listed)`,
+      newTitle: 'Title of the new epic',
+      newDescription: 'Description',
+      idFixed: (id) => `ID: ${id} (stays fixed)`,
+      idHint: 'The ID is made from the title and stays fixed afterwards.',
+      titleMissing: 'The new epic needs a title.'
+    },
+    newEpic: {
+      title: 'New epic',
+      name: 'Title',
+      namePlaceholder: 'e.g. Farm and economy',
+      description: 'Description',
+      descriptionPlaceholder: 'One sentence: what ties the features in it together.',
+      id: 'ID',
+      idHint: 'Made from the title and fixed afterwards, even if you change the title.',
+      storedIn: 'Saved in the workflow settings under epics (.minimap/workflow.json if it exists). Then the epic opens and you can assign features.',
+      create: 'Create',
+      busy: 'Saving …',
+      created: (title) => `Epic ${title} created. Assign features or create one in it.`
+    },
+    register: {
+      title: (id) => `List epic "${id}"`,
+      idHint: 'The ID comes from the spec.md files of the features and stays.',
+      submit: 'List it',
+      registered: (title) => `Epic ${title} listed.`
+    },
+    edit: {
+      title: 'Edit epic',
+      idHint: 'Stays fixed. A new title does not change any spec.md.',
+      save: 'Save',
+      unchanged: 'Nothing changed.',
+      saved: 'Epic saved.',
+      delete: 'Delete epic …'
+    },
+    delete: {
+      title: (title) => `Delete epic "${title}"?`,
+      question: (count) =>
+        `${count === 1 ? '1 feature returns' : `${count} features return`} to the overview, their tickets stay unchanged.`,
+      questionEmpty: 'The epic has no features. Only its entry in the settings is removed.',
+      detail: (id) => `Only the line epic: "${id}" is removed from these spec.md files, and the epic's entry from the settings.`,
+      confirm: 'Delete epic',
+      busy: 'Deleting …',
+      deleted: (title, count) =>
+        count ? `Epic ${title} deleted. ${count === 1 ? '1 feature is' : `${count} features are`} back in the overview.` : `Epic ${title} deleted.`,
+      partial: (title, features) =>
+        `Epic ${title} deleted, but epic: stayed in the spec.md of ${features.join(', ')}: it changed in the meantime or could not be written. ${features.length === 1 ? 'The feature shows' : 'The features show'} under the epic's ID, with a note.`
+    },
+    pick: {
+      title: (feature) => `Epic for "${feature}"`,
+      group: 'Epic',
+      noneHint: 'The feature stands directly in the overview.',
+      features: (count) => (count === 1 ? '1 feature' : `${count} features`),
+      newHint: 'Enter title and description here.',
+      current: 'current',
+      submit: 'Assign',
+      busy: 'Saving …',
+      assigned: (feature, epic) => `${feature} now belongs to ${epic}.`,
+      removed: (feature) => `${feature} is back directly in the overview.`
+    },
+    assign: {
+      title: (epic) => `Features in "${epic}"`,
+      search: (count) => `Search ${count} features`,
+      searchLabel: 'Search features',
+      list: 'Features to assign',
+      withoutEpic: 'No epic',
+      inEpic: (title) => `In ${title}`,
+      switchHint: 'move from there',
+      selected: (count) => `${count} selected`,
+      onlyOne: 'A feature belongs to at most one epic.',
+      noMatch: 'No feature matches.',
+      none: 'There are no other features.',
+      submit: 'Assign',
+      busy: 'Saving …',
+      assigned: (count, epic) => `${count === 1 ? '1 feature' : `${count} features`} assigned to ${epic}.`
+    },
+    notReady: 'The settings are still being read.',
+    invalid: 'The base folder in the settings is no longer valid. Check "Configure workflow".',
+    tooMany: 'No more epics are possible.',
+    invalidId: (id) =>
+      `"${id}" is not a valid epic ID (lowercase letters, digits, - and _, at most 40 characters). Change epic: in the spec.md files of the features.`,
+    notSaved: (features) =>
+      `The spec.md of ${features.join(', ')} stayed unchanged: it changed in the meantime or could not be written.`
   },
   newFeature: {
     title: 'New feature',

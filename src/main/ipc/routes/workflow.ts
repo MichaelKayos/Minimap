@@ -19,7 +19,7 @@ import { boardPreferences, setBoardPreferences } from '../../workflow/preference
 import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import { deleteTemplate, planBuiltinTemplates, readTemplateLists, seedBuiltinTemplates, type TemplateStore, writeTemplate } from '../../workflow/templates'
 import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
-import { checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
+import { assignEpic, checkReference, createFeature, createTicket, editFeature, setFeatureSunset, updateTicket } from '../../workflow/write'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { logError } from '../../logger'
@@ -188,6 +188,12 @@ export function routeWorkflow(router: AppRouter): Disposable {
     router.handle(workflow.editFeature, async (input, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await editFeature(environmentPath, await configOf(environmentPath), input, processLanguage())
+      refreshWorkflow(sender)
+      return result
+    }),
+    router.handle(workflow.assignEpic, async (input, sender) => {
+      const environmentPath = environmentPathOf(sender)
+      const result = await assignEpic(environmentPath, await configOf(environmentPath), input, processLanguage())
       refreshWorkflow(sender)
       return result
     }),

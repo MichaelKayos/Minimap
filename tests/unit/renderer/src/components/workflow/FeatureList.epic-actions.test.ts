@@ -1,0 +1,195 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { defaultConfig } from '../../../../../../src/shared/workflow/config'
+import { mountWithApp } from '../../../../mount'
+import { snapshot } from '../../../../builders'
+import { gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
+import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+
+const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const mounted: VueWrapper[] = []
+
+beforeEach(() => localStorage.clear())
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
+
+async function mountList(features = gameFeatures) {
+  const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath: 'C:/a' } })
+  mounted.push(result.wrapper)
+  const workflow = useWorkflowStore()
+  workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
+  workflow.snapshot = snapshot({ features, tickets: gameTickets })
+  workflow.view = 'features'
+  await flushPromises()
+  return { ...result, workflow }
+}
+
+const entries = () => [...document.querySelectorAll<HTMLButtonElement>('.context-menu [role="menuitem"]')]
+const labels = () => entries().map((entry) => entry.textContent?.trim())
+const cards = (wrapper: VueWrapper) => wrapper.findAll('.epic-row')
+const more = (wrapper: VueWrapper, index: number) => cards(wrapper)[index]!.get('button.row-more')
+const choose = async (label: string) => {
+  entries().find((entry) => entry.textContent?.trim() === label)!.click()
+  await flushPromises()
+}
+
+describe('⋯-Menü der Epic-Karte (Entscheidung 18)', () => {
+  it('bietet Öffnen, Neues Feature darin, Features zuordnen, Epic bearbeiten und Epic löschen', async () => {
+    const { wrapper } = await mountList()
+    const button = more(wrapper, 1)
+    expect(button.attributes('aria-label')).toBe('Aktionen für Epic Welt')
+    expect(button.attributes('aria-haspopup')).toBe('menu')
+    await button.trigger('click')
+    expect(labels()).toEqual(['Öffnen', 'Neues Feature darin …', 'Features zuordnen …', 'Epic bearbeiten …', 'Epic löschen …'])
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(entries().at(-1)!.classList.contains('danger')).toBe(true)
+    // Der ⋯-Knopf liegt neben der Karte, nicht darin.
+    expect(button.element.closest('button.epic-card')).toBeNull()
+  })
+
+  it('öffnet das Epic, legt darin ein Feature an, ordnet zu, bearbeitet und löscht', async () => {
+    const { wrapper, workflow } = await mountList()
+    await more(wrapper, 1).trigger('click')
+    await choose('Öffnen')
+    expect(workflow.epicId).toBe('welt')
+
+    workflow.showFeatures()
+    await flushPromises()
+    await more(wrapper, 1).trigger('click')
+    await choose('Neues Feature darin …')
+    expect(workflow.newFeatureOpen).toBe(true)
+    expect(workflow.newFeatureEpic).toBe('welt')
+    workflow.newFeatureOpen = false
+    await flushPromises()
+    expect(workflow.newFeatureEpic).toBeUndefined()
+
+    await more(wrapper, 1).trigger('click')
+    await choose('Features zuordnen …')
+    expect(workflow.epicDialog).toEqual({ kind: 'assign', id: 'welt' })
+    await more(wrapper, 1).trigger('click')
+    await choose('Epic bearbeiten …')
+    expect(workflow.epicDialog).toEqual({ kind: 'edit', id: 'welt' })
+    await more(wrapper, 1).trigger('click')
+    await choose('Epic löschen …')
+    expect(workflow.epicDialog).toEqual({ kind: 'delete', id: 'welt' })
+  })
+
+  it('bietet einem nicht eingetragenen Epic Öffnen und Eintragen und sagt auf der Karte, wie man es einträgt', async () => {
+    const { wrapper, workflow } = await mountList()
+    const index = cards(wrapper).length - 1
+    expect(cards(wrapper)[index]!.text()).toContain('Öffnen, um es einzutragen')
+    await more(wrapper, index).trigger('click')
+    expect(labels()).toEqual(['Öffnen', 'Eintragen …'])
+    await choose('Eintragen …')
+    expect(workflow.epicDialog).toEqual({ kind: 'register', id: 'aussenwelt' })
+  })
+
+  it('öffnet sich mit Rechtsklick und Umschalt+F10 auf der Karte; Esc gibt den Fokus zurück', async () => {
+    const { wrapper } = await mountList()
+    const card = cards(wrapper)[0]!.get('button.epic-card')
+    await card.trigger('contextmenu', { clientX: 30, clientY: 30 })
+    expect(entries()).toHaveLength(5)
+    expect(card.classes()).toContain('menu-open')
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(entries()).toHaveLength(0)
+
+    ;(card.element as HTMLElement).focus()
+    await card.trigger('keydown', { key: 'F10', shiftKey: true })
+    expect(entries()).toHaveLength(5)
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.activeElement).toBe(card.element)
+  })
+
+  it('fällt ohne gelesene Konfiguration auf die flache Liste zurück', async () => {
+    const { wrapper, workflow } = await mountList()
+    await more(wrapper, 1).trigger('click')
+    expect(entries().slice(1).every((entry) => entry.getAttribute('aria-disabled') === null)).toBe(true)
+    entries()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    workflow.config = undefined
+    await flushPromises()
+    // Ohne Konfiguration gibt es keine Epics: Die Übersicht fällt auf die flache Liste zurück.
+    expect(wrapper.findAll('.epic-row')).toHaveLength(0)
+  })
+})
+
+describe('Seite eines Epics: Aktionen', () => {
+  it('hat neben „Neues Feature“ immer „Features zuordnen …“ und einen Stift für „Epic bearbeiten“', async () => {
+    const { wrapper, workflow } = await mountList()
+    workflow.showEpic('welt')
+    await flushPromises()
+    expect(wrapper.findAll('header .actions button').map((button) => button.text())).toEqual(['Features zuordnen …', 'Neues Feature'])
+    const edit = wrapper.get('button.icon-button.edit')
+    expect(edit.attributes('aria-label')).toBe('Epic bearbeiten')
+
+    await wrapper.findAll('header .actions button')[1]!.trigger('click')
+    // Im geöffneten Epic ist es bei „Neues Feature“ vorbelegt.
+    expect(workflow.newFeatureOpen).toBe(true)
+    expect(workflow.newFeatureEpic).toBe('welt')
+    await wrapper.findAll('header .actions button')[0]!.trigger('click')
+    expect(workflow.epicDialog).toEqual({ kind: 'assign', id: 'welt' })
+    await edit.trigger('click')
+    expect(workflow.epicDialog).toEqual({ kind: 'edit', id: 'welt' })
+  })
+
+  it('bietet im leeren Epic „Neues Feature“ und „Bestehende Features zuordnen …“', async () => {
+    const { wrapper, workflow } = await mountList()
+    workflow.showEpic('spaeter')
+    await flushPromises()
+    expect(wrapper.get('.empty p').text()).toBe('Noch keine Features in diesem Epic.')
+    const buttons = wrapper.findAll('.empty-actions button')
+    expect(buttons.map((button) => button.text())).toEqual(['Neues Feature', 'Bestehende Features zuordnen …'])
+    await buttons[0]!.trigger('click')
+    expect(workflow.newFeatureEpic).toBe('spaeter')
+    await buttons[1]!.trigger('click')
+    expect(workflow.epicDialog).toEqual({ kind: 'assign', id: 'spaeter' })
+  })
+
+  it('bietet einem nicht eingetragenen Epic „Eintragen …“, aber keinen Stift', async () => {
+    const { wrapper, workflow } = await mountList()
+    workflow.showEpic('aussenwelt')
+    await flushPromises()
+    expect(wrapper.findAll('header .actions button').map((button) => button.text())).toEqual(['Eintragen …', 'Features zuordnen …', 'Neues Feature'])
+    expect(wrapper.find('button.icon-button.edit').exists()).toBe(false)
+    await wrapper.findAll('header .actions button')[0]!.trigger('click')
+    expect(workflow.epicDialog).toEqual({ kind: 'register', id: 'aussenwelt' })
+  })
+})
+
+describe('Menü der Feature-Karte: Epic', () => {
+  const featureMore = (wrapper: VueWrapper, title: string) => wrapper.get(`button.row-more[aria-label="Aktionen für ${title}"]`)
+
+  it('hat „Epic …“, das den Auswahldialog für dieses Feature öffnet', async () => {
+    const { wrapper, workflow } = await mountList()
+    await featureMore(wrapper, 'Ideen').trigger('click')
+    expect(labels()).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …', 'Epic …'])
+    await choose('Epic …')
+    expect(workflow.epicDialog).toEqual({ kind: 'pick', feature: 'ideen' })
+  })
+
+  it('hat im geöffneten Epic zusätzlich „Aus Epic entfernen“, das nur die Zeile epic: entfernt', async () => {
+    const { wrapper, workflow, api } = await mountList()
+    api.workflow.assignEpic.mockResolvedValue([{ feature: 'dorf', result: { kind: 'saved' } }])
+    workflow.showEpic('welt')
+    await flushPromises()
+    await featureMore(wrapper, 'Dorf').trigger('click')
+    expect(labels()).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …', 'Epic …', 'Aus Epic entfernen'])
+    await choose('Aus Epic entfernen')
+    expect(api.workflow.assignEpic).toHaveBeenCalledWith({ epic: '', features: [{ feature: 'dorf', hash: '' }] })
+    expect(useTerminalsStore().notice?.text).toBe('Dorf steht wieder direkt in der Übersicht.')
+  })
+
+  it('nennt ein Feature, dessen spec.md sich geändert hat', async () => {
+    const { wrapper, workflow, api } = await mountList()
+    api.workflow.assignEpic.mockResolvedValue([{ feature: 'dorf', result: { kind: 'changed' } }])
+    workflow.showEpic('welt')
+    await flushPromises()
+    await featureMore(wrapper, 'Dorf').trigger('click')
+    await choose('Aus Epic entfernen')
+    expect(useTerminalsStore().notice?.text).toContain('Bei Dorf blieb die spec.md unverändert')
+  })
+})

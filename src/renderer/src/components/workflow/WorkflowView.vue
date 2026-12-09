@@ -8,6 +8,7 @@ import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import EditFeatureDialog from './EditFeatureDialog.vue'
+import EpicDialogs from './EpicDialogs.vue'
 import FeatureList from './FeatureList.vue'
 import NewFeatureDialog from './NewFeatureDialog.vue'
 import NewTicketDialog from './NewTicketDialog.vue'
@@ -66,6 +67,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <NewTicketDialog v-if="workflow.newBugOpen" bug @close="workflow.newBugOpen = false" />
     <SunsetFeatureDialog v-if="workflow.sunsetOpen" @close="workflow.sunsetOpen = false" />
     <EditFeatureDialog v-if="workflow.editFeatureOpen" @close="workflow.editFeatureOpen = false" />
+    <EpicDialogs />
     <StartQuestionDialog v-if="workflow.startQuestion" :key="workflow.startQuestion.path" :question="workflow.startQuestion" />
   </div>
 </template>
