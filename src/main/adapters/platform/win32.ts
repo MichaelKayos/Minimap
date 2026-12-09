@@ -120,7 +120,7 @@ export function createWindowsPlatform(
         args: [...prefixArgs, ...args],
         env: claudeEnvironment(),
         // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
-        outputFilter: (forward) => ({ receive: forward, release() {} })
+        startMarker: null
       }
     },
     readsLocalSettingsAtRepositoryRoot: false,

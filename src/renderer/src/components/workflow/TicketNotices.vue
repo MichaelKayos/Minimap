@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
+import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import { noticeTone, showsNotices } from '../../workflow-notices'
@@ -18,6 +19,7 @@ const props = defineProps<{ ticket: Ticket; busy: boolean }>()
 
 const workflow = useWorkflowStore()
 const terminals = useTerminalsStore()
+const notices = useNoticesStore()
 const t = useMessages()
 
 /** Die nicht gespeicherte Änderung dieses Tickets, auch wenn sie entstand, während ein anderes offen war. */
@@ -65,7 +67,12 @@ const noticeRole = computed(() => (tone.value === 'error' ? 'alert' : 'status'))
       </div>
     </div>
     <!-- Eigener Bereich je Art: Ein Fehler wird sofort angesagt, ein Erfolg höflich. -->
-    <div v-if="notice" class="ticket-notice" :class="tone" :role="noticeRole">
+    <div v-if="notice" class="ticket-notice" :class="tone" :role="noticeRole"
+      @mouseenter="notices.hold('pointer', true)"
+      @mouseleave="notices.hold('pointer', false)"
+      @focusin="notices.hold('focus', true)"
+      @focusout="notices.hold('focus', false)"
+    >
       <p>{{ notice.text }}</p>
       <button v-if="notice.action" type="button" class="text-button notice-action" @click="notice.action.run()">{{ notice.action.label }}</button>
       <button type="button" class="icon-button dismiss" :aria-label="t.workflow.ticketDetails.dismiss" :title="t.workflow.ticketDetails.dismiss" @click="workflow.dismissNotice()">

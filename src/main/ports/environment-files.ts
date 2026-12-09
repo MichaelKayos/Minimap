@@ -1,24 +1,116 @@
 /**
- * Port „Dateien der Umgebung“: Textdateien im Projektordner schreiben, auf
- * genau eine Weise (technik/57), und Pfade aus der Oberfläche auflösen und
- * prüfen sowie Dateien lesen (technik/71). Umgesetzt in
- * `adapters/node-files/` (`text-files.ts`, `resolve.ts`, `read.ts`).
+ * Port „Dateien der Umgebung“: Textdateien im Projektordner lesen und
+ * schreiben, auf genau eine Weise (technik/57, technik/109), und Pfade aus der
+ * Oberfläche auflösen und prüfen (technik/71). Umgesetzt in
+ * `adapters/node-files/` (`text-files.ts`, `entries.ts`, `resolve.ts`, `read.ts`, `write.ts`).
  *
- * Schreiben und Lesen nehmen Pfade, die schon aufgelöst und geprüft sind: Sie
- * prüfen nicht, ob sie in der Umgebung liegen. Das tun allein `resolve`,
- * `resolveEntry`, `resolveNew` und `checkReference`.
+ * Aufrufer nennen eine Umgebung (ein Ordner, beim Öffnen schon aufgelöst) und
+ * einen Eintrag darin, relativ und mit `/`. Auflösen, Prüfen und Benutzen sind
+ * ein Aufruf: Der Adapter löst den Eintrag auf, prüft, dass er in der Umgebung
+ * liegt, und benutzt dann genau dieses Ziel. Vorbild ist `Vault` über
+ * `DataAdapter` bei Obsidian (Review 5.2, O1 bis O3).
+ *
+ * Zwei Absichten beim Lesen: Lesen zum Anzeigen darf später aus einem
+ * Zwischenspeicher kommen, Lesen zum Schreiben nie. `readText` ist heute beides
+ * und liest immer von der Platte; wer schreiben will, schreibt gegen die
+ * `version` des gelesenen Stands oder nimmt `update`.
+ *
+ * Fehler kommen als geschlossene Menge von Gründen (`FileReason`), nie als
+ * Ausnahme, Text oder Code des Systems.
+ *
+ * Zwei Funktionen lösen auf, beide gegen die Umgebung, wie der Aufrufer sie
+ * nennt (beim Öffnen schon aufgelöst, `open-environment.ts`); eine Umgebung
+ * hinter einem Verweis liegt also nicht in sich selbst:
+ * - `resolve`: ein Eintrag, den es geben soll, mit seinem Pfad. Benutzt von
+ *   allen Methoden mit Umgebung und Eintrag und von Aufrufern, die einen
+ *   absoluten Pfad weitergeben (Papierkorb, Öffnen, Wächter).
+ * - `checkReference`: ein Pfad, der noch nicht ganz existieren muss (Verweise
+ *   in Tickets, `makeFolder` mit `parents`). Es zählt der tiefste vorhandene
+ *   Teil; kein Pfad, nur der bereinigte relative Pfad.
+ *
+ * Mit absoluten Pfaden arbeiten nur `readTextAt` und `folderAt`, für Dateien
+ * und Ordner außerhalb der Umgebung (Benutzervorlagen, Arbeitsordner einer Session).
  *
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
 
 /**
+ * Warum ein Aufruf nicht ging:
+ * - `missing`: Es gibt den Eintrag (oder seinen Ordner) nicht, oder ein Verweis zeigt ins Leere.
+ * - `not-a-file`: Dort liegt etwas anderes (ein Ordner statt einer Datei, eine Datei statt eines Ordners, eine Pipe).
+ * - `outside`: kein Text, außerhalb der Umgebung (auch über einen Verweis) oder die Umgebung selbst.
+ * - `too-large`: größer als erlaubt.
+ * - `not-text`: kein UTF-8 oder mit Nullbyte.
+ * - `locked`: Ein anderes Programm hält die Datei (unter Windows).
+ * - `changed`: Die Datei hat nicht mehr den erwarteten Stand.
+ * - `exists`: Es gibt dort schon etwas.
+ * - `denied`: Der App fehlen die Rechte, an der Datei oder an ihrem Ordner.
+ * - `no-space`: Auf dem Laufwerk ist kein Platz mehr.
+ * - `read-only`: Das Laufwerk ist nur lesbar.
+ * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
+ * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
+ */
+export type FileReason =
+  | 'missing'
+  | 'not-a-file'
+  | 'outside'
+  | 'too-large'
+  | 'not-text'
+  | 'locked'
+  | 'changed'
+  | 'exists'
+  | 'denied'
+  | 'no-space'
+  | 'read-only'
+  | 'failed'
+
+/** Ein gescheiterter Aufruf mit einem der Gründe `R`. */
+export interface Refused<R extends FileReason = FileReason> {
+  reason: R
+}
+
+/**
+ * Ein gelesener Stand. `version` ist für Aufrufer undurchsichtig: Sie geben sie
+ * nur an `writeText` zurück oder vergleichen sie mit einer anderen `version`
+ * derselben Datei. Gleicher Inhalt, gleiche `version`.
+ */
+export interface TextVersion {
+  text: string
+  version: string
+}
+
+export type ReadTextResult = TextVersion | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'>
+
+/**
  * Unter welcher Bedingung `writeText` ersetzt:
- * - `{ sha256 }`: Die Datei hat noch diesen Stand (SHA-256 ihrer Bytes, gleich
- *   `sha256OfText` des gelesenen Textes). Fehlt sie, ist das eine Änderung.
+ * - `{ version }`: Die Datei hat noch diesen Stand. Fehlt sie, ist das eine Änderung.
  * - `'absent'`: Es gibt dort nichts.
  * - `'any'`: ohne Bedingung.
  */
-export type WriteExpectation = { sha256: string } | 'absent' | 'any'
+export type WriteExpectation = { version: string } | 'absent' | 'any'
+
+/** Nach dem Schreiben: die `version` des neuen Stands, oder warum nicht. */
+export type WriteTextResult =
+  | { version: string }
+  | Refused<'missing' | 'not-a-file' | 'outside' | 'locked' | 'changed' | 'exists' | 'denied' | 'no-space' | 'read-only' | 'failed'>
+
+/** Nach `update`: der Text danach und seine `version`; `written`, wenn er sich geändert hat. */
+export type UpdateResult = (TextVersion & { written: boolean }) | Refused
+
+/** Was ein Eintrag ist. `link`: ein Verweis, ohne ihm zu folgen. */
+export type EntryKind = 'file' | 'folder' | 'link' | 'other'
+
+/** Ein Eintrag eines Ordners. `link` nur bei einem Verweis und nur mit `list(…, { links: true })`. */
+export interface FolderEntry {
+  name: string
+  kind: EntryKind
+  link?: LinkTarget | undefined
+}
+
+export interface TextOptions {
+  /** Größer gilt als `too-large`. Vorgabe: 1 000 000 Bytes. */
+  maxBytes?: number
+}
 
 /**
  * Ein Pfad aus der Oberfläche, relativ zur Umgebung, nach dem Auflösen der
@@ -30,126 +122,139 @@ export type WriteExpectation = { sha256: string } | 'absent' | 'any'
  * - `absent`: Sein Ordner liegt in der Umgebung, ihn selbst gibt es nicht.
  * - `outside`: kein Text, außerhalb (auch über einen Verweis in einem Ordner
  *   des Pfads) oder die Umgebung selbst.
- * - `unreachable`: Sein Ordner fehlt oder lässt sich nicht lesen (`code`).
+ * - `unreachable`: Sein Ordner fehlt (`missing`) oder lässt sich nicht lesen (`failed`).
  */
 export type Resolved =
   | { kind: 'entry'; path: string; target: string }
   | { kind: 'link'; path: string; to: 'outside' | 'missing' }
   | { kind: 'absent'; path: string }
   | { kind: 'outside' }
-  | { kind: 'unreachable'; code?: string | undefined }
+  | { kind: 'unreachable'; reason: 'missing' | 'failed' }
 
-/** Ein vorhandener Eintrag: er selbst (bei einem Verweis der Verweis) und, wenn es in der Umgebung liegt, sein Ziel. */
-export interface EntryPaths {
-  path: string
-  target?: string | undefined
-}
+/** Wohin ein Verweis zeigt: auf eine Datei oder einen Ordner drinnen oder draußen, oder ins Leere. */
+export type LinkTarget = { kind: 'file' | 'folder'; where: 'inside' | 'outside' } | 'broken'
 
-/**
- * Was beim Lesen herauskommt. `bytes`: höchstens so viele, wie verlangt;
- * `size` ist die Größe beim Öffnen. Sonst: es fehlt (`missing`), ist ein Ordner
- * (`folder`), keine normale Datei (`notFile`, etwa eine Pipe oder ein Verweis
- * ohne `follow`), zu groß (`tooLarge`, nur bei `whole`) oder nicht lesbar.
- */
-export type ReadResult =
-  | { kind: 'bytes'; data: Uint8Array; size: number }
-  | { kind: 'missing' | 'folder' | 'notFile' | 'tooLarge' | 'unreadable' }
-
-export interface ReadOptions {
-  /**
-   * `whole` (Vorgabe): die ganze Datei, sonst `tooLarge`. `start`: höchstens
-   * `maxBytes` vom Anfang, auch wenn die Datei größer ist.
-   */
-  mode?: 'whole' | 'start'
-  /**
-   * Einem Verweis am letzten Glied folgen. Ohne (Vorgabe) öffnet das Lesen
-   * einen Verweis nicht: Das Ziel ist schon aufgelöst, und wird es jetzt zum
-   * Verweis, könnte er nach außen führen. Nur für Dateien außerhalb der Umgebung.
-   */
-  follow?: boolean
-}
-
-/** Ein Eintrag eines Ordners. `link`: ein Verweis, ohne ihm zu folgen. */
-export interface FolderEntry {
-  name: string
-  kind: 'file' | 'folder' | 'link' | 'other'
-}
-
-/**
- * Was es an einem Pfad gibt. `version` ist undurchsichtig: Ändert sich die
- * Datei, ändert sie sich auch (Gerät, Inode, Art, Größe, Zeiten).
- */
-export interface FileStat {
-  kind: 'file' | 'folder' | 'link' | 'other'
+/** Bytes vom Anfang einer Datei. `size`: ihre Größe beim Öffnen; `version` nur, wenn `data` die ganze Datei ist. */
+export interface FileBytes {
+  data: Uint8Array
   size: number
-  version: string
+  version?: string | undefined
+}
+
+/** Warum `readBytes` keine Bytes liefert. */
+export type BytesRefusal = Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'failed'>
+
+/**
+ * Was über einen vorhandenen Eintrag bekannt ist, nach seinem Verweis:
+ * - `kind`: `file`, `folder` oder `other` (eine Pipe, ein Gerät).
+ * - `identity`: gleich, solange an dieser Stelle dasselbe liegt (nicht ersetzt).
+ * - `stamp`: ändert sich mit Inhalt, Größe, Rechten oder einem Ersetzen.
+ * - `executable`: Ein Ausführungsrecht ist gesetzt.
+ * - `writable`: Die App darf die Datei selbst ändern (nicht nur ihren Ordner).
+ * `identity` und `stamp` sind undurchsichtig, nur zum Vergleichen.
+ */
+export interface EntryStat {
+  kind: Exclude<EntryKind, 'link'>
+  identity: string
+  stamp: string
+  executable: boolean
+  writable: boolean
 }
 
 export interface EnvironmentFiles {
   /**
-   * Löst `entry` (relativ zur Umgebung) auf, siehe `Resolved`. Die
-   * Sicherheitsprüfung ist `containsPath` nach den Regeln des Systems, gegen
-   * die Umgebung, wie sie dasteht (sie ist beim Öffnen schon aufgelöst).
+   * Der Text der Datei `entry`, wenn sie eine normale Datei aus UTF-8 ohne
+   * Nullbyte bis `maxBytes` ist; eine BOM bleibt im Text. Einem Verweis folgt
+   * das Lesen, solange sein Ziel in der Umgebung liegt.
    */
-  resolve(environmentPath: string, entry: unknown): Promise<Resolved>
+  readText(environment: string, entry: string, options?: TextOptions): Promise<ReadTextResult>
   /**
-   * Ein vorhandener Eintrag in der Umgebung; `undefined` sonst. Ein Verweis
-   * zählt, sein Ziel steht nur in `target`, wenn es in der Umgebung liegt.
+   * Die Bytes der Datei `entry`. `whole` (Vorgabe): ganz, höchstens `limit`
+   * Bytes, sonst `too-large`. `start`: höchstens `limit` Bytes vom Anfang, auch
+   * wenn die Datei größer ist. Verweisen folgt es wie `readText`; aus einer
+   * Pipe oder einem Gerät liest es nicht (`not-a-file`, wie bei einem Ordner).
    */
-  resolveEntry(environmentPath: string, entry: unknown): Promise<EntryPaths | undefined>
+  readBytes(
+    environment: string,
+    entry: string,
+    limit: number,
+    options?: { mode?: 'whole' | 'start' }
+  ): Promise<FileBytes | BytesRefusal>
   /**
-   * Wo eine neue Datei entstünde: ihr Pfad, wenn ihr Ordner in der Umgebung
-   * liegt und es sie noch nicht gibt. Sonst `exists`, `outside` oder `missing`
-   * (Ordner fehlt oder ist nicht lesbar). Angelegt wird ohne Verweisen zu
-   * folgen (`createExclusive`, `wx`).
+   * Schreibt `text` (UTF-8, so wie er ist: Zeilenenden und BOM bestimmt der
+   * Aufrufer) erst in eine Temp-Datei im selben Ordner, prüft dann `expect` und
+   * legt sie über das Ziel. Ein Absturz lässt keine halbe Datei zurück. Ist
+   * `entry` ein Verweis in der Umgebung, wird sein Ziel ersetzt. Die Datei
+   * behält ihre Rechte; Schreibvorgänge auf dasselbe Ziel laufen nacheinander.
+   * Scheitert es, bleibt alles, wie es ist.
    */
-  resolveNew(environmentPath: string, entry: string): Promise<{ path: string } | 'exists' | 'outside' | 'missing'>
+  writeText(environment: string, entry: string, text: string, expect: WriteExpectation): Promise<WriteTextResult>
+  /**
+   * Lesen, ändern, schreiben unter der Sperre des Ziels: `change` bekommt den
+   * Text und gibt den neuen zurück (`undefined`: nichts zu tun). Ändert ein
+   * anderes Programm die Datei dazwischen, beginnt es mit dem neuen Stand von
+   * vorn, einige Male; danach `changed`. Fehlt die Datei, `missing`, ohne
+   * `change` aufzurufen.
+   */
+  update(environment: string, entry: string, change: (text: string) => string | undefined, options?: TextOptions): Promise<UpdateResult>
+  /** Legt eine Datei an, nie über etwas Vorhandenes (`exists`). Text als UTF-8. Die `version` des neuen Stands. */
+  createExclusive(environment: string, entry: string, data: string | Uint8Array): Promise<{ version: string } | Refused>
+  /**
+   * Legt einen Ordner an, nur die letzte Stufe; `exists`, wenn dort schon
+   * etwas liegt. Mit `parents` auch fehlende Ordner darüber (`mkdir -p`),
+   * solange der vorhandene Teil des Pfads in der Umgebung liegt.
+   */
+  makeFolder(environment: string, entry: string, options?: { parents?: boolean }): Promise<'created' | 'exists' | Refused>
+  /**
+   * Löscht eine Datei endgültig; bei einem Verweis (auch einer Junction unter
+   * Windows) den Verweis, nie sein Ziel. Mit `recursive` auch einen Ordner mit
+   * allem darin, ohne Verweisen darin zu folgen. `locked`: Ein anderes Programm
+   * hält ihn. Den Papierkorb kennt der Port nicht (`ShellHost.trash`).
+   */
+  remove(environment: string, entry: string, options?: { recursive?: boolean }): Promise<'removed' | Refused>
+  /**
+   * Ließe sich `entry` bewegen (in den Papierkorb)? Benennt ihn kurz um und
+   * zurück. `locked` oder `failed`, wenn nicht; ging das Zurückbenennen schief,
+   * liegt er unter `leftAs` (Name im selben Ordner).
+   */
+  probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string | undefined })>
+  /**
+   * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
+   * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt.
+   */
+  list(environment: string, folder: string, options?: { links?: boolean }): Promise<FolderEntry[] | Refused>
+  /**
+   * Was `entry` ist; `''` ist die Umgebung selbst. Ohne `follow: false` folgt
+   * es einem Verweis, solange sein Ziel in der Umgebung liegt; mit beschreibt
+   * es den Verweis selbst (`link`).
+   */
+  kind(environment: string, entry: string, options?: { follow?: boolean }): Promise<EntryKind | Refused>
+  /** Was über `entry` bekannt ist, siehe `EntryStat`; `''` ist die Umgebung selbst. Verweisen folgt es wie `kind`. */
+  stat(environment: string, entry: string): Promise<EntryStat | Refused>
   /**
    * Ein relativer Pfad (ohne `..`, siehe `relativePath`), dessen tiefster
    * vorhandener Teil nach dem Auflösen in der Umgebung liegt; der Rest darf
    * fehlen. Ein Verweis ohne Ziel am Ende zählt nicht. Der bereinigte Pfad,
-   * sonst `undefined`.
+   * sonst `undefined`. Geprüft gegen die Umgebung, wie sie dasteht, wie bei `resolve`.
    */
-  checkReference(environmentPath: string, path: string): Promise<string | undefined>
-  /** Liest Bytes, siehe `ReadResult` und `ReadOptions`. */
-  readBytes(target: string, maxBytes: number, options?: ReadOptions): Promise<ReadResult>
+  checkReference(environment: string, path: string): Promise<string | undefined>
   /**
-   * Der Text einer normalen Datei bis `maxBytes`, wenn er UTF-8 ohne Nullbyte
-   * ist; eine BOM bleibt im Text. Sonst `undefined`.
+   * Ob die App gerade selbst in `environment` schreibt (`busy`), und eine
+   * Marke, die sich mit jedem Beginn und Ende eines Schreibens dort ändert. Die
+   * Vorschau liest dann nicht mit: Ein Stand mittendrin sähe wie eine Änderung
+   * von außen aus.
    */
-  readText(target: string, maxBytes: number, options?: Pick<ReadOptions, 'follow'>): Promise<string | undefined>
-  /** Die Einträge eines Ordners, ohne Verweisen zu folgen. Wirft, wenn er sich nicht lesen lässt. */
-  readDir(folder: string): Promise<FolderEntry[]>
+  writing(environment: string): { busy: boolean; stamp: number }
+
   /**
-   * Was es dort gibt; `undefined`, wenn nichts (ENOENT). Andere Fehler
-   * gehen weiter. `follow: false` beschreibt einen Verweis selbst (`link`).
+   * Löst `entry` (relativ zur Umgebung) auf, siehe `Resolved`. Die
+   * Sicherheitsprüfung ist `containsPath` nach den Regeln des Systems, gegen
+   * die Umgebung, wie sie dasteht. Die eine Auflösung für vorhandene Einträge;
+   * zum Unterschied zu `checkReference` siehe oben.
    */
-  stat(target: string, options?: { follow?: boolean }): Promise<FileStat | undefined>
-  /**
-   * Schreibt `text` (UTF-8, so wie er ist: Zeilenenden und BOM bestimmt der
-   * Aufrufer) erst in eine Temp-Datei im selben Ordner, prüft dann `expect` und
-   * legt sie über das Ziel. Ein Absturz lässt keine halbe Datei zurück, ein
-   * Verweis an der Stelle des Ziels wird durch die Datei ersetzt. Die Datei
-   * behält ihre Rechte; Schreibvorgänge auf dasselbe Ziel laufen nacheinander.
-   * `changed`: Der Stand passt nicht mehr (`{ sha256 }`), `exists`: Es gibt das
-   * Ziel (`'absent'`). Dann bleibt alles, wie es ist. Fehler gehen weiter, die
-   * Temp-Datei nicht.
-   */
-  writeText(target: string, text: string, expect: WriteExpectation): Promise<'saved' | 'changed' | 'exists'>
-  /** Legt eine Datei an, nie über eine vorhandene (`wx`). Text als UTF-8. */
-  createExclusive(target: string, data: string | Uint8Array): Promise<'created' | 'exists'>
-  /**
-   * Legt einen Ordner an, nur die letzte Stufe. Mit `parents` auch fehlende
-   * Ordner darüber (`mkdir -p`); dann geht ein Fehler weiter, auch EEXIST für
-   * eine Datei an der Stelle.
-   */
-  makeFolder(target: string, options?: { parents?: boolean }): Promise<'created' | 'exists'>
-  /** Löscht eine Datei. */
-  remove(target: string): Promise<'removed' | 'missing'>
-  /**
-   * Ob die App gerade selbst schreibt (`busy`), und eine Marke, die sich mit
-   * jedem Beginn und Ende eines Schreibens ändert. Die Vorschau liest dann
-   * nicht mit: Ein Stand mittendrin sähe wie eine Änderung von außen aus.
-   */
-  writing(): { busy: boolean; stamp: number }
+  resolve(environment: string, entry: unknown): Promise<Resolved>
+  /** Wie `readText` an einem Pfad außerhalb der Umgebung (Benutzervorlagen); `undefined` statt eines Grunds. Mit `follow` folgt es einem Verweis am Ende. */
+  readTextAt(target: string, maxBytes: number, options?: { follow?: boolean }): Promise<string | undefined>
+  /** Ob an einem Pfad außerhalb der Umgebung ein Ordner liegt, auch über einen Verweis (Arbeitsordner einer Session). */
+  folderAt(path: string): Promise<boolean>
 }

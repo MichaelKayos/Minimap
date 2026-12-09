@@ -377,8 +377,6 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
   /** Die Startseite als einziges Fenster. */
   async function showOnlyStartPage() {
     if (!(await windowTitles()).includes(startTitle)) await showStartPage()
-    // Der Reiter der Seitenleiste gilt je Ordner und bleibt im Profil: Jeder Fall beginnt wieder mit dem Explorer.
-    await findStartWindow().then((handle) => switchTo(handle)).then(() => inPage(() => localStorage.removeItem('minimap.sidebar.tab')))
     // Nach einem Abbruch mitten im Fall kann `startWindow` veraltet sein.
     startWindow = await findStartWindow()
     let stuck = false
@@ -760,8 +758,17 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
     const expectCursor = (path) => waitUntil(async () => (await cursor()) === path,
       { timeoutMsg: `Der Cursor steht nicht auf ${path}.` })
     await inPage(() => document.querySelector('#environment-explorer [role="tree"]').focus())
-    await keys('p')
-    await expectCursor('plan.canvas')
+    // Direkt nach dem Neuladen nimmt der Baum die erste Taste noch nicht an (dateien/26): Zeilen,
+    // Fokus und Cursor sind schon da, aber der Handler kehrt zurück, bis die Maße gemessen sind. Es
+    // gibt keine Anzeige dafür, also wird das erste „p“ wiederholt (mit Pause, damit das Wort der
+    // Suche zurückgesetzt wird), bis der Cursor springt.
+    await waitUntil(async () => {
+      await keys('p')
+      await pause(300)
+      if ((await cursor()) === 'plan.canvas') return true
+      await pause(800)
+      return false
+    }, { timeoutMsg: 'Der Cursor steht nicht auf plan.canvas.' })
     await pause(800)
     await keys('r', 'e')
     await expectCursor('README.md')
@@ -3035,6 +3042,29 @@ ${before}`)
       expect((await readCanvas()).nodes.find((node) => node.id === 'n3').x).toBe(moved.x)
     } finally {
       await writeFile(canvasFile, canvasPlan)
+    }
+  })
+
+  test('Canvas: mehrere Dateiknoten zeigen alle ihre Vorschau (technik/122)', async () => {
+    const board = join(project, 'vorschau.canvas')
+    const names = ['vorschau-1.md', 'vorschau-2.md', 'vorschau-3.md']
+    const node = (index) => `{"id":"f${index + 1}","type":"file","file":"${names[index]}","x":${index * 420},"y":0,"width":400,"height":300}`
+    try {
+      await Promise.all(names.map((name, index) => writeFile(join(project, name), `Inhalt der Vorschau ${index + 1}\n`)))
+      await writeFile(board, `{"nodes":[${names.map((_, index) => node(index)).join(',')}],"edges":[]}`)
+      await openProject()
+      await host.window.resizeContent(projectName, 1008, 655)
+      await explorerRow('vorschau.canvas').click()
+      await expect(find('.canvas-view')).toBeVisible()
+      await expect(find('.vue-flow__node[data-id="f3"]')).toBeVisible()
+      // Das erste Einpassen läuft nach dem Zeichnen; gemeldet werden die Dateien im Ausschnitt.
+      await pause(1000)
+      // Der Hauptprozess meldet je Datei ein eigenes Ereignis; am Ende zeigt jeder Knoten seine Vorschau.
+      for (const [index] of names.entries()) {
+        await expect(find(`.vue-flow__node[data-id="f${index + 1}"] .file-body`)).toHaveText(`Inhalt der Vorschau ${index + 1}`, innerText)
+      }
+    } finally {
+      for (const file of [board, ...names.map((name) => join(project, name))]) await rm(file, { force: true })
     }
   })
 

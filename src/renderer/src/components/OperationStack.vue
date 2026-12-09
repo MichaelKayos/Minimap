@@ -8,17 +8,26 @@ import { computed } from 'vue'
 import { useMessages } from '../i18n'
 import { stopPhaseLabel } from '../status'
 import { useStartupStore } from '../stores/startup'
-import { useTerminalsStore } from '../stores/terminals'
+import { useNoticesStore } from '../stores/notices'
+import { useSessionMenuStore } from '../stores/session-menu'
 import AppIcon from './AppIcon.vue'
 import LoadingNotice from './LoadingNotice.vue'
 
-const terminals = useTerminalsStore()
+const notices = useNoticesStore()
+
+const sessionMenu = useSessionMenuStore()
 /** „Fortsetzen“ nach dem Beenden ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
 const t = useMessages()
 
-const shown = computed(() => !!terminals.pendingStops.size || !!terminals.stopNotice || !!terminals.notice)
-const stopResult = computed(() => (terminals.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed))
+/** Hinweise des Fensters: die Meldungen und die gescheiterte Verknüpfung, je mit eigenem Schließen nach Art. */
+const windowNotices = computed(() =>
+  (['window', 'link-failed'] as const).flatMap((kind) => {
+    const item = notices.ofKind(kind)
+    return item ? [item] : []
+  }))
+const shown = computed(() => !!notices.pendingStops.size || !!notices.stopNotice || !!windowNotices.value.length)
+const stopResult = computed(() => (notices.stopNotice?.success ? t.value.environment.view.stopped : t.value.environment.view.stopFailed))
 </script>
 
 <template>
@@ -26,29 +35,31 @@ const stopResult = computed(() => (terminals.stopNotice?.success ? t.value.envir
     v-if="shown"
     class="operation-stack"
     :aria-label="t.environment.view.operations"
-    @mouseenter="terminals.holdNotices(true)"
-    @mouseleave="terminals.holdNotices(false)"
+    @mouseenter="notices.hold('pointer', true)"
+    @mouseleave="notices.hold('pointer', false)"
+    @focusin="notices.hold('focus', true)"
+    @focusout="notices.hold('focus', false)"
   >
-    <section v-if="terminals.notice" class="operation window-notice" role="status">
-      <p>{{ terminals.notice.text }}</p>
-      <p v-if="terminals.notice.detail" class="notice-detail">{{ terminals.notice.detail }}</p>
-      <button type="button" class="button quiet" @click="terminals.closeNotice">{{ t.environment.view.closeNotice }}</button>
+    <section v-for="item in windowNotices" :key="item.id" class="operation window-notice" role="status">
+      <p>{{ item.text }}</p>
+      <p v-if="item.detail" class="notice-detail">{{ item.detail }}</p>
+      <button type="button" class="button quiet" @click="notices.close(item.id)">{{ t.environment.view.closeNotice }}</button>
     </section>
-    <section v-for="[id, pending] in terminals.pendingStops" :key="id" class="operation">
+    <section v-for="[id, pending] in notices.pendingStops" :key="id" class="operation">
       <strong>{{ pending.title }}</strong>
       <LoadingNotice :label="stopPhaseLabel(pending.phase)" />
     </section>
-    <section v-if="terminals.stopNotice" class="operation" role="status">
-      <strong>{{ terminals.stopNotice.title }}</strong>
+    <section v-if="notices.stopNotice" class="operation" role="status">
+      <strong>{{ notices.stopNotice.title }}</strong>
       <p>{{ stopResult }}</p>
       <!-- Rückgängig: Die Unterhaltung blieb, sie läuft wieder an. -->
       <button
-        v-if="terminals.stopNotice.success"
+        v-if="notices.stopNotice.success"
         type="button"
         class="button quiet undo-stop"
         :disabled="!!startup.sessionBlock"
         :title="startup.sessionBlockText"
-        @click="terminals.undoStop"
+        @click="sessionMenu.undoStop"
       >
         <AppIcon name="play" />
         {{ t.sessionDialogs.resume.resume }}

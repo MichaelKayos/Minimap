@@ -9,7 +9,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { countTickets } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useDialogsStore } from '../../stores/dialogs'
+import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import BoardActions from './BoardActions.vue'
@@ -34,7 +35,8 @@ import {
 } from './board-view'
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+const drag = useDragStore()
 const t = useMessages()
 
 const page = ref<HTMLElement>()
@@ -122,7 +124,7 @@ watch(() => workflow.ticketPath, async (path) => {
 })
 
 /** Liegt das Board vorn: kein Dialog und keine Suche darüber, und es ist zu sehen. */
-const overlayOpen = (): boolean => !!document.querySelector('dialog:modal') || terminals.dialogOpen || terminals.searchOpen || terminals.pickerOpen
+const overlayOpen = (): boolean => !!document.querySelector('dialog:modal') || dialogs.dialogOpen || dialogs.searchOpen || drag.pickerOpen
 const boardInFront = (): boolean => !overlayOpen() && !!page.value && page.value.offsetParent !== null
 
 /* Tasten im Board: N legt ein Ticket an, / springt in die Suche (Regeln in `boardShortcut`). */

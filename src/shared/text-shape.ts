@@ -81,13 +81,14 @@ export const setupShape: ShapeRule = {
  * SHA-1 über die gelesenen Bytes einer Datei (höchstens
  * `PREVIEW_TEXT_BYTES` und eins), hex: das Kennzeichen, mit dem Vorschau und
  * Editor einen Stand vergleichen. Bedingung fürs Schreiben ist es nicht: Das
- * Speichern prüft die ganze Datei mit SHA-256 (`writeText`).
+ * Speichern prüft die ganze Datei mit SHA-256 (`writeTextAt`).
  */
 export type Sha1OfBytes = (bytes: Uint8Array) => string
 
 /**
- * SHA-256 eines Textes in UTF-8, hex: das Kennzeichen eines gelesenen Stands,
- * mit dem Workflow, Canvas und Einrichtung vor dem Schreiben vergleichen.
+ * SHA-256 eines Textes in UTF-8, hex: das Kennzeichen in `setup.json`
+ * (`setupHash`) und heute die `version` des Node-Adapters zum Datei-Port.
+ * Workflow, Canvas und Einrichtung vergleichen nur diese `version` (technik/109).
  */
 export type Sha256OfText = (text: string) => string
 

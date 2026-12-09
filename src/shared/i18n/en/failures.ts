@@ -102,6 +102,7 @@ export const failures: FailuresMessages = {
     noPermission: 'You do not have permission to do this.',
     readOnly: 'The drive is read-only.',
     diskFull: 'There is no free space left.',
+    notSaved: 'The file could not be saved.',
     isFolder: 'This is a folder.',
     existsNow: 'The file exists now.',
     invalidInput: 'The input is not valid.',

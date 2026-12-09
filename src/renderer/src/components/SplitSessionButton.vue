@@ -2,16 +2,18 @@
 import { useId } from 'vue'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
-import { useTerminalsStore } from '../stores/terminals'
+import { useDragStore } from '../stores/drag'
+import { useViewStore } from '../stores/view'
 
 /** Öffnet das Popup mit dem Raster. Ist schon geteilt, gibt es keine dritte Hälfte. */
 const props = defineProps<{ /** Noch ohne Session: steht da, ausgegraut. */ disabled?: boolean }>()
-const terminals = useTerminalsStore()
+const drag = useDragStore()
+const mainView = useViewStore()
 const t = useMessages()
 const reasonId = useId()
 
 function open(): void {
-  if (!terminals.splitView.second) terminals.openPicker()
+  if (!mainView.splitView.second) drag.openPicker()
 }
 </script>
 
@@ -23,12 +25,12 @@ function open(): void {
   <button
     type="button"
     class="button split-session"
-    :title="terminals.splitView.second ? t.environment.split.alreadySplit : shortcut.titled(t.environment.split.openBeside, 'openBeside')"
+    :title="mainView.splitView.second ? t.environment.split.alreadySplit : shortcut.titled(t.environment.split.openBeside, 'openBeside')"
     :aria-label="t.environment.split.beside"
-    :aria-describedby="terminals.splitView.second ? reasonId : undefined"
+    :aria-describedby="mainView.splitView.second ? reasonId : undefined"
     aria-haspopup="dialog"
-    :aria-expanded="terminals.picker === 'open'"
-    :aria-disabled="!!terminals.splitView.second || undefined"
+    :aria-expanded="drag.picker === 'open'"
+    :aria-disabled="!!mainView.splitView.second || undefined"
     :disabled="props.disabled"
     @click="open"
   >
@@ -37,7 +39,7 @@ function open(): void {
       <path d="M8 3v10" />
     </svg>
     <span class="label">{{ t.environment.split.beside }}</span>
-    <span v-if="terminals.splitView.second" :id="reasonId" class="visually-hidden">{{ t.environment.split.alreadySplit }}</span>
+    <span v-if="mainView.splitView.second" :id="reasonId" class="visually-hidden">{{ t.environment.split.alreadySplit }}</span>
   </button>
 </template>
 

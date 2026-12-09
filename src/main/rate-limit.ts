@@ -32,16 +32,3 @@ export function rateLimit(limit: number, windowMs: number): RateLimit {
     }
   }
 }
-
-/** Je Schlüssel (etwa je Fenster) eine eigene Grenze; fällt mit dem Schlüssel weg. */
-export function rateLimitPer<Key extends object>(limit: number, windowMs: number): (key: Key) => RateLimit {
-  const limits = new WeakMap<Key, RateLimit>()
-  return (key) => {
-    let found = limits.get(key)
-    if (!found) {
-      found = rateLimit(limit, windowMs)
-      limits.set(key, found)
-    }
-    return found
-  }
-}

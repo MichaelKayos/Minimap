@@ -3,59 +3,105 @@
  * von `npm run check`, sondern von `npm run test:pty` (`vitest.pty.config.ts`):
  * Sie startet echte Prozesse (`/bin/sh`, `/bin/cat`, `sleep`).
  */
-import { afterEach } from 'vitest'
-import type { PtyHandle } from '../../../../../src/main/ports/pty'
-import { describeConformance, type ConformanceDriver, type ConformanceProgram } from '../../../../pty/conformance'
-import { unixPty } from '../../../../../src/main/adapters/node-pty/unix'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawn as spawnNodePty } from 'node-pty'
+import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
+import { byKind, type ConformanceProgram, type ProgramHandlers } from '../../../../pty/programs'
+import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
 
 const log = { error: () => {}, info: () => {} }
 
-/** Programm und Argumente je abstraktem Programm. Der Text kommt als Argument, nie in den Skripttext. */
-function command(program: ConformanceProgram): { file: string; args: string[] } {
-  const sh = (script: string, ...args: string[]) => ({ file: '/bin/sh', args: ['-c', script, 'sh', ...args] })
-  switch (program.kind) {
-    case 'sleep':
-      return sh('sleep 30')
-    case 'echo-input':
-      return { file: '/bin/cat', args: [] }
-    case 'exit':
-      return sh('exit "$1"', String(program.code))
-    case 'print':
-      return sh('printf %s "$1"; exit "$2"', program.text, String(program.code))
-    case 'split-utf8': {
-      // Jedes Byte für sich, mit Pause, damit die Blockgrenze mitten im Zeichen liegt.
-      const bytes = [...Buffer.from(program.text, 'utf8')]
-      return sh(bytes.map((byte) => `printf '\\${byte.toString(8).padStart(3, '0')}'; sleep 0.05`).join('; '))
-    }
-    case 'stubborn':
-      return sh("trap '' HUP TERM; printf ready; while :; do sleep 0.1; done")
-    case 'size-report':
-      return sh('sleep 0.3; stty size')
-    case 'missing':
-      return { file: '/nonexistent/minimap-pty-test', args: [] }
-  }
+/** Die UTF-8-Bytes als Befehl für `printf`, jedes Byte oktal. */
+const printfBytes = (bytes: Iterable<number>): string =>
+  `printf '${[...bytes].map((byte) => `\\${byte.toString(8).padStart(3, '0')}`).join('')}'`
+
+/** Wo `cut` die UTF-8-Bytes teilt: nach `at` UTF-16-Einheiten, mitten im Zeichen, wenn dort eines zerschnitten wird. */
+function cutBytes(text: string, at: number): [Buffer, Buffer] {
+  const bytes = Buffer.from(text, 'utf8')
+  const high = text.charCodeAt(at - 1)
+  const offset = high >= 0xd800 && high <= 0xdbff ? Buffer.byteLength(text.slice(0, at - 1)) + 2 : Buffer.byteLength(text.slice(0, at))
+  return [bytes.subarray(0, offset), bytes.subarray(offset)]
 }
 
-const port = unixPty(log)
-const open: Array<() => void> = []
-afterEach(() => open.splice(0).forEach((cleanup) => cleanup()))
+const sh = (script: string, ...args: string[]) => ({ file: '/bin/sh', args: ['-c', script, 'sh', ...args] })
+const sleeping = () => sh('sleep 30')
+
+/** Programm und Argumente je abstraktem Programm. Der Text kommt als Argument, nie in den Skripttext. */
+const commands: ProgramHandlers<[], { file: string; args: string[] }> = {
+  sleep: sleeping,
+  // Ohne Helfer läuft never-starts nie; unopenable scheitert schon in spawn (siehe unten).
+  'never-starts': sleeping,
+  unopenable: sleeping,
+  'echo-input': () => ({ file: '/bin/cat', args: [] }),
+  exit: (program) => sh('exit "$1"', String(program.code)),
+  print: (program) => sh('printf %s "$1"; exit "$2"', program.text, String(program.code)),
+  repeat: (program) => sh('i=0; while [ "$i" -lt "$2" ]; do printf %s "$1"; i=$((i+1)); done', program.text, String(program.times)),
+  // Jedes Byte für sich, mit Pause, damit die Blockgrenze mitten im Zeichen liegt.
+  'split-utf8': (program) => sh([...Buffer.from(program.text, 'utf8')].map((byte) => `${printfBytes([byte])}; sleep 0.05`).join('; ')),
+  cut(program) {
+    const [first, rest] = cutBytes(program.text, program.at)
+    return sh(`${printfBytes(first)}; sleep 0.1; ${printfBytes(rest)}`)
+  },
+  stubborn: () => sh("trap '' HUP TERM; printf ready; while :; do sleep 0.1; done"),
+  'size-report': () => sh('sleep 0.3; stty size'),
+  'show-launch': (program) =>
+    sh('for a; do printf "[%s]" "$a"; done; printf "[%s][%s]" "$(pwd -P)" "$MINIMAP_PROBE"', ...program.args),
+  missing: () => ({ file: '/nonexistent/minimap-pty-test', args: [] })
+}
 
 const driver: ConformanceDriver = {
-  start(program, cols, rows) {
-    const { file, args } = command(program)
-    const pty: PtyHandle = port.spawn({
-      file,
-      args,
-      cwd: '/',
-      env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', LANG: 'C.UTF-8' },
-      cols,
-      rows
-    })
-    // Was der Test nicht beendet hat, endet hier hart; ein Ende danach ist ohne Wirkung.
-    const cleanup = (): void => pty.kill('force')
-    open.push(cleanup)
-    return { pty, cleanup }
+  open() {
+    // Mit Leerzeichen; `pwd -P` meldet den echten Pfad (unter macOS liegt /tmp in /private).
+    const workDir = realpathSync(mkdtempSync(join(tmpdir(), 'minimap pty ')))
+    /** Das Terminal, das gerade startet; alle rohen Terminals für das Aufräumen. */
+    let next: { program: ConformanceProgram; kills: string[] } | undefined
+    const raws: Array<ReturnType<NodePtySpawn>> = []
+    const spawn: NodePtySpawn = (file, args, options) => {
+      const launch = next
+      // node-pty wirft unter Unix kaum; ein gescheitertes fork ist hier nachgestellt.
+      if (launch?.program.kind === 'unopenable') throw new Error('Simuliert: fork scheitert')
+      const raw = spawnNodePty(file, args, options)
+      raws.push(raw)
+      return {
+        write: (data: string | Buffer) => raw.write(data),
+        resize: (cols: number, rows: number) => raw.resize(cols, rows),
+        kill(signal?: string) {
+          launch?.kills.push(signal ?? 'SIGHUP')
+          raw.kill(signal)
+        },
+        onData: raw.onData,
+        onExit: raw.onExit
+      }
+    }
+    const port = unixPty(log, spawn)
+    return {
+      workDir,
+      spawn(program, cols, rows) {
+        const kills: string[] = []
+        next = { program, kills }
+        const { file, args } = byKind(commands, program)
+        const env: Record<string, string> = { PATH: process.env['PATH'] ?? '/usr/bin:/bin', LANG: 'C.UTF-8' }
+        if (program.kind === 'show-launch') env['MINIMAP_PROBE'] = program.probe
+        const pty = port.spawn({ file, args, cwd: workDir, env, cols, rows })
+        next = undefined
+        return { pty, rawKills: kills }
+      },
+      shutdown: () => port.shutdown(),
+      cleanup() {
+        // Was der Fall nicht beendet hat, endet hier hart, auch nach host-lost.
+        for (const raw of raws) {
+          try {
+            raw.kill('SIGKILL')
+          } catch {
+            // Schon beendet.
+          }
+        }
+        rmSync(workDir, { recursive: true, force: true })
+      }
+    }
   }
 }
 
-describeConformance('PtyPort-Konformität: node-pty unter Unix', driver, process.platform === 'win32')
+describeConformance('PtyPort-Konformität: node-pty unter Unix', driver, { skip: process.platform === 'win32' })

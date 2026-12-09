@@ -2,7 +2,7 @@
  * Merkt Größe, Lage und „maximiert“ je Umgebung in `userData/window-state.json`
  * und gibt sie beim nächsten Öffnen zurück (`window-state.ts` entscheidet).
  */
-import { screen, type BrowserWindow } from 'electron'
+import { screen, type Rectangle } from 'electron'
 import { asObject } from '../shared/as-object'
 import { appData } from './app-data'
 import { logError } from './logger'
@@ -24,8 +24,15 @@ export function windowStateOf(path: string): WindowState {
   return restoredState(readAll()[path], workAreas)
 }
 
+/** Ein Fenster, so weit es hier gebraucht wird; Electrons Fenster passt. */
+interface StatefulWindow {
+  on(event: 'close', listener: () => void): unknown
+  getNormalBounds(): Rectangle
+  isMaximized(): boolean
+}
+
 /** Merkt sich die Lage, wenn das Fenster zugeht. Maximiert zählt die Lage davor. */
-export function rememberWindowState(path: string, window: BrowserWindow): void {
+export function rememberWindowState(path: string, window: StatefulWindow): void {
   window.on('close', () => {
     const bounds = window.getNormalBounds()
     try {

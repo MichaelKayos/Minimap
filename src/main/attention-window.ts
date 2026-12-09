@@ -2,19 +2,29 @@
  * Zeigt am Fenster und an der App, dass Sessions dich brauchen (`attention.ts`
  * entscheidet, wann). Unter macOS nicht geprüft.
  */
-import { app, nativeImage, type BaseWindow, type NativeImage } from 'electron'
+import { app, nativeImage, type NativeImage } from 'electron'
 import type { Session } from '../shared/session'
 import { attentionOf, dotBitmap, NEEDS_YOU_COLOR, signalsFor, windowTitle } from './attention'
 import { logInfo } from './logger'
-import { setBaseTitle } from './window-title'
+import { setBaseTitle, type TitledWindow } from './window-title'
 import { messages } from '../shared/i18n/current'
 import type { PlatformId } from './ports/host-platform'
 
+/** Ein Fenster, so weit es hier gebraucht wird; Electrons Fenster passt. */
+interface AttentionWindow extends TitledWindow {
+  isFocused(): boolean
+  flashFrame(flag: boolean): void
+  setOverlayIcon(overlay: NativeImage | null, description: string): void
+  on(event: 'focus', listener: () => void): unknown
+  on(event: 'closed', listener: () => void): unknown
+}
+
+// Alle Tabellen nach der `id` der Seite des Fensters, nicht nach dem Objekt (technik/118).
 /** Je Fenster die wartenden Sessions der letzten Abfrage. */
-const waitingOf = new WeakMap<BaseWindow, ReadonlySet<string>>()
+const waitingOf = new Map<number, ReadonlySet<string>>()
 /** Je offenes Fenster die Zahl, für die Plakette am Dock. */
-const counts = new Map<BaseWindow, number>()
-const followed = new WeakSet<BaseWindow>()
+const counts = new Map<number, number>()
+const followed = new Set<number>()
 let dot: NativeImage | undefined
 
 function dotImage(): NativeImage {
@@ -31,27 +41,35 @@ function updateDock(host: PlatformId, bounce: boolean): void {
 }
 
 /** Beim ersten Mal: Fokus beendet das Blinken, Schließen zählt das Fenster nicht mehr. */
-function follow(host: PlatformId, window: BaseWindow): void {
-  if (followed.has(window)) return
-  followed.add(window)
+function follow(host: PlatformId, pageId: number, window: AttentionWindow): void {
+  if (followed.has(pageId)) return
+  followed.add(pageId)
   window.on('focus', () => {
     if (signalsFor(host).flashFrame) window.flashFrame(false)
   })
   window.on('closed', () => {
-    counts.delete(window)
+    counts.delete(pageId)
+    waitingOf.delete(pageId)
+    followed.delete(pageId)
     updateDock(host, false)
   })
 }
 
-/** Nach jeder neuen Liste der Sessions eines Fensters. */
-export function showAttention(host: PlatformId, window: BaseWindow, name: string, sessions: readonly Session[]): void {
+/** Nach jeder neuen Liste der Sessions eines Fensters; `pageId` ist die `id` seiner Seite. */
+export function showAttention(
+  host: PlatformId,
+  pageId: number,
+  window: AttentionWindow,
+  name: string,
+  sessions: readonly Session[]
+): void {
   if (window.isDestroyed()) return
-  follow(host, window)
+  follow(host, pageId, window)
   const signals = signalsFor(host)
-  const { waiting, alert } = attentionOf(waitingOf.get(window), sessions, window.isFocused())
-  waitingOf.set(window, waiting)
-  counts.set(window, waiting.size)
-  setBaseTitle(window, windowTitle(name, waiting.size))
+  const { waiting, alert } = attentionOf(waitingOf.get(pageId), sessions, window.isFocused())
+  waitingOf.set(pageId, waiting)
+  counts.set(pageId, waiting.size)
+  setBaseTitle(pageId, window, windowTitle(name, waiting.size))
   if (signals.overlayIcon) {
     if (waiting.size) window.setOverlayIcon(dotImage(), messages().dialogs.attention.overlay(waiting.size))
     else window.setOverlayIcon(null, '')

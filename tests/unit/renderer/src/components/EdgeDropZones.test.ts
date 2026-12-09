@@ -2,18 +2,20 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../mount'
 import { startFileDrag, startSessionDrag } from '../../../../../src/renderer/src/file-drag'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import EdgeDropZones from '../../../../../src/renderer/src/components/EdgeDropZones.vue'
 
 function zones() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const terminals = useTerminalsStore()
-  const hoverEdge = vi.spyOn(terminals, 'hoverEdge').mockImplementation(() => {})
-  const dropAtEdge = vi.spyOn(terminals, 'dropAtEdge').mockImplementation(() => {})
-  const fileDragEnded = vi.spyOn(terminals, 'fileDragEnded').mockImplementation(() => {})
+  const dragStore = useDragStore()
+  const mainView = useViewStore()
+  const hoverEdge = vi.spyOn(dragStore, 'hoverEdge').mockImplementation(() => {})
+  const dropAtEdge = vi.spyOn(dragStore, 'dropAtEdge').mockImplementation(() => {})
+  const fileDragEnded = vi.spyOn(dragStore, 'fileDragEnded').mockImplementation(() => {})
   const { wrapper } = mountWithApp(EdgeDropZones, { pinia })
-  return { wrapper, terminals, hoverEdge, dropAtEdge, fileDragEnded }
+  return { wrapper, dragStore, mainView, hoverEdge, dropAtEdge, fileDragEnded }
 }
 
 function drag(type: string, target: Element, data: DataTransfer): DragEvent {
@@ -49,8 +51,8 @@ describe('EdgeDropZones', () => {
   })
 
   it('eine Session aus dem Popup wird verschoben', () => {
-    const { wrapper, terminals } = zones()
-    terminals.dragging = 'session'
+    const { wrapper, dragStore } = zones()
+    dragStore.dragging = 'session'
     const data = new DataTransfer()
     startSessionDrag(data, 's1')
     drag('dragover', wrapper.get('.zone.right').element, data)
@@ -67,8 +69,8 @@ describe('EdgeDropZones', () => {
   })
 
   it('markiert die Zone, über der etwas schwebt, und gibt sie beim Verlassen frei', async () => {
-    const { wrapper, terminals, hoverEdge } = zones()
-    terminals.splitView = { active: 'primary', hovering: 'left' }
+    const { wrapper, mainView, hoverEdge } = zones()
+    mainView.hover('left')
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.zone.left').classes()).toContain('target')
     expect(wrapper.get('.zone.left .label').text()).toBe('Hier öffnen')

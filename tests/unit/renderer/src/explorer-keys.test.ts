@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { treeMove, type TreeRow } from '../../../../src/renderer/src/explorer-keys'
+import { siblingPlaces, treeMove, type TreeRow } from '../../../../src/renderer/src/explorer-keys'
 import { isMoveKey } from '../../../../src/renderer/src/explorer-navigation'
 
 /** a/ (offen) mit a/b.md und einem Hinweis, c/ (zu), d.md */
@@ -43,5 +43,37 @@ describe('Tasten im Datei-Baum', () => {
     expect(treeMove('ArrowDown', rows, 9, 3)).toBeUndefined()
     expect(['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'].every(isMoveKey)).toBe(true)
     expect(['ArrowLeft', 'ArrowRight', ' ', 'Enter', 'a', 'constructor'].some(isMoveKey)).toBe(false)
+  })
+})
+
+describe('siblingPlaces', () => {
+  it('zählt je Ordner die Geschwister im ganzen Baum und überspringt Hinweise', () => {
+    const rows = [
+      { kind: 'folder', depth: 0 },
+      { kind: 'file', depth: 1 },
+      { kind: 'folder', depth: 1 },
+      { kind: 'note', depth: 2 },
+      { kind: 'file', depth: 1 },
+      { kind: 'file', depth: 0 }
+    ]
+    expect(siblingPlaces(rows)).toEqual([
+      { position: 1, size: 2 },
+      { position: 1, size: 3 },
+      { position: 2, size: 3 },
+      undefined,
+      { position: 3, size: 3 },
+      { position: 2, size: 2 }
+    ])
+  })
+
+  it('beginnt unter einem zweiten Ordner derselben Tiefe wieder bei 1', () => {
+    const rows = [
+      { kind: 'folder', depth: 0 },
+      { kind: 'file', depth: 1 },
+      { kind: 'folder', depth: 0 },
+      { kind: 'file', depth: 1 },
+      { kind: 'file', depth: 1 }
+    ]
+    expect(siblingPlaces(rows).map((place) => place && `${place.position}/${place.size}`)).toEqual(['1/2', '1/1', '2/2', '1/2', '2/2'])
   })
 })

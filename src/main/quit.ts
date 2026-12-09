@@ -1,10 +1,10 @@
 /**
- * Die Rückfrage beim Beenden der App. Gezählt werden die Sessions mit Status
- * *läuft* im Raster der offenen Umgebungs-Fenster. Nur diese beendet „3
- * laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3). Gefragt
+ * Die Rückfrage beim Beenden der App, der erste Schritt im Ablauf
+ * `app/quit-flow.ts`; dort liegt auch der Zustand. Gezählt werden die
+ * Sessions mit Status *läuft* im Raster der offenen Umgebungs-Fenster. Nur
+ * diese beendet „3 laufende beenden“. Alles andere läuft im Hintergrund weiter (F-3). Gefragt
  * wird in einem Fenster (app-rahmen/27, siehe quit-question.ts).
  */
-import { app } from 'electron'
 import { runsInBackground, type Session } from '../shared/session'
 import { sessionTitle } from '../shared/session-title'
 import { askToLeave } from './leave'
@@ -13,8 +13,7 @@ import { dialogHost } from './system-host'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
-import { setTitleProgress } from './window-title'
-import { allowClosing, environmentPages, focusedPage, openWindows } from './windows'
+import { windowRegistry } from './window-registry'
 
 type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -37,13 +36,12 @@ async function runningSessions(deps: QuitDependencies): Promise<Session[]> {
  * und im Titel jedes Fensters. Gibt zurück, was ihn wieder entfernt.
  */
 function showProgress(text: string): () => void {
-  const windows = openWindows()
-  for (const window of windows) window.setProgressBar(2, { mode: 'indeterminate' })
-  setTitleProgress(windows, text)
+  const windows = windowRegistry()
+  const pages = windows.pages()
+  for (const page of pages) windows.setProgress(page.id, text)
   return () => {
     // Mit dem Titel von jetzt: Die Zahl „braucht dich“ kann inzwischen gewechselt haben.
-    setTitleProgress(windows, undefined)
-    for (const window of windows) if (!window.isDestroyed()) window.setProgressBar(-1)
+    for (const page of pages) windows.setProgress(page.id, undefined)
   }
 }
 
@@ -67,7 +65,7 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
     })
   ).finally(done)
   if (!failures.length) return true
-  await dialogHost().message(focusedPage(), {
+  await dialogHost().message(windowRegistry().focusedPage(), {
     kind: 'error',
     message: messages().dialogs.quit.stopFailed(failures.length),
     detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
@@ -80,14 +78,14 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
 async function noUnsavedChanges(): Promise<boolean> {
-  for (const { page } of environmentPages()) {
+  for (const { page } of windowRegistry().environmentPages()) {
     if (!(await askToLeave(page))) return false
   }
   return true
 }
 
-/** `true`: Die App darf sich beenden. */
-async function mayQuit(deps: QuitDependencies): Promise<boolean> {
+/** `true`: Die App darf sich beenden. `false`: Sie bleibt offen. */
+export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   // Zuerst die Dateien: Ein „Abbrechen“ dort lässt auch die Sessions in Ruhe.
   if (!(await noUnsavedChanges())) return false
   // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
@@ -102,38 +100,4 @@ async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   const choice = await askQuit(running.length)
   if (choice === 'stop') return stopAll(deps, running)
   return choice === 'keep'
-}
-
-/**
- * Prüft jedes Beenden der App, etwa mit Cmd+Q, und fragt dann vielleicht nach.
- * Ein Beenden, das während einer offenen Frage kommt, merkt sie sich und fragt
- * nach dem Ende der ersten noch einmal, wenn die App dann nicht endet.
- */
-export function askBeforeQuit(deps: QuitDependencies): void {
-  let allowed = false
-  let asking = false
-  let again = false
-  const ask = (): void => {
-    asking = true
-    again = false
-    void mayQuit(deps)
-      .then((quit) => {
-        if (!quit) return
-        allowed = true
-        allowClosing()
-        app.quit()
-      })
-      .catch((error: unknown) => logError('App beenden', error))
-      .finally(() => {
-        asking = false
-        if (again && !allowed) ask()
-      })
-  }
-  app.on('before-quit', (event) => {
-    if (allowed) return
-    // Electron wartet nicht. Die App beendet sich danach selbst noch einmal.
-    event.preventDefault()
-    if (asking) again = true
-    else ask()
-  })
 }

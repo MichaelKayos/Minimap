@@ -7,7 +7,7 @@
  * in einem Abschnitt „Epics“ über „Weitere Features“; ein Klick öffnet das Epic:
  * dieselbe Seite mit nur seinen Features. Mit Suchbegriff ist die Übersicht flach.
  */
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import {
   epicCardOf,
   epicCards,
@@ -17,15 +17,16 @@ import {
   searchBacklog,
   searchEpic,
   sumsOf,
-  type BacklogInput
+  type BacklogInput,
+  type BacklogSection as SectionId
 } from '../../../../shared/workflow/backlog'
 import type { Feature } from '../../../../shared/workflow/model'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../i18n'
+import { useBacklogSectionsStore } from '../../stores/backlog-sections'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import LoadingNotice from '../LoadingNotice.vue'
-import { collapsedSections, rememberCollapsed, toggled, type BacklogSection as SectionId } from './backlog-sections'
 import BacklogSection from './BacklogSection.vue'
 import EpicRow from './EpicRow.vue'
 import EpicChips from './EpicChips.vue'
@@ -110,20 +111,13 @@ function openFirst(): void {
   }
 }
 
-/* Die eingeklappten Abschnitte, je Umgebung gemerkt (Entscheidung 5). */
-function storage(): Storage | undefined {
-  try {
-    return typeof localStorage === 'undefined' ? undefined : localStorage
-  } catch {
-    return undefined
-  }
-}
-const collapsed = ref<SectionId[]>(collapsedSections(props.environmentPath, storage()))
-watch(() => props.environmentPath, (path) => (collapsed.value = collapsedSections(path, storage())))
+/* Die eingeklappten Abschnitte, je Umgebung gemerkt (Entscheidung 5, technik/144). */
+const backlogSections = useBacklogSectionsStore()
+onMounted(() => backlogSections.follow())
+const collapsed = computed(() => backlogSections.collapsedOf(props.environmentPath))
 
 function toggle(section: SectionId): void {
-  collapsed.value = toggled(collapsed.value, section)
-  rememberCollapsed(props.environmentPath, collapsed.value, storage())
+  backlogSections.toggle(props.environmentPath, section)
 }
 
 /* Hinweise zum Basisordner: Fehler gerahmt in Rot; ein fehlender Ordner ruhig, ohne Features im leeren Zustand. */

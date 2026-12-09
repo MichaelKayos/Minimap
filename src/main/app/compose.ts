@@ -12,7 +12,7 @@ import { createAppData } from '../adapters/app-data'
 import { finishDiagnostics } from '../diagnostics'
 import { initLanguage } from '../language'
 import { installMenu } from '../menu'
-import { askBeforeQuit } from '../quit'
+import { mayQuit } from '../quit'
 import type { RenameDependencies } from '../rename/rename'
 import { isResuming, type ResumeDependencies } from '../resume'
 import {
@@ -38,10 +38,12 @@ import {
   terminalForRenaming
 } from '../terminals'
 import { messages } from '../../shared/i18n/current'
-import { appPages, bringAppToFront, setWindowHost, showStartWindow } from '../windows'
+import { bringAppToFront, closeWithoutAskingWhen, electronWindows, setWindowHost, showAppMenuOn, showEnvironmentWindow, showStartWindow, updateStartWindow } from '../windows'
+import { provideWindowRegistry } from '../window-registry'
+import { provideEnvironmentWindows } from '../open-environment'
 import { broadcast, providePages } from '../ipc/publish'
 import { terminalDrain } from './quit-drain'
-import { quitPipeline } from './quit-pipeline'
+import { appQuitSteps, quitFlow } from './quit-flow'
 import { followWindowLifecycle } from './window-lifecycle'
 import { logError, logger, logToFolder, logUncaught } from '../logger'
 import { allowsPermission } from '../permissions'
@@ -51,6 +53,10 @@ import { setClaudeReady } from '../claude-ready'
 import { claudeStatusKeeper } from '../claude-status'
 import { app as appContract } from '../../shared/contract/app'
 import type { ClaudeData } from '../ports/claude-data'
+import type { EnvironmentFiles } from '../ports/environment-files'
+import type { GitFiles } from '../ports/git-files'
+import { provideEnvironmentFiles } from '../environment-files'
+import { provideGitFiles } from '../git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import { provideSystemHost, type SystemHost } from '../system-host'
 import { createRouter } from '../ipc/router'
@@ -66,6 +72,8 @@ import { trackWindowScopes } from '../ipc/window-scope'
 export interface AppParts extends SystemHost {
   platform: HostPlatform
   claudeData: ClaudeData
+  files: EnvironmentFiles
+  gitFiles: GitFiles
 }
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
@@ -73,11 +81,11 @@ const APP_USER_MODEL_ID = 'local.minimap'
 
 /** So lange wartet das Beenden höchstens auf die Terminals, dann endet der Helfer trotzdem. */
 const QUIT_WAIT_MS = 5_000
-/** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-pipeline.ts`). */
+/** So lange darf ein Schritt beim Beenden höchstens dauern (`quit-flow.ts`). */
 const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
-export function compose({ platform, claudeData, dialog, shell, clipboard }: AppParts): void {
+export function compose({ platform, claudeData, files, gitFiles, dialog, shell, clipboard }: AppParts): void {
   // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
   if (platform.id === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID)
   // Vor jedem Fenster: Der Rahmen hängt vom System ab (app-rahmen/28).
@@ -101,8 +109,12 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   provideAppData(createAppData(appFile, logger))
   logToFolder(logFolder())
   logUncaught()
-  providePages(appPages)
+  provideWindowRegistry(electronWindows)
+  provideEnvironmentWindows({ show: showEnvironmentWindow, showRecent: updateStartWindow })
+  providePages(() => electronWindows.pages())
   provideSystemHost({ dialog, shell, clipboard })
+  provideEnvironmentFiles(files)
+  provideGitFiles(gitFiles)
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
   const cli = claudeCli(platform)
@@ -174,6 +186,10 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
           archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
           schedulePush: invalidateSessionMetadata
         }
+      },
+      windows: {
+        showStartPage: showStartWindow,
+        showMenu: (page, point) => showAppMenuOn(platform.id, page, point)
       }
     })
   }
@@ -187,33 +203,31 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
     })
   }
 
-  const lifecycle = {
-    platform: platform.id,
-    openWindowCount: () => BrowserWindow.getAllWindows().length,
-    showStartWindow,
-    quit: () => app.quit()
-  }
-
   nativeTheme.themeSource = 'dark'
 
   // Was eine Seite belegt, endet mit ihr: siehe `ipc/window-scope.ts`.
   trackWindowScopes(app, logError)
-  askBeforeQuit({ ...stopDependencies, openSessions: openWindowSessions })
-  // Nach der Rückfrage: ein Handler für will-quit, Schritte der Reihe nach, genau ein app.quit().
-  // Die Terminals trennt der erste Schritt, ihre Wartezeit läuft ab da, auch während die
-  // Aufzeichnung gespeichert wird. Der PTY-Port schließt erst nach den Terminals.
+  // Ein Ablauf für das Beenden: Rückfrage, Schritte, genau ein app.quit() (technik/120).
   const terminals = terminalDrain({
     pty,
     detachAll: detachAllTerminals,
     pendingExits: pendingTerminalExits,
     waitMs: QUIT_WAIT_MS
   })
-  quitPipeline(app, [
-    { name: 'terminals.detach', run: terminals.detach },
-    { name: 'diagnostics.stop', run: finishDiagnostics },
-    { name: 'terminals.settle', run: terminals.settled },
-    { name: 'pty.shutdown', run: () => pty.shutdown() }
-  ], { log: logger, stepLimitMs: QUIT_STEP_LIMIT_MS })
+  const quitting = quitFlow(app, {
+    ask: () => mayQuit({ ...stopDependencies, openSessions: openWindowSessions }),
+    steps: appQuitSteps({ terminals, finishRecording: finishDiagnostics, pty }),
+    log: logger,
+    stepLimitMs: QUIT_STEP_LIMIT_MS
+  })
+  closeWithoutAskingWhen(quitting.isQuitting)
+
+  const lifecycle = {
+    platform: platform.id,
+    openWindowCount: () => BrowserWindow.getAllWindows().length,
+    showStartWindow,
+    requestQuit: quitting.request
+  }
 
   // Ein zweiter Start holt das vorhandene Fenster nach vorn (F-2).
   app.on('second-instance', () => {

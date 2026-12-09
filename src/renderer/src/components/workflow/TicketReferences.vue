@@ -12,6 +12,7 @@ import { droppedPath, isFileDrag } from '../../file-drag'
 import { useMessages } from '../../i18n'
 import { reportError } from '../../report-error'
 import { useTerminalsStore } from '../../stores/terminals'
+import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import FileSearch from '../FileSearch.vue'
@@ -23,6 +24,7 @@ const choosing = defineModel<boolean>('choosing', { default: false })
 
 const workflow = useWorkflowStore()
 const terminals = useTerminalsStore()
+const drag = useDragStore()
 const t = useMessages()
 
 /* Welche Referenzen es als Datei gibt. */
@@ -120,7 +122,7 @@ watch(() => props.ticket.path, () => {
 })
 
 /** Der Abschnitt zeigt, dass er eine gezogene Datei annimmt. */
-const armed = computed(() => !props.readOnly && terminals.dragging === 'file')
+const armed = computed(() => !props.readOnly && drag.dragging === 'file')
 const dropText = computed(() => (dropping.value ? t.value.workflow.ticket.dropNow : t.value.workflow.ticket.dropHere))
 const cannotAdd = computed(() => !manualPath.value.trim() || props.busy)
 </script>

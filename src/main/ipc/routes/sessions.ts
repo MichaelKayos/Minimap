@@ -14,7 +14,7 @@ import type { StopDependencies } from '../../stop'
 import { stopFromWindow } from '../../stop-from-window'
 import { stopAnswerReceived } from '../../stop-question'
 import { terminalOwner } from '../../terminals'
-import { environmentOf, focusPage } from '../../windows'
+import { windowRegistry } from '../../window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
@@ -41,7 +41,7 @@ async function resumeFrom(
   if (result.outcome === 'elsewhere') {
     // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
     const other = resumingWindow(sessionId)
-    if (other) focusPage(other)
+    if (other) windowRegistry().focusPage(other.id)
   }
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   schedulePush()
@@ -51,7 +51,7 @@ async function resumeFrom(
 export function routeSessions(router: AppRouter, dependencies: SessionsDependencies): Disposable {
   return disposeAll([
     router.handle(sessions.list, async (_input, sender) => {
-      const environment = environmentOf(sender)
+      const environment = windowRegistry().environmentOf(sender)
       if (!environment) return []
       try {
         return await timeOperation('sessions:list', () => environmentSessions(environment.path))

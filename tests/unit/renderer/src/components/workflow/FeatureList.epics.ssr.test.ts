@@ -53,8 +53,8 @@ function render(setup: Setup = {}): Promise<string> {
   const workflow = useWorkflowStore()
   workflow.snapshot = { root: '.scratch', features: setup.features ?? gameFeatures, tickets: setup.tickets ?? [], unreadable: [] }
   if (setup.config !== false) workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), epics: setup.epics ?? gameEpics }
-  workflow.view = 'features'
-  workflow.epicId = setup.epicId
+  if (setup.epicId) workflow.showEpic(setup.epicId)
+  else workflow.showFeatures()
   workflow.featureQuery = setup.query ?? ''
   workflow.showSunset = setup.showSunset ?? false
   useSessionsStore().sessions = setup.sessions ?? []

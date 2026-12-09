@@ -5,10 +5,13 @@ import type { StopQuestion } from '../../../src/shared/session'
 import { endScopeOf } from '../../../src/main/ipc/window-scope'
 import { askStop, stopAnswerReceived } from '../../../src/main/stop-question'
 
+let lastId = 0
+
 /** Ein Fenster, das sich merkt, was es gefragt wurde. */
 function window() {
   const sent: StopQuestion[] = []
   const owner = Object.assign(new EventEmitter(), {
+    id: ++lastId,
     isDestroyed: () => false,
     send: (_channel: string, question: StopQuestion) => void sent.push(question)
   })

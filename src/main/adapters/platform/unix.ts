@@ -10,7 +10,6 @@ import type { Readable } from 'node:stream'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { ShellResult } from '../../ports/claude-cli'
-import { afterMarker, passThrough } from '../../../shared/terminal-output'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
 
@@ -139,7 +138,7 @@ export function createUnixPlatform(
           args: [...args],
           env: terminalEnvironment(resolved.env, flavor.fallbackLocale),
           // Ohne Shell beginnt die Ausgabe direkt bei Claude Code.
-          outputFilter: passThrough
+          startMarker: null
         }
       }
       const startMarker = newMarker()
@@ -147,7 +146,7 @@ export function createUnixPlatform(
         file: flavor.shell,
         args: shellArgs(`printf %s ${startMarker}\n${claudeCommand(args)}`),
         env: terminalEnvironment(process.env, flavor.fallbackLocale),
-        outputFilter: (forward) => afterMarker(startMarker, forward)
+        startMarker
       }
     },
     readsLocalSettingsAtRepositoryRoot: true,

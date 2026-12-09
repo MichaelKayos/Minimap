@@ -34,7 +34,8 @@ describe('Jeder Eintrag des Vertrags hat genau einen Handler (A9)', () => {
       data: {},
       sessionIdOf: () => undefined,
       pty: {},
-      sessions: {}
+      sessions: {},
+      windows: {}
     } as unknown as RouteDependencies)
   })
 

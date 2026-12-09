@@ -186,6 +186,10 @@ function followLink(event: MouseEvent): void {
   transform: rotate(90deg);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .markdown-view :deep(.properties > summary::before) { transition: none; }
+}
+
 .markdown-view :deep(.property-list) {
   display: grid;
   grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);

@@ -17,7 +17,7 @@ async function mountList(options: Parameters<typeof openBoard>[0] = {}) {
   const result = mountWithApp(FeatureList, { attach: true })
   mounted.push(result.wrapper)
   const workflow = openBoard({ features: [alpha, beta], ...options })
-  workflow.view = 'features'
+  workflow.showFeatures()
   await flushPromises()
   return { ...result, workflow }
 }

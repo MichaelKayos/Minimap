@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../../src/shared/session'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import { session as buildSession } from '../builders'
-import { asWindow, createFakeWindow, type FakeWindow } from '../fake-window'
+import { createFakeWindow, type FakeWindow } from '../fake-window'
 
 const dock = vi.hoisted(() => ({ bounce: vi.fn(), setBadge: vi.fn() }))
 vi.mock('electron', () => ({
@@ -35,7 +35,7 @@ afterEach(() => {
 describe('Aufmerksamkeit am Fenster (Windows)', () => {
   it('setzt den Titel mit der Zahl der wartenden Sessions und die Plakette', () => {
     const window = newWindow()
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'needs-you'), session('b', 'running')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'needs-you'), session('b', 'running')])
     expect(window.title).toBe('(1) Nordlicht – Minimap')
     expect(window.setOverlayIcon).toHaveBeenCalledWith(expect.anything(), expect.any(String))
   })
@@ -44,7 +44,7 @@ describe('Aufmerksamkeit am Fenster (Windows)', () => {
     const window = newWindow()
     const titleAfter = (waiting: number): string => {
       const sessions = Array.from({ length: waiting }, (_, index) => session(`s${index}`, 'needs-you'))
-      showAttention('win32', asWindow(window), 'Nordlicht', [session('ruhig', 'running'), ...sessions])
+      showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('ruhig', 'running'), ...sessions])
       return window.title
     }
     expect([titleAfter(0), titleAfter(1), titleAfter(2), titleAfter(0)]).toEqual([
@@ -57,10 +57,10 @@ describe('Aufmerksamkeit am Fenster (Windows)', () => {
 
   it('blinkt, wenn eine weitere Session wartet und das Fenster keinen Fokus hat, bis es ihn bekommt', () => {
     const window = newWindow()
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'running')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'running')])
     expect(window.flashFrame).not.toHaveBeenCalled()
 
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'needs-you')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'needs-you')])
     expect(window.flashFrame).toHaveBeenCalledExactlyOnceWith(true)
 
     window.focus()
@@ -69,11 +69,11 @@ describe('Aufmerksamkeit am Fenster (Windows)', () => {
 
   it('blinkt nicht, wenn das Fenster den Fokus hat, und nimmt die Plakette zurück, wenn nichts wartet', () => {
     const window = newWindow({ focused: true })
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'running')])
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'needs-you')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'running')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'needs-you')])
     expect(window.flashFrame).not.toHaveBeenCalled()
 
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'free')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'free')])
     expect(window.setOverlayIcon).toHaveBeenLastCalledWith(null, '')
     expect(window.title).toBe('Nordlicht – Minimap')
   })
@@ -81,7 +81,7 @@ describe('Aufmerksamkeit am Fenster (Windows)', () => {
   it('tut nichts mit einem zerstörten Fenster', () => {
     const window = newWindow()
     window.destroy()
-    showAttention('win32', asWindow(window), 'Nordlicht', [session('a', 'needs-you')])
+    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'needs-you')])
     expect(window.setTitle).not.toHaveBeenCalled()
   })
 })
@@ -90,12 +90,12 @@ describe('Aufmerksamkeit am Fenster (macOS)', () => {
   it('lässt das Dock springen und zählt über alle Fenster; beim Schließen zählt das Fenster nicht mehr', () => {
     const one = newWindow()
     const two = newWindow()
-    showAttention('darwin', asWindow(one), 'Eins', [session('a', 'running')])
-    showAttention('darwin', asWindow(one), 'Eins', [session('a', 'needs-you')])
+    showAttention('darwin', one.webContents.id, one, 'Eins', [session('a', 'running')])
+    showAttention('darwin', one.webContents.id, one, 'Eins', [session('a', 'needs-you')])
     expect(dock.bounce).toHaveBeenCalledWith('informational')
     expect(dock.setBadge).toHaveBeenLastCalledWith('1')
 
-    showAttention('darwin', asWindow(two), 'Zwei', [session('b', 'needs-you')])
+    showAttention('darwin', two.webContents.id, two, 'Zwei', [session('b', 'needs-you')])
     expect(dock.setBadge).toHaveBeenLastCalledWith('2')
 
     one.close()

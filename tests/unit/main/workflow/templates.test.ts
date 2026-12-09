@@ -5,7 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
 import { defaultConfig } from '../../../../src/shared/workflow/config'
 import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../../../src/shared/workflow/templates'
-import { environmentFiles, sha256OfText } from '../../../../src/main/adapters/node-files/text-files'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { sha256OfText } from '../../../sha256'
 import { chokidarFileWatcher } from '../../../../src/main/adapters/chokidar/file-watcher'
 import {
   deleteTemplate,
@@ -34,6 +35,8 @@ beforeEach(async () => {
   environment = join(temp, `env-${counter}`)
   localFolder = join(temp, `user-${counter}`, 'templates')
   await mkdir(environment, { recursive: true })
+  // Den Benutzerdatenordner gibt es immer; die Vorlagen darin liest und schreibt der Datei-Port (technik/109).
+  await mkdir(join(temp, `user-${counter}`), { recursive: true })
 })
 
 const content = (name: string, extra: Partial<TemplateContent> = {}): TemplateContent => ({
@@ -126,16 +129,17 @@ describe('Vorlagen lesen', () => {
     } catch {
       return // Ohne Recht für Verweise nicht prüfbar.
     }
-    // Die erste Prüfung je Aufruf (die ungeraden) sah noch keinen Verweis.
+    // Die erste Prüfung je Aufruf sah noch keinen Verweis. Beim Schreiben prüft
+    // danach der Port selbst, beim Löschen die zweite Prüfung (technik/109).
     const real = environmentFiles.checkReference.bind(environmentFiles)
     let calls = 0
-    const check = vi.spyOn(environmentFiles, 'checkReference').mockImplementation(async (at, path) => (++calls % 2 ? path : real(at, path)))
+    const check = vi.spyOn(environmentFiles, 'checkReference').mockImplementation(async (at, path) => (++calls <= 2 ? path : real(at, path)))
     try {
       const store = { origin: 'repo', environmentPath: environment } as const
       expect(await writeTemplate(store, 'neu', content('Neu'))).toEqual({ kind: 'refused' })
       expect(await deleteTemplate(store, 'weg')).toEqual({ kind: 'refused' })
       expect((await readdir(outside)).sort()).toEqual(['weg.md'])
-      expect(calls).toBe(4)
+      expect(calls).toBe(3)
     } finally {
       check.mockRestore()
     }

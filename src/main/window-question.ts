@@ -17,18 +17,18 @@ interface WindowQuestions<T> {
    * ohne sie wartet die Frage ohne Grenze.
    */
   ask(owner: Page, send: (requestId: number) => void, unanswered?: () => Promise<T>): Promise<T>
-  /** Nur das Fenster, das gefragt wurde, darf antworten. */
-  answer(requestId: number, value: T, from: Page): void
+  /** Nur das Fenster, das gefragt wurde, darf antworten; es gilt nach `page.id`. */
+  answer(requestId: number, value: T, from: Pick<Page, 'id'>): void
 }
 
 /** Eine Art Rückfrage mit eigenen Nummern. `cancelled` gilt, wenn keine Antwort mehr kommt. */
 export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
-  const open = new Map<number, { owner: Page; answer(value: T): void }>()
+  const open = new Map<number, { ownerId: number; answer(value: T): void }>()
   let last = 0
   return {
     answer(requestId, value, from) {
       const question = open.get(requestId)
-      if (question?.owner === from) question.answer(value)
+      if (question?.ownerId === from.id) question.answer(value)
     },
     ask(owner, send, unanswered) {
       if (owner.isDestroyed()) return Promise.resolve(cancelled)
@@ -54,7 +54,7 @@ export function windowQuestions<T>(cancelled: T): WindowQuestions<T> {
               if (finish()) resolve(unanswered())
             }, QUESTION_TIMEOUT_MS)
           : undefined
-        open.set(requestId, { owner, answer: done })
+        open.set(requestId, { ownerId: owner.id, answer: done })
         scope.own(pending)
         send(requestId)
       })

@@ -29,8 +29,17 @@ interface HandleOptions<E> {
   log: Logger
 }
 
+/** Ruft einen Zuhörer; wirft er, steht das im Protokoll, und die anderen hören trotzdem. */
+function call<T>(listener: (value: T) => void, value: T, log: Logger): void {
+  try {
+    listener(value)
+  } catch (error) {
+    log.error('Zuhörer eines Terminals', error)
+  }
+}
+
 /** Die Zuhörer eines Ereignisses. */
-function listeners<T>() {
+function listeners<T>(log: Logger) {
   const all = new Set<(value: T) => void>()
   return {
     add(listener: (value: T) => void): Disposable {
@@ -38,22 +47,30 @@ function listeners<T>() {
       return { dispose: () => void all.delete(listener) }
     },
     emit(value: T): void {
-      for (const listener of [...all]) listener(value)
+      for (const listener of [...all]) call(listener, value, log)
     }
   }
 }
 
-export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): PtyHandle {
+/** Ein Handle und, nur für den Adapter, sein Ende von außen. */
+interface AdapterPty {
+  readonly handle: PtyHandle
+  /** Beendet den Handle mit `exit`, falls er nicht schon geendet hat. */
+  end(exit: PtyExit): void
+}
+
+export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): AdapterPty {
   const { started, log } = options
-  const data = listeners<string>()
-  const exits = listeners<PtyExit>()
+  const data = listeners<string>(log)
+  const exits = listeners<PtyExit>(log)
   const sent = new Set<KillMode>()
-  let exited = false
+  /** Das Ende, sobald es feststeht; spätere Zuhörer bekommen es nachgeliefert. */
+  let ending: PtyExit | undefined
   let hadOutput = false
   let killed = false
 
   const send = (mode: KillMode): void => {
-    if (exited) return
+    if (ending) return
     try {
       options.kill(mode)
     } catch (error) {
@@ -61,24 +78,28 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): PtyHand
     }
   }
 
+  const end = (exit: PtyExit): void => {
+    if (ending) return
+    ending = exit
+    exits.emit(exit)
+  }
+
   raw.onData((text) => {
-    if (exited) return
+    if (ending) return
     hadOutput = true
     data.emit(text)
   })
   raw.onExit((exit) => {
-    if (exited) return
-    exited = true
-    exits.emit(options.exitOf(exit, { beforeOutput: !hadOutput, killed }))
+    if (!ending) end(options.exitOf(exit, { beforeOutput: !hadOutput, killed }))
   })
 
-  return {
+  const handle: PtyHandle = {
     started,
     write(text) {
-      if (!exited) raw.write(text)
+      if (!ending) raw.write(text)
     },
     resize(cols, rows) {
-      if (exited) return
+      if (ending) return
       try {
         raw.resize(cols, rows)
       } catch (error) {
@@ -87,13 +108,34 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): PtyHand
       }
     },
     kill(mode) {
-      if (exited || sent.has(mode)) return
+      if (ending || sent.has(mode)) return
       sent.add(mode)
       killed = true
       if (mode === 'force') void started.then((running) => running && send(mode))
       else send(mode)
     },
     onData: (listener) => data.add(listener),
-    onExit: (listener) => exits.add(listener)
+    onExit(listener) {
+      if (!ending) return exits.add(listener)
+      // Nachgeliefert, nie während des Aufrufs: Der Aufrufer ist dann fertig angemeldet.
+      const exit = ending
+      let active = true
+      queueMicrotask(() => {
+        if (active) call(listener, exit, log)
+      })
+      return { dispose: () => void (active = false) }
+    }
   }
+  return { handle, end }
+}
+
+/** Ein Handle für eine PTY, die sich nicht anlegen ließ: `started` ist false, das Ende `open-failed`. */
+export function openFailedPty(error: unknown, log: Logger): PtyHandle {
+  const { handle, end } = ptyHandle<never>(
+    { write() {}, resize() {}, onData() {}, onExit() {} },
+    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, log }
+  )
+  log.error('Terminal öffnen', error)
+  end({ kind: 'open-failed', error: String(error) })
+  return handle
 }

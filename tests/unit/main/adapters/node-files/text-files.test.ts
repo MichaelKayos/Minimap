@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixture from '../../../../../fixtures/files/text-files.json'
 import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
+import { writeTextAt } from '../../../../../src/main/adapters/node-files/write'
 
 // Ersetzen und Temp-Datei lassen sich so scheitern oder dazwischenfunken lassen,
 // ohne `chmod` (das unter Windows und als Administrator nicht sperrt).
@@ -89,57 +90,150 @@ async function verify(target: string, example: Case): Promise<void> {
   for (const [name, count] of Object.entries(example.calls ?? {})) expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
 }
 
-describe('writeText (Fälle aus fixtures/text-files.json, technik/95)', () => {
+describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => {
   it.for(fixture.cases as unknown as Case[])('$name', async (example, context) => {
     if (example.skipOn?.includes(process.platform)) context.skip()
     const target = join(folder, 'a.md')
     await arrange(target, example)
     const { expect: condition, text, times = 1 } = example.call
     const expectation = typeof condition === 'string' ? condition : { sha256: sha256(condition.sha256Of) }
-    const calls = Promise.all(Array.from({ length: times }, () => files.writeText(target, text, expectation)))
+    const calls = Promise.all(Array.from({ length: times }, () => writeTextAt(target, text, expectation)))
     if (Array.isArray(example.result)) expect((await calls).sort()).toEqual(example.result)
     else await expect(calls).rejects.toMatchObject({ code: example.result.error })
     await verify(target, example)
   })
 
-  it('meldet sich als schreibend, solange es schreibt', async () => {
-    const target = join(folder, 'a.md')
-    const before = files.writing()
+  it('meldet sich als schreibend, solange es schreibt, nur in der eigenen Umgebung', async () => {
+    const other = join(temp, 'andere')
+    await mkdir(other, { recursive: true })
+    const before = files.writing(folder)
+    const elsewhere = files.writing(other)
     let during: { busy: boolean; stamp: number } | undefined
+    let duringElsewhere: { busy: boolean; stamp: number } | undefined
     vi.mocked(fs.rename).mockImplementationOnce(async (...args) => {
-      during = files.writing()
+      during = files.writing(folder)
+      duringElsewhere = files.writing(other)
       return actual.rename(...args)
     })
-    await files.writeText(target, 'neu', 'any')
+    expect('version' in (await files.writeText(folder, 'a.md', 'neu', 'any'))).toBe(true)
     expect(before.busy).toBe(false)
     expect(during).toMatchObject({ busy: true })
     expect(during!.stamp).not.toBe(before.stamp)
-    expect(files.writing()).toMatchObject({ busy: false })
-    expect(files.writing().stamp).not.toBe(during!.stamp)
+    expect(files.writing(folder)).toMatchObject({ busy: false })
+    expect(files.writing(folder).stamp).not.toBe(during!.stamp)
+    expect(duringElsewhere).toEqual(elsewhere)
   })
 })
 
-describe('createExclusive, makeFolder, remove', () => {
+describe('Einträge der Umgebung (technik/109)', () => {
+  it('liest Text mit Version und nennt sonst einen Grund', async () => {
+    await writeFile(join(folder, 'a.md'), '\uFEFFalt\r\n')
+    await writeFile(join(folder, 'bin'), new Uint8Array([0x41, 0]))
+    await writeFile(join(folder, 'gross'), 'x'.repeat(20))
+    await mkdir(join(folder, 'ordner'))
+    expect(await files.readText(folder, 'a.md')).toEqual({ text: '\uFEFFalt\r\n', version: sha256('\uFEFFalt\r\n') })
+    expect(await files.readText(folder, 'bin')).toEqual({ reason: 'not-text' })
+    expect(await files.readText(folder, 'gross', { maxBytes: 10 })).toEqual({ reason: 'too-large' })
+    expect(await files.readText(folder, 'ordner')).toEqual({ reason: 'not-a-file' })
+    expect(await files.readText(folder, 'fehlt.md')).toEqual({ reason: 'missing' })
+    expect(await files.readText(folder, 'fehlt/a.md')).toEqual({ reason: 'missing' })
+    expect(await files.readText(folder, '../a.md')).toEqual({ reason: 'outside' })
+  })
+
+  it('schreibt gegen die gelesene Version und nennt die neue', async () => {
+    await writeFile(join(folder, 'a.md'), 'eins')
+    const read = await files.readText(folder, 'a.md')
+    if (!('version' in read)) throw new Error('nicht gelesen')
+    const written = await files.writeText(folder, 'a.md', 'zwei', { version: read.version })
+    expect(written).toEqual({ version: sha256('zwei') })
+    expect(await files.writeText(folder, 'a.md', 'drei', { version: read.version })).toEqual({ reason: 'changed' })
+    expect(await files.writeText(folder, 'a.md', 'drei', 'absent')).toEqual({ reason: 'exists' })
+    expect(await files.writeText(folder, 'neu/a.md', 'drei', 'any')).toEqual({ reason: 'missing' })
+    expect(await files.writeText(folder, '../a.md', 'drei', 'any')).toEqual({ reason: 'outside' })
+    expect(await readFile(join(folder, 'a.md'), 'utf8')).toBe('zwei')
+  })
+
+  it('nennt einen Grund statt eines Fehlers des Systems', async () => {
+    vi.mocked(fs.rename).mockRejectedValue(busy('EBUSY'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'locked' })
+    vi.mocked(fs.rename).mockRejectedValue(busy('EIO'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'failed' })
+    // Rechte und Laufwerk (technik/111).
+    vi.mocked(fs.rename).mockRejectedValue(busy('ENOSPC'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'no-space' })
+    vi.mocked(fs.rename).mockRejectedValue(busy('EROFS'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'read-only' })
+    vi.mocked(fs.rename).mockRejectedValue(busy('EACCES'))
+    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'denied' })
+    expect(await readdir(folder)).toEqual([])
+  })
+
+  it('update ändert unter der Sperre und schreibt nichts ohne Änderung', async () => {
+    await writeFile(join(folder, 'a.md'), 'eins')
+    expect(await files.update(folder, 'a.md', (text) => `${text} zwei`)).toEqual({ text: 'eins zwei', version: sha256('eins zwei'), written: true })
+    expect(await files.update(folder, 'a.md', () => undefined)).toEqual({ text: 'eins zwei', version: sha256('eins zwei'), written: false })
+    const change = vi.fn((text: string) => text)
+    expect(await files.update(folder, 'fehlt.md', change)).toEqual({ reason: 'missing' })
+    expect(change).not.toHaveBeenCalled()
+  })
+
+  it('update beginnt neu, wenn sich die Datei von außen ändert', async () => {
+    const target = join(folder, 'a.md')
+    await writeFile(target, 'eins')
+    let outside = true
+    const seen: string[] = []
+    // Zwischen Lesen und Ersetzen (beim Schreiben der Temp-Datei) schreibt ein anderes Programm, einmal.
+    vi.mocked(fs.writeFile).mockImplementationOnce(async (...args) => {
+      if (outside) await actual.writeFile(target, 'von außen')
+      outside = false
+      return actual.writeFile(...args)
+    })
+    const result = await files.update(folder, 'a.md', (text) => {
+      seen.push(text)
+      return `${text}!`
+    })
+    expect(seen).toEqual(['eins', 'von außen'])
+    expect(result).toEqual({ text: 'von außen!', version: sha256('von außen!'), written: true })
+    expect(await readFile(target, 'utf8')).toBe('von außen!')
+    expect(await readdir(folder)).toEqual(['a.md'])
+  })
+
+  it('update gibt nach der Grenze mit `changed` auf und lässt die Datei stehen', async () => {
+    const target = join(folder, 'a.md')
+    await writeFile(target, 'eins')
+    let round = 0
+    vi.mocked(fs.writeFile).mockImplementation(async (...args) => {
+      await actual.writeFile(target, `von außen ${++round}`)
+      return actual.writeFile(...args)
+    })
+    let calls = 0
+    expect(await files.update(folder, 'a.md', (text) => `${text}!${++calls}`)).toEqual({ reason: 'changed' })
+    expect(calls).toBe(3)
+    expect(await readFile(target, 'utf8')).toBe(`von außen ${round}`)
+    expect(await readdir(folder)).toEqual(['a.md'])
+  })
+})
+
+describe('createExclusive, makeFolder, remove, list', () => {
   it('legt Text und Bytes an, nie über eine vorhandene Datei', async () => {
-    const text = join(folder, 'a.md')
-    const bytes = join(folder, 'b.png')
-    expect(await files.createExclusive(text, 'eins')).toBe('created')
-    expect(await files.createExclusive(text, 'zwei')).toBe('exists')
-    expect(await readFile(text, 'utf8')).toBe('eins')
-    expect(await files.createExclusive(bytes, new Uint8Array([1, 2, 3]))).toBe('created')
-    expect([...(await readFile(bytes))]).toEqual([1, 2, 3])
+    expect(await files.createExclusive(folder, 'a.md', 'eins')).toEqual({ version: sha256('eins') })
+    expect(await files.createExclusive(folder, 'a.md', 'zwei')).toEqual({ reason: 'exists' })
+    expect(await readFile(join(folder, 'a.md'), 'utf8')).toBe('eins')
+    expect(await files.createExclusive(folder, 'b.png', new Uint8Array([1, 2, 3]))).toMatchObject({ version: expect.any(String) })
+    expect([...(await readFile(join(folder, 'b.png')))]).toEqual([1, 2, 3])
+    expect(await files.createExclusive(folder, '../c.md', 'x')).toEqual({ reason: 'outside' })
   })
 
   it('legt einen Ordner an und meldet einen vorhandenen', async () => {
-    expect(await files.makeFolder(join(folder, 'x'))).toBe('created')
-    expect(await files.makeFolder(join(folder, 'x'))).toBe('exists')
-    await expect(files.makeFolder(join(folder, 'fehlt', 'x'))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await files.makeFolder(folder, 'x')).toBe('created')
+    expect(await files.makeFolder(folder, 'x')).toBe('exists')
+    expect(await files.makeFolder(folder, 'fehlt/x')).toEqual({ reason: 'missing' })
   })
 
   it('löscht eine Datei und meldet eine fehlende', async () => {
-    const target = join(folder, 'a.md')
-    await writeFile(target, 'x')
-    expect(await files.remove(target)).toBe('removed')
-    expect(await files.remove(target)).toBe('missing')
+    await writeFile(join(folder, 'a.md'), 'x')
+    expect(await files.remove(folder, 'a.md')).toBe('removed')
+    expect(await files.remove(folder, 'a.md')).toEqual({ reason: 'missing' })
+    expect(await files.remove(folder, '../a.md')).toEqual({ reason: 'outside' })
   })
 })

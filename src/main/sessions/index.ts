@@ -8,7 +8,7 @@ import { recentEnvironments } from '../open-environment'
 import { timeOperation } from '../../shared/timing'
 import { isStopping } from '../stop'
 import { isAttached } from '../terminals'
-import { environmentPages, startPage, windowRefOf } from '../windows'
+import { windowRegistry } from '../window-registry'
 import type {
   ClaudeData,
   DesktopArchive,
@@ -29,7 +29,6 @@ import {
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import { appData } from '../app-data'
 import { logError } from '../logger'
-import { showAttention } from '../attention-window'
 
 /** Änderungen in diesem Zeitraum ergeben nur eine Meldung. */
 const PUSH_DELAY_MS = 250
@@ -108,7 +107,7 @@ function transcriptChanged(change?: TranscriptChange): void {
 }
 
 function hasOpenWindow(): boolean {
-  return !!startPage() || environmentPages().length > 0
+  return !!windowRegistry().startPage() || windowRegistry().environmentPages().length > 0
 }
 
 // Ohne offenes Fenster ruht die Abfrage.
@@ -185,7 +184,7 @@ export async function sessionInEnvironment(environmentPath: string, sessionId: s
 
 /** Die Sessions aller offenen Umgebungs-Fenster. */
 export async function openWindowSessions(): Promise<Session[]> {
-  const windows = environmentPages()
+  const windows = windowRegistry().environmentPages()
   if (!windows.length) return []
   const liveActivity = watchedActivity()
   const watched = await watchedTranscripts()
@@ -260,7 +259,7 @@ function startPush(): Promise<void> {
 /** Schickt jedem Fenster seinen neuen Stand. Nie zwei Läufe zugleich. */
 async function push(): Promise<void> {
   try {
-    const targets = environmentPages()
+    const targets = windowRegistry().environmentPages()
     if (!hasOpenWindow()) return
     const watched = await watchedTranscripts()
     const desktop = await watchedDesktopArchive()
@@ -273,10 +272,9 @@ async function push(): Promise<void> {
       // Das Fenster kann inzwischen zu sein.
       if (page.isDestroyed()) continue
       publish(page, contract.changed, sessions)
-      const window = windowRefOf(page)
-      if (window) showAttention(ready().platform.id, window, environment.name, sessions)
+      windowRegistry().showAttention(page.id, environment.name, sessions)
     }
-    const start = startPage()
+    const start = windowRegistry().startPage()
     if (start && !start.isDestroyed()) {
       const overviews = await overviewsOf(all, watched, desktop)
       if (!start.isDestroyed()) publish(start, contract.overviewsChanged, overviews)

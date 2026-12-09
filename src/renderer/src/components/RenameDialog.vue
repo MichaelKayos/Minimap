@@ -7,7 +7,7 @@ import { canRename } from '../session-actions'
 import { useMessages } from '../i18n'
 import AppIcon from './AppIcon.vue'
 import { errorText } from '../readable-error'
-import { api } from '../app/api'
+import { useSessionsStore } from '../stores/sessions'
 
 /** Der Dialog „Umbenennen“. */
 const props = defineProps<{ sessionId: string; sessions: Session[] }>()
@@ -44,13 +44,15 @@ watch(
   { immediate: true }
 )
 
+const sessionStore = useSessionsStore()
+
 async function submit(): Promise<void> {
   const target = session.value
   if (!target || !possible.value) return
   pending.value = true
   failure.value = ''
-  const result = await api
-    .sessions.rename({ sessionId: target.id, name: name.value })
+  const result = await sessionStore
+    .rename({ sessionId: target.id, name: name.value })
     .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
   pending.value = false
   if (result.ok) emit('close')

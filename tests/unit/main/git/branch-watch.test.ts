@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nodeGitFiles, type GitFiles } from '../../../../src/main/git/branch'
+import { nodeGitFiles } from '../../../../src/main/adapters/node-files/git-files'
+import type { GitFiles } from '../../../../src/main/ports/git-files'
 import { watchGitBranch } from '../../../../src/main/git/branch-watch'
 
 let environment: string

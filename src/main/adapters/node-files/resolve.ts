@@ -7,31 +7,39 @@
  * Die Prüfung ist `containsPath` nach den Regeln des Systems, nie der
  * nachsichtige `cwdMatches`.
  */
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
-import { relativePath } from '../../../shared/workflow/paths'
-import type { EntryPaths, Resolved } from '../../ports/environment-files'
+import { entryNamesAllowed, relativePath } from '../../../shared/workflow/paths'
+import type { LinkTarget, Resolved } from '../../ports/environment-files'
 import { pathPlatform } from '../platform'
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
+
+/** Ein Ordner des Pfads fehlt (auch: eine Datei an seiner Stelle) oder lässt sich nicht lesen. */
+const unreachable = (error: unknown): Resolved => {
+  const code = codeOf(error)
+  return { kind: 'unreachable', reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'failed' }
+}
 
 const inside = (environmentPath: string, path: string): boolean => containsPath(environmentPath, path, pathPlatform)
 
 /**
  * Der Kern: Erst der Pfad, wie er dasteht (kein `..` hinaus, nicht die Umgebung
  * selbst), dann sein Ordner nach dem Auflösen aller Verweise, zuletzt das Ziel
- * des Eintrags. Das letzte Glied selbst wird nicht aufgelöst.
+ * des Eintrags. Das letzte Glied selbst wird nicht aufgelöst. Vorher die
+ * Namensregeln des Systems für jeden Eintrag (technik/113): Unter Windows
+ * gilt etwa `a.md:x` als draußen, sonst schriebe man in einen Datenstrom.
  */
 export async function resolve(environmentPath: string, entry: unknown): Promise<Resolved> {
-  if (typeof entry !== 'string') return { kind: 'outside' }
+  if (typeof entry !== 'string' || !entryNamesAllowed(entry, pathPlatform)) return { kind: 'outside' }
   const full = join(environmentPath, entry)
   if (full === join(environmentPath) || !inside(environmentPath, full)) return { kind: 'outside' }
   let folder: string
   try {
     folder = await realpath(dirname(full))
   } catch (error) {
-    return { kind: 'unreachable', code: codeOf(error) }
+    return unreachable(error)
   }
   const path = join(folder, basename(full))
   if (!inside(environmentPath, path)) return { kind: 'outside' }
@@ -39,8 +47,7 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   try {
     info = await lstat(path)
   } catch (error) {
-    const code = codeOf(error)
-    return code === 'ENOENT' ? { kind: 'absent', path } : { kind: 'unreachable', code }
+    return codeOf(error) === 'ENOENT' ? { kind: 'absent', path } : unreachable(error)
   }
   const target = await realpath(path).catch(() => undefined)
   if (target === undefined) return { kind: 'link', path, to: 'missing' }
@@ -53,40 +60,34 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   return { kind: 'entry', path, target }
 }
 
-export async function resolveEntry(environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> {
-  const found = await resolve(environmentPath, entry)
-  if (found.kind === 'entry') return { path: found.path, target: found.target }
-  if (found.kind === 'link') return { path: found.path, target: undefined }
-  return undefined
-}
-
-export async function resolveNew(
-  environmentPath: string,
-  entry: string
-): Promise<{ path: string } | 'exists' | 'outside' | 'missing'> {
-  const found = await resolve(environmentPath, entry)
-  switch (found.kind) {
-    case 'absent':
-      return { path: found.path }
-    case 'entry':
-    case 'link':
-      return 'exists'
-    case 'outside':
-      return 'outside'
-    case 'unreachable':
-      return 'missing'
+/**
+ * Wohin der Verweis `path` zeigt. Wie bei `resolve` zählt die Umgebung, wie
+ * sie dasteht. Die Art des Ziels steht auch für eines draußen da: Der Baum
+ * zeigt einen Verweis auf einen Ordner als Ordner.
+ */
+export async function linkTarget(environmentPath: string, path: string): Promise<LinkTarget> {
+  try {
+    const target = await realpath(path)
+    const kind = (await stat(target)).isDirectory() ? 'folder' : 'file'
+    return { kind, where: inside(environmentPath, target) ? 'inside' : 'outside' }
+  } catch {
+    return 'broken'
   }
 }
 
+/**
+ * Wie `resolve` gegen die Umgebung, wie sie dasteht (technik/111): Vorher
+ * löste `checkReference` die Umgebung selbst noch einmal auf und nahm damit
+ * auch eine Umgebung hinter einem Verweis, die `resolve` ablehnt.
+ */
 export async function checkReference(environmentPath: string, path: string): Promise<string | undefined> {
   const relative = relativePath(path)
   if (!relative) return undefined
   const parts = relative.split('/')
-  const environmentReal = await realpath(environmentPath).catch(() => environmentPath)
   // Der tiefste vorhandene Teil des Pfads muss nach dem Auflösen drinnen liegen.
   for (let depth = parts.length; depth >= 0; depth--) {
     const real = await realpath(join(environmentPath, ...parts.slice(0, depth))).catch(() => undefined)
-    if (real !== undefined) return inside(environmentReal, real) ? relative : undefined
+    if (real !== undefined) return inside(environmentPath, real) ? relative : undefined
     // Ein Verweis ohne Ziel: Die Datei fehlt nur, wenn er auf etwas Fehlendes zeigt.
     if (depth === parts.length && (await lstat(join(environmentPath, ...parts)).then(() => true, () => false))) {
       return undefined

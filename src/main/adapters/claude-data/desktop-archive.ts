@@ -47,7 +47,12 @@ export async function watchDesktopArchive(
   logger: Logger
 ): Promise<DesktopArchive> {
   const archives = await Promise.all(roots.map((root) => watchArchiveFolder(root, changed, logger)))
-  return { isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)) }
+  return {
+    isArchived: (sessionId) => archives.some((archive) => archive.isArchived(sessionId)),
+    close: () => {
+      for (const archive of archives) archive.close()
+    }
+  }
 }
 
 async function watchArchiveFolder(
@@ -58,7 +63,7 @@ async function watchArchiveFolder(
   /** Je archivierendem Datensatz die ID seiner Session. */
   const archived = new Map<string, string>()
 
-  await watchFolder(
+  const watching = await watchFolder(
     root,
     {
       // <Organisation>/<Konto>/local_<ID>.json
@@ -78,5 +83,5 @@ async function watchArchiveFolder(
     logger
   )
 
-  return { isArchived: (sessionId) => [...archived.values()].includes(sessionId) }
+  return { isArchived: (sessionId) => [...archived.values()].includes(sessionId), close: () => watching.close() }
 }

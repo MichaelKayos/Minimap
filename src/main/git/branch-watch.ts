@@ -4,12 +4,20 @@
  * merkt sie auch, wenn ein Repo entsteht oder verschwindet, und beobachtet nicht
  * das ganze Repo. Eine kurze Folge von Änderungen, etwa bei einem Rebase,
  * ergibt nur den Stand, den die Anzeige beim nächsten Nachsehen vorfindet.
+ *
+ * Bewusst nicht über den Port `FileWatcher` (technik/121): `.git` kann in jedem
+ * Ordner über der Umgebung entstehen und als Datei auf einen Ordner anderswo
+ * zeigen (Worktree, Submodul). Ein Wächter müsste jeden Ordner darüber und das
+ * Ziel beobachten und bei jeder Änderung neu anhängen. Ein Zeitgeber je
+ * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`.
  */
 import { git } from '../../shared/contract/git'
 import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import type { Page } from '../ports/page'
-import { nodeGitFiles, readGitBranch, type GitFiles } from './branch'
+import { gitFilesPort } from '../git-files'
+import type { GitFiles } from '../ports/git-files'
+import { readGitBranch } from './branch'
 
 /** So oft sieht die App nach dem Branch. */
 const CHECK_MS = 500
@@ -18,7 +26,7 @@ const CHECK_MS = 500
 export function watchGitBranch(
   environmentPath: string,
   show: (branch: string | undefined) => void,
-  files: GitFiles = nodeGitFiles,
+  files: GitFiles = gitFilesPort(),
   checkMs = CHECK_MS
 ): () => void {
   let closed = false

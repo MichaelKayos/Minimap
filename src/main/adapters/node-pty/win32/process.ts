@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { spawn } from 'node-pty'
 import { bundledConpty } from './conpty'
+import { OUTPUT_BATCH_MS } from '../../../../shared/terminal-output'
 import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
 
 /**
@@ -31,7 +32,7 @@ if (port) {
   const host = ptyHost({
     send: (message: PtyMessage) => port.postMessage(message),
     // Viel Ausgabe auf einmal kommt als wenige Nachrichten (Feinschliff 08).
-    batchMs: 5,
+    batchMs: OUTPUT_BATCH_MS,
     spawn(file, args, options) {
       const pty = spawn(file, args, options)
       // `on('error')` fehlt in den Typen von node-pty, die Klasse hat es (`Terminal.prototype.on`).

@@ -28,8 +28,10 @@ vi.mock('../../../../../src/main/app-data', async () => {
   return { appData: () => createAppData((name) => `${state.userData}/${name}`) }
 })
 vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
-vi.mock('../../../../../src/main/windows', () => ({
-  environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
+vi.mock('../../../../../src/main/window-registry', () => ({
+  windowRegistry: () => ({
+    environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
+  })
 }))
 vi.mock('../../../../../src/main/setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))
 vi.mock('../../../../../src/main/setup/setup', () => ({

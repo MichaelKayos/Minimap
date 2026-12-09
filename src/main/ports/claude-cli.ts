@@ -3,7 +3,6 @@
  * von der Plattform braucht. Umgesetzt in `adapters/claude-cli/`.
  */
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
-import type { OutputFilter } from '../../shared/terminal-output'
 
 // Die Formen der Ein- und Ausgabe stehen rein in `src/shared/claude-cli.ts`.
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude-cli'
@@ -18,8 +17,13 @@ export interface TerminalCommand {
   file: string
   args: string[]
   env: Record<string, string | undefined>
-  /** Schneidet die Ausgabe der Startdateien weg. Den Rest gibt er an `forward`. */
-  outputFilter(forward: (data: string) => void): OutputFilter
+  /**
+   * Startet der Befehl über die Login-Shell, gibt die Shell diese Marke aus, kurz
+   * bevor Claude Code beginnt; was davor kommt, sind ihre Startdateien. `null`:
+   * Die Ausgabe beginnt direkt bei Claude Code. Den Filter dazu baut der Aufrufer
+   * (`startFilter` in `src/shared/terminal-output.ts`).
+   */
+  startMarker: string | null
 }
 
 /** Wie `claude` als Prozess läuft. Das stellt die Plattform. */

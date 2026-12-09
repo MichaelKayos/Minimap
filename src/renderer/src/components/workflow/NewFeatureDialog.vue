@@ -9,7 +9,6 @@
 import { computed, ref } from 'vue'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { firstTickets, type PromptSubject } from '../../../../shared/workflow/prompt'
-import { api } from '../../app/api'
 import { currentLanguage, useMessages } from '../../i18n'
 import { errorText } from '../../readable-error'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
@@ -135,7 +134,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       madeEpic.value = added.id
       epic.value = noEpicChoice(added.id)
     }
-    const result = await api.workflow.createFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
+    const result = await workflow.writeFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
     if (result.kind === 'created') {
       // Hat man nach dem Fehler ein anderes Epic gewählt, bleibt das angelegte leer: raus damit.
       if (madeEpic.value && madeEpic.value !== epicId) void workflow.epicWork.discardEmptyEpic(madeEpic.value)

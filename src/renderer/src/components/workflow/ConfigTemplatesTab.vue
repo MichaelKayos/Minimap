@@ -25,7 +25,7 @@ import {
   type TemplateWriteResult
 } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
@@ -57,7 +57,7 @@ import TemplateSeedSection from './TemplateSeedSection.vue'
 import TemplateTargetField from './TemplateTargetField.vue'
 
 const workflow = useWorkflowStore()
-const terminals = useTerminalsStore()
+const notices = useNoticesStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
@@ -256,7 +256,7 @@ async function save(choice?: SeedChoice): Promise<void> {
       return
     }
     notice.value = text
-    terminals.showNotice(text)
+    notices.showNotice(text)
   } finally {
     busy.value = false
   }
@@ -308,7 +308,7 @@ async function remove(): Promise<void> {
     }
     clearMessages()
     notice.value = words.value.removed(from.name)
-    terminals.showNotice(words.value.removed(from.name))
+    notices.showNotice(words.value.removed(from.name))
     source.value = undefined
     base.value = undefined
     draft.value = undefined

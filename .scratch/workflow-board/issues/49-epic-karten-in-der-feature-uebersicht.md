@@ -39,7 +39,7 @@ Der Eintrag **Feature Backlog** steht seit dem 9. Dezember 2026 in GLOSSARY.md; 
 `npm run check` grün (418 Testdateien, 4399 Tests, 31 übersprungen). Umgesetzt mit einem Subagent (Sonnet), Vorlage war der Clickdummy.
 
 - Reine Logik in `src/shared/workflow/backlog.ts` (Reihenfolge, Summen, Aufmerksamkeitszeile, Zeile „brauchen dich“, flache Suche); `byAttention` liegt jetzt dort.
-- Komponenten: `EpicCard.vue`, `EpicStand.vue`, `EpicChips.vue`, `BacklogSection.vue`, `FeatureRows.vue`; `FeatureList.vue` kennt vier Zustände (ohne Epics wie bisher, Abschnitte, flache Suche, geöffnetes Epic). Eingeklappte Abschnitte je Umgebung in `backlog-sections.ts` (localStorage, wie der Reiter der Seitenleiste).
+- Komponenten: `EpicCard.vue`, `EpicStand.vue`, `EpicChips.vue`, `BacklogSection.vue`, `FeatureRows.vue`; `FeatureList.vue` kennt vier Zustände (ohne Epics wie bisher, Abschnitte, flache Suche, geöffnetes Epic). Eingeklappte Abschnitte je Umgebung im Store `stores/backlog-sections.ts`, gemerkt in den App-Daten (`main/workflow/backlog-sections.ts`, `settings.json`), wie der Reiter der Seitenleiste (technik/144).
 - Store: `epicId`, `showEpic`, `showParent`; Alt+← in `WorkflowView.vue`; der Verlauf der Titelzeile (`view-history.ts`) kennt das Epic.
 - Test nach dem Muster des Spiel-Repos: `tests/unit/game-repo.testutil.ts`, genutzt in `backlog.test.ts` und `FeatureList.epics.ssr.test.ts`.
 

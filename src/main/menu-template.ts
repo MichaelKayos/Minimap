@@ -9,37 +9,44 @@ import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 import { LANGUAGES, languageNames, type LanguageSetting, type Messages } from '../shared/i18n'
 import type { GoCommand } from '../shared/contract/go'
 import { acceleratorOf, type MenuCommand } from '../shared/menu-keys'
+import type { Page } from './ports/page'
 import type { PlatformId } from './ports/host-platform'
 import type { ZoomStep } from './title-bar'
 
+/**
+ * Die Befehle bekommen die Seite des Fensters, in dem geklickt wurde, nicht das
+ * Fenster (technik/118); `null`: kein Fenster der App.
+ */
 export interface MenuActions {
-  newSession(window: BaseWindow | undefined): void
-  newSessionDialog(window: BaseWindow | undefined): void
-  fileSearch(window: BaseWindow | undefined): void
-  openFolder(window: BaseWindow | undefined): void
+  /** Die Seite zum Fenster, das Electron beim Klick mitgibt. */
+  pageOf(window: BaseWindow | undefined): Page | null
+  newSession(page: Page | null): void
+  newSessionDialog(page: Page | null): void
+  fileSearch(page: Page | null): void
+  openFolder(page: Page | null): void
   /** „Projekt einrichten …“ geht an das Fenster der Umgebung (setup-onboarding/01). */
-  setup(window: BaseWindow | undefined): void
+  setup(page: Page | null): void
   /** „Speichern“ geht an die Vorschau des Fensters. */
-  save(window: BaseWindow | undefined): void
+  save(page: Page | null): void
   /** Der Schalter „Automatisch speichern“ gilt für die ganze App. */
   setAutoSave(on: boolean): void
   /** „Ansicht → Seitenleiste“: Das Fenster vorn klappt sie ein oder aus, im schmalen Fenster öffnet es die Schublade. */
-  toggleSidebar(window: BaseWindow | undefined): void
+  toggleSidebar(page: Page | null): void
   /** Die Befehle unter „Gehe zu“ gehen an das Fenster der Umgebung. */
-  go(window: BaseWindow | undefined, command: GoCommand): void
+  go(page: Page | null, command: GoCommand): void
   startPage(): void
   startDiagnostics(): void
   stopDiagnostics(): void
   openDiagnosticFolder(): void
   /** „Über Minimap“ unter Windows: die Versionen von Minimap, Electron und `claude`. */
-  about(window: BaseWindow | undefined): void
+  about(page: Page | null): void
   openLogFolder(): void
   setLanguage(setting: LanguageSetting): void
   /**
    * Vergrößern, Verkleinern, Originalgröße. Nicht über die Rollen von Electron:
    * Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
    */
-  zoom(window: BaseWindow | undefined, step: ZoomStep): void
+  zoom(page: Page | null, step: ZoomStep): void
 }
 
 /**
@@ -119,39 +126,39 @@ export function menuTemplate(
         label: m.file.newSession,
         accelerator: key('newSession'),
         enabled: inEnvironment,
-        click: (_item, window) => actions.newSession(window)
+        click: (_item, window) => actions.newSession(actions.pageOf(window))
       },
       {
         id: 'new-session-dialog',
         label: m.file.newSessionDialog,
         accelerator: key('newSessionDialog'),
         enabled: inEnvironment,
-        click: (_item, window) => actions.newSessionDialog(window)
+        click: (_item, window) => actions.newSessionDialog(actions.pageOf(window))
       },
       {
         id: 'file-search',
         label: m.file.fileSearch,
         accelerator: key('fileSearch'),
         enabled: inEnvironment,
-        click: (_item, window) => actions.fileSearch(window)
+        click: (_item, window) => actions.fileSearch(actions.pageOf(window))
       },
       {
         label: m.file.openFolder,
         accelerator: key('openFolder'),
-        click: (_item, window) => actions.openFolder(window)
+        click: (_item, window) => actions.openFolder(actions.pageOf(window))
       },
       {
         id: 'project-setup',
         label: m.file.setup,
         enabled: inEnvironment,
-        click: (_item, window) => actions.setup(window)
+        click: (_item, window) => actions.setup(actions.pageOf(window))
       },
       {
         id: 'save',
         label: m.file.save,
         accelerator: key('save'),
         enabled: inEnvironment,
-        click: (_item, window) => actions.save(window)
+        click: (_item, window) => actions.save(actions.pageOf(window))
       },
       {
         id: 'auto-save',
@@ -171,7 +178,7 @@ export function menuTemplate(
     label: m.go[command],
     accelerator: key(command),
     enabled: inEnvironment,
-    click: (_item, window) => actions.go(window, command)
+    click: (_item, window) => actions.go(actions.pageOf(window), command)
   })
   const go: MenuItemConstructorOptions = {
     label: m.go.label,
@@ -216,13 +223,13 @@ export function menuTemplate(
         checked: !sidebarCollapsed,
         enabled: inEnvironment,
         // Das Fenster entscheidet und meldet den Stand zurück; das Häkchen folgt ihm (`menu.ts`).
-        click: (_item, window) => actions.toggleSidebar(window)
+        click: (_item, window) => actions.toggleSidebar(actions.pageOf(window))
       },
       separator,
       // Dieselben Kürzel wie die Rollen `resetZoom`, `zoomIn` und `zoomOut`.
-      { id: 'zoom-reset', label: m.view.resetZoom, accelerator: 'CommandOrControl+0', click: (_item, window) => actions.zoom(window, 'reset') },
-      { id: 'zoom-in', label: m.view.zoomIn, accelerator: 'CommandOrControl+Plus', click: (_item, window) => actions.zoom(window, 'in') },
-      { id: 'zoom-out', label: m.view.zoomOut, accelerator: 'CommandOrControl+-', click: (_item, window) => actions.zoom(window, 'out') },
+      { id: 'zoom-reset', label: m.view.resetZoom, accelerator: 'CommandOrControl+0', click: (_item, window) => actions.zoom(actions.pageOf(window), 'reset') },
+      { id: 'zoom-in', label: m.view.zoomIn, accelerator: 'CommandOrControl+Plus', click: (_item, window) => actions.zoom(actions.pageOf(window), 'in') },
+      { id: 'zoom-out', label: m.view.zoomOut, accelerator: 'CommandOrControl+-', click: (_item, window) => actions.zoom(actions.pageOf(window), 'out') },
       separator,
       { role: 'togglefullscreen', label: m.view.fullScreen },
       separator,
@@ -240,7 +247,7 @@ export function menuTemplate(
   // Unter macOS steht „Über Minimap“ im App-Menü.
   const about: MenuItemConstructorOptions[] = mac
     ? []
-    : [{ label: m.help.about, click: (_item, window) => actions.about(window) }, separator]
+    : [{ label: m.help.about, click: (_item, window) => actions.about(actions.pageOf(window)) }, separator]
   const help: MenuItemConstructorOptions = {
     role: 'help',
     label: m.help.label,

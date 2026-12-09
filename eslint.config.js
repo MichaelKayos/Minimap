@@ -276,6 +276,60 @@ const clipboardSyntax = [
   }
 ]
 
+/**
+ * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store
+ * (technik/138). Verboten ist jeder `api.<Bereich>.<Name>` in einer Komponente,
+ * außer den einzelnen Einträgen der Erlaubnisliste. Ein neuer Eintrag des Vertrags
+ * ist darum in einer Komponente zunächst verboten, auch in einem Bereich, aus dem
+ * schon etwas erlaubt ist (ein neues `preview.delete` wird gemeldet). Immer erlaubt
+ * sind Ereignisse (`on…`: Anmelden ändert nichts) und `api.host` (Lesen).
+ * Erlaubt je Eintrag: Lesen für sich selbst, Fenster und die eigene Fläche der Komponente.
+ */
+const componentApiAllowed = {
+  app: ['openExternal', 'showMenu', 'showStartPage'],
+  environments: ['recent', 'choose', 'open', 'openBeside', 'chooseBeside'],
+  newSession: ['form', 'choices', 'folders', 'claudeDefaults', 'writeTerminal', 'resizeTerminal', 'closeTerminal'],
+  clipboard: ['readText', 'readPaste', 'writeText'],
+  terminal: ['attach', 'write', 'resize', 'sendScreen'],
+  preview: ['show', 'openFile'],
+  canvas: ['show', 'watchFiles'],
+  search: ['start', 'stop'],
+  setup: ['status', 'plan'],
+  sessions: ['overviews', 'history'],
+  workflow: ['checkRoot', 'existing']
+}
+/**
+ * Vorläufige Ausnahmen: Diese Einträge ändern Daten und stehen noch in Komponenten.
+ * Das Folgeticket technik/146 legt sie hinter Stores und streicht sie hier; neue
+ * kommen nicht dazu.
+ */
+const componentApiTemporary = {
+  preview: ['save'],
+  canvas: ['save'],
+  setup: ['run', 'markOffered', 'dismissHint'],
+  environments: ['forget', 'restore'],
+  newSession: ['resetChoices']
+}
+const componentApiEntries = Object.fromEntries(
+  Object.keys({ ...componentApiAllowed, ...componentApiTemporary }).map((area) => [
+    area,
+    [...(componentApiAllowed[area] ?? []), ...(componentApiTemporary[area] ?? [])]
+  ])
+)
+const componentApiSelector =
+  "MemberExpression[object.type='MemberExpression'][object.object.name='api']" +
+  ':not([property.name=/^on[A-Z]/])' +
+  ":not([object.property.name='host'])" +
+  Object.entries(componentApiEntries)
+    .map(([area, names]) => `:not([object.property.name='${area}'][property.name=/^(${names.join('|')})$/])`)
+    .join('')
+const componentApiSyntax = [
+  {
+    selector: componentApiSelector,
+    message: 'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
+  }
+]
+
 /** Node-Globals, die die Oberfläche nicht kennt; `globals.browser` kennt dieselben Namen nur teils. */
 const nodeOnlyGlobals = Object.fromEntries(
   Object.keys(globals.node)
@@ -298,6 +352,11 @@ const nodeGlobals = nodeGlobalNames.map((name) => ({
   name,
   message: `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
 }))
+/** Der Speicher des Webview hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144). `window.localStorage` trifft `checkGlobalObject`. */
+const webviewStorage = ['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({
+  name,
+  message: `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
+}))
 /** Mit `checkGlobalObject` auch als `window.open`, `globalThis.open`, `self.open`. */
 const rendererGlobals = {
   checkGlobalObject: true,
@@ -310,6 +369,7 @@ const rendererGlobals = {
       name,
       message: `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
     })),
+    ...webviewStorage,
     ...nodeGlobals
   ]
 }
@@ -540,8 +600,14 @@ export default tseslint.config(
     },
     {
       files: ['src/renderer/**/*.{ts,vue}'],
-      ignores: tests,
+      ignores: ['src/renderer/src/components/**', ...tests],
       rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk'])]
+    },
+    {
+      // Komponenten: dazu keine ändernden Aufrufe von `api` (technik/138).
+      files: ['src/renderer/src/components/**/*.{ts,vue}'],
+      ignores: tests,
+      rules: [...ipcMainRestrictions, ...appInfoRestrictions, ...clipboardSyntax, ...importSyntax(['electron', 'node', 'pty', 'chokidar', 'sdk']), ...componentApiSyntax]
     }
   ].map(({ rules, ...block }) => ({ ...block, rules: { 'no-restricted-syntax': ['error', ...rules] } })),
   {

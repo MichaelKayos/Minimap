@@ -16,11 +16,17 @@ export type WatchEvent =
   /** Einmal: Ab jetzt wird beobachtet. Was davor geschah, meldet kein `touched`. */
   | { kind: 'ready' }
   /**
-   * Die Wurzel ist erschienen, verschwunden oder durch eine andere ersetzt. Es
-   * wird wieder beobachtet; was sich dabei getan hat, meldet kein `touched`.
+   * Ereignisse können verloren sein: Die Wurzel ist erschienen, verschwunden
+   * oder durch eine andere ersetzt, der Wächter hing nach einem Fehler neu an,
+   * oder ein Ereignis kam ohne Namen. Es wird wieder beobachtet; was sich
+   * getan hat, meldet kein `touched`. Die Aufrufer lesen alles neu. Entspricht
+   * der Rescan-Kennung von `notify`.
    */
   | { kind: 'rescan' }
-  /** Ein Fehler beim Beobachten. Es wird weiter beobachtet, soweit es geht. */
+  /**
+   * Ein Fehler beim Beobachten. Der Adapter hängt danach neu an und meldet
+   * dann `rescan`.
+   */
   | { kind: 'error'; message: string }
 
 /**
@@ -50,8 +56,12 @@ export interface FileWatch {
 
 export interface FileWatcher {
   /**
-   * Beobachtet `root`, auch wenn es sie noch nicht gibt. `on` hört nach
-   * `close()` nichts mehr.
+   * Beobachtet `root`, auch wenn es sie noch nicht gibt, und folgt ihr, wenn
+   * sie ersetzt wird. Ein Adapter fragt dafür im Leerlauf nicht ständig das
+   * Dateisystem; nur solange die Wurzel fehlt oder ein Fehler anlag, darf er
+   * nachsehen. Zeigt ein Verweis auf dem Weg zur Wurzel woanders hin, ohne dass
+   * sich an ihr etwas tut, merkt er das nicht: Wer das braucht, beobachtet neu.
+   * `on` hört nach `close()` nichts mehr.
    */
   watch(root: string, rule: WatchRule, on: (event: WatchEvent) => void): FileWatch
 }

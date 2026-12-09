@@ -4,7 +4,7 @@ import { mountWithApp } from '../../../mount'
 import type { Failure } from '../../../../../src/shared/failure'
 import type { Session } from '../../../../../src/shared/session'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
-import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import SessionTree from '../../../../../src/renderer/src/components/SessionTree.vue'
 
 const NOW = Date.now()
@@ -44,7 +44,7 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
     await flushPromises()
     expect(api.sessions.archive).toHaveBeenCalledTimes(3)
     expect(new Set(api.sessions.archive.mock.calls.map(([id]) => id))).toEqual(new Set(['e1', 'kind', 'e2']))
-    expect(useTerminalsStore().notice).toBeUndefined()
+    expect(useNoticesStore().notice).toBeUndefined()
   })
 
   it('meldet Fehlschläge am Ende in einem Hinweis', async () => {
@@ -52,6 +52,6 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
       Promise.resolve(id === 'e2' ? { ok: false, failure: { message: 'gesperrt' } as Failure } : { ok: true }))
     await (await openFoldMenu(wrapper))[0]!.trigger('click')
     await flushPromises()
-    expect(useTerminalsStore().notice?.text).toBe('1 von 3 Sessions ließen sich nicht archivieren: gesperrt')
+    expect(useNoticesStore().notice?.text).toBe('1 von 3 Sessions ließen sich nicht archivieren: gesperrt')
   })
 })

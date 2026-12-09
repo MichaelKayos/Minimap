@@ -42,8 +42,7 @@ export function openBoard(options: { tickets?: Ticket[]; features?: Feature[]; t
     features: options.features ?? [feature({ description: 'Erstes Feature.' })],
     tickets: options.tickets ?? standardTickets()
   })
-  workflow.featureId = 'alpha'
-  workflow.view = 'board'
+  workflow.showBoard('alpha')
   workflow.ticketPath = options.ticketPath
   return workflow
 }

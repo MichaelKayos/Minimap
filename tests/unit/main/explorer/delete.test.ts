@@ -2,9 +2,10 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteEntries, probeMove, removeEntry, type DeleteOps } from '../../../../src/main/explorer/delete'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { deleteEntries, type DeleteOps } from '../../../../src/main/explorer/delete'
 
 const windows = process.platform === 'win32'
 
@@ -32,10 +33,25 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
+/** Endgültig löschen über den Datei-Port, mit dem absoluten Pfad, den der Papierkorb bekommt. */
+async function removeEntry(path: string): Promise<void> {
+  const removed = await environmentFiles.remove(env, relative(env, path), { recursive: true })
+  if (removed !== 'removed') throw new Error(removed.reason)
+}
+
+/** Der Datei-Port, mit beobachtbarem `remove` und ersetzbarem Rest. */
+const filesWith = (overrides: Partial<NonNullable<DeleteOps['files']>> = {}): NonNullable<DeleteOps['files']> => ({
+  resolve: environmentFiles.resolve,
+  kind: environmentFiles.kind,
+  probeMove: environmentFiles.probeMove,
+  remove: vi.fn(environmentFiles.remove),
+  ...overrides
+})
+
 /** Wie der Papierkorb, nur ohne ihn: Der Eintrag ist danach fort. */
-const ops = (overrides: Partial<DeleteOps> = {}): DeleteOps => ({
+const ops = (overrides: Partial<DeleteOps> = {}): DeleteOps & { files: NonNullable<DeleteOps['files']> } => ({
   trash: vi.fn(removeEntry),
-  remove: vi.fn(removeEntry),
+  files: filesWith(),
   ...overrides
 })
 
@@ -52,7 +68,7 @@ describe('deleteEntries', () => {
       { path: 'src', result: 'deleted' }
     ])
     expect(used.trash).toHaveBeenCalledWith(join(env, 'a.md'))
-    expect(used.remove).not.toHaveBeenCalled()
+    expect(used.files.remove).not.toHaveBeenCalled()
     expect((await readdir(env)).sort()).toEqual(['b.md', 'nach-draussen'])
     await outsideIntact()
   })
@@ -94,19 +110,24 @@ describe('deleteEntries', () => {
     expect(outcomes).toEqual([
       { path: 'a.md', result: 'no-trash', reason: 'Unable to find or create trash directory' }
     ])
-    expect(used.remove).not.toHaveBeenCalled()
+    expect(used.files.remove).not.toHaveBeenCalled()
     expect(await readFile(join(env, 'a.md'), 'utf8')).toBe('a')
   })
 
   it('meldet einen gesperrten Eintrag als Fehler, auch wenn die Meldung es nicht sagt', async () => {
     // So meldet Windows eine gesperrte Datei aus `shell.trashItem`.
     const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
-    const probe = vi.fn().mockResolvedValue("EBUSY: resource busy or locked, rename 'a.md'")
-    const used = ops({ trash, probe })
-    expect(await deleteEntries(env, ['a.md'], false, used)).toEqual([
-      { path: 'a.md', result: 'failed', reason: "EBUSY: resource busy or locked, rename 'a.md'" }
+    const used = ops({ trash, files: filesWith({ probeMove: vi.fn().mockResolvedValue({ reason: 'locked' }) }) })
+    expect(await deleteEntries(env, ['a.md'], false, used)).toEqual([{ path: 'a.md', result: 'failed', reason: 'locked: a.md' }])
+    expect(used.files.remove).not.toHaveBeenCalled()
+  })
+
+  it('nennt den Namen, unter dem ein Eintrag nach der Probe liegen blieb', async () => {
+    const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
+    const probeMove = vi.fn().mockResolvedValue({ reason: 'locked', leftAs: '.a.md.minimap-0123456789ab.probe' })
+    expect(await deleteEntries(env, ['a.md'], false, ops({ trash, files: filesWith({ probeMove }) }))).toEqual([
+      { path: 'a.md', result: 'failed', reason: 'locked: a.md (.a.md.minimap-0123456789ab.probe)' }
     ])
-    expect(used.remove).not.toHaveBeenCalled()
   })
 
   it('verwechselt die Umgebung nicht mit anderer Schreibweise ihres Namens', async () => {
@@ -123,9 +144,9 @@ describe('deleteEntries', () => {
 
   it('löscht nach der Rückfrage endgültig und meldet Fehler dabei als gescheitert', async () => {
     expect(await deleteEntries(env, ['a.md'], true, ops())).toEqual([{ path: 'a.md', result: 'deleted' }])
-    const remove = vi.fn().mockRejectedValue(new Error('irgendwas'))
-    expect(await deleteEntries(env, ['b.md'], true, ops({ remove }))).toEqual([
-      { path: 'b.md', result: 'failed', reason: 'irgendwas' }
+    const remove = vi.fn().mockResolvedValue({ reason: 'failed' })
+    expect(await deleteEntries(env, ['b.md'], true, ops({ files: filesWith({ remove }) }))).toEqual([
+      { path: 'b.md', result: 'failed', reason: 'failed: b.md' }
     ])
   })
 
@@ -138,23 +159,23 @@ describe('deleteEntries', () => {
   })
 })
 
-describe('removeEntry', () => {
+describe('endgültig löschen', () => {
   it('folgt beim endgültigen Löschen eines Ordners keinem Verweis darin', async () => {
-    await removeEntry(join(env, 'src'))
+    expect(await deleteEntries(env, ['src'], true, ops())).toEqual([{ path: 'src', result: 'deleted' }])
     expect(await readdir(env)).not.toContain('src')
     await outsideIntact()
   })
 
   it('löscht einen Verweis auf einen Ordner nur als Verweis', async () => {
-    await removeEntry(join(env, 'nach-draussen'))
+    expect(await deleteEntries(env, ['nach-draussen'], true, ops())).toEqual([{ path: 'nach-draussen', result: 'deleted' }])
     expect(await readdir(env)).not.toContain('nach-draussen')
     await outsideIntact()
   })
 })
 
-describe('probeMove', () => {
+describe('probeMove des Datei-Ports', () => {
   it('lässt einen beweglichen Eintrag, wie er war', async () => {
-    expect(await probeMove(join(env, 'src'))).toBeUndefined()
+    expect(await environmentFiles.probeMove(env, 'src')).toBe('movable')
     expect((await readdir(env)).sort()).toEqual(['a.md', 'b.md', 'nach-draussen', 'src'])
   })
 
@@ -164,8 +185,8 @@ describe('probeMove', () => {
       `$f=[IO.File]::Open('${file}','Open','Read','None'); Write-Output bereit; Start-Sleep 30`])
     try {
       await new Promise<void>((resolve) => lock.stdout.on('data', (data) => String(data).includes('bereit') && resolve()))
-      expect(await probeMove(file)).toMatch(/EBUSY|EPERM|EACCES/)
-      expect(await probeMove(join(env, 'src'))).toMatch(/EBUSY|EPERM|EACCES/)
+      expect(await environmentFiles.probeMove(env, 'src/tief/c.ts')).toMatchObject({ reason: expect.stringMatching(/^(locked|failed)$/) })
+      expect(await environmentFiles.probeMove(env, 'src')).toMatchObject({ reason: expect.stringMatching(/^(locked|failed)$/) })
       expect((await readdir(join(env, 'src', 'tief')))).toEqual(['c.ts'])
     } finally {
       lock.kill()

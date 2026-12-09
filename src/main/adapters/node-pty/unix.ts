@@ -2,13 +2,14 @@
  * PTY unter macOS und Linux: node-pty im Hauptprozess. hangup ist SIGHUP,
  * terminate SIGTERM, force SIGKILL. Ein Prozess, den node-pty angelegt hat,
  * läuft schon: `started` ist sofort `true`. Die Ausgabe ist gebündelt wie
- * unter Windows (`outputBatcher`, 5 ms).
+ * unter Windows (`outputBatcher`). `shutdown` schickt jedem lebenden Terminal
+ * SIGHUP und beendet es mit `host-lost`.
  */
 import { spawn as spawnNodePty, type IPty, type IPtyForkOptions } from 'node-pty'
-import { outputBatcher } from '../../../shared/terminal-output'
+import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal-output'
 import type { Logger } from '../../ports/logger'
 import type { PtyPort } from '../../ports/pty'
-import { ptyHandle, type KillMode } from './handle'
+import { openFailedPty, ptyHandle, type KillMode } from './handle'
 
 export type NodePtySpawn = (
   file: string,
@@ -22,24 +23,29 @@ const UNIX_SIGNALS: Record<KillMode, string> = {
   force: 'SIGKILL'
 }
 
-/** Wie der Windows-Helfer (Feinschliff 08): viel Ausgabe auf einmal kommt als wenige Ereignisse. */
-const BATCH_MS = 5
-
 type RawExit = Parameters<Parameters<IPty['onExit']>[0]>[0]
 
 export function unixPty(log: Logger, spawn: NodePtySpawn = spawnNodePty): PtyPort {
+  /** Die lebenden Terminals, je mit dem, was `shutdown` für sie tut. */
+  const live = new Set<() => void>()
   return {
     spawn(request) {
-      const pty = spawn(request.file, [...request.args], {
-        name: 'xterm-256color',
-        cols: request.cols,
-        rows: request.rows,
-        cwd: request.cwd,
-        env: request.env
-      })
+      let pty: ReturnType<NodePtySpawn>
+      try {
+        pty = spawn(request.file, [...request.args], {
+          name: 'xterm-256color',
+          cols: request.cols,
+          rows: request.rows,
+          cwd: request.cwd,
+          env: request.env
+        })
+      } catch (error) {
+        return openFailedPty(error, log)
+      }
       let forward: (text: string) => void = () => {}
-      const batch = outputBatcher((text) => forward(text), BATCH_MS)
-      return ptyHandle(
+      // Wie der Windows-Helfer (Feinschliff 08): viel Ausgabe auf einmal kommt als wenige Ereignisse.
+      const batch = outputBatcher((text) => forward(text), OUTPUT_BATCH_MS)
+      const { handle, end } = ptyHandle(
         {
           write: (data) => pty.write(data),
           resize: (cols, rows) => pty.resize(cols, rows),
@@ -67,9 +73,18 @@ export function unixPty(log: Logger, spawn: NodePtySpawn = spawnNodePty): PtyPor
           log
         }
       )
+      const stop = (): void => {
+        handle.kill('hangup')
+        end({ kind: 'host-lost' })
+      }
+      live.add(stop)
+      handle.onExit(() => live.delete(stop))
+      return handle
     },
     warmUp() {},
     waitsForExitsOnQuit: false,
-    shutdown() {}
+    shutdown() {
+      for (const stop of [...live]) stop()
+    }
   }
 }

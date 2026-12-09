@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
-import type { Environment } from '../../shared/environment'
 import EnvironmentView from './components/EnvironmentView.vue'
 import BackgroundStatus from './components/BackgroundStatus.vue'
 import ClaudeTroubleshootDialog from './components/ClaudeTroubleshootDialog.vue'
@@ -13,11 +12,13 @@ import { liveText } from './announcer'
 import { appView } from './app-view'
 import { useMessages } from './i18n'
 import { api } from './app/api'
+import { useEnvironmentStore } from './stores/environment'
 import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './window-notices'
 
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
-const environment = ref<Environment | null>()
+const environments = useEnvironmentStore()
+const environment = computed(() => environments.environment)
 const t = useMessages()
 const view = computed(() => appView(environment.value))
 // Claude Code wird im Hintergrund geprüft; keine Ansicht wartet darauf (app-rahmen/32).
@@ -36,7 +37,7 @@ function answerQuit(requestId: number, choice: QuitChoice): void {
 }
 
 onMounted(async () => {
-  environment.value = await api.app.environment()
+  await environments.load()
 })
 </script>
 

@@ -23,7 +23,7 @@ import {
   terminalScreenReceived,
   writeTerminal
 } from '../../terminals'
-import { environmentOf, focusPage } from '../../windows'
+import { windowRegistry } from '../../window-registry'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import { scopeOf, type Disposable, type WindowScope } from '../window-scope'
@@ -36,11 +36,11 @@ import { disposeAll } from './dispose-all'
 export async function showTerminalElsewhere(sessionId: string, asking: Page): Promise<boolean> {
   const owner = terminalOwner(sessionId)
   if (!owner || owner.id === asking.id) return false
-  const environment = environmentOf(asking)
+  const environment = windowRegistry().environmentOf(asking)
   if (!environment || !(await sessionInEnvironment(environment.path, sessionId))) return false
   // Das Fenster kann beim Warten zugegangen sein.
   if (owner.isDestroyed() || terminalOwner(sessionId)?.id !== owner.id) return false
-  focusPage(owner)
+  windowRegistry().focusPage(owner.id)
   publish(owner, terminal.show, sessionId)
   return true
 }
@@ -94,7 +94,7 @@ async function attachNow(
       (await dependencies.data.liveJobAttachId(sessionId))
   )
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-  const environment = asking.isDestroyed() ? null : environmentOf(asking)
+  const environment = asking.isDestroyed() ? null : windowRegistry().environmentOf(asking)
   // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
   const owner = terminalOwner(sessionId)
   if (owner && owner.id !== asking.id) return false

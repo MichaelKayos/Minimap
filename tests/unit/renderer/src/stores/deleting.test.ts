@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDeletingStore } from '../../../../../src/renderer/src/stores/deleting'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leave-guards'
+import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 
 /** Die Brücke zum Hauptprozess, nur mit dem, was die Stores hier brauchen. */
 const api = vi.hoisted(() => {
@@ -27,12 +30,18 @@ const api = vi.hoisted(() => {
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 let terminals: ReturnType<typeof useTerminalsStore>
+let guards: ReturnType<typeof useLeaveGuardsStore>
+let mainView: ReturnType<typeof useViewStore>
+let notices: ReturnType<typeof useNoticesStore>
 let editing: ReturnType<typeof useEditingStore>
 let deleting: ReturnType<typeof useDeletingStore>
 beforeEach(() => {
   vi.clearAllMocks()
   setActivePinia(createPinia())
   terminals = useTerminalsStore()
+  guards = useLeaveGuardsStore()
+  mainView = useViewStore()
+  notices = useNoticesStore()
   editing = useEditingStore()
   deleting = useDeletingStore()
   api.explorer.delete.mockImplementation(({ paths }: { paths: string[] }) =>
@@ -48,7 +57,7 @@ async function question() {
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
     terminals.showFile('plan.canvas')
-    terminals.registerLeaveGuard('primary', () => Promise.resolve(true), () => true)
+    guards.registerLeaveGuard('primary', () => Promise.resolve(true), () => true)
     const run = deleting.remove(['plan.canvas'])
     const ask = await question()
     expect(ask.detail).toContain('Ungespeicherte Änderungen gehen verloren: plan.canvas')
@@ -57,12 +66,12 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
     ask.resolve('delete')
     expect(await run).toEqual(['plan.canvas'])
     // Die Ansicht schließt ohne die Rückfrage der Canvas.
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
   })
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
     terminals.showFile('plan.canvas')
-    terminals.registerLeaveGuard('primary', () => Promise.resolve(true), () => false)
+    guards.registerLeaveGuard('primary', () => Promise.resolve(true), () => false)
     const run = deleting.remove(['plan.canvas'])
     const ask = await question()
     expect(ask.detail).toContain('Offen in Minimap')
@@ -71,15 +80,15 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
     ask.resolve('cancel')
     expect(await run).toEqual([])
     expect(api.explorer.delete).not.toHaveBeenCalled()
-    expect(terminals.previewPath).toBe('plan.canvas')
+    expect(mainView.previewPath).toBe('plan.canvas')
   })
 
   it('ein abgemeldeter Wächter meldet nichts Ungespeichertes mehr', () => {
     const guard = () => Promise.resolve(true)
-    terminals.registerLeaveGuard('primary', guard, () => true)
-    expect(terminals.hasGuardedUnsaved('primary')).toBe(true)
-    terminals.unregisterLeaveGuard('primary', guard)
-    expect(terminals.hasGuardedUnsaved('primary')).toBe(false)
+    guards.registerLeaveGuard('primary', guard, () => true)
+    expect(guards.hasGuardedUnsaved('primary')).toBe(true)
+    guards.unregisterLeaveGuard('primary', guard)
+    expect(guards.hasGuardedUnsaved('primary')).toBe(false)
   })
 })
 
@@ -102,7 +111,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
     ask.resolve('delete')
     expect(await run).toEqual(['loesch-ordner'])
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
   })
 
   it('ohne Papierkorb folgt eine eigene Frage mit „Abbrechen“ vorgewählt; ohne Ja bleibt die Datei', async () => {
@@ -141,7 +150,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
     ask.resolve('delete')
     // Schlägt es fehl, nennt ein Hinweis den Eintrag und den Grund; nichts wird endgültig gelöscht.
     expect(await run).toEqual([])
-    expect(terminals.notice).toEqual({ text: 'Ein Eintrag ließ sich nicht löschen.', detail: '.minimap: EACCES: permission denied' })
+    expect(notices.notice).toEqual({ text: 'Ein Eintrag ließ sich nicht löschen.', detail: '.minimap: EACCES: permission denied' })
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
   })
 
@@ -188,11 +197,11 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
     expect(await run).toEqual(['a.md', 'b.md'])
     expect(deleting.current).toEqual({ targets: ['a.md', 'b.md', 'c.md', 'd.md'], deleted: ['a.md', 'b.md'] })
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
-    expect(terminals.notice).toEqual({
+    expect(notices.notice).toEqual({
       text: '2 Einträge ließen sich nicht löschen.',
       detail: 'c.md: Grund c.md\nd.md: liegt außerhalb des Ordners'
     })
-    expect(terminals.previewPath).toBeUndefined()
+    expect(mainView.previewPath).toBeUndefined()
   })
 
   it('fragt ohne Papierkorb eigens und löscht dann endgültig; Fehler dabei kommen zu den anderen', async () => {
@@ -204,7 +213,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
     ask.resolve('delete')
     expect(await run).toEqual(['d.md', 'a.md'])
     expect(api.explorer.delete).toHaveBeenLastCalledWith({ paths: ['a.md', 'b.md'], permanent: true })
-    expect(terminals.notice?.detail).toBe('c.md: Grund c.md\nb.md: Grund b.md')
+    expect(notices.notice?.detail).toBe('c.md: Grund c.md\nb.md: Grund b.md')
   })
 
   it('löscht ohne Zustimmung zum endgültigen Löschen nur, was in den Papierkorb ging, und meldet nichts', async () => {
@@ -214,7 +223,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
     ;(await permanentQuestion()).resolve('cancel')
     expect(await run).toEqual(['d.md'])
     expect(api.explorer.delete).toHaveBeenCalledTimes(1)
-    expect(terminals.notice).toBeUndefined()
+    expect(notices.notice).toBeUndefined()
   })
 
   it('hält fest, was bis zu einem Fehler gelöscht war', async () => {

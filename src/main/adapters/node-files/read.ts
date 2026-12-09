@@ -2,10 +2,36 @@
  * Dateien der Umgebung lesen (technik/71), mit `node:fs`. Die Pfade sind schon
  * aufgelöst und geprüft (`resolve.ts`).
  */
-import { constants, type Stats } from 'node:fs'
-import { lstat, open, readdir, stat as followStat, type FileHandle } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { open, readdir, stat, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
 import { openNoFollow } from './no-follow'
-import type { FileStat, FolderEntry, ReadOptions, ReadResult } from '../../ports/environment-files'
+import { linkTarget } from './resolve'
+import type { EntryKind, FolderEntry } from '../../ports/environment-files'
+
+/**
+ * Was beim Lesen herauskommt. `bytes`: höchstens so viele, wie verlangt;
+ * `size` ist die Größe beim Öffnen. Sonst: es fehlt (`missing`), ist ein Ordner
+ * (`folder`), keine normale Datei (`notFile`, etwa eine Pipe oder ein Verweis
+ * ohne `follow`), zu groß (`tooLarge`, nur bei `whole`) oder nicht lesbar.
+ */
+export type ReadResult =
+  | { kind: 'bytes'; data: Uint8Array; size: number }
+  | { kind: 'missing' | 'folder' | 'notFile' | 'tooLarge' | 'unreadable' }
+
+interface ReadOptions {
+  /**
+   * `whole` (Vorgabe): die ganze Datei, sonst `tooLarge`. `start`: höchstens
+   * `maxBytes` vom Anfang, auch wenn die Datei größer ist.
+   */
+  mode?: 'whole' | 'start' | undefined
+  /**
+   * Einem Verweis am letzten Glied folgen. Ohne (Vorgabe) öffnet das Lesen
+   * einen Verweis nicht: Das Ziel ist schon aufgelöst, und wird es jetzt zum
+   * Verweis, könnte er nach außen führen. Nur für Dateien außerhalb der Umgebung.
+   */
+  follow?: boolean | undefined
+}
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
 
@@ -29,7 +55,7 @@ async function readUpTo(file: FileHandle, expected: number, limit: number): Prom
   return buffer.subarray(0, filled)
 }
 
-export async function readBytes(target: string, maxBytes: number, options: ReadOptions = {}): Promise<ReadResult> {
+export async function readBytesAt(target: string, maxBytes: number, options: ReadOptions = {}): Promise<ReadResult> {
   const whole = (options.mode ?? 'whole') === 'whole'
   // Ohne `O_NONBLOCK` wartete das Öffnen einer Pipe auf einen Schreiber.
   const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
@@ -52,38 +78,49 @@ export async function readBytes(target: string, maxBytes: number, options: ReadO
   }
 }
 
-export async function readText(target: string, maxBytes: number, options: Pick<ReadOptions, 'follow'> = {}): Promise<string | undefined> {
-  const read = await readBytes(target, maxBytes, options)
-  if (read.kind !== 'bytes' || read.data.includes(0)) return undefined
+/** Text in UTF-8 ohne Nullbyte, sonst `undefined`. Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert. */
+export function decodeText(data: Uint8Array): string | undefined {
+  if (data.includes(0)) return undefined
   try {
-    // Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert.
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(read.data)
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
   } catch {
     return undefined
   }
 }
 
-function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }): FolderEntry['kind'] {
+export async function readTextAt(target: string, maxBytes: number, options: Pick<ReadOptions, 'follow'> = {}): Promise<string | undefined> {
+  const read = await readBytesAt(target, maxBytes, options)
+  return read.kind === 'bytes' ? decodeText(read.data) : undefined
+}
+
+export function kindOf(entry: { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }): EntryKind {
   if (entry.isSymbolicLink()) return 'link'
   if (entry.isDirectory()) return 'folder'
   return entry.isFile() ? 'file' : 'other'
 }
 
-export async function readDir(folder: string): Promise<FolderEntry[]> {
-  const entries = await readdir(folder, { withFileTypes: true })
-  return entries.map((entry) => ({ name: entry.name, kind: kindOf(entry) }))
-}
+/** So viele Verweise eines Ordners prüft die App gleichzeitig. */
+const PARALLEL_LINKS = 32
 
-const versionOf = (stats: Stats): string =>
-  [stats.dev, stats.ino, stats.mode, stats.size, stats.mtimeMs, stats.ctimeMs].join(':')
-
-export async function stat(target: string, options: { follow?: boolean } = {}): Promise<FileStat | undefined> {
-  let stats: Stats
-  try {
-    stats = await (options.follow === false ? lstat(target) : followStat(target))
-  } catch (error) {
-    if (codeOf(error) === 'ENOENT') return undefined
-    throw error
+/** Die Einträge von `folder`; mit `environment` steht bei jedem Verweis, wohin er zeigt. */
+export async function readDir(folder: string, environment?: string): Promise<FolderEntry[]> {
+  const found = await readdir(folder, { withFileTypes: true })
+  const entries: FolderEntry[] = found.map((entry) => ({ name: entry.name, kind: kindOf(entry) }))
+  if (environment === undefined) return entries
+  const links = entries.filter(({ kind }) => kind === 'link')
+  for (let next = 0; next < links.length; next += PARALLEL_LINKS) {
+    const batch = links.slice(next, next + PARALLEL_LINKS)
+    const targets = await Promise.all(batch.map(({ name }) => linkTarget(environment, join(folder, name))))
+    batch.forEach((link, index) => {
+      link.link = targets[index]
+    })
   }
-  return { kind: kindOf(stats), size: stats.size, version: versionOf(stats) }
+  return entries
 }
+
+/** Ob an `path` ein Ordner liegt, auch über einen Verweis. Was sich nicht lesen lässt, ist keiner. */
+export const folderAt = (path: string): Promise<boolean> =>
+  stat(path).then(
+    (info) => info.isDirectory(),
+    () => false
+  )

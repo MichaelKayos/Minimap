@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { appShortcut as shortcut } from '../app/shortcut'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
 import { currentLanguage, useMessages } from '../i18n'
 import { fileMention, visibleName } from '../mention'
@@ -13,6 +13,7 @@ import {
   clampSelection,
   htmlFor,
   isCanvasUsable,
+  isMarkdownName,
   isOwnUpdate,
   isRenderPending,
   isTruncated,
@@ -24,13 +25,13 @@ import {
   showsModeSwitch,
   type Rendered
 } from '../preview/file-view'
-import { languageOf } from '../preview/language'
 import { createRenderer } from '../preview/renderer'
 import { useEditingStore } from '../stores/editing'
-import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useDragStore } from '../stores/drag'
+import { useEntryMenuStore } from '../stores/entry-menu'
 import AppIcon from './AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
-import CanvasView from './canvas/CanvasView.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 import { api } from '../app/api'
@@ -40,6 +41,9 @@ import { api } from '../app/api'
  * Editor; alles andere ist nur zum Lesen. Für jede Datei entsteht die Ansicht
  * neu. Der Inhalt ist nicht vertrauenswürdig.
  */
+// Erst beim Öffnen einer Canvas: vue-flow gehört nicht in den Start.
+const CanvasView = defineAsyncComponent(() => import('./canvas/CanvasView.vue'))
+
 const props = withDefaults(
   defineProps<{
     path: string
@@ -56,14 +60,17 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ back: []; close: [] }>()
 
-const terminals = useTerminalsStore()
+const dialogs = useDialogsStore()
+
+const drag = useDragStore()
+
+const entryMenu = useEntryMenuStore()
 const t = useMessages()
 const edits = useEditingStore()
 const name = props.path.slice(props.path.lastIndexOf('/') + 1)
 const label = visibleName(name)
 const pathLabel = visibleName(props.path)
-const language = languageOf(name)
-const isMarkdown = language === 'markdown'
+const isMarkdown = isMarkdownName(name)
 const isCanvas = name.toLowerCase().endsWith('.canvas')
 
 const preview = shallowRef<FilePreview>()
@@ -137,7 +144,7 @@ function received(update: FilePreview): void {
 
 /** `undefined`: Es gibt nichts einzufärben oder darzustellen. */
 const job = computed(() =>
-  renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, language, uiLanguage: currentLanguage() })
+  renderJobOf({ text: text.value, asMarkdown: asMarkdown.value, fileName: name, uiLanguage: currentLanguage() })
 )
 
 /**
@@ -179,7 +186,7 @@ function leave(how: 'back' | 'close' = leaveKind(props.split)): void {
 function onKeydown(event: KeyboardEvent): void {
   // Liegt ein Dialog über dieser Ansicht, gehört Esc ihm. In der geteilten
   // Ansicht schließt Esc nur diese Hälfte.
-  const blocked = () => terminals.dialogOpen || terminals.pickerOpen || !!document.querySelector('dialog:modal')
+  const blocked = () => dialogs.dialogOpen || drag.pickerOpen || !!document.querySelector('dialog:modal')
   if (!handlesEscape(event, props.active, blocked)) return
   // Sonst schlösse dieses Esc eine Rückfrage, die dabei erst aufgeht.
   event.preventDefault()
@@ -254,7 +261,7 @@ onBeforeUnmount(() => {
           :title="t.files.preview.more"
           :aria-label="t.files.preview.more"
           aria-haspopup="menu"
-          @click="terminals.showEntryMenu(path, fileMention(path), false)"
+          @click="entryMenu.showEntryMenu(path, fileMention(path), false)"
         >
           <AppIcon name="more" />
         </button>

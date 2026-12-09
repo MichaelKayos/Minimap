@@ -10,7 +10,7 @@
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Logger } from './ports/logger'
-import { rateLimitPer } from './rate-limit'
+import type { rateLimit } from './rate-limit'
 
 const FILE_LIMIT = 1024 * 1024
 const MESSAGE_LIMIT = 1000
@@ -105,13 +105,13 @@ function logUiError(report: {
   }
 }
 
-/** So viele Fehler der Oberfläche je Fenster und Minute; eine Schleife bremst sonst den Hauptprozess. */
-const UI_ERRORS_PER_MINUTE = 20
-const uiErrorLimit = rateLimitPer<object>(UI_ERRORS_PER_MINUTE, 60_000)
-
-/** Wie `logUiError`, aber je Fenster begrenzt (Nachlauf 01). `from`: das meldende Fenster. */
-export function reportUiError(from: object, report: Parameters<typeof logUiError>[0], now = Date.now()): void {
-  const { allowed, droppedBefore } = uiErrorLimit(from).take(now)
+/** Wie `logUiError`, aber begrenzt (Nachlauf 01). `limit`: die Grenze des meldenden Fensters. */
+export function reportUiError(
+  limit: ReturnType<typeof rateLimit>,
+  report: Parameters<typeof logUiError>[0],
+  now = Date.now()
+): void {
+  const { allowed, droppedBefore } = limit.take(now)
   if (droppedBefore > 0) logInfo('Fehler der Oberfläche verworfen', { count: droppedBefore })
   if (allowed) logUiError(report)
 }

@@ -9,7 +9,7 @@ import { clipboardHost, shellHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
-import { windowRefOf } from '../windows'
+import { popupMenuOn } from '../windows'
 import { entryMenuItems, type EntryMenuOffer } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
 import { openEntry } from './open-entry'
@@ -22,8 +22,7 @@ export async function showEntryMenu(
   host: PlatformId
 ): Promise<void> {
   const found = await resolveEntry(environmentPath, entry)
-  const window = windowRefOf(contents)
-  if (!found || !window) return
+  if (!found || contents.isDestroyed()) return
 
   // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
   const showError = (message: string): void => showNotice(contents, { message, detail: entry })
@@ -40,7 +39,7 @@ export async function showEntryMenu(
     })
 
   const text = messages().dialogs.entryMenu
-  Menu.buildFromTemplate(entryMenuItems(text, host, {
+  popupMenuOn(contents, Menu.buildFromTemplate(entryMenuItems(text, host, {
     canInsert,
     canOpenBeside,
     newSession,
@@ -61,5 +60,5 @@ export async function showEntryMenu(
     copyPath: () => void clipboardHost().writeText(relative(environmentPath, join(environmentPath, entry))),
     // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
     delete: () => answer(explorer.deleteChosen)
-  })).popup({ window })
+  })))
 }

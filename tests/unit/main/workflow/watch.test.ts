@@ -46,7 +46,7 @@ vi.mock('../../../../src/main/workflow/read', () => ({
 }))
 vi.mock('../../../../src/main/logger', () => ({ logError: vi.fn() }))
 
-import { onRepoConfigChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
+import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
 
 const showWorkflow = (environmentPath: string, root: string, target: WebContents): void => show(environmentPath, root, target, files)
 
@@ -157,5 +157,32 @@ describe('Wächter des Workflow-Boards', () => {
     folderWatcher().rescan()
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots().at(-1)).toEqual(current)
+  })
+
+  // Zuletzt: Die Anmeldung der Vorlagen gilt danach für die ganze Datei.
+  it('beobachtet den lokalen Vorlagenordner einmal je Prozess, für alle Fenster (technik/121)', async () => {
+    const heard: [string, Page][] = []
+    onTemplatesChange('/lokal/templates', (environmentPath, page) => heard.push([environmentPath, page]))
+    const first = { ...contents, id: 1 } as unknown as WebContents
+    const other = { ...contents, id: 2 } as unknown as WebContents
+    showWorkflow('/env', '.scratch', first)
+    showWorkflow('/env2', '.scratch', other)
+    await vi.advanceTimersByTimeAsync(0)
+    const local = watchers.filter((watcher) => watcher.path === '/lokal/templates')
+    expect(local).toHaveLength(1)
+    // Die Vorlagen im Repository bleiben je Fenster.
+    expect(watchers.filter((watcher) => slashed(watcher.path).endsWith('.minimap/templates'))).toHaveLength(2)
+
+    local[0]!.touch()
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(heard).toEqual([
+      ['/env', first],
+      ['/env2', other]
+    ])
+
+    endScopeOf(first)
+    expect(local[0]!.closed).toBe(false)
+    endScopeOf(other)
+    expect(local[0]!.closed).toBe(true)
   })
 })

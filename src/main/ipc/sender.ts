@@ -1,7 +1,7 @@
 /** Wer eine Anfrage schicken darf: nur der Hauptrahmen eines Fensters der App. */
-import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { Page } from '../ports/page'
-import { isAppPage } from '../windows'
+import { hasAppWindow, isAppPage } from '../windows'
 import type { Router } from './router'
 
 type AppIpcEvent = IpcMainEvent | IpcMainInvokeEvent
@@ -17,5 +17,5 @@ export function fromAppWindow(event: AppIpcEvent): boolean {
   if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) return false
   // Auch an der Adresse: Ein Fenster, das doch woanders hin navigiert ist, fragt nicht (A12).
   if (!isAppPage(event.senderFrame.url)) return false
-  return BrowserWindow.fromWebContents(event.sender) !== null
+  return hasAppWindow(event.sender)
 }

@@ -12,12 +12,12 @@ import { choiceSummary } from '../new-session-options'
 import { measureAfterPaint } from '../performance'
 import { reportError } from '../report-error'
 import { useStartupStore } from '../stores/startup'
-import { useTerminalsStore } from '../stores/terminals'
+import { useNewSessionStore } from '../stores/new-session'
 import { useWorkflowStore, type TemplateChoice } from '../stores/workflow'
 import AppIcon from './AppIcon.vue'
 import TemplateSplitButton from './workflow/TemplateSplitButton.vue'
 
-const terminals = useTerminalsStore()
+const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
 /** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
@@ -29,10 +29,10 @@ let stopChoices: (() => void) | undefined
 
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey) return terminals.openDialog()
+  if (event.altKey) return newSessions.openDialog()
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
   const clickedAt = performance.now()
-  void terminals.startNewSession()
+  void newSessions.startNewSession()
   measureAfterPaint('minimap.sessions.new-frame', clickedAt)
 }
 
@@ -42,7 +42,7 @@ function newSessionClicked(event: MouseEvent): void {
  * Ordner, Worktree und Modell wählt man dort.
  */
 function continueWithTemplate(choice: TemplateChoice): void {
-  terminals.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+  newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
 }
 
 onMounted(() => {
@@ -73,7 +73,7 @@ onBeforeUnmount(() => stopChoices?.())
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button type="button" class="button quiet new-options" :disabled="!!startup.sessionBlock" @click="terminals.openDialog()">
+      <button type="button" class="button quiet new-options" :disabled="!!startup.sessionBlock" @click="newSessions.openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
       <TemplateSplitButton

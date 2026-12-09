@@ -8,17 +8,17 @@
  * Fenster: Dort ist sie eine Schublade. Über dem Session-Baum stehen „Alle
  * Sessions“ und „Features“ (SidebarViews.vue).
  */
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
+import type { SidebarTab } from '../../../shared/contract/app'
 import type { Session } from '../../../shared/session'
 import { appShortcut as shortcut } from '../app/shortcut'
 import { useMessages } from '../i18n'
 import { useExplorerStore } from '../stores/explorer'
+import { useSidebarStore } from '../stores/sidebar'
 import FileExplorer from './FileExplorer.vue'
 import SessionTree from './SessionTree.vue'
 import SidebarResizer from './SidebarResizer.vue'
 import SidebarViews from './SidebarViews.vue'
-
-export type SidebarTab = 'explorer' | 'sessions'
 
 const props = defineProps<{
   environmentName: string
@@ -43,30 +43,12 @@ const emit = defineEmits<{
 
 const t = useMessages()
 const explorer = useExplorerStore()
+const sidebar = useSidebarStore()
 const sessionTree = useTemplateRef('sessionTree')
 const head = useTemplateRef('head')
 
-const TABS_KEY = 'minimap.sidebar.tab'
-
-function storedTabs(): Record<string, unknown> {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(TABS_KEY) ?? '{}')
-    return stored && typeof stored === 'object' ? (stored as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
-/** Der zuletzt gewählte Reiter dieses Ordners, über einen Neustart hinweg. */
-const tab = ref<SidebarTab>(storedTabs()[props.environmentPath] === 'sessions' ? 'sessions' : 'explorer')
-
-function remember(next: SidebarTab): void {
-  try {
-    localStorage.setItem(TABS_KEY, JSON.stringify({ ...storedTabs(), [props.environmentPath]: next }))
-  } catch {
-    // Dann gilt der Reiter nur bis zum Schließen.
-  }
-}
+/** Der zuletzt gewählte Reiter dieses Ordners, über einen Neustart hinweg (Speicher im Store, Hauptprozess). */
+const tab = computed<SidebarTab>(() => sidebar.tabOf(props.environmentPath))
 
 function focusTree(which: SidebarTab): void {
   if (which === 'sessions') return sessionTree.value?.focusTree()
@@ -75,8 +57,7 @@ function focusTree(which: SidebarTab): void {
 
 /** Zeigt einen Reiter; mit `focus` geht der Fokus in seinen Baum. */
 async function show(next: SidebarTab, focus = false): Promise<void> {
-  tab.value = next
-  remember(next)
+  sidebar.setTab(props.environmentPath, next)
   if (!focus) return
   await nextTick()
   focusTree(next)

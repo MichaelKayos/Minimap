@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SECTION_START, SETUP_PATH } from '../../../../src/shared/setup/model'
 import { REPO_CONFIG_PATH } from '../../../../src/shared/workflow/model'
 import { setupHash } from '../../../../src/shared/text-shape'
-import { sha256OfText } from '../../../../src/main/adapters/node-files/text-files'
+import { sha256OfText } from '../../../sha256'
 import { sessionTemplateSeeder } from '../../../../src/main/setup/session-templates'
 import { planSetup, runSetup, setupState, type SessionTemplateSeeder, type SetupContext } from '../../../../src/main/setup/setup'
 

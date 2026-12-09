@@ -1,50 +1,26 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
-import { statSync } from 'node:fs'
-import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { FolderList } from '../shared/new-session'
-import { containsPath } from '../shared/path-containment'
-import { environmentFiles as files } from './adapters/node-files/text-files'
-import { pathPlatform } from './adapters/platform'
+import { environmentFilesPort } from './environment-files'
 
 /** Mehr listet die App nicht auf, etwa wenn die Umgebung der Benutzerordner ist. */
 const MAX_FOLDERS = 100_000
 /** So viele Ordner liest die App gleichzeitig. */
 export const PARALLEL_READS = 32
 
-/** Ob es den Pfad gibt und er ein Ordner ist, auch über einen Verweis. Was sich nicht lesen lässt, ist keiner. */
-export async function isFolder(path: string): Promise<boolean> {
-  return stat(path).then(
-    (stats) => stats.isDirectory(),
-    () => false
-  )
-}
-
-/** Wie `isFolder`, aber sofort: für Listen, die ohne Warten entstehen. */
-export function isFolderNow(path: string): boolean {
-  try {
-    return statSync(path).isDirectory()
-  } catch {
-    return false
-  }
-}
-
 /**
- * Liegt der Ordner in der Umgebung, auch in einem Unterordner? Die
- * Sicherheitsprüfung, nach den Regeln des laufenden Systems: Unter Linux und
- * Windows sind ein Name in NFC und derselbe in NFD zwei Ordner. Für den
- * Arbeitsordner einer Session gilt `cwdMatches`.
+ * Ob es den Pfad gibt und er ein Ordner ist, auch über einen Verweis. Was sich
+ * nicht lesen lässt, ist keiner. Für Ordner, die nicht zu einer Umgebung
+ * gehören müssen (der Arbeitsordner einer Session).
  */
-export function isInside(environmentPath: string, folder: string): boolean {
-  return containsPath(environmentPath, folder, pathPlatform)
-}
+export const isFolder = (path: string): Promise<boolean> => environmentFilesPort().folderAt(path)
 
 /** Ein nicht lesbarer Ordner hat für die Liste keine Unterordner. */
-async function subfoldersOf(root: string, folder: string): Promise<string[]> {
-  const entries = await readdir(join(root, folder), { withFileTypes: true }).catch(() => [])
+async function subfoldersOf(environmentPath: string, folder: string): Promise<string[]> {
+  const entries = await environmentFilesPort().list(environmentPath, folder)
   // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
-  return entries
-    .filter((entry) => entry.isDirectory())
+  return (Array.isArray(entries) ? entries : [])
+    .filter((entry) => entry.kind === 'folder')
     .map((entry) => join(folder, entry.name))
     .sort((a, b) => a.localeCompare(b))
 }
@@ -67,14 +43,13 @@ export async function listFolders(environmentPath: string): Promise<FolderList> 
 /**
  * Der volle Pfad eines Startordners. `undefined`, wenn es ihn nicht gibt, er
  * kein Ordner ist oder außerhalb der Umgebung liegt, auch über einen Verweis.
- * `''` ist die Umgebung selbst; sonst gilt `EnvironmentFiles.resolveEntry`.
+ * `''` ist die Umgebung selbst; sonst gilt `EnvironmentFiles.resolve`.
  */
-export async function resolveFolder(
-  environmentPath: string,
-  folder: string
-): Promise<string | undefined> {
-  const path = join(environmentPath, folder) === join(environmentPath)
-    ? environmentPath
-    : (await files.resolveEntry(environmentPath, folder))?.target
-  return path !== undefined && (await isFolder(path)) ? path : undefined
+export async function resolveFolder(environmentPath: string, folder: string): Promise<string | undefined> {
+  if (join(environmentPath, folder) === join(environmentPath)) {
+    return (await environmentFilesPort().kind(environmentPath, '')) === 'folder' ? environmentPath : undefined
+  }
+  const found = await environmentFilesPort().resolve(environmentPath, folder)
+  if (found.kind !== 'entry') return undefined
+  return (await environmentFilesPort().kind(environmentPath, folder)) === 'folder' ? found.target : undefined
 }

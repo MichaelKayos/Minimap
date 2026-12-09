@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachFollowUp } from '../attach-outcome'
+import { attachFollowUp, exitFollowUp } from '../attach-outcome'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -13,6 +13,10 @@ import { droppedMention, terminalTakesDrop } from '../file-drag'
 import { m } from '../i18n'
 import { errorText } from '../readable-error'
 import { useTerminalsStore } from '../stores/terminals'
+import { useDialogsStore } from '../stores/dialogs'
+import { useDragStore } from '../stores/drag'
+import { useEntryMenuStore } from '../stores/entry-menu'
+import { useViewStore } from '../stores/view'
 import { loadTerminalFont } from '../terminal-font'
 import { terminalDrawingFor, terminalLookFor } from '../terminal-look'
 import { pathsAsText } from '../clipboard-paste'
@@ -44,6 +48,10 @@ const props = defineProps<{
   target?: HTMLElement | undefined
 }>()
 const store = useTerminalsStore()
+const dialogs = useDialogsStore()
+const drag = useDragStore()
+const entryMenu = useEntryMenuStore()
+const mainView = useViewStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
 
@@ -173,8 +181,8 @@ function setAttachState(state: typeof attachState.value): void {
  */
 function syncInsertable(): void {
   const takesInput = !unmounted && terminalIsOperable({ fullscreen: props.fullscreen, attachState: attachState.value })
-  if (takesInput) store.setInsertable(props.sessionId, paste)
-  else store.clearInsertable(props.sessionId, paste)
+  if (takesInput) entryMenu.setInsertable(props.sessionId, paste)
+  else entryMenu.clearInsertable(props.sessionId, paste)
 }
 
 /** Fügt den Text ein wie aus der Zwischenablage, danach hat das Terminal die Tastatur. */
@@ -259,7 +267,7 @@ const fits = fitScheduler(fit, sizing)
 
 /** Die Größe änderte sich. Beim Ziehen am Teiler erst etwas später, sonst nach `fits`. */
 function resized(): void {
-  if (!store.dividerMoving) return fits.request(props.fullscreen)
+  if (!mainView.dividerMoving) return fits.request(props.fullscreen)
   resizedWhileMoving = true
   fitTimer ??= setTimeout(() => {
     fitTimer = undefined
@@ -269,7 +277,7 @@ function resized(): void {
 
 // Nach dem Loslassen stimmt die Größe sofort.
 watch(
-  () => store.dividerMoving,
+  () => mainView.dividerMoving,
   (moving) => {
     if (moving || !resizedWhileMoving) return
     resizedWhileMoving = false
@@ -322,8 +330,8 @@ async function calmLayout(ms: number): Promise<void> {
   await Promise.race([calm, new Promise((done) => setTimeout(done, ms))])
 }
 
-async function attach(): Promise<void> {
-  const { sessionId } = props
+/** Hört auf Ausgabe, Bildschirm-Anfragen und das Ende der Session, bis die Komponente geht. */
+function listen(sessionId: string): void {
   cleanups.push(
     api.terminal.onData(sessionId, (output) => {
       if (attachState.value === 'starting') {
@@ -342,19 +350,40 @@ async function attach(): Promise<void> {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
-      if (exit.exitCode === 0) return
-      // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
-      if (exit.exitCode === CONNECTION_LOST_EXIT_CODE) {
-        connectionLost.value = true
-        return failBeforeShown(m().environment.terminal.connectionLost)
-      }
-      const message = m().environment.terminal.attachEnded(exit.exitCode)
-      // Jedes Ende mit Fehler hat einen Weg weiter: das Banner mit „Neu verbinden“ (T9).
-      endedWith.value = message
-      failWithScreen(message)
-      terminal.write(`${toBottomLine}${message}`)
+      ended(exit.exitCode)
     })
   )
+}
+
+/** Nach dem Ende der Session: Bei Fehler zeigt das Banner den Weg weiter. */
+function ended(exitCode: number): void {
+  const followUp = exitFollowUp(exitCode, CONNECTION_LOST_EXIT_CODE)
+  if (followUp === 'quiet') return
+  // Die Meldung kam schon als Ausgabe. Die Session läuft weiter.
+  if (followUp === 'connection-lost') {
+    connectionLost.value = true
+    return failBeforeShown(m().environment.terminal.connectionLost)
+  }
+  const message = m().environment.terminal.attachEnded(exitCode)
+  // Jedes Ende mit Fehler hat einen Weg weiter: das Banner mit „Neu verbinden“ (T9).
+  endedWith.value = message
+  failWithScreen(message)
+  terminal.write(`${toBottomLine}${message}`)
+}
+
+/** Nach `terminal.attach`: Läuft die Session in einem anderen Fenster, geht das Terminal dorthin. */
+async function afterAttach(sessionId: string, next: ReturnType<typeof attachFollowUp>): Promise<void> {
+  if (next === 'leave') await store.leaveToOtherWindow(sessionId)
+  else if (next === 'fit') {
+    // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
+    fit()
+    resizes?.request({ cols: terminal.cols, rows: terminal.rows })
+  }
+}
+
+async function attach(): Promise<void> {
+  const { sessionId } = props
+  listen(sessionId)
   try {
     // Unter Windows hängen nur wenige zugleich an, die wichtigsten zuerst.
     await store.attachTurn(turn)
@@ -378,13 +407,7 @@ async function attach(): Promise<void> {
     )
     const attached = await api.terminal.attach({ sessionId, size })
     if (!attached) store.attachDone(turn)
-    const next = attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted)
-    if (next === 'leave') await store.leaveToOtherWindow(sessionId)
-    else if (next === 'fit') {
-      // Hat sich der Platz beim Anhängen geändert, bekommt die PTY jetzt die Größe (T10).
-      fit()
-      resizes?.request({ cols: terminal.cols, rows: terminal.rows })
-    }
+    await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
   } catch (error) {
     store.attachDone(turn)
     if (attachFollowUp('failed', unmounted) === 'nothing') return
@@ -403,7 +426,7 @@ function activate(): void {
   useWebgl()
   fit()
   // In der geteilten Ansicht gehört die Tastatur nur der aktiven Hälfte.
-  if (!store.hasKeys(props.sessionId)) return terminal.blur()
+  if (!mainView.hasKeys(props.sessionId)) return terminal.blur()
   // Wer per Tab in die Kopfzeile wechselt, behält den gewählten Knopf im Fokus.
   // Die Schritte des Aufbaus geben die Tastatur ab, sobald es das Terminal gibt.
   const pane = props.target?.closest('.fullscreen')
@@ -412,7 +435,7 @@ function activate(): void {
   // fertig anhängt, nimmt ihr die Tastatur nicht weg. Öffnet Enter dort eine Session, gibt die Suche
   // den Fokus vorher ab (SessionTree.vue).
   if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (!store.renameId && !store.searchOpen && !store.pickerOpen) terminal.focus()
+  if (!dialogs.renameId && !dialogs.searchOpen && !drag.pickerOpen) terminal.focus()
 }
 
 /**
@@ -457,6 +480,28 @@ function drop(event: DragEvent): void {
   if (text) paste(text)
 }
 
+/** Tastatur, Rechtsklick und Auswahl des Terminals; sie gelten, bis die Komponente geht. */
+function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element: HTMLElement): void {
+  terminal.attachCustomKeyEventHandler((event) => {
+    const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
+    if (action.kind === 'pass') return true
+    // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
+    if (action.kind === 'menu') return false
+    // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
+    event.preventDefault()
+    void perform(action)
+    return false
+  })
+  element.addEventListener('contextmenu', contextMenu)
+  cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
+  for (const type of ['mousedown', 'mouseup'] as const) {
+    element.addEventListener(type, keepRightButton, true)
+    cleanups.push(() => element.removeEventListener(type, keepRightButton, true))
+  }
+  element.addEventListener('mousemove', keepSelection, true)
+  cleanups.push(() => element.removeEventListener('mousemove', keepSelection, true))
+}
+
 onMounted(async () => {
   // Erst danach ist das Terminal an seinem Ziel.
   await nextTick()
@@ -472,26 +517,7 @@ onMounted(async () => {
   fit()
   activate()
   terminal.onData(input)
-  if (keys) {
-    terminal.attachCustomKeyEventHandler((event) => {
-      const action = keys.keyActionOf(keyInputOf(event), terminal.hasSelection())
-      if (action.kind === 'pass') return true
-      // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
-      if (action.kind === 'menu') return false
-      // Sonst fügte auch der Browser ein, und das Menü bekäme die Taste.
-      event.preventDefault()
-      void perform(action)
-      return false
-    })
-    element.addEventListener('contextmenu', contextMenu)
-    cleanups.push(() => element.removeEventListener('contextmenu', contextMenu))
-    for (const type of ['mousedown', 'mouseup'] as const) {
-      element.addEventListener(type, keepRightButton, true)
-      cleanups.push(() => element.removeEventListener(type, keepRightButton, true))
-    }
-    element.addEventListener('mousemove', keepSelection, true)
-    cleanups.push(() => element.removeEventListener('mousemove', keepSelection, true))
-  }
+  if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))
   const observer = new ResizeObserver(resized)
   observer.observe(element)
@@ -510,10 +536,10 @@ watch(
   [
     () => props.fullscreen,
     () => props.target,
-    () => store.renameId,
-    () => store.searchOpen,
-    () => store.pickerOpen,
-    () => store.hasKeys(props.sessionId)
+    () => dialogs.renameId,
+    () => dialogs.searchOpen,
+    () => drag.pickerOpen,
+    () => mainView.hasKeys(props.sessionId)
   ],
   async () => {
     await nextTick()
@@ -523,7 +549,7 @@ watch(
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(() => store.dragging, (dragging) => {
+watch(() => drag.dragging, (dragging) => {
   if (!dragging) dragOverTerminal.value = false
 })
 

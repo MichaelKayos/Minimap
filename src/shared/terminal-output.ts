@@ -15,8 +15,22 @@ export interface OutputFilter {
   release(): void
 }
 
+/**
+ * So viel hält der Filter vor der Marke höchstens zurück, das Ende davon: Darin
+ * steht, was die Shell zuletzt sagte, etwa ein Fehler oder eine Rückfrage.
+ */
+export const HELD_LIMIT = 64 * 1024
+
+/** Das Ende von `text`, höchstens `limit` Einheiten, ohne halbes Zeichen am Anfang. */
+function tail(text: string, limit: number): string {
+  if (text.length <= limit) return text
+  const rest = text.slice(-limit)
+  const first = rest.charCodeAt(0)
+  return first >= 0xdc00 && first <= 0xdfff ? rest.slice(1) : rest
+}
+
 /** Hält die Ausgabe zurück, bis die Marke kommt, und verwirft alles bis dahin. */
-export function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
+function afterMarker(marker: string, forward: (data: string) => void): OutputFilter {
   /** `undefined`, sobald nichts mehr zurückgehalten wird. */
   let held: string | undefined = ''
   return {
@@ -24,7 +38,10 @@ export function afterMarker(marker: string, forward: (data: string) => void): Ou
       if (held === undefined) return forward(data)
       held += data
       const start = held.indexOf(marker)
-      if (start < 0) return
+      if (start < 0) {
+        held = tail(held, HELD_LIMIT)
+        return
+      }
       const rest = held.slice(start + marker.length)
       held = undefined
       if (rest) forward(rest)
@@ -37,12 +54,22 @@ export function afterMarker(marker: string, forward: (data: string) => void): Ou
 }
 
 /** Ohne Shell beginnt die Ausgabe direkt beim Programm. */
-export const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
+const passThrough = (forward: (data: string) => void): OutputFilter => ({ receive: forward, release() {} })
 
-const HIDE_CURSOR = '\x1b[?25l'
-/** Nur die beiden Folgen mit genau dem Parameter 25. */
-// oxlint-disable-next-line no-control-regex -- Es sind Steuerfolgen.
-const CURSOR_VISIBILITY = /\x1b\[\?25([lh])/g
+/**
+ * Der Filter zu einem Terminal-Befehl: Mit Startmarke (Start über die
+ * Login-Shell) fällt alles davor weg, ohne geht alles durch.
+ */
+export function startFilter(startMarker: string | null, forward: (data: string) => void): OutputFilter {
+  return startMarker === null ? passThrough(forward) : afterMarker(startMarker, forward)
+}
+
+/** Takt des Bündlers auf allen Systemen (Feinschliff 08). */
+export const OUTPUT_BATCH_MS = 5
+
+/** Der Anfang der beiden Folgen mit genau dem Parameter 25; dahinter `l` (verbergen) oder `h` (zeigen). */
+const CURSOR_VISIBILITY = '\x1b[?25'
+const HIDE_CURSOR = `${CURSOR_VISIBILITY}l`
 /** So lange darf die Schreibmarke verborgen sein, ohne dass man es sieht. Claude Code zeigt sie nach 100 ms wieder. */
 const HIDE_AFTER_MS = 150
 
@@ -87,7 +114,12 @@ export function steadyCursor(send: (data: string) => void, timers: BatchTimers =
 
   return {
     push(data) {
-      const out = data.includes('\x1b[?25') ? data.replace(CURSOR_VISIBILITY, replace) : data
+      const [first = '', ...rest] = data.split(CURSOR_VISIBILITY)
+      let out = first
+      for (const part of rest) {
+        const kind = part[0]
+        out += kind === 'l' || kind === 'h' ? replace(CURSOR_VISIBILITY + kind, kind) + part.slice(1) : CURSOR_VISIBILITY + part
+      }
       if (out) send(out)
     },
     end() {

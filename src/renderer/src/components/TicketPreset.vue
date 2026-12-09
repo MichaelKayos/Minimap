@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMessages } from '../i18n'
-import type { DialogPreset } from '../stores/terminals'
+import type { DialogPreset } from '../stores/dialogs'
 import AppIcon from './AppIcon.vue'
 
 /** Im Dialog „Neue Session“ aus einem Ticket: was die Session tut, welches Ticket, und ob es schon eine hat. */

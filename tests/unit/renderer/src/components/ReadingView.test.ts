@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { session } from '../../../builders'
 import { mountWithApp } from '../../../mount'
 import type { HistoryEntry } from '../../../../../src/shared/session'
+import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import ReadingView from '../../../../../src/renderer/src/components/ReadingView.vue'
 
@@ -188,7 +189,7 @@ describe('ReadingView', () => {
       press('Escape')
       expect(wrapper.emitted()).not.toHaveProperty('back')
       await wrapper.setProps({ active: true })
-      useTerminalsStore(pinia).searchOpen = true
+      useDialogsStore(pinia).searchOpen = true
       press('Escape')
       expect(wrapper.emitted()).not.toHaveProperty('back')
     })

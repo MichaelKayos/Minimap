@@ -2,12 +2,14 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FileWatcher, WatchEvent, WatchRule } from '../../../../../src/main/ports/file-watcher'
+import type { FileWatch, FileWatcher, WatchEvent, WatchRule } from '../../../../../src/main/ports/file-watcher'
 import { watchFolder } from '../../../../../src/main/adapters/claude-data/watch-folder'
 
 let root: string
 let on: (event: WatchEvent) => void
 let watchedRule: WatchRule | undefined
+/** Ob der Griff des Wächters geschlossen wurde. */
+let portClosed = false
 let updates: { parts: string[]; removed: boolean; size?: number | bigint }[]
 const changed = vi.fn()
 const logger = { error: vi.fn(), info: vi.fn() }
@@ -17,14 +19,19 @@ const files: FileWatcher = {
   watch(_root, given, listener) {
     watchedRule = given
     on = listener
-    return { close: () => undefined }
+    portClosed = false
+    return {
+      close: () => {
+        portClosed = true
+      }
+    }
   }
 }
 
 /** Tiefe 0 die Projekte, darin nur `.jsonl` und der Ordner `keep`. */
 const rule: WatchRule = { depth: 1, keep: [{ depth: 1, suffix: '.jsonl' }, { depth: 1, name: 'keep' }] }
 
-const start = (): Promise<void> =>
+const start = (): Promise<FileWatch> =>
   watchFolder(
     root,
     {
@@ -147,5 +154,21 @@ describe('watchFolder', () => {
     on({ kind: 'error', message: 'kaputt' })
 
     expect(logger.error).toHaveBeenCalledWith(`Beobachten von ${root}`, 'kaputt')
+  })
+
+  it('gibt den Griff des Wächters zurück; nach close liest und meldet nichts mehr (technik/121)', async () => {
+    const started = start()
+    on({ kind: 'ready' })
+    const watch = await started
+    watch.close()
+    expect(portClosed).toBe(true)
+
+    await mkdir(join(root, 'p'))
+    await writeFile(join(root, 'p', 'a.jsonl'), '1')
+    on({ kind: 'touched', path: join(root, 'p', 'a.jsonl') })
+    on({ kind: 'rescan' })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(updates).toEqual([])
+    expect(changed).not.toHaveBeenCalled()
   })
 })

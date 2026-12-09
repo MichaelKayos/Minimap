@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { WorkflowConfig, WorkflowConfigState } from '../../../../../../src/shared/workflow/model'
 import EpicDialogs from '../../../../../../src/renderer/src/components/workflow/EpicDialogs.vue'
 import { seedWorkflow, settle } from '../../../../../../src/renderer/src/components/workflow/test-support'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { feature } from '../../../../builders'
 import { mountWithApp } from '../../../../mount'
 
@@ -30,7 +30,7 @@ function mountDialog(dialog: Dialog) {
     Promise.resolve({ kind: 'saved', state: { config: config as WorkflowConfig, source: 'repo', hash: 'h2' } as WorkflowConfigState }))
   mounted.api.workflow.assignEpic.mockImplementation(({ features: wanted }) =>
     Promise.resolve(wanted.map(({ feature: id }) => ({ feature: id, result: { kind: 'saved' as const } }))))
-  return { ...mounted, ...seeded, notice: () => useTerminalsStore(seeded.pinia).notice?.text }
+  return { ...mounted, ...seeded, notice: () => useNoticesStore(seeded.pinia).notice?.text }
 }
 
 type Wrapper = ReturnType<typeof mountDialog>['wrapper']

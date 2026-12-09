@@ -251,6 +251,174 @@
       "root": "C:\\Users\\caf\u00e9",
       "candidate": "C:\\Users\\cafe\u0301\\x",
       "expected": false
+    },
+    {
+      "note": "Trenner am Ende des Kandidaten",
+      "platform": "posix",
+      "root": "/home/a/env",
+      "candidate": "/home/a/env/src/",
+      "expected": true
+    },
+    {
+      "note": "// in der Mitte",
+      "platform": "posix",
+      "root": "/home/a/env",
+      "candidate": "/home/a//env/src",
+      "expected": true
+    },
+    {
+      "note": "// am Anfang (Linux: dasselbe wie /)",
+      "platform": "posix",
+      "root": "/home/a/env",
+      "candidate": "//home/a/env/src",
+      "expected": true
+    },
+    {
+      "note": "// führt nicht hinaus",
+      "platform": "posix",
+      "root": "/home/a/env",
+      "candidate": "/home/a/env//../other",
+      "expected": false
+    },
+    {
+      "note": "Trenner am Ende der Wurzel",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env\\",
+      "candidate": "C:\\Users\\a\\env\\src",
+      "expected": true
+    },
+    {
+      "note": "Trenner am Ende des Kandidaten",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env\\src\\",
+      "expected": true
+    },
+    {
+      "note": "NTFS: K (U+212A, Kelvin) ist nicht k",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\\u212aey",
+      "candidate": "C:\\Users\\a\\key\\x",
+      "expected": false
+    },
+    {
+      "note": "NTFS: k ist nicht K (U+212A, Kelvin)",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\key",
+      "candidate": "C:\\Users\\a\\\u212aey\\x",
+      "expected": false
+    },
+    {
+      "note": "NTFS: ẞ ist nicht ß",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\stra\u1e9ee",
+      "candidate": "C:\\Users\\a\\stra\u00dfe\\x",
+      "expected": false
+    },
+    {
+      "note": "nur A bis Z gefaltet: Ä gilt als anderer Ordner als ä (sichere Richtung)",
+      "platform": "win32",
+      "root": "C:\\Users\\\u00c4rger",
+      "candidate": "C:\\Users\\\u00e4rger\\x",
+      "expected": false
+    },
+    {
+      "note": "Gerätepfad \\\\.\\ beim Kandidaten",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "\\\\.\\C:\\Users\\a\\env\\src",
+      "expected": false
+    },
+    {
+      "note": "Gerätepfad \\\\.\\ als Wurzel",
+      "platform": "win32",
+      "root": "\\\\.\\C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env\\src",
+      "expected": false
+    },
+    {
+      "note": "Laufwerk ohne Buchstaben, dieselbe Kennung",
+      "platform": "win32",
+      "root": "\\\\?\\Volume{0a1b2c3d-0000-0000-0000-100000000000}\\env",
+      "candidate": "\\\\?\\volume{0A1B2C3D-0000-0000-0000-100000000000}\\env\\src",
+      "expected": true
+    },
+    {
+      "note": "Laufwerk ohne Buchstaben, andere Kennung",
+      "platform": "win32",
+      "root": "\\\\?\\Volume{0a1b2c3d-0000-0000-0000-100000000000}\\env",
+      "candidate": "\\\\?\\Volume{ffffffff-0000-0000-0000-100000000000}\\env\\src",
+      "expected": false
+    },
+    {
+      "note": "Laufwerk ohne Buchstaben gegen Laufwerk mit (ohne Dateisystem nicht zu klären)",
+      "platform": "win32",
+      "root": "C:\\env",
+      "candidate": "\\\\?\\Volume{0a1b2c3d-0000-0000-0000-100000000000}\\env\\src",
+      "expected": false
+    },
+    {
+      "note": "Punkt am Ende eines Namens",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env.\\src",
+      "expected": false
+    },
+    {
+      "note": "Punkt am Ende im Kandidaten",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env\\a.md.",
+      "expected": false
+    },
+    {
+      "note": "Leerzeichen am Ende eines Namens",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env\\src \\x",
+      "expected": false
+    },
+    {
+      "note": ".. mit Leerzeichen ist kein Name",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env\\.. \\other",
+      "expected": false
+    },
+    {
+      "note": ": im Namen (Datenstrom)",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env\\a.md:x",
+      "expected": false
+    },
+    {
+      "note": ": am Ordner (Datenstrom)",
+      "platform": "win32",
+      "root": "C:\\Users\\a\\env",
+      "candidate": "C:\\Users\\a\\env::$INDEX_ALLOCATION\\src",
+      "expected": false
+    },
+    {
+      "note": "Kurzname (8.3) wird nicht gefaltet",
+      "platform": "win32",
+      "root": "C:\\Users\\LONGNA~1\\env",
+      "candidate": "C:\\Users\\longname\\env\\src",
+      "expected": false
+    },
+    {
+      "note": "bloßes C: als Kandidat",
+      "platform": "win32",
+      "root": "C:\\",
+      "candidate": "C:",
+      "expected": false
+    },
+    {
+      "note": "bloßes C: als Wurzel",
+      "platform": "win32",
+      "root": "C:",
+      "candidate": "C:\\Windows",
+      "expected": false
     }
   ],
   "cwdMatches": [
@@ -309,6 +477,113 @@
       "environment": "C:\\env",
       "cwd": "D:\\env",
       "expected": false
+    },
+    {
+      "note": "macOS: Schreibung von A bis Z zählt nicht",
+      "platform": "darwin",
+      "environment": "/Users/a/Projekte/App",
+      "cwd": "/Users/a/projekte/app/src",
+      "expected": true
+    },
+    {
+      "note": "Linux: Schreibung zählt",
+      "platform": "posix",
+      "environment": "/home/a/App",
+      "cwd": "/home/a/app",
+      "expected": false
+    },
+    {
+      "note": "Windows nachsichtig: NFC macht aus K (U+212A) ein K, keine Sicherheitsprüfung",
+      "platform": "win32",
+      "environment": "C:\\Users\\a\\key",
+      "cwd": "C:\\Users\\a\\\u212aey",
+      "expected": true
+    }
+  ],
+  "entryNamesAllowed": [
+    {
+      "note": "gewöhnlicher Pfad",
+      "platform": "win32",
+      "entry": "src/a.md",
+      "expected": true
+    },
+    {
+      "note": "mit Backslash",
+      "platform": "win32",
+      "entry": "src\\a.md",
+      "expected": true
+    },
+    {
+      "note": ".. prüft die Pfadprüfung",
+      "platform": "win32",
+      "entry": "../a.md",
+      "expected": true
+    },
+    {
+      "note": ": im Namen (Datenstrom)",
+      "platform": "win32",
+      "entry": "a.md:x",
+      "expected": false
+    },
+    {
+      "note": ": im Ordner",
+      "platform": "win32",
+      "entry": "src:x/a.md",
+      "expected": false
+    },
+    {
+      "note": "reservierter Name",
+      "platform": "win32",
+      "entry": "con",
+      "expected": false
+    },
+    {
+      "note": "reservierter Name mit Endung",
+      "platform": "win32",
+      "entry": "src/NUL.txt",
+      "expected": false
+    },
+    {
+      "note": "reservierter Name im Ordner",
+      "platform": "win32",
+      "entry": "lpt1/a.md",
+      "expected": false
+    },
+    {
+      "note": "Punkt am Ende",
+      "platform": "win32",
+      "entry": "a.md.",
+      "expected": false
+    },
+    {
+      "note": "Leerzeichen am Ende",
+      "platform": "win32",
+      "entry": "src /a.md",
+      "expected": false
+    },
+    {
+      "note": "Zeichen, die Windows verbietet",
+      "platform": "win32",
+      "entry": "a?.md",
+      "expected": false
+    },
+    {
+      "note": "unter Linux gilt :",
+      "platform": "posix",
+      "entry": "a.md:x",
+      "expected": true
+    },
+    {
+      "note": "unter Linux gilt con",
+      "platform": "posix",
+      "entry": "con",
+      "expected": true
+    },
+    {
+      "note": "unter macOS gilt ein Punkt am Ende",
+      "platform": "darwin",
+      "entry": "a.md.",
+      "expected": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { feature, session, snapshot, ticket as buildTicket } from '../../../buil
 import { fakeApi } from '../../../api-module'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
+import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
@@ -24,9 +25,8 @@ let background: ReturnType<typeof vi.fn>
 beforeEach(() => {
   fakeApi().newSession.form.mockResolvedValue({ choices: { model: 'opus' } } as never)
   setActivePinia(createPinia())
-  const terminals = useTerminalsStore()
-  started = vi.spyOn(terminals, 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
-  background = vi.spyOn(terminals, 'startInBackground').mockResolvedValue({ kind: 'started' } as never) as unknown as ReturnType<typeof vi.fn>
+  started = vi.spyOn(useNewSessionStore(), 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
+  background = vi.spyOn(useNewSessionStore(), 'startInBackground').mockResolvedValue({ kind: 'started' } as never) as unknown as ReturnType<typeof vi.fn>
   workflow = useWorkflowStore()
   workflow.config = defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}')
   workflow.snapshot = snapshot({
@@ -130,7 +130,7 @@ describe('Start an Features', () => {
 describe('„Mit Optionen…“ (session-templates/11)', () => {
   let dialog: ReturnType<typeof vi.fn>
   beforeEach(() => {
-    dialog = vi.spyOn(useTerminalsStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
+    dialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
   })
 
   it('öffnet an einer Karte den Dialog mit Prompt und Ticket-Block, statt zu starten', async () => {
@@ -240,7 +240,7 @@ describe('Alt+Klick auf den Start (session-templates/11)', () => {
   const path = '.scratch/alpha/issues/01-t.md'
   let dialog: ReturnType<typeof vi.fn>
   beforeEach(() => {
-    dialog = vi.spyOn(useTerminalsStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
+    dialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => undefined) as unknown as ReturnType<typeof vi.fn>
   })
 
   it('öffnet an der Karte den Dialog mit der Standard-Vorlage und dem Ticket-Block, wie „Mit Optionen…“', async () => {

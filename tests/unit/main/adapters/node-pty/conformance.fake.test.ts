@@ -1,78 +1,78 @@
-import { afterEach } from 'vitest'
-import { fakePty, type FakePty } from '../../../../fakes/pty'
-import type { PtyHandle } from '../../../../../src/main/ports/pty'
-import { describeConformance, type ConformanceDriver, type ConformanceProgram } from '../../../../pty/conformance'
+/**
+ * Die Konformitätssuite gegen das Fake-PTY (`tests/fakes/pty.ts`): Es ist nur
+ * ein Ersatz für die Adapter, wenn es dieselben Fälle besteht (technik/115).
+ */
+import { fakePtyPort, type FakePty } from '../../../../fakes/pty'
+import { describeConformance, type ConformanceDriver } from '../../../../pty/conformance'
+import { byKind, launchReport, type ConformanceProgram, type ProgramHandlers } from '../../../../pty/programs'
 
-/** Der `FakePty` nach den abstrakten Programmen der Suite gesteuert: so sieht der Rest der App einen Adapter. */
-function script(pty: FakePty, program: ConformanceProgram, size: () => [number, number]): void {
-  const later = (action: () => void, ms = 0): void => void setTimeout(action, ms)
-  switch (program.kind) {
-    case 'exit':
-      later(() => pty.exit({ code: program.code }))
-      break
-    case 'print':
-      later(() => {
-        pty.output(program.text)
-        pty.exit({ code: program.code })
-      })
-      break
-    case 'split-utf8':
-      later(() => {
-        for (const char of program.text) pty.output(char)
-        pty.exit({ code: 0 })
-      })
-      break
-    case 'stubborn':
-      later(() => pty.output('ready'))
-      break
-    case 'size-report':
-      later(() => {
-        const [cols, rows] = size()
-        pty.output(`${rows} ${cols}\r\n`)
-        pty.exit({ code: 0 })
-      }, 30)
-      break
-    case 'missing':
-      later(() => pty.exit({ code: 1 }))
-      break
-    default:
+const later = (action: () => void, ms = 0): void => void setTimeout(action, ms)
+
+/** Gibt `text` aus und endet mit `code`. */
+const printAndExit = (pty: FakePty, text: string, code = 0): void => later(() => (pty.output(text), pty.exit({ code })))
+const still = (): void => {}
+
+/** Das Fake-PTY nach den abstrakten Programmen der Suite gesteuert, über seine Teststeuerung. */
+const scripts: ProgramHandlers<[FakePty], void> = {
+  sleep: still,
+  'echo-input': still,
+  'never-starts': still,
+  unopenable: (_program, pty) => pty.exit({ kind: 'open-failed', error: 'Simuliert' }),
+  exit: (program, pty) => later(() => pty.exit({ code: program.code })),
+  missing: (_program, pty) => later(() => pty.exit({ code: 1 })),
+  print: (program, pty) => printAndExit(pty, program.text, program.code),
+  repeat: (program, pty) => printAndExit(pty, program.text.repeat(program.times)),
+  'split-utf8': (program, pty) => later(() => ([...program.text].forEach((char) => pty.output(char)), pty.exit())),
+  cut({ text, at }, pty) {
+    later(() => pty.output(text.slice(0, at)))
+    later(() => (pty.output(text.slice(at)), pty.exit()), 20)
+  },
+  stubborn: (_program, pty) => later(() => pty.output('ready')),
+  'size-report': (_program, pty) =>
+    later(() => {
+      const [cols, rows] = pty.resized.at(-1) ?? [pty.request.cols, pty.request.rows]
+      pty.output(`${rows} ${cols}\r\n`)
+      pty.exit()
+    }, 30),
+  'show-launch'(_program, pty) {
+    const { args, cwd, env } = pty.request
+    printAndExit(pty, launchReport(args, cwd, env['MINIMAP_PROBE'] ?? ''))
   }
 }
 
-const open: Array<() => void> = []
-afterEach(() => open.splice(0).forEach((cleanup) => cleanup()))
-
 const driver: ConformanceDriver = {
-  start(program, cols, rows) {
-    let current: [number, number] = [cols, rows]
-    const pty = fakePty(
-      { file: 'fake', args: [], cwd: '/', env: {}, cols, rows },
-      {
-        startedAtOnce: program.kind !== 'missing',
-        onKill(target, mode) {
-          // Ein Programm, das hangup und terminate ignoriert, endet nur durch force.
-          if (program.kind !== 'stubborn' || mode === 'force') target.exit()
-        }
+  open() {
+    const workDir = '/fake/arbeits ordner'
+    const programs = new Map<FakePty, ConformanceProgram>()
+    const rawKills = new Map<FakePty, string[]>()
+    const ports = fakePtyPort({
+      startedAtOnce: false,
+      onKill(pty, mode) {
+        rawKills.get(pty)?.push(mode)
+        // Ein Programm, das hangup und terminate ignoriert, endet nur durch force.
+        if (programs.get(pty)?.kind !== 'stubborn' || mode === 'force') later(() => pty.exit())
+      },
+      onWrite(pty, text) {
+        if (programs.get(pty)?.kind === 'echo-input') later(() => pty.output(text))
       }
-    )
-    script(pty, program, () => current)
-    const handle: PtyHandle = {
-      started: pty.started,
-      write(text) {
-        pty.write(text)
-        if (program.kind === 'echo-input') pty.output(text)
+    })
+    return {
+      workDir,
+      spawn(program, cols, rows) {
+        const args = program.kind === 'show-launch' ? program.args : []
+        const env = program.kind === 'show-launch' ? { MINIMAP_PROBE: program.probe } : {}
+        ports.port.spawn({ file: program.kind, args, cwd: workDir, env, cols, rows })
+        const pty = ports.last()
+        const kills: string[] = []
+        programs.set(pty, program)
+        rawKills.set(pty, kills)
+        if (program.kind !== 'unopenable') pty.start()
+        byKind(scripts, program, pty)
+        return { pty, rawKills: kills }
       },
-      resize(c, r) {
-        if (!pty.exited) current = [c, r]
-        pty.resize(c, r)
-      },
-      kill: (mode) => pty.kill(mode),
-      onData: (listener) => pty.onData(listener),
-      onExit: (listener) => pty.onExit(listener)
+      shutdown: () => ports.port.shutdown(),
+      cleanup: () => ports.spawned.forEach((pty) => pty.exit())
     }
-    const cleanup = (): void => pty.exit()
-    open.push(cleanup)
-    return { pty: handle, cleanup }
   }
 }
 

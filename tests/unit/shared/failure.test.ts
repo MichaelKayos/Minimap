@@ -15,19 +15,32 @@ describe('failureOf', () => {
 })
 
 describe('remoteFailure', () => {
-  const marked = (ipcError(new Failed('gone', 'Die Session gibt es nicht mehr.')) as Error).message
+  const marked = ipcError(new Failed('gone', 'Die Session gibt es nicht mehr.')).message
 
-  it('liest einen markierten Fehler, auch hinter dem Vorsatz des Transports', () => {
+  it('liest einen markierten Fehler', () => {
     const failure = { kind: 'gone', message: 'Die Session gibt es nicht mehr.' }
     expect(remoteFailure(new Error(marked))).toEqual(failure)
-    expect(remoteFailure(new Error(`Error invoking remote method 'sessions.resume': Error: ${marked}`))).toEqual(failure)
     expect(remoteFailure(marked)).toEqual(failure)
   })
 
+  it('markiert einen Fehler ohne Art als unexpected', () => {
+    expect(remoteFailure(ipcError(new Error('kaputt')))).toEqual({ kind: 'unexpected', message: 'kaputt' })
+    expect(remoteFailure(ipcError('Text'))).toEqual({ kind: 'unexpected', message: 'Text' })
+  })
+
   it('gibt bei einem fremden Fehler nichts', () => {
-    expect(remoteFailure(new Error("Error invoking remote method 'a.b': Error: Die Datei fehlt."))).toBeUndefined()
+    expect(remoteFailure(new Error('Die Datei fehlt.'))).toBeUndefined()
     expect(remoteFailure(new Error('minimap-failure:kein JSON'))).toBeUndefined()
     expect(remoteFailure(new Error('Text mit minimap-failure:{"kind":"gone","message":"x"} mitten drin'))).toBeUndefined()
+  })
+
+  it('sucht nicht hinter einem Vorsatz: Den nimmt der Transport weg', () => {
+    expect(remoteFailure(new Error(`Error invoking remote method 'sessions.resume': Error: ${marked}`))).toBeUndefined()
+  })
+
+  it('nimmt nur eine bekannte Art an', () => {
+    expect(remoteFailure(new Error('minimap-failure:{"kind":"erfunden","message":"x"}'))).toBeUndefined()
+    expect(remoteFailure(new Error('minimap-failure:{"kind":"toString","message":"x"}'))).toBeUndefined()
   })
 
   it('gibt ohne Fehler nichts', () => {
