@@ -1,5 +1,5 @@
 {
-  "$comment": "Fälle für jeden Adapter des Datei-Ports (technik/112), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt.",
+  "$comment": "Fälle für jeden Adapter des Datei-Ports (technik/112), ausgeführt von `tests/files/conformance.ts`. Die Umgebung ist `env`, daneben liegt `out` (draußen); Pfade im Baum sind relativ zum Temp-Ordner. Ein Knoten: `file` mit `text` oder `bytes` (und `mode`, oktal), `folder`, `link` mit `to` (`type: file` für einen Verweis auf eine Datei). `tree`: Name aus `trees` oder eine Liste. `steps`: Aufrufe der Reihe nach, `call` ist die Methode, `args` stehen nach der Umgebung, `result` ist das Ergebnis als JSON (`{ \"bytes\": [...] }` für Bytes, `null` für kein Ergebnis); Listen von Einträgen sind nach `name` sortiert. `$v` im Ergebnis bindet einen Wert oder verlangt denselben, `!$v` einen anderen, in `args` steht `$v` für den gebundenen Wert: So bleibt die `version` undurchsichtig. `change` ersetzt das zweite Argument von `update` (`append` hängt an, `none` ändert nichts), `changeCalls` zählt seine Aufrufe. `after`: der ganze Baum danach (ohne Angabe: unverändert; `env` und `out` selbst stehen nie darin, ein Ordner nur, wenn er leer ist). `skipOn`: Systeme, auf denen der Fall nicht gilt (Rechte). Fälle mit Verweisen auf Dateien lässt der Läufer aus, wenn sich solche Verweise nicht anlegen lassen.",
   "trees": {
     "basic": [
       { "path": "env/a.md", "kind": "file", "text": "eins" },
@@ -168,7 +168,6 @@
     {
       "name": "writeText über einen Verweis in der Umgebung ersetzt sein Ziel, nicht den Verweis",
       "tree": "links",
-      "skipOn": ["win32"],
       "steps": [{ "call": "writeText", "args": ["in-file", "neu", "any"], "result": { "version": "$v" } }],
       "after": [
         { "path": "env/a.md", "kind": "file", "text": "neu" },
@@ -185,7 +184,6 @@
     {
       "name": "Schreiben über einen Verweis nach draußen ändert nichts draußen",
       "tree": "links",
-      "skipOn": ["win32"],
       "steps": [
         { "call": "writeText", "args": ["out-file", "neu", "any"], "result": { "reason": "outside" } },
         { "call": "writeText", "args": ["out-dir/neu.md", "neu", "any"], "result": { "reason": "outside" } },
@@ -202,7 +200,6 @@
         { "path": "out/zurueck", "kind": "link", "to": "env/ordner", "type": "dir" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
       ],
-      "skipOn": ["win32"],
       "steps": [
         { "call": "readText", "args": ["hinaus/zurueck/b.md"], "result": { "text": "b", "version": "$v" } },
         { "call": "readText", "args": ["ordner/b.md"], "result": { "text": "b", "version": "$v" } },
@@ -320,7 +317,6 @@
     {
       "name": "remove löscht einen Verweis, nie sein Ziel, auch nicht rekursiv in einem Ordner",
       "tree": "links",
-      "skipOn": ["win32"],
       "steps": [
         { "call": "remove", "args": ["out-file"], "result": "removed" },
         { "call": "remove", "args": ["out-dir"], "result": "removed" },
@@ -342,7 +338,6 @@
         { "path": "env/ordner/aussen", "kind": "link", "to": "out", "type": "dir" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
       ],
-      "skipOn": ["win32"],
       "steps": [{ "call": "remove", "args": ["ordner", { "recursive": true }], "result": "removed" }],
       "after": [{ "path": "out/secret.txt", "kind": "file", "text": "geheim" }]
     },
@@ -384,7 +379,6 @@
     {
       "name": "list nennt Verweise mit `links` samt Ziel, ohne sie als Ordner zu öffnen",
       "tree": "links",
-      "skipOn": ["win32"],
       "steps": [
         {
           "call": "list",
@@ -406,7 +400,6 @@
     {
       "name": "kind unterscheidet Datei, Ordner und Verweis und folgt nur nach innen",
       "tree": "links",
-      "skipOn": ["win32"],
       "steps": [
         { "call": "kind", "args": [""], "result": "folder" },
         { "call": "kind", "args": ["a.md"], "result": "file" },
@@ -459,7 +452,6 @@
     {
       "name": "checkReference: ein Pfad, dessen tiefster vorhandener Teil innen liegt, auch wenn der Rest fehlt",
       "tree": "links",
-      "skipOn": ["win32"],
       "steps": [
         { "call": "checkReference", "args": ["a.md"], "result": "a.md" },
         { "call": "checkReference", "args": ["ordner/neu/tief.md"], "result": "ordner/neu/tief.md" },

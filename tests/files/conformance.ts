@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import cases from '../../fixtures/files/conformance-cases.json'
 import resolveCases from '../../fixtures/files/resolve.json'
 import type { EnvironmentFiles } from '../../src/main/ports/environment-files'
-import { buildTree, describeNode, onDisk, snapshot, type TreeNode } from './tree'
+import { buildTree, describeNode, fileLinksWork, onDisk, snapshot, type TreeNode } from './tree'
 
 interface Step {
   call: string
@@ -79,6 +79,7 @@ function arrange(value: unknown, vars: Map<string, unknown>): unknown {
 
 /** Bindet `want` (`$v`, `!$v`) an `actual`: Gebundene Namen stehen durch ihren Wert, freie binden den des Ergebnisses. */
 function bound(want: string, actual: unknown, vars: Map<string, unknown>): unknown {
+  expect(actual, `${want}: Wert fehlt im Ergebnis`).not.toBeUndefined()
   if (want.startsWith('!$')) {
     expect(actual, `${want}: anderer Wert als vorher`).not.toBe(vars.get(want.slice(1)))
     return actual
@@ -119,9 +120,13 @@ const lines = (nodes: readonly TreeNode[], modes: boolean): string[] =>
     .sort((a, b) => a.path.localeCompare(b.path))
     .map((node) => describeNode(node, modes))
 
-/** Gilt der Fall auf diesem System? Datei-Verweise brauchen unter Windows Rechte, die nicht jeder hat; dort fehlen diese Fälle. */
-const runsHere = (skipOn: readonly string[] | undefined, nodes: readonly TreeNode[]): boolean =>
-  !skipOn?.includes(process.platform) && !(process.platform === 'win32' && nodes.some((node) => node.kind === 'link' && node.type === 'file'))
+/** Lassen sich Verweise auf Dateien anlegen? Unter Windows nur mit Rechten; ohne sie fehlen die Fälle, die einen brauchen. */
+const fileLinks = await fileLinksWork()
+
+/** Braucht der Fall einen Verweis auf eine Datei, den es hier nicht gibt? Mit `entry` nur, wenn der Eintrag über ihn geht. */
+const lacksFileLink = (nodes: readonly TreeNode[], entry?: string): boolean =>
+  !fileLinks &&
+  nodes.some((node) => node.kind === 'link' && node.type === 'file' && (entry === undefined || `env/${entry}`.startsWith(node.path)))
 
 /** Ein Fall: Baum anlegen, Aufrufe der Reihe nach prüfen, Baum danach vergleichen. */
 async function play(example: ConformanceCase, nodes: TreeNode[], files: EnvironmentFiles, root: string): Promise<void> {
@@ -162,7 +167,9 @@ export function environmentFilesConformance(name: string, create: () => Environm
     const treeOf = (example: ConformanceCase): TreeNode[] => (typeof example.tree === 'string' ? trees[example.tree] : example.tree) ?? []
 
     describe('Aufrufe und Bäume (conformance-cases.json)', () => {
-      const here = (cases.cases as unknown as ConformanceCase[]).filter((example) => runsHere(example.skipOn, treeOf(example)))
+      const here = (cases.cases as unknown as ConformanceCase[]).filter(
+        (example) => !example.skipOn?.includes(process.platform) && !lacksFileLink(treeOf(example))
+      )
       it.for(here)('$name', async (example) => {
         const nodes = treeOf(example)
         if (nodes.length === 0) throw new Error(`Fixture: Baum ${String(example.tree)} fehlt`)
@@ -176,7 +183,9 @@ export function environmentFilesConformance(name: string, create: () => Environm
       beforeAll(async () => {
         root = await arrangeTree(base, 'resolve', tree)
       })
-      const here = resolveCases.cases.filter((example) => runsHere('skipOn' in example ? example.skipOn : undefined, tree))
+      const here = resolveCases.cases.filter(
+        (example) => !('skipOn' in example && example.skipOn.includes(process.platform)) && !lacksFileLink(tree, example.entry)
+      )
 
       describe.each(here)('$entry', (example) => {
         it('resolve', async () => {

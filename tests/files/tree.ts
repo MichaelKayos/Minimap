@@ -4,7 +4,8 @@
  * Platte an, `snapshot` liest ihn als Text zurück. Pfade sind relativ zum
  * Temp-Ordner, mit `/`.
  */
-import { chmod, lstat, mkdir, readdir, readFile, readlink, symlink, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { tryFileSymlink } from '../file-symlink'
 
@@ -46,6 +47,17 @@ export async function buildTree(root: string, nodes: readonly TreeNode[]): Promi
   return missing
 }
 
+/** Lassen sich Verweise auf Dateien anlegen (Windows: nur mit Rechten)? */
+export async function fileLinksWork(): Promise<boolean> {
+  const folder = await mkdtemp(join(tmpdir(), 'minimap-file-link-'))
+  try {
+    await writeFile(join(folder, 'ziel'), '')
+    return await tryFileSymlink(join(folder, 'ziel'), join(folder, 'verweis'))
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
 /** Der Inhalt als Zeichenkette: Text, wenn er gültiges UTF-8 ist, sonst die Bytes. */
 function describeContent(data: Uint8Array): string {
   try {
@@ -72,7 +84,8 @@ export async function snapshot(root: string, hide: readonly string[], modes = fa
       const path = relative(root, full).split(sep).join('/')
       const info = await lstat(full)
       if (info.isSymbolicLink()) {
-        const to = relative(root, await readlink(full)).split(sep).join('/')
+        // Junctions nennt Windows mit dem Vorsatz `\\?\\`.
+        const to = relative(root, (await readlink(full)).replace(/^\\\\\?\\/, '')).split(sep).join('/')
         found.push({ path, kind: 'link', to })
       } else if (info.isDirectory()) {
         found.push({ path, kind: 'folder' })
