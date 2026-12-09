@@ -2,7 +2,7 @@ import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, expectOnlyWindows, find, inPage, innerText, page, pause, settleBlockedNavigation, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, preview, coloredCode, copyWholePreview } from './support/shared.mjs'
+import { project, explorerRow, preview, coloredCode, copyWholePreview, closeOtherFields } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -24,6 +24,7 @@ nordlicht(({ openProject }) => {
       expect((await copyWholePreview()).trim()).toBe('eins\n\ndrei')
 
       await explorerRow('lang.ts').click()
+      await closeOtherFields()
       await expect(coloredCode()).toBeVisible()
       await expect(gutter()).toHaveText(Array.from({ length: 12 }, (_, i) => i + 1).join('\n'), innerText)
       // Die letzte Nummer steht auf der Höhe der letzten Zeile.
@@ -52,6 +53,7 @@ nordlicht(({ openProject }) => {
       expect((await gutter().boundingBox()).x).toBe(leftBefore)
 
       await explorerRow('block.md').click()
+      await closeOtherFields()
       await expect(find('article pre span[style*="color"]', preview())).toBeVisible()
       await expect(gutter()).not.toBeAttached()
       // Auch Code-Blöcke im gerenderten Markdown bleiben ohne Nummern.
@@ -66,6 +68,7 @@ nordlicht(({ openProject }) => {
       })).toEqual({ fits: true, max: 'none' })
 
       await explorerRow('README.md').click()
+      await closeOtherFields()
       await expect(find('article h1', preview())).toHaveText('Nordlicht', innerText)
       await expect(gutter()).not.toBeAttached()
       await find('button=Quelltext').click()
@@ -114,6 +117,7 @@ nordlicht(({ openProject }) => {
 
       // Ein Selektor, der auf `.svg` endet, gälte als Bilddatei.
       await find('[role="treeitem"][title="fremd.svg"]').click()
+      await closeOtherFields()
       const image = find('img', preview())
       await expect(image).toBeVisible()
       await waitUntil(async () => (await image.evaluate((node) => node.naturalWidth)) === 40)

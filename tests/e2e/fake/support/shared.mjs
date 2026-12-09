@@ -1,7 +1,7 @@
 import { chmod, mkdir, readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { projectName, sessionTitles } from '../../fixtures/fixtures.mjs'
-import { defaultTimeout, expect, find, inPage, page, screenshot, switchTo, waitUntil, windows } from '../../support/harness.mjs'
+import { defaultTimeout, expect, find, findAll, inPage, page, screenshot, switchTo, waitUntil, windows } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
 
 export const project = join(process.env.MINIMAP_E2E_ROOT, projectName)
@@ -241,6 +241,18 @@ export async function capture(name, directory = process.env.MINIMAP_E2E_SCREENSH
 
 export const preview = () => find('[aria-label="Inhalt der Datei"]')
 export const coloredCode =() => find('.code span[style*="color"]', preview())
+
+/**
+ * Schließt alle Felder außer dem aktiven: Seit terminal/35 kommt eine geöffnete Datei in ein neues
+ * Feld neben dem aktiven. Fälle, die eine Vorschau nach der anderen prüfen, behalten so genau eine.
+ */
+export async function closeOtherFields() {
+  // Erst wenn das neue Feld steht, gibt es etwas zu schließen.
+  await expect(find('section.field.active')).toBeAttached()
+  const others = () => findAll('section.field:not(.active) button[aria-label="Feld schließen"]')
+  while ((await others().count()) > 0) await others().first().click()
+  await expect(findAll('section.field')).toHaveCount(1)
+}
 export async function expectGrid() {
   // Die Anordnung bleibt hinter dem Raster stehen, nur unsichtbar (app-rahmen/43).
   await expect(preview()).not.toBeVisible()

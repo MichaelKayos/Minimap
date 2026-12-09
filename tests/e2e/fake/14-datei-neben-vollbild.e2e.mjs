@@ -1268,39 +1268,51 @@ nordlicht(({ openProject }) => {
       await expect(openLayout()).toBeVisible()
     })
 
-    test('eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld neben dem aktiven; die anderen bleiben (terminal/35)', async () => {
+    test('eine Kachel, deren Session in keinem Feld steht, öffnet ein neues Feld rechts neben dem aktiven; ist es zu schmal, darunter (terminal/35)', async () => {
       await openProject()
-      await tileOf(sessionTitles.review).click()
-      await expect(find('.reading')).toBeVisible()
+      const size = await inPage(() => ({ width: window.innerWidth, height: window.innerHeight }))
+      // Breit genug, dass das linke von zwei Feldern Platz für zwei Felder von 240 px hat.
+      await host.window.resizeContent(projectName, 1600, 900)
       try {
-        await menuOf(fileRow('README.md'))
-        await chooseInEntryMenu('Rechts daneben öffnen')
-      } finally {
-        await restoreMenus()
-      }
-      await expect(fields()).toHaveCount(2)
-      // Aktiv ist das linke Feld mit der Leseansicht.
-      await fields().nth(0).click()
-      await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
-      const [left] = await fieldBoxes()
-      await backToGrid()
+        await tileOf(sessionTitles.review).click()
+        await expect(find('.reading')).toBeVisible()
+        try {
+          await menuOf(fileRow('README.md'))
+          await chooseInEntryMenu('Rechts daneben öffnen')
+        } finally {
+          await restoreMenus()
+        }
+        await expect(fields()).toHaveCount(2)
+        // Aktiv ist das linke Feld mit der Leseansicht.
+        await fields().nth(0).click()
+        await expect(fields().nth(0)).toHaveClass(/\bactive\b/)
+        const [left] = await fieldBoxes()
+        expect(left.width).toBeGreaterThanOrEqual(480)
+        await backToGrid()
 
-      await tileOf(sessionTitles.active).click()
-      await expect(fields()).toHaveCount(3)
-      await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-      await expect(find('section.field:nth-of-type(2) .reading')).toBeVisible()
-      await expect(find('section.field:nth-of-type(1) .reading')).toBeVisible()
-      await expect(find('section.field:nth-of-type(3) .file-preview')).toBeVisible()
-      const [kept, added] = await fieldBoxes()
-      // Rechts daneben, wenn das aktive Feld Platz für zwei von 240 px hatte, sonst darunter.
-      if (left.width >= 480) {
+        // Die Kachel öffnet ein drittes Feld rechts neben dem aktiven; die anderen bleiben.
+        await tileOf(sessionTitles.active).click()
+        await expect(fields()).toHaveCount(3)
+        await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
+        await expect(find('section.field:nth-of-type(1) .reading')).toBeVisible()
+        await expect(find('section.field:nth-of-type(2) .reading')).toBeVisible()
+        await expect(find('section.field:nth-of-type(3) .file-preview')).toBeVisible()
+        const [kept, added] = await fieldBoxes()
         expect(added.y).toBe(kept.y)
         expect(Math.abs(added.x - (kept.x + kept.width))).toBeLessThanOrEqual(2)
-      } else {
-        expect(added.x).toBe(kept.x)
-        expect(Math.abs(added.y - (kept.y + kept.height))).toBeLessThanOrEqual(2)
+        expect(added.width).toBeLessThan(480)
+
+        // Das neue Feld ist zu schmal für zwei: Eine Datei kommt darunter.
+        await fileRow(note).click()
+        await expect(fields()).toHaveCount(4)
+        await expect(fields().nth(2)).toHaveClass(/\bactive\b/)
+        const boxes = await fieldBoxes()
+        expect(boxes[2].x).toBe(boxes[1].x)
+        expect(Math.abs(boxes[2].y - (boxes[1].y + boxes[1].height))).toBeLessThanOrEqual(2)
+        await backToGrid()
+      } finally {
+        await host.window.resizeContent(projectName, size.width, size.height)
       }
-      await backToGrid()
     })
   })
 

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { canvasPlan, projectName } from '../fixtures/fixtures.mjs'
 import { Key, expect, find, fromCenter, inPage, innerText, keys, pause, pointer, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, backToGrid, preview, coloredCode, expectGrid } from './support/shared.mjs'
+import { project, explorerRow, backToGrid, preview, coloredCode, expectGrid, closeOtherFields } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -22,6 +22,8 @@ nordlicht(({ openProject }) => {
 
     await explorerRow('src').click()
     await explorerRow('navigation.ts').click()
+    // Die Anordnung mit README.md kommt zurück, die Datei daneben (terminal/35).
+    await closeOtherFields()
     await expect(find('header .path')).toHaveText('src/navigation.ts', innerText)
     await expect(coloredCode()).toBeVisible()
     await expect(find('.code', preview())).toHaveText('export const views = ["Start", "Projekt"]', innerText)

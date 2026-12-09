@@ -95,7 +95,8 @@ nordlicht(({ openProject }) => {
         // Strg+Umschalt+A: die Session, die dich braucht.
         await backToTerminal()
         await press('A', ctrlShift)
-        await expect(find('h1.title')).toContainText(sessionTitles.review, innerText)
+        // Sie kommt in ein neues Feld neben dem Terminal (terminal/35).
+        await expect(find('section.field.active h1.title')).toContainText(sessionTitles.review, innerText)
       })
       // Nichts davon kam als Zeichen bei claude an.
       await pause(300)
