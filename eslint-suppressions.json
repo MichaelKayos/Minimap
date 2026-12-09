@@ -39,11 +39,6 @@
       "count": 1
     }
   },
-  "src/main/git/branch.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
   "src/main/ipc/sender.ts": {
     "no-restricted-imports": {
       "count": 1

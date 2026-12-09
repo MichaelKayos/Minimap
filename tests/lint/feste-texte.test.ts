@@ -27,6 +27,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/ipc/publish.ts', text: 'providePages fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/app-data.ts', text: 'provideAppData fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/environment-files.ts', text: 'provideEnvironmentFiles fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
+  { file: 'src/main/git-files.ts', text: 'provideGitFiles fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/system-host.ts', text: 'provideSystemHost fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/window-registry.ts', text: 'provideWindowRegistry fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/open-environment.ts', text: 'provideEnvironmentWindows fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },

@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 110: Datei-Port über den Zusammenbau einspritzen
 
@@ -22,7 +22,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Kein Wert-Import aus `adapters/node-files` außerhalb von `src/main/app/` und dem Adapter selbst (Lint mit Test).
+- [x] Kein Wert-Import aus `adapters/node-files` außerhalb von `src/main/app/` und dem Adapter selbst (Lint mit Test).
 - [x] Ein Unit-Test einer Board-Route läuft gegen einen Fake des Ports ohne Dateisystem.
 - [x] `npm run check` grün.
 
@@ -36,3 +36,5 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 - 2026-12-09, Review: zurück in den Bau. Das erste Kriterium hält nicht: `src/main/git/branch.ts` importiert weiter Werte aus `adapters/node-files/git-files` (`locateGit`, `nodeGitFiles`) und reicht `nodeGitFiles` per `export … from` weiter, das `git/branch-watch.ts` als Vorgabe nutzt. Der Lint meldet das, es ist nur unterdrückt (`eslint-suppressions.json`, `src/main/git/branch.ts`, `count: 2`, steht noch im Deckel von `tests/lint/unterdrueckungen.test.ts`). Das Kriterium nennt `adapters/node-files` als Ganzes, nicht nur `text-files`. Fehlt: `GitFiles` ebenfalls über den Zusammenbau (`nodeGitFiles` aus `host-parts.ts` bzw. dem E2E-Einstieg), `locateGit` nicht mehr als Wert aus dem Adapter (technik/131 will es nach `src/shared` ziehen; bis dahin z. B. über den Port), Eintrag von `git/branch.ts` aus den Unterdrückungen und dem Deckel streichen. (`adapters/claude-data/settings.ts` importiert `git-files` ebenfalls, liegt aber selbst unter `adapters/` und fällt nicht unter das Kriterium.)
   Geprüft und in Ordnung: Die 13 entfernten Einträge in `eslint-suppressions.json` gehören genau zu den 13 umgestellten Modulen, der Deckel ist passend gesenkt (37 auf 24), `templates.ts` behält nur den Import von `adapters/chokidar`. Kein Test geschwächt oder gestrichen, keine neue Unterdrückung, kein `eslint-disable` oder `fallow-ignore`. `tests/unit/main/setup-files.ts` setzt vor jedem Test nur, was vorher der direkte Import lieferte; er verdeckt im Code nichts, weil `compose` `files` aus `AppParts` (Pflichtfeld, Typprüfung) vor allen Routen setzt, `src/main/index.ts` und beide E2E-Einstiege es liefern und `environmentFilesPort()` nur zur Laufzeit, nie beim Laden gerufen wird; ein fehlendes `provide` wirft laut. `npx vitest run` auf `tests/lint`, `tests/unit/main/workflow`, `…/explorer`, `…/setup`: 38 Dateien, 411 grün. `npm run check` und E2E grün im Wellenlauf bei 5b1443a (enthält diesen Commit).
   Abweichungen angenommen: Getter `environmentFilesPort()` statt Parameter genügt "über den Zusammenbau einspritzen" für diese Welle, weil `compose` den Port setzt und kein Modul den Adapter kennt; technik/124 fordert per Lint-Test, dass keine exportierte `provide…`-Funktion bleibt, und erfasst damit auch `provideEnvironmentFiles` (dort in der Liste der Setter ergänzen). Der Test gegen den Fake gilt `readWorkflow`, die Fachschicht hinter der Board-Route, nicht `ipc/routes/workflow.ts`; das trifft die Absicht (Port als Naht ohne Dateisystem), Kriterium 2 bleibt angehakt.
+- 2026-12-09, Nacharbeit aus dem Review (fund/technik-110b). `GitFiles` kommt jetzt wie `files` aus dem Zusammenbau: `AppParts.gitFiles`, `compose` setzt es über `src/main/git-files.ts` (`provideGitFiles`, `gitFilesPort()`), `host-parts.ts` und `tests/e2e/main.ts` liefern `nodeGitFiles`. `locateGit` und die Schnittstelle `GitFiles` stehen im neuen Port `src/main/ports/git-files.ts` (mit der kleinen Schnittstelle `GitPaths` statt `node:path`, weil Ports keine Node-Module importieren; `files` und `paths` sind dort Pflicht); der Adapter `adapters/node-files/git-files.ts` hat nur noch `nodeGitFiles`. technik/131 zieht `locateGit` später nach `src/shared`. `git/branch.ts` importiert nichts mehr aus Adaptern und reicht `nodeGitFiles` nicht mehr weiter; `readGitBranch` nimmt `files` als Pflichtparameter, `watchGitBranch` holt es standardmäßig über `gitFilesPort()`. `adapters/claude-data/settings.ts` bleibt bei `nodeGitFiles` als Vorgabe. Eintrag `src/main/git/branch.ts` aus `eslint-suppressions.json` und dem Deckel gestrichen (23 Dateien). Neu in `provide…`-Setter-Liste für technik/124: `provideGitFiles`.
+

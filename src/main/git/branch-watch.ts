@@ -15,7 +15,9 @@ import { git } from '../../shared/contract/git'
 import { publish } from '../ipc/publish'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
 import type { Page } from '../ports/page'
-import { nodeGitFiles, readGitBranch, type GitFiles } from './branch'
+import { gitFilesPort } from '../git-files'
+import type { GitFiles } from '../ports/git-files'
+import { readGitBranch } from './branch'
 
 /** So oft sieht die App nach dem Branch. */
 const CHECK_MS = 500
@@ -24,7 +26,7 @@ const CHECK_MS = 500
 export function watchGitBranch(
   environmentPath: string,
   show: (branch: string | undefined) => void,
-  files: GitFiles = nodeGitFiles,
+  files: GitFiles = gitFilesPort(),
   checkMs = CHECK_MS
 ): () => void {
   let closed = false

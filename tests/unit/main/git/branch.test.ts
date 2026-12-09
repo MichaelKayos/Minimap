@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { claudeData } from '../../../../src/main/adapters/claude-data'
-import { locateGit } from '../../../../src/main/adapters/node-files/git-files'
-import { nodeGitFiles, readGitBranch, type GitFiles } from '../../../../src/main/git/branch'
+import { nodeGitFiles } from '../../../../src/main/adapters/node-files/git-files'
+import { locateGit, type GitFiles } from '../../../../src/main/ports/git-files'
+import { readGitBranch } from '../../../../src/main/git/branch'
 
 /** Ein Dateisystem im Speicher. Ein Ordner steht als `null`. */
 function fakeFiles(entries: Record<string, string | null>, paths: path.PlatformPath): GitFiles {
@@ -153,8 +154,8 @@ describe('readGitBranch und claudeDefaults lesen eine .git-Datei gleich', () => 
   it('folgt „gitdir:“ mit Pfad in derselben Zeile, auch mit CRLF', async () => {
     const at = await worktreeWith((gitDir) => `gitdir: ${gitDir}\r\n`)
     try {
-      expect((await locateGit(at.start))?.gitDir).toBe(at.gitDir)
-      expect(await readGitBranch(at.start)).toBe('zweig')
+      expect((await locateGit(at.start, nodeGitFiles, path))?.gitDir).toBe(at.gitDir)
+      expect(await readGitBranch(at.start, nodeGitFiles)).toBe('zweig')
       // Die Wurzel ist die des Haupt-Checkouts.
       expect(await settingsModel(at.dir, at.start)).toBe('haupt')
     } finally {
@@ -165,8 +166,8 @@ describe('readGitBranch und claudeDefaults lesen eine .git-Datei gleich', () => 
   it('folgt keinem Ziel, wenn nach „gitdir:“ gleich das Zeilenende steht', async () => {
     const at = await worktreeWith((gitDir) => `gitdir:\n${gitDir}\n`)
     try {
-      expect(await locateGit(at.start)).toEqual({ folder: at.worktree, gitDir: undefined })
-      expect(await readGitBranch(at.start)).toBeUndefined()
+      expect(await locateGit(at.start, nodeGitFiles, path)).toEqual({ folder: at.worktree, gitDir: undefined })
+      expect(await readGitBranch(at.start, nodeGitFiles)).toBeUndefined()
       // Die Wurzel ist der Worktree selbst. Früher las settings.ts mit `\s*` die
       // nächste Zeile als Ziel und nahm das Haupt-Repository.
       expect(await settingsModel(at.dir, at.start)).toBe('worktree')
