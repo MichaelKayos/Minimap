@@ -6,6 +6,7 @@
 import { Failed } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 import { terminalNotice } from '../shared/terminal-notice'
+import { steadyCursor } from '../shared/terminal-output'
 import { terminal, terminalData, terminalReadScreen } from '../shared/contract/terminal'
 import type { EventEntry } from '../shared/contract/define'
 import { publish } from './ipc/publish'
@@ -114,11 +115,16 @@ export function attachTerminal(
   const send = <T>(entry: EventEntry<T>, value: T): void => {
     if (!owner.isDestroyed()) publish(owner, entry, value)
   }
-  const output = command.outputFilter((data) =>
-    send(terminalData, { sessionId: session.id, data })
-  )
+  // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
+  const cursor = steadyCursor((data) => {
+    if (isCurrent()) send(terminalData, { sessionId: session.id, data })
+  })
+  const output = command.outputFilter((data) => cursor.push(data))
   const showAllTimeout = setTimeout(output.release, SHOW_ALL_AFTER_MS)
-  attachment.stopOutput = () => clearTimeout(showAllTimeout)
+  attachment.stopOutput = () => {
+    clearTimeout(showAllTimeout)
+    cursor.end()
+  }
   pty.onData((data) => {
     timings.output(data)
     if (isCurrent()) output.receive(data)
@@ -132,6 +138,7 @@ export function attachTerminal(
     if (notice) output.receive(notice)
     // Fing der Befehl nie an, steht der Fehler im Zurückgehaltenen.
     output.release()
+    cursor.end()
     attachments.delete(session.id)
     send(terminal.exit, { sessionId: session.id, exitCode: exitCodeOfPty(exit) })
     changed(session.id)
