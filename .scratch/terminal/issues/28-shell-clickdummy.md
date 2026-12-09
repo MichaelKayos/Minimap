@@ -4,7 +4,7 @@
 
 **Type:** prototype
 
-**Status:** needs-triage
+**Status:** resolved
 
 Plan: [Shell](../specs/shell.md).
 
@@ -15,7 +15,7 @@ Plan: [Shell](../specs/shell.md).
 - [x] Shell-Kachel im Raster zwischen Sessions: *offen* und *beendet (Code 1)* mit „Schließen“ und „Neu öffnen“, Titel und Startordner; klar von einer Session unterscheidbar.
 - [x] Reiter „Sessions“ mit der Gruppe „Terminals“.
 - [x] Rückfrage beim Schließen einer offenen Shell-Kachel und der Dialog beim Beenden mit „2 Terminals werden geschlossen“.
-- [ ] Der Nutzer hat den Clickdummy gesehen; Änderungen daraus stehen im Plan oder in den Tickets 29 bis 34.
+- [x] Der Nutzer hat den Clickdummy gesehen; Änderungen daraus stehen im Plan oder in den Tickets 29 bis 34.
 
 ## Comments
 
@@ -32,3 +32,4 @@ Plan: [Shell](../specs/shell.md).
 - 2026-12-09: Entscheidung 22 gilt auch für Dateien (Explorer-Klick, `Cmd/Strg+P`); im Shell-Dummy nicht nachgebaut, da er keine Dateien öffnet.
 - 2026-12-09: Kein Platz rechts › neues Feld darunter (Entscheidung 22); im Dummy nicht nachgebaut, er kennt nur eine Richtung.
 - 2026-12-09: Auch darunter kein Platz › trotzdem darunter, Felder unter die Mindestgröße (Entscheidung 22).
+- 2026-12-09: Vom Nutzer abgenommen und geschlossen. Änderungen stehen in den Entscheidungen 19 bis 22 des Plans, in den Tickets 29 bis 34 und im neuen Ticket 35.
