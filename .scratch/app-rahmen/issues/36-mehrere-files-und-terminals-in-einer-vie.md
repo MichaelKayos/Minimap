@@ -8,7 +8,7 @@ sessions: ["d6781462-f1e2-4855-a284-d82ca77823ff"]
 
 **Type:** grilling
 
-**Status:** ready-for-human — Entscheidung
+**Status:** claimed
 
 Bezug: [Session-App-Map](../../sessions/specs/session-app-map.md), [Spezifikation Session-App](../../sessions/specs/session-app.md) (Vollbild, geteilte Ansicht, Abschnitt 8), [dateien/06](../../dateien/issues/06-datei-neben-vollbild-ziehen.md), [sessions/24](../../sessions/issues/24-session-aus-raster-popup-daneben-ziehen.md), [05](05-teiler-zwischen-den-haelften-verschieben.md), [17](17-mit-der-tastatur-durch-die-app.md), [30](30-zurueck-und-vor-in-der-titelzeile.md).
 
@@ -25,6 +25,70 @@ Bezug: [Session-App-Map](../../sessions/specs/session-app-map.md), [Spezifikatio
 - **Keine feste Obergrenze:** Wie viele Felder Platz haben, begrenzt nur eine Mindestgröße je Feld in Breite und Höhe, so wie heute die 15 % am Teiler.
 - **Keine Tabs:** Die Entscheidung „Keine Tabs“ aus dem Fenster-Layout bleibt.
 - **Gemerkt je Umgebung:** Öffnet man eine Umgebung wieder, steht die Anordnung wieder da. Felder, deren Session oder Datei es nicht mehr gibt, fallen weg.
+
+## Grilling-Stand
+
+Runde 1 (2026-12-09), alle wie empfohlen:
+
+1. **Teilen:** auf drei Wegen: Ziehen an eine der vier Randzonen jedes Feldes (auch wenn schon geteilt ist), Kontextmenü „Rechts daneben öffnen“ / „Darunter öffnen“ und ein Tastenkürzel. Das Kürzel teilt das aktive Feld; das neue Feld beginnt leer, mit einer Auswahl aus Session oder Datei.
+2. **Schließen:** ✕ gibt den Platz an den Nachbarn im selben Teilungsstrang. Bleibt ein Feld übrig, ist es das Vollbild.
+3. **Verschieben:** Ein Feld wird an seiner Kopfzeile auf die Randzone eines anderen Feldes gezogen. In der Mitte wird nicht getauscht, denn dort bleibt das Einfügen von `@pfad`.
+4. **Dieselbe Datei:** höchstens in einem Feld. Öffnet man sie erneut, wird ihr Feld aktiv.
+5. **Mindestgröße:** 240 × 160 px. Der Teiler stoppt an dieser Grenze. Ohne Platz zum Teilen erscheinen keine Randzonen, und der Menüpunkt ist ausgegraut.
+6. **Vorübergehendes Vollbild:** Ein Kürzel oder ein Knopf in der Kopfzeile vergrößert das aktive Feld, derselbe Weg stellt die Anordnung wieder her. Dieser Zustand wird nicht gemerkt.
+7. **Beendete gemerkte Session:** Das Feld zeigt die Leseansicht mit „Fortsetzen“. Es fällt nur weg, wenn es die Session oder Datei nicht mehr gibt.
+
+Runde 2 (2026-12-09), alle wie empfohlen:
+
+8. **Klick auf eine Kachel:** Steht die Session schon in einem Feld, öffnet sich die Anordnung, und ihr Feld wird aktiv. Sonst ersetzt sie das aktive Feld, bei ungespeicherten Änderungen mit Rückfrage.
+9. **Neue Session:** Sie ersetzt das aktive Feld. Daneben bekommt man sie, indem man zuerst teilt und im leeren Feld „Neue Session“ wählt.
+10. **Explorer-Klick und Cmd+P:** Die Datei ersetzt das aktive Feld, auch wenn dort eine Session steht. Steht die Datei schon in einem Feld, wird dieses aktiv.
+11. **Rückfrage bei ungespeicherten Änderungen:** Zurück zum Raster (Cmd/Ctrl+Shift+G, „Alle Sessions“) fragt nicht mehr. Die Anordnung bleibt mit ihren ungespeicherten Änderungen erhalten, solange das Fenster offen ist. Gefragt wird, wenn eine Datei ihr Feld verlässt: ersetzt, mit ✕ geschlossen, beim Wechseln oder Schließen der Umgebung, beim Schließen des Fensters und bei Cmd+Q. Bei mehreren Dateien wird wie heute einzeln gefragt.
+12. **Gemerkt werden** die Felder, die Lage der Teiler und das aktive Feld. Ungespeicherte Änderungen überstehen keinen Neustart.
+13. **Barrierefreiheit:**
+    - Jedes Feld hat eine Kopfzeile: bei einer Session mit Status als Wort, bei einer Datei mit Name und Pfad.
+    - Das aktive Feld ist hervorgehoben, und ein Wechsel wird angesagt („Feld 2 von 4: …“).
+    - Jeder Teiler wird wie heute bedient: Pfeiltasten verschieben um ±3 %, Pos1 und Ende springen an die Grenzen (`divider-keys.ts`), und die Grenze ist die Mindestgröße.
+    - Bei reduzierter Bewegung gibt es keine Animation.
+
+Runde 3 (2026-12-09), alle wie empfohlen:
+
+14. **Inhalt eines Feldes:** eine Session (Terminal oder Leseansicht) oder eine Datei, also alles, was die Vorschau zeigt, auch Markdown, Bilder und `.canvas`. Raster, Board, Archiv und Beendete bleiben ganze Seiten. Geteilt wird durch Ziehen aus dem Explorer und Ziehen einer Session aus dem Raster-Popup (sessions/24), an jede Randzone.
+15. **Tastenkürzel** im Menü „Gehe zu“:
+    - Rechts teilen: Cmd/Ctrl+Shift+D (bisher „Daneben öffnen“).
+    - Darunter teilen: Cmd/Ctrl+Shift+U.
+    - Zum Nachbarfeld: Cmd+Alt+Pfeil auf dem Mac, Ctrl+Alt+Pfeil unter Windows und Linux, abgefangen vor dem Terminal.
+    - Feld schließen: Cmd/Ctrl+Shift+W. Cmd/Ctrl+W schließt weiter das Fenster.
+    - Vergrößern und zurück: Cmd/Ctrl+Shift+M.
+16. **Esc** schließt nie ein Feld. In einer Datei oder Leseansicht hebt Esc das vorübergehende Vollbild auf, sonst führt es zurück zum Raster. Im Terminal bleibt Esc bei claude.
+17. **Zurück/Vor:**
+    - Ein Eintrag ist die ganze Anordnung: Felder, Inhalte und das aktive Feld.
+    - Einen neuen Eintrag gibt es beim Teilen, Schließen, Verschieben und Ersetzen.
+    - Keinen Eintrag gibt es beim Wechsel des aktiven Feldes, beim Ziehen eines Teilers und beim Vergrößern.
+    - Die Teilerlage gehört nicht dazu.
+    - Was man wiederherstellt, wird zur aktuellen, gemerkten Anordnung.
+18. **Speicherort:** `layouts.json` im Benutzerdatenordner, nach dem Pfad der Umgebung, atomar über `AppData`. Geschrieben wird gedrosselt nach jeder Änderung und beim Schließen des Fensters. Die Datei liegt nicht im Repository.
+
+Runde 4 (2026-12-09), alle wie empfohlen:
+
+19. **Öffnen einer Umgebung:** Es erscheint das Raster. In die Anordnung kommt man über eine Kachel oder den Explorer; einen eigenen Menüpunkt gibt es nicht.
+20. **Leeres Feld:** Es zeigt „Session wählen“, „Neue Session“ und „Datei wählen“, wird mit ✕ geschlossen und nicht gemerkt.
+21. **Session aus dem Board:** wie Q8. Das Board bleibt darunter (`via`).
+22. **Glossar:** **Feld** (Pane; _Avoid_: Hälfte, Kachel, View) und **Anordnung** (Layout; _Avoid_: Split). „Hälfte“ entfällt nach dem Umbau.
+23. **Plan und Schnitt:** Der Plan heißt `specs/felder.md` („Felder im Hauptbereich“). Die Folgetickets:
+    - 37 Modell umbauen ohne sichtbare Änderung
+    - 38 Teilen und Schließen (blockiert durch 37)
+    - 39 Jede Session und Datei nur einmal (37)
+    - 40 Verschieben per Kopfzeile (38)
+    - 41 Tastatur und Ansage (38)
+    - 42 Vorübergehendes Vollbild (38)
+    - 43 Merken je Umgebung (39)
+    - 44 Zurück/Vor mit Anordnungen (38)
+
+    Glossar, Spezifikation Session-App und Map werden in 36 selbst angepasst.
+24. **Status der Folgetickets:** alle `ready-for-agent`. In 41 steht eine Prüfung von Hand auf dem Mac als eigenes Kriterium.
+
+Fakt aus dem Code: Ein weiteres Feld kostet kein zusätzliches `claude attach`. Jede Session hat im Fenster genau ein xterm, das zwischen Kachel, Vollbild und Feld nur umgehängt wird (`<Teleport>` in `TerminalPane.vue`).
 
 ## Offen für das Grilling
 
