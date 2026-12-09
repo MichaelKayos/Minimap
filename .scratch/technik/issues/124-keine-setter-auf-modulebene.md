@@ -6,7 +6,7 @@
 
 **Blocked by:** 123, 110
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -23,7 +23,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 - [x] Keine exportierte Funktion `provide…` oder `init…` mehr in `src/main` (Lint-Test).
 - [x] Die Zahl der Zustands-Deklarationen auf Modulebene ist mindestens halbiert und gepinnt; vorher und nachher stehen unter `## Comments`.
 - [x] Kein Unit-Test setzt Modulzustand über einen Setter zurück.
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -41,3 +41,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
   - Die globale Setup-Datei `tests/unit/main/setup-files.ts` (setzte den Datei-Port für alle Tests) ist weg; Tests reichen den Port selbst weiter.
 - Prüfung: `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0; 460 Testdateien, 5105 Tests bestanden, 15 übersprungen wie vorher). `npm run quality:change -- --base feature/fundament`: „No introduced issues in 125 changed files“ (Exit 0).
 - Nicht geprüft: E2E-Stufe `fake` (läuft der Koordinator nach dem Merge), darum bleibt das Kriterium offen und das Ticket in seiner Spalte. Kein Lauf der gestarteten App, nichts unter Windows oder macOS; der Start ist nur über `tests/unit/main/app/compose.test.ts` mit falscher Hülle geprüft.
+- 2026-12-09, Review: Alle Kriterien halten, gegen e880c9a4 und den Stand auf `feature/fundament` (e3e3d7e4) geprüft. Kein exportiertes `provide…`/`init…` in `src/main` (Lint-Test `tests/lint/zustand-auf-modulebene.test.ts` grün; nachgezählt mit derselben Zählung: vor e880c9a4 71 Deklarationen in 35 Dateien und 22 exportierte `provide…`/`init…`/`set…`, danach 30 in 16, heute 27 in 14 bei Grenze 29 nach technik/129). Kein Test setzt Modulzustand über einen Setter zurück (`logToFolder` nur noch in `compose.ts`; `vi.resetModules()` nur im Adapter-Test `node-pty/win32/pty.test.ts`). Gestrichene Tests und Einträge in `feste-texte.test.ts` gehören zu entfernten Wächtern „… fehlt.“; keine neuen eslint-disable, fallow-ignore oder Unterdrückungen. `npx vitest run tests/lint/zustand-auf-modulebene.test.ts tests/lint/feste-texte.test.ts tests/unit/main`: 132 Dateien, 1496 Tests bestanden. E2E `fake` und `npm run check` grün im Wellenlauf `npm run check:full` bei 4ebcace3 (Exit 0; E2E fake 101 bestanden, 6 übersprungen). `logToFolder` als Senke auf Modulebene ist vom Kriterium nicht erfasst und als Abweichung begründet; den Logger als Parameter übernimmt technik/147.
