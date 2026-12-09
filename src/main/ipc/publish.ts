@@ -15,17 +15,14 @@ export function publish<E extends EventEntry<unknown>>(
 /** Eine Seite der App, wie `broadcast` sie braucht. */
 type OpenPage = Pick<Page, 'isDestroyed' | 'send'>
 
-let pagesOf: (() => OpenPage[]) | undefined
-
-/** Einmal im Zusammenbau: Woher `broadcast` die offenen Seiten nimmt (`windows.ts`). */
-export function providePages(pages: () => OpenPage[]): void {
-  pagesOf = pages
-}
-
 /** Meldet allen offenen Seiten ein Ereignis, jeder genau einmal. Zerstörte überspringt es. */
-export function broadcast<E extends EventEntry<unknown>>(entry: E, value: ValueOf<E>): void {
-  if (!pagesOf) throw new Error('providePages fehlt.')
-  for (const page of pagesOf()) {
-    if (!page.isDestroyed()) publish(page, entry, value)
+export type Broadcast = <E extends EventEntry<unknown>>(entry: E, value: ValueOf<E>) => void
+
+/** Im Zusammenbau angelegt: `pages` sagt, welche Seiten offen sind (das Fenster-Register). */
+export function broadcaster(pages: () => OpenPage[]): Broadcast {
+  return (entry, value) => {
+    for (const page of pages()) {
+      if (!page.isDestroyed()) publish(page, entry, value)
+    }
   }
 }

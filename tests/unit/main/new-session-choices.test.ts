@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { forgetChoices, rememberChoices, rememberedChoices, startChoices, toChoices } from '../../../src/main/new-session-choices'
 import { createAppData } from '../../../src/main/adapters/app-data'
+import { environmentFiles } from '../../../src/main/adapters/node-files/text-files'
 import type { AppData } from '../../../src/main/ports/app-data'
 
 let folder: string
@@ -101,12 +102,12 @@ describe('startChoices', () => {
   it('beginnt mit dem gemerkten Startordner, wenn es ihn gibt', async () => {
     rememberChoices(data, environment, { folder: 'app', model: 'sonnet' })
 
-    expect(await startChoices(data, environment)).toMatchObject({ folder: 'app', model: 'sonnet' })
+    expect(await startChoices(data, environmentFiles, environment)).toMatchObject({ folder: 'app', model: 'sonnet' })
   })
 
   it('nimmt die Umgebung, wenn der gemerkte Startordner fehlt', async () => {
     rememberChoices(data, environment, { folder: 'weg', model: 'sonnet' })
 
-    expect(await startChoices(data, environment)).toMatchObject({ folder: '', model: 'sonnet' })
+    expect(await startChoices(data, environmentFiles, environment)).toMatchObject({ folder: '', model: 'sonnet' })
   })
 })

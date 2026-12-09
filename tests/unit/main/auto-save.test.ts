@@ -2,14 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAppData } from '../../../src/main/adapters/app-data'
+import { createAutoSave, type AutoSave } from '../../../src/main/auto-save'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
-vi.mock('../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
-})
-const broadcast = vi.hoisted(() => vi.fn())
-vi.mock('../../../src/main/ipc/publish', () => ({ broadcast }))
+const broadcast = vi.fn()
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 let folder: string
@@ -19,12 +16,12 @@ beforeEach(() => {
   file = join(folder, 'settings.json')
   electron.userData = folder
   broadcast.mockClear()
-  // Der Schalter merkt sich seinen Stand im Modul.
-  vi.resetModules()
 })
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
-const load = (): Promise<typeof import('../../../src/main/auto-save')> => import('../../../src/main/auto-save')
+/** Ein frischer Schalter: wie ein neuer Start der App. */
+const load = async (): Promise<AutoSave> =>
+  createAutoSave({ appData: createAppData((name) => `${electron.userData}/${name}`), broadcast })
 const settings = (): Record<string, unknown> => JSON.parse(readFileSync(file, 'utf8'))
 
 describe('Schalter „Automatisch speichern“', () => {
@@ -56,7 +53,6 @@ describe('Schalter „Automatisch speichern“', () => {
     const first = await load()
     first.setAutoSave(true)
     expect(settings()).toEqual({ autoSave: true })
-    vi.resetModules()
     expect((await load()).autoSaveOn()).toBe(true)
   })
 

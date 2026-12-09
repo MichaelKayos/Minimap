@@ -1,6 +1,5 @@
 /** Einträge des Explorers löschen (dateien/24): in den Papierkorb, nur auf Wunsch endgültig. */
 import type { DeleteOutcome } from '../../shared/explorer-delete'
-import { environmentFilesPort } from '../environment-files'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -12,8 +11,8 @@ type DeleteFiles = Pick<EnvironmentFiles, 'resolve' | 'remove' | 'probeMove' | '
 export interface DeleteOps {
   /** `ShellHost.trash`: verschiebt den Eintrag selbst, bei einem Verweis den Verweis. */
   trash(path: string): Promise<void>
-  /** Endgültig löschen und prüfen, ob sich ein Eintrag bewegen lässt. Ohne Angabe der Datei-Port. */
-  files?: DeleteFiles
+  /** Endgültig löschen und prüfen, ob sich ein Eintrag bewegen lässt. */
+  files: DeleteFiles
 }
 
 /**
@@ -59,7 +58,7 @@ async function deleteEntry(
   permanent: boolean,
   ops: DeleteOps
 ): Promise<DeleteOutcome> {
-  const files = ops.files ?? environmentFilesPort()
+  const { files } = ops
   // Auch die Umgebung selbst, auch unter anderem Namen (etwa `../UMGEBUNG` unter
   // Windows oder macOS), lehnt `resolve` ab; ein Verweis auf sie ist nur ein Verweis.
   const found = await files.resolve(environmentPath, entry)

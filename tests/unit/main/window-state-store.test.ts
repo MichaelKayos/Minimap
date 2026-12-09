@@ -4,18 +4,19 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asWindow, createFakeWindow } from '../fake-window'
 
-const electron = vi.hoisted(() => ({ userData: '' }))
+const electron = { userData: '' }
 vi.mock('electron', () => ({
   screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }] }
 }))
-vi.mock('../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${electron.userData}/${name}`) }
-})
 const logError = vi.hoisted(() => vi.fn())
 vi.mock('../../../src/main/logger', () => ({ logError }))
 
-import { rememberWindowState, windowStateOf } from '../../../src/main/window-state-store'
+import { createAppData } from '../../../src/main/adapters/app-data'
+import { rememberWindowState as remember, windowStateOf as stateOf } from '../../../src/main/window-state-store'
+
+const appData = createAppData((name) => `${electron.userData}/${name}`)
+const windowStateOf = (path: string) => stateOf(appData, path)
+const rememberWindowState = (path: string, window: Parameters<typeof remember>[2]) => remember(appData, path, window)
 
 const file = () => join(electron.userData, 'window-state.json')
 

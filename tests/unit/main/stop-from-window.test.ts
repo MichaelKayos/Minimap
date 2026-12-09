@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkedAttachId, claudeCli } from '../../../src/main/adapters/claude-cli'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import type { ListedNow } from '../../../src/main/sessions/activity'
-import type { StopDependencies } from '../../../src/main/stop'
-import { stopFromWindow } from '../../../src/main/stop-from-window'
+import { stopFromWindow, type StopFromWindowDependencies } from '../../../src/main/stop-from-window'
 import { askStop } from '../../../src/main/stop-question'
 import { hasTerminalWork } from '../../../src/main/terminals'
 import { showNotice } from '../../../src/main/window-notice'
@@ -22,6 +21,9 @@ const id = 'window-session'
 const owner = { id: pageId(), isDestroyed: () => false } as Page
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
 
+/** Der Dialog des Systems; Meldungen gehen hier an das Fenster (`showNotice` ist ersetzt). */
+const dialog = { message: vi.fn(async () => 0) }
+
 /** Beide Wege unabhängig vom System, auf dem der Test läuft. */
 function dependencies(host: 'win32' | 'darwin') {
   const platform = { id: host, runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }
@@ -33,8 +35,9 @@ function dependencies(host: 'win32' | 'darwin') {
     continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),
     pushNow: vi.fn(async () => {}),
     forgetLocation: vi.fn(),
-    schedulePush: vi.fn()
-  } satisfies StopDependencies
+    schedulePush: vi.fn(),
+    dialog
+  } satisfies StopFromWindowDependencies
 }
 
 describe('Beenden aus einem Fenster', () => {
@@ -124,7 +127,7 @@ describe('Beenden aus einem Fenster', () => {
     deps.listedNow.mockRejectedValue(new Error('kaputt'))
 
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toBe(false)
-    expect(showNotice).toHaveBeenCalledExactlyOnceWith(owner, {
+    expect(showNotice).toHaveBeenCalledExactlyOnceWith(dialog, owner, {
       message: '„Entwurf“ ließ sich nicht beenden.',
       detail: 'Error: kaputt'
     })
@@ -162,7 +165,7 @@ describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldunge
     await expect(stopFromWindow(deps, 'fehler-' + host, 'Beenden scheitert', owner, vi.fn())).resolves.toBe(false)
 
     expect(showNotice).toHaveBeenCalledTimes(1)
-    const [target, notice] = vi.mocked(showNotice).mock.calls[0]!
+    const [, target, notice] = vi.mocked(showNotice).mock.calls[0]!
     expect(target).toBe(owner)
     expect(notice.message).toBe('„Beenden scheitert“ ließ sich nicht beenden.')
     expect(notice.detail).toContain('could not reach the session')
@@ -176,7 +179,7 @@ describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldunge
     useLanguage('en')
 
     await stopFromWindow(deps, 'englisch-' + host, 'Draft', owner, vi.fn())
-    expect(vi.mocked(showNotice).mock.calls[0]![1]).toMatchObject({ message: 'Could not end "Draft".' })
+    expect(vi.mocked(showNotice).mock.calls[0]![2]).toMatchObject({ message: 'Could not end "Draft".' })
   })
 
   it('meldet Erfolg mit true, vergisst den Ort und stößt den neuen Stand für die Fenster an', async () => {

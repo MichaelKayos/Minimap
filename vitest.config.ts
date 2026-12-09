@@ -38,8 +38,7 @@ export default defineConfig({
           name: 'node',
           environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: [...exclude, 'tests/unit/renderer/**'],
-          setupFiles: ['./tests/unit/main/setup-files.ts']
+          exclude: [...exclude, 'tests/unit/renderer/**']
         }
       },
       {

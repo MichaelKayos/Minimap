@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rateLimit } from '../../../src/main/rate-limit'
-import { errorLine, logError, logInfo, logToFolder, logUncaught, reportUiError } from '../../../src/main/logger'
+import { errorLine, folderLog, logUncaught, uiErrorReporter } from '../../../src/main/logger'
 
 let folder: string
 
@@ -14,7 +14,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  logToFolder(undefined)
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true, force: true })
 })
@@ -67,20 +66,20 @@ describe('errorLine', () => {
   })
 })
 
-describe('logError', () => {
+describe('folderLog: Fehler', () => {
   it('schreibt ohne Ordner nur auf die Konsole wie bisher', () => {
     const error = new Error('kaputt')
 
-    logError('App beenden', error)
+    folderLog(undefined).error('App beenden', error)
 
     expect(console.error).toHaveBeenCalledWith('App beenden:', error)
   })
 
   it('hängt jede Meldung als eigene Zeile an die Datei im Protokollordner', () => {
-    logToFolder(folder)
+    const log = folderLog(folder)
 
-    logError('eins', new Error('a'))
-    logError('zwei', new Error('b'))
+    log.error('eins', new Error('a'))
+    log.error('zwei', new Error('b'))
 
     expect(lines().map((entry) => entry.operation)).toEqual(['eins', 'zwei'])
     expect(console.error).toHaveBeenCalledTimes(2)
@@ -88,18 +87,15 @@ describe('logError', () => {
 
   it('legt den Protokollordner an', () => {
     const nested = join(folder, 'logs')
-    logToFolder(nested)
-
-    logError('eins', new Error('a'))
+    folderLog(nested).error('eins', new Error('a'))
 
     expect(readFileSync(join(nested, 'main.log'), 'utf8')).toContain('"eins"')
   })
 
   it('beginnt ab 1 MiB eine neue Datei und behält die vorige', () => {
-    logToFolder(folder)
     writeFileSync(join(folder, 'main.log'), 'x'.repeat(1024 * 1024) + '\n')
 
-    logError('neu', new Error('a'))
+    folderLog(folder).error('neu', new Error('a'))
 
     expect(lines().map((entry) => entry.operation)).toEqual(['neu'])
     expect(readFileSync(join(folder, 'main.previous.log'), 'utf8')).toHaveLength(1024 * 1024 + 1)
@@ -107,19 +103,17 @@ describe('logError', () => {
 
   it('wirft nicht, wenn sich die Datei nicht schreiben lässt', () => {
     // Ein Ordner, wo die Datei stehen müsste.
-    logToFolder(join(folder, 'main.log', 'darunter'))
+    const log = folderLog(join(folder, 'main.log', 'darunter'))
     writeFileSync(join(folder, 'main.log'), '')
 
-    expect(() => logError('eins', new Error('a'))).not.toThrow()
+    expect(() => log.error('eins', new Error('a'))).not.toThrow()
   })
 })
 
 describe('logUncaught', () => {
   it('protokolliert unbehandelte Ablehnungen und Ausnahmen, ohne Ausnahmen selbst zu fangen', () => {
     const target = new EventEmitter()
-    logToFolder(folder)
-
-    logUncaught(target as unknown as NodeJS.Process)
+    logUncaught(target as unknown as NodeJS.Process, folderLog(folder))
     target.emit('unhandledRejection', new Error('abgelehnt'))
     target.emit('uncaughtExceptionMonitor', new Error('geworfen'))
 
@@ -134,7 +128,7 @@ describe('logUncaught', () => {
   it('meldet beide Zuhörer beim Abbau wieder ab (technik/123)', () => {
     const target = new EventEmitter()
 
-    logUncaught(target as unknown as NodeJS.Process).dispose()
+    logUncaught(target as unknown as NodeJS.Process, folderLog(folder)).dispose()
 
     expect(target.listenerCount('unhandledRejection') + target.listenerCount('uncaughtExceptionMonitor')).toBe(0)
   })
@@ -143,8 +137,7 @@ describe('logUncaught', () => {
 describe('Zeilen zum Stand', () => {
   it('schreibt Version und ConPTY des Helfers als eine Zeile', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    logToFolder(folder)
-    logInfo('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
+    folderLog(folder).info('ConPTY-Helfer gestartet', { nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })
     expect(lines()).toEqual([expect.objectContaining({ level: 'info', operation: 'ConPTY-Helfer gestartet', nodePty: '1.2.0-beta.19', conpty: 'mitgeliefert' })])
   })
 })
@@ -152,7 +145,7 @@ describe('Zeilen zum Stand', () => {
 describe('Fehler der Oberfläche (Nachlauf 01)', () => {
   it('schreibt je Fenster höchstens 20 je Minute und danach eine Zeile, wie viele verworfen wurden', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    logToFolder(folder)
+    const reportUiError = uiErrorReporter(folderLog(folder))
     const window = rateLimit(20, 60_000)
     const report = { operation: 'Schleife', type: 'Error', message: 'immer wieder', frames: [] }
     for (let index = 0; index < 25; index++) reportUiError(window, report, 0)

@@ -7,54 +7,59 @@ import { archiveSession, type ArchiveDependencies } from '../../archive'
 import { renameSession, type RenameDependencies } from '../../rename/rename'
 import { resumeSession, resumingWindow, type ResumeDependencies } from '../../resume'
 import { showSessionMenu } from '../../session-menu'
-import { cwdInEnvironment, environmentSessions, schedulePush, sessionHistory, sessionOverviews } from '../../sessions'
+import type { Sessions } from '../../sessions'
 import { historyInEnvironment } from '../../session-history'
 import type { Page } from '../../ports/page'
-import type { StopDependencies } from '../../stop'
-import { stopFromWindow } from '../../stop-from-window'
+import { stopFromWindow, type StopFromWindowDependencies } from '../../stop-from-window'
 import { stopAnswerReceived } from '../../stop-question'
 import { terminalOwner } from '../../terminals'
-import { windowRegistry } from '../../window-registry'
+import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 import { showTerminalElsewhere } from './terminal'
-import { environmentPathOf, reportSessionProgress } from './window'
+import { environmentPathIn, reportSessionProgress } from './window'
 
 export interface SessionsDependencies {
   resume: ResumeDependencies
-  stop: StopDependencies
+  stop: StopFromWindowDependencies
   rename: RenameDependencies
   archive: ArchiveDependencies
+  /** Die Sessions-Daten aus dem Zusammenbau (`sessions/index.ts`). */
+  list: Pick<Sessions, 'cwdInEnvironment' | 'environmentSessions' | 'schedulePush' | 'sessionHistory' | 'sessionOverviews' | 'sessionInEnvironment'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
 }
 
 /** Ist die Session schon in einem anderen Fenster, kommt dieses nach vorn. */
 async function resumeFrom(
   dependencies: ResumeDependencies,
+  { list, registry }: Pick<SessionsDependencies, 'list' | 'registry'>,
   sessionId: string,
   asking: Page
 ): Promise<ResumeSessionResult> {
-  if (await showTerminalElsewhere(sessionId, asking)) return { outcome: 'elsewhere' }
+  if (await showTerminalElsewhere(sessionId, asking, { sessions: list, registry })) return { outcome: 'elsewhere' }
   if (terminalOwner(sessionId)) return { outcome: 'resumed' }
-  const path = environmentPathOf(asking)
+  const path = environmentPathIn(registry)(asking)
   const result = await resumeSession(dependencies, path, sessionId, asking)
   if (result.outcome === 'elsewhere') {
     // Dort steht das Terminal noch aus. Dann kommt nur das Fenster nach vorn.
     const other = resumingWindow(sessionId)
-    if (other) windowRegistry().focusPage(other.id)
+    if (other) registry.focusPage(other.id)
   }
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
-  schedulePush()
+  list.schedulePush()
   return result
 }
 
 export function routeSessions(router: AppRouter, dependencies: SessionsDependencies): Disposable {
+  const { list, registry } = dependencies
+  const environmentPathOf = environmentPathIn(registry)
   return disposeAll([
     router.handle(sessions.list, async (_input, sender) => {
-      const environment = windowRegistry().environmentOf(sender)
+      const environment = registry.environmentOf(sender)
       if (!environment) return []
       try {
-        return await timeOperation('sessions:list', () => environmentSessions(environment.path))
+        return await timeOperation('sessions:list', () => list.environmentSessions(environment.path))
       } catch (error) {
         logError('sessions:list', error)
         throw error
@@ -63,12 +68,12 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     // Nur aus der Umgebung dieses Fensters (A17).
     router.handle(sessions.history, (sessionId, sender) =>
       timeOperation('sessions:history', () => historyInEnvironment(
-        { cwdInEnvironment, historyOf: sessionHistory }, environmentPathOf(sender), sessionId
+        { cwdInEnvironment: list.cwdInEnvironment, historyOf: list.sessionHistory }, environmentPathOf(sender), sessionId
       ))
     ),
-    router.handle(sessions.overviews, () => sessionOverviews()),
+    router.handle(sessions.overviews, () => list.sessionOverviews()),
     router.handle(sessions.resume, (sessionId, sender) =>
-      resumeFrom(dependencies.resume, sessionId, sender)
+      resumeFrom(dependencies.resume, dependencies, sessionId, sender)
     ),
     router.on(sessions.answerStop, ({ requestId, confirmed }, sender) =>
       stopAnswerReceived(requestId, confirmed, sender)

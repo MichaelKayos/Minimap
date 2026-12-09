@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../fake-window'
 import { session } from '../builders'
+import type { AppData } from '../../../src/main/ports/app-data'
+import type { PlatformId } from '../../../src/main/ports/host-platform'
+import type { AppWindows } from '../../../src/main/windows'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -13,10 +16,6 @@ const electron = vi.hoisted(() => ({
   menu: { popup: vi.fn() } as { popup: ReturnType<typeof vi.fn> } | null
 }))
 
-vi.mock('../../../src/main/app-files', () => ({
-  appInfo: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
-  bundledFile: (...parts: string[]) => ['C:/repo', ...parts].join('/')
-}))
 vi.mock('electron', async () => {
   const { createFakeWindow: build } = await import('../fake-window')
   class BrowserWindow {
@@ -57,14 +56,35 @@ vi.mock('electron', async () => {
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
 vi.mock('../../../src/main/leave', () => leave)
 vi.mock('../../../src/main/page-health', () => ({ watchPageHealth: vi.fn() }))
-vi.mock('../../../src/main/system-host', () => ({ dialogHost: () => ({ message: vi.fn() }) }))
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn(), logInfo: vi.fn() }))
-vi.mock('../../../src/main/language', () => ({ chosenLanguage: () => 'de' }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
 vi.mock('../../../src/main/window-state-store', () => state)
 
-type Windows = typeof import('../../../src/main/windows')
+type Windows = typeof import('../../../src/main/windows') & AppWindows
 let windows: Windows
+/** Hat der Ablauf zum Beenden die Rückfrage hinter sich (`app/quit-flow.ts`)? */
+let quitting = false
+const appData = {} as AppData
+const dialog = { message: vi.fn() }
+
+/** Die Fenster, wie der Zusammenbau sie anlegt, für das System `host`. */
+async function load(host: PlatformId = 'win32'): Promise<Windows> {
+  const module = await import('../../../src/main/windows')
+  return {
+    ...module,
+    ...module.createWindows({
+      host,
+      appFiles: {
+        info: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
+        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/')
+      },
+      appData,
+      language: { chosenLanguage: () => 'de' },
+      dialog,
+      quitting: () => quitting
+    })
+  }
+}
 
 const environment = { path: '/a/nordlicht', name: 'nordlicht' }
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
@@ -72,10 +92,9 @@ const created = (): FakeWindow[] => electron.created as FakeWindow[]
 const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
 const openWindow = (shown: { path: string; name: string }): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
-const registry = () => windows.electronWindows
+const registry = () => windows.registry
 
 beforeEach(async () => {
-  vi.resetModules()
   electron.created.length = 0
   electron.options.length = 0
   electron.focused = undefined
@@ -84,8 +103,8 @@ beforeEach(async () => {
   electron.zoomFactor = 1
   electron.app.isPackaged = true
   electron.menu = { popup: vi.fn() }
-  windows = await import('../../../src/main/windows')
-  windows.setWindowHost('win32')
+  quitting = false
+  windows = await load()
 })
 afterEach(() => vi.useRealTimers())
 
@@ -102,8 +121,8 @@ describe('Umgebungs-Fenster', () => {
       y: 20,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
     })
-    expect(state.windowStateOf).toHaveBeenCalledWith(environment.path)
-    expect(state.rememberWindowState).toHaveBeenCalledWith(environment.path, window)
+    expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path)
+    expect(state.rememberWindowState).toHaveBeenCalledWith(appData, environment.path, window)
   })
 
   it('lässt die Lage weg, wenn keine gemerkt ist, und maximiert, wenn es so gemerkt ist', () => {
@@ -184,9 +203,7 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
   })
 
   it('macOS: Ampel statt Fensterknöpfen', async () => {
-    vi.resetModules()
-    windows = await import('../../../src/main/windows')
-    windows.setWindowHost('darwin')
+    windows = await load('darwin')
     windows.showStartWindow()
     expect(electron.options[0]).toMatchObject({ titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } })
     expect(electron.options[0]).not.toHaveProperty('titleBarOverlay')
@@ -202,17 +219,9 @@ describe('Eigener Fensterrahmen (app-rahmen/28)', () => {
     windows.showStartWindow()
     expect(electron.options[0]).not.toHaveProperty('icon')
     electron.app.isPackaged = false
-    vi.resetModules()
-    windows = await import('../../../src/main/windows')
-    windows.setWindowHost('darwin')
+    windows = await load('darwin')
     windows.showStartWindow()
     expect(electron.options[1]).not.toHaveProperty('icon')
-  })
-
-  it('ohne bekanntes System baut es kein Fenster', async () => {
-    vi.resetModules()
-    windows = await import('../../../src/main/windows')
-    expect(() => windows.showStartWindow()).toThrow(/System/)
   })
 
   it('öffnet das App-Menü am Fenster der Seite, in Pixeln des Fensters (☰ und Alt allein)', () => {
@@ -243,7 +252,7 @@ describe('Rückfrage beim Schließen', () => {
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(leave.askToLeave).toHaveBeenCalledWith(window.webContents)
+    expect(leave.askToLeave).toHaveBeenCalledWith(window.webContents, dialog)
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
     // Das erneute close geht ohne Rückfrage durch.
     expect(leave.askToLeave).toHaveBeenCalledOnce()
@@ -289,7 +298,7 @@ describe('Rückfrage beim Schließen', () => {
 
   it('fragt nicht mehr, wenn der Ablauf zum Beenden die Rückfrage hinter sich hat', () => {
     const window = openWindow(environment)
-    windows.closeWithoutAskingWhen(() => true)
+    quitting = true
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).not.toHaveBeenCalled()
@@ -417,7 +426,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
 
   it('closePage schließt das Fenster der Seite nach ihrer id; ohne Fenster geschieht nichts', () => {
     const window = openWindow(environment)
-    windows.closeWithoutAskingWhen(() => true)
+    quitting = true
     registry().closePage(createFakeWindow().webContents.id)
     expect(window.close).not.toHaveBeenCalled()
     registry().closePage(window.webContents.id)

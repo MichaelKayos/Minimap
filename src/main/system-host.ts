@@ -1,7 +1,7 @@
 /**
- * Dialoge, Shell und Zwischenablage des Systems, die `app/compose.ts` einmal
- * setzt (Ports `ports/host-dialog.ts`, `host-shell.ts`, `host-clipboard.ts`),
- * wie `app-data.ts`. Die echten kommen aus `app/host-parts.ts`, im E2E Fakes.
+ * Dialoge, Shell und Zwischenablage des Systems (Ports `ports/host-dialog.ts`,
+ * `host-shell.ts`, `host-clipboard.ts`). Die echten kommen aus
+ * `app/host-parts.ts`, im E2E Fakes; `app/compose.ts` reicht sie weiter.
  */
 import type { ClipboardHost } from './ports/host-clipboard'
 import type { DialogHost } from './ports/host-dialog'
@@ -12,18 +12,3 @@ export interface SystemHost {
   shell: ShellHost
   clipboard: ClipboardHost
 }
-
-let provided: SystemHost | undefined
-
-export function provideSystemHost(host: SystemHost): void {
-  provided = host
-}
-
-function systemHost(): SystemHost {
-  if (!provided) throw new Error('provideSystemHost fehlt.')
-  return provided
-}
-
-export const dialogHost = (): DialogHost => systemHost().dialog
-export const shellHost = (): ShellHost => systemHost().shell
-export const clipboardHost = (): ClipboardHost => systemHost().clipboard

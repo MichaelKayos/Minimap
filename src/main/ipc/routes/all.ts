@@ -1,9 +1,25 @@
 /** Alle Routen der App an einer Stelle. Der Test `coverage.test.ts` prüft diese Liste gegen den Vertrag. */
+import type { AppFiles } from '../../app-files'
+import type { AutoSave } from '../../auto-save'
+import type { ClaudeReady } from '../../claude-ready'
+import type { ClaudeStatusKeeper } from '../../claude-status'
+import type { AppLanguage } from '../../language'
+import type { EnvironmentOpener } from '../../open-environment'
+import type { AppData } from '../../ports/app-data'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
+import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { PtyPort } from '../../ports/pty'
-import type { ClaudeStatusKeeper } from '../../claude-status'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { Sessions } from '../../sessions'
+import type { SidebarCollapsed } from '../../sidebar-collapsed'
+import type { SidebarTabs } from '../../sidebar-tabs'
+import type { SidebarWidth } from '../../sidebar-width'
+import type { SystemHost } from '../../system-host'
+import type { BacklogSections } from '../../workflow/backlog-sections'
+import type { BoardPreferencesStore } from '../../workflow/preferences'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { routeApp, type AppWindowShell } from './app'
@@ -21,6 +37,7 @@ import { routeSetup } from './setup'
 import { routeTerminal } from './terminal'
 import { routeWorkflow } from './workflow'
 
+/** Was der Zusammenbau den Routen gibt (`app/compose.ts`); jede Route nimmt sich ihren Teil. */
 export interface RouteDependencies {
   platform: HostPlatform
   cli: ClaudeCli
@@ -28,25 +45,43 @@ export interface RouteDependencies {
   data: ClaudeData
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
-  sessions: SessionsDependencies
+  sessions: Omit<SessionsDependencies, 'list' | 'registry'>
   windows: AppWindowShell
+  gitFiles: GitFiles
+  files: EnvironmentFiles
+  registry: WindowRegistry
+  system: SystemHost
+  appData: AppData
+  appFiles: AppFiles
+  list: Sessions
+  opener: EnvironmentOpener
+  language: AppLanguage
+  claudeReady: ClaudeReady
+  autoSave: AutoSave
+  sidebarWidth: SidebarWidth
+  sidebarCollapsed: SidebarCollapsed
+  sidebarTabs: SidebarTabs
+  backlog: BacklogSections
+  preferences: BoardPreferencesStore
 }
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */
-export function routeAll(router: AppRouter, { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, windows }: RouteDependencies): Disposable {
+export function routeAll(router: AppRouter, parts: RouteDependencies): Disposable {
+  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list } = parts
+  const host = platform.id
   return disposeAll([
-    routeApp(router, claudeStatus, windows),
-    routeClipboard(router),
-    routeEnvironments(router),
-    routeNewSession(router, { platform, cli, data, sessionIdOf, pty }),
-    routeExplorer(router, platform.id),
-    routeGit(router),
-    routePreview(router, platform.id),
-    routeCanvas(router),
-    routeSearch(router),
-    routeWorkflow(router),
-    routeSetup(router),
-    routeTerminal(router, { platform, data, pty }),
-    routeSessions(router, sessions)
+    routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
+    routeClipboard(router, system.clipboard, registry),
+    routeEnvironments(router, parts.opener),
+    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry }),
+    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready }),
+    routeGit(router, gitFiles, registry),
+    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave }),
+    routeCanvas(router, files, registry),
+    routeSearch(router, files, registry),
+    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences }),
+    routeSetup(router, { files, appData, appFiles, registry }),
+    routeTerminal(router, { platform, data, pty, sessions: list, registry }),
+    routeSessions(router, { ...sessions, list, registry })
   ])
 }

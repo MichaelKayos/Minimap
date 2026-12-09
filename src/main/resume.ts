@@ -14,6 +14,7 @@ import { messages } from '../shared/i18n/current'
 import { Failed, failureOf } from '../shared/failure'
 import { isFolder } from './folders'
 import type { AttachId, ClaudeCli } from './ports/claude-cli'
+import type { EnvironmentFiles } from './ports/environment-files'
 import type { Whereabouts } from './sessions/activity'
 import { isAttached } from './terminals'
 import { scopeOf, WindowPart, type Disposable } from './ipc/window-scope'
@@ -21,6 +22,8 @@ import type { Page } from './ports/page'
 
 export interface ResumeDependencies {
   cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove'>
+  /** Prüft den Arbeitsordner der Session. */
+  files: Pick<EnvironmentFiles, 'folderAt'>
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
@@ -148,7 +151,7 @@ async function resume(
     : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
-  if (!(await isFolder(cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
+  if (!(await isFolder(deps.files, cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
 
   // Nach allem anderen Warten, damit bis zum Start wenig Zeit vergeht.
   const found = await deps.whereabouts(sessionId)

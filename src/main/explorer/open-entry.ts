@@ -1,9 +1,10 @@
 import { basename, extname } from 'node:path'
-import { dialogHost, shellHost } from '../system-host'
+import type { SystemHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'
 import { resolveEntry, statOfEntry } from './entries'
+import type { EnvironmentFiles } from '../ports/environment-files'
 
 /**
  * Endungen, die „Im Standardprogramm öffnen“ ohne Rückfrage öffnet (A11): Dokumente,
@@ -55,6 +56,13 @@ const SHOW_IN_FOLDER = 0
 const OPEN = 1
 const CANCEL = 2
 
+/** Was das Öffnen braucht: Dateien der Umgebung, das System und seine Dialoge und Shell. */
+export interface OpenEntryParts {
+  files: EnvironmentFiles
+  host: PlatformId
+  system: Pick<SystemHost, 'dialog' | 'shell'>
+}
+
 /**
  * Öffnet den Eintrag im Standardprogramm. Der Pfad wird dabei neu geprüft; das
  * Ziel eines Verweises nach außen öffnet die App nicht. Kann das Öffnen ein
@@ -62,21 +70,21 @@ const CANCEL = 2
  * warum es nicht ging.
  */
 export async function openEntry(
+  { files, host, system }: OpenEntryParts,
   environmentPath: string,
   entry: unknown,
-  host: PlatformId,
   asking: Page | null
 ): Promise<string | undefined> {
   if (typeof entry !== 'string') return messages().failures.explorer.outside
-  const found = await resolveEntry(environmentPath, entry)
+  const found = await resolveEntry(files, environmentPath, entry)
   const target = found?.target
-  const info = target === undefined ? undefined : await statOfEntry(environmentPath, entry)
+  const info = target === undefined ? undefined : await statOfEntry(files, environmentPath, entry)
   if (!found || !target || !info || 'reason' in info) return messages().failures.explorer.outside
   const opened: OpenTarget = { path: target, folder: info.kind === 'folder', executable: info.executable }
   // Der Verweis selbst zählt mit seiner Endung, Art und Rechte sind die des Ziels.
   if (startsProgram(host, { ...opened, path: found.path }, opened)) {
     const text = messages().dialogs.runProgram
-    const answer = await dialogHost().message(asking, {
+    const answer = await system.dialog.message(asking, {
       kind: 'warning',
       message: text.question(basename(found.path)),
       detail: text.detail,
@@ -84,8 +92,8 @@ export async function openEntry(
       defaultId: SHOW_IN_FOLDER,
       cancelId: CANCEL
     })
-    if (answer === SHOW_IN_FOLDER) shellHost().reveal(found.path)
+    if (answer === SHOW_IN_FOLDER) system.shell.reveal(found.path)
     if (answer !== OPEN) return undefined
   }
-  return (await shellHost().openPath(target)) ?? undefined
+  return (await system.shell.openPath(target)) ?? undefined
 }

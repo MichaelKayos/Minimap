@@ -26,21 +26,31 @@ vi.mock('../../../../src/main/adapters/node-pty/win32/process?modulePath', () =>
 vi.mock('../../../../src/main/windows', () => {
   const step = (name: string) => vi.fn(() => void started.order.push(name))
   return {
-    setWindowHost: step('fenster.system'),
-    closeWithoutAskingWhen: step('fenster.ohneFrage'),
-    showStartWindow: step('fenster.start'),
-    bringAppToFront: step('fenster.nachVorn'),
-    showEnvironmentWindow: vi.fn(),
-    updateStartWindow: vi.fn(),
-    showAppMenuOn: vi.fn(),
-    electronWindows: { pages: () => started.pages, focusedPage: () => null, environmentPages: () => [] }
+    createWindows: vi.fn(() => {
+      started.order.push('fenster.anlegen')
+      return {
+        isAppPage: () => true,
+        showStartWindow: step('fenster.start'),
+        bringAppToFront: step('fenster.nachVorn'),
+        showEnvironmentWindow: vi.fn(),
+        updateStartWindow: vi.fn(),
+        zoomPage: vi.fn(),
+        registry: { pages: () => started.pages, focusedPage: () => null, environmentPages: () => [], startPage: () => null }
+      }
+    }),
+    showAppMenuOn: vi.fn()
   }
 })
 vi.mock('../../../../src/main/menu', () => ({ installMenu: vi.fn(() => void started.order.push('menü')) }))
-vi.mock('../../../../src/main/language', async (original) => ({
-  ...(await original<typeof import('../../../../src/main/language')>()),
-  initLanguage: vi.fn(() => void started.order.push('sprache'))
-}))
+vi.mock('../../../../src/main/language', async (original) => {
+  const { createLanguage } = await original<typeof import('../../../../src/main/language')>()
+  return {
+    createLanguage: (...given: Parameters<typeof createLanguage>) => ({
+      ...createLanguage(...given),
+      useChosenLanguage: vi.fn(() => void started.order.push('sprache'))
+    })
+  }
+})
 vi.mock('../../../../src/main/claude-check', () => ({
   checkClaude: vi.fn(() => {
     started.order.push('claude.prüfen')
@@ -156,14 +166,13 @@ describe('compose', () => {
     await settle()
 
     expect(started.order).toEqual([
-      'fenster.system',
       'hülle.einzigeInstanz',
       'hülle.angaben',
+      'fenster.anlegen',
       'hülle.dunkel',
       'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
-      'fenster.ohneFrage',
       'hülle.on:second-instance',
       'hülle.on:window-all-closed',
       'hülle.bereit',

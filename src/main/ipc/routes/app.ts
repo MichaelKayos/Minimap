@@ -1,17 +1,17 @@
 /** Anfragen, die zum Fenster und zur App gehören. */
 import { app } from '../../../shared/contract/app'
 import type { ClaudeStatusKeeper } from '../../claude-status'
-import { chosenLanguage } from '../../language'
+import type { AppLanguage } from '../../language'
 import { answerLeave } from '../../leave'
 import { reportUiError } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
 import type { Page } from '../../ports/page'
-import { setSidebarCollapsed, sidebarCollapsed } from '../../sidebar-collapsed'
-import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
-import { setSidebarTab, sidebarTabs } from '../../sidebar-tabs'
-import { shellHost } from '../../system-host'
+import type { ShellHost } from '../../ports/host-shell'
+import type { WindowRegistry } from '../../ports/window-registry'
+import type { SidebarCollapsed } from '../../sidebar-collapsed'
+import type { SidebarWidth } from '../../sidebar-width'
+import type { SidebarTabs } from '../../sidebar-tabs'
 import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../window-guards'
-import { windowRegistry } from '../../window-registry'
 import type { AppRouter } from '../sender'
 import { rateLimitPerPage, type Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
@@ -26,11 +26,20 @@ export interface AppWindowShell {
   showMenu(page: Page, point: { x: number; y: number }): void
 }
 
-export function routeApp(
-  router: AppRouter,
-  claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>,
-  shell: AppWindowShell
-): Disposable {
+/** Was die Routen der App brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
+export interface AppRouteDependencies {
+  claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>
+  windows: AppWindowShell
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
+  shell: Pick<ShellHost, 'openUrl'>
+  language: Pick<AppLanguage, 'chosenLanguage'>
+  sidebarWidth: SidebarWidth
+  sidebarCollapsed: Pick<SidebarCollapsed, 'sidebarCollapsed' | 'setSidebarCollapsed'>
+  sidebarTabs: SidebarTabs
+}
+
+export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
+  const { claude, windows, registry, shell, language, sidebarWidth, sidebarCollapsed, sidebarTabs } = dependencies
   // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
   const linksOf = rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
   const errorsOf = rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
@@ -38,22 +47,22 @@ export function routeApp(
   return disposeAll([
     router.handle(app.claudeStatus, () => claude.status()),
     router.handle(app.recheckClaude, () => claude.recheck()),
-    router.handle(app.environment, (_input, sender) => windowRegistry().environmentOf(sender)),
-    router.handle(app.showStartPage, () => shell.showStartPage()),
-    router.handle(app.language, () => chosenLanguage()),
-    router.handle(app.sidebarWidth, () => sidebarWidth() ?? null),
-    router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
-    router.handle(app.sidebarCollapsed, () => sidebarCollapsed()),
-    router.on(app.setSidebarCollapsed, (collapsed) => setSidebarCollapsed(collapsed)),
-    router.handle(app.sidebarTabs, () => sidebarTabs()),
-    router.on(app.setSidebarTab, ({ folder, tab }) => setSidebarTab(folder, tab)),
+    router.handle(app.environment, (_input, sender) => registry.environmentOf(sender)),
+    router.handle(app.showStartPage, () => windows.showStartPage()),
+    router.handle(app.language, () => language.chosenLanguage()),
+    router.handle(app.sidebarWidth, () => sidebarWidth.sidebarWidth() ?? null),
+    router.on(app.setSidebarWidth, (width) => sidebarWidth.setSidebarWidth(width)),
+    router.handle(app.sidebarCollapsed, () => sidebarCollapsed.sidebarCollapsed()),
+    router.on(app.setSidebarCollapsed, (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed)),
+    router.handle(app.sidebarTabs, () => sidebarTabs.sidebarTabs()),
+    router.on(app.setSidebarTab, ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab)),
     router.on(app.reportError, (report, sender) => reportUiError(errorsOf(sender), report)),
     router.on(app.answerLeave, ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender)),
     router.on(app.openExternal, ({ url }, sender) =>
-      openOutside(url, (address) => void shellHost().openUrl(address), () => linksOf(sender).take(Date.now()).allowed)
+      openOutside(url, (address) => void shell.openUrl(address), () => linksOf(sender).take(Date.now()).allowed)
     ),
-    router.on(app.focusWindow, (_input, sender) => windowRegistry().focusPage(sender.id)),
-    router.on(app.showMenu, (point, sender) => shell.showMenu(sender, point)),
+    router.on(app.focusWindow, (_input, sender) => registry.focusPage(sender.id)),
+    router.on(app.showMenu, (point, sender) => windows.showMenu(sender, point)),
     router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
   ])
 }

@@ -8,16 +8,16 @@
 import { runsInBackground, type Session } from '../shared/session'
 import { sessionTitle } from '../shared/session-title'
 import { askToLeave } from './leave'
-import { askQuit } from './quit-question'
-import { dialogHost } from './system-host'
+import { askQuit, type QuitQuestionHost } from './quit-question'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
-import { windowRegistry } from './window-registry'
+import type { WindowRegistry } from './ports/window-registry'
 
-type QuitDependencies = StopDependencies & {
+type QuitDependencies = StopDependencies & QuitQuestionHost & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
   openSessions(): Promise<Session[]>
+  windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
 }
 
 /** Nur was im Raster steht und im Hintergrund läuft, ob angehängt oder nicht. */
@@ -35,8 +35,7 @@ async function runningSessions(deps: QuitDependencies): Promise<Session[]> {
  * Fortschritt, solange Sessions enden: in der Taskleiste (unter macOS im Dock)
  * und im Titel jedes Fensters. Gibt zurück, was ihn wieder entfernt.
  */
-function showProgress(text: string): () => void {
-  const windows = windowRegistry()
+function showProgress(windows: QuitDependencies['windows'], text: string): () => void {
   const pages = windows.pages()
   for (const page of pages) windows.setProgress(page.id, text)
   return () => {
@@ -51,7 +50,7 @@ function showProgress(text: string): () => void {
  */
 async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boolean> {
   const failures: string[] = []
-  const done = showProgress(messages().dialogs.quit.stopping(sessions.length))
+  const done = showProgress(deps.windows, messages().dialogs.quit.stopping(sessions.length))
   await Promise.all(
     sessions.map(async (session) => {
       const { id } = session
@@ -65,7 +64,7 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
     })
   ).finally(done)
   if (!failures.length) return true
-  await dialogHost().message(windowRegistry().focusedPage(), {
+  await deps.dialog.message(deps.windows.focusedPage(), {
     kind: 'error',
     message: messages().dialogs.quit.stopFailed(failures.length),
     detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
@@ -77,9 +76,9 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * Jedes Fenster mit ungespeicherten Änderungen fragt selbst nach, eines nach
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
-async function noUnsavedChanges(): Promise<boolean> {
-  for (const { page } of windowRegistry().environmentPages()) {
-    if (!(await askToLeave(page))) return false
+async function noUnsavedChanges({ dialog, windows }: QuitDependencies): Promise<boolean> {
+  for (const { page } of windows.environmentPages()) {
+    if (!(await askToLeave(page, dialog))) return false
   }
   return true
 }
@@ -87,7 +86,7 @@ async function noUnsavedChanges(): Promise<boolean> {
 /** `true`: Die App darf sich beenden. `false`: Sie bleibt offen. */
 export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   // Zuerst die Dateien: Ein „Abbrechen“ dort lässt auch die Sessions in Ruhe.
-  if (!(await noUnsavedChanges())) return false
+  if (!(await noUnsavedChanges(deps))) return false
   // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
   // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
   if (!(await stopsSucceeded())) return false
@@ -97,7 +96,7 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
     return []
   })
   if (!running.length) return true
-  const choice = await askQuit(running.length)
+  const choice = await askQuit(running.length, deps)
   if (choice === 'stop') return stopAll(deps, running)
   return choice === 'keep'
 }

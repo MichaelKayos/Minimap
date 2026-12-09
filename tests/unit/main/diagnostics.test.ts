@@ -4,11 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { timeOperation } from '../../../src/shared/timing'
 
-const electron = vi.hoisted(() => ({ userData: '' }))
-vi.mock('../../../src/main/app-files', () => ({
-  appFile: (name: string) => `${electron.userData}/${name}`,
-  appInfo: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
-}))
+const electron = { userData: '' }
 vi.mock('electron', () => ({
   app: {
     getAppMetrics: () => [{ pid: 42, type: 'Browser', cpu: { percentCPUUsage: 1 }, memory: { workingSetSize: 5 }, extra: 'weg' }]
@@ -21,7 +17,12 @@ vi.mock('electron', () => ({
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 import { contentTracing } from 'electron'
-import { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } from '../../../src/main/diagnostics'
+import { createDiagnostics } from '../../../src/main/diagnostics'
+
+const { diagnosticFolder, diagnosticsRecording, finishDiagnostics, startDiagnostics, stopDiagnostics } = createDiagnostics({
+  file: (name: string) => `${electron.userData}/${name}`,
+  info: () => ({ version: '9.9.9', packaged: true, runtime: '1' })
+})
 
 const lines = (): Record<string, unknown>[] => {
   const [recording] = readdirSync(diagnosticFolder())

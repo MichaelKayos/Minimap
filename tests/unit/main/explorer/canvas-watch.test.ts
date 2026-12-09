@@ -7,8 +7,9 @@ import type { CanvasState } from '../../../../src/shared/canvas/model'
 import type { CanvasFilePreview } from '../../../../src/shared/contract/canvas'
 import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../src/shared/explorer'
 import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import {
-  nodeCanvasFiles,
+  canvasFilesOf,
   showCanvas,
   watchCanvas,
   watchCanvasFiles,
@@ -43,7 +44,7 @@ function textOf(file: CanvasFilePreview | undefined): string | undefined {
 describe('watchCanvas', () => {
   it('meldet den Inhalt und jede Änderung, sonst nichts', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
-    closers.push(watchCanvas(environment, 'a.canvas', (state) => states.push(state), 20))
+    closers.push(watchCanvas(environmentFiles, environment, 'a.canvas', (state) => states.push(state), 20))
     await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ kind: 'text', text: 'eins' }))
     await pause()
     expect(states).toHaveLength(1)
@@ -53,7 +54,7 @@ describe('watchCanvas', () => {
   })
 
   it('meldet, wenn die Datei fehlt', async () => {
-    closers.push(watchCanvas(environment, 'weg.canvas', (state) => states.push(state), 20))
+    closers.push(watchCanvas(environmentFiles, environment, 'weg.canvas', (state) => states.push(state), 20))
     await vi.waitFor(() => expect(states.at(-1)).toEqual({ kind: 'unavailable', reason: 'missing' }))
   })
 })
@@ -63,7 +64,7 @@ describe('watchCanvasFiles', () => {
     await mkdir(join(environment, 'vault', '.obsidian'), { recursive: true })
     await writeFile(join(environment, 'vault', 'a.md'), 'A')
     await writeFile(join(environment, 'vault', 'b.md'), 'B')
-    const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
+    const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), canvasFilesOf(environmentFiles), 20)
     closers.push(watcher.close)
     watcher.set(['a.md', 'b.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(2))
@@ -87,7 +88,7 @@ describe('watchCanvasFiles', () => {
   it('ersetzt die Menge und meldet nur Neues', async () => {
     await writeFile(join(environment, 'a.md'), 'A')
     await writeFile(join(environment, 'b.md'), 'B')
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), canvasFilesOf(environmentFiles), 20)
     closers.push(watcher.close)
     watcher.set(['a.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
@@ -151,7 +152,7 @@ describe('watchCanvasFiles', () => {
   })
 
   it('findet Dateien nicht außerhalb des Ordners', async () => {
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), nodeCanvasFiles, 20)
+    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), canvasFilesOf(environmentFiles), 20)
     closers.push(watcher.close)
     watcher.set(['../geheim.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
@@ -168,7 +169,7 @@ describe('showCanvas', () => {
   it('sieht nach dem Ende des Fenster-Bereichs nicht mehr nach', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     const { contents, send } = page()
-    showCanvas(environment, 'primary', 'a.canvas', contents)
+    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     endScopeOf(contents)
@@ -181,17 +182,17 @@ describe('showCanvas', () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     await writeFile(join(environment, 'n.md'), 'N')
     const { contents, send } = page()
-    showCanvas(environment, 'primary', 'a.canvas', contents)
-    watchFilesOf(environment, 'primary', 'andere.canvas', ['n.md'], contents)
+    showCanvas(environmentFiles, environment, 'primary', 'a.canvas', contents)
+    watchFilesOf(environmentFiles, environment, 'primary', 'andere.canvas', ['n.md'], contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     await new Promise((done) => setTimeout(done, 700))
     expect(send).toHaveBeenCalledTimes(1)
 
-    watchFilesOf(environment, 'primary', 'a.canvas', ['n.md'], contents)
+    watchFilesOf(environmentFiles, environment, 'primary', 'a.canvas', ['n.md'], contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(send.mock.calls[1]?.[0]).toBe('canvas.files')
 
-    showCanvas(environment, 'primary', undefined, contents)
+    showCanvas(environmentFiles, environment, 'primary', undefined, contents)
     await writeFile(join(environment, 'n.md'), 'N, länger')
     await writeFile(join(environment, 'a.canvas'), 'drei, länger')
     await new Promise((done) => setTimeout(done, 700))

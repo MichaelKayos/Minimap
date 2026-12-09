@@ -236,7 +236,7 @@ describe('Wem ein Terminal gehört', () => {
     const ptys = fakePtyPort()
     const owner = window()
     const changes: Array<string | undefined> = []
-    onAttachmentsChanged((exitedId) => changes.push(exitedId))
+    const listening = onAttachmentsChanged((exitedId) => changes.push(exitedId))
     try {
       attachTerminal(platform, { id: 'ende-test', attachId: checkedAttachId('abc'), cwd: '' },
         { cols: 80, rows: 24 }, owner, ptys.port)
@@ -257,7 +257,7 @@ describe('Wem ein Terminal gehört', () => {
         { cols: 80, rows: 24 }, other, fakePtyPort().port)).toBe(true)
       endScopeOf(other)
     } finally {
-      onAttachmentsChanged(() => {})
+      listening.dispose()
     }
   })
 

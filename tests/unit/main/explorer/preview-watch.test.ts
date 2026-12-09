@@ -7,6 +7,7 @@ import type { FilePreview } from '../../../../src/shared/explorer'
 import type { WebContents } from 'electron'
 import { endScopeOf } from '../../../../src/main/ipc/window-scope'
 import { showPreview, watchPreview } from '../../../../src/main/explorer/preview-watch'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 let environment: string
 let seen: FilePreview[]
@@ -24,7 +25,7 @@ afterEach(async () => {
 })
 
 function watch(path: string): void {
-  close = watchPreview(environment, path, (preview) => seen.push(preview), 20)
+  close = watchPreview(environmentFiles, environment, path, (preview) => seen.push(preview), 20)
 }
 
 /** Wartet, bis als Letztes dieser Text oder Grund kam. */
@@ -136,7 +137,7 @@ describe('showPreview', () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     const send = vi.fn()
     const contents = { isDestroyed: () => false, send } as unknown as WebContents
-    showPreview(environment, 'primary', 'a.txt', contents)
+    showPreview(environmentFiles, environment, 'primary', 'a.txt', contents)
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
 
     endScopeOf(contents)

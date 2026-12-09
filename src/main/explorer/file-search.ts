@@ -7,6 +7,7 @@ import { timeOperation } from '../../shared/timing'
 import { listFiles } from './file-list'
 import { logError } from '../logger'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
+import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */
 class SearchOfWindow implements Disposable {
@@ -26,6 +27,7 @@ export function stopFileSearch(contents: Page): void {
 
 /** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
 export function startFileSearch(
+  files: EnvironmentFiles,
   environmentPath: string,
   searchId: number,
   contents: Page
@@ -35,7 +37,7 @@ export function startFileSearch(
   const controller = new AbortController()
   search.running = controller
   const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
-  timeOperation('explorer.search-index', () => listFiles(environmentPath, (chunk) => send({ searchId, ...chunk }), {
+  timeOperation('explorer.search-index', () => listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
     signal: controller.signal
   }))
     .catch((error: unknown) => logError(`Dateien von ${environmentPath}`, error))

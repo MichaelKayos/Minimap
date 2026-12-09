@@ -4,7 +4,6 @@ import { terminal } from '../../../../../src/shared/contract/terminal'
 import { Failed } from '../../../../../src/shared/failure'
 import { mayAttach } from '../../../../../src/main/new-session'
 import { releaseResume, resumeClaimFor } from '../../../../../src/main/resume'
-import { listedAfresh, listedNow, sessionInEnvironment } from '../../../../../src/main/sessions'
 import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminals'
 import { publish } from '../../../../../src/main/ipc/publish'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
@@ -20,7 +19,6 @@ vi.mock('electron', () => ({}))
 vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
 vi.mock('../../../../../src/main/new-session', () => ({ mayAttach: vi.fn() }))
 vi.mock('../../../../../src/main/resume', () => ({ resumeClaimFor: vi.fn(), releaseResume: vi.fn() }))
-vi.mock('../../../../../src/main/sessions', () => ({ listedNow: vi.fn(), listedAfresh: vi.fn(), sessionInEnvironment: vi.fn() }))
 vi.mock('../../../../../src/main/stop', () => ({ undisturbedByStop: (_id: string, run: () => unknown) => run() }))
 vi.mock('../../../../../src/main/terminals', () => ({
   attachStarting: vi.fn(),
@@ -31,15 +29,18 @@ vi.mock('../../../../../src/main/terminals', () => ({
   terminalsEnded: async () => {},
   writeTerminal: vi.fn()
 }))
-const { environmentOf, focusPage } = vi.hoisted(() => ({
-  environmentOf: vi.fn<(page: { id: number }) => { path: string; name: string } | null>(),
-  focusPage: vi.fn<(pageId: number) => void>()
-}))
-vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ environmentOf, focusPage }) }))
+const environmentOf = vi.fn<(page: { id: number }) => { path: string; name: string } | null>()
+const focusPage = vi.fn<(pageId: number) => void>()
 vi.mock('../../../../../src/main/ipc/publish', () => ({ publish: vi.fn() }))
 
 const done = vi.fn()
 const liveJobAttachId = vi.fn()
+/** Die Sessions-Daten, wie der Zusammenbau sie der Route gibt (`sessions/index.ts`). */
+const listedNow = vi.fn<TerminalDependencies['sessions']['listedNow']>()
+const listedAfresh = vi.fn<TerminalDependencies['sessions']['listedAfresh']>()
+const sessionInEnvironment = vi.fn<TerminalDependencies['sessions']['sessionInEnvironment']>()
+const sessions = { listedNow, listedAfresh, sessionInEnvironment }
+const registry = { environmentOf, focusPage }
 const { port: pty } = fakePtyPort()
 
 beforeEach(() => {
@@ -47,13 +48,13 @@ beforeEach(() => {
   vi.mocked(attachStarting).mockReturnValue(done)
   vi.mocked(mayAttach).mockResolvedValue({})
   vi.mocked(resumeClaimFor).mockResolvedValue({})
-  vi.mocked(listedNow).mockResolvedValue(undefined)
-  vi.mocked(listedAfresh).mockResolvedValue(undefined)
+  listedNow.mockResolvedValue(undefined)
+  listedAfresh.mockResolvedValue(undefined)
   vi.mocked(terminalOwner).mockReturnValue(undefined)
   vi.mocked(attachTerminal).mockReturnValue(true)
   environmentOf.mockReturnValue({ path: '/umgebung', name: 'umgebung' })
   liveJobAttachId.mockResolvedValue(undefined)
-  vi.mocked(sessionInEnvironment).mockResolvedValue(true)
+  sessionInEnvironment.mockResolvedValue(true)
 })
 
 /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
@@ -69,7 +70,9 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
   const dependencies = {
     platform: {},
     data: { liveJobAttachId },
-    pty
+    pty,
+    sessions,
+    registry
   } as unknown as TerminalDependencies
   routeTerminal(router, dependencies)
   const attach = handlers.get(terminal.attach.channel)!
@@ -214,7 +217,7 @@ describe('nur Sessions der eigenen Umgebung (Nachlauf 01)', () => {
   it('holt kein anderes Fenster nach vorn für eine Session außerhalb der eigenen Umgebung', async () => {
     vi.mocked(terminalOwner).mockReturnValue(window())
     vi.mocked(sessionInEnvironment).mockResolvedValue(false)
-    expect(await showTerminalElsewhere('fremd', window())).toBe(false)
+    expect(await showTerminalElsewhere('fremd', window(), { sessions, registry })).toBe(false)
     expect(focusPage).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })
@@ -224,16 +227,16 @@ describe('Session in einem anderen Fenster zeigen', () => {
   it('holt das andere Fenster nach vorn und lässt es die Session zeigen', async () => {
     const owner = window()
     vi.mocked(terminalOwner).mockReturnValue(owner)
-    expect(await showTerminalElsewhere('s', window())).toBe(true)
+    expect(await showTerminalElsewhere('s', window(), { sessions, registry })).toBe(true)
     expect(focusPage).toHaveBeenCalledWith(owner.id)
     expect(publish).toHaveBeenCalledWith(owner, terminal.show, 's')
   })
 
   it('tut nichts, wenn die Session nirgends oder im fragenden Fenster offen ist', async () => {
     const asking = window()
-    expect(await showTerminalElsewhere('s', asking)).toBe(false)
+    expect(await showTerminalElsewhere('s', asking, { sessions, registry })).toBe(false)
     vi.mocked(terminalOwner).mockReturnValue(asking)
-    expect(await showTerminalElsewhere('s', asking)).toBe(false)
+    expect(await showTerminalElsewhere('s', asking, { sessions, registry })).toBe(false)
     expect(focusPage).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
   })

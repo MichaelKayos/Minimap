@@ -29,10 +29,11 @@ const files: FileWatcher = {
   }
 }
 
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import { showExplorerFolders as show } from '../../../../src/main/explorer/watch'
 
 const showExplorerFolders = (environmentPath: string, folders: readonly string[], target: WebContents): void =>
-  show(environmentPath, folders, target, files)
+  show(environmentFiles, environmentPath, folders, target, files)
 
 let environment: string
 let listings: ExplorerListing[]

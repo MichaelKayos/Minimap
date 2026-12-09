@@ -20,12 +20,24 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Keine exportierte Funktion `provide…` oder `init…` mehr in `src/main` (Lint-Test).
-- [ ] Die Zahl der Zustands-Deklarationen auf Modulebene ist mindestens halbiert und gepinnt; vorher und nachher stehen unter `## Comments`.
-- [ ] Kein Unit-Test setzt Modulzustand über einen Setter zurück.
+- [x] Keine exportierte Funktion `provide…` oder `init…` mehr in `src/main` (Lint-Test).
+- [x] Die Zahl der Zustands-Deklarationen auf Modulebene ist mindestens halbiert und gepinnt; vorher und nachher stehen unter `## Comments`.
+- [x] Kein Unit-Test setzt Modulzustand über einen Setter zurück.
 - [ ] E2E-Stufe `fake` ist grün.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.3.
+- 2026-12-09, umgesetzt (Agent, Linux). Was entfiel und was es ersetzt:
+  - Weg sind alle Setter auf Modulebene: `provideAppData` (Datei `app-data.ts` gelöscht), `initAppFiles` → `createAppFiles`, `provideSystemHost` (nur noch der Typ `SystemHost`), `provideWindowRegistry` (Datei `window-registry.ts` gelöscht, das Register kommt aus `createWindows(…).registry`), `provideEnvironmentFiles` und `provideGitFiles` (beide Dateien gelöscht, technik/110), `providePages` → `broadcaster(pages)`, `provideEnvironmentWindows` → `createEnvironmentOpener`, `initSessions` → `createSessions`, `initLanguage` → `createLanguage(…).useChosenLanguage`, `setWindowHost` und `closeWithoutAskingWhen` → Teile von `createWindows`, `setClaudeReady` → `createClaudeReady`.
+  - Ebenfalls zu Objekten, die `compose` anlegt: Diagnose (`createDiagnostics`), „Automatisch speichern“, Breite, Einklappen und Reiter der Seitenleiste, eingeklappte Backlog-Abschnitte und Board-Einstellungen (`create…`), das Menü (`installMenu(parts)`).
+  - Die Ports gehen als Parameter bis zu ihren Nutzern: `EnvironmentFiles` (Explorer, Workflow, Einrichtung, Ordner, Neue Session), `GitFiles` (Branch-Wächter), `SystemHost` (Dialoge, Shell, Zwischenablage; `showNotice(dialog, page, notice)`, `askToLeave(page, dialog)`, `askQuit(count, { dialog, windows })`, `openEntry(parts, …)`), das Fenster-Register (alle Routen; `environmentPathIn(registry)` statt `environmentPathOf`). `routeAll` bekommt alles in `RouteDependencies`, jede Route nimmt sich ihren Teil. `fromAppWindow(isAppPage)` nimmt die Prüfung der Seite aus `createWindows`.
+- Zahl der Deklarationen von `let`, `Map`, `Set` (auch `WeakMap`, `WeakSet`) auf Modulebene in `src/main` ohne Adapter, gezählt wie im Lint-Test `tests/lint/zustand-auf-modulebene.test.ts`: **vorher 71 in 35 Dateien, nachher 30 in 16 Dateien**; gepinnt als Grenze 30. Die 41 aus dem Review zählten anders (ohne die Sammlungen für Vorschau und Dateiliste usw.); dieselbe Zählung ergab vor dem Umbau 71.
+- Abweichungen vom Entwurf:
+  - `logToFolder` bleibt als einzige Senke auf Modulebene: Gut 30 Module protokollieren über `logError`/`logInfo`, ohne dass der Zusammenbau sie kennt; sie alle umzustellen sprengte dieses Ticket. Neu ist `folderLog(folder)` als Objekt ohne Modulzustand; `compose` setzt den Ordner einmal, `logUncaught(process, logger)` und `uiErrorReporter(log)` nehmen das Protokoll als Parameter. Die Tests prüfen `folderLog` und setzen nichts mehr über `logToFolder` zurück. Vorschlag: eigenes Ticket für den Logger als Parameter.
+  - `terminals.ts` (6), `attention-window.ts` (4), `stop.ts` (2), `window-title.ts` (2) und einige andere behalten ihren Zustand; für die Halbierung war das nicht nötig. Ihre Tests setzen keinen Zustand über Setter zurück (`terminals.test.ts` meldet den Zuhörer jetzt über `dispose()` ab statt mit einem leeren neuen).
+  - `vi.resetModules()` steht in `tests/unit/main` nur noch in `adapters/node-pty/win32/pty.test.ts` (Adapter, nicht Teil dieses Tickets); die Tests von Sprache, Seitenleiste, Board, Fenster usw. legen stattdessen je Fall ein frisches Objekt an.
+  - Die globale Setup-Datei `tests/unit/main/setup-files.ts` (setzte den Datei-Port für alle Tests) ist weg; Tests reichen den Port selbst weiter.
+- Prüfung: `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0; 460 Testdateien, 5105 Tests bestanden, 15 übersprungen wie vorher). `npm run quality:change -- --base feature/fundament`: „No introduced issues in 125 changed files“ (Exit 0).
+- Nicht geprüft: E2E-Stufe `fake` (läuft der Koordinator nach dem Merge), darum bleibt das Kriterium offen und das Ticket in seiner Spalte. Kein Lauf der gestarteten App, nichts unter Windows oder macOS; der Start ist nur über `tests/unit/main/app/compose.test.ts` mit falscher Hülle geprüft.

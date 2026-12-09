@@ -2,33 +2,38 @@
 import { join, relative } from 'node:path'
 import { Menu } from 'electron'
 import { explorer } from '../../shared/contract/explorer'
-import { claudeReady } from '../claude-ready'
 import { publish } from '../ipc/publish'
 import { showNotice } from '../window-notice'
-import { clipboardHost, shellHost } from '../system-host'
+import type { SystemHost } from '../system-host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
-import type { PlatformId } from '../ports/host-platform'
 import { popupMenuOn } from '../windows'
 import { entryMenuItems, type EntryMenuOffer } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
-import { openEntry } from './open-entry'
+import { openEntry, type OpenEntryParts } from './open-entry'
+
+/** Was das Menü braucht: wie beim Öffnen, dazu die Zwischenablage und ob Claude Code bereit ist. */
+interface EntryMenuParts extends OpenEntryParts {
+  system: SystemHost
+  claudeReady(): boolean
+}
 
 export async function showEntryMenu(
+  parts: EntryMenuParts,
   environmentPath: string,
   entry: string,
   { canInsert, canOpenBeside, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
-  contents: Page,
-  host: PlatformId
+  contents: Page
 ): Promise<void> {
-  const found = await resolveEntry(environmentPath, entry)
+  const { files, host, system } = parts
+  const found = await resolveEntry(files, environmentPath, entry)
   if (!found || contents.isDestroyed()) return
 
   // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
-  const showError = (message: string): void => showNotice(contents, { message, detail: entry })
+  const showError = (message: string): void => showNotice(system.dialog, contents, { message, detail: entry })
   // Beim Klick neu geprüft: Das Menü kann lange offen sein.
   const withEntry = async (action: (paths: EntryPaths) => void | Promise<void>): Promise<void> => {
-    const paths = await resolveEntry(environmentPath, entry)
+    const paths = await resolveEntry(files, environmentPath, entry)
     if (!paths) return showError(text.gone)
     await action(paths)
   }
@@ -44,7 +49,7 @@ export async function showEntryMenu(
     canOpenBeside,
     newSession,
     newSessionFiles,
-    canStartSession: claudeReady(),
+    canStartSession: parts.claudeReady(),
     canOpenDefault: !!found.target
   }, {
     insert: () => answer(explorer.insertChosen),
@@ -52,12 +57,12 @@ export async function showEntryMenu(
     openBeside: () => answer(explorer.besideChosen),
     openDefault: () =>
       void withEntry(async () => {
-        const failure = await openEntry(environmentPath, entry, host, contents)
+        const failure = await openEntry(parts, environmentPath, entry, contents)
         if (failure) showError(text.openFailed(failure))
       }),
-    showInFolder: () => void withEntry(({ path }) => shellHost().reveal(path)),
+    showInFolder: () => void withEntry(({ path }) => system.shell.reveal(path)),
     // So wie im Baum, nicht aufgelöst, mit den Trennzeichen des Systems.
-    copyPath: () => void clipboardHost().writeText(relative(environmentPath, join(environmentPath, entry))),
+    copyPath: () => void system.clipboard.writeText(relative(environmentPath, join(environmentPath, entry))),
     // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
     delete: () => answer(explorer.deleteChosen)
   })))

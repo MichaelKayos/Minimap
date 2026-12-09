@@ -5,15 +5,19 @@
 import { app as contract, type WindowNotice } from '../shared/contract/app'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
-import { dialogHost } from './system-host'
+import type { DialogHost } from './ports/host-dialog'
 
-/** `page`: die Seite des Fensters, zu dem die Meldung gehört. */
-export function showNotice(page: Pick<Page, 'isDestroyed' | 'send'> | null | undefined, notice: WindowNotice): void {
+/** `page`: die Seite des Fensters, zu dem die Meldung gehört. `dialog`: ohne Fenster der Dialog des Systems. */
+export function showNotice(
+  dialog: Pick<DialogHost, 'message'>,
+  page: Pick<Page, 'isDestroyed' | 'send'> | null | undefined,
+  notice: WindowNotice
+): void {
   if (page && !page.isDestroyed()) {
     publish(page, contract.notice, notice)
     return
   }
-  void dialogHost().message(null, { kind: 'error', message: notice.message, ...(notice.detail ? { detail: notice.detail } : {}) })
+  void dialog.message(null, { kind: 'error', message: notice.message, ...(notice.detail ? { detail: notice.detail } : {}) })
 }
 
 /** Der Text eines Fehlers für `detail`. */

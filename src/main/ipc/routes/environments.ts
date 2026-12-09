@@ -1,19 +1,20 @@
 /** Anfragen des Bereichs Umgebungen. */
 import { environments } from '../../../shared/contract/environments'
-import {
-  chooseEnvironment,
-  chooseEnvironmentBeside,
-  forgetRecentEnvironment,
-  openRecentEnvironment,
-  openRecentEnvironmentBeside,
-  recentEnvironments,
-  restoreRecentEnvironment
-} from '../../open-environment'
+import type { EnvironmentOpener } from '../../open-environment'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 
-export function routeEnvironments(router: AppRouter): Disposable {
+export function routeEnvironments(router: AppRouter, opener: EnvironmentOpener): Disposable {
+  const {
+    chooseEnvironment,
+    chooseEnvironmentBeside,
+    forgetRecentEnvironment,
+    openRecentEnvironment,
+    openRecentEnvironmentBeside,
+    recentEnvironments,
+    restoreRecentEnvironment
+  } = opener
   return disposeAll([
     router.handle(environments.recent, () => recentEnvironments()),
     router.handle(environments.choose, (_input, sender) =>

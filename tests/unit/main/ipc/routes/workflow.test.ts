@@ -4,7 +4,13 @@ import { workflow } from '../../../../../src/shared/contract/workflow'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
 import type { WorkflowConfigState } from '../../../../../src/shared/workflow/model'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
-import { routeWorkflow } from '../../../../../src/main/ipc/routes/workflow'
+import { routeWorkflow, type WorkflowParts } from '../../../../../src/main/ipc/routes/workflow'
+import type { AppData } from '../../../../../src/main/ports/app-data'
+import type { Page } from '../../../../../src/main/ports/page'
+import { memoryFiles } from '../../../../fakes/memory-files'
+
+/** Lesen und Schreiben sind ersetzt: Der Datei-Port wird nur weitergereicht. */
+const files = memoryFiles({})
 
 type FakeContents = { name: string; destroyed: boolean; isDestroyed: () => boolean; send: ReturnType<typeof vi.fn> }
 type FakeWindow = { environment: { path: string }; contents: FakeContents }
@@ -29,22 +35,12 @@ const mocks = vi.hoisted(() => ({
   logError: vi.fn()
 }))
 
-vi.mock('../../../../../src/main/app-files', () => ({ appFile: (name: string) => `/profil/${name}` }))
-vi.mock('../../../../../src/main/app-data', () => ({ appData: () => ({}) }))
 vi.mock('../../../../../src/main/logger', () => ({ logError: mocks.logError }))
-vi.mock('../../../../../src/main/window-registry', () => ({
-  windowRegistry: () => ({
-    environmentOf: () => null,
-    environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
-  })
-}))
-vi.mock('../../../../../src/main/ipc/routes/window', () => ({ environmentPathOf: (sender: { environment: string }) => sender.environment }))
 vi.mock('../../../../../src/main/explorer/entries', () => ({ resolveEntry: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/config-store', () => ({ saveWorkflowConfig: vi.fn(), storedWorkflowEntry: vi.fn(), workflowDefaults: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/images', () => ({ readTicketImage: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/read', () => ({ resolveRoot: vi.fn() }))
 vi.mock('../../../../../src/shared/workflow/pending-links', () => ({ forgetLink: vi.fn(), pendingLinks: vi.fn(), rememberLink: vi.fn() }))
-vi.mock('../../../../../src/main/workflow/preferences', () => ({ boardPreferences: vi.fn(), setBoardPreferences: vi.fn() }))
 vi.mock('../../../../../src/main/workflow/write', () => ({
   assignEpic: vi.fn(), checkReference: vi.fn(), createFeature: vi.fn(), createTicket: vi.fn(), editFeature: vi.fn(), setFeatureSunset: vi.fn(), updateTicket: vi.fn()
 }))
@@ -102,12 +98,23 @@ beforeEach(() => {
   }
   state.windows = [windowOf('/ost', ost), windowOf('/ost', ost2), windowOf('/west', west)]
   state.templatesListener = undefined
-  mocks.readTemplateLists.mockImplementation((path: string) => Promise.resolve({ repo: [], local: [], invalid: [], path }))
+  mocks.readTemplateLists.mockImplementation((_files: unknown, path: string) => Promise.resolve({ repo: [], local: [], invalid: [], path }))
   const register = (entry: { channel: string }, handler: Handler): { dispose(): void } => {
     handlers.set(entry.channel, handler)
     return { dispose() {} }
   }
-  routeWorkflow({ handle: register, on: register } as unknown as AppRouter)
+  routeWorkflow({ handle: register, on: register } as unknown as AppRouter, {
+    files,
+    appData: {} as AppData,
+    appFiles: { file: (name: string) => `/profil/${name}` },
+    registry: {
+      // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
+      environmentOf: (sender: { environment?: string }) => (sender.environment ? { path: sender.environment, name: '' } : null),
+      environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents as unknown as Page }))
+    },
+    backlog: { backlogCollapsed: vi.fn(), setBacklogCollapsed: vi.fn() },
+    preferences: { boardPreferences: vi.fn(), setBoardPreferences: vi.fn() }
+  } as unknown as WorkflowParts)
 })
 
 describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
@@ -140,7 +147,7 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
     mocks.workflowConfigState.mockResolvedValueOnce(before).mockResolvedValue(after)
     mocks.writeRepoConfig.mockResolvedValue({ kind: 'saved', hash: 'h1' })
     expect(await call(workflow.storeConfigInRepo, undefined)).toEqual({ kind: 'saved', state: after })
-    expect(mocks.writeRepoConfig).toHaveBeenCalledWith('/ost', before.config, null, true, undefined)
+    expect(mocks.writeRepoConfig).toHaveBeenCalledWith(files, '/ost', before.config, null, true, undefined)
     expect(sentTo(ost, workflow.configChanged)).toEqual([after])
     expect(sentTo(ost2, workflow.configChanged)).toEqual([after])
     expect(sentTo(west, workflow.configChanged)).toEqual([])
@@ -159,11 +166,11 @@ describe('workflow.storeConfigInRepo („Im Repository speichern“)', () => {
     mocks.workflowConfigState.mockResolvedValue(config('local'))
     mocks.writeRepoConfig.mockResolvedValue({ kind: 'refused' })
     await call(workflow.storeConfigInRepo, undefined)
-    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith('/ost', expect.anything(), null, true, undefined)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), null, true, undefined)
 
     mocks.readTemplateLists.mockResolvedValue({ repo: [], local: [{ id: 'x' }], invalid: [] })
     await call(workflow.storeConfigInRepo, undefined)
-    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith('/ost', expect.anything(), null, false, undefined)
+    expect(mocks.writeRepoConfig).toHaveBeenLastCalledWith(files, '/ost', expect.anything(), null, false, undefined)
   })
 })
 
@@ -176,7 +183,7 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
     expect(sentTo(ost, workflow.templatesChanged)).toHaveLength(1)
     expect(sentTo(ost2, workflow.templatesChanged)).toHaveLength(1)
     // Jedes Fenster liest mit dem Ordner seiner eigenen Umgebung und dem lokalen Ordner.
-    expect(mocks.readTemplateLists).toHaveBeenCalledWith('/west', expect.stringMatching(/templates$/))
+    expect(mocks.readTemplateLists).toHaveBeenCalledWith(files, '/west', expect.stringMatching(/templates$/))
   })
 
   it('speichern im Repository: nur die Fenster dieser Umgebung', async () => {

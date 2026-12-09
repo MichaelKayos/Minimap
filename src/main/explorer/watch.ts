@@ -4,6 +4,7 @@
  * auch `node_modules` flüssig.
  */
 import { basename, dirname, join } from 'node:path'
+import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
@@ -42,12 +43,13 @@ class FolderView {
   private sentState?: string
 
   constructor(
+    private readonly files: EnvironmentFiles,
     private readonly environmentPath: string,
     private readonly folder: string,
     private readonly contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
     private readonly entryTouched: (folder: string, name: string) => void,
-    private readonly files: FileWatcher
+    private readonly fileWatcher: FileWatcher
   ) {
     this.attach()
     void this.read()
@@ -59,7 +61,7 @@ class FolderView {
    */
   private attach(): void {
     const target = join(this.environmentPath, this.folder)
-    this.watcher = this.files.watch(target, { depth: 0 }, (event) => {
+    this.watcher = this.fileWatcher.watch(target, { depth: 0 }, (event) => {
       switch (event.kind) {
         case 'touched':
           if (dirname(event.path) === target) this.entryTouched(this.folder, basename(event.path))
@@ -107,8 +109,8 @@ class FolderView {
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
       await timeOperation('explorer.read-folder', async () => {
-        const path = await resolveFolder(this.environmentPath, this.folder)
-        if (path) listing.entries = await readEntries(this.environmentPath, this.folder)
+        const path = await resolveFolder(this.files, this.environmentPath, this.folder)
+        if (path) listing.entries = await readEntries(this.files, this.environmentPath, this.folder)
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
@@ -154,6 +156,7 @@ const explorers = new WindowPart<ExplorerOfWindow>()
  * Inhalt, danach bei jeder Änderung. Die übrigen beobachtet die App nicht mehr.
  */
 export function showExplorerFolders(
+  files: EnvironmentFiles,
   environmentPath: string,
   folders: readonly string[],
   contents: Page,
@@ -175,6 +178,6 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(environmentPath, folder, contents, entryTouched, watcher))
+    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, watcher))
   }
 }

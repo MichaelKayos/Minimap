@@ -7,10 +7,9 @@
 import { workflow } from '../../shared/contract/workflow'
 import type { BoardPreferences } from '../../shared/workflow/model'
 import { asObject } from '../../shared/as-object'
-import { appData } from '../app-data'
-import { broadcast } from '../ipc/publish'
+import { APP_FILES, type AppData } from '../ports/app-data'
+import type { Broadcast } from '../ipc/publish'
 import { logError } from '../logger'
-import { APP_FILES } from '../ports/app-data'
 
 const KEYS = {
   openOnly: 'workflowOpenOnly',
@@ -19,45 +18,53 @@ const KEYS = {
   bugSession: 'workflowBugSession'
 } as const
 
-let current: BoardPreferences | undefined
+/** Die Wahl, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
+export function createBoardPreferences({ appData, broadcast }: { appData: AppData; broadcast: Broadcast }) {
+  let current: BoardPreferences | undefined
 
-export function boardPreferences(): BoardPreferences {
-  if (!current) {
-    let stored: Record<string, unknown> = {}
+  function boardPreferences(): BoardPreferences {
+    if (!current) {
+      let stored: Record<string, unknown> = {}
+      try {
+        stored = asObject(appData.read(APP_FILES.settings))
+      } catch (error) {
+        logError('workflow.preferences.read', error)
+      }
+      const choice = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined)
+      current = {
+        openOnly: stored[KEYS.openOnly] === true,
+        layout: stored[KEYS.layout] === 'list' ? 'list' : 'board',
+        ticketSession: choice(stored[KEYS.ticketSession]),
+        bugSession: choice(stored[KEYS.bugSession])
+      }
+    }
+    return current
+  }
+
+  /** Merkt sich die Wahl und sagt es allen Fenstern. */
+  function setBoardPreferences(change: { [K in keyof BoardPreferences]?: BoardPreferences[K] | undefined }): void {
+    const before = boardPreferences()
+    const next: BoardPreferences = {
+      openOnly: change.openOnly ?? before.openOnly,
+      layout: change.layout ?? before.layout,
+      ticketSession: change.ticketSession ?? before.ticketSession,
+      bugSession: change.bugSession ?? before.bugSession
+    }
+    const keys = Object.keys(KEYS) as (keyof typeof KEYS)[]
+    if (keys.every((key) => next[key] === before[key])) return
+    current = next
     try {
-      stored = asObject(appData().read(APP_FILES.settings))
+      // Andere Einstellungen in der Datei bleiben. Eine Wahl, die es noch nicht gibt, kommt nicht in die Datei.
+      for (const key of keys) if (next[key] !== undefined) appData.setKey(APP_FILES.settings, KEYS[key], next[key])
     } catch (error) {
-      logError('workflow.preferences.read', error)
+      // Bis zum Beenden gilt die Wahl trotzdem.
+      logError('workflow.preferences.write', error)
     }
-    const choice = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined)
-    current = {
-      openOnly: stored[KEYS.openOnly] === true,
-      layout: stored[KEYS.layout] === 'list' ? 'list' : 'board',
-      ticketSession: choice(stored[KEYS.ticketSession]),
-      bugSession: choice(stored[KEYS.bugSession])
-    }
+    broadcast(workflow.preferencesChanged, next)
   }
-  return current
+
+  return { boardPreferences, setBoardPreferences }
 }
 
-/** Merkt sich die Wahl und sagt es allen Fenstern. */
-export function setBoardPreferences(change: { [K in keyof BoardPreferences]?: BoardPreferences[K] | undefined }): void {
-  const before = boardPreferences()
-  const next: BoardPreferences = {
-    openOnly: change.openOnly ?? before.openOnly,
-    layout: change.layout ?? before.layout,
-    ticketSession: change.ticketSession ?? before.ticketSession,
-    bugSession: change.bugSession ?? before.bugSession
-  }
-  const keys = Object.keys(KEYS) as (keyof typeof KEYS)[]
-  if (keys.every((key) => next[key] === before[key])) return
-  current = next
-  try {
-    // Andere Einstellungen in der Datei bleiben. Eine Wahl, die es noch nicht gibt, kommt nicht in die Datei.
-    for (const key of keys) if (next[key] !== undefined) appData().setKey(APP_FILES.settings, KEYS[key], next[key])
-  } catch (error) {
-    // Bis zum Beenden gilt die Wahl trotzdem.
-    logError('workflow.preferences.write', error)
-  }
-  broadcast(workflow.preferencesChanged, next)
-}
+/** Die Wahl, wie `createBoardPreferences` sie anlegt. */
+export type BoardPreferencesStore = ReturnType<typeof createBoardPreferences>

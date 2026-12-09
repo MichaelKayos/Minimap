@@ -8,8 +8,7 @@ import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
 import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
 import { sha1OfBytes } from './preview'
-import { environmentFilesPort } from '../environment-files'
-import type { FileReason, WriteExpectation } from '../ports/environment-files'
+import type { EnvironmentFiles, FileReason, WriteExpectation } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
 
@@ -23,9 +22,9 @@ type Where = { exists: boolean } | { problem: string }
  * der Umgebung liegen. Eine Datei, die es nicht mehr gibt, legt die App an
  * ihrem Pfad neu an, wenn ihr Ordner noch da ist.
  */
-async function whereToWrite(environmentPath: string, entry: string): Promise<Where> {
+async function whereToWrite(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<Where> {
   const text = messages().failures.save
-  const found = await environmentFilesPort().resolve(environmentPath, entry)
+  const found = await files.resolve(environmentPath, entry)
   switch (found.kind) {
     case 'entry':
       return { exists: true }
@@ -60,15 +59,15 @@ function problemOf(reason: FileReason): string {
 }
 
 /** Die Datei, wie sie jetzt ist: ihre Bytes bis eins über `PREVIEW_TEXT_BYTES` mit ihrer `version`, `absent` oder ein Grund, nicht zu schreiben. */
-async function currentOf(environmentPath: string, entry: string, exists: boolean): Promise<Current | 'absent' | { problem: string }> {
+async function currentOf(files: EnvironmentFiles, environmentPath: string, entry: string, exists: boolean): Promise<Current | 'absent' | { problem: string }> {
   if (!exists) return 'absent'
-  const read = await environmentFilesPort().readBytes(environmentPath, entry, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
+  const read = await files.readBytes(environmentPath, entry, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
   if (!('reason' in read)) return { bytes: read.data, version: read.version }
   switch (read.reason) {
     case 'missing':
       return 'absent'
     case 'not-a-file':
-      return { problem: (await environmentFilesPort().kind(environmentPath, entry)) === 'folder' ? messages().failures.save.isFolder : messages().failures.save.notAFile }
+      return { problem: (await files.kind(environmentPath, entry)) === 'folder' ? messages().failures.save.isFolder : messages().failures.save.notAFile }
     case 'outside':
     case 'too-large':
     case 'failed':
@@ -96,8 +95,8 @@ function expectationOf(current: Current | 'absent', expectedHash: string | null,
 }
 
 /** Darf die App die vorhandene Datei ändern? Umbenennen fragt nicht nach den Rechten der Datei, nur nach denen ihres Ordners. */
-async function mayChange(environmentPath: string, entry: string): Promise<boolean> {
-  const found = await environmentFilesPort().stat(environmentPath, entry)
+async function mayChange(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<boolean> {
+  const found = await files.stat(environmentPath, entry)
   return !('reason' in found) && found.writable
 }
 
@@ -108,6 +107,7 @@ async function mayChange(environmentPath: string, entry: string): Promise<boolea
  * sie neu.
  */
 export async function saveFile(
+  files: EnvironmentFiles,
   environmentPath: string,
   entry: unknown,
   text: unknown,
@@ -118,9 +118,9 @@ export async function saveFile(
     return failed(messages().failures.save.invalidInput)
   }
   if (typeof entry !== 'string') return failed(messages().failures.save.invalidPath)
-  const where = await whereToWrite(environmentPath, entry)
+  const where = await whereToWrite(files, environmentPath, entry)
   if ('problem' in where) return failed(where.problem)
-  const current = await currentOf(environmentPath, entry, where.exists)
+  const current = await currentOf(files, environmentPath, entry, where.exists)
   if (typeof current === 'object' && 'problem' in current) return failed(current.problem)
   const expect = expectationOf(current, expectedHash, overwrite === true)
   if (expect === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }
@@ -128,8 +128,8 @@ export async function saveFile(
   const shaped = encodeLike(text, current !== 'absent' && current.bytes.length ? current.bytes : undefined)
   const bytes = Buffer.from(shaped, 'utf8')
   if (bytes.length > PREVIEW_TEXT_BYTES) return failed(messages().failures.save.tooLarge)
-  if (current !== 'absent' && !(await mayChange(environmentPath, entry))) return failed(messages().failures.save.noPermission)
-  const written = await environmentFilesPort().writeText(environmentPath, entry, shaped, expect)
+  if (current !== 'absent' && !(await mayChange(files, environmentPath, entry))) return failed(messages().failures.save.noPermission)
+  const written = await files.writeText(environmentPath, entry, shaped, expect)
   if ('version' in written) return { ok: true, hash: sha1OfBytes(bytes) }
   if (written.reason === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }
   return failed(problemOf(written.reason))

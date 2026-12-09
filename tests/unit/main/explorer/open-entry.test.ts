@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSystemHost } from '../../fake-system-host'
 import { openEntry, startsProgram, type OpenTarget } from '../../../../src/main/explorer/open-entry'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
-const { dialog, shell } = fakeSystemHost()
+const system = fakeSystemHost()
+const { dialog, shell } = system
 
 const file = (path: string, executable = false): OpenTarget => ({ path, folder: false, executable })
 const folder = (path: string): OpenTarget => ({ path, folder: true, executable: true })
@@ -58,7 +60,7 @@ describe('Rückfrage vor „Im Standardprogramm öffnen“ (A11)', () => {
 
   it('fragt bei einer .bat mit Text, Knöpfen in fester Reihenfolge, „Im Ordner zeigen“ als Vorgabe', async () => {
     dialog.message.mockResolvedValue(2)
-    await openEntry(environment, 'start18.bat', 'win32', null)
+    await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)
     expect(dialog.message).toHaveBeenCalledOnce()
     const [page, options] = dialog.message.mock.calls[0]!
     expect(page).toBeNull()
@@ -70,33 +72,33 @@ describe('Rückfrage vor „Im Standardprogramm öffnen“ (A11)', () => {
 
   it('nennt unter macOS den Finder', async () => {
     dialog.message.mockResolvedValue(2)
-    await openEntry(environment, 'start18.bat', 'darwin', null)
+    await openEntry({ files: environmentFiles, host: 'darwin', system }, environment, 'start18.bat', null)
     expect(dialog.message.mock.calls[0]![1].buttons?.[0]).toBe('Im Finder zeigen')
   })
 
   it('Abbrechen startet nichts und zeigt nichts', async () => {
     dialog.message.mockResolvedValue(2)
-    expect(await openEntry(environment, 'start18.bat', 'win32', null)).toBeUndefined()
+    expect(await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)).toBeUndefined()
     expect(shell.openPath).not.toHaveBeenCalled()
     expect(shell.reveal).not.toHaveBeenCalled()
   })
 
   it('die Vorgabe zeigt die Datei im Ordner, statt sie zu starten', async () => {
     dialog.message.mockResolvedValue(0)
-    expect(await openEntry(environment, 'start18.bat', 'win32', null)).toBeUndefined()
+    expect(await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)).toBeUndefined()
     expect(shell.reveal).toHaveBeenCalledWith(join(environment, 'start18.bat'))
     expect(shell.openPath).not.toHaveBeenCalled()
   })
 
   it('erst „Öffnen“ startet sie', async () => {
     dialog.message.mockResolvedValue(1)
-    await openEntry(environment, 'start18.bat', 'win32', null)
+    await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'start18.bat', null)
     expect(shell.openPath).toHaveBeenCalledWith(join(environment, 'start18.bat'))
     expect(shell.reveal).not.toHaveBeenCalled()
   })
 
   it('ein Dokument öffnet ohne Rückfrage', async () => {
-    await openEntry(environment, 'notiz.txt', 'win32', null)
+    await openEntry({ files: environmentFiles, host: 'win32', system }, environment, 'notiz.txt', null)
     expect(dialog.message).not.toHaveBeenCalled()
     expect(shell.openPath).toHaveBeenCalledWith(join(environment, 'notiz.txt'))
   })

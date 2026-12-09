@@ -12,7 +12,7 @@ import { messages } from '../../../shared/i18n/current'
 import { mayAttach } from '../../new-session'
 import { timeOperation } from '../../../shared/timing'
 import { releaseResume, resumeClaimFor, type ResumeClaim } from '../../resume'
-import { listedAfresh, listedNow, sessionInEnvironment } from '../../sessions'
+import type { Sessions } from '../../sessions'
 import { undisturbedByStop } from '../../stop'
 import {
   attachStarting,
@@ -23,7 +23,7 @@ import {
   terminalScreenReceived,
   writeTerminal
 } from '../../terminals'
-import { windowRegistry } from '../../window-registry'
+import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../publish'
 import type { AppRouter } from '../sender'
 import { scopeOf, type Disposable, type WindowScope } from '../window-scope'
@@ -33,14 +33,18 @@ import { disposeAll } from './dispose-all'
  * Ist die Session in einem anderen Fenster offen, kommt es nach vorn und zeigt sie.
  * Nur für Sessions der Umgebung des fragenden Fensters (Nachlauf 01).
  */
-export async function showTerminalElsewhere(sessionId: string, asking: Page): Promise<boolean> {
+export async function showTerminalElsewhere(
+  sessionId: string,
+  asking: Page,
+  { sessions, registry }: { sessions: Pick<Sessions, 'sessionInEnvironment'>; registry: TerminalDependencies['registry'] }
+): Promise<boolean> {
   const owner = terminalOwner(sessionId)
   if (!owner || owner.id === asking.id) return false
-  const environment = windowRegistry().environmentOf(asking)
-  if (!environment || !(await sessionInEnvironment(environment.path, sessionId))) return false
+  const environment = registry.environmentOf(asking)
+  if (!environment || !(await sessions.sessionInEnvironment(environment.path, sessionId))) return false
   // Das Fenster kann beim Warten zugegangen sein.
   if (owner.isDestroyed() || terminalOwner(sessionId)?.id !== owner.id) return false
-  windowRegistry().focusPage(owner.id)
+  registry.focusPage(owner.id)
   publish(owner, terminal.show, sessionId)
   return true
 }
@@ -88,13 +92,13 @@ async function attachNow(
     async () =>
       claim.attachId ??
       startedAttachId ??
-      (await listedNow(sessionId))?.attachId ??
+      (await dependencies.sessions.listedNow(sessionId))?.attachId ??
       // Die gemeinsame Abfrage kann begonnen haben, bevor die Session lief.
-      (await listedAfresh(sessionId))?.attachId ??
+      (await dependencies.sessions.listedAfresh(sessionId))?.attachId ??
       (await dependencies.data.liveJobAttachId(sessionId))
   )
   // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-  const environment = asking.isDestroyed() ? null : windowRegistry().environmentOf(asking)
+  const environment = asking.isDestroyed() ? null : dependencies.registry.environmentOf(asking)
   // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
   const owner = terminalOwner(sessionId)
   if (owner && owner.id !== asking.id) return false
@@ -109,7 +113,7 @@ async function attachNow(
   // Was dieses Fenster nicht selbst gestartet oder fortgesetzt hat, muss in seiner
   // Umgebung stehen: sonst könnte ein Fenster in eine fremde Session schreiben (Nachlauf 01).
   const ownStart = !!claim.attachId || !!startedAttachId
-  if (!ownStart && !(await sessionInEnvironment(environment.path, sessionId))) {
+  if (!ownStart && !(await dependencies.sessions.sessionInEnvironment(environment.path, sessionId))) {
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   // Ein endendes `attach` der Session läuft erst zu Ende, dann kommt das neue.
@@ -124,11 +128,13 @@ export interface TerminalDependencies {
   platform: Pick<HostPlatform, 'claudeTerminal'>
   data: Pick<ClaudeData, 'liveJobAttachId'>
   pty: PtyPort
+  sessions: Pick<Sessions, 'listedNow' | 'listedAfresh' | 'sessionInEnvironment'>
+  registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage'>
 }
 
 export function routeTerminal(router: AppRouter, dependencies: TerminalDependencies): Disposable {
   return disposeAll([
-    router.handle(terminal.showElsewhere, (sessionId, sender) => showTerminalElsewhere(sessionId, sender)),
+    router.handle(terminal.showElsewhere, (sessionId, sender) => showTerminalElsewhere(sessionId, sender, dependencies)),
     router.handle(terminal.attach, ({ sessionId, size }, sender) =>
       timeOperation('terminal:attach', () => attach(sessionId, size, sender, dependencies))
     ),

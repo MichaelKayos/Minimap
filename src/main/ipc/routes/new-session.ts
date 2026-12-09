@@ -1,13 +1,15 @@
 /** Anfragen des Bereichs Neue Session. */
 import { newSession } from '../../../shared/contract/new-session'
 import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
-import { appData } from '../../app-data'
+import type { AppData } from '../../ports/app-data'
+import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../folders'
 import { logError } from '../../logger'
 import { startNewSession, type NewSessionDependencies, type RunInTerminal, type StartInput } from '../../new-session'
 import { forgetChoices, rememberChoices, startChoices, toChoices } from '../../new-session-choices'
 import { timeOperation } from '../../../shared/timing'
 import type { ClaudeData } from '../../ports/claude-data'
+import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import { closeStartTerminal, resizeStartTerminal, runInStartTerminal, writeStartTerminal } from '../../start-terminal'
 import type { Page } from '../../ports/page'
@@ -16,20 +18,25 @@ import type { AppRouter } from '../sender'
 import { publish } from '../publish'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
-import { environmentPathOf, reportSessionProgress } from './window'
+import { environmentPathIn, reportSessionProgress } from './window'
 
 /** Sagt der Karte „Neue Session“, was jetzt gemerkt ist. */
-async function announceChoices(sender: Page, environmentPath: string): Promise<void> {
-  const choices = await startChoices(appData(), environmentPath)
+async function announceChoices(appData: AppData, files: EnvironmentFiles, sender: Page, environmentPath: string): Promise<void> {
+  const choices = await startChoices(appData, files, environmentPath)
   if (!sender.isDestroyed()) publish(sender, newSession.choicesChanged, choices)
 }
 
 /** Merkt sich die Wahl aus dem Dialog, ohne Namen und erste Nachricht. */
-function dialogInput(environmentPath: string, request: NewSessionRequest, sender: Page): StartInput {
+function dialogInput(
+  { appData, files }: Pick<NewSessionRouteDependencies, 'appData' | 'files'>,
+  environmentPath: string,
+  request: NewSessionRequest,
+  sender: Page
+): StartInput {
   const choices = toChoices(request)
   try {
-    rememberChoices(appData(), environmentPath, choices)
-    void announceChoices(sender, environmentPath).catch((error: unknown) => logError('Wahl melden', error))
+    rememberChoices(appData, environmentPath, choices)
+    void announceChoices(appData, files, sender, environmentPath).catch((error: unknown) => logError('Wahl melden', error))
   } catch (error) {
     // Der Start geht vor.
     logError('Wahl für den Schnellstart merken', error)
@@ -42,10 +49,13 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
     Pick<HostPlatform, 'claudeTerminal' | 'shellVariables'>
   data: NewSessionDependencies['data'] & Pick<ClaudeData, 'settingsVariables' | 'claudeDefaults'>
   pty: PtyPort
+  appData: AppData
+  registry: Pick<WindowRegistry, 'environmentOf'>
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
-  const { platform, data, pty } = dependencies
+  const { platform, data, files, pty, appData } = dependencies
+  const environmentPathOf = environmentPathIn(dependencies.registry)
   // Die Variablen gelten, bis der Dialog neu aufgeht: Die Login-Shell braucht
   // spürbar lange, und jeder Wechsel im Dialog fragt neu.
   let shellVariables: Promise<Record<string, string | undefined>> | undefined
@@ -54,7 +64,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       timeOperation('sessions:start', async () => {
         const path = environmentPathOf(sender)
         // Ohne `await` vor einer Eingabe aus dem Dialog: Sie ist schon vollständig.
-        const input = request ? dialogInput(path, request, sender) : await startChoices(appData(), path)
+        const input = request ? dialogInput(dependencies, path, request, sender) : await startChoices(appData, files, path)
         const viaTerminal: RunInTerminal | undefined = terminal && ((args, cwd, stop) =>
           runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, stop))
         return startNewSession(
@@ -71,17 +81,17 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       shellVariables = undefined
       return {
         // Wie beim Schnellstart.
-        choices: await startChoices(appData(), environmentPathOf(sender))
+        choices: await startChoices(appData, files, environmentPathOf(sender))
       }
     }),
-    router.handle(newSession.choices, (_input, sender) => startChoices(appData(), environmentPathOf(sender))),
+    router.handle(newSession.choices, (_input, sender) => startChoices(appData, files, environmentPathOf(sender))),
     router.handle(newSession.resetChoices, async (_input, sender) => {
       const path = environmentPathOf(sender)
-      forgetChoices(appData(), path)
-      await announceChoices(sender, path)
+      forgetChoices(appData, path)
+      await announceChoices(appData, files, sender, path)
     }),
     router.handle(newSession.claudeDefaults, async ({ folder, model }, sender) => {
-      const startFolder = await resolveFolder(environmentPathOf(sender), folder)
+      const startFolder = await resolveFolder(files, environmentPathOf(sender), folder)
       if (!startFolder) return {}
       shellVariables ??= platform.shellVariables(data.settingsVariables).catch((error: unknown) => {
         shellVariables = undefined
@@ -89,7 +99,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       })
       return data.claudeDefaults(startFolder, await shellVariables, model)
     }),
-    router.handle(newSession.folders, (_input, sender) => listFolders(environmentPathOf(sender))),
+    router.handle(newSession.folders, (_input, sender) => listFolders(files, environmentPathOf(sender))),
     router.on(newSession.writeTerminal, ({ requestId, data }, sender) => writeStartTerminal(sender, requestId, data)),
     router.on(newSession.resizeTerminal, ({ requestId, size }, sender) =>
       resizeStartTerminal(sender, requestId, size)

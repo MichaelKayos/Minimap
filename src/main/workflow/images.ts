@@ -7,16 +7,16 @@ import { imageTypeOfPath, sniffImageType } from '../../shared/workflow/images'
 import { ticketAssetPath, ticketLocation } from '../../shared/workflow/markdown'
 import { MAX_TICKET_IMAGE_BYTES, type TicketImageFile } from '../../shared/workflow/model'
 import { relativePath } from '../../shared/workflow/paths'
-import { environmentFilesPort } from '../environment-files'
+import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** `src` wie im Markdown, relativ zum Ordner des Tickets `ticketPath`. */
-export async function readTicketImage(environmentPath: string, ticketPath: string, src: string): Promise<TicketImageFile> {
+export async function readTicketImage(files: EnvironmentFiles, environmentPath: string, ticketPath: string, src: string): Promise<TicketImageFile> {
   const ticket = relativePath(ticketPath)
   if (!ticket || !ticketLocation(ticket)) return { kind: 'refused' }
   const asset = ticketAssetPath(ticket, src)
   const expected = asset ? imageTypeOfPath(asset) : undefined
   if (!asset || !expected || relativePath(asset) !== asset) return { kind: 'refused' }
-  const read = await environmentFilesPort().readBytes(environmentPath, asset, MAX_TICKET_IMAGE_BYTES)
+  const read = await files.readBytes(environmentPath, asset, MAX_TICKET_IMAGE_BYTES)
   if ('reason' in read) {
     switch (read.reason) {
       case 'missing':
@@ -25,7 +25,7 @@ export async function readTicketImage(environmentPath: string, ticketPath: strin
         return { kind: 'tooLarge' }
       // Ein Verweis nach außen ist da, aber nicht zu lesen; ein Ordner des Pfads, der hinausführt, findet nichts.
       case 'outside':
-        return (await environmentFilesPort().kind(environmentPath, asset, { follow: false })) === 'link' ? { kind: 'refused' } : { kind: 'missing' }
+        return (await files.kind(environmentPath, asset, { follow: false })) === 'link' ? { kind: 'refused' } : { kind: 'missing' }
       case 'not-a-file':
       case 'failed':
         return { kind: 'refused' }

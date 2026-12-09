@@ -3,26 +3,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../../../src/shared/contract/workflow'
+import { createAppData } from '../../../../src/main/adapters/app-data'
+import { createBoardPreferences, type BoardPreferencesStore } from '../../../../src/main/workflow/preferences'
 
 let userData: string
 const sent: { channel: string; value: unknown }[] = []
 
-vi.mock('../../../../src/main/ipc/publish', () => ({
-  broadcast: (entry: { channel: string }, value: unknown) => sent.push({ channel: entry.channel, value })
-}))
-vi.mock('../../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${userData}/${name}`) }
-})
 vi.mock('../../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 const settingsFile = (): string => join(userData, 'settings.json')
 const stored = async (): Promise<Record<string, unknown>> => JSON.parse(await readFile(settingsFile(), 'utf8'))
 
-/** Ein frischer Prozess: Der Zwischenspeicher des Moduls ist leer, `settings.json` bleibt. */
-async function start(): Promise<typeof import('../../../../src/main/workflow/preferences')> {
-  vi.resetModules()
-  return import('../../../../src/main/workflow/preferences')
+/** Ein frischer Prozess: Der Zwischenspeicher ist leer, `settings.json` bleibt. */
+async function start(): Promise<BoardPreferencesStore> {
+  return createBoardPreferences({
+    appData: createAppData((name) => `${userData}/${name}`),
+    broadcast: (entry, value) => void sent.push({ channel: entry.channel, value })
+  })
 }
 
 beforeEach(async () => {

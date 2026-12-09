@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readPreview } from '../../../../src/main/explorer/preview'
 import { saveFile } from '../../../../src/main/explorer/save'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 /** Solange `on`, scheitert jedes Schreiben von Bytes mit `code`, wie bei einem Absturz mitten im Speichern. */
 const abort = vi.hoisted(() => ({ on: false, code: 'EIO' }))
@@ -38,10 +39,10 @@ afterAll(() => rm(environment, { recursive: true, force: true }))
 describe('saveFile bei einem Abbruch (dateien/25)', () => {
   it('lässt die Datei beim alten Stand, wenn das Schreiben mittendrin abbricht', async () => {
     await writeFile(join(environment, 'a.txt'), 'alter Inhalt\n')
-    const preview = await readPreview(environment, 'a.txt')
+    const preview = await readPreview(environmentFiles, environment, 'a.txt')
     if (preview.kind !== 'text') throw new Error('Kein Text')
     abort.on = true
-    const result = await saveFile(environment, 'a.txt', 'neuer Inhalt\n', preview.hash, false)
+    const result = await saveFile(environmentFiles, environment, 'a.txt', 'neuer Inhalt\n', preview.hash, false)
     abort.on = false
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
     expect(await readFile(join(environment, 'a.txt'), 'utf8')).toBe('alter Inhalt\n')
@@ -55,11 +56,11 @@ describe('saveFile bei einem Abbruch (dateien/25)', () => {
     ['EIO', 'Die Datei ließ sich nicht speichern.']
   ])('meldet %s mit eigenem Text und lässt die Datei, wie sie war', async (code, message) => {
     await writeFile(join(environment, 'b.txt'), 'alter Inhalt\n')
-    const preview = await readPreview(environment, 'b.txt')
+    const preview = await readPreview(environmentFiles, environment, 'b.txt')
     if (preview.kind !== 'text') throw new Error('Kein Text')
     abort.on = true
     abort.code = code
-    const result = await saveFile(environment, 'b.txt', 'neuer Inhalt\n', preview.hash, false)
+    const result = await saveFile(environmentFiles, environment, 'b.txt', 'neuer Inhalt\n', preview.hash, false)
     abort.on = false
     expect(result).toEqual({ ok: false, reason: 'failed', message })
     expect(await readFile(join(environment, 'b.txt'), 'utf8')).toBe('alter Inhalt\n')

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { listFolders, resolveFolder } from '../../../../src/main/folders'
 import { readEntries, resolveEntry } from '../../../../src/main/explorer/entries'
+import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 
 const windows = process.platform === 'win32'
 
@@ -31,19 +32,19 @@ afterAll(async () => {
 
 describe('Startordner prüfen (folders.ts)', () => {
   it('nimmt Ordner der Umgebung, keine außerhalb, keine Datei, keinen Verweis nach außen', async () => {
-    expect(await resolveFolder(env, 'src')).toBe(join(env, 'src'))
-    expect(await resolveFolder(env, '')).toBe(env)
-    expect(await resolveFolder(env, '..')).toBeUndefined()
-    expect(await resolveFolder(env, join('..', 'Draußen'))).toBeUndefined()
-    expect(await resolveFolder(env, join('src', 'a.ts'))).toBeUndefined()
-    expect(await resolveFolder(env, 'fehlt')).toBeUndefined()
-    expect(await resolveFolder(env, 'nach-draussen')).toBeUndefined()
+    expect(await resolveFolder(environmentFiles, env, 'src')).toBe(join(env, 'src'))
+    expect(await resolveFolder(environmentFiles, env, '')).toBe(env)
+    expect(await resolveFolder(environmentFiles, env, '..')).toBeUndefined()
+    expect(await resolveFolder(environmentFiles, env, join('..', 'Draußen'))).toBeUndefined()
+    expect(await resolveFolder(environmentFiles, env, join('src', 'a.ts'))).toBeUndefined()
+    expect(await resolveFolder(environmentFiles, env, 'fehlt')).toBeUndefined()
+    expect(await resolveFolder(environmentFiles, env, 'nach-draussen')).toBeUndefined()
     // Ein Verweis nach innen führt zum echten Ordner.
-    expect(await resolveFolder(env, 'nach-innen')).toBe(join(env, 'src'))
+    expect(await resolveFolder(environmentFiles, env, 'nach-innen')).toBe(join(env, 'src'))
   })
 
   it('listet Ordner Ebene für Ebene, ohne Verweisen zu folgen', async () => {
-    const { folders, truncated } = await listFolders(env)
+    const { folders, truncated } = await listFolders(environmentFiles, env)
     expect(truncated).toBe(false)
     expect(folders).toEqual(['', 'src', join('src', 'tief')])
   })
@@ -51,37 +52,37 @@ describe('Startordner prüfen (folders.ts)', () => {
 
 describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   it('lehnt Pfade außerhalb, über .. und die Umgebung selbst ab', async () => {
-    expect(await resolveEntry(env, join('src', 'a.ts'))).toEqual({ path: join(env, 'src', 'a.ts'), target: join(env, 'src', 'a.ts') })
-    expect(await resolveEntry(env, '')).toBeUndefined()
-    expect(await resolveEntry(env, '.')).toBeUndefined()
-    expect(await resolveEntry(env, join('..', 'Draußen', 'geheim.txt'))).toBeUndefined()
-    expect(await resolveEntry(env, join('src', '..', '..', 'Draußen'))).toBeUndefined()
-    expect(await resolveEntry(env, join(outside, 'geheim.txt'))).toBeUndefined()
-    expect(await resolveEntry(env, 42)).toBeUndefined()
-    expect(await resolveEntry(env, 'fehlt.txt')).toBeUndefined()
-    if (windows) expect(await resolveEntry(env, '\\\\server\\freigabe\\x')).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, join('src', 'a.ts'))).toEqual({ path: join(env, 'src', 'a.ts'), target: join(env, 'src', 'a.ts') })
+    expect(await resolveEntry(environmentFiles, env, '')).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, '.')).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, join('..', 'Draußen', 'geheim.txt'))).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, join('src', '..', '..', 'Draußen'))).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, join(outside, 'geheim.txt'))).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, 42)).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, 'fehlt.txt')).toBeUndefined()
+    if (windows) expect(await resolveEntry(environmentFiles, env, '\\\\server\\freigabe\\x')).toBeUndefined()
   })
 
   it('kennt einen Verweis nach außen, gibt aber sein Ziel nicht heraus', async () => {
-    expect(await resolveEntry(env, 'nach-draussen')).toEqual({ path: join(env, 'nach-draussen'), target: undefined })
+    expect(await resolveEntry(environmentFiles, env, 'nach-draussen')).toEqual({ path: join(env, 'nach-draussen'), target: undefined })
     // Durch den Verweis hindurch liegt der Pfad außerhalb.
-    expect(await resolveEntry(env, join('nach-draussen', 'geheim.txt'))).toBeUndefined()
+    expect(await resolveEntry(environmentFiles, env, join('nach-draussen', 'geheim.txt'))).toBeUndefined()
   })
 
   it('zeigt Ordner vor Dateien und markiert Verweise nach innen und außen', async () => {
-    expect(await readEntries(env, '')).toEqual([
+    expect(await readEntries(environmentFiles, env, '')).toEqual([
       { name: 'nach-draussen', kind: 'folder', link: 'outside' },
       { name: 'nach-innen', kind: 'folder', link: 'inside' },
       { name: 'src', kind: 'folder' }
     ])
-    expect(await readEntries(env, 'src')).toEqual([
+    expect(await readEntries(environmentFiles, env, 'src')).toEqual([
       { name: 'tief', kind: 'folder' },
       { name: 'a.ts', kind: 'file' }
     ])
   })
 
   it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {
-    await expect(readEntries(env, 'nach-draussen')).rejects.toThrow('outside: nach-draussen')
-    await expect(readEntries(env, 'fehlt')).rejects.toThrow('missing: fehlt')
+    await expect(readEntries(environmentFiles, env, 'nach-draussen')).rejects.toThrow('outside: nach-draussen')
+    await expect(readEntries(environmentFiles, env, 'fehlt')).rejects.toThrow('missing: fehlt')
   })
 })

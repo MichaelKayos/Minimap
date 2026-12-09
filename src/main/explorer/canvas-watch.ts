@@ -6,6 +6,7 @@
  * bräuchte einen eigenen Wächter. Die Zeitgeber laufen nur, solange die Canvas
  * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab.
  */
+import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Page } from '../ports/page'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
 import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
@@ -25,6 +26,7 @@ const CHECK_MS = 500
  * Beenden zurück.
  */
 export function watchCanvas(
+  files: EnvironmentFiles,
   environmentPath: string,
   entry: string,
   show: (state: CanvasState) => void,
@@ -37,9 +39,9 @@ export function watchCanvas(
   async function check(): Promise<void> {
     try {
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
-      const state = await stateOf(environmentPath, entry)
+      const state = await stateOf(files, environmentPath, entry)
       if (!closed && state !== shown) {
-        const read = await readCanvas(environmentPath, entry)
+        const read = await readCanvas(files, environmentPath, entry)
         if (closed) return
         shown = state
         show(read)
@@ -73,11 +75,12 @@ export interface CanvasFiles {
   preview(environmentPath: string, entry: string): Promise<FilePreview>
 }
 
-export const nodeCanvasFiles: CanvasFiles = {
-  vaultRoot: vaultRootOf,
-  state: stateOf,
-  preview: readPreview
-}
+/** Die Dateiknoten über den Datei-Port. */
+export const canvasFilesOf = (files: EnvironmentFiles): CanvasFiles => ({
+  vaultRoot: (environmentPath, canvasEntry) => vaultRootOf(files, environmentPath, canvasEntry),
+  state: (environmentPath, entry) => stateOf(files, environmentPath, entry),
+  preview: (environmentPath, entry) => readPreview(files, environmentPath, entry)
+})
 
 /** Pfade im Knoten gelten ab dem Vault. */
 function inVault(vault: string, file: string): string {
@@ -93,7 +96,7 @@ export function watchCanvasFiles(
   environmentPath: string,
   canvasEntry: string,
   show: (files: Record<string, CanvasFilePreview>) => void,
-  access: CanvasFiles = nodeCanvasFiles,
+  access: CanvasFiles,
   checkMs = CHECK_MS
 ): FilesWatcher {
   let closed = false
@@ -176,6 +179,7 @@ const canvases = new WindowPart<CanvasesOfWindow>()
  * Inhalt kommt sofort, danach bei jeder Änderung.
  */
 export function showCanvas(
+  files: EnvironmentFiles,
   environmentPath: string,
   slot: PreviewSlot,
   entry: string | undefined,
@@ -186,7 +190,7 @@ export function showCanvas(
   if (entry === undefined) return
   part.slots.set(slot, {
     path: entry,
-    closeCanvas: watchCanvas(environmentPath, entry, (state) => {
+    closeCanvas: watchCanvas(files, environmentPath, entry, (state) => {
       const update: CanvasUpdate = { slot, path: entry, state }
       publish(contents, contract.update, update)
     })
@@ -198,16 +202,20 @@ export function showCanvas(
  * gezeigten Canvas `canvasPath`. Ihr Stand kommt sofort, danach bei jeder Änderung.
  */
 export function watchFilesOf(
+  files: EnvironmentFiles,
   environmentPath: string,
   slot: PreviewSlot,
   canvasPath: string,
-  files: readonly string[],
+  paths: readonly string[],
   contents: Page
 ): void {
   const shown = canvases.of(scopeOf(contents), () => new CanvasesOfWindow()).slots.get(slot)
   if (shown?.path !== canvasPath) return
-  shown.files ??= watchCanvasFiles(environmentPath, canvasPath, (previews) =>
-    publish(contents, contract.files, { slot, files: previews })
+  shown.files ??= watchCanvasFiles(
+    environmentPath,
+    canvasPath,
+    (previews) => publish(contents, contract.files, { slot, files: previews }),
+    canvasFilesOf(files)
   )
-  shown.files.set(files)
+  shown.files.set(paths)
 }

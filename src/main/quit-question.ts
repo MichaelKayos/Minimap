@@ -8,9 +8,9 @@ import { app as appContract, QUIT_CHOICES, type QuitChoice, type QuitQuestion } 
 import { messages } from '../shared/i18n/current'
 import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
-import { dialogHost } from './system-host'
+import type { DialogHost } from './ports/host-dialog'
+import type { WindowRegistry } from './ports/window-registry'
 import { windowQuestions } from './window-question'
-import { windowRegistry } from './window-registry'
 
 const questions = windowQuestions<QuitChoice>('cancel')
 
@@ -48,8 +48,8 @@ function questionText(count: number): Omit<QuitQuestion, 'requestId'> {
 }
 
 /** Die Meldung des Systems, wenn kein Fenster fragen kann. */
-async function askNatively(question: Omit<QuitQuestion, 'requestId'>): Promise<QuitChoice> {
-  const response = await dialogHost().message(null, {
+async function askNatively(question: Omit<QuitQuestion, 'requestId'>, dialog: Pick<DialogHost, 'message'>): Promise<QuitChoice> {
+  const response = await dialog.message(null, {
     kind: 'question',
     message: question.message,
     detail: question.detail,
@@ -61,16 +61,21 @@ async function askNatively(question: Omit<QuitQuestion, 'requestId'>): Promise<Q
 }
 
 /** Was mit `count` laufenden Sessions geschehen soll, wenn die App endet. */
-export function askQuit(count: number): Promise<QuitChoice> {
+/** Was die Rückfrage braucht: den Dialog des Systems und die offenen Fenster. */
+export interface QuitQuestionHost {
+  dialog: Pick<DialogHost, 'message'>
+  windows: Pick<WindowRegistry, 'focusedPage' | 'pages' | 'environmentOf' | 'focusPage'>
+}
+
+export function askQuit(count: number, { dialog, windows }: QuitQuestionHost): Promise<QuitChoice> {
   const question = questionText(count)
-  const windows = windowRegistry()
   const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
-  if (!page) return askNatively(question)
+  if (!page) return askNatively(question, dialog)
   windows.focusPage(page.id)
   return questions.ask(
     page,
     (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),
     // Die Oberfläche antwortet nicht: Das System fragt.
-    () => askNatively(question)
+    () => askNatively(question, dialog)
   )
 }

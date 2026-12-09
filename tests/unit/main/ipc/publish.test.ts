@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { app } from '../../../../src/shared/contract/app'
-import { broadcast, providePages, publish } from '../../../../src/main/ipc/publish'
+import { broadcaster, publish } from '../../../../src/main/ipc/publish'
 
 const page = (destroyed = false) => ({ isDestroyed: () => destroyed, send: vi.fn() })
 
@@ -9,7 +9,7 @@ describe('broadcast', () => {
     const one = page()
     const gone = page(true)
     const two = page()
-    providePages(() => [one, gone, two])
+    const broadcast = broadcaster(() => [one, gone, two])
 
     broadcast(app.sidebarWidthChanged, 300)
 
@@ -21,7 +21,7 @@ describe('broadcast', () => {
   it('fragt die Seiten bei jedem Aufruf neu', () => {
     const later = page()
     const pages = [] as ReturnType<typeof page>[]
-    providePages(() => pages)
+    const broadcast = broadcaster(() => pages)
 
     broadcast(app.sidebarWidthChanged, 1)
     pages.push(later)

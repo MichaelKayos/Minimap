@@ -5,10 +5,10 @@ import { fakeSystemHost } from '../../../fake-system-host'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { routeClipboard } from '../../../../../src/main/ipc/routes/clipboard'
 
-const focused = vi.hoisted(() => ({ contents: undefined as unknown }))
-const writeText = fakeSystemHost().clipboard.writeText
+const focused = { contents: undefined as unknown }
+const host = fakeSystemHost()
+const writeText = host.clipboard.writeText
 
-vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ focusedPage: () => focused.contents ?? null }) }))
 vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
 
 /** Die Anfrage „schreiben“, wie sie aus einem Fenster kommt. */
@@ -21,7 +21,7 @@ function writeRoute(): (text: string, sender: Page) => Promise<{ ok: boolean }> 
     },
     on: () => ({ dispose() {} })
   } as unknown as AppRouter
-  routeClipboard(router)
+  routeClipboard(router, host.clipboard, { focusedPage: () => (focused.contents ?? null) as Page | null })
   const write = handlers.get(clipboard.writeText.channel)!
   return async (text, sender) => (await write(text, sender)) as { ok: boolean }
 }

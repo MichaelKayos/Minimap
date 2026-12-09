@@ -1,7 +1,6 @@
 /** Liest und schreibt die Datei einer Canvas. */
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
-import type { FileReason } from '../ports/environment-files'
-import { environmentFilesPort } from '../environment-files'
+import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 
 const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
 const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
@@ -11,16 +10,16 @@ const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
  * aufgelöstes Ziel in der Umgebung liegt, ganz, soweit sie Text in UTF-8 ist.
  * Text ohne gültiges JSON liefert sie trotzdem: Das beurteilt die Oberfläche.
  */
-export async function readCanvas(environmentPath: string, entry: unknown): Promise<CanvasState> {
+export async function readCanvas(files: EnvironmentFiles, environmentPath: string, entry: unknown): Promise<CanvasState> {
   if (typeof entry !== 'string') return missing
-  const read = await environmentFilesPort().readText(environmentPath, entry, { maxBytes: CANVAS_EDIT_BYTES })
+  const read = await files.readText(environmentPath, entry, { maxBytes: CANVAS_EDIT_BYTES })
   if ('text' in read) return { kind: 'text', text: read.text, hash: read.version }
   switch (read.reason) {
     case 'too-large':
       return { kind: 'tooLarge' }
     // Nur ein Verweis nach außen heißt so; ein Pfad hinaus findet nichts.
     case 'outside':
-      return (await environmentFilesPort().kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
+      return (await files.kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
     case 'missing':
       return missing
     // Aus einer Pipe oder einem Gerät liest die App nicht.
@@ -45,6 +44,7 @@ function failed(reason: FileReason, entry: string): CanvasSaveResult {
  * keine halbe Datei zurück.
  */
 export async function saveCanvas(
+  files: EnvironmentFiles,
   environmentPath: string,
   entry: unknown,
   baseHash: string,
@@ -52,16 +52,16 @@ export async function saveCanvas(
   create: boolean
 ): Promise<CanvasSaveResult> {
   if (typeof entry !== 'string') return { kind: 'failed', reason: 'missing', message: 'missing: no path' }
-  const written = await environmentFilesPort().writeText(environmentPath, entry, text, { version: baseHash })
+  const written = await files.writeText(environmentPath, entry, text, { version: baseHash })
   if ('version' in written) return { kind: 'saved', hash: written.version }
   if (written.reason !== 'changed') return failed(written.reason, entry)
-  const current = await readCanvas(environmentPath, entry)
+  const current = await readCanvas(files, environmentPath, entry)
   if (current.kind !== 'unavailable' || current.reason !== 'missing') return { kind: 'changed', state: current }
   // Die Datei fehlt: Wiederherstellen ist gewollt, sonst entsteht nichts.
   if (!create) return failed('missing', entry)
-  const again = await environmentFilesPort().writeText(environmentPath, entry, text, 'absent')
+  const again = await files.writeText(environmentPath, entry, text, 'absent')
   if ('version' in again) return { kind: 'saved', hash: again.version }
-  return again.reason === 'exists' ? { kind: 'changed', state: await readCanvas(environmentPath, entry) } : failed(again.reason, entry)
+  return again.reason === 'exists' ? { kind: 'changed', state: await readCanvas(files, environmentPath, entry) } : failed(again.reason, entry)
 }
 
 /**
@@ -69,12 +69,12 @@ export async function saveCanvas(
  * aufwärts bis zur Umgebung. Relativ zur Umgebung mit `/`, leer für die
  * Umgebung selbst und wenn es keinen gibt.
  */
-export async function vaultRootOf(environmentPath: string, canvasEntry: string): Promise<string> {
+export async function vaultRootOf(files: EnvironmentFiles, environmentPath: string, canvasEntry: string): Promise<string> {
   const parts = canvasEntry.split(/[\\/]/).filter((part) => part && part !== '.')
   parts.pop()
   for (let depth = parts.length; depth >= 0; depth--) {
     const folder = parts.slice(0, depth)
-    if ((await environmentFilesPort().kind(environmentPath, [...folder, '.obsidian'].join('/'))) === 'folder') return folder.join('/')
+    if ((await files.kind(environmentPath, [...folder, '.obsidian'].join('/'))) === 'folder') return folder.join('/')
   }
   return ''
 }

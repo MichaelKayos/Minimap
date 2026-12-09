@@ -5,9 +5,9 @@
 import { constants, statSync } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import type { Environment, RecentEnvironment } from '../shared/environment'
-import { appData } from './app-data'
+import type { AppData } from './ports/app-data'
 import { detailOf, showNotice } from './window-notice'
-import { dialogHost } from './system-host'
+import type { DialogHost } from './ports/host-dialog'
 import { messages } from '../shared/i18n/current'
 import {
   forgetEnvironment,
@@ -19,7 +19,7 @@ import {
   toEnvironment
 } from './recent-environments'
 import type { Page } from './ports/page'
-import { windowRegistry } from './window-registry'
+import type { WindowRegistry } from './ports/window-registry'
 
 /**
  * Was nur die Fenster von Electron können (`windows.ts`): ein Umgebungs-Fenster
@@ -32,23 +32,6 @@ interface EnvironmentWindows {
   /** Die Startseite zeigt die neue Liste, falls sie offen ist. */
   showRecent(environments: RecentEnvironment[]): void
 }
-
-let provided: EnvironmentWindows | undefined
-
-/** Einmal im Zusammenbau (`app/compose.ts`). */
-export function provideEnvironmentWindows(windows: EnvironmentWindows): void {
-  provided = windows
-}
-
-function environmentWindows(): EnvironmentWindows {
-  if (!provided) throw new Error('provideEnvironmentWindows fehlt.')
-  return provided
-}
-
-const showEnvironmentWindow = (environment: Environment): { page: Page; opened: boolean } =>
-  environmentWindows().show(environment)
-
-const updateStartWindow = (environments: RecentEnvironment[]): void => environmentWindows().showRecent(environments)
 
 /**
  * Ob es den Ordner einer Umgebung gibt, auch über einen Verweis, sofort: Die
@@ -63,122 +46,150 @@ function isFolderNow(path: string): boolean {
   }
 }
 
-/** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
-export function recentEnvironments(): RecentEnvironment[] {
-  return markMissing(listRecentEnvironments(appData()), isFolderNow)
-}
-
-/** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
-const forgotten = new Map<string, number>()
-
-/** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
-export function forgetRecentEnvironment(path: string): void {
-  const removed = forgetEnvironment(appData(), path)
-  if (removed) forgotten.set(removed.path, removed.openedAt)
-  updateStartWindow(recentEnvironments())
+/** Was das Öffnen von außen braucht. Kommt aus dem Zusammenbau (`app/compose.ts`). */
+interface EnvironmentOpenerParts {
+  appData: AppData
+  dialog: Pick<DialogHost, 'message' | 'chooseFolder'>
+  registry: Pick<WindowRegistry, 'closePage'>
+  windows: EnvironmentWindows
 }
 
 /**
- * Holt einen eben entfernten Eintrag zurück (U19). Pfad und Zeit kommen aus dem
- * Hauptprozess, nicht aus der Oberfläche: Sie kann so keinen fremden Pfad in die
- * Liste schreiben, den die App danach bei jedem Start prüft.
+ * Das Öffnen von Umgebungen, einmal im Zusammenbau angelegt. Was eben aus der
+ * Liste fiel und welche Ordnerauswahl läuft, gehört zu diesem Objekt.
  */
-export function restoreRecentEnvironment(entry: { path: string }): void {
-  const openedAt = forgotten.get(entry.path)
-  if (openedAt === undefined) return
-  forgotten.delete(entry.path)
-  restoreEnvironment(appData(), { path: entry.path, openedAt })
-  updateStartWindow(recentEnvironments())
-}
-
-/**
- * Öffnet einen Eintrag der Liste. Pfade, die nicht in der Liste stehen, öffnet
- * die Oberfläche nicht: Neue Ordner kommen nur über den Dialog. Fehlt sein Ordner
- * inzwischen, zeigt die Startseite das an der Karte, ohne System-Dialog (U19).
- */
-export async function openRecentEnvironment(path: string, origin: Page | null): Promise<void> {
-  if (!isRecentEnvironment(appData(), path)) return
-  if (!isFolderNow(path)) {
-    updateStartWindow(recentEnvironments())
-    return
+export function createEnvironmentOpener({ appData, dialog, registry, windows }: EnvironmentOpenerParts) {
+  /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
+  function recentEnvironments(): RecentEnvironment[] {
+    return markMissing(listRecentEnvironments(appData), isFolderNow)
   }
-  await openEnvironment(path, origin)
-}
 
-/**
- * Wie `openRecentEnvironment`, für den Umschalter der Titelzeile: Das fragende
- * Fenster bleibt offen. Fehlt der Ordner, sagt das ein Hinweis in ihm; die
- * Startseite ist ja nicht zu sehen.
- */
-export async function openRecentEnvironmentBeside(path: string, origin: Page | null): Promise<void> {
-  if (!isRecentEnvironment(appData(), path)) return
-  await openEnvironment(path, origin, { keepOrigin: true })
-}
+  /** Eben entfernte Einträge mit ihrer Zeit. Nur sie lassen sich zurückholen. */
+  const forgotten = new Map<string, number>()
 
-/** Als Hinweis im Fenster, solange es offen ist (U8); ohne Fenster als Dialog. */
-function showError(parent: Page | null, message: string, error: unknown): void {
-  showNotice(parent, { message, detail: detailOf(error) })
-}
-
-/**
- * `origin` ist das Fenster, von dem man kommt, die Startseite oder eine
- * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
- * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
- * Mit `keepOrigin` bleibt es offen und wird auch nicht gefragt (Umschalter der
- * Titelzeile, app-rahmen/29): Es schließt dann nichts, also fragt auch nichts.
- */
-export async function openEnvironment(
-  path: string,
-  origin: Page | null,
-  { keepOrigin = false }: { keepOrigin?: boolean } = {}
-): Promise<void> {
-  let resolved: string
-  try {
-    // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
-    resolved = await realpath(path)
-    if (!(await stat(resolved)).isDirectory()) throw new Error(messages().dialogs.environment.notAFolder(path))
-    // Ohne diese Rechte bliebe der Explorer leer.
-    await access(resolved, constants.R_OK | constants.X_OK)
-  } catch (error) {
-    showError(origin, messages().dialogs.environment.cannotOpen, error)
-    return
+  /** Nimmt die Umgebung aus der Liste. Die Startseite zeigt danach die neue Liste. */
+  function forgetRecentEnvironment(path: string): void {
+    const removed = forgetEnvironment(appData, path)
+    if (removed) forgotten.set(removed.path, removed.openedAt)
+    windows.showRecent(recentEnvironments())
   }
-  // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
-  const { page, opened } = showEnvironmentWindow(toEnvironment(resolved))
-  // Der Ordner des eigenen Fensters: Es bleibt, wie es ist.
-  if (page.id === origin?.id) return
-  let notSaved: { error: unknown } | undefined
-  if (opened) {
+
+  /**
+   * Holt einen eben entfernten Eintrag zurück (U19). Pfad und Zeit kommen aus dem
+   * Hauptprozess, nicht aus der Oberfläche: Sie kann so keinen fremden Pfad in die
+   * Liste schreiben, den die App danach bei jedem Start prüft.
+   */
+  function restoreRecentEnvironment(entry: { path: string }): void {
+    const openedAt = forgotten.get(entry.path)
+    if (openedAt === undefined) return
+    forgotten.delete(entry.path)
+    restoreEnvironment(appData, { path: entry.path, openedAt })
+    windows.showRecent(recentEnvironments())
+  }
+
+  /**
+   * Öffnet einen Eintrag der Liste. Pfade, die nicht in der Liste stehen, öffnet
+   * die Oberfläche nicht: Neue Ordner kommen nur über den Dialog. Fehlt sein Ordner
+   * inzwischen, zeigt die Startseite das an der Karte, ohne System-Dialog (U19).
+   */
+  async function openRecentEnvironment(path: string, origin: Page | null): Promise<void> {
+    if (!isRecentEnvironment(appData, path)) return
+    if (!isFolderNow(path)) {
+      windows.showRecent(recentEnvironments())
+      return
+    }
+    await openEnvironment(path, origin)
+  }
+
+  /**
+   * Wie `openRecentEnvironment`, für den Umschalter der Titelzeile: Das fragende
+   * Fenster bleibt offen. Fehlt der Ordner, sagt das ein Hinweis in ihm; die
+   * Startseite ist ja nicht zu sehen.
+   */
+  async function openRecentEnvironmentBeside(path: string, origin: Page | null): Promise<void> {
+    if (!isRecentEnvironment(appData, path)) return
+    await openEnvironment(path, origin, { keepOrigin: true })
+  }
+
+  /** Als Hinweis im Fenster, solange es offen ist (U8); ohne Fenster als Dialog. */
+  function showError(parent: Page | null, message: string, error: unknown): void {
+    showNotice(dialog, parent, { message, detail: detailOf(error) })
+  }
+
+  /**
+   * `origin` ist das Fenster, von dem man kommt, die Startseite oder eine
+   * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
+   * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
+   * Mit `keepOrigin` bleibt es offen und wird auch nicht gefragt (Umschalter der
+   * Titelzeile, app-rahmen/29): Es schließt dann nichts, also fragt auch nichts.
+   */
+  async function openEnvironment(
+    path: string,
+    origin: Page | null,
+    { keepOrigin = false }: { keepOrigin?: boolean } = {}
+  ): Promise<void> {
+    let resolved: string
     try {
-      rememberEnvironment(appData(), resolved)
-      updateStartWindow(recentEnvironments())
+      // Ein Ordner hat so nur einen Pfad, auch wenn ein Verweis auf ihn zeigt.
+      resolved = await realpath(path)
+      if (!(await stat(resolved)).isDirectory()) throw new Error(messages().dialogs.environment.notAFolder(path))
+      // Ohne diese Rechte bliebe der Explorer leer.
+      await access(resolved, constants.R_OK | constants.X_OK)
     } catch (error) {
-      notSaved = { error }
+      showError(origin, messages().dialogs.environment.cannotOpen, error)
+      return
+    }
+    // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
+    const { page, opened } = windows.show(toEnvironment(resolved))
+    // Der Ordner des eigenen Fensters: Es bleibt, wie es ist.
+    if (page.id === origin?.id) return
+    let notSaved: { error: unknown } | undefined
+    if (opened) {
+      try {
+        rememberEnvironment(appData, resolved)
+        windows.showRecent(recentEnvironments())
+      } catch (error) {
+        notSaved = { error }
+      }
+    }
+    // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
+    if (!keepOrigin && origin) registry.closePage(origin.id)
+    // An dem Fenster, das bleibt.
+    if (notSaved) {
+      showError(page, messages().dialogs.environment.notSaved, notSaved.error)
     }
   }
-  // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-  if (!keepOrigin && origin) windowRegistry().closePage(origin.id)
-  // An dem Fenster, das bleibt.
-  if (notSaved) {
-    showError(page, messages().dialogs.environment.notSaved, notSaved.error)
+
+  /** Fenster, deren Ordnerauswahl noch läuft, nach der `id` ihrer Seite; `null` ohne Fenster. */
+  const choosing = new Set<number | null>()
+
+  /** Je Fenster gibt es nur eine Ordnerauswahl, auch nach einem Doppelklick. */
+  async function chooseEnvironment(origin: Page | null, keepOrigin = false): Promise<void> {
+    const key = origin?.id ?? null
+    if (choosing.has(key)) return
+    choosing.add(key)
+    try {
+      const path = await dialog.chooseFolder(origin)
+      if (path) await openEnvironment(path, origin, { keepOrigin })
+    } finally {
+      choosing.delete(key)
+    }
+  }
+
+  /** Wie `chooseEnvironment`; das fragende Fenster bleibt offen (app-rahmen/29). */
+  const chooseEnvironmentBeside = (origin: Page | null): Promise<void> => chooseEnvironment(origin, true)
+
+  return {
+    recentEnvironments,
+    forgetRecentEnvironment,
+    restoreRecentEnvironment,
+    openRecentEnvironment,
+    openRecentEnvironmentBeside,
+    openEnvironment,
+    chooseEnvironment,
+    chooseEnvironmentBeside
   }
 }
 
-/** Fenster, deren Ordnerauswahl noch läuft, nach der `id` ihrer Seite; `null` ohne Fenster. */
-const choosing = new Set<number | null>()
-
-/** Je Fenster gibt es nur eine Ordnerauswahl, auch nach einem Doppelklick. */
-export async function chooseEnvironment(origin: Page | null, keepOrigin = false): Promise<void> {
-  const key = origin?.id ?? null
-  if (choosing.has(key)) return
-  choosing.add(key)
-  try {
-    const path = await dialogHost().chooseFolder(origin)
-    if (path) await openEnvironment(path, origin, { keepOrigin })
-  } finally {
-    choosing.delete(key)
-  }
-}
-
-/** Wie `chooseEnvironment`; das fragende Fenster bleibt offen (app-rahmen/29). */
-export const chooseEnvironmentBeside = (origin: Page | null): Promise<void> => chooseEnvironment(origin, true)
+/** Das Öffnen von Umgebungen, wie `createEnvironmentOpener` es anlegt. */
+export type EnvironmentOpener = ReturnType<typeof createEnvironmentOpener>

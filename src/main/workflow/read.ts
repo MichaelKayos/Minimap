@@ -7,8 +7,7 @@ import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markd
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { joinPath, relativePath } from '../../shared/workflow/paths'
 import { featureShape, visibleEntries } from '../../shared/workflow/write-plan'
-import type { TextVersion } from '../ports/environment-files'
-import { environmentFilesPort } from '../environment-files'
+import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
 
 /** Größer ist kein Ticket, das ein Mensch pflegt. */
 const MAX_TICKET_BYTES = 1_000_000
@@ -20,8 +19,8 @@ const MAX_FEATURES = 500
 const PARALLEL_READS = 32
 
 /** Der Text eines Eintrags und seine Version, wenn er eine normale Datei aus UTF-8 bis `MAX_TICKET_BYTES` ist. */
-async function readEntryText(environmentPath: string, entry: string): Promise<TextVersion | undefined> {
-  const read = await environmentFilesPort().readText(environmentPath, entry, { maxBytes: MAX_TICKET_BYTES })
+async function readEntryText(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<TextVersion | undefined> {
+  const read = await files.readText(environmentPath, entry, { maxBytes: MAX_TICKET_BYTES })
   return 'text' in read ? read : undefined
 }
 
@@ -30,10 +29,10 @@ async function readEntryText(environmentPath: string, entry: string): Promise<Te
  * Aufgelöst wie jeder Eintrag: Auch ein Verweis in einem Ordner des Pfads darf
  * nicht nach draußen führen.
  */
-export async function checkRoot(environmentPath: string, root: string): Promise<{ root: string } | { problem: RootProblem }> {
+export async function checkRoot(files: EnvironmentFiles, environmentPath: string, root: string): Promise<{ root: string } | { problem: RootProblem }> {
   const relative = relativePath(root)
   if (relative === undefined) return { problem: 'invalid' }
-  const kind = await environmentFilesPort().kind(environmentPath, relative)
+  const kind = await files.kind(environmentPath, relative)
   if (typeof kind === 'string') return kind === 'folder' ? { root: relative } : { problem: 'not-folder' }
   switch (kind.reason) {
     case 'outside':
@@ -54,66 +53,68 @@ export async function checkRoot(environmentPath: string, root: string): Promise<
 }
 
 /** Der Basisordner auf der Platte, für den Wächter, oder warum es ihn nicht gibt (`checkRoot`). */
-export async function resolveRoot(environmentPath: string, root: string): Promise<{ path: string } | { problem: RootProblem }> {
-  const checked = await checkRoot(environmentPath, root)
+export async function resolveRoot(files: EnvironmentFiles, environmentPath: string, root: string): Promise<{ path: string } | { problem: RootProblem }> {
+  const checked = await checkRoot(files, environmentPath, root)
   if ('problem' in checked) return checked
-  const found = await environmentFilesPort().resolve(environmentPath, checked.root)
+  const found = await files.resolve(environmentPath, checked.root)
   return found.kind === 'entry' ? { path: found.target } : { problem: 'missing' }
 }
 
 /** Unterordner und Dateien eines Ordners, ohne versteckte Einträge. */
-async function entriesOf(environmentPath: string, folder: string): Promise<{ folders: string[]; files: string[] } | undefined> {
-  const entries = await environmentFilesPort().list(environmentPath, folder)
+async function entriesOf(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<{ folders: string[]; files: string[] } | undefined> {
+  const entries = await files.list(environmentPath, folder)
   if (!Array.isArray(entries)) return undefined
   return visibleEntries(entries)
 }
 
 /** Liest ein Feature in `snapshot`. Ein Ordner ohne `spec.md`, `map.md` und `issues/` ist keines. */
 async function readFeature(
+  files: EnvironmentFiles,
   environmentPath: string,
   root: string,
   id: string,
   snapshot: WorkflowSnapshot
 ): Promise<void> {
   const folder = joinPath(root, id)
-  const contents = await featureContents(environmentPath, folder)
+  const contents = await featureContents(files, environmentPath, folder)
   if (!contents) return
   const { hasSpec, hasMap, issueEntries } = contents
-  const spec = hasSpec ? await readSpec(environmentPath, folder, snapshot) : undefined
+  const spec = hasSpec ? await readSpec(files, environmentPath, folder, snapshot) : undefined
   const feature: Feature = {
     id, path: folder, ...featureInfo(id, spec?.text), hasSpec, hasMap, hasIssues: !!issueEntries,
     specHash: spec?.version ?? ''
   }
   snapshot.features.push(feature)
-  await readTickets(environmentPath, folder, issueEntries?.files ?? [], snapshot)
+  await readTickets(files, environmentPath, folder, issueEntries?.files ?? [], snapshot)
 }
 
 /** Was im Feature-Ordner liegt; `undefined`, wenn er kein Feature ist (ohne `spec.md`, `map.md` und `issues/`) oder sich nicht lesen lässt. */
 async function featureContents(
+  files: EnvironmentFiles,
   environmentPath: string,
   folder: string
 ): Promise<{ hasSpec: boolean; hasMap: boolean; issueEntries: { files: string[] } | undefined } | undefined> {
-  const entries = await entriesOf(environmentPath, folder)
+  const entries = await entriesOf(files, environmentPath, folder)
   if (!entries) return undefined
-  const issueEntries = entries.folders.includes('issues') ? await entriesOf(environmentPath, joinPath(folder, 'issues')) : undefined
+  const issueEntries = entries.folders.includes('issues') ? await entriesOf(files, environmentPath, joinPath(folder, 'issues')) : undefined
   return featureShape(entries, issueEntries)
 }
 
 /** Der Text von `spec.md`; ist sie nicht lesbar, steht sie in `snapshot.unreadable`. */
-async function readSpec(environmentPath: string, folder: string, snapshot: WorkflowSnapshot): Promise<TextVersion | undefined> {
-  const spec = await readEntryText(environmentPath, joinPath(folder, 'spec.md'))
+async function readSpec(files: EnvironmentFiles, environmentPath: string, folder: string, snapshot: WorkflowSnapshot): Promise<TextVersion | undefined> {
+  const spec = await readEntryText(files, environmentPath, joinPath(folder, 'spec.md'))
   if (spec === undefined) snapshot.unreadable.push(joinPath(folder, 'spec.md'))
   return spec
 }
 
 /** Liest die Tickets in `issues/`, je `PARALLEL_READS` zugleich, in `snapshot`; unlesbare stehen mit Pfad in `unreadable`. */
-async function readTickets(environmentPath: string, folder: string, names: readonly string[], snapshot: WorkflowSnapshot): Promise<void> {
-  const files = names.filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
+async function readTickets(files: EnvironmentFiles, environmentPath: string, folder: string, names: readonly string[], snapshot: WorkflowSnapshot): Promise<void> {
+  const issueFiles = names.filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
   const tickets: (Ticket | string)[] = []
-  for (let next = 0; next < files.length; next += PARALLEL_READS) {
-    tickets.push(...await Promise.all(files.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
+  for (let next = 0; next < issueFiles.length; next += PARALLEL_READS) {
+    tickets.push(...await Promise.all(issueFiles.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
       const path = joinPath(folder, 'issues', name)
-      const read = await readEntryText(environmentPath, path)
+      const read = await readEntryText(files, environmentPath, path)
       return (read && readTicket(path, read.text, read.version)) ?? path
     })))
   }
@@ -124,14 +125,14 @@ async function readTickets(environmentPath: string, folder: string, names: reado
 }
 
 /** Alle Features unter `root`, mit ihren Tickets. Ein Fehler betrifft nur seine Datei. */
-export async function readWorkflow(environmentPath: string, root: string): Promise<WorkflowSnapshot> {
+export async function readWorkflow(files: EnvironmentFiles, environmentPath: string, root: string): Promise<WorkflowSnapshot> {
   const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
-  const checked = await checkRoot(environmentPath, root)
+  const checked = await checkRoot(files, environmentPath, root)
   if ('problem' in checked) return { ...snapshot, problem: checked.problem }
-  const entries = await entriesOf(environmentPath, checked.root)
+  const entries = await entriesOf(files, environmentPath, checked.root)
   if (!entries) return { ...snapshot, problem: 'unreadable' }
   for (const id of entries.folders.slice(0, MAX_FEATURES)) {
-    await readFeature(environmentPath, checked.root, id, snapshot)
+    await readFeature(files, environmentPath, checked.root, id, snapshot)
   }
   return { ...snapshot, root: checked.root }
 }

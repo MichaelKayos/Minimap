@@ -6,6 +6,7 @@ import type { Page } from '../../../src/main/ports/page'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import { claudeCli } from '../../../src/main/adapters/claude-cli'
 import { claudeData } from '../../../src/main/adapters/claude-data'
+import { environmentFiles } from '../../../src/main/adapters/node-files/text-files'
 import { mayAttach, releaseNewSessionsOf, startNewSession, type NewSessionDependencies } from '../../../src/main/new-session'
 import type { ClaudeProcess } from '../../../src/main/ports/claude-cli'
 
@@ -28,7 +29,7 @@ function dependencies(
     managedSettingsDir: () => claudeDir,
     readsLocalSettingsAtRepositoryRoot: false
   }
-  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn(), info: vi.fn() }), sessionIdOf }
+  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn(), info: vi.fn() }), files: environmentFiles, sessionIdOf }
 }
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {

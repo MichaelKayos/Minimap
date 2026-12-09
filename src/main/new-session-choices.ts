@@ -3,6 +3,7 @@ import { efforts, models, permissionModes, type NewSessionChoices } from '../sha
 import { resolveFolder } from './folders'
 import { asObject } from '../shared/as-object'
 import { APP_FILES, type AppData } from './ports/app-data'
+import type { EnvironmentFiles } from './ports/environment-files'
 
 /** Nach dem Pfad der Umgebung. */
 const readAll = (data: AppData): Record<string, unknown> => asObject(data.read(APP_FILES.newSession))
@@ -56,8 +57,8 @@ export function forgetChoices(data: AppData, environmentPath: string): void {
  * Womit Schnellstart und Dialog beginnen. Fehlt der gemerkte Startordner
  * inzwischen, gilt die Umgebung.
  */
-export async function startChoices(data: AppData, environmentPath: string): Promise<NewSessionChoices> {
+export async function startChoices(data: AppData, files: EnvironmentFiles, environmentPath: string): Promise<NewSessionChoices> {
   const choices = rememberedChoices(data, environmentPath)
-  const folderExists = await resolveFolder(environmentPath, choices.folder)
+  const folderExists = await resolveFolder(files, environmentPath, choices.folder)
   return folderExists ? choices : { ...choices, folder: '' }
 }

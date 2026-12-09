@@ -7,6 +7,9 @@ import { setup } from '../../../../../src/shared/contract/setup'
 import type { SetupStatus } from '../../../../../src/shared/setup/model'
 import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { routeSetup } from '../../../../../src/main/ipc/routes/setup'
+import { memoryFiles } from '../../../../fakes/memory-files'
+import { createAppData } from '../../../../../src/main/adapters/app-data'
+import type { SetupParts } from '../../../../../src/main/ipc/routes/setup'
 
 type FakeWindow = {
   environment: { path: string }
@@ -19,28 +22,13 @@ const state = vi.hoisted(() => ({
   windows: [] as FakeWindow[]
 }))
 
-vi.mock('../../../../../src/main/app-files', () => ({
-  appFile: (name: string) => `${state.userData}/${name}`,
-  appInfo: () => ({ version: '1.0.0', packaged: true, runtime: '1' })
-}))
-vi.mock('../../../../../src/main/app-data', async () => {
-  const { createAppData } = await import('../../../../../src/main/adapters/app-data')
-  return { appData: () => createAppData((name) => `${state.userData}/${name}`) }
-})
 vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn() }))
-vi.mock('../../../../../src/main/window-registry', () => ({
-  windowRegistry: () => ({
-    environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
-  })
-}))
 vi.mock('../../../../../src/main/setup/session-templates', () => ({ sessionTemplateSeeder: () => ({}) }))
 vi.mock('../../../../../src/main/setup/setup', () => ({
   setupState: () => Promise.resolve(state.configured ? { configured: true, newer: false } : { configured: false }),
   planSetup: vi.fn(),
   runSetup: vi.fn()
 }))
-/** Das Fenster, das fragt, trägt den Ordner im Feld `environment`. */
-vi.mock('../../../../../src/main/ipc/routes/window', () => ({ environmentPathOf: (sender: { environment: string }) => sender.environment }))
 
 const root = mkdtempSync(join(tmpdir(), 'minimap-setup-route-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -63,7 +51,21 @@ function routes(): Route {
     handlers.set(entry.channel, handler)
     return { dispose() {} }
   }
-  routeSetup({ handle: register, on: register } as unknown as AppRouter)
+  // Die Einrichtung selbst ist ersetzt: Der Datei-Port wird nur weitergereicht.
+  const parts = {
+    files: memoryFiles({}),
+    appData: createAppData((name) => `${state.userData}/${name}`),
+    appFiles: {
+      file: (name: string) => `${state.userData}/${name}`,
+      info: () => ({ version: '1.0.0', packaged: true, runtime: '1' })
+    },
+    registry: {
+      // Das Fenster, das fragt, trägt den Ordner im Feld `environment`.
+      environmentOf: (sender: { environment?: string }) => (sender.environment ? { path: sender.environment, name: '' } : null),
+      environmentPages: () => state.windows.map(({ environment, contents }) => ({ environment, page: contents }))
+    }
+  } as unknown as SetupParts
+  routeSetup({ handle: register, on: register } as unknown as AppRouter, parts)
   return { call: (entry, folder) => handlers.get(entry.channel)!({}, { environment: folder } as unknown as WebContents) }
 }
 
