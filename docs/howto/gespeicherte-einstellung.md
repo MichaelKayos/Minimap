@@ -1,6 +1,6 @@
 # Gespeicherte Einstellung
 
-Einstellungen der App liegen im Hauptprozess in der Datei settings.json im Ordner userData, ein Schlüssel je Einstellung, über den Port `AppData` (`src/main/ports/app-data.ts`, Datei `APP_FILES.settings`). Die Oberfläche merkt sich nichts selbst (kein `localStorage`, `tests/lint/speicher-der-oberflaeche.test.ts`).
+Einstellungen der App liegen im Hauptprozess in der Datei settings.json im Ordner userData, ein Schlüssel je Einstellung, über den Port `AppData` (`src/main/ports/app-data.ts`, Datei `APP_FILES.settings`). Jede Datei der App ist ein JSON-Objekt mit `version`: Der Adapter setzt sie beim Schreiben und nimmt sie beim Lesen weg, du siehst nur deine Schlüssel. Valides JSON in anderer Form wird wie eine kaputte Datei beiseitegelegt. Die Oberfläche merkt sich nichts selbst (kein `localStorage`, `tests/lint/speicher-der-oberflaeche.test.ts`).
 
 Beispiele: Reiter der Seitenleiste je Ordner, `sidebarTabs` (Commit c6efd996, technik/144; heute in `src/main/sidebar/sidebar-tabs.ts`); Breite der Seitenleiste mit Meldung an alle Fenster, `sidebarWidth` (Commit 917e68ed, sessions/42; heute `src/main/sidebar/sidebar-width.ts`).
 

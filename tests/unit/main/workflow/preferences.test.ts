@@ -70,12 +70,37 @@ describe('Board-Einstellungen in settings.json (workflow-board/39)', () => {
     expect(sent).toEqual([])
   })
 
+  it('schreibt die Datei je Änderung einmal, auch wenn mehrere Einträge zusammen kommen', async () => {
+    const appData = createAppData((name) => `${userData}/${name}`)
+    const writes = vi.spyOn(appData, 'update')
+    const setKey = vi.spyOn(appData, 'setKey')
+    const { setBoardPreferences } = createBoardPreferences({ appData, broadcast: () => undefined, log })
+    setBoardPreferences({ openOnly: true, layout: 'list', ticketSession: true, bugSession: false })
+    expect(writes).toHaveBeenCalledTimes(1)
+    expect(setKey).not.toHaveBeenCalled()
+    expect(await stored()).toEqual({
+      version: 1,
+      workflowOpenOnly: true,
+      workflowLayout: 'list',
+      workflowTicketSession: true,
+      workflowBugSession: false
+    })
+    // Ohne Änderung kein Schreiben.
+    setBoardPreferences({ openOnly: true })
+    expect(writes).toHaveBeenCalledTimes(1)
+  })
+
   it('lässt andere Einstellungen in der Datei stehen', async () => {
     await writeFile(settingsFile(), JSON.stringify({ language: 'en', workflowLayout: 'list' }))
     const { boardPreferences, setBoardPreferences } = await start()
     expect(boardPreferences().layout).toBe('list')
     setBoardPreferences({ openOnly: true })
-    expect(await stored()).toEqual({ language: 'en', workflowLayout: 'list', workflowOpenOnly: true })
+    expect(await stored()).toEqual({
+      version: 1,
+      language: 'en',
+      workflowLayout: 'list',
+      workflowOpenOnly: true
+    })
   })
 
   it('sagt jedem Fenster den neuen Stand', async () => {

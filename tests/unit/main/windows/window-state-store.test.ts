@@ -63,7 +63,7 @@ describe('Fensterlage je Umgebung', () => {
     const window = createFakeWindow({ bounds: { x: 5, y: 5, width: 1100, height: 750 } })
     rememberWindowState('/a', asWindow(window))
     window.close()
-    expect(Object.keys(JSON.parse(readFileSync(file(), 'utf8')))).toEqual(['/x', '/a'])
+    expect(Object.keys(JSON.parse(readFileSync(file(), 'utf8')))).toEqual(['version', '/x', '/a'])
     expect(windowStateOf('/x').width).toBe(700)
   })
 

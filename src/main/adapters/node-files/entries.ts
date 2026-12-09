@@ -6,7 +6,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, lstat, rename, stat as statOf } from 'node:fs/promises'
+import { access, lstat, readdir, rename, stat as statOf } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type {
   BytesRefusal,
@@ -244,18 +244,46 @@ export async function makeFolder(
 export async function remove(
   environment: string,
   entry: string,
-  options: { recursive?: boolean } = {}
+  options: { recursive?: boolean; expect?: { version: string } } = {}
 ): Promise<'removed' | Refused> {
   const found = await resolve(environment, entry)
   if (found.kind !== 'entry' && found.kind !== 'link') return notThere(found)
   // Der Eintrag selbst, bei einem Verweis der Verweis.
-  const result = await caught(() => removeAt(found.path, options.recursive ?? false))
-  return result === 'missing' ? { reason: 'missing' } : result
+  const expected = options.expect && { sha256: options.expect.version }
+  const result = await caught(() => removeAt(found.path, options.recursive ?? false, expected))
+  return typeof result === 'string' && result !== 'removed' ? { reason: result } : result
+}
+
+const PROBE_STALE_MS = 60 * 60 * 1000
+const PROBE_NAME = /^\.(.+)\.minimap-[0-9a-f]{12}\.probe$/
+
+/**
+ * Eine `.probe`-Datei ist der Eintrag selbst unter dem Namen der Probe, nicht
+ * ein Rest: Bricht die App zwischen Umbenennen und Zurückbenennen ab, liegt er
+ * dort, und löschen darf ihn niemand. Aufräumen heißt zurückbenennen, wenn der
+ * Name wieder frei ist. Frisch Umbenanntes (Änderungszeit unter einer Stunde)
+ * gehört einer laufenden Probe und bleibt.
+ */
+async function restoreProbes(folder: string): Promise<void> {
+  const names = await readdir(folder).catch(() => [] as string[])
+  for (const name of names) {
+    const original = PROBE_NAME.exec(name)?.[1]
+    if (original === undefined) continue
+    const probe = join(folder, name)
+    const found = await lstat(probe).catch(() => undefined)
+    if (!found || Date.now() - found.ctimeMs <= PROBE_STALE_MS) continue
+    const taken = await lstat(join(folder, original)).then(
+      () => true,
+      () => false
+    )
+    if (!taken) await rename(probe, join(folder, original)).catch(() => undefined)
+  }
 }
 
 /** Benennt `path` kurz um und zurück, siehe `probeMove` im Port. */
 function probeAt(path: string): Promise<'movable' | (Refused & { leftAs?: string })> {
   return marked(path, async () => {
+    await restoreProbes(dirname(path))
     const probe = join(dirname(path), `.${basename(path)}.minimap-${randomBytes(6).toString('hex')}.probe`)
     try {
       await rename(path, probe)

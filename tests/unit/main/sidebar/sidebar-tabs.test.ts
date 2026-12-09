@@ -34,6 +34,7 @@ describe('Reiter der Seitenleiste je Ordner merken (session-baum-seitenleiste/42
     first.setSidebarTab('/projekte/a', 'sessions')
     first.setSidebarTab('/projekte/b', 'explorer')
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
       anderes: 1,
       sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'explorer' }
     })

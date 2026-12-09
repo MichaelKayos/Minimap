@@ -239,8 +239,15 @@ export interface EnvironmentFiles {
    * Windows) den Verweis, nie sein Ziel. Mit `recursive` auch einen Ordner mit
    * allem darin, ohne Verweisen darin zu folgen. `locked`: Ein anderes Programm
    * hält ihn. Den Papierkorb kennt der Port nicht (`ShellHost.trash`).
+   * Mit `expect: { version }` (wie bei `writeText`) nur, wenn die Datei noch
+   * diesen Stand hat, sonst `changed`; das gilt für eine normale Datei, nicht
+   * für Ordner und Verweise, und läuft unter der Sperre des Ziels.
    */
-  remove(environment: string, entry: string, options?: { recursive?: boolean }): Promise<'removed' | Refused>
+  remove(
+    environment: string,
+    entry: string,
+    options?: { recursive?: boolean; expect?: { version: string } }
+  ): Promise<'removed' | Refused>
   /**
    * Ließe sich `entry` bewegen (in den Papierkorb)? Benennt ihn kurz um und
    * zurück. `locked` oder `failed`, wenn nicht; ging das Zurückbenennen schief,
