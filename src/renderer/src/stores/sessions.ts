@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Session } from '../../../shared/session'
+import { followValue } from '../../../shared/contract/follow-value'
 import { rasterRank } from '../raster-tiles'
 import { readableError, type ReadableError } from '../readable-error'
 import { api } from '../app/api'
@@ -34,23 +35,18 @@ export const useSessionsStore = defineStore('sessions', () => {
   let following = false
 
   /** Lädt die Liste und hält sie aktuell, solange das Fenster offen ist. */
-  async function follow(): Promise<void> {
+  function follow(): void {
     if (following) return
     following = true
-    // Erst anmelden, dann fragen: So geht keine Änderung verloren.
-    let reported = false
-    api.sessions.onChanged((list) => {
-      reported = true
-      sessions.value = list
-      failure.value = undefined
-    })
-    try {
-      const list = await api.sessions.list()
-      // Eine inzwischen gemeldete Liste ist neuer.
-      if (!reported) sessions.value = list
-    } catch (error) {
-      if (!reported) failure.value = readableError(error)
-    }
+    followValue(
+      api.sessions.onChanged,
+      api.sessions.list,
+      (list) => {
+        sessions.value = list
+        failure.value = undefined
+      },
+      { onError: (error) => (failure.value = readableError(error)) }
+    )
   }
 
   /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */

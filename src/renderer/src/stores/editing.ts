@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, shallowRef } from 'vue'
+import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { m } from '../i18n'
 import type { Half } from '../split-view'
@@ -193,8 +194,7 @@ export const useEditingStore = defineStore('editing', () => {
   function follow(): void {
     if (following) return
     following = true
-    void api.preview.autoSave().then((on) => (autoSave.value = on))
-    api.preview.onAutoSaveChanged((on) => (autoSave.value = on))
+    followValue(api.preview.onAutoSaveChanged, api.preview.autoSave, (on) => (autoSave.value = on))
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
     api.app.onLeaveRequested((requestId) => {
       void confirmWindowLeave()

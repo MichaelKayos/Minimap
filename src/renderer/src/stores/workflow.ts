@@ -54,6 +54,7 @@ import {
   type TemplateWriteResult
 } from '../../../shared/workflow/templates'
 import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
+import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../i18n'
 import { errorText } from '../readable-error'
@@ -494,19 +495,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
         showBoard(wanted.feature)
       }
     }
-    api.workflow.onConfigChanged(useConfigState)
     const usePreferences = (next: BoardPreferences): void => {
       openOnly.value = next.openOnly
       layout.value = next.layout
       sessionChoice.value = { ticket: next.ticketSession, bug: next.bugSession }
     }
-    api.workflow.onPreferencesChanged(usePreferences)
-    api.workflow.preferences().then(usePreferences).catch((error: unknown) => reportError('Workflow-Ansicht lesen', error))
-    api.workflow.config().then(useConfigState).catch((error: unknown) => reportError('Workflow-Einstellungen lesen', error))
-    api.workflow.onPendingLinksChanged((next) => (failedLinks.value = next))
-    api.workflow.onTemplatesChanged((next) => (templateLists.value = next))
-    api.workflow.templates().then((next) => (templateLists.value = next)).catch((error: unknown) => reportError('Vorlagen lesen', error))
-    api.workflow.pendingLinks().then((next) => (failedLinks.value = next)).catch((error: unknown) => reportError('Verknüpfungen lesen', error))
+    followValue(api.workflow.onPreferencesChanged, api.workflow.preferences, usePreferences, {
+      onError: (error) => reportError('Workflow-Ansicht lesen', error)
+    })
+    followValue(api.workflow.onConfigChanged, api.workflow.config, useConfigState, {
+      onError: (error) => reportError('Workflow-Einstellungen lesen', error)
+    })
+    followValue(api.workflow.onPendingLinksChanged, api.workflow.pendingLinks, (next) => (failedLinks.value = next), {
+      onError: (error) => reportError('Verknüpfungen lesen', error)
+    })
+    followValue(api.workflow.onTemplatesChanged, api.workflow.templates, (next) => (templateLists.value = next), {
+      onError: (error) => reportError('Vorlagen lesen', error)
+    })
     // Scheitert das Lesen der Konfiguration, kommt nie ein Stand: Das Board zeigt dann einen Fehlerstand statt zu warten.
     api.workflow.show().catch((error: unknown) => {
       reportError('Workflow lesen', error)

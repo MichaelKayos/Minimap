@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '../app/api'
 import type { SidebarTab } from '../../../shared/contract/app'
+import { followValue } from '../../../shared/contract/follow-value'
 import { reportError } from '../report-error'
 import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../sidebar-width'
 
@@ -31,29 +32,20 @@ export const useSidebarStore = defineStore('sidebar', () => {
     if (following) return
     following = true
     window.addEventListener('resize', () => (windowWidth.value = window.innerWidth))
-    // Erst anmelden, dann fragen: So geht keine Änderung verloren.
-    let reported = false
-    api.app.onSidebarWidthChanged((next) => {
-      reported = true
-      width.value = clamp(next)
-    })
-    api.app
-      .sidebarWidth()
-      .then((stored) => {
-        if (!reported && stored !== null) width.value = clamp(stored)
-      })
-      .catch((error: unknown) => reportError('Breite der Seitenleiste lesen', error))
-    let collapsedReported = false
-    api.app.onSidebarCollapsedChanged((next) => {
-      collapsedReported = true
-      collapsed.value = next
-    })
-    api.app
-      .sidebarCollapsed()
-      .then((stored) => {
-        if (!collapsedReported) collapsed.value = stored === true
-      })
-      .catch((error: unknown) => reportError('Zustand der Seitenleiste lesen', error))
+    followValue<number | null>(
+      (listener) => api.app.onSidebarWidthChanged(listener),
+      api.app.sidebarWidth,
+      (next) => {
+        if (next !== null) width.value = clamp(next)
+      },
+      { onError: (error) => reportError('Breite der Seitenleiste lesen', error) }
+    )
+    followValue(
+      api.app.onSidebarCollapsedChanged,
+      api.app.sidebarCollapsed,
+      (next) => (collapsed.value = next === true),
+      { onError: (error) => reportError('Zustand der Seitenleiste lesen', error) }
+    )
     // Was der Nutzer schon gewählt hat, gilt vor dem Gemerkten.
     api.app
       .sidebarTabs()

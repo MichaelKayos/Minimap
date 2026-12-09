@@ -623,7 +623,7 @@ onMounted(() => {
   sessionMenu.follow()
   entryMenu.follow()
   workflow.follow()
-  void store.follow()
+  store.follow()
   sidebarWidth.follow()
   stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)

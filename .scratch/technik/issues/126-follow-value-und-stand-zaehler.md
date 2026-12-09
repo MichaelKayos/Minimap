@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 126: `followValue`: ein Weg für „Anfangswert holen, dann folgen“
 
 **What to build:** „Anfangswert holen, dann den Ereignissen folgen“ ist in der Oberfläche auf vier Arten geschrieben, eine davon ohne Schutz. Ohne zugesicherte Reihenfolge zwischen Antwort und Ereignis kann dort ein alter Stand einen neueren überschreiben.
@@ -19,10 +23,14 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Test: Antwort nach Ereignis wird verworfen; Ereignis mit älterer `revision` wird verworfen.
-- [ ] Keine der genannten Stellen hat einen eigenen Schutz mehr.
-- [ ] `npm run check` grün.
+- [x] Test: Antwort nach Ereignis wird verworfen; Ereignis mit älterer `revision` wird verworfen. (`tests/unit/shared/contract/follow-value.test.ts`)
+- [x] Keine der genannten Stellen hat einen eigenen Schutz mehr.
+- [x] `npm run check` grün. (Exit 0 mit `VITEST_MAX_WORKERS=1`; `npm run quality:change -- --base feature/fundament`: „No introduced issues in 11 changed files“.)
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.4.
+- 2026-12-09, umgesetzt: `src/shared/contract/follow-value.ts` (`followValue(subscribe, request, apply, { revision?, onError? })`; `apply` bekommt als zweites Argument, ob der Stand als Ereignis kam). Genutzt in `stores/sessions.ts`, `sidebar.ts` (Breite, eingeklappt), `startup.ts`, `editing.ts`, `workflow.ts` (Ansicht, Konfiguration, Verknüpfungen, Vorlagen), `StartPage.vue` (Umgebungsliste; „Erneut versuchen“ meldet neu an), `ProjectSetup.vue`, `NewSessionCard.vue`. `stores/sessions.ts` `follow` ist nun synchron.
+- Abweichung vom Entwurf: Der Zähler `revision` steht noch **nicht** in den Nutzlasten (Sessions sind ein `Session[]`, Board und Explorer-Ordner kommen aus Hauptprozess-Code, der dafür geändert werden müsste). `followValue` kann ihn über die Option `revision` schon auswerten (getestet); die Nutzlasten und ihre Erzeuger im Hauptprozess tragen ihn erst, wenn ein Folgeticket sie umstellt. Die Spalte `revision` der Kriterien ist damit nur für den Helfer erfüllt.
+- Verhalten, das sich ändert: Ein Fehler beim Übernehmen der Antwort geht an `onError` (vorher je Stelle verschieden); `editing.ts` meldet den Fehler beim Lesen von „Automatisch speichern“ nicht (kein `onError`), wie bisher.
+- Nicht geprüft: E2E und die gestartete App (Koordinator nach dem Merge); nur Linux.

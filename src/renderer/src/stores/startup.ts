@@ -9,6 +9,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { ClaudeProblem, ClaudeStatus } from '../../../shared/claude-check'
+import { followValue } from '../../../shared/contract/follow-value'
 import { announce } from '../announcer'
 import { api } from '../app/api'
 import { m } from '../i18n'
@@ -35,7 +36,6 @@ export const useStartupStore = defineStore('startup', () => {
   const tasks = ref<Partial<Record<BackgroundTask, number>>>({})
   /** Das Fenster folgt der Prüfung (`App.vue`). Erst dann zählt ein fehlender Stand als „wird geprüft“. */
   const following = ref(false)
-  let heardChange = false
 
   const claudeUnavailable = computed(() => problem.value !== undefined)
   /** Die Prüfung läuft gerade, die erste oder eine erneute. */
@@ -76,17 +76,9 @@ export const useStartupStore = defineStore('startup', () => {
   function follow(): void {
     if (following.value) return
     following.value = true
-    api.app.onClaudeStatusChanged((next) => {
-      heardChange = true
-      apply(next)
+    followValue(api.app.onClaudeStatusChanged, api.app.claudeStatus, apply, {
+      onError: (error) => reportError('Stand der Prüfung von Claude Code', error)
     })
-    api.app
-      .claudeStatus()
-      .then((status) => {
-        // Eine Meldung, die schneller war, ist neuer.
-        if (!heardChange) apply(status)
-      })
-      .catch((error: unknown) => reportError('Stand der Prüfung von Claude Code', error))
   }
 
   async function recheck(): Promise<void> {
