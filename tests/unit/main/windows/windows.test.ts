@@ -5,6 +5,9 @@ import { session } from '../../builders'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import type { PlatformId } from '../../../../src/main/ports/host-platform'
 import type { AppWindows } from '../../../../src/main/windows/windows'
+import { createPreviewTickets } from '../../../../src/main/explorer/preview-tickets'
+import { preview } from '../../../../src/shared/contract/preview'
+import { frameUrl } from '../../../../src/shared/preview-frame'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -69,6 +72,9 @@ const dialog = { message: vi.fn() }
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
+/** Die Tickets der HTML-Vorschau, wie der Zusammenbau sie reicht. */
+const previewTickets = createPreviewTickets()
+
 /** Das Protokoll, das der Zusammenbau sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }
 
@@ -88,6 +94,7 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       dialog,
       scopeOf: scopes.scopeOf,
       log,
+      previewTickets,
       quitting: () => quitting
     })
   }
@@ -177,6 +184,26 @@ describe('Umgebungs-Fenster', () => {
     const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
     window.webContents.emit('will-navigate', away)
     expect(away.preventDefault).toHaveBeenCalled()
+  })
+
+  it('hält einen Rahmen der Vorschau bei seinem Ticket und meldet einen Link nur (html-vorschau 4.3)', () => {
+    const window = openWindow(environment)
+    const { ticket, dispose } = previewTickets.issueTicket({ environmentPath: environment.path, slot: 'primary', entry: 'Seite.html' })
+    const frame = { url: frameUrl(ticket, 1) }
+    const reload = { url: frameUrl(ticket, 2), isMainFrame: false, frame, preventDefault: vi.fn() }
+    window.webContents.emit('will-frame-navigate', reload)
+    expect(reload.preventDefault).not.toHaveBeenCalled()
+
+    const link = { url: 'https://example.com/', isMainFrame: false, frame, preventDefault: vi.fn() }
+    window.webContents.emit('will-frame-navigate', link)
+    expect(link.preventDefault).toHaveBeenCalled()
+    expect(window.webContents.send).toHaveBeenCalledWith(preview.linkRequested.channel, {
+      slot: 'primary',
+      path: 'Seite.html',
+      address: 'https://example.com/'
+    })
+    expect(electron.openExternal).not.toHaveBeenCalled()
+    dispose()
   })
 
   it('lehnt jedes `window.open` ab und öffnet nichts; Links gehen über `app.openExternal`', () => {

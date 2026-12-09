@@ -92,6 +92,13 @@ export interface PreviewUpdate {
   preview: FilePreview
 }
 
+/** Ein Link aus der HTML-Vorschau in `slot` mit `path`, noch nicht geöffnet (html-vorschau 4.3). */
+export interface PreviewLinkRequest {
+  slot: PreviewSlot
+  path: string
+  address: string
+}
+
 /** Das Ergebnis von „Speichern“. */
 export type FileSaveResult =
   /** `hash` kennzeichnet die geschriebenen Bytes wie `FilePreview`. */

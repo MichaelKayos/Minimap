@@ -39,6 +39,13 @@ describe('Vertrag Vorschau', () => {
     expect(update({ ...text, frameUrl: 3 }).success).toBe(false)
     expect(update(text).success).toBe(true)
   })
+
+  it('meldet einen Link aus dem Rahmen als Anfrage mit Hälfte, Datei und Adresse (html-vorschau 4.3)', () => {
+    const request = { slot: 'secondary', path: 'docs/Seite.html', address: 'https://example.com/' }
+    expect(accepts(preview.linkRequested.value, request)).toBe(true)
+    expect(accepts(preview.linkRequested.value, { ...request, slot: 'third' })).toBe(false)
+    expect(accepts(preview.linkRequested.value, { ...request, address: 3 })).toBe(false)
+  })
 })
 
 describe('Vertrag Verlassen', () => {

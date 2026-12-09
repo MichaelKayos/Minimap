@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { rateLimit } from '../../../../src/main/diagnostics/rate-limit'
-import { denyWindowOpen, LINKS_PER_WINDOW, mayNavigate, openOutside } from '../../../../src/main/windows/window-guards'
+import { denyWindowOpen, frameNavigation, LINKS_PER_WINDOW, mayNavigate, openOutside } from '../../../../src/main/windows/window-guards'
+import { frameUrl, PREVIEW_SCHEME } from '../../../../src/shared/preview-frame'
 
 describe('Fenster bleiben bei der App', () => {
   it('lässt die Seite sich selbst neu laden, aber nirgends sonst hin', () => {
@@ -56,5 +57,35 @@ describe('Fenster bleiben bei der App', () => {
 
   it('öffnet nie ein neues Fenster der App', () => {
     expect(denyWindowOpen()).toEqual({ action: 'deny' })
+  })
+})
+
+describe('Rahmen der HTML-Vorschau bleiben bei ihrem Ticket (html-vorschau 4.3)', () => {
+  const known = 'a'.repeat(64)
+  const unknown = 'b'.repeat(64)
+  const isTicket = (ticket: string): boolean => ticket === known
+
+  it('lässt einen Rahmen zur Adresse eines gültigen Tickets', () => {
+    expect(frameNavigation(frameUrl(known, 1), isTicket)).toEqual({ action: 'allow' })
+  })
+
+  it('macht aus http und https eine Anfrage mit genau dieser Adresse', () => {
+    expect(frameNavigation('https://example.com/hilfe', isTicket)).toEqual({ action: 'ask', address: 'https://example.com/hilfe' })
+    expect(frameNavigation('http://example.com/hilfe', isTicket)).toEqual({ action: 'ask', address: 'http://example.com/hilfe' })
+  })
+
+  it('verhindert alles andere', () => {
+    for (const target of [
+      frameUrl(unknown, 1),
+      'https://user:geheim@example.com/',
+      'file:///C:/x.html',
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'about:blank',
+      `${PREVIEW_SCHEME}://${known}/andere.css`,
+      ''
+    ]) {
+      expect(frameNavigation(target, isTicket), target).toEqual({ action: 'deny' })
+    }
   })
 })

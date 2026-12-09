@@ -1,6 +1,6 @@
 /** Vertrag für den Bereich Vorschau. */
 import * as v from 'valibot'
-import { PREVIEW_TEXT_BYTES, type FilePreview, type FileSaveResult, type PreviewSlot, type PreviewUpdate } from '../explorer'
+import { PREVIEW_TEXT_BYTES, type FilePreview, type FileSaveResult, type PreviewLinkRequest, type PreviewSlot, type PreviewUpdate } from '../explorer'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { bytes, filledPath, path } from './values'
 
@@ -36,6 +36,8 @@ export const filePreview = schemaOf<FilePreview>()(v.variant('kind', [
 
 const previewUpdate = schemaOf<PreviewUpdate>()(v.object({ slot: previewSlot, path: v.string(), preview: filePreview }))
 
+const previewLinkRequest = schemaOf<PreviewLinkRequest>()(v.object({ slot: previewSlot, path: v.string(), address: v.string() }))
+
 const fileSaveResult = schemaOf<FileSaveResult>()(v.variant('ok', [
   v.object({ ok: v.literal(true), hash: v.string() }),
   v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
@@ -51,6 +53,8 @@ export const preview = {
     in: v.object({ slot: previewSlot, path: v.optional(path) })
   }),
   update: event('preview.update', previewUpdate),
+  /** Ein Link aus der HTML-Vorschau; geöffnet ist nichts. Höchstens fünf je Fenster und 10 s. */
+  linkRequested: event('preview.link-requested', previewLinkRequest),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
   openFile: request('preview.open-file', { in: path, out: v.nullable(v.string()) }),
   /**

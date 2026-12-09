@@ -28,6 +28,8 @@ import { showAttention } from './attention-window'
 import { forgetTitle, setTitleProgress } from './window-title'
 import { changeZoom, fitTitleBarOverlay, frameOptions, showAppMenu, type ZoomStep } from './title-bar'
 import type { PlatformId } from '../ports/host-platform'
+import { guardPreviewFrames } from '../explorer/preview-frame-guard'
+import type { PreviewTickets } from '../explorer/preview-tickets'
 
 /**
  * Die Seite der App im Paket. Der Pfad gilt relativ zum Bündel (out/main), nicht zu
@@ -91,6 +93,8 @@ interface WindowParts {
   dialog: Pick<DialogHost, 'message'>
   scopeOf: ScopeOf
   log: Logger
+  /** Die Tickets der HTML-Vorschau: Ein Rahmen darf nur zu einem gültigen (html-vorschau 4.3). */
+  previewTickets: Pick<PreviewTickets, 'targetOf'>
   /**
    * Ob die App sich beendet. Dann fragen die Fenster nicht mehr, das tat die
    * Rückfrage mit derselben Frage (`quit.ts`). Der Zustand liegt im Ablauf
@@ -99,7 +103,7 @@ interface WindowParts {
   quitting(): boolean
 }
 
-export function createWindows({ host, appFiles, appData, language, dialog, scopeOf, log, quitting }: WindowParts) {
+export function createWindows({ host, appFiles, appData, language, dialog, scopeOf, log, previewTickets, quitting }: WindowParts) {
   let startWindow: BrowserWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
@@ -175,6 +179,10 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
     window.webContents.on('will-navigate', (event) => {
       if (!mayNavigate(event.url, window.webContents.getURL())) event.preventDefault()
     })
+    // Ein Rahmen in der Seite, etwa die gerenderte HTML-Vorschau, kommt nur zur
+    // Adresse eines gültigen Tickets. Ein Link nach außen wird zur Anfrage an die
+    // Oberfläche; geöffnet wird nichts (html-vorschau 4.3).
+    guardPreviewFrames(window.webContents, previewTickets)
     // Der Zoom gilt je Ursprung und überlebt das Neuladen: Die Fensterknöpfe passen sich nach jedem Laden an.
     window.webContents.on('did-finish-load', () => fitTitleBarOverlay(host, window))
     if (state.maximized) window.maximize()

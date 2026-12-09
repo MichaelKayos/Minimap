@@ -145,6 +145,9 @@ export function compose(
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
   const language = createLanguage(appData, log)
+  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst
+  // sie ein, die Fenster lassen ihre Rahmen nur zu ihnen.
+  const previewTickets = createPreviewTickets()
   const windows = createWindows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -154,6 +157,7 @@ export function compose(
     dialog,
     scopeOf,
     log,
+    previewTickets,
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
     quitting: () => quitting.isQuitting()
   })
@@ -239,9 +243,6 @@ export function compose(
   // Der Abbau beendet den Helfer und jedes Terminal darin, wie der letzte Schritt
   // beim Beenden. Hat das Beenden ihn schon beendet, ist das ohne Wirkung.
   own({ dispose: () => pty.shutdown() })
-
-  // Die Tickets der HTML-Vorschau: Die Vorschau stellt sie aus, das Schema löst sie ein.
-  const previewTickets = createPreviewTickets()
 
   function handleRequests(): void {
     own(routeAll(router, {

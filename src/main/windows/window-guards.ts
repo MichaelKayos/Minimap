@@ -2,6 +2,7 @@
  * Was ein Fenster der App nicht darf: weg von seiner Seite oder ein neues
  * Fenster öffnen. Ohne Electron, damit es sich prüfen lässt.
  */
+import { ticketOf } from '../../shared/preview-frame'
 import { externalUrl } from './external-url'
 
 /**
@@ -10,6 +11,20 @@ import { externalUrl } from './external-url'
  */
 export function mayNavigate(target: string, current: string): boolean {
   return target === current
+}
+
+/**
+ * Was ein Unterrahmen darf, etwa die gerenderte HTML-Vorschau (html-vorschau 4.3):
+ * nur zur Adresse eines gültigen Tickets. `http`/`https` ohne Zugangsdaten wird
+ * zur Anfrage an die Oberfläche; geöffnet wird daraus nichts. Alles andere verfällt.
+ */
+type FrameNavigation = { action: 'allow' } | { action: 'ask'; address: string } | { action: 'deny' }
+
+export function frameNavigation(target: string, isTicket: (ticket: string) => boolean): FrameNavigation {
+  const ticket = ticketOf(target)
+  if (ticket !== undefined) return isTicket(ticket) ? { action: 'allow' } : { action: 'deny' }
+  const address = externalUrl(target)
+  return address === undefined ? { action: 'deny' } : { action: 'ask', address }
 }
 
 /** Links je Fenster und Zeitfenster. Ein Mensch klickt selten öfter. */
