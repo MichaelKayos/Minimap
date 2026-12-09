@@ -1,7 +1,8 @@
 import * as v from 'valibot'
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { apiOf, createApi, eventHub, type Transport } from '../../../../src/shared/contract/client'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { apiOf, connect, createApi, type Transport } from '../../../../src/shared/contract/client'
 import { event, message, none, request, type } from '../../../../src/shared/contract/define'
+import { createFakeTransport } from '../../../support/fake-transport'
 
 /** Ein Transport wie das Preload-Skript, ohne Electron. `emit` spielt den Hauptprozess. */
 function fakeTransport() {
@@ -27,13 +28,12 @@ const area = {
   changed: event('area.changed', type<string[]>())
 }
 
-afterEach(() => vi.unstubAllGlobals())
 
 describe('apiOf', () => {
   it('gibt Anfragen und Nachrichten mit dem Kanal und genau einem Argument weiter', async () => {
     const { transport } = fakeTransport()
     transport.invoke.mockResolvedValue(true)
-    const api = apiOf(area, transport, eventHub(transport))
+    const api = apiOf(area, transport, connect(transport, ['area.changed']).listen)
 
     await expect(api.open('/projekt')).resolves.toBe(true)
     void api.list()
@@ -50,7 +50,7 @@ describe('apiOf', () => {
 
   it('meldet Ereignisse unter on… und meldet ab', () => {
     const { transport, emit } = fakeTransport()
-    const api = apiOf(area, transport, eventHub(transport))
+    const api = apiOf(area, transport, connect(transport, ['area.changed']).listen)
     const seen = vi.fn()
 
     const stop = api.onChanged(seen)
@@ -72,10 +72,10 @@ describe('apiOf', () => {
   })
 })
 
-describe('eventHub', () => {
+describe('connect', () => {
   it('meldet bei 30 Abonnenten eines Kanals genau einen Empfänger am Transport an', () => {
     const { transport, emit } = fakeTransport()
-    const listen = eventHub(transport)
+    const { listen } = connect(transport, ['area.changed'])
     const subscribers = Array.from({ length: 30 }, () => {
       const subscriber = vi.fn()
       listen('area.changed', subscriber)
@@ -88,21 +88,23 @@ describe('eventHub', () => {
     for (const subscriber of subscribers) expect(subscriber).toHaveBeenCalledWith(1)
   })
 
-  it('meldet erst beim ersten Abonnenten an, und dann sofort', () => {
-    const { transport, emit } = fakeTransport()
-    const listen = eventHub(transport)
-    expect(transport.on).not.toHaveBeenCalled()
+  it('meldet jeden Kanal gleich beim Aufbau an, einmal, auch ohne Abonnenten', () => {
+    const { transport } = fakeTransport()
+    connect(transport, ['area.changed', 'area.other', 'area.changed'])
 
-    const seen = vi.fn()
-    listen('area.changed', seen)
-    emit('area.changed', 'gleich')
+    expect(transport.on.mock.calls.map(([channel]) => channel)).toEqual(['area.changed', 'area.other'])
+  })
 
-    expect(seen).toHaveBeenCalledWith('gleich')
+  it('kennt nur die angemeldeten Kanäle', () => {
+    const { transport } = fakeTransport()
+    const { listen } = connect(transport, ['area.changed'])
+
+    expect(() => listen('area.unbekannt', vi.fn())).toThrow('area.unbekannt')
   })
 
   it('verträgt das Abmelden während der Verteilung', () => {
     const { transport, emit } = fakeTransport()
-    const listen = eventHub(transport)
+    const { listen } = connect(transport, ['area.changed'])
     const later = vi.fn()
     let stopLater = (): void => undefined
     const stopSelf = listen('area.changed', () => {
@@ -120,27 +122,40 @@ describe('eventHub', () => {
     expect(later).not.toHaveBeenCalled()
   })
 
-  it('lässt einen werfenden Abonnenten die anderen nicht aufhalten und verliert den Fehler nicht', () => {
-    const deferred: Array<() => void> = []
-    vi.stubGlobal('queueMicrotask', (task: () => void) => deferred.push(task))
+  it('lässt einen werfenden Abonnenten die anderen nicht aufhalten und gibt den Fehler an onListenerError', () => {
     const { transport, emit } = fakeTransport()
-    const listen = eventHub(transport)
-    listen('area.changed', () => {
+    const connection = connect(transport, ['area.changed'])
+    const reported = vi.fn()
+    connection.onListenerError(reported)
+    connection.listen('area.changed', () => {
       throw new Error('kaputt')
     })
     const other = vi.fn()
-    listen('area.changed', other)
+    connection.listen('area.changed', other)
 
     emit('area.changed', 1)
 
     expect(other).toHaveBeenCalledWith(1)
-    expect(deferred).toHaveLength(1)
-    expect(() => deferred[0]?.()).toThrow('kaputt')
+    expect(reported).toHaveBeenCalledWith(new Error('kaputt'))
+  })
+
+  it('schreibt den Fehler eines Abonnenten in die Konsole, solange die Oberfläche nichts gesetzt hat', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { transport, emit } = fakeTransport()
+    const { listen } = connect(transport, ['area.changed'])
+    listen('area.changed', () => {
+      throw new Error('kaputt')
+    })
+
+    emit('area.changed', 1)
+
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), new Error('kaputt'))
+    consoleError.mockRestore()
   })
 
   it('ruft eine zweimal angemeldete Funktion zweimal', () => {
     const { transport, emit } = fakeTransport()
-    const listen = eventHub(transport)
+    const { listen } = connect(transport, ['area.changed'])
     const seen = vi.fn()
     listen('area.changed', seen)
     const stop = listen('area.changed', seen)
@@ -150,6 +165,58 @@ describe('eventHub', () => {
     emit('area.changed', 2)
 
     expect(seen.mock.calls).toEqual([[1], [1], [2]])
+  })
+
+  it('schickt bei synchroner Anmeldung sofort, ohne Schlange', () => {
+    const { transport } = fakeTransport()
+    const connection = connect(transport, ['area.changed'])
+
+    connection.send('area.write', 1)
+    void connection.invoke('area.list', undefined)
+
+    expect(transport.send).toHaveBeenCalledWith('area.write', 1)
+    expect(transport.invoke).toHaveBeenCalledWith('area.list', undefined)
+  })
+
+  it('hält bei asynchroner Anmeldung Anfragen und Nachrichten zurück, bis alle Kanäle gelten, in Reihenfolge', async () => {
+    const registrations: Array<() => void> = []
+    const { transport } = fakeTransport()
+    transport.on.mockImplementation(() => new Promise<void>((resolve) => registrations.push(resolve)))
+    const order: string[] = []
+    transport.send.mockImplementation((channel) => void order.push(channel))
+    transport.invoke.mockImplementation((channel) => {
+      order.push(channel)
+      return Promise.resolve(channel)
+    })
+    const connection = connect(transport, ['area.changed', 'area.other'])
+
+    connection.send('eins', undefined)
+    const answer = connection.invoke('zwei', undefined)
+    connection.send('drei', undefined)
+    registrations[0]?.()
+    await Promise.resolve()
+    expect(order).toEqual([])
+
+    registrations[1]?.()
+    await connection.ready()
+    connection.send('vier', undefined)
+
+    expect(order).toEqual(['eins', 'zwei', 'drei', 'vier'])
+    await expect(answer).resolves.toBe('zwei')
+  })
+
+  it('gibt eine gescheiterte Anmeldung an onListenerError und lässt Anfragen trotzdem hinaus', async () => {
+    const { transport } = fakeTransport()
+    transport.on.mockImplementation(() => Promise.reject(new Error('nicht angemeldet')))
+    const connection = connect(transport, ['area.changed'])
+    const reported = vi.fn()
+    connection.onListenerError(reported)
+
+    connection.send('area.write', 1)
+    await connection.ready()
+
+    expect(transport.send).toHaveBeenCalledWith('area.write', 1)
+    expect(reported).toHaveBeenCalledWith(new Error('nicht angemeldet'))
   })
 })
 
@@ -192,5 +259,29 @@ describe('createApi', () => {
 
     expect(transport.send.mock.calls).toEqual([['app.answer-leave', { requestId: 4, allowed: true }]])
     expect(listener).toHaveBeenCalledWith(5)
+  })
+
+  it('meldet alle Ereigniskanäle beim Aufbau an, auch die je Session und die Frage zum Schließen', () => {
+    const { transport } = fakeTransport()
+    createApi(transport)
+
+    const channels = transport.on.mock.calls.map(([channel]) => channel)
+    expect(channels).toEqual(expect.arrayContaining(['sessions.changed', 'terminal.data', 'terminal.read-screen', 'terminal.exit', 'app.leave-requested']))
+    expect(new Set(channels).size).toBe(channels.length)
+  })
+
+  it('bekommt bei asynchronem Anmelden ein Ereignis, das der Hauptprozess direkt nach der ersten Anfrage sendet', async () => {
+    const fake = createFakeTransport({ asyncListen: true })
+    fake.handlers.set('sessions.list', () => {
+      fake.emit('sessions.changed', [])
+      return []
+    })
+    const api = createApi(fake.transport)
+    const changed = vi.fn()
+
+    api.sessions.onChanged(changed)
+    await api.sessions.list()
+
+    expect(changed).toHaveBeenCalledTimes(1)
   })
 })

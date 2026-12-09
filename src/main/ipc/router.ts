@@ -9,7 +9,7 @@ import type {
   OutputOf,
   RequestEntry
 } from '../../shared/contract/define'
-import { Failed, ipcError, unexpected } from '../../shared/failure'
+import { ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { Disposable } from './window-scope'
 
@@ -82,14 +82,14 @@ export function createRouter<Event extends IpcEventLike>(
           input = admit(channel, entry.input, event, args)
         } catch (error) {
           log(`Anfrage ${channel}`, error)
-          // Auch eine Ablehnung kommt mit Markierung an: Die Oberfläche liest sie
-          // mit `remoteFailure`, ohne den Vorsatz des Transports zu kennen.
-          throw ipcError(new Failed(unexpected(error)))
+          // Auch eine Ablehnung kommt mit Markierung an, als `unexpected`.
+          throw ipcError(error)
         }
         try {
           return await handler(input, event.sender)
         } catch (error) {
-          // Ein Fehler mit Art behält sie über IPC (U3).
+          // Ein Fehler mit Art behält sie über IPC (U3), jeder andere kommt als
+          // `unexpected` an: Die Oberfläche liest jede Ablehnung mit `remoteFailure`.
           throw ipcError(error)
         }
       })

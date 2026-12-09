@@ -82,6 +82,8 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   const api: Record<string, unknown> = {}
   for (const [section, entries] of Object.entries(real)) {
     if (section === 'host' || section === 'language') api[section] = entries
+    // `ready` und `onListenerError` stehen ohne Bereich.
+    else if (typeof entries === 'function') api[section] = vi.fn(entries)
     else api[section] = mockSection(section, entries as Record<string, unknown>, counts, sessions)
   }
   api['pathOfFile'] = vi.fn(() => '')

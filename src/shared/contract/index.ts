@@ -29,6 +29,16 @@ export type MinimapApi = { readonly [K in keyof typeof contract]: ApiOf<(typeof 
   readonly host: HostInfo
   /** Die Sprache beim Laden des Fensters. Spätere Wechsel kommen über `app.onLanguageChanged`. */
   readonly language: Language
+  /**
+   * Erfüllt, sobald jeder Ereigniskanal beim Transport angemeldet ist. Anfragen
+   * und Nachrichten warten selbst darauf; lehnt nicht ab.
+   */
+  ready(): Promise<void>
+  /**
+   * Wohin der Fehler eines Abonnenten eines Ereignisses geht. Ohne Angabe in
+   * die Konsole des Preload-Skripts, die die Oberfläche nicht sieht.
+   */
+  onListenerError(handler: (error: unknown) => void): void
   readonly app: {
     /**
      * Der Hauptprozess fragt, ob das Fenster schließen darf (`leaveRequested`).
