@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan: [Fundament](../../technik/specs/fundament.md), Welle 1.
 
@@ -42,3 +42,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 - Drei Aussagen im Test, die nur `toContainEqual` prüften (ClaudeData-Leser, Plattform-Objekt, `folders.ts`), nennen jetzt beide erwarteten Meldungen genau (`toEqual`).
 - Grenze: Dynamische Importe (`import('node:fs')`) und `require` sind von der Regel nicht erfasst, im Hauptprozess wie zuvor (`importSyntax` kennt für `src/main` kein `node`); nicht Teil dieses Tickets.
 - `VITEST_MAX_WORKERS=1 npm run check` grün (420 Testdateien, 4525 Tests). Windows, macOS, CI und E2E nicht geprüft.
+- 2026-12-09, Review nach der Nacharbeit: alle Kriterien halten. Der Befund ist behoben: `import * as fs from 'node:fs'` und `import * as cp from 'node:child_process'` in `src/main/ipc/publish.ts` ergeben je einen Befund von `no-restricted-imports`; in derselben Probe melden `electron`, das Agent SDK und das Plattform-Objekt weiter (der neue Block für `ipc/` enthält alle Einschränkungen des allgemeinen Blocks für den Hauptprozess, überschattet also nichts); Probe danach entfernt. Die drei Aussagen prüfen wieder genau mit `toEqual` (beide Meldungen benannt). `npm run lint` grün, `tests/lint/` grün (146 Tests), `npm run check` der Welle grün (Koordinator, 14b702b; die Nacharbeit läuft im Schlusslauf der Welle mit). Die Nacharbeit ändert nur `eslint.config.js`, `tests/lint/grenzen.test.ts` und dieses Ticket; keine neue Unterdrückung, kein `eslint-disable` oder `fallow-ignore`, keine gelockerte Regel. Dynamische Importe und `require` von `node:fs` verlangt kein Kriterium; Hinweis, kein Mangel.
