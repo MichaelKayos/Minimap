@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [Fundament](../specs/fundament.md), Welle 4.
 
@@ -37,3 +37,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 - Weitere Stellen mit derselben Hand-Zählung, nicht umgestellt (nicht unter den fünf): `components/workflow/TicketReferences.vue` (`existingRequest`), `components/workflow/TicketImageView.vue` (`request`, mit zusätzlichem Aufräumen beim Abbau).
 - `codebase-quality/25`, `26`, `29` nicht abgehakt: Ihre Kriterien nennen alte Zeilen. Berührt: 29 `attach`, `activate`, `onMounted` (`attach` und `onMounted` melden bei fallow nichts mehr), 25 `switchSession`.
 - Nicht geprüft: Windows, macOS, E2E, die gestartete App (Tastatur im Baum und Tooltip von Hand).
+- 2026-12-09, Review: hält. `treeKey` Fall für Fall gegen das alte `navigate` verglichen (Abbruch bei Fremdziel und Modifikatoren ohne `preventDefault`, Menü ohne `preventDefault`, Leerzeichen nur beim Tippen, sonst `stay`), gleich; `tipSpot`/`tipTop` rechnen wie vorher. `latest()` an allen fünf Stellen, auch in `catch`/`finally`; Mutation (`mine <= last`) lässt `latest.test.ts` und `WorkflowConfigDialog.test.ts` fallen. `attach` nur zerlegt, Reihenfolge unverändert. fallow: kein Befund mehr für `SessionTree.vue` und `TerminalPane.vue` (CRAP über Schwelle 0). Keine neuen Ausnahmen für Lint oder fallow. Wellenlauf bei 5b1443a grün (check, E2E). Anmerkung: `session-tree-tip.ts` hat keinen eigenen Unit-Test, nur die E2E zum Tooltip; nicht Teil der Kriterien.
