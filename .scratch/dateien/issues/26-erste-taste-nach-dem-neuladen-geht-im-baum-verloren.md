@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** bug
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Was passiert
 
@@ -45,3 +45,4 @@ Eine Taste, die der Baum mit Fokus erhält, springt zum passenden Eintrag, auch 
   - Das erste Kriterium ist durch den E2E-Fall selbst erfüllt: er stellt den Fehler nach (erste Taste nach dem Neuladen geht verloren) und läuft nach der Behebung im Test durch.
   - `VITEST_MAX_WORKERS=1 npm run check` und `npm run quality:change -- --base feature/fundament` ohne Befund.
   - Andere Fälle, die direkt nach dem Neuladen in den Baum tippen, wurden nicht untersucht und nicht geändert. Ob das Produkt die Taste im kurzen Fenster nach dem Laden annehmen soll, bleibt offen (Folgeticket, falls gewünscht).
+- 2026-12-09, Review: Alle Kriterien halten. Geprüft: Der Commit `5376676` ändert außer dem Ticket nur den Fall in `tests/e2e/minimap.e2e.mjs`; das Produkt ist unverändert, keine neuen Unterdrückungen. Die Wiederholung betrifft nur das erste „p“ nach dem Neuladen; die folgenden Prüfungen (`r e` → `README.md`, `s` → `src`, Bild auf/ab) sind unverändert. Die Wiederholung ist begrenzt: `waitUntil` (`tests/e2e/support/harness.mjs`) bricht nach `defaultTimeout` (10 s, also etwa neun Versuche zu je ca. 1,1 s) mit „Der Cursor steht nicht auf plan.canvas.“ ab; nimmt der Baum die Taste gar nicht an, scheitert der Fall also weiterhin mit derselben Meldung. Die Begründung, warum nicht auf `.row.cursor` gewartet wird, ist im Code und hier festgehalten. Fünf Läufe nacheinander grün laut Umsetzung; dazu der volle E2E-Lauf des Koordinators an `5376676` und am Wellenende `5b1443a` (Stufe `fake` 100 bestanden), `npm run check` am Wellenende grün. Das Produktverhalten (erste Taste im kurzen Fenster nach dem Laden verworfen) ist hier als offen vermerkt, ein Folgeticket nur auf Wunsch des Nutzers (Triage).
