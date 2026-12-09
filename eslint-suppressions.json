@@ -24,22 +24,7 @@
       "count": 2
     }
   },
-  "src/main/explorer/canvas-file.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/explorer/context-menu.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/explorer/delete.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/explorer/entries.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -49,27 +34,7 @@
       "count": 1
     }
   },
-  "src/main/explorer/preview-watch.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/explorer/preview.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/explorer/save.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/explorer/watch.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/folders.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -129,11 +94,6 @@
       "count": 1
     }
   },
-  "src/main/setup/setup.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/terminals.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -149,32 +109,12 @@
       "count": 1
     }
   },
-  "src/main/workflow/images.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/read.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/repo-config.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/main/workflow/templates.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/main/workflow/watch.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "src/main/workflow/write.ts": {
     "no-restricted-imports": {
       "count": 1
     }

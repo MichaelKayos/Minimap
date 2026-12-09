@@ -17,7 +17,7 @@ import { timeOperation } from '../../shared/timing'
 import { readPreview } from './preview'
 import { logError } from '../logger'
 import { scopeOf, WindowPart, type Disposable } from '../ipc/window-scope'
-import { environmentFiles } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 
 /** So oft sieht die App nach der Datei. */
 const CHECK_MS = 500
@@ -27,7 +27,7 @@ const CHECK_MS = 500
  * (`EntryStat.stamp`), sonst der Grund, warum es keinen gibt (fehlt, nach außen).
  */
 export async function stateOf(environmentPath: string, entry: string): Promise<string> {
-  const found = await environmentFiles.stat(environmentPath, entry)
+  const found = await environmentFilesPort().stat(environmentPath, entry)
   return 'reason' in found ? found.reason : found.stamp
 }
 
@@ -49,14 +49,14 @@ export function watchPreview(
     try {
       // Vor dem Lesen: Was sich währenddessen ändert, fällt beim nächsten Mal auf.
       // Während die App selbst schreibt, bliebe ein Lesen vielleicht halb.
-      const { busy, stamp } = environmentFiles.writing(environmentPath)
+      const { busy, stamp } = environmentFilesPort().writing(environmentPath)
       const state = busy ? shown : await stateOf(environmentPath, entry)
       if (!closed && state !== shown) {
         const preview = await timeOperation('explorer.preview', () => readPreview(environmentPath, entry))
         if (closed) return
         // Hat die App dabei geschrieben, gilt dieses Lesen nicht. Der Stand
         // ändert sich dann ohnehin: Beim nächsten Mal wird neu gelesen.
-        const writing = environmentFiles.writing(environmentPath)
+        const writing = environmentFilesPort().writing(environmentPath)
         if (writing.busy || writing.stamp !== stamp) {
           timer = setTimeout(() => void check(), checkMs)
           return

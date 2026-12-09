@@ -1,7 +1,7 @@
 /** Liest und schreibt die Datei einer Canvas. */
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
 import type { FileReason } from '../ports/environment-files'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 
 const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
 const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
@@ -13,14 +13,14 @@ const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
  */
 export async function readCanvas(environmentPath: string, entry: unknown): Promise<CanvasState> {
   if (typeof entry !== 'string') return missing
-  const read = await files.readText(environmentPath, entry, { maxBytes: CANVAS_EDIT_BYTES })
+  const read = await environmentFilesPort().readText(environmentPath, entry, { maxBytes: CANVAS_EDIT_BYTES })
   if ('text' in read) return { kind: 'text', text: read.text, hash: read.version }
   switch (read.reason) {
     case 'too-large':
       return { kind: 'tooLarge' }
     // Nur ein Verweis nach außen heißt so; ein Pfad hinaus findet nichts.
     case 'outside':
-      return (await files.kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
+      return (await environmentFilesPort().kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
     case 'missing':
       return missing
     // Aus einer Pipe oder einem Gerät liest die App nicht.
@@ -52,14 +52,14 @@ export async function saveCanvas(
   create: boolean
 ): Promise<CanvasSaveResult> {
   if (typeof entry !== 'string') return { kind: 'failed', reason: 'missing', message: 'missing: no path' }
-  const written = await files.writeText(environmentPath, entry, text, { version: baseHash })
+  const written = await environmentFilesPort().writeText(environmentPath, entry, text, { version: baseHash })
   if ('version' in written) return { kind: 'saved', hash: written.version }
   if (written.reason !== 'changed') return failed(written.reason, entry)
   const current = await readCanvas(environmentPath, entry)
   if (current.kind !== 'unavailable' || current.reason !== 'missing') return { kind: 'changed', state: current }
   // Die Datei fehlt: Wiederherstellen ist gewollt, sonst entsteht nichts.
   if (!create) return failed('missing', entry)
-  const again = await files.writeText(environmentPath, entry, text, 'absent')
+  const again = await environmentFilesPort().writeText(environmentPath, entry, text, 'absent')
   if ('version' in again) return { kind: 'saved', hash: again.version }
   return again.reason === 'exists' ? { kind: 'changed', state: await readCanvas(environmentPath, entry) } : failed(again.reason, entry)
 }
@@ -74,7 +74,7 @@ export async function vaultRootOf(environmentPath: string, canvasEntry: string):
   parts.pop()
   for (let depth = parts.length; depth >= 0; depth--) {
     const folder = parts.slice(0, depth)
-    if ((await files.kind(environmentPath, [...folder, '.obsidian'].join('/'))) === 'folder') return folder.join('/')
+    if ((await environmentFilesPort().kind(environmentPath, [...folder, '.obsidian'].join('/'))) === 'folder') return folder.join('/')
   }
   return ''
 }

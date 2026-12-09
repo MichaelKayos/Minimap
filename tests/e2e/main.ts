@@ -3,9 +3,10 @@
 // app.whenReady() gesetzt sein.
 import './profile'
 import { claudeData } from '../../src/main/adapters/claude-data'
+import { environmentFiles } from '../../src/main/adapters/node-files/text-files'
 import { compose } from '../../src/main/app/compose'
 import { logger } from '../../src/main/logger'
 import { platform } from '../fakes/platform'
 import { replaceableSystemHost } from '../fakes/system-host'
 
-compose({ platform, claudeData: claudeData(platform, logger), ...replaceableSystemHost() })
+compose({ platform, claudeData: claudeData(platform, logger), files: environmentFiles, ...replaceableSystemHost() })

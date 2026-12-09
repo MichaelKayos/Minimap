@@ -1,7 +1,7 @@
 /** Die Ordner einer Umgebung: auflisten und einen Startordner prüfen. */
 import { join } from 'node:path'
 import type { FolderList } from '../shared/new-session'
-import { environmentFiles as files } from './adapters/node-files/text-files'
+import { environmentFilesPort } from './environment-files'
 
 /** Mehr listet die App nicht auf, etwa wenn die Umgebung der Benutzerordner ist. */
 const MAX_FOLDERS = 100_000
@@ -13,11 +13,11 @@ export const PARALLEL_READS = 32
  * nicht lesen lässt, ist keiner. Für Ordner, die nicht zu einer Umgebung
  * gehören müssen (der Arbeitsordner einer Session).
  */
-export const isFolder = (path: string): Promise<boolean> => files.folderAt(path)
+export const isFolder = (path: string): Promise<boolean> => environmentFilesPort().folderAt(path)
 
 /** Ein nicht lesbarer Ordner hat für die Liste keine Unterordner. */
 async function subfoldersOf(environmentPath: string, folder: string): Promise<string[]> {
-  const entries = await files.list(environmentPath, folder)
+  const entries = await environmentFilesPort().list(environmentPath, folder)
   // Verweisen folgt die App nicht: Sie führen aus der Umgebung oder im Kreis.
   return (Array.isArray(entries) ? entries : [])
     .filter((entry) => entry.kind === 'folder')
@@ -47,9 +47,9 @@ export async function listFolders(environmentPath: string): Promise<FolderList> 
  */
 export async function resolveFolder(environmentPath: string, folder: string): Promise<string | undefined> {
   if (join(environmentPath, folder) === join(environmentPath)) {
-    return (await files.kind(environmentPath, '')) === 'folder' ? environmentPath : undefined
+    return (await environmentFilesPort().kind(environmentPath, '')) === 'folder' ? environmentPath : undefined
   }
-  const found = await files.resolve(environmentPath, folder)
+  const found = await environmentFilesPort().resolve(environmentPath, folder)
   if (found.kind !== 'entry') return undefined
-  return (await files.kind(environmentPath, folder)) === 'folder' ? found.target : undefined
+  return (await environmentFilesPort().kind(environmentPath, folder)) === 'folder' ? found.target : undefined
 }

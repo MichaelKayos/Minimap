@@ -32,7 +32,7 @@ import { REPO_CONFIG_PATH, type WorkflowConfig } from '../../shared/workflow/mod
 import { pathProblem, relativePath } from '../../shared/workflow/paths'
 import { CONTENT_PATHS, contentItems, planContent, setupRecord, setupRecordText, type ContentStep, type Probe, type ResolvedTemplate } from '../../shared/setup/plan'
 import { setupHash, stripBom } from '../../shared/text-shape'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { checkRoot } from '../workflow/read'
@@ -83,7 +83,7 @@ class StepFailure extends Error {
 /** Ob der Ordner eingerichtet ist: Es gibt `.minimap/setup.json` (auch eine, die nicht taugt). */
 export async function setupState(environmentPath: string): Promise<{ configured: false } | { configured: true; newer: boolean }> {
   if (!(await exists(environmentPath, SETUP_PATH))) return { configured: false }
-  const read = await files.readText(environmentPath, SETUP_PATH)
+  const read = await environmentFilesPort().readText(environmentPath, SETUP_PATH)
   let version: unknown
   try {
     version = 'reason' in read ? undefined : (JSON.parse(stripBom(read.text)) as { version?: unknown }).version
@@ -97,7 +97,7 @@ export async function setupState(environmentPath: string): Promise<{ configured:
 async function userTemplate(folder: string, id: SetupTemplateId, language: Language): Promise<string | undefined> {
   for (const name of [userTemplateFile(id, language), userTemplateFile(id)]) {
     // Im Benutzerdatenordner, nicht in der Umgebung: Ein Verweis dort gilt.
-    const text = await files.readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
+    const text = await environmentFilesPort().readTextAt(join(folder, name), USER_TEMPLATE_BYTES, { follow: true })
     if (text !== undefined) return stripBom(text)
   }
   return undefined
@@ -130,7 +130,7 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
   if (folder) {
     const checked = await checkRoot(environmentPath, root)
     if ('problem' in checked) return []
-    const entries = await files.list(environmentPath, checked.root)
+    const entries = await environmentFilesPort().list(environmentPath, checked.root)
     if (!Array.isArray(entries)) return []
     const others = entries.filter(({ name, kind }) => !name.startsWith('.') && name !== names.folder && (kind === 'folder' || kind === 'link'))
     if (others.length) return []
@@ -142,14 +142,14 @@ async function featureFiles(environmentPath: string, root: string, folder: boole
 /** Was an einem Pfad im Ordner liegt. Ein Verweis nach draußen zählt als `other` und wird nie angefasst. */
 async function probe(environmentPath: string, path: string): Promise<Probe> {
   if ((await checkReference(environmentPath, path)) === undefined) return { kind: 'other' }
-  const read = await files.readText(environmentPath, path)
+  const read = await environmentFilesPort().readText(environmentPath, path)
   if ('text' in read) return { kind: 'file', text: read.text }
-  return read.reason === 'missing' && (await files.kind(environmentPath, path, { follow: false })) !== 'link' ? { kind: 'missing' } : { kind: 'other' }
+  return read.reason === 'missing' && (await environmentFilesPort().kind(environmentPath, path, { follow: false })) !== 'link' ? { kind: 'missing' } : { kind: 'other' }
 }
 
 /** Gibt es einen Ordner (oder sonst etwas) an dem Pfad? Ein Verweis zählt, auch einer nach draußen. */
 async function exists(environmentPath: string, path: string): Promise<boolean> {
-  return typeof (await files.kind(environmentPath, path, { follow: false })) === 'string'
+  return typeof (await environmentFilesPort().kind(environmentPath, path, { follow: false })) === 'string'
 }
 
 /**
@@ -231,9 +231,9 @@ export async function planSetup(environmentPath: string, root: string | undefine
 async function createFile(environmentPath: string, path: string, text: string): Promise<boolean> {
   return serially(join(environmentPath, ...path.split('/')), async () => {
     const parent = path.split('/').slice(0, -1).join('/')
-    const folder = parent ? await files.makeFolder(environmentPath, parent, { parents: true }) : 'exists'
+    const folder = parent ? await environmentFilesPort().makeFolder(environmentPath, parent, { parents: true }) : 'exists'
     if (typeof folder === 'object') throw failureOf(folder.reason)
-    const created = await files.createExclusive(environmentPath, path, text)
+    const created = await environmentFilesPort().createExclusive(environmentPath, path, text)
     if ('version' in created) return true
     if (created.reason === 'exists') return false
     throw failureOf(created.reason)
@@ -243,7 +243,7 @@ async function createFile(environmentPath: string, path: string, text: string): 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */
 async function appendTo(environmentPath: string, path: string, before: string, text: string): Promise<void> {
   let changed = false
-  const result = await files.update(environmentPath, path, (current) => {
+  const result = await environmentFilesPort().update(environmentPath, path, (current) => {
     changed = current !== before
     return changed ? undefined : text
   })
@@ -319,7 +319,7 @@ async function writeStep(environmentPath: string, step: ContentStep): Promise<bo
 async function createRoot(run: SetupRun, plan: FullPlan): Promise<void> {
   run.current = plan.root
   if (plan.folder) return
-  const made = await files.makeFolder(run.environmentPath, plan.root, { parents: true })
+  const made = await environmentFilesPort().makeFolder(run.environmentPath, plan.root, { parents: true })
   if (typeof made === 'object') throw failureOf(made.reason)
   run.created.push(plan.root)
 }

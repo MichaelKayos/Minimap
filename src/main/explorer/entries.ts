@@ -1,6 +1,6 @@
 /** Die Einträge einer Umgebung: auflisten und Pfade aus der Oberfläche prüfen. */
 import type { ExplorerEntry } from '../../shared/explorer'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import type { EntryStat, FolderEntry, Refused } from '../ports/environment-files'
 
 // Bewusst `de` in beiden Sprachen: Für Dateinamen sortiert es gleich gut, und der
@@ -16,7 +16,7 @@ function shown({ name, kind, link }: FolderEntry): ExplorerEntry {
 
 /** Die Einträge eines Ordners (`''`: die Umgebung), bei Verweisen mit ihrem Ziel (`EnvironmentFiles.list` mit `links`). */
 export const listWithLinks = (environmentPath: string, folder: string): Promise<FolderEntry[] | Refused> =>
-  files.list(environmentPath, folder, { links: true })
+  environmentFilesPort().list(environmentPath, folder, { links: true })
 
 /**
  * Alles im Ordner `folder` (relativ zur Umgebung, `''` für sie selbst), ohne
@@ -44,11 +44,11 @@ export interface EntryPaths {
  * steht nur in `target`, wenn es in der Umgebung liegt (`EnvironmentFiles.resolve`).
  */
 export async function resolveEntry(environmentPath: string, entry: unknown): Promise<EntryPaths | undefined> {
-  const found = await files.resolve(environmentPath, entry)
+  const found = await environmentFilesPort().resolve(environmentPath, entry)
   if (found.kind === 'entry') return { path: found.path, target: found.target }
   if (found.kind === 'link') return { path: found.path, target: undefined }
   return undefined
 }
 
 /** Was über einen Eintrag bekannt ist (`EnvironmentFiles.stat`); `''` ist die Umgebung selbst. */
-export const statOfEntry = (environmentPath: string, entry: string): Promise<EntryStat | Refused> => files.stat(environmentPath, entry)
+export const statOfEntry = (environmentPath: string, entry: string): Promise<EntryStat | Refused> => environmentFilesPort().stat(environmentPath, entry)

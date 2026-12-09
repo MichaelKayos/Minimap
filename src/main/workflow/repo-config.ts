@@ -12,7 +12,7 @@ import { normalizeConfig } from '../../shared/workflow/config'
 import { REPO_CONFIG_PATH, REPO_CONFIG_VERSION, triageStatuses, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
 import { stripBom } from '../../shared/text-shape'
 import type { AppData } from '../ports/app-data'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import { workflowConfig, workflowDefaults } from './config-store'
 import { serially, writeOutcome } from './write'
 
@@ -23,10 +23,10 @@ type RepoRead =
 
 /** Liest `.minimap/workflow.json`. Ein Verweis nach draußen zählt als ungültig, nicht als fehlend. */
 export async function readRepoConfig(environmentPath: string, language: Language): Promise<RepoRead> {
-  const read = await files.readText(environmentPath, REPO_CONFIG_PATH)
+  const read = await environmentFilesPort().readText(environmentPath, REPO_CONFIG_PATH)
   if ('reason' in read) {
     // Ein Verweis an ihrer Stelle zählt als Datei, auch einer nach draußen; ein Ordner des Pfads, der hinausführt, nicht.
-    const there = typeof (await files.kind(environmentPath, REPO_CONFIG_PATH, { follow: false })) === 'string'
+    const there = typeof (await environmentFilesPort().kind(environmentPath, REPO_CONFIG_PATH, { follow: false })) === 'string'
     return there ? { kind: 'problem', problem: 'invalid' } : { kind: 'none' }
   }
   let value: unknown
@@ -97,19 +97,19 @@ export async function writeRepoConfig(
   return serially(join(environmentPath, ...REPO_CONFIG_PATH.split('/')), async (): Promise<RepoWriteResult> => {
     if (expected === null) {
       // Auch `.minimap` darf nicht über einen Verweis nach draußen führen; das prüft der Port.
-      const folder = await files.makeFolder(environmentPath, REPO_CONFIG_PATH.split('/')[0]!, { parents: true })
+      const folder = await environmentFilesPort().makeFolder(environmentPath, REPO_CONFIG_PATH.split('/')[0]!, { parents: true })
       if (typeof folder === 'object') return writeOutcome(folder.reason, REPO_CONFIG_PATH)
     }
-    const current = await files.readText(environmentPath, REPO_CONFIG_PATH)
+    const current = await environmentFilesPort().readText(environmentPath, REPO_CONFIG_PATH)
     if ('reason' in current && current.reason !== 'missing') return writeOutcome(current.reason, REPO_CONFIG_PATH)
     if (expected === null) {
       if ('text' in current) return { kind: 'exists' }
-      const created = await files.createExclusive(environmentPath, REPO_CONFIG_PATH, text)
+      const created = await environmentFilesPort().createExclusive(environmentPath, REPO_CONFIG_PATH, text)
       return 'version' in created ? { kind: 'saved', hash: created.version } : writeOutcome(created.reason, REPO_CONFIG_PATH)
     }
     if (!('text' in current) || current.version !== expected) return { kind: 'changed' }
     if (current.text === text) return { kind: 'saved', hash: expected }
-    const written = await files.writeText(environmentPath, REPO_CONFIG_PATH, text, { version: expected })
+    const written = await environmentFilesPort().writeText(environmentPath, REPO_CONFIG_PATH, text, { version: expected })
     return 'version' in written ? { kind: 'saved', hash: written.version } : writeOutcome(written.reason, REPO_CONFIG_PATH)
   })
 }

@@ -53,6 +53,8 @@ import { setClaudeReady } from '../claude-ready'
 import { claudeStatusKeeper } from '../claude-status'
 import { app as appContract } from '../../shared/contract/app'
 import type { ClaudeData } from '../ports/claude-data'
+import type { EnvironmentFiles } from '../ports/environment-files'
+import { provideEnvironmentFiles } from '../environment-files'
 import type { HostPlatform } from '../ports/host-platform'
 import { provideSystemHost, type SystemHost } from '../system-host'
 import { createRouter } from '../ipc/router'
@@ -68,6 +70,7 @@ import { trackWindowScopes } from '../ipc/window-scope'
 export interface AppParts extends SystemHost {
   platform: HostPlatform
   claudeData: ClaudeData
+  files: EnvironmentFiles
 }
 
 /** Wie `appId` in electron-builder.yml: Taskleiste und Blinken gehören so zum Programm Minimap. */
@@ -79,7 +82,7 @@ const QUIT_WAIT_MS = 5_000
 const QUIT_STEP_LIMIT_MS = 10_000
 
 /** Baut den Hauptprozess und startet ihn, sobald Electron bereit ist. Einmal je Prozess. */
-export function compose({ platform, claudeData, dialog, shell, clipboard }: AppParts): void {
+export function compose({ platform, claudeData, files, dialog, shell, clipboard }: AppParts): void {
   // Vor jedem Fenster und vor allem Weiteren, wie vorher in index.ts.
   if (platform.id === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID)
   // Vor jedem Fenster: Der Rahmen hängt vom System ab (app-rahmen/28).
@@ -107,6 +110,7 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   provideEnvironmentWindows({ show: showEnvironmentWindow, showRecent: updateStartWindow })
   providePages(() => electronWindows.pages())
   provideSystemHost({ dialog, shell, clipboard })
+  provideEnvironmentFiles(files)
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
   const cli = claudeCli(platform)

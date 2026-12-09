@@ -27,7 +27,7 @@ import {
 import { FEATURE_SLUG, isReservedName, joinPath, relativePath } from '../../shared/workflow/paths'
 import { fileHeadings, firstTickets, sunsetNotes } from '../../shared/workflow/prompt'
 import type { FileReason, Refused, TextVersion } from '../ports/environment-files'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import { checkRoot, readWorkflow } from './read'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
@@ -76,7 +76,7 @@ const queueKey = (environmentPath: string, entry: string): string => join(enviro
 
 /** Der Text eines Eintrags mit seiner Version; `undefined`, wenn er sich nicht als Text lesen lässt. */
 async function readEntry(environmentPath: string, entry: string): Promise<TextVersion | undefined> {
-  const read = await files.readText(environmentPath, entry)
+  const read = await environmentFilesPort().readText(environmentPath, entry)
   return 'text' in read ? read : undefined
 }
 
@@ -86,11 +86,11 @@ async function readEntry(environmentPath: string, entry: string): Promise<TextVe
  * `EnvironmentFiles.checkReference`.
  */
 export const checkReference = (environmentPath: string, path: string): Promise<string | undefined> =>
-  files.checkReference(environmentPath, path)
+  environmentFilesPort().checkReference(environmentPath, path)
 
 /** Die Namen in einem Ordner der Umgebung, oder warum es sie nicht gibt. */
 async function namesIn(environmentPath: string, folder: string): Promise<string[] | Refused> {
-  const entries = await files.list(environmentPath, folder)
+  const entries = await environmentFilesPort().list(environmentPath, folder)
   return Array.isArray(entries) ? entries.map(({ name }) => name) : entries
 }
 
@@ -147,7 +147,7 @@ async function writeTicket(
   if ('refused' in applied) return { kind: 'refused', reason: applied.refused }
   if (applied.text === read.text) return { kind: 'saved', ticket }
 
-  const written = await files.writeText(environmentPath, path, applied.text, { version: hash })
+  const written = await environmentFilesPort().writeText(environmentPath, path, applied.text, { version: hash })
   if ('version' in written) return { kind: 'saved', ticket: readTicket(path, applied.text, written.version)! }
   if (written.reason !== 'changed') return { kind: 'failed', message: reasonText(written.reason, path) }
   const current = await readEntry(environmentPath, path)
@@ -185,12 +185,12 @@ export async function createTicket(
   const root = await checkRoot(environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
   const feature = joinPath(config.root, input.feature)
-  if (typeof (await files.kind(environmentPath, feature)) === 'object') return { kind: 'invalid', reason: 'root' }
+  if (typeof (await environmentFilesPort().kind(environmentPath, feature)) === 'object') return { kind: 'invalid', reason: 'root' }
   // Ein eingestelltes Feature bekommt keine neue Arbeit.
   if (await isFeatureSunset(environmentPath, config, input.feature)) return { kind: 'invalid', reason: 'sunset' }
   const issues = joinPath(feature, 'issues')
   const created: string[] = []
-  const made = await files.makeFolder(environmentPath, issues)
+  const made = await environmentFilesPort().makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, issues), created }
   if (made === 'created') created.push(issues)
   return serially(queueKey(environmentPath, issues), () => writeNewTicket(environmentPath, input, issues, created, language))
@@ -198,11 +198,11 @@ export async function createTicket(
 
 /** Legt `issues/assets` an, wenn es fehlt. Die Meldung, wenn es nicht geht oder dort kein Ordner ist. */
 async function prepareAssets(environmentPath: string, assets: string, created: string[]): Promise<string | undefined> {
-  const made = await files.makeFolder(environmentPath, assets)
+  const made = await environmentFilesPort().makeFolder(environmentPath, assets)
   if (typeof made === 'object') return reasonText(made.reason, assets)
   if (made === 'created') created.push(assets)
   // Ein Verweis an dieser Stelle könnte nach draußen führen.
-  return (await files.kind(environmentPath, assets, { follow: false })) === 'folder' ? undefined : reasonText('not-a-file', assets)
+  return (await environmentFilesPort().kind(environmentPath, assets, { follow: false })) === 'folder' ? undefined : reasonText('not-a-file', assets)
 }
 
 /** Die vergebenen Nummern in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
@@ -226,9 +226,9 @@ async function writeTicketFiles(
   images: readonly { file: string; data: TicketImage['data'] }[]
 ): Promise<'written' | 'taken' | { problem: string }> {
   const written: string[] = []
-  const rollBack = (): Promise<unknown> => Promise.all(written.map((file) => files.remove(environmentPath, file)))
+  const rollBack = (): Promise<unknown> => Promise.all(written.map((file) => environmentFilesPort().remove(environmentPath, file)))
   for (const { file, data } of [...images, { file: ticket, data: text }]) {
-    const made = await files.createExclusive(environmentPath, file, data)
+    const made = await environmentFilesPort().createExclusive(environmentPath, file, data)
     if ('reason' in made) {
       await rollBack()
       return made.reason === 'exists' ? 'taken' : { problem: reasonText(made.reason, file) }
@@ -331,7 +331,7 @@ async function ensureRoot(environmentPath: string, rootPath: string, created: st
   if (!('problem' in root)) return undefined
   if (root.problem !== 'missing') return { kind: 'invalid', reason: 'root' }
   // Nichts entsteht außerhalb: Der Port prüft, wohin der vorhandene Teil des Pfads zeigt.
-  const made = await files.makeFolder(environmentPath, rootPath, { parents: true })
+  const made = await environmentFilesPort().makeFolder(environmentPath, rootPath, { parents: true })
   if (typeof made === 'object') {
     return made.reason === 'outside' ? { kind: 'invalid', reason: 'root' } : { kind: 'failed', message: reasonText(made.reason, rootPath), created }
   }
@@ -355,13 +355,13 @@ async function claimFeatureFolder(
   // Auch unter macOS und Windows, die Groß- und Kleinschreibung nicht trennen.
   const taken = names.some((name) => name.toLowerCase() === input.slug)
   if (!taken) {
-    const made = await files.makeFolder(environmentPath, folder)
+    const made = await environmentFilesPort().makeFolder(environmentPath, folder)
     if (made === 'exists' || (typeof made === 'object' && made.reason === 'exists')) return { kind: 'exists', path: folder }
     if (typeof made === 'object') return { kind: 'failed', message: reasonText(made.reason, folder), created }
     created.push(folder)
     return undefined
   }
-  if (!input.complete || typeof (await files.kind(environmentPath, folder)) === 'object') return { kind: 'exists', path: folder }
+  if (!input.complete || typeof (await environmentFilesPort().kind(environmentPath, folder)) === 'object') return { kind: 'exists', path: folder }
   return undefined
 }
 
@@ -374,11 +374,11 @@ async function writeFeatureFiles(
   language: Language
 ): Promise<string | undefined> {
   const spec = joinPath(folder, 'spec.md')
-  const made = await files.createExclusive(environmentPath, spec, featureMarkdown(input.title.trim(), input.description.trim(), fileHeadings[language].tickets))
+  const made = await environmentFilesPort().createExclusive(environmentPath, spec, featureMarkdown(input.title.trim(), input.description.trim(), fileHeadings[language].tickets))
   if ('version' in made) created.push(spec)
   else if (made.reason !== 'exists' || !input.complete) return reasonText(made.reason, spec)
   const issues = joinPath(folder, 'issues')
-  const folderMade = await files.makeFolder(environmentPath, issues)
+  const folderMade = await environmentFilesPort().makeFolder(environmentPath, issues)
   if (typeof folderMade === 'object') return reasonText(folderMade.reason, issues)
   if (folderMade === 'created') created.push(issues)
   return undefined
@@ -396,7 +396,7 @@ async function findFeature(
   const { features, tickets } = await readWorkflow(environmentPath, config.root)
   const feature = features.find((one) => one.id === id)
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await files.kind(environmentPath, feature.path)) === 'object') return { kind: 'refused', reason: 'outside' }
+  if (typeof (await environmentFilesPort().kind(environmentPath, feature.path)) === 'object') return { kind: 'refused', reason: 'outside' }
   return { feature, tickets }
 }
 
@@ -407,8 +407,8 @@ async function findFeature(
  */
 async function writeSpec(environmentPath: string, spec: string, current: TextVersion | undefined, next: string): Promise<'saved' | 'changed' | { problem: string }> {
   const written = current === undefined
-    ? await files.createExclusive(environmentPath, spec, next)
-    : await files.writeText(environmentPath, spec, next, { version: current.version })
+    ? await environmentFilesPort().createExclusive(environmentPath, spec, next)
+    : await environmentFilesPort().writeText(environmentPath, spec, next, { version: current.version })
   if ('version' in written) return 'saved'
   return written.reason === 'changed' || written.reason === 'exists' ? 'changed' : { problem: reasonText(written.reason, spec) }
 }
@@ -529,7 +529,7 @@ async function rewrite(
   changed: (ticket: Ticket) => boolean
 ): Promise<{ kind: 'saved' | 'skipped' } | { kind: 'failed'; message: string }> {
   const entry = ticketEntry(config, path)
-  if (!entry || typeof (await files.kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
+  if (!entry || typeof (await environmentFilesPort().kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
   for (let attempt = 0; attempt < SUNSET_TRIES; attempt++) {
     const read = await readEntry(environmentPath, entry)
     if (!read) return { kind: 'skipped' }

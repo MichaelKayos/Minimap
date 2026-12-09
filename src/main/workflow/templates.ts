@@ -27,7 +27,7 @@ import {
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
 import type { TextVersion } from '../ports/environment-files'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import { logError } from '../logger'
 import { checkReference, reasonText, serially, writeOutcome } from './write'
 
@@ -59,7 +59,7 @@ function locate(store: TemplateStore, id: string): { root: string; entry: string
 /** Der Text einer Vorlagen-Datei und seine Version, wenn sie lesbar ist und im Ordner liegt. */
 async function readFileOf(store: TemplateStore, id: string): Promise<TextVersion | undefined> {
   const { root, entry } = locate(store, id)
-  const read = await files.readText(root, entry)
+  const read = await environmentFilesPort().readText(root, entry)
   return 'text' in read ? read : undefined
 }
 
@@ -70,7 +70,7 @@ async function readFileOf(store: TemplateStore, id: string): Promise<TextVersion
  */
 export async function readTemplates(store: TemplateStore): Promise<{ templates: SessionTemplate[]; invalid: InvalidTemplateFile[] }> {
   const { root, entry } = folderOf(store)
-  const entries = await files.list(root, entry)
+  const entries = await environmentFilesPort().list(root, entry)
   if (!Array.isArray(entries)) return { templates: [], invalid: [] }
   const names = entries
     .filter((one) => one.kind !== 'folder' && one.name.toLowerCase().endsWith('.md'))
@@ -109,14 +109,14 @@ async function allowed(store: TemplateStore, id: string): Promise<boolean> {
 /** Gibt es dort etwas, und ist es eine normale Datei (kein Verweis, kein Ordner)? */
 async function existing(store: TemplateStore, id: string): Promise<'none' | 'file' | 'other'> {
   const { root, entry } = locate(store, id)
-  const found = await files.kind(root, entry, { follow: false })
+  const found = await environmentFilesPort().kind(root, entry, { follow: false })
   if (typeof found === 'object') return found.reason === 'missing' ? 'none' : 'other'
   return found === 'file' ? 'file' : 'other'
 }
 
 /** Legt die Datei an, nie über eine vorhandene (`wx`). */
 async function createTemplateFile(root: string, entry: string, text: string, saved: (version: string) => TemplateWriteResult): Promise<TemplateWriteResult> {
-  const created = await files.createExclusive(root, entry, text)
+  const created = await environmentFilesPort().createExclusive(root, entry, text)
   return 'version' in created ? saved(created.version) : writeOutcome(created.reason, entry)
 }
 
@@ -137,7 +137,7 @@ export async function writeTemplate(
   const text = serializeTemplate(content)
   const saved = (version: string): TemplateWriteResult => ({ kind: 'saved', template: { ...parseTemplate(id, store.origin, text)!, hash: version } })
   return serially(join(root, entry), async (): Promise<TemplateWriteResult> => {
-    const folder = await files.makeFolder(root, folderOf(store).entry, { parents: true })
+    const folder = await environmentFilesPort().makeFolder(root, folderOf(store).entry, { parents: true })
     if (typeof folder === 'object') return writeOutcome(folder.reason, entry)
     // Erneut geprüft, in der Warteschlange und nach dem Anlegen des Ordners:
     // Inzwischen kann `.minimap` oder `templates` ein Verweis nach draußen sein.
@@ -148,7 +148,7 @@ export async function writeTemplate(
     const current = found === 'file' ? await readFileOf(store, id) : undefined
     if (expected !== undefined && current?.version !== expected) return { kind: 'changed' }
     if (current !== undefined && current.text === text) return saved(current.version)
-    const written = await files.writeText(root, entry, text, expected === undefined ? 'any' : { version: expected })
+    const written = await environmentFilesPort().writeText(root, entry, text, expected === undefined ? 'any' : { version: expected })
     return 'version' in written ? saved(written.version) : writeOutcome(written.reason === 'exists' ? 'changed' : written.reason, entry)
   })
 }
@@ -163,7 +163,7 @@ export async function deleteTemplate(store: TemplateStore, id: string, expected?
     if (found === 'none') return { kind: 'missing' }
     if (found === 'other') return { kind: 'refused' }
     if (expected !== undefined && (await readFileOf(store, id))?.version !== expected) return { kind: 'changed' }
-    const removed = await files.remove(root, entry)
+    const removed = await environmentFilesPort().remove(root, entry)
     if (removed === 'removed') return { kind: 'deleted' }
     if (removed.reason === 'missing') return { kind: 'missing' }
     return removed.reason === 'outside' ? { kind: 'refused' } : { kind: 'failed', message: reasonText(removed.reason, entry) }

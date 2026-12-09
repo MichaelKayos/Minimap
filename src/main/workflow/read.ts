@@ -7,7 +7,7 @@ import { featureInfo, ISSUE_FILE, readTicket } from '../../shared/workflow/markd
 import type { Feature, RootProblem, Ticket, WorkflowSnapshot } from '../../shared/workflow/model'
 import { joinPath, relativePath } from '../../shared/workflow/paths'
 import type { TextVersion } from '../ports/environment-files'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 
 /** Größer ist kein Ticket, das ein Mensch pflegt. */
 const MAX_TICKET_BYTES = 1_000_000
@@ -20,7 +20,7 @@ const PARALLEL_READS = 32
 
 /** Der Text eines Eintrags und seine Version, wenn er eine normale Datei aus UTF-8 bis `MAX_TICKET_BYTES` ist. */
 async function readEntryText(environmentPath: string, entry: string): Promise<TextVersion | undefined> {
-  const read = await files.readText(environmentPath, entry, { maxBytes: MAX_TICKET_BYTES })
+  const read = await environmentFilesPort().readText(environmentPath, entry, { maxBytes: MAX_TICKET_BYTES })
   return 'text' in read ? read : undefined
 }
 
@@ -32,7 +32,7 @@ async function readEntryText(environmentPath: string, entry: string): Promise<Te
 export async function checkRoot(environmentPath: string, root: string): Promise<{ root: string } | { problem: RootProblem }> {
   const relative = relativePath(root)
   if (relative === undefined) return { problem: 'invalid' }
-  const kind = await files.kind(environmentPath, relative)
+  const kind = await environmentFilesPort().kind(environmentPath, relative)
   if (typeof kind === 'string') return kind === 'folder' ? { root: relative } : { problem: 'not-folder' }
   switch (kind.reason) {
     case 'outside':
@@ -53,13 +53,13 @@ export async function checkRoot(environmentPath: string, root: string): Promise<
 export async function resolveRoot(environmentPath: string, root: string): Promise<{ path: string } | { problem: RootProblem }> {
   const checked = await checkRoot(environmentPath, root)
   if ('problem' in checked) return checked
-  const found = await files.resolve(environmentPath, checked.root)
+  const found = await environmentFilesPort().resolve(environmentPath, checked.root)
   return found.kind === 'entry' ? { path: found.target } : { problem: 'missing' }
 }
 
 /** Unterordner und Dateien eines Ordners, ohne versteckte Einträge. */
 async function entriesOf(environmentPath: string, folder: string): Promise<{ folders: string[]; files: string[] } | undefined> {
-  const entries = await files.list(environmentPath, folder)
+  const entries = await environmentFilesPort().list(environmentPath, folder)
   if (!Array.isArray(entries)) return undefined
   const visible = entries.filter(({ name }) => !name.startsWith('.'))
   return {

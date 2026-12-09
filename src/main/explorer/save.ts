@@ -8,7 +8,7 @@ import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
 import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
 import { sha1OfBytes } from './preview'
-import { environmentFiles as files } from '../adapters/node-files/text-files'
+import { environmentFilesPort } from '../environment-files'
 import type { FileReason, WriteExpectation } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })
@@ -25,7 +25,7 @@ type Where = { exists: boolean } | { problem: string }
  */
 async function whereToWrite(environmentPath: string, entry: string): Promise<Where> {
   const text = messages().failures.save
-  const found = await files.resolve(environmentPath, entry)
+  const found = await environmentFilesPort().resolve(environmentPath, entry)
   switch (found.kind) {
     case 'entry':
       return { exists: true }
@@ -58,13 +58,13 @@ function problemOf(reason: FileReason, entry: string): string {
 /** Die Datei, wie sie jetzt ist: ihre Bytes bis eins über `PREVIEW_TEXT_BYTES` mit ihrer `version`, `absent` oder ein Grund, nicht zu schreiben. */
 async function currentOf(environmentPath: string, entry: string, exists: boolean): Promise<Current | 'absent' | { problem: string }> {
   if (!exists) return 'absent'
-  const read = await files.readBytes(environmentPath, entry, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
+  const read = await environmentFilesPort().readBytes(environmentPath, entry, PREVIEW_TEXT_BYTES + 1, { mode: 'start' })
   if (!('reason' in read)) return { bytes: read.data, version: read.version }
   switch (read.reason) {
     case 'missing':
       return 'absent'
     case 'not-a-file':
-      return { problem: (await files.kind(environmentPath, entry)) === 'folder' ? messages().failures.save.isFolder : messages().failures.save.notAFile }
+      return { problem: (await environmentFilesPort().kind(environmentPath, entry)) === 'folder' ? messages().failures.save.isFolder : messages().failures.save.notAFile }
     case 'outside':
     case 'too-large':
     case 'failed':
@@ -93,7 +93,7 @@ function expectationOf(current: Current | 'absent', expectedHash: string | null,
 
 /** Darf die App die vorhandene Datei ändern? Umbenennen fragt nicht nach den Rechten der Datei, nur nach denen ihres Ordners. */
 async function mayChange(environmentPath: string, entry: string): Promise<boolean> {
-  const found = await files.stat(environmentPath, entry)
+  const found = await environmentFilesPort().stat(environmentPath, entry)
   return !('reason' in found) && found.writable
 }
 
@@ -125,7 +125,7 @@ export async function saveFile(
   const bytes = Buffer.from(shaped, 'utf8')
   if (bytes.length > PREVIEW_TEXT_BYTES) return failed(messages().failures.save.tooLarge)
   if (current !== 'absent' && !(await mayChange(environmentPath, entry))) return failed(messages().failures.save.noPermission)
-  const written = await files.writeText(environmentPath, entry, shaped, expect)
+  const written = await environmentFilesPort().writeText(environmentPath, entry, shaped, expect)
   if ('version' in written) return { ok: true, hash: sha1OfBytes(bytes) }
   if (written.reason === 'changed') return { ok: false, reason: 'changed', message: messages().failures.save.changed }
   return failed(problemOf(written.reason, entry))
