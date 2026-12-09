@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -44,3 +44,5 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
   - Kleinigkeiten: In `src/shared/workflow/templates.ts:201-208` steht `cleanPrompt` zwischen dem Doc-Kommentar von `serializeTemplate` und der Funktion; der Kommentar gehört jetzt zu keiner Funktion. `src/renderer/src/preview/edit-model.ts:10-11`: zwei Leerzeilen, wo `normalizeLineEndings` stand. `src/renderer/src/start-steps.ts:260,288` nutzt weiter `replace(/\r\n?/g, '\n')` (nicht genannt, könnte `toLf` nehmen).
 
 Review-Nachbesserung (Claude): Die Kennzeichen (`sha1OfBytes`, `sha256OfText`, `sha256OfBytes`) stehen jetzt nur in `src/main/adapters/node-hash/index.ts` (`grep -rn createHash src` trifft nur dieses Modul); `src/main/hash.ts` ist weg. `node-files` importiert sie von dort. Vorschau, Speichern und Einrichtung bekommen sie über den Port `EnvironmentFiles.hash`, den `node-files/text-files.ts` füllt; `compose.ts` bleibt unberührt, die Grenzen in eslint.config.js und .fallowrc.jsonc sind nicht gelockert. Test: `tests/unit/main/adapters/node-hash/node-hash.test.ts`, der Fake `memory-files` trägt `hash`. Außerdem: Doc-Kommentar von `serializeTemplate` wieder an der Funktion, doppelte Leerzeile in `edit-model.ts` entfernt. `VITEST_MAX_WORKERS=1 npm run check` Exit 0, `quality:change -- --base feature/fundament` ohne neue Befunde.
+- 2026-12-09, Review: resolved. Geprüft an 909ba680. Kriterium 1 hält jetzt auch beim Hashen: `createHash` steht in `src` nur in `src/main/adapters/node-hash/index.ts`, `src/main/hash.ts` ist weg, `node-files` (`entries.ts`, `write.ts`, `text-files.ts`) importiert von dort, Vorschau, Speichern und Einrichtung rufen `files.hash.*`. Das Hashen am Port `EnvironmentFiles` ist vertretbar: Der Port importiert nur Typen aus `shared/text-shape` (erlaubt in eslint `boundaries` und `.fallowrc.jsonc`), keine Grenze ist gelockert, keine neue Unterdrückung; die Kennzeichen sind Kennzeichen von Dateiständen bzw. von Text in `setup.json`, ein eigener Port für reines Rechnen wäre nach ADR 0015 (Port nur an echter Grenze) eher schlechter. `tsc`/`vue-tsc` (`npm run typecheck`) Exit 0, `eslint` über die geänderten Ordner Exit 0, `npx vitest run` über adapters, explorer, setup, shared/workflow, renderer/preview: 67 Dateien, 1114 Tests grün; `fallow dupes` meldet keine der Dateien. Doc-Kommentar von `serializeTemplate` und Leerzeile in `edit-model.ts` behoben.
+  - Kleinigkeiten, nicht blockierend: `src/main/ports/environment-files.ts:36-38` hat nach dem neuen Import zwei Leerzeilen; der Fake `tests/fakes/memory-files.ts` rechnet `hash` mit eigenem `createHash`, statt `sha256OfText` aus `tests/sha256.ts` bzw. `adapters/node-hash` zu nehmen.
