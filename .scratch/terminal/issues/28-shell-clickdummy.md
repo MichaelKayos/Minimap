@@ -29,3 +29,4 @@ Plan: [Shell](../specs/shell.md).
 - 2026-12-09, Runde 4: Nutzer entschied, ✕ in der Kopfzeile einer Shell schließt die Shell (Rückfrage, solange offen), nicht nur das Feld. „Terminal schließen …“ aus dem ⋯-Menü entfernt. Entscheidung 21 angepasst. Geprüft: `#split` › ✕ › Rückfrage › Shell und Feld weg; ✕ auch im Vollbild (`#full=t5`).
 - 2026-12-09: `Strg+Umschalt+W` wirkt bei einer Shell wie ✕ (Entscheidung des Nutzers).
 - 2026-12-09, Runde 5: Entscheidung 21 bestätigt; neu Entscheidung 22: Neues ersetzt nie das aktive Feld, sondern öffnet in einem neuen Feld daneben (gilt auch für Sessions, Ticket 35). Im Dummy geprüft: `#split` › Strg+Umschalt+` › drittes Feld; Kachel einer Session aus dem Raster › viertes Feld; Kachel einer Shell im Feld › ihr Feld wird aktiv. Blocker der Tickets 29, 30 und 32 an app-rahmen gebunden.
+- 2026-12-09: Entscheidung 22 gilt auch für Dateien (Explorer-Klick, `Cmd/Strg+P`); im Shell-Dummy nicht nachgebaut, da er keine Dateien öffnet.
