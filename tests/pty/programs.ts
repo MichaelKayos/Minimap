@@ -30,7 +30,14 @@ export function printed(program: ConformanceProgram, cwd: string): string | unde
       return program.text.repeat(program.times)
     case 'show-launch':
       return launchReport(program.args, cwd, program.probe)
-    default:
+    case 'echo-input':
+    case 'exit':
+    case 'missing':
+    case 'never-starts':
+    case 'size-report':
+    case 'sleep':
+    case 'stubborn':
+    case 'unopenable':
       return undefined
   }
 }

@@ -360,10 +360,10 @@ export default tseslint.config(
   ...vue.configs['flat/essential'],
   { files: ['**/*.vue'], languageOptions: { parserOptions: { parser: tseslint.parser } } },
   {
-    // Typbasierte Regeln für den Quelltext (codebase-quality/65): vergessene Promises, Promises, wo keins erwartet
+    // Typbasierte Regeln für Quelltext und Tests (codebase-quality/65, 76): vergessene Promises, Promises, wo keins erwartet
     // wird, `switch` ohne alle Fälle. oxlint kann sie nur mit oxlint-tsgolint. projectService findet das Projekt jeder
     // Datei über tsconfig.json; eine Datei, die keins kennt, ist ein Fehler beim Lesen (tests/lint/ohne-typen.ts).
-    files: ['src/**/*.{ts,vue}'],
+    files: ['src/**/*.{ts,vue}', 'tests/**/*.ts'],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] }
     },

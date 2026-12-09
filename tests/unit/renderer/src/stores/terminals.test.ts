@@ -301,7 +301,7 @@ describe('Beenden und Fortsetzen', () => {
 
   it('setzt ein anderes Fenster sie fort, bleibt hier alles, wie es war', async () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
-    store.openSession(session('a', 'nowhere'))
+    await store.openSession(session('a', 'nowhere'))
     await store.resume('a')
     expect(mainView.readingId).toBe('a')
     expect(store.openIds).toEqual([])
@@ -343,29 +343,29 @@ describe('Hinweise unter der Maus (Nachlauf 02)', () => {
 })
 
 describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
-  it('ohne Wächter wechselt der Hauptbereich sofort', () => {
-    store.showFile('a.canvas')
-    store.back()
+  it('ohne Wächter wechselt der Hauptbereich sofort', async () => {
+    await store.showFile('a.canvas')
+    await store.back()
     expect(mainView.previewPath).toBeUndefined()
   })
 
   it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     let answer = false
     const guard = vi.fn(() => Promise.resolve(answer))
     guards.registerLeaveGuard('primary', guard)
-    store.back()
+    await store.back()
     await Promise.resolve()
     await Promise.resolve()
     expect(guard).toHaveBeenCalled()
     expect(mainView.previewPath).toBe('a.canvas')
     answer = true
-    store.showFile('b.md')
+    await store.showFile('b.md')
     await vi.waitFor(() => expect(mainView.previewPath).toBe('b.md'))
   })
 
   it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     guards.registerLeaveGuard('primary', () => Promise.resolve(true))
     await store.back()
     expect(mainView.previewPath).toBeUndefined()
@@ -374,18 +374,18 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   })
 
   it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     guards.registerLeaveGuard('primary', () => Promise.resolve(false))
     await store.back()
     expect(mainView.previewPath).toBe('a.canvas')
   })
 
-  it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
+  it('ein abgemeldeter Wächter hält nichts mehr auf', async () => {
     const guard = vi.fn(() => Promise.resolve(false))
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     guards.registerLeaveGuard('primary', guard)
     guards.unregisterLeaveGuard('primary', guard)
-    store.back()
+    await store.back()
     expect(mainView.previewPath).toBeUndefined()
   })
 })

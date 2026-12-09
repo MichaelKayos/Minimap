@@ -33,7 +33,11 @@ const main = real('src/main/**/*.ts')
 const shared = real('src/shared/**/*.ts')
 const renderer = real('src/renderer/src/**/*.ts')
 const vue = real('src/renderer/src/**/*.vue')
-const files = [main, shared, renderer, vue]
+// Auch Tests (codebase-quality/76): eine echte Testdatei, denn nur eine kennt ein tsconfig.
+const unitTest = globSync('tests/unit/shared/*.test.ts')[0]
+if (unitTest === undefined)
+  throw new Error('Keine Testdatei unter tests/unit/shared. Der Test braucht eine echte Datei.')
+const files = [main, shared, renderer, vue, unitTest]
 
 /** Der Text als Inhalt der Datei; in .vue-Dateien steht er im Skript. */
 function source(file: string, code: string): string {
