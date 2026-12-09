@@ -11,8 +11,8 @@ import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
-import { noticeTone, showsNotices } from '../../workflow-notices'
-import AppIcon from '../AppIcon.vue'
+import { noticeTone, showsNotices } from '../../workflow/workflow-notices'
+import AppIcon from '../frame/AppIcon.vue'
 import { pendingText as pendingTextOf } from './ticket-view'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()

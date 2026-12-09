@@ -1,0 +1,436 @@
+import { flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, type PropType } from 'vue'
+import { session } from '../../../../builders'
+import { mountWithApp } from '../../../../mount'
+import type { Environment } from '../../../../../../src/shared/environment'
+import type { Session } from '../../../../../../src/shared/session'
+import { useDrawerStore } from '../../../../../../src/renderer/src/stores/drawer'
+import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
+import { useSidebarStore } from '../../../../../../src/renderer/src/stores/sidebar'
+import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
+import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
+import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
+
+// Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
+vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({ default: { render: () => null } }))
+
+/**
+ * Die Kachel hat eigene Tests (`SessionTile.test.ts`). Hier steht sie nur mit
+ * Titel und dem Knopf, der im Raster den Fokus trägt.
+ */
+const TileStub = defineComponent({
+  props: { session: { type: Object as PropType<Session>, required: true }, provisional: Boolean },
+  emits: ['open'],
+  setup(props, { emit }) {
+    return () => h('article', [h('h2', [h('button', { class: 'open-session', onClick: () => emit('open') }, props.session.title)])])
+  }
+})
+
+const searchSessions = vi.fn(() => Promise.resolve())
+
+/** Die Seitenleiste hat eigene Tests; die Umgebung ruft nur ihre Methoden. */
+const SidePanelStub = defineComponent({
+  setup(_props, { expose }) {
+    expose({ show: () => Promise.resolve(), focusCurrent: () => Promise.resolve(), reveal: () => {}, searchSessions })
+    return () => h('div', { class: 'side-panel-stub' })
+  }
+})
+
+/** Alles, was eigene Tests hat oder happy-dom nicht kann (xterm), bleibt außen vor. */
+const stubs = {
+  SessionTile: TileStub,
+  TerminalPane: true, StartTerminal: true, FileExplorer: true, ProjectSetup: true, WorkflowView: true,
+  TemplatePicker: true, TemplateSplitButton: true, SessionPicker: true,
+  NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
+  ArchiveList: defineComponent({ setup: () => () => h('section', { class: 'archive' }, [h('h1', 'Archiv')]) }),
+  EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
+  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: SidePanelStub
+}
+
+const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
+
+const review = session({ id: 'a', title: 'Review', status: 'needs-you', location: 'background' })
+const finished = session({ id: 'b', title: 'Fertig', status: 'free', location: 'background' })
+const live = session({ id: 'c', title: 'Live', status: 'free', location: 'background' })
+
+let mounted: { unmount(): void } | undefined
+afterEach(() => {
+  mounted?.unmount()
+  mounted = undefined
+})
+
+async function view(sessions: Session[] = [review, finished, live]) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  // Das Board liest seine Daten selbst; hier geht es nur ums Raster.
+  vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+  const terminals = useTerminalsStore()
+  const { wrapper, api } = mountWithApp(EnvironmentView, {
+    props: { environment },
+    api: {
+      sessions: { list: () => Promise.resolve({ revision: 1, sessions }) },
+      newSession: { choices: () => Promise.resolve({ folder: '' }) }
+    },
+    pinia,
+    stubs,
+    attach: true
+  })
+  mounted = wrapper
+  await flushPromises()
+  return { wrapper, api, terminals }
+}
+
+describe('EnvironmentView: Git-Branch in der Statusleiste', () => {
+  it('meldet sich an, zeigt den Branch und folgt einem Wechsel', async () => {
+    const { wrapper, api } = await view()
+    expect(api.git.watchBranch).toHaveBeenCalledOnce()
+    expect(wrapper.find('.statusbar .branch').exists()).toBe(false)
+    expect(wrapper.get('.statusbar').text()).toContain('/projekte/demo')
+
+    api.emit('git.branch', 'codex/anzeige')
+    await flushPromises()
+    const branch = wrapper.get('.statusbar .branch')
+    expect(branch.text()).toBe('codex/anzeige')
+    expect(branch.attributes('title')).toBe('Branch: codex/anzeige')
+
+    // Ein abgetrennter HEAD kommt als kurze Commit-ID aus dem Hauptprozess.
+    api.emit('git.branch', 'a1b2c3d')
+    await flushPromises()
+    expect(wrapper.get('.statusbar .branch').text()).toBe('a1b2c3d')
+
+    api.emit('git.branch', null)
+    await flushPromises()
+    expect(wrapper.find('.statusbar .branch').exists()).toBe(false)
+  })
+
+  it('meldet sich beim Schließen ab', async () => {
+    const { wrapper, api } = await view()
+    expect(api.listeners('git.branch')).toBe(1)
+    wrapper.unmount()
+    mounted = undefined
+    expect(api.listeners('git.branch')).toBe(0)
+  })
+})
+
+describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
+  const counter = (wrapper: Awaited<ReturnType<typeof view>>['wrapper'], word: string) =>
+    wrapper.get('ul[aria-label="Sessions je Status"]').findAll('button').find((b) => b.text().includes(word))!
+  const shown = (wrapper: Awaited<ReturnType<typeof view>>['wrapper']) =>
+    wrapper.findAll('.raster > article').filter((tile) => !tile.classes('filtered-out')).map((tile) => tile.text())
+
+  it('zeigt je Status die Zahl; ohne Sessions dieses Status ist der Zähler aus', async () => {
+    const { wrapper } = await view()
+    const counts = wrapper.get('ul[aria-label="Sessions je Status"]')
+    expect(counts.findAll('li').map((li) => li.text())).toEqual(['1 braucht dich', '2 frei', '0 laufen'])
+    expect(counter(wrapper, 'laufen').attributes('disabled')).toBeDefined()
+    expect(counter(wrapper, 'frei').attributes('disabled')).toBeUndefined()
+    // Am Zähler „braucht dich“ das Kürzel zur nächsten wartenden Session (sessions/40).
+    expect(counter(wrapper, 'braucht dich').attributes('title')).toMatch(/(Cmd|Ctrl)\+Shift\+A/)
+    expect(counter(wrapper, 'frei').attributes('title')).toBe('Nur diese zeigen, noch einmal klicken für alle')
+    expect(counter(wrapper, 'frei').attributes('aria-describedby')).toBe('count-filter-hint')
+  })
+
+  it('ein Klick filtert, ein zweiter zeigt wieder alle; ausgeblendete Kacheln bleiben im Raster', async () => {
+    const { wrapper } = await view()
+    const all = shown(wrapper)
+    expect(all).toEqual(['Review', 'Fertig', 'Live'])
+    expect(wrapper.find('.counts .show-all').exists()).toBe(false)
+
+    const needsYou = counter(wrapper, 'braucht dich')
+    expect(needsYou.element.tagName).toBe('BUTTON')
+    expect(needsYou.attributes('aria-pressed')).toBe('false')
+    await needsYou.trigger('click')
+    expect(needsYou.attributes('aria-pressed')).toBe('true')
+    expect(shown(wrapper)).toEqual(['Review'])
+    expect(wrapper.findAll('.raster > article')).toHaveLength(3)
+    expect(wrapper.find('.new-session').exists()).toBe(true)
+    expect(wrapper.find('.counts .show-all').exists()).toBe(true)
+
+    await needsYou.trigger('click')
+    expect(needsYou.attributes('aria-pressed')).toBe('false')
+    expect(shown(wrapper)).toEqual(all)
+  })
+
+  it('Esc im Raster hebt den Filter auf und gibt dem Zähler den Fokus', async () => {
+    const { wrapper } = await view()
+    await counter(wrapper, 'braucht dich').trigger('click')
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    wrapper.get('.raster .new-session').element.dispatchEvent(escape)
+    await flushPromises()
+    expect(escape.defaultPrevented).toBe(true)
+    expect(counter(wrapper, 'braucht dich').attributes('aria-pressed')).toBe('false')
+    expect(document.activeElement).toBe(counter(wrapper, 'braucht dich').element)
+    expect(shown(wrapper)).toEqual(['Review', 'Fertig', 'Live'])
+
+    // Ohne Filter geht Esc weiter.
+    const again = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    wrapper.get('.raster .new-session').element.dispatchEvent(again)
+    expect(again.defaultPrevented).toBe(false)
+  })
+
+  it('„Alle zeigen“ hebt den Filter auf und gibt dem Zähler den Fokus', async () => {
+    const { wrapper } = await view()
+    await counter(wrapper, 'frei').trigger('click')
+    expect(shown(wrapper)).toEqual(['Fertig', 'Live'])
+    const showAll = wrapper.get('.counts .show-all button')
+    expect(showAll.text()).toBe('Alle zeigen')
+    expect(showAll.attributes('title')).toBe('Alle zeigen (Esc)')
+    await showAll.trigger('click')
+    await flushPromises()
+    expect(counter(wrapper, 'frei').attributes('aria-pressed')).toBe('false')
+    expect(document.activeElement).toBe(counter(wrapper, 'frei').element)
+    expect(wrapper.find('.counts .show-all').exists()).toBe(false)
+  })
+
+  it('hat keine Session mehr den Status, zeigt das Raster wieder alle', async () => {
+    const { wrapper, api } = await view()
+    await counter(wrapper, 'braucht dich').trigger('click')
+    api.emit('sessions.changed', { revision: 2, sessions: [{ ...review, status: 'running' }, finished, live] })
+    await flushPromises()
+    // Jetzt „0 brauchen dich“: aus und nicht mehr gedrückt.
+    const needsYou = wrapper.get('.counts .status-needs-you .count-filter')
+    expect(needsYou.text()).toBe('0 brauchen dich')
+    expect(needsYou.attributes('aria-pressed')).toBe('false')
+    expect(needsYou.attributes('disabled')).toBeDefined()
+    // Alle wieder sichtbar; die laufende rückt hinter die freien.
+    expect(shown(wrapper)).toEqual(['Fertig', 'Live', 'Review'])
+  })
+
+  it('ohne Sessions oder ohne bekannten Stand keine Zähler (L7)', async () => {
+    const empty = await view([])
+    expect(empty.wrapper.find('.counts').exists()).toBe(false)
+    expect(empty.wrapper.get('.empty-raster').text()).not.toBe('')
+    empty.wrapper.unmount()
+
+    const unknown = await view([session({ id: 'x', title: 'Ohne Stand' })])
+    expect(unknown.wrapper.find('.counts').exists()).toBe(false)
+  })
+})
+
+describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
+  const press = (target: Element, key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  it('Pfeile, Pos1 und Ende führen von Kachel zu Kachel; mit Umschalt geschieht nichts', async () => {
+    const { wrapper } = await view()
+    const targets = () => [...(wrapper.element as HTMLElement).querySelectorAll<HTMLElement>('.new-session, .raster > article:not(.filtered-out) .open-session')]
+    expect(targets()).toHaveLength(4)
+    targets()[0]!.focus()
+    const step = (key: string, init?: KeyboardEventInit) => press(document.activeElement!, key, init)
+    const focused = () => targets().indexOf(document.activeElement as HTMLElement)
+
+    expect(step('ArrowRight').defaultPrevented).toBe(true)
+    expect(focused()).toBe(1)
+    step('ArrowRight')
+    expect(focused()).toBe(2)
+    step('ArrowLeft')
+    expect(focused()).toBe(1)
+    step('End')
+    expect(focused()).toBe(3)
+    step('Home')
+    expect(focused()).toBe(0)
+    expect(step('ArrowRight', { shiftKey: true }).defaultPrevented).toBe(false)
+    expect(focused()).toBe(0)
+    expect(step('ArrowLeft').defaultPrevented).toBe(true)
+    expect(focused()).toBe(0)
+  })
+
+  it('überspringt ausgeblendete Kacheln', async () => {
+    const { wrapper } = await view()
+    const free = wrapper.get('ul[aria-label="Sessions je Status"]').findAll('button').find((b) => b.text().includes('frei'))!
+    await free.trigger('click')
+    wrapper.get<HTMLElement>('.new-session').element.focus()
+    press(document.activeElement!, 'ArrowRight')
+    expect(document.activeElement?.textContent).toBe('Fertig')
+    press(document.activeElement!, 'End')
+    expect(document.activeElement?.textContent).toBe('Live')
+  })
+
+  it('eine Kachel öffnet ihre Session', async () => {
+    const { wrapper, terminals } = await view()
+    const openSession = vi.spyOn(terminals, 'openSession').mockResolvedValue()
+    await wrapper.findAll('.raster .open-session')[1]!.trigger('click')
+    expect(openSession).toHaveBeenCalledWith(finished)
+  })
+})
+
+describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', () => {
+  it('der Knopf klappt im breiten Fenster ein und aus und merkt es', async () => {
+    const { wrapper, api } = await view()
+    const drawer = useDrawerStore()
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+
+    drawer.toggle()
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+    expect(useSidebarStore().collapsed).toBe(true)
+
+    drawer.toggle()
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+
+  it('übernimmt den gemerkten Stand beim Start und folgt einem anderen Fenster', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+    const { wrapper, api } = mountWithApp(EnvironmentView, {
+      props: { environment },
+      api: { app: { sidebarCollapsed: () => Promise.resolve(true) } },
+      pinia,
+      stubs,
+      attach: true
+    })
+    mounted = wrapper
+    await flushPromises()
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+    api.emit('app.sidebarCollapsedChanged', false)
+    await nextTick()
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+
+  it('„Ansicht → Seitenleiste“ tut dasselbe wie der Knopf', async () => {
+    const { wrapper, api } = await view()
+    api.emit('app.sidebarToggleRequested', undefined)
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+  })
+
+  it('beim Einklappen geht der Fokus aus der Seitenleiste auf den Knopf', async () => {
+    const { wrapper } = await view()
+    const drawer = useDrawerStore()
+    const button = document.createElement('button')
+    document.body.append(button)
+    drawer.toggleButton = button
+    const explorer = wrapper.get('#environment-explorer').element as HTMLElement
+    explorer.focus()
+    expect(document.activeElement).toBe(explorer)
+
+    drawer.toggle()
+    await flushPromises()
+    expect(document.activeElement).toBe(button)
+    button.remove()
+  })
+
+  it('ein Kürzel für einen Reiter klappt die eingeklappte Seitenleiste wieder auf', async () => {
+    const { wrapper, api } = await view()
+    useSidebarStore().collapsed = true
+    await nextTick()
+    expect(wrapper.get('.environment').classes()).toContain('side-closed')
+    api.emit('go.requested', 'sessions')
+    await flushPromises()
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
+  })
+})
+
+describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Features“ über dem Baum', () => {
+  const ctrlF = (target: EventTarget = window) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))
+
+  it('Strg+F klappt die Seitenleiste auf und setzt den Fokus in die Session-Suche', async () => {
+    searchSessions.mockClear()
+    const { api } = await view()
+    useSidebarStore().collapsed = true
+    await nextTick()
+    const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(event)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(searchSessions).toHaveBeenCalledOnce()
+  })
+
+  it('lässt Strg+F in der Feature-Übersicht deren Suche, außer der Fokus steht in der Seitenleiste', async () => {
+    searchSessions.mockClear()
+    const { wrapper } = await view()
+    useWorkflowStore().showFeatures()
+    await nextTick()
+    ctrlF()
+    await flushPromises()
+    expect(searchSessions).not.toHaveBeenCalled()
+    ctrlF(wrapper.get('#environment-explorer').element)
+    await flushPromises()
+    expect(searchSessions).toHaveBeenCalledOnce()
+  })
+
+  it('„Alle Sessions“ führt aus den Features ins Raster, „Features“ in die Übersicht', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const panel = wrapper.findComponent(SidePanelStub)
+    panel.vm.$emit('features')
+    await flushPromises()
+    expect(workflow.view).toBe('features')
+    expect(panel.attributes('place')).toBe('features')
+    panel.vm.$emit('all-sessions')
+    await flushPromises()
+    expect(workflow.view).toBeUndefined()
+    expect(panel.attributes('place')).toBe('grid')
+  })
+
+  it('das Plus neben „Features“ führt aus dem Raster in die Features und öffnet „Neues Feature“', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const panel = wrapper.findComponent(SidePanelStub)
+    expect(workflow.view).toBeUndefined()
+    panel.vm.$emit('new-feature')
+    await flushPromises()
+    expect(workflow.view).toBe('features')
+    expect(workflow.newFeatureOpen).toBe(true)
+  })
+
+  it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
+    const panel = wrapper.findComponent(SidePanelStub)
+    workflow.showFeatures()
+    await flushPromises()
+    panel.vm.$emit('new-session-dialog')
+    await flushPromises()
+    expect(workflow.view).toBeUndefined()
+    expect(openDialog).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('auch aus dem Vollbild einer Datei, die über den Features offen ist', async () => {
+    const { wrapper } = await view()
+    const workflow = useWorkflowStore()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
+    workflow.showFeatures()
+    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    await flushPromises()
+    wrapper.findComponent(SidePanelStub).vm.$emit('new-session-dialog')
+    await flushPromises()
+    expect(workflow.view).toBeUndefined()
+    expect(wrapper.find('workflow-view-stub').exists()).toBe(false)
+    expect(openDialog).toHaveBeenCalledOnce()
+  })
+})
+
+describe('EnvironmentView: Listen statt des Rasters', () => {
+  it('die gezeigte Liste bekommt mit ihrer Überschrift den Fokus, auch per Zurück und Vor', async () => {
+    const { wrapper } = await view()
+    useViewStore().dispatch({ type: 'list', kind: 'archive' })
+    await flushPromises()
+    const heading = wrapper.get<HTMLHeadingElement>('.archive h1').element
+    expect(document.activeElement).toBe(heading)
+    expect(heading.tabIndex).toBe(-1)
+    // Im Vollbild bleibt der Fokus, wo er ist.
+    heading.blur()
+    useViewStore().dispatch({ type: 'grid' })
+    await flushPromises()
+    useViewStore().dispatch({ type: 'list', kind: 'archive' })
+    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    await flushPromises()
+    expect(document.activeElement).not.toBe(heading)
+  })
+})

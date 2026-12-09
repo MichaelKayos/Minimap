@@ -7,7 +7,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { CanvasNode } from '../../../../shared/canvas/model'
 import { useCanvasContext } from '../../composables/use-canvas-context'
 import { useMessages } from '../../composables/use-i18n'
-import MarkdownView from '../MarkdownView.vue'
+import MarkdownView from '../explorer/MarkdownView.vue'
 
 const props = defineProps<{
   node: CanvasNode

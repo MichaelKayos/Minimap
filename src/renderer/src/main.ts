@@ -3,11 +3,11 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { api } from './app/api'
 import { followLanguage } from './composables/use-i18n'
-import { reportError, reportUncaught, sendErrorsTo } from './report-error'
+import { reportError, reportUncaught, sendErrorsTo } from './shell/report-error'
 import { loadTerminalFont } from './composables/use-terminal-font'
-import { terminalDrawingFor } from './terminal-look'
-import './status.css'
-import './dialog.css'
+import { terminalDrawingFor } from './terminal/terminal-look'
+import './sessions/status.css'
+import './shell/dialog.css'
 
 followLanguage(api)
 // Gleich beim Start: Die Schrittliste zeigt sich erst mit der Schrift der Terminals (T12).

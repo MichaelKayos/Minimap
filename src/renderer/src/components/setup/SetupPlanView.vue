@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import type { SetupGroups } from './plan-groups'
 import SetupPlanGroup from './SetupPlanGroup.vue'
 import SetupPlanList from './SetupPlanList.vue'

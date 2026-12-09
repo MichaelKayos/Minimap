@@ -20,8 +20,8 @@ function real(path: string): string {
 }
 
 const main = real('src/main/environment/folders.ts')
-const renderer = real('src/renderer/src/format.ts')
-const vue = real('src/renderer/src/components/AppIcon.vue')
+const renderer = real('src/renderer/src/shell/format.ts')
+const vue = real('src/renderer/src/components/frame/AppIcon.vue')
 const shared = real('src/shared/host.ts')
 
 /** Eine Zeile TypeScript als Inhalt der Datei; in .vue-Dateien steht sie im Skript. */

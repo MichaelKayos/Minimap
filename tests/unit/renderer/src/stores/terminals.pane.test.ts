@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalExit } from '../../../../../src/shared/terminal'
-import { RECONNECT_AGAIN_AFTER_MS } from '../../../../../src/renderer/src/reconnect'
+import { RECONNECT_AGAIN_AFTER_MS } from '../../../../../src/renderer/src/sessions/reconnect'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 

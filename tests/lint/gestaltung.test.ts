@@ -11,7 +11,7 @@ const renderer = join(root, 'src/renderer/src')
 const owners: Record<string, string> = {
   'src/renderer/src/App.vue': 'Hier stehen die Variablen.',
   'src/renderer/src/canvas/colors.ts': 'Die sechs Presets der Canvas sind Daten der Datei, nicht der Gestaltung der App.',
-  'src/renderer/src/terminal-look.ts': 'Farben und Schrift von xterm.js, das keine CSS-Variablen liest.',
+  'src/renderer/src/terminal/terminal-look.ts': 'Farben und Schrift von xterm.js, das keine CSS-Variablen liest.',
   'src/renderer/src/preview/diagram.ts': 'Läuft im Arbeits-Thread ohne DOM und misst mit derselben Schrift wie --sans und --mono.'
 }
 

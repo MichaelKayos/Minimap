@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { menuKey } from '../../../../../../src/renderer/src/menu-keyboard'
+import { menuKey } from '../../../../../../src/renderer/src/shell/menu-keyboard'
 
 /* Die Tasten im Statusmenü der Ticket-Details (workflow-board/43) entscheidet `menuKey` wie im Menü „Neu ▾“. */
 type Press = Parameters<typeof menuKey>[0]

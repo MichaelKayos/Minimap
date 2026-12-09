@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   }
 }))
 vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
-vi.mock('../../../../../src/renderer/src/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
 
 describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {
   beforeEach(() => {

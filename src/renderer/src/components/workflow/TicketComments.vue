@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { commentItems } from '../../workflow-notices'
+import { commentItems } from '../../workflow/workflow-notices'
 
 const props = defineProps<{ ticket: Ticket }>()
 const t = useMessages()

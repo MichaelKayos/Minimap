@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 
 const props = defineProps<{ type: string; mark?: boolean }>()
 const workflow = useWorkflowStore()

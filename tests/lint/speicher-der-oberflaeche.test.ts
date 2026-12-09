@@ -34,7 +34,7 @@ describe('Kein Speicher des Webview in der Oberfläche (technik/144)', { timeout
   })
 
   it('steht in der Oberfläche kein Aufruf mehr', async () => {
-    const files = ['src/renderer/src/components/SidePanel.vue', 'src/renderer/src/stores/sidebar.ts']
+    const files = ['src/renderer/src/components/frame/SidePanel.vue', 'src/renderer/src/stores/sidebar.ts']
     // Ein Aufruf für alle Dateien statt einer je Datei.
     const results = await eslint.lintFiles(files)
     const found = results.flatMap((result) => result.messages).filter((message) => /Speicher des Webview/.test(message.message))

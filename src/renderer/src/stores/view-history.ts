@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
-import { canBack, canForward, empty, go, push, viewKey, type History, type Resolves, type View } from '../view-history'
+import { canBack, canForward, empty, go, push, viewKey, type History, type Resolves, type View } from '../shell/view-history'
 
 /** Was die Umgebung dem Verlauf leiht: zeigen, lesen und prüfen (`use-view-history.ts`). */
 export interface ViewHistoryHost {

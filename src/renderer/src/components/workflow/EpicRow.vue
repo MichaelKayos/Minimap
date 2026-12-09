@@ -11,10 +11,10 @@ import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
 import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { toMenuItems, type MenuItem } from '../../menu-items'
+import { toMenuItems, type MenuItem } from '../../shell/menu-items'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
-import ContextMenu from '../ContextMenu.vue'
+import AppIcon from '../frame/AppIcon.vue'
+import ContextMenu from '../frame/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()

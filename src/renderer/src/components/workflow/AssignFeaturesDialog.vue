@@ -10,7 +10,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from './assign-features'
 import './choice-list.css'
 import { visibleFeatures } from './feature-list'

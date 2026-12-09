@@ -4,13 +4,13 @@ import { menuEntries, sessionMenuCommands, type MenuEntry, type SessionMenuComma
 import { renameBlock, type Session, type SessionMenuChoice } from '../../../shared/session'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import { titleOf } from '../status'
+import { titleOf } from '../sessions/status'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore, type PendingStop } from './notices'
 import { useStartupStore } from './startup'
 import { stopOption, useTerminalsStore } from './terminals'
 import { useWorkflowStore } from './workflow'
-import { canOpen } from '../session-facts'
+import { canOpen } from '../sessions/session-facts'
 
 /**
  * Das Rechtsklick-Menü einer Session und was daraus folgt: Beenden mit seinen

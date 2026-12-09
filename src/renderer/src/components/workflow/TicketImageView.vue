@@ -9,8 +9,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ticketAssetPath } from '../../../../shared/workflow/markdown'
 import { useMessages } from '../../composables/use-i18n'
 import { useTerminalsStore } from '../../stores/terminals'
-import { loadTicketImage, type LoadedTicketImage } from '../../workflow-images'
-import AppIcon from '../AppIcon.vue'
+import { loadTicketImage, type LoadedTicketImage } from '../../workflow/workflow-images'
+import AppIcon from '../frame/AppIcon.vue'
 
 const props = defineProps<{ ticketPath: string; src: string; alt: string; index: number }>()
 const terminals = useTerminalsStore()

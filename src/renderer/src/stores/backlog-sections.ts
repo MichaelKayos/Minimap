@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { toggled, type BacklogSection } from '../../../shared/workflow/backlog'
 import { api } from '../app/api'
-import { reportError } from '../report-error'
+import { reportError } from '../shell/report-error'
 
 /**
  * Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49,

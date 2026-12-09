@@ -5,7 +5,7 @@
  */
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 
 /**
  * `kind`: `epics` (Übersicht mit Epics: Suche ohne Treffer) und `epic` (Seite

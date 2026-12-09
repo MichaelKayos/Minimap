@@ -11,7 +11,7 @@ import {
 } from '../../../shared/explorer-delete'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import type { Half } from '../split-view'
+import type { Half } from '../sessions/split-view'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'
 import { useLeaveGuardsStore } from './leave-guards'

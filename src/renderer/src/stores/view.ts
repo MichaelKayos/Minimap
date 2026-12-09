@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { fileOf, next, primaryOf, readingOf, secondOf, splitOf, terminalOf, viaOf, type ViewEvent } from '../main-view'
-import * as split from '../split-view'
-import type { Half, Side } from '../split-view'
-import type { View } from '../view-history'
+import { fileOf, next, primaryOf, readingOf, secondOf, splitOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
+import * as split from '../sessions/split-view'
+import type { Half, Side } from '../sessions/split-view'
+import type { View } from '../shell/view-history'
 
 /**
  * Was der Hauptbereich zeigt (technik/136): die eine `View` dieses Fensters.

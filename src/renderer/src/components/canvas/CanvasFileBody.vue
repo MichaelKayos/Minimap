@@ -8,7 +8,7 @@ import type { CanvasNode } from '../../../../shared/canvas/model'
 import { useCanvasContext } from '../../composables/use-canvas-context'
 import { cardReason as fileCardReason, fileDisplayName, headingTarget, isMarkdownPath } from '../../canvas/node-view'
 import { useMessages } from '../../composables/use-i18n'
-import MarkdownView from '../MarkdownView.vue'
+import MarkdownView from '../explorer/MarkdownView.vue'
 
 const props = defineProps<{ node: CanvasNode }>()
 

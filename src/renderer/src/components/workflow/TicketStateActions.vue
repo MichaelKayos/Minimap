@@ -12,10 +12,10 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { ticketEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
 import { useTerminalsStore } from '../../stores/terminals'
-import { canOpen } from '../../session-facts'
+import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 
 const props = defineProps<{

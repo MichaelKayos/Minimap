@@ -7,10 +7,10 @@
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
-import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../status'
+import { statusClass, statusHint, sessionStatusWord, titleOf } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
-import { canOpen } from '../../session-facts'
-import AppIcon from '../AppIcon.vue'
+import { canOpen } from '../../sessions/session-facts'
+import AppIcon from '../frame/AppIcon.vue'
 
 const props = defineProps<{ id: string; session?: Session | undefined }>()
 const terminals = useTerminalsStore()

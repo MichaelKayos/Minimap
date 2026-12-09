@@ -151,11 +151,11 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   it('verbietet Oberfläche und Preload den Import aus src/main', async () => {
-    const code = "import { isInside } from '../../main/environment/folders'\nexport const x = isInside\n"
+    const code = "import { isInside } from '../../../main/environment/folders'\nexport const x = isInside\n"
     const fromPreload = "import { isInside } from '../main/environment/folders'\nexport const x = isInside\n"
     const shared = "import { models } from '../shared/new-session'\nexport const x = models\n"
 
-    expect(await findings(real('src/renderer/src/format.ts'), code)).toEqual([
+    expect(await findings(real('src/renderer/src/shell/format.ts'), code)).toEqual([
       expect.stringMatching(/^boundaries\/dependencies: Oberfläche und Preload importieren nichts aus src\/main/)
     ])
     expect(await findings(real('src/preload/index.ts'), fromPreload)).toEqual([
@@ -410,7 +410,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
   })
 
   describe('Oberfläche ohne Host-APIs', () => {
-    const file = real('src/renderer/src/format.ts')
+    const file = real('src/renderer/src/shell/format.ts')
 
     it.each([
       ['window.open', "window.open('https://example.com/')", /^no-restricted-globals: .*api\.app\.openExternal/],

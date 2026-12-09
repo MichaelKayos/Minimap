@@ -6,7 +6,7 @@
 import { markdownImages } from '../../../../shared/workflow/markdown'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { bugSectionKey } from '../../../../shared/workflow/prompt'
-import { numberedSteps } from '../../workflow-notices'
+import { numberedSteps } from '../../workflow/workflow-notices'
 
 type MarkdownImage = ReturnType<typeof markdownImages>[number]
 

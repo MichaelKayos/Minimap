@@ -10,7 +10,7 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { ticketEntry } from '../../../../shared/workflow/templates'
 import { useSessionsStore } from '../../stores/sessions'
 import { useTerminalsStore } from '../../stores/terminals'
-import { canOpen } from '../../session-facts'
+import { canOpen } from '../../sessions/session-facts'
 import { useWorkflowStore } from '../../stores/workflow'
 import { nextSession } from './ticket-view'
 

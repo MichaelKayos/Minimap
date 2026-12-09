@@ -8,14 +8,14 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
-import { droppedPath, isFileDrag } from '../../file-drag'
+import { droppedPath, isFileDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
-import { reportError } from '../../report-error'
+import { reportError } from '../../shell/report-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../AppIcon.vue'
-import FileSearch from '../FileSearch.vue'
+import AppIcon from '../frame/AppIcon.vue'
+import FileSearch from '../explorer/FileSearch.vue'
 import { referenceToAdd } from './ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()

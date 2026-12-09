@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { queryPieces } from '../../../../../src/renderer/src/fuzzy'
+import { queryPieces } from '../../../../../src/renderer/src/explorer/fuzzy'
 import {
   activeHitId,
   countNote,

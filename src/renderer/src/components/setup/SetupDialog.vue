@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
-import { errorText } from '../../readable-error'
+import { errorText } from '../../shell/readable-error'
 import {
   canChooseLanguage,
   canSubmit as canSubmitNow,
@@ -29,9 +29,9 @@ import {
   rootToPlan,
   runInput,
   shouldStartSession
-} from '../../setup-state'
+} from '../../start/setup-state'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
-import { latest } from '../../latest'
+import { latest } from '../../shell/latest'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'

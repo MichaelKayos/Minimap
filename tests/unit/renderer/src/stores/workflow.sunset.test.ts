@@ -6,7 +6,7 @@ import type { WorkflowConfigState } from '../../../../../src/shared/workflow/mod
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
 
 const reported = vi.hoisted(() => vi.fn())
-vi.mock('../../../../../src/renderer/src/report-error', () => ({ reportError: reported }))
+vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: reported }))
 
 const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
 const stateOf = (source: 'repo' | 'local'): WorkflowConfigState =>

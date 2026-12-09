@@ -10,7 +10,7 @@
 import { computed } from 'vue'
 import { attentionLine, type EpicCard } from '../../../../shared/workflow/backlog'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 

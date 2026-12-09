@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import BoardNewMenu from './BoardNewMenu.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
 

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { Half } from '../split-view'
+import type { Half } from '../sessions/split-view'
 import { useEditingStore } from './editing'
 
 /** Beide Hälften des Hauptbereichs. */

@@ -4,7 +4,7 @@
  * geschieht; was schon da ist und bleibt, steht für sich.
  */
 import type { SetupPlanItem } from '../../../../shared/setup/model'
-import { shownPath } from '../../setup-state'
+import { shownPath } from '../../start/setup-state'
 
 export type SetupGroupId = 'agents' | 'tickets' | 'board'
 

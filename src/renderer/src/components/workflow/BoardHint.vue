@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Eine kleine Angabe mit Symbol und Zahl auf Karte und Zeile; das Wort steht im Tooltip. */
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../frame/AppIcon.vue'
 import type { Hint } from './board-view'
 
 defineProps<{ hint: Hint }>()

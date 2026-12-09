@@ -3,8 +3,8 @@ import { ref, shallowReactive, shallowRef } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import type { EditGuard, HeldDraft } from '../edit-guard'
-import type { Half } from '../split-view'
+import type { EditGuard, HeldDraft } from '../explorer/edit-guard'
+import type { Half } from '../sessions/split-view'
 
 interface AskChoice {
   id: string
