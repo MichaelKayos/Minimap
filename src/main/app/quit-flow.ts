@@ -13,6 +13,15 @@
  * (so endet die App unter macOS und Linux ohne Aufzeichnung sofort). Wirft ein
  * Schritt oder reißt er die Zeitgrenze, steht das im Protokoll, und der nächste
  * kommt dran.
+ *
+ * Drei Ränder (app-rahmen/37): Ist nichts offen (`quiet`), hält `before-quit`
+ * nichts an; unter macOS bräche ein angehaltenes `before-quit` sonst das
+ * Abmelden ab. Bleibt `will-quit` nach dem Beschluss aus, weil Electron das
+ * Beenden abbrach, fällt der Ablauf nach `allowedLimitMs` zurück auf `idle`.
+ * Unter Windows meldet Electron beim Abmelden und Herunterfahren weder
+ * `before-quit` noch `will-quit`, sondern `query-session-end` (anhaltbar) und
+ * `session-end` (nicht mehr anhaltbar): Das erste führt in die Rückfrage, das
+ * zweite sofort in die Schritte.
  */
 import type { Logger } from '../ports/logger'
 
@@ -22,20 +31,27 @@ export interface QuitStep {
   run(): Promise<void> | void
 }
 
-/** Was der Ablauf von Electrons `app` braucht. */
+/** Was der Ablauf von Electrons `app` braucht; die Ereignisse beim Ende der Sitzung nur unter Windows. */
 interface QuitApp {
-  on(event: 'before-quit' | 'will-quit', listener: (event: { preventDefault(): void }) => void): unknown
+  on(
+    event: 'before-quit' | 'will-quit' | 'query-session-end' | 'session-end',
+    listener: (event: { preventDefault(): void }) => void
+  ): unknown
   quit(): void
 }
 
 interface QuitFlowOptions {
   /** Schritt 1, die Rückfrage: `true`, wenn die App enden darf; `false` bricht ab. */
   ask(): Promise<boolean>
+  /** Nichts zu fragen: keine Umgebung offen, kein Stoppen im Gang. Dann hält nichts das Beenden an. */
+  quiet(): boolean
   /** Die Schritte nach der Rückfrage, erst bei `will-quit` gefragt (`Lifecycle.quitSteps`). */
   steps(): readonly QuitStep[]
   log: Pick<Logger, 'error'>
   /** So lange darf ein Schritt höchstens dauern. */
   stepLimitMs: number
+  /** So lange wartet „beschlossen“ höchstens auf `will-quit`, dann gilt das Beenden als abgebrochen. */
+  allowedLimitMs: number
 }
 
 interface QuitFlow {
@@ -47,7 +63,7 @@ interface QuitFlow {
 
 /**
  * `idle`: nichts verlangt oder abgebrochen. `asking`: die Rückfrage ist offen.
- * `allowed`: beschlossen, die Fenster gehen zu. `running`: die Schritte laufen.
+ * `allowed`: beschlossen, die Fenster gehen zu; höchstens `allowedLimitMs` lang. `running`: die Schritte laufen.
  * `done`: das nächste `will-quit` beendet die App.
  */
 type Phase = 'idle' | 'asking' | 'allowed' | 'running' | 'done'
@@ -92,13 +108,25 @@ function stepRunner(steps: readonly QuitStep[], { log, stepLimitMs }: Pick<QuitF
   }
 }
 
-export function quitFlow(app: QuitApp, { ask, steps, log, stepLimitMs }: QuitFlowOptions): QuitFlow {
+export function quitFlow(app: QuitApp, options: QuitFlowOptions): QuitFlow {
+  const { ask, quiet, steps, log } = options
   let phase: Phase = 'idle'
   /** Ein Beenden kam, während die Rückfrage offen war: Endet sie ohne Beenden, kommt sie noch einmal. */
   let again = false
+  /** Läuft, solange der Beschluss auf `will-quit` wartet. */
+  let deadline: ReturnType<typeof setTimeout> | undefined
 
   /** Das einzige `app.quit()` im Hauptprozess (Lint-Test in `tests/lint/grenzen.test.ts`). */
   const quit = (): void => app.quit()
+
+  /** Beschlossen: Die Fenster gehen zu. Kommt `will-quit` nicht, gilt das Beenden als abgebrochen. */
+  function allow(): void {
+    phase = 'allowed'
+    clearTimeout(deadline)
+    deadline = setTimeout(() => {
+      if (phase === 'allowed') phase = 'idle'
+    }, options.allowedLimitMs)
+  }
 
   function question(): void {
     phase = 'asking'
@@ -109,8 +137,10 @@ export function quitFlow(app: QuitApp, { ask, steps, log, stepLimitMs }: QuitFlo
         return false
       })
       .then((allowed) => {
+        // Inzwischen endete die Sitzung von Windows; die Schritte laufen schon.
+        if (phase !== 'asking') return
         if (allowed) {
-          phase = 'allowed'
+          allow()
           // Electron meldet `before-quit` noch einmal; diesmal geht es durch.
           quit()
           return
@@ -120,8 +150,26 @@ export function quitFlow(app: QuitApp, { ask, steps, log, stepLimitMs }: QuitFlo
       })
   }
 
+  /** Die Schritte; `true`, solange auf einen gewartet wird. Danach beendet der Ablauf die App selbst. */
+  function finish(): boolean {
+    clearTimeout(deadline)
+    const waiting = stepRunner(steps(), options)()
+    if (!waiting) {
+      phase = 'done'
+      return false
+    }
+    phase = 'running'
+    void waiting.then(() => {
+      phase = 'done'
+      quit()
+    })
+    return true
+  }
+
   app.on('before-quit', (event) => {
     if (phase !== 'idle' && phase !== 'asking') return
+    // Nichts offen: durchlassen, ohne Rückfrage.
+    if (phase === 'idle' && quiet()) return allow()
     // Electron wartet nicht. Der Ablauf beendet die App danach selbst noch einmal.
     event.preventDefault()
     if (phase === 'asking') again = true
@@ -132,17 +180,21 @@ export function quitFlow(app: QuitApp, { ask, steps, log, stepLimitMs }: QuitFlo
     if (phase === 'done') return
     // Ein weiteres Beenden, während die Schritte laufen: weiter anhalten, nichts doppelt.
     if (phase === 'running') return event.preventDefault()
-    const waiting = stepRunner(steps(), { log, stepLimitMs })()
-    if (!waiting) {
-      phase = 'done'
-      return
-    }
-    phase = 'running'
+    if (finish()) event.preventDefault()
+  })
+
+  // Windows will die Sitzung beenden; jedes Fenster meldet es. Ist etwas offen,
+  // hält das die Sitzung an, bis die Rückfrage entschieden ist und die Schritte durch sind.
+  app.on('query-session-end', (event) => {
+    if (phase === 'done' || (phase === 'idle' && quiet())) return
     event.preventDefault()
-    void waiting.then(() => {
-      phase = 'done'
-      quit()
-    })
+    if (phase === 'idle') question()
+  })
+
+  // Die Sitzung endet, ob die App will oder nicht: ohne Rückfrage sofort die Schritte.
+  app.on('session-end', () => {
+    if (phase === 'running' || phase === 'done') return
+    if (!finish()) quit()
   })
 
   return {

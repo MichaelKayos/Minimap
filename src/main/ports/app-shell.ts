@@ -28,7 +28,7 @@ interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
 }
 
-/** Abbrechbar: `before-quit` und `will-quit`. */
+/** Abbrechbar: `before-quit`, `will-quit` und `query-session-end`. */
 interface QuitEvent {
   preventDefault(): void
 }
@@ -46,6 +46,14 @@ export interface AppShellEvents {
   'web-contents-created': (event: unknown, page: CreatedPage) => void
   /** Ein Fenster der App kommt nach vorn; das Menü schaltet danach seine Einträge (`menu.ts`). */
   'browser-window-focus': () => void
+  /**
+   * Nur Windows: Das System will die Sitzung beenden (Abmelden, Herunterfahren,
+   * Neustart). Anhalten hält die Sitzung an. Electron meldet es je Fenster, also
+   * auch mehrmals; ohne Fenster gar nicht.
+   */
+  'query-session-end': (event: QuitEvent) => void
+  /** Nur Windows: Die Sitzung endet jetzt, nichts hält sie mehr an. Je Fenster, also auch mehrmals. */
+  'session-end': () => void
 }
 
 /** Ordner und Angaben der App, wie `initAppFiles` sie braucht. */
