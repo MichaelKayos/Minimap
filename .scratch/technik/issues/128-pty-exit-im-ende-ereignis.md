@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -19,7 +19,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 - [x] Kein Aufruf von `terminalNotice` in `src/main`.
 - [x] `-1000` kommt in `src/renderer` nicht mehr vor.
 - [x] Komponententest: Für jede Art von `PtyExit` zeigt das Terminal den Hinweis in der Sprache der App.
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -30,3 +30,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 - Abweichungen: (1) Das Ergebnis des Starts (`ShellResult`) trägt den Hinweis nicht mehr in `stdout` und meldet bei `host-lost` Exit-Code 1 statt -1000; `PtyExit` geht über das Ereignis `newSession.terminalExit` an das Fenster, nicht über das Ergebnis (das bleibt ein `ShellResult` für `startNewSession`). Die Fehlermeldung `endedInTerminal` nutzt nur den Code. (2) Der Hinweis steht jetzt nach der letzten Ausgabe, nicht mehr im Datenstrom (läuft nicht mehr durch `screen.receive` des Settle-Detektors, der beim Ende ohnehin aufhört). (3) Der Test der Oberfläche liegt in `tests/unit/renderer/src/components/TerminalPane.test.ts` und `StartTerminal.test.ts` (alle vier Arten, de und en); die PTY-Konformität (`fixtures/pty/conformance-cases.json`) bleibt unverändert, da der Port-Vertrag gleich blieb.
 - Nicht geprüft: E2E-Stufe `fake` (läuft der Koordinator nach dem Merge), Windows, macOS, die gestartete App.
 - Stage bleibt unverändert, weil die E2E-Stufe `fake` noch aussteht.
+- 2026-12-09, Review: alle Kriterien selbst geprüft, erfüllt. `src/main` ruft `terminalNotice` nicht mehr auf; `terminal.exit` trägt `{ sessionId, exit: PtyExit, stopping? }`, neues Ereignis `newSession.terminalExit` mit `{ requestId, exit }`. `-1000` und `CONNECTION_LOST_EXIT_CODE` kommen in `src` und `tests` (auch `tests/e2e`) nicht mehr vor; `reconnects` und `exitFollowUp` prüfen `exit.kind === 'host-lost'`, das Neu-Verbinden bleibt gleich (`exitCodeOfPty` ist für `host-lost` 1, also nie der ruhige Fall). Die Tests von `TerminalPane` und `StartTerminal` decken alle vier Arten in de und en ab. Gezielte Unit-Tests (Terminal, Start-Terminal, Stores, `attach-outcome`, `reconnect`: 28 Dateien, 281 Tests) und `npm run test:pty` grün (ConPTY übersprungen, technik/91). E2E `fake` grün auf b39ab7fd laut Koordinator (101 bestanden, 6 übersprungen, 0 fehlgeschlagen); check und E2E im Review nicht selbst gelaufen. Abweichungen tragbar: Kein Verbraucher hing an -1000 oder am Hinweis in `stdout` (`startNewSession` liest nur die Attach-ID und den Code). Dass der Hinweis nicht mehr durch `screen.receive` läuft, ändert die Erkennung nicht (der Detektor wird beim Ende ohnehin abgebaut); Nebeneffekt: Ein Terminal, das ohne Ausgabe scheitert (`open-failed`), geht jetzt direkt von „starting“ auf „ended“, ohne vorher `buildProgress('output')` zu melden – eher richtiger. Das Web-Vorschau-Fake braucht das neue Ereignis nicht (es beantwortet nur Anfragen). Keine neuen Unterdrückungen, keine geschwächten Tests. Nit: Kommentare in `src/main/ports/pty.ts:9` und `src/main/adapters/node-pty/win32/pty.ts:12` nennen noch `terminalNotice` als Sache des Aufrufers im Hauptprozess.
