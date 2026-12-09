@@ -467,6 +467,18 @@ export default tseslint.config(
     }
   },
   {
+    // Die IPC-Schicht: wie der Rest des Hauptprozesses, aber ohne die Adapter-Regel
+    // (ipc → adapters verbietet fallow, .fallowrc.jsonc). Wiederholt die Einschränkungen.
+    files: ['src/main/ipc/**/*.ts'],
+    ignores: tests,
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [claudeDataRestrictions.sdk, electronRestriction, ...nodeSystemRestrictions],
+        patterns: [claudeDataRestrictions.files, platformObjectRestriction, electronPattern]
+      }]
+    }
+  },
+  {
     // Board und Einrichtung: Dateien der Umgebung nur über den Port (technik/57, technik/71).
     files: ['src/main/workflow/**/*.ts', 'src/main/setup/**/*.ts'],
     ignores: tests,

@@ -118,7 +118,10 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings('src/main/sessions/probe.ts', sdk)).toEqual([
       expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)
     ])
-    expect(await findings('src/main/sessions/probe.ts', reader)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*ClaudeData/))
+    expect(await findings('src/main/sessions/probe.ts', reader)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*nur Typen/),
+      expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)
+    ])
     expect(await findings('src/main/sessions/probe.ts', port)).toEqual([])
     expect(await findings('src/main/adapters/claude-data/probe.ts', sdk)).toEqual([])
   })
@@ -127,7 +130,10 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     const code = "import { platform } from '../adapters/platform'\nexport const x = platform\n"
     const type = "import type { platform } from '../adapters/platform'\nexport type X = typeof platform\n"
 
-    expect(await findings('src/main/sessions/probe.ts', code)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/))
+    expect(await findings('src/main/sessions/probe.ts', code)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*nur Typen/),
+      expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
+    ])
     expect(await findings('src/main/sessions/probe.ts', type)).toEqual([])
     expect(await findings('src/main/app/probe.ts', code)).toEqual([])
   })
@@ -222,6 +228,7 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       expect(await findings('src/main/sessions/probe.ts', code)).toEqual([nodeMessage])
       expect(await findings('src/main/probe.ts', code)).toEqual([nodeMessage])
       expect(await findings('src/main/workflow/probe.ts', code)).toHaveLength(1)
+      expect(await findings(real('src/main/ipc/publish.ts'), code)).toEqual([nodeMessage])
       expect(await findings('src/main/adapters/node-files/probe.ts', code)).toEqual([])
       expect(await findings('src/main/app/probe.ts', code)).toEqual([])
       expect(await findings('src/main/sessions/probe.test.ts', code)).toEqual([])
@@ -278,7 +285,10 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
       for (const file of ['src/main/folders.ts', 'src/main/adapters/platform/win32.ts', 'src/main/workflow/write.ts']) {
         expect(await findings(real(file), sdk)).toEqual([expect.stringMatching(/^no-restricted-imports: .*ClaudeData/)])
       }
-      expect(await findings(real('src/main/folders.ts'), platform)).toContainEqual(expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/))
+      expect(await findings(real('src/main/folders.ts'), platform)).toEqual([
+        expect.stringMatching(/^no-restricted-imports: .*nur Typen/),
+        expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
+      ])
       expect(await findings(real('src/main/adapters/claude-data/history.ts'), platform)).toEqual([
         expect.stringMatching(/^no-restricted-imports: .*Zusammenbau/)
       ])
