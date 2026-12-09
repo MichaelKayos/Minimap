@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 130: Entscheidungen von Board und Einrichtung nach `shared`
@@ -10,7 +10,7 @@ stage: build
 
 **Blocked by:** 109
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan: [Fundament](../specs/fundament.md), Welle 3.
 
@@ -26,7 +26,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 ## Abnahmekriterien
 
 - [x] Die genannten Funktionen stehen in `src/shared` und haben Tests ohne Dateisystem.
-- [ ] `src/main/workflow/write.ts` enthält nur noch Lesen, Aufruf und Schreiben; die Datei ist deutlich kürzer (Zeilen vorher und nachher unter `## Comments`).
+- [x] `src/main/workflow/write.ts` enthält nur noch Lesen, Aufruf und Schreiben; die Datei ist deutlich kürzer (Zeilen vorher und nachher unter `## Comments`).
 - [x] Fixtures für das Anlegen sind da.
 - [x] `npm run check` grün.
 
@@ -40,3 +40,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
 - `claude-cli.ts`: `parseAgents(output, text)` und `backgroundFailure(name, result, text)` bekommen den Katalog (`Messages`) als Parameter statt `i18n/current` zu lesen; der Adapter übergibt `messages()`. `markdown.ts`: `toLocaleUpperCase()` wurde `toUpperCase()` (ohne Locale).
 - Nicht geprüft: Windows, macOS, E2E.
 - 2026-12-09, Review: Zurück in den Bau wegen des Kriteriums zu `write.ts`. Die im Entwurf genannten Entscheidungen sind draußen und das Verhalten ist gleich (geprüft am Diff von c905efa1; `npx vitest run` über `write-plan`, `repo-config`, `decisions`, `claude-cli`, `workflow.test.ts` und `tests/unit/main/setup`: 6 Dateien, 133 Tests grün; `npm run check:full` der Welle bei 4ebcace3 grün). Kriterien 1, 3 und 4 halten. Nicht erfüllt ist „die Datei ist deutlich kürzer“: 656 → 630 Zeilen sind 4 %, heute 647; der Kommentar oben räumt das selbst ein. Fehlt: die Datei tatsächlich verkürzen. Genau das deckt `150` (Teilung nach Aufgabe, kein Schreib-Modul über 250 Zeilen) ab; in `130` ist darüber hinaus nichts zu bauen. Sobald `150` resolved ist, gilt das Kriterium hier als erfüllt, und `130` kann ohne weitere Änderung wieder in die Prüfung. Am Rand, nicht blockierend: In `writeFeatureFiles` entsteht der Text der neuen `spec.md` (Trimmen, Überschrift nach Sprache) noch im Hauptprozess, und die Fixtures für das Anlegen eines Features prüfen nur die Kollision (`featureFolderTaken`), nicht Namen oder reservierte Namen.
+- 2026-12-09, Review (zweiter Durchgang, Stand `feature/fundament` bei 53f69eda): Kriterium 2 hält jetzt durch `150` (a72fb8a2), wie vom Nutzer entschieden; an `130` selbst hat sich seit dem Zurücksenden nichts geändert. `write.ts` gibt es nicht mehr; an ihrer Stelle stehen `write-queue.ts`, `write-ticket.ts`, `write-feature.ts`, `write-spec.ts` und `write-sunset.ts`. Zeilen: vorher 656 (`git show c905efa1^:src/main/workflow/write.ts | wc -l`), nach `130` 630 (`git show c905efa1:…`), vor `150` 647 (`git show a72fb8a2^:…`), nachher 60 / 179 / 160 / 123 / 149 (`wc -l src/main/workflow/write-*.ts`, zusammen 671 mit den Kopfkommentaren der Module); kein Modul über 179 Zeilen. Gelesen: Die Module lesen (Port, `readEntry`, `namesIn`, `readWorkflow`), rufen die reinen Entscheidungen aus `src/shared` (`ticketTarget`, `imagesValid`, `isFolderName`, `assetsFolder`, `newTicketFiles`, `firstTicketInput`, `featureFolderTaken`, `editedFeatureSpec`, `assignedEpicSpec`, `sunsetNote`, `applyTicketChange`, `setSunset`, `setSpecEpic`) und schreiben; dazu bleiben wie vereinbart die Warteschlange (`serially`) und die Wiederholschleifen (`CREATE_TRIES`, `SUNSET_TRIES`). `npx vitest run` über `write-plan`, `repo-config`, `setup/decisions` (3 Dateien, 40 Tests) und `tests/unit/main/workflow/workflow.test.ts` (57 Tests): grün. Die Tests aus `130` sind seit c905efa1 unverändert. E2E der Welle bei a72fb8a2: Exit 0 (fake 103/6, real 3/1, sprache 1, englisch 1). Am Rand, nicht blockierend: (1) `writeFeatureFiles` in `write-feature.ts` setzt den Text der neuen `spec.md` noch im Hauptprozess zusammen (Trimmen, Überschrift nach Sprache), schon im ersten Review genannt. (2) Kommentare verweisen noch auf die alte `write.ts`: `src/shared/workflow/write-plan.ts:5`, `src/shared/workflow/apply-change.ts:3`, `src/main/adapters/node-files/write.ts:180`. (3) Das Kriterium hängt an `150`; wird `150` im eigenen Review zurückgesendet, ist es hier neu zu prüfen.
