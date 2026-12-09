@@ -18,12 +18,27 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.3. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Kein Typ `WindowRef`, `BaseWindow`, `BrowserWindow` oder `WebContents` außerhalb von `windows.ts`, `src/main/app/`, `src/main/adapters/electron/` und den Menü-Dateien (Lint-Test).
-- [ ] Die Routen, `quit-question.ts`, `open-environment.ts` und `sessions/index.ts` importieren `windows.ts` nicht mehr.
-- [ ] Unit-Test des Registers mit `tests/unit/fake-window.ts`.
+- [x] Kein Typ `WindowRef`, `BaseWindow`, `BrowserWindow` oder `WebContents` außerhalb von `windows.ts`, `src/main/app/`, `src/main/adapters/electron/` und den Menü-Dateien (Lint-Test).
+- [x] Die Routen, `quit-question.ts`, `open-environment.ts` und `sessions/index.ts` importieren `windows.ts` nicht mehr.
+- [x] Unit-Test des Registers mit `tests/unit/fake-window.ts`.
 - [ ] E2E-Stufe `fake` ist grün.
-- [ ] `npm run check` grün.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.3.
+- 2026-12-09, umgesetzt auf `fund/technik-118` (auf `feature/fundament` 5f7ba69). `VITEST_MAX_WORKERS=1 npm run check` grün (432 Testdateien, 4679 Tests); `npm run quality:change -- --base feature/fundament`: „No introduced issues in 51 changed files“. Nur unter Linux geprüft.
+- Offen: „E2E-Stufe `fake` ist grün“ bleibt ohne Haken; E2E läuft der Koordinator einmal je Welle. Darum noch nicht in der Prüfspalte.
+- Umsetzung: Port `src/main/ports/window-registry.ts`, umgesetzt als `electronWindows` in `windows.ts`; `src/main/window-registry.ts` reicht es weiter (`provideWindowRegistry` in `compose`, wie `system-host.ts`). Routen, `quit.ts`, `quit-question.ts`, `open-environment.ts`, `sessions/index.ts` und `menu.ts` holen Seiten dort. `WindowRef`, `windowRefOf`, `openWindows`, `appPages`, `zoomWindow` sind weg.
+- Abweichungen vom Entwurf:
+  - `environmentPages()` ohne Argument: Alle Aufrufer brauchen alle Umgebungs-Fenster. Zusätzlich `pages()` (alle Seiten) für `quit-question.ts`, den Fortschritt in `quit.ts` und `broadcast`.
+  - `setProgress(pageId, text | undefined)`: `quit.ts` ruft es je Seite; Taskleiste und Titel setzt das Register.
+  - Fenster anlegen und die Liste der Startseite bleiben bei `windows.ts`: `open-environment.ts` bekommt beides über `provideEnvironmentWindows({ show, showRecent })` aus `compose`, schließt das alte Fenster über `closePage`. Das Melden an die Startseite blieb in `windows.ts`, weil die fallow-Zone `main-mit-ipc` nur schrumpfen darf und `open-environment.ts` nicht darin steht.
+  - `routeApp` bekommt `showStartPage` und `showMenu` als `AppWindowShell` aus `compose` (über `RouteDependencies.windows`) statt `platform`.
+  - Menüs: `MenuActions` nehmen die Seite (`Page | null`); `menuTemplate` setzt sie über `actions.pageOf(window)` um. `session-menu.ts` und `explorer/context-menu.ts` zeigen ihr Menü über `popupMenuOn(page, menu)` aus `windows.ts`.
+  - `adapters/electron/dialog.ts`: `electronDialog` ist jetzt eine Fabrik, die die Suche Seite → Fenster (`windowOfPage` aus `windows.ts`) bekommt; `app/host-parts.ts` und `tests/fakes/system-host.ts` reichen sie hinein. Der Port gibt kein Fenster heraus, darum nicht über `WindowRegistry` selbst.
+  - Damit der Lint-Test nur `windows.ts`, `app/`, `adapters/electron/` und die vier Menü-Dateien ausnimmt, nehmen `attention-window.ts` und `window-state-store.ts` strukturelle Fenster-Typen, und `ipc/sender.ts` fragt `hasAppWindow` in `windows.ts` statt `BrowserWindow.fromWebContents`. Die drei standen bisher in der Ausnahmeliste.
+  - Nebentabellen nach `page.id`: `attention-window.ts` (räumt bei `closed` auf) und `window-title.ts` (`forgetTitle` bei `closed` aus `windows.ts`). Der Fortschritt hinter dem Titel gilt jetzt je Seite statt global.
+  - `tests/lint/feste-texte.test.ts`: zwei Einträge für `provideWindowRegistry fehlt.` und `provideEnvironmentWindows fehlt.`, wie bei den anderen `provide…`-Fehlern.
+- Nicht geändert: `title-bar.ts` tippt `webContents` weiter strukturell (nur Kommentare nennen `BrowserWindow`); `ports/page.ts` sagt noch, Fragen und `scopeOf` verglichen Objekte (technik/119/120). Wie viele Dateien Electron noch transitiv laden, ist nicht gezählt.
+

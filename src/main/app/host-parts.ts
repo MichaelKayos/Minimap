@@ -8,13 +8,14 @@ import { electronShell } from '../adapters/electron/shell'
 import { claudeData } from '../adapters/claude-data'
 import { platform } from '../adapters/platform'
 import { logger } from '../logger'
+import { windowOfPage } from '../windows'
 import type { AppParts } from './compose'
 
 export function hostParts(): AppParts {
   return {
     platform,
     claudeData: claudeData(platform, logger),
-    dialog: electronDialog,
+    dialog: electronDialog(windowOfPage),
     shell: electronShell,
     clipboard: electronClipboard(logger)
   }

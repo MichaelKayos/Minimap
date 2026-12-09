@@ -6,8 +6,7 @@ import type { AppRouter } from '../../../../../src/main/ipc/sender'
 import { routeApp } from '../../../../../src/main/ipc/routes/app'
 
 const openExternal = fakeSystemHost().shell.openUrl
-const showAppMenuOn = vi.hoisted(() => vi.fn())
-vi.mock('../../../../../src/main/windows', () => ({ environmentOf: vi.fn(), focusPage: vi.fn(), showAppMenuOn, showStartWindow: vi.fn() }))
+vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }) }))
 vi.mock('../../../../../src/main/language', () => ({ chosenLanguage: vi.fn() }))
 vi.mock('../../../../../src/main/leave', () => ({ answerLeave: vi.fn() }))
 vi.mock('../../../../../src/main/logger', () => ({ reportUiError: vi.fn() }))
@@ -25,7 +24,7 @@ function openRoute(): (url: string, sender: WebContents) => void {
       return { dispose() {} }
     }
   } as unknown as AppRouter
-  routeApp(router, {} as never, {} as never)
+  routeApp(router, {} as never, { showStartPage: vi.fn(), showMenu: vi.fn() })
   const open = listeners.get(app.openExternal.channel)!
   return (url, sender) => open({ url }, sender)
 }
@@ -74,9 +73,10 @@ it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (
       return { dispose() {} }
     }
   } as unknown as AppRouter
-  routeApp(router, { id: 'win32' }, { status: vi.fn(), recheck: vi.fn() })
+  const shell = { showStartPage: vi.fn(), showMenu: vi.fn() }
+  routeApp(router, { status: vi.fn(), recheck: vi.fn() }, shell)
 
   const sender = {} as WebContents
   listeners.get(app.showMenu.channel)!({ x: 6, y: 35 }, sender)
-  expect(showAppMenuOn).toHaveBeenCalledExactlyOnceWith('win32', sender, { x: 6, y: 35 })
+  expect(shell.showMenu).toHaveBeenCalledExactlyOnceWith(sender, { x: 6, y: 35 })
 })

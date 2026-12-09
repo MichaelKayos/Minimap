@@ -5,7 +5,7 @@ import type { HostPlatform } from '../../ports/host-platform'
 import type { PtyPort } from '../../ports/pty'
 import type { ClaudeStatusKeeper } from '../../claude-status'
 import type { AppRouter } from '../sender'
-import { routeApp } from './app'
+import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
 import { routeEnvironments } from './environments'
@@ -27,10 +27,11 @@ export interface RouteDependencies {
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
   sessions: SessionsDependencies
+  windows: AppWindowShell
 }
 
-export function routeAll(router: AppRouter, { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions }: RouteDependencies): void {
-  routeApp(router, platform, claudeStatus)
+export function routeAll(router: AppRouter, { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, windows }: RouteDependencies): void {
+  routeApp(router, claudeStatus, windows)
   routeClipboard(router)
   routeEnvironments(router)
   routeNewSession(router, { platform, cli, data, sessionIdOf, pty })

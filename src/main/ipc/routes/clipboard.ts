@@ -3,14 +3,14 @@ import { clipboard } from '../../../shared/contract/clipboard'
 import { logError } from '../../logger'
 import type { Page } from '../../ports/page'
 import { clipboardHost } from '../../system-host'
-import { focusedPage } from '../../windows'
+import { windowRegistry } from '../../window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 
 /** Lesen und schreiben darf nur das Fenster, das gerade den Fokus hat (A12, Nachlauf 01). */
 function hasFocus(sender: Pick<Page, 'id'>): boolean {
-  return focusedPage()?.id === sender.id
+  return windowRegistry().focusedPage()?.id === sender.id
 }
 
 export function routeClipboard(router: AppRouter): Disposable {

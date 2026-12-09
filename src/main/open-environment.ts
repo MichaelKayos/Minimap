@@ -4,7 +4,7 @@
  */
 import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
-import type { RecentEnvironment } from '../shared/environment'
+import type { Environment, RecentEnvironment } from '../shared/environment'
 import { appData } from './app-data'
 import { isFolderNow } from './folders'
 import { detailOf, showNotice } from './window-notice'
@@ -20,7 +20,36 @@ import {
   toEnvironment
 } from './recent-environments'
 import type { Page } from './ports/page'
-import { showEnvironmentWindow, updateStartWindow, windowRefOf } from './windows'
+import { windowRegistry } from './window-registry'
+
+/**
+ * Was nur die Fenster von Electron können (`windows.ts`): ein Umgebungs-Fenster
+ * anlegen und der Startseite die Liste melden. Fenster anlegen gehört nicht zum
+ * Fenster-Register (technik/118).
+ */
+interface EnvironmentWindows {
+  /** Öffnet das Fenster der Umgebung oder holt es nach vorn; `opened`: neu angelegt. */
+  show(environment: Environment): { page: Page; opened: boolean }
+  /** Die Startseite zeigt die neue Liste, falls sie offen ist. */
+  showRecent(environments: RecentEnvironment[]): void
+}
+
+let provided: EnvironmentWindows | undefined
+
+/** Einmal im Zusammenbau (`app/compose.ts`). */
+export function provideEnvironmentWindows(windows: EnvironmentWindows): void {
+  provided = windows
+}
+
+function environmentWindows(): EnvironmentWindows {
+  if (!provided) throw new Error('provideEnvironmentWindows fehlt.')
+  return provided
+}
+
+const showEnvironmentWindow = (environment: Environment): { page: Page; opened: boolean } =>
+  environmentWindows().show(environment)
+
+const updateStartWindow = (environments: RecentEnvironment[]): void => environmentWindows().showRecent(environments)
 
 /** Mit Hinweis an jedem Eintrag, dessen Ordner fehlt (U19). */
 export function recentEnvironments(): RecentEnvironment[] {
@@ -116,7 +145,7 @@ export async function openEnvironment(
     }
   }
   // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-  if (!keepOrigin && origin) windowRefOf(origin)?.close()
+  if (!keepOrigin && origin) windowRegistry().closePage(origin.id)
   // An dem Fenster, das bleibt.
   if (notSaved) {
     showError(page, messages().dialogs.environment.notSaved, notSaved.error)

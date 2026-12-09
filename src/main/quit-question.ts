@@ -10,7 +10,7 @@ import { publish } from './ipc/publish'
 import type { Page } from './ports/page'
 import { dialogHost } from './system-host'
 import { windowQuestions } from './window-question'
-import { appPages, environmentOf, focusedPage, focusPage } from './windows'
+import { windowRegistry } from './window-registry'
 
 const questions = windowQuestions<QuitChoice>('cancel')
 
@@ -63,9 +63,10 @@ async function askNatively(question: Omit<QuitQuestion, 'requestId'>): Promise<Q
 /** Was mit `count` laufenden Sessions geschehen soll, wenn die App endet. */
 export function askQuit(count: number): Promise<QuitChoice> {
   const question = questionText(count)
-  const page = questionPage(focusedPage(), appPages(), (open) => environmentOf(open) !== null)
+  const windows = windowRegistry()
+  const page = questionPage(windows.focusedPage(), windows.pages(), (open) => windows.environmentOf(open) !== null)
   if (!page) return askNatively(question)
-  focusPage(page)
+  windows.focusPage(page.id)
   return questions.ask(
     page,
     (requestId) => publish(page, appContract.quitQuestion, { requestId, ...question }),

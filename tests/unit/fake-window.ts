@@ -54,6 +54,7 @@ export interface FakeWindow extends EventEmitter {
   /** Zerstört das Fenster ohne `close`. */
   destroy(): void
   flashFrame: ReturnType<typeof vi.fn<(flash: boolean) => void>>
+  setProgressBar: ReturnType<typeof vi.fn<(progress: number, options?: { mode: string }) => void>>
   setOverlayIcon: ReturnType<typeof vi.fn<(icon: unknown, description: string) => void>>
 }
 
@@ -126,6 +127,7 @@ export function createFakeWindow(fields: Partial<Pick<FakeWindow, 'title' | 'bou
       webContents.destroy()
     },
     flashFrame: vi.fn(),
+    setProgressBar: vi.fn(),
     setOverlayIcon: vi.fn()
   })
   return window

@@ -13,9 +13,11 @@ const windows = vi.hoisted(() => ({
   allowClosing: vi.fn(),
   environmentPages: vi.fn(() => [] as { page: unknown }[]),
   focusedPage: vi.fn(() => null),
-  openWindows: vi.fn(() => [])
+  pages: vi.fn(() => [] as { id: number }[]),
+  setProgress: vi.fn()
 }))
-vi.mock('../../../src/main/windows', () => windows)
+vi.mock('../../../src/main/windows', () => ({ allowClosing: windows.allowClosing }))
+vi.mock('../../../src/main/window-registry', () => ({ windowRegistry: () => windows }))
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
 vi.mock('../../../src/main/leave', () => leave)
 const question = vi.hoisted(() => ({ askQuit: vi.fn(async (_count: number): Promise<'keep' | 'stop' | 'cancel'> => 'keep') }))
@@ -27,7 +29,6 @@ const stop = vi.hoisted(() => ({
 }))
 vi.mock('../../../src/main/stop', () => stop)
 vi.mock('../../../src/main/logger', () => ({ logError: vi.fn() }))
-vi.mock('../../../src/main/window-title', () => ({ setTitleProgress: vi.fn() }))
 
 const { askBeforeQuit } = await import('../../../src/main/quit')
 
@@ -88,9 +89,17 @@ describe('Beenden der App', () => {
     stop.runningOf.mockRejectedValue(new Error('kaputt'))
     const { fakeSystemHost } = await import('../fake-system-host')
     const host = fakeSystemHost()
+    windows.pages.mockReturnValue([{ id: 4 }, { id: 9 }])
     beforeQuit()
     await vi.waitFor(() => expect(host.dialog.message).toHaveBeenCalledOnce())
     expect(electron.app.quit).not.toHaveBeenCalled()
+    // Fortschritt an jedem Fenster, nach der `id` seiner Seite, und danach wieder weg (technik/118).
+    expect(windows.setProgress.mock.calls).toEqual([
+      [4, expect.any(String)],
+      [9, expect.any(String)],
+      [4, undefined],
+      [9, undefined]
+    ])
   })
 
   it('fragt zuerst jedes Fenster nach ungespeicherten Änderungen; „nein“ lässt die Sessions in Ruhe', async () => {

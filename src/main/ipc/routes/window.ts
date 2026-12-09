@@ -4,11 +4,11 @@ import { Failed } from '../../../shared/failure'
 import type { SessionProgress } from '../../../shared/session-progress'
 import { messages } from '../../../shared/i18n/current'
 import type { Page } from '../../ports/page'
-import { environmentOf } from '../../windows'
+import { windowRegistry } from '../../window-registry'
 import { publish } from '../publish'
 
 export function environmentPathOf(contents: Pick<Page, 'id'>): string {
-  const environment = environmentOf(contents)
+  const environment = windowRegistry().environmentOf(contents)
   if (!environment) throw new Failed('gone', messages().failures.common.noEnvironment)
   return environment.path
 }

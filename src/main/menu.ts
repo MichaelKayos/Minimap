@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { app, Menu, type BaseWindow } from 'electron'
+import { app, Menu } from 'electron'
 import type { EventEntry } from '../shared/contract/define'
 import { newSession } from '../shared/contract/new-session'
 import { search } from '../shared/contract/search'
@@ -20,7 +20,9 @@ import { dialogHost, shellHost } from './system-host'
 import { showNotice } from './window-notice'
 import type { HostPlatform, PlatformId } from './ports/host-platform'
 import { claudeVersionOf } from './about'
-import { environmentOf, focusedPage, pageOfWindow, showStartWindow, zoomWindow } from './windows'
+import { pageOfWindow, showStartWindow, zoomPage } from './windows'
+import { windowRegistry } from './window-registry'
+import type { Page } from './ports/page'
 import { logError } from './logger'
 import { languageSetting, onLanguageChanged, setLanguageSetting } from './language'
 import { messages } from '../shared/i18n/current'
@@ -30,8 +32,7 @@ import { app as appContract } from '../shared/contract/app'
 import { onSidebarCollapsedSet, sidebarCollapsed } from './sidebar-collapsed'
 
 /** Nur ein Umgebungs-Fenster hört darauf. */
-function request(window: BaseWindow | undefined, entry: EventEntry<void>): void {
-  const page = pageOfWindow(window)
+function request(page: Page | null, entry: EventEntry<void>): void {
   if (page) publish(page, entry, undefined)
 }
 
@@ -42,9 +43,10 @@ function syncSidebarMenuItem(): void {
 
 /** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */
 function focusedIsEnvironment(): boolean {
-  const focused = focusedPage()
+  const windows = windowRegistry()
+  const focused = windows.focusedPage()
   if (!focused) return true
-  return environmentOf(focused) !== null
+  return windows.environmentOf(focused) !== null
 }
 
 /**
@@ -71,7 +73,7 @@ async function changeDiagnostics(host: PlatformId, record: boolean): Promise<voi
     else await stopDiagnostics()
   } catch (error) {
     logError(record ? 'diagnostics.start' : 'diagnostics.stop', error)
-    showNotice(focusedPage(), {
+    showNotice(windowRegistry().focusedPage(), {
       message: record ? messages().dialogs.diagnostics.startFailed : messages().dialogs.diagnostics.stopFailed
     })
   } finally {
@@ -92,19 +94,19 @@ async function openFolder(directory: string, operation: string, failed: string):
     if (error) throw new Error(error)
   } catch (error) {
     logError(operation, error)
-    showNotice(focusedPage(), { message: failed })
+    showNotice(windowRegistry().focusedPage(), { message: failed })
   }
 }
 
 /** „Über Minimap“ unter Windows. Die Version von `claude` fragt es jedes Mal neu. */
-async function showAbout(platform: HostPlatform, window: BaseWindow | undefined): Promise<void> {
+async function showAbout(platform: HostPlatform, page: Page | null): Promise<void> {
   const claude = await platform.runClaude(['--version'])
     .then(claudeVersionOf, (error: unknown) => {
       logError('about.claude-version', error)
       return null
     })
   const text = messages().dialogs.about
-  await dialogHost().message(pageOfWindow(window), {
+  await dialogHost().message(page, {
     kind: 'info',
     message: text.message,
     detail: text.detail(appInfo().version, appInfo().runtime, claude)
@@ -120,33 +122,35 @@ function buildMenu(platform: HostPlatform): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       menuTemplate(host, {
-        newSession: (window) => request(window, newSession.requested),
-        newSessionDialog: (window) => request(window, newSession.dialogRequested),
-        fileSearch: (window) => request(window, search.requested),
-        save: (window) => request(window, preview.saveRequested),
-        toggleSidebar: (window) => {
+        pageOf: pageOfWindow,
+        newSession: (page) => request(page, newSession.requested),
+        newSessionDialog: (page) => request(page, newSession.dialogRequested),
+        fileSearch: (page) => request(page, search.requested),
+        save: (page) => request(page, preview.saveRequested),
+        toggleSidebar: (page) => {
           // Electron hat das Häkchen schon umgelegt; das Fenster meldet den neuen Stand, bis dahin gilt der alte.
           syncSidebarMenuItem()
-          request(window, appContract.sidebarToggleRequested)
+          request(page, appContract.sidebarToggleRequested)
         },
-        setup: (window) => request(window, setup.requested),
+        setup: (page) => request(page, setup.requested),
         setAutoSave,
-        openFolder: (window) => {
-          chooseEnvironment(pageOfWindow(window)).catch((error: unknown) => logError('menu.open-folder', error))
+        openFolder: (page) => {
+          chooseEnvironment(page).catch((error: unknown) => logError('menu.open-folder', error))
         },
-        go: (window, command) => {
-          const page = pageOfWindow(window)
+        go: (page, command) => {
           if (page) publish(page, go.requested, command)
         },
         startPage: showStartWindow,
         startDiagnostics: () => void changeDiagnostics(host, true),
         stopDiagnostics: () => void changeDiagnostics(host, false),
         openDiagnosticFolder: () => void showDiagnosticFolder(),
-        about: (window) => void showAbout(platform, window),
+        about: (page) => void showAbout(platform, page),
         openLogFolder: () =>
           void openFolder(logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
         setLanguage: setLanguageSetting,
-        zoom: zoomWindow
+        zoom: (page, step) => {
+          if (page) zoomPage(page, step)
+        }
       }, {
         messages: messages(),
         language: languageSetting(),

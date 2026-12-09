@@ -13,8 +13,8 @@ import { dialogHost } from './system-host'
 import { messages } from '../shared/i18n/current'
 import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
 import { logError } from './logger'
-import { setTitleProgress } from './window-title'
-import { allowClosing, environmentPages, focusedPage, openWindows } from './windows'
+import { windowRegistry } from './window-registry'
+import { allowClosing } from './windows'
 
 type QuitDependencies = StopDependencies & {
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -37,13 +37,12 @@ async function runningSessions(deps: QuitDependencies): Promise<Session[]> {
  * und im Titel jedes Fensters. Gibt zurück, was ihn wieder entfernt.
  */
 function showProgress(text: string): () => void {
-  const windows = openWindows()
-  for (const window of windows) window.setProgressBar(2, { mode: 'indeterminate' })
-  setTitleProgress(windows, text)
+  const windows = windowRegistry()
+  const pages = windows.pages()
+  for (const page of pages) windows.setProgress(page.id, text)
   return () => {
     // Mit dem Titel von jetzt: Die Zahl „braucht dich“ kann inzwischen gewechselt haben.
-    setTitleProgress(windows, undefined)
-    for (const window of windows) if (!window.isDestroyed()) window.setProgressBar(-1)
+    for (const page of pages) windows.setProgress(page.id, undefined)
   }
 }
 
@@ -67,7 +66,7 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
     })
   ).finally(done)
   if (!failures.length) return true
-  await dialogHost().message(focusedPage(), {
+  await dialogHost().message(windowRegistry().focusedPage(), {
     kind: 'error',
     message: messages().dialogs.quit.stopFailed(failures.length),
     detail: `${messages().dialogs.quit.staysOpen}\n\n${failures.join('\n\n')}`
@@ -80,7 +79,7 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
 async function noUnsavedChanges(): Promise<boolean> {
-  for (const { page } of environmentPages()) {
+  for (const { page } of windowRegistry().environmentPages()) {
     if (!(await askToLeave(page))) return false
   }
   return true

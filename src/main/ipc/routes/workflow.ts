@@ -5,7 +5,7 @@ import { normalizeConfig } from '../../../shared/workflow/config'
 import { appData } from '../../app-data'
 import { appFile } from '../../app-files'
 import { publish } from '../publish'
-import { environmentOf, environmentPages } from '../../windows'
+import { windowRegistry } from '../../window-registry'
 import { resolveEntry } from '../../explorer/entries'
 import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
@@ -52,7 +52,7 @@ async function publishTemplatesTo(contents: Page, environmentPath: string): Prom
  * die aus dem Repository nur in den Fenstern dieser Umgebung.
  */
 function publishTemplates(origin: TemplateFileOrigin, environmentPath: string): void {
-  for (const { environment, page: contents } of environmentPages()) {
+  for (const { environment, page: contents } of windowRegistry().environmentPages()) {
     if (origin === 'local' || environment.path === environmentPath) {
       void publishTemplatesTo(contents, environment.path).catch((error: unknown) => logError('Vorlagen lesen', error))
     }
@@ -77,7 +77,7 @@ const configOf = async (environmentPath: string): Promise<WorkflowConfigState['c
 
 /** Alle Fenster der Umgebung bekommen den neuen Stand und lesen vom Basisordner darin. */
 function publishConfig(environmentPath: string, state: WorkflowConfigState): void {
-  for (const { environment, page: contents } of environmentPages()) {
+  for (const { environment, page: contents } of windowRegistry().environmentPages()) {
     if (environment.path !== environmentPath) continue
     publishConfigTo(contents, environmentPath, state)
   }
@@ -91,7 +91,7 @@ function publishConfigTo(contents: Page, environmentPath: string, state: Workflo
 
 /** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
 function publishLinks(environmentPath: string, links: ReturnType<typeof pendingLinks>): void {
-  for (const { environment, page: contents } of environmentPages()) {
+  for (const { environment, page: contents } of windowRegistry().environmentPages()) {
     if (environment.path === environmentPath) publish(contents, workflow.pendingLinksChanged, links)
   }
 }
@@ -107,7 +107,7 @@ export function routeWorkflow(router: AppRouter): Disposable {
   })
   return disposeAll([
     router.handle(workflow.show, async (_input, sender) => {
-      const environment = environmentOf(sender)
+      const environment = windowRegistry().environmentOf(sender)
       if (environment) showWorkflow(environment.path, (await configOf(environment.path)).root, sender)
     }),
     router.handle(workflow.config, (_input, sender) => stateOf(environmentPathOf(sender))),

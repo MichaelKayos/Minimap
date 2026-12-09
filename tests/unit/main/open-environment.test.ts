@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLanguage } from '../../../src/shared/i18n/current'
 import type { Environment } from '../../../src/shared/environment'
 import type { Page } from '../../../src/main/ports/page'
-import { asWindow, createFakeWindow, type FakeWindow } from '../fake-window'
+import { createFakeWindow, type FakeWindow } from '../fake-window'
 import { fakeSystemHost } from '../fake-system-host'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
@@ -16,15 +16,17 @@ vi.mock('../../../src/main/app-data', async () => {
 
 const windows = vi.hoisted(() => {
   /** Die Fenster, deren Seite der Test weitergegeben hat. */
-  const known: { webContents: unknown; destroyed: boolean }[] = []
+  const known: { webContents: { id: number }; destroyed: boolean; close(): void }[] = []
   return {
     known,
     showEnvironmentWindow: vi.fn(),
-    updateStartWindow: vi.fn(),
-    windowRefOf: vi.fn((page: unknown) => known.find((window) => window.webContents === page && !window.destroyed) ?? null)
+    /** Was die Startseite als neue Liste bekommt. */
+    recentShown: vi.fn(),
+    /** Das Fenster-Register (technik/118): Schließen nach der `id` der Seite. */
+    closePage: (pageId: number) => known.find((window) => window.webContents.id === pageId && !window.destroyed)?.close()
   }
 })
-vi.mock('../../../src/main/windows', () => windows)
+vi.mock('../../../src/main/window-registry', () => ({ windowRegistry: () => ({ closePage: windows.closePage }) }))
 
 const showNotice = vi.hoisted(() => vi.fn())
 vi.mock('../../../src/main/window-notice', async (importOriginal) => ({
@@ -40,8 +42,11 @@ import {
   openRecentEnvironment,
   openRecentEnvironmentBeside,
   recentEnvironments,
+  provideEnvironmentWindows,
   restoreRecentEnvironment
 } from '../../../src/main/open-environment'
+
+provideEnvironmentWindows({ show: windows.showEnvironmentWindow, showRecent: windows.recentShown })
 
 let root: string
 let target: FakeWindow
@@ -76,7 +81,7 @@ beforeEach(() => {
   target = createFakeWindow()
   windows.known.push(target)
   windows.showEnvironmentWindow.mockImplementation((environment: Environment) => ({
-    window: asWindow(target), page: target.webContents, opened: true, environment
+    page: target.webContents, opened: true, environment
   }))
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -88,7 +93,7 @@ describe('Umgebung öffnen', () => {
     await openEnvironment(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'projekt' })
     expect(stored().map((entry) => entry.path)).toEqual([path])
-    expect(windows.updateStartWindow).toHaveBeenCalledWith([expect.objectContaining({ path })])
+    expect(windows.recentShown).toHaveBeenCalledWith([expect.objectContaining({ path })])
     expect(origin.close).toHaveBeenCalledOnce()
     expect(showNotice).not.toHaveBeenCalled()
   })
@@ -137,15 +142,15 @@ describe('Umgebung öffnen', () => {
 
   it('bleibt im eigenen Fenster, wenn es schon die gewählte Umgebung zeigt', async () => {
     const path = folder('projekt')
-    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
     await openEnvironment(path, pageOf(target))
     expect(target.close).not.toHaveBeenCalled()
-    expect(windows.updateStartWindow).not.toHaveBeenCalled()
+    expect(windows.recentShown).not.toHaveBeenCalled()
   })
 
   it('ist die Umgebung schon offen, kommt sie nach vorn: nichts wird neu gemerkt, das alte Fenster schließt', async () => {
     const origin = createFakeWindow()
-    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
     await openEnvironment(folder('projekt'), pageOf(origin))
     expect(() => readFileSync(recentFile())).toThrow()
     expect(origin.close).toHaveBeenCalledOnce()
@@ -164,12 +169,12 @@ describe('Umgebung öffnen', () => {
     windows.showEnvironmentWindow.mockImplementation(() => {
       const opened = !open
       open = true
-      return { window: asWindow(target), page: target.webContents, opened }
+      return { page: target.webContents, opened }
     })
     await Promise.all([openEnvironment(path, null), openEnvironment(path, null)])
     expect(windows.showEnvironmentWindow).toHaveBeenCalledTimes(2)
     expect(stored()).toHaveLength(1)
-    expect(windows.updateStartWindow).toHaveBeenCalledOnce()
+    expect(windows.recentShown).toHaveBeenCalledOnce()
   })
 
   it('meldet, wenn sich der Ordner nicht merken lässt, am neuen Fenster und schließt trotzdem das alte', async () => {
@@ -249,7 +254,7 @@ describe('Zuletzt geöffnete Umgebungen', () => {
     remember(folder('bekannt'))
     await openRecentEnvironment(path, null)
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
-    expect(windows.updateStartWindow).not.toHaveBeenCalled()
+    expect(windows.recentShown).not.toHaveBeenCalled()
   })
 
   it('gelöschter Ordner: kein Dialog, die Startseite bekommt die Liste mit Hinweis', async () => {
@@ -258,7 +263,7 @@ describe('Zuletzt geöffnete Umgebungen', () => {
     await openRecentEnvironment(path, null)
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(showNotice).not.toHaveBeenCalled()
-    expect(windows.updateStartWindow).toHaveBeenCalledWith([expect.objectContaining({ path, missing: true })])
+    expect(windows.recentShown).toHaveBeenCalledWith([expect.objectContaining({ path, missing: true })])
   })
 
   it('öffnet einen vorhandenen Eintrag', async () => {
@@ -272,22 +277,22 @@ describe('Zuletzt geöffnete Umgebungen', () => {
     const path = folder('bekannt')
     remember(path)
     restoreRecentEnvironment({ path: join(root, 'nie-da-gewesen') })
-    expect(windows.updateStartWindow).not.toHaveBeenCalled()
+    expect(windows.recentShown).not.toHaveBeenCalled()
 
     forgetRecentEnvironment(path)
     expect(recentEnvironments()).toEqual([])
-    expect(windows.updateStartWindow).toHaveBeenLastCalledWith([])
+    expect(windows.recentShown).toHaveBeenLastCalledWith([])
 
     restoreRecentEnvironment({ path })
     expect(recentEnvironments()).toEqual([expect.objectContaining({ path, openedAt: 1000 })])
-    expect(windows.updateStartWindow).toHaveBeenLastCalledWith([expect.objectContaining({ path })])
+    expect(windows.recentShown).toHaveBeenLastCalledWith([expect.objectContaining({ path })])
 
     // Ein zweites Zurückholen findet nichts mehr.
     forgetRecentEnvironment(path)
     restoreRecentEnvironment({ path })
-    windows.updateStartWindow.mockClear()
+    windows.recentShown.mockClear()
     restoreRecentEnvironment({ path })
-    expect(windows.updateStartWindow).not.toHaveBeenCalled()
+    expect(windows.recentShown).not.toHaveBeenCalled()
   })
 
   it('Entfernen eines unbekannten Pfads merkt nichts zum Zurückholen', () => {
@@ -312,7 +317,7 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     const path = folder('offen')
     remember(path)
     const origin = createFakeWindow()
-    windows.showEnvironmentWindow.mockReturnValue({ window: asWindow(target), page: target.webContents, opened: false })
+    windows.showEnvironmentWindow.mockReturnValue({ page: target.webContents, opened: false })
     await openRecentEnvironmentBeside(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledOnce()
     expect(origin.close).not.toHaveBeenCalled()

@@ -17,12 +17,15 @@ vi.mock('electron', () => ({
     showMessageBox: electron.showMessageBox,
     showOpenDialog: electron.showOpenDialog,
     showErrorBox: electron.showErrorBox
-  },
-  webContents: { fromId: (id: number) => (id === electron.contents.id ? electron.contents : undefined) },
-  BrowserWindow: { fromWebContents: (contents: unknown) => (contents === electron.contents ? electron.window : null) }
+  }
 }))
 
-const { electronDialog } = await import('../../../../../src/main/adapters/electron/dialog')
+const { electronDialog: dialogOver } = await import('../../../../../src/main/adapters/electron/dialog')
+type ParentWindow = ReturnType<Parameters<typeof dialogOver>[0]>
+
+/** Die Suche des Fenster-Registers (`windows.ts`): nur Seite 3 hat ein Fenster, solange sie lebt. */
+const electronDialog = dialogOver((found) =>
+  found.id === electron.contents.id && !found.isDestroyed() ? (electron.window as unknown as ParentWindow) : null)
 
 const page = (id: number, destroyed = false): Page =>
   ({ id, isDestroyed: () => destroyed, isCrashed: () => false, isLoading: () => false, send: () => {} })

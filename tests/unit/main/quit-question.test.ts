@@ -20,11 +20,13 @@ vi.mock('../../../src/main/system-host', () => ({
     }
   })
 }))
-vi.mock('../../../src/main/windows', () => ({
-  focusedPage: () => electron.focused,
-  appPages: () => electron.all,
-  environmentOf: (page: unknown) => (electron.environments.has(page) ? { path: '/p', name: 'p' } : null),
-  focusPage: (page: unknown) => void electron.focusedContents.push(page)
+vi.mock('../../../src/main/window-registry', () => ({
+  windowRegistry: () => ({
+    focusedPage: () => electron.focused,
+    pages: () => electron.all,
+    environmentOf: (page: unknown) => (electron.environments.has(page) ? { path: '/p', name: 'p' } : null),
+    focusPage: (pageId: number) => void electron.focusedContents.push(pageId)
+  })
 }))
 
 const { askQuit, questionPage, quitAnswerReceived } = await import('../../../src/main/quit-question')
@@ -100,7 +102,7 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
       stop: '2 laufende beenden',
       cancel: 'Abbrechen'
     })
-    expect(electron.focusedContents).toEqual([project])
+    expect(electron.focusedContents).toEqual([project.id])
 
     quitAnswerReceived(sent!.requestId, 'stop', other)
     quitAnswerReceived(sent!.requestId, 'keep', project)

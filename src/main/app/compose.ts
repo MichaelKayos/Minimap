@@ -38,7 +38,9 @@ import {
   terminalForRenaming
 } from '../terminals'
 import { messages } from '../../shared/i18n/current'
-import { appPages, bringAppToFront, setWindowHost, showStartWindow } from '../windows'
+import { bringAppToFront, electronWindows, setWindowHost, showAppMenuOn, showEnvironmentWindow, showStartWindow, updateStartWindow } from '../windows'
+import { provideWindowRegistry } from '../window-registry'
+import { provideEnvironmentWindows } from '../open-environment'
 import { broadcast, providePages } from '../ipc/publish'
 import { terminalDrain } from './quit-drain'
 import { quitPipeline } from './quit-pipeline'
@@ -101,7 +103,9 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
   provideAppData(createAppData(appFile, logger))
   logToFolder(logFolder())
   logUncaught()
-  providePages(appPages)
+  provideWindowRegistry(electronWindows)
+  provideEnvironmentWindows({ show: showEnvironmentWindow, showRecent: updateStartWindow })
+  providePages(() => electronWindows.pages())
   provideSystemHost({ dialog, shell, clipboard })
 
   // Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt.
@@ -174,6 +178,10 @@ export function compose({ platform, claudeData, dialog, shell, clipboard }: AppP
           archive: (sessionId, dir) => claudeData.archiveSession(sessionId, dir),
           schedulePush: invalidateSessionMetadata
         }
+      },
+      windows: {
+        showStartPage: showStartWindow,
+        showMenu: (page, point) => showAppMenuOn(platform.id, page, point)
       }
     })
   }

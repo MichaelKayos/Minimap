@@ -2,8 +2,13 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { messagesFor, type Language } from '../../../src/shared/i18n'
 import { menuTemplate, SIDEBAR_MENU_ID, syncSidebarItem, type MenuActions, type MenuState } from '../../../src/main/menu-template'
+import type { Page } from '../../../src/main/ports/page'
+
+/** Die Seite des Fensters, in dem geklickt wurde; ohne Fenster keine. */
+const clickedPage = { id: 7 } as Page
 
 const actions: MenuActions = {
+  pageOf: (window) => (window ? clickedPage : null),
   newSession: vi.fn(),
   newSessionDialog: vi.fn(),
   fileSearch: vi.fn(),
@@ -96,9 +101,9 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
 
   it('schickt „Gehe zu“ mit dem Befehl an das Fenster', () => {
     all.find((item) => item.label === 'Daneben öffnen …')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(undefined, 'openBeside')
+    expect(actions.go).toHaveBeenCalledWith(null, 'openBeside')
     all.find((item) => item.label === 'Features')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.go).toHaveBeenCalledWith(undefined, 'features')
+    expect(actions.go).toHaveBeenCalledWith(null, 'features')
   })
 
   it('schaltet „Automatisch speichern“ und zeigt den Stand', () => {
@@ -109,7 +114,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     toggle(false).click!({ checked: true } as never, undefined, undefined as never)
     expect(actions.setAutoSave).toHaveBeenCalledWith(true)
     all.find((item) => item.id === 'save')!.click!(undefined as never, undefined, undefined as never)
-    expect(actions.save).toHaveBeenCalledWith(undefined)
+    expect(actions.save).toHaveBeenCalledWith(null)
   })
 
   it('zeigt „Ansicht → Seitenleiste“ mit Häkchen, solange sie zu sehen ist, und fragt das Fenster (app-rahmen/31)', () => {
@@ -120,7 +125,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(items(menuTemplate(host, actions, state('en'))).find((entry) => entry.id === 'sidebar-toggle')?.label).toBe('Sidebar')
     const window = {} as never
     item(false).click!({ checked: false } as never, window, undefined as never)
-    expect(actions.toggleSidebar).toHaveBeenCalledWith(window)
+    expect(actions.toggleSidebar).toHaveBeenCalledWith(clickedPage)
   })
 
   it('zoomt über eigene Einträge statt Rollen, damit die Fensterknöpfe mitgehen (app-rahmen/28)', () => {
@@ -128,7 +133,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
     expect(zoom.map((item) => item.role)).toEqual([undefined, undefined, undefined])
     for (const [id, step] of [['zoom-in', 'in'], ['zoom-out', 'out'], ['zoom-reset', 'reset']] as const) {
       all.find((item) => item.id === id)!.click!(undefined as never, undefined, undefined as never)
-      expect(actions.zoom).toHaveBeenLastCalledWith(undefined, step)
+      expect(actions.zoom).toHaveBeenLastCalledWith(null, step)
     }
   })
 

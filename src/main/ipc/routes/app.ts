@@ -6,20 +6,30 @@ import { answerLeave } from '../../leave'
 import { reportUiError } from '../../logger'
 import { quitAnswerReceived } from '../../quit-question'
 import { rateLimitPer } from '../../rate-limit'
-import type { HostPlatform } from '../../ports/host-platform'
+import type { Page } from '../../ports/page'
 import { setSidebarCollapsed, sidebarCollapsed } from '../../sidebar-collapsed'
 import { setSidebarWidth, sidebarWidth } from '../../sidebar-width'
 import { shellHost } from '../../system-host'
 import { LINKS_PER_WINDOW, openOutside } from '../../window-guards'
-import { environmentOf, focusPage, showAppMenuOn, showStartWindow } from '../../windows'
+import { windowRegistry } from '../../window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../window-scope'
 import { disposeAll } from './dispose-all'
 
+/**
+ * Was nur die Fenster von Electron können: die Startseite öffnen und das
+ * App-Menü zeigen. Kommt aus `app/compose.ts` (`windows.ts`); die Routen
+ * importieren `windows.ts` nicht (technik/118).
+ */
+export interface AppWindowShell {
+  showStartPage(): void
+  showMenu(page: Page, point: { x: number; y: number }): void
+}
+
 export function routeApp(
   router: AppRouter,
-  platform: Pick<HostPlatform, 'id'>,
-  claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>
+  claude: Pick<ClaudeStatusKeeper, 'status' | 'recheck'>,
+  shell: AppWindowShell
 ): Disposable {
   // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
   const linksOf = rateLimitPer<object>(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
@@ -27,8 +37,8 @@ export function routeApp(
   return disposeAll([
     router.handle(app.claudeStatus, () => claude.status()),
     router.handle(app.recheckClaude, () => claude.recheck()),
-    router.handle(app.environment, (_input, sender) => environmentOf(sender)),
-    router.handle(app.showStartPage, () => showStartWindow()),
+    router.handle(app.environment, (_input, sender) => windowRegistry().environmentOf(sender)),
+    router.handle(app.showStartPage, () => shell.showStartPage()),
     router.handle(app.language, () => chosenLanguage()),
     router.handle(app.sidebarWidth, () => sidebarWidth() ?? null),
     router.on(app.setSidebarWidth, (width) => setSidebarWidth(width)),
@@ -39,8 +49,8 @@ export function routeApp(
     router.on(app.openExternal, ({ url }, sender) =>
       openOutside(url, (address) => void shellHost().openUrl(address), () => linksOf(sender).take(Date.now()).allowed)
     ),
-    router.on(app.focusWindow, (_input, sender) => focusPage(sender)),
-    router.on(app.showMenu, (point, sender) => showAppMenuOn(platform.id, sender, point)),
+    router.on(app.focusWindow, (_input, sender) => windowRegistry().focusPage(sender.id)),
+    router.on(app.showMenu, (point, sender) => shell.showMenu(sender, point)),
     router.on(app.answerQuit, ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender))
   ])
 }
