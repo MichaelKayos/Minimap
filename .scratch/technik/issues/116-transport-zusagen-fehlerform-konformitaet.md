@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan: [Fundament](../specs/fundament.md), Welle 2.
 
@@ -41,3 +41,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan:
   - `npm run check` (mit `VITEST_MAX_WORKERS=1`) grün, auch nach dem Rebase auf feature/fundament (06e32da): 427 Testdateien, 4624 Tests bestanden, 15 übersprungen. Der erste Lauf scheiterte an fallow dead-code („Unused type exports: src/shared/contract/client.ts :57 Connection“); `Connection` ist nicht mehr exportiert. `npm run quality:change -- --base feature/fundament`: „No issues in 18 changed files“ (nach dem Rebase), dead code 0, complexity 0, duplication 0.
   - Nicht geprüft: das echte Electron (Kopien über `contextBridge` von `ready`, `onListenerError` und Fehlern eines Abonnenten in der Hauptwelt), E2E und gestartete App; nur Linux. Ob Electron den Fehlertext genau als `String(error)` schickt, ist im Test nachgebaut, nicht gemessen.
   - Für technik/126 und 117: `eventHub` gibt es nicht mehr, `apiOf` nimmt statt des Transports `Pick<Transport, 'invoke' | 'send'>`; der Fake-Transport muss die Suite weiter bestehen.
+- 2026-12-09, Review: Alle Kriterien selbst geprüft. Die genannten Unit-Tests (27 Dateien, 162 Tests) grün; `npm run check` und E2E (auch die Stufe `real` mit dem echten Electron-Transport) am Wellenende 5b1443a grün, laut Koordinator. Die Suite läuft gegen den Fake-Transport (synchron und asynchron angemeldet) und gegen den Electron-Transport mit nachgebautem `ipcRenderer`. Mutationen, jeweils von Tests gefangen und zurückgenommen: `remoteFailure` sucht die Markierung mitten im Text (1 Test rot), keine Schlange vor `ready` (3 rot), der Electron-Transport lässt seinen Vorsatz stehen (2 rot), unbekannte Art angenommen (1 rot), Fehler eines Abonnenten still verschluckt (2 rot). Keine neuen eslint-disable, fallow-ignore oder Unterdrückungen, keine Änderungen außerhalb des Tickets. Hinweis, kein Mangel: Erfüllt sich das `Promise` einer Anmeldung nie, warten Anfragen ohne Zeitlimit. Eine Ablehnung ist abgedeckt (geht an `onListenerError`, die Schlange wird trotzdem geleert), und Electron meldet synchron an, ganz ohne Schlange. Ein Zeitlimit wäre erst für einen asynchronen Transport (Tauri) ein Thema.
