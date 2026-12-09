@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { templateFile } from './test-support'
 import { messagesFor } from '../../../../../../src/shared/i18n'
-import { closesPicker, filePathOf, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint } from '../../../../../../src/renderer/src/components/workflow/template-picker'
+import { closesPicker, filePathOf, initialSelection, manyFiles, mixedOrigins, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit } from '../../../../../../src/renderer/src/components/workflow/template-picker'
 
 const a = templateFile('a', { name: 'A' })
 const b = templateFile('b', { name: 'B' })
@@ -72,7 +72,7 @@ describe('Dateien', () => {
   })
 })
 
-describe('Marken und Hinweis ohne Datei', () => {
+describe('Marken', () => {
   const words = messagesFor('de').workflow.templates.picker
 
   it('zeigt am Standard „Standard“ vor der Herkunft, an „Keine Vorlage“ nichts', () => {
@@ -81,10 +81,14 @@ describe('Marken und Hinweis ohne Datei', () => {
     expect(templateChips(none, undefined, words)).toEqual([])
   })
 
-  it('erklärt „Keine Vorlage“ je nach Zahl der Dateien, sonst die eingebaute', () => {
-    expect(withoutFileHint(none.id, undefined, words)).toBe(words.noneHint)
-    expect(withoutFileHint(none.id, 2, words)).toBe(words.noneHintFiles)
-    expect(withoutFileHint('bauen', 2, words)).toBe(words.originHint.builtin)
+  it('lässt die Herkunft weg, wenn die Liste nur eine kennt', () => {
+    expect(templateChips(a, 'a', words, false).map(({ key }) => key)).toEqual(['standard'])
+    expect(templateChips(b, 'a', words, false)).toEqual([])
+    const local = { ...a, id: 'l', origin: 'local' as const }
+    const builtin = { ...a, id: 'v', origin: 'builtin' as const }
+    expect(mixedOrigins([{ ...a, origin: 'repo' }, { ...b, origin: 'repo' }])).toBe(false)
+    expect(mixedOrigins([{ ...a, origin: 'repo' }, local])).toBe(true)
+    expect(mixedOrigins([none, builtin])).toBe(false)
   })
 })
 

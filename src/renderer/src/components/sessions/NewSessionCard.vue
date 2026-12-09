@@ -85,7 +85,6 @@ onBeforeUnmount(() => stopChoices?.())
         :subject="() => ({ kind: 'session' })"
         arrow-class="button quiet new-options"
         :label="t.workflow.templates.picker.choose"
-        :context="t.workflow.templates.picker.forSession"
         :start-label="t.workflow.templates.picker.continue"
         :picker-title="t.workflow.templates.picker.sessionTitle"
         :disabled="!!startup.sessionBlock"
