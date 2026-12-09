@@ -4,21 +4,32 @@
 
 **Type:** prototype
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 Plan: [spec.md](../spec.md).
 
 ## Abnahmekriterien
 
-- [ ] Clickdummy unter `.scratch/worktree-management/prototype/worktrees/` im echten Stil der App.
-- [ ] Dialog „Neue Session“ mit Worktree-Auswahl (vorhandener des Tickets/Features vorausgewählt, neuer, keiner), Basis-Branch, Warnung „Ungespeicherte Änderungen bleiben im Hauptordner“ und dem ausgegrauten Zustand „Kein Git“.
+- [x] Clickdummy unter `.scratch/worktree-management/prototype/worktrees/` im echten Stil der App.
+- [x] Dialog „Neue Session“ mit Worktree-Auswahl (vorhandener des Tickets/Features vorausgewählt, neuer, keiner), Basis-Branch, Warnung „Ungespeicherte Änderungen bleiben im Hauptordner“ und dem ausgegrauten Zustand „Kein Git“.
 - [ ] Der Schalter an Ticket-Karte, Feature und „Neue Session“ im Raster.
-- [ ] Aufbau mit „Worktree wird angelegt“, „Dateien werden kopiert“, „Worktree wird vorbereitet“, aufklappbarer Ausgabe und einem gescheiterten Schritt mit „Trotzdem starten“ / „Abbrechen“.
-- [ ] Session-Karte mit Name des Worktrees und jedem Zustand als Wort: sauber, ungespeicherte Änderungen, n Commits voraus, zusammengeführt, fehlt.
-- [ ] Reiter „Worktrees“ neben „Sessions“ und „Explorer“ mit Besitzer, Branch, Zustand, Sessions, Anzahl und den Aktionen Explorer, Terminal, Zusammenführen …, Aufräumen.
-- [ ] Board-Karte mit dem Hinweis „im Worktree <Name>“.
-- [ ] Rückfrage beim Aufräumen mit den Sessions, die danach nicht mehr fortsetzbar sind, und den ignorierten Dateien, die verloren gehen.
-- [ ] Rückfrage bei einer zweiten Session im selben Worktree: „Zur Session wechseln“ / „Trotzdem hier starten“ / „Neuen Worktree“.
-- [ ] Keine erklärenden Hinweissätze oder Tooltips.
+- [x] Aufbau mit „Worktree wird angelegt“, „Dateien werden kopiert“, „Worktree wird vorbereitet“, aufklappbarer Ausgabe und einem gescheiterten Schritt mit „Trotzdem starten“ / „Abbrechen“.
+- [x] Session-Karte mit Name des Worktrees und jedem Zustand als Wort: sauber, ungespeicherte Änderungen, n Commits voraus, zusammengeführt, fehlt.
+- [x] Reiter „Worktrees“ neben „Sessions“ und „Explorer“ mit Besitzer, Branch, Zustand, Sessions, Anzahl und den Aktionen Explorer, Terminal, Zusammenführen …, Aufräumen.
+- [x] Board-Karte mit dem Hinweis „im Worktree <Name>“.
+- [x] Rückfrage beim Aufräumen mit den Sessions, die danach nicht mehr fortsetzbar sind, und den ignorierten Dateien, die verloren gehen.
+- [x] Rückfrage bei einer zweiten Session im selben Worktree: „Zur Session wechseln“ / „Trotzdem hier starten“ / „Neuen Worktree“.
+- [x] Keine erklärenden Hinweissätze oder Tooltips.
 
 ## Comments
+
+**2026-12-10, Runde 1:** [Clickdummy](../prototype/worktrees/clickdummy.html), [README](../prototype/worktrees/README.md) mit Hash-Links. Festgelegt vom Nutzer: alle Abläufe in einer Datei, echte Daten dieses Repos, im Dialog ein Auswahlfeld „Worktree“ unter „Startordner“.
+
+- Offen beim Schalter: Er sitzt an „Neue Session“ im Raster, an „▶ Neue Session“ im Feature und in den Ticket-Details neben „▶ Ticket bearbeiten“, nicht auf der Ticket-Karte selbst. Ob die Karte ihn auch braucht, klärt das Review.
+- Geprüft im Browser bei 1280 und 1030 px; `impeccable shot` fand kein Chrome. Gesehen: Im Stress-Fall (14 Worktrees) passen etwa sechs in die Seitenleiste; in schmalen Board-Spalten wird der Name im Hinweis „im Worktree …“ gekürzt (voller Name im Tooltip).
+- `npm run check` scheitert unabhängig von dieser Änderung (nur `.scratch/` geändert) am Budget für den Einstieg:
+
+  ```
+  > Budget für den Einstieg (fallow list --entry-weight)
+  src/renderer/src/main.ts: 1258929 Bytes laden vor dem ersten Bild, erlaubt sind 1258600 (1198667 plus 5 %). Größere Teile per import() nachladen oder, wenn der Zuwachs gewollt ist, scripts/quality/entry-budget.json anheben.
+  ```
