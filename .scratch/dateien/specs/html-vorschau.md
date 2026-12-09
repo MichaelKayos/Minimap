@@ -60,7 +60,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
   - `Content-Type: text/html; charset=utf-8`
   - `Content-Security-Policy: sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'`
   - `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `X-DNS-Prefetch-Control: off`
-- CSP der App: nur `frame-src minimap-preview:` kommt dazu.
+- CSP der App: nur `frame-src minimap-preview: http: https:` kommt dazu (Entscheidung des Nutzers, 9. Dezember 2026). Mit `frame-src minimap-preview:` allein sperrt Chromium einen Link nach außen schon an dieser CSP, bevor `will-frame-navigate` feuert; der Wächter erfährt nichts, und der Rahmen endet auf einer Fehlerseite (Befund in Ticket 17). `http`/`https` lässt die Navigation bis zum Wächter kommen, der sie verhindert. Für Skripte wird nichts gelockert.
 
 ### 4.2 Anzeigen
 
@@ -95,7 +95,7 @@ Eine `.html`- oder `.htm`-Datei der Umgebung erscheint in der Vorschau so, wie e
 
 ### 4.5 Wie dicht „kein Netz“ ist
 
-Der Rahmen teilt die Session der App. Das Netz sperren darum die CSP der Antwort und der Wächter für die Navigation, nicht eine eigene Session. Damit sind zu: Laden von Skripten, Styles, Bildern, Medien und Schriften, `fetch`, `XMLHttpRequest`, WebSocket, Formulare, Navigation, eingebettete Rahmen.
+Der Rahmen teilt die Session der App. Das Netz sperren darum die CSP der Antwort und der Wächter für die Navigation, nicht eine eigene Session. Navigation nach `http`/`https` hält allein der Wächter auf: Die CSP der App lässt sie für Rahmen durch (4.1, Entscheidung des Nutzers, 9. Dezember 2026). Damit sind zu: Laden von Skripten, Styles, Bildern, Medien und Schriften, `fetch`, `XMLHttpRequest`, WebSocket, Formulare, Navigation, eingebettete Rahmen.
 
 Nicht von der CSP gedeckt und eigens zu prüfen:
 

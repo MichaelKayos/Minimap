@@ -2,9 +2,16 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      frame-src: der Rahmen der HTML-Vorschau. http/https stehen dabei, weil Chromium einen Link
+      nach außen sonst schon an dieser CSP sperrt, bevor `will-frame-navigate` feuert, und der Rahmen
+      auf einer Fehlerseite endet. Die Sperre ist der Wächter im Hauptprozess (preview-frame-guard.ts):
+      Ein Unterrahmen kommt nur zur Adresse eines gültigen Tickets (html-vorschau, Entscheidung des
+      Nutzers, 9. Dezember 2026).
+    -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; form-action 'none'; base-uri 'none'; frame-src minimap-preview:"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; form-action 'none'; base-uri 'none'; frame-src minimap-preview: http: https:"
     />
     <title>Minimap</title>
   </head>

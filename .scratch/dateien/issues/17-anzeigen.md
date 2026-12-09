@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 17: Anzeigen
 
 **Früher:** `html-vorschau/03`
@@ -60,7 +64,7 @@ Neue Texte unter `files.preview`:
   - `source`: wie heute.
   - Der Rahmen braucht die volle Höhe: `.body` rollt bei `frame` nicht selbst (der Rahmen rollt).
   - Leiste: `api.preview.onLinkRequested` anmelden und in `onBeforeUnmount` abmelden. Gilt die Anfrage dieser Hälfte und dieser Datei (`slot === props.half && path === props.path`), merkt sich die Ansicht `address`; eine neue ersetzt die alte. Anzeige als `.banner` über dem Inhalt: Text `linkRequest(address)`, Knopf `openInBrowser` ruft `window.open(address)` und leert die Leiste, Knopf `dismissLink` leert sie. Sie verschwindet auch, wenn die Ansicht auf „Quelltext“ wechselt.
-- [x] **6. `src/renderer/index.html`:** an die CSP `; frame-src minimap-preview:` anhängen. Sonst nichts.
+- [x] **6. `src/renderer/index.html`:** an die CSP `; frame-src minimap-preview: http: https:` anhängen (Entscheidung des Nutzers, 9. Dezember 2026; ursprünglich nur `minimap-preview:`). Sonst nichts.
 - [x] **7. In der laufenden App prüfen** (`npm run dev`, eine Umgebung mit `docs/clickdummy.html`, etwa dieses Repo). Befunde unter „Comments“ festhalten, sie gehen in Ticket 05 ins ADR:
   - Lädt der Rahmen? Wenn nicht: in `compose.ts` vor `app.whenReady()` `protocol.registerSchemesAsPrivileged([{ scheme: PREVIEW_SCHEME, privileges: { standard: true } }])` ergänzen, erst danach `secure: true`. Nur so viel, wie nötig ist.
   - Lässt sich der Klick-Dummy bedienen (Dialoge, Formulare, Esc im Dummy)?
@@ -75,15 +79,17 @@ Neue Texte unter `files.preview`:
 - [x] `docs/clickdummy.html` lässt sich in der Vorschau bedienen, auch in der geteilten Ansicht
 - [x] Eine Änderung der Datei erscheint ohne Zutun
 - [x] Eine HTML-Datei über 20 MB zeigt „Keine Vorschau“ mit Grund; ihr Quelltext bleibt lesbar
-- [ ] Ein Link nach außen zeigt die Leiste; erst der Knopf öffnet den Browser
-- [x] Die CSP der App hat nur `frame-src minimap-preview:` dazubekommen
+- [x] Ein Link nach außen zeigt die Leiste; erst der Knopf öffnet den Browser
+- [x] Die CSP der App hat nur `frame-src minimap-preview: http: https:` dazubekommen (Entscheidung des Nutzers, 9. Dezember 2026)
 - [x] `npm run typecheck`, `npm run lint`, `npm test` grün
 
 ## Comments
 
 Umgesetzt auf `html-vorschau-17`. `npm run check` und `npm run quality:change -- --base 68f84120` grün (keine neue Meldung).
 
-**Offen, Entscheidung des Nutzers nötig: Links nach außen erreichen die Leiste nicht.** Darum bleibt das Kriterium „Ein Link nach außen zeigt die Leiste“ offen und das Ticket in seiner Spalte. Im echten Electron 45 (Probe über die E2E-Umgebung, siehe unten) gilt mit genau `frame-src minimap-preview:` in der CSP der App:
+**Entschieden (Nutzer, 9. Dezember 2026): Weg (a).** Die CSP der App hat jetzt `frame-src minimap-preview: http: https:`, mit Kommentar in `index.html`; `tests/lint/csp-der-app.test.ts` hält sie fest; Spec 4.1/4.5 und Plan sind angepasst. Danach im echten Electron noch einmal geprüft (dieselbe Wegwerf-Probe): Ein Klick auf einen `https`-Link zeigt die Leiste, `shell.openUrl` bleibt ungerufen, bis „Im Browser öffnen“ es genau einmal mit der Adresse ruft; der Rahmen bleibt auf seiner Seite.
+
+Vorgeschichte, wie der Befund vor der Entscheidung lautete: Im echten Electron 45 (Probe über die E2E-Umgebung, siehe unten) gilt mit genau `frame-src minimap-preview:` in der CSP der App:
 
 - Klickt man in der Vorschau einen `https`-Link, sperrt Chromium die Navigation schon an der CSP der einbettenden Seite („Framing 'https://example.org/' violates … frame-src minimap-preview:“). Das geschieht vor dem Navigation-Throttle von Electron, darum feuert `will-frame-navigate` nicht. Der Wächter aus 16 erfährt nichts, die Oberfläche bekommt keine Anfrage. Electron meldet `did-fail-provisional-load` mit `ERR_BLOCKED_BY_CSP` (-30), und der Rahmen zeigt danach eine Fehlerseite statt der Datei, bis die Datei sich ändert oder neu geöffnet wird. Es öffnet sich nichts; dicht ist es, aber die Vorschau ist nach dem Klick leer.
 - Gegenprobe mit `frame-src minimap-preview: http: https:` (nur vorübergehend, nicht eingecheckt): `will-frame-navigate` feuert, `frame.url` ist die Adresse des Tickets, der Wächter verhindert die Navigation, der Rahmen bleibt auf seiner Seite, die Leiste erscheint mit der Adresse, und erst „Im Browser öffnen“ ruft `shell.openUrl` genau einmal mit der Adresse (über `openOutside`).
