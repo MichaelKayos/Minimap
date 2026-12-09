@@ -94,6 +94,23 @@ describe('FileExplorer: Baum', () => {
     expect(row(wrapper, 'b.md').find('svg.link').exists()).toBe(false)
   })
 
+  it('nennt je Zeile Stelle und Zahl der Geschwister aus dem ganzen Baum, auch im gescrollten Ausschnitt', async () => {
+    const many = Array.from({ length: 40 }, (_, index) => file(`f${String(index).padStart(2, '0')}.md`))
+    const { wrapper, api } = await mountTree([folder('docs'), ...many])
+    const place = (item: DOMWrapper<Element>): string => `${item.attributes('aria-posinset')}/${item.attributes('aria-setsize')}`
+    expect(place(row(wrapper, 'docs'))).toBe('1/41')
+    expect(place(row(wrapper, 'f00.md'))).toBe('2/41')
+    await open(wrapper, api, 'docs', [file('a.md'), file('b.md')])
+    expect(place(row(wrapper, 'docs/a.md'))).toBe('1/2')
+    expect(place(row(wrapper, 'docs/b.md'))).toBe('2/2')
+    expect(place(row(wrapper, 'f00.md'))).toBe('2/41')
+    const scroller = wrapper.get('.scroller').element
+    scroller.scrollTop = ROW_PX * 30
+    await wrapper.get('.scroller').trigger('scroll')
+    expect(paths(wrapper)).not.toContain('docs')
+    expect(place(row(wrapper, 'f30.md'))).toBe('32/41')
+  })
+
   it('liest die Ordner beim Start und meldet sich nach dem Lesen fertig', async () => {
     const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Umgebung' } })
     expect(mounted.api.explorer.showFolders).toHaveBeenCalledWith([''])

@@ -141,6 +141,34 @@ describe('SessionPicker', () => {
     opener.remove()
   })
 
+  it('hält Tab im Popup: vom letzten Ziel zum ersten, mit Umschalt zurück, von draußen hinein', async () => {
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    const { wrapper } = mountPicker()
+    const tab = (shiftKey = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true })
+      window.dispatchEvent(event)
+      return event
+    }
+    const other = card(wrapper, 'other').element as HTMLElement
+    const cancel = wrapper.get('button.cancel').element as HTMLElement
+    // Beide Seiten-Knöpfe sind noch gesperrt: Ziele sind die freie Karte und „Abbrechen“.
+    cancel.focus()
+    expect(tab().defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(other)
+    expect(tab(true).defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(cancel)
+    // In der Mitte lässt Tab den Browser weiterspringen.
+    await card(wrapper, 'other').trigger('click')
+    other.focus()
+    expect(tab().defaultPrevented).toBe(false)
+    outside.focus()
+    expect(tab().defaultPrevented).toBe(true)
+    expect(wrapper.get('.popup').element.contains(document.activeElement)).toBe(true)
+    wrapper.unmount()
+    outside.remove()
+  })
+
   it('verwirft eine freie Karte beim Ziehen nicht, aber eine gesperrte', async () => {
     const { wrapper } = mountPicker()
     const dataTransfer = { setData: vi.fn(), effectAllowed: '' }

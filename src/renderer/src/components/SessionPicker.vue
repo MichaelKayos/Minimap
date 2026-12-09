@@ -60,8 +60,29 @@ async function dismiss(): Promise<void> {
   if (!drag.pickerOpen && opener?.isConnected) opener.focus({ preventScroll: true })
 }
 
+/** Was im Popup den Fokus nehmen kann, in der Reihenfolge des Dokuments. */
+const FOCUSABLE = 'button:not(:disabled), [tabindex="0"]'
+
+/**
+ * Tab bleibt im Popup: Vom letzten Ziel geht es zum ersten und umgekehrt; liegt der Fokus
+ * draußen oder auf dem Popup selbst, kommt er an den Rand, in dessen Richtung man geht.
+ */
+function trapTab(event: KeyboardEvent): void {
+  const targets = [...(popup.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
+  const [firstTarget] = targets
+  const lastTarget = targets.at(-1)
+  if (!firstTarget || !lastTarget) return event.preventDefault()
+  const active = document.activeElement
+  const inside = active instanceof HTMLElement && popup.value?.contains(active) === true && active !== popup.value
+  if (inside && active !== (event.shiftKey ? firstTarget : lastTarget)) return
+  event.preventDefault()
+  ;(event.shiftKey ? lastTarget : firstTarget).focus({ preventScroll: true })
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.key !== 'Escape' || drag.picker !== 'open') return
+  if (event.defaultPrevented || drag.picker !== 'open') return
+  if (event.key === 'Tab') return trapTab(event)
+  if (event.key !== 'Escape') return
   event.preventDefault()
   void dismiss()
 }

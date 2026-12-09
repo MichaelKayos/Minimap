@@ -38,3 +38,27 @@ export function treeMove(key: string, rows: readonly TreeRow[], index: number, p
   if (!rows[index]) return undefined
   return MOVES.get(key)?.(rows, index, page)
 }
+
+/** Wo eine Zeile unter ihren Geschwistern steht: `position` ab 1, `size` die Zahl der Geschwister im ganzen Baum. */
+interface SiblingPlace {
+  position: number
+  size: number
+}
+
+/**
+ * Die Stelle jeder Zeile unter den Einträgen desselben Ordners, für `aria-posinset` und
+ * `aria-setsize`. Der Baum zeigt nur einen Ausschnitt, die Zahlen müssen aber für alle Zeilen
+ * stimmen. Hinweiszeilen zählen nicht und bekommen `undefined`.
+ */
+export function siblingPlaces(rows: readonly { kind: string; depth: number }[]): (SiblingPlace | undefined)[] {
+  /** Je Tiefe die Gruppe des Ordners, der gerade offen ist. */
+  const open: { size: number }[] = []
+  const groups = rows.map((row) => {
+    if (row.kind === 'note') return undefined
+    open.length = row.depth + 1
+    const group = (open[row.depth] ??= { size: 0 })
+    group.size += 1
+    return { group, position: group.size }
+  })
+  return groups.map((entry) => (entry ? { position: entry.position, size: entry.group.size } : undefined))
+}

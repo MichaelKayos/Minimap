@@ -39,7 +39,7 @@ import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useEntryMenuStore } from '../stores/entry-menu'
 import { useViewStore } from '../stores/view'
-import { treeMove } from '../explorer-keys'
+import { siblingPlaces, treeMove } from '../explorer-keys'
 import ExplorerEntryRow from './ExplorerEntryRow.vue'
 
 /** Der Datei-Baum der Umgebung, nur zum Lesen. */
@@ -72,6 +72,8 @@ const selection = ref<string[]>([])
 /** Von hier aus wählen Umschalt-Klick und Umschalt+Pfeil einen Bereich. */
 const anchorPath = ref<string>()
 const selected = computed(() => new Set(selection.value))
+/** Stelle und Zahl der Geschwister je Zeile, aus dem ganzen Baum und nicht aus dem Ausschnitt. */
+const places = computed(() => siblingPlaces(store.rows))
 /** Die Pfade aller Einträge in der Reihenfolge des Baums. */
 const entryPaths = computed(() => store.rows.flatMap((row) => (row.kind === 'note' ? [] : [row.path])))
 /** Die Auswahl in der Reihenfolge des Baums. */
@@ -397,6 +399,8 @@ function showMenu(row: EntryRow): void {
             :aria-selected="isSelected(row)"
             role="treeitem"
             :aria-level="row.depth + 1"
+            :aria-posinset="places[first + offset]?.position"
+            :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
