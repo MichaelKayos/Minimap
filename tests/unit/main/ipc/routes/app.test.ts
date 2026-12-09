@@ -9,11 +9,15 @@ const openExternal = fakeSystemHost().shell.openUrl
 vi.mock('../../../../../src/main/window-registry', () => ({ windowRegistry: () => ({ environmentOf: vi.fn(), focusPage: vi.fn() }) }))
 vi.mock('../../../../../src/main/language', () => ({ chosenLanguage: vi.fn() }))
 vi.mock('../../../../../src/main/leave', () => ({ answerLeave: vi.fn() }))
-vi.mock('../../../../../src/main/logger', () => ({ reportUiError: vi.fn() }))
+vi.mock('../../../../../src/main/logger', () => ({ logError: vi.fn(), reportUiError: vi.fn() }))
 vi.mock('../../../../../src/main/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
 vi.mock('../../../../../src/main/sidebar-collapsed', () => ({ setSidebarCollapsed: vi.fn(), sidebarCollapsed: vi.fn() }))
 vi.mock('../../../../../src/main/sidebar-width', () => ({ setSidebarWidth: vi.fn(), sidebarWidth: vi.fn() }))
 vi.mock('../../../../../src/main/sidebar-tabs', () => ({ setSidebarTab: vi.fn(), sidebarTabs: vi.fn() }))
+
+let lastId = 0
+/** Eine Seite; `id` nur, wenn der Test dieselbe Seite als anderes Objekt braucht. */
+const page = (id = ++lastId) => ({ id, isDestroyed: () => false }) as unknown as WebContents
 
 /** Die Nachricht „Link öffnen“, wie sie aus einem Fenster kommt. */
 function openRoute(): (url: string, sender: WebContents) => void {
@@ -37,7 +41,7 @@ beforeEach(() => {
 
 it('öffnet http und https im Browser (A2)', () => {
   const open = openRoute()
-  const sender = {} as WebContents
+  const sender = page()
   open('http://example.com/a', sender)
   open('https://example.com/b', sender)
   expect(openExternal.mock.calls).toEqual([['http://example.com/a'], ['https://example.com/b']])
@@ -45,7 +49,7 @@ it('öffnet http und https im Browser (A2)', () => {
 
 it('öffnet weder andere Schemas noch Adressen mit Zugangsdaten', () => {
   const open = openRoute()
-  const sender = {} as WebContents
+  const sender = page()
   for (const url of ['file:///C:/Windows/System32/calc.exe', 'javascript:alert(1)', 'ms-settings:privacy', 'https://user:geheim@example.com/', 'nur Text', '']) {
     open(url, sender)
   }
@@ -55,14 +59,22 @@ it('öffnet weder andere Schemas noch Adressen mit Zugangsdaten', () => {
 it('verwirft den sechsten Link eines Fensters in zehn Sekunden, ein anderes Fenster zählt für sich (Nachlauf 01)', () => {
   vi.useFakeTimers({ now: 1_000_000 })
   const open = openRoute()
-  const sender = {} as WebContents
+  const sender = page()
   for (let index = 0; index < 6; index++) open(`https://example.com/${index}`, sender)
   expect(openExternal).toHaveBeenCalledTimes(5)
-  open('https://example.com/anderes-fenster', {} as WebContents)
+  open('https://example.com/anderes-fenster', page())
   expect(openExternal).toHaveBeenCalledTimes(6)
   vi.setSystemTime(1_010_000)
   open('https://example.com/spaeter', sender)
   expect(openExternal).toHaveBeenCalledTimes(7)
+})
+
+it('zählt Links nach der id der Seite, nicht nach dem Objekt', () => {
+  const open = openRoute()
+  const sender = page(900)
+  for (let index = 0; index < 5; index++) open(`https://example.com/${index}`, sender)
+  open('https://example.com/als-anderes-objekt', page(900))
+  expect(openExternal).toHaveBeenCalledTimes(5)
 })
 
 it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (app-rahmen/28)', () => {
@@ -77,7 +89,7 @@ it('„Menü“ aus der Titelzeile öffnet das App-Menü am Fenster, das fragt (
   const shell = { showStartPage: vi.fn(), showMenu: vi.fn() }
   routeApp(router, { status: vi.fn(), recheck: vi.fn() }, shell)
 
-  const sender = {} as WebContents
+  const sender = page()
   listeners.get(app.showMenu.channel)!({ x: 6, y: 35 }, sender)
   expect(shell.showMenu).toHaveBeenCalledExactlyOnceWith(sender, { x: 6, y: 35 })
 })

@@ -7,6 +7,7 @@
 
 import { logError } from '../logger'
 import type { Page } from '../ports/page'
+import { rateLimit } from '../rate-limit'
 
 export interface Disposable {
   dispose(): void
@@ -70,28 +71,41 @@ export class WindowPart<D extends Disposable> {
  * Was `trackWindowScopes` von einer Seite braucht. `WebContents` passt. Die
  * Ereignisse bleiben hier: Sie gehören zum Zusammenbau, nicht zum Port.
  */
-interface ScopedPage extends Pick<Page, 'isDestroyed'> {
+interface ScopedPage extends Pick<Page, 'id' | 'isDestroyed'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
 }
 
-const scopes = new WeakMap<object, WindowScope>()
+/** Nach `page.id`, nicht nach Objekt; der Eintrag endet mit dem Bereich (`endScopeOf`). */
+const scopes = new Map<number, WindowScope>()
 let logScopeError: (operation: string, error: unknown) => void = logError
 
 /** Der Bereich der Seite, wie sie gerade ist. */
-export function scopeOf(page: Pick<Page, 'isDestroyed'>): WindowScope {
-  let scope = scopes.get(page)
-  if (!scope || !scope.alive) {
-    scope = new WindowScope(logScopeError)
-    // Eine Seite, die schon weg ist, bekommt nichts mehr: Was sie hält, endet sofort.
-    if (page.isDestroyed()) scope.dispose()
-    scopes.set(page, scope)
-  }
+export function scopeOf(page: Pick<Page, 'id' | 'isDestroyed'>): WindowScope {
+  const known = scopes.get(page.id)
+  if (known?.alive) return known
+  const scope = new WindowScope(logScopeError)
+  // Eine Seite, die schon weg ist, bekommt nichts mehr: Was sie hält, endet sofort,
+  // und niemand würde den Eintrag je wieder entfernen.
+  if (page.isDestroyed()) scope.dispose()
+  else scopes.set(page.id, scope)
   return scope
 }
 
-export function endScopeOf(page: object): void {
-  scopes.get(page)?.dispose()
-  scopes.delete(page)
+export function endScopeOf(page: Pick<Page, 'id'>): void {
+  scopes.get(page.id)?.dispose()
+  scopes.delete(page.id)
+}
+
+/**
+ * Eine eigene Grenze je Seite (etwa Links je Fenster); sie endet mit dem
+ * Bereich der Seite und zählt nach dem Neuladen von vorn.
+ */
+export function rateLimitPerPage(
+  limit: number,
+  windowMs: number
+): (page: Pick<Page, 'id' | 'isDestroyed'>) => ReturnType<typeof rateLimit> {
+  const limits = new WindowPart<ReturnType<typeof rateLimit> & Disposable>()
+  return (page) => limits.of(scopeOf(page), () => ({ ...rateLimit(limit, windowMs), dispose() {} }))
 }
 
 /** Beendet den Bereich jeder Seite, sobald sie weg ist oder eine neue Seite lädt. */

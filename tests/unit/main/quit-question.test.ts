@@ -111,6 +111,19 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
     endScopeOf(project)
   })
 
+  it('nimmt die Antwort eines anderen Objekts mit derselben id an', async () => {
+    const project = window()
+    electron.focused = project
+    electron.all = [project]
+    const answer = askQuit(1)
+    const sameId = Object.assign(window(), { id: project.id })
+
+    quitAnswerReceived(project.sent[0]!.requestId, 'stop', sameId)
+
+    await expect(answer).resolves.toBe('stop')
+    endScopeOf(project)
+  })
+
   it('bricht ab, wenn das Fenster schließt, abstürzt oder neu lädt', async () => {
     const project = window()
     electron.focused = project

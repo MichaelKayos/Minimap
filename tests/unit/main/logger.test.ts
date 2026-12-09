@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { rateLimit } from '../../../src/main/rate-limit'
 import { errorLine, logError, logInfo, logToFolder, logUncaught, reportUiError } from '../../../src/main/logger'
 
 let folder: string
@@ -144,11 +145,11 @@ describe('Fehler der Oberfläche (Nachlauf 01)', () => {
   it('schreibt je Fenster höchstens 20 je Minute und danach eine Zeile, wie viele verworfen wurden', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     logToFolder(folder)
-    const window = {}
+    const window = rateLimit(20, 60_000)
     const report = { operation: 'Schleife', type: 'Error', message: 'immer wieder', frames: [] }
     for (let index = 0; index < 25; index++) reportUiError(window, report, 0)
     // Ein anderes Fenster hat seine eigene Grenze.
-    reportUiError({}, report, 0)
+    reportUiError(rateLimit(20, 60_000), report, 0)
     expect(lines()).toHaveLength(21)
     reportUiError(window, report, 60_000)
     const last = lines().slice(-2)
