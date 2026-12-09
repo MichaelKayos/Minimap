@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 147
 
@@ -27,7 +27,7 @@ Bezug: [147](147-logger-als-parameter.md), Kommentar zur Abweichung `logScopeErr
 - [x] `src/main/page/window-scope.ts` hat keine `let`, `Map` oder `Set` auf Modulebene mehr; die Obergrenze im Lint-Test ist um zwei gesenkt.
 - [x] Kein Modul außer `src/main/app/` importiert `scopeOf`, `endScopeOf` oder `rateLimitPerPage` als Wert aus `page/window-scope`.
 - [x] Ein Test zeigt: Nach dem Abbau der App hängt kein Listener für `web-contents-created` mehr an der App, und ein Fehler in einem Bereich landet im Protokoll aus `compose`.
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -39,3 +39,4 @@ Bezug: [147](147-logger-als-parameter.md), Kommentar zur Abweichung `logScopeErr
 - Geprüft (Linux): `VITEST_MAX_WORKERS=1 npm run check` Exit 0; `npm run test:pty` Exit 0; `npm run quality:change -- --base feature/fundament`: „No introduced issues in 50 changed files“ (ein geerbter Befund ausgenommen). Nichts davon für Windows oder macOS.
 - E2E-Stufe `fake` nicht gelaufen (laut Auftrag führt der Koordinator sie nach dem Merge aus); das Kriterium bleibt offen.
 - Nebenbei gesehen, nicht Teil des Tickets: `workflow/watch.ts` hält mit `onRepoConfigChange`/`onTemplatesChange` weiter Zuhörer auf Modulebene (`watchers`-Tabelle und Listener-Felder); `terminals.ts`, `resume.ts`, `new-session.ts` und `start-terminal.ts` halten weiter ihre Tabellen auf Modulebene.
+- 2026-12-09, Review: Alle Kriterien gegen den Code geprüft. `window-scope.ts` hat keine Tabelle und kein `let` mehr auf Modulebene, Obergrenze 26 → 24; als Wert importiert nur `app/compose.ts` (`createWindowScopes`) aus `page/window-scope`, sonst nur `WindowPart` und Typen. Verhalten unverändert (Ende bei `destroyed`, `render-process-gone`, `did-navigate`); Teständerungen verdrahten nur den Aufbau um, keine Prüfung abgeschwächt, keine neuen Unterdrückungen. `npx vitest run tests/unit/main tests/lint/zustand-auf-modulebene.test.ts`: 134 Dateien, 1512 bestanden, 15 übersprungen. E2E-Kriterium abgehakt: Lauf des Koordinators bei 5a89f74f (`npm run test:e2e`, Exit 0; fake 103 bestanden/6 übersprungen, real 3/1, Sprache 1, Englisch 1).
