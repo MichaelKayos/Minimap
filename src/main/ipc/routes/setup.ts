@@ -90,7 +90,7 @@ async function statusOf(parts: SetupParts, environmentPath: string): Promise<Set
 async function publishStatus(parts: SetupParts, environmentPath: string): Promise<void> {
   const status = await statusOf(parts, environmentPath)
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
-    if (environment.path === environmentPath && !contents.isDestroyed()) publish(contents, setup.statusChanged, status)
+    if (environment.path === environmentPath) publish(contents, setup.statusChanged, status)
   }
 }
 

@@ -61,6 +61,7 @@ import { ptyPortFor } from './pty-spawner'
 import { unixPty } from '../adapters/node-pty/unix'
 import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { routeAll } from '../ipc/routes/all'
+import { followWorkflow } from '../ipc/routes/workflow'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../windows/window-notice'
 import type { Disposable } from '../ports/disposable'
@@ -330,6 +331,11 @@ function build(
     )
   }
 
+  /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
+  function followBoard(): void {
+    own(followWorkflow({ files, appData, appFiles, scopeOf, log }))
+  }
+
   /** Ändern sich die Terminals, ändern sich auch Ort und Status der Sessions. */
   function followAttachments(): void {
     own(
@@ -401,6 +407,7 @@ function build(
       // Unter Windows steht der Helfer für alle Terminals bereit, bevor das erste anhängt.
       pty.warmUp()
       handleRequests()
+      followBoard()
       followAttachments()
       own(
         installMenu({

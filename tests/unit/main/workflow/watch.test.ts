@@ -122,6 +122,17 @@ describe('Wächter des Workflow-Boards', () => {
     expect(heard).toEqual([['/env', contents]])
   })
 
+  it('meldet nach dem Freigeben des Zuhörers nichts mehr (technik/165)', async () => {
+    const heard: string[] = []
+    const listener = onRepoConfigChange((environment) => heard.push(environment))
+    listener.dispose()
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    configWatcher().touch()
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(heard).toEqual([])
+  })
+
   it('beobachtet die Datei weiter, wenn nur der Basisordner wechselt, und meldet nicht mehr nach dem Schließen', async () => {
     const heard: string[] = []
     onRepoConfigChange((environment) => heard.push(environment))

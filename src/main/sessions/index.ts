@@ -313,7 +313,7 @@ export function createSessions({
       const start = registry.startPage()
       if (start && !start.isDestroyed()) {
         const overviews = await overviewsOf(all, watched, desktop)
-        if (!start.isDestroyed()) publish(start, contract.overviewsChanged, overviews)
+        publish(start, contract.overviewsChanged, overviews)
       }
     } catch (error) {
       // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
