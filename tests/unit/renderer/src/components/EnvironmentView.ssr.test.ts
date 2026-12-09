@@ -142,8 +142,8 @@ describe('EnvironmentView', () => {
     terminals.builds.set('b', running)
     html = await render()
     // Ohne gemessenen Platz (SSR) bekommt jedes Feld seine Mindestgröße von 240 × 160 px.
-    expect(html).toMatch(/<section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running">.*?<button type="button" class="button close-pane" title="Feld schließen"/)
-    expect(html).toMatch(/<section class="active field" style="left:240px;top:0px;width:240px;height:160px;" data-pane="p2"> <div class="current fullscreen" style=""> <header class="active-pane bar status-running">.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
+    expect(html).toMatch(/<section class="field" style="left:0px;top:0px;width:240px;height:160px;" data-pane="p1"> <div class="fullscreen" style=""> <header class="bar status-running"[^>]*>.*?<button type="button" class="button close-pane" title="Feld schließen"/)
+    expect(html).toMatch(/<section class="active field" style="left:240px;top:0px;width:240px;height:160px;" data-pane="p2"> <div class="current fullscreen" style=""> <header class="active-pane bar status-running"[^>]*>.*?<h1 class="title" title="Titel b">.*?<\/header> <div class="terminal-frame"> <div class="stage"> <\/div> <div class="start-steps"/)
     expect(html).toContain('<div class="divider vertical" style="left:236px;top:0px;width:8px;height:160px;" data-divider=":0" role="separator"')
 
     mainView.set(openView(a, { side: 'bottom', content: { kind: 'session', id: 'b', reading: true }, active: 'base' }))

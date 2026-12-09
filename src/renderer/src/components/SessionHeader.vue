@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
 import { useMessages } from '../composables/use-i18n'
+import { usePaneHandle } from '../composables/use-pane-handle'
 import { useSessionOf } from '../composables/use-session-of'
 import { hasFailed, isStarting, startStatusText, startTitle, subagentCount, subagentTooltip } from '../session-facts'
 import type { PaneId } from '../../../shared/pane'
@@ -38,6 +39,7 @@ const terminals = useTerminalsStore()
 const mainView = useViewStore()
 const t = useMessages()
 const session = useSessionOf(props)
+const handle = usePaneHandle(() => props.pane)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
 const build = computed(() => props.sessionId === undefined
   ? terminals.newSession?.build
@@ -77,7 +79,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
 </script>
 
 <template>
-  <header class="bar" :class="[statusClass(session?.status), { 'active-pane': active }]">
+  <header class="bar" :class="[statusClass(session?.status), { 'active-pane': active }]" v-bind="handle">
     <div class="bar-content">
       <div class="identity">
         <h1 class="title" :title="titleText">

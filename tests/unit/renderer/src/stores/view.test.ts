@@ -212,6 +212,7 @@ describe('Feld vorübergehend vergrößern (app-rahmen/42)', () => {
     const events: Array<() => ViewEvent> = [
       () => ({ type: 'split', edge: 'bottom' }),
       () => ({ type: 'close', pane: view.panes[0]!.id }),
+      () => ({ type: 'move', pane: 'p1', target: 'p2', edge: 'bottom' }),
       () => ({ type: 'activate', pane: view.panes[0]!.id }),
       () => ({ type: 'leave' })
     ]

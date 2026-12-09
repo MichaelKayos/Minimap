@@ -33,6 +33,11 @@ export type ViewEvent =
   | { type: 'split'; edge: Edge; pane?: PaneId | undefined; content?: Content | undefined }
   /** Der äußere Rand des Hauptbereichs: `content` als Spalte oder Zeile über die ganze Höhe oder Breite. */
   | { type: 'splitRoot'; edge: Edge; content: Content }
+  /**
+   * Das Feld `pane` zieht an die Seite `edge` des Feldes `target` oder, mit
+   * `'root'`, an den äußeren Rand (app-rahmen/40): derselbe Inhalt, dieselbe ID.
+   */
+  | { type: 'move'; pane: PaneId; target: PaneId | 'root'; edge: Edge }
   /** Das Feld zeigt etwas anderes. */
   | { type: 'replace'; pane: PaneId; content: Content }
   /** Ein Klick in ein Feld macht es aktiv. */
@@ -144,7 +149,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return withVia({ kind: 'starting' }, viaOf(view))
     case 'split':
       return inLayout(view, (layout) => {
-        // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (bis app-rahmen/40 es verschiebt).
+        // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (Ziehen auf eine Randzone verschiebt es: `move`, `stores/drag.ts`).
         const existing = event.content && paneWith(layout, event.content)
         return existing ? layouts.activate(layout, existing.id) : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
       })
@@ -153,6 +158,8 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
         const existing = paneWith(layout, event.content)
         return existing ? layouts.activate(layout, existing.id) : layouts.insertRoot(layout, event.edge, id, event.content)
       })
+    case 'move':
+      return inLayout(view, (layout) => layouts.move(layout, event.pane, event.target, event.edge))
     case 'replace':
       return inLayout(view, (layout) => layouts.replace(layout, event.pane, event.content))
     case 'activate':

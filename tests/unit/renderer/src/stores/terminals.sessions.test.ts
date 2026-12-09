@@ -425,3 +425,74 @@ describe('Der Hinweis nach dem Beenden unter der Maus', () => {
     expect(notices.stopNotice).toBeUndefined()
   })
 })
+
+describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
+  /** Das Terminal `a` in `p1`, rechts daneben die Datei `x.md` in `p2`. */
+  async function twoPanes(): Promise<void> {
+    store.syncWithSessions([session('a')])
+    await store.open('a')
+    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'x.md' } })
+  }
+  const paneDragStarted = (pane: string): void => {
+    vi.useFakeTimers()
+    drag.paneDragStarted(pane)
+    vi.advanceTimersByTime(1)
+  }
+  const contents = (): unknown[] => mainView.panes.map(({ id, content }) => [id, content?.kind])
+
+  it('die anderen Felder zeigen ihre Randzonen, das gezogene nicht', async () => {
+    await twoPanes()
+    expect(drag.zonesShown).toBe(false)
+    paneDragStarted('p2')
+    expect([drag.dragging, drag.draggedPane, drag.zonesShown]).toEqual(['pane', 'p2', true])
+    drag.fileDragEnded()
+    expect([drag.dragging, drag.draggedPane, drag.zonesShown]).toEqual([undefined, undefined, false])
+  })
+
+  it('Loslassen an der Randzone verschiebt das Feld: dieselbe ID, derselbe Inhalt, es wird aktiv', async () => {
+    await twoPanes()
+    paneDragStarted('p2')
+    drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { pane: 'p2' })
+    expect(contents()).toEqual([['p2', 'file'], ['p1', 'session']])
+    expect(mainView.activePane).toBe('p2')
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'x.md' })
+    expect(drag.dragging).toBeUndefined()
+  })
+
+  it('an den äußeren Rand: Zeile über die ganze Breite', async () => {
+    await twoPanes()
+    paneDragStarted('p1')
+    drag.dropAtEdge({ pane: 'root', edge: 'bottom' }, { pane: 'p1' })
+    expect(mainView.layout?.root).toMatchObject({ direction: 'column', children: [{ id: 'p2' }, { id: 'p1' }] })
+  })
+
+  it('ein Ziel, an dem das Feld schon liegt, und ein Ziehen ohne Zonen ändern nichts', async () => {
+    await twoPanes()
+    const before = mainView.view
+    paneDragStarted('p2')
+    drag.dropAtEdge({ pane: 'p1', edge: 'right' }, { pane: 'p2' })
+    expect(mainView.view).toBe(before)
+    drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { pane: 'p2' })
+    expect(mainView.view).toBe(before)
+  })
+
+  it('der Beginn des Ziehens stellt zuerst die Anordnung wieder her', async () => {
+    await twoPanes()
+    mainView.toggleMaximized('p2')
+    expect(mainView.maximized).toBe('p2')
+    paneDragStarted('p2')
+    expect(mainView.maximized).toBeUndefined()
+    expect(mainView.panes).toHaveLength(2)
+  })
+
+  it('eine Datei oder Session, die schon in einem Feld steht, verschiebt dieses Feld, statt ein zweites zu öffnen', async () => {
+    await twoPanes()
+    dragStarted('file')
+    drag.dropAtEdge({ pane: 'p1', edge: 'left' }, { path: 'x.md' })
+    expect(contents()).toEqual([['p2', 'file'], ['p1', 'session']])
+    dragStarted('session')
+    drag.dropAtEdge({ pane: 'root', edge: 'left' }, { sessionId: 'a' })
+    expect(contents()).toEqual([['p1', 'session'], ['p2', 'file']])
+    expect(mainView.activePane).toBe('p1')
+  })
+})

@@ -179,7 +179,8 @@ export const environment = {
     splitDown: 'Unten teilen',
     arrangement: 'Anordnung der Felder',
     maximize: 'Vergrößern',
-    restore: 'Anordnung wiederherstellen'
+    restore: 'Anordnung wiederherstellen',
+    handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
   },
   subagents: {
     label: 'Subagents',

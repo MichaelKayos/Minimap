@@ -24,8 +24,10 @@ export const useDragStore = defineStore('drag', () => {
   const view = useViewStore()
   const dialogs = useDialogsStore()
   const terminals = useTerminalsStore()
-  /** Was gerade gezogen wird: eine Datei aus dem Baum oder eine Session aus dem Popup. */
-  const dragging = ref<'file' | 'session'>()
+  /** Was gerade gezogen wird: eine Datei aus dem Baum, eine Session oder ein Feld an seiner Kopfzeile. */
+  const dragging = ref<'file' | 'session' | 'pane'>()
+  /** Das Feld, das gerade an seiner Kopfzeile gezogen wird (app-rahmen/40): Es zeigt selbst keine Randzonen. */
+  const draggedPane = ref<PaneId>()
   /** Das Popup mit dem Raster. Beim Ziehen bleibt es unsichtbar im Dokument, bis das Ziehen endet. */
   const picker = ref<'closed' | 'open' | 'dragging'>('closed')
   /** Für welches Feld das Popup offen ist. */
@@ -57,9 +59,22 @@ export const useDragStore = defineStore('drag', () => {
     dragTimer = setTimeout(() => (dragging.value = 'session'), 0)
   }
 
+  /**
+   * Ein Feld wird an seiner Kopfzeile gezogen (app-rahmen/40). War eins vergrößert,
+   * ist zuerst die Anordnung wieder da; danach zeigen die anderen Felder ihre Randzonen.
+   */
+  function paneDragStarted(pane: PaneId): void {
+    dragTimer = setTimeout(() => {
+      view.restore()
+      draggedPane.value = pane
+      dragging.value = 'pane'
+    }, 0)
+  }
+
   function fileDragEnded(): void {
     clearTimeout(dragTimer)
     dragging.value = undefined
+    draggedPane.value = undefined
     if (picker.value === 'dragging') picker.value = 'closed'
     view.hover(undefined)
   }
@@ -85,11 +100,24 @@ export const useDragStore = defineStore('drag', () => {
     if (zonesShown.value || !target) view.hover(target)
   }
 
-  /** Loslassen in einer Randzone: Datei oder Session öffnet sich im neuen Feld. */
-  function dropAtEdge(target: DropTarget, dropped: { path: string } | { sessionId: string }): void {
+  /** Das bestehende Feld zieht an die Randzone (app-rahmen/40). */
+  function movePane(pane: PaneId, target: DropTarget): void {
+    view.dispatch({ type: 'move', pane, target: target.pane, edge: target.edge })
+  }
+
+  /**
+   * Loslassen in einer Randzone: Ein Feld verschiebt sich dorthin; eine Datei
+   * oder Session öffnet sich im neuen Feld, oder, steht sie schon in einem Feld,
+   * verschiebt sich dieses (kein zweites Feld, app-rahmen/39 und 40).
+   */
+  function dropAtEdge(target: DropTarget, dropped: { path: string } | { sessionId: string } | { pane: PaneId }): void {
     if (zonesShown.value) {
-      if ('path' in dropped) terminals.showFileAt(target, dropped.path)
-      else terminals.openSessionAt(target, dropped.sessionId)
+      const existing = 'pane' in dropped
+        ? dropped.pane
+        : 'path' in dropped ? view.paneOfFile(dropped.path) : view.paneOfSession(dropped.sessionId)
+      if (existing !== undefined) movePane(existing, target)
+      else if ('path' in dropped) terminals.showFileAt(target, dropped.path)
+      else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
     }
     fileDragEnded()
   }
@@ -112,6 +140,7 @@ export const useDragStore = defineStore('drag', () => {
 
   return {
     dragging,
+    draggedPane,
     picker,
     pickerFor,
     pickerOpen,
@@ -119,6 +148,7 @@ export const useDragStore = defineStore('drag', () => {
     fileDragStarted,
     treeSessionDragStarted,
     sessionDragStarted,
+    paneDragStarted,
     fileDragEnded,
     openPicker,
     closePicker,

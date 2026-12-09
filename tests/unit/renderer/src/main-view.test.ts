@@ -134,6 +134,25 @@ describe('next: die Übergänge des Hauptbereichs (technik/136)', () => {
   })
 })
 
+describe('move: ein Feld verschieben (app-rahmen/40)', () => {
+  it('das Feld behält ID und Inhalt, der Rest folgt layout.move', () => {
+    const view = split(terminal('a'), file('x.md'), 'base')
+    const after = next(view, { type: 'move', pane: 'p1', target: 'p2', edge: 'right' }, 'p3')
+    expect(panes(layoutOf(after)!)).toEqual([
+      { kind: 'pane', id: 'p2', content: file('x.md') },
+      { kind: 'pane', id: 'p1', content: terminal('a') }
+    ])
+    expect(activePaneOf(after)?.id).toBe('p1')
+  })
+
+  it('ohne Anordnung, an sich selbst und dorthin, wo das Feld liegt: nichts', () => {
+    expect(next(grid, { type: 'move', pane: 'p1', target: 'p2', edge: 'left' }, 'p3')).toBe(grid)
+    const view = split(terminal('a'), file('x.md'))
+    expect(next(view, { type: 'move', pane: 'p1', target: 'p1', edge: 'left' }, 'p3')).toBe(view)
+    expect(next(view, { type: 'move', pane: 'p1', target: 'p2', edge: 'left' }, 'p3')).toBe(view)
+  })
+})
+
 describe('was eine Ansicht zeigt', () => {
   it('das aktive Feld, gleich, auf welcher Seite', () => {
     const view = open(reading('a'), { second: { side: 'left', content: terminal('b') } })

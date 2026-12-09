@@ -253,6 +253,29 @@ export function close(layout: Layout, id: PaneId): Layout | undefined {
   return { root, active }
 }
 
+/** Die Gestalt mit den IDs der Felder, ohne Anteile und Inhalte: ob eine Anordnung dieselben Felder an denselben Stellen hat. */
+function arrangementOf(node: LayoutNode): string {
+  return node.kind === 'pane' ? node.id : `${node.direction}(${node.children.map(arrangementOf).join(',')})`
+}
+
+/**
+ * Verschiebt das Feld `id` (app-rahmen/40): Es verlässt seinen Platz wie beim
+ * Schließen (der Nachbar bekommt ihn) und teilt das Feld `target` an der Seite
+ * `edge`, oder es wird mit `target` = `'root'` zur Spalte oder Zeile am äußeren
+ * Rand. Es bleibt dasselbe Feld, mit derselben ID und demselben Inhalt, und
+ * wird aktiv. `target` kann auch die Teilung sein, aus der es kommt. Ein Feld
+ * auf sich selbst, ein unbekanntes Feld, das einzige Feld und ein Ziel, an dem
+ * es ohnehin liegt, ändern nichts (dieselbe Anordnung).
+ */
+export function move(layout: Layout, id: PaneId, target: PaneId | 'root', edge: Edge): Layout {
+  const pane = paneById(layout, id)
+  if (!pane || target === id || (target !== 'root' && !paneById(layout, target))) return layout
+  const rest = close(layout, id)
+  if (!rest) return layout
+  const moved = target === 'root' ? insertRoot(rest, edge, id, pane.content) : split(rest, target, edge, id, pane.content)
+  return arrangementOf(moved.root) === arrangementOf(layout.root) ? layout : moved
+}
+
 /** Ein Rechteck im Hauptbereich, als Bruchteil seiner Breite und Höhe. */
 interface Rect {
   x: number

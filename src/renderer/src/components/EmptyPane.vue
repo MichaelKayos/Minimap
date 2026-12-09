@@ -9,6 +9,7 @@
 import { computed } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import { useMessages } from '../composables/use-i18n'
+import { usePaneHandle } from '../composables/use-pane-handle'
 import { useDialogsStore } from '../stores/dialogs'
 import { useDragStore } from '../stores/drag'
 import { useNewSessionStore } from '../stores/new-session'
@@ -26,6 +27,7 @@ const terminals = useTerminalsStore()
 const t = useMessages()
 
 const starting = computed(() => newSessions.startingPanes.has(props.pane))
+const handle = usePaneHandle(() => props.pane)
 const active = computed(() => mainView.isSplit && mainView.activePane === props.pane)
 
 function chooseSession(): void {
@@ -41,7 +43,7 @@ function chooseFile(): void {
 
 <template>
   <div class="empty-pane">
-    <header class="bar" :class="{ 'active-pane': active }">
+    <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
         <h1 class="title">{{ t.environment.pane.empty }}</h1>
         <p class="facts">{{ t.environment.pane.emptyFacts }}</p>

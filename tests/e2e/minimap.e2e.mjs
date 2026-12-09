@@ -5235,6 +5235,248 @@ ${before}`)
       expect(labels).toEqual(['Vergrößern', 'Vergrößern', 'Vergrößern'])
     })
   })
+  test.describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
+    const second = 'verschieben-zwei.md'
+    const third = 'verschieben-drei.md'
+    const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
+    const pane = (id) => `section[data-pane="${id}"]`
+    /** Der Griff eines Feldes mit Datei: die Beschriftung in der Kopfzeile, keiner der Knöpfe. */
+    const fileHandle = (id) => find(`${pane(id)} .file-label`)
+    const order = () => inPage(() => [...document.querySelectorAll('section.field')].map((field) => field.getAttribute('data-pane')))
+    /** Die IDs der Felder in Lesereihenfolge beim Start: Jedes Fenster zählt sie weiter, sie sind nicht fest. */
+    const f = { a: '', b: '', c: '' }
+    const near = (a, b) => Math.abs(a - b) <= 2
+
+    /** Der Hauptbereich und jedes Feld nach seiner ID, gerundet. */
+    const boxes = () => inPage(() => {
+      const box = (element) => {
+        const rect = element.getBoundingClientRect()
+        return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
+      }
+      return {
+        area: box(document.querySelector('.arrangement')),
+        fields: Object.fromEntries([...document.querySelectorAll('section.field')].map((field) => [field.getAttribute('data-pane'), {
+          ...box(field),
+          active: field.classList.contains('active'),
+          hidden: getComputedStyle(field).visibility === 'hidden'
+        }]))
+      }
+    })
+
+    /** Drei Felder: README links (p1), rechts oben die zweite Datei (p2) und unten die dritte (p3, aktiv). */
+    async function openThreeFields() {
+      await openProject()
+      await fileRow('README.md').click()
+      try {
+        await menuOf(fileRow(second))
+        await chooseInEntryMenu('Rechts daneben öffnen')
+        await expect(findAll('section.field')).toHaveCount(2)
+        await menuOf(fileRow(third))
+        await chooseInEntryMenu('Darunter öffnen')
+        await expect(findAll('section.field')).toHaveCount(3)
+      } finally {
+        await restoreMenus()
+      }
+      ;[f.a, f.b, f.c] = await order()
+    }
+
+    /** Beginnt, das Feld `id` an seiner Kopfzeile zu ziehen, und bleibt über der Stelle stehen. */
+    async function dragFieldTo(handle, x, y) {
+      await pointer.moveTo(handle)
+      await pointer.down()
+      await pointer.moveBy(12, 0)
+      await pointer.move(Math.round(x), Math.round(y))
+      await pause(150)
+    }
+
+    /** Eine Stelle in der Randzone `side` des Feldes `id`: innerhalb des Viertels, fern vom äußeren Streifen. */
+    async function zoneOf(id, side) {
+      const { fields: { [id]: box } } = await boxes()
+      return {
+        top: [box.x + box.width / 2, box.y + 40],
+        bottom: [box.x + box.width / 2, box.y + box.height - 40],
+        left: [box.x + 40, box.y + box.height / 2],
+        right: [box.x + box.width - 40, box.y + box.height / 2],
+        middle: [box.x + box.width / 2, box.y + box.height / 2]
+      }[side]
+    }
+
+    test.beforeAll(async () => {
+      await writeFile(join(project, second), 'zwei')
+      await writeFile(join(project, third), 'drei')
+    })
+
+    test.afterAll(async () => {
+      await rm(join(project, second), { force: true })
+      await rm(join(project, third), { force: true })
+    })
+
+    test('Kopfzeile auf die Randzone eines Feldes ziehen: Das Feld wandert, der alte Platz geht an den Nachbarn', async () => {
+      await openThreeFields()
+      // Dasselbe Feld, nur umgehängt: Dieses Element darf nach dem Verschieben nicht neu entstanden sein.
+      await inPage((id) => { document.querySelector(`section[data-pane="${id}"] .file-preview`).keptElement = true }, f.c)
+      const [x, y] = await zoneOf(f.a, 'top')
+      await dragFieldTo(fileHandle(f.c), x, y)
+      // Nur die anderen Felder zeigen ihre Randzonen; die Vorschau liegt über der Zone, geteilt wird erst beim Loslassen.
+      await expect(find(`${pane(f.a)} .drop-zones`)).toBeVisible()
+      await expect(find(`${pane(f.b)} .drop-zones`)).toBeAttached()
+      await expect(find(`${pane(f.c)} .drop-zones`)).not.toBeAttached()
+      await expect(find(`${pane(f.a)} .zone-target[data-target="top"]`)).toBeVisible()
+      expect(await order()).toEqual([f.a, f.b, f.c])
+      await releaseInput()
+
+      await waitUntil(async () => (await order()).join() === [f.c, f.a, f.b].join())
+      const { area, fields } = await boxes()
+      // p3 liegt über p1 in der linken Spalte; p2, der Nachbar des alten Platzes, hat jetzt die ganze Höhe.
+      expect(near(fields.p3.x, fields.p1.x) && near(fields.p3.width, fields.p1.width)).toBe(true)
+      expect(near(fields.p3.y + fields.p3.height, fields.p1.y)).toBe(true)
+      expect(near(fields.p2.height, area.height)).toBe(true)
+      expect(fields.p3.active).toBe(true)
+      await expect(find(`${pane(f.c)} .file-preview h1`)).toContainText(third, innerText)
+      expect(await inPage((id) => document.querySelector(`section[data-pane="${id}"] .file-preview`).keptElement === true, f.c)).toBe(true)
+      // Danach liegen keine Randzonen mehr über den Feldern.
+      await expect(find('.drop-zones')).not.toBeAttached()
+    })
+
+    test('an den äußeren Rand: Spalte über die ganze Höhe, Zeile über die ganze Breite; der alte Platz geht an den Nachbarn', async () => {
+      await openThreeFields()
+      // Links außen: p3 wird zur Spalte über die ganze Höhe.
+      let { area } = await boxes()
+      await dragFieldTo(fileHandle(f.c), area.x + 10, area.y + area.height / 2)
+      await expect(find('.edge-target[data-target="outer-left"]')).toBeVisible()
+      await releaseInput()
+      await waitUntil(async () => (await order()).join() === [f.c, f.a, f.b].join())
+      let now = await boxes()
+      expect(near(now.fields.p3.height, now.area.height) && near(now.fields.p3.x, now.area.x)).toBe(true)
+      expect(near(now.fields.p3.width * 3, now.area.width)).toBe(true)
+      // p2 füllt, wo p3 war; p1 und p2 teilen sich den Rest, nebeneinander.
+      expect(near(now.fields.p2.height, now.area.height)).toBe(true)
+
+      // Unten außen: p1 wird zur Zeile über die ganze Breite.
+      ;({ area } = now)
+      await dragFieldTo(fileHandle(f.a), area.x + area.width / 2, area.y + area.height - 10)
+      await expect(find('.edge-target[data-target="outer-bottom"]')).toBeVisible()
+      await releaseInput()
+      await waitUntil(async () => (await order()).join() === [f.c, f.b, f.a].join())
+      now = await boxes()
+      expect(near(now.fields.p1.width, now.area.width)).toBe(true)
+      expect(near(now.fields.p1.y + now.fields.p1.height, now.area.y + now.area.height)).toBe(true)
+      expect(near(now.fields.p2.y + now.fields.p2.height, now.fields.p1.y)).toBe(true)
+      await expect(find(`${pane(f.a)} .file-preview h1`)).toContainText('README', innerText)
+    })
+
+    test('Loslassen in der Mitte eines Feldes, am eigenen Platz oder außerhalb ändert nichts; das Feld tauscht nicht', async () => {
+      await openThreeFields()
+      const before = await boxes()
+      // Mitte von p1: keine Zone, keine Vorschau, kein Tauschen.
+      const [mx, my] = await zoneOf(f.a, 'middle')
+      await dragFieldTo(fileHandle(f.c), mx, my)
+      await expect(find('.zone-target')).not.toBeAttached()
+      await releaseInput()
+      await pause(200)
+      expect(await order()).toEqual([f.a, f.b, f.c])
+      expect(await boxes()).toEqual(before)
+
+      // Außerhalb des Hauptbereichs, über der Seitenleiste.
+      await dragFieldTo(fileHandle(f.c), before.area.x - 60, before.area.y + 200)
+      await releaseInput()
+      await pause(200)
+      expect(await order()).toEqual([f.a, f.b, f.c])
+      expect(await boxes()).toEqual(before)
+
+      // An die Randzone, an der es ohnehin liegt (p3 unter p2): nichts ändert sich.
+      const [bx, by] = await zoneOf(f.b, 'bottom')
+      await dragFieldTo(fileHandle(f.c), bx, by)
+      await releaseInput()
+      await pause(200)
+      expect(await order()).toEqual([f.a, f.b, f.c])
+      expect(await boxes()).toEqual(before)
+      await expect(find('.drop-zones')).not.toBeAttached()
+    })
+
+    test('die Knöpfe der Kopfzeile starten kein Ziehen', async () => {
+      await openThreeFields()
+      const button = find(`${pane(f.c)} button.maximize-pane`)
+      await pointer.moveTo(button)
+      await pointer.down()
+      await pointer.moveBy(40, 0)
+      await pointer.moveBy(40, 0)
+      await pause(150)
+      await expect(find('.drop-zones')).not.toBeAttached()
+      await releaseInput()
+      expect(await order()).toEqual([f.a, f.b, f.c])
+      await expect(find(`${pane(f.c)} button[aria-label="Feld schließen"]`)).toBeVisible()
+    })
+
+    test('der Griff hat einen Namen; mit einem Feld gibt es keinen', async () => {
+      await openProject()
+      await fileRow('README.md').click()
+      await expect(findAll('section.field')).toHaveCount(1)
+      ;[f.a] = await order()
+      await expect(find(`${pane(f.a)} header[data-pane-handle]`)).not.toBeAttached()
+      await goTo('splitRight')
+      await expect(findAll('section.field')).toHaveCount(2)
+      ;[f.a, f.b] = await order()
+      const handle = find(`${pane(f.a)} header[data-pane-handle]`)
+      await expect(handle).toHaveAttribute('draggable', 'true')
+      await expect(handle).toHaveAttribute('aria-label', 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen')
+      // Auch das leere Feld hat ihn.
+      await expect(find(`${pane(f.b)} header[data-pane-handle]`)).toBeAttached()
+    })
+
+    test('Ziehen aus einem vergrößerten Feld stellt zuerst die Anordnung wieder her', async () => {
+      await openThreeFields()
+      await goTo('maximize')
+      let now = await boxes()
+      expect(now.fields.p1.hidden).toBe(true)
+      expect(near(now.fields.p3.width, now.area.width)).toBe(true)
+      await pointer.moveTo(fileHandle(f.c))
+      await pointer.down()
+      await pointer.moveBy(12, 0)
+      await pause(150)
+      now = await boxes()
+      expect(Object.values(now.fields).some(({ hidden }) => hidden)).toBe(false)
+      await expect(find(`${pane(f.c)} button.maximize-pane`)).toHaveAttribute('aria-label', 'Vergrößern')
+      const [x, y] = await zoneOf(f.a, 'top')
+      await pointer.move(Math.round(x), Math.round(y))
+      await pause(150)
+      await releaseInput()
+      await waitUntil(async () => (await order()).join() === [f.c, f.a, f.b].join())
+    })
+
+    test('eine Session im Terminal wandert, ohne sich neu aufzubauen', async () => {
+      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const agents = await readFile(agentsFile, 'utf8')
+      const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
+      const others = JSON.parse(agents).filter(({ sessionId }) => sessionId !== idOf(3))
+      await writeFile(agentsFile, JSON.stringify([...others,
+        { sessionId: idOf(3), id: 'verschieben03', kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      try {
+        await openProject()
+        await find('article.has-live').click()
+        const terminal = find('.pane:not(.preview) .host')
+        await expect(terminal).toBeVisible()
+        await goTo('splitRight')
+        await expect(findAll('section.field')).toHaveCount(2)
+        ;[f.a, f.b] = await order()
+        await inPage(() => { document.querySelector('.pane:not(.preview) .host').keptElement = true })
+        // Das Terminal (p1) auf die Randzone unten des leeren Feldes rechts (p2) ziehen.
+        const [x, y] = await zoneOf(f.b, 'bottom')
+        await dragFieldTo(find(`${pane(f.a)} .identity`), x, y)
+        await expect(find(`${pane(f.b)} .zone-target[data-target="bottom"]`)).toBeVisible()
+        await releaseInput()
+        await waitUntil(async () => (await order()).join() === [f.b, f.a].join())
+        const { fields } = await boxes()
+        expect(near(fields.p1.y, fields.p2.y + fields.p2.height)).toBe(true)
+        await expect(terminal).toBeVisible()
+        expect(await inPage(() => document.querySelector('.pane:not(.preview) .host').keptElement === true)).toBe(true)
+        await expect(find(`${pane(f.a)} .pane:not(.preview) .host`)).toBeAttached()
+      } finally {
+        await writeFile(agentsFile, agents)
+      }
+    })
+  })
+
   test.describe('Jede Session und Datei nur in einem Feld (app-rahmen/39)', () => {
     const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
     const received = (attachId) =>

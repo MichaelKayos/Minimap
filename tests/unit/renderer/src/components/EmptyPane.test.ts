@@ -61,3 +61,55 @@ describe('EmptyPane (app-rahmen/38)', () => {
     expect(wrapper.find('button.close-pane').exists()).toBe(false)
   })
 })
+
+describe('die Kopfzeile als Griff zum Verschieben (app-rahmen/40)', () => {
+  /** Ein Ziehen, das an `from` beginnt: erst der Zeiger, dann `dragstart` an der Kopfzeile. */
+  function dragFrom(header: Element, from: Element): DragEvent {
+    from.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    const event = new DragEvent('dragstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: new DataTransfer() })
+    header.dispatchEvent(event)
+    return event
+  }
+
+  it('hat einen Namen und ist ziehbar, sobald es mehr als ein Feld gibt', async () => {
+    const { wrapper } = mountEmpty()
+    await wrapper.vm.$nextTick()
+    const header = wrapper.get('header')
+    expect(header.attributes('draggable')).toBe('true')
+    expect(header.attributes('role')).toBe('group')
+    expect(header.attributes('aria-label')).toBe('Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen')
+  })
+
+  it('die freie Fläche startet das Ziehen, ein Knopf nicht', async () => {
+    const { wrapper } = mountEmpty()
+    await wrapper.vm.$nextTick()
+    const drag = useDragStore()
+    const header = wrapper.get('header')
+    expect(dragFrom(header.element, wrapper.get('h1').element).defaultPrevented).toBe(false)
+    expect(drag.dragging).toBeUndefined()
+    drag.fileDragEnded()
+    expect(dragFrom(header.element, wrapper.get('button.close-pane').element).defaultPrevented).toBe(true)
+  })
+
+  it('beim Ziehen zeigen die anderen Felder ihre Randzonen, danach nicht mehr', async () => {
+    vi.useFakeTimers()
+    const { wrapper } = mountEmpty()
+    await wrapper.vm.$nextTick()
+    const drag = useDragStore()
+    dragFrom(wrapper.get('header').element, wrapper.get('h1').element)
+    vi.advanceTimersByTime(1)
+    expect([drag.dragging, drag.draggedPane]).toEqual(['pane', 'p2'])
+    await wrapper.get('header').trigger('dragend')
+    expect([drag.dragging, drag.draggedPane]).toEqual([undefined, undefined])
+    vi.useRealTimers()
+  })
+
+  it('allein gibt es keinen Griff', async () => {
+    const { wrapper, mainView } = mountEmpty()
+    mainView.dispatch({ type: 'close', pane: 'p1' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('header').attributes('draggable')).toBeUndefined()
+    expect(wrapper.get('header').attributes('aria-label')).toBeUndefined()
+  })
+})

@@ -159,7 +159,8 @@ export const environment: EnvironmentMessages = {
     splitDown: 'Split down',
     arrangement: 'Pane layout',
     maximize: 'Maximize',
-    restore: 'Restore layout'
+    restore: 'Restore layout',
+    handle: 'Move pane: drag the header onto the edge of another pane'
   },
   subagents: {
     label: 'Subagents',

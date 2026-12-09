@@ -5,6 +5,7 @@ import { PREVIEW_TEXT_BYTES, type FilePreview } from '../../../shared/explorer'
 import type { PaneId } from '../../../shared/pane'
 import { previewSlots } from '../pane-slots'
 import { currentLanguage, useMessages } from '../composables/use-i18n'
+import { usePaneHandle } from '../composables/use-pane-handle'
 import { fileMention, visibleName } from '../mention'
 import type { CanvasMode } from '../composables/use-canvas-document'
 import { createEditorSession } from '../preview/editor-session'
@@ -64,6 +65,7 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; close: [] }>()
 
 const entryMenu = useEntryMenuStore()
+const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
 const mainView = useViewStore()
 const edits = useEditingStore()
@@ -232,7 +234,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="file-preview">
-    <header class="bar" :class="{ 'active-pane': split && active }">
+    <header class="bar" :class="{ 'active-pane': split && active }" v-bind="handle">
       <button v-if="!sharedToolbar" type="button" class="button back" :title="shortcut.titled(t.files.preview.backTitle, 'backToGrid')" @click="leave('back')">
         {{ t.files.preview.back }}
       </button>

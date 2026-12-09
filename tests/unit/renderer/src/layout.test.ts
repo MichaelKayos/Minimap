@@ -8,6 +8,7 @@ import {
   insertRoot,
   layoutKey,
   minSize,
+  move,
   neighbour,
   paneById,
   paneOfFile,
@@ -353,5 +354,63 @@ describe('Gestalt, Anteile und Schlüssel', () => {
     expect(layoutKey(a)).toBe(layoutKey(setShare(a, [], 0, 30)))
     expect(layoutKey(a)).not.toBe(layoutKey(activate(a, 'p1')))
     expect(layoutKey(a)).not.toBe(layoutKey(replace(a, 'p2', file('z'))))
+  })
+})
+
+describe('move: ein Feld verschieben (app-rahmen/40)', () => {
+  it('verlässt seinen Platz wie beim Schließen und teilt das Ziel; ID und Inhalt bleiben, es wird aktiv', () => {
+    const after = move(grid(), 'p4', 'p1', 'left')
+    expect(ids(after)).toEqual(['p4', 'p1', 'p3', 'p2'])
+    expect(after.root).toMatchObject({
+      direction: 'row',
+      children: [
+        { direction: 'column', children: [{ direction: 'row', shares: [50, 50] }, { id: 'p3' }] },
+        { kind: 'pane', id: 'p2' }
+      ]
+    })
+    expect(paneById(after, 'p4')).toEqual({ kind: 'pane', id: 'p4', content: reading('d') })
+    expect(after.active).toBe('p4')
+  })
+
+  it('der alte Platz geht an den Nachbarn', () => {
+    const three = split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'right', 'p3')
+    const after = move(three, 'p2', 'p1', 'top')
+    expect(after.root).toMatchObject({ direction: 'row', shares: [75, 25], children: [{ direction: 'column' }, { id: 'p3' }] })
+  })
+
+  it('auch in die Teilung hinein, aus der das Feld kommt', () => {
+    const three = split(split(single('p1'), 'p1', 'right', 'p2'), 'p2', 'right', 'p3')
+    const after = move(three, 'p1', 'p3', 'right')
+    expect(ids(after)).toEqual(['p2', 'p3', 'p1'])
+    expect(after.root).toMatchObject({ direction: 'row', shares: [75, 12.5, 12.5] })
+    expect(after.active).toBe('p1')
+    // Zwischen die Nachbarn und quer dazu.
+    expect(ids(move(three, 'p3', 'p1', 'right'))).toEqual(['p1', 'p3', 'p2'])
+    const across = move(three, 'p1', 'p2', 'bottom')
+    expect(across.root).toMatchObject({ direction: 'row', shares: [75, 25], children: [{ direction: 'column', children: [{ id: 'p2' }, { id: 'p1' }] }, { id: 'p3' }] })
+  })
+
+  it('an den äußeren Rand: Spalte über die ganze Höhe, Zeile über die ganze Breite', () => {
+    const column = move(grid(), 'p4', 'root', 'right')
+    expect(column.root).toMatchObject({ direction: 'row', children: [{ direction: 'column' }, { id: 'p2' }, { id: 'p4' }] })
+    expect(ids(column)).toEqual(['p1', 'p3', 'p2', 'p4'])
+    const row = move(grid(), 'p4', 'root', 'bottom')
+    expect(row.root).toMatchObject({ direction: 'column', shares: [50, 50], children: [{ direction: 'row' }, { id: 'p4' }] })
+    expect(row.active).toBe('p4')
+    expect(ids(move(grid(), 'p3', 'root', 'left'))).toEqual(['p3', 'p1', 'p2', 'p4'])
+  })
+
+  it('ändert nichts: auf sich selbst, unbekannt, das einzige Feld, ein Ziel, an dem es schon liegt', () => {
+    const two = split(single('p1', file('a')), 'p1', 'right', 'p2', file('b'))
+    expect(move(two, 'p1', 'p1', 'left')).toBe(two)
+    expect(move(two, 'p9', 'p1', 'left')).toBe(two)
+    expect(move(two, 'p1', 'p9', 'left')).toBe(two)
+    expect(move(single('p1'), 'p1', 'root', 'right')).toEqual(single('p1'))
+    const one = single('p1')
+    expect(move(one, 'p1', 'root', 'right')).toBe(one)
+    expect(move(two, 'p1', 'p2', 'left')).toBe(two)
+    expect(move(two, 'p2', 'p1', 'right')).toBe(two)
+    expect(move(two, 'p2', 'root', 'right')).toBe(two)
+    expect(move(two, 'p1', 'root', 'left')).toBe(two)
   })
 })

@@ -132,7 +132,7 @@ function typeAhead(event: KeyboardEvent): void {
       @close="terminals.closePane(pane.id)"
     />
     <EmptyPane v-else :pane="pane.id" :class="{ current }" />
-    <PaneDropZones v-if="drag.zonesShown" :pane="pane.id" />
+    <PaneDropZones v-if="drag.zonesShown && drag.draggedPane !== pane.id" :pane="pane.id" />
   </section>
 </template>
 

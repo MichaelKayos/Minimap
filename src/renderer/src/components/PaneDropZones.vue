@@ -2,7 +2,8 @@
 /**
  * Die vier Randzonen eines Feldes (app-rahmen/38): oben, unten, links und
  * rechts, solange man eine Datei aus dem Explorer oder eine Session aus dem
- * Raster-Popup zieht, auch wenn schon geteilt ist. Über einer Zone zeigt das
+ * Raster-Popup zieht, auch wenn schon geteilt ist; beim Ziehen eines Feldes an
+ * seiner Kopfzeile (app-rahmen/40) zeigen alle anderen Felder sie, nicht das gezogene. Über einer Zone zeigt das
  * Feld als Vorschau, wo das neue Feld entstünde; die Anordnung selbst ändert
  * sich erst beim Loslassen. Die Mitte bleibt frei: Dort fügt ein Terminal weiter
  * `@pfad` ein (TerminalPane.vue). Ordner zeigen keine Zonen (`isEdgeDrag`).
@@ -29,7 +30,7 @@ const hovered = computed(() => (mainView.hovering?.pane === props.pane ? mainVie
 function over(event: DragEvent, edge: Edge): void {
   if (!isEdgeDrag(event.dataTransfer)) return
   event.preventDefault()
-  event.dataTransfer!.dropEffect = drag.dragging === 'session' ? 'move' : 'copy'
+  event.dataTransfer!.dropEffect = drag.dragging === 'session' || drag.dragging === 'pane' ? 'move' : 'copy'
   if (hovered.value !== edge) drag.hoverEdge({ pane: props.pane, edge })
 }
 
