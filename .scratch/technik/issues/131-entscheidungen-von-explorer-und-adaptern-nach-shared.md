@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 # 131: Entscheidungen von Explorer und Adaptern nach `shared`
 
@@ -43,3 +43,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.7. Plan:
   - `tests/unit/main/explorer/entries.test.ts`: Aus `toEqual([...])` wurde `toEqual(expect.arrayContaining([...]))`. Damit prüft der Test nicht mehr, dass `readEntries` nichts zusätzlich liefert (doppelte oder ausgenommene Einträge fielen nicht auf). Nur die Reihenfolge sollte wegfallen, nicht die Vollständigkeit: z. B. das Ergebnis vor dem Vergleich nach Namen sortieren oder `toHaveLength` dazu.
   - `.scratch/app-rahmen/specs/i18n.md`, Abschnitt 4.5, sagt weiter „Die Sortierung von Dateinamen bleibt beim Collator `de` … ein Wechsel würde die Reihenfolge im Explorer beim Umschalten springen lassen“. Das gilt nach diesem Ticket nicht mehr (der Kommentar oben sagt es selbst); die Spezifikation im selben Zug nachziehen.
   - Nicht blockierend: `sortEntries` baut je Ordner und je Neuberechnung des Baums einen neuen `Intl.Collator`; einer je Sprache zwischengespeichert reicht. Der Hauptprozess vergleicht unsortierte Listen per `JSON.stringify` (`explorer/watch.ts`); eine billige Sortierung nach Codepunkten ohne `Intl` im Hauptprozess würde zusätzliche Listings bei bloß anderer Lesereihenfolge ausschließen, ist aber kein Muss.
+- 2026-12-09, Review-Befunde behoben: `entries.test.ts` vergleicht wieder mit `toEqual([...])` auf die vollständige Liste, nur nach Name (Codepunkte) geordnet, damit zusätzliche oder doppelte Einträge auffallen. `specs/i18n.md` 4.5 beschreibt jetzt die Sortierung in der Sprache der App (`sortEntries(entries, currentLocale())`, Neuberechnung beim Sprachwechsel). Die nicht blockierenden Hinweise bleiben unberührt.

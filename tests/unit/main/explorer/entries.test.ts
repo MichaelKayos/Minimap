@@ -30,6 +30,10 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
+/** Reihenfolge des Dateisystems ist offen: nach Name (Codepunkte) ordnen, die Vollständigkeit bleibt geprüft. */
+const byName = <T extends { name: string }>(entries: T[]): T[] =>
+  [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+
 describe('Startordner prüfen (folders.ts)', () => {
   it('nimmt Ordner der Umgebung, keine außerhalb, keine Datei, keinen Verweis nach außen', async () => {
     expect(await resolveFolder(environmentFiles, env, 'src')).toBe(join(env, 'src'))
@@ -70,15 +74,15 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   })
 
   it('liefert unsortiert und markiert Verweise nach innen und außen', async () => {
-    expect(await readEntries(environmentFiles, env, '')).toEqual(expect.arrayContaining([
+    expect(byName(await readEntries(environmentFiles, env, ''))).toEqual([
       { name: 'nach-draussen', kind: 'folder', link: 'outside' },
       { name: 'nach-innen', kind: 'folder', link: 'inside' },
       { name: 'src', kind: 'folder' }
-    ]))
-    expect(await readEntries(environmentFiles, env, 'src')).toEqual(expect.arrayContaining([
-      { name: 'tief', kind: 'folder' },
-      { name: 'a.ts', kind: 'file' }
-    ]))
+    ])
+    expect(byName(await readEntries(environmentFiles, env, 'src'))).toEqual([
+      { name: 'a.ts', kind: 'file' },
+      { name: 'tief', kind: 'folder' }
+    ])
   })
 
   it('liest keinen Ordner durch einen Verweis nach außen (technik/111)', async () => {
