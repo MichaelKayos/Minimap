@@ -7,7 +7,7 @@ stage: build
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** 143
 
@@ -30,7 +30,7 @@ Bezug: [143](143-schichtbrueche-in-der-oberflaeche.md), Kommentar der Umsetzung 
 - [x] Die Tabelle der 13 Dateien steht unter `## Comments`.
 - [x] `eslint-suppressions.json` enthält für `boundaries/dependencies` unter `src/renderer` nur noch `main.ts`; `tests/lint/unterdrueckungen.test.ts` ist entsprechend gekürzt.
 - [x] Die Tests der verschobenen Module laufen am neuen Ort ohne geänderte Erwartungen.
-- [ ] E2E-Stufe `fake` ist grün.
+- [x] E2E-Stufe `fake` ist grün.
 - [x] `npm run check` grün.
 
 ## Comments
@@ -59,3 +59,4 @@ Bezug: [143](143-schichtbrueche-in-der-oberflaeche.md), Kommentar der Umsetzung 
 - Vorschlag zu `main.ts` (nicht geändert): Eine eigene Ausnahme in `eslint.config.js` für den Einstieg (`src/renderer/src/main.ts` darf `vue` und `pinia` importieren) statt der zwei Einträge in `eslint-suppressions.json` und des Schlüssels in `tests/lint/unterdrueckungen.test.ts`; das gehört zu technik/158, das `main.ts` eine eigene Schicht gibt.
 - Nachgewiesen: `eslint-suppressions.json` verlor 12 Schlüssel (12 Einträge, je Zähler 1) für `boundaries/dependencies` unter `src/renderer`; es bleibt `main.ts` (2). `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (fallow: keine Grenzverletzung); `npm run quality:change -- --base feature/fundament`: „No introduced issues in 214 changed files“, Exit 0.
 - Nicht geprüft: E2E-Stufe `fake` (nicht ausgeführt; das Kriterium bleibt offen, die Koordination führt sie nach dem Merge aus). Nichts für Windows oder macOS behauptet.
+- 2026-12-09, Review: Alle Kriterien halten. Geprüft: `eslint-suppressions.json` hat unter `src/renderer` nur noch `main.ts` (2), `tests/lint/unterdrueckungen.test.ts` gekürzt; `npx eslint src/renderer/src` ohne Fehler; die Tests der verschobenen Module (`tests/unit/renderer/src/composables/`, `status-filter`, `new-session-form`, `stores/editing`, `stores/new-session`, Liste der Unterdrückungen) grün, 13 Dateien, 138 Tests; `git show -M` zeigt in den Tests nur Importe und Pfade, der Block `useStatusFilter` zog unverändert nach `use-status-filter.test.ts`. Keine neue Unterdrückung, `eslint.config.js` und `.fallowrc.jsonc` unverändert. E2E-Stufe `fake` nachgewiesen durch den Lauf der Koordination auf 3fe22702 (`npm run test:e2e`, Exit 0: fake 103 bestanden, 6 übersprungen; real 3, sprache 1, englisch 1), darum angekreuzt. Zur Abweichung: Das doppelte `'light' | 'dark'` in `use-canvas-context.ts` ist vertretbar, weil es kommentiert ist und ein Auseinanderlaufen mit `CanvasTheme` beim Typprüfen auffiele (`CanvasView.vue` übergibt ein `CanvasTheme`); sauberer wäre später ein Ort für den Typ außerhalb von `canvas/` oder die vorgeschlagene Zone für Composables. Hinweis ohne Folge: `preview/editor-session.ts` bleibt über `createEditModel` mittelbar reaktiv; die Regel verbietet Composables in reinen Modulen nicht, und der Entwurf verlangte für diese Datei nur das Lösen vom Store.
