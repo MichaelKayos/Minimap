@@ -1,5 +1,5 @@
 ---
-stage: verify
+stage: build
 ---
 # 112: Konformität des Datei-Ports als Daten
 
@@ -23,7 +23,7 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 ## Abnahmekriterien
 
 - [x] Die Fälle liegen als JSON im gemeinsamen Fixture-Ordner.
-- [x] Der Läufer ist nach einer Fabrik parametrisiert und läuft in `npm test` gegen den Node-Adapter.
+- [ ] Der Läufer ist nach einer Fabrik parametrisiert und läuft in `npm test` gegen den Node-Adapter.
 - [x] Der Fall „hinaus und zurück“ ist entschieden und dokumentiert.
 - [x] `npm run check` grün.
 
@@ -39,3 +39,6 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.1. Plan:
 - Nicht geprüft: Windows und macOS. Fälle mit Rechten oder Verweisen tragen `skipOn: ["win32"]`; zusätzlich lässt der Läufer unter Windows jeden Fall aus, dessen Baum einen Verweis auf eine Datei enthält (braucht dort Rechte; vorher legte `resolve.test.ts` sie an, wenn es ging). Ordner-Verweise baut er dort als Junction. Ob die übrigen Fälle unter Windows grün sind, ist nicht gelaufen.
 - `npm run check` grün (`VITEST_MAX_WORKERS=1`; 439 Testdateien, 4835 Tests, 15 übersprungen). `npm run quality:change -- --base feature/fundament`: „No issues in 8 changed files“ (erst nach Aufteilen der Läuferfunktionen und Wegfall von `context.skip`; vorher warnte fallow vor Größe, Komplexität und `weakened-tests`).
 - Abweichung: Die Fabrik ist `() => EnvironmentFiles` ohne Wurzel; der Port nimmt die Umgebung bei jedem Aufruf, und der Läufer legt je Fall einen eigenen Temp-Ordner an.
+- 2026-12-09, Review: zurück in den Bau. Geprüft und in Ordnung: 28 Fälle in `fixtures/files/conformance-cases.json` sind echte Vertragsprüfungen (`version`/`identity`/`stamp` undurchsichtig über `$v`/`!$v`, Baum danach verglichen); `resolve.json` hat dieselben 25 Fälle wie vorher (nur `$comment` geändert), alle 50 Tests laufen jetzt über `environmentFiles.resolve`/`checkReference`; unter Linux wird nichts ausgelassen (`npx vitest run tests/unit/main/adapters/node-files`: 125 bestanden, 0 übersprungen). Mutationen fallen auf: `createExclusive` überschreibt (Fall createExclusive rot), `update` schreibt ohne Änderung (Fall update rot), `writeText` ignoriert `expect` (3 Fälle rot), `identity` fehlt (Fall stat rot). Die Entscheidung zu „hinaus und zurück“ ist schlüssig und passt zu Abschnitt 4.1 (geprüft wird der aufgelöste Ordner, benutzt `found.target`, kein zweites Auflösen); die Berichtigung in `71` ist eine angehängte Kommentarzeile und nennt die genaue Regel. Keine neuen `eslint-disable`, `fallow-ignore` oder Unterdrückungen, nichts außerhalb des Tickets. `npm run check` und E2E am Wellenende (5b1443a) grün laut Koordinator.
+  Offen (darum Kriterium 2 nicht abgehakt): Unter Windows ist der verschobene Teil von `resolve.test.ts` schwächer geworden. `runsHere` lässt unter `win32` jeden Fall aus, dessen Baum irgendwo einen Datei-Verweis enthält; der Baum von `resolve.json` hat zwei (`link-file`, `link-out-file`), also fallen dort alle 25 Fälle (50 Tests) zur Pfadeingrenzung weg, auch die mit Junctions und die ohne jeden Verweis, und auch auf Rechnern, auf denen `tryFileSymlink` gelingt. Vorher liefen sie und nur Einträge über einen fehlenden Datei-Verweis wurden übersprungen. Ebenso fällt in `conformance-cases.json` der Fall „hinaus und zurück“ samt aller Fälle mit Baum `links` pauschal weg (die stehen zusätzlich auf `skipOn: ["win32"]`; prüfen, ob die Junction-Fälle dort laufen können). Gefordert: Den Rückgabewert von `buildTree` (Datei-Verweise, die sich nicht anlegen ließen; heute verworfen) benutzen und nur Fälle auslassen, die einen davon berühren (für `resolve.json` wie vorher über den Eintrag), sodass unter Windows mindestens wieder so viel läuft wie vor dem Umbau.
+  Hinweis, kein Muss: `$v` bindet auch einen fehlenden Wert (`undefined`), und `toEqual` sieht einen fehlenden Schlüssel als gleich an; ein Fall, der `version` nur einmal bindet (etwa `readText ... BOM`), bliebe grün, wenn der Adapter `version` wegließe. Der Läufer könnte beim Binden verlangen, dass der Wert vorhanden ist.
