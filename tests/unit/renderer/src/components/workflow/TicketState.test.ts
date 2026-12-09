@@ -70,13 +70,4 @@ describe('TicketState', () => {
     await open.trigger('click')
     expect(openSession).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }))
   })
-
-  it('eine Session startet gerade: das Wort, kein zweiter Start', async () => {
-    const two = standardTickets()[1]!
-    const { wrapper, workflow } = await mountState(two, standardTickets())
-    workflow.startingSessions = new Set([two.path])
-    await flushPromises()
-    expect(wrapper.find('.state.starting').exists()).toBe(true)
-    expect(wrapper.find('button.start').exists()).toBe(false)
-  })
 })

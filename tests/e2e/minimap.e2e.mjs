@@ -1549,7 +1549,7 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       }
     })
 
-    test('merkt sich „Danach gleich eine Session starten“ je Dialog und lässt das Board beim Start stehen (workflow-board/39)', async () => {
+    test('merkt sich „Danach gleich eine Session starten“ je Dialog und zeigt die gestartete Session (workflow-board/39, 53)', async () => {
       // Mit diesem Auftrag gelingt `claude --bg` in der nachgebauten Plattform ohne Rückfrage (tests/fakes/platform.ts).
       await mkdir(minimapDir, { recursive: true })
       await writeFile(join(minimapDir, 'workflow.json'), JSON.stringify({ version: 1, prompt: 'langsamer Start' }))
@@ -1576,10 +1576,10 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
         else await expect(ticketBox()).not.toBeChecked()
       }
 
-      // „Neues Ticket“ mit Session: Das Board bleibt, die Karte sagt „Session startet …“, dann zeigt sie die Session.
+      // „Neues Ticket“ mit Session: Die Session kommt ins Vollbild, Zurück führt ins Board mit dem Ticket (workflow-board/53).
       await openTicketDialog()
       await setBox(true)
-      await find('dialog[open] input[type="text"]').fill('Hintergrund')
+      await find('dialog[open] input[type="text"]').fill('Direkt')
       // Der Pfeil öffnet die Auswahl über dem Dialog; Esc führt zurück in „Neues Ticket“ (session-templates/05).
       await find('button[aria-label="Vorlage wählen …"]', find('dialog[open]')).click()
       await expect(find('dialog.template-picker')).toBeVisible()
@@ -1588,18 +1588,19 @@ test.describe('Minimap mit dem Beispielprojekt Nordlicht', () => {
       await keys(Key.Escape)
       await expect(find('dialog.template-picker')).not.toBeAttached()
       await expect(find('dialog[open] h1')).toHaveText('Neues Ticket', innerText)
-      await expect(find('dialog[open] input[type="text"]')).toHaveValue('Hintergrund')
+      await expect(find('dialog[open] input[type="text"]')).toHaveValue('Direkt')
       await find('button*=Anlegen + Ticket bearbeiten', find('dialog[open]')).click()
-      await expect(find('.state.starting', card('04'))).toHaveText('Session startet …', innerText)
-      await expect(find('h1=Alpha')).toBeVisible()
-      await expect(find('.start-terminal')).not.toBeAttached()
-      await waitForFile(ticket('04-hintergrund.md'), (text) => text.includes('sessions: ["00000000-0000-4000-8000-000000000009"]'),
+      await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
+      await expect(find('h1=Alpha')).not.toBeVisible()
+      await waitForFile(ticket('04-direkt.md'), (text) => text.includes('sessions: ["00000000-0000-4000-8000-000000000009"]'),
         'Die Session hängt nicht am Ticket.')
-      await expect(find('.state.starting', card('04'))).not.toBeAttached()
-      await expect(find('.state.session', card('04'))).toBeVisible()
+      await expect(find('.bar .ticket-link')).toContainText('#04', innerText)
+      await backToGrid()
       await expect(find('h1=Alpha')).toBeVisible()
+      await expect(find('h2', details())).toHaveText('#04 Direkt', innerText)
+      await expect(find('.state.session', card('04'))).toBeVisible()
       // Neue Tickets stehen ohne `stage` in der Spalte von needs-triage (workflow-board/44).
-      expect(await readFile(ticket('04-hintergrund.md'), 'utf8')).not.toContain('stage:')
+      expect(await readFile(ticket('04-direkt.md'), 'utf8')).not.toContain('stage:')
       await expect(find('.ticket-id=#04', find('section.column*=Eingang'))).toBeVisible()
       await waitForFile(settingsFile, (text) => JSON.parse(text).workflowTicketSession === true, 'Die Wahl fehlt in settings.json')
 

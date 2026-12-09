@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import type { Ticket } from '../../../../../src/shared/workflow/model'
+import type { Ticket, WorkflowSnapshot } from '../../../../../src/shared/workflow/model'
 import type { SessionTemplate } from '../../../../../src/shared/workflow/templates'
 import { feature, session, snapshot, ticket as buildTicket } from '../../../builders'
 import { fakeApi } from '../../../api-module'
@@ -19,14 +19,12 @@ function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
 
 let workflow: ReturnType<typeof useWorkflowStore>
 let started: ReturnType<typeof vi.fn>
-let background: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   fakeApi().newSession.form.mockResolvedValue({ choices: { model: 'opus' } } as never)
   setActivePinia(createPinia())
   const terminals = useTerminalsStore()
   started = vi.spyOn(terminals, 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
-  background = vi.spyOn(terminals, 'startInBackground').mockResolvedValue({ kind: 'started' } as never) as unknown as ReturnType<typeof vi.fn>
   workflow = useWorkflowStore()
   workflow.config = defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}')
   workflow.snapshot = snapshot({
@@ -92,21 +90,28 @@ describe('Start an der Karte', () => {
 })
 
 describe('Start nach „Neues Ticket“', () => {
-  it('nimmt die Vorlage von „Neues Ticket“, nicht die der Karte, gefüllt mit dem wirklichen Ticket', async () => {
+  it('nimmt die Vorlage von „Neues Ticket“, nicht die der Karte, gefüllt mit dem wirklichen Ticket, und zeigt die Session', async () => {
     workflow.openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', { entry: 'new-ticket' })
     await flush()
-    const [request, link] = background.mock.calls[0]!
+    // Ins Vollbild (workflow-board/53): `startNewSession`, nicht im Hintergrund.
+    const [request, link] = started.mock.calls[0]!
     expect(request.prompt).toMatch(/^NEU \.scratch\/alpha\/issues\/03-t\.md Triagiere das Ticket/)
     // In der Triage bleibt es in seiner Spalte.
     expect(link).toEqual({ path: '.scratch/alpha/issues/03-t.md', stage: undefined })
   })
 
-  it('merkt sich die Wahl, bis der Wächter das Ticket gelesen hat', async () => {
+  it('merkt sich die Wahl, bis der Wächter das Ticket gelesen hat, und startet dann', async () => {
     const chosen = workflow.templatesOf('new-ticket').find(({ id }) => id === 'bauen')!
-    workflow.openCreated('.scratch/alpha/issues/09-t.md', 'angelegt', { entry: 'new-ticket', choice: { template: chosen } })
+    const path = '.scratch/alpha/issues/09-t.md'
+    workflow.follow()
+    workflow.openCreated(path, 'angelegt', { entry: 'new-ticket', choice: { template: chosen } })
     await flush()
-    expect(background).not.toHaveBeenCalled()
-    expect(workflow.isStarting('.scratch/alpha/issues/09-t.md')).toBe(true)
+    expect(started).not.toHaveBeenCalled()
+    const deliver = fakeApi().workflow.onSnapshot.mock.calls[0]![0] as (next: WorkflowSnapshot) => void
+    deliver({ ...workflow.snapshot!, tickets: [...workflow.snapshot!.tickets, ticket('09', { status: 'needs-triage' })] })
+    await flush()
+    expect(started).toHaveBeenCalledWith(expect.objectContaining({ prompt: `BAUEN ${path}` }), { path, stage: undefined })
+    expect(workflow.ticketPath).toBe(path)
   })
 })
 
@@ -163,12 +168,9 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
     const chosen = workflow.defaultTemplate('new-ticket')!
     workflow.openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', { entry: 'new-ticket', choice: { template: chosen, withOptions: true } })
     await flush()
-    expect(background).not.toHaveBeenCalled()
-    expect(workflow.isStarting('.scratch/alpha/issues/03-t.md')).toBe(false)
+    expect(started).not.toHaveBeenCalled()
     expect(dialog).toHaveBeenCalledWith(expect.objectContaining({ ticket: expect.objectContaining({ path: '.scratch/alpha/issues/03-t.md', label: '#03' }) }))
 
-    workflow.openCreated('.scratch/alpha/issues/09-t.md', 'angelegt', { entry: 'new-ticket', choice: { template: chosen, withOptions: true } })
-    expect(workflow.isStarting('.scratch/alpha/issues/09-t.md')).toBe(false)
   })
 
   it('„Neues Feature“ verknüpft ohne Ticket-Block, „Neue Session“ im Board ohne Verknüpfung', async () => {

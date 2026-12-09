@@ -117,7 +117,7 @@ interface PendingChange {
  * (etwa für ein Symbol oder einen Test), `run` tut es. Der Hinweis
  * verschwindet nach `run`.
  */
-type NoticeActionKind = 'undoMove' | 'reopen' | 'reapply' | 'retry' | 'openTicket' | 'retryLink' | 'undoRemove' | 'restart'
+type NoticeActionKind = 'undoMove' | 'reopen' | 'reapply' | 'retry' | 'openTicket' | 'retryLink' | 'undoRemove'
 
 /** Welcher Dialog eine Session startet: „Neues Ticket“ oder „Neuer Bug“ (workflow-board/39). */
 type SessionChoiceKind = 'ticket' | 'bug'
@@ -225,13 +225,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Fenster gemerkt (workflow-board/39). `undefined`: noch keine Wahl.
    */
   const sessionChoice = ref<Record<SessionChoiceKind, boolean | undefined>>({ ticket: undefined, bug: undefined })
-  /**
-   * Tickets, an denen gerade eine Session startet, ohne dass das Board dem
-   * Start weicht (workflow-board/39): Die Karte zeigt „Session startet …“, bis
-   * die Session verknüpft ist oder der Start scheitert.
-   */
-  const startingSessions = ref(new Set<string>())
-  const isStarting = (path: string): boolean => startingSessions.value.has(path)
   /** Archivierte Tickets in einer eigenen Spalte zeigen. */
   const showArchived = ref(false)
   /** Eingestellte Features in der Übersicht zeigen. */
@@ -480,7 +473,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         openWhenRead = undefined
         openTicket(wanted.ticket)
         notify(wanted.notice)
-        if (wanted.start) void startTicketSession(wanted.ticket, { ...wanted.start, stay: true })
+        if (wanted.start) void startTicketSession(wanted.ticket, wanted.start)
       } else if (wanted && 'feature' in wanted && next.features.some(({ id }) => id === wanted.feature)) {
         openWhenRead = undefined
         showBoard(wanted.feature)
@@ -504,8 +497,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       reportError('Workflow lesen', error)
       useSnapshot({ root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] })
     })
-    // Erst wenn die Verknüpfung steht (oder scheiterte), zeigt die Karte statt „Session startet …“ die Session.
-    terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }).finally(() => setStarting(link.path, false)))
+    terminals.onTicketSessionStarted((link, sessionId) => void writeLink({ ...link, sessionId }))
   }
 
   /** Ein Hinweis zu einer Änderung: im Board unter dem Kopf, sonst im Fenster. */
@@ -616,15 +608,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     api.workflow.setPreferences(kind === 'ticket' ? { ticketSession: value } : { bugSession: value })
   }
 
-  function setStarting(path: string, on: boolean): void {
-    if (on) startingSessions.value.add(path)
-    else startingSessions.value.delete(path)
-  }
-
   /** Wer woanders hingeht, will das eben Angelegte nicht mehr sehen; ein dafür gemerkter Start entfällt mit. */
   function forgetWaiting(): void {
-    const waiting = openWhenRead
-    if (waiting && 'ticket' in waiting && waiting.start) setStarting(waiting.ticket, false)
     openWhenRead = undefined
   }
 
@@ -719,20 +704,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit
    * `start` startet dann gleich eine Session daran (Haken im Dialog, letzte
    * Wahl oder Vorgabe `ticketSession`), mit der Vorlage des Einstiegs („Neues
-   * Ticket“, „Neuer Bug“) oder der im Auswahldialog gewählten. Das Board bleibt dabei sichtbar
-   * (workflow-board/39); die Karte zeigt, dass die Session startet. Die Wahl
-   * des Häkchens merkt sich der Dialog selbst (`rememberSessionChoice`).
+   * Ticket“, „Neuer Bug“) oder der im Auswahldialog gewählten, und zeigt sie
+   * im Vollbild; „Zurück“ führt ins Board mit dem Ticket (workflow-board/53).
+   * Die Wahl des Häkchens merkt sich der Dialog selbst (`rememberSessionChoice`).
    */
   function openCreated(path: string, notice: string, start?: TicketStart): void {
     if (!tickets.value.some((one) => one.path === path)) {
       openWhenRead = { ticket: path, notice, start }
-      // Mit „Mit Optionen…“ startet noch nichts: Der Dialog kommt, sobald das Ticket gelesen ist.
-      if (start && !start.choice?.withOptions) setStarting(path, true)
       return
     }
     openTicket(path)
     notify(notice)
-    if (start) void startTicketSession(path, { ...start, stay: true })
+    if (start) void startTicketSession(path, start)
   }
 
   /** Ein eben angelegtes Feature: sein Board, sobald der Wächter es gelesen hat. */
@@ -985,63 +968,27 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Zielspalte der Vorlage, nach den Regeln von `sessionMove`: Ein neues
    * Ticket steht in der Triage und bleibt in seiner Spalte.
    *
-   * Mit `stay` bleibt das Board sichtbar (workflow-board/39): Die Karte zeigt
-   * „Session startet …“ (`isStarting`), danach ihre Session. Scheitert der
-   * Start, steht der Grund am Ticket mit „Erneut starten“. Will Claude Code
-   * vorher eine Bestätigung, kommt der Start doch ins Vollbild: Dort fragt es.
+   * Die Session kommt ins Vollbild, auch nach „Neues Ticket“ und „Neuer Bug“
+   * (workflow-board/53): Dort zeigt der Start seine Schritte oder seinen Fehler.
    */
-  async function startTicketSession(path: string, options: TicketStart & { stay?: boolean } = {}): Promise<void> {
+  async function startTicketSession(path: string, options: TicketStart = {}): Promise<void> {
     const found = tickets.value.find((one) => one.path === path)
     const settings = config.value
     const template = found && (options.choice?.template ?? defaultTemplate(options.entry ?? ticketEntry(found)))
-    if (!found || !settings || !template || isSunset(found.feature)) {
-      setStarting(path, false)
-      return
-    }
+    if (!found || !settings || !template || isSunset(found.feature)) return
     const stage = moveOf(found, template)
     const prompt = promptOf(options.choice ?? { template }, ticketSubject(found))
     if (options.choice?.withOptions) {
-      setStarting(path, false)
       ticketDialog(found, template, prompt)
       return
     }
-    if (options.stay) setStarting(path, true)
     try {
       const { choices } = await api.newSession.form()
-      const request = { ...choices, folder: '', name: sessionName(found), prompt }
-      if (!options.stay) {
-        await terminals.startNewSession(request, { path, stage })
-        return
-      }
-      const started = await terminals.startInBackground(request, { path, stage })
-      // Gestartet: Die Verknüpfung beendet „Session startet …“ (`follow`).
-      if (started.kind === 'started') return
-      setStarting(path, false)
-      if (started.kind === 'failed') reportStartFailure(path, started.message, options)
-      else if (started.kind === 'busy') reportStartFailure(path, m().workflow.startingSession.busy, options)
+      await terminals.startNewSession({ ...choices, folder: '', name: sessionName(found), prompt }, { path, stage })
     } catch (error) {
-      setStarting(path, false)
       reportError('Session zum Ticket starten', error)
-      if (options.stay) reportStartFailure(path, errorText(error), options)
-      else terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
+      terminals.showNotice(m().workflow.newTicket.sessionFailed(errorText(error)))
     }
-  }
-
-  /**
-   * Der Grund am Ticket, mit „Erneut starten“: in den Details, wenn es offen ist, sonst unter dem Kopf des Boards.
-   * Erneut startet mit derselben Vorlage und demselben Text.
-   */
-  function reportStartFailure(path: string, message: string, start: TicketStart = {}): void {
-    const found = tickets.value.find((one) => one.path === path)
-    const words = m().workflow.startingSession
-    const where = path === ticketPath.value ? 'ticket' : view.value === 'board' ? 'board' : undefined
-    const text = words.failed(found ? `#${found.number}` : path, message)
-    if (!where) {
-      terminals.showNotice(text)
-      return
-    }
-    const again = { entry: start.entry, choice: start.choice, stay: true }
-    showNotice(where, { text, error: true, action: action(where, 'restart', words.restart, () => void startTicketSession(path, again)) })
   }
 
   /**
@@ -1284,8 +1231,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     sessionChoice,
     sessionDefault,
     rememberSessionChoice,
-    startingSessions,
-    isStarting,
     startTicketSession,
     setStatus,
     view,
