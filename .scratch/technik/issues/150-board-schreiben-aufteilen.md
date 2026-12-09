@@ -7,7 +7,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [130](130-entscheidungen-von-board-und-einrichtung-nach-shared.md), Kriterium zu `write.ts` und Kommentar mit den Zeilenzahlen. Plan: [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit).
 
@@ -37,3 +37,4 @@ Bezug: [130](130-entscheidungen-von-board-und-einrichtung-nach-shared.md), Krite
 - Abweichungen vom Entwurf: (1) Features und Specs in zwei Module (`write-feature.ts`, `write-spec.ts`), weil beide zusammen über 250 Zeilen kämen. Zu `write-spec.ts` gehören `findFeature`, `writeSpec`, `editFeature`, `writeFeatureSpec`, `assignEpic`, `assignEpicTo`; `setExistingSpecEpic` bleibt bei `createFeature`. (2) `rewrite` und `wontfix` liegen in `write-sunset.ts` statt bei den Tickets: Beide gehören zum Einstellen und teilen sich mit ihm `SUNSET_TRIES`; `writeTicket` ist dafür exportiert. (3) `CREATE_TRIES` bleibt in `write-ticket.ts`, da nur dort benutzt. (4) `firstTicket` liegt bei `createFeature`, das es aufruft. (5) `serially` und `queues` blieben Funktion und Map auf Modulebene (unverändert eine Map, nur in `write-queue.ts`); die Warteschlangensemantik ist Zeile für Zeile dieselbe wie in `130`. Kein Objekt aus `compose`.
 - Tests: `tests/unit/main/workflow/workflow.test.ts` bleibt eine Datei (sie prüft das Board über echte Dateien, nicht je Modul); geändert nur die Importe. `tests/unit/main/ipc/routes/workflow.test.ts`: die Mocks folgen den Modulen. `tests/lint/grenzen.test.ts`: die Pfade `write.ts` zeigen auf `write-ticket.ts` (dieselbe Regel gilt im ganzen Ordner `workflow/`).
 - Läufe vor dem Rebase: `VITEST_MAX_WORKERS=1 npm run check` Exit 0 (482 Dateien, 5317 Tests grün), `npm run test:pty` Exit 0, `npm run quality:change -- --base feature/fundament`: „No introduced issues in 13 changed files“. `docs/review/*.md` nennen `write.ts` noch als Fundstelle (historische Berichte), nicht angefasst. E2E nicht gelaufen; nichts für Windows oder macOS geprüft.
+- 2026-12-09, Review: reine Verschiebung bestätigt. Alle Deklarationen aus `write.ts` (a72fb8a2^) Rumpf für Rumpf gegen die fünf neuen Module verglichen: identisch, keine fehlt, keine neu; nur zusätzliche `export` für `findFeature`, `namesIn`, `queueKey`, `readEntry`, `writeSpec`, `writeTicket`. Keine Weiterreichung, eine `Map` (`queues` in `write-queue.ts`). Tests nur Importe/Mocks/Pfade geändert; `npx vitest run` für Board-, Routen-, `grenzen`- und `zustand-auf-modulebene`-Test: 141 grün. `npm run quality:change -- --base a72fb8a2^`: keine neuen Befunde. Hinweis ohne Folge: Kommentare in `src/shared/workflow/apply-change.ts:3`, `src/main/adapters/node-files/write.ts:180` und `src/main/adapters/node-files/resolve.ts:5` nennen noch `workflow/write(.ts)`.
