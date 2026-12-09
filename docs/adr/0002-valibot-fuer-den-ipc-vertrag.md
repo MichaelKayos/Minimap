@@ -4,4 +4,6 @@ Eingaben von der Oberfläche an den Hauptprozess prüft ein Schema aus Valibot, 
 
 Geprüft wird nur die Richtung Oberfläche → Hauptprozess. Antworten und Ereignisse des Hauptprozesses bleiben ungeprüft: Beide Seiten entstehen im selben Build, und die Oberfläche vertraut dem Hauptprozess ohnehin.
 
+**Abgelöst für Antworten und Ereignisse** durch [ADR 0014](0014-ausgaben-und-ereignisse-als-schemas.md): Auch sie haben jetzt ein Schema, geprüft im Fake-Transport und im Entwicklungs-Build, nicht im ausgelieferten. Die Prüfung der Eingaben bleibt, wie sie hier steht.
+
 Grundlage: Entscheidung E-1 im [Plan](../review/spec.md), Arbeitspaket 1.1; entschieden am 3. Dezember 2026.

@@ -30,13 +30,14 @@ import {
   MAX_TEMPLATE_PROMPT,
   templateEntries,
   type SeedEntry,
+  type SessionTemplate,
   type TemplateContent,
   type TemplateDeleteResult,
   type TemplateLists,
   type TemplateWriteResult
 } from '../workflow/templates'
-import { event, message, none, request, type } from './define'
-import { filledPath, MAX_NAME, path, sessionId } from './values'
+import { event, message, none, nothing, request, schemaOf } from './define'
+import { bytes, filledPath, MAX_NAME, path, sessionId } from './values'
 
 /** So viele Referenzen schickt die Oberfläche höchstens auf einmal. */
 const MAX_REFERENCE_PATHS = 200
@@ -119,6 +120,146 @@ const templateContent: v.GenericSchema<TemplateContent> = v.object({
   prompt: text(MAX_TEMPLATE_PROMPT)
 })
 
+// Was der Hauptprozess schickt: nur der Aufbau, ohne die Grenzen der Eingaben.
+
+const rootProblem = schemaOf<RootProblem>()(v.picklist(['invalid', 'outside', 'missing', 'not-folder', 'unreadable']))
+
+const ticket = v.object({
+  path: v.string(),
+  feature: v.string(),
+  number: v.string(),
+  title: v.string(),
+  description: v.string(),
+  type: v.string(),
+  status: v.string(),
+  statusText: v.string(),
+  stage: v.string(),
+  blockedBy: v.array(v.string()),
+  criteria: v.array(v.object({ checked: v.boolean(), label: v.string() })),
+  references: v.array(v.string()),
+  sessions: v.array(v.string()),
+  archivedFrom: v.string(),
+  resolvedFrom: v.string(),
+  sunsetFrom: v.string(),
+  sections: v.array(v.object({ heading: v.string(), body: v.string() })),
+  comments: v.string(),
+  markdown: v.string(),
+  hash: v.string()
+})
+
+const snapshot = schemaOf<WorkflowSnapshot>()(v.object({
+  root: v.string(),
+  problem: v.optional(rootProblem),
+  features: v.array(v.object({
+    id: v.string(),
+    path: v.string(),
+    title: v.string(),
+    description: v.string(),
+    hasSpec: v.boolean(),
+    hasMap: v.boolean(),
+    hasIssues: v.boolean(),
+    sunset: v.boolean(),
+    sunsetReason: v.string(),
+    epic: v.string(),
+    specHash: v.string()
+  })),
+  tickets: v.array(ticket),
+  unreadable: v.array(v.string())
+}))
+
+/** Die Konfiguration mit den Grenzen von `config`: Was der Hauptprozess liest, ist normalisiert (`normalizeConfig`). */
+const configState = schemaOf<WorkflowConfigState>()(v.object({
+  config,
+  source: v.picklist(['repo', 'local']),
+  hash: v.optional(v.string()),
+  problem: v.optional(v.picklist(['invalid', 'version']))
+}))
+
+const failed = v.object({ kind: v.literal('failed'), message: v.string() })
+
+const boardPreferences = schemaOf<BoardPreferences>()(v.object({
+  openOnly: v.boolean(),
+  layout: v.picklist(['board', 'list']),
+  ticketSession: v.optional(v.boolean()),
+  bugSession: v.optional(v.boolean())
+}))
+
+const ticketWriteResult = schemaOf<TicketWriteResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('saved'), ticket }),
+  v.object({ kind: v.literal('changed'), ticket: v.optional(ticket) }),
+  v.object({
+    kind: v.literal('refused'),
+    reason: v.picklist(['blocked', 'criteria', 'closed', 'column', 'triage', 'outside', 'unsupported', 'gone', 'limit', 'sunset'])
+  }),
+  failed
+]))
+
+const createResult = schemaOf<CreateResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('created'), path: v.string(), ticket: v.optional(v.string()) }),
+  v.object({ kind: v.literal('exists'), path: v.string() }),
+  v.object({ kind: v.literal('invalid'), reason: v.picklist(['name', 'reserved', 'root', 'sunset', 'image']) }),
+  v.object({ kind: v.literal('failed'), message: v.string(), created: v.array(v.string()) })
+]))
+
+const ticketImageFile = schemaOf<TicketImageFile>()(v.union([
+  v.object({ kind: v.literal('image'), mimeType: v.picklist(ticketImageTypes), data: bytes }),
+  v.object({ kind: v.picklist(['missing', 'refused', 'tooLarge']) })
+]))
+
+const featureEditResult = schemaOf<FeatureEditResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('saved') }),
+  v.object({ kind: v.literal('changed') }),
+  v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
+  failed
+]))
+
+const sunsetResult = schemaOf<SunsetResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('saved'), tickets: v.number() }),
+  v.object({ kind: v.literal('refused'), reason: v.picklist(['outside', 'gone']) }),
+  v.object({ kind: v.literal('failed'), message: v.string(), tickets: v.number() })
+]))
+
+const sessionTemplate = schemaOf<SessionTemplate>()(v.object({
+  id: v.string(),
+  origin: v.picklist(['repo', 'local', 'builtin']),
+  name: v.string(),
+  description: v.string(),
+  entries: v.array(v.picklist(templateEntries)),
+  defaults: v.array(v.picklist(templateEntries)),
+  target: v.optional(v.string()),
+  prompt: v.string(),
+  hash: v.optional(v.string())
+}))
+
+const templateLists = schemaOf<TemplateLists>()(v.object({
+  repo: v.array(sessionTemplate),
+  local: v.array(sessionTemplate),
+  invalid: v.array(v.object({ origin: templateOrigin, file: v.string() }))
+}))
+
+const templateWriteResult = schemaOf<TemplateWriteResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('saved'), template: sessionTemplate }),
+  v.object({ kind: v.literal('changed') }),
+  v.object({ kind: v.literal('exists') }),
+  v.object({ kind: v.literal('refused') }),
+  failed
+]))
+
+const templateDeleteResult = schemaOf<TemplateDeleteResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('deleted') }),
+  v.object({ kind: v.literal('missing') }),
+  v.object({ kind: v.literal('changed') }),
+  v.object({ kind: v.literal('refused') }),
+  failed
+]))
+
+const seedEntries = schemaOf<SeedEntry[]>()(v.array(v.object({
+  id: v.string(),
+  action: v.picklist(['create', 'skip']),
+  reason: v.exactOptional(v.picklist(['exists', 'refused', 'failed'])),
+  message: v.exactOptional(v.string())
+})))
+
 /** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
 export interface PendingLink {
   sessionId: string
@@ -145,19 +286,35 @@ type StoreInRepoResult =
   | { kind: 'refused' }
   | { kind: 'failed'; message: string }
 
+const pendingLinks = schemaOf<PendingLink[]>()(v.array(v.object({ sessionId: v.string(), path: v.string(), stage: v.optional(v.string()) })))
+
+const saveConfigResult = schemaOf<SaveConfigResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('saved'), state: configState }),
+  v.object({ kind: v.literal('invalid'), problem: rootProblem }),
+  v.object({ kind: v.literal('changed'), state: configState }),
+  failed
+]))
+
+const storeInRepoResult = schemaOf<StoreInRepoResult>()(v.variant('kind', [
+  v.object({ kind: v.literal('saved'), state: configState }),
+  v.object({ kind: v.literal('exists'), state: configState }),
+  v.object({ kind: v.literal('refused') }),
+  failed
+]))
+
 export const workflow = {
   /**
    * Das Fenster zeigt den Workflow seiner Umgebung. Der Stand kommt über
    * `snapshot`, danach bei jeder Änderung im Basisordner. Dort vorher anmelden.
    * Scheitert das Lesen der Konfiguration, lehnt die Anfrage ab; kein Stand kommt.
    */
-  show: request('workflow.show', { in: none, out: type<void>() }),
-  snapshot: event('workflow.snapshot', type<WorkflowSnapshot>()),
+  show: request('workflow.show', { in: none, out: nothing }),
+  snapshot: event('workflow.snapshot', snapshot),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:
    * `.minimap/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
    */
-  config: request('workflow.config', { in: none, out: type<WorkflowConfigState>() }),
+  config: request('workflow.config', { in: none, out: configState }),
   /**
    * Speichert sie, wenn der Basisordner taugt; sonst kommt der Grund. Kommt
    * die Konfiguration aus dem Repository, schreibt die App die Datei, aber nur,
@@ -165,18 +322,18 @@ export const workflow = {
    */
   saveConfig: request('workflow.save-config', {
     in: v.object({ config, hash: v.optional(configHash) }),
-    out: type<SaveConfigResult>()
+    out: saveConfigResult
   }),
   /** Legt `.minimap/workflow.json` aus der lokalen Konfiguration an. Eine vorhandene bleibt. */
-  storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: type<StoreInRepoResult>() }),
+  storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: storeInRepoResult }),
   /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.minimap/workflow.json`. */
-  configChanged: event('workflow.config-changed', type<WorkflowConfigState>()),
+  configChanged: event('workflow.config-changed', configState),
   /**
    * „Nur offene“, Board oder Liste und die letzte Wahl „Danach gleich eine
    * Session starten“ je Dialog: gilt für alle Boards, gemerkt in den
    * Einstellungen des Nutzers.
    */
-  preferences: request('workflow.preferences', { in: none, out: type<BoardPreferences>() }),
+  preferences: request('workflow.preferences', { in: none, out: boardPreferences }),
   setPreferences: message('workflow.set-preferences', {
     in: v.partial(v.object({
       openOnly: v.boolean(),
@@ -186,12 +343,12 @@ export const workflow = {
     }))
   }),
   /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
-  preferencesChanged: event('workflow.preferences-changed', type<BoardPreferences>()),
+  preferencesChanged: event('workflow.preferences-changed', boardPreferences),
   /**
    * Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49,
    * Entscheidung 5), gemerkt in den Einstellungen des Nutzers (technik/144); leer, solange nichts gewählt ist.
    */
-  backlogCollapsed: request('workflow.backlog-collapsed', { in: none, out: type<Record<string, BacklogSection[]>>() }),
+  backlogCollapsed: request('workflow.backlog-collapsed', { in: none, out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS)))) }),
   /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
   setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
     in: v.strictObject({
@@ -200,11 +357,11 @@ export const workflow = {
     })
   }),
   /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
-  checkRoot: request('workflow.check-root', { in: path, out: type<RootProblem | null>() }),
+  checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem) }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
     in: v.object({ path: filledPath, hash: text(128), change }),
-    out: type<TicketWriteResult>()
+    out: ticketWriteResult
   }),
   createTicket: request('workflow.create-ticket', {
     in: v.object({
@@ -217,7 +374,7 @@ export const workflow = {
       /** Nur mit `bug`: Bilder für „Was passiert“, etwa Screenshots (workflow-board/42). */
       images: v.optional(v.pipe(v.array(image), v.maxLength(MAX_TICKET_IMAGES)))
     }),
-    out: type<CreateResult>()
+    out: createResult
   }),
   /**
    * Ein Bild, das ein Ticket verlinkt, für die Details: `src` wie im Markdown,
@@ -225,7 +382,7 @@ export const workflow = {
    */
   ticketImage: request('workflow.ticket-image', {
     in: v.object({ ticket: filledPath, src: v.pipe(v.string(), v.nonEmpty(), v.maxLength(1_000)) }),
-    out: type<TicketImageFile>()
+    out: ticketImageFile
   }),
   /** `complete`: Einen vorhandenen Ordner nur um Fehlendes ergänzen. */
   createFeature: request('workflow.create-feature', {
@@ -239,7 +396,7 @@ export const workflow = {
       /** Das Epic des neuen Features: kommt als `epic:` in die `spec.md` (workflow-board/50). */
       epic: v.optional(epicId)
     }),
-    out: type<CreateResult>()
+    out: createResult
   }),
   /** Name und Beschreibung eines Features in `spec.md`, wenn sie noch den Stand `hash` hat. */
   editFeature: request('workflow.edit-feature', {
@@ -251,7 +408,7 @@ export const workflow = {
       /** Fehlt: `epic:` bleibt, wie es ist; leer entfernt die Zeile (workflow-board/50). */
       epic: v.optional(epicOrNone)
     }),
-    out: type<FeatureEditResult>()
+    out: featureEditResult
   }),
   /**
    * Setzt `epic:` in der `spec.md` von Features (`epic` leer: entfernt es) und
@@ -266,7 +423,7 @@ export const workflow = {
         v.maxLength(MAX_ASSIGNED_FEATURES)
       )
     }),
-    out: type<EpicAssignment[]>()
+    out: schemaOf<EpicAssignment[]>()(v.array(v.object({ feature: v.string(), result: featureEditResult })))
   }),
   /**
    * Stellt ein Feature ein (`reason`, auch leer) oder belebt es wieder (ohne):
@@ -280,7 +437,7 @@ export const workflow = {
       reason: v.optional(text(500)),
       restoreTickets: v.optional(v.boolean())
     }),
-    out: type<SunsetResult>()
+    out: sunsetResult
   }),
   /**
    * Verknüpfungen von Sessions mit Tickets, die nach dem Start scheiterten.
@@ -288,22 +445,22 @@ export const workflow = {
    * werden: So überstehen sie ein Neuladen des Fensters und gelten in allen
    * Fenstern der Umgebung (nicht über einen Neustart der App).
    */
-  pendingLinks: request('workflow.pending-links', { in: none, out: type<PendingLink[]>() }),
+  pendingLinks: request('workflow.pending-links', { in: none, out: pendingLinks }),
   rememberLink: message('workflow.remember-link', {
     in: v.object({ sessionId, path: filledPath, stage: v.optional(columnId) })
   }),
   forgetLink: message('workflow.forget-link', { in: v.object({ sessionId }) }),
   /** Die gescheiterten Verknüpfungen haben sich geändert, auch aus einem anderen Fenster. */
-  pendingLinksChanged: event('workflow.pending-links-changed', type<PendingLink[]>()),
+  pendingLinksChanged: event('workflow.pending-links-changed', pendingLinks),
   /**
    * Die Session-Vorlagen der Umgebung dieses Fensters: aus `.minimap/templates/`
    * und aus `templates/` im Benutzerdatenordner, noch nicht zusammengeführt
    * (`mergeTemplates`). Danach kommen Änderungen über `templatesChanged`;
    * beobachtet wird ab `show`.
    */
-  templates: request('workflow.templates', { in: none, out: type<TemplateLists>() }),
+  templates: request('workflow.templates', { in: none, out: templateLists }),
   /** Die Vorlagen haben sich geändert: von außen, aus einem anderen Fenster oder durch eigenes Schreiben. */
-  templatesChanged: event('workflow.templates-changed', type<TemplateLists>()),
+  templatesChanged: event('workflow.templates-changed', templateLists),
   /**
    * Schreibt eine Vorlage nach `<id>.md` im Repository (`repo`) oder lokal.
    * `hash`: `null` legt nur an und überschreibt nie; ein Kennzeichen schreibt nur
@@ -311,12 +468,12 @@ export const workflow = {
    */
   saveTemplate: request('workflow.save-template', {
     in: v.object({ origin: templateOrigin, id: templateId, template: templateContent, hash: v.optional(v.nullable(text(128))) }),
-    out: type<TemplateWriteResult>()
+    out: templateWriteResult
   }),
   /** Löscht eine Vorlage; mit `hash` nur, wenn die Datei noch diesen Stand hat. */
   deleteTemplate: request('workflow.delete-template', {
     in: v.object({ origin: templateOrigin, id: templateId, hash: v.optional(text(128)) }),
-    out: type<TemplateDeleteResult>()
+    out: templateDeleteResult
   }),
   /**
    * Der eingebaute Satz (`builtinTemplates`, mit den alten Prompts der
@@ -325,11 +482,11 @@ export const workflow = {
    * schreibt nicht durch Verweise aus dem Ordner hinaus. Je Vorlage `create`
    * oder `skip` mit Grund (`SeedEntry`). Danach kommt `templatesChanged`.
    */
-  planTemplates: request('workflow.plan-templates', { in: v.object({ origin: templateOrigin }), out: type<SeedEntry[]>() }),
-  seedTemplates: request('workflow.seed-templates', { in: v.object({ origin: templateOrigin }), out: type<SeedEntry[]>() }),
+  planTemplates: request('workflow.plan-templates', { in: v.object({ origin: templateOrigin }), out: seedEntries }),
+  seedTemplates: request('workflow.seed-templates', { in: v.object({ origin: templateOrigin }), out: seedEntries }),
   /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
   existing: request('workflow.existing', {
     in: v.pipe(v.array(path), v.maxLength(MAX_REFERENCE_PATHS)),
-    out: type<Record<string, boolean>>()
+    out: v.record(v.string(), v.boolean())
   })
 }

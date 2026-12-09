@@ -83,8 +83,11 @@ const west = contentsOf('west')
 const call = (entry: { channel: string }, input: unknown, folder = '/ost'): Promise<{ kind?: string; state?: unknown }> =>
   Promise.resolve(handlers.get(entry.channel)!(input, { environment: folder } as unknown as WebContents)) as Promise<{ kind?: string; state?: unknown }>
 
+const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+
+/** Ein vollständiger Stand: Was die Route meldet, prüft `publish` im Entwicklungs-Build gegen den Vertrag. */
 const config = (source: 'repo' | 'local', extra: Partial<WorkflowConfigState> = {}): WorkflowConfigState =>
-  ({ config: { root: '.scratch' }, source, hash: source === 'repo' ? 'h1' : undefined, ...extra }) as unknown as WorkflowConfigState
+  ({ config: defaultConfig(titles, 'p', 'f', 'b'), source, ...(source === 'repo' ? { hash: 'h1' } : {}), ...extra })
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
 const sentTo = (contents: FakeContents, entry: { channel: string }): unknown[] =>
@@ -212,7 +215,6 @@ describe('Vorlagenliste nach eigenem Schreiben', () => {
   })
 
   it('Vorgaben anlegen: eine angelegte Datei liest neu, nur übersprungene nicht', async () => {
-    const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
     mocks.workflowConfigState.mockResolvedValue(config('local', { config: defaultConfig(titles, 'p {{file}}', 'f {{name}}', 'b {{name}}') }))
     mocks.seedBuiltinTemplates.mockResolvedValue([{ id: 'a', action: 'skip', reason: 'exists' }, { id: 'b', action: 'create' }])
     await call(workflow.seedTemplates, { origin: 'repo' })

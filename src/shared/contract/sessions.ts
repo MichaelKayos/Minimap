@@ -1,45 +1,103 @@
 /** Vertrag für den Bereich Sessions. */
 import * as v from 'valibot'
-import type {
-  ArchiveSessionResult,
-  HistoryEntry,
-  RenameSessionResult,
-  ResumeSessionResult,
-  Session,
-  SessionMenuChoice,
-  SessionMenuEntry,
-  SessionOverviews,
-  StopQuestion
+import {
+  sessionStatuses,
+  type ArchiveSessionResult,
+  type HistoryEntry,
+  type RenameSessionResult,
+  type ResumeSessionResult,
+  type Session,
+  type SessionMenuChoice,
+  type SessionMenuEntry,
+  type SessionOverviews,
+  type StopQuestion
 } from '../session'
 import type { SessionProgress } from '../session-progress'
-import { event, message, none, request, type } from './define'
-import { name, requestId, sessionId } from './values'
+import { event, message, none, request, schemaOf } from './define'
+import { failure, name, requestId, sessionId } from './values'
+
+const menuAction = v.picklist(['open', 'rename', 'resume', 'stop'])
 
 const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.pipe(v.array(
   v.object({
-    action: v.picklist(['open', 'rename', 'resume', 'stop']),
+    action: menuAction,
     label: name,
     enabled: v.boolean()
   })
 ), v.maxLength(10))
 
+const status = v.picklist(sessionStatuses)
+
+const sessionList = schemaOf<Session[]>()(v.array(v.object({
+  id: v.string(),
+  cwd: v.string(),
+  lastActivity: v.number(),
+  archived: v.boolean(),
+  status: v.optional(status),
+  location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
+  origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
+  hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
+  waitingFor: v.optional(v.string()),
+  replaces: v.optional(v.array(v.string())),
+  startedFrom: v.optional(v.string()),
+  title: v.optional(v.string()),
+  model: v.optional(v.string()),
+  lastMessage: v.optional(v.string()),
+  recentMessages: v.optional(v.array(v.string())),
+  subagents: v.optional(v.array(v.object({
+    id: v.string(),
+    name: v.string(),
+    status: v.picklist(['running', 'finished', 'unknown'])
+  })))
+})))
+
+const history = schemaOf<HistoryEntry[]>()(v.array(v.variant('kind', [
+  v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
+  v.object({ kind: v.literal('tool'), name: v.string(), subagent: v.boolean() })
+])))
+
+const overviews = schemaOf<SessionOverviews>()(v.record(v.string(), v.object({ count: v.number(), status: v.optional(status) })))
+
+const resumeResult = schemaOf<ResumeSessionResult>()(v.variant('outcome', [
+  v.object({ outcome: v.literal('resumed') }),
+  v.object({ outcome: v.literal('elsewhere') }),
+  v.object({ outcome: v.literal('failed'), failure })
+]))
+
+const renameResult = schemaOf<RenameSessionResult>()(v.variant('ok', [
+  v.object({ ok: v.literal(true) }),
+  v.object({ ok: v.literal(false), failure })
+]))
+
+const stopQuestion = schemaOf<StopQuestion>()(v.object({ requestId: v.number(), message: v.string(), detail: v.string() }))
+
+const progress = schemaOf<SessionProgress>()(v.variant('kind', [
+  v.object({ kind: v.literal('start'), requestId: v.number(), phase: v.picklist(['preparing', 'launching', 'discovering']) }),
+  v.object({
+    kind: v.literal('stop'),
+    requestId: v.number(),
+    sessionId: v.string(),
+    phase: v.picklist(['checking', 'confirming', 'disconnecting', 'verifying', 'stopping'])
+  })
+]))
+
 export const sessions = {
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
-  list: request('sessions.list', { in: none, out: type<Session[]>() }),
+  list: request('sessions.list', { in: none, out: sessionList }),
   /** Jede neue Liste. */
-  changed: event('sessions.changed', type<Session[]>()),
+  changed: event('sessions.changed', sessionList),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
-  history: request('sessions.history', { in: sessionId, out: type<HistoryEntry[]>() }),
+  history: request('sessions.history', { in: sessionId, out: history }),
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
-  overviews: request('sessions.overviews', { in: none, out: type<SessionOverviews>() }),
+  overviews: request('sessions.overviews', { in: none, out: overviews }),
   /** Jeder neue Stand der Übersichten. */
-  overviewsChanged: event('sessions.overviews-changed', type<SessionOverviews>()),
+  overviewsChanged: event('sessions.overviews-changed', overviews),
   /**
    * Setzt eine Session fort, die nirgends läuft. Bei `resumed` hängt dieses
    * Fenster sie danach an. Läuft sie schon im Hintergrund, ist das Ergebnis
    * ebenfalls `resumed`.
    */
-  resume: request('sessions.resume', { in: sessionId, out: type<ResumeSessionResult>() }),
+  resume: request('sessions.resume', { in: sessionId, out: resumeResult }),
   /**
    * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
    * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
@@ -47,26 +105,26 @@ export const sessions = {
    */
   stop: request('sessions.stop', {
     in: v.object({ sessionId, title: name, requestId }),
-    out: type<boolean>()
+    out: v.boolean()
   }),
   /** Die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
-  stopQuestion: event('sessions.stop-question', type<StopQuestion>()),
+  stopQuestion: event('sessions.stop-question', stopQuestion),
   /** Die Antwort darauf. `confirmed`: Beenden. */
   answerStop: message('sessions.answer-stop', { in: v.object({ requestId, confirmed: v.boolean() }) }),
   /** Wie weit ein Start oder ein Beenden dieses Fensters ist. */
-  progress: event('sessions.progress', type<SessionProgress>()),
+  progress: event('sessions.progress', progress),
   /**
    * Gibt der Session einen neuen Namen: in ihrem Terminal in der App mit
    * `/rename`, oder, wenn sie nirgends läuft, über das Agent SDK.
    */
   rename: request('sessions.rename', {
     in: v.object({ sessionId, name }),
-    out: type<RenameSessionResult>()
+    out: renameResult
   }),
   /** Archiviert eine Session der Umgebung über das Agent SDK (Session-Baum, sessions/42). */
-  archive: request('sessions.archive', { in: sessionId, out: type<ArchiveSessionResult>() }),
+  archive: request('sessions.archive', { in: sessionId, out: schemaOf<ArchiveSessionResult>()(renameResult) }),
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
   showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }) }),
   /** Was im Rechtsklick-Menü gewählt wurde. */
-  menuChosen: event('sessions.menu-chosen', type<SessionMenuChoice>())
+  menuChosen: event('sessions.menu-chosen', schemaOf<SessionMenuChoice>()(v.object({ sessionId: v.string(), action: menuAction })))
 }

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
-import { message, none, request, type } from '../../../../src/shared/contract/define'
+import { message, none, request, nothing } from '../../../../src/shared/contract/define'
 import { environments } from '../../../../src/shared/contract/environments'
 import { sessions } from '../../../../src/shared/contract/sessions'
 import { terminal } from '../../../../src/shared/contract/terminal'
@@ -27,8 +27,8 @@ const fromApp: IpcEventLike = { sender: { id: 1 } }
 const fromElsewhere: IpcEventLike = { sender: { id: 2 } }
 const isAppFrame = (event: IpcEventLike) => event === fromApp
 
-const open = request('test.open', { in: v.string(), out: type<string>() })
-const recent = request('test.recent', { in: none, out: type<number[]>() })
+const open = request('test.open', { in: v.string(), out: v.string() })
+const recent = request('test.recent', { in: none, out: v.array(v.number()) })
 const write = message('test.write', { in: v.object({ id: v.string(), data: v.string() }) })
 
 describe('Router für Anfragen', () => {
@@ -48,6 +48,18 @@ describe('Router für Anfragen', () => {
     createRouter(ipc, isAppFrame, vi.fn()).handle(recent, () => [1, 2])
 
     await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual([1, 2])
+  })
+
+  it('protokolliert im Entwicklungs-Build ein Ergebnis, das nicht zum Vertrag passt, und schickt es trotzdem (technik/125)', async () => {
+    expect(import.meta.env.DEV).toBe(true)
+    const { ipc, handlers } = fakeIpc()
+    const log = vi.fn()
+    createRouter(ipc, isAppFrame, log).handle(recent, () => ['eins'] as unknown as number[])
+
+    await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual(['eins'])
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls[0]?.[0]).toBe('Anfrage test.recent')
+    expect(String(log.mock.calls[0]?.[1])).toContain('Ergebnis test.recent passt nicht zum Vertrag: 0: erwartet number')
   })
 
   it('lehnt eine falsch geformte Eingabe ab, ohne den Handler zu rufen', async () => {
@@ -226,7 +238,7 @@ describe('Meldung bei falscher Eingabe', () => {
   it('nennt, was erwartet war, aber nicht, was kam', async () => {
     const { ipc, handlers } = fakeIpc()
     const log = vi.fn()
-    const save = request('test.save', { in: v.object({ id: v.string(), data: v.string() }), out: type<void>() })
+    const save = request('test.save', { in: v.object({ id: v.string(), data: v.string() }), out: nothing })
     createRouter(ipc, isAppFrame, log).handle(save, vi.fn())
 
     const error: unknown = await Promise.resolve(

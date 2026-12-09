@@ -33,6 +33,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: 'src/main/open-environment.ts', text: 'provideEnvironmentWindows fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/app-files.ts', text: 'initAppFiles fehlt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
   { file: 'src/main/windows.ts', text: 'Das System für den Rahmen ist nicht gesetzt.', why: 'Fehler beim Verdrahten der App, nur in Tests denkbar' },
+  { file: 'src/shared/contract/define.ts', text: 'passt nicht zum Vertrag', why: 'Diagnose im Entwicklungs-Build und im Fake-Transport, nie in der Oberfläche (technik/125)' },
   { file: 'src/main/adapters/node-files/no-follow.ts', text: 'too many symbolic links', why: 'Unter Windows dieselbe Meldung wie die des Systems (ELOOP) unter macOS und Linux' },
   // Die erste Nachricht einer Session aus einem Ticket geht an `claude`; ihre Vorgabe gibt es deutsch und englisch.
   ...['Bearbeite {{datei}}', 'Kläre die offene Frage', 'Recherchiere die Frage', 'Baue einen Clickdummy', 'Prüfe Commit', 'Setze das Ticket um', 'Triagiere das Ticket', 'Wir arbeiten am Feature', 'Ich teste das Feature', 'Dem Ticket fehlen', 'Das Ticket ist für', 'die Dokumentation zum Feature', 'Wir beginnen das Feature', 'Prüfe nach, was umgesetzt wurde']

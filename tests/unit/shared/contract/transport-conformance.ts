@@ -7,7 +7,7 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { apiOf, connect, type Transport } from '../../../../src/shared/contract/client'
-import { event, message, request, type } from '../../../../src/shared/contract/define'
+import { event, message, request } from '../../../../src/shared/contract/define'
 import { Failed, ipcError, remoteFailure } from '../../../../src/shared/failure'
 
 export interface TransportUnderTest {
@@ -23,9 +23,9 @@ export interface TransportUnderTest {
 
 /** Die Einträge, die die Suite braucht; ein Fake-Transport bekommt sie als `entries`. */
 export const area = {
-  ask: request('t.ask', { in: v.optional(v.number()), out: type<string>() }),
+  ask: request('t.ask', { in: v.optional(v.number()), out: v.string() }),
   note: message('t.note', { in: v.number() }),
-  changed: event('t.changed', type<number>())
+  changed: event('t.changed', v.number())
 }
 
 export function transportConformance(name: string, create: () => TransportUnderTest): void {
@@ -63,7 +63,10 @@ export function transportConformance(name: string, create: () => TransportUnderT
     it('Reihenfolge: Nachrichten und Anfragen kommen in der Reihenfolge der Aufrufe an', async () => {
       const { transport, handle } = create()
       const received: unknown[] = []
-      handle('t.ask', (input) => received.push(input))
+      handle('t.ask', (input) => {
+        received.push(input)
+        return 'ja'
+      })
       handle('t.note', (input) => received.push(input))
       const connection = connect(transport, ['t.changed'])
       const api = apiOf(area, connection, connection.listen)

@@ -10,14 +10,17 @@
  * Objektidentität über die Grenze tragen. Die Zusagen am Typ `Transport` hält
  * er wie der Electron-Transport: Handler laufen in der Reihenfolge der
  * Aufrufe, ein Fehler eines Handlers kommt markiert an wie hinter dem Router.
- * Ausgaben und Ereignisse prüft er nicht, solange sie kein Schema haben.
+ * Ergebnisse und Ereignisse prüft er gegen `entry.output` und `entry.value`
+ * (docs/adr/0014-ausgaben-und-ereignisse-als-schemas.md): Ein Ergebnis, das
+ * nicht passt, lehnt die Anfrage ab, ein Ereignis, das nicht passt, wirft bei
+ * `emit`.
  */
 import * as v from 'valibot'
 import { contract } from '../../src/shared/contract'
 import { leaveRequested } from '../../src/shared/contract/app'
 import type { Transport } from '../../src/shared/contract/client'
 import { terminalData, terminalReadScreen } from '../../src/shared/contract/terminal'
-import type { EventEntry, MessageEntry, RequestEntry, ValueOf } from '../../src/shared/contract/define'
+import { outgoingProblem, type EventEntry, type MessageEntry, type RequestEntry, type ValueOf } from '../../src/shared/contract/define'
 import { ipcError } from '../../src/shared/failure'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
@@ -91,9 +94,18 @@ export function createFakeTransport(options: FakeTransportOptions = {}): FakeTra
     entryOf(channel)
     handlers.set(channel, handler)
   }
+  /** Was der Hauptprozess schickt, muss zum Schema passen, sonst wirft es. */
+  const checked = (entry: AnyRequest | AnyEvent, value: unknown): unknown => {
+    const copy = structuredClone(value)
+    const problem = outgoingProblem(entry, copy)
+    if (problem) throw new Error(problem)
+    return copy
+  }
   const emitChannel = (channel: string, value: unknown): void => {
-    if (entryOf(channel).kind !== 'event') throw new Error(`${channel} ist kein Ereignis.`)
-    receivers.get(channel)?.(structuredClone(value))
+    const entry = entryOf(channel)
+    if (entry.kind !== 'event') throw new Error(`${channel} ist kein Ereignis.`)
+    const copy = checked(entry, value)
+    receivers.get(channel)?.(copy)
   }
 
   return {
@@ -104,19 +116,27 @@ export function createFakeTransport(options: FakeTransportOptions = {}): FakeTra
     transport: {
       invoke: (channel, input) => {
         // Der Handler läuft gleich, damit Anfragen und Nachrichten in der Reihenfolge der Aufrufe ankommen.
-        let result: unknown
         try {
           const admitted = admit(channel, input)
-          result = handlers.get(channel)?.(admitted)
+          const entry = entryOf(channel)
+          const handler = handlers.get(channel)
+          // Ohne Handler kommt `undefined`, ungeprüft: Ein Test beantwortet nur, was er braucht.
+          if (!handler) return Promise.resolve(undefined)
+          return Promise.resolve(handler(admitted)).then(
+            (value) => {
+              try {
+                return entry.kind === 'request' ? checked(entry, value) : structuredClone(value)
+              } catch (error) {
+                throw ipcError(error)
+              }
+            },
+            (error: unknown) => {
+              throw ipcError(error)
+            }
+          )
         } catch (error) {
           return Promise.reject(ipcError(error))
         }
-        return Promise.resolve(result).then(
-          (value) => structuredClone(value),
-          (error: unknown) => {
-            throw ipcError(error)
-          }
-        )
       },
       send: (channel, input) => {
         const admitted = admit(channel, input)

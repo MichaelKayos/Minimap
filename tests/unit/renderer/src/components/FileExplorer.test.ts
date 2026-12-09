@@ -155,7 +155,7 @@ describe('FileExplorer: Baum', () => {
     expect(note.attributes('role')).toBe('none')
     expect(paths(wrapper)).not.toContain('Ordner ist leer')
 
-    api.emit('explorer.listing', { folder: 'leer', entries: undefined as never })
+    api.emit('explorer.listing', { folder: 'leer' })
     await flushPromises()
     expect(wrapper.get('.row.note').text()).toBe('Ordner nicht lesbar')
   })

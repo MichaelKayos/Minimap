@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 125: Ausgaben und Ereignisse als Schemas; ADR 0002 neu fassen
 
 **What to build:** Der Vertrag prüft Eingaben mit valibot; Ausgaben (58) und Ereignisse (43) sind nur Phantom-Typen. ADR 0002 begründet das damit, dass beide Seiten aus demselben Build kommen. Mit einem Backend in Rust gilt das nicht mehr, und die größere Hälfte des Vertrags ließe sich weder exportieren noch in Tests prüfen.
@@ -21,12 +24,25 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.4. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Kein `type<…>()` mehr in `src/shared/contract/`.
-- [ ] Der Fake-Transport weist eine Ausgabe oder ein Ereignis ab, die nicht zum Schema passen (Test).
-- [ ] Das Manifest entsteht für alle 131 Einträge.
-- [ ] Der neue ADR ist geschrieben, ADR 0002 verweist darauf.
-- [ ] `npm run check` grün.
+- [x] Kein `type<…>()` mehr in `src/shared/contract/`.
+- [x] Der Fake-Transport weist eine Ausgabe oder ein Ereignis ab, die nicht zum Schema passen (Test).
+- [x] Das Manifest entsteht für alle 131 Einträge.
+- [x] Der neue ADR ist geschrieben, ADR 0002 verweist darauf.
+- [x] `npm run check` grün.
 
 ## Comments
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.4.
+- 2026-12-09, umgesetzt (fund/technik-125). Abweichungen und Grenzen:
+  - **Ein Commit statt einem je Bereich:** Vorgabe der Koordination für diese Welle. Alle 14 Bereiche sind umgestellt, dazu die drei Ereignisse außerhalb von `contract` (`terminalData`, `terminalReadScreen`, `leaveRequested`) und die neuen Einträge aus den Epics und technik/144 (`workflow.backlogCollapsed`, `setBacklogCollapsed`, `app.sidebarTabs`, `setSidebarTab`).
+  - **137 statt 131 Einträge:** Seit dem Review kamen fünf Anfragen und ein Ereignis dazu (`newSession.terminalExit` aus technik/128, beim Rebase übernommen; 63 Anfragen, 30 Nachrichten, 44 Ereignisse). Das Manifest entsteht für alle 137; der Test `tests/unit/main/ipc/contract-manifest.test.ts` zählt sie. Das Kriterium ist darum angehakt.
+  - **Typen bleiben in `src/shared`:** `Session`, `WorkflowSnapshot` usw. stehen weiter als Interfaces dort. Die Schemas entstehen mit `schemaOf<T>()(…)` (`define.ts`), das beim Übersetzen prüft, dass Schema und Typ genau gleich sind (auch optionale Felder, `exactOptional` gegen `optional`). Die Typen der Einträge kommen aus `v.InferOutput`.
+  - **„Skript“ für das Manifest** ist ein Baustein (`tests/support/contract-manifest.ts`) und ein Vitest-Test, der es baut und mit `MINIMAP_MANIFEST=<datei>` schreibt: Ein Skript unter `scripts/*.mjs` kann den Vertrag in TypeScript ohne Build nicht laden. `@valibot/to-json-schema` 1.8.1, exakt gepinnt, als devDependency.
+  - **Entwicklungs-Build:** `src/main/ipc/outgoing.ts` prüft unter `import.meta.env.DEV` Ergebnisse im Router und Ereignisse in `publish` und protokolliert, was nicht passt; geschickt wird trotzdem. Im ausgelieferten Build ist das `false`. Nicht im laufenden Entwicklungs-Build ausprobiert (keine gestartete App), nur in Vitest (dort ist `DEV` wahr).
+  - **Tests der Routen:** Nur die, die den echten Router oder `publish` nutzen, sehen den Befund; die meisten Routentests haben einen eigenen Router und prüfen Ergebnisse nicht. Testdaten in `routes/workflow.test.ts` und `workflow/watch.test.ts` sind nun vollständig.
+  - **Fake-Transport:** Eine Anfrage ohne Handler gibt weiter ungeprüft `undefined` zurück; geprüft wird jedes beantwortete Ergebnis und jedes Ereignis.
+  - **`v.strictObject` nirgends** (ADR 0014): die fünf Stellen sind `v.object`. Der Test zu app-rahmen/28 prüft jetzt, dass ein weiteres Feld nicht beim Handler ankommt, statt dass die Eingabe abgewiesen wird.
+  - Bytes in Ergebnissen (`values.ts`, `bytes`) am Typ-Kennzeichen statt mit `instanceof`: `structuredClone` in happy-dom liefert ein `Uint8Array` aus einem anderen Realm. `v.instance(Uint8Array)` in der Eingabe von `createTicket` bleibt bis technik/87.
+  - Neuer Eintrag in der Ausnahmeliste von `tests/lint/feste-texte.test.ts` für die Diagnose „passt nicht zum Vertrag“ (nie in der Oberfläche).
+  - Geprüft unter Linux: `VITEST_MAX_WORKERS=1 npm run check` grün (Exit 0), `npm run test:web` grün (10 Tests), `npm run quality:change -- --base feature/fundament`: „No issues in 37 changed files“, keine neuen Befunde (Stand nach dem Rebase auf feature/fundament 5d412c6e). E2E nicht gelaufen (läuft nach dem Merge); Windows und macOS nicht geprüft.
+

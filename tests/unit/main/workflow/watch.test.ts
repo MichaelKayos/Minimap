@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../../../src/shared/contract/workflow'
 import type { WorkflowSnapshot } from '../../../../src/shared/workflow/model'
 import { endScopeOf } from '../../../../src/main/ipc/window-scope'
+import { ticket } from '../../builders'
 
 /** Ein Wächter (Port `FileWatcher`), von Hand bedient. */
 class FakeWatcher {
@@ -27,7 +28,7 @@ const watchers: FakeWatcher[] = []
 const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
   root: '.scratch',
   features: [],
-  tickets: titles.map((title) => ({ title }) as never),
+  tickets: titles.map((title) => ticket({ title })),
   unreadable: []
 })
 let current: WorkflowSnapshot

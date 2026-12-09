@@ -1,5 +1,6 @@
 /** Vertrag für den Bereich Git. */
-import { event, message, none, type } from './define'
+import * as v from 'valibot'
+import { event, message, none } from './define'
 
 export const git = {
   /**
@@ -8,5 +9,5 @@ export const git = {
    */
   watchBranch: message('git.watch-branch', { in: none }),
   /** Der Branch, oder nichts, wenn die Umgebung zu keinem Repo gehört. */
-  branch: event('git.branch', type<string | null>())
+  branch: event('git.branch', v.nullable(v.string()))
 }

@@ -60,4 +60,39 @@ describe('Fake-Transport gegen den Vertrag', () => {
     expect(seen[0]).toEqual(result)
     expect(seen[0]).not.toBe(result)
   })
+
+  it('lehnt eine Anfrage ab, deren Ergebnis nicht zum Schema passt (technik/125)', async () => {
+    const fake = createFakeTransport()
+    fake.answerChannel(contract.app.claudeStatus.channel, () => ({ state: 'unbekannt' }))
+
+    const error: unknown = await fake.transport.invoke(contract.app.claudeStatus.channel, undefined).catch((e: unknown) => e)
+
+    expect(remoteFailure(error)?.message).toContain(`Ergebnis ${contract.app.claudeStatus.channel} passt nicht zum Vertrag`)
+  })
+
+  it('wirft bei einem Ereignis, dessen Wert nicht zum Schema passt, und meldet es nicht (technik/125)', () => {
+    const fake = createFakeTransport()
+    const seen: unknown[] = []
+    fake.transport.on(contract.sessions.changed.channel, (value) => seen.push(value))
+
+    expect(() => fake.emitChannel(contract.sessions.changed.channel, [{ id: 'a' }])).toThrow(
+      `Ereignis ${contract.sessions.changed.channel} passt nicht zum Vertrag: 0.cwd`
+    )
+    expect(() => fake.emitChannel(contract.app.sidebarWidthChanged.channel, '240')).toThrow('erwartet number')
+    expect(seen).toEqual([])
+  })
+
+  it('lässt passende Ergebnisse und Ereignisse durch, auch Bytes (technik/125)', async () => {
+    const fake = createFakeTransport()
+    const data = new Uint8Array([1, 2, 3])
+    const seen: unknown[] = []
+    fake.answer(contract.workflow.ticketImage, () => ({ kind: 'image', mimeType: 'image/png', data }))
+    fake.transport.on(contract.preview.update.channel, (value) => seen.push(value))
+
+    const image = await fake.transport.invoke(contract.workflow.ticketImage.channel, { ticket: 'a/issues/01.md', src: 'x.png' })
+    fake.emit(contract.preview.update, { slot: 'primary', path: 'a.png', preview: { kind: 'image', mimeType: 'image/png', data } })
+
+    expect(image).toEqual({ kind: 'image', mimeType: 'image/png', data })
+    expect(seen).toHaveLength(1)
+  })
 })

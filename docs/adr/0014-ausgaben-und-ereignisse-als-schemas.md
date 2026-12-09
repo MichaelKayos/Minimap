@@ -1,0 +1,27 @@
+# Ausgaben und Ereignisse als Schemas
+
+Folgt auf [ADR 0002](0002-valibot-fuer-den-ipc-vertrag.md) und ersetzt dort den Absatz über Antworten und Ereignisse. Jeder Eintrag des Vertrags (`src/shared/contract/`) beschreibt jetzt beide Richtungen mit einem Schema aus Valibot: die Eingabe der Oberfläche, das Ergebnis einer Anfrage und den Wert eines Ereignisses. `request(channel, { in, out })` und `event(channel, value)` nehmen Schemas, die Typen kommen aus `v.InferOutput`; `type<T>()` gibt es nicht mehr (technik/125, Abschnitt 4.4 im [Review](../review/foundation-review.md)).
+
+**Warum.** ADR 0002 ließ Ergebnisse und Ereignisse ungeprüft, weil beide Seiten aus demselben Build kommen. Mit einem Backend in Rust gilt das nicht mehr, und ohne Beschreibung zur Laufzeit ließe sich die größere Hälfte des Vertrags weder als Manifest ausgeben noch in Tests prüfen. Später alle Einträge auf einmal umzustellen wäre ein großer Schritt; jetzt kostet es wenig und lässt schon den Fake-Transport prüfen, was der Hauptprozess schickt.
+
+**Was wo geprüft wird.**
+
+- *Eingaben* prüft der Router im Hauptprozess, immer, auch im ausgelieferten Build (ADR 0002, A13). Er gibt dem Handler die geprüfte Ausgabe des Schemas weiter.
+- *Ergebnisse und Ereignisse* prüft der Auslieferungsweg nicht: Die Oberfläche vertraut dem Hauptprozess, daran ändert sich nichts, und ein großes Ereignis (Stand des Boards, Vorschau bis 20 MiB) soll im ausgelieferten Build nicht zusätzlich durchlaufen werden. Geprüft wird
+  - im Fake-Transport (`tests/support/fake-transport.ts`): Ein Ergebnis, das nicht passt, lehnt die Anfrage ab; ein Ereignis, das nicht passt, wirft bei `emit`. So prüfen die Tests der Oberfläche und `npm run test:web` ihre Testdaten gegen den Vertrag;
+  - im Entwicklungs-Build und in Vitest (`import.meta.env.DEV`): Router und `publish` im Hauptprozess (`src/main/ipc/outgoing.ts`) protokollieren, was nicht passt, und schicken es trotzdem. Ein Fehler im Entwicklungs-Build soll auffallen, aber die App nicht anhalten. Tests der Routen, die den echten Router nutzen, sehen das im Protokoll; Tests mit eigenem Router prüfen nicht.
+- Ein *Manifest* in JSON Schema (`tests/support/contract-manifest.ts`, mit `@valibot/to-json-schema` als devDependency) zeigt, dass sich jeder Eintrag beschreiben lässt. Es ist eine Prüfung, kein Codegen. Was JSON Schema nicht kennt, steht als Beschreibung darin: kein Wert, Bytes (`Uint8Array`), eigene Prüfungen mit `v.check`.
+
+**Schema und Typ in `src/shared`.** Die Typen der Ergebnisse (`Session`, `WorkflowSnapshot` …) bleiben, wo sie stehen. Ein Schema dafür entsteht mit `schemaOf<T>()(…)` aus `define.ts`: Der Übersetzer prüft, dass das Schema genau diesen Typ beschreibt, kein Feld mehr und keins weniger, auch kein optionales. Ändert sich der Typ, scheitert `npm run check`, bis das Schema folgt. Ergebnisse beschreiben nur den Aufbau, ohne die Obergrenzen der Eingaben; wo ein Ergebnis eine Eingabe zurückgibt (die Workflow-Konfiguration), gilt deren Schema.
+
+**`v.strictObject` nirgends.** Der Vertrag nutzt `v.object`, in beide Richtungen. Begründung:
+
+- Eingaben: `v.object` entfernt unbekannte Felder; der Router gibt dem Handler nur die Ausgabe des Schemas. Ein Handler sieht also nie mehr, als der Vertrag nennt, wie bei `v.strictObject`. Eine Seite, die ein Objekt mit weiteren Feldern schickt (etwa den ganzen Stand eines Stores), scheitert dafür nicht im ausgelieferten Build.
+- Ergebnisse und Ereignisse: TypeScript lässt zu, dass der Hauptprozess ein Objekt mit mehr Feldern schickt, als der Typ nennt. Streng geprüft würde daraus ein Fehler, der nur im Entwicklungs-Build auffällt.
+- Ein Backend in Rust (serde) übergeht unbekannte Felder ebenfalls, solange man es nicht anders verlangt.
+
+Die fünf Stellen mit `v.strictObject` (`app.ts`: Fehlerbericht, Stelle des Menüs, Link, Reiter der Seitenleiste; `workflow.ts`: eingeklappte Abschnitte des Backlogs) sind darum `v.object`. Der Test zu app-rahmen/28 prüft jetzt, dass ein weiteres Feld nicht beim Handler ankommt, statt dass die Eingabe abgewiesen wird.
+
+**Offen.** `v.instance(Uint8Array)` in der Eingabe von `workflow.createTicket` bleibt bis technik/87. Bytes in Ergebnissen erkennt `bytes` (`values.ts`) am Typ-Kennzeichen statt mit `instanceof`, weil eine Kopie über `contextBridge` oder `structuredClone` aus einem anderen Realm kommen kann.
+
+Entschieden am 9. Dezember 2026.
