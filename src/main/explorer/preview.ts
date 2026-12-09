@@ -1,25 +1,11 @@
 /** Liest, was die Vorschau von einer Datei zeigt. */
-import { createHash } from 'node:crypto'
 import { PREVIEW_IMAGE_BYTES, PREVIEW_TEXT_BYTES, previewClassOf, type FilePreview } from '../../shared/explorer'
-import type { Sha1OfBytes } from '../../shared/text-shape'
+import { decodeText, stripBom } from '../../shared/text-shape'
+import { sha1OfBytes } from '../hash'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
 
 const missing: FilePreview = { kind: 'unavailable', reason: 'missing' }
 const noPreview: FilePreview = { kind: 'none' }
-
-/** Kennzeichnet Bytes. Zwei Stände mit gleichem Kennzeichen gelten als gleich (`Sha1OfBytes` in `text-shape`). */
-export const sha1OfBytes: Sha1OfBytes = (bytes) => createHash('sha1').update(bytes).digest('hex')
-
-/** `undefined`, wenn das kein Text in UTF-8 ist. */
-function decodeText(bytes: Uint8Array, truncated: boolean): string | undefined {
-  if (bytes.includes(0)) return undefined
-  try {
-    // Bei einem Anfang fällt ein halbes Zeichen am Ende weg.
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: truncated })
-  } catch {
-    return undefined
-  }
-}
 
 /** Was die Vorschau zeigt, wenn `readBytes` keine Bytes liefert. */
 async function withoutBytes(files: EnvironmentFiles, environmentPath: string, entry: string, reason: BytesRefusal['reason']): Promise<FilePreview> {
@@ -61,6 +47,8 @@ export async function readPreview(files: EnvironmentFiles, environmentPath: stri
   if ('reason' in read) return withoutBytes(files, environmentPath, entry, read.reason)
   const bytes = read.data
   const cut = read.size > PREVIEW_TEXT_BYTES || bytes.length > PREVIEW_TEXT_BYTES
-  const text = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
+  // Die Vorschau zeigt den Text ohne Marke am Anfang.
+  const decoded = decodeText(bytes.subarray(0, PREVIEW_TEXT_BYTES), cut)
+  const text = decoded === undefined ? undefined : stripBom(decoded)
   return text === undefined ? noPreview : { kind: 'text', text, truncated: cut, hash: sha1OfBytes(bytes) }
 }

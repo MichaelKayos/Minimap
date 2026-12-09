@@ -8,7 +8,7 @@ import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import { messages } from '../../shared/i18n/current'
 import { saveProblemText } from '../../shared/save-problem'
 import { editorShape, encodeLike, type LineEnding } from '../../shared/text-shape'
-import { sha1OfBytes } from './preview'
+import { sha1OfBytes } from '../hash'
 import type { EnvironmentFiles, WriteExpectation } from '../ports/environment-files'
 
 const failed = (message: string): FileSaveResult => ({ ok: false, reason: 'failed', message })

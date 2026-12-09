@@ -92,7 +92,7 @@ async function sha256Of(target: string): Promise<string | undefined> {
     // Wie die Leser: Einem Verweis folgt der Vergleich nicht, aus einer Pipe liest er nicht.
     file = await openNoFollow(target, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0))
     if (!(await file.stat()).isFile()) return undefined
-    return createHash('sha256').update(await file.readFile()).digest('hex')
+    return sha256OfBytes(await file.readFile())
   } catch {
     return undefined
   } finally {

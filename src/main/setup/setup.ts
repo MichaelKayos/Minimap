@@ -8,7 +8,7 @@
  * der Oberfläche zu trauen. Erst zum Schluss entsteht `.minimap/setup.json`;
  * schlägt vorher ein Schritt fehl, gibt es keine, und ein neuer Lauf setzt fort.
  */
-import { createHash } from 'node:crypto'
+import { sha256OfText } from '../hash'
 import { basename, join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import {
@@ -61,7 +61,7 @@ export interface SetupContext {
  * Stand einer Datei, darum nicht die `version` des Datei-Ports: Es steht in der
  * Datei und muss über Versionen der App gleich bleiben.
  */
-const recordHash = setupHash((text) => createHash('sha256').update(text, 'utf8').digest('hex'))
+const recordHash = setupHash(sha256OfText)
 
 /** Größer ist keine Vorlage, die ein Mensch pflegt. */
 const USER_TEMPLATE_BYTES = 1_000_000

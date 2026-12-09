@@ -5,6 +5,7 @@
 import { constants } from 'node:fs'
 import { open, readdir, stat, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
+import { decodeText } from '../../../shared/text-shape'
 import { openNoFollow } from './no-follow'
 import { linkTarget } from './resolve'
 import type { EntryKind, FolderEntry } from '../../ports/environment-files'
@@ -75,16 +76,6 @@ export async function readBytesAt(target: string, maxBytes: number, options: Rea
     return { kind: codeOf(error) === 'ENOENT' ? 'missing' : 'unreadable' }
   } finally {
     await file?.close().catch(() => undefined)
-  }
-}
-
-/** Text in UTF-8 ohne Nullbyte, sonst `undefined`. Eine Marke am Anfang bleibt Teil des Textes, damit Schreiben sie nicht verliert. */
-export function decodeText(data: Uint8Array): string | undefined {
-  if (data.includes(0)) return undefined
-  try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
-  } catch {
-    return undefined
   }
 }
 

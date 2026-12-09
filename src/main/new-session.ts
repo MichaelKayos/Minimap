@@ -2,7 +2,7 @@
  * Baustein „Neue Session“: startet mit `claude --bg` eine
  * Session im Hintergrund. Angehängt wird danach wie an jede andere.
  */
-import { stripVTControlCharacters } from 'node:util'
+import { stripVTControlCharacters } from '../shared/vt-control'
 import { Failed, failureOf } from '../shared/failure'
 import { messages } from '../shared/i18n/current'
 import type { StartSessionResult } from '../shared/session'

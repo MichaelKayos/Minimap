@@ -5,6 +5,7 @@
  * „Markdown als Arbeitsstand“). Beim Schreiben bleiben Zeilenenden, unbekannte
  * Felder und der übrige Text erhalten.
  */
+import { splitHead } from '../frontmatter'
 import { markdownShape, stripBom, toLf } from '../text-shape'
 import type { Criterion, Ticket, TicketSection } from './model'
 
@@ -22,9 +23,8 @@ function edit(markdown: string, change: (text: string) => string): string {
 }
 
 export function splitMarkdown(markdown: string): { frontmatter: string | undefined; body: string } {
-  const match = /^---[ \t]*\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/.exec(markdown)
-  if (!match) return { frontmatter: undefined, body: markdown }
-  return { frontmatter: match[1] ?? '', body: markdown.slice(match[0].length) }
+  const head = splitHead(markdown)
+  return head ? { frontmatter: head.yaml, body: head.body } : { frontmatter: undefined, body: markdown }
 }
 
 /** Ein einfacher YAML-Wert: mit Anführungszeichen oder ohne. */
@@ -582,8 +582,7 @@ export function featureMarkdown(title: string, description: string, ticketsHeadi
  * als Kriterium, Status oder Überschrift lesen würde, werden entschärft.
  */
 function sectionBody(text: string): string {
-  return text
-    .replace(/\r\n?/g, '\n')
+  return toLf(text)
     .split('\n')
     .map((line) => line.trimEnd()
       .replace(/^(\s*[-*+]\s+)\[([ xX])\]/, '$1\\[$2]')

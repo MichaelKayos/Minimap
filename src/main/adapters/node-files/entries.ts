@@ -22,7 +22,8 @@ import type {
   Resolved,
   WriteTextResult
 } from '../../ports/environment-files'
-import { decodeText, kindOf, readBytesAt, readDir, type ReadResult } from './read'
+import { decodeText } from '../../../shared/text-shape'
+import { kindOf, readBytesAt, readDir, type ReadResult } from './read'
 import { platform } from '../platform'
 import { checkReference, resolve } from './resolve'
 import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, sha256OfBytes, sha256OfText, writeUnlocked } from './write'

@@ -8,6 +8,7 @@
  * Funktionen: Lesen und Schreiben des Textes, Zusammenführen, Standard und
  * Zielspalte je Einstieg.
  */
+import { toLf } from '../text-shape'
 import { MAX_PROMPT_TEMPLATE } from './config'
 import { frontmatterField, normalize, readList, scalar, splitMarkdown } from './markdown'
 import type { WorkflowConfig } from './model'
@@ -203,6 +204,9 @@ function listLines(key: string, values: readonly string[]): string {
  * ist. Darunter der Prompt, mit Zeilenende am Schluss. `parseTemplate` liest
  * ihn unverändert zurück.
  */
+/** Der Prompt, wie er in die Datei kommt: LF, ohne Leerzeilen davor und Leerraum dahinter. */
+export const cleanPrompt = (prompt: string): string => toLf(prompt).replace(/^\n+/, '').replace(/\s+$/, '')
+
 export function serializeTemplate(template: TemplateContent): string {
   const entries = entriesOf(template.entries)
   const lines = [
@@ -212,7 +216,7 @@ export function serializeTemplate(template: TemplateContent): string {
     listLines('default', entriesOf(template.defaults).filter((entry) => entries.includes(entry))),
     ...(template.target === undefined ? [] : [`target: ${quoted(template.target)}`])
   ]
-  const prompt = template.prompt.replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '')
+  const prompt = cleanPrompt(template.prompt)
   return `---\n${lines.join('\n')}\n---\n\n${prompt ? `${prompt}\n` : ''}`
 }
 
