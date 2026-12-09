@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [Fundament](../specs/fundament.md), Welle 4.
 
@@ -34,3 +34,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 7. Plan: [
 - Lint: Schichten als `boundaries`-Elemente (`renderer-store`, `renderer-composable`, `renderer-component`, `renderer-pure`) und Dateikategorien (`source`, `tests`) in `eslint.config.js`, Beispiele in `tests/lint/schichten-der-oberflaeche.test.ts`. Reine Module sind `*.ts` unter `src/renderer/src` außerhalb der drei Ordner; `.vue` außerhalb von `components/` (`App.vue`) ist ausgenommen. Heutige Verstöße: 15 Einträge der Regel `boundaries/dependencies` in 14 Dateien in `eslint-suppressions.json` (vue/pinia in `announcer.ts`, `canvas/context.ts`, `canvas/document.ts`, `canvas/text-edit.ts`, `i18n.ts`, `main.ts` (2, auch Store), `now.ts`, `popup-menu.ts`, `preview/edit-model.ts`, `session-of.ts`, `status-filter.ts`, `terminal-font.ts`; Store-Import in `new-session-form.ts`, `preview/editor-session.ts`). `tests/lint/unterdrueckungen.test.ts` kennt die 14 neuen Schlüssel.
 - Nicht Teil des Tickets, aus dem Lauf: Die Liste zeigt weitere reine Module, die Reaktives halten (`now.ts`, `i18n.ts`, `popup-menu.ts`, `announcer.ts`, `session-of.ts`); sie gehören nach `composables/` oder `stores/`. Das „Overlay-Stapel“/`useWindowKey` gibt es noch nicht; der Teardown-Helfer bleibt bei diesen Tickets.
 - Nachgewiesen: `VITEST_MAX_WORKERS=1 npm run check` Exit 0; `npm run quality:change -- --base feature/fundament`: „No introduced issues in 49 changed files“, Exit 0. Nicht geprüft: die gestartete App und E2E (nicht ausgeführt); das Verhalten des Explorers deckt der Komponententest ab.
+- 2026-12-09, Review: Alle Kriterien halten. Die 15 Einträge in `eslint-suppressions.json` sind ohne Unterdrückung genau die 15 Befunde von `boundaries/dependencies` unter `src/renderer/src`, in Dateien, die der Commit nicht berührt; sonst nichts unterdrückt oder gelockert. Der neue Store-Test schlägt mit dem alten `explorer.ts` fehl; der zusätzliche Takt in `FileExplorer.test.ts` schwächt keine Erwartung. Gezielte Tests (75 Dateien, 774 Fälle), Lint und Typprüfung grün. E2E lief für diesen Commit nicht; der nächste Lauf der Welle deckt das Beobachten des Explorers mit ab. Am Rand: der Kommentar in `go-commands.ts:35` nennt noch „`canOpen` im Store“.
