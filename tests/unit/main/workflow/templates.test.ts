@@ -6,7 +6,7 @@ import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templa
 import { defaultConfig } from '../../../../src/shared/workflow/config'
 import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../../../src/shared/workflow/templates'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { sha256OfText } from '../../../sha256'
+import { sha256OfText } from '../../../../src/main/adapters/node-hash'
 import { chokidarFileWatcher } from '../../../../src/main/adapters/chokidar/file-watcher'
 import {
   deleteTemplate,

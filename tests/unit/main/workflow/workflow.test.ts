@@ -9,7 +9,7 @@ import { defaultConfig, normalizeConfig } from '../../../../src/shared/workflow/
 import type { Ticket } from '../../../../src/shared/workflow/model'
 import { bugCriteria } from '../../../../src/shared/workflow/prompt'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { sha256OfText } from '../../../sha256'
+import { sha256OfText } from '../../../../src/main/adapters/node-hash'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import { workflowConfig, saveWorkflowConfig, workflowDefaults } from '../../../../src/main/workflow/config-store'
