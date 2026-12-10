@@ -73,7 +73,7 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   /** Dazu, was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04). */
   worktrees: NonNullable<NewSessionDependencies['worktrees']> & {
     form(environmentPath: string, ticket: string | undefined): Promise<WorktreeForm>
-  }
+  } & Required<Pick<NonNullable<NewSessionDependencies['worktrees']>, 'agentWorktreeOf'>>
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {

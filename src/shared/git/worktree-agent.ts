@@ -139,11 +139,12 @@ export function worktreeParagraph(
 export type ParagraphState = { kind: 'none' } | { kind: 'inserted'; paragraph: string } | { kind: 'edited' }
 
 /**
- * Setzt den Absatz ans Ende des Auftrags in der Vorschau, wenn sich der
- * Worktree ändert: Steht der zuletzt eingefügte noch am Ende, wird er ersetzt
- * oder entfernt; sonst kommt der neue nach einer Leerzeile dazu. Hat der Nutzer
- * den Absatz geändert oder danach weitergeschrieben, bleibt der Text, wie er ist,
- * auch bei späteren Wechseln: weder verdoppelt noch überschrieben.
+ * Setzt den Absatz in den Auftrag der Vorschau, wenn sich Worktree oder Basis
+ * ändern. Steht der zuletzt eingefügte noch unverändert im Text, auch wenn der
+ * Nutzer danach weitergeschrieben hat, wird er an seiner Stelle ersetzt oder
+ * entfernt (mit der Leerzeile davor). Ohne eingefügten kommt der neue nach
+ * einer Leerzeile ans Ende. Hat der Nutzer den Absatz selbst geändert, gehört
+ * der Text ihm, auch bei späteren Wechseln: weder verdoppelt noch überschrieben.
  */
 export function placeWorktreeParagraph(
   text: string,
@@ -151,14 +152,18 @@ export function placeWorktreeParagraph(
   next: string | undefined
 ): { text: string; state: ParagraphState } {
   if (state.kind === 'edited') return { text, state }
-  let body = text
   if (state.kind === 'inserted') {
-    if (!text.trimEnd().endsWith(state.paragraph)) return { text, state: { kind: 'edited' } }
-    body = text.trimEnd().slice(0, -state.paragraph.length)
+    const at = text.lastIndexOf(state.paragraph)
+    if (at < 0) return { text, state: { kind: 'edited' } }
+    const after = text.slice(at + state.paragraph.length)
+    if (next !== undefined) {
+      return { text: text.slice(0, at) + next + after, state: { kind: 'inserted', paragraph: next } }
+    }
+    const before = text.slice(0, at).replace(/\n\n$/, '')
+    const joined = after.trim() ? before + after : before.trimEnd()
+    return { text: joined, state: { kind: 'none' } }
   }
-  if (next === undefined) {
-    return { text: state.kind === 'inserted' ? body.trimEnd() : text, state: { kind: 'none' } }
-  }
-  const kept = body.trimEnd()
+  if (next === undefined) return { text, state }
+  const kept = text.trimEnd()
   return { text: kept ? `${kept}\n\n${next}` : next, state: { kind: 'inserted', paragraph: next } }
 }

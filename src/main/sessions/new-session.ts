@@ -59,8 +59,9 @@ export interface NewSessionDependencies {
      * Name, Branch, Basis und Port-Block eines Worktrees der Umgebung, für
      * Umgebungsvariablen und Platzhalter (worktree-management/07). Vergibt den
      * Block beim ersten Start darin. Nie eine Ausnahme: Unbekanntes bleibt leer.
+     * Ohne sie startet die Session ohne Variablen, die Platzhalter werden leer.
      */
-    agentWorktreeOf(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
+    agentWorktreeOf?(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   }
 }
 
@@ -161,7 +162,7 @@ interface Place {
  * Worktree oder ein neuer, den Minimap jetzt anlegt. `created` erfährt den
  * neuen, sobald es ihn gibt; er bleibt, auch wenn der Start danach scheitert.
  */
-async function folderOf(
+async function placeOf(
   { worktrees, platform }: Pick<NewSessionDependencies, 'worktrees' | 'platform'>,
   environmentPath: string,
   worktree: WorktreeRequest | undefined,
@@ -189,16 +190,16 @@ async function folderOf(
   return result.path
 }
 
-/** Wie `folderOf`, mit dem, was der Agent über den Worktree erfährt (worktree-management/07). */
-async function placeOf(
+/** Wie `placeOf`, mit dem, was der Agent über den Worktree erfährt (worktree-management/07). */
+async function placeWithWorktree(
   dependencies: Pick<NewSessionDependencies, 'worktrees' | 'platform'>,
   environmentPath: string,
   worktree: WorktreeRequest | undefined,
   progress: (phase: StartPhase) => void,
   created: (path: string) => void
 ): Promise<Place> {
-  const path = await folderOf(dependencies, environmentPath, worktree, progress, created)
-  if (!worktree || !dependencies.worktrees) return { path }
+  const path = await placeOf(dependencies, environmentPath, worktree, progress, created)
+  if (!worktree || !dependencies.worktrees?.agentWorktreeOf) return { path }
   return { path, worktree: await dependencies.worktrees.agentWorktreeOf(environmentPath, path) }
 }
 
@@ -288,7 +289,7 @@ export function startNewSession(
   )
   let created: string | undefined
   const place = () =>
-    placeOf(dependencies, environmentPath, worktree, progress, (path) => {
+    placeWithWorktree(dependencies, environmentPath, worktree, progress, (path) => {
       created = path
     })
   return start(dependencies, environmentPath, input, progress, viaTerminal, place).then(

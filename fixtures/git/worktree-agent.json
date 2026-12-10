@@ -123,18 +123,25 @@
       "expected": { "text": "Mach das.", "inserted": null }
     },
     {
-      "name": "nach dem Absatz weitergeschrieben: Minimap lässt den Text, auch danach",
+      "name": "nach dem Absatz weitergeschrieben: der Absatz wird an seiner Stelle ersetzt",
       "text": "Mach das.\n\nP1\nUnd noch was.",
       "inserted": "P1",
       "next": "P2",
-      "expected": { "text": "Mach das.\n\nP1\nUnd noch was.", "inserted": "edited" }
+      "expected": { "text": "Mach das.\n\nP2\nUnd noch was.", "inserted": "P2" }
+    },
+    {
+      "name": "nach dem Absatz weitergeschrieben, zurück auf keinen: nur der Absatz fällt weg",
+      "text": "Mach das.\n\nP1\nUnd noch was.",
+      "inserted": "P1",
+      "next": null,
+      "expected": { "text": "Mach das.\nUnd noch was.", "inserted": null }
     },
     {
       "name": "Absatz bearbeitet: weder ersetzt noch verdoppelt",
-      "text": "Mach das.\n\nP1 geändert",
+      "text": "Mach das.\n\nP-geändert-1",
       "inserted": "P1",
       "next": null,
-      "expected": { "text": "Mach das.\n\nP1 geändert", "inserted": "edited" }
+      "expected": { "text": "Mach das.\n\nP-geändert-1", "inserted": "edited" }
     },
     {
       "name": "einmal bearbeitet, bleibt der Text dem Nutzer",

@@ -380,6 +380,17 @@ describe('NewSessionDialog: der Absatz für den Agenten (worktree-management/07)
     wrapper.unmount()
   })
 
+  it('danach weitergeschrieben: Eine andere Basis tauscht den Absatz an seiner Stelle', async () => {
+    const { wrapper } = await mountDialog(ticketPreset, {
+      newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }
+    })
+    await choice(wrapper).setValue('new')
+    await wrapper.get('textarea').setValue(`${prompt(wrapper)}\nUnd die Tests.`)
+    await wrapper.get('select.worktree-base').setValue('develop')
+    expect(prompt(wrapper)).toBe(`Bitte triagieren.\n\n${paragraph('develop')}\nUnd die Tests.`)
+    wrapper.unmount()
+  })
+
   it('ist bearbeitbar: Der Start bekommt den geänderten Text, ein Wechsel überschreibt ihn nicht', async () => {
     const { wrapper } = await mountDialog(ticketPreset, {
       newSession: { worktreeForm: () => Promise.resolve(worktreeForm) }

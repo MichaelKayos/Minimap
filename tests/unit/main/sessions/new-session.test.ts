@@ -518,20 +518,11 @@ describe('Start im Worktree (worktree-management/04)', () => {
     return realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
   }
 
-  /** Was der Agent über jeden Worktree erfährt (worktree-management/07). */
-  const agentWorktreeOf = vi.fn(async (_environment: string, path: string) => ({
-    name: path.split(/[\\/]/).at(-1) ?? path,
-    branch: 'minimap/wm/07-x',
-    base: 'main',
-    portBase: 41020
-  }))
-
   function withWorktrees(
     create: NonNullable<NewSessionDependencies['worktrees']>['create'],
-    roots: string[] = [],
-    run: ClaudeProcess['runClaude'] = runClaude
+    roots: string[] = []
   ): NewSessionDependencies {
-    return { ...dependencies(run, lookup), worktrees: { rootsOf: () => roots, create, agentWorktreeOf } }
+    return { ...dependencies(runClaude, lookup), worktrees: { rootsOf: () => roots, create } }
   }
 
   it('legt den Worktree an und startet claude --bg mit ihm als Startordner', async () => {
@@ -553,13 +544,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(create).toHaveBeenCalledWith(import.meta.dirname, request)
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path, undefined, {
-        MINIMAP_WORKTREE: path.split(/[\\/]/).at(-1),
-        MINIMAP_WORKTREE_BRANCH: 'minimap/wm/07-x',
-        MINIMAP_WORKTREE_BASE: 'main',
-        MINIMAP_PORT_BASE: '41020'
-      })
-      expect(agentWorktreeOf).toHaveBeenCalledWith(import.meta.dirname, path)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path)
       expect(phases).toEqual(['worktree', 'launching', 'discovering'])
     } finally {
       releaseNewSessionsOf(owner)
@@ -624,12 +609,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
         { kind: 'existing', path }
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledWith(
-        ['--bg'],
-        path,
-        undefined,
-        expect.objectContaining({ MINIMAP_PORT_BASE: '41020' })
-      )
+      expect(viaTerminal).toHaveBeenCalledWith(['--bg'], path)
       expect(create).not.toHaveBeenCalled()
     } finally {
       releaseNewSessionsOf(owner)
@@ -671,12 +651,39 @@ describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)'
   }
   const prompt = 'Arbeite in {{worktree}} auf {{branch}} ab {{base}}. {{spec}}'
 
-  function withWorktree(path: string, run: ClaudeProcess['runClaude']): NewSessionDependencies {
+  function withWorktree(
+    path: string,
+    run: ClaudeProcess['runClaude'],
+    create: NonNullable<NewSessionDependencies['worktrees']>['create'] = vi.fn()
+  ): NewSessionDependencies {
     return {
       ...dependencies(run, lookup),
-      worktrees: { rootsOf: () => [path], create: vi.fn(), agentWorktreeOf }
+      worktrees: { rootsOf: () => [path], create, agentWorktreeOf }
     }
   }
+
+  it('ein neuer Worktree: claude --bg im Terminal bekommt die Variablen', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
+    const viaTerminal = vi.fn(started)
+    try {
+      const result = await startNewSession(
+        withWorktree(path, vi.fn(), async () => ({ path })),
+        import.meta.dirname,
+        { folder: '', name: 'Im Worktree' },
+        owner,
+        () => {},
+        viaTerminal,
+        { kind: 'new', base: 'main', short: '7f3a' }
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(agentWorktreeOf).toHaveBeenCalledWith(import.meta.dirname, path)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path, undefined, variables)
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
 
   it('claude --bg ohne Terminal bekommt die Variablen, die Platzhalter sind gefüllt', async () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
