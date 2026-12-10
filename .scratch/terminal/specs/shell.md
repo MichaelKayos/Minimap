@@ -30,6 +30,7 @@ Entschieden im Grilling vom 9. Dezember 2026.
 | 20 | Keine Erklärtexte | Kachel, Vollbild, Baum und Rückfragen tragen keine erklärenden Sätze („Endet mit dem Fenster“, „Letzte Ausgabe bleibt lesbar“, erklärende Tooltips). Rückfragen sagen es im Titel; eine Erklärung bleibt nur, wo die App sie heute schon hat („Die Sessions laufen weiter.“). Entschieden am Clickdummy (Ticket 41). |
 | 21 | Shell in den Feldern | Mit den Feldern aus `app-rahmen/36` (Plan `app-rahmen/specs/felder.md`) gilt für Shells dasselbe wie für Sessions: Eine Shell steht in höchstens einem Feld; ein Klick auf ihre Kachel oder Zeile macht dieses Feld aktiv. Die Kopfzeile zeigt Terminal-Zeichen, Titel, Zustand als Wort, Shell und Startordner, rechts „Daneben“, Vergrößern (nur geteilt), ⋯ und ✕; bei einer beendeten Shell vorn „Neu öffnen“. ✕ in der Kopfzeile einer Shell schließt die Shell (mit Rückfrage, solange sie offen ist) und damit ihr Feld, auch ohne Teilung. An einer Session oder einem leeren Feld bleibt ✕ „Feld schließen“. `Strg+Umschalt+W` (`⌘⇧W`) tut dasselbe wie ✕. Das leere Feld bietet „Neues Terminal“. Kachel und Baum zeigen „in der Anordnung“ bzw. „im Feld“ auch für Shells. Wohin eine neue Shell kommt, regelt 22; das ersetzt in 16 „öffnet wie eine neue Session“. |
 | 22 | Neues Feld statt Ersetzen | Was geöffnet wird und noch in keinem Feld steht, ersetzt nie das aktive Feld, sondern bekommt ein neues Feld rechts neben dem aktiven, das aktiv wird; ist rechts kein Platz für zwei Felder der Mindestgröße (240 × 160), kommt es darunter, auch wenn dort ebenfalls kein Platz ist; dann rollt die Anordnung wie schon heute: „Neues Terminal“, „Neue Session“, ein Klick auf Kachel oder Zeile im Baum und Dateien (normaler Klick im Explorer, `Cmd/Strg+P`). Ein leeres aktives Feld wird gefüllt. Ohne Anordnung öffnet es im Vollbild; eine geparkte Anordnung öffnet sich dabei. Das ändert die Regel aus `app-rahmen/36` (Plan `felder.md`, „ersetzt das aktive Feld“) auch für Sessions und Dateien; gebaut wird es mit diesem Feature in [35](../issues/35-neues-feld-statt-ersetzen.md). |
+| 23 | Daneben: neu | Das Fenster „Session daneben öffnen“ zeigt vor den Sessions immer zwei Karten „Neue Session“ und „Neues Terminal“. Gewählt und mit einer Seite (Links, Rechts, Oben, Unten) bestätigt, startet dort eine neue Session bzw. öffnet eine neue Shell im neuen Feld an dieser Seite. Ohne Claude Code ist nur „Neue Session“ gesperrt. Der Modus für ein leeres Feld bleibt. Entschieden 2026-12-10 auf Wunsch des Nutzers; Ticket [50](../issues/50-daneben-neue-session-neues-terminal.md). |
 
 ## Tickets
 
@@ -43,10 +44,11 @@ Entschieden im Grilling vom 9. Dezember 2026.
 - [35](../issues/35-neues-feld-statt-ersetzen.md): Neues Feld statt Ersetzen
 - [48](../issues/48-shell-neuladen-ueberstehen.md): Shell übersteht das Neuladen des Fensters
 - [49](../issues/49-shell-programm-erkennen.md): Erkennen, ob in der Shell ein Programm läuft
+- [50](../issues/50-daneben-neue-session-neues-terminal.md): „Daneben“ bietet „Neue Session“ und „Neues Terminal“
 
 ## Reihenfolge
 
-Entschieden 2026-12-10: 42, 49, 43, 44, 48, dann 45, 46, 47. `terminal/25` läuft parallel und blockiert nur 43, nicht 42. Die Shell geht erst mit 48 an Nutzer. 38, 39 und 40 laufen nebenher.
+Entschieden 2026-12-10: 42, 49, 43, 44, 48, dann 45, 46, 47 und 50. `terminal/25` läuft parallel und blockiert nur 43, nicht 42. Die Shell geht erst mit 48 an Nutzer. 38, 39 und 40 laufen nebenher.
 
 ## Offen für später
 
