@@ -11,11 +11,10 @@ import { errorText } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
 import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
 import { useDialogsStore } from './dialogs'
-import { useLeaveGuardsStore } from './leave-guards'
 import { useNoticesStore } from './notices'
 import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
-import { sameContent } from '../shell/layout'
+import { sameContent, type Pane } from '../shell/layout'
 import { useViewStore } from './view'
 
 /** Ergebnis von `startInBackground`. */
@@ -36,7 +35,6 @@ export const useNewSessionStore = defineStore('newSession', () => {
   const terminals = useTerminalsStore()
   const view = useViewStore()
   const dialogs = useDialogsStore()
-  const guards = useLeaveGuardsStore()
   /** Ohne Claude Code öffnen Start und Fortsetzen das Fenster zur Fehlerbehebung (app-rahmen/32). */
   const startup = useStartupStore()
   const notices = useNoticesStore()
@@ -49,8 +47,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
     linkTicket = link
   }
 
+  /**
+   * Der Start im Vollbild. Eine offene Anordnung kommt hinter das Raster
+   * (app-rahmen/43), statt zu gehen: Dateien und Canvas behalten ihre
+   * Änderungen, und die Session bekommt danach ein Feld darin (`launch`).
+   */
   function showNewSession(state: NewSessionState): void {
-    terminals.leave()
+    if (view.layout) view.park()
+    else terminals.leave()
     terminals.newSession = state
     view.dispatch({ type: 'starting' })
   }
@@ -133,8 +137,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (!result.ok) {
       if (!confirmsInTerminal(result.failure)) return { kind: 'failed', message: result.failure.message }
       if (dialogs.busy() || isStarting()) return { kind: 'busy' }
-      // Das Vollbild löst die Anordnung auf: Ungespeichertes fragt vorher.
-      guards.leaving('all', () => showConfirmInTerminal(request, ticket))
+      // Das Vollbild behält die Anordnung hinter dem Raster: Nichts verlässt ein Feld, also fragt nichts.
+      showConfirmInTerminal(request, ticket)
       return { kind: 'confirm' }
     }
     terminals.builds.set(result.sessionId, steps.continueWith(state.build, terminals.builds.get(result.sessionId), performance.now()))
@@ -194,14 +198,15 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (fresh) view.dispatch({ type: 'split', edge: view.side() })
     const pane = view.activePane!
     await startInto(pane, request, ticket)
-    if (fresh && view.isSplit && view.panes.some(({ id }) => id === pane) && view.contentOf(pane) === undefined) {
-      view.dispatch({ type: 'close', pane })
-    }
+    // Auch hinter dem Raster: Die Anordnung kann inzwischen behalten sein.
+    const left = view.arrangementPanes.find(({ id }) => id === pane)
+    if (fresh && left && left.content === undefined && view.arrangementPanes.length > 1) view.dispatch({ type: 'close', pane })
   }
 
   /** Startet im Hintergrund; das Feld zeigt die Session, sobald sie ihre ID hat. */
   async function startInto(pane: PaneId, request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
-    const before = view.contentOf(pane)
+    const shownIn = (): Pane | undefined => view.arrangementPanes.find(({ id }) => id === pane)
+    const before = shownIn()?.content
     startingPanes.add(pane)
     const started = await startInBackground(request, ticket)
     startingPanes.delete(pane)
@@ -209,8 +214,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (started.kind !== 'started') return
     // Erst jetzt: Abbruch oder Fehler lassen das Ticket, wie es ist.
     if (ticket) linkTicket?.(ticket, started.sessionId)
-    // Nur wenn das Feld noch da ist und zeigt, was es beim Start zeigte; sonst läuft die Session weiter, ohne ein Feld zu nehmen.
-    if (view.panes.some(({ id }) => id === pane) && sameContent(view.contentOf(pane), before)) {
+    // Nur wenn das Feld noch da ist, auch hinter dem Raster, und zeigt, was es beim Start zeigte; sonst läuft die Session weiter, ohne ein Feld zu nehmen.
+    const now = shownIn()
+    if (now && sameContent(now.content, before)) {
       terminals.replaceWithSession(pane, started.sessionId)
     }
   }

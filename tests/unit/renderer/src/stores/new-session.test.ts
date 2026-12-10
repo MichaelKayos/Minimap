@@ -4,6 +4,7 @@ import type { SessionProgress } from '../../../../../src/shared/session-progress
 import { startBuild } from '../../../../../src/renderer/src/start/start-steps'
 import type { TicketLink } from '../../../../../src/renderer/src/shell/dialog-preset'
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
+import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leave-guards'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
@@ -235,5 +236,94 @@ describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', 
     newSessions.openDialog()
     expect(useDialogsStore().dialogOpen).toBe(true)
     expect(mainView.panes).toHaveLength(2)
+  })
+})
+
+describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verworfen', () => {
+  const canvas = { kind: 'file', path: 'plan.canvas' } as const
+  const file = { kind: 'file', path: 'a.md' } as const
+  const arrangement = () => mainView.arrangementPanes.map(({ content }) => content)
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: file })
+    mainView.dispatch({ type: 'split', edge: 'right', content: canvas })
+  })
+
+  it('will Claude Code eine Bestätigung, kommt die Anordnung mit der geänderten Canvas hinter das Raster, ohne zu fragen', async () => {
+    const guard = vi.fn(() => Promise.resolve(false))
+    useLeaveGuardsStore().registerLeaveGuard('p2', guard, () => true)
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: trust })
+    await newSessions.startNewSession()
+    await vi.waitFor(() => expect(mainView.view.kind).toBe('starting'))
+    expect(guard).not.toHaveBeenCalled()
+    expect(arrangement()).toEqual([file, canvas])
+    // Der Start im Terminal gelingt: Die Session kommt in ein neues Feld der Anordnung.
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    newSessions.startInTerminal({ cols: 80, rows: 24 })
+    await vi.waitFor(() => expect(mainView.activeTerminal).toBe('neu'))
+    expect(arrangement()).toEqual([file, canvas, { kind: 'session', id: 'neu', reading: false }])
+  })
+
+  it('läuft schon ein Start im Vollbild, kommt er nach vorn, und die Anordnung bleibt; danach bekommt die Session ein Feld darin', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)))
+    mainView.park()
+    const running = newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    // Inzwischen öffnet eine Datei die Anordnung wieder, dann „Neue Session“ noch einmal.
+    await terminals.showFile('b.md')
+    await newSessions.startNewSession()
+    expect(mainView.view.kind).toBe('starting')
+    expect(arrangement()).toEqual([file, canvas, { kind: 'file', path: 'b.md' }])
+    started({ ok: true, sessionId: 'neu' })
+    await running
+    expect(mainView.activeTerminal).toBe('neu')
+    expect(arrangement()).toEqual([file, canvas, { kind: 'file', path: 'b.md' }, { kind: 'session', id: 'neu', reading: false }])
+  })
+
+  it('„Start zeigen“ behält die offene Anordnung ebenso', () => {
+    terminals.newSession = { requestId: 1, build: startBuild(0) }
+    newSessions.showStarting()
+    expect(mainView.view.kind).toBe('starting')
+    expect(arrangement()).toEqual([file, canvas])
+  })
+})
+
+describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () => {
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+  })
+
+  it('zurück ins Raster während des Starts: Die Session kommt in ihr Feld der behaltenen Anordnung', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)))
+    const starting = newSessions.startNewSession()
+    expect(mainView.panes).toHaveLength(2)
+    mainView.park()
+    started({ ok: true, sessionId: 'neu' })
+    await starting
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'a.md' }, { kind: 'session', id: 'neu', reading: false }
+    ])
+  })
+
+  it('zurück ins Raster, und der Start scheitert: Das leere Feld geht auch aus der behaltenen Anordnung', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)))
+    const starting = newSessions.startNewSession()
+    mainView.park()
+    started({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
+    await starting
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])
+  })
+
+  it('schließt man das neue Feld während des Starts, läuft die Session ohne Feld weiter; nichts anderes schließt', async () => {
+    let started!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)))
+    const starting = newSessions.startNewSession()
+    mainView.dispatch({ type: 'close', pane: 'p2' })
+    started({ ok: true, sessionId: 'neu' })
+    await starting
+    expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])
+    expect(terminals.openIds).toEqual(['neu'])
   })
 })

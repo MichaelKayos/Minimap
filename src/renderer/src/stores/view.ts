@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { followSession, neighbour, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { close as closePaneOf, followSession, neighbour, replace as replacePane, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
 import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
@@ -69,6 +69,9 @@ export const useViewStore = defineStore('view', () => {
   function dispatch(event: ViewEvent): void {
     // Auch die behaltene Anordnung folgt einer Session auf ihre neue ID.
     if (event.type === 'follow' && parked.value) parked.value = followSession(parked.value, event.from, event.to)
+    // Ebenso Ersetzen und Schließen, etwa wenn eine neue Session ihr Feld bekommt, während das Raster vorn liegt (terminal/35).
+    if (event.type === 'replace' && parked.value) parked.value = replacePane(parked.value, event.pane, event.content)
+    if (event.type === 'close' && parked.value) parked.value = closePaneOf(parked.value, event.pane) ?? parked.value
     // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
     const shows = event.type === 'show' || event.type === 'open'
     if (shows && parked.value && !layoutOf(view.value)) unpark()

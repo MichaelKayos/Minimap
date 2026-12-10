@@ -141,18 +141,30 @@ describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
     expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
   })
 
-  it('auch der Wechsel in der Leiste und die Leseansicht fragen nicht, für ein Terminal wie für die Leseansicht (terminal/35)', async () => {
-    await store.switchSession(running('s'))
-    expect(mainView.activeTerminal).toBe('s')
-    await store.openSession(ended('h'))
-    expect(mainView.activeReading).toBe('h')
-    mainView.activate('p1')
-    await store.switchSession(ended('g'))
-    expect(mainView.activeReading).toBe('g')
+  /** Es fragte nichts, und die geänderte Datei steht noch in ihrem Feld. */
+  async function fileStays(): Promise<void> {
     await settle()
     expect(asked()).toBe(false)
-    expect(mainView.panes).toHaveLength(4)
     expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.txt' })
+  }
+
+  it('der Wechsel in der Leiste zu einem Terminal fragt nicht (terminal/35)', async () => {
+    await store.switchSession(running('s'))
+    expect(mainView.activeTerminal).toBe('s')
+    await fileStays()
+  })
+
+  it('die Leseansicht fragt nicht (terminal/35)', async () => {
+    await store.openSession(ended('h'))
+    expect(mainView.activeReading).toBe('h')
+    await fileStays()
+  })
+
+  it('der Wechsel in der Leiste zu einer Leseansicht fragt nicht (terminal/35)', async () => {
+    await store.switchSession(ended('g'))
+    expect(mainView.activeReading).toBe('g')
+    expect(mainView.panes).toHaveLength(2)
+    await fileStays()
   })
 
   it('ohne Änderungen fragt der Wechsel nie', async () => {
@@ -217,23 +229,14 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
     expect(besidePath()).toBe('d.txt')
   })
 
-  it('will Claude Code eine Bestätigung, löst das Vollbild die Anordnung auf: Das fragt, „Abbrechen“ lässt sie stehen', async () => {
+  it('will Claude Code eine Bestätigung, geht der Start ins Vollbild, ohne zu fragen: Die Anordnung mit der geänderten Datei bleibt hinter dem Raster', async () => {
     api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'workspace-trust', message: 'vertrauen?' } })
-    const started = newSessions.startNewSession()
-    await answer('cancel')
-    await started
-    expect(mainView.view.kind).toBe('open')
-    expect(besidePath()).toBe('d.txt')
-    // Das neue, leere Feld für den Start geht wieder.
-    expect(mainView.panes).toHaveLength(2)
-  })
-
-  it('„Verwerfen“ bringt den Start mit der Bestätigung ins Vollbild', async () => {
-    api.newSession.start.mockResolvedValue({ ok: false, failure: { kind: 'workspace-trust', message: 'vertrauen?' } })
-    const started = newSessions.startNewSession()
-    await answer('discard')
-    await started
+    await newSessions.startNewSession()
+    await settle()
+    expect(asked()).toBe(false)
     expect(mainView.view.kind).toBe('starting')
+    // Das neue, leere Feld für den Start geht wieder; die Datei bleibt mit ihren Änderungen.
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'c.txt' }, { kind: 'file', path: 'd.txt' }])
   })
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {
