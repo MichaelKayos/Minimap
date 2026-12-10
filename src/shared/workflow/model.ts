@@ -183,6 +183,11 @@ export interface Feature {
    * `WorkflowConfig.epics` gibt, sagt `featureEpic` (`epics.ts`).
    */
   epic: string
+  /**
+   * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
+   * `spec.md`, sessions/51), ohne Doppelte; leer ohne die Zeile.
+   */
+  sessions: string[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
 }

@@ -2,7 +2,7 @@
  * Das Workflow-Board, Schreiben von Tickets und Features: Änderungen mit
  * Schutz gegen gleichzeitige Änderungen von außen, Verschieben mit
  * „Rückgängig“, Schließen, Archivieren, Status, Einstellen und Wiederbeleben,
- * Anlegen, und Sessions an Tickets verknüpfen.
+ * Anlegen, und Sessions an Tickets und Features verknüpfen.
  */
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
@@ -13,7 +13,7 @@ import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { errorText, fileProblemMessage } from '../errors/readable-error'
 import { reportError } from '../errors/report-error'
-import type { TicketLink } from '../sessions/dialog-preset'
+import { isFeatureLink, type SessionLink, type TicketLink } from '../sessions/dialog-preset'
 import { describeChange, statusLabel } from '../workflow/ticket-words'
 import type { PendingChange } from '../workflow/ticket-view'
 import { pendingNotice } from '../workflow/workflow-notices'
@@ -203,13 +203,8 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     return done
   }
 
-  /**
-   * Nach dem Start: Session-ID ans Ticket, auf Wunsch neue Spalte. Ändert sich
-   * die Datei gleichzeitig, versucht die App es einmal mit dem neuen Stand:
-   * Die Verknüpfung ergänzt nur. Scheitert es, merkt sich der Hauptprozess sie
-   * zum Wiederholen. `true`, wenn sie geschrieben ist.
-   */
-  async function writeLink(link: TicketLink & { sessionId: string }): Promise<boolean> {
+  /** Session-ID ans Ticket, auf Wunsch neue Spalte; ändert sich die Datei gleichzeitig, einmal mit dem neuen Stand. */
+  async function ticketLinkWritten(link: TicketLink & { sessionId: string }): Promise<boolean> {
     const change: TicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
     for (let attempt = 0; attempt < 2; attempt++) {
       const current = findTicket(link.path)
@@ -217,22 +212,59 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
       const result = await api.workflow.update({ path: link.path, hash: current.hash, change }).catch(() => undefined)
       if (result?.kind === 'saved') {
         replaceTicket(result.ticket)
-        if (failedLinks.value.some(({ sessionId }) => sessionId === link.sessionId)) {
-          failedLinks.value = failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId)
-          api.workflow.forgetLink({ sessionId: link.sessionId })
-        }
-        // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
-        notices.closeKind('link-failed')
         return true
       }
       if (result?.kind !== 'changed' || !result.ticket) break
       replaceTicket(result.ticket)
     }
-    const remembered: PendingLink = {
-      sessionId: link.sessionId,
-      path: link.path,
-      ...(link.stage ? { stage: link.stage } : {})
+    return false
+  }
+
+  /** Session-ID ans Feature selbst (sessions/51); der Hauptprozess ergänzt auf dem Stand der Datei. */
+  async function featureLinkWritten(id: string, sessionId: string): Promise<boolean> {
+    const result = await api.workflow.linkFeatureSession({ feature: id, sessionId }).catch(() => undefined)
+    if (result?.kind !== 'saved') return false
+    // Sofort im Baum, bis der Wächter `spec.md` neu gelesen hat.
+    const current = state.snapshot
+    if (current) {
+      const features = current.features.map((one) =>
+        one.id === id && !one.sessions.includes(sessionId) ? { ...one, sessions: [...one.sessions, sessionId] } : one
+      )
+      state.snapshot = { ...current, features }
     }
+    return true
+  }
+
+  /** Was sich das Fenster über eine gescheiterte Verknüpfung merkt. */
+  function pendingOf(link: SessionLink & { sessionId: string }): PendingLink | undefined {
+    if (!isFeatureLink(link)) {
+      return { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
+    }
+    const feature = state.features.find(({ id }) => id === link.feature)
+    return feature && { sessionId: link.sessionId, path: feature.path, feature: true }
+  }
+
+  /**
+   * Nach dem Start: Session-ID ans Ticket, auf Wunsch neue Spalte, oder ans
+   * Feature. Ändert sich die Datei gleichzeitig, versucht die App es mit dem
+   * neuen Stand: Die Verknüpfung ergänzt nur. Scheitert es, merkt sich der
+   * Hauptprozess sie zum Wiederholen. `true`, wenn sie geschrieben ist.
+   */
+  async function writeLink(link: SessionLink & { sessionId: string }): Promise<boolean> {
+    const done = isFeatureLink(link)
+      ? await featureLinkWritten(link.feature, link.sessionId)
+      : await ticketLinkWritten(link)
+    if (done) {
+      if (failedLinks.value.some(({ sessionId }) => sessionId === link.sessionId)) {
+        failedLinks.value = failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId)
+        api.workflow.forgetLink({ sessionId: link.sessionId })
+      }
+      // Der Hinweis auf die gescheiterte Verknüpfung stimmt nicht mehr.
+      notices.closeKind('link-failed')
+      return true
+    }
+    const remembered = pendingOf(link)
+    if (!remembered) return false
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
     notices.show({ kind: 'link-failed', tone: 'error', text: m().workflow.ticket.linkFailed, ttl: NOTICE_TTL.window })
@@ -248,6 +280,15 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     return done
   }
 
+  /** Verknüpft eine Session von Hand mit dem Feature selbst (sessions/51): aus „Verknüpfen …“ oder durch Ziehen im Baum. */
+  async function linkFeatureSession(id: string, sessionId: string): Promise<boolean> {
+    const found = state.features.find((one) => one.id === id)
+    if (!found) return false
+    const done = await writeLink({ feature: id, sessionId })
+    if (done) boardNotices.reportFor(found.path, m().workflow.links.linked(found.title), false)
+    return done
+  }
+
   /** Eine gescheiterte Verknüpfung nicht mehr versuchen. */
   function discardLink(sessionId: string): void {
     failedLinks.value = failedLinks.value.filter((link) => link.sessionId !== sessionId)
@@ -256,7 +297,10 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
 
   function retryLink(sessionId: string): void {
     const waiting = failedLinks.value.find((link) => link.sessionId === sessionId)
-    if (waiting) void writeLink(waiting)
+    if (!waiting) return
+    if (!waiting.feature) return void writeLink(waiting)
+    const feature = state.features.find(({ path }) => path === waiting.path)
+    if (feature) void writeLink({ feature: feature.id, sessionId })
   }
 
   function archiveTicket(path: string): Promise<boolean> {
@@ -392,6 +436,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     failedLinksOf,
     writeLink,
     linkSession,
+    linkFeatureSession,
     discardLink,
     retryLink
   }

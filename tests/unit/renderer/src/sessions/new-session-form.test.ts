@@ -91,12 +91,17 @@ describe('Verknüpfung mit einem Ticket', () => {
   })
 
   it('wechselt keine Spalte, wenn es keine Zielspalte gibt', () => {
-    expect(ticketLinkFor(preset(), true)?.stage).toBeUndefined()
+    expect(ticketLinkFor(preset(), true)).toEqual({ path: '.scratch/a/issues/01.md', stage: undefined })
   })
 
   it('nimmt ohne Ticket-Block den Link der Vorgabe', () => {
     const link = { path: 'x.md', stage: 's' }
     expect(ticketLinkFor({ name: '', prompt: '', link }, false)).toBe(link)
+  })
+
+  it('nimmt ohne Ticket-Block auch ein Feature der Vorgabe (sessions/51)', () => {
+    const link = { feature: 'alpha' }
+    expect(ticketLinkFor({ name: '', prompt: '', link }, true)).toBe(link)
   })
 })
 

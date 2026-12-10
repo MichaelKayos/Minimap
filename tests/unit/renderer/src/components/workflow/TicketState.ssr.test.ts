@@ -33,6 +33,7 @@ const feature: Feature = {
   sunset: false,
   sunsetReason: '',
   epic: '',
+  sessions: [],
   specHash: ''
 }
 

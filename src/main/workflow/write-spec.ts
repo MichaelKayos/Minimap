@@ -4,7 +4,7 @@
  */
 import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
 import { joinPath } from '../../shared/workflow/paths'
-import { assignedEpicSpec, editedFeatureSpec, isFolderName } from '../../shared/workflow/write-plan'
+import { assignedEpicSpec, editedFeatureSpec, isFolderName, linkedSessionSpec } from '../../shared/workflow/write-plan'
 import type { BoardWrite } from './board'
 import { writeOutcome, type WriteOutcome } from './entries'
 
@@ -116,4 +116,28 @@ async function assignEpicTo(
   return writeFeatureSpec(write, joinPath(feature.path, 'spec.md'), hash, (current) =>
     assignedEpicSpec(current, feature, epic, write.language)
   )
+}
+
+/**
+ * „Mit Feature verknüpfen“ (sessions/51): die Session in `sessions:` der
+ * `spec.md`, ohne `spec.md` in einer neuen. Die Verknüpfung ergänzt nur;
+ * darum gilt sie für den Stand, den die Datei beim Schreiben hat, nicht für
+ * den gelesenen der Oberfläche. Steht die Session schon dort, bleibt die Datei.
+ */
+export async function linkFeatureSession(
+  write: BoardWrite,
+  input: { feature: string; sessionId: string }
+): Promise<FeatureEditResult> {
+  if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
+  const found = await findFeature(write, input.feature)
+  if ('kind' in found) return found
+  const { feature } = found
+  const spec = joinPath(feature.path, 'spec.md')
+  const result = await write.files.update(
+    write.environmentPath,
+    spec,
+    (current) => linkedSessionSpec(current, feature, input.sessionId, write.language),
+    { create: true }
+  )
+  return featureOutcome(writeOutcome(result, spec))
 }

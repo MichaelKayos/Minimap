@@ -1,5 +1,5 @@
 import type { Effort, Model, NewSessionRequest, PermissionMode } from '../../../shared/new-session'
-import type { DialogPreset, TicketLink } from './dialog-preset'
+import type { DialogPreset, SessionLink } from './dialog-preset'
 
 /** Die Eingaben des Dialogs; `''` steht in jeder Auswahl für „Standard“. */
 export interface NewSessionInput {
@@ -48,8 +48,8 @@ export function startRequest(input: NewSessionInput): NewSessionRequest {
   }
 }
 
-/** Mit welchem Ticket die neue Session verknüpft wird, und ob es dabei die Spalte wechselt. */
-export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): TicketLink | undefined {
+/** Mit welchem Ticket oder Feature die neue Session verknüpft wird, und ob ein Ticket dabei die Spalte wechselt. */
+export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): SessionLink | undefined {
   if (preset?.ticket) return { path: preset.ticket.path, stage: moveTicket ? preset.ticket.moveTo?.id : undefined }
   return preset?.link
 }

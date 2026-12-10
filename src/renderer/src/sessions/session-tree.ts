@@ -1,7 +1,9 @@
 /**
  * Der Session-Baum der Seitenleiste (sessions/42): Feature und Ticket als
  * Überschriften, darunter die Sessions, die das Ticket führt, und Sessions,
- * die aus einer anderen gestartet wurden, unter dieser. Beendete ohne
+ * die aus einer anderen gestartet wurden, unter dieser. Sessions am Feature
+ * selbst (sessions/51) stehen unter seiner Überschrift vor den Tickets; hängt
+ * eine Session an Ticket und Feature, steht sie beim Ticket. Beendete ohne
  * laufende Nachkommen fassen sich je Ebene zu „n beendet“ zusammen.
  * Sessions ohne Ticket, die gerade in der Claude-Desktop-App oder VS Code
  * laufen und sich hier nur lesen lassen, stehen getrennt unter „In anderer App“.
@@ -48,6 +50,8 @@ interface GroupNode<S extends TreeSession = TreeSession> {
   /** Ein Feature, „Ohne Ticket“ (`loose`) oder „In anderer App“ (`hosted`). */
   kind: 'feature' | 'loose' | 'hosted'
   key: string
+  /** Bei einem Feature seine ID (Ordnername). */
+  feature?: string | undefined
   title: string
   needsYou: boolean
   hit: boolean
@@ -59,7 +63,7 @@ export type TreeNode<S extends TreeSession = TreeSession> = SessionNode<S> | Fol
 export interface TreeInput<S extends TreeSession> {
   sessions: readonly S[]
   tickets: readonly Pick<Ticket, 'path' | 'feature' | 'number' | 'title' | 'sessions'>[]
-  features: readonly Pick<Feature, 'id' | 'title'>[]
+  features: readonly (Pick<Feature, 'id' | 'title'> & Partial<Pick<Feature, 'sessions'>>)[]
   titleOf: (session: S) => string
   /** Die Suche, schon ohne Leerraum am Rand. Leer: keine Suche. */
   query?: string | undefined
@@ -175,30 +179,48 @@ function needsYouIn(nodes: readonly TreeNode[]): boolean {
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]
 
-/**
- * Die oberste Ebene je Ticket und die Sessions ohne Ticket; von diesen getrennt
- * die, die gerade in einer anderen App laufen. Es zählt nur die oberste Session:
- * Ihre Nachkommen bleiben unter ihr.
- */
-function placeRoots<S extends TreeSession>(roots: S[], tickets: readonly TicketInput[], sessions: readonly S[]) {
+/** Je Session (heutige ID) der erste Eintrag, der sie in `sessions` führt. */
+function ownerOf<T extends { sessions?: readonly string[] | undefined }, S extends TreeSession>(
+  owners: readonly T[],
+  sessions: readonly S[]
+): Map<string, T> {
   const find = sessionLookup(sessions)
-  const ticketOf = new Map<string, TicketInput>()
-  for (const ticket of tickets) {
-    for (const id of ticket.sessions) {
+  const owner = new Map<string, T>()
+  for (const one of owners) {
+    for (const id of one.sessions ?? []) {
       const session = find(id)
-      if (session && !ticketOf.has(session.id)) ticketOf.set(session.id, ticket)
+      if (session && !owner.has(session.id)) owner.set(session.id, one)
     }
   }
+  return owner
+}
+
+const append = <K, S>(map: Map<K, S[]>, key: K, session: S): void => {
+  map.set(key, [...(map.get(key) ?? []), session])
+}
+
+/**
+ * Die oberste Ebene je Ticket, dann je Feature (Sessions am Feature selbst),
+ * und die Sessions ohne beides; von diesen getrennt die, die gerade in einer
+ * anderen App laufen. Es zählt nur die oberste Session: Ihre Nachkommen
+ * bleiben unter ihr.
+ */
+function placeRoots<S extends TreeSession>(roots: S[], input: TreeInput<S>) {
+  const ticketOf = ownerOf(input.tickets, input.sessions)
+  const featureOf = ownerOf(input.features, input.sessions)
   const byTicket = new Map<TicketInput, S[]>()
+  const byFeature = new Map<string, S[]>()
   const loose: S[] = []
   const hosted: S[] = []
   for (const session of roots) {
     const ticket = ticketOf.get(session.id)
-    if (ticket) byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), session])
+    const feature = featureOf.get(session.id)
+    if (ticket) append(byTicket, ticket, session)
+    else if (feature) append(byFeature, feature.id, session)
     else if (session.hostApp) hosted.push(session)
     else loose.push(session)
   }
-  return { byTicket, loose, hosted }
+  return { byTicket, byFeature, loose, hosted }
 }
 
 function ticketNode<S extends TreeSession>(
@@ -216,23 +238,36 @@ function ticketNode<S extends TreeSession>(
   return { kind: 'ticket', key, ticket, needsYou: needsYouIn(children), hit, children }
 }
 
-function featureNodes<S extends TreeSession>(byTicket: Map<TicketInput, S[]>, context: Context<S>): TreeNode<S>[] {
-  const { features } = context.input
+/**
+ * Je Feature seine Überschrift: zuerst die Sessions am Feature selbst, dann
+ * die Tickets. Ein Feature ohne eigene Sessions mit nur einem Ticket zeigt
+ * keine Überschrift, sondern das Ticket als „Feature › NN Titel“.
+ */
+function featureNodes<S extends TreeSession>(
+  byTicket: Map<TicketInput, S[]>,
+  byFeature: Map<string, S[]>,
+  context: Context<S>
+): TreeNode<S>[] {
+  const { features, query } = context.input
   const order = (id: string): number => {
     const at = features.findIndex((feature) => feature.id === id)
     return at < 0 ? features.length : at
   }
-  const ids = [...new Set([...byTicket.keys()].map(({ feature }) => feature))].sort((a, b) => order(a) - order(b))
+  const ticketFeatures = [...byTicket.keys()].map(({ feature }) => feature)
+  const ids = [...new Set([...ticketFeatures, ...byFeature.keys()])].sort((a, b) => order(a) - order(b))
   return ids.flatMap((id): TreeNode<S>[] => {
     const title = features.find((feature) => feature.id === id)?.title || id
+    const key = `f:${id}`
+    const hit = matches(title, query)
+    const own = sessionNodes(byFeature.get(id) ?? [], context, key, hit || matches(id, query))
     const tickets = [...byTicket.keys()]
       .filter(({ feature }) => feature === id)
       .sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number))
     const nodes = tickets.flatMap((ticket) => ticketNode(ticket, title, byTicket.get(ticket) ?? [], context) ?? [])
-    if (!nodes.length) return []
-    if (tickets.length === 1) return [{ ...nodes[0]!, featureTitle: title }]
-    const hit = matches(title, context.input.query)
-    return [{ kind: 'feature', key: `f:${id}`, title, needsYou: needsYouIn(nodes), hit, children: nodes }]
+    if (!own.length && !nodes.length) return []
+    if (!own.length && tickets.length === 1) return [{ ...nodes[0]!, featureTitle: title }]
+    const children = [...own, ...nodes]
+    return [{ kind: 'feature', key, feature: id, title, needsYou: needsYouIn(children), hit, children }]
   })
 }
 
@@ -261,9 +296,9 @@ export function sessionTree<S extends TreeSession>(input: TreeInput<S>, titles: 
   }
   const query = input.query?.trim() || undefined
   const context: Context<S> = { input: { ...input, query }, childrenOf, searching: !!query }
-  const { byTicket, loose, hosted } = placeRoots(roots, input.tickets, input.sessions)
+  const { byTicket, byFeature, loose, hosted } = placeRoots(roots, input)
   return [
-    ...featureNodes(byTicket, context),
+    ...featureNodes(byTicket, byFeature, context),
     ...groupNode('loose', LOOSE_KEY, titles.loose, loose, context),
     ...groupNode('hosted', HOSTED_KEY, titles.hosted, hosted, context)
   ]

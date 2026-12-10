@@ -20,6 +20,7 @@ const alpha = feature({
   description: 'Erstes.',
   path: '.scratch/alpha',
   epic: 'welt',
+  sessions: [],
   specHash: 'h1'
 })
 const kaputt = feature({
@@ -27,6 +28,7 @@ const kaputt = feature({
   title: 'Kaputt',
   path: '.scratch/kaputt',
   epic: 'Farm Wirtschaft',
+  sessions: [],
   specHash: 'h3'
 })
 const portale = feature({ id: 'portale', title: 'Portale', path: '.scratch/portale', epic: 'aussenwelt' })

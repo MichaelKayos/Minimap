@@ -8,7 +8,7 @@
 import type { PendingLink } from '../../../shared/contract/workflow'
 import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
-import { isArchived, isClosed, isOpenWork, ticketOfSession, type NextStart } from '../../../shared/workflow/board'
+import { isArchived, isClosed, ticketOfSession, type NextStart } from '../../../shared/workflow/board'
 import type { Criterion, Feature, Ticket, TicketChange } from '../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../shared/workflow/paths'
 import { ticketStateWord, type TicketStateWord } from './ticket-state'
@@ -176,11 +176,23 @@ export function referenceToAdd(
 
 /**
  * Was eine Session über ihr Ticket zeigt, an Kachel und Kopf: verknüpft (der
- * Chip zum Ticket), Verknüpfung gescheitert (mit „Feature #04“ oder dem Pfad,
- * wenn das Ticket fehlt), oder das Angebot zu verknüpfen, wenn es ein offenes
- * Ticket in einem laufenden Feature gibt. `undefined`: nichts.
+ * Chip zum Ticket), am Feature selbst (der Chip zum Board, sessions/51; ein
+ * Ticket geht vor), Verknüpfung gescheitert (mit „Feature #04“, dem Feature
+ * oder dem Pfad, wenn das Ziel fehlt), oder das Angebot zu verknüpfen, wenn es
+ * ein laufendes Feature gibt. `undefined`: nichts.
  */
-type SessionTicket = { kind: 'linked'; ticket: Ticket } | { kind: 'failed'; label: string } | { kind: 'offer' }
+type SessionTicket =
+  | { kind: 'linked'; ticket: Ticket }
+  | { kind: 'feature'; feature: Feature }
+  | { kind: 'failed'; label: string }
+  | { kind: 'offer' }
+
+/** Die Beschriftung einer gescheiterten Verknüpfung. */
+function failedLabel(link: PendingLink, tickets: readonly Ticket[], features: readonly Feature[]): string {
+  if (link.feature) return features.find(({ path }) => path === link.path)?.title ?? link.path
+  const target = tickets.find(({ path }) => path === link.path)
+  return target ? `${featureTitle(features, target.feature)} #${target.number}` : link.path
+}
 
 export function sessionTicket(
   sessionId: string | undefined,
@@ -191,13 +203,11 @@ export function sessionTicket(
   if (!sessionId) return undefined
   const linked = ticketOfSession(tickets, sessionId)
   if (linked) return { kind: 'linked', ticket: linked }
+  const owner = features.find(({ sessions }) => sessions.includes(sessionId))
+  if (owner) return { kind: 'feature', feature: owner }
   const link = failedLinks.find((one) => one.sessionId === sessionId)
-  if (link) {
-    const target = tickets.find(({ path }) => path === link.path)
-    return { kind: 'failed', label: target ? `${featureTitle(features, target.feature)} #${target.number}` : link.path }
-  }
-  const open = tickets.some((one) => isOpenWork(one) && !features.find(({ id }) => id === one.feature)?.sunset)
-  return open ? { kind: 'offer' } : undefined
+  if (link) return { kind: 'failed', label: failedLabel(link, tickets, features) }
+  return features.some(({ sunset }) => !sunset) ? { kind: 'offer' } : undefined
 }
 
 /** Der Name eines Features, sonst seine ID. */
