@@ -33,6 +33,11 @@ onUnmounted(() => emit('slot', props.shell.id, undefined))
 function open(): void {
   shells.show(props.shell.id)
 }
+
+/** ✕ und „Schließen“: Eine offene Shell fragt, solange in ihr ein Programm läuft (terminal/43). */
+function close(): void {
+  void shells.close(props.shell.id)
+}
 </script>
 
 <template>
@@ -41,6 +46,15 @@ function open(): void {
       <AppIcon name="terminal" />
       <button type="button" class="open-session" :aria-label="t.environment.shell.openNamed(title)" @click.stop="open">
         <span>{{ title }}</span>
+      </button>
+      <button
+        type="button"
+        class="icon-button close-shell"
+        :title="t.environment.shellClose.close"
+        :aria-label="t.environment.shellClose.close"
+        @click.stop="close"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
       </button>
     </h2>
     <p class="facts">
@@ -51,6 +65,14 @@ function open(): void {
     <div ref="slot" class="live"></div>
     <footer class="tile-meta">
       <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
+      <span v-if="shell.state === 'ended'" class="ended-actions">
+        <button type="button" class="button close-ended" @click.stop="close">
+          {{ t.environment.shellClose.closeEnded }}
+        </button>
+        <button type="button" class="button reopen" @click.stop="shells.reopen(shell.id)">
+          {{ t.environment.shellClose.reopen }}
+        </button>
+      </span>
     </footer>
   </article>
 </template>
@@ -100,6 +122,7 @@ function open(): void {
 
 .open-session {
   display: block;
+  flex: 1;
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -156,11 +179,42 @@ function open(): void {
   border-radius: var(--radius-m);
 }
 
+.close-shell {
+  flex: none;
+}
+
+.close-shell svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
 .tile-meta {
   display: flex;
   flex-shrink: 0;
-  height: 20px;
+  min-height: 20px;
   align-items: center;
+}
+
+/* Wie im Clickdummy: rechts unten, klein. */
+.ended-actions {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.ended-actions .button {
+  min-height: 24px;
+  padding: 1px 9px;
+  font-size: var(--text-s);
+}
+
+/* Die letzte Ausgabe bleibt lesbar, etwas zurückgenommen. */
+.ended .live {
+  opacity: 0.72;
 }
 
 .in-layout {

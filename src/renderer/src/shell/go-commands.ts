@@ -25,6 +25,8 @@ type GoPlan =
   | { do: 'notice'; notice: 'noneNeedsYou' | 'besideNeedsContent' }
   /** Am aktiven Feld: teilen (das neue Feld ist leer und aktiv, app-rahmen/38), vergrößern und wiederherstellen (app-rahmen/42), schließen oder das Nachbarfeld wählen (app-rahmen/41). */
   | { do: 'pane'; action: PaneAction }
+  /** Das aktive Feld zeigt eine Shell: Schließen schließt sie wie ihr ✕, auch ohne Teilung (terminal/43, Entscheidung 21). */
+  | { do: 'closeShell' }
 
 export interface GoState {
   /** Dialog oder Dateisuche liegt darüber (technik/137). */
@@ -33,6 +35,8 @@ export interface GoState {
   hasLayout: boolean
   /** Es gibt mehr als ein Feld: Nur dann lässt sich eines vergrößern. */
   multiplePanes: boolean
+  /** Das aktive Feld zeigt eine Shell (terminal/43). */
+  shellPane?: boolean
   /** Die Sessions des Rasters in der Folge ihrer Kacheln. */
   sessions: Session[]
   /** Die Session, die gerade im Vordergrund ist, falls es eine gibt. */
@@ -82,8 +86,10 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
       return state.hasLayout
         ? { do: 'pane', action: { split: command === 'splitRight' ? 'right' : 'bottom' } }
         : { do: 'notice', notice: 'besideNeedsContent' }
-    case 'maximize':
     case 'closePane':
+      if (state.shellPane) return { do: 'closeShell' }
+      return state.multiplePanes ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
+    case 'maximize':
     case 'paneLeft':
     case 'paneRight':
     case 'paneUp':

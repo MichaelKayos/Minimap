@@ -2,9 +2,10 @@
 /**
  * Eine Shell in einem Feld (terminal/42, Plan `.scratch/terminal/specs/shell.md`,
  * Entscheidung 21): Kopfzeile mit Terminal-Zeichen, Titel, Zustand als Wort,
- * Shell und Startordner; rechts „Daneben“, Vergrößern, ⋯ und ✕ wie an jedem Feld. Darunter
+ * Shell und Startordner; rechts „Daneben“, Vergrößern, ⋯ und ✕. Darunter
  * die Stelle, an die EnvironmentView das Terminal der Shell hängt (`stage`).
- * ✕ schließt bis terminal/43 nur das Feld; die Shell bleibt als Kachel.
+ * ✕ schließt die Shell und damit ihr Feld, auch ohne Teilung (terminal/43);
+ * bei einer beendeten steht davor „Neu öffnen“.
  */
 import { computed, useTemplateRef } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
@@ -27,6 +28,11 @@ const title = computed(() => shells.titleOf(props.shellId))
 /** Der Startordner relativ zur Umgebung (terminal/47); der volle Pfad im Tooltip. */
 const folder = computed(() => shells.folderOf(props.shellId))
 const stateWord = computed(() => shellStateWord(shell.value, t.value.environment.shell))
+/** ✕ schließt die Shell, mit Rückfrage, solange in ihr ein Programm läuft (Entscheidung 21). */
+const close = computed(() => ({
+  label: t.value.environment.shellClose.close,
+  run: () => void shells.close(props.shellId)
+}))
 
 /** Die Stelle für das Terminal, an die EnvironmentView es hängt. */
 defineExpose({ stage })
@@ -46,7 +52,12 @@ defineExpose({ stage })
           <span v-if="folder" class="fact folder" :title="shell.folder">{{ folder }}</span>
         </p>
       </div>
-      <PaneActions :pane="pane" beside />
+      <div class="end">
+        <button v-if="shell.state === 'ended'" type="button" class="button reopen" @click="shells.reopen(shellId)">
+          {{ t.environment.shellClose.reopen }}
+        </button>
+        <PaneActions :pane="pane" beside :close="close" />
+      </div>
     </header>
     <div class="frame">
       <div ref="stage" class="stage"></div>
@@ -79,6 +90,13 @@ defineExpose({ stage })
 .bar.active-pane {
   background: var(--accent-bg);
   box-shadow: inset 0 2px var(--accent);
+}
+
+.end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
 }
 
 .identity,

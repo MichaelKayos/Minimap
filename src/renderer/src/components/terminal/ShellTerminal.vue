@@ -149,7 +149,8 @@ function listen(): void {
       // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.
       const notice = terminalNotice(exit, m().failures.terminal)
       if (notice) terminal.write(notice)
-      shells.ended(shellId)
+      // Mit Code 0 gehen Kachel und Feld, sonst bleibt die letzte Ausgabe lesbar (terminal/43).
+      shells.exited(shellId, exit)
     })
   )
 }
@@ -180,7 +181,7 @@ async function start(): Promise<void> {
     if (!unmounted) shells.opened(props.shellId, result)
   } catch (error) {
     reportError('Shell öffnen', error)
-    if (!unmounted) shells.ended(props.shellId)
+    if (!unmounted) shells.ended(props.shellId, { kind: 'start-failed' })
   }
 }
 

@@ -4,15 +4,36 @@
  * Texte kommen aus dem Katalog (`environment.shell`). Den Titel wählt `shell-title.ts`.
  */
 
-/** Was eine Shell zeigt: ihr Startordner und ob sie noch läuft. */
+import { exitCodeOfPty, type PtyExit } from '../../../shared/terminal'
+import { failedToStart } from '../../../shared/terminal-notice'
+
+/**
+ * Wie eine Shell endete, wenn ihre Kachel bleibt (terminal/43): `code` und
+ * `signal` nur, wenn sie selbst endete; `stopped`: von Minimap beendet;
+ * `lost`: Verbindung verloren; `start-failed`: Start gescheitert.
+ */
+export type ShellEnd =
+  | { kind: 'code'; code: number }
+  | { kind: 'signal'; signal: number }
+  | { kind: 'stopped' }
+  | { kind: 'lost' }
+  | { kind: 'start-failed' }
+
+/** Was eine Shell zeigt: ihr Startordner, ob sie noch läuft und wie sie endete. */
 interface ShellFacts {
   state: 'open' | 'ended'
   folder?: string | undefined
+  end?: ShellEnd | undefined
 }
 
 interface ShellTexts {
   open: string
   ended: string
+  endedCode: (code: number) => string
+  endedSignal: (signal: number) => string
+  stopped: string
+  lost: string
+  startFailed: string
 }
 
 /** Der letzte Teil eines Pfads, unter Windows wie unter Unix; leer ohne Pfad. */
@@ -20,7 +41,36 @@ export function folderName(folder: string | undefined): string {
   return folder?.split(/[\\/]/).filter(Boolean).at(-1) ?? ''
 }
 
+/**
+ * Das Ende, das der Port meldet, als Zustand der Kachel (Entscheidung 8);
+ * `undefined` bei Code 0, gezählt wie im Hauptprozess: Kachel und Feld
+ * verschwinden (Entscheidung 10). Beendete die App sie, zählt das vor dem
+ * Signal, das sie dazu schickte.
+ */
+export function shellEndOf(exit: PtyExit): ShellEnd | undefined {
+  if (exit.kind === 'host-lost') return { kind: 'lost' }
+  if (exit.kind !== 'exited') return { kind: 'start-failed' }
+  if (exit.killed) return { kind: 'stopped' }
+  if (failedToStart(exit)) return { kind: 'start-failed' }
+  if (exitCodeOfPty(exit) === 0) return undefined
+  return exit.signal ? { kind: 'signal', signal: exit.signal } : { kind: 'code', code: exit.code }
+}
+
 /** Der Zustand als Wort, nie als Farbe allein (Entscheidung 8). */
 export function shellStateWord(shell: ShellFacts, texts: ShellTexts): string {
-  return shell.state === 'open' ? texts.open : texts.ended
+  if (shell.state === 'open') return texts.open
+  switch (shell.end?.kind) {
+    case 'code':
+      return texts.endedCode(shell.end.code)
+    case 'signal':
+      return texts.endedSignal(shell.end.signal)
+    case 'stopped':
+      return texts.stopped
+    case 'lost':
+      return texts.lost
+    case 'start-failed':
+      return texts.startFailed
+    default:
+      return texts.ended
+  }
 }
