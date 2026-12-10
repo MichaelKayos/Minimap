@@ -9,7 +9,7 @@ import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import type { ShellEntry } from '../../stores/shells'
 import { useShellsStore } from '../../stores/shells'
-import { shellStateWord, shellTitle } from '../../terminal/shell-facts'
+import { shellStateWord } from '../../terminal/shell-facts'
 import AppIcon from '../frame/AppIcon.vue'
 
 const props = defineProps<{ shell: ShellEntry }>()
@@ -20,7 +20,9 @@ const emit = defineEmits<{
 
 const shells = useShellsStore()
 const t = useMessages()
-const title = computed(() => shellTitle(props.shell, t.value.environment.shell))
+const title = computed(() => shells.titleOf(props.shell.id))
+/** Der Startordner relativ zur Umgebung, klein unter dem Titel (terminal/47). */
+const folder = computed(() => shells.folderOf(props.shell.id))
 const stateWord = computed(() => shellStateWord(props.shell, t.value.environment.shell))
 const inLayout = computed(() => shells.inArrangement.has(props.shell.id))
 
@@ -45,6 +47,7 @@ function open(): void {
       <span class="state-word">{{ stateWord }}</span>
       <span v-if="shell.shell" class="kind">{{ shell.shell }}</span>
     </p>
+    <p v-if="folder" class="folder" :title="shell.folder">{{ folder }}</p>
     <div ref="slot" class="live"></div>
     <footer class="tile-meta">
       <p class="in-layout" :hidden="!inLayout">{{ t.environment.view.inLayout }}</p>
@@ -128,6 +131,16 @@ function open(): void {
   color: var(--red);
 }
 
+.folder {
+  flex-shrink: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .kind::before {
   margin-inline-end: 8px;
   content: '·';

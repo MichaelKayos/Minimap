@@ -5,6 +5,7 @@ import { useSessionsStore } from '../../../../../src/renderer/src/stores/session
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { fakeApi } from '../../../api-module'
+import { useEnvironmentStore } from '../../../../../src/renderer/src/stores/environment'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const shell = (id: string): Content => ({ kind: 'shell', shell: id })
@@ -97,6 +98,47 @@ describe('Menü und Explorer (terminal/46)', () => {
     shells.follow()
     fakeApi().emit('explorer.terminalChosen', 'src/main')
     expect(shells.shells).toEqual([{ id: '1', state: 'open', connected: false, startIn: 'src/main' }])
+  })
+})
+
+describe('Titel (terminal/47)', () => {
+  it('ohne Sequenz „Terminal · Ordner“, gleiche Titel ab der zweiten mit Nummer, stabil über das Schließen', () => {
+    shells.openNew()
+    shells.openNew()
+    shells.openNew('src')
+    expect(shells.titleOf('1')).toBe('Terminal')
+    shells.opened('1', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap' })
+    shells.opened('2', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap' })
+    expect([shells.titleOf('1'), shells.titleOf('2'), shells.titleOf('3')]).toEqual([
+      'Terminal · Minimap',
+      'Terminal · Minimap (2)',
+      'Terminal · src'
+    ])
+    // Setzt die erste einen eigenen Titel, behält die zweite ihre Nummer; eine neue nimmt die kleinste freie.
+    shells.retitled('1', 'npm run dev')
+    expect([shells.titleOf('1'), shells.titleOf('2')]).toEqual(['npm run dev', 'Terminal · Minimap (2)'])
+    shells.openNew()
+    shells.opened('4', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap' })
+    expect(shells.titleOf('4')).toBe('Terminal · Minimap')
+    shells.retitled('3', 'npm run dev')
+    expect(shells.titleOf('3')).toBe('npm run dev (2)')
+  })
+
+  it('ein leerer Titel oder der Pfad einer .exe fällt auf den Standard zurück', () => {
+    shells.openNew('docs')
+    shells.retitled('1', 'vim')
+    expect(shells.titleOf('1')).toBe('vim')
+    shells.retitled('1', 'C:\\WINDOWS\\system32\\cmd.exe')
+    expect(shells.titleOf('1')).toBe('Terminal · docs')
+    expect(shells.byId('1')?.title).toBeUndefined()
+  })
+
+  it('der Startordner relativ zur Umgebung', () => {
+    useEnvironmentStore().environment = { name: 'Minimap', path: 'C:\\Projekte\\Minimap' }
+    shells.openNew()
+    shells.openNew('src/main')
+    expect(shells.folderOf('1')).toBe('Minimap')
+    expect(shells.folderOf('2')).toBe('Minimap/src/main')
   })
 })
 

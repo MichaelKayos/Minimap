@@ -237,9 +237,10 @@ describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
     await nextTick()
     const tiles = wrapper.findAll('.raster > article')
     expect(tiles.map((tile) => tile.classes('shell'))).toEqual([false, false, false, true, true])
+    // Gleiche Titel: die zweite mit Nummer (terminal/47, Entscheidung 19).
     expect(tiles.slice(3).map((tile) => tile.get('.open-session').text())).toEqual([
       'Terminal · demo',
-      'Terminal · demo'
+      'Terminal · demo (2)'
     ])
     const counts = wrapper.get('ul[aria-label="Sessions je Status"]')
     expect(counts.findAll('li').map((li) => li.text())).toEqual(['1 braucht dich', '2 frei', '0 laufen'])

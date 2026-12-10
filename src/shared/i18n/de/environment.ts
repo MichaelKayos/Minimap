@@ -246,6 +246,10 @@ export const environment = {
    */
   sessionMenu: {
     renameBlocked: (reason: string) => `Umbenennen: ${reason}`
+  },
+  /** Gleiche Titel von Shells: ab der zweiten mit Nummer, „Terminal · src (2)“ (terminal/47, Entscheidung 19). */
+  shellTitle: {
+    numbered: (title: string, number: number) => `${title} (${number})`
   }
 }
 

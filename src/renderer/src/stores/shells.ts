@@ -7,7 +7,16 @@ import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
 import { useViewStore } from './view'
 import { m } from '../composables/use-i18n'
-import { shellTitle } from '../terminal/shell-facts'
+import {
+  cleanTitle,
+  numberTitles,
+  shellTitleText,
+  startFolderLabel,
+  titleKey,
+  type TitleNumber
+} from '../terminal/shell-title'
+import { folderName } from '../terminal/shell-facts'
+import { useEnvironmentStore } from './environment'
 
 /**
  * Eine Shell dieses Fensters (terminal/42, Begriff **Shell** in GLOSSARY.md).
@@ -27,6 +36,8 @@ export interface ShellEntry {
   folder?: string
   /** „Terminal hier öffnen“: der gewünschte Ordner relativ zur Umgebung (terminal/46); ohne die Wurzel. */
   startIn?: string
+  /** Der Titel aus der Titel-Sequenz, bereinigt (terminal/47); ohne: „Terminal · Ordner“. */
+  title?: string | undefined
 }
 
 /**
@@ -105,10 +116,37 @@ export const useShellsStore = defineStore('shells', () => {
     change(id, { state: 'ended', connected: true })
   }
 
-  /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen. */
+  /**
+   * Die Nummern gleicher Titel (Entscheidung 19). Was eine Shell schon trug,
+   * merkt sich die Zuordnung; nur ein Wechsel ihres Titels gibt die Nummer frei.
+   */
+  let numbers: ReadonlyMap<string, TitleNumber> = new Map()
+  const numbered = computed(() => {
+    numbers = numberTitles(
+      numbers,
+      shells.value.map((shell) => ({ id: shell.id, key: titleKey(shell) }))
+    )
+    return numbers
+  })
+
+  /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */
   function titleOf(id: string): string {
-    const shell = byId(id) ?? { state: 'ended' as const }
-    return shellTitle(shell, m().environment.shell)
+    const texts = { title: m().environment.shell.title, numbered: m().environment.shellTitle.numbered }
+    return shellTitleText(byId(id) ?? {}, numbered.value.get(id)?.number ?? 1, texts)
+  }
+
+  /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */
+  function folderOf(id: string): string | undefined {
+    const shell = byId(id)
+    const name = useEnvironmentStore().environment?.name ?? (shell?.startIn ? undefined : folderName(shell?.folder))
+    return name ? startFolderLabel(name, shell?.startIn) : undefined
+  }
+
+  /** Die Shell setzt einen Titel (OSC 0/2); ein leerer oder nur der Pfad einer `.exe` fällt auf den Standard zurück. */
+  function retitled(id: string, raw: string): void {
+    const title = cleanTitle(raw)
+    if (byId(id)?.title === title) return
+    change(id, { title })
   }
 
   /** Das Feld der gezeigten Anordnung mit der Shell. */
@@ -128,6 +166,8 @@ export const useShellsStore = defineStore('shells', () => {
     inArrangement,
     byId,
     titleOf,
+    folderOf,
+    retitled,
     openNew,
     follow,
     openInto,

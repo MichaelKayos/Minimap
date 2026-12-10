@@ -222,5 +222,8 @@ export const environment: EnvironmentMessages = {
   },
   sessionMenu: {
     renameBlocked: (reason) => `Rename: ${reason}`
+  },
+  shellTitle: {
+    numbered: (title, number) => `${title} (${number})`
   }
 }

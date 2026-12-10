@@ -32,12 +32,12 @@ async function tree(sessions: Session[] = [session('a')]) {
   return wrapper
 }
 
-/** Zwei Shells: die erste in ihrem Feld, die zweite beendet und zurück im Raster. */
+/** Zwei Shells: die erste in ihrem Feld, die zweite in `src` beendet und zurück im Raster. */
 async function twoShells() {
   const shells = useShellsStore()
   const view = useViewStore()
   shells.openNew()
-  shells.openNew()
+  shells.openNew('src')
   shells.opened('1', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap' })
   shells.opened('2', { ok: true, shell: 'pwsh', folder: 'C:\\Projekte\\Minimap\\src' })
   shells.ended('2')

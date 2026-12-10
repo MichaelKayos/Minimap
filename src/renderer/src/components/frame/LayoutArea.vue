@@ -21,7 +21,7 @@ import type { Pane } from '../../shell/layout'
 import { paneAnnouncement, paneFacts, type PaneFacts } from '../../shell/pane-announcement'
 import { startTitle } from '../../sessions/session-facts'
 import { sessionStatusWord } from '../../sessions/status'
-import { shellStateWord, shellTitle } from '../../terminal/shell-facts'
+import { shellStateWord } from '../../terminal/shell-facts'
 import { arrange, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -114,8 +114,7 @@ const factsOf = ({ content }: Pane): PaneFacts =>
       },
       shell: (id) => {
         const shell = shells.byId(id) ?? { state: 'ended' as const }
-        const texts = t.value.environment.shell
-        return { title: shellTitle(shell, texts), status: shellStateWord(shell, texts) }
+        return { title: shells.titleOf(id), status: shellStateWord(shell, t.value.environment.shell) }
       }
     },
     t.value.environment.pane.empty

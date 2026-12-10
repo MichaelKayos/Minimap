@@ -19,6 +19,7 @@ import { pasteStepOf } from '../../terminal/clipboard-paste'
 import { keyInputOf, terminalKeysFor, type TerminalAction } from '../../terminal/terminal-keys'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../terminal/terminal-look'
 import { fitScheduler, resizeThrottle, terminalSizingFor } from '../../terminal/terminal-sizing'
+import { titlePerFrame } from '../../terminal/shell-title'
 
 /**
  * Das Terminal einer Shell (terminal/42): wie das einer Session zieht es
@@ -144,8 +145,19 @@ function listen(): void {
   )
 }
 
+/** Der Titel aus OSC 0/2, höchstens einmal je Bild (terminal/47). */
+function followTitle(): void {
+  const titles = titlePerFrame((title) => shells.retitled(props.shellId, title), requestAnimationFrame)
+  const changed = terminal.onTitleChange((title) => titles.push(title))
+  cleanups.push(
+    () => changed.dispose(),
+    () => titles.dispose()
+  )
+}
+
 async function start(): Promise<void> {
   listen()
+  followTitle()
   const input = terminal.onData((data) => api.shell.write({ shellId: props.shellId, data }))
   const resize = terminal.onResize((size) => resizes.request(size))
   cleanups.push(

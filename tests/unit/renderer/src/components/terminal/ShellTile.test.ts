@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { mountWithApp } from '../../../../mount'
 import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
 import { useShellsStore, type ShellEntry } from '../../../../../../src/renderer/src/stores/shells'
@@ -9,14 +10,18 @@ import ShellTile from '../../../../../../src/renderer/src/components/terminal/Sh
 const entry: ShellEntry = { id: '1', state: 'open', connected: true, shell: 'zsh', folder: '/Users/luis/minimap' }
 
 describe('ShellTile (terminal/42)', () => {
-  it('ist sichtbar ein Terminal mit „offen“ als Wort und ohne Ort', () => {
+  it('ist sichtbar ein Terminal mit „offen“ als Wort und ohne Ort; darunter klein der Startordner (terminal/47)', async () => {
     const { wrapper } = mountWithApp(ShellTile, { props: { shell: entry } })
+    useShellsStore().shells = [entry]
+    await nextTick()
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['tile', 'shell', 'has-live']))
     expect(wrapper.classes()).not.toContain('session')
     expect(wrapper.find('.title svg').exists()).toBe(true)
     expect(wrapper.get('.open-session').text()).toBe('Terminal · minimap')
     expect(wrapper.get('.open-session').attributes('aria-label')).toBe('Terminal öffnen: Terminal · minimap')
     expect(wrapper.findAll('.facts > span').map((one) => one.text())).toEqual(['offen', 'zsh'])
+    expect(wrapper.get('.folder').text()).toBe('minimap')
+    expect(wrapper.get('.folder').attributes('title')).toBe('/Users/luis/minimap')
     expect(wrapper.find('.location').exists()).toBe(false)
     expect(wrapper.find('.status-word').exists()).toBe(false)
   })
@@ -54,7 +59,9 @@ describe('ShellPane (terminal/42)', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('h1 svg').exists()).toBe(true)
     expect(wrapper.get('h1').text()).toBe('Terminal · minimap')
-    expect(wrapper.findAll('.facts > span').map((one) => one.text())).toEqual(['offen', 'pwsh', 'C:\\arbeit\\minimap'])
+    // Der Startordner relativ zur Umgebung (terminal/47), der volle Pfad im Tooltip.
+    expect(wrapper.findAll('.facts > span').map((one) => one.text())).toEqual(['offen', 'pwsh', 'minimap'])
+    expect(wrapper.get('.folder').attributes('title')).toBe('C:\\arbeit\\minimap')
     expect(wrapper.find('.maximize-pane').exists()).toBe(true)
     // „Daneben“ wie bei einer Session: das Raster-Popup neben diesem Feld (Entscheidung 21).
     await wrapper.get('.split-session').trigger('click')

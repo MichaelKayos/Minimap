@@ -89,6 +89,15 @@ vi.mock('@xterm/xterm', () => ({
     type(data: string): void {
       this.onDataListener?.(data)
     }
+    private onTitleListener: ((title: string) => void) | undefined
+    onTitleChange(listener: (title: string) => void) {
+      this.onTitleListener = listener
+      return { dispose: () => (this.onTitleListener = undefined) }
+    }
+    /** Wie eine Titel-Sequenz (OSC 0/2) der Shell. */
+    setTitle(title: string): void {
+      this.onTitleListener?.(title)
+    }
     resize(cols: number, rows: number): void {
       this.onResizeListener?.({ cols, rows })
     }
@@ -145,6 +154,28 @@ describe('ShellTerminal (terminal/42)', () => {
     await flushPromises()
     expect(api.shell.open).toHaveBeenCalledWith({ shellId: '1', size: { cols: 80, rows: 24 }, folder: 'src/main' })
     wrapper.unmount()
+  })
+
+  it('übernimmt den Titel aus der Sequenz höchstens einmal je Bild; der Pfad einer .exe gilt als leer (terminal/47)', async () => {
+    const frames: FrameRequestCallback[] = []
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => frames.push(run))
+    const { wrapper } = mountShell()
+    await flushPromises()
+    const shells = useShellsStore()
+    xterm.instances[0]!.setTitle('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+    frames.splice(0).forEach((run) => run(0))
+    expect(shells.titleOf('1')).toBe('Terminal · projekt')
+    xterm.instances[0]!.setTitle('npm run dev')
+    xterm.instances[0]!.setTitle('npm test')
+    expect(frames).toHaveLength(1)
+    expect(shells.titleOf('1')).toBe('Terminal · projekt')
+    frames.splice(0).forEach((run) => run(0))
+    expect(shells.titleOf('1')).toBe('npm test')
+    xterm.instances[0]!.setTitle('')
+    frames.splice(0).forEach((run) => run(0))
+    expect(shells.titleOf('1')).toBe('Terminal · projekt')
+    wrapper.unmount()
+    frame.mockRestore()
   })
 
   it('sagt nur kurz „Terminal wird verbunden“, bis die erste Ausgabe kommt', async () => {
