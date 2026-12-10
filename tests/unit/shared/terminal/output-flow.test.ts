@@ -38,6 +38,20 @@ describe('Flusskontrolle der Ausgabe einer Shell (terminal/42)', () => {
     expect(pty.resume).toHaveBeenCalledOnce()
   })
 
+  it('beginnt nach dem Neuladen von vorn und liest weiter, auch wenn nie bestätigt wird (terminal/48)', () => {
+    const pty = ptyFake()
+    const flow = outputFlow(pty)
+    flow.sent(150_000)
+    expect(pty.pause).toHaveBeenCalledOnce()
+
+    flow.reset()
+    expect(pty.resume).toHaveBeenCalledOnce()
+    flow.sent(OUTPUT_FLOW.highChars)
+    expect(pty.pause).toHaveBeenCalledOnce()
+    flow.reset()
+    expect(pty.resume).toHaveBeenCalledOnce()
+  })
+
   it('das Fenster bestätigt in Stücken von 5 000 Zeichen', () => {
     const ack = vi.fn()
     const processed = ackCounter(ack)

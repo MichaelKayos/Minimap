@@ -19,6 +19,12 @@ export const OUTPUT_FLOW = {
 export interface OutputFlow {
   sent(chars: number): void
   acked(chars: number): void
+  /**
+   * Das Fenster ist weg oder neu (Neuladen, terminal/48): Was es noch nicht
+   * bestätigt hat, bestätigt es nie mehr. Die Zählung beginnt von vorn, und die
+   * PTY liest weiter: Ohne Fenster hält sie nicht an, ein Dev-Server läuft weiter.
+   */
+  reset(): void
 }
 
 export function outputFlow(
@@ -37,6 +43,12 @@ export function outputFlow(
     acked(chars) {
       unacked = Math.max(0, unacked - chars)
       if (!paused || unacked >= limits.lowChars) return
+      paused = false
+      pty.resume()
+    },
+    reset() {
+      unacked = 0
+      if (!paused) return
       paused = false
       pty.resume()
     }

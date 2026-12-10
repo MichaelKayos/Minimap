@@ -9,7 +9,7 @@ import type { Disposable } from '../../ports/disposable'
 
 interface ShellDependencies {
   platform: Pick<HostPlatform, 'shellTerminal'>
-  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell' | 'ackShell'>
+  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell' | 'ackShell' | 'shellsOf' | 'forgetShell'>
   registry: Pick<WindowRegistry, 'environmentOf'>
 }
 
@@ -19,10 +19,15 @@ export function routeShell(router: AppRouter, { platform, terminals, registry }:
     open: ({ shellId, size }, sender): ShellOpened => {
       const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'no-environment' }
-      const command = platform.shellTerminal()
-      terminals.openShell(sender, shellId, size, { command, cwd: environment.path })
-      return { ok: true, shell: command.name, folder: environment.path }
+      // Nach dem Neuladen bleibt es bei der Shell, die schon läuft, mit ihrem Ordner (terminal/48).
+      const running = terminals.openShell(sender, shellId, size, {
+        command: platform.shellTerminal(),
+        cwd: environment.path
+      })
+      return { ok: true, ...running }
     },
+    kept: (_input, sender) => (sender.isDestroyed() ? [] : terminals.shellsOf(sender)),
+    forget: ({ shellId }, sender) => terminals.forgetShell(sender, shellId),
     write: ({ shellId, data }, sender) => terminals.writeShell(sender, shellId, data),
     resize: ({ shellId, size }, sender) => terminals.resizeShell(sender, shellId, size),
     ack: ({ shellId, chars }, sender) => terminals.ackShell(sender, shellId, chars)

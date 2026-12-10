@@ -125,6 +125,51 @@ describe('Fenster-Bereich je Seite', () => {
     expect(held.dispose).toHaveBeenCalled()
   })
 
+  it.each([
+    ['destroyed', false],
+    ['render-process-gone', false],
+    ['did-navigate', true]
+  ])('sagt bei %s, ob die Seite neu lädt (terminal/48)', (event, reloading) => {
+    const app = new EventEmitter()
+    scopes.track(shellOf(app))
+    const contents = new FakeContents()
+    app.emit('web-contents-created', {}, contents)
+    const scope = scopeOf(contents)
+    let seen: boolean | undefined
+    scope.own({ dispose: () => (seen = scope.reloading) })
+
+    contents.emit(event)
+
+    expect(seen).toBe(reloading)
+  })
+
+  it('nach einem Absturz gilt das Neuladen nicht mehr als Neuladen des alten Bereichs', () => {
+    const app = new EventEmitter()
+    scopes.track(shellOf(app))
+    const contents = new FakeContents()
+    app.emit('web-contents-created', {}, contents)
+    const crashed = scopeOf(contents)
+
+    contents.emit('render-process-gone')
+    contents.emit('did-navigate')
+
+    expect(crashed.alive).toBe(false)
+    expect(crashed.reloading).toBe(false)
+  })
+
+  it('gibt beim Ende durch das Neuladen schon den neuen Bereich, und der bleibt', () => {
+    const contents = new FakeContents()
+    const before = scopeOf(contents)
+    let during: ReturnType<typeof scopeOf> | undefined
+    before.own({ dispose: () => (during = scopeOf(contents)) })
+
+    endScopeOf(contents, 'reload')
+
+    expect(during?.alive).toBe(true)
+    expect(during).not.toBe(before)
+    expect(scopeOf(contents)).toBe(during)
+  })
+
   it('beginnt nach dem Neuladen einen neuen Bereich', () => {
     const contents = new FakeContents()
     const before = scopeOf(contents)

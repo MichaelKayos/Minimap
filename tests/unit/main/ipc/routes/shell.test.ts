@@ -9,7 +9,17 @@ const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], 
 const environment = { name: 'Nordlicht', path: 'D:\\nordlicht' } as Environment
 
 function harness(environmentOf: (page: Page) => Environment | null) {
-  const terminals = { openShell: vi.fn(), writeShell: vi.fn(), resizeShell: vi.fn(), ackShell: vi.fn() }
+  const terminals = {
+    openShell: vi.fn((_page: Page, _id: string, _size: unknown, { command: chosen, cwd }) => ({
+      shell: chosen.name as string,
+      folder: cwd as string
+    })),
+    writeShell: vi.fn(),
+    resizeShell: vi.fn(),
+    ackShell: vi.fn(),
+    shellsOf: vi.fn(() => [{ shellId: '2', shell: 'zsh', folder: '/u/src', ended: true }]),
+    forgetShell: vi.fn()
+  }
   const route = routeHarness<Page>((router) =>
     routeShell(router, { platform: { shellTerminal: () => command }, terminals, registry: { environmentOf } })
   )
@@ -55,4 +65,25 @@ it('lehnt eine leere oder zu lange Nummer ab', async () => {
     route.call(shell.open, { shellId: 'x'.repeat(65), size: { cols: 80, rows: 24 } }, page)
   ).rejects.toThrow()
   expect(terminals.openShell).not.toHaveBeenCalled()
+})
+
+it('nach dem Neuladen nennt das Öffnen Shell und Ordner der laufenden Shell, nicht die Wurzel von heute (terminal/48)', async () => {
+  const { route, terminals } = harness(() => environment)
+  terminals.openShell.mockReturnValueOnce({ shell: 'zsh', folder: 'D:\\nordlicht\\src' })
+  expect(await route.call(shell.open, { shellId: '1', size: { cols: 80, rows: 24 } }, page)).toEqual({
+    ok: true,
+    shell: 'zsh',
+    folder: 'D:\\nordlicht\\src'
+  })
+})
+
+it('nennt die Shells, die das Neuladen überstanden, und vergisst eine beendete für das Fenster (terminal/48)', async () => {
+  const { route, terminals } = harness(() => environment)
+  expect(await route.call(shell.kept, undefined, page)).toEqual([
+    { shellId: '2', shell: 'zsh', folder: '/u/src', ended: true }
+  ])
+  expect(terminals.shellsOf).toHaveBeenCalledExactlyOnceWith(page)
+  expect(await route.call(shell.kept, undefined, { id: 8, isDestroyed: () => true } as Page)).toEqual([])
+  route.send(shell.forget, { shellId: '2' }, page)
+  expect(terminals.forgetShell).toHaveBeenCalledExactlyOnceWith(page, '2')
 })

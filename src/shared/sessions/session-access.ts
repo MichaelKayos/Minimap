@@ -155,8 +155,8 @@ export type AccessEvent =
   | { readonly type: 'checked'; readonly attempt: number }
   /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
   | { readonly type: 'attach-end'; readonly attempt: number }
-  /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen). */
-  | { readonly type: 'window-gone'; readonly owner: number }
+  /** Der Bereich des Fensters endet (Schließen, Absturz, Neuladen); `reload`: Es lädt neu, seine Shells bleiben (terminal/48). */
+  | { readonly type: 'window-gone'; readonly owner: number; readonly reload?: true }
 
 type AccessOwnEffect =
   /** Die kurze ID nachschlagen; `attachId`, wenn sie aus Start oder Fortsetzen schon feststeht. */
@@ -478,7 +478,7 @@ function renameBegin(state: SessionAccess, { sessionId }: { sessionId: string })
  * Fortsetzen bleibt, bis es fertig ist: Sonst begänne ein zweites. Ein
  * Anhängen der Seite startet keine PTY mehr.
  */
-function windowGone(state: SessionAccess, { owner }: { owner: number }): AccessStep {
+function windowGone(state: SessionAccess, { owner, reload }: { owner: number; reload?: true }): AccessStep {
   const reserved = Object.fromEntries(Object.entries(state.reserved).filter(([, held]) => held.owner !== owner))
   const resuming = Object.fromEntries(
     Object.entries(state.resuming).flatMap(([sessionId, resume]): [string, Resume][] => {
@@ -492,7 +492,10 @@ function windowGone(state: SessionAccess, { owner }: { owner: number }): AccessS
       attempt.owner === owner ? { ...attempt, gone: true as const } : attempt
     ])
   )
-  return terminal({ ...state, reserved, resuming, attaching }, { type: 'detach-window', owner })
+  return terminal(
+    { ...state, reserved, resuming, attaching },
+    { type: 'detach-window', owner, ...(reload && { reload }) }
+  )
 }
 
 /**
