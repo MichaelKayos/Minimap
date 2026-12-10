@@ -4,23 +4,40 @@
  * seine Seite; was die App mit ihren Fenstern tut, entscheidet `windows/windows.ts`.
  */
 import { join } from 'node:path'
-import { app, BrowserWindow, type BaseWindow } from 'electron'
+import { pathToFileURL } from 'node:url'
+import { app, BrowserWindow, net, protocol, type BaseWindow } from 'electron'
 import { LANGUAGE_ARGUMENT } from '../../../shared/i18n'
 import type { AppWindow, WindowHost } from '../../ports/app-windows'
 import type { PlatformId } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
 import type { Page } from '../../ports/page'
+import { pathPlatform } from '../platform'
 import { appPageMatcher } from './app-page'
+import { APP_CONTENT_SECURITY_POLICY, APP_PAGE_URL, APP_SCHEME, appFileOf } from './app-protocol'
 import { dotImage } from './attention-dot'
 import { denyWindowOpen, mayNavigate } from './page-guards'
 import { changeZoom, fitTitleBarOverlay, frameOptions } from './title-bar'
 
 /**
- * Die Seite der App im Paket. Der Pfad gilt relativ zum Bündel (out/main), nicht zu
+ * Der Ordner der Oberfläche im Paket. Der Pfad gilt relativ zum Bündel (out/main), nicht zu
  * dieser Quelldatei: Electron Vite bündelt den Hauptprozess in eine Datei
  * (tests/lint/pfade-im-buendel.test.ts).
  */
-const APP_INDEX = join(import.meta.dirname, '../renderer/index.html')
+const APP_ROOT = join(import.meta.dirname, '../renderer')
+
+/**
+ * Liefert die Dateien der Oberfläche über `app://` aus (technik/181), mit der CSP
+ * als Kopfzeile. Was nicht im Ordner der Oberfläche liegt, gibt es nicht (404).
+ */
+async function serveAppFile(request: Request): Promise<Response> {
+  const file = appFileOf(request.url, APP_ROOT, pathPlatform)
+  // Eine Datei, die es nicht gibt, lässt `net.fetch` scheitern: auch das ist 404.
+  const found = file ? await net.fetch(pathToFileURL(file).href).catch(() => null) : null
+  if (!found) return new Response(null, { status: 404 })
+  const headers = new Headers(found.headers)
+  headers.set('Content-Security-Policy', APP_CONTENT_SECURITY_POLICY)
+  return new Response(found.body, { status: found.status, headers })
+}
 
 /** Das offene Fenster der Seite, gefunden über ihre `id`. */
 export function browserWindowOf(page: Pick<Page, 'id'>): BrowserWindow | undefined {
@@ -89,7 +106,7 @@ function wrap(window: BrowserWindow): AppWindow {
 interface WindowHostOptions {
   /** Der Rahmen hängt vom System ab (app-rahmen/28). */
   host: PlatformId
-  /** Im Paket lädt die Seite aus der Datei, beim Entwickeln vom Dev-Server. */
+  /** Im Paket lädt die Seite über `app://`, beim Entwickeln vom Dev-Server. */
   packaged: boolean
   log: Pick<Logger, 'error'>
 }
@@ -97,6 +114,13 @@ interface WindowHostOptions {
 export function electronWindowHost({ host, packaged, log }: WindowHostOptions): WindowHost {
   /** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
   const devServerUrl = packaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
+  // Vor „bereit“: Erst als sicher und standard gemeldet, gilt `'self'` der CSP für
+  // `app://minimap` und `fetch` geht dorthin. Ausgeliefert wird ab dem ersten Fenster.
+  if (!devServerUrl)
+    protocol.registerSchemesAsPrivileged([
+      { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+    ])
+  let serving = Boolean(devServerUrl)
 
   return {
     open({ title, state, minimum, language, icon }) {
@@ -136,7 +160,11 @@ export function electronWindowHost({ host, packaged, log }: WindowHostOptions): 
       if (state.maximized) window.maximize()
       // Ein Fenster der App öffnet nie ein weiteres; Links gehen über `app.openExternal` (A2).
       window.webContents.setWindowOpenHandler(denyWindowOpen)
-      const loaded = devServerUrl ? window.loadURL(devServerUrl) : window.loadFile(APP_INDEX)
+      if (!serving) {
+        protocol.handle(APP_SCHEME, serveAppFile)
+        serving = true
+      }
+      const loaded = window.loadURL(devServerUrl ?? APP_PAGE_URL)
       loaded.catch((error: unknown) => log.error('Fenster laden', error))
       return appWindowOf(window)
     },
@@ -156,7 +184,7 @@ export function electronWindowHost({ host, packaged, log }: WindowHostOptions): 
       return window ? appWindowOf(window) : null
     },
 
-    isAppPage: appPageMatcher(APP_INDEX, devServerUrl),
+    isAppPage: appPageMatcher(devServerUrl),
 
     zoom(page, step) {
       const window = browserWindowOf(page)
