@@ -16,6 +16,11 @@ describe('Kacheln im Raster', () => {
     expect(keys(rasterTiles({ sessions: others, all: others, builds: new Map() }))).toEqual(['a', 'b', 'c'])
   })
 
+  it('eine Session ohne Status steht vor einer beendeten und hinter einer laufenden', () => {
+    const list = [session('e', 'ended'), session('u'), session('c', 'running')]
+    expect(keys(rasterTiles({ sessions: list, all: list, builds: new Map() }))).toEqual(['c', 'u', 'e'])
+  })
+
   it('die neue Session steht ohne ID schon dort, wo sie nach dem Start steht', () => {
     const start = startBuild(100, { name: 'Entwurf', prompt: '' })
     const before = rasterTiles({ sessions: others, all: others, newSession: { build: start }, builds: new Map() })

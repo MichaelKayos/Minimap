@@ -36,7 +36,7 @@ describe('Was der Umschalter anbietet', () => {
 })
 
 describe('Gruppen nach Status', () => {
-  it('ordnet wie das Raster: braucht dich, frei, läuft, beendet, unbekannt', () => {
+  it('ordnet wie das Raster: braucht dich, frei, läuft, unbekannt, beendet', () => {
     const list = [
       session({ id: 'u' }),
       session({ id: 'e', status: 'ended' }),
@@ -48,8 +48,8 @@ describe('Gruppen nach Status', () => {
       'needs-you',
       'free',
       'running',
-      'ended',
-      undefined
+      undefined,
+      'ended'
     ])
   })
 

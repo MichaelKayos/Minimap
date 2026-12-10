@@ -1,16 +1,18 @@
-import { sessionRank, sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
+import { sessionRank, sessionStatuses, unknownRank, type Session, type SessionStatus } from '../../../shared/session'
 import { isComplete, type Build } from './start-steps'
 import { canOpen } from './session-facts'
 
 /**
  * Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5),
- * aus `sessionRank`. Ohne bekannten Status steht eine Session hinter allen,
- * auch hinter den beendeten (anders als im Raster).
+ * aus `sessionRank`. Ohne bekannten Status steht eine Session nach `unknownRank`,
+ * vor den beendeten, wie im Raster.
  */
 const statusOrder: readonly (SessionStatus | undefined)[] = [
-  ...[...sessionStatuses].sort((a, b) => sessionRank[a] - sessionRank[b]),
-  undefined
+  ...sessionStatuses.map((status) => ({ status, rank: sessionRank[status] })),
+  { status: undefined, rank: unknownRank }
 ]
+  .sort((a, b) => a.rank - b.rank)
+  .map(({ status }) => status)
 
 interface SwitcherGroup {
   status: SessionStatus | undefined
