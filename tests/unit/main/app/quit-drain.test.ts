@@ -56,7 +56,7 @@ describe('Ende der App mit hängenden Terminals', () => {
     try {
       // Eine Sitzung ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
       const session = {
-        processes: { list: () => Promise.resolve([]), signal: () => {} },
+        processes: { list: () => Promise.resolve([]), listNow: () => [], signal: () => {} },
         wait: () => Promise.resolve()
       }
       const unix = unixPty({ error: vi.fn(), info: vi.fn() }, undefined, session)

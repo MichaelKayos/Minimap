@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   groupsOf,
+  killSessionsNow,
   parseProcessList,
   sessionMembers,
   systemProcesses,
@@ -111,7 +112,119 @@ describe('Prozesse des Systems', () => {
     expect(log.error).toHaveBeenCalledWith('Prozesse der Sitzung lesen', expect.any(Error))
   })
 
+  it('listNow fragt ps synchron, mit Frist 500 ms', () => {
+    const runNow = vi.fn(
+      (_file: string, _args: string[], _options: { timeout: number; encoding: 'utf8' }) => '300 100 300 300\n'
+    )
+    const log = { error: vi.fn() }
+    expect(systemProcesses(log, undefined, runNow).listNow()).toEqual([
+      { pid: 300, parent: 100, group: 300, session: 300 }
+    ])
+    expect(runNow).toHaveBeenCalledWith('ps', ['-A', '-o', 'pid=,ppid=,pgid=,sess='], {
+      timeout: 500,
+      encoding: 'utf8'
+    })
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('scheitert ps in listNow (auch nach der Frist), ist die Liste leer und der Fehler steht im Protokoll', () => {
+    const log = { error: vi.fn() }
+    const failed = systemProcesses(log, undefined, () => {
+      throw new Error('ETIMEDOUT')
+    })
+    expect(failed.listNow()).toEqual([])
+    expect(log.error).toHaveBeenCalledWith('Prozesse der Sitzung lesen', expect.any(Error))
+  })
+
   it('ein Signal an einen Prozess, den es nicht gibt, wirft nicht', () => {
     expect(() => systemProcesses({ error: vi.fn() }).signal(2_147_483_646, 'SIGHUP')).not.toThrow()
+  })
+})
+
+describe('Sitzungen beim Beenden der App hart beenden', () => {
+  /** Falsche Prozesse: eine Liste für `listNow` und was an Signalen ankam. */
+  function fakeProcesses(rows: ProcessRow[]) {
+    const signals: Array<[number, string]> = []
+    const lists = { async: 0, now: 0 }
+    return {
+      signals,
+      lists,
+      processes: {
+        list: () => (lists.async++, Promise.resolve(rows)),
+        listNow: () => (lists.now++, rows),
+        signal: (pid: number, signal: string) => void signals.push([pid, signal])
+      }
+    }
+  }
+
+  const living: ProcessRow[] = [
+    { pid: 1, parent: 0, group: 1, session: 1 },
+    { pid: SELF, parent: 1, group: SELF, session: SELF },
+    { pid: LEADER, parent: SELF, group: LEADER, session: LEADER },
+    { pid: 301, parent: LEADER, group: LEADER, session: LEADER },
+    // Hintergrund-Job in eigener Gruppe, ignoriert SIGHUP
+    { pid: 302, parent: LEADER, group: 302, session: LEADER },
+    // fremd
+    { pid: 400, parent: 1, group: 400, session: 400 }
+  ]
+
+  it('lebt das Terminal: eine synchrone Liste, dann SIGKILL an die Gruppen und jeden Prozess der Sitzung, kein SIGHUP', () => {
+    const fake = fakeProcesses(living)
+    killSessionsNow([{ leader: LEADER, living: true, known: new Set() }], SELF, fake.processes)
+    expect(fake.lists).toEqual({ async: 0, now: 1 })
+    expect(fake.signals).toEqual([
+      [-LEADER, 'SIGKILL'],
+      [-302, 'SIGKILL'],
+      [LEADER, 'SIGKILL'],
+      [301, 'SIGKILL'],
+      [302, 'SIGKILL']
+    ])
+  })
+
+  it('läuft force noch: die vorher gesehenen Prozesse und ihre Nachfahren, keine Gruppe nur wegen der PID des Terminals', () => {
+    const after: ProcessRow[] = [
+      { pid: 1, parent: 0, group: 1, session: 1 },
+      // macOS: keine Sitzung in der Liste
+      { pid: 302, parent: 1, group: 302 },
+      { pid: 303, parent: 302, group: 302 },
+      { pid: 400, parent: 1, group: 400 }
+    ]
+    const fake = fakeProcesses(after)
+    killSessionsNow([{ leader: LEADER, living: false, known: new Set([301, 302]) }], SELF, fake.processes)
+    expect(fake.signals).toEqual([
+      [-302, 'SIGKILL'],
+      [302, 'SIGKILL'],
+      [303, 'SIGKILL']
+    ])
+  })
+
+  it('ohne lesbare Liste geht SIGKILL an die Gruppe jedes lebenden Terminals; die App und Fremde bleiben', () => {
+    const fake = fakeProcesses([])
+    killSessionsNow(
+      [
+        { leader: LEADER, living: true, known: new Set() },
+        { leader: 700, living: false, known: new Set() }
+      ],
+      SELF,
+      fake.processes
+    )
+    expect(fake.lists.now).toBe(1)
+    expect(fake.signals).toEqual([[-LEADER, 'SIGKILL']])
+  })
+
+  it('mehrere Sitzungen: eine Liste für alle', () => {
+    const fake = fakeProcesses(living)
+    killSessionsNow(
+      [
+        { leader: LEADER, living: true, known: new Set() },
+        { leader: 400, living: true, known: new Set() }
+      ],
+      SELF,
+      fake.processes
+    )
+    expect(fake.lists.now).toBe(1)
+    expect(fake.signals).toContainEqual([400, 'SIGKILL'])
+    expect(fake.signals).not.toContainEqual([SELF, 'SIGKILL'])
+    expect(fake.signals).not.toContainEqual([1, 'SIGKILL'])
   })
 })

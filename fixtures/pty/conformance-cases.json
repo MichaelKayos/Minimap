@@ -97,6 +97,13 @@
       "knownGap": {"win32": "terminal/55: kein Job-Objekt im PTY-Helfer, das Kind überlebt"}
     },
     {
+      "name": "shutdown() beendet die ganze Sitzung hart: auch ein Kind, das SIGHUP und SIGTERM ignoriert, lebt danach nicht mehr",
+      "program": {"kind": "tree"},
+      "steps": [{"waitStarted": true}, {"waitData": "ready"}, {"shutdown": true}],
+      "expect": {"exitCount": 1, "exit": {"kind": "host-lost"}, "survivors": "none"},
+      "knownGap": {"win32": "terminal/55: kein Job-Objekt im PTY-Helfer, das Kind überlebt"}
+    },
+    {
       "name": "force gleich nach spawn, noch vor started, beendet das Programm",
       "program": {"kind": "sleep"},
       "steps": [{"kill": "force"}],

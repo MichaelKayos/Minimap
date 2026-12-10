@@ -40,11 +40,7 @@ export interface PtyHandle {
    * an die Gruppen seiner Sitzung (node-pty startet jedes Terminal mit
    * `setsid`), nach 1 s SIGKILL an jeden Prozess der Sitzung und jeden
    * Nachfahren; das Ende des Terminals kann vor diesem letzten Schritt kommen.
-   * Grenze beim Beenden der App: force kommt 3 s nach hangup, und so lange
-   * wartet das Beenden unter Unix höchstens (`quitWaitMs`). Beide Fristen laufen
-   * ab dem Trennen; das SIGKILL 1 s nach force, womöglich auch schon die
-   * Prozessliste davor, erreicht dann die endende App nicht mehr. Ein Prozess,
-   * der SIGHUP ignoriert, kann das Beenden der App darum überleben.
+   * Endet die App vorher, holt `PtyPort.shutdown` diesen Schritt sofort nach.
    * Windows: noch keine Zusage; force trifft nur den Prozess, ein Kind kann
    * überleben (offen bis terminal/55, Job-Objekt im PTY-Helfer).
    * Der erste Aufruf je Art gilt, jeder weitere ist ohne Wirkung; force wartet
@@ -85,8 +81,15 @@ export interface PtyPort {
   /**
    * Beim Beenden der App. Jedes Terminal, das dann noch lebt, endet genau
    * einmal, noch während des Aufrufs, mit `host-lost`; danach kommt von ihm
-   * nichts mehr. Unter Unix bekommt es dabei nur SIGHUP, kein force: Die
-   * Zusage von `PtyHandle.kill` über die ganze Sitzung gilt hier nicht (siehe dort).
+   * nichts mehr. macOS und Linux: Beendet hart, sofort und synchron (terminal/54,
+   * entschieden am 10. Dezember 2026). Jede Sitzung eines Terminals, das noch
+   * lebt oder dessen force noch läuft, bekommt SIGKILL, ohne SIGHUP und ohne
+   * Wartezeit: alle Prozesse der Sitzung und ihre Nachfahren, wie die letzte
+   * Stufe von force. Danach lebt kein Prozess aus diesen Terminals mehr; die
+   * Zusage von `PtyHandle.kill` gilt also auch beim Beenden der App. Endete ein
+   * Terminal schon vorher von selbst oder auf hangup oder terminate, bleibt
+   * seine Sitzung unberührt, wie ohne Beenden der App. Windows: noch keine
+   * Zusage über Kinder (terminal/55).
    */
   shutdown(): void
 }
