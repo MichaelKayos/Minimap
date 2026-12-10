@@ -1461,8 +1461,29 @@ export const useWorkflowStore = defineStore('workflow', () => {
     void terminals.showFile(ticket.path)
   }
 
+  /**
+   * Klick auf ein Bild eines Tickets (worktree-management/12), wie
+   * `openTicketFile`: Gilt die Fassung aus einem Worktree, öffnet der
+   * Hauptprozess das Bild aus deren Ordner. Sonst zeigt die Vorschau `asset`,
+   * das Bild im Hauptordner.
+   */
+  async function openTicketImage(ticket: Pick<Ticket, 'path' | 'worktree'>, src: string, asset: string): Promise<void> {
+    if (ticket.worktree) {
+      try {
+        const opened = await api.workflow.openTicketImage({ ticket: ticket.path, src })
+        if (opened.kind === 'failed') notices.showNotice(m().workflow.images.openFailed)
+        if (opened.kind !== 'main') return
+      } catch (error) {
+        reportError('Bild im Worktree öffnen', error)
+        return
+      }
+    }
+    void terminals.showFile(asset)
+  }
+
   return {
     openTicketFile,
+    openTicketImage,
     snapshot,
     config,
     configSource,
