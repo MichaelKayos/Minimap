@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 30: WebGL-Kontexte unter Linux mit vielen Sessions messen
 
 **What to build:** WebGL-Kontexte unter Linux mit vielen Sessions messen.
@@ -16,7 +20,7 @@ Bezug: Review 3.7, [ADR 0003](../../../docs/adr/0003-terminals-unter-windows-ohn
 
 ## Abnahmekriterien
 
-- [ ] Messwerte und Vorschlag im Ticket; macOS bleibt als Frage für einen Mac offen. Kein Umbau in diesem Ticket.
+- [x] Messwerte und Vorschlag im Ticket; macOS bleibt als Frage für einen Mac offen. Kein Umbau in diesem Ticket.
 
 ## Comments
 
@@ -44,4 +48,4 @@ Bezug: Review 3.7, [ADR 0003](../../../docs/adr/0003-terminals-unter-windows-ohn
   Zum Fall „behält bei zwanzig Sessions“ (`05-raster-und-terminal.e2e.mjs`): Er wartet nur 1 s auf verlorene Kontexte und besteht unter Linux deshalb zufällig (der erste Lauf bestand, die Kontexte meldeten sich erst danach). Mit 4 s Wartezeit scheitert er an der Zellbreite (7,614 gegen 7). Das Umbau-Ticket sollte die Wartezeit durch Warten auf die Warnung oder auf `onContextLoss` ersetzen. Ein eigener dauerhafter Fall ist nicht nötig, der vorhandene reicht dann.
 
   **Offen für einen Mac:** Gleiche Messung mit Menlo und der Apple-GPU (Limit und Verhalten von ANGLE/Metal bei 20 Kontexten; macOS zeichnet heute mit WebGL, Menlo-Zellbreite im DOM gegen WebGL unbekannt).
-
+- 2026-12-10, Abschluss Welle 1: `npm run check` grün (488 Testdateien, 5431 Tests), `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates` ohne neuen Befund, `npm run test:e2e` grün (alle vier Stufen), CI auf PR 20 (Stand `82069c59`) grün unter Windows und macOS ([Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48430841464), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48430841478); unter macOS im zweiten Lauf, der erste scheiterte am Wackelfall aus terminal/31). Alle Kriterien abgehakt, in die Prüfspalte.

@@ -61,19 +61,19 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
 Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die sich als falsch gewählt erweist, wird mit Begründung geändert, nicht umgangen. Die Tabelle enthält nur, was die Wellen 0 bis 2 bewegen; die Maße für die Oberfläche stehen im Ausblick.
 
-| Maß | Heute | Ziel | Nach Welle 0 |
-|---|---|---|---|
-| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) |
-| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) |
-| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) |
-| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt |
-| Neuer Port mit Adapter | 7 bis 9 | 5 | 4 bis 10 laut Rezept, nachgezählt (technik/160) |
-| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 | nicht bewegt |
-| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 | nicht bewegt |
-| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund | 26 in 23 Dateien, Deckel als Zahl im Test (cq/74) |
-| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 | 133, davon 39 Dateien mit `vi.mock` auf `app/api` |
-| `eslint.config.js` | 732 Zeilen | unter 450 | 444 Zeilen (cq/75) |
-| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test | ändert keinen Test (Probe in cq/74, zweimal) |
+| Maß | Heute | Ziel | Nach Welle 0 | Nach Welle 1 |
+|---|---|---|---|---|
+| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) | läuft durch (488 Testdateien, 5431 Tests) |
+| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) | nicht bewegt |
+| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) | nicht bewegt |
+| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt | nicht bewegt |
+| Neuer Port mit Adapter | 7 bis 9 | 5 | 4 bis 10 laut Rezept, nachgezählt (technik/160) | nicht bewegt |
+| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 | nicht bewegt | 8 Dateien (nicht bewegt) |
+| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 | nicht bewegt | nicht bewegt; ein Halter weniger (`followWorkflow` im Zusammenbau, technik/165) |
+| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund | 26 in 23 Dateien, Deckel als Zahl im Test (cq/74) | 26 in 23 Dateien |
+| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 | 133, davon 39 Dateien mit `vi.mock` auf `app/api` | 135, davon 39 Dateien mit `vi.mock` auf `app/api` |
+| `eslint.config.js` | 732 Zeilen | unter 450 | 444 Zeilen (cq/75) | 444 Zeilen |
+| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test | ändert keinen Test (Probe in cq/74, zweimal) | nicht geprüft |
 
 ## Welle 0: Prüfschleife und billigere Leitplanken
 
@@ -319,17 +319,17 @@ Hauptprozess, Vertrag und Typen. Die Pakete streichen mehr, als sie einführen.
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 2.1 | `update` als der eine Schreibweg | `technik` | task | L | 1.1, 1.9 | `opus` |
-| 2.2 | Das Board liest gezielt; Schreiber bekommen den Stand | `workflow-board` | task | M | 2.1 | `sonnet` |
-| 2.3 | Wächter über den Zusammenbau; ein Helfer fürs Folgen | `technik` | task | M | 1.10 | `opus` |
-| 2.4 | `compose` importiert keinen Adapter | `technik` | task | M | 1.2 | `opus` |
-| 2.5 | Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port | `technik` | task | L | 2.4 | `opus` |
-| 2.6 | `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion | `sessions` | task | L | 1.4, 1.6, 1.7 | `opus` |
-| 2.7 | Kein Zustand auf Modulebene außerhalb der Adapter | `technik` | task | M | 2.3, 2.5, 2.6 | `sonnet` |
-| 2.8 | Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei | `codebase-quality` | task | M | 0.4, 2.5 | `opus` |
-| 2.9 | Der Vertrag wird in Tests und E2E wirklich geprüft | `technik` | task | M | – | `opus` |
-| 2.10 | Vertrag: ableiten statt von Hand schreiben | `technik` | task | M | 2.9 | `opus` |
-| 2.12 | Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse | `technik` | task | M | – | `sonnet` |
+| 2.1 (`technik/166`) | `update` als der eine Schreibweg | `technik` | task | L | 1.1, 1.9 | `opus` |
+| 2.2 (`workflow-board/54`) | Das Board liest gezielt; Schreiber bekommen den Stand | `workflow-board` | task | M | 2.1 | `sonnet` |
+| 2.3 (`technik/167`) | Wächter über den Zusammenbau; ein Helfer fürs Folgen | `technik` | task | M | 1.10 | `opus` |
+| 2.4 (`technik/168`) | `compose` importiert keinen Adapter | `technik` | task | M | 1.2 | `opus` |
+| 2.5 (`technik/169`) | Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port | `technik` | task | L | 2.4 | `opus` |
+| 2.6 (`sessions/48`) | `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion | `sessions` | task | L | 1.4, 1.6, 1.7 | `opus` |
+| 2.7 (`technik/170`) | Kein Zustand auf Modulebene außerhalb der Adapter | `technik` | task | M | 2.3, 2.5, 2.6 | `sonnet` |
+| 2.8 (`codebase-quality/77`) | Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei | `codebase-quality` | task | M | 0.4, 2.5 | `opus` |
+| 2.9 (`technik/171`) | Der Vertrag wird in Tests und E2E wirklich geprüft | `technik` | task | M | – | `opus` |
+| 2.10 (`technik/172`) | Vertrag: ableiten statt von Hand schreiben | `technik` | task | M | 2.9 | `opus` |
+| 2.12 (`technik/173`) | Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse | `technik` | task | M | – | `sonnet` |
 
 Nebeneinander: Strang Dateien (2.1 → 2.2, 2.3), Strang Hülle (2.4 → 2.5 → 2.8), Strang Sessions (2.6), Strang Vertrag (2.9 → 2.10), dazu 2.12. Paket 2.7 zuletzt.
 
@@ -729,3 +729,19 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 - Unter Tests von `shared` und `ports` prüft niemand mehr `electron` und `node-pty` (cq/75, kein echter Fall); reine Module der Oberfläche importieren Composables (gehört zu 3.10).
 - Smells aus dem Review, nicht behoben: Änderungsmarke doppelt in `transcripts.ts` und `watch-folder.ts` (der Test ersetzt `watch-folder` per `vi.mock`); acht Parameter nach Position in `FolderView`.
 - Wackelfall unter macOS „Subagents … mit vielen Subagents“ in Welle 0 nicht wieder aufgetreten, Vermutung zu `askScreen` nur im Kommentar von technik/159.
+
+## Stand nach Welle 1 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** dateien/28–30, technik/163–165, sessions/46, terminal/28–30. `npm run check` grün (488 Testdateien, 5431 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund, CI auf PR 20 (Stand `82069c59`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48430841464), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48430841478) unter Windows und macOS.
+
+**In ihrer Spalte, mit Notiz:** app-rahmen/37 ((e) Herunterfahren unter Windows und Abmelden unter macOS brauchen einen Menschen am System); sessions/47 (Messung mit angemeldetem `claude` über `claude.agents` fehlt).
+
+**Was sich geändert hat:** ein Abbau über `own()` und `disposeAll` statt einzelner Schritte im Beenden; das Beenden lässt sich beim Abmelden und Herunterfahren nicht mehr festhalten, wenn nichts offen ist (10-s-Frist für die Rückfrage); neue Dateien entstehen atomar; ein Start blockiert das Anhängen nur in derselben, einer übergeordneten oder untergeordneten Umgebung; nach `/clear` endet das alte `claude attach` (`terminal.detach`); das Start-Terminal läuft durch den einen Ausführer; Fehler von Anfragen tragen eine Art statt Text mit Pfad; die Abfrage des Status ruht nach 30 s ohne Fokus (10 s statt 2 s); der Explorer hängt den Wächter nur bei neuer Identität neu an.
+
+**Für die Release-Notes:** `environments.json` hat jetzt die Form `{version, entries}`. Eine ältere Version liest sie nicht und verliert die Liste der zuletzt geöffneten Umgebungen (dateien/29).
+
+**Offen geblieben, mit Grund:**
+- Folgetickets: terminal/31 (Kacheln verlieren ab 17 Sessions ihren WebGL-Kontext und zeichnen im DOM mit breiteren Zellen; unter Linux gemessen, unter macOS wohl derselbe Wackelfall im Raster mit 20 Sessions) und terminal/32 (zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist; Reihenfolge von `detach` und `attach` ohne Test).
+- dateien/29: Ein leerer Ordner, der genau zwischen Prüfung und Umbenennen einer Probe entsteht, wird ersetzt (Node kennt kein Umbenennen ohne Ersetzen); Verweise als Probe bleiben unter Windows liegen.
+- Smells aus dem Review, nicht behoben: Ordnername `lifecycle/` neben `app/lifecycle.ts`, `followWorkflow` in der IPC-Schicht, `movedTo` wird nie gelöscht, doppelte Schemas für gescheiterte Antworten. Gehören zu 2.4, 2.6 und 2.10.
+- `docs/architecture.md` nennt den Ablauf beim Beenden noch nicht.
