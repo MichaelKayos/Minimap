@@ -56,4 +56,10 @@ export interface GitCli {
   deleteBranch(repo: string, branch: string): Promise<GitRun>
   /** `git worktree prune`: entfernt alle verwaisten, nicht gesperrten Einträge des Repos. */
   pruneWorktrees(repo: string): Promise<GitRun>
+  /**
+   * `git ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z`:
+   * die ignorierten Dateien des Hauptordners, ganz ignorierte Ordner als `name/`,
+   * für `.worktreeinclude` (worktree-management/06), nur lesend.
+   */
+  listIgnored(repo: string): Promise<GitRun>
 }

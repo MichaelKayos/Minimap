@@ -30,6 +30,8 @@ Entscheidung aus dem Grilling zu [Worktree Management](../../.scratch/worktree-m
 - verwaiste Einträge `worktree unlock -- <pfad>`, dann `worktree prune`;
 - Basis `symbolic-ref --quiet --short HEAD` (der ausgecheckte Branch), dazu `rev-parse --verify --quiet HEAD`: Exit 1 heißt Repo ohne Commit, 128 kein Repo; zur Wahl einer anderen Basis die lokalen Branches mit `for-each-ref --format=%(refname) refs/heads` (`worktree-management/04`, nur lesend; Namen, die Git als Option läse, bietet Minimap nicht an).
 
+- Vorbereitung (`worktree-management/06`, nur lesend): die ignorierten Dateien des Hauptordners für `.worktreeinclude` mit `ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z`; ganz ignorierte Ordner nennt Git als Ganzes, so listet es nicht jede Datei in `node_modules`. Ein Befehl zum Lesen wie `for-each-ref` aus 04, kein neuer Zweck; die Befehle der Vorbereitung aus `.minimap/worktree.json` startet Minimap nicht über `git`, sondern über den Port `SetupShell`.
+
 `-c core.longpaths=true` geht an jeden `worktree`-Befehl. Was die Ausgaben bedeuten, liegt in [`src/shared/git/worktree-output.ts`](../../src/shared/git/worktree-output.ts) und [`src/shared/git/git-availability.ts`](../../src/shared/git/git-availability.ts), mit Aufzeichnungen in `fixtures/git/worktree.json`.
 
 Entschieden am 10. Dezember 2026.
