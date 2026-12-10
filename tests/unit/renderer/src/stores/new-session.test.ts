@@ -102,8 +102,8 @@ describe('Fortschritt des Starts', () => {
 
 describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
   beforeEach(() => {
-    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
-    mainView.dispatch({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void mainView.navigate({ type: 'split', edge: 'right' })
   })
 
   it('startet im Hintergrund und setzt die Session in das Feld, die Anordnung bleibt', async () => {
@@ -127,7 +127,7 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
   it('ist das Feld inzwischen gefüllt, bleibt die Session im Raster', async () => {
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     const started = newSessions.startInPane('p2')
-    mainView.dispatch({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'b.md' } })
+    void mainView.navigate({ type: 'replace', pane: 'p2', content: { kind: 'file', path: 'b.md' } })
     await started
     expect(mainView.contentOf('p2')).toEqual({ kind: 'file', path: 'b.md' })
     expect(terminals.openIds).toEqual(['neu'])
@@ -151,8 +151,8 @@ describe('„Neue Session“ im leeren Feld (app-rahmen/38)', () => {
 
 describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', () => {
   beforeEach(() => {
-    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
-    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
+    void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
   })
 
   it('der Schnellstart öffnet ein neues Feld rechts neben dem aktiven, das aktiv wird; die anderen bleiben', async () => {
@@ -189,7 +189,7 @@ describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', 
   })
 
   it('ein leeres aktives Feld nimmt die neue Session auf, statt ein weiteres anzulegen', async () => {
-    mainView.dispatch({ type: 'split', edge: 'bottom' })
+    void mainView.navigate({ type: 'split', edge: 'bottom' })
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await newSessions.startNewSession()
     expect(mainView.panes).toHaveLength(3)
@@ -215,7 +215,7 @@ describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', 
   })
 
   it('ohne Anordnung öffnet sie sich im Vollbild', async () => {
-    mainView.dispatch({ type: 'leave' })
+    void mainView.navigate({ type: 'leave' })
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await newSessions.startNewSession()
     expect(mainView.panes).toHaveLength(1)
@@ -223,7 +223,7 @@ describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', 
   })
 
   it('aus dem Raster bekommt die behaltene Anordnung das neue Feld', async () => {
-    mainView.park()
+    void mainView.park()
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     await newSessions.startNewSession()
     expect(mainView.panes.map(({ content }) => content)).toEqual([
@@ -237,19 +237,19 @@ describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', 
   it('füllt man das neue Feld inzwischen anders, bleibt die Session im Hintergrund', async () => {
     api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
     const started = newSessions.startNewSession()
-    mainView.dispatch({ type: 'replace', pane: 'p3', content: { kind: 'file', path: 'c.md' } })
+    void mainView.navigate({ type: 'replace', pane: 'p3', content: { kind: 'file', path: 'c.md' } })
     await started
     expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'c.md' })
     expect(terminals.openIds).toEqual(['neu'])
   })
 
   it('scheitert ein Start, nachdem die Anordnung wieder geöffnet wurde, bleibt sie behalten', async () => {
-    mainView.park()
+    void mainView.park()
     let fail: (value: unknown) => void = () => {}
     api.newSession.start.mockReturnValue(new Promise((resolve) => (fail = resolve)) as never)
     const started = newSessions.startNewSession()
     expect(mainView.view.kind).toBe('starting')
-    mainView.unpark()
+    void mainView.unpark()
     expect(mainView.panes).toHaveLength(2)
     fail({ ok: false, failure: { kind: 'unexpected', message: 'kaputt' } })
     await started
@@ -272,8 +272,8 @@ describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verw
   const file = { kind: 'file', path: 'a.md' } as const
   const arrangement = () => mainView.arrangementPanes.map(({ content }) => content)
   beforeEach(() => {
-    mainView.dispatch({ type: 'show', content: file })
-    mainView.dispatch({ type: 'split', edge: 'right', content: canvas })
+    void mainView.navigate({ type: 'show', content: file })
+    void mainView.navigate({ type: 'split', edge: 'right', content: canvas })
   })
 
   it('will Claude Code eine Bestätigung, kommt die Anordnung mit der geänderten Canvas hinter das Raster, ohne zu fragen', async () => {
@@ -294,11 +294,11 @@ describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verw
   it('läuft schon ein Start im Vollbild, kommt er nach vorn, und die Anordnung bleibt; danach bekommt die Session ein Feld darin', async () => {
     let started!: (result: unknown) => void
     api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
-    mainView.park()
+    void mainView.park()
     const running = newSessions.startNewSession()
     expect(mainView.view.kind).toBe('starting')
     // Inzwischen öffnet eine Datei die Anordnung wieder, dann „Neue Session“ noch einmal.
-    await terminals.showFile('b.md')
+    await useViewStore().showFile('b.md')
     await newSessions.startNewSession()
     expect(mainView.view.kind).toBe('starting')
     expect(arrangement()).toEqual([file, canvas, { kind: 'file', path: 'b.md' }])
@@ -323,7 +323,7 @@ describe('Start im Vollbild mit offener Anordnung: Sie wird behalten, nicht verw
 
 describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () => {
   beforeEach(() => {
-    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void mainView.navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
   })
 
   it('zurück ins Raster während des Starts: Die Session kommt in ihr Feld der behaltenen Anordnung', async () => {
@@ -331,7 +331,7 @@ describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () 
     api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
     const starting = newSessions.startNewSession()
     expect(mainView.panes).toHaveLength(2)
-    mainView.park()
+    void mainView.park()
     started({ ok: true, sessionId: 'neu' })
     await starting
     expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
@@ -344,7 +344,7 @@ describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () 
     let started!: (result: unknown) => void
     api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
     const starting = newSessions.startNewSession()
-    mainView.park()
+    void mainView.park()
     started({ ok: false, failure: { kind: 'cli-failed', message: 'geht nicht' } })
     await starting
     expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])
@@ -354,7 +354,7 @@ describe('Neue Session neben dem aktiven Feld: Wechsel während des Starts', () 
     let started!: (result: unknown) => void
     api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (started = resolve)) as never)
     const starting = newSessions.startNewSession()
-    mainView.dispatch({ type: 'close', pane: 'p2' })
+    void mainView.navigate({ type: 'close', pane: 'p2' })
     started({ ok: true, sessionId: 'neu' })
     await starting
     expect(mainView.panes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.md' }])

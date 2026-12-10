@@ -1,7 +1,7 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import TicketImageView from '@src/renderer/src/components/workflow/TicketImageView.vue'
 
 const ticketPath = '.scratch/alpha/issues/04-bildfehler.md'
@@ -46,7 +46,7 @@ describe('TicketImageView', () => {
 
   it('ein Klick öffnet das Bild in der Vorschau, relativ zur Umgebung', async () => {
     const { wrapper } = await mountImage()
-    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.image-button').trigger('click')
     expect(show).toHaveBeenCalledWith('.scratch/alpha/issues/assets/04-bildfehler-1.png')
   })

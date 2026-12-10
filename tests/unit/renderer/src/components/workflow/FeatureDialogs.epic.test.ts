@@ -7,7 +7,7 @@ import { feature } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
 const epics = [
@@ -40,7 +40,7 @@ function mountNew(
     snapshot: { features: [alpha, portale, kaputt] }
   })
   setup(seeded)
-  vi.spyOn(useWorkflowStore(seeded.pinia), 'startFeatureSession').mockResolvedValue()
+  vi.spyOn(useWorkflowBoardStore(seeded.pinia), 'startFeatureSession').mockResolvedValue()
   vi.spyOn(useWorkflowNavigationStore(seeded.pinia), 'openCreatedFeature').mockImplementation(() => undefined)
   const mounted = mountWithApp(NewFeatureDialog, {
     pinia: seeded.pinia,

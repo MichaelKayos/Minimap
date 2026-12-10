@@ -11,7 +11,7 @@
  * `workflow-writes.ts` (Schreiben).
  */
 import { defineStore } from 'pinia'
-import { computed, shallowRef, watch } from 'vue'
+import { shallowRef, watch } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
 import type { Ticket, WorkflowSnapshot } from '../../../shared/workflow/model'
 import { sessionName, type PromptFeature } from '../../../shared/workflow/prompt'
@@ -26,7 +26,6 @@ import { phaseAction, phaseExplain } from '../workflow/ticket-words'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
 import { useTerminalsStore } from './terminals'
-import { useWorkflowDialogsStore } from './workflow-dialogs'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowNoticesStore } from './workflow-notices'
 import { useWorkflowSessionsStore } from './workflow-sessions'
@@ -42,12 +41,11 @@ export interface StartQuestion {
   withOptions?: boolean | undefined
 }
 
-export const useWorkflowStore = defineStore('workflow', () => {
+export const useWorkflowBoardStore = defineStore('workflow', () => {
   const state = useWorkflowStateStore()
   const boardSessions = useWorkflowSessionsStore()
   const boardNotices = useWorkflowNoticesStore()
   const navigation = useWorkflowNavigationStore()
-  const workflowDialogs = useWorkflowDialogsStore()
   const workflowTemplates = useWorkflowTemplatesStore()
   const writes = useWorkflowWritesStore()
   const terminals = useTerminalsStore()
@@ -348,13 +346,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     startFeatureSession,
     startBoardSession,
     startSetupSession,
-    openCreated,
-    // Einstiege für den Rahmen (`EnvironmentView.vue`): durchgereicht, damit er nur diesen Store kennt.
-    view: computed(() => state.view),
-    openTicket: navigation.openTicket,
-    showFeatures: navigation.showFeatures,
-    close: navigation.close,
-    openNewFeature: workflowDialogs.openNewFeature,
-    withoutEpic: navigation.withoutEpic
+    openCreated
   }
 })

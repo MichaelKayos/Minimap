@@ -6,6 +6,7 @@
  * (`use-view-history.ts`, technik/136).
  */
 import { evenShares, layoutKey, panes, structureKey, type Content, type Layout } from './layout'
+import type { SimplePage } from './pages'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
 type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
@@ -19,8 +20,8 @@ type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: strin
  */
 export type View =
   | { kind: 'grid' }
-  | { kind: 'archive' }
-  | { kind: 'ended' }
+  /** Eine Seite ohne Angaben, etwa das Archiv (`pages.ts`). */
+  | { kind: SimplePage }
   | { kind: 'features'; epic?: string }
   | { kind: 'board'; feature: string; epic?: string }
   | { kind: 'open'; layout: Layout; via?: Via }

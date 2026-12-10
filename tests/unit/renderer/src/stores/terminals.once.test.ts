@@ -41,7 +41,7 @@ beforeEach(() => {
 
 /** Die Datei `a.md` links, daneben die Session `a`; das rechte Feld ist aktiv. */
 async function arrange(): Promise<void> {
-  await store.showFile('a.md')
+  await mainView.showFile('a.md')
   store.openSessionBeside('a')
   expect(mainView.panes).toHaveLength(2)
 }
@@ -50,7 +50,7 @@ describe('Dateien', () => {
   it('eine Datei, die schon in einem Feld steht, wird dort aktiv, statt ein zweites Mal zu öffnen', async () => {
     await arrange()
     expect(mainView.activePane).toBe('p2')
-    await store.showFile('a.md')
+    await mainView.showFile('a.md')
     expect(mainView.activePane).toBe('p1')
     expect(mainView.panes).toHaveLength(2)
     expect(mainView.contentOf('p2')).toMatchObject({ kind: 'session', id: 'a' })
@@ -58,18 +58,18 @@ describe('Dateien', () => {
 
   it('auch „daneben öffnen“ und der Rand öffnen sie nicht zweimal', async () => {
     await arrange()
-    store.showFileBeside('a.md', 'bottom')
+    mainView.showFileBeside('a.md', 'bottom')
     expect(mainView.panes).toHaveLength(2)
     expect(mainView.activePane).toBe('p1')
     store.openSessionBeside('b')
-    store.showFileAt({ pane: 'root', edge: 'top' }, 'a.md')
+    mainView.showFileAt({ pane: 'root', edge: 'top' }, 'a.md')
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.activePane).toBe('p1')
   })
 
   it('weder das bestehende Feld zu aktivieren noch ein neues fragt nach Ungespeichertem im aktiven (terminal/35)', async () => {
     await arrange()
-    await store.showFile('b.md')
+    await mainView.showFile('b.md')
     expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'b.md' })
     editing.register('p3', {
       path: 'b.md',
@@ -80,12 +80,12 @@ describe('Dateien', () => {
       autoSave: vi.fn(() => Promise.resolve(true)),
       snapshot: () => undefined
     })
-    await store.showFile('a.md')
+    await mainView.showFile('a.md')
     expect(editing.asking).toBeUndefined()
     expect(mainView.activePane).toBe('p1')
     // Eine andere Datei verlässt kein Feld: Sie bekommt ein neues, die geänderte bleibt.
     mainView.activate('p3')
-    await store.showFile('c.md')
+    await mainView.showFile('c.md')
     expect(editing.asking).toBeUndefined()
     expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'b.md' })
     expect(mainView.active?.content).toEqual({ kind: 'file', path: 'c.md' })
@@ -94,7 +94,7 @@ describe('Dateien', () => {
 
   it('sonst bekommt die Datei ein neues Feld neben dem aktiven, das aktiv wird; die Session bleibt (terminal/35)', async () => {
     await arrange()
-    await store.showFile('c.md')
+    await mainView.showFile('c.md')
     expect(mainView.panes.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3'])
     expect(mainView.activePane).toBe('p3')
     expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'c.md' })
@@ -104,23 +104,23 @@ describe('Dateien', () => {
 
   it('ein leeres aktives Feld nimmt die Datei auf, statt ein weiteres anzulegen (terminal/35)', async () => {
     await arrange()
-    mainView.dispatch({ type: 'split', edge: 'bottom' })
+    void mainView.navigate({ type: 'split', edge: 'bottom' })
     expect(mainView.panes).toHaveLength(3)
-    await store.showFile('c.md')
+    await mainView.showFile('c.md')
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.contentOf('p3')).toEqual({ kind: 'file', path: 'c.md' })
     expect(mainView.activePane).toBe('p3')
   })
 
   it('ohne Anordnung öffnet die Datei im Vollbild (terminal/35)', async () => {
-    await store.showFile('c.md')
+    await mainView.showFile('c.md')
     expect(mainView.panes).toEqual([{ kind: 'pane', id: 'p1', content: { kind: 'file', path: 'c.md' } }])
   })
 
   it('ist das aktive Feld zu schmal für zwei, kommt das neue Feld darunter, auch wenn es dort eng wird (terminal/35)', async () => {
     await arrange()
     mainView.measured({ width: 900, height: 300 })
-    await store.showFile('c.md')
+    await mainView.showFile('c.md')
     // p2 ist 450 breit: kein Platz für zwei Felder von 240 nebeneinander.
     expect(mainView.layout!.root).toMatchObject({
       direction: 'row',
@@ -191,7 +191,7 @@ describe('Sessions', () => {
 
   it('ein leeres aktives Feld nimmt die Session auf (terminal/35)', async () => {
     await arrange()
-    mainView.dispatch({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
     await store.openSession(stopped('e'))
     expect(mainView.panes).toHaveLength(3)
     expect(mainView.contentOf('p3')).toEqual({ kind: 'session', id: 'e', reading: true })
@@ -220,7 +220,7 @@ describe('Sessions', () => {
   it('eine freie Session aus dem Baum lässt sich an eine Randzone ziehen; eine im Feld teilt nichts', async () => {
     vi.useFakeTimers()
     try {
-      await store.showFile('a.md')
+      await mainView.showFile('a.md')
       drag.treeSessionDragStarted()
       vi.advanceTimersByTime(1)
       expect(drag.zonesShown).toBe(true)

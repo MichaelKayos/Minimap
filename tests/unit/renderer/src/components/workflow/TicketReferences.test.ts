@@ -1,9 +1,9 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket } from '@src/shared/workflow/model'
 import { startFileDrag } from '@src/renderer/src/explorer/file-drag'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
 import { openBoard, ticket } from './workflow-fixture'
 import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
@@ -53,8 +53,7 @@ describe('TicketReferences', () => {
 
   it('öffnet eine Referenz in der Vorschau', async () => {
     const { wrapper } = await mountReferences()
-    const terminals = useTerminalsStore()
-    const show = vi.spyOn(terminals, 'showFile').mockImplementation(() => undefined as never)
+    const show = vi.spyOn(useViewStore(), 'showFile').mockImplementation(() => undefined as never)
     await wrapper.get('button.reference').trigger('click')
     expect(show).toHaveBeenCalledWith('README.md')
   })

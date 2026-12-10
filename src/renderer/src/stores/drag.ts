@@ -102,7 +102,7 @@ export const useDragStore = defineStore('drag', () => {
 
   /** Das bestehende Feld zieht an die Randzone (app-rahmen/40). */
   function movePane(pane: PaneId, target: DropTarget): void {
-    view.dispatch({ type: 'move', pane, target: target.pane, edge: target.edge })
+    void view.navigate({ type: 'move', pane, target: target.pane, edge: target.edge })
   }
 
   /**
@@ -119,7 +119,7 @@ export const useDragStore = defineStore('drag', () => {
             ? view.paneOfFile(dropped.path)
             : view.paneOfSession(dropped.sessionId)
       if (existing !== undefined) movePane(existing, target)
-      else if ('path' in dropped) terminals.showFileAt(target, dropped.path)
+      else if ('path' in dropped) view.showFileAt(target, dropped.path)
       else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
     }
     fileDragEnded()

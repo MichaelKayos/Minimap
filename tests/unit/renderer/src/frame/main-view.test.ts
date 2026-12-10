@@ -284,8 +284,8 @@ const transitions: [string, View, ViewEvent, View][] = [
   ['eine andere Session: nichts', open(terminal('a')), { type: 'follow', from: 'b', to: 'b2' }, open(terminal('a'))],
   // Raster, Listen, Features und Board
   ['ins Raster, auch aus dem Vollbild', split(terminal('a'), file('x')), { type: 'grid' }, grid],
-  ['ins Archiv', grid, { type: 'list', kind: 'archive' }, archive],
-  ['zu den Beendeten', board, { type: 'list', kind: 'ended' }, { kind: 'ended' }],
+  ['ins Archiv', grid, { type: 'page', kind: 'archive' }, archive],
+  ['zu den Beendeten', board, { type: 'page', kind: 'ended' }, { kind: 'ended' }],
   ['Features aus dem Raster', grid, { type: 'features' }, features],
   ['Board aus den Features', features, { type: 'board', feature: 'f' }, board],
   ['Board unter dem Vollbild', open(terminal('a')), { type: 'board', feature: 'f' }, open(terminal('a'), viaBoard)],

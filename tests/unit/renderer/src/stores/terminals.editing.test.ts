@@ -82,12 +82,12 @@ async function answer(id: string): Promise<void> {
 
 describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
   beforeEach(async () => {
-    await store.showFile('a.txt')
+    await mainView.showFile('a.txt')
   })
 
   it('ohne Änderungen öffnet die Datei, ohne zu fragen', async () => {
     editing.register('p1', dirty('a.txt', false))
-    await store.showFile('b.txt')
+    await mainView.showFile('b.txt')
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
   })
@@ -95,7 +95,7 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
   it('mit Änderungen fragt es nicht: Die andere Datei bekommt ein neues Feld, die geänderte bleibt in ihrem (terminal/35)', async () => {
     const guard = dirty('a.txt')
     editing.register('p1', guard)
-    await store.showFile('b.txt')
+    await mainView.showFile('b.txt')
     await settle()
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('b.txt')
@@ -105,7 +105,7 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
 
   it('dieselbe Datei erneut zu zeigen, fragt nie', async () => {
     editing.register('p1', dirty('a.txt'))
-    await store.showFile('a.txt')
+    await mainView.showFile('a.txt')
     expect(asked()).toBe(false)
     expect(mainView.activeFile).toBe('a.txt')
   })
@@ -113,7 +113,7 @@ describe('Wächter für ungespeicherte Dateien: andere Datei', () => {
 
 describe('Wächter für ungespeicherte Dateien: Session-Wechsel', () => {
   beforeEach(async () => {
-    await store.showFile('a.txt')
+    await mainView.showFile('a.txt')
     editing.register('p1', dirty('a.txt'))
   })
 
@@ -167,7 +167,7 @@ const besidePath = (): string | undefined => {
 
 describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session', () => {
   beforeEach(async () => {
-    await store.showFile('c.txt')
+    await mainView.showFile('c.txt')
     showFileBeside('d.txt')
     editing.register('p2', dirty('d.txt'))
   })

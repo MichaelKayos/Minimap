@@ -22,7 +22,7 @@ function mountDivider(position: number, edge: 'right' | 'bottom' = 'right') {
     props: { divider: { ...arrange(layout.root, { width: 1000, height: 600 }).dividers[0]! } }
   })
   const mainView = useViewStore()
-  mainView.set({ ...opened, layout })
+  void mainView.navigate({ type: 'restore', view: { ...opened, layout } })
   const redraw = () => mounted.wrapper.setProps({ divider: box() })
   return { ...mounted, mainView, redraw, left: () => sharesOf(mainView.layout)![0] }
 }

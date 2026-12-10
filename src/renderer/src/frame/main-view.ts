@@ -7,9 +7,10 @@
  * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/46):
  * beliebig viele, neben- und untereinander (app-rahmen/38). Genau eins ist aktiv.
  */
-import type { PaneId } from '../../../shared/pane'
+import { paneIdOf, type PaneId } from '../../../shared/pane'
 import * as layouts from './layout'
 import type { Content, Edge, Layout, Pane } from './layout'
+import type { SimplePage } from './pages'
 import type { View } from './view-history'
 
 type OpenView = Extract<View, { kind: 'open' }>
@@ -55,7 +56,8 @@ export type ViewEvent =
    */
   | { type: 'arrange'; layout: Layout }
   | { type: 'grid' }
-  | { type: 'list'; kind: 'archive' | 'ended' }
+  /** Eine Seite ohne Angaben statt des Rasters (`pages.ts`). */
+  | { type: 'page'; kind: SimplePage }
   /**
    * Features oder Board: unter einem Vollbild bleiben sie darunter liegen.
    * `epic`: in der Übersicht die Seite des Epics, im Board der Rückweg dorthin (workflow-board/49).
@@ -195,7 +197,7 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return withVia({ kind: 'open', layout: event.layout }, viaOf(view))
     case 'grid':
       return { kind: 'grid' }
-    case 'list':
+    case 'page':
       return { kind: event.kind }
     case 'features':
       return workflow(view, withEpic({ kind: 'features' as const }, event.epic))
@@ -204,6 +206,123 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'closeBoard':
       return workflow(view, undefined)
   }
+}
+
+/**
+ * Der ganze Stand des Hauptbereichs, den `navigate` (`stores/view.ts`) ändert:
+ * die Ansicht, die behaltene Anordnung hinter Raster, Liste oder Board
+ * (app-rahmen/43), das vergrößerte Feld (app-rahmen/42) und wie viele Feld-IDs
+ * schon vergeben sind. Nur `view` gehört zum Verlauf.
+ */
+export interface Frame {
+  view: View
+  parked?: Layout | undefined
+  maximized?: PaneId | undefined
+  paneCount: number
+}
+
+/** Ein Schritt im Hauptbereich: ein Ereignis des Reducers oder einer, der die behaltene Anordnung betrifft. */
+export type Step =
+  | ViewEvent
+  /** Zurück zum Raster: Die Anordnung bleibt behalten; ohne Anordnung geht das Vollbild (`leave`). */
+  | { type: 'park' }
+  /** „Anordnung öffnen“: Die behaltene Anordnung kommt unverändert zurück. */
+  | { type: 'unpark' }
+  /**
+   * Zurück und Vor (app-rahmen/44): Was in der Anordnung aus dem Verlauf schon
+   * in einem Feld steht, bleibt dort (`adoptIds`); ist dieselbe Teilung da,
+   * behält sie ihre Anteile. Zu Raster, Liste oder Board bleibt die gezeigte
+   * Anordnung behalten.
+   */
+  | { type: 'restore'; view: View }
+  /** Die Anordnung ändert sich ohne neues Feld, etwa am Teiler. Kein Weg im Verlauf. */
+  | { type: 'reshape'; change: (layout: Layout) => Layout }
+
+/** Ein Schritt von außen: alles außer dem Teiler, der nicht navigiert. */
+export type NavigationStep = Exclude<Step, { type: 'reshape' }>
+
+/** Die Anordnung des Fensters, gezeigt oder behalten. */
+export const arrangementOf = (frame: Frame): Layout | undefined => layoutOf(frame.view) ?? frame.parked
+
+/** Die Ansicht steht; zeigt sie eine Anordnung, ist es die einzige, und nur das aktive Feld bleibt vergrößert. */
+function settle(frame: Frame, view: View): Frame {
+  const layout = layoutOf(view)
+  const maximized = layout && layout.active === frame.maximized ? frame.maximized : undefined
+  return { ...frame, view, parked: layout ? undefined : frame.parked, maximized }
+}
+
+/** Die behaltene Anordnung folgt einer Session auf ihre neue ID; ebenso Ersetzen und Schließen (terminal/35). */
+function parkedAfter(parked: Layout | undefined, event: ViewEvent): Layout | undefined {
+  if (!parked) return parked
+  if (event.type === 'follow') return layouts.followSession(parked, event.from, event.to)
+  if (event.type === 'replace') return layouts.replace(parked, event.pane, event.content)
+  if (event.type === 'close') return layouts.close(parked, event.pane) ?? parked
+  return parked
+}
+
+/** Ereignisse, nach denen ein vergrößertes Feld vergrößert bleiben darf; alle anderen stellen die Anordnung wieder her. */
+const keepsMaximized = new Set<ViewEvent['type']>(['show', 'open', 'replace', 'follow', 'activate'])
+
+/** Ein Ereignis des Reducers; die behaltene Anordnung folgt, wo es sie betrifft. */
+function apply(frame: Frame, event: ViewEvent): Frame {
+  let current: Frame = { ...frame, parked: parkedAfter(frame.parked, event) }
+  // Was ein Feld zeigen soll, kommt in die behaltene Anordnung, statt eine neue anzufangen.
+  if (event.type === 'show' || event.type === 'open') current = advance(current, { type: 'unpark' })
+  if (!keepsMaximized.has(event.type)) current = { ...current, maximized: undefined }
+  const after = next(current.view, event, paneIdOf(current.paneCount + 1))
+  if (after !== current.view) return settle({ ...current, paneCount: current.paneCount + 1 }, after)
+  // Nichts hat sich geändert: derselbe Stand.
+  const same = current.view === frame.view && current.parked === frame.parked && current.maximized === frame.maximized
+  return same ? frame : current
+}
+
+/** Zurück und Vor setzen die Ansicht aus dem Verlauf. Das Vergrößern endet. */
+function restore(frame: Frame, target: View): Frame {
+  const plain = { ...frame, maximized: undefined }
+  if (target.kind !== 'open') return settle({ ...plain, parked: arrangementOf(frame) }, target)
+  const before = arrangementOf(frame)
+  let count = frame.paneCount
+  const adopted = layouts.adoptIds(target.layout, before, () => paneIdOf(++count))
+  const layout = before ? layouts.withSharesOf(adopted, before) : adopted
+  return settle({ ...plain, paneCount: count }, { ...target, layout })
+}
+
+/**
+ * Der nächste Stand nach einem Schritt. Reine Funktion: `navigate` rechnet
+ * erst alle Schritte durch, fragt dann die Wächter und setzt den Stand einmal.
+ */
+export function advance(frame: Frame, step: Step): Frame {
+  if (step.type === 'park') {
+    const now = frame.view
+    if (now.kind !== 'open') return apply(frame, { type: 'leave' })
+    const view = next(now, { type: 'leave' }, paneIdOf(frame.paneCount + 1))
+    return { ...frame, view, parked: now.layout, maximized: undefined }
+  }
+  if (step.type === 'unpark')
+    return frame.parked && !layoutOf(frame.view) ? apply(frame, { type: 'arrange', layout: frame.parked }) : frame
+  if (step.type === 'restore') return restore(frame, step.view)
+  if (step.type === 'reshape') {
+    const layout = layoutOf(frame.view)
+    const after = layout && step.change(layout)
+    return after && after !== layout && frame.view.kind === 'open'
+      ? { ...frame, view: { ...frame.view, layout: after } }
+      : frame
+  }
+  return apply(frame, step)
+}
+
+/** Die Felder von `before`, die gehen: Ihr Inhalt steht danach in keinem Feld mehr. */
+export function leavingOf(before: Layout | undefined, after: Layout | undefined): PaneId[] {
+  if (!before) return []
+  return after ? layouts.leavingPanes(before, after) : layouts.panes(before).map(({ id }) => id)
+}
+
+/** Was die Anordnung verlassen hat: Inhalte von `before`, die in `after` nicht mehr stehen. */
+export function leftContents(before: Layout | undefined, after: Layout | undefined): Content[] {
+  const kept = after ? layouts.panes(after).flatMap(({ content }) => content ?? []) : []
+  return (before ? layouts.panes(before) : []).flatMap(({ content }) =>
+    content && !kept.some((one) => layouts.sameContent(one, content)) ? [content] : []
+  )
 }
 
 /** Die Session im Terminal eines Feldes, nicht in der Leseansicht. */

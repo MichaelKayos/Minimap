@@ -13,6 +13,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import { useViewStore } from '../../stores/view'
 import AppIcon from '../ui/AppIcon.vue'
 import StatusCounts from './StatusCounts.vue'
+import type { SimplePage } from '../../frame/pages'
 
 defineProps<{
   counts: { status: SessionStatus; count: number | undefined }[]
@@ -20,7 +21,7 @@ defineProps<{
   statusFilter: SessionStatus | undefined
 }>()
 const emit = defineEmits<{
-  list: [kind: 'archive' | 'ended']
+  list: [kind: SimplePage]
   openLayout: []
   toggle: [status: SessionStatus]
   showAll: []

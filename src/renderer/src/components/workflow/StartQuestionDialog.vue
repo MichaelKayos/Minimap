@@ -10,7 +10,7 @@ import { computed, nextTick } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
-import { useWorkflowStore, type StartQuestion } from '../../stores/workflow-board'
+import { useWorkflowBoardStore, type StartQuestion } from '../../stores/workflow-board'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import { questionId, questionSession } from '../../workflow/start-question'
@@ -19,7 +19,7 @@ import WorkflowDialog from './WorkflowDialog.vue'
 const props = defineProps<{ question: StartQuestion }>()
 
 const board = useWorkflowStateStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const sessions = useSessionsStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.startQuestion)

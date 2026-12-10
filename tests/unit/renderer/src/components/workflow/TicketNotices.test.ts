@@ -1,3 +1,4 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,7 +6,6 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { PendingChange } from '@src/renderer/src/workflow/ticket-view'
 import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 
@@ -47,7 +47,7 @@ describe('TicketNotices', () => {
     expect(box.text()).toContain('inzwischen geändert')
     const buttons = box.findAll('button').map((one) => one.text())
     expect(buttons).toEqual(['Auf neuem Stand anwenden', 'Meine Änderung verwerfen', 'Datei ansehen'])
-    const show = vi.spyOn(useTerminalsStore(), 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     await box.findAll('button')[2]!.trigger('click')
     expect(show).toHaveBeenCalledWith(two.path)
     await wrapper.findAll('.ticket-notice.error button')[1]!.trigger('click')

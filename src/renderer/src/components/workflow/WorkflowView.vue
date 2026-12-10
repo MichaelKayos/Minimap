@@ -8,7 +8,7 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, watch } from
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import EditFeatureDialog from './EditFeatureDialog.vue'
 import EpicDialogs from './EpicDialogs.vue'
 import FeatureList from './FeatureList.vue'
@@ -27,7 +27,7 @@ const WorkflowConfigDialog = defineAsyncComponent(() => import('./WorkflowConfig
 const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const dialog = computed(() => workflowDialogs.current?.kind)
 // Ohne das Board kein Dialog des Boards: Er stünde sonst unsichtbar im Stapel der Overlays.
 onBeforeUnmount(workflowDialogs.close)

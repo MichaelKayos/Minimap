@@ -59,7 +59,7 @@ const items = computed(() => {
     maximized: view.maximized === pane
   }
   const split = (edge: 'right' | 'bottom'): void => {
-    if (pane !== undefined) view.dispatch({ type: 'split', pane, edge })
+    if (pane !== undefined) void view.navigate({ type: 'split', pane, edge })
   }
   return toMenuItems(menuEntries(paneMenuCommands, t.value, state, api.host.id), {
     'pane-rename': () => session && dialogs.openRename(session),

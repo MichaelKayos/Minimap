@@ -17,11 +17,11 @@ import { titleOf } from '../sessions/status'
 import type { TicketLink } from '../sessions/dialog-preset'
 import { useDialogsStore } from './dialogs'
 import { useNoticesStore } from './notices'
-import { useLeaveGuardsStore } from './leave-guards'
 import { useStartupStore } from './startup'
 import { useViewStore } from './view'
 import type { PaneId } from '../../../shared/pane'
-import type { Content, Edge } from '../frame/layout'
+import type { Content, Pane } from '../frame/layout'
+import type { NavigationStep } from '../frame/main-view'
 import type { DropTarget } from './view'
 import * as steps from '../sessions/start-steps'
 import { exitCodeOfPty } from '../../../shared/terminal'
@@ -90,8 +90,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   /** Wann ein Terminal zuletzt von selbst neu verbunden hat. */
   const reconnectedAt = new Map<string, number>()
   let reconnectNoticeShown = false
-  const guards = useLeaveGuardsStore()
-  const { leaving } = guards
 
   /** Die Sessions des Rasters in ihrer Reihenfolge, wie die Ansicht sie zeigt. */
   const tileOrder = shallowRef<string[]>([])
@@ -167,7 +165,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     // Endet die Session in einem Feld, geht ihr Platz an den Nachbarn; im Vollbild geht das Vollbild.
     const pane = view.paneOfTerminal(sessionId)
     if (pane === undefined) return
-    view.dispatch(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
+    void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' }, { ask: false })
   }
 
   /** Eine Session, die ein Feld verlassen hat, verwirft ihre Fehlermeldung. */
@@ -191,11 +189,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * (`leave` in `main-view.ts`). Die anderen Felder schließen.
    */
   function showInActive(content: Content | undefined): void {
-    const left = view.panes.map((pane) => pane.content)
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
-    view.dispatch(content ? { type: 'show', content } : { type: 'leave' })
-    left.forEach(forgetLeft)
+    void view.navigate(content ? { type: 'show', content } : { type: 'leave' })
   }
 
   /**
@@ -205,10 +201,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * seine Meldung los.
    */
   function showBeside(content: Content): void {
-    const before = view.panes.map((pane) => pane.content)
     if (newSession.value?.failure !== undefined) newSession.value = undefined
-    view.open(content)
-    before.forEach(forgetLeft)
+    void view.open(content)
   }
 
   /** Das Terminal der Session im Vollbild, als einziges Feld. */
@@ -220,35 +214,48 @@ export const useTerminalsStore = defineStore('terminals', () => {
     showInActive(undefined)
   }
 
-  /** Das Feld zeigt `content`; was es vorher zeigte, verwirft seine Meldung. */
-  function replaceIn(pane: PaneId, content: Content): void {
-    const left = view.contentOf(pane)
-    view.dispatch({ type: 'replace', pane, content })
-    forgetLeft(left)
+  /** Das Feld zeigt `content`; was es vorher zeigte, verwirft seine Meldung (`onNavigated`). Ein Weg von selbst: Er fragt nicht. */
+  function replaceIn(pane: PaneId, content: Content, then: NavigationStep[] = []): void {
+    void view.navigate([{ type: 'replace', pane, content }, ...then], { ask: false })
   }
 
   function add(sessionId: string): void {
     if (!openIds.value.includes(sessionId)) openIds.value = [...openIds.value, sessionId]
   }
-  // Zeigt ein Feld ein Terminal, gibt es das Terminal, auch wenn Zurück oder Vor die Ansicht setzten.
-  watch(
-    () => view.terminalIds,
-    (ids) => {
-      for (const id of ids) add(id)
-    },
-    { flush: 'sync' }
-  )
+  /**
+   * Eintritt und Austritt (technik/178): Zeigt ein Feld ein Terminal, gibt es das
+   * Terminal, auch wenn Zurück oder Vor die Ansicht setzten; was die Anordnung
+   * verlassen hat, verwirft seine Meldung; wer den Start der neuen Session
+   * verlässt, auch deren Fehler.
+   */
+  view.onNavigated(({ before, after, left }) => {
+    for (const id of view.terminalIds) add(id)
+    if (before.kind === 'starting' && after.kind !== 'starting' && newSession.value?.failure !== undefined)
+      newSession.value = undefined
+    left.forEach(forgetLeft)
+  })
+
+  /** Das Feld mit der Session in der Anordnung des Fensters, gezeigt oder behalten. */
+  function paneIn(sessionId: string): Pane | undefined {
+    return view.arrangementPanes.find(({ content }) => content?.kind === 'session' && content.id === sessionId)
+  }
+
+  /** Das Feld wird aktiv; aus dem Raster kommt seine behaltene Anordnung zurück (app-rahmen/43). */
+  function activateIn(pane: PaneId): void {
+    void view.navigate([{ type: 'unpark' }, { type: 'activate', pane }])
+  }
 
   function show(sessionId: string): void {
-    // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43); dann gilt dasselbe wie in ihr.
-    view.unpark()
-    // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld, wird dieses aktiv.
-    const pane = view.paneOfSession(sessionId)
+    // Jede Session ist höchstens einmal offen: Ist sie schon in einem Feld, wird dieses aktiv, auch in der behaltenen Anordnung (app-rahmen/43).
+    const pane = paneIn(sessionId)
     if (pane !== undefined) {
       add(sessionId)
-      if (view.paneOfTerminal(sessionId) === undefined)
-        replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
-      return view.activate(pane)
+      const asTerminal: NavigationStep[] =
+        pane.content?.kind === 'session' && pane.content.reading
+          ? [{ type: 'replace', pane: pane.id, content: { kind: 'session', id: sessionId, reading: false } }]
+          : []
+      void view.navigate([{ type: 'unpark' }, ...asTerminal, { type: 'activate', pane: pane.id }])
+      return
     }
     // Sonst bekommt sie ein neues Feld; das aktive bleibt (terminal/35).
     add(sessionId)
@@ -301,7 +308,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     movedTo.set(old, next)
     openIds.value = ids.includes(next) ? ids.filter((id) => id !== old) : ids.map((id) => (id === old ? next : id))
     failed.delete(old)
-    view.dispatch({ type: 'follow', from: old, to: next })
+    void view.navigate({ type: 'follow', from: old, to: next }, { ask: false })
   }
 
   /**
@@ -342,7 +349,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!gone) return
     const earlier = sessions.find(({ id }) => gone.replaces?.includes(id))
     if (earlier) replaceIn(pane, { kind: 'session', id: earlier.id, reading: true })
-    else if (view.isSplit) closePane(pane)
+    else if (view.isSplit) void closePane(pane)
     else back()
   }
 
@@ -365,72 +372,8 @@ export const useTerminalsStore = defineStore('terminals', () => {
    * erhalten und fragt darum nichts, auch keine Canvas. Ohne Anordnung, etwa
    * beim Start einer neuen Session, geht das Vollbild.
    */
-  function backToGrid(): Promise<void> {
-    if (view.layout) view.park()
-    else back()
-    return Promise.resolve()
-  }
-
-  /** Was bei Zurück und Vor seine Felder verlassen hat, verwirft seine Meldungen (app-rahmen/44). */
-  function releaseLeft(left: readonly (Content | undefined)[]): void {
-    left.forEach(forgetLeft)
-  }
-
-  /**
-   * Zeigt die Datei im Hauptbereich (Explorer, Cmd+P, Board): in ihrem Feld oder
-   * in einem neuen (terminal/35). Aus dem Raster kommt dabei die behaltene
-   * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
-   * nichts, auch keine Canvas. Das Versprechen bleibt für Aufrufer, die danach
-   * den Fokus setzen.
-   */
-  function showFile(path: string): Promise<void> {
-    view.unpark()
-    if (!activateFileField(path)) showBeside({ kind: 'file', path })
-    return Promise.resolve()
-  }
-
-  /** Steht die Datei schon in einem Feld, wird es aktiv. `false`: Sie steht in keinem. */
-  function activateFileField(path: string): boolean {
-    const pane = view.paneOfFile(path)
-    if (pane === undefined) return false
-    view.activate(pane)
-    return true
-  }
-
-  /**
-   * „Rechts daneben öffnen“ und „Darunter öffnen“: die Datei im neuen Feld neben
-   * dem aktiven, ohne zu ziehen (U20). Zeigt der Hauptbereich nichts, öffnet sie
-   * sich dort.
-   */
-  function showFileBeside(path: string, edge: Edge = 'right'): void {
-    view.unpark()
-    if (!view.layout) return void showFile(path)
-    view.dispatch({ type: 'split', edge, content: { kind: 'file', path } })
-  }
-
-  /** Loslassen einer Datei in einer Randzone: im neuen Feld an dieser Seite. */
-  function showFileAt(target: DropTarget, path: string): void {
-    splitFor(target, { kind: 'file', path })
-  }
-
-  /** Ein neues Feld mit `content` an der Randzone eines Feldes oder am äußeren Rand. */
-  function splitFor(target: DropTarget, content: Content): void {
-    if (target.pane === 'root') view.dispatch({ type: 'splitRoot', edge: target.edge, content })
-    else view.dispatch({ type: 'split', pane: target.pane, edge: target.edge, content })
-  }
-
-  /**
-   * Schließt die Felder mit gelöschten Dateien, ohne zu fragen: Die Rückfrage
-   * zum Löschen hat Ungespeichertes schon genannt (dateien/24).
-   */
-  function closeDeletedFiles(gone: (path: string) => boolean): void {
-    view.refreshParked((content) => (content.kind === 'file' && gone(content.path) ? undefined : content))
-    for (const pane of view.panes) {
-      const path = pane.content?.kind === 'file' ? pane.content.path : undefined
-      if (path === undefined || !gone(path)) continue
-      if (view.isSplit) closePaneNow(pane.id)
-      else back()
-    }
+  async function backToGrid(): Promise<void> {
+    await view.park()
   }
 
   /** Die Session, wenn sie in ein Feld kann: bekannt, mit Ort oder schon angehängt. */
@@ -455,14 +398,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!session || !view.layout) return
     const existing = view.paneOfSession(sessionId)
     if (existing !== undefined) return view.activate(existing)
-    splitFor(target, contentFor(session))
+    view.splitAt(target, contentFor(session))
   }
 
   /** Eine neu gestartete Session kommt in das Feld, das beim Start für sie leer blieb, und bekommt die Tastatur. */
   function replaceWithSession(pane: PaneId, sessionId: string): void {
     add(sessionId)
-    replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
-    view.activate(pane)
+    replaceIn(pane, { kind: 'session', id: sessionId, reading: false }, [{ type: 'activate', pane }])
   }
 
   /** „Session wählen“ im leeren Feld: Die Session kommt in dieses Feld. */
@@ -471,8 +413,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (!session || view.contentOf(pane) !== undefined) return
     const existing = view.paneOfSession(sessionId)
     if (existing !== undefined) return view.activate(existing)
-    view.dispatch({ type: 'replace', pane, content: contentFor(session) })
-    view.activate(pane)
+    void view.navigate([
+      { type: 'replace', pane, content: contentFor(session) },
+      { type: 'activate', pane }
+    ])
   }
 
   /** „Daneben öffnen“ im Session-Baum: rechts neben dem aktiven Feld. */
@@ -481,16 +425,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     if (pane !== undefined) openSessionAt({ pane, edge: 'right' }, sessionId)
   }
 
-  /** ✕ eines Feldes: Sein Platz geht an den Nachbarn. */
-  function closePane(pane: PaneId | undefined): void {
-    if (pane !== undefined) leaving([pane], () => closePaneNow(pane))
-  }
-
-  function closePaneNow(pane: PaneId): void {
-    if (!view.isSplit) return
-    const left = view.contentOf(pane)
-    view.dispatch({ type: 'close', pane })
-    forgetLeft(left)
+  /**
+   * ✕ eines Feldes: Sein Platz geht an den Nachbarn. Eine Datei oder Canvas mit
+   * Änderungen fragt vorher (`navigate`). Das Versprechen erfüllt sich, wenn das
+   * Feld zu ist oder man „Abbrechen“ wählte: Wer danach den Fokus setzt, wartet darauf.
+   */
+  async function closePane(pane: PaneId | undefined): Promise<void> {
+    if (pane !== undefined) await view.navigate({ type: 'close', pane })
   }
 
   /**
@@ -500,11 +441,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
    */
   function openSession(session: Session): Promise<void> {
     // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
-    view.unpark()
-    const pane = view.paneOfSession(session.id)
+    const pane = paneIn(session.id)
     // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es.
-    const asTerminal = view.paneOfTerminal(session.id) !== undefined
-    if (pane !== undefined && asTerminal !== isReadOnly(session)) view.activate(pane)
+    const asTerminal = pane?.content?.kind === 'session' && !pane.content.reading
+    if (pane !== undefined && asTerminal !== isReadOnly(session)) activateIn(pane.id)
     else if (!isReadOnly(session)) void open(session.id)
     else showBeside({ kind: 'session', id: session.id, reading: true })
     return Promise.resolve()
@@ -512,11 +452,10 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /** Der Wechsel in der Leiste behält die anderen Felder und die Teiler. */
   async function switchSession(session: Session): Promise<void> {
-    view.unpark()
     const isLatest = nextSwitch()
+    const pane = paneIn(session.id)
+    if (pane !== undefined) return activateIn(pane.id)
     const before = view.view
-    const pane = view.paneOfSession(session.id)
-    if (pane !== undefined) return view.activate(pane)
     if (!isReadOnly(session)) {
       return open(session.id, () => isLatest() && view.view === before)
     }
@@ -550,14 +489,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
     }
     add(sessionId)
     const pane = view.paneOfSession(sessionId)
-    if (pane !== undefined)
-      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: false } })
+    if (pane !== undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
   }
 
   /** Das Feld zeigt die Session als Leseansicht statt als Terminal. */
   function readIn(pane: PaneId | undefined, sessionId: string): void {
-    if (pane !== undefined)
-      view.dispatch({ type: 'replace', pane, content: { kind: 'session', id: sessionId, reading: true } })
+    if (pane !== undefined) replaceIn(pane, { kind: 'session', id: sessionId, reading: true })
   }
 
   /** Nimmt der Session das Terminal. War sie im Vollbild, kommt die Leseansicht. */
@@ -705,10 +642,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     known,
-    showFile,
-    showFileBeside,
-    showFileAt,
-    closeDeletedFiles,
     /** Randzonen, äußerer Rand und das Popup mit dem Raster. */
     openSessionAt,
     openSessionInto,
@@ -718,7 +651,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     activate,
     leave: back,
     add,
-    closePane: guards.guarded(closePane),
+    closePane,
     openSession,
     switchSession,
     showStopped,
@@ -738,7 +671,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
     detach,
     open,
     back: backToGrid,
-    releaseLeft,
     fail,
     follow,
     syncWithSessions,

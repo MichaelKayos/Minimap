@@ -7,7 +7,6 @@ import { contract } from '@src/shared/contract'
 import type { DeleteOutcome } from '@src/shared/explorer-delete'
 import { useDeletingStore } from '@src/renderer/src/stores/deleting'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
@@ -18,7 +17,6 @@ beforeEach(() => {
   api = fakeApi()
 })
 
-let terminals: ReturnType<typeof useTerminalsStore>
 let guards: ReturnType<typeof useLeaveGuardsStore>
 let mainView: ReturnType<typeof useViewStore>
 let notices: ReturnType<typeof useNoticesStore>
@@ -27,7 +25,6 @@ let deleting: ReturnType<typeof useDeletingStore>
 beforeEach(() => {
   vi.clearAllMocks()
   setActivePinia(createPinia())
-  terminals = useTerminalsStore()
   guards = useLeaveGuardsStore()
   mainView = useViewStore()
   notices = useNoticesStore()
@@ -54,7 +51,7 @@ describe('„Löschen …“ aus dem Menü des Hauptprozesses (technik/179)', ()
 
 describe('Löschen mit offener Canvas (dateien/24)', () => {
   it('nennt eine Canvas mit ungeschriebenen Änderungen als ungespeichert und fragt mit „Trotzdem löschen“', async () => {
-    await terminals.showFile('plan.canvas')
+    await useViewStore().showFile('plan.canvas')
     guards.registerLeaveGuard(
       'p1',
       () => Promise.resolve(true),
@@ -72,7 +69,7 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
   })
 
   it('eine Canvas ohne Ungeschriebenes ist nur offen', async () => {
-    await terminals.showFile('plan.canvas')
+    await useViewStore().showFile('plan.canvas')
     guards.registerLeaveGuard(
       'p1',
       () => Promise.resolve(true),
@@ -108,7 +105,7 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
   }
 
   it('ein Ordner mit offener Datei: eine Rückfrage, die sie nennt; danach ist die Ansicht zu', async () => {
-    await terminals.showFile('loesch-ordner/datei.txt')
+    await useViewStore().showFile('loesch-ordner/datei.txt')
     const run = deleting.remove(['loesch-ordner'])
     const ask = await question()
     expect(ask.message).toBe('„loesch-ordner“ in den Papierkorb verschieben?')
@@ -203,7 +200,7 @@ describe('Ergebnis des Löschens (dateien/24)', () => {
 
   it('gibt Gelöschtes und schon Fortes zurück, meldet Gescheitertes und Abgelehntes und schließt die Ansicht', async () => {
     answers({ 'a.md': 'deleted', 'b.md': 'gone', 'c.md': 'failed', 'd.md': 'refused' })
-    await terminals.showFile('a.md')
+    await useViewStore().showFile('a.md')
     const run = deleting.remove(['a.md', 'b.md', 'c.md', 'd.md'])
     expect(deleting.current).toEqual({ targets: ['a.md', 'b.md', 'c.md', 'd.md'] })
     // Eine Rückfrage zur Zeit.

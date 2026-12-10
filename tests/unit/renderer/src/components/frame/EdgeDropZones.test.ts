@@ -13,7 +13,7 @@ function mountZones(component: typeof EdgeDropZones | typeof PaneDropZones) {
   setActivePinia(pinia)
   const dragStore = useDragStore()
   const mainView = useViewStore()
-  mainView.set(openView({ kind: 'file', path: 'a.md' }))
+  void mainView.navigate({ type: 'restore', view: openView({ kind: 'file', path: 'a.md' }) })
   const hoverEdge = vi.spyOn(dragStore, 'hoverEdge').mockImplementation(() => {})
   const dropAtEdge = vi.spyOn(dragStore, 'dropAtEdge').mockImplementation(() => {})
   const fileDragEnded = vi.spyOn(dragStore, 'fileDragEnded').mockImplementation(() => {})
@@ -174,8 +174,8 @@ describe('EdgeDropZones: der äußere Rand des Hauptbereichs (app-rahmen/38)', (
 
   it('bei schon geteilter Wurzel derselben Richtung einen gleichen Anteil', async () => {
     const { wrapper, mainView } = sized()
-    mainView.dispatch({ type: 'split', edge: 'right' })
-    mainView.dispatch({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
     mainView.hover({ pane: 'root', edge: 'left' })
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.edge-target').attributes('style')).toContain('width: 250px')

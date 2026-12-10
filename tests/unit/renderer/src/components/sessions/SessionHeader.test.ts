@@ -160,12 +160,13 @@ describe('SessionHeader', () => {
   it('in einer Anordnung mit mehreren Feldern: ✕ schließt das Feld, und die Kopfzeile des aktiven ist hervorgehoben', async () => {
     const { wrapper } = header({ sessionId: 's1', sessions: [finished], pane: 'p1' })
     const mainView = useViewStore()
-    mainView.set(
-      openView(
+    void mainView.navigate({
+      type: 'restore',
+      view: openView(
         { kind: 'session', id: 's1', reading: false },
         { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'base' }
       )
-    )
+    })
     await wrapper.vm.$nextTick()
     expect(wrapper.classes()).toContain('active-pane')
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')

@@ -15,7 +15,7 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { phaseExplain } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from './TemplateSplitButton.vue'
@@ -32,7 +32,7 @@ const props = defineProps<{
 }>()
 
 const workflowTemplates = useWorkflowTemplatesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
 

@@ -17,7 +17,7 @@ import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
@@ -44,7 +44,7 @@ const followers = (): Follower[] => [
   useDialogsStore(),
   useSessionMenuStore(),
   useEntryMenuStore(),
-  useWorkflowStore(),
+  useWorkflowBoardStore(),
   useSessionsStore(),
   useExplorerStore(),
   useLayoutMemoryStore(),

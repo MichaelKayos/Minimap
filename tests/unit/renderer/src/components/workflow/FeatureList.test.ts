@@ -5,7 +5,7 @@ import { mountWithApp } from '@tests/unit/mount'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
 
@@ -32,7 +32,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
 
   it('öffnet das Board, startet eine Session im Feature und bearbeitet es, ohne die Ansicht zu wechseln', async () => {
     const { wrapper, workflow } = await mountList()
-    const start = vi.spyOn(useWorkflowStore(), 'startBoardSession').mockResolvedValue()
+    const start = vi.spyOn(useWorkflowBoardStore(), 'startBoardSession').mockResolvedValue()
     await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
     expect(entries().map((entry) => entry.textContent?.trim())).toEqual([
       'Board öffnen',

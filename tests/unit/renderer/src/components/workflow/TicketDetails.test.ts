@@ -1,10 +1,10 @@
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { feature } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket, TicketChange } from '@src/shared/workflow/model'
-import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
@@ -270,8 +270,7 @@ describe('TicketDetails', () => {
 
   it('„Als Datei öffnen“ zeigt die Ticketdatei in der Vorschau; Esc schließt die Details', async () => {
     const { wrapper, workflow } = await openDetails('02')
-    const terminals = useTerminalsStore()
-    const show = vi.spyOn(terminals, 'showFile').mockResolvedValue()
+    const show = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
     expect(wrapper.find('.head-actions [aria-label^="Ticketdatei"]').exists()).toBe(false)
     await wrapper.get('button.open-file').trigger('click')
     expect(show).toHaveBeenCalledWith(path('02'))

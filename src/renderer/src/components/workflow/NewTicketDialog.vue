@@ -16,7 +16,7 @@ import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
 import {
@@ -37,7 +37,7 @@ const emit = defineEmits<{ close: [] }>()
 const board = useWorkflowStateStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const writes = useWorkflowWritesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 
 const title = ref('')

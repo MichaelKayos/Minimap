@@ -4,26 +4,24 @@
  * Zurück und Vor die gemerkte Ansicht wieder (technik/136). Zurück und Vor
  * selbst tragen die Titelzeile, die Kürzel und die Maustasten des Fensters.
  */
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { api } from '../app/api'
 import { directionOfButton, keyBelongsToTerminal } from '../frame/history-keys'
-import { layoutOf, terminalOf } from '../frame/main-view'
-import { leavingPanes, paneById, type Content } from '../frame/layout'
+import { terminalOf } from '../frame/main-view'
+import { pageResolves, type PageFacts } from '../frame/pages'
 import { refresh, resolveWith, type Resolve } from '../frame/layout-memory'
 import { useDragStore } from '../stores/drag'
-import { useLeaveGuardsStore } from '../stores/leave-guards'
 import { useSessionsStore } from '../stores/sessions'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
-import { contentsOf, historyView, viewKey, type View } from '../frame/view-history'
+import { contentsOf, historyView, type View } from '../frame/view-history'
 import { useDomEvent } from './use-dom-event'
 import { useKeys, type KeyContext } from './use-keys'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()
-  const guards = useLeaveGuardsStore()
   const drag = useDragStore()
   const board = useWorkflowStateStore()
   const sessions = useSessionsStore()
@@ -54,13 +52,12 @@ export function useViewHistory(): void {
     })
   }
 
+  const facts: PageFacts = { featureExists, epicExists }
+
   function resolves(view: View): boolean {
-    if (view.kind === 'features') return !view.epic || epicExists(view.epic)
-    if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
-    if (view.kind !== 'open') return true
-    if (view.via?.kind === 'board' && !featureExists(view.via.feature)) return false
-    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic))
-      return false
+    if (view.kind !== 'open') return pageResolves(view, facts)
+    // Das Board unter dem Vollbild ist eine Seite wie jede andere (`pages.ts`).
+    if (view.via && !pageResolves(view.via, facts)) return false
     // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
     return !!refresh(view.layout, resolveToday())
   }
@@ -104,33 +101,16 @@ export function useViewHistory(): void {
     drag.closePicker()
     const target = await restored(view)
     if (await shownElsewhere(target)) return false
-    const before = shown.arrangement
-    const after = layoutOf(target)
-    const leaving = after ? leavingPanes(before, after) : []
-    if (leaving.length && !(await guards.confirm(leaving))) return false
-    const left: (Content | undefined)[] = before ? leaving.map((id) => paneById(before, id)?.content) : []
-    // Die neue Session beim Start geht, wie beim Zurück aus ihrem Vollbild.
-    if (shown.newSessionShown) await terminals.back()
-    shown.set(target)
-    terminals.releaseLeft(left)
-    return true
+    return shown.navigate({ type: 'restore', view: target })
   }
 
-  // Jede neue Ansicht kommt in den Verlauf, nach einer Atempause: Mancher
-  // Wechsel läuft über Zwischenschritte (erst das Raster, dann das Board), die
-  // keine eigene Ansicht sind.
-  let timer: ReturnType<typeof setTimeout> | undefined
+  // Jeder Wechsel kommt in den Verlauf, sobald er steht: Ein Weg über mehrere
+  // Schritte (erst zurück zum Raster, dann das Board) ist ein Aufruf von
+  // `navigate` und darum ein Eintrag.
   const settle = (): void => {
     const view = current.value
     if (view) history.record(view)
   }
-  watch(
-    () => (current.value ? viewKey(current.value) : undefined),
-    () => {
-      clearTimeout(timer)
-      timer = setTimeout(settle, 0)
-    }
-  )
 
   // Die Kürzel gelten im ganzen Fenster, außer ein Overlay liegt darüber (`useWindowKey`) oder das Terminal hat den Fokus.
   const go =
@@ -150,13 +130,15 @@ export function useViewHistory(): void {
   }
 
   let detach: (() => void) | undefined
+  let stopRecording: (() => void) | undefined
   onMounted(() => {
     detach = history.attach({ resolves, show, current: () => current.value })
+    stopRecording = shown.onNavigated(settle)
     settle()
   })
   useDomEvent('window', 'mouseup', onMouseup)
   onBeforeUnmount(() => {
-    clearTimeout(timer)
+    stopRecording?.()
     detach?.()
   })
 }

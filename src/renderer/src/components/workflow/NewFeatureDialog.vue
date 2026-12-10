@@ -16,7 +16,7 @@ import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
-import { useWorkflowStore } from '../../stores/workflow-board'
+import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
@@ -43,7 +43,7 @@ const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const writes = useWorkflowWritesStore()
-const workflow = useWorkflowStore()
+const workflow = useWorkflowBoardStore()
 const t = useMessages()
 
 const title = ref('')

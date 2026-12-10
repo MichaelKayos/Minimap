@@ -228,12 +228,12 @@ describe('Felder in zwei Richtungen und am äußeren Rand (app-rahmen/38)', () =
   it('„Session wählen“ im leeren Feld: Die Session kommt hinein; eine schon offene wird nur aktiv', async () => {
     store.syncWithSessions([session('a'), session('b')])
     await store.open('a')
-    mainView.dispatch({ type: 'split', edge: 'right' })
+    void mainView.navigate({ type: 'split', edge: 'right' })
     drag.openPicker('p2', 'into')
     drag.chooseSessionInto('b')
     expect(drag.pickerOpen).toBe(false)
     expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'b', reading: false })
-    mainView.dispatch({ type: 'split', edge: 'bottom' })
+    void mainView.navigate({ type: 'split', edge: 'bottom' })
     drag.openPicker(undefined, 'into')
     drag.chooseSessionInto('a')
     expect(mainView.contentOf('p3')).toBeUndefined()
@@ -419,7 +419,7 @@ describe('Feld an der Kopfzeile verschieben (app-rahmen/40)', () => {
   async function twoPanes(): Promise<void> {
     store.syncWithSessions([session('a')])
     await store.open('a')
-    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'x.md' } })
+    void mainView.navigate({ type: 'split', edge: 'right', content: { kind: 'file', path: 'x.md' } })
   }
   const paneDragStarted = (pane: string): void => {
     vi.useFakeTimers()

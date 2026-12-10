@@ -6,7 +6,7 @@ import type { CreateResult } from '@src/shared/workflow/model'
 import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 
 interface Options {
   bug?: boolean
@@ -23,7 +23,7 @@ function mountDialog({ bug, config, choice, createTicket }: Options = {}) {
   })
   const settings = useSettingsStore(seeded.pinia)
   settings.values = { ...settings.values, workflowTicketSession: choice?.ticket, workflowBugSession: choice?.bug }
-  const opened = vi.spyOn(useWorkflowStore(seeded.pinia), 'openCreated').mockImplementation(() => undefined)
+  const opened = vi.spyOn(useWorkflowBoardStore(seeded.pinia), 'openCreated').mockImplementation(() => undefined)
   const mounted = mountWithApp(NewTicketDialog, {
     props: bug === undefined ? {} : { bug },
     pinia: seeded.pinia,

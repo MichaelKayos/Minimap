@@ -8,12 +8,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ticketAssetPath } from '../../../../shared/workflow/markdown'
 import { useMessages } from '../../composables/use-i18n'
-import { useTerminalsStore } from '../../stores/terminals'
+import { useViewStore } from '../../stores/view'
 import { loadTicketImage, type LoadedTicketImage } from '../../workflow/workflow-images'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ ticketPath: string; src: string; alt: string; index: number }>()
-const terminals = useTerminalsStore()
+const mainView = useViewStore()
 const t = useMessages()
 
 const loaded = ref<LoadedTicketImage>()
@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
 })
 
 function open(): void {
-  if (assetPath.value) void terminals.showFile(assetPath.value)
+  if (assetPath.value) void mainView.showFile(assetPath.value)
 }
 </script>
 

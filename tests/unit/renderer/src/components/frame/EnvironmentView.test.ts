@@ -1,3 +1,4 @@
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +14,7 @@ import { contract } from '@src/shared/contract'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowBoardStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 import { settingDefaults } from '@src/shared/settings'
@@ -91,7 +92,7 @@ async function view(sessions: Session[] = [review, finished, live]) {
   const pinia = createPinia()
   setActivePinia(pinia)
   // Das Board liest seine Daten selbst; hier geht es nur ums Raster.
-  vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+  vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
   const terminals = useTerminalsStore()
   const { wrapper, api } = mountWithApp(EnvironmentView, {
     props: { environment },
@@ -381,7 +382,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
   it('übernimmt den gemerkten Stand beim Start und folgt einem anderen Fenster', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
+    vi.spyOn(useWorkflowBoardStore(), 'follow').mockImplementation(() => {})
     const { wrapper, api } = mountWithApp(EnvironmentView, {
       props: { environment },
       api: { settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarCollapsed: true }) } },
@@ -455,7 +456,7 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
   it('lässt Strg+F in der Feature-Übersicht deren Suche, außer der Fokus steht in der Seitenleiste', async () => {
     searchSessions.mockClear()
     const { wrapper } = await view()
-    useWorkflowStore().showFeatures()
+    useWorkflowNavigationStore().showFeatures()
     await nextTick()
     ctrlF()
     await flushPromises()
@@ -467,52 +468,48 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
 
   it('„Alle Sessions“ führt aus den Features ins Raster, „Features“ in die Übersicht', async () => {
     const { wrapper } = await view()
-    const workflow = useWorkflowStore()
     const panel = wrapper.findComponent(SidePanelStub)
     panel.vm.$emit('features')
     await flushPromises()
-    expect(workflow.view).toBe('features')
+    expect(useViewStore().workflowView).toBe('features')
     expect(panel.attributes('place')).toBe('features')
     panel.vm.$emit('all-sessions')
     await flushPromises()
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(panel.attributes('place')).toBe('grid')
   })
 
   it('das Plus neben „Features“ führt aus dem Raster in die Features und öffnet „Neues Feature“', async () => {
     const { wrapper } = await view()
-    const workflow = useWorkflowStore()
     const panel = wrapper.findComponent(SidePanelStub)
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     panel.vm.$emit('new-feature')
     await flushPromises()
-    expect(workflow.view).toBe('features')
+    expect(useViewStore().workflowView).toBe('features')
     expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
   })
 
   it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {
     const { wrapper } = await view()
-    const workflow = useWorkflowStore()
     const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
     const panel = wrapper.findComponent(SidePanelStub)
-    workflow.showFeatures()
+    useWorkflowNavigationStore().showFeatures()
     await flushPromises()
     panel.vm.$emit('new-session-dialog')
     await flushPromises()
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(openDialog).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('auch aus dem Vollbild einer Datei, die über den Features offen ist', async () => {
     const { wrapper } = await view()
-    const workflow = useWorkflowStore()
     const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
-    workflow.showFeatures()
-    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    useWorkflowNavigationStore().showFeatures()
+    void useViewStore().navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     await flushPromises()
     wrapper.findComponent(SidePanelStub).vm.$emit('new-session-dialog')
     await flushPromises()
-    expect(workflow.view).toBeUndefined()
+    expect(useViewStore().workflowView).toBeUndefined()
     expect(wrapper.find('workflow-view-stub').exists()).toBe(false)
     expect(openDialog).toHaveBeenCalledOnce()
   })
@@ -521,17 +518,17 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
 describe('EnvironmentView: Listen statt des Rasters', () => {
   it('die gezeigte Liste bekommt mit ihrer Überschrift den Fokus, auch per Zurück und Vor', async () => {
     const { wrapper } = await view()
-    useViewStore().dispatch({ type: 'list', kind: 'archive' })
+    void useViewStore().navigate({ type: 'page', kind: 'archive' })
     await flushPromises()
     const heading = wrapper.get<HTMLHeadingElement>('.archive h1').element
     expect(document.activeElement).toBe(heading)
     expect(heading.tabIndex).toBe(-1)
     // Im Vollbild bleibt der Fokus, wo er ist.
     heading.blur()
-    useViewStore().dispatch({ type: 'grid' })
+    void useViewStore().navigate({ type: 'grid' })
     await flushPromises()
-    useViewStore().dispatch({ type: 'list', kind: 'archive' })
-    useViewStore().dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    void useViewStore().navigate({ type: 'page', kind: 'archive' })
+    void useViewStore().navigate({ type: 'show', content: { kind: 'file', path: 'a.md' } })
     await flushPromises()
     expect(document.activeElement).not.toBe(heading)
   })
