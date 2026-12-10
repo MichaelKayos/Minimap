@@ -20,10 +20,11 @@ describe('renameBlock: warum sich eine Session nicht umbenennen lässt', () => {
     )
   })
 
-  it('mit der App angehängt geht es nur, wenn die Session frei ist', () => {
+  it('mit der App angehängt geht es bei frei, läuft und braucht dich', () => {
     expect(renameBlock({ location: 'app', status: 'free' }, de)).toBeUndefined()
-    expect(renameBlock({ location: 'app', status: 'running' }, de)).toBe('Geht, sobald die Session frei ist.')
-    expect(renameBlock({ location: 'app', status: 'needs-you' }, de)).toBe('Geht, sobald die Session frei ist.')
+    expect(renameBlock({ location: 'app', status: 'running' }, de)).toBeUndefined()
+    expect(renameBlock({ location: 'app', status: 'needs-you' }, de)).toBeUndefined()
+    expect(renameBlock({ location: 'app', status: undefined }, de)).toBe('Geht, sobald die Session frei ist.')
   })
 
   it('im Hintergrund ohne angehängte App geht es erst nach dem Anhängen', () => {
