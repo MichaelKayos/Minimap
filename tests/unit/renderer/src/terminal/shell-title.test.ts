@@ -5,6 +5,7 @@ import {
   cleanTitle,
   MAX_TITLE,
   numberTitles,
+  seedNumbers,
   shellTitleText,
   startFolderLabel,
   startInOf,
@@ -149,6 +150,41 @@ describe('Gleiche Titel bekommen eine Nummer (Entscheidung 19)', () => {
       ['3', 'a']
     ])
     expect(numbers(now)).toEqual({ 1: 3, 2: 2, 3: 1 })
+  })
+})
+
+describe('Nummern nach dem Neuladen (Entscheidung 19)', () => {
+  it('jede Shell bekommt ihre alte Nummer für ihren Schlüssel von jetzt; `numberTitles` behält sie', () => {
+    const seeded = seedNumbers(new Map(), [
+      { id: '2', key: 'a', number: 2 },
+      { id: '3', key: 'a', number: 3 }
+    ])
+    const next = numberTitles(seeded, [
+      { id: '2', key: 'a' },
+      { id: '3', key: 'a' },
+      { id: '4', key: 'a' }
+    ])
+    expect(Object.fromEntries([...next].map(([id, { number }]) => [id, number]))).toEqual({ 2: 2, 3: 3, 4: 1 })
+  })
+
+  it('keine zweimal: Eine vergebene Nummer desselben Schlüssels und eine Shell mit Nummer bleiben, wie sie sind', () => {
+    const previous = new Map<string, TitleNumber>([
+      ['neu', { key: 'a', number: 2 }],
+      ['3', { key: 'b', number: 1 }]
+    ])
+    expect(
+      seedNumbers(previous, [
+        { id: '2', key: 'a', number: 2 },
+        { id: '3', key: 'b', number: 4 },
+        { id: '5', key: 'b', number: 2 }
+      ])
+    ).toEqual(
+      new Map([
+        ['neu', { key: 'a', number: 2 }],
+        ['3', { key: 'b', number: 1 }],
+        ['5', { key: 'b', number: 2 }]
+      ])
+    )
   })
 })
 

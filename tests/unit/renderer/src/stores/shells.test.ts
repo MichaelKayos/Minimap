@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { fakeApi } from '../../../api-module'
 import { contract } from '@src/shared/contract'
 import { shell as shellContract } from '@src/shared/contract/shell'
@@ -270,6 +271,76 @@ describe('nach dem Neuladen des Fensters (terminal/48)', () => {
     expect(fakeApi().shell.kept).toHaveBeenCalledOnce()
     shells.openNew()
     expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
+  })
+})
+
+describe('Nummern gleicher Titel über das Neuladen (Entscheidung 19, terminal/47)', () => {
+  const root = { name: 'Nordlicht', path: 'D:\\nordlicht' }
+  const opened = { ok: true as const, shell: 'pwsh', folder: root.path }
+  /** Vor dem Neuladen: drei Shells auf dieselbe Nummer, die erste schon geschlossen. */
+  const survivors = (extra: { title?: string } = {}) => [
+    { shellId: '2', shell: 'pwsh', folder: root.path, ended: false, number: 2, ...extra },
+    { shellId: '3', shell: 'pwsh', folder: root.path, ended: false, number: 3, ...extra }
+  ]
+
+  beforeEach(() => {
+    useEnvironmentStore().environment = root
+  })
+
+  it('meldet dem Hauptprozess jede neue Nummer einer Shell, die er kennt, auch die 1 nach einer höheren', async () => {
+    shells.openNew()
+    shells.openNew()
+    expect(shells.titleOf('2')).toBe('Terminal · Nordlicht (2)')
+    await nextTick()
+    // Vor der Antwort auf `shell.open` kennt der Hauptprozess die Shell noch nicht.
+    expect(fakeApi().shell.numbered).not.toHaveBeenCalled()
+    shells.opened('1', opened)
+    shells.opened('2', opened)
+    await nextTick()
+    expect(fakeApi().shell.numbered).toHaveBeenCalledExactlyOnceWith({ shellId: '2', number: 2 })
+    shells.retitled('2', 'vim')
+    await nextTick()
+    expect(fakeApi().shell.numbered).toHaveBeenLastCalledWith({ shellId: '2', number: 1 })
+    expect(fakeApi().shell.numbered).toHaveBeenCalledTimes(2)
+  })
+
+  it('ohne Titel: Die Nummern bleiben, die erste rückt nicht nach (2) und (3), nicht (1) und (2)', async () => {
+    fakeApi().answer(shellContract.kept, () => survivors())
+    await shells.restore()
+    expect([shells.titleOf('2'), shells.titleOf('3')]).toEqual(['Terminal · Nordlicht (2)', 'Terminal · Nordlicht (3)'])
+    // Eine neue nimmt die kleinste freie.
+    shells.openNew()
+    expect(shells.titleOf(shells.shells[2]!.id)).toBe('Terminal · Nordlicht')
+    await nextTick()
+    // Was der Hauptprozess schon weiß, meldet die neue Seite nicht noch einmal.
+    expect(fakeApi().shell.numbered).not.toHaveBeenCalled()
+  })
+
+  it('mit Titel aus der Sequenz: Die Nummer gilt für ihn, auch wenn der Puffer ihn danach noch einmal setzt', async () => {
+    fakeApi().answer(shellContract.kept, () => survivors({ title: '\u001bvim' }))
+    await shells.restore()
+    expect([shells.titleOf('2'), shells.titleOf('3')]).toEqual(['vim (2)', 'vim (3)'])
+    shells.retitled('2', 'vim')
+    shells.retitled('3', 'vim')
+    expect([shells.titleOf('2'), shells.titleOf('3')]).toEqual(['vim (2)', 'vim (3)'])
+  })
+
+  it('eine Nummer, die eine Shell dieser Seite schon trägt, bekommt die alte nicht noch einmal', async () => {
+    let answer!: (value: ReturnType<typeof survivors>) => void
+    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
+    const restoring = shells.restore()
+    shells.openNew()
+    shells.openNew()
+    expect(shells.titleOf(shells.shells[1]!.id)).toBe('Terminal · Nordlicht (2)')
+    // Andere Nummern als die dieser Seite („1“, „2“), wie nach einem echten Neuladen mit Vorsatz.
+    answer(survivors().map((kept) => ({ ...kept, shellId: `alt-${kept.shellId}` })))
+    await restoring
+    expect(shells.shells.map(({ id }) => shells.titleOf(id))).toEqual([
+      'Terminal · Nordlicht (4)',
+      'Terminal · Nordlicht (3)',
+      'Terminal · Nordlicht',
+      'Terminal · Nordlicht (2)'
+    ])
   })
 })
 

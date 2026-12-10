@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { PtyExit, ShellKept, ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
@@ -14,6 +14,7 @@ import { m } from '../composables/use-i18n'
 import {
   cleanTitle,
   numberTitles,
+  seedNumbers,
   shellTitleText,
   startFolderLabel,
   startInOf,
@@ -66,6 +67,10 @@ export const useShellsStore = defineStore('shells', () => {
   let count = 0
   /** Die Shells, die das Neuladen überstanden (einmal je Seite). */
   let restoring: Promise<ReadonlySet<string>> | undefined
+  /** Die Nummern, die der Hauptprozess über das Neuladen hielt (`restore`), bis sie in `numbers` stehen. */
+  const reloadNumbers = new Map<string, number>()
+  /** Was der Hauptprozess je Shell schon weiß (`shell.numbered`); ohne Eintrag gilt 1. */
+  const sentNumbers = new Map<string, number>()
 
   /** Die Nummern der Shells des Fensters, für Zurück und Vor (`resolveWith`). */
   const ids = computed(() => new Set(shells.value.map(({ id }) => id)))
@@ -114,9 +119,13 @@ export const useShellsStore = defineStore('shells', () => {
         shells.value = [
           ...kept
             .filter(({ shellId }) => !known.has(shellId))
-            .map(({ shellId, shell, folder, ended }): ShellEntry => {
+            .map(({ shellId, shell, folder, ended, number, title: raw }): ShellEntry => {
               // Der Ordner aus „Terminal hier öffnen“ (terminal/46) für Titel und Ordner der Kachel (terminal/47).
               const startIn = startInOf(folder, environment.environment?.path)
+              // Der Titel schon vor dem Puffer, damit die Nummer für denselben Schlüssel gilt wie vorher.
+              const title = raw === undefined ? undefined : cleanTitle(raw)
+              if (number !== undefined) reloadNumbers.set(shellId, number)
+              sentNumbers.set(shellId, number ?? 1)
               return {
                 id: shellId,
                 state: ended ? 'ended' : 'open',
@@ -124,7 +133,8 @@ export const useShellsStore = defineStore('shells', () => {
                 shell,
                 folder,
                 fromReload: true,
-                ...(startIn ? { startIn } : {})
+                ...(startIn ? { startIn } : {}),
+                ...(title === undefined ? {} : { title })
               }
             }),
           ...shells.value
@@ -206,6 +216,7 @@ export const useShellsStore = defineStore('shells', () => {
     if (pane !== undefined) void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
     view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
     shells.value = shells.value.filter((shell) => shell.id !== id)
+    sentNumbers.delete(id)
   }
 
   /**
@@ -267,6 +278,7 @@ export const useShellsStore = defineStore('shells', () => {
     const old = byId(id)
     if (old?.state !== 'ended') return
     api.shell.forget({ shellId: id })
+    sentNumbers.delete(id)
     const entry = fresh(old.startIn)
     shells.value = shells.value.map((shell) => (shell.id === id ? entry : shell))
     const content = { kind: 'shell' as const, shell: entry.id }
@@ -287,11 +299,29 @@ export const useShellsStore = defineStore('shells', () => {
   /** Der Name der Umgebung: der Ordnername einer Shell in ihrer Wurzel. */
   const rootName = computed(() => environment.environment?.name)
   const numbered = computed(() => {
-    numbers = numberTitles(
-      numbers,
-      shells.value.map((shell) => ({ id: shell.id, key: titleKey(shell, rootName.value) }))
-    )
+    const keys = shells.value.map((shell) => ({ id: shell.id, key: titleKey(shell, rootName.value) }))
+    // Erst beim Zählen, damit der Schlüssel mit dem Namen der Umgebung gilt (Entscheidung 19).
+    const seeds = keys.flatMap(({ id, key }) => {
+      const number = reloadNumbers.get(id)
+      return number === undefined ? [] : [{ id, key, number }]
+    })
+    for (const { id } of seeds) reloadNumbers.delete(id)
+    numbers = numberTitles(seedNumbers(numbers, seeds), keys)
     return numbers
+  })
+
+  /**
+   * Meldet dem Hauptprozess jede neue Nummer einer Shell, die er kennt (sie hat
+   * ihre Antwort auf `shell.open`, `shell`), auch die 1 nach einer höheren:
+   * Nach dem Neuladen bekommt die neue Seite sie mit `kept` zurück.
+   */
+  watch(numbered, (current) => {
+    for (const shell of shells.value) {
+      const number = current.get(shell.id)?.number ?? 1
+      if (shell.shell === undefined || (sentNumbers.get(shell.id) ?? 1) === number) continue
+      sentNumbers.set(shell.id, number)
+      api.shell.numbered({ shellId: shell.id, number })
+    }
   })
 
   /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */

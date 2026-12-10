@@ -90,6 +90,26 @@ export function numberTitles(
   return next
 }
 
+/**
+ * Die Nummern nach dem Neuladen (Entscheidung 19): Jede Shell aus `seeds`
+ * bekommt wieder die Nummer, die der Hauptprozess sich merkte, für ihren
+ * Schlüssel von jetzt; es sei denn, die Shell hat schon eine oder eine andere
+ * trägt diese Nummer für denselben Schlüssel. Danach behält `numberTitles` sie.
+ */
+export function seedNumbers(
+  previous: ReadonlyMap<string, TitleNumber>,
+  seeds: readonly { id: string; key: string; number: number }[]
+): Map<string, TitleNumber> {
+  const next = new Map(previous)
+  const taken = (key: string, number: number): boolean =>
+    [...next.values()].some((one) => one.key === key && one.number === number)
+  for (const { id, key, number } of seeds) {
+    if (next.has(id) || taken(key, number)) continue
+    next.set(id, { key, number })
+  }
+  return next
+}
+
 interface TitleTexts {
   title(folder: string): string
   numbered(title: string, number: number): string
