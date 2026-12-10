@@ -41,8 +41,14 @@ vi.mock('@xterm/xterm', () => ({
       this.opened = true
       this.element = element
     }
-    write(data: string): void {
+    /** Was xterm noch zeichnet; `drawn()` ruft die Rückrufe wie nach dem Zeichnen. */
+    drawing: (() => void)[] = []
+    write(data: string, done?: () => void): void {
       this.written.push(data)
+      if (done) this.drawing.push(done)
+    }
+    drawn(): void {
+      this.drawing.splice(0).forEach((done) => done())
     }
     focus(): void {
       this.focused = true
@@ -142,6 +148,18 @@ describe('ShellTerminal (terminal/42)', () => {
     await flushPromises()
     expect(xterm.instances[0]!.written).toEqual(['PS C:\\arbeit\\projekt> '])
     expect(wrapper.find('.connecting').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('bestätigt gezeichnete Ausgabe in Stücken, erst nach dem Zeichnen (Flusskontrolle)', async () => {
+    const { wrapper, api } = mountShell()
+    await flushPromises()
+    api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(3_000) })
+    api.emitFor('shell.data', '1', { shellId: '1', data: 'y'.repeat(3_000) })
+    await flushPromises()
+    expect(api.shell.ack).not.toHaveBeenCalled()
+    xterm.instances[0]!.drawn()
+    expect(api.shell.ack).toHaveBeenCalledExactlyOnceWith({ shellId: '1', chars: 6_000 })
     wrapper.unmount()
   })
 

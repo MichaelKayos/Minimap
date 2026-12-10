@@ -26,6 +26,7 @@ import {
   type AccessEffect,
   type AccessEvent
 } from '../../shared/sessions/session-access'
+import { outputFlow, type OutputFlow } from '../../shared/terminal/output-flow'
 import { startFilter, steadyCursor, type OutputBatcher, type OutputFilter } from '../../shared/terminal/terminal-output'
 import {
   endingOf,
@@ -69,6 +70,8 @@ interface Runtime {
   ended?(exit?: PtyExit): void
   /** Nur bei einer Shell: ihre Nummer im Fenster, für Ausgabe und Ende. */
   shellId?: string
+  /** Nur bei einer Shell: die Flusskontrolle ihrer Ausgabe (`output-flow.ts`). */
+  flow?: OutputFlow
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `track` dazu. */
@@ -189,6 +192,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
       const own = runtime(pty)
       if (own?.shellId !== undefined) publish(own.owner, shell.exit, { shellId: own.shellId, exit })
     },
+    'shell-acked': ({ pty, chars }) => runtime(pty)?.flow?.acked(chars),
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
@@ -604,6 +608,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
      * Öffnet die Shell `shellId` des Fensters mit `command` in `cwd` (terminal/42).
      * Läuft sie schon, geschieht nichts. Sie endet mit dem Bereich des Fensters.
      * Ihre Ausgabe geht ohne Filter ans Fenster: Eine Shell zeigt alles von Anfang an.
+     * Mit Flusskontrolle: Bestätigt das Fenster zu lange nichts, liest die PTY nicht weiter.
      */
     openShell(
       owner: Page,
@@ -612,21 +617,27 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
       { command, cwd }: { command: ShellCommand; cwd: string }
     ) {
       dispatchTerminal({ type: 'shell-open', owner: owner.id, shellId, size }, (effect) => {
-        const send = (data: string): void => publish(owner, shell.data, { shellId, data })
+        const pty = ptyPort.spawn({
+          file: command.file,
+          args: command.args,
+          cwd,
+          env: ptyEnvironment(command.env),
+          cols: effect.size.cols,
+          rows: effect.size.rows
+        })
+        const flow = outputFlow(pty)
+        const send = (data: string): void => {
+          flow.sent(data.length)
+          publish(owner, shell.data, { shellId, data })
+        }
         return track(effect.pty, {
-          pty: ptyPort.spawn({
-            file: command.file,
-            args: command.args,
-            cwd,
-            env: ptyEnvironment(command.env),
-            cols: effect.size.cols,
-            rows: effect.size.rows
-          }),
+          pty,
           owner,
           log,
           filter: startFilter(null, send),
           cursor: { push: send, end() {} },
-          shellId
+          shellId,
+          flow
         })
       })
       endWithWindow(owner)
@@ -637,6 +648,10 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     },
     resizeShell(owner: Page, shellId: string, size: TerminalSize): void {
       dispatchTerminal({ type: 'shell-resize', owner: owner.id, shellId, size })
+    },
+    /** Das Fenster hat `chars` Zeichen der Ausgabe verarbeitet. */
+    ackShell(owner: Page, shellId: string, chars: number): void {
+      dispatchTerminal({ type: 'shell-ack', owner: owner.id, shellId, chars })
     }
   }
 }

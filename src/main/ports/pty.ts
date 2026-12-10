@@ -33,6 +33,14 @@ export interface PtyHandle {
   /** Wirft nie. */
   resize(cols: number, rows: number): void
   /**
+   * Flusskontrolle (terminal/42): `pause` hört auf, Ausgabe zu lesen, bis
+   * `resume`; das Programm wartet dann beim Schreiben. Was schon gelesen war,
+   * kommt noch. Wirft nie; nach dem Ende ohne Wirkung. `kill` liest vorher
+   * weiter, damit das Ende ankommt.
+   */
+  pause(): void
+  resume(): void
+  /**
    * hangup und terminate bitten den Prozess zu enden, force beendet ihn hart.
    * Der erste Aufruf je Art gilt, jeder weitere ist ohne Wirkung; force wartet
    * auf `started`.

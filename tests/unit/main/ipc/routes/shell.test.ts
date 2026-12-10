@@ -9,7 +9,7 @@ const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], 
 const environment = { name: 'Nordlicht', path: 'D:\\nordlicht' } as Environment
 
 function harness(environmentOf: (page: Page) => Environment | null) {
-  const terminals = { openShell: vi.fn(), writeShell: vi.fn(), resizeShell: vi.fn() }
+  const terminals = { openShell: vi.fn(), writeShell: vi.fn(), resizeShell: vi.fn(), ackShell: vi.fn() }
   const route = routeHarness<Page>((router) =>
     routeShell(router, { platform: { shellTerminal: () => command }, terminals, registry: { environmentOf } })
   )
@@ -38,10 +38,12 @@ it('ohne Umgebung startet keine Shell, das Ergebnis nennt den Grund', async () =
   expect(terminals.openShell).not.toHaveBeenCalled()
 })
 
-it('reicht Tippen und Größe mit dem Fenster weiter: Der Lebenszyklus prüft den Besitz', () => {
+it('reicht Tippen, Größe und Bestätigung mit dem Fenster weiter: Der Lebenszyklus prüft den Besitz', () => {
   const { route, terminals } = harness(() => environment)
   route.send(shell.write, { shellId: 's1', data: 'dir\r' }, page)
   route.send(shell.resize, { shellId: 's1', size: { cols: 100, rows: 40 } }, page)
+  route.send(shell.ack, { shellId: 's1', chars: 5_000 }, page)
+  expect(terminals.ackShell).toHaveBeenCalledExactlyOnceWith(page, 's1', 5_000)
   expect(terminals.writeShell).toHaveBeenCalledExactlyOnceWith(page, 's1', 'dir\r')
   expect(terminals.resizeShell).toHaveBeenCalledExactlyOnceWith(page, 's1', { cols: 100, rows: 40 })
 })

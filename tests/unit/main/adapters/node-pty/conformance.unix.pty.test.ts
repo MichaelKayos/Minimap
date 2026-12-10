@@ -72,6 +72,8 @@ const driver: ConformanceDriver = {
       return {
         write: (data: string | Buffer) => raw.write(data),
         resize: (cols: number, rows: number) => raw.resize(cols, rows),
+        pause: () => raw.pause(),
+        resume: () => raw.resume(),
         kill(signal?: string) {
           launch?.kills.push(signal ?? 'SIGHUP')
           raw.kill(signal)

@@ -15,7 +15,7 @@ export type NodePtySpawn = (
   file: string,
   args: string[],
   options: IPtyForkOptions
-) => Pick<IPty, 'write' | 'resize' | 'kill' | 'onData' | 'onExit'>
+) => Pick<IPty, 'write' | 'resize' | 'pause' | 'resume' | 'kill' | 'onData' | 'onExit'>
 
 const UNIX_SIGNALS: Record<KillMode, string> = {
   hangup: 'SIGHUP',
@@ -49,6 +49,8 @@ export function unixPty(log: Logger, spawn: NodePtySpawn = spawnNodePty): PtyPor
         {
           write: (data) => pty.write(data),
           resize: (cols, rows) => pty.resize(cols, rows),
+          pause: () => pty.pause(),
+          resume: () => pty.resume(),
           onData(listener) {
             forward = listener
             pty.onData((text) => batch.push(text))

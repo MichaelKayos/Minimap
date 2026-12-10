@@ -222,6 +222,8 @@ export type LifecycleEvent =
   | { readonly type: 'shell-open'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
   | { readonly type: 'shell-write'; readonly owner: number; readonly shellId: string; readonly data: string }
   | { readonly type: 'shell-resize'; readonly owner: number; readonly shellId: string; readonly size: TerminalSize }
+  /** Das Fenster hat so viele Zeichen der Ausgabe verarbeitet (Flusskontrolle, `output-flow.ts`). */
+  | { readonly type: 'shell-ack'; readonly owner: number; readonly shellId: string; readonly chars: number }
 
 export type LifecycleEffect =
   /** Ohne `sessionId`: ein Start-Terminal oder eine Shell. */
@@ -254,6 +256,8 @@ export type LifecycleEffect =
   | { readonly kind: 'start-ended'; readonly pty: number; readonly exit?: PtyExit }
   /** Die Shell endete von selbst; ihr Fenster erfährt es. Kein `changed`: Eine Shell ist keine Session. */
   | { readonly kind: 'shell-exit'; readonly pty: number; readonly exit: PtyExit }
+  /** Das Fenster der Shell hat `chars` Zeichen verarbeitet; die PTY liest vielleicht weiter. */
+  | { readonly kind: 'shell-acked'; readonly pty: number; readonly chars: number }
 
 interface LifecycleStep {
   readonly state: Lifecycle
@@ -650,6 +654,14 @@ function shellResize(
   return { state, effects: pty === undefined ? [] : [{ kind: 'resize', pty, size }] }
 }
 
+function shellAck(
+  state: Lifecycle,
+  { owner, shellId, chars }: { owner: number; shellId: string; chars: number }
+): LifecycleStep {
+  const pty = liveShell(state, owner, shellId)
+  return { state, effects: pty === undefined ? [] : [{ kind: 'shell-acked', pty, chars }] }
+}
+
 /** Verloren nach dem harten Beenden: Die Shell fällt heraus, ohne Meldung ans Fenster (das es nicht mehr gibt). */
 const finishShell: Finish = (state, pty, ending) => ({
   state: { ...state, shells: without(state.shells, pty) },
@@ -699,7 +711,8 @@ const handlers: Handlers = {
   'start-stop': (state, { pty }) => endStart(state, pty),
   'shell-open': openShell,
   'shell-write': shellWrite,
-  'shell-resize': shellResize
+  'shell-resize': shellResize,
+  'shell-ack': shellAck
 }
 
 /** Ein Ereignis, und was daraufhin geschieht. */

@@ -14,6 +14,9 @@ export interface FakePty extends PtyHandle {
   readonly resized: Array<[number, number]>
   /** Jeder Aufruf von `kill`, auch die ohne Wirkung. */
   readonly kills: KillMode[]
+  /** Ob die Ausgabe gerade angehalten ist (`pause`), und jeder Wechsel. */
+  readonly paused: boolean
+  readonly flow: Array<'pause' | 'resume'>
   /** Startet die PTY; bis dahin wartet `started`. */
   start(running?: boolean): void
   output(text: string): void
@@ -77,6 +80,10 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
     written: [],
     resized: [],
     kills: [],
+    flow: [],
+    get paused() {
+      return pty.flow.at(-1) === 'pause'
+    },
     started,
     get exited() {
       return exited
@@ -115,8 +122,16 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
     resize(cols, rows) {
       if (!exited) pty.resized.push([cols, rows])
     },
+    pause() {
+      if (!exited && !pty.paused) pty.flow.push('pause')
+    },
+    resume() {
+      if (!exited && pty.paused) pty.flow.push('resume')
+    },
     kill(mode) {
       pty.kills.push(mode)
+      // Wie der Adapter: Ein angehaltenes Terminal liest vor dem Ende weiter.
+      if (!exited && pty.paused) pty.flow.push('resume')
       if (exited || effective.has(mode)) return
       effective.add(mode)
       if (mode !== 'force') return options.onKill?.(pty, mode)

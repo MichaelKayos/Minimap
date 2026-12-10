@@ -22,6 +22,9 @@ export interface ScriptedProcess {
   readonly pid: number
   write(data: string): void
   resize(cols: number, rows: number): void
+  /** Wie node-pty: Angehalten bleibt Ausgabe liegen, bis `resume`. */
+  pause(): void
+  resume(): void
   signal(signal: ProgramSignal): void
   onData(listener: (data: string) => void): void
   onExit(listener: (exit: { exitCode: number; signal?: number }) => void): void
@@ -44,12 +47,18 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
   const exitListeners: Array<(exit: { exitCode: number; signal?: number }) => void> = []
   let size: [number, number] = [launch.cols, launch.rows]
   let ended = false
+  /** Angehalten: was das Programm schrieb, bis `resume`. */
+  let held: string[] | undefined
+  let pendingExit: (() => void) | undefined
 
   const emit = (data: string): void => {
-    if (!ended) for (const listener of dataListeners) listener(data)
+    if (held) held.push(data)
+    else if (!ended) for (const listener of dataListeners) listener(data)
   }
   const exit = (exitCode: number, signal?: ProgramSignal): void => {
     if (ended) return
+    // Angehalten käme das Ende nicht durch (wie ein Socket, der nicht gelesen wird).
+    if (held) return void (pendingExit = () => exit(exitCode, signal))
     ended = true
     const result = signal ? { exitCode: 0, signal: SIGNAL_NUMBERS[signal] } : { exitCode }
     for (const listener of exitListeners) listener(result)
@@ -66,6 +75,17 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
       // Wie node-pty: Eine Größe unter 1 ist ein Fehler.
       if (!(cols > 0 && rows > 0)) throw new Error('resizing must be done using positive cols and rows')
       size = [cols, rows]
+    },
+    pause() {
+      held ??= []
+    },
+    resume() {
+      const waiting = held ?? []
+      held = undefined
+      waiting.forEach(emit)
+      const finish = pendingExit
+      pendingExit = undefined
+      finish?.()
     },
     signal(signal) {
       if (program.kind === 'stubborn' && signal !== 'force') return

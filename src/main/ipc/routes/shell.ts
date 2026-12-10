@@ -9,7 +9,7 @@ import type { Disposable } from '../../ports/disposable'
 
 interface ShellDependencies {
   platform: Pick<HostPlatform, 'shellTerminal'>
-  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell'>
+  terminals: Pick<Terminals, 'openShell' | 'writeShell' | 'resizeShell' | 'ackShell'>
   registry: Pick<WindowRegistry, 'environmentOf'>
 }
 
@@ -24,6 +24,7 @@ export function routeShell(router: AppRouter, { platform, terminals, registry }:
       return { ok: true, shell: command.name, folder: environment.path }
     },
     write: ({ shellId, data }, sender) => terminals.writeShell(sender, shellId, data),
-    resize: ({ shellId, size }, sender) => terminals.resizeShell(sender, shellId, size)
+    resize: ({ shellId, size }, sender) => terminals.resizeShell(sender, shellId, size),
+    ack: ({ shellId, chars }, sender) => terminals.ackShell(sender, shellId, chars)
   })
 }

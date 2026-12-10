@@ -32,6 +32,8 @@ const driver: ConformanceDriver = {
       return {
         write: (data: string | Buffer) => process.write(String(data)),
         resize: (cols: number, rows: number) => process.resize(cols, rows),
+        pause: () => process.pause(),
+        resume: () => process.resume(),
         kill(signal?: string) {
           kills.push(signal ?? 'SIGHUP')
           const mapped = SIGNALS[signal ?? 'SIGHUP']

@@ -17,6 +17,8 @@ type Step =
   | { write: string }
   | { resize: [number, number] }
   | { kill: KillMode }
+  /** Flusskontrolle (terminal/42): `pause` oder `resume` des Handles. */
+  | { flow: 'pause' | 'resume' }
   | { waitData: string }
   | { waitExit: true }
   | { pause: number }
@@ -171,6 +173,7 @@ const steps: { [K in StepKey]: (run: Run, step: StepOf<K>) => void | Promise<voi
   write: ({ main }, step) => main.terminal.pty.write(step.write),
   resize: ({ main }, step) => main.terminal.pty.resize(...step.resize),
   kill: ({ main }, step) => main.terminal.pty.kill(step.kill),
+  flow: ({ main }, step) => main.terminal.pty[step.flow](),
   waitData: ({ main }, step) => until(() => main.chunks.join('').includes(step.waitData), `Ausgabe „${step.waitData}“`),
   waitExit: ({ main }) => until(() => main.exits.length > 0, 'Ende'),
   pause: (_run, step) => sleep(step.pause),

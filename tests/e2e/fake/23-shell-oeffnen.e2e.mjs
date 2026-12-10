@@ -263,7 +263,9 @@ nordlicht(({ openProject }) => {
     expect(result.longestTaskMs).toBeLessThan(1_000)
     expect(result.mainMaxDelayMs).toBeLessThan(500)
     expect(during.mainRssMb - before.mainRssMb).toBeLessThan(300)
-    expect(tab(during) - tab(before)).toBeLessThan(500)
-    expect(stopMs).toBeLessThan(10_000)
+    expect(tab(during) - tab(before)).toBeLessThan(300)
+    // Mit Flusskontrolle liegt kaum Ausgabe unterwegs: ^C zeigt sich nach Millisekunden, ohne nach 4–5 s
+    // (gemessen 2026-12-10 unter Windows: 60 s Flut, ohne 4,3 s, mit 0,14 s).
+    expect(stopMs).toBeLessThan(2_000)
   })
 })

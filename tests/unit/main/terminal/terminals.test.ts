@@ -714,6 +714,37 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(isAttached('b')).toBe(false)
   })
 
+  it('Flusskontrolle: über 100 000 unbestätigten Zeichen hält die PTY an, Bestätigungen des eigenen Fensters lassen sie weiterlesen', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'f', ptys.port)
+    const shell = ptys.last()
+    shell.output('y\r\n'.repeat(30_000))
+    expect(shell.paused).toBe(false)
+    shell.output('y\r\n'.repeat(10_000))
+    expect(shell.paused).toBe(true)
+    // Ein fremdes Fenster bestätigt nichts für diese Shell.
+    terminals.ackShell(page(), 'f', 120_000)
+    expect(shell.paused).toBe(true)
+    terminals.ackShell(owner, 'f', 100_000)
+    expect(shell.paused).toBe(true)
+    terminals.ackShell(owner, 'f', 16_000)
+    expect(shell.flow).toEqual(['pause', 'resume'])
+  })
+
+  it('eine angehaltene Shell endet mit dem Bereich des Fensters: Sie liest vor dem hangup weiter', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'g', ptys.port)
+    const shell = ptys.last()
+    shell.output('x'.repeat(100_001))
+    expect(shell.paused).toBe(true)
+    scopes.endScopeOf(owner)
+    expect(shell.kills).toEqual(['hangup'])
+    expect(shell.flow).toEqual(['pause', 'resume'])
+    shell.exit({ killed: true })
+  })
+
   it('dieselbe Nummer im selben Fenster startet keinen zweiten Prozess', () => {
     const ptys = fakePtyPort()
     const owner = page()

@@ -5,6 +5,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { ackCounter } from '../../../../shared/terminal/output-flow'
 import { terminalNotice } from '../../../../shared/terminal-notice'
 import { api } from '../../app/api'
 import { m } from '../../composables/use-i18n'
@@ -121,13 +122,18 @@ function bindKeys(found: NonNullable<typeof keys>, element: HTMLElement): void {
   cleanups.push(() => element.removeEventListener('contextmenu', menu))
 }
 
-/** Hört auf Ausgabe und Ende, bevor die Shell startet. */
+/**
+ * Hört auf Ausgabe und Ende, bevor die Shell startet. Was xterm gezeichnet hat,
+ * bestätigt es dem Hauptprozess (Flusskontrolle, `output-flow.ts`): Bei
+ * Ausgabe ohne Ende staut sich so nichts, und ^C kommt sofort an.
+ */
 function listen(): void {
   const { shellId } = props
+  const processed = ackCounter((chars) => api.shell.ack({ shellId, chars }))
   cleanups.push(
     api.shell.onData(shellId, ({ data }) => {
       shells.connected(shellId)
-      terminal.write(data)
+      terminal.write(data, () => processed(data.length))
     }),
     api.shell.onExit(shellId, ({ exit }) => {
       // Ging es nicht wie gewohnt zu Ende, steht der Grund im Terminal, in der Sprache der App.

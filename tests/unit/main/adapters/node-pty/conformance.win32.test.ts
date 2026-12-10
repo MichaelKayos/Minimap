@@ -65,6 +65,8 @@ function fakeHelper(launches: Map<string, Launch>) {
         pid: process.pid,
         write: (data) => process.write(data),
         resize: (cols, rows) => process.resize(cols, rows),
+        pause: () => process.pause(),
+        resume: () => process.resume(),
         kill() {
           launch.kills.push('close')
           process.signal('hangup')

@@ -6,8 +6,13 @@ import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/nod
 /** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
 function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {
   const events = new EventEmitter()
-  const calls: { spawn: unknown[]; kill: Array<string | undefined>; write: string[]; resize: Array<[number, number]> } =
-    { spawn: [], kill: [], write: [], resize: [] }
+  const calls: {
+    spawn: unknown[]
+    kill: Array<string | undefined>
+    write: string[]
+    resize: Array<[number, number]>
+    flow: string[]
+  } = { spawn: [], kill: [], write: [], resize: [], flow: [] }
   const spawn: NodePtySpawn = (...args) => {
     calls.spawn.push(args)
     return {
@@ -16,6 +21,8 @@ function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } =
         if (options.resizeThrows) throw new Error('kaputt')
         calls.resize.push([cols, rows])
       },
+      pause: () => void calls.flow.push('pause'),
+      resume: () => void calls.flow.push('resume'),
       kill(signal?: string) {
         if (options.killThrows) throw new Error('ESRCH')
         calls.kill.push(signal)
@@ -64,6 +71,19 @@ describe('PTY unter Unix (node-pty)', () => {
     ])
     await expect(pty.started).resolves.toBe(true)
     expect(port.waitsForExitsOnQuit).toBe(false)
+  })
+
+  it('hält node-pty an und liest weiter, je Wechsel einmal; vor dem Beenden liest es weiter (terminal/42)', () => {
+    const { node, pty } = setup()
+    pty.pause()
+    pty.pause()
+    pty.resume()
+    pty.pause()
+    pty.kill('hangup')
+    expect(node.calls.flow).toEqual(['pause', 'resume', 'pause', 'resume'])
+    expect(node.calls.kill).toEqual(['SIGHUP'])
+    pty.resume()
+    expect(node.calls.flow).toHaveLength(4)
   })
 
   it('bildet hangup, terminate und force auf SIGHUP, SIGTERM und SIGKILL ab', async () => {

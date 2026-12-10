@@ -2669,7 +2669,7 @@
       }
     },
     {
-      "note": "Shell (terminal/42): öffnen ohne Startmarke und ohne changed; nur ihr Fenster tippt und ändert die Größe; ihr Ende geht ans Fenster",
+      "note": "Shell (terminal/42): öffnen ohne Startmarke und ohne changed; nur ihr Fenster tippt, ändert die Größe und bestätigt Ausgabe; ihr Ende geht ans Fenster",
       "steps": [
         {
           "event": {
@@ -2734,6 +2734,30 @@
             "owner": 2,
             "shellId": "a",
             "data": "x"
+          },
+          "effects": []
+        },
+        {
+          "event": {
+            "type": "shell-ack",
+            "owner": 1,
+            "shellId": "a",
+            "chars": 5000
+          },
+          "effects": [
+            {
+              "kind": "shell-acked",
+              "pty": 1,
+              "chars": 5000
+            }
+          ]
+        },
+        {
+          "event": {
+            "type": "shell-ack",
+            "owner": 2,
+            "shellId": "a",
+            "chars": 5000
           },
           "effects": []
         },

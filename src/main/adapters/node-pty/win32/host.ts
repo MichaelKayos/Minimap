@@ -7,12 +7,14 @@ export type PtyRequest =
   | { kind: 'start'; id: number; file: string; args: string[] | string; options: IPtyForkOptions }
   | { kind: 'write'; id: number; data: string }
   | { kind: 'resize'; id: number; cols: number; rows: number }
+  /** Flusskontrolle: aufhören, die Ausgabe zu lesen, und weiterlesen (terminal/42). */
+  | { kind: 'pause' | 'resume'; id: number }
   | { kind: 'kill'; id: number }
   /** Zweite Stufe: Der Prozess endet nicht. Ein zweites `kill` der PTY ließe den Helfer abstürzen (#983). */
   | { kind: 'force'; id: number }
 
 /** Fehler, die der Helfer abfängt, weil der Prozess schon weg sein kann. Gezählt je Terminal. */
-type SwallowedErrors = Partial<Record<'write' | 'resize' | 'kill' | 'force' | 'socket', number>>
+type SwallowedErrors = Partial<Record<'write' | 'resize' | 'pause' | 'resume' | 'kill' | 'force' | 'socket', number>>
 
 /** Nachrichten vom Helfer. */
 export type PtyMessage =
@@ -52,6 +54,8 @@ export interface FakeablePty {
   pid: number
   write(data: string): void
   resize(cols: number, rows: number): void
+  pause(): void
+  resume(): void
   kill(): void
   onData(listener: (data: string) => void): unknown
   onExit(listener: (exit: { exitCode: number; signal?: number }) => void): unknown
@@ -165,6 +169,8 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       try {
         if (request.kind === 'write') terminal.pty.write(request.data)
         else if (request.kind === 'resize') terminal.pty.resize(request.cols, request.rows)
+        else if (request.kind === 'pause') terminal.pty.pause()
+        else if (request.kind === 'resume') terminal.pty.resume()
         else {
           terminal.killed = true
           if (request.kind === 'kill') killOnce(terminal)

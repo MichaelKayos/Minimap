@@ -29,6 +29,11 @@ export const shell = {
   open: request('shell.open', { in: v.object({ shellId, size }), out: opened, reads: true }),
   write: message('shell.write', { in: v.object({ shellId, data: terminalText }), reads: true }),
   resize: message('shell.resize', { in: v.object({ shellId, size }), reads: true }),
+  /** Das Terminal hat so viele Zeichen von `data` verarbeitet (Flusskontrolle, `output-flow.ts`). */
+  ack: message('shell.ack', {
+    in: v.object({ shellId, chars: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100_000_000)) }),
+    reads: true
+  }),
   /** Die Ausgabe einer Shell: `onData(shellId, …)`. */
   data: event('shell.data', schemaOf<ShellData>()(v.object({ shellId: v.string(), data: v.string() })), {
     key: 'shellId'

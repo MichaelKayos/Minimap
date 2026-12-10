@@ -207,6 +207,8 @@ export function windowsPty(log: Logger): PtyPort {
         {
           write: (text) => send({ kind: 'write', id, data: text }),
           resize: (cols, rows) => send({ kind: 'resize', id, cols, rows }),
+          pause: () => send({ kind: 'pause', id }),
+          resume: () => send({ kind: 'resume', id }),
           onData: data.on,
           onExit: exits.on
         },

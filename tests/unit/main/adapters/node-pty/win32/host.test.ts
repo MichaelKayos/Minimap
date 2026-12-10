@@ -16,6 +16,8 @@ function fakePty(pid: number) {
     pid,
     write: vi.fn(),
     resize: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     kill: vi.fn(),
     onData: (listener: (data: string) => void) => {
       data.push(listener)
@@ -106,6 +108,17 @@ describe('Ein Helfer für viele Terminals', () => {
     expect(ptys[0]!.resize).toHaveBeenCalledWith(80, 24)
     expect(ptys[1]!.kill).toHaveBeenCalledOnce()
     expect(ptys[0]!.kill).not.toHaveBeenCalled()
+  })
+
+  it('Anhalten und Weiterlesen gehen an die PTY mit der Nummer (Flusskontrolle, terminal/42)', () => {
+    const { host, ptys, start } = setup()
+    start(1)
+    start(2)
+    host.handle({ kind: 'pause', id: 2 })
+    host.handle({ kind: 'resume', id: 2 })
+    expect(ptys[1]!.pause).toHaveBeenCalledOnce()
+    expect(ptys[1]!.resume).toHaveBeenCalledOnce()
+    expect(ptys[0]!.pause).not.toHaveBeenCalled()
   })
 
   it('das Ende des einen lässt das andere laufen', () => {

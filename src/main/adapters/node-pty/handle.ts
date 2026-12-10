@@ -15,6 +15,8 @@ export type KillMode = Parameters<PtyHandle['kill']>[0]
 interface RawPty<E> {
   write(data: string): void
   resize(cols: number, rows: number): void
+  pause(): void
+  resume(): void
   onData(listener: (data: string) => void): unknown
   onExit(listener: (exit: E) => void): unknown
 }
@@ -67,6 +69,19 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
   let ending: PtyExit | undefined
   let hadOutput = false
   let killed = false
+  let paused = false
+
+  /** Pause und Weiterlesen; ein Fehler steht im Protokoll, weil der Prozess gerade enden kann. */
+  const flow = (pause: boolean): void => {
+    if (ending || paused === pause) return
+    paused = pause
+    try {
+      if (pause) raw.pause()
+      else raw.resume()
+    } catch (error) {
+      log.error('Ausgabe des Terminals anhalten', error)
+    }
+  }
 
   const send = (mode: KillMode): void => {
     if (ending) return
@@ -106,10 +121,14 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
         log.error('Größe des Terminals ändern', error)
       }
     },
+    pause: () => flow(true),
+    resume: () => flow(false),
     kill(mode) {
       if (ending || sent.has(mode)) return
       sent.add(mode)
       killed = true
+      // Ein angehaltenes Terminal läse sein Ende nicht.
+      flow(false)
       if (mode === 'force') void started.then((running) => running && send(mode))
       else send(mode)
     },
@@ -131,7 +150,7 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
 /** Ein Handle für eine PTY, die sich nicht anlegen ließ: `started` ist false, das Ende `open-failed`. */
 export function openFailedPty(error: unknown, log: Logger): PtyHandle {
   const { handle, end } = ptyHandle<never>(
-    { write() {}, resize() {}, onData() {}, onExit() {} },
+    { write() {}, resize() {}, pause() {}, resume() {}, onData() {}, onExit() {} },
     { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, log }
   )
   log.error('Terminal öffnen', error)
