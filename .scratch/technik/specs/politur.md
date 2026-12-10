@@ -1025,7 +1025,7 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 **In der Spalte geblieben, mit Notiz:**
 - technik/185 (5.11): Dateien (`EntryPath`, `AbsolutePath`) und `AttachId` fertig; `SessionId` offen (255 Stellen in 67 Dateien, ein erster Versuch gab 167 Typfehler). Vorschlag: Sessions, Terminal und Board in einem eigenen Paket gemeinsam.
 - terminal/51 (5.5): Messwerte stehen (Grenze der Oberfläche bei rund 25 MB/s für alle Terminals; der Hauptprozess bleibt ruhig); Entscheidung Bremse ja/nein offen.
-- terminal/52 (5.6): `exec` gebaut und gemessen; ein Kind, das SIGHUP ignoriert, überlebt `force` in jedem Fall; Zusage im Port offen bis terminal/25; zsh unter macOS ungemessen.
+- terminal/52 (5.6): `exec` gebaut und gemessen; ein Kind, das SIGHUP ignoriert, überlebt `force` in jedem Fall; Zusage im Port offen bis terminal/25; zsh in der CI unter macOS gemessen.
 
 **Was sich am Verhalten geändert hat:**
 - Der gebaute Stand lädt über `app://minimap/index.html` mit CSP als Kopfzeile; `object-src`/`frame-src 'none'` auch im `<meta>`. Fuse `GrantFileProtocolExtraPrivileges` aus.
@@ -1048,7 +1048,7 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 - Auslegungen in technik/182: Eintrag unter „Hilfe“ statt eigenes Menü „Diagnose“; Knöpfe „Neu laden“/„Warten“ bei hängender Seite.
 - `style-src 'unsafe-inline'` lässt eingeschleustes CSS durch; heute schützt nur das Maskieren (codebase-quality/88).
 - `.anchor-fallback` mit `!important` (fallow meldet es als Stil-Hinweis); die Komponenten setzen `margin` mit gleicher Gewichtung.
-- Ungeprüft ohne Mac: `npm run test:pty` mit zsh, `check-mac-package.mjs`, Ablage der Absturzberichte.
+- Ungeprüft ohne Mac: `check-mac-package.mjs`, Ablage der Absturzberichte. (`test:pty` mit zsh lief in der CI unter macOS; beim Alias ersetzt zsh sich selbst, Fixture nachgeführt.)
 - `CLAUDE.md`: `npm run check:fast -- --changed <ref>` geht nicht, das Skript setzt `--changed` schon selbst.
 - Kleinere Befunde: `compose.test.ts` um 10 Zeilen über die Grenze gewachsen; Port-Fakes in `tests/unit/main/sessions/sessions-fakes.ts` statt `tests/fakes/`; `as SessionId`/`as AttachId` in zwei Tests.
 
