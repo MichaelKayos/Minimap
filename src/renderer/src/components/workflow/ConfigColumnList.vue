@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { moveColumn, removeColumn } from '../../../../shared/workflow/config'
 import type { ColumnColor, WorkflowConfig } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import ConfigColorPicker from './ConfigColorPicker.vue'
 import { setColumnColor, setColumnTitle, usedStagesOf } from '../../workflow/config-dialog'
@@ -17,11 +17,11 @@ import { keepReason } from '../../workflow/config-form'
 const props = defineProps<{ config: WorkflowConfig }>()
 const emit = defineEmits<{ change: [config: WorkflowConfig] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const t = useMessages()
 
 /** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
-const usedStages = computed(() => usedStagesOf(workflow.tickets))
+const usedStages = computed(() => usedStagesOf(board.tickets))
 /** Warum eine Spalte bleiben muss; steht sichtbar an der Zeile, der Knopf bleibt per Tab erreichbar (Bug 29). */
 const reasonOf = (id: string) => keepReason(props.config, id, usedStages.value)
 

@@ -7,7 +7,9 @@ import type { Environment } from '@src/shared/environment'
 import type { EditGuard } from '@src/renderer/src/explorer/edit-guard'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useViewStore } from '@src/renderer/src/stores/view'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
@@ -120,13 +122,13 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
 
 describe('EnvironmentView: geöffnetes Epic (workflow-board/49)', () => {
   it('nimmt es nicht in eine andere Umgebung mit', async () => {
-    const { workflow } = await view()
-    workflow.showEpic('welt')
+    await view()
+    useWorkflowNavigationStore().showEpic('welt')
     await flushPromises()
-    expect(workflow.epicId).toBe('welt')
+    expect(useWorkflowStateStore().epicId).toBe('welt')
     await (mounted as unknown as { setProps(props: object): Promise<void> }).setProps({
       environment: { name: 'andere', path: '/projekte/andere' }
     })
-    expect(workflow.epicId).toBeUndefined()
+    expect(useWorkflowStateStore().epicId).toBeUndefined()
   })
 })

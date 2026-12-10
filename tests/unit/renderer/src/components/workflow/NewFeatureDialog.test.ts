@@ -3,14 +3,18 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { CreateResult } from '@src/shared/workflow/model'
 import NewFeatureDialog from '@src/renderer/src/components/workflow/NewFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 
 function mountDialog(
   config: { featureSession?: boolean } = {},
   createFeature: () => Promise<CreateResult> = () => Promise.resolve({ kind: 'created', path: '.scratch/beta-aendern' })
 ) {
   const seeded = seedWorkflow({ config })
-  const started = vi.spyOn(seeded.workflow, 'startFeatureSession').mockResolvedValue()
-  const opened = vi.spyOn(seeded.workflow, 'openCreatedFeature').mockImplementation(() => undefined)
+  const started = vi.spyOn(useWorkflowStore(seeded.pinia), 'startFeatureSession').mockResolvedValue()
+  const opened = vi
+    .spyOn(useWorkflowNavigationStore(seeded.pinia), 'openCreatedFeature')
+    .mockImplementation(() => undefined)
   const mounted = mountWithApp(NewFeatureDialog, {
     pinia: seeded.pinia,
     api: { workflow: { createFeature } },

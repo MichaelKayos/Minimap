@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { WorkflowConfig, WorkflowConfigState } from '@src/shared/workflow/model'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { fakeApi } from '../../../api-module'
 import { feature, snapshot } from '../../../builders'
 import { gameEpics, gameFeatures } from '../../../game-repo.testutil'
@@ -21,11 +21,11 @@ const saved = (config: WorkflowConfig): { kind: 'saved'; state: WorkflowConfigSt
   state: { config, source: 'repo', hash: 'h2' } as WorkflowConfigState
 })
 
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = { ...base, epics: gameEpics }
   workflow.snapshot = snapshot({ features: gameFeatures.map((one) => ({ ...one, specHash: `hash-${one.id}` })) })
   fakeApi().workflow.saveConfig.mockImplementation(({ config }) => Promise.resolve(saved(config as WorkflowConfig)))

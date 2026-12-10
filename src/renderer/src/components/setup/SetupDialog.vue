@@ -34,7 +34,7 @@ import {
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { latest } from '../../util/latest'
 import { useNoticesStore } from '../../stores/notices'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
 import { groupPlan } from '../../setup/plan-groups'

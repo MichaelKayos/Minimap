@@ -6,29 +6,31 @@
  */
 import { computed, ref, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
-const sunset = computed(() => !!workflow.feature?.sunset)
-const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
+const sunset = computed(() => !!board.feature?.sunset)
+const restorable = computed(() => (board.featureId ? board.restorableOf(board.featureId).length : 0))
 const restoreTickets = ref(true)
 const reviving = ref(false)
 const reviveError = ref<string>()
 watch(
-  () => workflow.featureId,
+  () => board.featureId,
   () => {
     restoreTickets.value = true
     reviveError.value = undefined
   }
 )
 async function revive(): Promise<void> {
-  const id = workflow.featureId
+  const id = board.featureId
   if (!id || reviving.value) return
   reviving.value = true
   reviveError.value = undefined
-  const result = await workflow.revive(id, { restoreTickets: restoreTickets.value && restorable.value > 0 })
+  const result = await writes.revive(id, { restoreTickets: restoreTickets.value && restorable.value > 0 })
   reviving.value = false
   if (!result.ok) reviveError.value = result.message
 }
@@ -37,17 +39,11 @@ async function revive(): Promise<void> {
 <template>
   <section v-if="sunset" class="board-notice sunset" aria-labelledby="sunset-title">
     <p id="sunset-title" class="sunset-title">
-      {{ t.workflow.board.sunsetNotice(workflow.feature?.sunsetReason ?? '') }}
+      {{ t.workflow.board.sunsetNotice(board.feature?.sunsetReason ?? '') }}
     </p>
     <p class="sunset-hint">{{ t.workflow.board.sunsetHint }}</p>
     <div class="sunset-actions">
-      <button
-        type="button"
-        class="button"
-        :class="{ primary: !workflow.ticketPath }"
-        :disabled="reviving"
-        @click="revive"
-      >
+      <button type="button" class="button" :class="{ primary: !board.ticketPath }" :disabled="reviving" @click="revive">
         {{ reviving ? t.workflow.restore.busy : t.workflow.board.revive }}
       </button>
       <label v-if="restorable" class="check"

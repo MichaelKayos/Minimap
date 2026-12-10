@@ -4,6 +4,7 @@ import { ticket } from '@tests/unit/builders'
 import type { PromptSubject } from '@src/shared/workflow/prompt'
 import TemplatePicker from '@src/renderer/src/components/workflow/TemplatePicker.vue'
 import { seedWorkflow, templateFile } from './test-support'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
 
 const bauen = templateFile('bauen', {
   name: 'Bauen',
@@ -178,10 +179,7 @@ describe('TemplatePicker für eine Session ohne Feature', () => {
   })
 
   it('setzt die Datei hinter den Skill, wenn der Prompt keinen Platzhalter hat, und „Weiter“ meldet den geänderten Text', async () => {
-    const { wrapper, workflow } = mountPicker(
-      { entry: 'session', none: true, startLabel: 'Weiter' },
-      { kind: 'session', file }
-    )
+    const { wrapper } = mountPicker({ entry: 'session', none: true, startLabel: 'Weiter' }, { kind: 'session', file })
     const radios = wrapper.findAll('input[type="radio"]')
     await radios[2]!.setValue()
     expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toMatch(
@@ -191,7 +189,7 @@ describe('TemplatePicker für eine Session ohne Feature', () => {
     expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toMatch(
       /^\/grilling @"Meine Notiz \(alt\)\.md"\n\n/
     )
-    const picked = workflow.templatesOf('session')[0]!
+    const picked = useWorkflowTemplatesStore().templatesOf('session')[0]!
     await wrapper.get('textarea').setValue('Bereite den Worktree vor, dann warte.')
     await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('start')![0]).toEqual([

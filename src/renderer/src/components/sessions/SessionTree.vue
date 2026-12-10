@@ -40,7 +40,7 @@ import { useSessionMenuStore } from '../../stores/session-menu'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
 import { startSessionDrag } from '../../explorer/file-drag'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
 import AppIcon from '../ui/AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
@@ -67,7 +67,7 @@ const notices = useNoticesStore()
 const sessionMenu = useSessionMenuStore()
 /** Neue Session und Fortsetzen sind aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
 const startup = useStartupStore()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
 const drag = useDragStore()
 const mainView = useViewStore()
 const t = useMessages()
@@ -92,8 +92,8 @@ const nodes = computed(() =>
   sessionTree<Session>(
     {
       sessions: store.sessions ?? [],
-      tickets: workflow.tickets,
-      features: workflow.features,
+      tickets: board.tickets,
+      features: board.features,
       titleOf,
       query: query.value,
       now: now.value

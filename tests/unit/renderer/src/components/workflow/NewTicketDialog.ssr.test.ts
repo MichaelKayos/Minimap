@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
 
@@ -70,7 +70,7 @@ function attribute(html: string, pattern: RegExp, name: string): string | undefi
 function render(props: { bug?: boolean }, session: boolean): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), ticketSession: session }
   workflow.snapshot = { root: '.scratch', features: [feature], tickets: [ticket('01'), ticket('07')], unreadable: [] }
   workflow.featureId = 'alpha'

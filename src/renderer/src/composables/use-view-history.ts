@@ -16,7 +16,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
-import { useWorkflowStore } from '../stores/workflow'
+import { useWorkflowStateStore } from '../stores/workflow-state'
 import { contentsOf, historyView, viewKey, type View } from '../frame/view-history'
 import { useKeys, type KeyContext } from './use-keys'
 
@@ -24,21 +24,21 @@ export function useViewHistory(): void {
   const terminals = useTerminalsStore()
   const guards = useLeaveGuardsStore()
   const drag = useDragStore()
-  const workflow = useWorkflowStore()
+  const board = useWorkflowStateStore()
   const sessions = useSessionsStore()
   const shown = useViewStore()
   const history = useViewHistoryStore()
 
   const current = computed(() => historyView(shown.view))
 
-  const featureExists = (id: string): boolean => workflow.features.some((one) => one.id === id)
+  const featureExists = (id: string): boolean => board.features.some((one) => one.id === id)
 
   /** Das Epic gibt es noch: eingetragen oder von einem Feature genannt (solange Konfiguration und Stand fehlen, gilt es). */
   const epicExists = (id: string): boolean =>
-    !workflow.config ||
-    !workflow.snapshot ||
-    workflow.config.epics.some((one) => one.id === id) ||
-    workflow.features.some((one) => one.epic === id)
+    !board.config ||
+    !board.snapshot ||
+    board.config.epics.some((one) => one.id === id) ||
+    board.features.some((one) => one.epic === id)
 
   /**
    * Wie ein Inhalt heute aufgeht, wie beim Laden der gemerkten Anordnung

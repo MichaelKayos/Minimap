@@ -8,7 +8,9 @@ import { feature, snapshot } from '@tests/unit/builders'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { useViewHistoryStore } from '@src/renderer/src/stores/view-history'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
@@ -119,23 +121,25 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
   it('Zurück landet nicht auf einem Epic, das es inzwischen nicht mehr gibt (workflow-board/50)', async () => {
     const { terminals, workflow, history } = await view()
     const titles = { inbox: 'E', clarify: 'K', ready: 'B', build: 'B', verify: 'N', closed: 'G' }
-    workflow.config = {
+    useWorkflowStateStore().config = {
       ...defaultConfig(titles, 'a', 'b', 'c'),
       epics: [{ id: 'welt', title: 'Welt', description: '' }]
     }
-    workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })] })
-    workflow.showEpic('welt')
+    useWorkflowStateStore().snapshot = snapshot({
+      features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })]
+    })
+    useWorkflowNavigationStore().showEpic('welt')
     await settle()
     await terminals.showFile('notiz.md')
     await settle()
     // Das Epic wird gelöscht: kein Eintrag mehr, kein Feature nennt es.
-    workflow.config = { ...workflow.config, epics: [] }
-    workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf' })] })
+    useWorkflowStateStore().config = { ...useWorkflowStateStore().config!, epics: [] }
+    useWorkflowStateStore().snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf' })] })
     await settle()
     await history.back()
     await settle()
     // Der Eintrag „Epic Welt“ ist tot und wird übersprungen: Es geht ins Raster, nicht in eine leere Übersicht.
-    expect(workflow.epicId).toBeUndefined()
+    expect(useWorkflowStateStore().epicId).toBeUndefined()
     expect(workflow.view).toBeUndefined()
   })
 

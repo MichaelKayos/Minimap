@@ -2,31 +2,34 @@
 /**
  * „Mit Ticket verknüpfen“: die offenen Tickets der Features dieses Ordners,
  * nach Feature gruppiert. Ein Klick verknüpft; Enter im Filter nimmt den
- * ersten Treffer. Die Spalte des Tickets bleibt (`workflow.linkSession`).
+ * ersten Treffer. Die Spalte des Tickets bleibt (`writes.linkSession`).
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { statusLabel, statusTitle, useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { statusLabel, statusTitle } from '../../workflow/ticket-words'
 import { anyOpenTicket, firstLinkable, linkGroups } from '../../workflow/link-ticket'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ sessionId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 const query = ref('')
 const busy = ref(false)
 
 /** Je Feature, das nicht eingestellt ist, seine offenen Tickets nach Nummer. */
-const groups = computed(() => linkGroups(workflow.features, workflow.tickets, props.sessionId, query.value))
-const anyOpen = computed(() => anyOpenTicket(workflow.features, workflow.tickets))
+const groups = computed(() => linkGroups(board.features, board.tickets, props.sessionId, query.value))
+const anyOpen = computed(() => anyOpenTicket(board.features, board.tickets))
 
 async function link(path: string): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
-    await workflow.linkSession(path, props.sessionId)
+    await writes.linkSession(path, props.sessionId)
   } finally {
     busy.value = false
     emit('close')

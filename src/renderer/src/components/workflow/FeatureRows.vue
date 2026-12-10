@@ -13,7 +13,11 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { useStartupStore } from '../../stores/startup'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import AppIcon from '../ui/AppIcon.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
 import { NO_STATS, type FeatureStats } from '../../workflow/feature-list'
@@ -29,6 +33,10 @@ const props = defineProps<{
   labelledby?: string | undefined
 }>()
 
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
 const workflow = useWorkflowStore()
 const startup = useStartupStore()
 const t = useMessages()
@@ -92,19 +100,19 @@ const menuItems = computed<MenuItem[]>(() => {
   if (!feature) return []
   const words = t.value.workflow.features.menu
   // Im geöffneten Epic gehört „Aus Epic entfernen“ dazu (workflow-board/50).
-  const inOpenEpic = workflow.view === 'features' && !!workflow.epicId && feature.epic === workflow.epicId
+  const inOpenEpic = board.view === 'features' && !!board.epicId && feature.epic === board.epicId
   const state: FeatureMenuState = {
-    configured: !!workflow.config,
+    configured: !!board.config,
     startBlocked: feature.sunset ? words.sunset : startup.sessionBlockText,
     inOpenEpic
   }
   return toMenuItems(menuEntries(featureMenuCommands, t.value, state, api.host.id), {
-    'feature-open': () => workflow.showBoard(feature.id),
+    'feature-open': () => navigation.showBoard(feature.id),
     'feature-start-session': () => void workflow.startBoardSession(feature.id),
-    'feature-edit': () => workflow.editFeature(feature.id),
+    'feature-edit': () => workflowDialogs.editFeature(feature.id),
     'feature-epic': () => {
       if (inOpenEpic) planFocus(feature)
-      workflow.epicDialog = { kind: 'pick', feature: feature.id }
+      workflowDialogs.epicDialog = { kind: 'pick', feature: feature.id }
     },
     'feature-remove-from-epic': () => void removeFromEpic(feature)
   })
@@ -114,8 +122,8 @@ const menuItems = computed<MenuItem[]>(() => {
 async function removeFromEpic(feature: Feature): Promise<void> {
   const text = t.value.workflow.epic
   planFocus(feature)
-  const result = await workflow.epicWork.assign([feature.id], '')
-  workflow.notifyPage(
+  const result = await board.epicWork.assign([feature.id], '')
+  boardNotices.notifyPage(
     !result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title)
   )
 }
@@ -158,7 +166,7 @@ function closeMenu(restoreFocus: boolean): void {
         :data-feature="feature.id"
         :epic="epicOf?.(feature)"
         :class="{ 'menu-open': menu?.feature.id === feature.id }"
-        @click="workflow.showBoard(feature.id)"
+        @click="navigation.showBoard(feature.id)"
         @contextmenu.prevent="showMenu(feature, $event.clientX, $event.clientY, $event.currentTarget)"
         @keydown="menuFromKeyboard($event, feature)"
       />

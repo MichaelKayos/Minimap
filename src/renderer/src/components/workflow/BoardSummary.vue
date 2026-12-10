@@ -6,7 +6,9 @@
 import { computed } from 'vue'
 import type { countTickets } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowSessionsStore } from '../../stores/workflow-sessions'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 import {
   attentionItems as attentionItemsOf,
@@ -21,15 +23,17 @@ const props = defineProps<{
   shown: number
 }>()
 const emit = defineEmits<{ toggle: [status: Attention] }>()
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardSessions = useWorkflowSessionsStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 
-const all = computed(() => workflow.featureTickets)
+const all = computed(() => board.featureTickets)
 const attentionItems = computed(() =>
-  attentionItemsOf(workflow.boardAttention, props.attention, t.value.workflow.needsYou)
+  attentionItemsOf(boardSessions.boardAttention, props.attention, t.value.workflow.needsYou)
 )
 /** Wie viele geschlossene „Nur offene“ gerade ausblendet, für den Zähler. */
-const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly))
+const closedHidden = computed(() => closedHiddenOf(all.value, navigation.openOnly))
 </script>
 
 <template>

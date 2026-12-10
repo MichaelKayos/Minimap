@@ -8,7 +8,9 @@ import { fakeApi } from '../../../api-module'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
 
 const titles = {
   inbox: 'Eingang',
@@ -25,20 +27,20 @@ function file(id: string, fields: Partial<SessionTemplate>): SessionTemplate {
   return { id, origin: 'repo', name: id, description: '', entries: [], defaults: [], prompt: '', ...fields }
 }
 
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 let started: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   fakeApi().newSession.form.mockResolvedValue({ choices: { model: 'opus' } } as never)
   setActivePinia(createPinia())
   started = vi.spyOn(useNewSessionStore(), 'startNewSession').mockResolvedValue() as unknown as ReturnType<typeof vi.fn>
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'Bearbeite {{file}}', 'Feature {{name}} {{ticket}}', 'Board {{name}}')
   workflow.snapshot = snapshot({
     features: [feature()],
     tickets: [ticket('01'), ticket('02', { type: 'bug' }), ticket('03', { status: 'needs-triage' })]
   })
-  workflow.templateLists = {
+  useWorkflowTemplatesStore().templateLists = {
     repo: [
       file('bauen', {
         name: 'Bauen',
@@ -73,7 +75,7 @@ describe('Lesen des Workflows scheitert (technik/98)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     workflow.snapshot = undefined
     fakeApi().workflow.show.mockRejectedValue(new Error('Konfiguration nicht lesbar'))
-    workflow.follow()
+    useWorkflowStore().follow()
     await flush()
     expect((workflow.snapshot as { problem?: string } | undefined)?.problem).toBe('unreadable')
   })
@@ -83,7 +85,7 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
 
 describe('Zähler des Stands (technik/149)', () => {
   it('ein Stand mit älterer revision, der nach einem neueren ankommt, ändert nichts', () => {
-    workflow.follow()
+    useWorkflowStore().follow()
     const deliver = fakeApi().workflow.onSnapshot.mock.calls[0]![0] as (next: PublishedWorkflowSnapshot) => void
     deliver({ ...snapshot({ tickets: [ticket('05')] }), revision: 2 })
     deliver({ ...snapshot({ tickets: [ticket('04')] }), revision: 1 })
@@ -94,7 +96,7 @@ describe('Zähler des Stands (technik/149)', () => {
 
 describe('Start an der Karte', () => {
   it('startet mit einem Klick die Standard-Vorlage und stellt das Ticket in ihre Zielspalte', async () => {
-    workflow.startSession('.scratch/alpha/issues/01-t.md')
+    useWorkflowStore().startSession('.scratch/alpha/issues/01-t.md')
     await flush()
     expect(started).toHaveBeenCalledWith(
       { model: 'opus', folder: '', name: '#01 T01', prompt: 'BAUEN .scratch/alpha/issues/01-t.md' },
@@ -103,7 +105,7 @@ describe('Start an der Karte', () => {
   })
 
   it('nimmt für einen Bug die Bug-Vorlage; ohne Zielspalte gilt sessionTarget', async () => {
-    workflow.startSession('.scratch/alpha/issues/02-t.md')
+    useWorkflowStore().startSession('.scratch/alpha/issues/02-t.md')
     await flush()
     expect(started).toHaveBeenCalledWith(
       expect.objectContaining({ prompt: 'DIAGNOSE .scratch/alpha/issues/02-t.md' }),
@@ -112,8 +114,10 @@ describe('Start an der Karte', () => {
   })
 
   it('startet die gewählte Vorlage; mit Zielspalte "" bleibt das Ticket stehen', async () => {
-    const chosen = workflow.templatesOf('ticket').find(({ id }) => id === 'bleiben')!
-    workflow.startSession('.scratch/alpha/issues/01-t.md', { template: chosen })
+    const chosen = useWorkflowTemplatesStore()
+      .templatesOf('ticket')
+      .find(({ id }) => id === 'bleiben')!
+    useWorkflowStore().startSession('.scratch/alpha/issues/01-t.md', { template: chosen })
     await flush()
     expect(started).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'BLEIBEN .scratch/alpha/issues/01-t.md' }), {
       path: '.scratch/alpha/issues/01-t.md',
@@ -122,8 +126,11 @@ describe('Start an der Karte', () => {
   })
 
   it('nimmt einen im Dialog geänderten Text wörtlich', async () => {
-    const chosen = workflow.defaultTemplate('ticket')!
-    workflow.startSession('.scratch/alpha/issues/01-t.md', { template: chosen, text: '/grilling {{file}} bleibt so' })
+    const chosen = useWorkflowTemplatesStore().defaultTemplate('ticket')!
+    useWorkflowStore().startSession('.scratch/alpha/issues/01-t.md', {
+      template: chosen,
+      text: '/grilling {{file}} bleibt so'
+    })
     await flush()
     expect(started).toHaveBeenCalledWith(
       expect.objectContaining({ prompt: '/grilling {{file}} bleibt so' }),
@@ -134,7 +141,7 @@ describe('Start an der Karte', () => {
 
 describe('Start nach „Neues Ticket“', () => {
   it('nimmt die Vorlage von „Neues Ticket“, nicht die der Karte, gefüllt mit dem wirklichen Ticket, und zeigt die Session', async () => {
-    workflow.openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', { entry: 'new-ticket' })
+    useWorkflowStore().openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', { entry: 'new-ticket' })
     await flush()
     // Ins Vollbild (workflow-board/53): `startNewSession`, nicht im Hintergrund.
     const [request, link] = started.mock.calls[0]!
@@ -144,10 +151,12 @@ describe('Start nach „Neues Ticket“', () => {
   })
 
   it('merkt sich die Wahl, bis der Wächter das Ticket gelesen hat, und startet dann', async () => {
-    const chosen = workflow.templatesOf('new-ticket').find(({ id }) => id === 'bauen')!
+    const chosen = useWorkflowTemplatesStore()
+      .templatesOf('new-ticket')
+      .find(({ id }) => id === 'bauen')!
     const path = '.scratch/alpha/issues/09-t.md'
-    workflow.follow()
-    workflow.openCreated(path, 'angelegt', { entry: 'new-ticket', choice: { template: chosen } })
+    useWorkflowStore().follow()
+    useWorkflowStore().openCreated(path, 'angelegt', { entry: 'new-ticket', choice: { template: chosen } })
     await flush()
     expect(started).not.toHaveBeenCalled()
     const deliver = fakeApi().workflow.onSnapshot.mock.calls[0]![0] as (next: PublishedWorkflowSnapshot) => void
@@ -167,19 +176,19 @@ describe('Start nach „Neues Ticket“', () => {
 
 describe('Start an Features', () => {
   it('„Neue Session“ im Board startet die Standard-Vorlage oder die gewählte', async () => {
-    await workflow.startBoardSession('alpha')
+    await useWorkflowStore().startBoardSession('alpha')
     expect(started).toHaveBeenLastCalledWith(
       expect.objectContaining({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
     )
-    await workflow.startBoardSession('alpha', {
-      template: workflow.defaultTemplate('feature-session')!,
+    await useWorkflowStore().startBoardSession('alpha', {
+      template: useWorkflowTemplatesStore().defaultTemplate('feature-session')!,
       text: 'eigener Text'
     })
     expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'eigener Text' }))
   })
 
   it('„Neues Feature“ füllt die Vorlage mit dem Ticket „Erstes Konzept“', async () => {
-    await workflow.startFeatureSession({
+    await useWorkflowStore().startFeatureSession({
       title: 'Beta',
       path: '.scratch/beta',
       description: '',
@@ -206,8 +215,12 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
       ...workflow.snapshot!,
       tickets: [ticket('01', { sessions: ['alt'] }), ticket('02', { type: 'bug' })]
     }
-    const chosen = workflow.defaultTemplate('ticket')!
-    workflow.startSession('.scratch/alpha/issues/01-t.md', { template: chosen, text: 'Mein Text', withOptions: true })
+    const chosen = useWorkflowTemplatesStore().defaultTemplate('ticket')!
+    useWorkflowStore().startSession('.scratch/alpha/issues/01-t.md', {
+      template: chosen,
+      text: 'Mein Text',
+      withOptions: true
+    })
     await flush()
     expect(started).not.toHaveBeenCalled()
     expect(dialog).toHaveBeenCalledWith({
@@ -225,8 +238,10 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
   })
 
   it('ohne Wechsel nach rechts kein Haken zum Verschieben; ein ungeänderter Prompt kommt gefüllt', async () => {
-    const chosen = workflow.templatesOf('ticket').find(({ id }) => id === 'bleiben')!
-    workflow.startSession('.scratch/alpha/issues/01-t.md', { template: chosen, withOptions: true })
+    const chosen = useWorkflowTemplatesStore()
+      .templatesOf('ticket')
+      .find(({ id }) => id === 'bleiben')!
+    useWorkflowStore().startSession('.scratch/alpha/issues/01-t.md', { template: chosen, withOptions: true })
     await flush()
     expect(dialog).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -237,8 +252,8 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
   })
 
   it('nach „Neues Ticket“: kein „Session startet …“, der Dialog kommt, sobald das Ticket gelesen ist', async () => {
-    const chosen = workflow.defaultTemplate('new-ticket')!
-    workflow.openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', {
+    const chosen = useWorkflowTemplatesStore().defaultTemplate('new-ticket')!
+    useWorkflowStore().openCreated('.scratch/alpha/issues/03-t.md', 'angelegt', {
       entry: 'new-ticket',
       choice: { template: chosen, withOptions: true }
     })
@@ -252,8 +267,8 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
   })
 
   it('„Neues Feature“ verknüpft ohne Ticket-Block, „Neue Session“ im Board ohne Verknüpfung', async () => {
-    const featureTemplate = workflow.templatesOf('new-feature')[0]!
-    await workflow.startFeatureSession({
+    const featureTemplate = useWorkflowTemplatesStore().templatesOf('new-feature')[0]!
+    await useWorkflowStore().startFeatureSession({
       title: 'Beta',
       path: '.scratch/beta',
       description: '',
@@ -266,8 +281,8 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
       prompt: 'F Beta .scratch/beta/issues/01-erstes-konzept.md',
       link: { path: '.scratch/beta/issues/01-erstes-konzept.md', stage: undefined }
     })
-    await workflow.startBoardSession('alpha', {
-      template: workflow.defaultTemplate('feature-session')!,
+    await useWorkflowStore().startBoardSession('alpha', {
+      template: useWorkflowTemplatesStore().defaultTemplate('feature-session')!,
       withOptions: true
     })
     expect(dialog).toHaveBeenLastCalledWith({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
@@ -293,38 +308,38 @@ describe('Rückfrage bei laufender Session (session-templates/11)', () => {
 
   it('startet ohne laufende Session gleich, auch wenn eine beendete verknüpft ist', async () => {
     link('vorbei')
-    workflow.requestStart(path)
+    useWorkflowStore().requestStart(path)
     await flush()
-    expect(workflow.startQuestion).toBeUndefined()
+    expect(useWorkflowStore().startQuestion).toBeUndefined()
     expect(started).toHaveBeenCalledTimes(1)
   })
 
   it('fragt mit laufender Session erst; „Abbrechen“ tut nichts', async () => {
     link('vorbei', 'frei')
-    workflow.requestStart(path)
-    expect(workflow.startQuestion).toEqual({ path, sessionId: 'frei' })
-    workflow.answerStart('cancel')
+    useWorkflowStore().requestStart(path)
+    expect(useWorkflowStore().startQuestion).toEqual({ path, sessionId: 'frei' })
+    useWorkflowStore().answerStart('cancel')
     await flush()
-    expect(workflow.startQuestion).toBeUndefined()
+    expect(useWorkflowStore().startQuestion).toBeUndefined()
     expect(started).not.toHaveBeenCalled()
     expect(opened).not.toHaveBeenCalled()
   })
 
   it('„Zur Session wechseln“ öffnet die laufende, „Trotzdem neue starten“ startet', async () => {
     link('frei')
-    workflow.requestStart(path)
-    workflow.answerStart('open')
+    useWorkflowStore().requestStart(path)
+    useWorkflowStore().answerStart('open')
     expect(opened).toHaveBeenCalledWith(expect.objectContaining({ id: 'frei' }))
     expect(started).not.toHaveBeenCalled()
 
-    workflow.requestStart(path)
-    workflow.answerStart('new')
+    useWorkflowStore().requestStart(path)
+    useWorkflowStore().answerStart('new')
     await flush()
     expect(started).toHaveBeenCalledWith(expect.objectContaining({ prompt: `BAUEN ${path}` }), {
       path,
       stage: 'verify'
     })
-    expect(workflow.startQuestion).toBeUndefined()
+    expect(useWorkflowStore().startQuestion).toBeUndefined()
   })
 })
 
@@ -338,7 +353,7 @@ describe('Alt+Klick auf den Start (session-templates/11)', () => {
   })
 
   it('öffnet an der Karte den Dialog mit der Standard-Vorlage und dem Ticket-Block, wie „Mit Optionen…“', async () => {
-    workflow.requestStart(path, true)
+    useWorkflowStore().requestStart(path, true)
     await flush()
     expect(started).not.toHaveBeenCalled()
     expect(dialog).toHaveBeenCalledWith(
@@ -354,10 +369,10 @@ describe('Alt+Klick auf den Start (session-templates/11)', () => {
       { id: 'frei', cwd: '', lastActivity: 0, archived: false, status: 'free', location: 'app' }
     ]
     workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['frei'] })] }
-    workflow.requestStart(path, true)
-    expect(workflow.startQuestion).toEqual({ path, sessionId: 'frei', withOptions: true })
+    useWorkflowStore().requestStart(path, true)
+    expect(useWorkflowStore().startQuestion).toEqual({ path, sessionId: 'frei', withOptions: true })
     expect(dialog).not.toHaveBeenCalled()
-    workflow.answerStart('new')
+    useWorkflowStore().answerStart('new')
     await flush()
     expect(started).not.toHaveBeenCalled()
     expect(dialog).toHaveBeenCalledWith(
@@ -366,12 +381,12 @@ describe('Alt+Klick auf den Start (session-templates/11)', () => {
   })
 
   it('liefert für Board und Anlegen-Dialoge die Standard-Vorlage mit Optionen', () => {
-    expect(workflow.optionsChoice('new-ticket')).toEqual({
-      template: workflow.defaultTemplate('new-ticket'),
+    expect(useWorkflowTemplatesStore().optionsChoice('new-ticket')).toEqual({
+      template: useWorkflowTemplatesStore().defaultTemplate('new-ticket'),
       withOptions: true
     })
-    expect(workflow.optionsChoice('feature-session')).toEqual({
-      template: workflow.defaultTemplate('feature-session'),
+    expect(useWorkflowTemplatesStore().optionsChoice('feature-session')).toEqual({
+      template: useWorkflowTemplatesStore().defaultTemplate('feature-session'),
       withOptions: true
     })
   })

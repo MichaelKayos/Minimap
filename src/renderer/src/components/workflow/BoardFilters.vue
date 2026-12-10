@@ -4,12 +4,12 @@ import { ref } from 'vue'
 import { commandKeys } from '../../../../shared/commands'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 
 /** `archived`: wie viele archiviert sind; ohne gibt es den Schalter „Archiv zeigen“ nicht. */
 defineProps<{ archived: number }>()
-const workflow = useWorkflowStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 const filterKey = commandKeys(api.host.id, 'board-filter')
 
@@ -21,7 +21,7 @@ defineExpose({ focus: () => search.value?.focus() })
   <div class="filters">
     <input
       ref="search"
-      v-model="workflow.query"
+      v-model="navigation.query"
       type="search"
       class="search"
       :placeholder="t.workflow.board.search"
@@ -32,20 +32,20 @@ defineExpose({ focus: () => search.value?.focus() })
     />
     <label class="toggle"
       ><input
-        :checked="workflow.openOnly"
+        :checked="navigation.openOnly"
         type="checkbox"
-        @change="workflow.setOpenOnly(($event.target as HTMLInputElement).checked)"
+        @change="navigation.setOpenOnly(($event.target as HTMLInputElement).checked)"
       />
       {{ t.workflow.board.openOnly }}</label
     >
     <label v-if="archived" class="toggle"
-      ><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label
+      ><input v-model="navigation.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label
     >
     <div class="layout" role="group" :aria-label="t.workflow.board.layout">
-      <button type="button" :aria-pressed="workflow.layout === 'board'" @click="workflow.setLayout('board')">
+      <button type="button" :aria-pressed="navigation.layout === 'board'" @click="navigation.setLayout('board')">
         <AppIcon name="board" /> {{ t.workflow.board.layoutBoard }}
       </button>
-      <button type="button" :aria-pressed="workflow.layout === 'list'" @click="workflow.setLayout('list')">
+      <button type="button" :aria-pressed="navigation.layout === 'list'" @click="navigation.setLayout('list')">
         <AppIcon name="list" /> {{ t.workflow.board.layoutList }}
       </button>
     </div>

@@ -9,6 +9,8 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 import { openBoard, standardTickets, template, ticket } from './workflow-fixture'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
 
 const stubs = { TemplateSplitButton: { template: '<div class="split"><slot /></div>' } }
 
@@ -21,7 +23,7 @@ beforeEach(() => {
 
 async function mountState(one: Ticket, tickets: Ticket[] = [...standardTickets(), one]) {
   const workflow = openBoard({ tickets })
-  workflow.templateLists = {
+  useWorkflowTemplatesStore().templateLists = {
     repo: [template('bauen', { name: 'Bauen', entries: ['ticket'], defaults: ['ticket'], prompt: 'B' })],
     local: [],
     invalid: []
@@ -38,12 +40,12 @@ async function mountState(one: Ticket, tickets: Ticket[] = [...standardTickets()
 describe('TicketState', () => {
   it('ein bereites Ticket: Statuswort und Start mit der Standard-Vorlage, mit Akzent', async () => {
     const two = standardTickets()[1]!
-    const { wrapper, workflow } = await mountState(two, standardTickets())
+    const { wrapper } = await mountState(two, standardTickets())
     expect(wrapper.get('.state.status').text()).toBe('bereit für Agent')
     const start = wrapper.get('button.start')
     expect(start.text()).toBe('Bauen')
     expect(start.classes()).toContain('accent')
-    const request = vi.spyOn(workflow, 'requestStart').mockImplementation(() => undefined)
+    const request = vi.spyOn(useWorkflowStore(), 'requestStart').mockImplementation(() => undefined)
     await start.trigger('click', { altKey: true })
     expect(request).toHaveBeenCalledWith(two.path, true)
   })

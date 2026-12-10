@@ -9,7 +9,9 @@
  */
 import { computed, ref, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from '../../workflow/assign-features'
 import './choice-list.css'
@@ -19,12 +21,14 @@ import WorkflowDialog from './WorkflowDialog.vue'
 const props = defineProps<{ epicId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 const list = useTemplateRef('list')
 const search = useTemplateRef('search')
 
-const entry = computed(() => workflow.config?.epics.find(({ id }) => id === props.epicId))
+const entry = computed(() => board.config?.epics.find(({ id }) => id === props.epicId))
 const epicTitle = computed(() => entry.value?.title ?? props.epicId)
 const words = computed(() => t.value.workflow.epic.assign)
 
@@ -35,9 +39,9 @@ const opened = ref(new Set<string>())
 const busy = ref(false)
 const problem = ref<string>()
 
-const candidates = computed(() => visibleFeatures(workflow.features, workflow.showSunset))
+const candidates = computed(() => visibleFeatures(board.features, navigation.showSunset))
 const groups = computed(() =>
-  assignGroups(candidates.value, workflow.config?.epics ?? [], props.epicId, words.value.withoutEpic)
+  assignGroups(candidates.value, board.config?.epics ?? [], props.epicId, words.value.withoutEpic)
 )
 const total = computed(() => groups.value.reduce((sum, group) => sum + group.features.length, 0))
 const hasLoose = computed(() => groups.value.some((group) => !group.epic))
@@ -97,7 +101,7 @@ async function save(): Promise<void> {
   busy.value = true
   problem.value = undefined
   try {
-    const result = await workflow.epicWork.assign([...checked.value], props.epicId)
+    const result = await board.epicWork.assign([...checked.value], props.epicId)
     if (!result.ok) {
       problem.value = result.message
       return
@@ -109,7 +113,7 @@ async function save(): Promise<void> {
       return
     }
     emit('close')
-    workflow.notifyPage(words.value.assigned(result.saved, epicTitle.value))
+    boardNotices.notifyPage(words.value.assigned(result.saved, epicTitle.value))
   } finally {
     busy.value = false
   }
