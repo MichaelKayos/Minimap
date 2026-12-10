@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
@@ -6,6 +7,7 @@ import { useWorktreesStore } from '../../../../../src/renderer/src/stores/worktr
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { session } from '../../../builders'
+import { NO_WORKTREE } from '../../../../../src/renderer/src/sessions/worktree-choice'
 
 let api: FakeApi
 beforeEach(() => {
@@ -209,6 +211,27 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'ended', location: 'nowhere' })]
     await store.start(request)
     expect(store.busyQuestion).toBeUndefined()
+    expect(api.newSession.start).toHaveBeenCalledTimes(2)
+  })
+
+  it('Schnellstart dort, wo man ist: im gezeigten Worktree, im Hauptordner ohne, im Raster nach der Voreinstellung', async () => {
+    const store = ready([own])
+    api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    // Ansicht eines Worktrees: dort, auch ohne Voreinstellung.
+    expect(store.quickStartIn(own.path, false)).toBe(true)
+    await flushPromises()
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: expect.objectContaining({ worktree: { kind: 'existing', path: own.path } }) })
+    )
+    // Ansicht des Hauptordners: Der Aufrufer startet selbst, ohne Worktree, auch mit Voreinstellung.
+    expect(store.quickStartIn(NO_WORKTREE, true)).toBe(false)
+    // Ganzes Raster: nach der Voreinstellung.
+    expect(store.quickStartIn(undefined, false)).toBe(false)
+    api.newSession.worktreeForm.mockResolvedValue(form)
+    expect(store.quickStartIn(undefined, true)).toBe(true)
+    await flushPromises()
+    expect(api.newSession.worktreeForm).toHaveBeenCalledTimes(1)
     expect(api.newSession.start).toHaveBeenCalledTimes(2)
   })
 })

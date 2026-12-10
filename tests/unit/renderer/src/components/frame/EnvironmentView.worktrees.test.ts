@@ -210,6 +210,29 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     )
   })
 
+  it('Menü und Kürzel „Neue Session“ starten wie die Karte: im gezeigten Worktree, im Hauptordner ohne', async () => {
+    const { wrapper, api, open } = await view()
+    api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    await open(board.path)
+    api.emit('newSession.requested', undefined)
+    await flushPromises()
+    // In board-12 läuft schon eine Session: dieselbe Rückfrage wie bei der Karte.
+    expect(wrapper.get('dialog[open].worktree-busy h1').text()).toBe('In board-12 läuft schon eine Session')
+    await wrapper.get('.worktree-busy button.quiet').trigger('click')
+    await flushPromises()
+    expect(api.newSession.start).not.toHaveBeenCalled()
+
+    // Auch mit der Voreinstellung „in einem Worktree“ startet sie im Hauptordner.
+    useWorkflowStore().config = { ...defaultConfig(titles, 'P', 'F', 'B'), worktreeDefault: true }
+    await open(null)
+    api.emit('newSession.requested', undefined)
+    await flushPromises()
+    expect(api.newSession.worktreeForm).not.toHaveBeenCalled()
+    // Der gewohnte Schnellstart: ohne Anfrage, also ohne Worktree.
+    expect(api.newSession.start).toHaveBeenCalledWith({ requestId: expect.any(Number) })
+  })
+
   it('„Mit Optionen“ in der Ansicht eines Worktrees öffnet den Dialog mit diesem Worktree (Q28)', async () => {
     const { wrapper, open } = await view()
     await open(board.path)

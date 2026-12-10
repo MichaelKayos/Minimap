@@ -374,10 +374,13 @@ const sidebarStyle = computed(() => ({
   '--drawer-width': `${drawerWidth(sidebarWidth.width, sidebarWidth.windowWidth)}px`
 }))
 
+/** „Neue Session“ dort, wo man ist, wie die Karte: `true`, wenn ein Worktree den Start übernimmt. */
+const quickStartHere = (): boolean => worktrees.quickStartIn(newSessionWorktree.value, workflow.worktreeDefault)
+
 /** „Neue Session“ im leeren Baum: wie die Karte im Raster. */
 function newSessionFromTree(): void {
   closeSidebar()
-  if (!worktrees.quickStartFree(workflow.worktreeDefault)) void newSessions.startNewSession()
+  if (!quickStartHere()) void newSessions.startNewSession()
 }
 
 /** „Nächste Session, die dich braucht“ und „Rechts teilen“ ohne Anordnung: ein Hinweis. */
@@ -688,8 +691,8 @@ onMounted(() => {
   deleting.follow()
   terminals.follow()
   newSessions.follow()
-  // Menü und Kürzel „Neue Session“ folgen dem Schalter der Karte (worktree-management/05).
-  newSessions.onQuickStart(() => worktrees.quickStartFree(workflow.worktreeDefault))
+  // Menü und Kürzel „Neue Session“ starten wie die Karte: in der gezeigten Ansicht, im Raster nach dem Schalter.
+  newSessions.onQuickStart(quickStartHere)
   dialogs.follow()
   sessionMenu.follow()
   entryMenu.follow()

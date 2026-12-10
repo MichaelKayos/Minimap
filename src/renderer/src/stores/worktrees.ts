@@ -350,6 +350,19 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     return true
   }
 
+  /**
+   * Der Schnellstart dort, wo man ist (Karte, Menü, Kürzel, Baum): in der
+   * Ansicht eines Worktrees in ihm (`true`), in der des Hauptordners dort ohne
+   * Worktree (`false`, `NO_WORKTREE`), im ganzen Raster (`undefined`) nach
+   * Schalter und Voreinstellung (`quickStartFree`).
+   */
+  function quickStartIn(shown: string | undefined, preferNew: boolean): boolean {
+    if (shown === undefined) return quickStartFree(preferNew)
+    if (shown === NO_WORKTREE) return false
+    void quickStart(shown)
+    return true
+  }
+
   return {
     worktrees,
     support,
@@ -362,6 +375,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     answerBusy,
     quickStart,
     quickStartFree,
+    quickStartIn,
     follow,
     offers: OFFERS,
     openFolder,

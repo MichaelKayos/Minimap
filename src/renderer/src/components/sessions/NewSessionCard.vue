@@ -61,9 +61,8 @@ function openDialog(prompt?: string): void {
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
   if (event.altKey) return openDialog()
-  if (props.worktree !== undefined && props.worktree !== NO_WORKTREE) return void worktrees.quickStart(props.worktree)
-  // Mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (worktree-management/05).
-  if (props.worktree === undefined && worktrees.quickStartFree(workflow.worktreeDefault)) return
+  // Im Worktree der Ansicht, oder mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (05).
+  if (worktrees.quickStartIn(props.worktree, workflow.worktreeDefault)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
   const clickedAt = performance.now()
   void newSessions.startNewSession()
