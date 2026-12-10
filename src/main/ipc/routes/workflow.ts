@@ -18,8 +18,6 @@ import {
   writeRepoConfig,
   type Board,
   type BoardWrite,
-  type BacklogSections,
-  type BoardPreferencesStore,
   deleteTemplate,
   planBuiltinTemplates,
   readTemplateLists,
@@ -55,8 +53,6 @@ export interface WorkflowParts {
   appData: AppData
   appFiles: Pick<AppFiles, 'file'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'environmentPages'>
-  backlog: BacklogSections
-  preferences: BoardPreferencesStore
   scopeOf: ScopeOf
   log: Logger
 }
@@ -112,7 +108,7 @@ async function rootProblem(
 }
 
 export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposable {
-  const { files, appData, registry, backlog, preferences } = parts
+  const { files, appData, registry } = parts
   const environmentPathOf = environmentPathIn(registry)
   return router.area(workflow, {
     show: async (_input, sender) => {
@@ -121,10 +117,6 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         parts.board.watch.showWorkflow(environment.path, (await configOf(parts, environment.path)).root, sender)
     },
     config: (_input, sender) => workflowState(parts, environmentPathOf(sender)),
-    preferences: () => preferences.boardPreferences(),
-    setPreferences: (change) => preferences.setBoardPreferences(change),
-    backlogCollapsed: () => backlog.backlogCollapsed(),
-    setBacklogCollapsed: ({ environment, sections }) => backlog.setBacklogCollapsed(environment, sections),
     checkRoot: async (root, sender) => {
       const resolved = await resolveRoot(files, environmentPathOf(sender), root)
       return 'problem' in resolved ? resolved.problem : null

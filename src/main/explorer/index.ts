@@ -1,5 +1,4 @@
 /** Einstieg von src/main/explorer: nur, was andere Ordner brauchen (codebase-quality/77). */
-export { createAutoSave, type AutoSave } from './auto-save'
 export { saveCanvas } from './canvas-file'
 export { createCanvasWatch, type CanvasWatch } from './canvas-watch'
 export { showEntryMenu } from './context-menu'

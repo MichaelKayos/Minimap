@@ -3,8 +3,8 @@
  * ist, und die gemerkte Wahl „Danach gleich eine Session starten“.
  */
 import { defineStore } from 'pinia'
-import { ref, shallowRef, watch } from 'vue'
-import { api } from '../app/api'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useSettingsStore } from './settings'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowStateStore } from './workflow-state'
 
@@ -14,6 +14,7 @@ type SessionChoiceKind = 'ticket' | 'bug'
 export const useWorkflowDialogsStore = defineStore('workflow-dialogs', () => {
   const state = useWorkflowStateStore()
   const navigation = useWorkflowNavigationStore()
+  const settings = useSettingsStore()
 
   const configOpen = ref(false)
   const newFeatureOpen = ref(false)
@@ -53,7 +54,10 @@ export const useWorkflowDialogsStore = defineStore('workflow-dialogs', () => {
    * Die letzte Wahl „Danach gleich eine Session starten“ je Dialog, für alle
    * Fenster gemerkt (workflow-board/39). `undefined`: noch keine Wahl.
    */
-  const sessionChoice = ref<Record<SessionChoiceKind, boolean | undefined>>({ ticket: undefined, bug: undefined })
+  const sessionChoice = computed<Record<SessionChoiceKind, boolean | undefined>>(() => ({
+    ticket: settings.values.workflowTicketSession,
+    bug: settings.values.workflowBugSession
+  }))
 
   /** Ob der Dialog das Häkchen „Danach gleich eine Session starten“ gesetzt anbietet: letzte Wahl, sonst die Konfiguration. */
   function sessionDefault(kind: SessionChoiceKind): boolean {
@@ -63,8 +67,7 @@ export const useWorkflowDialogsStore = defineStore('workflow-dialogs', () => {
   /** Merkt sich die Wahl des Dialogs, für alle Fenster. */
   function rememberSessionChoice(kind: SessionChoiceKind, value: boolean): void {
     if (sessionChoice.value[kind] === value) return
-    sessionChoice.value = { ...sessionChoice.value, [kind]: value }
-    api.workflow.setPreferences(kind === 'ticket' ? { ticketSession: value } : { bugSession: value })
+    settings.set(kind === 'ticket' ? 'workflowTicketSession' : 'workflowBugSession', value)
   }
 
   return {

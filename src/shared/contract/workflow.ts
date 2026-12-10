@@ -1,7 +1,6 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
 import type { FileProblem } from '../file-problem'
-import { BACKLOG_SECTIONS, type BacklogSection } from '../workflow/backlog'
 import {
   isEpicId,
   MAX_COLUMN_TITLE,
@@ -18,7 +17,6 @@ import {
   MAX_TICKET_IMAGES,
   ticketImageTypes,
   triageStatuses,
-  type BoardPreferences,
   type CreateResult,
   type EpicAssignment,
   type TicketImageFile,
@@ -209,15 +207,6 @@ const configState = schemaOf<WorkflowConfigState>()(
 
 const failed = v.object({ kind: v.literal('failed'), ...fileProblemFields })
 
-const boardPreferences = schemaOf<BoardPreferences>()(
-  v.object({
-    openOnly: v.boolean(),
-    layout: v.picklist(['board', 'list']),
-    ticketSession: v.optional(v.boolean()),
-    bugSession: v.optional(v.boolean())
-  })
-)
-
 const ticketWriteResult = schemaOf<TicketWriteResult>()(
   v.variant('kind', [
     v.object({ kind: v.literal('saved'), ticket }),
@@ -401,40 +390,6 @@ export const workflow = {
   storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: storeInRepoResult }),
   /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.minimap/workflow.json`. */
   configChanged: event('workflow.config-changed', configState),
-  /**
-   * „Nur offene“, Board oder Liste und die letzte Wahl „Danach gleich eine
-   * Session starten“ je Dialog: gilt für alle Boards, gemerkt in den
-   * Einstellungen des Nutzers.
-   */
-  preferences: request('workflow.preferences', { in: none, out: boardPreferences, reads: true }),
-  setPreferences: message('workflow.set-preferences', {
-    in: v.partial(
-      v.object({
-        openOnly: v.boolean(),
-        layout: v.picklist(['board', 'list']),
-        ticketSession: v.boolean(),
-        bugSession: v.boolean()
-      })
-    )
-  }),
-  /** Die Wahl hat sich geändert, auch in einem anderen Fenster. */
-  preferencesChanged: event('workflow.preferences-changed', boardPreferences),
-  /**
-   * Die eingeklappten Abschnitte des Feature Backlogs je Umgebung (workflow-board/49,
-   * Entscheidung 5), gemerkt in den Einstellungen des Nutzers (technik/144); leer, solange nichts gewählt ist.
-   */
-  backlogCollapsed: request('workflow.backlog-collapsed', {
-    in: none,
-    out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS)))),
-    reads: true
-  }),
-  /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
-  setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
-    in: v.object({
-      environment: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)),
-      sections: v.pipe(v.array(v.picklist(BACKLOG_SECTIONS)), v.maxLength(BACKLOG_SECTIONS.length))
-    })
-  }),
   /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
   checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem), reads: true }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */

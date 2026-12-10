@@ -19,6 +19,7 @@ import { createFakeTransport, type FakeTransport } from '../support/fake-transpo
 import { nameOf, type Entry, type EventEntry } from '../../src/shared/contract/define'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
+import { settingDefaults } from '../../src/shared/settings'
 
 type Section = keyof typeof contract
 type Contract = typeof contract
@@ -74,6 +75,8 @@ export type FakeApiOverrides = {
 
 export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   const fake = createFakeTransport()
+  // Die Einstellungen liest fast jedes Fenster; ohne Vorgabe des Tests gelten die Vorgaben der Liste.
+  fake.answer(contract.settings.all, settingDefaults)
   const real = createApi(fake.transport)
 
   // Anmeldungen zählt die Hülle: `createApi` meldet sich je Kanal nur einmal beim Transport an.

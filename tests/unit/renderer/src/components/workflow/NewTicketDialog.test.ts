@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ticket } from '@tests/unit/builders'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { mountWithApp } from '@tests/unit/mount'
 import type { CreateResult } from '@src/shared/workflow/model'
 import NewTicketDialog from '@src/renderer/src/components/workflow/NewTicketDialog.vue'
@@ -20,7 +21,8 @@ function mountDialog({ bug, config, choice, createTicket }: Options = {}) {
     featureId: 'alpha',
     snapshot: { tickets: [ticket({ number: '01' }), ticket({ number: '03', path: '.scratch/alpha/issues/03-x.md' })] }
   })
-  useWorkflowDialogsStore(seeded.pinia).sessionChoice = { ticket: choice?.ticket, bug: choice?.bug }
+  const settings = useSettingsStore(seeded.pinia)
+  settings.values = { ...settings.values, workflowTicketSession: choice?.ticket, workflowBugSession: choice?.bug }
   const opened = vi.spyOn(useWorkflowStore(seeded.pinia), 'openCreated').mockImplementation(() => undefined)
   const mounted = mountWithApp(NewTicketDialog, {
     props: bug === undefined ? {} : { bug },
@@ -172,10 +174,10 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
     const { wrapper, api } = mountDialog({ config: { ticketSession: true } })
     await titleInput(wrapper).setValue('Ohne')
     await startBox(wrapper).setValue(false)
-    expect(api.workflow.setPreferences).not.toHaveBeenCalled()
+    expect(api.settings.set).not.toHaveBeenCalled()
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.setPreferences).toHaveBeenCalledWith({ ticketSession: false })
+    expect(api.settings.set).toHaveBeenCalledWith({ key: 'workflowTicketSession', value: false })
     expect(useWorkflowDialogsStore().sessionDefault('ticket')).toBe(false)
     wrapper.unmount()
   })
@@ -185,7 +187,7 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
     await startBox(wrapper).setValue(false)
     await wrapper.get('button.quiet:not(.close)').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(api.workflow.setPreferences).not.toHaveBeenCalled()
+    expect(api.settings.set).not.toHaveBeenCalled()
     expect(useWorkflowDialogsStore().sessionDefault('ticket')).toBe(true)
     wrapper.unmount()
   })
@@ -197,7 +199,7 @@ describe('NewTicketDialog: „Danach gleich eine Session starten“', () => {
     await startBox(wrapper).setValue(false)
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.setPreferences).toHaveBeenCalledWith({ bugSession: false })
+    expect(api.settings.set).toHaveBeenCalledWith({ key: 'workflowBugSession', value: false })
     wrapper.unmount()
   })
 

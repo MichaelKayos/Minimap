@@ -14,6 +14,7 @@ import { useViewStore } from '@src/renderer/src/stores/view'
 import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
 import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
 import EnvironmentView from '@src/renderer/src/components/frame/EnvironmentView.vue'
+import { settingDefaults } from '@src/shared/settings'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
 vi.mock('@src/renderer/src/components/workflow/WorkflowView.vue', () => ({
@@ -348,13 +349,13 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
 
     drawer.toggle()
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(true)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: true })
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
     expect(useSidebarStore().collapsed).toBe(true)
 
     drawer.toggle()
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
 
@@ -364,7 +365,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     vi.spyOn(useWorkflowStore(), 'follow').mockImplementation(() => {})
     const { wrapper, api } = mountWithApp(EnvironmentView, {
       props: { environment },
-      api: { app: { sidebarCollapsed: () => Promise.resolve(true) } },
+      api: { settings: { all: () => Promise.resolve({ ...settingDefaults(), sidebarCollapsed: true }) } },
       pinia,
       stubs,
       attach: true
@@ -372,7 +373,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     mounted = wrapper
     await flushPromises()
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
-    api.emit('app.sidebarCollapsedChanged', false)
+    api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
     await nextTick()
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
@@ -381,7 +382,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     const { wrapper, api } = await view()
     api.emit('app.sidebarToggleRequested', undefined)
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenCalledExactlyOnceWith(true)
+    expect(api.settings.set).toHaveBeenCalledExactlyOnceWith({ key: 'sidebarCollapsed', value: true })
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
   })
 
@@ -403,12 +404,12 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
 
   it('ein Kürzel für einen Reiter klappt die eingeklappte Seitenleiste wieder auf', async () => {
     const { wrapper, api } = await view()
-    useSidebarStore().collapsed = true
+    useSidebarStore().setCollapsed(true)
     await nextTick()
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
     api.emit('go.requested', 'sessions')
     await flushPromises()
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')
   })
 })
@@ -420,13 +421,13 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
   it('Strg+F klappt die Seitenleiste auf und setzt den Fokus in die Session-Suche', async () => {
     searchSessions.mockClear()
     const { api } = await view()
-    useSidebarStore().collapsed = true
+    useSidebarStore().setCollapsed(true)
     await nextTick()
     const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, cancelable: true })
     window.dispatchEvent(event)
     await flushPromises()
     expect(event.defaultPrevented).toBe(true)
-    expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'sidebarCollapsed', value: false })
     expect(searchSessions).toHaveBeenCalledOnce()
   })
 

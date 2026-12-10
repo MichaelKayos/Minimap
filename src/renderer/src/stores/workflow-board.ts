@@ -13,7 +13,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 import { followValue } from '../../../shared/contract/follow-value'
-import type { BoardPreferences, Ticket, WorkflowSnapshot } from '../../../shared/workflow/model'
+import type { Ticket, WorkflowSnapshot } from '../../../shared/workflow/model'
 import { sessionName, type PromptFeature } from '../../../shared/workflow/prompt'
 import { ticketEntry, type SessionTemplate } from '../../../shared/workflow/templates'
 import { api } from '../app/api'
@@ -24,6 +24,7 @@ import type { TemplateChoice, TicketStart } from '../workflow/template-picker'
 import { phaseAction, phaseExplain } from '../workflow/ticket-words'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
+import { useSettingsStore } from './settings'
 import { useTerminalsStore } from './terminals'
 import { useWorkflowDialogsStore } from './workflow-dialogs'
 import { useWorkflowNavigationStore } from './workflow-navigation'
@@ -52,6 +53,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const terminals = useTerminalsStore()
   const newSessions = useNewSessionStore()
   const notices = useNoticesStore()
+  const settings = useSettingsStore()
 
   /** Die offene Rückfrage „Zur Session wechseln“ oder „Trotzdem neue starten“. */
   const startQuestion = shallowRef<StartQuestion>()
@@ -102,14 +104,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         navigation.showBoard(wanted.feature)
       }
     }
-    const usePreferences = (next: BoardPreferences): void => {
-      navigation.openOnly = next.openOnly
-      navigation.layout = next.layout
-      workflowDialogs.sessionChoice = { ticket: next.ticketSession, bug: next.bugSession }
-    }
-    followValue(api.workflow.onPreferencesChanged, api.workflow.preferences, usePreferences, {
-      onError: (error) => reportError('Workflow-Ansicht lesen', error)
-    })
+    settings.follow()
     followValue(api.workflow.onConfigChanged, api.workflow.config, state.useConfigState, {
       onError: (error) => reportError('Workflow-Einstellungen lesen', error)
     })

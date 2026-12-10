@@ -7,11 +7,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ticketOfSession } from '../../../shared/workflow/board'
-import type { BoardPreferences } from '../../../shared/workflow/model'
-import { api } from '../app/api'
+import type { SettingValues } from '../../../shared/settings'
 import { viaOf } from '../frame/main-view'
 import type { TicketStart } from '../workflow/template-picker'
 import { pendingNotice } from '../workflow/workflow-notices'
+import { useSettingsStore } from './settings'
 import { useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
 import { useWorkflowNoticesStore } from './workflow-notices'
@@ -31,14 +31,15 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   const boardNotices = useWorkflowNoticesStore()
   const terminals = useTerminalsStore()
   const mainView = useViewStore()
+  const settings = useSettingsStore()
 
   const query = ref('')
   /** Suche in der Feature-Übersicht. Bleibt beim Weg ins Board und zurück. */
   const featureQuery = ref('')
-  /** „Nur offene“: für alle Boards gleich, der Hauptprozess merkt es sich. */
-  const openOnly = ref(false)
+  /** „Nur offene“: für alle Boards gleich, gemerkt in den Einstellungen. */
+  const openOnly = computed(() => settings.values.workflowOpenOnly)
   /** Board oder Liste: ebenso für alle Boards gleich. */
-  const layout = ref<BoardPreferences['layout']>('board')
+  const layout = computed(() => settings.values.workflowLayout)
   /** Archivierte Tickets in einer eigenen Spalte zeigen. */
   const showArchived = ref(false)
   /** Eingestellte Features in der Übersicht zeigen. */
@@ -103,13 +104,11 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   }
 
   function setOpenOnly(value: boolean): void {
-    openOnly.value = value
-    api.workflow.setPreferences({ openOnly: value })
+    settings.set('workflowOpenOnly', value)
   }
 
-  function setLayout(value: BoardPreferences['layout']): void {
-    layout.value = value
-    api.workflow.setPreferences({ layout: value })
+  function setLayout(value: SettingValues['workflowLayout']): void {
+    settings.set('workflowLayout', value)
   }
 
   /** Wählt ein Feature; ein anderes beginnt ohne Suche, Hinweis und offenes Ticket. */

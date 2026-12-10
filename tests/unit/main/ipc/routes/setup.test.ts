@@ -9,6 +9,7 @@ import { routeHarness } from '@tests/support/route-harness'
 import { routeSetup } from '@src/main/ipc/routes/setup'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { createAppData } from '@src/main/adapters/app-data'
+import { createSettings } from '@src/main/settings'
 import type { SetupParts } from '@src/main/ipc/routes/setup'
 
 type FakeWindow = {
@@ -48,7 +49,11 @@ function routes() {
   // Die Einrichtung selbst ist ersetzt: Der Datei-Port wird nur weitergereicht.
   const parts = {
     files: memoryFiles({}),
-    appData: createAppData((name) => `${state.userData}/${name}`),
+    settings: createSettings({
+      appData: createAppData((name) => `${state.userData}/${name}`),
+      broadcast: vi.fn(),
+      log
+    }),
     appFiles: {
       file: (name: string) => `${state.userData}/${name}`,
       info: () => ({ version: '1.0.0', packaged: true, runtime: '1' })

@@ -1,6 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
+import { settingDefaults } from '@src/shared/settings'
 import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import { snapshot } from '@tests/unit/builders'
@@ -90,8 +91,12 @@ describe('FeatureList mit Epics: Bedienung', () => {
     expect(toggle(wrapper, 'loose').attributes('aria-expanded')).toBe('true')
 
     // Gemerkt im Hauptprozess (technik/144): dieselbe Umgebung bleibt neu geöffnet eingeklappt, eine andere beginnt offen.
-    expect(api.workflow.setBacklogCollapsed).toHaveBeenLastCalledWith({ environment: 'C:/a', sections: ['epics'] })
-    const remembered = { workflow: { backlogCollapsed: () => Promise.resolve({ 'C:/a': ['epics' as const] }) } }
+    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'backlogCollapsed', value: { 'C:/a': ['epics'] } })
+    const remembered = {
+      settings: {
+        all: () => Promise.resolve({ ...settingDefaults(), backlogCollapsed: { 'C:/a': ['epics' as const] } })
+      }
+    }
     mounted.pop()!.unmount()
     const again = await mountList('C:/a', remembered)
     expect(toggle(again.wrapper, 'epics').attributes('aria-expanded')).toBe('false')

@@ -17,7 +17,6 @@ import type { Quit } from '../../quit'
 import type { Page } from '../../ports/page'
 import type { ShellHost } from '../../ports/host-shell'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { SidebarCollapsed, SidebarWidth, SidebarTabs } from '../../sidebar'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import { WindowPart, type WindowScopes } from '../../page/window-scope'
@@ -45,9 +44,6 @@ export interface AppRouteDependencies {
   leave: Pick<Leave, 'answerLeave'>
   quit: Pick<Quit, 'quitAnswerReceived'>
   language: Pick<AppLanguage, 'chosenLanguage'>
-  sidebarWidth: SidebarWidth
-  sidebarCollapsed: Pick<SidebarCollapsed, 'sidebarCollapsed' | 'setSidebarCollapsed'>
-  sidebarTabs: SidebarTabs
   /** Die Anordnung je Umgebung (app-rahmen/43). */
   layouts: LayoutStore
   /** Ob die Dateien einer gemerkten Anordnung noch da sind. */
@@ -59,7 +55,7 @@ export interface AppRouteDependencies {
 }
 
 export function routeApp(router: AppRouter, dependencies: AppRouteDependencies): Disposable {
-  const { claude, windows, registry, shell, language, sidebarWidth, sidebarCollapsed, sidebarTabs } = dependencies
+  const { claude, windows, registry, shell, language } = dependencies
   // Gedrosselt je Fenster: Eine Schleife in der Seite öffnet sonst unzählige Tabs (Nachlauf 01).
   const linksOf = dependencies.scopes.rateLimitPerPage(LINKS_PER_WINDOW.limit, LINKS_PER_WINDOW.windowMs)
   const errorsOf = dependencies.scopes.rateLimitPerPage(UI_ERRORS_PER_WINDOW.limit, UI_ERRORS_PER_WINDOW.windowMs)
@@ -74,12 +70,6 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     environment: (_input, sender) => registry.environmentOf(sender),
     showStartPage: () => windows.showStartPage(),
     language: () => language.chosenLanguage(),
-    sidebarWidth: () => sidebarWidth.sidebarWidth() ?? null,
-    setSidebarWidth: (width) => sidebarWidth.setSidebarWidth(width),
-    sidebarCollapsed: () => sidebarCollapsed.sidebarCollapsed(),
-    setSidebarCollapsed: (collapsed) => sidebarCollapsed.setSidebarCollapsed(collapsed),
-    sidebarTabs: () => sidebarTabs.sidebarTabs(),
-    setSidebarTab: ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab),
     layout: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
       const layout = environment && layouts.remembered(environment.path)

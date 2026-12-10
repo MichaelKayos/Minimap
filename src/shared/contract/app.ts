@@ -3,7 +3,6 @@ import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
 import type { Language } from '../i18n'
 import * as v from 'valibot'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../sidebar-width'
 import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedLayout } from './stored-layout'
 import { MAX_PATH, requestId } from './values'
@@ -99,30 +98,6 @@ export const app = {
   language: request('app.language', { in: none, out: language, reads: true }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
   languageChanged: event('app.language-changed', language),
-  /** Die gemerkte Breite der Seitenleiste in Pixeln; `null`, solange der Nutzer keine gewählt hat. */
-  sidebarWidth: request('app.sidebar-width', { in: none, out: v.nullable(v.number()), reads: true }),
-  /** Der Nutzer hat die Seitenleiste breiter oder schmaler gezogen. */
-  setSidebarWidth: message('app.set-sidebar-width', {
-    in: v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))
-  }),
-  /** Die Breite der Seitenleiste hat sich geändert, auch in einem anderen Fenster. Geht an alle Fenster. */
-  sidebarWidthChanged: event('app.sidebar-width-changed', v.number()),
-  /** Ist die Seitenleiste eingeklappt (app-rahmen/31)? `false`, solange der Nutzer sie nie eingeklappt hat. */
-  sidebarCollapsed: request('app.sidebar-collapsed', { in: none, out: v.boolean(), reads: true }),
-  /** Der Nutzer hat die Seitenleiste im breiten Fenster ein- oder ausgeklappt. */
-  setSidebarCollapsed: message('app.set-sidebar-collapsed', { in: v.boolean() }),
-  /** Die Seitenleiste wurde ein- oder ausgeklappt, auch in einem anderen Fenster. Geht an alle Fenster. */
-  sidebarCollapsedChanged: event('app.sidebar-collapsed-changed', v.boolean()),
-  /** Der zuletzt gewählte Reiter je Ordner der Umgebung; leer, solange der Nutzer keinen gewählt hat. */
-  sidebarTabs: request('app.sidebar-tabs', {
-    in: none,
-    out: v.record(v.string(), v.picklist(SIDEBAR_TABS)),
-    reads: true
-  }),
-  /** Der Nutzer hat in diesem Ordner einen Reiter der Seitenleiste gewählt. */
-  setSidebarTab: message('app.set-sidebar-tab', {
-    in: v.object({ folder: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)), tab: v.picklist(SIDEBAR_TABS) })
-  }),
   /**
    * Die gemerkte Anordnung der Umgebung dieses Fensters (app-rahmen/43), dazu
    * die Dateien darin, die es nicht mehr gibt. `null` ohne gemerkte Anordnung,
