@@ -24,3 +24,5 @@ build/licenses/
 # Von npm run test:mutation erzeugt (Stryker)
 reports/
 .stryker-tmp/
+
+docs/research

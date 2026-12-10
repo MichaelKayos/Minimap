@@ -17,3 +17,11 @@ Der Bereich sammelt, wo Minimap mit Werkzeugen außerhalb der App zusammenarbeit
 
 - Worktrees für Sessions (früher Ticket 06) sind ein eigener Bereich: [worktree-management](../worktree-management/spec.md).
 - `src/main/git/branch.ts` liest den Branch (auch detached HEAD und Worktrees), `src/main/git/branch-watch.ts` sieht alle 500 ms nach.
+
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **PR und CI lesen** (G08): Status des PR und der CI zum Branch eines Worktrees anzeigen, nur lesend. Siehe [Verified Delivery](../verified-delivery/spec.md).
+- **GitHub- und Linear-Issues** (G23, später): zuerst lesend importieren oder verlinken, mit stabiler ID, Herkunft und einer Regel für Konflikte; Markdown im Repo bleibt der Standard.
+- **Team-Claims** (G22, später): Koordination über Git und PR; keine behauptete Sperre über unabhängige Clones ohne Koordinationsdienst.

@@ -51,6 +51,11 @@
       "id": "agentic-development",
       "title": "Agentic Development",
       "description": "watching agents, managing worktrees, session live scrolling"
+    },
+    {
+      "id": "early-access-release",
+      "title": "Early-Access-Release",
+      "description": "Der erste öffentliche Release: Release-Stand, Pakete, Abnahme, aktuelle Doku, Sicherheit, Meldeweg und eine Einrichtung, die Fremde ohne Hilfe schaffen."
     }
   ],
   "prompt": "Work on {{file}}.\n\nRead CLAUDE.md and docs/agents/issue-tracker.md first. Use {{spec}}.\n\n{{references}}{{task}}\n\nReport the result, the checks you ran and open decisions. Add deviations under \"Comments\".",

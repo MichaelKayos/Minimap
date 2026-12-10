@@ -21,3 +21,12 @@ Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 
 - `windows-terminal` ([Spezifikation](../terminal/specs/windows-terminal.md)): 28
 - `feinschliff` ([Spezifikation](../technik/specs/feinschliff.md)): 29, 30, 31, 32, 33, 34, 35
+
+## Hinweise aus der Produktrecherche (nicht entschieden)
+
+Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
+
+- **Versionen von Claude Code** (G19, R09): Kompatibilitätsmatrix, Prüfung der Fähigkeiten beim Start und ein verständlicher eingeschränkter Modus; eine unbekannte Version weder blind annehmen noch ablehnen. Grundlage: `sessions/52`, `sessions/57`, `sessions/58` und die Fixtures unter `fixtures/claude-cli/`.
+- **Last** (R09): Start, Anhängen, Stopp und Neustart mit 1, 5 und 10 Sessions auf festgelegten Rechnern messen und die Grenzen veröffentlichen; Messungen in `terminal/17` bis `terminal/21`.
+- **Zweiter Anbieter** (G20, G21, später): etwa Codex, erst nach der Nutzerprobe (`release/07`); Claude-first bleibt für das erste Release. Unterschiede der Fähigkeiten zeigen statt auf den kleinsten gemeinsamen Nenner zu gehen.
+- **Remote, SSH, Cloud** (G30, später): nur mit Bedarf aus der Probe und einem Sicherheitskonzept.
