@@ -92,9 +92,9 @@ nordlicht(({ openProject }) => {
       expect(await readFile(ticketIn(project, '02-zwei.md'), 'utf8')).toBe(ticketText('02: Zwei'))
       await keys(Key.Escape)
 
-      // Aufgeräumt: Git nennt den Worktree nicht mehr. Beim nächsten Blick (alle fünf Sekunden) gilt der Hauptordner.
+      // Aufgeräumt: Git nennt den Worktree nicht mehr. Beim nächsten Blick (alle fünf bis zwanzig Sekunden) gilt der Hauptordner.
       await writeFile(answersFile, JSON.stringify(answers(false)))
-      await expect(find('.in-worktree', card('02'))).not.toBeAttached({ timeout: 20_000 })
+      await expect(find('.in-worktree', card('02'))).not.toBeAttached({ timeout: 30_000 })
       await expect(find('.card-title', card('02'))).toHaveText('Zwei', innerText)
       await expect(card('05')).not.toBeAttached()
     })
