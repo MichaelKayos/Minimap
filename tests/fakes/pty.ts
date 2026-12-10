@@ -19,6 +19,7 @@ export interface FakePty extends PtyHandle {
   readonly flow: Array<'pause' | 'resume'>
   /** Startet die PTY; bis dahin wartet `started`. */
   start(running?: boolean): void
+  /** Das Programm schreibt; angehalten (`pause`) kommt es erst mit `resume` an. */
   output(text: string): void
   /** Beendet die PTY. Ohne Angabe: `exited` mit Code 0. */
   exit(exit?: Partial<Extract<PtyExit, { kind: 'exited' }>> | PtyExit): void
@@ -75,6 +76,24 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
   /** Das Ende, für Zuhörer, die sich danach anmelden. */
   let ending: PtyExit | undefined
   const effective = new Set<KillMode>()
+  /** Was das Programm angehalten schrieb. */
+  const held: string[] = []
+  /** Ganze Zeichen an die Zuhörer; die erste Hälfte eines Zeichens wartet auf die zweite. */
+  const deliver = (text: string): void => {
+    let whole = half + text
+    half = ''
+    if (endsInHalf(whole)) {
+      half = whole.slice(-1)
+      whole = whole.slice(0, -1)
+    }
+    if (!whole) return
+    hadOutput = true
+    data.emit(whole)
+  }
+  const flowOn = (): void => {
+    pty.flow.push('resume')
+    held.splice(0).forEach(deliver)
+  }
   const pty: FakePty = {
     request,
     written: [],
@@ -91,18 +110,13 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
     start: (running = true) => markStarted(running),
     output(text) {
       if (exited) return
-      let whole = half + text
-      half = ''
-      if (endsInHalf(whole)) {
-        half = whole.slice(-1)
-        whole = whole.slice(0, -1)
-      }
-      if (!whole) return
-      hadOutput = true
-      data.emit(whole)
+      // Angehalten liest niemand: Die Ausgabe wartet bis `resume`.
+      if (pty.paused) held.push(text)
+      else deliver(text)
     },
     exit(exit = {}) {
       if (exited) return
+      held.splice(0).forEach(deliver)
       // Wie der Bündler der Adapter: Was noch wartet, geht vor dem Ende.
       if (half) data.emit(half)
       exited = true
@@ -123,15 +137,15 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
       if (!exited) pty.resized.push([cols, rows])
     },
     pause() {
-      if (!exited && !pty.paused) pty.flow.push('pause')
+      if (!exited && !pty.paused && pty.kills.length === 0) pty.flow.push('pause')
     },
     resume() {
-      if (!exited && pty.paused) pty.flow.push('resume')
+      if (!exited && pty.paused) flowOn()
     },
     kill(mode) {
       pty.kills.push(mode)
       // Wie der Adapter: Ein angehaltenes Terminal liest vor dem Ende weiter.
-      if (!exited && pty.paused) pty.flow.push('resume')
+      if (!exited && pty.paused) flowOn()
       if (exited || effective.has(mode)) return
       effective.add(mode)
       if (mode !== 'force') return options.onKill?.(pty, mode)

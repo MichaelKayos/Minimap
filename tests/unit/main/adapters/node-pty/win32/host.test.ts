@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DA1_ANSWER } from '../../../../../../src/main/adapters/node-pty/win32/da1'
 import {
+  DRAIN_LIMIT_MS,
   fatalExit,
   ptyHost,
   type FakeablePty,
@@ -283,6 +284,114 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
       killed: false,
       swallowed: { write: 2 }
     })
+  })
+})
+
+describe('Beenden einer angehaltenen PTY (Flusskontrolle, terminal/42)', () => {
+  /** Mit voller Leitung kann das Schließen des ConPTY hängen: kill erst, wenn wieder gelesen wird. */
+  function paused() {
+    vi.useFakeTimers()
+    const setupResult = setup()
+    setupResult.start(1)
+    setupResult.host.handle({ kind: 'pause', id: 1 })
+    return setupResult
+  }
+
+  it('angehalten: erst weiterlesen, das kill der PTY erst nach der nächsten Ausgabe, im Durchlauf danach', () => {
+    try {
+      const { host, ptys } = paused()
+      const pty = ptys[0]!
+      host.handle({ kind: 'kill', id: 1 })
+      expect(pty.resume).toHaveBeenCalledOnce()
+      expect(pty.kill).not.toHaveBeenCalled()
+      pty.output('Rest aus der Leitung')
+      expect(pty.kill).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(0)
+      expect(pty.kill).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(DRAIN_LIMIT_MS)
+      expect(pty.kill).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('wie vom Hauptprozess: resume und gleich danach kill; ohne Ausgabe schließt es nach der Frist', () => {
+    try {
+      const { host, ptys } = paused()
+      const pty = ptys[0]!
+      host.handle({ kind: 'resume', id: 1 })
+      host.handle({ kind: 'kill', id: 1 })
+      expect(pty.resume).toHaveBeenCalledOnce()
+      expect(pty.kill).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(DRAIN_LIMIT_MS - 1)
+      expect(pty.kill).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(pty.kill).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('force trifft den Prozess sofort, auch während das kill wartet; kill der PTY bleibt eins', () => {
+    try {
+      const { host, ptys, killProcess } = paused()
+      host.handle({ kind: 'kill', id: 1 })
+      host.handle({ kind: 'force', id: 1 })
+      expect(killProcess).toHaveBeenCalledWith(100)
+      ptys[0]!.output('x')
+      vi.advanceTimersByTime(DRAIN_LIMIT_MS)
+      expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('endet der Prozess, bevor das kill dran ist, ruft es kill der PTY nicht mehr (#983)', () => {
+    try {
+      const { host, sent, ptys } = paused()
+      host.handle({ kind: 'kill', id: 1 })
+      ptys[0]!.output('letzte Zeile')
+      ptys[0]!.end(0)
+      vi.advanceTimersByTime(DRAIN_LIMIT_MS)
+      expect(ptys[0]!.kill).not.toHaveBeenCalled()
+      expect(sent.at(-1)).toMatchObject({ kind: 'exit', id: 1, killed: true })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('wirft das aufgeschobene kill, zählt der Helfer es und läuft weiter', () => {
+    try {
+      const { host, sent, ptys } = paused()
+      ptys[0]!.kill.mockImplementation(() => {
+        throw new Error('schon zu')
+      })
+      host.handle({ kind: 'kill', id: 1 })
+      expect(() => vi.advanceTimersByTime(DRAIN_LIMIT_MS)).not.toThrow()
+      ptys[0]!.end(1)
+      expect(sent.at(-1)).toMatchObject({ kind: 'exit', id: 1, swallowed: { kill: 1 } })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('nach dem verlangten Ende hält nichts mehr an, sonst käme das Ende nie an', () => {
+    const { host, ptys, start } = setup()
+    start(1)
+    host.handle({ kind: 'kill', id: 1 })
+    host.handle({ kind: 'pause', id: 1 })
+    expect(ptys[0]!.pause).not.toHaveBeenCalled()
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+  })
+
+  it('liest die PTY, schließt kill sofort wie bisher', () => {
+    const { host, ptys, start } = setup()
+    start(1)
+    host.handle({ kind: 'pause', id: 1 })
+    host.handle({ kind: 'resume', id: 1 })
+    ptys[0]!.output('wieder da')
+    host.handle({ kind: 'kill', id: 1 })
+    expect(ptys[0]!.kill).toHaveBeenCalledOnce()
   })
 })
 

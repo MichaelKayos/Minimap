@@ -1,5 +1,5 @@
 {
-  "$comment": "Fälle der PTY-Konformitätssuite (technik/81, 115), sprachneutral: Programm, Schritte, Erwartung. Jeder PtyPort-Adapter muss sie bestehen; ein Rust-Adapter liest dieselbe Datei. Programme: sleep (still, läuft bis zum Beenden), echo-input (gibt Eingabe aus), print {text, code} (gibt text aus, endet mit code), exit {code}, repeat {text, times} (gibt text times-mal aus, endet mit 0), split-utf8 {text} (schickt die UTF-8-Bytes einzeln mit Pause), cut {text, at} (schickt text in zwei Stücken, geteilt nach at UTF-16-Einheiten, auch mitten in einem Zeichen; wo die Plattform Bytes liefert, mitten in dessen UTF-8-Bytes), stubborn (ignoriert hangup und terminate, meldet 'ready'), size-report (meldet nach kurzer Pause 'Zeilen Spalten'), missing (Datei gibt es nicht), unopenable (die PTY lässt sich nicht anlegen), never-starts (der Helfer meldet den Start nie), show-launch {args, probe} (bekommt args als Argumente und probe als Umgebungsvariable MINIMAP_PROBE und gibt aus: je Argument, dann Arbeitsordner, dann MINIMAP_PROBE in eckigen Klammern). Schritte: waitStarted, write, resize [cols, rows], kill (Art), waitData (Text), waitExit, pause (ms), assertRunning, listen (Name, optional throws: der Zuhörer wirft), unlisten (Name), shutdown (PtyPort.shutdown; jedes Terminal muss noch im Aufruf geendet haben), passStartLimit (die Zeit bis zum Aufgeben eines Starts verstreicht), crashHelper (der Helfer endet unerwartet). Nach den Schritten wartet die Suite auf das Ende jedes Terminals (höchstens 5 s) und dann 100 ms auf Nachzügler. Erwartung: started (true, false oder 'settles'), exitCount, exit (Teilvergleich mit dem Ende), failedStart (exited mit Code ungleich 0, oder open-failed mit started false), output {contains, equals, whole (gleicht Byte für Byte dem, was das Programm schrieb; CR LF zählt als LF), noReplacement, wholeCodePoints}, rawKills ('none' oder 'once-per-mode': was beim Programm an Signalen oder Schließen ankam), listeners (je Name: exits, output). Für jedes Terminal gilt außerdem: keine Ausgabe nach dem Ende, kein Ende während einer Anmeldung an onExit, exited nur mit started true, open-failed und start-timeout nur mit started false. alongside {program, expect}: ein zweites Terminal derselben Sitzung, gleich danach gestartet. needs 'helper': nur für Adapter, deren Terminals in einem Helfer laufen.",
+  "$comment": "Fälle der PTY-Konformitätssuite (technik/81, 115), sprachneutral: Programm, Schritte, Erwartung. Jeder PtyPort-Adapter muss sie bestehen; ein Rust-Adapter liest dieselbe Datei. Programme: sleep (still, läuft bis zum Beenden), echo-input (gibt Eingabe aus), print {text, code} (gibt text aus, endet mit code), exit {code}, repeat {text, times} (gibt text times-mal aus, endet mit 0; angehalten füllt es die Leitung), split-utf8 {text} (schickt die UTF-8-Bytes einzeln mit Pause), cut {text, at} (schickt text in zwei Stücken, geteilt nach at UTF-16-Einheiten, auch mitten in einem Zeichen; wo die Plattform Bytes liefert, mitten in dessen UTF-8-Bytes), stubborn (ignoriert hangup und terminate, meldet 'ready'), size-report (meldet nach kurzer Pause 'Zeilen Spalten'), missing (Datei gibt es nicht), unopenable (die PTY lässt sich nicht anlegen), never-starts (der Helfer meldet den Start nie), show-launch {args, probe} (bekommt args als Argumente und probe als Umgebungsvariable MINIMAP_PROBE und gibt aus: je Argument, dann Arbeitsordner, dann MINIMAP_PROBE in eckigen Klammern). Schritte: waitStarted, write, resize [cols, rows], kill (Art), flow ('pause' oder 'resume': Flusskontrolle des Handles; angehalten liest der Adapter keine Ausgabe, und das Programm wartet beim Schreiben; nach einem kill ist pause ohne Wirkung), waitData (Text), noData (Text: diese Ausgabe ist bis jetzt nicht angekommen), waitExit, pause (ms), assertRunning, listen (Name, optional throws: der Zuhörer wirft), unlisten (Name), shutdown (PtyPort.shutdown; jedes Terminal muss noch im Aufruf geendet haben), passStartLimit (die Zeit bis zum Aufgeben eines Starts verstreicht), crashHelper (der Helfer endet unerwartet). Nach den Schritten wartet die Suite auf das Ende jedes Terminals (höchstens 5 s) und dann 100 ms auf Nachzügler. Erwartung: started (true, false oder 'settles'), exitCount, exit (Teilvergleich mit dem Ende), failedStart (exited mit Code ungleich 0, oder open-failed mit started false), output {contains, equals, whole (gleicht Byte für Byte dem, was das Programm schrieb; CR LF zählt als LF), noReplacement, wholeCodePoints}, rawKills ('none' oder 'once-per-mode': was beim Programm an Signalen oder Schließen ankam), listeners (je Name: exits, output). Für jedes Terminal gilt außerdem: keine Ausgabe nach dem Ende, kein Ende während einer Anmeldung an onExit, exited nur mit started true, open-failed und start-timeout nur mit started false. alongside {program, expect}: ein zweites Terminal derselben Sitzung, gleich danach gestartet. needs 'helper': nur für Adapter, deren Terminals in einem Helfer laufen.",
   "cases": [
     {
       "name": "started erfüllt sich mit true für ein laufendes Programm",
@@ -788,6 +788,9 @@
           "pause": 300
         },
         {
+          "noData": "angehalten"
+        },
+        {
           "flow": "resume"
         },
         {
@@ -829,6 +832,67 @@
           "kind": "exited",
           "killed": true
         }
+      }
+    },
+    {
+      "name": "pause nach hangup bleibt ohne Wirkung: Das Ende kommt an (Flusskontrolle, terminal/42)",
+      "program": {
+        "kind": "sleep"
+      },
+      "steps": [
+        {
+          "waitStarted": true
+        },
+        {
+          "kill": "hangup"
+        },
+        {
+          "flow": "pause"
+        },
+        {
+          "waitExit": true
+        }
+      ],
+      "expect": {
+        "exitCount": 1,
+        "exit": {
+          "kind": "exited",
+          "killed": true
+        }
+      }
+    },
+    {
+      "name": "Flut, angehalten mit voller Leitung, dann hangup und force: endet in der Frist, der Helfer hängt nicht (terminal/42)",
+      "program": {
+        "kind": "repeat",
+        "text": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_",
+        "times": 16384
+      },
+      "steps": [
+        {
+          "waitStarted": true
+        },
+        {
+          "waitData": "0123456789"
+        },
+        {
+          "flow": "pause"
+        },
+        {
+          "pause": 50
+        },
+        {
+          "kill": "hangup"
+        },
+        {
+          "kill": "force"
+        },
+        {
+          "waitExit": true
+        }
+      ],
+      "expect": {
+        "exitCount": 1
       }
     }
   ]

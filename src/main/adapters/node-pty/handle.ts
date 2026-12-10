@@ -71,9 +71,12 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
   let killed = false
   let paused = false
 
-  /** Pause und Weiterlesen; ein Fehler steht im Protokoll, weil der Prozess gerade enden kann. */
+  /**
+   * Pause und Weiterlesen; ein Fehler steht im Protokoll, weil der Prozess
+   * gerade enden kann. Nach dem ersten `kill` hält nichts mehr an: Das Ende käme nie an.
+   */
   const flow = (pause: boolean): void => {
-    if (ending || paused === pause) return
+    if (ending || paused === pause || (pause && killed)) return
     paused = pause
     try {
       if (pause) raw.pause()

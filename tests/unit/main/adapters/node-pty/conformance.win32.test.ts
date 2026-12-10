@@ -69,6 +69,9 @@ function fakeHelper(launches: Map<string, Launch>) {
         resume: () => process.resume(),
         kill() {
           launch.kills.push('close')
+          // Wie ConPTY: Liegt ungelesene Ausgabe in der Leitung, kann das Schließen hängen,
+          // und mit ihm der ganze Helfer (terminal/42).
+          if (process.holding()) return hang()
           process.signal('hangup')
         },
         onData: (listener) => process.onData(listener),
@@ -89,6 +92,11 @@ function fakeHelper(launches: Map<string, Launch>) {
     // Ein Helfer, der hängt: Den Start dieses Programms bekommt er nie zu sehen.
     if (request.kind === 'start' && launches.get(request.file)?.program.kind === 'never-starts') return
     deliver(request, (copy) => alive && host.handle(copy))
+  }
+
+  /** Der Helfer hängt: Er nimmt nichts mehr an und meldet nichts mehr, auch kein Ende. */
+  function hang(): void {
+    alive = false
   }
 
   function crash(code: number): void {

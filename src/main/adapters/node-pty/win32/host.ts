@@ -76,12 +76,25 @@ interface PtyHostDependencies {
   batchMs: number
 }
 
+/**
+ * So lange wartet ein `kill` nach dem Weiterlesen höchstens auf Ausgabe. Kommt
+ * keine, war die Leitung leer, und es schließt trotzdem.
+ */
+export const DRAIN_LIMIT_MS = 250
+
 interface Running {
   pty: FakeablePty
   /** Der Hauptprozess hat das Ende verlangt. */
   killed: boolean
-  /** Das eine `kill` der PTY ist geschehen, verlangt oder nach einem Fehler an der Leitung. */
+  /** Das eine `kill` der PTY ist verlangt, vom Hauptprozess oder nach einem Fehler an der Leitung. */
   closed: boolean
+  /**
+   * Flusskontrolle: `paused` liest nicht, `draining` liest wieder, aber seit
+   * dem Weiterlesen kam noch keine Ausgabe an.
+   */
+  flow: 'reading' | 'paused' | 'draining'
+  /** Ein `kill`, das wartet, bis wieder gelesen wird; räumt seinen Zeitgeber weg. */
+  closing: (() => void) | undefined
   /** Vorspann des ConPTY, zurückgehalten bis zur ersten Ausgabe des Programms. */
   prologue: string
   /** Ausgabe des Programms selbst, nicht nur die Abfrage des ConPTY. */
@@ -107,6 +120,11 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
    * Ausgabe des Programms. So ist „erste Ausgabe“ die von `claude`.
    */
   function output(id: number, terminal: Running, data: string): void {
+    if (terminal.flow === 'draining') {
+      terminal.flow = 'reading'
+      // Erst im nächsten Durchlauf: Der Socket liest dann schon weiter.
+      if (terminal.closing) setImmediate(() => closeNow(id, terminal))
+    }
     if (!terminal.output) {
       const prologue = conptyPrologue(data)
       if (prologue) {
@@ -132,16 +150,27 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       // zeichnet bei jeder Größenänderung alles neu. VS Code nimmt auch das mitgelieferte.
       const pty = dependencies.spawn(request.file, request.args, { ...request.options, useConptyDll: conpty.present })
       const batch = outputBatcher((data) => send({ kind: 'data', id, data }), dependencies.batchMs)
-      const terminal: Running = { pty, killed: false, closed: false, prologue: '', output: false, swallowed: {}, batch }
+      const terminal: Running = {
+        pty,
+        killed: false,
+        closed: false,
+        flow: 'reading',
+        closing: undefined,
+        prologue: '',
+        output: false,
+        swallowed: {},
+        batch
+      }
       running.set(id, terminal)
       pty.onData((data) => output(id, terminal, data))
       // Nur dieses Terminal endet; sein Ende meldet `onExit` mit der Zahl der Fehler.
       pty.onError(() => {
         terminal.swallowed.socket = (terminal.swallowed.socket ?? 0) + 1
-        killOnce(terminal)
+        killOnce(id, terminal)
       })
       pty.onExit((exit) => {
         running.delete(id)
+        terminal.closing?.()
         // Das letzte Stück geht sofort, vor dem Ende.
         terminal.batch.end()
         const swallowed = Object.keys(terminal.swallowed).length ? { swallowed: terminal.swallowed } : {}
@@ -154,11 +183,47 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
     }
   }
 
-  /** Das eine `kill` der PTY. Ein zweites ließe den Helfer abstürzen (#983). */
-  function killOnce(terminal: Running): void {
+  /**
+   * Das eine `kill` der PTY. Ein zweites ließe den Helfer abstürzen (#983).
+   * Liest die PTY gerade nicht (angehalten oder eben erst weitergelesen),
+   * liest sie erst weiter und schließt, sobald wieder Ausgabe ankommt, höchstens
+   * nach `DRAIN_LIMIT_MS`: Mit voller Leitung kann das Schließen des ConPTY
+   * hängen und mit ihm der Helfer, also jedes Terminal.
+   */
+  function killOnce(id: number, terminal: Running): void {
     if (terminal.closed) return
     terminal.closed = true
-    terminal.pty.kill()
+    if (terminal.flow === 'reading') return terminal.pty.kill()
+    if (terminal.flow === 'paused') {
+      terminal.flow = 'draining'
+      terminal.pty.resume()
+    }
+    const limit = setTimeout(() => closeNow(id, terminal), DRAIN_LIMIT_MS)
+    terminal.closing = () => clearTimeout(limit)
+  }
+
+  /** Das aufgeschobene `kill`, außerhalb von `handle`: Es fängt seinen Fehler selbst. */
+  function closeNow(id: number, terminal: Running): void {
+    if (!terminal.closing || running.get(id) !== terminal) return
+    terminal.closing()
+    terminal.closing = undefined
+    try {
+      terminal.pty.kill()
+    } catch {
+      terminal.swallowed.kill = (terminal.swallowed.kill ?? 0) + 1
+    }
+  }
+
+  /** Anhalten und Weiterlesen; nach dem verlangten Ende hält nichts mehr an, sonst käme es nie an. */
+  function flow(terminal: Running, kind: 'pause' | 'resume'): void {
+    if (kind === 'pause') {
+      if (terminal.closed || terminal.killed || terminal.flow === 'paused') return
+      terminal.flow = 'paused'
+      return terminal.pty.pause()
+    }
+    if (terminal.flow !== 'paused') return
+    terminal.flow = 'draining'
+    terminal.pty.resume()
   }
 
   return {
@@ -169,15 +234,14 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
       try {
         if (request.kind === 'write') terminal.pty.write(request.data)
         else if (request.kind === 'resize') terminal.pty.resize(request.cols, request.rows)
-        else if (request.kind === 'pause') terminal.pty.pause()
-        else if (request.kind === 'resume') terminal.pty.resume()
+        else if (request.kind === 'pause' || request.kind === 'resume') flow(terminal, request.kind)
         else {
           terminal.killed = true
-          if (request.kind === 'kill') killOnce(terminal)
+          if (request.kind === 'kill') killOnce(request.id, terminal)
           // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
           // träfe den Helfer selbst und mit ihm alle Terminals.
           else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
-          else killOnce(terminal)
+          else killOnce(request.id, terminal)
         }
       } catch {
         // Der Prozess kann zwischen Nachricht und Verarbeitung beendet worden sein.

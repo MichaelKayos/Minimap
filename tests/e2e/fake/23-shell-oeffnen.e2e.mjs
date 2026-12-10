@@ -2,7 +2,7 @@
 // Kachel hinter den Sessions, Fokus, Ordner und Umgebung, und die Ausgabe unter Last.
 // Die Shell ist in der E2E `tests/e2e/fixtures/fake-shell.cjs` (`tests/fakes/platform.ts`);
 // die Wahl der echten Shell und ihre Umgebung prüfen die Unit-Tests von `shell-launch.ts`.
-import { expect, find, findAll, inPage, innerText, keys, test, waitUntil } from '../support/harness.mjs'
+import { expect, find, findAll, inPage, innerText, keys, pause, test, waitUntil } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { projectName } from '../fixtures/fixtures.mjs'
 import { backToGrid, capture, goTo, project } from './support/shared.mjs'
@@ -171,6 +171,38 @@ nordlicht(({ openProject }) => {
     // Bedienbar heißt: Jedes Echo kommt, und das Fenster antwortet noch während der Flut.
     expect(ui.echoMs).toHaveLength(20)
     await expect(find('.shell-pane')).toBeVisible()
+  })
+
+  test('neu laden mitten in einer angehaltenen Flut: Der Helfer hängt nicht, eine neue Shell meldet sich', async () => {
+    // Unter Windows der Weg über den Helfer und echtes ConPTY: Mit voller Leitung kann das Schließen
+    // hängen und mit ihm jedes Terminal (terminal/42). Der Helfer liest darum vor dem kill weiter.
+    const projectWindow = await openProject()
+    await find('.new-actions button.new-terminal').click()
+    await waitUntil(async () => (await screenOf()).includes('fake$'))
+    await inPage(() => window.minimap.shell.write({ shellId: '1', data: 'endlos\r' }))
+    await waitUntil(async () => (await screenOf()).includes('y'))
+    // 2 s ohne Zeichnen und ohne Bestätigung: Der Hauptprozess hält die PTY an, die Leitung läuft voll.
+    // Gleich danach, ohne dass das Fenster noch etwas bestätigt, das Neuladen: Die Shell endet angehalten.
+    await inPage(() =>
+      setTimeout(() => {
+        const end = performance.now() + 2_000
+        while (performance.now() < end) {
+          // Das Fenster ist beschäftigt.
+        }
+        location.reload()
+      })
+    )
+    await pause(2_500)
+    await projectWindow.waitForLoadState('domcontentloaded')
+    const reloaded = Date.now()
+    const button = find('.new-actions button.new-terminal')
+    await expect(button).toBeEnabled({ timeout: 15_000 })
+    await button.click()
+    await waitUntil(async () => (await screenOf()).includes('fake$'), {
+      timeout: 10_000,
+      timeoutMsg: 'Nach dem Neuladen meldet sich keine Shell: Der Helfer hängt.'
+    })
+    console.log('MESSUNG42-NEULADEN', JSON.stringify({ shellAfterReloadMs: Date.now() - reloaded }))
   })
 
   test('hält eine Shell ohne Ende aus (wie yes): Echo, Ereignisschleifen und Speicher bleiben in Grenzen', async () => {

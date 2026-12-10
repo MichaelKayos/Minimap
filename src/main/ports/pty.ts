@@ -36,7 +36,7 @@ export interface PtyHandle {
    * Flusskontrolle (terminal/42): `pause` hört auf, Ausgabe zu lesen, bis
    * `resume`; das Programm wartet dann beim Schreiben. Was schon gelesen war,
    * kommt noch. Wirft nie; nach dem Ende ohne Wirkung. `kill` liest vorher
-   * weiter, damit das Ende ankommt.
+   * weiter, damit das Ende ankommt; danach ist `pause` ohne Wirkung.
    */
   pause(): void
   resume(): void

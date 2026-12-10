@@ -22,9 +22,14 @@ export interface ScriptedProcess {
   readonly pid: number
   write(data: string): void
   resize(cols: number, rows: number): void
-  /** Wie node-pty: Angehalten bleibt Ausgabe liegen, bis `resume`. */
+  /**
+   * Wie node-pty: Angehalten bleibt Ausgabe liegen, bis `resume`. Wie bei einem
+   * Socket kommt sie erst später, nicht im Aufruf von `resume`.
+   */
   pause(): void
   resume(): void
+  /** Ob Ausgabe in der Leitung liegt, die niemand liest: angehalten oder noch nicht abgeholt. */
+  holding(): boolean
   signal(signal: ProgramSignal): void
   onData(listener: (data: string) => void): void
   onExit(listener: (exit: { exitCode: number; signal?: number }) => void): void
@@ -50,6 +55,8 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
   /** Angehalten: was das Programm schrieb, bis `resume`. */
   let held: string[] | undefined
   let pendingExit: (() => void) | undefined
+  /** Ein `resume`, dessen Ausgabe noch nicht abgeholt ist. */
+  let drain: object | undefined
 
   const emit = (data: string): void => {
     if (held) held.push(data)
@@ -77,16 +84,26 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
       size = [cols, rows]
     },
     pause() {
+      drain = undefined
       held ??= []
     },
     resume() {
-      const waiting = held ?? []
-      held = undefined
-      waiting.forEach(emit)
-      const finish = pendingExit
-      pendingExit = undefined
-      finish?.()
+      if (!held || drain) return
+      const token = {}
+      drain = token
+      later(() => {
+        // Inzwischen wieder angehalten: Was wartete, wartet weiter.
+        if (drain !== token) return
+        drain = undefined
+        const waiting = held ?? []
+        held = undefined
+        waiting.forEach(emit)
+        const finish = pendingExit
+        pendingExit = undefined
+        finish?.()
+      })
     },
+    holding: () => !!held?.length,
     signal(signal) {
       if (program.kind === 'stubborn' && signal !== 'force') return
       later(() => exit(0, signal))
