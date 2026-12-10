@@ -38,7 +38,7 @@ export async function readCanvas(
 }
 
 /** Was beim Speichern heißt: Die Datei ist nicht mehr der Stand `baseHash`; die Antwort nennt ihren Stand. */
-const DIFFERENT = new Set<FileReason>(['changed', 'exists', 'too-large', 'not-text'])
+const DIFFERENT: readonly FileReason[] = ['changed', 'exists', 'too-large', 'not-text']
 
 /**
  * Schreibt `text`, wenn die Datei noch so ist wie bei `baseHash`. Sonst bleibt
@@ -63,7 +63,7 @@ export async function saveCanvas(
     maxBytes: CANVAS_EDIT_BYTES
   })
   if (!('reason' in result)) return { kind: 'saved', hash: result.version }
-  if (!DIFFERENT.has(result.reason)) return { kind: 'failed', ...fileProblem(result.reason, entry) }
+  if (!DIFFERENT.includes(result.reason)) return { kind: 'failed', ...fileProblem(result.reason, entry) }
   const current = await readCanvas(files, environmentPath, entry)
   // Die Datei fehlt und soll nicht wieder entstehen.
   if (current.kind === 'unavailable' && current.reason === 'missing') {
