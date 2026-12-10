@@ -653,3 +653,93 @@ describe('Ein Prozess, der das Beenden überlebt (terminal/24)', () => {
     }
   })
 })
+
+describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
+  const command = { file: '/bin/zsh', args: ['-l'], env: { TERM: 'xterm-256color', LANG: undefined }, name: 'zsh' }
+  const size = { cols: 80, rows: 24 }
+
+  /** Öffnet die Shell mit dem Port des Falls. */
+  function openShell(owner: Page, shellId: string, port: PtyPort): void {
+    current = { platform, port, log }
+    terminals.openShell(owner, shellId, size, { command, cwd: '/projekt' })
+  }
+
+  function page(): Page & { send: ReturnType<typeof vi.fn> } {
+    return { id: pageId(), isDestroyed: () => false, send: vi.fn() } as unknown as Page & {
+      send: ReturnType<typeof vi.fn>
+    }
+  }
+
+  it('startet den Befehl der Plattform im Ordner, ohne Filter, und meldet keine Session', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    const changed = vi.fn()
+    const listening = onAttachmentsChanged(changed)
+    try {
+      openShell(owner, 'a', ptys.port)
+      expect(ptys.last().request).toEqual({
+        file: '/bin/zsh',
+        args: ['-l'],
+        cwd: '/projekt',
+        env: { TERM: 'xterm-256color' },
+        cols: 80,
+        rows: 24
+      })
+      ptys.last().output('Last login\r\n% ')
+      expect(owner.send).toHaveBeenCalledWith('shell.data', { shellId: 'a', data: 'Last login\r\n% ' })
+      ptys.last().exit({ code: 2 })
+      expect(owner.send).toHaveBeenCalledWith('shell.exit', {
+        shellId: 'a',
+        exit: { kind: 'exited', code: 2, beforeOutput: false, killed: false }
+      })
+      expect(changed).not.toHaveBeenCalled()
+    } finally {
+      listening.dispose()
+    }
+  })
+
+  it('Tippen und Größe erreichen die PTY auch nach anderen Ereignissen, nur aus dem eigenen Fenster', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'b', ptys.port)
+    const shell = ptys.last()
+    // Ein fremdes Ereignis des Lebenszyklus: Die PTY der Shell bleibt bekannt.
+    detachTerminal('keine-session', owner)
+    terminals.writeShell(owner, 'b', 'ls\r')
+    terminals.writeShell(page(), 'b', 'fremd')
+    terminals.resizeShell(owner, 'b', { cols: 100, rows: 30 })
+    terminals.resizeShell(page(), 'b', { cols: 10, rows: 3 })
+    expect(shell.written).toEqual(['ls\r'])
+    expect(shell.resized).toEqual([[100, 30]])
+    expect(isAttached('b')).toBe(false)
+  })
+
+  it('dieselbe Nummer im selben Fenster startet keinen zweiten Prozess', () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'c', ptys.port)
+    openShell(owner, 'c', ptys.port)
+    expect(ptys.spawned).toHaveLength(1)
+  })
+
+  it('endet mit dem Bereich des Fensters: hangup, und das Beenden der App wartet auf ihr Ende', async () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'd', ptys.port)
+    const shell = ptys.last()
+    shell.start()
+    await settle()
+    // Andere Fälle dieser Datei lassen endende Prozesse zurück.
+    const before = terminals.pendingTerminalExits().length
+    scopes.endScopeOf(owner)
+    expect(shell.kills).toEqual(['hangup'])
+    const pending = terminals.pendingTerminalExits()
+    expect(pending).toHaveLength(before + 1)
+    shell.output('logout')
+    expect(owner.send).not.toHaveBeenCalledWith('shell.data', expect.anything())
+    shell.exit({ killed: true })
+    await expect(pending.at(-1)).resolves.toBeUndefined()
+    expect(owner.send).not.toHaveBeenCalledWith('shell.exit', expect.anything())
+    expect(terminals.pendingTerminalExits()).toHaveLength(before)
+  })
+})

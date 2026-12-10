@@ -14,6 +14,7 @@ import { preview } from './preview'
 import { search } from './search'
 import { sessions } from './sessions'
 import { setup } from './setup'
+import { shell } from './shell'
 import { terminal } from './terminal'
 import { workflow } from './workflow'
 
@@ -23,6 +24,7 @@ export const contract = {
   sessions,
   newSession,
   terminal,
+  shell,
   explorer,
   preview,
   canvas,

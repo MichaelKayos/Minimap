@@ -2,8 +2,8 @@
  * Baustein „Terminal“: je offener Session ein `claude attach` in einer eigenen
  * PTY. Jede Session ist in der ganzen App höchstens einmal offen. Die Sessions
  * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet. Dazu die
- * Start-Terminals (`claude --bg` im Fenster, `start-terminal.ts`) und der
- * Zugang zu einer Session: Start, Fortsetzen, Beenden, Umbenennen und Anhängen.
+ * Start-Terminals (`claude --bg` im Fenster, `start-terminal.ts`), die Shells
+ * (Terminals ohne Claude, terminal/42) und der Zugang zu einer Session: Start, Fortsetzen, Beenden, Umbenennen und Anhängen.
  *
  * Was wann geschieht, entscheiden reine Funktionen: `nextAccess` in
  * `shared/sessions/session-access.ts` (wer darf anhängen, wer wartet worauf,
@@ -26,7 +26,7 @@ import {
   type AccessEffect,
   type AccessEvent
 } from '../../shared/sessions/session-access'
-import { startFilter, steadyCursor, type OutputFilter } from '../../shared/terminal/terminal-output'
+import { startFilter, steadyCursor, type OutputBatcher, type OutputFilter } from '../../shared/terminal/terminal-output'
 import {
   endingOf,
   LOST_AFTER_MS,
@@ -35,11 +35,12 @@ import {
   type LifecycleTimer
 } from '../../shared/terminal/terminal-lifecycle'
 import { terminal } from '../../shared/contract/terminal'
+import { shell } from '../../shared/contract/shell'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
 import type { PtyExit, TerminalScreen, TerminalScreenRequest, TerminalSize } from '../../shared/terminal'
 import { attachCommand, type AttachId } from '../adapters/claude-cli'
-import type { HostPlatform } from '../ports/host-platform'
+import type { HostPlatform, ShellCommand } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyHandle, PtyPort } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
@@ -57,7 +58,7 @@ interface Runtime {
   timings?: TerminalTimings
   /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
   filter: OutputFilter
-  cursor: ReturnType<typeof steadyCursor>
+  cursor: OutputBatcher
   timers: ReturnType<typeof namedTimers<LifecycleTimer>>
   /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
   settled: Promise<void>
@@ -66,6 +67,8 @@ interface Runtime {
   log: Pick<Logger, 'info'>
   /** Nur beim Start-Terminal: sein Ende, ohne `exit`, wenn die App den Prozess verloren gab. */
   ended?(exit?: PtyExit): void
+  /** Nur bei einer Shell: ihre Nummer im Fenster, für Ausgabe und Ende. */
+  shellId?: string
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `track` dazu. */
@@ -182,6 +185,10 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     settled: ({ pty }) => runtime(pty)?.settle(),
     lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS }),
     'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit),
+    'shell-exit'({ pty, exit }) {
+      const own = runtime(pty)
+      if (own?.shellId !== undefined) publish(own.owner, shell.exit, { shellId: own.shellId, exit })
+    },
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
@@ -215,6 +222,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     return (
       pty in lifecycle.ending ||
       pty in lifecycle.starts ||
+      pty in lifecycle.shells ||
       Object.values(lifecycle.attached).some((open) => open.pty === pty)
     )
   }
@@ -557,7 +565,8 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     pendingTerminalExits(): Promise<void>[] {
       const lifecycle = state.terminals
       const endingStarts = Object.keys(lifecycle.starts).filter((pty) => lifecycle.starts[pty]!.ending)
-      return [...Object.keys(lifecycle.ending), ...endingStarts].flatMap(
+      const endingShells = Object.keys(lifecycle.shells).filter((pty) => lifecycle.shells[pty]!.ending)
+      return [...Object.keys(lifecycle.ending), ...endingStarts, ...endingShells].flatMap(
         (pty) => runtimes.get(Number(pty))?.settled ?? []
       )
     },
@@ -589,6 +598,45 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     /** Die App beendet genau diesen Start (`openStartTerminal`). */
     stopStartTerminal(pty: number): void {
       dispatchTerminal({ type: 'start-stop', pty })
+    },
+
+    /**
+     * Öffnet die Shell `shellId` des Fensters mit `command` in `cwd` (terminal/42).
+     * Läuft sie schon, geschieht nichts. Sie endet mit dem Bereich des Fensters.
+     * Ihre Ausgabe geht ohne Filter ans Fenster: Eine Shell zeigt alles von Anfang an.
+     */
+    openShell(
+      owner: Page,
+      shellId: string,
+      size: TerminalSize,
+      { command, cwd }: { command: ShellCommand; cwd: string }
+    ) {
+      dispatchTerminal({ type: 'shell-open', owner: owner.id, shellId, size }, (effect) => {
+        const send = (data: string): void => publish(owner, shell.data, { shellId, data })
+        return track(effect.pty, {
+          pty: ptyPort.spawn({
+            file: command.file,
+            args: command.args,
+            cwd,
+            env: ptyEnvironment(command.env),
+            cols: effect.size.cols,
+            rows: effect.size.rows
+          }),
+          owner,
+          log,
+          filter: startFilter(null, send),
+          cursor: { push: send, end() {} },
+          shellId
+        })
+      })
+      endWithWindow(owner)
+    },
+    /** Nur das Fenster, das sie geöffnet hat, tippt und ändert die Größe. */
+    writeShell(owner: Page, shellId: string, data: string): void {
+      dispatchTerminal({ type: 'shell-write', owner: owner.id, shellId, data })
+    },
+    resizeShell(owner: Page, shellId: string, size: TerminalSize): void {
+      dispatchTerminal({ type: 'shell-resize', owner: owner.id, shellId, size })
     }
   }
 }

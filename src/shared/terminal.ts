@@ -85,3 +85,21 @@ export interface TerminalScreen {
   cursorRow: number
   cursorColumn: number
 }
+
+/** Ausgabe aus einer Shell (terminal/42); `shellId` ist die Nummer, die das Fenster vergab. */
+export interface ShellData {
+  shellId: string
+  data: string
+}
+
+/** Das Ende einer Shell, die von selbst endete. */
+export interface ShellExit {
+  shellId: string
+  exit: PtyExit
+}
+
+/**
+ * Das Ergebnis von „Neues Terminal“: welche Shell in welchem Ordner läuft, oder
+ * warum keine startet (`no-environment`: Das Fenster zeigt keine Umgebung).
+ */
+export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: false; reason: 'no-environment' }
