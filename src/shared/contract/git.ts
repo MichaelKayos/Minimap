@@ -1,6 +1,7 @@
 /** Vertrag für den Bereich Git. */
 import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
+import type { WorktreeView } from '../git/worktrees'
 import { event, message, none, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
@@ -13,6 +14,29 @@ const checkout = schemaOf<CheckoutStatus>()(
     behind: v.nullable(count),
     operation: v.nullable(v.picklist(CHECKOUT_OPERATIONS))
   })
+)
+
+const worktrees = schemaOf<WorktreeView[]>()(
+  v.array(
+    v.object({
+      path: v.string(),
+      branch: v.nullable(v.string()),
+      owner: v.variant('kind', [
+        v.object({ kind: v.literal('ticket'), feature: v.string(), number: v.string() }),
+        v.object({ kind: v.literal('feature'), feature: v.string() }),
+        v.object({ kind: v.literal('none') })
+      ]),
+      state: v.nullable(
+        v.variant('kind', [
+          v.object({ kind: v.literal('clean') }),
+          v.object({ kind: v.literal('dirty') }),
+          v.object({ kind: v.literal('ahead'), commits: count }),
+          v.object({ kind: v.literal('merged') }),
+          v.object({ kind: v.literal('missing') })
+        ])
+      )
+    })
+  )
 )
 
 export const git = {
@@ -29,5 +53,12 @@ export const git = {
    */
   watchCheckout: message('git.watch-checkout', { in: none, reads: true }),
   /** Der Zustand, oder nichts: kein Repo, kein nutzbares Git oder ein Fehler des Aufrufs. */
-  checkout: event('git.checkout', v.nullable(checkout))
+  checkout: event('git.checkout', v.nullable(checkout)),
+  /**
+   * Ab jetzt meldet `worktrees` die Worktrees der Umgebung dieses Fensters
+   * (worktree-management/08), sofort und danach bei jeder Änderung. Dort vorher anmelden.
+   */
+  watchWorktrees: message('git.watch-worktrees', { in: none, reads: true }),
+  /** Die Worktrees; leer ohne nutzbares Git und wenn die Umgebung nicht der Hauptordner eines Repos ist. */
+  worktrees: event('git.worktrees', worktrees)
 }

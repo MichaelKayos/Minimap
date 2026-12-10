@@ -23,6 +23,8 @@ import { createSessions, sessionActions } from '../sessions'
 import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
+import { pathPlatformFor } from '../../shared/path-containment'
+import { createWorktrees } from '../git'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
@@ -224,6 +226,18 @@ function build(
   const autoSave = createAutoSave({ appData, broadcast, log })
   const sidebarCollapsed = createSidebarCollapsed({ appData, broadcast, log })
 
+  // Die Worktrees der Umgebungen (worktree-management/08): Ihre Ordner gehören zur Zuordnung der Sessions.
+  const worktrees = createWorktrees({
+    cli: gitCli,
+    files: gitFiles,
+    platform: pathPlatformFor(platform.id),
+    appData,
+    log,
+    // Erst gefragt, wenn ein Fenster die Worktrees beobachtet; die Sessions stehen dann.
+    sessionCwdsOf: async (environmentPath) =>
+      (await sessions.environmentSessions(environmentPath)).map((session) => session.cwd),
+    rootsChanged: () => sessions.schedulePush()
+  })
   const sessions = createSessions({
     platform,
     cli,
@@ -234,6 +248,7 @@ function build(
     onAttachmentsChanged: terminals.onAttachmentsChanged,
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
+    worktreeRootsOf: worktrees.rootsOf,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
     log
   })
@@ -273,6 +288,7 @@ function build(
         },
         gitFiles,
         gitCli,
+        worktrees,
         files,
         watcher,
         board,

@@ -2,7 +2,7 @@
 import { sessions as contract } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
 import type { HistoryEntry, Session, SessionList, SessionOverviews } from '../../shared/session'
-import { cwdMatches } from '../../shared/path-containment'
+import { inEnvironment } from '../../shared/git/worktrees'
 import { pathPlatform } from '../adapters/platform'
 import { timeOperation } from '../../shared/util/timing'
 import type {
@@ -17,7 +17,14 @@ import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { watchActivity, type ActivityWatch, type Whereabouts } from './activity'
-import { cacheSessionList, isSessionInside, overviewOf, sessionsOf, type StartedFromSource } from './session-list'
+import {
+  cacheSessionList,
+  isSessionInside,
+  overviewOf,
+  sessionsOf,
+  type EnvironmentFolders,
+  type StartedFromSource
+} from './session-list'
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
@@ -46,6 +53,12 @@ interface SessionSources {
   isStopping(sessionId: string): boolean
   /** Die Umgebungen der Startseite (`open-environment.ts`). */
   recentEnvironments(): readonly { path: string }[]
+  /**
+   * Die Ordner der Worktrees einer Umgebung, sofort aus dem letzten Stand
+   * (`createWorktrees` in `src/main/git/`); leer ohne Git und solange kein
+   * Fenster der Umgebung sie beobachtet. Ändern sie sich, ruft der Zusammenbau `schedulePush`.
+   */
+  worktreeRootsOf(environmentPath: string): readonly string[]
   log: Pick<Logger, 'error'>
 }
 
@@ -63,9 +76,13 @@ export function createSessions({
   onAttachmentsChanged,
   isStopping,
   recentEnvironments,
+  worktreeRootsOf,
   onFocus,
   log
 }: SessionSources) {
+  /** Die Umgebung mit ihren Worktrees, wie die Zuordnung der Sessions sie braucht. */
+  const foldersOf = (path: string): EnvironmentFolders => ({ path, roots: worktreeRootsOf(path) })
+
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
   const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
   const sessionList = cacheSessionList(sessionListReuseMs, () => data.listSessions())
@@ -171,10 +188,11 @@ export function createSessions({
     return watchedActivity().whereabouts(sessionId)
   }
 
-  /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
+  /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung oder einem ihrer Worktrees gehört. */
   async function cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
-    return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
+    const roots = worktreeRootsOf(environmentPath)
+    return info && inEnvironment(environmentPath, info.cwd, roots, pathPlatform) ? info.cwd : undefined
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
@@ -202,7 +220,7 @@ export function createSessions({
     const watched = await watchedTranscripts()
     const desktop = await watchedDesktopArchive()
     const all = await (fresh ? sessionList.fresh() : sessionList.read())
-    return sessionsOf(environmentPath, all, watched, desktop, liveActivity, startedFrom())
+    return sessionsOf(foldersOf(environmentPath), all, watched, desktop, liveActivity, startedFrom())
   }
 
   /** Die Sessions der Umgebung samt Zähler, für die Anfrage des Fensters. */
@@ -218,8 +236,8 @@ export function createSessions({
   async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
     const liveActivity = watchedActivity()
     return (
-      isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
-      isSessionInside(environmentPath, sessionId, await sessionList.fresh(), liveActivity)
+      isSessionInside(foldersOf(environmentPath), sessionId, await sessionList.read(), liveActivity) ||
+      isSessionInside(foldersOf(environmentPath), sessionId, await sessionList.fresh(), liveActivity)
     )
   }
 
@@ -232,7 +250,7 @@ export function createSessions({
     const desktop = await watchedDesktopArchive()
     const all = await sessionList.fresh()
     const lists = windows.map(({ environment }) =>
-      sessionsOf(environment.path, all, watched, desktop, liveActivity, startedFrom())
+      sessionsOf(foldersOf(environment.path), all, watched, desktop, liveActivity, startedFrom())
     )
     return (await Promise.all(lists)).flat()
   }
@@ -246,7 +264,7 @@ export function createSessions({
     return Object.fromEntries(
       await Promise.all(
         recentEnvironments().map(async ({ path }) => {
-          const overview = await overviewOf(path, all, watched, desktop, liveActivity)
+          const overview = await overviewOf(foldersOf(path), all, watched, desktop, liveActivity)
           return [path, overview] as const
         })
       )
@@ -310,7 +328,7 @@ export function createSessions({
       for (const { environment, page } of targets) {
         const live = watchedActivity()
         const sessions = await timeOperation('sessions.project', () =>
-          sessionsOf(environment.path, all, watched, desktop, live, startedFrom())
+          sessionsOf(foldersOf(environment.path), all, watched, desktop, live, startedFrom())
         )
         // Das Fenster kann inzwischen zu sein.
         if (page.isDestroyed()) continue

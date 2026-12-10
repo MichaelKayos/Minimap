@@ -74,6 +74,8 @@ export interface Session {
   id: string
   /** Arbeitsordner. */
   cwd: string
+  /** Der Worktree, in dem sie arbeitet, mit dem Pfad, wie Git ihn nennt; fehlt im Hauptordner und ohne Git. */
+  worktree?: string | undefined
   /** Zeitpunkt der letzten Aktivität in Millisekunden seit 1970. */
   lastActivity: number
   /** Archivierte Sessions stehen nicht im Raster, sondern nur im Archiv. */

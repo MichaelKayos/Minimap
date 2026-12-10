@@ -2,10 +2,16 @@
  * Der Abbau der Sessions-Daten (technik/148): Nach `dispose()` ist kein Zeitgeber
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
+import { resolve } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createSessions } from '../../../../src/main/sessions/sessions'
 import type { AppData } from '../../../../src/main/ports/app-data'
-import type { ClaudeData, TranscriptChange, TranscriptIndex } from '../../../../src/main/ports/claude-data'
+import type {
+  ClaudeData,
+  LocatedSession,
+  TranscriptChange,
+  TranscriptIndex
+} from '../../../../src/main/ports/claude-data'
 import type { WindowRegistry } from '../../../../src/main/ports/window-registry'
 import type { Page } from '../../../../src/main/ports/page'
 import type { SessionList } from '../../../../src/shared/session'
@@ -17,7 +23,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
+function sessionsWithFakes(
+  environmentPages: () => EnvironmentPage[] = () => [],
+  { listed = [], roots = [] }: { listed?: LocatedSession[]; roots?: string[] } = {}
+) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
   const transcripts = {
     summaryOf: async () => ({}),
@@ -29,7 +38,7 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
   /** Wer gerade auf die Terminals hört (`onAttachmentsChanged` in `terminals.ts`). */
   const attachments = new Set<(exitedId?: string) => void>()
   const data = {
-    listSessions: async () => [],
+    listSessions: async () => listed,
     watchTranscripts: async (changed: (change?: TranscriptChange) => void) => {
       transcriptChanged = changed
       return transcripts
@@ -52,6 +61,7 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
     },
     isStopping: () => false,
     recentEnvironments: () => [],
+    worktreeRootsOf: () => roots,
     log: { error: vi.fn() }
   })
   return {
@@ -143,4 +153,23 @@ it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach
 
   sessions.dispose()
   expect(attachments.size).toBe(0)
+})
+
+it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhängen und Fortsetzen finden sie', async () => {
+  // Pfade des Systems: Die Zuordnung folgt den Regeln von `pathPlatform`.
+  const environment = resolve('/demo')
+  const worktree = resolve('/demo.worktrees/board-12')
+  const cwd = resolve('/demo.worktrees/board-12/src')
+  const listed = [{ sessionId: 'wt', cwd, summary: 'Im Worktree', lastModified: 1 }]
+  const inWorktree = sessionsWithFakes(undefined, { listed, roots: [worktree] })
+  const withoutGit = sessionsWithFakes(undefined, { listed })
+  try {
+    expect(await inWorktree.sessions.cwdInEnvironment(environment, 'wt')).toBe(cwd)
+    expect(await inWorktree.sessions.sessionInEnvironment(environment, 'wt')).toBe(true)
+    expect(await withoutGit.sessions.cwdInEnvironment(environment, 'wt')).toBeUndefined()
+    expect(await withoutGit.sessions.sessionInEnvironment(environment, 'wt')).toBe(false)
+  } finally {
+    inWorktree.sessions.dispose()
+    withoutGit.sessions.dispose()
+  }
 })

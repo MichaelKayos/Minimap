@@ -39,6 +39,7 @@ const session = schemaOf<Session>()(
   v.object({
     id: v.string(),
     cwd: v.string(),
+    worktree: v.optional(v.string()),
     lastActivity: v.number(),
     archived: v.boolean(),
     status: v.optional(status),

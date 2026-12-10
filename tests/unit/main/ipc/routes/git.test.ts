@@ -15,6 +15,7 @@ const files: GitFiles = {
 }
 const registry = { environmentOf: () => ({ name: 'repo', path: '/repo' }) }
 let page: Page
+const worktrees = { show: vi.fn() }
 
 afterEach(() => scopes.endScopeOf(page))
 
@@ -37,7 +38,7 @@ it('watchCheckout meldet den Zustand des Checkouts nach dem Vertrag (ADR 0017)',
   })
   const sender = pageWith(1)
   page = sender
-  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf)).send(
+  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf, worktrees)).send(
     git.watchCheckout,
     undefined,
     sender
@@ -55,11 +56,22 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
   const cli = fakeGitCli()
   const sender = pageWith(2)
   page = sender
-  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf)).send(
+  routeHarness<Page>((router) => routeGit(router, files, cli, registry, scopes.scopeOf, worktrees)).send(
     git.watchCheckout,
     undefined,
     sender
   )
   await vi.waitFor(() => expect(sender.sent).toEqual([['git.checkout', null]]))
   expect(cli.statusCalls).toEqual([])
+})
+
+it('watchWorktrees beobachtet die Worktrees der Umgebung des Fensters', () => {
+  const sender = pageWith(3)
+  page = sender
+  routeHarness<Page>((router) => routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees)).send(
+    git.watchWorktrees,
+    undefined,
+    sender
+  )
+  expect(worktrees.show).toHaveBeenCalledWith('/repo', sender, scopes.scopeOf)
 })

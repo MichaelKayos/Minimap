@@ -14,6 +14,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
+import type { Worktrees } from '../../git'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { MenuHost } from '../../ports/menu-host'
 import type { FolderLog, StartReporter } from '../../diagnostics'
@@ -58,6 +59,8 @@ export interface RouteDependencies {
   gitFiles: GitFiles
   /** `git` für den Zustand des Checkouts (ADR 0017). */
   gitCli: GitCli
+  /** Die Worktrees der Umgebungen (worktree-management/08). */
+  worktrees: Pick<Worktrees, 'show'>
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -134,7 +137,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         scopeOf,
         log
       }),
-      routeGit(router, gitFiles, gitCli, registry, scopeOf),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.worktrees),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),
