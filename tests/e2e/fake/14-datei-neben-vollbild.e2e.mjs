@@ -28,6 +28,7 @@ import {
   treeRow,
   menuOf,
   chooseInEntryMenu,
+  enabledInsert,
   restoreMenus,
   expectLive
 } from './support/shared.mjs'
@@ -115,7 +116,7 @@ nordlicht(({ openProject }) => {
       await rm(join(project, second), { force: true })
     })
 
-    test('fügt über das Menü nur in die aktive Hälfte ein', async () => {
+    test('fügt über das Menü in die aktive Session ein, auch wenn ein Feld mit Datei aktiv ist (app-rahmen/39)', async () => {
       await runInBackground('geteilt8')
       await openProject()
       await tile().click()
@@ -125,16 +126,21 @@ nordlicht(({ openProject }) => {
       await release()
       await expect(previews()).toHaveCount(1)
       try {
-        // Aktiv ist die Datei in der zweiten Hälfte: kein Terminal, ausgegraut.
-        expect(await menuOf(fileRow(second))).toContainEqual(['In Session einfügen', false])
-        // Ein Klick in die Session macht sie aktiv.
-        await terminalHost().click()
-        await waitUntil(async () =>
-          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled)
-        )
-        await chooseInEntryMenu('In Session einfügen')
+        // Aktiv ist die Datei im zweiten Feld: Der Eintrag nennt die zuletzt aktive Session und fügt dort ein.
+        let label
+        await waitUntil(async () => (label = enabledInsert(await menuOf(fileRow(second)))) !== undefined)
+        expect(label).toMatch(/^In „.+“ einfügen$/)
+        await chooseInEntryMenu(label)
         await waitUntil(async () => (await received('geteilt8')).includes(second))
-        expect(await received('geteilt8')).toBe(`\x1b[200~@${second} \x1b[201~`)
+        const first = `\x1b[200~@${second} \x1b[201~`
+        expect(await received('geteilt8')).toBe(first)
+
+        // Die Datei im Feld lässt sich weiter aufs Terminal ziehen, nur nicht an eine Randzone.
+        await expect(fileRow('README.md')).toHaveAttribute('draggable', 'true')
+        await fileRow('README.md').dragTo(terminalHost())
+        await waitUntil(async () => (await received('geteilt8')).includes('README'))
+        expect(await received('geteilt8')).toBe(`${first}\x1b[200~@README.md \x1b[201~`)
+        await expect(previews()).toHaveCount(1)
       } finally {
         await restoreMenus()
       }
@@ -1066,13 +1072,13 @@ nordlicht(({ openProject }) => {
       await rm(join(project, third), { force: true })
     })
 
-    test('Explorer: Eine Datei im Feld trägt „im Feld“, ist nicht ziehbar und öffnet sich nicht zweimal', async () => {
+    test('Explorer: Eine Datei im Feld trägt „im Feld“, geht nur aufs Terminal und öffnet sich nicht zweimal', async () => {
       await openProject()
       await fileRow('README.md').click()
       await expect(fields()).toHaveCount(1)
       // Eine Datei im Vollbild steht schon in einem Feld: mit dem Wort dazu, klickbar.
       await expect(fileRow('README.md')).not.toHaveAttribute('aria-disabled', 'true')
-      await expect(fileRow('README.md')).toHaveAttribute('draggable', 'false')
+      await expect(fileRow('README.md')).toHaveAttribute('draggable', 'true')
       await expect(fileRow('README.md')).toContainText('· im Feld', innerText)
       await expect(fileRow(second)).toHaveAttribute('draggable', 'true')
       try {
@@ -1080,7 +1086,7 @@ nordlicht(({ openProject }) => {
         await chooseInEntryMenu('Rechts daneben öffnen')
         await expect(fields()).toHaveCount(2)
         await expect(fields().nth(1)).toHaveClass(/\bactive\b/)
-        await expect(fileRow(second)).toHaveAttribute('draggable', 'false')
+        await expect(fileRow(second)).toContainText('· im Feld', innerText)
 
         // Ein Klick auf die Datei im ersten Feld macht dieses Feld aktiv: kein drittes Feld, kein Ersetzen.
         await fileRow('README.md').click()

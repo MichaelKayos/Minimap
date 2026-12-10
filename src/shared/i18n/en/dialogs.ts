@@ -46,6 +46,7 @@ export const dialogs: DialogsMessages = {
   },
   entryMenu: {
     insert: 'Insert into Session',
+    insertInto: (title) => `Insert into “${title}”`,
     newSession: 'New Session with File…',
     newSessionFiles: (count) => `New Session with ${count} Files…`,
     /** When the file already stands in a pane, this entry activates it and the two “beside” entries are off (app-rahmen/39). */

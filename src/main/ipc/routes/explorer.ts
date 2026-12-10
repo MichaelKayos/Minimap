@@ -45,12 +45,15 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
           parts.watcher
         )
     },
-    showMenu: ({ path, canInsert, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 }, sender) =>
+    showMenu: (
+      { path, canInsert, insertTitle, canOpenBeside, inPane = false, newSession, newSessionFiles = 1 },
+      sender
+    ) =>
       showEntryMenu(
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, canOpenBeside, inPane, newSession, newSessionFiles },
+        { canInsert, insertTitle, canOpenBeside, inPane, newSession, newSessionFiles },
         sender
       ),
     delete: ({ paths, permanent }, sender) =>

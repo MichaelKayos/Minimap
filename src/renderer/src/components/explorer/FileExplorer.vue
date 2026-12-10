@@ -197,15 +197,16 @@ function expandedState(row: EntryRow): boolean | undefined {
 }
 
 function isDraggable(row: EntryRow): boolean {
-  return mentionOf(row) !== undefined && !inField(row)
+  return mentionOf(row) !== undefined
 }
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention === undefined || inField(row) || !event.dataTransfer) return event.preventDefault()
+  if (mention === undefined || !event.dataTransfer) return event.preventDefault()
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
-  // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
-  if (row.kind === 'file') drag.fileDragStarted()
+  // Ein Ordner und eine Datei, die schon in einem Feld steht (app-rahmen/39), gehen nur
+  // als `@pfad` ins Terminal: keine Randzonen.
+  if (row.kind === 'file' && !inField(row)) drag.fileDragStarted()
 }
 
 /** Strg/Cmd-Klick schaltet einen Eintrag um, Umschalt-Klick wählt bis zu ihm. Sonst öffnet der Klick. */
