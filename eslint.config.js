@@ -157,21 +157,8 @@ export const allowedModules = {
  * Marke ist darum zunächst verboten. Immer erlaubt sind Ereignisse (`on…`) und `api.host` (Lesen). Der Vertrag ist
  * TypeScript; Vite lädt ihn (`runnerImport`, ohne Konfiguration, etwa 0,2 s).
  */
-const { contract } = (
-  await runnerImport(resolve(import.meta.dirname, 'src/shared/contract/index.ts'), {
-    configFile: false,
-    logLevel: 'silent'
-  })
-).module
-/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert. */
-const componentApiReads = Object.fromEntries(
-  Object.entries(contract).map(([area, entries]) => [
-    area,
-    Object.entries(entries)
-      .filter(([, entry]) => entry.kind !== 'event' && entry.reads)
-      .map(([name]) => name)
-  ])
-)
+const contractFile = resolve(import.meta.dirname, 'src/shared/contract/index.ts')
+const { contract } = (await runnerImport(contractFile, { configFile: false, logLevel: 'silent' })).module
 /** Vorläufig: Diese Einträge ändern Daten; technik/146 legt sie hinter Stores und streicht sie. Neue kommen nicht dazu. */
 export const componentApiTemporary = {
   preview: ['save'],
@@ -180,13 +167,24 @@ export const componentApiTemporary = {
   environments: ['forget', 'restore'],
   newSession: ['resetChoices']
 }
-const componentApiNames = (area) => [...(componentApiReads[area] ?? []), ...(componentApiTemporary[area] ?? [])]
+/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert, und die vorläufigen. */
+const componentApiNames = (area) => [
+  ...Object.keys(contract[area]).filter((name) => contract[area][name].kind !== 'event' && contract[area][name].reads),
+  ...(componentApiTemporary[area] ?? [])
+]
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
 const collections = '/^(Map|Set|WeakMap|WeakSet|WindowPart)$/'
 const setterNames = '/^(provide|init)[A-Z]/'
 const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 
-/** Die Liste erlaubter Aufrufe, wie `allowedModules`, für `no-restricted-syntax`. */
+/** Node-Globals, die die Oberfläche und shared nicht kennen (`allowedCalls.nodeGlobals`). */
+export const nodeGlobalNames =
+  'process Buffer require module __dirname __filename global setImmediate clearImmediate'.split(' ')
+
+/**
+ * Die Liste erlaubter Aufrufe, wie `allowedModules`: `selectors` für `no-restricted-syntax`, `properties` für
+ * `no-restricted-properties`, `globals` für `no-restricted-globals`. `message` ist dort ein Text oder ein Text je Name.
+ */
 const allowedCalls = {
   // Nur der Zusammenbau, die IPC-Schicht und die Hülle der App nehmen Anfragen der Oberfläche an.
   ipcMain: {
@@ -236,8 +234,9 @@ const allowedCalls = {
     message:
       'Kein exportiertes provide… oder init… im Hauptprozess: Die Teile kommen vom Zusammenbau (src/main/app/compose.ts) als Parameter oder aus einer Fabrikfunktion (createX).'
   },
-  // `navigator.clipboard` ohne `window.`; `navigator.clipboard` selbst trifft `no-restricted-properties`.
+  // `navigator.clipboard` trifft `properties`, `window.navigator.clipboard` der Selektor.
   clipboard: {
+    properties: [{ object: 'navigator', property: 'clipboard' }],
     selectors: [
       "MemberExpression[property.name='clipboard'][object.type='MemberExpression'][object.property.name='navigator']"
     ],
@@ -279,6 +278,44 @@ const allowedCalls = {
     allowed: [windowKeyFile],
     message:
       'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
+  },
+  // Die einzige Datei, die das System liest; das Preload-Skript braucht es sofort, ohne auf den Hauptprozess zu warten.
+  platform: {
+    properties: [{ object: 'process', property: 'platform' }],
+    allowed: [platformChoice, 'src/preload/index.ts'],
+    message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
+  },
+  // Die Oberfläche geht nicht am Host vorbei: Alles geht über `api.*`, damit die Hülle austauschbar bleibt. shared
+  // läuft auch in der Oberfläche. Globals gelten mit `checkGlobalObject` auch als `window.x`, `globalThis.x`, `self.x`.
+  nodeGlobals: {
+    globals: nodeGlobalNames,
+    in: ['src/shared/**', 'src/renderer/**'],
+    message: (name) => `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
+  },
+  windowLinks: {
+    globals: ['open', 'confirm'],
+    in: ['src/renderer/**'],
+    message: (name) =>
+      `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst (editing.ask).`
+  },
+  windowDialogs: {
+    globals: ['alert', 'prompt', 'print', 'close'],
+    in: ['src/renderer/**'],
+    message: (name) =>
+      `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
+  },
+  // Der Speicher hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144).
+  webviewStorage: {
+    globals: ['localStorage', 'sessionStorage', 'indexedDB'],
+    in: ['src/renderer/**'],
+    message: (name) =>
+      `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
+  },
+  minimap: {
+    globals: ['minimap'],
+    in: ['src/renderer/**'],
+    allowed: ['src/renderer/src/app/**'],
+    message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
   }
 }
 
@@ -288,7 +325,7 @@ const allowedCalls = {
  * Datei gehört zum ersten passenden, wie bei den Zonen von fallow. Ein Glob umfasst einen Ort, wenn eine Probe passt.
  */
 const rows = [...Object.values(allowedModules), ...Object.values(allowedCalls)].map((row) => ({
-  ...{ in: ['src/**'], allowed: [], messageIn: {}, paths: [], selectors: [] },
+  ...{ in: ['src/**'], allowed: [], messageIn: {}, paths: [], selectors: [], properties: [], globals: [] },
   ...row
 }))
 const fixed = (glob) => glob.split('*')[0].length
@@ -314,9 +351,15 @@ function rulesAt(place, forTests) {
   const syntax = here.flatMap(({ row, message }) =>
     [...sourcesOf(row), ...row.selectors].map((selector) => ({ selector, message }))
   )
+  const properties = here.flatMap(({ row, message }) => row.properties.map((entry) => ({ ...entry, message })))
+  const names = here.flatMap(({ row, message }) =>
+    row.globals.map((name) => ({ name, message: typeof message === 'function' ? message(name) : message }))
+  )
   return {
     ...(paths.length + patterns.length > 0 && { 'no-restricted-imports': ['error', { paths, patterns }] }),
-    ...(syntax.length > 0 && { 'no-restricted-syntax': ['error', ...syntax] })
+    ...(syntax.length > 0 && { 'no-restricted-syntax': ['error', ...syntax] }),
+    ...(properties.length > 0 && { 'no-restricted-properties': ['error', ...properties] }),
+    ...(names.length > 0 && { 'no-restricted-globals': ['error', { checkGlobalObject: true, globals: names }] })
   }
 }
 const sourceFiles = (glob) => (glob.endsWith('/**') ? `${glob}/*.{ts,vue}` : glob)
@@ -340,58 +383,6 @@ const nodeOnlyGlobals = Object.fromEntries(
     .map((name) => [name, 'off'])
 )
 
-/** `process.platform` steht nur in der Auswahl der Plattform; der Block der Oberfläche wiederholt es. */
-const platformProperty = {
-  object: 'process',
-  property: 'platform',
-  message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
-}
-
-/** Was die Oberfläche am Host vorbei nicht benutzt: Alles geht über `api.*`, damit die Hülle austauschbar bleibt. */
-const rendererProperties = [
-  platformProperty,
-  { object: 'navigator', property: 'clipboard', message: 'Die Zwischenablage geht über api.clipboard.' }
-]
-export const nodeGlobalNames = [
-  'process',
-  'Buffer',
-  'require',
-  'module',
-  '__dirname',
-  '__filename',
-  'global',
-  'setImmediate',
-  'clearImmediate'
-]
-const nodeGlobals = nodeGlobalNames.map((name) => ({
-  name,
-  message: `${name} ist ein Node-Global: Die Oberfläche und shared laufen ohne Node (Zugang über api.*).`
-}))
-/** Der Speicher des Webview hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144). `window.localStorage` trifft `checkGlobalObject`. */
-const webviewStorage = ['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({
-  name,
-  message: `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
-}))
-/** Mit `checkGlobalObject` auch als `window.open`, `globalThis.open`, `self.open`. */
-const rendererGlobals = {
-  checkGlobalObject: true,
-  globals: [
-    ...['open', 'confirm'].map((name) => ({
-      name,
-      message: `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst (editing.ask).`
-    })),
-    ...['alert', 'prompt', 'print', 'close'].map((name) => ({
-      name,
-      message: `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
-    })),
-    ...webviewStorage,
-    ...nodeGlobals
-  ]
-}
-const minimapGlobal = {
-  name: 'minimap',
-  message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
-}
 const harnessRestriction = {
   group: ['**/harness.mjs'],
   importNames: ['evaluateMain', 'nextWindow', 'windowIdOf', 'cdp'],
@@ -399,6 +390,9 @@ const harnessRestriction = {
     'Ein E2E-Fall greift nicht in den Hauptprozess: Das tut der Treiber (tests/e2e/support/driver.mjs, technik/83, 106).'
 }
 const blankMessage = 'Links öffnen über api.app.openExternal({ url }), nicht über target="_blank" (app-rahmen/33).'
+const blankTarget = { key: 'target', value: '_blank', message: blankMessage }
+/** Ein führender Unterstrich markiert absichtlich ungenutzte Namen. */
+const underscore = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }
 
 export default tseslint.config(
   {
@@ -424,16 +418,7 @@ export default tseslint.config(
       '@typescript-eslint/switch-exhaustiveness-check': 'error'
     }
   },
-  {
-    languageOptions: { globals: { ...globals.node } },
-    rules: {
-      // Ein führender Unterstrich markiert absichtlich ungenutzte Namen.
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }
-      ]
-    }
-  },
+  { languageOptions: { globals: globals.node }, rules: { '@typescript-eslint/no-unused-vars': ['error', underscore] } },
   {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },
@@ -451,44 +436,12 @@ export default tseslint.config(
     files: ['src/renderer/**', mirror('src/renderer/**')],
     languageOptions: { globals: { ...globals.browser, __MINIMAP_E2E__: 'readonly' } }
   },
-  {
-    files: ['src/**/*.{ts,vue}'],
-    // Das Preload-Skript braucht das System sofort, ohne auf den Hauptprozess zu warten.
-    ignores: [platformChoice, 'src/preload/index.ts', ...tests],
-    rules: { 'no-restricted-properties': ['error', platformProperty] }
-  },
-  // `no-restricted-imports` und `no-restricted-syntax` aus allowedModules und allowedCalls, je Ort ein Block.
+  // Die Oberfläche (ohne Tests) kennt die Node-Globals nicht.
+  { files: ['src/renderer/**/*.{ts,vue}'], ignores: tests, languageOptions: { globals: nodeOnlyGlobals } },
+  // `no-restricted-imports`, `-syntax`, `-properties` und `-globals` aus allowedModules und allowedCalls, je Ort ein Block.
   ...placeBlocks,
-  {
-    // shared läuft auch in der Oberfläche: Dieselben Node-Globals wie dort.
-    files: ['src/shared/**/*.ts'],
-    ignores: tests,
-    rules: { 'no-restricted-globals': ['error', { checkGlobalObject: true, globals: nodeGlobals }] }
-  },
-  // Die Oberfläche (ohne Tests): keine Host-APIs.
-  {
-    files: ['src/renderer/**/*.{ts,vue}'],
-    ignores: tests,
-    languageOptions: { globals: nodeOnlyGlobals },
-    rules: {
-      'no-restricted-globals': ['error', rendererGlobals],
-      'no-restricted-properties': ['error', ...rendererProperties]
-    }
-  },
-  {
-    files: ['src/renderer/**/*.{ts,vue}'],
-    ignores: ['src/renderer/src/app/**', ...tests],
-    rules: {
-      'no-restricted-globals': ['error', { ...rendererGlobals, globals: [...rendererGlobals.globals, minimapGlobal] }]
-    }
-  },
   // Links in Vorlagen öffnen über api.app.openExternal: Der Hauptprozess erlaubt kein Fenster der App (app-rahmen/33).
-  {
-    files: ['src/renderer/**/*.vue'],
-    rules: {
-      'vue/no-restricted-static-attribute': ['error', { key: 'target', value: '_blank', message: blankMessage }]
-    }
-  },
+  { files: ['src/renderer/**/*.vue'], rules: { 'vue/no-restricted-static-attribute': ['error', blankTarget] } },
   // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
   // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.
   ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'), { withNursery: true })
