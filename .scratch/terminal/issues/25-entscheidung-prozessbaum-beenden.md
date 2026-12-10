@@ -4,7 +4,7 @@
 
 **Type:** grilling
 
-**Status:** ready-for-human — Entscheidung
+**Status:** ready-for-agent
 
 Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan: [Fundament](../../technik/specs/fundament.md), Welle 3.
 
@@ -26,3 +26,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 4.6. Plan:
 
 - 2026-12-08, angelegt aus dem Review `docs/review/foundation-review.md`, Abschnitt 4.6.
 - 2026-12-09: Die Research [Terminals einbetten](../research/terminal-einbettung-best-practices.md) (Abschnitt 3, Nr. 2, 3, 9, 12) beantwortet einen Teil: Mit `useConptyDll` beendet node-pty unter Windows nur die Pseudokonsole, Job-Objekte gibt es nicht; unter Unix liegen Jobs einer interaktiven Shell in eigenen Prozessgruppen. Für Shells ist entschieden: Job-Objekt je Shell, SIGHUP an die Shell und SIGKILL an die Sitzung, bis 3 s Warten beim Beenden (`shell.md`, Entscheidung 15). Die Messung für `claude` steht noch aus.
+- 2026-12-10, entschieden: Zusage. Nach `force` lebt kein Prozess aus dem Terminal einer Session mehr, auf demselben Weg wie bei Shells (`shell.md`, Entscheidung 15): Unix SIGHUP an die Shell, nach 1 s SIGKILL an alle Prozesse ihrer Sitzung; Windows Job-Objekt aus dem eigenen N-API-Addon im PTY-Helfer. Die Messung, ob `claude` heute überlebt, ist der erste Schritt der Umsetzung, keine Voraussetzung der Entscheidung. Blockiert nur `terminal/43`.

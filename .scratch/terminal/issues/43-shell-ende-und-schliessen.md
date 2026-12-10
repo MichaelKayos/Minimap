@@ -27,3 +27,4 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 3, 8, 10, 15.
 ## Comments
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell.
+- 2026-12-10: Job-Objekt unter Windows aus einem eigenen kleinen N-API-Addon im PTY-Helfer (Prebuild nur für win-x64), kein Patch an node-pty (Plan, Entscheidung 15).

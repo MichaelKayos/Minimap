@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** 25, 41, 35, app-rahmen/39
+**Blocked by:** 41, 35, app-rahmen/39
 
 **Status:** needs-triage
 
@@ -37,3 +37,4 @@ Plan: [Shell](../specs/shell.md), Entscheidungen 2, 4, 5, 6, 8, 12, 13, 16.
 ## Comments
 
 - 2026-12-09, angelegt aus dem Grilling zur Shell. `terminal/25` ist Voraussetzung, weil eine Shell mit Dev-Server sonst beim Schließen Waisen hinterlässt.
+- 2026-12-10: `terminal/25` blockiert dieses Ticket nicht mehr, nur noch 43: Erst das Schließen braucht das Beenden des ganzen Baums.

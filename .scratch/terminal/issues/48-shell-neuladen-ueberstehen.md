@@ -12,7 +12,7 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 
 ## Abnahmekriterien
 
-- [ ] Nach dem Neuladen des Fensters stehen alle Shells wieder da, mit Titel, Zustand, Ordner und der letzten Ausgabe (Puffer im Hauptprozess, Größe begrenzt und im Ticket begründet).
+- [ ] Nach dem Neuladen des Fensters stehen alle Shells wieder da, mit Titel, Zustand, Ordner und der letzten Ausgabe (Puffer im Hauptprozess: der letzte Bildschirm plus 1000 Zeilen je Shell, höchstens rund 1 MiB je Shell).
 - [ ] Ein Programm, das in der Shell läuft (`npm run dev`), läuft durch das Neuladen weiter; seine Ausgabe während des Neuladens geht nicht verloren, soweit der Puffer reicht.
 - [ ] Verbindet sich der Renderer nicht binnen 60 s wieder, endet die Shell wie beim Schließen des Fensters (Entscheidung 15).
 - [ ] Ein Neustart der App beendet die Shells weiterhin; es gibt kein Fortsetzen.
@@ -21,3 +21,5 @@ Plan: [Shell](../specs/shell.md), Entscheidung 3. Research: [Terminals einbetten
 - [ ] `npm run check` und `npm run quality:change` grün.
 
 ## Comments
+
+- 2026-12-10, entschieden: Puffer letzter Bildschirm plus 1000 Zeilen, höchstens rund 1 MiB je Shell. Dieses Ticket kommt vor der Freigabe der Shell; bis dahin gibt es keine Übergangs-Rückfrage beim Neuladen (Plan, Entscheidung 9).
