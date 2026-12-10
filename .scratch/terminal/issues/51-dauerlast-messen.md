@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 51: Dauerlast messen: Ausgabe schneller, als das Terminal malt
 
 **What to build:** Dauerlast messen: Ausgabe schneller, als das Terminal malt.
@@ -16,7 +19,7 @@ Bezug: Ausblick 5.1; Review 5.5, 8.1; terminal/21. **Was:** Mit `scripts/measure
 
 ## Abnahmekriterien
 
-- [ ] Messwerte für eine und für zehn Sessions im Ticket, mit dem Vorschlag: keine Bremse (und der Satz dazu im Port), oder Bestätigung je Stoß mit Obergrenze je PTY.
+- [x] Messwerte für eine und für zehn Sessions im Ticket, mit dem Vorschlag: keine Bremse (und der Satz dazu im Port), oder Bestätigung je Stoß mit Obergrenze je PTY.
 
 ## Comments
 
@@ -40,3 +43,4 @@ Bezug: Ausblick 5.1; Review 5.5, 8.1; terminal/21. **Was:** Mit `scripts/measure
   - **Nicht geprüft:** macOS und Windows (ConPTY und Helfer fügen einen Weg hinzu), WebGL-Renderer (schneller als DOM, verschiebt die 25 MB/s nach oben), ein Fenster im Hintergrund oder verdeckte Kacheln (`backgroundThrottling` aus), echtes `claude attach`, Läufe länger als 8 s, mehrere Wiederholungen je Reihe. `npm run check` nicht gelaufen (nur eine neue `.mjs` unter `scripts/`; `oxfmt` und `oxlint` für die Datei sauber).
 - 2026-12-10, Koordinator, Abschluss Welle 5: Messwerte stehen, aber der Vorschlag legt sich nicht fest und der Satz im Port fehlt: Entscheidung Bremse ja/nein beim Menschen. Spalte bleibt.
 - 2026-12-10, Entscheidung im Gespräch nach Welle 5: keine Bremse für die Terminal-Ausgabe. Der Satz dazu im Port (`src/main/ports/pty.ts`) kommt vom Koordinator; danach ist das Kriterium erfüllt und das Ticket geht in die Prüfspalte.
+- 2026-12-10, Koordinator: Satz im Port `src/main/ports/pty.ts` an `onData` (b45b420d): Der Port bremst nicht, über rund 25 MB/s verwirft xterm.js. Kriterium erfüllt, in die Prüfspalte.

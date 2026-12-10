@@ -25,7 +25,7 @@ Die meisten übrigen Aufrufe setzen einen Eintrag aus einem schon vorhandenen zu
 - Die gespeicherten und fremden Daten an den genannten Stellen werden schon beim Lesen markiert: in den Schemas, mit denen sie gelesen werden (`v.brand` wie `entry` in `src/shared/contract/values.ts:79`), oder am Port, der sie liefert. Danach reicht der Hauptprozess den markierten Wert weiter.
 - Eine Zeile in `allowedCalls` (`eslint.config.js`) erlaubt `entryPath(`/`absolutePath(` nur in `src/shared/brands.ts`, in Schemas für gespeicherte oder fremde Daten, in `src/main/adapters/**` und an den Rändern der Ports; ein Lint-Test unter `tests/lint/` belegt das.
 - `AbsolutePath` normalisiert nichts; Vergleiche laufen über `containsPath`/`cwdMatches` (`src/shared/path-containment.ts:99`, `:115`). Das steht in `docs/architecture.md` beim Punkt „Pfade und IDs als Marken“.
-- **Vor dem Bau zu klären (Koordinator):** Das Zusammensetzen aus einem schon markierten Eintrag (`entryPath(feature.path, 'spec.md')`) ist kein Rand. Es braucht entweder markierte Felder im Modell des Boards (`Feature.path`, `Ticket.path` als `EntryPath`) und eine Form, die nur einen `EntryPath` verlängert, oder eine Ausnahme in der Regel. Die Entscheidung im Gespräch legt das nicht fest; der Agent hält an, statt zu raten.
+- **Entschieden (Koordinator, 10.12.):** Markierte Felder im Modell des Boards (`Feature.path`, `Ticket.path` als `EntryPath`, gesetzt beim Lesen) und eine Form `childEntry(base: EntryPath, ...names: string[]): EntryPath`, die nur einen schon markierten Eintrag verlängert; ein Name mit `/`, `\\` oder `..` ist ein Fehler. `childEntry` ist überall erlaubt, `entryPath`/`absolutePath` aus einem `string` nur an den Rändern. Keine Ausnahme in der Regel.
 
 ## Abnahmekriterien
 
