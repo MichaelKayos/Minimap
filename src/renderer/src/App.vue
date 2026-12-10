@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, shallowRef } from 'vue'
 import type { QuitChoice, QuitQuestion } from '../../shared/contract/app'
-import EnvironmentView from './components/frame/EnvironmentView.vue'
 import BackgroundStatus from './components/sessions/BackgroundStatus.vue'
 import ClaudeTroubleshootDialog from './components/dialogs/ClaudeTroubleshootDialog.vue'
 import LoadingNotice from './components/ui/LoadingNotice.vue'
 import QuitQuestionDialog from './components/dialogs/QuitQuestionDialog.vue'
-import StartPage from './components/start/StartPage.vue'
 import TitleBar from './components/frame/TitleBar.vue'
 import { liveText } from './composables/use-announcer'
 import { useFollowers } from './composables/use-followers'
@@ -19,6 +17,10 @@ import { useStartReportStore } from './stores/start-report'
 import { useSettingsStore } from './stores/settings'
 import { useStartupStore } from './stores/startup'
 import { receiveNotice } from './frame/window-notices'
+
+// Je Fenster nur seine Ansicht (technik/180): Die Startseite lädt ohne den Bereich einer Umgebung und ohne xterm.js.
+const EnvironmentView = defineAsyncComponent(() => import('./components/frame/EnvironmentView.vue'))
+const StartPage = defineAsyncComponent(() => import('./components/start/StartPage.vue'))
 
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environments = useEnvironmentStore()
