@@ -8,7 +8,7 @@ import type { SessionStatus } from '../../../shared/session'
 import type { StartPhase } from '../../../shared/session-progress'
 import { currentLocale, m } from '../composables/use-i18n'
 
-type StepKey = 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
+type StepKey = 'worktree' | 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
 export type StepState = 'open' | 'running' | 'done' | 'failed'
 
 interface Step {
@@ -45,6 +45,7 @@ const SLOW_MS = 8_000
 
 /** Was ein Fortschritt aus dem Hauptprozess beginnen lässt. */
 export const stepOfPhase: Record<StartPhase, StepKey> = {
+  worktree: 'worktree',
   preparing: 'folder',
   launching: 'started',
   discovering: 'found'
@@ -59,11 +60,16 @@ function build(keys: StepKey[], fresh: boolean, now: number): Build {
 
 /**
  * Eine neue Session ab dem Klick: alle Schritte, der erste läuft. Mit erstem
- * Auftrag wird sie wohl „läuft“, sonst „frei“: Dort steht ihre Kachel.
+ * Auftrag wird sie wohl „läuft“, sonst „frei“: Dort steht ihre Kachel. In
+ * einem neuen Worktree steht „Worktree wird angelegt“ vorn (worktree-management/04).
  */
-export function startBuild(now: number, request?: { name?: string; prompt?: string }): Build {
+export function startBuild(
+  now: number,
+  request?: { name?: string; prompt?: string; worktree?: { kind: string } | undefined }
+): Build {
+  const keys: StepKey[] = ['folder', 'started', 'found', 'connecting', 'drawing']
   const started: Build = {
-    ...build(['folder', 'started', 'found', 'connecting', 'drawing'], true, now),
+    ...build(request?.worktree?.kind === 'new' ? ['worktree', ...keys] : keys, true, now),
     expected: request?.prompt?.trim() ? 'running' : 'free'
   }
   return request?.name ? { ...started, name: request.name } : started
