@@ -15,7 +15,7 @@ Nicht für die Status-Abfrage der Sessions: Sie hat ihre eigene Regel (`src/shar
 
 1. Vertrag: ein `event` für den Stand in `src/shared/contract/<bereich>.ts` (mit Zähler `revision`, wenn Stände sich überholen können), dazu die Anfrage `show…`, mit der das Fenster sagt, was es zeigt. Siehe [Anfrage oder Ereignis](anfrage-oder-ereignis.md).
 2. Funktion: `src/main/<bereich>/<ding>-watch.ts`. Je Fenster ein Teil über `WindowPart` (`src/main/page/window-scope.ts`), das mit dem Fenster endet. Darin `follow({ read, same, publish, collectMs, failed })` und `watcher.watch(…)`, dessen `touched` und `rescan` `touch()` rufen; oder `poll({ look, apply, ms, failed })`. Den Wächter als Parameter nehmen, nie den Adapter importieren (ESLint, `allowedModules.fileWatcher`).
-3. Route: `src/main/ipc/routes/<bereich>.ts` ruft die Funktion mit `parts.watcher` (bei `poll` ohne).
+3. Route: `src/main/ipc/routes/<bereich>.ts` ruft die Funktion mit `parts.watcher` (bei `poll` ohne). Andere Ordner (Route, Zusammenbau) importieren sie über die Einstiegsdatei `src/main/<bereich>/index.ts`; dort eine Zeile `export { … } from './…'` (codebase-quality/77).
 4. Oberfläche: der Store hört das Ereignis (`api.bereich.onName`), etwa `src/renderer/src/stores/git-branch.ts`; siehe [Anfrage oder Ereignis](anfrage-oder-ereignis.md).
 
 Hat die Route noch kein Feld `watcher`: Feld in ihren Parts und eine Zeile in `src/main/ipc/routes/all.ts`. Der Zusammenbau gibt den Wächter schon (`AppParts.watcher`, gewählt in `src/main/app/host-parts.ts`).

@@ -20,7 +20,7 @@ import {
 import { startNewSession } from '../../../../../src/main/sessions/new-session'
 import { resumeSession } from '../../../../../src/main/sessions/resume'
 import { stopRunning } from '../../../../../src/main/quit/stop'
-import { renameSession } from '../../../../../src/main/rename/rename'
+import { renameSession } from '../../../../../src/main/rename'
 import { createTerminals } from '../../../../../src/main/terminal/terminals'
 import { fakePtyPort } from '../../../../fakes/pty'
 

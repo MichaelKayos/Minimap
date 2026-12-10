@@ -1,7 +1,7 @@
 /** Merkt sich in einer JSON-Datei je Umgebung die Wahl aus dem Dialog. */
 import * as v from 'valibot'
 import { efforts, models, permissionModes, type NewSessionChoices } from '../../shared/new-session'
-import { resolveFolder } from '../environment/folders'
+import { resolveFolder } from '../environment'
 import { asObject, isRecord } from '../../shared/util/as-object'
 import { orUndefined } from '../../shared/util/lenient'
 import { APP_FILES, type AppData } from '../ports/app-data'

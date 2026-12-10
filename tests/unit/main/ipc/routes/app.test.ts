@@ -8,7 +8,7 @@ import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
-vi.mock('../../../../../src/main/quit/leave', () => ({ answerLeave: vi.fn() }))
+vi.mock('../../../../../src/main/windows/leave', () => ({ answerLeave: vi.fn() }))
 vi.mock('../../../../../src/main/quit/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */

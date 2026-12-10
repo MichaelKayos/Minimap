@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import type { SystemHost } from '../host/system-host'
+import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
 import type { Page } from '../ports/page'
 import type { PlatformId } from '../ports/host-platform'

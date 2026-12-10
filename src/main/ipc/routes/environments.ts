@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Umgebungen. */
 import { environments } from '../../../shared/contract/environments'
-import type { EnvironmentOpener } from '../../environment/open-environment'
+import type { EnvironmentOpener } from '../../environment'
 import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'

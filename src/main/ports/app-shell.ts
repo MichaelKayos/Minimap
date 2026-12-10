@@ -87,7 +87,7 @@ export interface AppShell<IpcEvent extends IpcEventLike = IpcEventLike> {
   on<E extends keyof AppShellEvents>(event: E, listener: AppShellEvents[E]): Disposable
   /** Die Oberfläche ist dunkel, unabhängig vom System. */
   useDarkTheme(): void
-  /** Die Sprachen des Systems, die bevorzugte zuerst; erst nach „bereit“ verlässlich (`i18n/language.ts`). */
+  /** Die Sprachen des Systems, die bevorzugte zuerst; erst nach „bereit“ verlässlich (`src/main/i18n/index.ts`). */
   preferredLanguages(): readonly string[]
   /** Die Arbeitsflächen aller Bildschirme, ohne Taskleiste und Dock; erst nach „bereit“ (`windows/window-state-store.ts`). */
   workAreas(): Rectangle[]

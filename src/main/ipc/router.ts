@@ -12,7 +12,7 @@ import { messages } from '../../shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
 import { checkOutgoing } from '../page/outgoing'
 import type { Disposable } from '../ports/disposable'
-import { disposeAll } from '../lifecycle/dispose-all'
+import { disposeAll } from '../lifecycle'
 
 /**
  * Die Handler eines Bereichs: je Anfrage und je Nachricht des Vertrags genau

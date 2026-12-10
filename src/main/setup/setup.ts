@@ -35,10 +35,7 @@ import {
   type ResolvedTemplate
 } from '../../shared/setup/plan'
 import { setupHash, stripBom } from '../../shared/text-shape'
-import { workflowDefaults } from '../workflow/config-store'
-import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
-import { checkRoot } from '../workflow/read'
-import { checkReference } from '../workflow/write-queue'
+import { workflowDefaults, readRepoConfig, writeRepoConfig, checkRoot, checkReference } from '../workflow'
 
 /**
  * Das Anlegen der Startvorlagen für Sessions (session-templates/04). `plan`

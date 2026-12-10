@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import { showGitBranch } from '../../git/branch-watch'
+import { showGitBranch } from '../../git'
 import type { GitFiles } from '../../ports/git-files'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'

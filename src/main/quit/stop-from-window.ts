@@ -5,7 +5,7 @@ import { timeOperation } from '../../shared/util/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
 import type { Page } from '../ports/page'
 import { askStop } from './stop-question'
-import { detailOf, showNotice } from '../windows/window-notice'
+import { detailOf, showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
 import type { ScopeOf } from '../page/window-scope'
 

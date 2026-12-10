@@ -12,7 +12,7 @@ Der Zusammenbau `src/main/app/compose.ts` importiert keinen Adapter (technik/168
 2. Adapter: `src/main/adapters/node-files/git-files.ts` (Ordner nach Bibliothek). Importiert nur Port und `src/shared`.
 3. Zusammenbau: Feld in `AppParts` in `src/main/app/compose.ts` (als Port-Typ, nie als Adapter), dort an die Stelle weiterreichen, die ihn braucht. Braucht der Adapter das Protokoll oder die App-Daten, ist das Feld eine Funktion (wie `pty(log)`, `appData(file, log)`).
 4. Echte Teile: `src/main/app/host-parts.ts`. Hängt der Adapter von der Plattform ab, nimmt er das `platform` von `hostParts(platform)` (wie `cli`, `pty`); dann folgt er auch dem Ersatz im E2E.
-5. Nutzer: die Funktion, etwa `src/main/git/branch.ts` und `src/main/git/branch-watch.ts`. Den Port als Parameter oder Feld nehmen, nie per Import des Adapters.
+5. Nutzer: die Funktion, etwa `src/main/git/branch.ts` und `src/main/git/branch-watch.ts`. Den Port als Parameter oder Feld nehmen, nie per Import des Adapters. Route und Zusammenbau erreichen sie über `src/main/git/index.ts` (codebase-quality/77).
 
 Der E2E-Einstieg `tests/e2e/build/main.ts` nimmt `hostParts(platform)` und braucht für einen neuen Port nichts. Der Unit-Test `tests/unit/main/app/compose.test.ts` gibt jedes Feld selbst (ohne `vi.mock`); dort kommt ein Ersatz dazu.
 

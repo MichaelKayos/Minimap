@@ -2,18 +2,21 @@
 import { sessions } from '../../../shared/contract/sessions'
 import type { ResumeSessionResult } from '../../../shared/session'
 import { timeOperation } from '../../../shared/util/timing'
-import { archiveSession, type ArchiveDependencies } from '../../sessions/archive'
-import { renameSession, type RenameDependencies } from '../../rename/rename'
-import { resumeSession, type ResumeDependencies } from '../../sessions/resume'
-import { showSessionMenu } from '../../menu/session-menu'
-import type { Sessions } from '../../sessions'
-import { historyInEnvironment } from '../../sessions/session-history'
+import {
+  archiveSession,
+  type ArchiveDependencies,
+  resumeSession,
+  type ResumeDependencies,
+  type Sessions,
+  historyInEnvironment
+} from '../../sessions'
+import { renameSession, type RenameDependencies } from '../../rename'
+import { showSessionMenu } from '../../menu'
 import type { Logger } from '../../ports/logger'
 import type { MenuHost } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
-import { stopFromWindow, type StopFromWindowDependencies } from '../../quit/stop-from-window'
-import { stopAnswerReceived } from '../../quit/stop-question'
-import type { Terminals } from '../../terminal/terminals'
+import { stopFromWindow, type StopFromWindowDependencies, stopAnswerReceived } from '../../quit'
+import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
@@ -25,7 +28,7 @@ export interface SessionsDependencies {
   stop: StopFromWindowDependencies
   rename: RenameDependencies
   archive: ArchiveDependencies
-  /** Die Sessions-Daten aus dem Zusammenbau (`sessions/index.ts`). */
+  /** Die Sessions-Daten aus dem Zusammenbau (`sessions/sessions.ts`). */
   list: Pick<
     Sessions,
     | 'cwdInEnvironment'

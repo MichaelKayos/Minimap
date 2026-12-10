@@ -12,11 +12,11 @@
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
-import { isFolder } from '../environment/folders'
+import { isFolder } from '../environment'
 import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Whereabouts } from './activity'
-import type { Terminals } from '../terminal/terminals'
+import type { Terminals } from '../terminal'
 import type { Page } from '../ports/page'
 
 export interface ResumeDependencies {

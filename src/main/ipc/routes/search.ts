@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Suche. */
 import { search } from '../../../shared/contract/search'
-import { startFileSearch, stopFileSearch } from '../../explorer/file-search'
+import { startFileSearch, stopFileSearch } from '../../explorer'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'

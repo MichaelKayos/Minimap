@@ -1,9 +1,7 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
-import { showEntryMenu } from '../../explorer/context-menu'
-import { deleteEntries } from '../../explorer/delete'
-import { showExplorerFolders } from '../../explorer/watch'
-import type { SystemHost } from '../../host/system-host'
+import { showEntryMenu, deleteEntries, showExplorerFolders } from '../../explorer'
+import type { SystemHost } from '../../host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'

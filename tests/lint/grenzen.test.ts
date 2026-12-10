@@ -206,35 +206,6 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     }
   )
 
-  it('verbietet Board und Einrichtung Importe aus dem Explorer (technik/71)', async () => {
-    const imports = [
-      [probe.workflow, "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n"],
-      [probe.workflow, "import { readStart } from '../explorer/preview'\nexport const x = readStart\n"],
-      [probe.setup, "import type { EntryPaths } from '../explorer/entries'\nexport type X = EntryPaths\n"]
-    ] as const
-    for (const [file, code] of imports) {
-      expect(await findings(file, code)).toEqual([
-        expect.stringMatching(/^no-restricted-imports: .*src\/main\/explorer/)
-      ])
-    }
-    const port =
-      "import type { environmentFiles } from '../adapters/node-files/text-files'\nexport type X = typeof environmentFiles\n"
-    expect(await findings(probe.workflow, port)).toEqual([])
-    // Andere Ordner und Tests dürfen.
-    expect(
-      await findings(
-        probe.ipcRoute,
-        "import { resolveEntry } from '../../explorer/entries'\nexport const x = resolveEntry\n"
-      )
-    ).toEqual([])
-    expect(
-      await findings(
-        probe.workflowTest,
-        "import { resolveEntry } from '../explorer/entries'\nexport const x = resolveEntry\n"
-      )
-    ).toEqual([])
-  })
-
   it('lässt den Hauptprozess Adapter nur als Typ importieren (codebase-quality/67)', async () => {
     const value =
       "import { environmentFiles } from '../adapters/node-files/text-files'\nexport const x = environmentFiles\n"

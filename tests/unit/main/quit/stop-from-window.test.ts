@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { checkedAttachId, claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { useLanguage } from '../../../../src/shared/i18n/current'
-import type { ListedNow } from '../../../../src/main/sessions/activity'
+import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
 import { stopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
 import { askStop } from '../../../../src/main/quit/stop-question'
 import { createTerminals } from '../../../../src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
-import { showNotice } from '../../../../src/main/windows/window-notice'
+import { showNotice } from '../../../../src/main/page/window-notice'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -19,7 +19,7 @@ const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 vi.mock('../../../../src/main/quit/stop-question', () => ({ askStop: vi.fn() }))
-vi.mock('../../../../src/main/windows/window-notice', () => ({
+vi.mock('../../../../src/main/page/window-notice', () => ({
   showNotice: vi.fn(),
   detailOf: (error: unknown) => String(error)
 }))
