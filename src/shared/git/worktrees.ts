@@ -42,7 +42,8 @@ export interface WorktreeFacts {
 
 const PREFIX = 'minimap/'
 const FREE_SESSION = /^session-[^/]+$/
-const FEATURE = /^[^/]+$/
+/** Das Blatt eines Feature-Branches (Q33), auch mit Zusatz: `feature`, `feature-2`. */
+const FEATURE_LEAF = /^feature(?:-\d+)?$/
 const TICKET = /^(\d+)(?:-[^/]+)?$/
 
 /** Gleicher Ordner nach den Regeln von `cwdMatches`, in beide Richtungen. */
@@ -81,21 +82,22 @@ export function worktreeRootOf(cwd: string, roots: readonly string[], platform: 
 }
 
 /**
- * Der Besitzer aus dem Branch-Namen (Q8): `minimap/<feature>/<nn-slug>` ein
- * Ticket, `minimap/<feature>` ein Feature, `minimap/session-<kurz>` keiner.
- * `undefined`: nicht abzuleiten (fremder Branch, ohne Branch). Was Minimap beim
- * Anlegen im Benutzerdatenordner gemerkt hat, gilt vorher: Ein Branch mit
- * Zusatz (`minimap/board-2`) nennt sonst ein anderes Feature (worktree-management/04).
+ * Der Besitzer aus dem Branch-Namen (Q8, Q33): `minimap/<feature>/<nn-slug>`
+ * ein Ticket, `minimap/<feature>/feature` (auch mit Zusatz `feature-2`) ein
+ * Feature, `minimap/session-<kurz>` keiner. `undefined`: nicht abzuleiten
+ * (fremder Branch, ohne Branch, `minimap/<x>` aus der Zeit vor Q33). Was
+ * Minimap beim Anlegen im Benutzerdatenordner gemerkt hat, gilt vorher
+ * (worktree-management/04).
  */
 export function ownerOfBranch(branch: string | null): WorktreeOwner | undefined {
   if (!branch?.startsWith(PREFIX)) return undefined
   const rest = branch.slice(PREFIX.length)
   if (FREE_SESSION.test(rest)) return { kind: 'none' }
-  if (FEATURE.test(rest)) return { kind: 'feature', feature: rest }
-  const [feature, ticket, ...deeper] = rest.split('/')
-  const number = TICKET.exec(ticket ?? '')?.[1]
-  if (!feature || number === undefined || deeper.length > 0) return undefined
-  return { kind: 'ticket', feature, number }
+  const [feature, leaf, ...deeper] = rest.split('/')
+  if (!feature || leaf === undefined || deeper.length > 0) return undefined
+  if (FEATURE_LEAF.test(leaf)) return { kind: 'feature', feature }
+  const number = TICKET.exec(leaf)?.[1]
+  return number === undefined ? undefined : { kind: 'ticket', feature, number }
 }
 
 /**

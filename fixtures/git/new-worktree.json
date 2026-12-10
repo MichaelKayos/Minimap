@@ -22,6 +22,30 @@
       "expected": { "kind": "none" }
     },
     {
+      "name": "ohne Ticket, im Feature: das Feature (worktree-management/05)",
+      "ticket": null,
+      "feature": "codebase-quality",
+      "expected": { "kind": "feature", "feature": "codebase-quality" }
+    },
+    {
+      "name": "Ticket und Feature: das Ticket",
+      "ticket": ".scratch/board/issues/12-karte.md",
+      "feature": "board",
+      "expected": { "kind": "ticket", "feature": "board", "number": "12", "slug": "12-karte" }
+    },
+    {
+      "name": "ein Feature mit Pfad: keiner",
+      "ticket": null,
+      "feature": "board/../x",
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "ein Feature, aus dem kein Name wird: keiner",
+      "ticket": null,
+      "feature": "---",
+      "expected": { "kind": "none" }
+    },
+    {
       "name": "kein Ticket-Pfad: keiner",
       "ticket": "docs/readme.md",
       "expected": { "kind": "none" }
@@ -35,10 +59,10 @@
       "expected": { "name": "worktree-management-04", "branch": "minimap/worktree-management/04-worktree-anlegen" }
     },
     {
-      "name": "Feature: `<feature>` und `minimap/<feature>`",
+      "name": "Feature: `<feature>` und `minimap/<feature>/feature` (Q33)",
       "purpose": { "kind": "feature", "feature": "codebase-quality" },
       "short": "7f3a",
-      "expected": { "name": "codebase-quality", "branch": "minimap/codebase-quality" }
+      "expected": { "name": "codebase-quality", "branch": "minimap/codebase-quality/feature" }
     },
     {
       "name": "freie Session: `session-<kurz>`",
@@ -90,6 +114,13 @@
       "expected": { "name": "board-2", "branch": "minimap/board-2" }
     },
     {
+      "name": "Feature und Ticket nebeneinander (Q33): der Branch des Tickets sperrt das Feature nicht",
+      "names": { "name": "board", "branch": "minimap/board/feature" },
+      "branches": ["minimap/board/12-karte"],
+      "folders": ["board-12"],
+      "expected": { "name": "board", "branch": "minimap/board/feature" }
+    },
+    {
       "name": "ein Branch darüber sperrt jeden Zusatz: nichts",
       "names": { "name": "board-12", "branch": "minimap/board/12-karte" },
       "branches": ["minimap/board"],
@@ -116,6 +147,62 @@
       "name": "ein Laufwerk ohne Ordner: kein Ort",
       "platform": "win32",
       "environment": "D:\\",
+      "worktree": "x",
+      "expected": null
+    },
+    {
+      "name": "eingestellter Ort, absolut (worktree-management/05)",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "/work/trees/",
+      "worktree": "board-12",
+      "expected": { "folder": "/work/trees", "path": "/work/trees/board-12" }
+    },
+    {
+      "name": "eingestellter Ort, relativ zum Ordner, mit `..`",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "../wt",
+      "worktree": "board-12",
+      "expected": { "folder": "/repos/wt", "path": "/repos/wt/board-12" }
+    },
+    {
+      "name": "eingestellter Ort unter Windows, relativ, mit `/`",
+      "platform": "win32",
+      "environment": "C:\\Projects\\Minimap",
+      "location": "../trees/minimap",
+      "worktree": "board-12",
+      "expected": { "folder": "C:\\Projects\\trees\\minimap", "path": "C:\\Projects\\trees\\minimap\\board-12" }
+    },
+    {
+      "name": "eingestellter Ort unter Windows, absolut auf einem anderen Laufwerk",
+      "platform": "win32",
+      "environment": "C:\\Projects\\Minimap",
+      "location": "D:\\wt",
+      "worktree": "x",
+      "expected": { "folder": "D:\\wt", "path": "D:\\wt\\x" }
+    },
+    {
+      "name": "leer oder nur Leerzeichen: ab Werk",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "  ",
+      "worktree": "x",
+      "expected": { "folder": "/repos/app.worktrees", "path": "/repos/app.worktrees/x" }
+    },
+    {
+      "name": "über die Wurzel hinaus: kein Ort",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": "../../../x",
+      "worktree": "x",
+      "expected": null
+    },
+    {
+      "name": "der Ordner selbst: kein Ort",
+      "platform": "posix",
+      "environment": "/repos/app",
+      "location": ".",
       "worktree": "x",
       "expected": null
     }

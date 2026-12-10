@@ -145,12 +145,25 @@
       }
     },
     {
-      "name": "Feature",
-      "branch": "minimap/codebase-quality",
+      "name": "Feature (Q33)",
+      "branch": "minimap/codebase-quality/feature",
       "expected": {
         "kind": "feature",
         "feature": "codebase-quality"
       }
+    },
+    {
+      "name": "Feature mit Zusatz",
+      "branch": "minimap/board/feature-2",
+      "expected": {
+        "kind": "feature",
+        "feature": "board"
+      }
+    },
+    {
+      "name": "nur ein Teil nach dem Präfix (vor Q33 ein Feature): nicht abzuleiten",
+      "branch": "minimap/codebase-quality",
+      "expected": null
     },
     {
       "name": "freie Session",

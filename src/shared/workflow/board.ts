@@ -297,12 +297,18 @@ export function liveSession<T extends LinkedSession & Partial<Pick<Session, 'loc
   ticket: Pick<Ticket, 'sessions'>,
   find: (id: string) => T | undefined
 ): T | undefined {
-  return linkedSessions(ticket, find).find(
-    (session) =>
-      !session.archived &&
-      session.status !== 'ended' &&
-      session.location !== undefined &&
-      session.location !== 'nowhere'
+  return linkedSessions(ticket, find).find(isLiveSession)
+}
+
+/**
+ * Lebt der Prozess der Session noch, wie `liveSession` es meint? Auch für die
+ * Rückfrage bei einer Session im gewählten Worktree (worktree-management/05).
+ */
+export function isLiveSession(
+  session: Pick<Session, 'status'> & Partial<Pick<Session, 'archived' | 'location'>>
+): boolean {
+  return (
+    !session.archived && session.status !== 'ended' && session.location !== undefined && session.location !== 'nowhere'
   )
 }
 

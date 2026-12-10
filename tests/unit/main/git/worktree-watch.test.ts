@@ -115,7 +115,7 @@ describe('watchWorktrees', () => {
       listWorktrees: listing([
         { path: '/repo.worktrees/board-12', branch: 'minimap/board/12-karte', head: 'b'.repeat(40) },
         { path: '/repo.worktrees/idle', branch: 'minimap/session-7f3a' },
-        { path: '/repo.worktrees/gone', branch: 'minimap/gone' }
+        { path: '/repo.worktrees/gone', branch: 'minimap/gone/feature' }
       ]),
       status: (folder) => (folder === '/repo.worktrees/board-12' ? DIRTY : CLEAN),
       countCommits: (_repo, _base, branch) => gitOutput(branch === 'minimap/board/12-karte' ? '2\n' : '0\n')
@@ -145,7 +145,7 @@ describe('watchWorktrees', () => {
       },
       {
         path: '/repo.worktrees/gone',
-        branch: 'minimap/gone',
+        branch: 'minimap/gone/feature',
         base: 'main',
         owner: { kind: 'feature', feature: 'gone' },
         state: { kind: 'missing' },
@@ -403,7 +403,7 @@ describe('createWorktrees', () => {
   /** Je Umgebung ihre Worktrees; `/repo` und `/other` sind Hauptordner. */
   function world() {
     const listings: Record<string, GitRun> = {
-      '/repo': listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+      '/repo': listing([{ path: '/repo.worktrees/a', branch: 'minimap/a/feature' }]),
       '/other': listing([{ path: '/other.worktrees/b', branch: 'minimap/b' }], '/other')
     }
     const cli = fakeGitCli({
