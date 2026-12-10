@@ -1,7 +1,8 @@
 /**
  * Port `WindowHost` mit `BrowserWindow` von Electron (technik/169). Jedes Fenster
- * bekommt hier seinen Rahmen, den Schutz vor Navigation und neuen Fenstern und
- * seine Seite; was die App mit ihren Fenstern tut, entscheidet `windows/windows.ts`.
+ * bekommt hier seinen Rahmen und seine Seite; was die App mit ihren Fenstern tut,
+ * entscheidet `windows/windows.ts`. Den Schutz vor Navigation und neuen Fenstern
+ * bekommt jede Seite an einer Stelle (`page/page-guards.ts`, technik/182).
  */
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -15,7 +16,6 @@ import { pathPlatform } from '../platform'
 import { appPageMatcher } from './app-page'
 import { APP_CONTENT_SECURITY_POLICY, APP_PAGE_URL, APP_SCHEME, appFileOf } from './app-protocol'
 import { dotImage } from './attention-dot'
-import { denyWindowOpen, mayNavigate } from './page-guards'
 import { changeZoom, fitTitleBarOverlay, frameOptions } from './title-bar'
 
 /**
@@ -144,22 +144,17 @@ export function electronWindowHost({ host, packaged, log }: WindowHostOptions): 
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,
+          // Die Rechtschreibprüfung von Chromium unterstreicht Code und Befehle und lädt Wörterbücher nach.
+          spellcheck: false,
           // So kennt die Seite ihre Sprache schon beim ersten Bild.
           additionalArguments: [`${LANGUAGE_ARGUMENT}${language}`]
         }
       })
       // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
       window.on('page-title-updated', (event) => event.preventDefault())
-      // Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
-      // einer Vorschau. Neu laden darf die Seite sich selbst.
-      window.webContents.on('will-navigate', (event) => {
-        if (!mayNavigate(event.url, window.webContents.getURL())) event.preventDefault()
-      })
       // Der Zoom gilt je Ursprung und überlebt das Neuladen: Die Fensterknöpfe passen sich nach jedem Laden an.
       window.webContents.on('did-finish-load', () => fitTitleBarOverlay(host, window))
       if (state.maximized) window.maximize()
-      // Ein Fenster der App öffnet nie ein weiteres; Links gehen über `app.openExternal` (A2).
-      window.webContents.setWindowOpenHandler(denyWindowOpen)
       if (!serving) {
         protocol.handle(APP_SCHEME, serveAppFile)
         serving = true
@@ -189,6 +184,10 @@ export function electronWindowHost({ host, packaged, log }: WindowHostOptions): 
     zoom(page, step) {
       const window = browserWindowOf(page)
       if (window) changeZoom(host, window, step, BrowserWindow.getAllWindows())
+    },
+
+    openDevTools(page) {
+      browserWindowOf(page)?.webContents.openDevTools()
     },
 
     setDock(badge, bounce) {

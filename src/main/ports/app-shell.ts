@@ -24,9 +24,20 @@ export interface RouterIpc<Event extends IpcEventLike> {
   removeListener(channel: string, listener: (event: Event, ...args: unknown[]) => void): void
 }
 
-/** Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich (`page/window-scope.ts`). */
+/**
+ * Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich
+ * (`page/window-scope.ts`), und der Schutz jeder Seite hängt sich an (`page/page-guards.ts`).
+ */
 interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
+  on(event: 'will-navigate', listener: (event: PreventableEvent & { url: string }) => void): unknown
+  on(event: 'will-attach-webview', listener: (event: PreventableEvent) => void): unknown
+  getURL(): string
+  setWindowOpenHandler(handler: () => { action: 'deny' }): void
+}
+
+interface PreventableEvent {
+  preventDefault(): void
 }
 
 /** Abbrechbar: `before-quit`, `will-quit` und `query-session-end`. */

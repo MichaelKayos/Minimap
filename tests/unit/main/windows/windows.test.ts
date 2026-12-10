@@ -9,6 +9,7 @@ import { session } from '../../builders'
 import type { AppData } from '@src/main/ports/app-data'
 import type { PlatformId } from '@src/main/ports/host-platform'
 import type { AppWindows } from '@src/main/windows/windows'
+import { watchPageHealth } from '@src/main/page/page-health'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
 const electron = vi.hoisted(() => ({
@@ -88,7 +89,8 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       host,
       appFiles: {
         info: () => ({ version: '1', packaged: electron.app.isPackaged, runtime: '1' }),
-        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/')
+        bundled: (...parts: string[]) => ['C:/repo', ...parts].join('/'),
+        logFolder: () => 'C:/Users/x/AppData/Roaming/Minimap/logs'
       },
       appData,
       language: { chosenLanguage: () => 'de' },
@@ -135,7 +137,7 @@ describe('Umgebungs-Fenster', () => {
       height: 600,
       x: 10,
       y: 20,
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
     })
     expect(state.windowStateOf).toHaveBeenCalledWith(appData, environment.path, workAreas, log)
     expect(state.rememberWindowState).toHaveBeenCalledWith(
@@ -185,24 +187,51 @@ describe('Umgebungs-Fenster', () => {
     ).toEqual([one.webContents, two.webContents])
   })
 
-  it('lässt den Titel der Seite den Namen nicht ersetzen und hält die Seite in der App', () => {
+  it('lässt den Titel der Seite den Namen nicht ersetzen', () => {
     const window = openWindow(environment)
     const title = { preventDefault: vi.fn() }
     window.emit('page-title-updated', title)
     expect(title.preventDefault).toHaveBeenCalled()
-
-    window.webContents.url = 'app://minimap/index.html'
-    const away = { url: 'https://fremd.example/', preventDefault: vi.fn() }
-    window.webContents.emit('will-navigate', away)
-    expect(away.preventDefault).toHaveBeenCalled()
   })
 
-  it('lehnt jedes `window.open` ab und öffnet nichts; Links gehen über `app.openExternal`', () => {
+  it('scheitert das Laden, zeigt das Fenster eine Meldung mit dem Ordner der Protokolle (technik/182)', async () => {
+    const actual = await vi.importActual<typeof import('@src/main/page/page-health')>('@src/main/page/page-health')
+    vi.mocked(watchPageHealth).mockImplementationOnce(actual.watchPageHealth)
+    dialog.message.mockResolvedValue(0)
     const window = openWindow(environment)
-    const handler = window.webContents.setWindowOpenHandler.mock.calls[0]![0] as (details: { url: string }) => unknown
-    expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
-    expect(handler({ url: 'file:///etc/passwd' })).toEqual({ action: 'deny' })
-    expect(electron.openExternal).not.toHaveBeenCalled()
+    window.webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'app://minimap/index.html', true)
+    await vi.waitFor(() => expect(window.webContents.reload).toHaveBeenCalledOnce())
+    expect(dialog.message).toHaveBeenCalledWith(window.webContents, {
+      kind: 'error',
+      message: 'Die Ansicht ließ sich nicht laden',
+      detail: expect.stringContaining('C:/Users/x/AppData/Roaming/Minimap/logs'),
+      buttons: ['Neu laden', 'Fenster schließen'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    expect(log.error).toHaveBeenCalledWith('Oberfläche laden', expect.any(Error))
+  })
+
+  it('fragt bei einer hängenden Seite „Neu laden“ oder „Warten“ (technik/182)', async () => {
+    const window = openWindow(environment)
+    const ask = vi.mocked(watchPageHealth).mock.calls[0]![1]
+    dialog.message.mockResolvedValue(1)
+    await expect(ask('unresponsive')).resolves.toBe('wait')
+    expect(dialog.message).toHaveBeenLastCalledWith(
+      window.webContents,
+      expect.objectContaining({ message: 'Die Ansicht reagiert nicht', buttons: ['Neu laden', 'Warten'] })
+    )
+    await expect(ask('crashed')).resolves.toBe('close')
+    dialog.message.mockResolvedValue(0)
+    await expect(ask('crashed')).resolves.toBe('reload')
+  })
+
+  it('öffnet die Entwicklerwerkzeuge der Seite aus dem Menü „Diagnose“ (technik/182)', () => {
+    const window = openWindow(environment)
+    windows.openDevTools(window.webContents)
+    expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
+    windows.openDevTools({ id: -1 })
+    expect(window.webContents.openDevTools).toHaveBeenCalledOnce()
   })
 })
 

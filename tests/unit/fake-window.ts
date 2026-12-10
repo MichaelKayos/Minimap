@@ -16,6 +16,7 @@ export interface FakeWebContents extends EventEmitter {
   send: ReturnType<typeof vi.fn<(channel: string, ...args: unknown[]) => void>>
   reload: ReturnType<typeof vi.fn<() => void>>
   setWindowOpenHandler: ReturnType<typeof vi.fn<(handler: unknown) => void>>
+  openDevTools: ReturnType<typeof vi.fn<() => void>>
   isDestroyed(): boolean
   isCrashed(): boolean
   isLoading(): boolean
@@ -76,6 +77,7 @@ export function createFakeWebContents(
     send: vi.fn(),
     reload: vi.fn(),
     setWindowOpenHandler: vi.fn(),
+    openDevTools: vi.fn(),
     isDestroyed: () => contents.destroyed,
     isCrashed: () => contents.crashed,
     isLoading: () => contents.loading,

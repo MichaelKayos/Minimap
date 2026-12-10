@@ -37,7 +37,7 @@ export interface MenuParts {
   broadcast: Broadcast
   diagnostics: Diagnostics
   host: Pick<SystemHost, 'dialog' | 'shell'>
-  windows: Pick<AppWindows, 'showStartWindow' | 'zoomPage'>
+  windows: Pick<AppWindows, 'showStartWindow' | 'zoomPage' | 'openDevTools'>
   registry: Pick<WindowRegistry, 'focusedPage' | 'environmentOf'>
   language: AppLanguage
   claudeReady: ClaudeReady
@@ -167,7 +167,10 @@ export function installMenu(parts: MenuParts): Disposable {
       void openFolder(appFiles.logFolder(), 'menu.log-folder', messages().dialogs.about.logFolderFailed),
     'diagnostics-start': () => void changeDiagnostics(true),
     'diagnostics-stop': () => void changeDiagnostics(false),
-    'diagnostics-folder': () => void showDiagnosticFolder()
+    'diagnostics-folder': () => void showDiagnosticFolder(),
+    'diagnostics-devtools': ({ page }) => {
+      if (page) windows.openDevTools(page)
+    }
   }
 
   function buildMenu(): void {
