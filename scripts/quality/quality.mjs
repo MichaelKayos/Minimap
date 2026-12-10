@@ -4,8 +4,11 @@
 //   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc), dazu dasselbe mit .fallowrc.main.jsonc (Ordner
 //   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; codebase-quality/77); ein Befund beendet das
 //   Skript mit Exit 1.
-//   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
-//   den Exit-Code nicht, bis codebase-quality/06 entschieden ist.
+//   gegen einen Deckel: `fallow health` (Komplexität und CRAP). Mehr Funktionen über einer Schwelle als
+//   MAX_HEALTH_FINDINGS beendet das Skript mit Exit 1; weniger auch (Ratsche, die Zahl muss gesenkt werden).
+//   Der Deckel gilt nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript es und prüft nicht
+//   (codebase-quality/62).
+//   berichtend: `fallow dupes` (Duplikate); Befunde ändern den Exit-Code nicht (codebase-quality/06).
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
 //   prüft nur, was die Änderung hinzufügt; danach die Ordner des Hauptprozesses ganz (audit liest nur
 //   .fallowrc.jsonc, und dort steht heute kein Befund). Weitere Argumente dahinter gehen an fallow audit, auch ein
@@ -25,6 +28,14 @@ import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { judgeHealth } from '../lib/health-ceiling.mjs'
+
+/**
+ * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
+ * .fallowrc.jsonc), gemessen mit der Coverage aus `npm test`. Stand vom 10. Dezember 2026: 41.
+ * Die Zahl darf nur fallen. Es gibt keine Liste einzelner Befunde; wer eine Funktion teilt oder testet, senkt die Zahl.
+ */
+const MAX_HEALTH_FINDINGS = 41
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
@@ -75,6 +86,27 @@ function reporting(fallowArgs) {
   return status
 }
 
+// Komplexität und CRAP gegen den Deckel. Gibt den Exit-Status zurück.
+function healthCeiling() {
+  console.error('\n> fallow health (Deckel)')
+  const result = spawnSync(process.execPath, [bin, 'health', '--format', 'json', '--report-only'], {
+    env,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'inherit']
+  })
+  let report
+  try {
+    report = JSON.parse(result.stdout)
+  } catch {
+    console.error('fallow health lieferte kein lesbares JSON.')
+    return 2
+  }
+  const verdict = judgeHealth(report, MAX_HEALTH_FINDINGS)
+  console.error(verdict.message)
+  return verdict.exit
+}
+
 // Merge-Basis der Änderung zu main (lokal, sonst origin/main).
 function mergeBase() {
   for (const ref of ['main', 'origin/main']) {
@@ -103,4 +135,4 @@ for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architect
   const status = step(blocking)
   if (status !== 0) process.exit(status)
 }
-process.exit(Math.max(reporting(['dupes']), reporting(['health'])))
+process.exit(Math.max(reporting(['dupes']), healthCeiling()))

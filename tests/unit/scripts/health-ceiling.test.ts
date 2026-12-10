@@ -1,0 +1,34 @@
+// Der Deckel für Komplexität und CRAP (codebase-quality/62): das Urteil mit erfundenen Zahlen, ohne fallow.
+import { describe, expect, it } from 'vitest'
+import { judgeHealth } from '../../../scripts/lib/health-ceiling.mjs'
+
+const summary = (found: number, matched = 100) => ({
+  summary: { functions_above_threshold: found, istanbul_matched: matched },
+  findings: [{ path: 'src/a.ts', line: 3, name: 'zuViel' }]
+})
+
+describe('judgeHealth', () => {
+  it('gleich dem Deckel ist in Ordnung', () => {
+    expect(judgeHealth(summary(41), 41)).toMatchObject({ status: 'ok', exit: 0 })
+  })
+
+  it('über dem Deckel scheitert und nennt die Zahlen', () => {
+    const verdict = judgeHealth(summary(42), 41)
+    expect(verdict.status).toBe('over')
+    expect(verdict.exit).toBe(1)
+    expect(verdict.message).toContain('src/a.ts:3 zuViel')
+    expect(verdict.message).toContain('42')
+    expect(verdict.message).toContain('41')
+  })
+
+  it('unter dem Deckel verlangt, ihn zu senken', () => {
+    const verdict = judgeHealth(summary(39), 41)
+    expect(verdict.status).toBe('lower')
+    expect(verdict.exit).toBe(1)
+    expect(verdict.message).toContain('auf 39 senken')
+  })
+
+  it('ohne gemessene Coverage wird nicht geprüft', () => {
+    expect(judgeHealth(summary(93, 0), 41)).toMatchObject({ status: 'unmeasured', exit: 0 })
+  })
+})
