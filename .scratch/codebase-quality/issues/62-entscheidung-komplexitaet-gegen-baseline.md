@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 62: Entscheidung: Komplexität und CRAP schon jetzt gegen eine Baseline blockieren?
 
 **What to build:** Die Spezifikation legt fest, dass fallow erst blockiert, wenn alle Befunde abgearbeitet sind, ohne Baseline. Heute sind 70 Funktionen über einer Schwelle, und bis die Tickets 18 bis 31 erledigt sind, kann jede Änderung neue hinzufügen. Zu entscheiden ist, ob Komplexität und CRAP schon jetzt gegen den heutigen Stand blockieren.
@@ -16,10 +19,10 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
 
 ## Abnahmekriterien
 
-- [ ] Die Entscheidung steht in `.scratch/codebase-quality/spec.md` unter „Einführung“.
-- [ ] Ticket `06` ist an die Entscheidung angepasst.
-- [ ] Der Deckel für Komplexität und CRAP steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe; Plan Politur 4.12).
-- [ ] `docs/architecture.md` und `CLAUDE.md` nennen die neue Blockade.
+- [x] Die Entscheidung steht in `.scratch/codebase-quality/spec.md` unter „Einführung“.
+- [x] Ticket `06` ist an die Entscheidung angepasst.
+- [x] Der Deckel für Komplexität und CRAP steht als Zahl in der Konfiguration, mit Datum im Ticket; ein neuer Befund lässt `npm run quality` scheitern (Probe; Plan Politur 4.12).
+- [x] `docs/architecture.md` und `CLAUDE.md` nennen die neue Blockade.
 
 ## Comments
 
@@ -34,3 +37,4 @@ Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 6.1. Plan:
   - Kriterien: Spec „Einführung“ und Ticket 06 angepasst; Deckel steht in `scripts/quality/quality.mjs` (nicht in `.fallowrc.jsonc`, weil das Schema keine eigenen Schlüssel kennt); Probe belegt; `docs/architecture.md` und `CLAUDE.md` angepasst.
   - Nicht geprüft: voller `npm run check` und `npm test` (Regel dieser Welle).
 - 2026-12-10, Koordinator nach dem Merge: Unter dem Deckel ist jetzt ein Hinweis mit Exit 0, kein Fehler. Die CI misst die Coverage unter Windows und macOS, wo andere Tests übersprungen werden; eine Ratsche auf Gleichheit würde auf mindestens einem System scheitern. Der Deckel wird von Hand auf das größte Ergebnis der CI gesenkt.
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte. Deckel nach der CI auf 40 gesenkt (Windows 37, macOS 40, Linux lokal 40).

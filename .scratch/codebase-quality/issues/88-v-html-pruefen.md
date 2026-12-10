@@ -21,3 +21,4 @@ Stand 10.12.: `components/preview/FilePreviewCode.vue:44` und `:58` (Hervorhebun
 ## Comments
 
 - 2026-12-10, angelegt (Koordinator).
+- 2026-12-10, in den Plan Politur aufgenommen als Paket 5.14 (Welle 5).

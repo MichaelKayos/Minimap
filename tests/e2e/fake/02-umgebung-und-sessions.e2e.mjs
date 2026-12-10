@@ -348,7 +348,7 @@ nordlicht(({ openProject, start, startPage }) => {
       await expect(find('header.bar')).toBeVisible()
       // „Session daneben öffnen“ bietet nur die Sessions des Rasters an.
       await find('.fullscreen:not(.hidden) button.split-session').click()
-      const picker = find('[role="dialog"][aria-label="Session daneben öffnen"]')
+      const picker = find('//*[@role="dialog"][.//h1[normalize-space(.)="Session daneben öffnen"]]')
       await expect(find('[data-session="00000000-0000-4000-8000-000000000001"]', picker)).toBeVisible()
       await expect(find(`[data-session="${finishedId}"]`, picker)).not.toBeAttached()
       await keys(Key.Escape)

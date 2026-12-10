@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 52: Overlays: ein Zustand für den offenen Dialog; eine Rückfrage
 
 **What to build:** Overlays: ein Zustand für den offenen Dialog; eine Rückfrage.
@@ -16,9 +19,9 @@ Bezug: Ausblick 3.7; Review 6, 8.2. **Was:** Welcher Dialog offen ist, ist ein Z
 
 ## Abnahmekriterien
 
-- [ ] Ein neuer Dialog braucht keine Zeile Ausschluss gegen andere.
-- [ ] Keine Abfrage des DOM nach offenen Dialogen (Lint).
-- [ ] E2E `06-rueckfragen` unverändert grün.
+- [x] Ein neuer Dialog braucht keine Zeile Ausschluss gegen andere.
+- [x] Keine Abfrage des DOM nach offenen Dialogen (Lint).
+- [x] E2E `06-rueckfragen` unverändert grün.
 
 ## Comments
 
@@ -34,3 +37,4 @@ Bezug: Ausblick 3.7; Review 6, 8.2. **Was:** Welcher Dialog offen ist, ist ein Z
   - **Geprüft:** `npm run typecheck`, `npm run lint`, `npm run format:check`, `npx vitest run --project dom --project node --project ssr tests/unit/renderer` (278 Dateien, 2.920 Tests grün), Lint-Tests `offene-dialoge`, `fenster-tasten`, `luecken-der-regeln`, `schichten-der-oberflaeche`, `gestaltung`, `komponenten-ohne-schreiben`, `speicher-der-oberflaeche`, `feste-texte`; `npm run quality:change -- --base feature/fundament` ohne neuen Befund; `npm run build:e2e`; E2E `06-rueckfragen` (fake). **Nicht geprüft:** `npm run check`, volle E2E-Suite, Windows.
   - **Offen / nicht umgebaut:** Die Rückfrage bei ungespeicherten Änderungen (`editing.askUnsaved`, drei Antworten) passt nicht auf `confirm` (zwei Antworten) und gehört 4.3; sie bleibt. Ebenso die zweiwertigen `editing.ask` in `deleting.ts` (mit Warnung), `CanvasView.vue` und `askOverwrite`, `TicketConfirmDialog.vue` (Stil des Boards mit Symbol), `LinkQuestionDialog.vue` (Adresse als Code) und `QuitQuestionDialog.vue` (drei Antworten): Kandidaten für `confirm`, aber mit Änderung des Aussehens; nicht in diesem Paket. Dialoge mit `ref` in einer Komponente (Projekt einrichten, Hilfe zu Claude, Link-Frage, Start-Frage des Boards) stehen nicht in `open`; der Stapel kennt sie über `ModalDialog`.
 - 2026-12-10, `feature/fundament` (`dfc98367`) zusammengeführt (Merge, kein Rebase). Konflikte gelöst: `stores/dialogs.ts` folgt jetzt mit `followOnce` (technik/179) und zeigt die Frage vor dem Beenden über `confirm`; in `docs/architecture.md` stehen beide Sätze. `FeatureRows.vue`: Das Warten auf einen Dialog ist kein `watch` mit `once` mehr, der außerhalb des Setups entstand, sondern ein Beobachter des Stapels im Scope der Komponente (Marke `afterDialog`). ADR 0011 nennt jetzt `ConfirmDialog`. `eslint.config.js` nach dem Merge 496 Zeilen (`feature/fundament` 490, +6 für `dialogQuery`). Danach geprüft: typecheck, lint, Lint-Tests `fenster-tasten`, `grenzen`, `offene-dialoge` (72 grün), `tests/unit/renderer` (280 Dateien, 2.930 Tests grün), `build:e2e` und E2E `06-rueckfragen` (3 bestanden, 1 übersprungen, nur Windows), `quality:change -- --base feature/fundament` ohne neuen Befund.
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte. E2E 06 auf Windows und macOS grün (CI), auch der Fall „Beenden“.

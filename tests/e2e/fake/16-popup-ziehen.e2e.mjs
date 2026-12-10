@@ -25,7 +25,7 @@ nordlicht(({ openProject }) => {
     const idOf = (number) => `00000000-0000-4000-8000-00000000000${number}`
     const tileOf = (title) => find(`//article[.//h2[normalize-space(.)="${title}"]]`)
     const card = (number) => find(`[data-session="${idOf(number)}"]`)
-    const popup = () => find('[role="dialog"][aria-label="Session daneben öffnen"]')
+    const popup = () => find('//*[@role="dialog"][.//h1[normalize-space(.)="Session daneben öffnen"]]')
     const pickerButtons = () => findAll('button.split-session')
     /** Die Felder der Anordnung, in ihrer Reihenfolge im Baum (app-rahmen/38). */
     const fields = () => findAll('section.field')

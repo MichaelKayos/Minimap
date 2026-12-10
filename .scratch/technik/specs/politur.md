@@ -448,33 +448,35 @@ Neu geschnitten nach Welle 2, gegen den Code auf `9e16b2ba` und den Abschnitt �
 
 ### Messlatte für die Wellen 3 bis 5
 
-Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
+Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Spalte „Nach Welle 4“ zählt auf `8052fc3a` (Spec-Review der Welle). Die Spalte „Nach Welle 3“ zählt auf `1d08ee9e`, nach dem Merge der Felder; für Pakete späterer Wellen ist sie der neue Ausgangswert. Die Zeilen mit Werten aus dem Review (Menübefehl, Dialog, Ansicht) werden im Rezept des jeweiligen Pakets nachgezählt, bevor gebaut wird.
 
-| Maß | Heute | Ziel | Paket | Nach Welle 3 |
-|---|---|---|---|---|
-| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 | 0 |
-| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 | 1 (`Scope`), 234 Zeilen |
-| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 | 0 |
-| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 | 399 Zeilen (größte unter `terminal/`) |
-| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 | 0 |
-| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 | 26, davon 18 Abweichler mit Namen im Lint-Test |
-| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 | 466 (Ziel verfehlt, siehe codebase-quality/83) |
-| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 |
-| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) |
-| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – (im Rezept nachzählen) |
-| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – (im Rezept nachzählen) |
-| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | 8 Module schreiben `settings.json` |
-| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – (im Rezept nachzählen) |
-| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | 1.512 (`stores/workflow.ts`) / 990 Zeilen (`EnvironmentView.vue`) |
-| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | 17 |
-| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | 2 |
-| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | 4 |
-| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | 18 |
-| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | 8 Einträge |
-| `.ssr.test.ts` | 31 | fällt nur | 4.10 | 31 |
-| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | Budget jetzt 1.804.628 Bytes (vom PR-Zweig angehoben) |
-| Oberfläche geladen über | `file://` | `app://` | 5.1 | – |
-| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – |
+| Maß | Heute | Ziel | Paket | Nach Welle 3 | Nach Welle 4 |
+|---|---|---|---|---|---|
+| `new WindowPart()` auf Modulebene im Hauptprozess | 5 Dateien | 0, als Regel | 3.2 | 0 | 0 |
+| Implementierungen von `own`/`dispose` (Lebenszyklus, Fensterbereich) | 2, zusammen 234 Zeilen | 1, nicht mehr Zeilen | 3.2 | 1 (`Scope`), 234 Zeilen | 1 |
+| Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 | 0 | 0 |
+| Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 | 399 Zeilen (größte unter `terminal/`) | 399 Zeilen |
+| `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 | 0 | 0 |
+| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 | 26, davon 18 Abweichler mit Namen im Lint-Test | 26 |
+| `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 | 466 (Ziel verfehlt, siehe codebase-quality/83) | 504 (von der Grenze ausgenommen, Entscheidung vom 10.12., codebase-quality/83) |
+| Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 | 0 | 0 |
+| Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 | 0, als Regel (auch `.mjs`/`.cjs`) | 0, als Regel |
+| Neuer Menübefehl, der ans Fenster geht | 8 Dateien (Review) | 4 | 4.1 | – (im Rezept nachzählen) | 4 (Rezept `menuebefehl-mit-kuerzel.md`) |
+| Neuer Dialog mit Kürzel und Menüeintrag | 10 bis 12 (Review) | 6 | 4.1, 4.7 | – (im Rezept nachzählen) | 8 mit eigener Komponente (Ziel verfehlt), 6 als Rückfrage über `confirm` |
+| Neue gespeicherte Einstellung | 6 bis 7; 8 Module schreiben `settings.json` selbst | 2 bis 3; 1 Modul | 4.2 | 8 Module schreiben `settings.json` | 2 bis 3; 1 Modul |
+| Neue Ansicht im Hauptbereich mit Verlauf | 6 bis 8, mit „Gehe zu“ etwa 13 (Review) | 3 bis 5 | 4.3 | – (im Rezept nachzählen) | 3, mit Auslöser 4 (Texte zählen nicht, Entscheidung in technik/178) |
+| Größte Store-Datei / größte Komponente | 1.543 (`stores/workflow.ts`) / 1.098 Zeilen (`EnvironmentView.vue`) | keine über 500 | 4.4, 4.5 | 1.512 (`stores/workflow.ts`) / 990 Zeilen (`EnvironmentView.vue`) | 686 (`stores/terminals.ts`) / 815 Zeilen (`CanvasView.vue`): Ziel verfehlt; Workflow-Stores höchstens 398, `EnvironmentView.vue` 400 |
+| Stores in `EnvironmentView.vue` | 16 | höchstens 8 | 4.5 | 17 | 8 |
+| Aufbau von xterm | 2 Stellen (`TerminalPane.vue`, `StartTerminal.vue`) | 1 | 4.6 | 2 | 1 (`use-xterm.ts`) |
+| Abfragen `dialog[open]` im DOM | 5 | 0, als Regel | 4.7 | 4 | 0, als Regel |
+| `addEventListener` an `window`/`document` in der Oberfläche | 18 | 0 außerhalb der Helfer | 4.8 | 18 | 0 außerhalb der Helfer, als Regel |
+| `componentApiTemporary` | 8 Einträge | gelöscht | 4.9 | 8 Einträge | gelöscht |
+| `.ssr.test.ts` | 31 | fällt nur | 4.10 | 31 | 31, Ratsche (Lint-Test) |
+| Gebauter Einstieg vor dem ersten Bild | 1.739.793 Bytes (Budget) | kleiner, Budget gesenkt | 4.11 | Budget jetzt 1.804.628 Bytes (vom PR-Zweig angehoben) | 834.412 Bytes (Budget gesenkt, technik/180) |
+| Oberfläche geladen über | `file://` | `app://` | 5.1 | – | – |
+| `sessionId: string` in `src` | 232 Stellen in 57 Dateien | nur, wo eine Marke entsteht | 5.11 | – | – |
+| Dateien über der Zeilengrenze (`max-lines`: 400 in `src/`, 450 in `tests/`) | – | 0, dann Fehler | codebase-quality/85 | – | 32 (15 `src/`, 17 `tests/`) |
+| Funktionen über einer Schwelle (Komplexität, CRAP) | – | Deckel als Zahl, steigt nicht | 4.12 | – | 40 (Deckel; CI Windows 37, macOS 40) |
 
 ## Welle 3: Hauptprozess abschließen; Vorlauf der Oberfläche
 
@@ -716,22 +718,24 @@ Bezug: `codebase-quality/62`, `codebase-quality/06`; Entscheidung vom 10. Dezemb
 
 Die früheren Wellen 4 und 5, dazu die Marken für IDs und Pfade. Die Pakete aus Electron berühren `src/main/adapters/electron`, den Build und die Paketprüfung. Die aus Terminal und Sessions berühren Adapter und reine Tabellen. Paket 5.11 berührt jeden Bereich und läuft zuletzt.
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
-|---|---|---|---|---|---|---|
-| 5.1 | Die Oberfläche über `app://` statt `file://` | `technik` | task | M | – | `opus` |
-| 5.2 | Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar | `technik` | task | S | 5.1 | `opus` |
-| 5.3 | Absturzberichte, nur lokal | `technik` | task | S | – | `sonnet` |
-| 5.4 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
-| 5.5 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
-| 5.6 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
-| 5.7 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
-| 5.8 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
-| 5.9 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
-| 5.10 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
-| 5.11 | Marken für IDs und Pfade | `technik` | task | L | alle übrigen der Welle | `opus` |
-| 5.12 (`terminal/32`) | Zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist | `terminal` | bug | S | – | `opus` |
+| Paket | Ticket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|---|
+| 5.1 | technik/181 | Die Oberfläche über `app://` statt `file://` | `technik` | task | M | – | `opus` |
+| 5.2 | technik/182 | Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar | `technik` | task | S | 5.1 | `opus` |
+| 5.3 | technik/183 | Absturzberichte, nur lokal | `technik` | task | S | – | `sonnet` |
+| 5.4 | technik/184 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
+| 5.5 | terminal/51 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
+| 5.6 | terminal/52 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
+| 5.7 | sessions/51 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
+| 5.8 | sessions/52 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
+| 5.9 | sessions/53 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
+| 5.10 | terminal/53 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
+| 5.11 | technik/185 | Marken für IDs und Pfade | `technik` | task | L | alle übrigen der Welle | `opus` |
+| 5.12 | terminal/32 | Zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist | `terminal` | bug | S | – | `opus` |
+| 5.13 | codebase-quality/87 | Keine festen Inline-Stile in der Oberfläche (Zeile in `allowedCalls`) | `codebase-quality` | task | S | – | `sonnet` |
+| 5.14 | codebase-quality/88 | `v-html` nur für abgesichertes HTML | `codebase-quality` | task | S | – | `opus` |
 
-Reihenfolge: zuerst 5.1, 5.5 und 5.6. Danach 5.2, 5.3 und 5.12. Dann 5.4, 5.7, 5.8, 5.9 und 5.10. Paket 5.11 zuletzt und allein.
+Reihenfolge: zuerst 5.1, 5.5 und 5.6. Danach 5.2, 5.3 und 5.12. Dann 5.4, 5.7, 5.8, 5.9, 5.10, 5.13 und 5.14. Paket 5.11 zuletzt und allein. 5.13 und 5.14 kamen am 10. Dezember 2026 dazu (Prüfung von `eslint-plugin-obsidianmd`, siehe „Stand nach Welle 4“).
 
 ### 5.1 `app://` statt `file://`
 
@@ -981,3 +985,35 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 - Aus dem Standards-Review nicht behoben: Die `create*Watch`-Fabriken bekommen `files`, `scopeOf` und `log` bei jedem Aufruf statt beim Bau (Datenklumpen, bis zu 8 Parameter). Das passt zu Welle 4.
 
 **Für die Release-Notes:** neuer Satz bei schreibgeschützten Dateien; die Sessionliste erreicht alle Fenster nach einem gemeinsamen Lesen.
+
+## Stand nach Welle 4 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** app-rahmen/49 (4.1), app-rahmen/50 (4.2), technik/178 (4.3), app-rahmen/51 (4.5), terminal/50 (4.6), app-rahmen/52 (4.7), codebase-quality/84 (4.10), codebase-quality/62 (4.12), dazu codebase-quality/83 (3.7; `eslint.config.js` von der Zeilengrenze ausgenommen, Entscheidung vom 10. Dezember) und codebase-quality/86 (Stryker). `npm run check` grün (534 Testdateien, 6010 Tests), `npm run test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund (nach `restoredCriterion` als reinem Helfer mit Test), Standards- und Spec-Review durch, harte Befunde behoben. CI auf PR 20 (Stand `49afee36`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48502330596), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48502330592) unter Windows und macOS.
+
+**In der Spalte geblieben, mit Notiz:**
+- workflow-board/55 (4.4): Die Workflow-Stores liegen bei höchstens 398 Zeilen; `stores/terminals.ts` hat 686, darum ist „keine Store-Datei über 500“ wörtlich verfehlt.
+- technik/179 (4.8): `App.vue` (`onNotice`, `onQuitQuestion`) und `use-i18n.ts` (`onLanguageChanged`) melden sich ohne Scope an.
+- technik/146 (4.9): Die Schreibregel gilt nur unter `components/**`; ein Composable kann selbst schreiben (`use-view-history.ts`, `showElsewhere`).
+- technik/180 (4.11): Startzeit nicht eindeutig gemessen (belastete Maschine); die zweite Sprache lädt nicht nach.
+- codebase-quality/85 (Zeilen je Datei): 32 Warnungen, fällt mit jeder Welle.
+
+**Neu während der Welle (Entscheidungen vom 10. Dezember):** `max-lines` als Warnung, 400 Codezeilen in `src/`, 450 in `tests/` (codebase-quality/85); Mutationstests mit Stryker nur von Hand (`npm run test:mutation`, codebase-quality/86); `eslint-plugin-obsidianmd` geprüft und nicht eingebunden, daraus codebase-quality/87 (feste Inline-Stile) und 88 (`v-html` absichern) für Welle 5. Der Deckel für Komplexität und CRAP scheitert nur darüber; darunter ein Hinweis, weil die Coverage je System verschieden ist (CI: Windows 37, macOS 40); gesenkt auf 40.
+
+**Behoben nach den Reviews:** `useDomEvent` meldete sich nie an, wenn der Aufruf aus einem `onMounted` kam (so startet `useFollowers` die Stores): Die Seitenleiste folgte der Fensterbreite nicht. Dazu Reste (`componentApiTemporary` in Doku und `eslint.config.d.ts`, `matches` → `matchesKeys` wegen eines doppelten Exports) und zwei Rezepte.
+
+**Was sich am Verhalten geändert hat:**
+- Einstellungen: Der Hauptprozess liest `settings.json` einmal; ein Wert außerhalb der Grenzen fällt auf die Vorgabe (vorher: auf die Grenze geklemmt); setzen zwei Fenster zugleich, gewinnt das letzte.
+- Dialoge: Ein Start aus dem Menü, das Raster-Popup und das Ziehen warten, solange irgendein Dialog außer der Suche offen ist; zwei Dialoge des Boards gleichzeitig gehen nicht mehr.
+- Navigation: ✕ an einem Feld macht es nicht mehr kurz aktiv; Wege, die von selbst geschehen (gelöschte Datei, beendete Session, `/clear`), fragen nicht nach ungespeicherten Änderungen.
+- Seitenleiste: „Alle Sessions“ im breiten Fenster lässt den Fokus auf dem Eintrag; eine Session aus der Schublade, deren Terminal noch anhängt, zeigt den Fokus kurz im Raster.
+- Startseite und Umgebung laden je Fenster nach: Einstieg 834 KB statt 1,89 MB.
+
+**Offen für das Gespräch nach Welle 5:**
+- Größte Store-Datei und Komponente über 500 (`terminals.ts` 686, `CanvasView.vue` 815, `SessionTree.vue` 745); `view.ts` gibt 52 Mitglieder heraus. Eigene Pakete oder über `max-lines` abbauen?
+- Schreibregel auch für Composables?
+- Anmeldungen in `App.vue` und `use-i18n.ts` ohne Scope: so lassen?
+- Zweite Sprache nachladen (neues Register über beide Prozesse, rund 75 KB)?
+- Deckel ohne Coverage: In CI scheitern statt still nicht prüfen?
+- Neuer Dialog mit eigener Komponente braucht 8 Dateien statt 6.
+- Sprachkataloge (`i18n/*/workflow.ts`, je etwa 930 Codezeilen) unter `max-lines`: teilen oder ausnehmen?
+- Weiche Befunde des Standards-Reviews (Feature Envy in `workflow-board.ts`, doppelte Starts, schreibbare Refs aus `view.ts` und `dialogs.ts`, halbes Register der Seiten).

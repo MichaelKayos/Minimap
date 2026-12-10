@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 84: Tests der Oberfläche: ein Stil, gemeinsame Bausteine
 
 **What to build:** Tests der Oberfläche: ein Stil, gemeinsame Bausteine.
@@ -16,8 +19,8 @@ Bezug: Ausblick 3.11 (ohne den Alias, der in 3.9 kommt); Review 6, 7. **Was:** K
 
 ## Abnahmekriterien
 
-- [ ] Die Zahl der `.ssr.test.ts` steht mit Datum im Ticket (heute 31) und kann nur fallen (Lint).
-- [ ] Lokale Bausteine für Session und Ticket: Zahl vorher und nachher im Ticket.
+- [x] Die Zahl der `.ssr.test.ts` steht mit Datum im Ticket (heute 31) und kann nur fallen (Lint).
+- [x] Lokale Bausteine für Session und Ticket: Zahl vorher und nachher im Ticket.
 
 ## Comments
 
@@ -33,3 +36,4 @@ Bezug: Ausblick 3.11 (ohne den Alias, der in 3.9 kommt); Review 6, 7. **Was:** K
   - **Zahlen:** `.ssr.test.ts` 31 vorher, 31 nachher (keine neue, keine gelöscht, keine umgestellt; kein Paket hat eine Komponente dieser Tests geändert). `max-lines`-Warnungen: 33 vorher, 33 nachher (`board.test.ts` schrumpfte von 723 auf 708 Zeilen (Codezeilen jetzt 652), bleibt darüber; keine Datei wuchs über 450).
   - **Geprüft:** `npm run typecheck`, `npm run lint` (0 Fehler), `npm run quality:change -- --base feature/fundament` (keine Befunde), die 30 geänderten und neuen Testdateien (270 Tests) und der Lint-Test grün. **Nicht geprüft:** `npm run check` (laut Regeln nicht gelaufen), E2E.
   - **Kriterien:** (1) Zahl mit Datum steht oben, Ratsche per Lint-Test vorhanden. (2) Zahl vorher und nachher steht oben. Beide nicht abgehakt.
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte.

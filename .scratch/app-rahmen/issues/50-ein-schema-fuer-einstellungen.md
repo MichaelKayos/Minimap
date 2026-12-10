@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 50: Ein Schema für Einstellungen
 
 **What to build:** Ein Schema für Einstellungen.
@@ -16,9 +19,9 @@ Bezug: Ausblick 3.2; Review 6, 8.2, 4. **Was:** Eine Liste in `src/shared`: Schl
 
 ## Abnahmekriterien
 
-- [ ] Eine neue Einstellung braucht zwei bis drei Dateien (im Rezept nachgezählt).
-- [ ] Vorhandene `settings.json` werden unverändert gelesen (Test mit einer Datei des heutigen Stands).
-- [ ] Ein Wert außerhalb des Schemas fällt auf die Vorgabe und steht im Protokoll.
+- [x] Eine neue Einstellung braucht zwei bis drei Dateien (im Rezept nachgezählt).
+- [x] Vorhandene `settings.json` werden unverändert gelesen (Test mit einer Datei des heutigen Stands).
+- [x] Ein Wert außerhalb des Schemas fällt auf die Vorgabe und steht im Protokoll.
 
 ## Comments
 
@@ -32,3 +35,4 @@ Bezug: Ausblick 3.2; Review 6, 8.2, 4. **Was:** Eine Liste in `src/shared`: Schl
   - Kriterium 3 (Wert außerhalb des Schemas → Vorgabe und Protokoll): erfüllt, `log.info('settings.invalid', { keys })`, Test „ein Wert außerhalb des Schemas fällt auf die Vorgabe …“.
   - **Geprüft:** `npm run typecheck`, oxlint, ESLint auf den geänderten Dateien (der volle `npm run lint` wurde vom Speicher abgebrochen), Unit-Tests `node` (tests/unit/main, shared, support: 2722 grün), `dom` und `ssr` vollständig (2903 grün), Lint-Tests `ordner-des-hauptprozesses`, `unterdrueckungen`, `komponenten-ohne-schreiben`, `ergebnisformen`, `fixtures-ort`, `npm run build`, `npm run budget`, `npm run quality:change -- --base feature/fundament` (keine neuen Befunde). **Nicht geprüft:** `npm run check`, E2E (die Fälle 04, 20, 22 und `sprache/gemerkt` lesen `settings.json` mit denselben Schlüsseln, sollten also unverändert gehen).
   - **Abweichungen und Entscheidungen:** (1) Listen und Objekte je Ordner (`sidebarTabs`, `backlogCollapsed`, `setup…`) behalten beim Lesen ihre gültigen Einträge wie bisher; nur ein Wert, der als Ganzes nicht passt, fällt auf die Vorgabe und kommt ins Protokoll. (2) `sidebarWidth` außerhalb 200 bis 480 wurde bisher geklemmt, jetzt gilt die Vorgabe (die App schrieb nie andere Werte). (3) Die Oberfläche schickt bei Objekten je Ordner den ganzen Wert (`set('sidebarTabs', {...})`), nicht mehr nur den Eintrag; setzen zwei Fenster im selben Augenblick verschiedene Ordner, gewinnt das letzte. (4) Das Schema der Änderung (`settingChange`) wird aus der Liste gebaut und mit einem Cast typisiert statt mit `schemaOf`; `tests/unit/shared/contract/settings.test.ts` prüft jeden Schlüssel. (5) `stores/workflow.ts` nur an den Stellen der Einstellungen des Boards geändert (`openOnly`, `layout`, `sessionChoice` als `computed` aus dem Store der Einstellungen, `setOpenOnly`, `setLayout`, `rememberSessionChoice`, `follow`).
+- 2026-12-10, Ende Welle 4: `npm run check` grün (534 Testdateien, 6010 Tests), `test:e2e` grün, `quality:change` gegen PR 20 ohne neuen Befund, Standards- und Spec-Review durch, CI auf PR 20 grün (`49afee36`, Windows und macOS). In die Prüfspalte.
