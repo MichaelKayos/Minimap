@@ -15,7 +15,7 @@ import {
   tileSummary,
   tileSurface
 } from '../../../../../src/renderer/src/sessions/session-facts'
-import { attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/start/start-steps'
+import { ask, attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/start/start-steps'
 
 const fresh = startBuild(0, { name: 'Wunschname' })
 const done = finish(startBuild(0), 10)
@@ -34,6 +34,12 @@ describe('isStarting und hasFailed', () => {
     expect(hasFailed(attach, false)).toBe(false)
     expect(hasFailed(undefined, true)).toBe(true)
     expect(hasFailed(undefined, false)).toBe(false)
+  })
+
+  it('wartet die Vorbereitung auf Zustimmung, ist der Aufbau nicht gescheitert', () => {
+    const asking = ask(startBuild(0), ['npm ci'], 1)
+    expect(hasFailed(asking, false)).toBe(false)
+    expect(startStatusText(undefined, asking, { starting: true, failed: hasFailed(asking, false) })).toBe('startet')
   })
 })
 
