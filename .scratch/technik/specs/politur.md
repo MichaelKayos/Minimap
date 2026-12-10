@@ -948,7 +948,7 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 
 ## Stand nach Welle 3 (10. Dezember 2026)
 
-**Fertig, in der Prüfspalte:** technik/177 (3.2), sessions/49 (3.3), technik/175 (3.4), sessions/50 (3.5), codebase-quality/82 (3.6), codebase-quality/80 (3.8), codebase-quality/81 (3.9), technik/176 (3.10), dazu technik/167 (Kriterium 2 über sessions/49). `npm run check` grün (522 Testdateien, 5911 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund (nach Tests für `useTicketNextStep.primary`, das der Umzug nach `composables/` für fallow neu machte), Standards- und Spec-Review durch. CI auf PR 20: CI_LINKS.
+**Fertig, in der Prüfspalte:** technik/177 (3.2), sessions/49 (3.3), technik/175 (3.4), sessions/50 (3.5), codebase-quality/82 (3.6), codebase-quality/80 (3.8), codebase-quality/81 (3.9), technik/176 (3.10), dazu technik/167 (Kriterium 2 über sessions/49). `npm run check` grün (522 Testdateien, 5911 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund (nach Tests für `useTicketNextStep.primary`, das der Umzug nach `composables/` für fallow neu machte), Standards- und Spec-Review durch. CI auf PR 20 (Stand `ae3994ff`, mit den Commits, die parallel auf PR 20 kamen: Felder, Terminal-Arbeit, Design-System) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48479042186), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48479042111) unter Windows und macOS.
 
 **In ihrer Spalte, mit Notiz:**
 - dateien/31 (3.1): Kriterium 3 nicht wörtlich, der Satz für `read-only` ist neu (siehe unten).
