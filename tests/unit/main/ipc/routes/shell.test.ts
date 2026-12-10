@@ -3,13 +3,20 @@ import { shell } from '../../../../../src/shared/contract/shell'
 import type { Page } from '../../../../../src/main/ports/page'
 import type { Environment } from '../../../../../src/shared/environment'
 import { routeShell } from '../../../../../src/main/ipc/routes/shell'
+import type { Terminals } from '../../../../../src/main/terminal'
 import { routeHarness } from '../../../../support/route-harness'
 
 const command = { file: 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', args: [], env: {}, name: 'pwsh' }
 const environment = { name: 'Nordlicht', path: 'D:\\nordlicht' } as Environment
 
 function harness(environmentOf: (page: Page) => Environment | null) {
-  const terminals = { openShell: vi.fn(), writeShell: vi.fn(), resizeShell: vi.fn(), ackShell: vi.fn() }
+  const terminals = {
+    openShell: vi.fn(),
+    writeShell: vi.fn(),
+    resizeShell: vi.fn(),
+    ackShell: vi.fn(),
+    shellPrograms: vi.fn<Terminals['shellPrograms']>(async () => [])
+  }
   const route = routeHarness<Page>((router) =>
     routeShell(router, { platform: { shellTerminal: () => command }, terminals, registry: { environmentOf } })
   )
@@ -55,4 +62,18 @@ it('lehnt eine leere oder zu lange Nummer ab', async () => {
     route.call(shell.open, { shellId: 'x'.repeat(65), size: { cols: 80, rows: 24 } }, page)
   ).rejects.toThrow()
   expect(terminals.openShell).not.toHaveBeenCalled()
+})
+
+it('läuft ein Programm? fragt nur nach der Shell dieses Fensters (terminal/49)', async () => {
+  const { route, terminals } = harness(() => environment)
+  terminals.shellPrograms.mockResolvedValueOnce([
+    { owner: page, shellId: 's1', program: { running: true, command: 'npm run dev' } }
+  ])
+  expect(await route.call(shell.program, { shellId: 's1' }, page)).toEqual({ running: true, command: 'npm run dev' })
+  expect(terminals.shellPrograms).toHaveBeenCalledExactlyOnceWith({ owner: page, shellId: 's1' })
+})
+
+it('eine Shell, die nicht offen ist, hat kein Programm', async () => {
+  const { route } = harness(() => environment)
+  expect(await route.call(shell.program, { shellId: 'weg' }, page)).toEqual({ running: false })
 })

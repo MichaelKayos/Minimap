@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import { contract } from '../../../../../src/shared/contract'
 import type { Content } from '../../../../../src/renderer/src/shell/layout'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
@@ -89,5 +91,40 @@ describe('Wohin Shells reichen (terminal/42, Entscheidung 12; welche Dateien sie
     const sessions = useSessionsStore()
     expect(sessions.sessions ?? []).toEqual([])
     expect(sessions.inRaster ?? []).toEqual([])
+  })
+})
+
+describe('Läuft in der Shell ein Programm? (terminal/49)', () => {
+  it('fragt den Hauptprozess erst auf Anfrage und reicht die Antwort durch', async () => {
+    const api = fakeApi()
+    const asked: string[] = []
+    api.answer(contract.shell.program, ({ shellId }) => {
+      asked.push(shellId)
+      return { running: true, command: 'npm run dev' }
+    })
+    shells.openNew()
+    expect(asked).toEqual([])
+    expect(await shells.program('1')).toEqual({ running: true, command: 'npm run dev' })
+    expect(asked).toEqual(['1'])
+  })
+
+  it('eine beendete oder unbekannte Shell hat keines, ohne Frage', async () => {
+    const api = fakeApi()
+    const ask = vi.fn(() => ({ running: true as const }))
+    api.answer(contract.shell.program, ask)
+    shells.openNew()
+    shells.ended('1')
+    expect(await shells.program('1')).toEqual({ running: false })
+    expect(await shells.program('9')).toEqual({ running: false })
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('ohne Antwort gilt „läuft“: lieber einmal zu viel fragen', async () => {
+    const api = fakeApi()
+    api.answer(contract.shell.program, () => {
+      throw new Error('Verbindung weg')
+    })
+    shells.openNew()
+    expect(await shells.program('1')).toEqual({ running: true })
   })
 })

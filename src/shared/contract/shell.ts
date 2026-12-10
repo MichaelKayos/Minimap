@@ -6,6 +6,7 @@
  */
 import * as v from 'valibot'
 import type { ShellData, ShellExit, ShellOpened } from '../terminal'
+import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-program'
 import { event, message, request, schemaOf } from './define'
 import { ptyExit } from './terminal'
 import { size, terminalText } from './values'
@@ -17,6 +18,16 @@ const opened = schemaOf<ShellOpened>()(
   v.variant('ok', [
     v.object({ ok: v.literal(true), shell: v.string(), folder: v.string() }),
     v.object({ ok: v.literal(false), reason: v.literal('no-environment') })
+  ])
+)
+
+const program = schemaOf<ShellProgram>()(
+  v.variant('running', [
+    v.object({ running: v.literal(false) }),
+    v.object({
+      running: v.literal(true),
+      command: v.exactOptional(v.pipe(v.string(), v.maxLength(PROGRAM_COMMAND_MAX)))
+    })
   ])
 )
 
@@ -34,6 +45,12 @@ export const shell = {
     in: v.object({ shellId, chars: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100_000_000)) }),
     reads: true
   }),
+  /**
+   * Läuft in der Shell gerade ein Programm (terminal/49)? Nur auf Anfrage, beim
+   * Schließen. Eine Shell, die nicht offen ist, hat keines; was sich nicht
+   * feststellen lässt, gilt als laufend.
+   */
+  program: request('shell.program', { in: v.object({ shellId }), out: program, reads: true }),
   /** Die Ausgabe einer Shell: `onData(shellId, …)`. */
   data: event('shell.data', schemaOf<ShellData>()(v.object({ shellId: v.string(), data: v.string() })), {
     key: 'shellId'

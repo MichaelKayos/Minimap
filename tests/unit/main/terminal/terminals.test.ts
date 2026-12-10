@@ -796,4 +796,53 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
     expect(fresh.written).toEqual(['pwd\r'])
     expect(old.written).toEqual([])
   })
+
+  it('läuft ein Programm? Je offener Shell des Fensters, alle zugleich, nur auf Anfrage (terminal/49)', async () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    const other = page()
+    openShell(owner, 'p1', ptys.port)
+    const busy = ptys.last()
+    openShell(owner, 'p2', ptys.port)
+    const idle = ptys.last()
+    openShell(owner, 'p3', ptys.port)
+    const unknown = ptys.last()
+    openShell(other, 'p1', ptys.port)
+    const foreign = ptys.last()
+    busy.below = [{ command: 'npm run dev' }]
+    unknown.below = undefined
+    foreign.below = [{ command: 'sleep 600' }]
+    expect(busy.processQueries).toBe(0)
+
+    const programs = await terminals.shellPrograms({ owner })
+    expect(programs.map(({ shellId, program, owner: of }) => ({ shellId, program, same: of === owner }))).toEqual([
+      { shellId: 'p1', program: { running: true, command: 'npm run dev' }, same: true },
+      { shellId: 'p2', program: { running: false }, same: true },
+      // Nicht feststellbar: lieber einmal zu viel fragen.
+      { shellId: 'p3', program: { running: true }, same: true }
+    ])
+    expect(idle.processQueries).toBe(1)
+    expect(foreign.processQueries).toBe(0)
+
+    expect(await terminals.shellPrograms({ owner, shellId: 'p2' })).toEqual([
+      { owner, shellId: 'p2', program: { running: false } }
+    ])
+    const all = await terminals.shellPrograms()
+    expect(all.filter(({ owner: of }) => of === owner || of === other)).toHaveLength(4)
+  })
+
+  it('eine endende oder beendete Shell fehlt in der Antwort', async () => {
+    const ptys = fakePtyPort()
+    const owner = page()
+    openShell(owner, 'q1', ptys.port)
+    ptys.last().below = [{ command: 'vim' }]
+    ptys.last().exit({ code: 1 })
+    openShell(owner, 'q2', ptys.port)
+    const ending = ptys.last()
+    ending.below = [{ command: 'vim' }]
+    scopes.endScopeOf(owner)
+    expect(await terminals.shellPrograms({ owner })).toEqual([])
+    expect(ending.processQueries).toBe(0)
+    ending.exit({ killed: true })
+  })
 })
