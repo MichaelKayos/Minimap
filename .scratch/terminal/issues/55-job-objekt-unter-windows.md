@@ -32,3 +32,4 @@ Herkunft: [terminal/54](54-force-beendet-ganze-sitzung.md) (Plan Politur, Paket 
 ## Comments
 
 - 2026-12-10, angelegt aus terminal/54 (Entscheidung des Koordinators).
+- 2026-12-10, Entscheidung im Gespräch (Welle 6): Unter Windows vorerst **keine Zusage**; kein Job-Objekt, weder über ein eigenes Addon noch über `koffi`, und kein `taskkill`. Das Ticket bleibt offen für später. Erster Schritt, wenn es drankommt: ein eigener Test, der nur in der CI unter Windows läuft und misst, was nach `force` wirklich übrig bleibt (Terminal mit Kind starten, `force`, Prozesse prüfen), unabhängig von technik/91. Den Wettlauf beim Start nimmt der Mensch hin; ein Job für den Helfer ist nicht gewünscht. Vorgestellte Wege mit Vor- und Nachteilen: eigenes N-API-Addon, FFI über `koffi`, `taskkill /T /F` mit Momentaufnahme, keine Zusage.
