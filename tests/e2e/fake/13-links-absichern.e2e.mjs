@@ -155,6 +155,72 @@ nordlicht(({ openProject }) => {
       }
     })
 
+    /** Fährt über den Text, bis xterm ihn als Link zeigt (Handzeiger) oder `timeout` um ist. */
+    async function hoverFileLink(text, timeout = 10000) {
+      let point
+      const pointerShown = () => exists(find('.pane:not(.preview) .xterm-cursor-pointer'))
+      await waitUntil(
+        async () => {
+          point = await centerOf(text)
+          await pointer.move(point.x + 300, point.y)
+          await pause(50)
+          await pointer.move(point.x, point.y)
+          await pause(150)
+          return pointerShown()
+        },
+        { timeout, interval: 300 }
+      ).catch(() => undefined)
+      return { point, linked: await pointerShown() }
+    }
+
+    test('öffnet einen Dateipfad aus der Ausgabe im Feld daneben und zeigt ihn im Explorer (terminal/55)', async () => {
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...JSON.parse(agents),
+          {
+            sessionId: '00000000-0000-4000-8000-000000000003',
+            id: 'datei55',
+            kind: 'background',
+            status: 'idle',
+            cwd: project,
+            startedAt: Date.now()
+          }
+        ])
+      )
+      const external = await host.mockShell('openUrl')
+      try {
+        await external.resolveWith(undefined)
+        await openProject()
+        await find('article.has-live').click()
+        await waitUntil(() =>
+          received('datei55').then(
+            () => true,
+            () => false
+          )
+        )
+        await waitUntil(async () => !!(await centerOf('src/navigation.ts')))
+
+        // Einen Pfad, den es nicht gibt, zeigt das Terminal nicht als Link.
+        expect((await hoverFileLink('fehlt/weg.ts', 2000)).linked).toBe(false)
+
+        // Unterstrichen und mit Handzeiger, ohne Tooltip; ein Klick öffnet die Datei im Feld daneben.
+        const { point, linked } = await hoverFileLink('src/navigation.ts')
+        expect(linked).toBe(true)
+        expect(await exists(find('.link-tip'))).toBe(false)
+        await clickAt(point)
+        await expect(find('.file-preview')).toBeVisible()
+        await expect(find('header .path')).toHaveText('src/navigation.ts', innerText)
+        await expect(find('.pane:not(.preview) .host')).toBeVisible()
+        await expect(find('[role="treeitem"][title="src/navigation.ts"][aria-selected="true"]')).toBeVisible()
+        expect(await external.calls()).toEqual([])
+      } finally {
+        await external.restore()
+        await writeFile(agentsFile, agents)
+        await backToGrid()
+      }
+    })
+
     test('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
       const script = join(project, 'start18.bat')
       await writeFile(script, '@echo off\r\necho Hallo\r\n')
