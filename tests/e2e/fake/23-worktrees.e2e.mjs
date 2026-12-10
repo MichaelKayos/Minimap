@@ -328,6 +328,9 @@ nordlicht(({ openProject }) => {
       const steps = find('.start-steps')
       await expect(steps).toContainText('Worktree angelegt')
       await expect(steps).toContainText('Dateien kopiert')
+      // Vor der ersten Vorbereitung fragt der Aufbau nach den Befehlen (Q34).
+      await expect(find('.approval .commands', steps)).toHaveText(failing)
+      await find('button*=Ausführen', steps).click()
       await expect(find('li.failed', steps)).toContainText('Worktree konnte nicht vorbereitet werden')
       await expect(find('.failure .reason', steps)).toHaveText(`„${failing}“ endete mit Code 3.`)
       // Nach dem Scheitern ist die Ausgabe aufgeklappt.
@@ -336,6 +339,39 @@ nordlicht(({ openProject }) => {
       await expect(find('button*=Abbrechen', steps)).toBeVisible()
 
       await find('button*=Trotzdem starten', steps).click()
+      await expect(find('.start-steps')).not.toBeAttached()
+      await backToGrid()
+      await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
+    })
+
+    test('Befehle aus dem Repo laufen erst nach Zustimmung; „Ohne Vorbereitung starten“ startet ohne sie (Q34)', async () => {
+      // Eine eigene Liste: Die Zustimmung aus dem Fall davor gilt nur für ihre.
+      const command = 'echo darf-nicht-laufen'
+      createdMinimap = await stat(join(project, '.minimap')).then(
+        () => false,
+        () => true
+      )
+      await mkdir(join(project, '.minimap'), { recursive: true })
+      await writeFile(setupFile, JSON.stringify({ setup: { windows: [command], posix: [command] } }))
+      await writeFile(answersFile, JSON.stringify(newWorktreeAnswers()))
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await find('textarea', form).fill('langsamer Start')
+      await find('button*=Starten', form).click()
+
+      const steps = find('.start-steps')
+      await expect(find('li.asking', steps)).toContainText('Befehle der Vorbereitung ausführen?')
+      await expect(find('.approval .commands', steps)).toHaveText(command)
+      await find('button*=Ohne Vorbereitung starten', steps).click()
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)

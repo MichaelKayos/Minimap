@@ -9,8 +9,12 @@ import type { StartPhase } from '../../../shared/session-progress'
 import { currentLocale, m } from '../composables/use-i18n'
 
 type StepKey = 'worktree' | 'copying' | 'setup' | 'folder' | 'started' | 'found' | 'connecting' | 'drawing'
-/** `skipped`: gescheitert, mit „Trotzdem starten“ übergangen (worktree-management/06). */
-export type StepState = 'open' | 'running' | 'done' | 'failed' | 'skipped'
+/**
+ * `skipped`: gescheitert, mit „Trotzdem starten“ übergangen (worktree-management/06).
+ * `asking`: Die Befehle der Vorbereitung warten auf Zustimmung; `declined`: mit
+ * „Ohne Vorbereitung starten“ übergangen (Spec Q34).
+ */
+export type StepState = 'open' | 'running' | 'done' | 'failed' | 'skipped' | 'asking' | 'declined'
 
 interface Step {
   key: StepKey
@@ -35,7 +39,7 @@ export interface Build {
   service?: boolean
   /** Vor dem ersten Bild Getipptes. Es kommt danach als Eingefügtes an. */
   typed: string
-  /** Warum der laufende Schritt scheiterte. */
+  /** Warum der laufende Schritt scheiterte; bei `asking` die Befehle, zeilenweise. */
   failure?: string
   /** Die Ausgabe der Befehle, die den neuen Worktree vorbereiten (worktree-management/06); das Ende zählt. */
   output?: string
@@ -104,11 +108,28 @@ export function attachBuild(now: number): Build {
   return build(['connecting', 'drawing'], false, now)
 }
 
+/**
+ * Die Schritte, wie der Hauptprozess die Vorbereitung tatsächlich fand
+ * (worktree-management/06): Die Vorhersage kommt aus dem Hauptordner, die
+ * Befehle aus dem Worktree. Beginnt „Worktree wird vorbereitet“ ohne
+ * Vorhersage, steht der Schritt vor dem Startordner; kam er nie, fällt er weg,
+ * statt als „Worktree vorbereitet“ dazustehen.
+ */
+function actualSteps(steps: Step[], key: StepKey): Step[] {
+  if (key === 'setup' && !steps.some((step) => step.key === 'setup')) {
+    const folder = steps.findIndex((step) => step.key === 'folder')
+    return folder < 0 ? steps : [...steps.slice(0, folder), { key: 'setup', state: 'open' }, ...steps.slice(folder)]
+  }
+  if (key === 'folder') return steps.filter((step) => step.key !== 'setup' || step.state !== 'open')
+  return steps
+}
+
 /** `key` läuft, alle Schritte davor sind fertig. Ein Schritt geht nie zurück. */
-export function reach(current: Build, key: StepKey, now: number): Build {
+export function reach(base: Build, key: StepKey, now: number): Build {
+  if (base.failure !== undefined) return base
+  const current = { ...base, steps: actualSteps(base.steps, key) }
   const index = current.steps.findIndex((step) => step.key === key)
-  if (index < 0 || current.failure !== undefined) return current
-  if (current.steps[index]!.state !== 'open') return current
+  if (index < 0 || current.steps[index]!.state !== 'open') return base
   const steps = current.steps.map((step, at): Step => {
     if (at < index) {
       return isSettled(step) ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
@@ -149,19 +170,22 @@ export function finish(current: Build, now: number): Build {
 }
 
 /** Fertig oder übergangen: Ein solcher Schritt ändert sich nicht mehr. */
-const isSettled = (step: Pick<Step, 'state'>): boolean => step.state === 'done' || step.state === 'skipped'
+const isSettled = (step: Pick<Step, 'state'>): boolean =>
+  step.state === 'done' || step.state === 'skipped' || step.state === 'declined'
 
 /**
- * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06):
- * Der gescheiterte Schritt und die Vorbereitung danach gelten als übergangen,
- * der Start geht mit „Startordner wird geprüft“ weiter. Die Ausgabe bleibt.
+ * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06)
+ * oder „Ohne Vorbereitung starten“ vor nicht zugelassenen Befehlen (Q34): Der
+ * Schritt und die Vorbereitung danach gelten als übergangen, der Start geht
+ * mit „Startordner wird geprüft“ weiter. Die Ausgabe bleibt.
  */
 export function startAnyway(current: Build, now: number): Build {
-  const failed = current.steps.findIndex((step) => step.state === 'failed')
+  const failed = current.steps.findIndex((step) => step.state === 'failed' || step.state === 'asking')
   if (failed < 0 || !PREPARATION.includes(current.steps[failed]!.key)) return current
+  const state: StepState = current.steps[failed]!.state === 'asking' ? 'declined' : 'skipped'
   const steps = current.steps.map((step, at): Step =>
     at >= failed && PREPARATION.includes(step.key)
-      ? { ...step, state: 'skipped', startedAt: step.startedAt ?? now, endedAt: step.endedAt ?? now }
+      ? { ...step, state, startedAt: step.startedAt ?? now, endedAt: step.endedAt ?? now }
       : step
   )
   const next: Build = { ...current, steps }
@@ -186,6 +210,26 @@ export function fail(current: Build, message: string, now: number): Build {
   return { ...current, steps, failure: message }
 }
 
+/**
+ * Die Vorbereitung fragt nach ihren Befehlen (Q34): „Worktree wird
+ * vorbereitet“ wartet auf den Nutzer, die Befehle stehen zeilenweise darunter.
+ */
+export function ask(current: Build, commands: readonly string[], now: number): Build {
+  const asking = reach(current, 'setup', now)
+  const steps = asking.steps.map((step): Step => (step.key === 'setup' ? { ...step, state: 'asking' } : step))
+  return { ...asking, steps, failure: commands.join('\n') }
+}
+
+/** „Ausführen“ (Q34): Die Vorbereitung läuft jetzt, ihre Uhr beginnt neu. */
+export function runSetup(current: Build, now: number): Build {
+  const steps = current.steps.map((step): Step =>
+    step.key === 'setup' && step.state === 'asking' ? { key: 'setup', state: 'running', startedAt: now } : step
+  )
+  const next: Build = { ...current, steps, slowSince: now }
+  delete next.failure
+  return next
+}
+
 export function isComplete(current: Build): boolean {
   return current.steps.every(isSettled)
 }
@@ -201,6 +245,8 @@ export function stepLabel(step: Pick<Step, 'key' | 'state'>, current: Pick<Build
     if (current.service) return steps.service
     if (current.waking) return steps.waking
   }
+  if (step.state === 'asking') return steps.setupAsking
+  if (step.state === 'declined') return steps.setupDeclined
   const forms = steps[step.key]
   if (step.state === 'done') return forms.done
   return step.state === 'failed' || step.state === 'skipped' ? forms.failed : forms.running
@@ -244,9 +290,9 @@ export function startClock(current: Build, key: StepKey, now: number): Build {
   return { ...current, steps }
 }
 
-/** Der Schritt, der gerade läuft oder scheiterte. */
+/** Der Schritt, der gerade läuft, scheiterte oder auf den Nutzer wartet. */
 export function currentStep(current: Build): Step | undefined {
-  return current.steps.find((step) => step.state === 'running' || step.state === 'failed')
+  return current.steps.find((step) => step.state === 'running' || step.state === 'failed' || step.state === 'asking')
 }
 
 /**

@@ -40,6 +40,11 @@ export const start: StartMessages = {
       done: 'Worktree prepared',
       failed: 'Could not prepare the worktree'
     },
+    // Before the first preparation: the commands from the repository wait for approval (Q34).
+    setupAsking: 'Run the preparation commands?',
+    setupDeclined: 'Started without preparation',
+    runSetup: 'Run',
+    withoutSetup: 'Start without preparation',
     output: 'Output',
     startAnyway: 'Start anyway',
     cancel: 'Cancel',
@@ -64,7 +69,15 @@ export const start: StartMessages = {
     confirmText:
       'Minimap starts the session again in a terminal in this window. Claude Code then asks you directly, for example whether you trust the folder or want it to work without asking. Answer there, and the session starts on its own.',
     retry: 'Try again',
-    state: { open: 'pending', running: 'in progress', done: 'done', failed: 'failed', skipped: 'failed, skipped' },
+    state: {
+      open: 'pending',
+      running: 'in progress',
+      done: 'done',
+      failed: 'failed',
+      skipped: 'failed, skipped',
+      asking: 'waiting for you',
+      declined: 'skipped'
+    },
     ready: 'Session ready'
   }
 }

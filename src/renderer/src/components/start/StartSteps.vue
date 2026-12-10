@@ -23,6 +23,8 @@ import { terminalLookFor } from '../../terminal/terminal-look'
  * „In Minimap bestätigen“ (dann fragt es im Terminal der App selbst). Scheitert
  * die Vorbereitung eines neuen Worktrees, stattdessen „Abbrechen“ und „Trotzdem
  * starten“; ihre Ausgabe lässt sich aufklappen (worktree-management/06).
+ * Warten ihre Befehle auf Zustimmung, stehen sie da mit „Ohne Vorbereitung
+ * starten“ und „Ausführen“ (Q34).
  */
 const props = defineProps<{
   build: Build
@@ -31,7 +33,14 @@ const props = defineProps<{
   /** Nimmt vor dem ersten Bild die Tastatur. */
   takesKeys?: boolean
 }>()
-const emit = defineEmits<{ retry: []; confirm: []; anyway: []; cancel: []; key: [event: KeyboardEvent] }>()
+const emit = defineEmits<{
+  retry: []
+  confirm: []
+  anyway: []
+  run: []
+  cancel: []
+  key: [event: KeyboardEvent]
+}>()
 
 const { fontFamily, fontSize } = terminalLookFor(api.host)
 const root = useTemplateRef('root')
@@ -82,7 +91,8 @@ function keydown(event: KeyboardEvent): void {
  * Meldung und Knöpfe eines gescheiterten Schritts und die Ausgabe nehmen den Klick an.
  */
 function mousedown(event: MouseEvent): void {
-  if (event.target instanceof Element && event.target.closest('.failure, .output-toggle, .step-output')) return
+  if (event.target instanceof Element && event.target.closest('.failure, .approval, .output-toggle, .step-output'))
+    return
   event.preventDefault()
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
 }
@@ -121,6 +131,13 @@ onUnmounted(stopTicking)
           </button></span
         >
         <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
+        <div v-if="step.state === 'asking'" class="approval">
+          <pre class="commands">{{ build.failure }}</pre>
+          <div class="actions">
+            <button type="button" class="button" @click="emit('anyway')">{{ t.start.steps.withoutSetup }}</button>
+            <button type="button" class="button primary" @click="emit('run')">{{ t.start.steps.runSetup }}</button>
+          </div>
+        </div>
         <template v-if="step.state === 'failed'">
           <div class="failure">
             <p class="reason">{{ build.failure }}</p>
@@ -223,9 +240,44 @@ onUnmounted(stopTicking)
   content: '✕';
 }
 
-/* Gescheitert und mit „Trotzdem starten“ übergangen (worktree-management/06). */
+/* Die Befehle der Vorbereitung warten auf Zustimmung (Q34). */
+.asking {
+  color: var(--text);
+}
+
+.asking .mark::before {
+  color: var(--accent);
+  content: '?';
+}
+
+.approval {
+  grid-column: 2 / -1;
+  max-width: 70ch;
+  margin: 4px 0 12px;
+  font-family: var(--sans);
+}
+
+.commands {
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */
+.declined,
 .skipped {
   color: var(--muted);
+}
+
+.declined .mark::before {
+  content: '–';
 }
 
 .skipped .mark::before {

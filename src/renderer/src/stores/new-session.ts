@@ -17,7 +17,7 @@ import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent } from '../shell/layout'
 import { useViewStore } from './view'
-import { retryRequest } from '../sessions/new-session-form'
+import { retryRequest, withSetup } from '../sessions/new-session-form'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -129,8 +129,11 @@ export const useNewSessionStore = defineStore('newSession', () => {
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
     if (!result.ok) {
-      const build = steps.fail(current.build, result.failure.message, performance.now())
-      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build })
+      const asks = result.failure.kind === 'setup-approval' && 'setup' in result ? result.setup : undefined
+      const build = asks
+        ? steps.ask(current.build, asks, performance.now())
+        : steps.fail(current.build, result.failure.message, performance.now())
+      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build, setup: asks })
     }
     const wanted = view.newSessionShown
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
@@ -260,18 +263,30 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06):
-   * derselbe Start im angelegten Worktree, ohne Vorbereitung. Die Schritte
+   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06)
+   * und „Ohne Vorbereitung starten“ (Q34): derselbe Start im angelegten
+   * Worktree, ohne Vorbereitung, auch ohne eine eben zugelassene. Die Schritte
    * bleiben stehen, der gescheiterte als übergangen.
    */
-  async function startAnyway(): Promise<void> {
+  function startAnyway(): Promise<void> {
+    return relaunch(undefined, steps.startAnyway)
+  }
+
+  /** „Ausführen“ (Q34): derselbe Start im Worktree, mit genau den Befehlen, die der Aufbau zeigt. */
+  function runSetup(): Promise<void> {
+    const setup = terminals.newSession?.setup
+    return setup ? relaunch(setup, steps.runSetup) : Promise.resolve()
+  }
+
+  /** Startet nach der Frage oder dem Scheitern der Vorbereitung neu, im Vollbild mit den Schritten von eben. */
+  async function relaunch(setup: string[] | undefined, next: (build: steps.Build, now: number) => steps.Build) {
     const failed = terminals.newSession
     if (!failed?.failure || !startsAnyway(failed.failure) || dialogs.busy()) return
     const state: NewSessionState = {
       requestId: ++requestId,
-      request: failed.request,
+      request: withSetup(failed.request, setup),
       ticket: failed.ticket,
-      build: steps.startAnyway(failed.build, performance.now())
+      build: next(failed.build, performance.now())
     }
     showNewSession(state)
     await launch(state)
@@ -339,6 +354,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     retryNewSession,
     confirmNewSession,
     startAnyway,
+    runSetup,
     cancelNewSession,
     startInTerminal,
     showStarting,
