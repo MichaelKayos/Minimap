@@ -1,23 +1,18 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
-import { messagesFor, type Language } from '../../../../src/shared/i18n'
-import { appMenuCommands } from '../../../../src/shared/app-menu-commands'
-import {
-  ENVIRONMENT_ONLY,
-  menuTemplate,
-  NEEDS_CLAUDE,
-  SIDEBAR_MENU_ID,
-  syncSidebarItem,
-  type MenuActions,
-  type MenuState
-} from '../../../../src/main/menu/menu-template'
-import type { Page } from '../../../../src/main/ports/page'
+import { messagesFor, type Language } from '../../../../../src/shared/i18n'
+import { appMenuCommands } from '../../../../../src/shared/app-menu-commands'
+import { menuTemplate } from '../../../../../src/main/adapters/electron/menu-template'
+import type { MenuActions, MenuState } from '../../../../../src/main/ports/menu-host'
+import type { Page } from '../../../../../src/main/ports/page'
 
 /** Die Seite des Fensters, in dem geklickt wurde; ohne Fenster keine. */
 const clickedPage = { id: 7 } as Page
 
+/** Die Seite zum Fenster des Klicks, wie `pageOfWindow` in `windows.ts`. */
+const pageOf = (window: unknown): Page | null => (window ? clickedPage : null)
+
 const actions: MenuActions = {
-  pageOf: (window) => (window ? clickedPage : null),
   newSession: vi.fn(),
   newSessionDialog: vi.fn(),
   fileSearch: vi.fn(),
@@ -53,7 +48,7 @@ function items(template: MenuItemConstructorOptions[]): MenuItemConstructorOptio
 }
 
 describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
-  const all = items(menuTemplate(host, actions, state('de')))
+  const all = items(menuTemplate(host, actions, state('de'), pageOf))
 
   it('gibt jedem Eintrag einen deutschen Namen', () => {
     const unnamed = all.filter((item) => item.type !== 'separator' && !item.label)
@@ -64,7 +59,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   })
 
   it('gibt auf Englisch jedem Eintrag einen englischen Namen', () => {
-    const english = items(menuTemplate(host, actions, state('en')))
+    const english = items(menuTemplate(host, actions, state('en'), pageOf))
     const labels = english.map((item) => item.label).filter(Boolean)
     expect(labels).toContain('Edit')
     expect(labels).toContain('New Session')
@@ -102,7 +97,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   })
 
   it('schaltet im Fenster der Startseite ab, was nur in einer Umgebung geht (U14)', () => {
-    const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false })))
+    const start = items(menuTemplate(host, actions, state('de', { inEnvironment: false }), pageOf))
     const off = start.filter((item) => item.enabled === false).map((item) => item.label)
     expect(off).toEqual([
       'Neue Session',
@@ -131,7 +126,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
 
   it('schaltet „Automatisch speichern“ und zeigt den Stand', () => {
     const toggle = (on: boolean) =>
-      items(menuTemplate(host, actions, state('de', { autoSave: on }))).find((item) => item.id === 'auto-save')!
+      items(menuTemplate(host, actions, state('de', { autoSave: on }), pageOf)).find((item) => item.id === 'auto-save')!
     expect(toggle(false)).toMatchObject({ type: 'checkbox', checked: false, label: 'Automatisch speichern' })
     expect(toggle(true).checked).toBe(true)
     toggle(false).click!({ checked: true } as never, undefined, undefined as never)
@@ -142,14 +137,14 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
 
   it('zeigt „Ansicht → Seitenleiste“ mit Häkchen, solange sie zu sehen ist, und fragt das Fenster (app-rahmen/31)', () => {
     const item = (collapsed: boolean) =>
-      items(menuTemplate(host, actions, state('de', { sidebarCollapsed: collapsed }))).find(
+      items(menuTemplate(host, actions, state('de', { sidebarCollapsed: collapsed }), pageOf)).find(
         (entry) => entry.id === 'sidebar-toggle'
       )!
     expect(item(false)).toMatchObject({ type: 'checkbox', checked: true, label: 'Seitenleiste', enabled: true })
     expect(item(true).checked).toBe(false)
-    expect(items(menuTemplate(host, actions, state('en'))).find((entry) => entry.id === 'sidebar-toggle')?.label).toBe(
-      'Sidebar'
-    )
+    expect(
+      items(menuTemplate(host, actions, state('en'), pageOf)).find((entry) => entry.id === 'sidebar-toggle')?.label
+    ).toBe('Sidebar')
     const window = {} as never
     item(false).click!({ checked: false } as never, window, undefined as never)
     expect(actions.toggleSidebar).toHaveBeenCalledWith(clickedPage)
@@ -174,13 +169,13 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
   })
 
   it('zeigt eine laufende Aufzeichnung auch nach dem Neubau', () => {
-    const recording = items(menuTemplate(host, actions, state('en', { recording: true })))
+    const recording = items(menuTemplate(host, actions, state('en', { recording: true }), pageOf))
     expect(recording.find((item) => item.id === 'diagnostics-start')?.enabled).toBe(false)
     expect(recording.find((item) => item.id === 'diagnostics-stop')?.enabled).toBe(true)
   })
 
   it('bietet die Sprachen an, die Wahl ist markiert', () => {
-    const radios = items(menuTemplate(host, actions, { ...state('de'), language: 'system' })).filter(
+    const radios = items(menuTemplate(host, actions, { ...state('de'), language: 'system' }, pageOf)).filter(
       (item) => item.type === 'radio'
     )
     expect(radios.map((item) => [item.label, item.checked])).toEqual([
@@ -195,7 +190,7 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
 
 describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
   const labels = (host: 'darwin' | 'win32', rest: Partial<MenuState> = {}, language: Language = 'de') =>
-    items(menuTemplate(host, actions, state(language, rest))).map((item) => item.label)
+    items(menuTemplate(host, actions, state(language, rest), pageOf)).map((item) => item.label)
 
   it('spricht unter Windows die Sprache von Windows, unter macOS die von macOS (U14)', () => {
     expect(labels('win32')).toEqual(expect.arrayContaining(['Ansicht', 'Rückgängig', 'Einfügen']))
@@ -211,12 +206,12 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     const developer = ['Neu laden', 'Neu laden ohne Zwischenspeicher', 'Entwicklerwerkzeuge']
     expect(labels(host, { packaged: false })).toEqual(expect.arrayContaining(developer))
     expect(labels(host, { packaged: true }).filter((label) => developer.includes(label!))).toEqual([])
-    const roles = items(menuTemplate(host, actions, state('de', { packaged: true }))).map((item) => item.role)
+    const roles = items(menuTemplate(host, actions, state('de', { packaged: true }), pageOf)).map((item) => item.role)
     expect(roles.filter((role) => role === 'reload' || role === 'forceReload' || role === 'toggleDevTools')).toEqual([])
   })
 
   it('hat unter Windows eine Hilfe mit „Über Minimap“, Protokoll und Diagnose', () => {
-    const help = menuTemplate('win32', actions, state('de')).find((item) => item.role === 'help')!
+    const help = menuTemplate('win32', actions, state('de'), pageOf).find((item) => item.role === 'help')!
     expect((help.submenu as MenuItemConstructorOptions[]).map((item) => item.label ?? '—')).toEqual([
       'Über Minimap',
       '—',
@@ -239,50 +234,26 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
   })
 
   it('ordnet die Menüs gleich, macOS mit App-Menü vorn', () => {
-    const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('de')).map((item) => item.label)
+    const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('de'), pageOf).map((item) => item.label)
     expect(top('win32')).toEqual(['Datei', 'Bearbeiten', 'Ansicht', 'Gehe zu', 'Fenster', 'Hilfe'])
     expect(top('darwin')).toEqual(['Minimap', 'Datei', 'Bearbeiten', 'Darstellung', 'Gehe zu', 'Fenster', 'Hilfe'])
   })
 
   it('ordnet die Menüs auch auf Englisch gleich', () => {
-    const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('en')).map((item) => item.label)
+    const top = (host: 'darwin' | 'win32') => menuTemplate(host, actions, state('en'), pageOf).map((item) => item.label)
     expect(top('win32')).toEqual(['File', 'Edit', 'View', 'Go', 'Window', 'Help'])
     expect(top('darwin')).toEqual(['Minimap', 'File', 'Edit', 'View', 'Go', 'Window', 'Help'])
   })
 })
 
 it('hat das App-Menü nur unter macOS', () => {
-  const roles = (host: 'darwin' | 'win32') => items(menuTemplate(host, actions, state('de'))).map((item) => item.role)
+  const roles = (host: 'darwin' | 'win32') =>
+    items(menuTemplate(host, actions, state('de'), pageOf)).map((item) => item.role)
 
   expect(roles('darwin')).toContain('appMenu')
   expect(roles('win32')).not.toContain('appMenu')
   // Unter Windows beendet „Datei → Beenden“ die App.
   expect(roles('win32')).toContain('quit')
-})
-
-describe('Häkchen „Ansicht → Seitenleiste“ (app-rahmen/31)', () => {
-  const menuWith = (item: { checked: boolean } | null) => ({
-    getMenuItemById: vi.fn((id: string) => (id === SIDEBAR_MENU_ID ? item : null))
-  })
-
-  it('setzt das Häkchen, wenn die Seitenleiste zu sehen ist, und nimmt es weg, wenn sie eingeklappt ist', () => {
-    const item = { checked: false }
-    syncSidebarItem(menuWith(item), false)
-    expect(item.checked).toBe(true)
-    syncSidebarItem(menuWith(item), true)
-    expect(item.checked).toBe(false)
-  })
-
-  it('holt ein Häkchen zurück, das Electron beim Klick schon umgelegt hat, obwohl sich der Stand nicht ändert', () => {
-    const item = { checked: false }
-    syncSidebarItem(menuWith(item), false)
-    expect(item.checked).toBe(true)
-  })
-
-  it('tut nichts ohne Menü oder ohne den Eintrag', () => {
-    expect(() => syncSidebarItem(null, true)).not.toThrow()
-    expect(() => syncSidebarItem(menuWith(null), true)).not.toThrow()
-  })
 })
 
 describe('Menü aus dem Befehls-Register (technik/140)', () => {
@@ -294,7 +265,7 @@ describe('Menü aus dem Befehls-Register (technik/140)', () => {
 
   it('jeder Eintrag ohne Rolle von Electron hat eine Kennung im Register, auf jedem System', () => {
     for (const host of ['darwin', 'win32', 'linux'] as const) {
-      const items = flat(menuTemplate(host, actions, state('de')))
+      const items = flat(menuTemplate(host, actions, state('de'), pageOf))
       // Die Menüs oben (Datei, Gehe zu …) tragen nur einen Namen; die Sprachen sind Werte von `language`.
       const commands = items.filter(({ role, submenu, id }) => !role && !submenu && !id?.startsWith('language-'))
       expect(commands.length).toBeGreaterThan(20)
@@ -304,36 +275,18 @@ describe('Menü aus dem Befehls-Register (technik/140)', () => {
   })
 
   it('nimmt Titel und Kürzel aus dem Register', () => {
-    const items = flat(menuTemplate('win32', actions, state('en')))
+    const items = flat(menuTemplate('win32', actions, state('en'), pageOf))
     const goFeatures = items.find(({ id }) => id === 'go-features')!
     expect(goFeatures.label).toBe(messagesFor('en').menu.go.features)
     expect(goFeatures.accelerator).toBe('Control+Shift+F')
     expect(items.find(({ id }) => id === 'open-folder')?.accelerator).toBe('Control+Shift+O')
-    expect(flat(menuTemplate('darwin', actions, state('de'))).find(({ id }) => id === 'open-folder')?.accelerator).toBe(
-      'Command+O'
-    )
+    expect(
+      flat(menuTemplate('darwin', actions, state('de'), pageOf)).find(({ id }) => id === 'open-folder')?.accelerator
+    ).toBe('Command+O')
   })
 
   it('„Über Minimap“ steht unter macOS nur als Rolle im App-Menü', () => {
-    expect(flat(menuTemplate('darwin', actions, state('de'))).some(({ id }) => id === 'about')).toBe(false)
-    expect(flat(menuTemplate('win32', actions, state('de'))).some(({ id }) => id === 'about')).toBe(true)
-  })
-
-  it('leitet die Einträge für Umgebung und Claude Code aus `enabled` im Register ab', () => {
-    expect([...ENVIRONMENT_ONLY].sort()).toEqual([
-      'file-search',
-      'go-backToGrid',
-      'go-explorer',
-      'go-features',
-      'go-nextNeedsYou',
-      'go-openBeside',
-      'go-sessions',
-      'new-session',
-      'new-session-dialog',
-      'project-setup',
-      'save',
-      'sidebar-toggle'
-    ])
-    expect([...NEEDS_CLAUDE].sort()).toEqual(['new-session', 'new-session-dialog'])
+    expect(flat(menuTemplate('darwin', actions, state('de'), pageOf)).some(({ id }) => id === 'about')).toBe(false)
+    expect(flat(menuTemplate('win32', actions, state('de'), pageOf)).some(({ id }) => id === 'about')).toBe(true)
   })
 })

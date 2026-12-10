@@ -9,6 +9,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
+import type { MenuHost } from '../../ports/menu-host'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
@@ -22,6 +23,7 @@ interface ExplorerParts {
   watcher: FileWatcher
   registry: Pick<WindowRegistry, 'environmentOf'>
   system: SystemHost
+  menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>

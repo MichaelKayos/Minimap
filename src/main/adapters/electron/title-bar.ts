@@ -6,11 +6,13 @@
  * `titleBarOverlay`, in den Farben der App. Unter macOS bleibt die Ampel, mittig
  * in der Titelzeile, und das Menü in der Menüleiste des Systems.
  *
- * Ohne Electron (technik/65): Fenster und Menü kommen als schmale Typen herein;
- * `windows.ts` reicht die echten durch.
+ * Ohne Import von Electron, damit es sich ohne prüfen lässt: Fenster und Menü
+ * kommen als schmale Typen herein; `windows.ts` und `menus.ts` reichen die echten durch.
  */
-import { TITLE_BAR_HEIGHT } from '../../shared/title-bar'
-import type { PlatformId } from '../ports/host-platform'
+import { TITLE_BAR_HEIGHT } from '../../../shared/title-bar'
+import type { ZoomStep } from '../../ports/app-windows'
+import type { PagePoint } from '../../ports/menu-host'
+import type { PlatformId } from '../../ports/host-platform'
 
 /** Wie `--sidebar` und `--muted` in `App.vue`: Die Knöpfe stehen auf der Fläche der Titelzeile. */
 const OVERLAY_COLOR = '#15191f'
@@ -60,9 +62,6 @@ export function fitTitleBarOverlay(host: PlatformId, window: OverlayWindow): voi
   window.setTitleBarOverlay({ height: overlayHeight(window.webContents.getZoomFactor()) })
 }
 
-/** Die Schritte des Zooms wie bei den Rollen von Electron: halbe Stufen, „Originalgröße“ auf 0. */
-export type ZoomStep = 'in' | 'out' | 'reset'
-
 export function nextZoomLevel(level: number, step: ZoomStep): number {
   if (step === 'reset') return 0
   return level + (step === 'in' ? 0.5 : -0.5)
@@ -76,12 +75,6 @@ export function changeZoom(host: PlatformId, window: ZoomWindow, step: ZoomStep,
   const contents = window.webContents
   contents.setZoomLevel(nextZoomLevel(contents.getZoomLevel(), step))
   for (const each of open) fitTitleBarOverlay(host, each)
-}
-
-/** Eine Stelle in der Seite, in CSS-Pixeln. */
-interface PagePoint {
-  x: number
-  y: number
 }
 
 /** Ein Menü, das als Popup an einem Fenster aufgeht. */

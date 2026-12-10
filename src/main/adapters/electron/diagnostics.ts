@@ -1,12 +1,17 @@
+/**
+ * Port `Diagnostics` mit `contentTracing` und den Prozesswerten von Electron
+ * (technik/169): eine Aufzeichnung je Start über das Menü, im Ordner
+ * `diagnostics` der App-Daten; die ältesten fallen weg.
+ */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { app, contentTracing } from 'electron'
-import type { PlatformId } from '../ports/host-platform'
-import type { AppFiles } from '../host/app-files'
+import type { Diagnostics } from '../../ports/diagnostics'
+import type { PlatformId } from '../../ports/host-platform'
 import { pruneRecordings } from './diagnostics-prune'
-import type { Logger } from '../ports/logger'
-import { collectTimings } from '../../shared/util/timing'
+import type { Logger } from '../../ports/logger'
+import { collectTimings } from '../../../shared/util/timing'
 
 const EVENT_LIMIT = 8_000
 /** So viele Aufzeichnungen bleiben im Ordner, die neueste mitgezählt. */
@@ -19,8 +24,14 @@ interface Recording {
   timer: NodeJS.Timeout
 }
 
+/** Wo die Aufzeichnung liegt und welche Version sie nennt; `AppFiles` erfüllt es. */
+interface DiagnosticFiles {
+  file(name: string): string
+  info(): { version: string }
+}
+
 /** Die Aufzeichnung, einmal im Zusammenbau angelegt. Ob eine läuft, gehört zu diesem Objekt. */
-export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log: Pick<Logger, 'error'>) {
+export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger, 'error'>): Diagnostics {
   const diagnosticFolder = (): string => appFiles.file('diagnostics')
 
   let recording: Recording | undefined
@@ -113,6 +124,3 @@ export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log
 
   return { diagnosticFolder, diagnosticsRecording, startDiagnostics, stopDiagnostics, finishDiagnostics }
 }
-
-/** Die Aufzeichnung, wie `createDiagnostics` sie anlegt. */
-export type Diagnostics = ReturnType<typeof createDiagnostics>

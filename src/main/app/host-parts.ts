@@ -1,7 +1,7 @@
 /**
  * Die echten Bausteine für `compose`: Plattform des laufenden Systems, CLI, Agent SDK,
- * Dateien von Claude Code und der Umgebung, der Wächter (chokidar), PTY, App-Daten, Fenster und Menü, Dialoge,
- * Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
+ * Dateien von Claude Code und der Umgebung, der Wächter (chokidar), PTY, App-Daten, Fenster, Menüs und
+ * Aufzeichnung, Dialoge, Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
  * Nur hier werden Adapter für den Zusammenbau gewählt (technik/168).
  */
 import { createAppData } from '../adapters/app-data'
@@ -9,7 +9,10 @@ import { claudeCli } from '../adapters/claude-cli'
 import { electronAppShell } from '../adapters/electron/app-shell'
 import { electronClipboard } from '../adapters/electron/clipboard'
 import { electronDialog } from '../adapters/electron/dialog'
+import { electronDiagnostics } from '../adapters/electron/diagnostics'
+import { electronMenuHost } from '../adapters/electron/menus'
 import { electronShell } from '../adapters/electron/shell'
+import { electronWindowHost, windowOfPage } from '../adapters/electron/windows'
 import { claudeData } from '../adapters/claude-data'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { nodeGitFiles } from '../adapters/node-files/git-files'
@@ -21,7 +24,7 @@ import type { AppIpcEvent } from '../ipc/sender'
 import { installMenu } from '../menu/menu'
 import type { AppShell } from '../ports/app-shell'
 import type { HostPlatform } from '../ports/host-platform'
-import { createWindows, windowOfPage } from '../windows/windows'
+import { createWindows } from '../windows/windows'
 import type { AppParts } from './compose'
 
 /**
@@ -39,8 +42,14 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     // unter macOS und Linux im Hauptprozess.
     pty: (log) => (platform.id === 'win32' ? windowsPty(log) : unixPty(log)),
     appData: createAppData,
-    windows: createWindows,
+    windows: (parts) =>
+      createWindows(
+        electronWindowHost({ host: parts.host, packaged: parts.appFiles.info().packaged, log: parts.log }),
+        parts
+      ),
+    menus: electronMenuHost(platform.id),
     menu: installMenu,
+    diagnostics: electronDiagnostics,
     logged: (log) => ({
       claudeData: claudeData(platform, log, fileWatcher),
       dialog: electronDialog(windowOfPage),

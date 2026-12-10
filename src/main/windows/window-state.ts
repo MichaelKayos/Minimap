@@ -5,26 +5,11 @@
  */
 import * as v from 'valibot'
 import { orUndefined } from '../../shared/util/lenient'
-
-interface Rectangle {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import type { Rectangle, WindowState } from '../ports/app-windows'
 
 /** Darunter bricht die Kopfzeile um. */
 export const MIN_SIZE = { width: 640, height: 420 } as const
 export const DEFAULT_SIZE = { width: 1200, height: 800 } as const
-
-export interface WindowState {
-  /** Ohne Lage stellt das System das Fenster in die Mitte. */
-  x?: number
-  y?: number
-  width: number
-  height: number
-  maximized: boolean
-}
 
 /** So viel vom Fenster muss auf einem Bildschirm liegen, damit man es greifen kann. */
 const GRIP = { width: 120, height: 40 }

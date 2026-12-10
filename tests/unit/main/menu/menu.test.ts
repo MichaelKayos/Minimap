@@ -8,18 +8,22 @@ import { app as appContract } from '../../../../src/shared/contract/app'
 import type { Language } from '../../../../src/shared/i18n'
 import type { MenuParts } from '../../../../src/main/menu/menu'
 
-/** Wie oft das Menü gesetzt wurde. */
-const built = vi.hoisted(() => ({ count: 0 }))
+import { installMenu } from '../../../../src/main/menu/menu'
+import type { MenuHost } from '../../../../src/main/ports/menu-host'
 
-vi.mock('electron', () => ({
-  Menu: {
-    buildFromTemplate: () => ({ getMenuItemById: () => null }),
-    setApplicationMenu: () => void built.count++,
-    getApplicationMenu: () => null
-  }
-}))
-
-const { installMenu } = await import('../../../../src/main/menu/menu')
+/** Das native Menü ohne Electron (Port `MenuHost`): zählt, wie oft es gesetzt wurde, und merkt sich die Schalter. */
+function fakeMenus() {
+  const switched = new Map<string, boolean>()
+  const checked = new Map<string, boolean>()
+  const menus = {
+    popup: vi.fn(),
+    setAppMenu: vi.fn(),
+    setEnabled: vi.fn((id: string, enabled: boolean) => void switched.set(id, enabled)),
+    setChecked: vi.fn((id: string, on: boolean) => void checked.set(id, on)),
+    popupAppMenu: vi.fn()
+  } satisfies MenuHost
+  return { menus, switched, checked }
+}
 
 /** Eine Menge Zuhörer mit Abmelden, wie Sprache, Seitenleiste und „Claude bereit“ sie halten. */
 function listeners<T extends unknown[]>() {
@@ -33,13 +37,15 @@ function listeners<T extends unknown[]>() {
   }
 }
 
-function menuParts() {
+function menuParts({ ready: isReady = true, focusedEnvironment = true } = {}) {
+  const native = fakeMenus()
   const language = listeners<[Language]>()
   const ready = listeners<[]>()
   const sidebar = listeners<[]>()
   const focus = { active: 0 }
   const broadcast = vi.fn()
   const parts = {
+    menus: native.menus,
     platform: { id: 'linux' },
     appFiles: { info: () => ({ packaged: false, version: '1.0.0', runtime: '1' }), logFolder: () => '/logs' },
     autoSave: { setAutoSave: vi.fn(), autoSaveOn: () => false },
@@ -48,13 +54,13 @@ function menuParts() {
     diagnostics: { diagnosticsRecording: () => false },
     host: { dialog: {}, shell: {} },
     windows: { showStartWindow: vi.fn(), zoomPage: vi.fn() },
-    registry: { focusedPage: () => null, environmentOf: () => null },
+    registry: { focusedPage: () => ({ id: 1 }), environmentOf: () => (focusedEnvironment ? { path: '/a' } : null) },
     language: {
       languageSetting: () => 'system',
       setLanguageSetting: vi.fn(),
       onLanguageChanged: language.add
     },
-    claudeReady: { ready: () => true, onChanged: ready.add },
+    claudeReady: { ready: () => isReady, onChanged: ready.add },
     sidebar: { sidebarCollapsed: () => false, onSidebarCollapsedSet: sidebar.add },
     log: { error: vi.fn() },
     shell: {
@@ -70,19 +76,18 @@ function menuParts() {
     sidebar: sidebar.set.size,
     focus: focus.active
   })
-  return { parts, language, broadcast, active }
+  return { parts, language, sidebar, broadcast, active, native }
 }
 
 describe('installMenu', () => {
   it('baut das Menü neu, wenn sich die Sprache ändert, und meldet es den Fenstern', () => {
-    const { parts, language, broadcast } = menuParts()
-    built.count = 0
+    const { parts, language, broadcast, native } = menuParts()
 
     const menu = installMenu(parts)
-    expect(built.count).toBe(1)
+    expect(native.menus.setAppMenu).toHaveBeenCalledOnce()
     for (const listener of language.set) listener('en')
 
-    expect(built.count).toBe(2)
+    expect(native.menus.setAppMenu).toHaveBeenCalledTimes(2)
     expect(broadcast).toHaveBeenCalledWith(appContract.languageChanged, 'en')
     menu.dispose()
   })
@@ -96,5 +101,30 @@ describe('installMenu', () => {
     menu.dispose()
 
     expect(active()).toEqual({ language: 0, ready: 0, sidebar: 0, focus: 0 })
+  })
+
+  it('schaltet die Einträge einer Umgebung nach dem Fenster vorn und „Neue Session“ nach Claude Code (U14, app-rahmen/32)', () => {
+    const ready = menuParts({ ready: true })
+    installMenu(ready.parts).dispose()
+    expect(ready.native.switched.get('file-search')).toBe(true)
+    expect(ready.native.switched.get('new-session')).toBe(true)
+
+    const waiting = menuParts({ ready: false })
+    installMenu(waiting.parts).dispose()
+    expect(waiting.native.switched.get('file-search')).toBe(true)
+    expect(waiting.native.switched.get('new-session')).toBe(false)
+
+    const start = menuParts({ focusedEnvironment: false })
+    installMenu(start.parts).dispose()
+    expect(start.native.switched.get('file-search')).toBe(false)
+    expect(start.native.switched.get('open-folder')).toBeUndefined()
+  })
+
+  it('hakt „Ansicht → Seitenleiste“ nach dem Stand an, auch wenn er gleich bleibt (app-rahmen/31)', () => {
+    const { parts, sidebar, native } = menuParts()
+    const menu = installMenu(parts)
+    for (const listener of sidebar.set) listener()
+    expect(native.menus.setChecked).toHaveBeenLastCalledWith('sidebar-toggle', true)
+    menu.dispose()
   })
 })

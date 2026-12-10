@@ -56,6 +56,8 @@ export interface FakeWindow extends EventEmitter {
   flashFrame: ReturnType<typeof vi.fn<(flash: boolean) => void>>
   setProgressBar: ReturnType<typeof vi.fn<(progress: number, options?: { mode: string }) => void>>
   setOverlayIcon: ReturnType<typeof vi.fn<(icon: unknown, description: string) => void>>
+  /** Wie `AppWindow.setAttentionDot` (Port `app-windows.ts`). */
+  setAttentionDot: ReturnType<typeof vi.fn<(description: string | null) => void>>
 }
 
 let nextId = 1
@@ -132,7 +134,8 @@ export function createFakeWindow(
     },
     flashFrame: vi.fn(),
     setProgressBar: vi.fn(),
-    setOverlayIcon: vi.fn()
+    setOverlayIcon: vi.fn(),
+    setAttentionDot: vi.fn()
   })
   return window
 }

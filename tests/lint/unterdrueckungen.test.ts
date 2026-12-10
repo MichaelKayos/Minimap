@@ -5,14 +5,14 @@ import { sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Die Deckel der Liste in eslint-suppressions.json, Stand codebase-quality/74: 23 Dateien mit zusammen
- * 26 Unterdrückungen. Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden
+ * Die Deckel der Liste in eslint-suppressions.json, Stand technik/169: 6 Dateien mit zusammen
+ * 7 Unterdrückungen (Gründe je Datei im Ticket technik/169). Die Liste ist erzeugt (`eslint --suppress-rule`), und der Befehl nimmt jeden
  * Verstoß auf: Ohne Deckel wüchse sie unbemerkt. Wer Verstöße behebt, senkt die Zahlen hier mit.
  * Eine neue Datei kommt nicht hinzu: Der Verstoß wird behoben, nicht aufgenommen. Gezählt wird, nicht
  * nach Namen gesucht, damit ein Umzug einer Datei den Test nicht bricht.
  */
-const maxFiles = 23
-const maxSuppressions = 26
+const maxFiles = 6
+const maxSuppressions = 7
 
 describe('Liste der Unterdrückungen', () => {
   const list = JSON.parse(readFileSync('eslint-suppressions.json', 'utf8')) as Record<
