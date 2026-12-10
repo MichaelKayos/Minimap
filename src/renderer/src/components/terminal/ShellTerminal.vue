@@ -25,7 +25,9 @@ import { fitScheduler, resizeThrottle, terminalSizingFor } from '../../terminal/
  * zwischen Kachel und Feld um und hat an beiden Orten dieselbe Größe; die
  * Kachel zeigt davon verkleinert die unteren Zeilen. Es startet die Shell
  * selbst (`shell.open`), sobald es seine Größe kennt, ohne Start-Schritte; bis
- * die erste Ausgabe kommt, steht dort kurz „Terminal wird verbunden“.
+ * die erste Ausgabe kommt, steht dort kurz „Terminal wird verbunden“. Nach dem
+ * Neuladen des Fensters öffnet es so die Shell, die weiterlief: Ihr Puffer kommt
+ * als erste Ausgabe, bei einer beendeten danach ihr Ende (terminal/48).
  */
 const props = defineProps<{
   shellId: string

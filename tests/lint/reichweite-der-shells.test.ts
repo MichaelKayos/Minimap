@@ -1,5 +1,5 @@
 // Shells sind keine Sessions (terminal/42, Entscheidung 12): Nur Raster, Felder,
-// Karte und Verlauf lesen ihren Store. Kein Status-Zähler, Filter, keine
+// Karte, Verlauf und die gemerkte Anordnung (terminal/48) lesen ihren Store. Kein Status-Zähler, Filter, keine
 // Benachrichtigung, keine Kosten, kein Canvas und kein Session-Baum kennt sie.
 // Ein neuer Leser fällt hier auf und muss bewusst dazukommen.
 import { readdirSync, readFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ function sources(folder: string): string[] {
   })
 }
 
-it('nur Raster, Felder, Karte und Verlauf lesen den Store der Shells', () => {
+it('nur Raster, Felder, Karte, Verlauf und die gemerkte Anordnung lesen den Store der Shells', () => {
   const readers = sources(root)
     .filter((path) => /from '(\.\.?\/)+(stores\/)?shells'/.test(readFileSync(path, 'utf8')))
     .map((path) => relative(root, path).replaceAll('\\', '/'))
@@ -30,6 +30,7 @@ it('nur Raster, Felder, Karte und Verlauf lesen den Store der Shells', () => {
     'components/terminal/ShellTerminal.vue',
     'components/terminal/ShellTile.vue',
     'composables/use-view-history.ts',
+    'stores/layout-memory.ts',
     'stores/terminals.ts'
   ])
 })

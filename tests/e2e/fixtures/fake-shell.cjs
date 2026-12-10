@@ -1,7 +1,8 @@
 // Eine Shell für die E2E (terminal/42): Eingabezeile mit Echo, ein paar Befehle.
 // `pwd` und `env NAME` zeigen Ordner und Umgebung, `flut` gibt 5 MB in farbigen
 // Zeilen aus (Last wie eine große Datei), `endlos` schreibt wie `yes` ohne Ende,
-// bis ^C kommt, `exit [n]` endet mit dem Code.
+// bis ^C kommt, `ticken` schreibt alle 100 ms `tick n` wie ein Dev-Server, bis ^C
+// (terminal/48), `exit [n]` endet mit dem Code.
 const prompt = () => process.stdout.write('\r\nfake$ ')
 let line = ''
 
@@ -35,13 +36,23 @@ function yes() {
   pump()
 }
 
+/** Wie ein Dev-Server: alle 100 ms eine Zeile, bis ^C. */
+let ticking
+function tick() {
+  let n = 0
+  ticking = setInterval(() => process.stdout.write(`tick ${++n}\r\n`), 100)
+}
+
 function run(command) {
   const [name, ...args] = command.trim().split(/\s+/)
   if (!name) return prompt()
   if (name === 'exit') return process.exit(Number(args[0] ?? 0))
   if (name === 'pwd') process.stdout.write(`\r\n${process.cwd()}`)
   else if (name === 'env') process.stdout.write(`\r\n${args[0]}=${process.env[args[0]] ?? '(leer)'}`)
-  else if (name === 'endlos') {
+  else if (name === 'ticken') {
+    process.stdout.write('\r\n')
+    return tick()
+  } else if (name === 'endlos') {
     process.stdout.write('\r\n')
     return yes()
   } else if (name === 'flut') {
@@ -68,6 +79,11 @@ process.stdin.on('data', (data) => {
       if (endless) {
         endless = false
         process.stdout.write('\r\nENDLOS ENDE')
+      }
+      if (ticking) {
+        clearInterval(ticking)
+        ticking = undefined
+        process.stdout.write('TICKEN ENDE')
       }
       line = ''
       process.stdout.write('^C')

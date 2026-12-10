@@ -643,6 +643,8 @@ let stopGo: (() => void) | undefined
 let stopNotices: (() => void) | undefined
 let stopSidebarToggle: (() => void) | undefined
 onMounted(() => {
+  // Vor allem anderen: Die Shells vom Neuladen kommen zurück, bevor das Fenster neue Nummern vergibt (terminal/48).
+  void shells.restore()
   edits.follow()
   deleting.follow()
   terminals.follow()

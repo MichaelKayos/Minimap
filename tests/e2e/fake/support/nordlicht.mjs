@@ -92,6 +92,9 @@ export function nordlicht(define) {
       if (keptWindow) {
         try {
           await switchTo(keptWindow)
+          // Shells überstehen das Neuladen (terminal/48): Ein Fenster mit Shells schließt über den
+          // Weg der Startseite, damit der nächste Fall ohne sie beginnt.
+          if ((await inPage(() => window.minimap.shell.kept())).length) throw new Error('Das Fenster hat Shells.')
           // Was der Fall im Fenster eingestellt hat und ein Neuladen überlebt.
           await host.viewport.clear()
           await host.media.emulate({ reducedMotion: null })

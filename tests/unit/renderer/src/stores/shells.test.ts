@@ -1,4 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
+import { shell as shellContract } from '../../../../../src/shared/contract/shell'
+import { fakeApi } from '../../../api-module'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Content } from '../../../../../src/renderer/src/shell/layout'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
@@ -89,5 +91,45 @@ describe('Wohin Shells reichen (terminal/42, Entscheidung 12; welche Dateien sie
     const sessions = useSessionsStore()
     expect(sessions.sessions ?? []).toEqual([])
     expect(sessions.inRaster ?? []).toEqual([])
+  })
+})
+
+describe('nach dem Neuladen des Fensters (terminal/48)', () => {
+  const kept = [
+    { shellId: '1', shell: 'pwsh', folder: 'D:\\nordlicht', ended: false },
+    { shellId: '3', shell: 'pwsh', folder: 'D:\\nordlicht\\src', ended: true }
+  ]
+
+  it('stehen die Shells wieder da, in ihrer Reihenfolge, mit Zustand, Shell und Ordner', async () => {
+    fakeApi().answer(shellContract.kept, () => kept)
+    expect(await shells.restore()).toEqual(new Set(['1', '3']))
+    expect(shells.shells).toEqual([
+      { id: '1', state: 'open', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht' },
+      { id: '3', state: 'ended', connected: false, shell: 'pwsh', folder: 'D:\\nordlicht\\src' }
+    ])
+  })
+
+  it('eine neue Shell bekommt keine Nummer einer alten, auch wenn sie vor der Antwort bestellt wurde', async () => {
+    let answer!: (value: typeof kept) => void
+    fakeApi().answer(shellContract.kept, () => new Promise((resolve) => (answer = resolve)))
+    const restoring = shells.restore()
+    shells.openNew()
+    expect(shells.shells).toEqual([])
+    answer(kept)
+    await restoring
+    await Promise.resolve()
+    expect(shells.shells.map(({ id }) => id)).toEqual(['1', '3', '4'])
+    expect(contents()).toEqual([shell('4')])
+  })
+
+  it('holt einmal je Seite; scheitert es, beginnt das Fenster ohne', async () => {
+    fakeApi().answer(shellContract.kept, () => {
+      throw new Error('weg')
+    })
+    expect(await shells.restore()).toEqual(new Set())
+    await shells.restore()
+    expect(fakeApi().shell.kept).toHaveBeenCalledOnce()
+    shells.openNew()
+    expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
   })
 })

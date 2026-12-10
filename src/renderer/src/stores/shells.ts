@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
-import type { ShellOpened } from '../../../shared/terminal'
+import type { ShellKept, ShellOpened } from '../../../shared/terminal'
+import { api } from '../app/api'
+import { reportError } from '../shell/report-error'
 import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
 import { useViewStore } from './view'
@@ -26,15 +28,19 @@ export interface ShellEntry {
 
 /**
  * Die Shells des Fensters in der Reihenfolge ihrer Erstellung. Sie leben so lange
- * wie das Fenster (Fenster-Bereich): Beim Neuladen beginnt die Liste leer, der
- * Hauptprozess beendet die alten (bis terminal/48). Wohin eine neue kommt,
- * entscheidet die Anordnung (`view.open`, terminal/35).
+ * wie das Fenster (Fenster-Bereich) und überstehen sein Neuladen: Die neue Seite
+ * holt sie zuerst vom Hauptprozess (`restore`), ihre Terminals öffnen sie wieder
+ * und bekommen den Puffer (terminal/48). Wohin eine neue kommt, entscheidet die
+ * Anordnung (`view.open`, terminal/35).
  */
 export const useShellsStore = defineStore('shells', () => {
   const view = useViewStore()
   const shells = ref<ShellEntry[]>([])
-  /** Wie viele Nummern dieses Fenster schon vergab: Keine kommt zweimal. */
+  /** Wie viele Nummern dieses Fenster schon vergab, auch vor dem Neuladen: Keine kommt zweimal. */
   let count = 0
+  /** Die Shells, die das Neuladen überstanden; bis sie da sind, vergibt das Fenster keine Nummer. */
+  let restoring: Promise<ReadonlySet<string>> | undefined
+  let restored = false
 
   /** Die Nummern der Shells des Fensters, für Zurück und Vor (`resolveWith`). */
   const ids = computed(() => new Set(shells.value.map(({ id }) => id)))
@@ -56,18 +62,61 @@ export const useShellsStore = defineStore('shells', () => {
   }
 
   /**
+   * Holt einmal je Seite die Shells, die das Neuladen des Fensters überstanden
+   * (terminal/48), mit Zustand, Shell und Ordner; ihre Terminals öffnen sie
+   * wieder. Neue Nummern zählen danach weiter. Das Ergebnis sind ihre Nummern,
+   * für die gemerkte Anordnung. Scheitert es, beginnt das Fenster ohne.
+   */
+  function restore(): Promise<ReadonlySet<string>> {
+    restoring ??= api.shell
+      .kept()
+      .catch((error: unknown) => {
+        reportError('Shells nach dem Neuladen holen', error)
+        return []
+      })
+      // Ohne Antwort gilt: keine.
+      .then((answer: readonly ShellKept[] | undefined) => {
+        const kept = answer ?? []
+        const known = new Set(shells.value.map(({ id }) => id))
+        const back = kept.filter(({ shellId }) => !known.has(shellId))
+        shells.value = [
+          ...back.map(({ shellId, shell, folder, ended }): ShellEntry => ({
+            id: shellId,
+            state: ended ? 'ended' : 'open',
+            connected: false,
+            shell,
+            folder
+          })),
+          ...shells.value
+        ]
+        count = Math.max(count, ...kept.map(({ shellId }) => Number(shellId)).filter(Number.isSafeInteger))
+        restored = true
+        return new Set(kept.map(({ shellId }) => shellId))
+      })
+    return restoring
+  }
+
+  /** Holt das Fenster gerade die Shells vom Neuladen, erst danach: Sonst bekäme eine neue die Nummer einer alten. */
+  function afterRestore(act: () => void): void {
+    if (!restoring || restored) return act()
+    void restoring.then(act)
+  }
+
+  /**
    * „Neues Terminal“: eine neue Shell in einem neuen Feld neben dem aktiven; ein
    * leeres aktives Feld füllt sie, ohne Anordnung steht sie im Vollbild
    * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst.
    */
   function openNew(): void {
-    view.open({ kind: 'shell', shell: create() })
+    afterRestore(() => view.open({ kind: 'shell', shell: create() }))
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    view.dispatch({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
-    view.activate(pane)
+    afterRestore(() => {
+      view.dispatch({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
+      view.activate(pane)
+    })
   }
 
   /** Ein Klick auf die Kachel: Ihr Feld wird aktiv, sonst bekommt sie ein neues (Entscheidung 22). */
@@ -101,5 +150,19 @@ export const useShellsStore = defineStore('shells', () => {
     return pane !== undefined && pane === view.activePane
   }
 
-  return { shells, ids, inArrangement, byId, openNew, openInto, show, opened, connected, ended, paneOf, hasKeys }
+  return {
+    shells,
+    ids,
+    inArrangement,
+    byId,
+    restore,
+    openNew,
+    openInto,
+    show,
+    opened,
+    connected,
+    ended,
+    paneOf,
+    hasKeys
+  }
 })

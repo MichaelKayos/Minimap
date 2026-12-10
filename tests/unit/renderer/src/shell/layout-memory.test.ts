@@ -65,10 +65,28 @@ describe('toStored (app-rahmen/43)', () => {
     expect(toStored(single('p1'))).toBeUndefined()
   })
 
-  it('merkt keine Shell: Sie endet mit dem Fenster; nur mit Shells bleibt nichts (terminal/42)', () => {
+  it('merkt Shells mit ihrer Nummer, damit ihr Feld das Neuladen übersteht (terminal/48)', () => {
     const withShell = split(single('p1', terminal('a')), 'p1', 'right', 'p2', shell('1'))
-    expect(toStored(withShell)).toEqual({ root: { kind: 'pane', content: terminal('a') }, active: 0 })
-    expect(toStored(split(single('p1', shell('1')), 'p1', 'right', 'p2', shell('2')))).toBeUndefined()
+    const stored = toStored(withShell)!
+    expect(stored.active).toBe(1)
+    expect(stored.root).toEqual({
+      kind: 'split',
+      direction: 'row',
+      children: [
+        { kind: 'pane', content: terminal('a') },
+        { kind: 'pane', content: shell('1') }
+      ],
+      shares: expect.any(Array)
+    })
+  })
+
+  it('nach dem Neuladen kommen die Felder der Shells zurück, die das Fenster noch hat; nach einem Neustart fallen sie weg (terminal/48)', () => {
+    const stored = toStored(split(single('p1', terminal('a')), 'p1', 'right', 'p2', shell('1')))!
+    const reloaded = fromStored(stored, 1, resolveWith([running('a')], readOnly, { shells: new Set(['1']) }))!
+    expect(contents(reloaded)).toEqual([terminal('a'), shell('1')])
+    expect(reloaded.active).toBe('p2')
+    const restarted = fromStored(stored, 1, resolveWith([running('a')], readOnly))!
+    expect(contents(restarted)).toEqual([terminal('a')])
   })
 })
 
