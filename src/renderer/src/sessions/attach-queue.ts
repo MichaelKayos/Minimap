@@ -95,7 +95,7 @@ export function turnKey(sessionId: SessionId, attempt: number): string {
 }
 
 /** Wo die Sessions des Fensters gerade stehen: in Feldern, im Raster und davon sichtbar. */
-export interface AttachPlaces {
+interface AttachPlaces {
   fields: readonly SessionId[]
   tileOrder: readonly SessionId[]
   visibleTiles: ReadonlySet<SessionId>
