@@ -1,0 +1,38 @@
+# 56: Zur Zeile springen
+
+**What to build:** Ein Klick auf `src/foo.ts:42` im Terminal öffnet die Datei an Zeile 42: Die Zeile steht im oberen Drittel, die Schreibmarke an ihrem Anfang.
+
+**Type:** task
+
+**Blocked by:** 55
+
+**Status:** ready-for-agent
+
+## Entscheidungen
+
+Aus dem Grilling vom 2026-12-10 (Fragen Q8, Q13 bis Q16).
+
+1. **Ziel merken:** Der Inhalt eines Feldes mit Datei (`Content` `{ kind: 'file', path }` in `src/renderer/src/frame/layout.ts`) bekommt eine optionale Zielzeile und -spalte. `view.showFile` nimmt sie mit.
+2. **Anzeige:** Die Zeile steht etwa im oberen Drittel des Editors; die Schreibmarke steht am Zeilenanfang, bei `:zeile:spalte` an der Spalte. Keine zusätzliche Hervorhebung.
+3. **Bereiche:** `:42-50` springt zu Zeile 42, ohne Auswahl.
+4. **Schon offen:** Ist die Datei schon in einem Feld, springt dieses Feld bei einem neuen Klick zur neuen Zeile. Ungespeicherte Änderungen bleiben.
+5. **Ohne Editor:** Leseansicht von Markdown, Bilder und SVG übergehen die Zeile; die Datei öffnet einfach. Eine Zeile hinter dem Ende springt zur letzten Zeile. Keine Meldung.
+6. **Nur einmal:** Das Ziel gilt für das Öffnen; danach bewegt sich die Schreibmarke frei, und ein Neuladen der Datei springt nicht zurück.
+
+## Hinweise
+
+- Der Editor ist ein durchsichtiges `<textarea>` über hervorgehobenem HTML mit `<pre>`-Spalte für die Zeilennummern (`src/renderer/src/components/preview/FilePreviewCode.vue`). Ein Sprung braucht dort Scrollen und `setSelectionRange`.
+- Gespeicherte Anordnungen dürfen das Ziel nicht behalten (Schema der gespeicherten Anordnung prüfen).
+
+## Abnahmekriterien
+
+- [ ] Unit-Test: `showFile` mit Zeile legt das Ziel am Feld ab; ein zweiter Aufruf für dieselbe Datei mit anderer Zeile setzt das neue Ziel im selben Feld.
+- [ ] Komponententest `FilePreviewCode`: Mit Ziel steht die Schreibmarke am Anfang der Zeile (oder an der Spalte) und die Zeile im oberen Drittel; Zeile hinter dem Ende geht zur letzten Zeile; ungespeicherte Änderungen bleiben.
+- [ ] Markdown in der Leseansicht und Bilder öffnen mit Ziel ohne Fehler und ohne Meldung.
+- [ ] Ein Klick auf `pfad:42` und `pfad:42-50` im Terminal springt zu Zeile 42, `pfad:42:7` an Spalte 7.
+- [ ] Die gespeicherte Anordnung enthält kein Ziel.
+- [ ] Ein E2E-Fall: Die Session gibt `pfad:zeile` aus, der Klick öffnet die Datei, die Schreibmarke steht in dieser Zeile.
+
+## Comments
+
+- 2026-12-10, angelegt aus dem Grilling „Dateipfade im Terminal anklickbar“.
