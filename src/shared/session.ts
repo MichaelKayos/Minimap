@@ -1,6 +1,7 @@
 import type { SessionMenuCommandId } from './commands'
 import type { Failure } from './failure'
 import type { Messages } from './i18n'
+import type { SessionId } from './brands'
 
 /** Die vier Status, der dringendste zuerst. */
 export const sessionStatuses = ['needs-you', 'free', 'running', 'ended'] as const
@@ -85,7 +86,7 @@ export interface SessionList {
 
 /** Eine Session der Umgebung, so wie ihre Kachel sie zeigt. */
 export interface Session {
-  id: string
+  id: SessionId
   /** Arbeitsordner. */
   cwd: string
   /** Zeitpunkt der letzten Aktivität in Millisekunden seit 1970. */
@@ -102,9 +103,9 @@ export interface Session {
   /** Bei *braucht dich*: worauf sie wartet, wie `claude agents --json` es sagt (etwa `permission prompt`). */
   waitingFor?: string | undefined
   /** Frühere IDs derselben Session, die jüngste zuerst. */
-  replaces?: string[] | undefined
+  replaces?: SessionId[] | undefined
   /** Die Session, aus der diese mit `claude --bg` gestartet wurde (ihre heutige ID). Fehlt, wenn das unbekannt ist. */
-  startedFrom?: string | undefined
+  startedFrom?: SessionId | undefined
   title?: string | undefined
   model?: string | undefined
   lastMessage?: string | undefined
@@ -134,13 +135,13 @@ export type HistoryEntry =
 /** Die Session mit dieser ID. Nach `/bg` kann es ihre frühere sein. */
 export function sessionByAnyId<T extends Pick<Session, 'id' | 'replaces'>>(
   sessions: T[],
-  sessionId: string
+  sessionId: SessionId
 ): T | undefined {
   return sessions.find(({ id }) => id === sessionId) ?? sessions.find(({ replaces }) => replaces?.includes(sessionId))
 }
 
 /** Ergebnis von „Neue Session“. */
-export type StartSessionResult = { ok: true; sessionId: string } | StartSessionFailure
+export type StartSessionResult = { ok: true; sessionId: SessionId } | StartSessionFailure
 
 interface StartSessionFailure {
   ok: false
@@ -169,7 +170,7 @@ export interface SessionMenuEntry {
 
 /** Was im Rechtsklick-Menü einer Kachel gewählt wurde. */
 export interface SessionMenuChoice {
-  sessionId: string
+  sessionId: SessionId
   action: SessionMenuAction
 }
 

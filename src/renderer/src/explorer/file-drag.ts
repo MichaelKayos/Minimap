@@ -4,6 +4,7 @@
  * selbst: Daten von außen kann jedes Programm beliebig füllen.
  */
 import type { PaneId } from '../../../shared/pane'
+import type { SessionId } from '../../../shared/brands'
 
 const DRAG_TYPE = 'application/x-minimap-file'
 
@@ -51,9 +52,9 @@ export function droppedPath(data: DataTransfer | null): string | undefined {
 const SESSION_TYPE = 'application/x-minimap-session'
 
 /** Der neueste Zug einer Session aus dem Popup, mit eigener Marke. */
-let latestSession: { token: string; sessionId: string } | undefined
+let latestSession: { token: string; sessionId: SessionId } | undefined
 
-export function startSessionDrag(data: DataTransfer, sessionId: string): void {
+export function startSessionDrag(data: DataTransfer, sessionId: SessionId): void {
   latestSession = { token: crypto.randomUUID(), sessionId }
   data.setData(SESSION_TYPE, latestSession.token)
   data.effectAllowed = 'move'
@@ -83,7 +84,7 @@ export function isEdgeDrag(data: DataTransfer | null): boolean {
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */
 export function droppedTarget(
   data: DataTransfer | null
-): { path: string } | { sessionId: string } | { pane: PaneId } | undefined {
+): { path: string } | { sessionId: SessionId } | { pane: PaneId } | undefined {
   const path = droppedPath(data)
   if (path !== undefined) return { path }
   const paneToken = data?.getData(PANE_TYPE)

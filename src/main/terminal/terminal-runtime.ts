@@ -23,6 +23,7 @@ import type { Logger } from '../ports/logger'
 import type { PtyHandle, PtyPort } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
+import type { SessionId } from '../../shared/brands'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
 export interface Runtime {
@@ -57,7 +58,7 @@ export type Performers<E extends { kind: string }> = {
 
 /** Die Session, wie `claude attach` sie startet. */
 export interface AttachTarget {
-  id: string
+  id: SessionId
   attachId: AttachId
   cwd: string
 }
@@ -75,7 +76,7 @@ export interface PtyParts {
  */
 export function lifecyclePerformers(
   runtimes: Map<number, Runtime>,
-  changed: (exitedId?: string) => void
+  changed: (exitedId?: SessionId) => void
 ): Performers<LifecycleEffect> {
   const runtime = (pty: number): Runtime | undefined => runtimes.get(pty)
   return {

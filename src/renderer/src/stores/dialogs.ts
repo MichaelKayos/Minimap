@@ -8,6 +8,7 @@ import { useOverlay } from '../composables/use-overlay'
 import type { DialogPreset } from '../sessions/dialog-preset'
 import { followCommands } from '../menus/window-commands'
 import { useOverlaysStore } from './overlays'
+import type { SessionId } from '../../../shared/brands'
 
 /** Die Dialoge des Workflow-Boards (`workflow-dialogs.ts`); `epic` sind die zu Epics (workflow-board/50). */
 export type BoardDialog =
@@ -31,9 +32,9 @@ export type EpicDialog =
  */
 type OpenDialog =
   | { kind: 'new-session'; preset?: DialogPreset | undefined }
-  | { kind: 'rename'; sessionId: string }
+  | { kind: 'rename'; sessionId: SessionId }
   /** „Verknüpfen …“ bzw. „Verknüpfung ändern …“ aus dem Kontextmenü des Session-Baums (sessions/55). */
-  | { kind: 'link'; sessionId: string }
+  | { kind: 'link'; sessionId: SessionId }
   /** Die Suche nach Dateinamen. Sie macht jedem anderen Dialog Platz. */
   | { kind: 'search' }
   /** „Neue Session mit Datei…“ (session-templates/08): die Auswahl der Vorlagen, danach „Neue Session“. */

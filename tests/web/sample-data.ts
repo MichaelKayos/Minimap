@@ -18,6 +18,7 @@ import type { Feature, Ticket, WorkflowConfigState, WorkflowSnapshot } from '../
 import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from '../../src/shared/workflow/prompt'
 import { createFakeTransport, type FakeTransport } from '../support/fake-transport'
 import { entryPath } from '@src/shared/brands'
+import { sid } from '@tests/fakes/session-id'
 
 /** Welche Ansicht das Fenster zeigt: die Umgebung oder die Startseite ohne Umgebung. */
 export type WebView = 'environment' | 'start'
@@ -31,7 +32,7 @@ const recent: RecentEnvironment[] = [
 const hour = 60 * 60 * 1000
 const sessions: Session[] = [
   {
-    id: 'sitzung-1',
+    id: sid('sitzung-1'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 8, 7, 30),
     archived: false,
@@ -46,7 +47,7 @@ const sessions: Session[] = [
     subagents: []
   },
   {
-    id: 'sitzung-2',
+    id: sid('sitzung-2'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 8, 6, 0),
     archived: false,
@@ -60,7 +61,7 @@ const sessions: Session[] = [
     subagents: []
   },
   {
-    id: 'sitzung-3',
+    id: sid('sitzung-3'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 7, 12, 0),
     archived: false,
@@ -74,7 +75,7 @@ const sessions: Session[] = [
     subagents: []
   },
   {
-    id: 'sitzung-4',
+    id: sid('sitzung-4'),
     cwd: environment.path,
     lastActivity: Date.UTC(2026, 11, 5, 12, 0) - hour,
     archived: false,

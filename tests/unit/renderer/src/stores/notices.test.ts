@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NOTICE_TTL, useNoticesStore } from '@src/renderer/src/stores/notices'
+import { sid } from '@tests/fakes/session-id'
 
 let notices: ReturnType<typeof useNoticesStore>
 beforeEach(() => {
@@ -95,10 +96,10 @@ describe('Hinweise: Schließen', () => {
   })
 
   it('„Fortsetzen“ nimmt den Hinweis nach dem Beenden und gibt die Session zurück', () => {
-    notices.showStopped('s1', 'Titel', true)
+    notices.showStopped(sid('s1'), 'Titel', true)
     expect(notices.takeUndo()).toBe('s1')
     expect(notices.stopNotice).toBeUndefined()
-    notices.showStopped('s2', 'Titel', false)
+    notices.showStopped(sid('s2'), 'Titel', false)
     expect(notices.takeUndo()).toBeUndefined()
     expect(notices.stopNotice).toMatchObject({ sessionId: 's2', success: false })
   })

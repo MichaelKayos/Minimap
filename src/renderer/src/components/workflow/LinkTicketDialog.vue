@@ -17,8 +17,9 @@ import { featureTitle } from '../../workflow/ticket-view'
 import type { SessionLink } from '../../sessions/dialog-preset'
 import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
+import type { SessionId } from '../../../../shared/brands'
 
-const props = defineProps<{ sessionId: string }>()
+const props = defineProps<{ sessionId: SessionId }>()
 const emit = defineEmits<{ close: [] }>()
 
 const board = useWorkflowStateStore()

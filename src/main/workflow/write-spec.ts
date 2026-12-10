@@ -2,7 +2,7 @@
  * Schreibt `spec.md` der Features: bearbeiten und Epics zuordnen. Jede
  * Änderung gilt nur für den gelesenen Stand der Datei.
  */
-import { childEntry, type EntryPath } from '../../shared/brands'
+import { childEntry, type EntryPath, type SessionId } from '../../shared/brands'
 import { type EpicAssignment, type Feature, type FeatureEditResult, type Ticket } from '../../shared/workflow/model'
 import {
   assignedEpicSpec,
@@ -132,7 +132,7 @@ async function assignEpicTo(
  */
 export async function linkFeatureSession(
   write: BoardWrite,
-  input: { feature: string; sessionId: string }
+  input: { feature: string; sessionId: SessionId }
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(write, input.feature)
@@ -155,7 +155,7 @@ export async function linkFeatureSession(
  */
 export async function unlinkFeatureSession(
   write: BoardWrite,
-  input: { feature: string; sessionIds: readonly string[] }
+  input: { feature: string; sessionIds: readonly SessionId[] }
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(write, input.feature)

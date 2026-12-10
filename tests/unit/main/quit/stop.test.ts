@@ -10,6 +10,8 @@ import { createStopFromWindow, type StopFromWindowDependencies } from '@src/main
 import type { StopQuestions } from '@src/main/quit/stop-question'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
+import { sid } from '@tests/fakes/session-id'
+import type { SessionId } from '@src/shared/brands'
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
@@ -19,10 +21,10 @@ vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
 const askStop = vi.fn<StopQuestions['askStop']>()
 const stopFromWindow = createStopFromWindow({ askStop })
 /** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
-const closeTerminal = vi.fn<(sessionId: string) => Promise<Failure | undefined>>()
-const hasTerminalWork = vi.fn<(sessionId: string) => boolean>()
+const closeTerminal = vi.fn<(sessionId: SessionId) => Promise<Failure | undefined>>()
+const hasTerminalWork = vi.fn<(sessionId: SessionId) => boolean>()
 
-const id = 'test-session'
+const id = sid('test-session')
 /** Wie auf dem System, auf dem der Test läuft. */
 const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
 const background: ListedNow = { location: 'background', attachId: checkedAttachId('1234abcd') }
@@ -34,7 +36,7 @@ function dependencies() {
     cli: claudeCli(platform),
     listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
     listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
-    continuationOf: vi.fn(async (_id: string): Promise<string | undefined> => undefined),
+    continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),
     pushNow: vi.fn(async () => {}),
     forgetLocation: vi.fn(),
     schedulePush: vi.fn(),
@@ -196,7 +198,7 @@ describe('Session stoppen', () => {
       const deps = dependencies()
       vi.mocked(askStop).mockResolvedValue(true)
       deps.listedAfresh.mockResolvedValueOnce(undefined)
-      deps.continuationOf.mockResolvedValueOnce('continuation')
+      deps.continuationOf.mockResolvedValueOnce(sid('continuation'))
 
       await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
       expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])

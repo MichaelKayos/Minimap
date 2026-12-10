@@ -12,6 +12,7 @@ import { isArchived, isClosed, ticketOfSession, type NextStart } from '../../../
 import type { Criterion, Feature, Ticket, TicketChange } from '../../../shared/workflow/model'
 import { pathProblem, relativePath } from '../../../shared/workflow/paths'
 import { ticketStateWord, type TicketStateWord } from './ticket-state'
+import type { SessionId } from '../../../shared/brands'
 
 type WorkflowText = Messages['workflow']
 
@@ -195,7 +196,7 @@ function failedLabel(link: PendingLink, tickets: readonly Ticket[], features: re
 }
 
 export function sessionTicket(
-  sessionId: string | undefined,
+  sessionId: SessionId | undefined,
   tickets: readonly Ticket[],
   features: readonly Feature[],
   failedLinks: readonly PendingLink[]

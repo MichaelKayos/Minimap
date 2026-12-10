@@ -12,6 +12,7 @@ import { watchActivity, type ActivityWatch } from '@src/main/sessions/activity'
 import { overviewOf, sessionsOf } from '@src/main/sessions/session-list'
 import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { sid } from '@tests/fakes/session-id'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -19,14 +20,14 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 const log = { error: vi.fn(), info: vi.fn() }
 const home = join(import.meta.dirname, '../../../../fixtures/sessions', 'claude-home')
 const environment = absolutePath(resolve('/demo'))
-const drafted = 'aaaaaaaa-0000-4000-8000-000000000001'
-const archived = 'bbbbbbbb-0000-4000-8000-000000000002'
+const drafted = sid('aaaaaaaa-0000-4000-8000-000000000001')
+const archived = sid('bbbbbbbb-0000-4000-8000-000000000002')
 
 const listed: LocatedSession[] = [
   { sessionId: drafted, cwd: environment, summary: 'Entwurf', createdAt: 1, lastModified: 1 },
   { sessionId: archived, cwd: environment, summary: 'Alt', createdAt: 2, lastModified: 2 },
   {
-    sessionId: 'cccccccc-0000-4000-8000-000000000003',
+    sessionId: sid('cccccccc-0000-4000-8000-000000000003'),
     cwd: absolutePath(resolve('/anderswo')),
     summary: 'Fremd',
     lastModified: 3

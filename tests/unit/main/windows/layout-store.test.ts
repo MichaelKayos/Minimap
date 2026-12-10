@@ -7,6 +7,7 @@ import { createAppData } from '@src/main/adapters/app-data'
 import type { AppData } from '@src/main/ports/app-data'
 import { createLayoutStore, LAYOUT_WRITE_DELAY_MS, missingFiles, missingPaths } from '@src/main/windows/layout-store'
 import type { StoredLayout } from '@src/shared/contract/stored-layout'
+import { sid } from '@tests/fakes/session-id'
 
 let folder: string
 let file: string
@@ -21,7 +22,7 @@ const twoPanes: StoredLayout = {
     direction: 'row',
     children: [
       { kind: 'pane', content: { kind: 'file', path: 'docs/notiz.md' } },
-      { kind: 'pane', content: { kind: 'session', id: 'a', reading: false } }
+      { kind: 'pane', content: { kind: 'session', id: sid('a'), reading: false } }
     ],
     shares: [30, 70]
   },

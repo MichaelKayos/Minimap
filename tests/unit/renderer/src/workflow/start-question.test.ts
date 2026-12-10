@@ -2,6 +2,7 @@ import { entryPath } from '@src/shared/brands'
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
 import { questionId, questionSession } from '@src/renderer/src/workflow/start-question'
+import { sid } from '@tests/fakes/session-id'
 
 describe('questionId', () => {
   const tickets = [
@@ -22,11 +23,11 @@ describe('questionId', () => {
 describe('questionSession', () => {
   it('findet die Session nach ID', () => {
     const sessions = [session({ id: 'x' }), session({ id: 'y' })]
-    expect(questionSession(sessions, 'y')).toBe(sessions[1])
+    expect(questionSession(sessions, sid('y'))).toBe(sessions[1])
   })
 
   it('liefert nichts, wenn sie fehlt oder die Liste noch nicht gelesen ist', () => {
-    expect(questionSession([session({ id: 'x' })], 'z')).toBeUndefined()
-    expect(questionSession(undefined, 'x')).toBeUndefined()
+    expect(questionSession([session({ id: 'x' })], sid('z'))).toBeUndefined()
+    expect(questionSession(undefined, sid('x'))).toBeUndefined()
   })
 })

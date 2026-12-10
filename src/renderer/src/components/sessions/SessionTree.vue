@@ -252,7 +252,7 @@ function collapseAll(): void {
 }
 
 /** Deckt eine Session im Baum auf (Strg+Umschalt+A), ohne den Fokus zu nehmen. */
-async function reveal(sessionId: string): Promise<void> {
+async function reveal(sessionId: Session['id']): Promise<void> {
   const key = `s:${sessionId}`
   // Verbirgt die Suche die Session, gilt die Suche nicht mehr.
   if (searching.value && !ancestorKeys(nodes.value, key)) {
@@ -285,7 +285,7 @@ function openSession(session: Session): void {
 }
 
 /** „Erneut versuchen“: Kennt Minimap den Ort inzwischen, geht sie auf. */
-function retry(sessionId: string): void {
+function retry(sessionId: Session['id']): void {
   const session = store.sessions?.find(({ id }) => id === sessionId)
   if (session) openSession(session)
   else failedId.value = undefined
@@ -582,7 +582,7 @@ function resume(session: Session): void {
 }
 
 /** Archiviert eine Session; gibt den Grund zurück, wenn es nicht ging. */
-async function archiveOne(sessionId: string): Promise<string | undefined> {
+async function archiveOne(sessionId: Session['id']): Promise<string | undefined> {
   try {
     const result = await store.archive(sessionId)
     return result.ok ? undefined : result.failure.message

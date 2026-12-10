@@ -7,7 +7,7 @@
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
  * und der Zwischenspeicher mit seiner Zeitmessung.
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { Session, SessionOverview } from '../../shared/session'
 import { continuationsAmong, continuedInFrom } from '../../shared/sessions/continuations'
 import {
@@ -87,7 +87,7 @@ const sessionsInside = (
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung? */
 export function isSessionInside(
   environmentPath: AbsolutePath,
-  sessionId: string,
+  sessionId: SessionId,
   all: LocatedSession[],
   activity: ActivityWatch
 ): boolean {
@@ -96,7 +96,7 @@ export function isSessionInside(
 
 interface CurrentSessions {
   sessions: LocatedSession[]
-  predecessors: Map<string, string[]>
+  predecessors: Map<SessionId, SessionId[]>
 }
 
 /** Die Sessions der Umgebung ohne die IDs, unter denen sie früher liefen. */
@@ -143,7 +143,7 @@ export async function overviewOf(
 
 /** Was eine Kachel aus den Transkripten unter allen IDs der Session zeigt (`summaryAcrossIds`). */
 async function summaryOfIds(
-  ids: string[],
+  ids: SessionId[],
   transcripts: TranscriptIndex
 ): Promise<Omit<TranscriptSummary, 'continuedIn'>> {
   const [own, ...earlier] = await Promise.all(ids.map((id) => transcripts.summaryOf(id)))
@@ -168,7 +168,7 @@ export async function sessionsOf(
   startedFrom?: StartedFromSource
 ): Promise<Session[]> {
   const current = await currentSessions(environmentPath, all, transcripts, activity)
-  const idsOf = (sessionId: string): string[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
+  const idsOf = (sessionId: SessionId): SessionId[] => [sessionId, ...(current.predecessors.get(sessionId) ?? [])]
   const byId = new Map(all.map((info) => [info.sessionId, info]))
   const sorted = sortByStart(
     current.sessions,

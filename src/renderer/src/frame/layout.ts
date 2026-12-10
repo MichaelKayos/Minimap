@@ -9,9 +9,10 @@
  * Aufrufer (`stores/view.ts`), nie dieses Modul.
  */
 import type { PaneId } from '../../../shared/pane'
+import type { SessionId } from '../../../shared/brands'
 
 /** Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal. */
-export type Content = { kind: 'file'; path: string } | { kind: 'session'; id: string; reading: boolean }
+export type Content = { kind: 'file'; path: string } | { kind: 'session'; id: SessionId; reading: boolean }
 
 /** Ein Feld. Ohne `content` ist es leer. */
 export interface Pane {
@@ -83,7 +84,7 @@ export function findPane(layout: Layout, match: (content: Content) => boolean): 
 }
 
 /** Das Feld mit der Session, als Terminal oder als Leseansicht. */
-export function paneOfSession(layout: Layout, sessionId: string): Pane | undefined {
+export function paneOfSession(layout: Layout, sessionId: SessionId): Pane | undefined {
   return findPane(layout, (content) => content.kind === 'session' && content.id === sessionId)
 }
 
@@ -128,7 +129,7 @@ export function activate(layout: Layout, id: PaneId): Layout {
  * Die Session hat eine neue ID bekommen (`/clear`, `/bg`): Jedes Feld mit ihr
  * zeigt sie unter der neuen ID weiter, als Terminal oder Leseansicht wie vorher.
  */
-export function followSession(layout: Layout, from: string, to: string): Layout {
+export function followSession(layout: Layout, from: SessionId, to: SessionId): Layout {
   return withRoot(
     layout,
     mapPanes(layout.root, (pane) =>

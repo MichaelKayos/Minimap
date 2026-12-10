@@ -15,6 +15,7 @@ import { useSettingsStore } from './settings'
 import { useViewStore } from './view'
 import { useWorkflowNoticesStore } from './workflow-notices'
 import { useWorkflowStateStore } from './workflow-state'
+import type { SessionId } from '../../../shared/brands'
 
 type WorkflowView = 'features' | 'board'
 
@@ -164,7 +165,7 @@ export const useWorkflowNavigationStore = defineStore('workflow-navigation', () 
   }
 
   /** Aus einer Session zum Ticket: Das Vollbild weicht dem Board (`showPage`). */
-  function openTicketOfSession(sessionId: string): void {
+  function openTicketOfSession(sessionId: SessionId): void {
     const found = ticketOfSession(state.tickets, sessionId)
     if (!found) return
     openTicket(found.path)

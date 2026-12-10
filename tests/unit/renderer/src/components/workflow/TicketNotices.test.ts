@@ -8,6 +8,7 @@ import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.v
 import { openBoard, standardTickets } from './workflow-fixture'
 import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
+import { sid } from '@tests/fakes/session-id'
 
 const two = standardTickets()[1]!
 let pinia: Pinia
@@ -68,7 +69,7 @@ describe('TicketNotices', () => {
 
   it('eine gescheiterte Verknüpfung: erneut verknüpfen oder nicht mehr', async () => {
     const { wrapper, api } = await mountNotices(() => {
-      useWorkflowWritesStore().failedLinks = [{ sessionId: 's1', path: two.path }]
+      useWorkflowWritesStore().failedLinks = [{ sessionId: sid('s1'), path: two.path }]
     })
     const retry = vi.spyOn(useWorkflowWritesStore(), 'retryLink').mockImplementation(() => undefined)
     const box = wrapper.get('.ticket-notice.error')

@@ -8,9 +8,10 @@ import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import { readableFailure } from '../../errors/readable-error'
 import { useSessionsStore } from '../../stores/sessions'
+import type { SessionId } from '../../../../shared/brands'
 
 /** Der Dialog „Umbenennen“. */
-const props = defineProps<{ sessionId: string; sessions: Session[] }>()
+const props = defineProps<{ sessionId: SessionId; sessions: Session[] }>()
 const emit = defineEmits<{ close: [] }>()
 const t = useMessages()
 

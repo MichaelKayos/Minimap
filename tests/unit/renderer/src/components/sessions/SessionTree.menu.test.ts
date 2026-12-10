@@ -7,6 +7,7 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 import { session as buildSession } from '@tests/unit/builders'
+import { sid } from '@tests/fakes/session-id'
 
 const NOW = Date.now()
 const session = (id: string, extra: Partial<Session> = {}): Session =>
@@ -47,7 +48,7 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
         session('live', { status: 'running', location: 'background' }),
         session('e1'),
         session('e2'),
-        session('kind', { startedFrom: 'e1' })
+        session('kind', { startedFrom: sid('e1') })
       ],
       () => Promise.resolve({ ok: true })
     )

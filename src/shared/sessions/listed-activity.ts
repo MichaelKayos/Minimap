@@ -4,7 +4,7 @@
  * Das Abfragen steht in `src/main/sessions/activity.ts`.
  */
 import * as v from 'valibot'
-import type { AbsolutePath } from '../brands'
+import type { AbsolutePath, SessionId } from '../brands'
 import type { AttachId, ListedAgent } from '../claude/claude-cli'
 import type { HostApp, SessionLocation, SessionStatus } from '../session'
 
@@ -86,7 +86,7 @@ export function track(listed: ListedAgent, previous: TrackedActivity | undefined
 }
 
 /** Was die Oberfläche davon sieht, zum Vergleichen. */
-export function visibleState(sessions: Map<string, TrackedActivity> | undefined): string {
+export function visibleState(sessions: Map<SessionId, TrackedActivity> | undefined): string {
   if (!sessions) return ''
   return JSON.stringify(
     [...sessions]

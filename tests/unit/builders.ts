@@ -6,6 +6,7 @@
 import { activate, single, split, type Content } from '../../src/renderer/src/frame/layout'
 import type { View } from '../../src/renderer/src/frame/view-history'
 import { entryPath } from '../../src/shared/brands'
+import { sid, sids } from '../fakes/session-id'
 import type { Session } from '../../src/shared/session'
 import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflow/model'
 
@@ -25,16 +26,39 @@ export function openView(
   return { kind: 'open', layout: active, ...(via ? { via } : {}) }
 }
 
-export function session(fields: Partial<Session> = {}): Session {
-  return { id: 'session-1', cwd: '/umgebung', lastActivity: 0, archived: false, ...fields }
+/** Felder zum Überschreiben; die IDs als Text, die Marke setzt der Baustein (`sid`). */
+type SessionFields = Partial<Omit<Session, 'id' | 'replaces' | 'startedFrom'>> & {
+  id?: string
+  replaces?: string[] | undefined
+  startedFrom?: string | undefined
 }
 
-/** Felder zum Überschreiben; `path` als Text, die Marke setzt der Baustein. */
-type Fields<T extends { path: string }> = Partial<Omit<T, 'path'>> & { path?: string }
+export function session({ id = 'session-1', replaces, startedFrom, ...fields }: SessionFields = {}): Session {
+  return {
+    id: sid(id),
+    cwd: '/umgebung',
+    lastActivity: 0,
+    archived: false,
+    ...fields,
+    ...(replaces ? { replaces: sids(...replaces) } : {}),
+    ...(startedFrom ? { startedFrom: sid(startedFrom) } : {})
+  }
+}
 
-export function ticket({ path = '.scratch/alpha/issues/01-ticket.md', ...fields }: Fields<Ticket> = {}): Ticket {
+/** Felder zum Überschreiben; `path` und `sessions` als Text, die Marken setzt der Baustein. */
+type Fields<T extends { path: string; sessions: string[] }> = Partial<Omit<T, 'path' | 'sessions'>> & {
+  path?: string
+  sessions?: string[]
+}
+
+export function ticket({
+  path = '.scratch/alpha/issues/01-ticket.md',
+  sessions = [],
+  ...fields
+}: Fields<Ticket> = {}): Ticket {
   return {
     path: entryPath(path),
+    sessions: sids(...sessions),
     feature: 'alpha',
     number: '01',
     title: 'Ticket',
@@ -46,7 +70,6 @@ export function ticket({ path = '.scratch/alpha/issues/01-ticket.md', ...fields 
     blockedBy: [],
     criteria: [],
     references: [],
-    sessions: [],
     archivedFrom: '',
     resolvedFrom: '',
     sunsetFrom: '',
@@ -58,10 +81,11 @@ export function ticket({ path = '.scratch/alpha/issues/01-ticket.md', ...fields 
   }
 }
 
-export function feature({ path = '.scratch/alpha', ...fields }: Fields<Feature> = {}): Feature {
+export function feature({ path = '.scratch/alpha', sessions = [], ...fields }: Fields<Feature> = {}): Feature {
   return {
     id: 'alpha',
     path: entryPath(path),
+    sessions: sids(...sessions),
     title: 'Alpha',
     description: '',
     hasSpec: true,
@@ -70,7 +94,6 @@ export function feature({ path = '.scratch/alpha', ...fields }: Fields<Feature> 
     sunset: false,
     sunsetReason: '',
     epic: '',
-    sessions: [],
     specHash: '',
     ...fields
   }

@@ -8,8 +8,9 @@
  * `allowedCalls` (`eslint.config.js`) begrenzt `entryPath` und `absolutePath`
  * auf diese Orte. Überall sonst verlängert `childEntry` einen schon markierten
  * Eintrag. Ein `as` für eine Marke gibt es nur in den Funktionen dieser Datei.
- * Die Marken für IDs (`SessionId`, `AttachId` mit `attachIdFrom`) stehen in
- * `claude/claude-cli.ts`.
+ * `SessionId` (technik/186) entsteht nur über ihr Schema: `sessionIdSchema` beim
+ * Lesen, `sessionIdFrom` für einen einzelnen Wert; beide prüfen, keines castet.
+ * `AttachId` mit `attachIdFrom` steht in `claude/claude-cli.ts`.
  *
  * - `EntryPath`: ein Eintrag der Umgebung, relativ zu ihr, mit `/`; `''` ist die Umgebung selbst.
  *   Ob er wirklich in der Umgebung liegt, prüft der Datei-Port bei jedem Aufruf.
@@ -17,10 +18,26 @@
  *   `path.resolve`), ohne eigene Schreibweise: Groß- und Kleinschreibung und
  *   Trenner bleiben, wie sie sind. Vergleiche gehen über `path-containment.ts`.
  */
-import type * as v from 'valibot'
+import * as v from 'valibot'
 
 export type EntryPath = string & v.Brand<'EntryPath'>
 export type AbsolutePath = string & v.Brand<'AbsolutePath'>
+
+/**
+ * Die volle ID einer Session, wie `claude agents` und die Transkripte sie nennen
+ * (technik/186). Sessions, Terminal und Board führen sie nur als Marke.
+ */
+export const sessionIdSchema = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200), v.brand('SessionId'))
+export type SessionId = v.InferOutput<typeof sessionIdSchema>
+
+/**
+ * Eine ID aus fremden oder gespeicherten Daten, geprüft über das Schema;
+ * `undefined`, wenn sie keine ist. Kein `as`: Die Marke setzt das Schema.
+ */
+export function sessionIdFrom(value: unknown): SessionId | undefined {
+  const read = v.safeParse(sessionIdSchema, value)
+  return read.success ? read.output : undefined
+}
 
 /** Die Umgebung selbst als Eintrag; der Anfang jedes festen Pfads der App (`childEntry(ROOT_ENTRY, '.minimap')`). */
 export const ROOT_ENTRY = '' as EntryPath

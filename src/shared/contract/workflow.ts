@@ -164,7 +164,7 @@ const ticket = v.object({
   blockedBy: v.array(v.string()),
   criteria: v.array(v.object({ checked: v.boolean(), label: v.string() })),
   references: v.array(v.string()),
-  sessions: v.array(v.string()),
+  sessions: v.array(sessionId),
   archivedFrom: v.string(),
   resolvedFrom: v.string(),
   sunsetFrom: v.string(),
@@ -191,7 +191,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
         sunset: v.boolean(),
         sunsetReason: v.string(),
         epic: v.string(),
-        sessions: v.array(v.string()),
+        sessions: v.array(sessionId),
         specHash: v.string()
       })
     ),
@@ -327,7 +327,8 @@ const seedEntries = schemaOf<SeedEntry[]>()(
  * Ordner eines Features und die Session soll ans Feature selbst.
  */
 export interface PendingLink {
-  sessionId: string
+  /** Die Marke `SessionId`, wie das Schema `sessionId` sie liest. */
+  sessionId: v.InferOutput<typeof sessionId>
   path: string
   stage?: string | undefined
   feature?: true | undefined
@@ -355,7 +356,7 @@ type StoreInRepoResult =
 const pendingLinks = schemaOf<PendingLink[]>()(
   v.array(
     v.object({
-      sessionId: v.string(),
+      sessionId,
       path: v.string(),
       stage: v.optional(v.string()),
       feature: v.optional(v.literal(true))

@@ -4,7 +4,7 @@
  * Text, Eingabe des nächsten Schritts). Der Hauptprozess liest, ruft diese
  * Funktionen und schreibt (`src/main/workflow/write-*.ts`, `read.ts`).
  */
-import { childEntry, type EntryPath } from '../brands'
+import { childEntry, type EntryPath, type SessionId } from '../brands'
 import type { Language } from '../i18n'
 import { newTicketText, type NewTicket } from './apply-change'
 import { nextNumber } from './board'
@@ -184,7 +184,7 @@ export function featureShape(
 export function linkedSessionSpec(
   current: string | undefined,
   feature: { title: string; description: string },
-  sessionId: string,
+  sessionId: SessionId,
   language: Language
 ): string | undefined {
   if (current === undefined) {
@@ -204,7 +204,7 @@ export function linkedSessionSpec(
  * (sessions/55): ohne ihre IDs in `sessions:`; wird die Liste leer, fällt die
  * Zeile weg. `undefined`, wenn keine der IDs dort steht oder es keine Datei gibt.
  */
-export function unlinkedSessionSpec(current: string | undefined, sessionIds: readonly string[]): string | undefined {
+export function unlinkedSessionSpec(current: string | undefined, sessionIds: readonly SessionId[]): string | undefined {
   if (current === undefined) return undefined
   const { sessions } = featureInfo('', current)
   const rest = sessions.filter((id) => !sessionIds.includes(id))

@@ -5,12 +5,13 @@
  * alte Transkript die neue ID, nach `/clear` das neue die alte.
  */
 import type { SessionLocation } from '../session'
+import type { SessionId } from '../brands'
 
 interface Continuations {
   /** Abgelöste Sessions. Sie stehen nirgends mehr für sich. */
-  replaced: Set<string>
+  replaced: Set<SessionId>
   /** Nach der ID der Session, wie sie früher hieß, die jüngste ID zuerst. */
-  predecessors: Map<string, string[]>
+  predecessors: Map<SessionId, SessionId[]>
 }
 
 /** Läuft die alte ID wieder, ist sie erneut eine eigene Session. */
@@ -24,15 +25,15 @@ function runs(location: SessionLocation | undefined): boolean {
  * lässt das Agent SDK die alte selbst weg. Als frühere ID zählt sie trotzdem.
  */
 export function continuationsAmong(
-  shown: string[],
-  neighbours: string[],
-  continuedIn: Map<string, string>,
-  locationOf: (sessionId: string) => SessionLocation | undefined
+  shown: SessionId[],
+  neighbours: SessionId[],
+  continuedIn: Map<SessionId, SessionId>,
+  locationOf: (sessionId: SessionId) => SessionLocation | undefined
 ): Continuations {
   const listed = new Set(shown)
   const known = new Set([...shown, ...neighbours])
   /** Nach der abgelösten ID ihre direkte Nachfolgerin. */
-  const successors = new Map<string, string>()
+  const successors = new Map<SessionId, SessionId>()
   for (const sessionId of known) {
     const next = continuedIn.get(sessionId)
     // Ohne bekannte Nachfolgerin wäre die Unterhaltung nirgends mehr zu sehen.
@@ -41,7 +42,7 @@ export function continuationsAmong(
 
   const found: Continuations = { replaced: new Set(), predecessors: new Map() }
   /** Je Vorgängerin die Zahl der Schritte bis zur heutigen ID. */
-  const chains = new Map<string, { sessionId: string; steps: number }[]>()
+  const chains = new Map<SessionId, { sessionId: SessionId; steps: number }[]>()
   for (const sessionId of successors.keys()) {
     const seen = new Set([sessionId])
     let current = sessionId
@@ -70,18 +71,18 @@ export function continuationsAmong(
 
 /** Was das Transkript einer ID über ihre Nachbarn sagt. */
 interface TranscriptLinks {
-  sessionId: string
+  sessionId: SessionId
   /** Nach `/bg`: die neue ID, wie das alte Transkript sie nennt. */
-  continuedIn?: string | undefined
+  continuedIn?: SessionId | undefined
   /** Nach `/clear`: die alte ID, wie das neue Transkript sie nennt. */
-  clearedFrom?: string | undefined
+  clearedFrom?: SessionId | undefined
 }
 
 /** Nach der abgelösten ID ihre Nachfolgerin, aus `/bg` und `/clear` zusammen. */
-export function continuedInFrom(links: readonly TranscriptLinks[]): Map<string, string> {
-  const continuedIn = new Map<string, string>()
+export function continuedInFrom(links: readonly TranscriptLinks[]): Map<SessionId, SessionId> {
+  const continuedIn = new Map<SessionId, SessionId>()
   /** Nach der ID vor `/clear` die danach. Das sagt erst das neue Transkript. */
-  const cleared = new Map<string, string>()
+  const cleared = new Map<SessionId, SessionId>()
   for (const { sessionId, continuedIn: next, clearedFrom: before } of links) {
     if (next) continuedIn.set(sessionId, next)
     // Nennen zwei dieselbe frühere ID, gilt fest die kleinere, nicht die erste.

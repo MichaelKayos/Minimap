@@ -4,6 +4,7 @@ import { createSessions } from '@src/main/sessions/sessions'
 import type { AppData } from '@src/main/ports/app-data'
 import type { ClaudeData, TranscriptChange, TranscriptIndex } from '@src/main/ports/claude-data'
 import type { WindowRegistry } from '@src/main/ports/window-registry'
+import type { SessionId } from '@src/shared/brands'
 
 export type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
 
@@ -20,7 +21,7 @@ export function sessionsWithFakes(
   const archive = { isArchived: () => false, close: vi.fn() }
   const listAgents = vi.fn(async () => [])
   /** Wer gerade auf die Terminals hört (`onAttachmentsChanged` in `terminals.ts`). */
-  const attachments = new Set<(exitedId?: string) => void>()
+  const attachments = new Set<(exitedId?: SessionId) => void>()
   const data = {
     listSessions,
     watchTranscripts: async (changed: (change?: TranscriptChange) => void) => {

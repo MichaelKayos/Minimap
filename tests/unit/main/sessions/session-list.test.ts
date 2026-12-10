@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cacheSessionList, type LocatedSession } from '@src/main/sessions/session-list'
 import { absolutePath } from '@src/shared/brands'
+import { sid } from '@tests/fakes/session-id'
 
 const original: LocatedSession[] = [
-  { sessionId: 'session', cwd: absolutePath('/project'), lastModified: 1, summary: 'Original' }
+  { sessionId: sid('session'), cwd: absolutePath('/project'), lastModified: 1, summary: 'Original' }
 ]
 const renamed: LocatedSession[] = [{ ...original[0]!, lastModified: 2, summary: 'Umbenannt' }]
 

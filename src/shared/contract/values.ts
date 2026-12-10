@@ -3,6 +3,7 @@
  * Eine Seite, die mehr schickt, ist kaputt oder nicht die App.
  */
 import * as v from 'valibot'
+import { sessionIdSchema } from '../brands'
 import { failureSchema, type Failure } from '../failure'
 import { MAX_PANE_ID, PANE_ID } from '../pane'
 import { FILE_REASONS } from '../file-problem'
@@ -22,8 +23,8 @@ export const MAX_SHOWN_FOLDERS = 10_000
 /** Spalten oder Zeilen eines Terminals. */
 export const MAX_CELLS = 1_000
 
-/** Die volle ID einer Session. */
-export const sessionId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
+/** Die volle ID einer Session, als Marke `SessionId` (`../brands`, technik/186). */
+export const sessionId = sessionIdSchema
 
 /** Zählt die Oberfläche selbst hoch, um Antworten zuzuordnen. */
 export const requestId = v.pipe(v.number(), v.safeInteger())

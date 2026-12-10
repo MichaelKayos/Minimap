@@ -52,6 +52,7 @@ import {
 } from '@src/shared/workflow/prompt'
 import { feature as buildFeature, ticket as buildTicket } from '@tests/unit/builders'
 import { entryPath } from '@src/shared/brands'
+import { sid, sids } from '@tests/fakes/session-id'
 
 // Die Füllfunktionen nehmen den Text der Vorlage; diese Fälle füllen wie früher die Texte der Konfiguration.
 const sessionPrompt = (
@@ -84,13 +85,7 @@ const config = defaultConfig(
 )
 
 function ticket(number: string, fields: Parameters<typeof buildTicket>[0] = {}): Ticket {
-  return buildTicket({
-    path: `.scratch/f/issues/${number}-t.md`,
-    feature: 'f',
-    number,
-    title: `T${number}`,
-    ...fields
-  })
+  return buildTicket({ path: `.scratch/f/issues/${number}-t.md`, feature: 'f', number, title: `T${number}`, ...fields })
 }
 
 describe('Spalte eines Tickets', () => {
@@ -532,10 +527,10 @@ describe('Triage-Regel', () => {
 
 describe('Was dich braucht', () => {
   const sessions = [
-    { id: 'a', status: 'needs-you' as const },
-    { id: 'b', status: 'running' as const, replaces: ['b-alt'] },
-    { id: 'c', status: 'free' as const },
-    { id: 'd', status: 'ended' as const }
+    { id: sid('a'), status: 'needs-you' as const },
+    { id: sid('b'), status: 'running' as const, replaces: sids('b-alt') },
+    { id: sid('c'), status: 'free' as const },
+    { id: sid('d'), status: 'ended' as const }
   ]
   const find = sessionLookup(sessions)
 
@@ -592,12 +587,12 @@ describe('Was dich braucht', () => {
 
 describe('Laufende Session vor einem neuen Start (session-templates/11)', () => {
   const sessions = [
-    { id: 'frei', status: 'free' as const, location: 'app' as const },
-    { id: 'wartet', status: 'needs-you' as const, location: 'terminal' as const },
-    { id: 'neu', status: undefined, location: 'background' as const },
-    { id: 'vorbei', status: 'ended' as const, location: 'nowhere' as const },
-    { id: 'ohne-ort', status: 'free' as const, location: undefined },
-    { id: 'archiviert', status: 'free' as const, location: 'app' as const, archived: true }
+    { id: sid('frei'), status: 'free' as const, location: 'app' as const },
+    { id: sid('wartet'), status: 'needs-you' as const, location: 'terminal' as const },
+    { id: sid('neu'), status: undefined, location: 'background' as const },
+    { id: sid('vorbei'), status: 'ended' as const, location: 'nowhere' as const },
+    { id: sid('ohne-ort'), status: 'free' as const, location: undefined },
+    { id: sid('archiviert'), status: 'free' as const, location: 'app' as const, archived: true }
   ]
   const find = sessionLookup(sessions)
   const live = (...ids: string[]): string | undefined => liveSession(ticket('01', { sessions: ids }), find)?.id

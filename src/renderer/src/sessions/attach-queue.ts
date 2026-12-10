@@ -25,15 +25,16 @@ function before(a: AttachRank, b: AttachRank): boolean {
   return false
 }
 
+/** Je Anhängen ein Schlüssel, nicht die ID der Session: `turnKey` in `stores/terminals.ts` zählt die Versuche mit. */
 interface AttachQueue {
   /** Die Session will anhängen. `start` läuft, sobald sie dran ist. */
-  request(sessionId: string, start: () => void): void
+  request(key: string, start: () => void): void
   /** Angehängt (erstes Stück Ausgabe), gescheitert oder weg: Der Platz wird frei. */
-  release(sessionId: string): void
+  release(key: string): void
   /** Die Reihenfolge hat sich geändert, etwa weil eine Session geöffnet wurde. */
   update(): void
   /** Wartet die Session noch? */
-  waiting(sessionId: string): boolean
+  waiting(key: string): boolean
 }
 
 /**
@@ -43,46 +44,46 @@ interface AttachQueue {
  */
 export function attachQueue(
   limit: number | undefined,
-  rankOf: (sessionId: string) => AttachRank,
-  onWaitingChange: (sessionId: string, waiting: boolean) => void = () => {}
+  rankOf: (key: string) => AttachRank,
+  onWaitingChange: (key: string, waiting: boolean) => void = () => {}
 ): AttachQueue {
   const waiting = new Map<string, () => void>()
   const running = new Set<string>()
 
-  function begin(sessionId: string): void {
-    const start = waiting.get(sessionId)
+  function begin(key: string): void {
+    const start = waiting.get(key)
     if (!start) return
-    waiting.delete(sessionId)
-    running.add(sessionId)
-    onWaitingChange(sessionId, false)
+    waiting.delete(key)
+    running.add(key)
+    onWaitingChange(key, false)
     start()
   }
 
   function next(): void {
-    for (const sessionId of [...waiting.keys()]) {
-      if (rankOf(sessionId)[0] === 0) begin(sessionId)
+    for (const key of [...waiting.keys()]) {
+      if (rankOf(key)[0] === 0) begin(key)
     }
     while (waiting.size && (limit === undefined || running.size < limit)) {
       let best: string | undefined
-      for (const sessionId of waiting.keys()) {
-        if (best === undefined || before(rankOf(sessionId), rankOf(best))) best = sessionId
+      for (const key of waiting.keys()) {
+        if (best === undefined || before(rankOf(key), rankOf(best))) best = key
       }
       begin(best!)
     }
   }
 
   return {
-    request(sessionId, start) {
-      if (running.has(sessionId) || waiting.has(sessionId)) return
-      waiting.set(sessionId, start)
-      onWaitingChange(sessionId, true)
+    request(key, start) {
+      if (running.has(key) || waiting.has(key)) return
+      waiting.set(key, start)
+      onWaitingChange(key, true)
       next()
     },
-    release(sessionId) {
-      if (waiting.delete(sessionId)) onWaitingChange(sessionId, false)
-      if (running.delete(sessionId)) next()
+    release(key) {
+      if (waiting.delete(key)) onWaitingChange(key, false)
+      if (running.delete(key)) next()
     },
     update: next,
-    waiting: (sessionId) => waiting.has(sessionId)
+    waiting: (key) => waiting.has(key)
   }
 }

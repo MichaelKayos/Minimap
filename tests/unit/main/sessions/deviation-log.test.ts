@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
+import { sid } from '@tests/fakes/session-id'
 
 afterEach(() => vi.useRealTimers())
 
@@ -33,10 +34,10 @@ it('protokolliert eine erfundene unbekannte Art genau einmal, ohne Inhalt, und �
   expect(JSON.stringify(withInvented.log.info.mock.calls)).not.toContain('geheimer-wert-xyz')
   expect(without.log.info).not.toHaveBeenCalled()
   // Dieselbe Eingabe mit und ohne die unbekannte Zeile: Die bekannte Session sieht gleich aus.
-  expect(withInvented.watch.activityOf('s1')).toEqual(without.watch.activityOf('s1'))
-  expect(withInvented.watch.activityOf('s1')).toMatchObject({ status: 'running', location: 'background' })
+  expect(withInvented.watch.activityOf(sid('s1'))).toEqual(without.watch.activityOf(sid('s1')))
+  expect(withInvented.watch.activityOf(sid('s1'))).toMatchObject({ status: 'running', location: 'background' })
   // Die unbekannte Art behält den Status aus `busy`; nur der Ort fehlt.
-  expect(withInvented.watch.activityOf('s2')).toMatchObject({ status: 'running', location: undefined })
+  expect(withInvented.watch.activityOf(sid('s2'))).toMatchObject({ status: 'running', location: undefined })
 })
 
 it('zählt unbekannte Status, Zustände und unlesbare Zeilen je Art einmal', async () => {

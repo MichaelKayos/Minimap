@@ -10,6 +10,7 @@ import { useViewStore } from '@src/renderer/src/stores/view'
 import { MAX_STORED_PANES, type StoredLayout } from '@src/shared/contract/stored-layout'
 import { openView, session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
+import { sid } from '@tests/fakes/session-id'
 
 vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
@@ -19,7 +20,7 @@ const remembered: StoredLayout = {
     direction: 'row',
     children: [
       { kind: 'pane', content: { kind: 'file', path: 'notiz.md' } },
-      { kind: 'pane', content: { kind: 'session', id: 'a', reading: false } }
+      { kind: 'pane', content: { kind: 'session', id: sid('a'), reading: false } }
     ],
     shares: [40, 60]
   },
@@ -48,7 +49,7 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
       { kind: 'file', path: 'notiz.md' },
       { kind: 'session', id: 'a', reading: true }
     ])
-    expect(view.sessionsInArrangement.has('a')).toBe(true)
+    expect(view.sessionsInArrangement.has(sid('a'))).toBe(true)
     // Geschrieben wird nur, was sich gegenüber der Datei geändert hat: hier die Leseansicht.
     expect(fakeApi().app.setLayout).toHaveBeenCalledTimes(1)
     expect(fakeApi().app.setLayout.mock.lastCall?.[0]).toMatchObject({ active: 1, root: { shares: [40, 60] } })

@@ -1,6 +1,7 @@
 import { sessionRank, sessionStatuses, unknownRank, type Session, type SessionStatus } from '../../../shared/session'
 import { isComplete, type Build } from './start-steps'
 import { canOpen } from './session-facts'
+import type { SessionId } from '../../../shared/brands'
 
 /**
  * Dieselbe Reihenfolge wie im Raster und in den Zählern (app-rahmen/21, F5),
@@ -76,7 +77,7 @@ export function shortcutLabel(name: string, status: string, isBeside: boolean, b
 
 /** Was am Ende eines Eintrags steht: „Aktuell“, „Nebenan geöffnet“ oder (`undefined`) ein Pfeil. */
 export function openMarker(
-  sessionId: string,
+  sessionId: SessionId,
   activeId: string | undefined,
   besideId: string | undefined
 ): 'current' | 'beside' | undefined {
