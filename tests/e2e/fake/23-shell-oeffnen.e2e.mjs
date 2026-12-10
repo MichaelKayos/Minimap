@@ -172,4 +172,98 @@ nordlicht(({ openProject }) => {
     expect(ui.echoMs).toHaveLength(20)
     await expect(find('.shell-pane')).toBeVisible()
   })
+
+  test('hält eine Shell ohne Ende aus (wie yes): Echo, Ereignisschleifen und Speicher bleiben in Grenzen', async () => {
+    await openProject()
+    await find('.new-actions button.new-terminal').click()
+    await waitUntil(async () => (await screenOf()).includes('fake$'))
+    await backToGrid()
+    await find('.new-actions button.new-terminal').click()
+    await waitUntil(() => inPage(() => document.querySelectorAll('.shell-pane .stage .host').length === 2))
+    await waitUntil(async () => (await screenOf()).split('fake$').length > 2)
+    // Länger messen: MINIMAP_E2E_SHELL_SECONDS, etwa 60.
+    const seconds = Number(process.env['MINIMAP_E2E_SHELL_SECONDS'] ?? 15)
+    test.setTimeout((seconds + 90) * 1000)
+    await inPage(() => {
+      window.m42y = { tasks: [], echoes: [], heap: [] }
+      new PerformanceObserver((list) => window.m42y.tasks.push(...list.getEntries().map((e) => e.duration))).observe(
+        /** @type {*} */ ({ type: 'longtask' })
+      )
+      /** Ein Zeichen an Shell 2 und die Zeit bis zum Echo; ohne Echo binnen 5 s zählt es als 5 s. */
+      window.m42y.echoOnce = (mark) =>
+        new Promise((done) => {
+          const start = performance.now()
+          const timer = setTimeout(() => finish(5_000), 5_000)
+          const finish = (ms) => {
+            clearTimeout(timer)
+            stop()
+            done(ms)
+          }
+          const stop = window.minimap.shell.onData('2', ({ data }) => {
+            if (data.includes(mark)) finish(performance.now() - start)
+          })
+          window.minimap.shell.write({ shellId: '2', data: mark })
+        })
+    })
+    const before = await host.measure.memory()
+    await host.measure.terminalTraffic.start(projectName)
+    await inPage(() => window.minimap.shell.write({ shellId: '1', data: 'endlos\r' }))
+    const samples = []
+    const started = Date.now()
+    let index = 0
+    while (Date.now() - started < seconds * 1000) {
+      const mark = String.fromCharCode(97 + (index++ % 26))
+      await inPage(async (mark) => {
+        window.m42y.echoes.push(await window.m42y.echoOnce(mark))
+        const memory = /** @type {*} */ (performance).memory
+        if (memory) window.m42y.heap.push(memory.usedJSHeapSize)
+      }, mark)
+      if (index % 10 === 0) samples.push(await host.measure.memory())
+      await new Promise((done) => setTimeout(done, 200))
+    }
+    const traffic = await host.measure.terminalTraffic.stop()
+    const during = await host.measure.memory()
+    // ^C mitten in der Flut: Wie lange, bis die Shell es zeigt (alles, was noch unterwegs war, kommt davor).
+    const stopped = Date.now()
+    await inPage(() => window.minimap.shell.write({ shellId: '1', data: '\x03' }))
+    await waitUntil(async () => (await screenOf()).includes('ENDLOS ENDE'), {
+      timeout: 60_000,
+      interval: 100,
+      timeoutMsg: 'Die Shell ohne Ende hörte auf ^C nicht auf.'
+    })
+    const stopMs = Date.now() - stopped
+    const ui = await inPage(() => ({
+      tasks: window.m42y.tasks,
+      echoes: window.m42y.echoes.map(Math.round),
+      heapMb: window.m42y.heap.map((bytes) => Math.round(bytes / 1024 / 1024))
+    }))
+    const echo = [...ui.echoes].sort((a, b) => a - b)
+    const p95 = echo[Math.floor(echo.length * 0.95)] ?? 0
+    const result = {
+      seconds,
+      longestTaskMs: Math.round(Math.max(0, ...ui.tasks)),
+      tasksOver50: ui.tasks.filter((d) => d > 50).length,
+      mainMaxDelayMs: traffic.mainMaxDelayMs,
+      mainP99Ms: traffic.mainP99Ms,
+      ipcDataPerSecond: Math.round(traffic.dataMessages / traffic.seconds),
+      echoCount: echo.length,
+      echoMedianMs: echo[Math.floor(echo.length / 2)],
+      echoP95Ms: p95,
+      echoMaxMs: echo.at(-1),
+      stopAfterCtrlCMs: stopMs,
+      rendererHeapMb: ui.heapMb.filter((_, i, all) => i === 0 || i === all.length - 1),
+      memoryBefore: before,
+      memorySamples: samples,
+      memoryDuring: during
+    }
+    console.log('MESSUNG42-ENDLOS', JSON.stringify(result))
+    const tab = (memory) => memory.byType['Tab'] ?? 0
+    // Lose Grenzen: bedienbar und ohne Speicher, der mit der Zeit immer weiter wächst.
+    expect(p95).toBeLessThan(1_000)
+    expect(result.longestTaskMs).toBeLessThan(1_000)
+    expect(result.mainMaxDelayMs).toBeLessThan(500)
+    expect(during.mainRssMb - before.mainRssMb).toBeLessThan(300)
+    expect(tab(during) - tab(before)).toBeLessThan(500)
+    expect(stopMs).toBeLessThan(10_000)
+  })
 })

@@ -1,6 +1,7 @@
 // Eine Shell für die E2E (terminal/42): Eingabezeile mit Echo, ein paar Befehle.
 // `pwd` und `env NAME` zeigen Ordner und Umgebung, `flut` gibt 5 MB in farbigen
-// Zeilen aus (Last wie `yes` oder eine große Datei), `exit [n]` endet mit dem Code.
+// Zeilen aus (Last wie eine große Datei), `endlos` schreibt wie `yes` ohne Ende,
+// bis ^C kommt, `exit [n]` endet mit dem Code.
 const prompt = () => process.stdout.write('\r\nfake$ ')
 let line = ''
 
@@ -20,13 +21,30 @@ function flood() {
   pump()
 }
 
+/** Wie `yes`: so schnell, wie die PTY abnimmt, bis ^C. */
+let endless = false
+function yes() {
+  endless = true
+  const chunk = 'y\r\n'.repeat(2048)
+  const pump = () => {
+    if (!endless) return
+    if (!process.stdout.write(chunk)) process.stdout.once('drain', pump)
+    // Zwischen zwei Stücken Luft für die Eingabe, damit ^C ankommt.
+    else setImmediate(pump)
+  }
+  pump()
+}
+
 function run(command) {
   const [name, ...args] = command.trim().split(/\s+/)
   if (!name) return prompt()
   if (name === 'exit') return process.exit(Number(args[0] ?? 0))
   if (name === 'pwd') process.stdout.write(`\r\n${process.cwd()}`)
   else if (name === 'env') process.stdout.write(`\r\n${args[0]}=${process.env[args[0]] ?? '(leer)'}`)
-  else if (name === 'flut') {
+  else if (name === 'endlos') {
+    process.stdout.write('\r\n')
+    return yes()
+  } else if (name === 'flut') {
     process.stdout.write('\r\n')
     return flood()
   } else process.stdout.write(`\r\nunbekannt: ${name}`)
@@ -47,6 +65,10 @@ process.stdin.on('data', (data) => {
       if (line) process.stdout.write('\b \b')
       line = line.slice(0, -1)
     } else if (char === '\x03') {
+      if (endless) {
+        endless = false
+        process.stdout.write('\r\nENDLOS ENDE')
+      }
       line = ''
       process.stdout.write('^C')
       prompt()

@@ -152,6 +152,7 @@ export interface Host {
 
   /** Messungen im Hauptprozess. */
   measure: {
+    memory(): Promise<{ mainRssMb: number; mainHeapMb: number; byType: Record<string, number> }>
     eventLoopDelay: {
       start(): Promise<void>
       stop(): Promise<EventLoopDelay>
