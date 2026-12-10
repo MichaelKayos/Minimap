@@ -31,7 +31,7 @@ const languages: Language[] = ['de', 'en']
 const byId = (set: SessionTemplate[], id: string): SessionTemplate => set.find((template) => template.id === id)!
 
 describe('eingebauter Satz', () => {
-  it.each(languages)('hat in %s dreizehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
+  it.each(languages)('hat in %s vierzehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
     const set = builtinTemplates(language, config)
     expect(set.map(({ id }) => id)).toEqual([...builtinTemplateIds])
     expect(
@@ -184,6 +184,69 @@ describe('eingebauter Satz', () => {
           /\{\{(datei|file|auftrag|task|referenzen|references|name|ordner|folder)\}\}/
         )
     }
+  })
+})
+
+describe('Vorlage „Worktree zusammenführen“ (worktree-management/10)', () => {
+  const worktree = { name: 'terminal-35', branch: 'minimap/terminal-35', base: 'main' }
+
+  it.each(languages)('steht nur am Einstieg worktree und ist dort Standard (%s)', (language) => {
+    const set = builtinTemplates(language, config)
+    const merge = byId(set, 'worktree-zusammenfuehren')
+    expect(merge.entries).toEqual(['worktree'])
+    expect(merge.defaults).toEqual(['worktree'])
+    expect('target' in merge).toBe(false)
+    expect(templatesFor([], 'worktree', set).map(({ id }) => id)).toEqual(['worktree-zusammenfuehren'])
+    expect(defaultFor([], 'worktree', set)?.id).toBe('worktree-zusammenfuehren')
+    // Nicht bei „Neue Session“: Dort gäbe es keinen Worktree für die Platzhalter.
+    expect(templatesFor([], 'session', set).map(({ id }) => id)).not.toContain('worktree-zusammenfuehren')
+  })
+
+  it('heißt auf Deutsch und Englisch je eigen', () => {
+    expect(byId(builtinTemplates('de', config), 'worktree-zusammenfuehren').name).toBe('Worktree zusammenführen')
+    expect(byId(builtinTemplates('en', config), 'worktree-zusammenfuehren').name).toBe('Merge worktree')
+  })
+
+  it.each(languages)('nennt Worktree, Branch und Basis und nur diese Platzhalter (%s)', (language) => {
+    const { prompt } = byId(builtinTemplates(language, config), 'worktree-zusammenfuehren')
+    for (const key of ['{{worktree}}', '{{branch}}', '{{base}}']) expect(prompt).toContain(key)
+    expect(prompt.replace(/\{\{(worktree|branch|base)\}\}/g, '')).not.toContain('{{')
+    const filled = fillPrompt(prompt, { kind: 'worktree', worktree }, config, language)
+    expect(filled).toContain('terminal-35')
+    expect(filled).toContain('minimap/terminal-35')
+    expect(filled).toContain('main')
+    expect(filled).not.toContain('{{')
+  })
+
+  it('beschreibt die Schritte: Basis übernehmen, Konflikte, prüfen, lokal mergen oder PR nach der Agenten-Datei', () => {
+    const de = byId(builtinTemplates('de', config), 'worktree-zusammenfuehren').prompt
+    expect(de).toMatch(/Stand von .*übernehmen|Übernimm den aktuellen Stand/)
+    expect(de).toContain('Konflikte')
+    expect(de).toMatch(/[Pp]rüfe/)
+    expect(de).toContain('Pull Request')
+    expect(de).toContain('CLAUDE.md')
+    expect(de).toContain('frag mich')
+    const en = byId(builtinTemplates('en', config), 'worktree-zusammenfuehren').prompt
+    expect(en).toContain('conflicts')
+    expect(en).toContain('pull request')
+    expect(en).toContain('CLAUDE.md')
+    expect(en).toContain('ask me')
+    // Aufräumen bleibt bei Minimap (Q4, Q17).
+    expect(de).toMatch(/[Ll]ösche weder den Worktree noch den Branch/)
+    expect(en).toMatch(/[Dd]o not remove the worktree or delete the branch/)
+  })
+
+  it.each(languages)('bleibt lesbar ohne Branch und Basis (%s)', (language) => {
+    const { prompt } = byId(builtinTemplates(language, config), 'worktree-zusammenfuehren')
+    const filled = fillPrompt(
+      prompt,
+      { kind: 'worktree', worktree: { name: 'w', branch: '', base: '' } },
+      config,
+      language
+    )
+    expect(filled).not.toContain('{{')
+    // Kein leeres Paar Klammern oder Anführungszeichen, kein doppeltes Leerzeichen.
+    expect(filled).not.toMatch(/\(\s*\)|„“|""|`\s*`| {2}/)
   })
 })
 

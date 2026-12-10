@@ -776,6 +776,10 @@ export const workflow = {
       'recherche-ohne-ticket': {
         name: 'Recherche ohne Ticket',
         description: 'Frage mit /research an Primärquellen klären, ohne Ticket.'
+      },
+      'worktree-zusammenfuehren': {
+        name: 'Worktree zusammenführen',
+        description: 'Basis übernehmen, Konflikte lösen, prüfen, dann mergen oder PR öffnen.'
       }
     },
     // Split-Button und Auswahl der Vorlage an jedem Einstieg (session-templates/05).
@@ -794,6 +798,7 @@ export const workflow = {
       forNewTicket: 'Für das neue Ticket',
       forNewBug: 'Für den neuen Bug',
       forNewFeature: (name: string) => `Für das neue Feature „${name}“`,
+      forWorktree: (name: string) => `Worktree · ${name}`,
       list: 'Vorlagen',
       origin: { repo: 'Repo', local: 'Lokal', builtin: 'Vorgabe' } satisfies Record<TemplateOrigin, string>,
       originHint: {
@@ -880,7 +885,8 @@ export const workflow = {
         'new-bug': 'Neuer Bug',
         'new-feature': 'Neues Feature',
         'feature-session': 'Session im Feature',
-        session: 'Session ohne Feature'
+        session: 'Session ohne Feature',
+        worktree: 'Worktree zusammenführen'
       } satisfies Record<TemplateEntry, string>,
       offer: (entry: string) => `An „${entry}“ anbieten`,
       standard: 'Standard',

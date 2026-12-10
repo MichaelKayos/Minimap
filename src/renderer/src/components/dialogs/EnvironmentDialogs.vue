@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Die modalen Dialoge über dem Hauptbereich (EnvironmentView.vue): Vorlage für
- * eine Session mit Datei, „Neue Session“, Umbenennen, Rückfrage beim Beenden,
+ * eine Session mit Datei, Vorlage zum Zusammenführen eines Worktrees, „Neue Session“, Umbenennen, Rückfrage beim Beenden,
  * Fragen beim Bearbeiten und die Dateisuche. Jeder ist ein `<dialog>` in der
  * obersten Ebene; darum stehen sie ohne Hülle nebeneinander.
  */
@@ -11,6 +11,7 @@ import { useEditingStore } from '../../stores/editing'
 import { useSessionsStore } from '../../stores/sessions'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
+import { useWorktreesStore } from '../../stores/worktrees'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import { fileSessionContext } from '../../shell/workspace-view'
 import AskDialog from './AskDialog.vue'
@@ -18,6 +19,7 @@ import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
 import StopQuestionDialog from './StopQuestionDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
+import WorktreeMergePicker from '../sessions/WorktreeMergePicker.vue'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
 const FileSearch = defineAsyncComponent(() => import('../explorer/FileSearch.vue'))
@@ -28,6 +30,7 @@ const store = useSessionsStore()
 const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
+const worktrees = useWorktreesStore()
 const edits = useEditingStore()
 const t = useMessages()
 
@@ -59,6 +62,7 @@ function continueWithFile(choice: TemplateChoice): void {
     @close="dialogs.closeFileSession"
     @start="continueWithFile"
   />
+  <WorktreeMergePicker v-if="worktrees.merging !== undefined" :key="worktrees.merging" :path="worktrees.merging" />
   <NewSessionDialog
     v-if="dialogs.dialogOpen"
     :preset="dialogs.dialogPreset"

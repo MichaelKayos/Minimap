@@ -4,7 +4,8 @@
 // Die Regeln prüfen tests/unit/shared/git/worktrees.test.ts und tests/unit/main/git/, dass sie ohne Git
 // draußen bleibt tests/unit/main/sessions/sessions.test.ts; hier nur der Weg durch Hauptprozess, Vertrag
 // und Oberfläche. Dazu der Reiter „Worktrees“ der Seitenleiste (worktree-management/09): von dort
-// in die Ansicht des Worktrees und in seine Session.
+// in die Ansicht des Worktrees und in seine Session. „Zusammenführen …“ (worktree-management/10)
+// öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ und startet im vorhandenen Worktree.
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
@@ -135,6 +136,43 @@ nordlicht(({ openProject }) => {
 
       // Die Session-Zeile im Eintrag öffnet die Session.
       await find(`//button[contains(@class,"session-row")][normalize-space(.)="${title}"]`, item).click()
+      await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
+    })
+
+    test('„Zusammenführen …“ startet die Vorlage „Worktree zusammenführen“ im Worktree (worktree-management/10)', async () => {
+      // Dazu der Branch für das, was der Agent über seinen Worktree erfährt; kein `worktree add`.
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          ...answers(),
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: gitPath(worktree), stdout: `${branch}\n` },
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' }
+        ])
+      )
+      await openProject()
+      await find('#sidebar-tab-worktrees').click()
+      const panel = find('#sidebar-panel-worktrees')
+      const item = find(
+        '//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]',
+        panel
+      )
+      await item.click()
+      await find('//*[contains(@class,"worktree-top")]//button[normalize-space(.)="Zusammenführen …"]').click()
+
+      const picker = find('dialog[open]')
+      await expect(find('input:checked', picker)).toBeFocused()
+      await expect(find('.template-option:has(input:checked) .option-name', picker)).toHaveText(
+        'Worktree zusammenführen'
+      )
+      const prompt = find('textarea', picker)
+      await expect(prompt).toHaveValue(/^Führe den Worktree karte-12 zusammen\./)
+      await expect(prompt).toHaveValue(/\nBranch: minimap\/board\/12-karte\nBasis: main\n/)
+      await expect(prompt).not.toHaveValue(/merge nicht selbst/)
+      await find('button*=Session starten', picker).click()
+
+      await expect(find('dialog[open]')).not.toBeAttached()
+      await expect(find('.start-steps')).not.toBeAttached()
+      // Die neue Session arbeitet im Worktree: Die Kopfzeile nennt ihn.
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
 
