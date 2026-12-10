@@ -442,6 +442,28 @@ describe('Worktree an Ticket und Feature (worktree-management/05)', () => {
     expect(started.mock.lastCall![0]).not.toHaveProperty('worktree')
   })
 
+  it('„Neue Session“ im Board in einem neuen Worktree bekommt den Absatz für den Agenten, ohne Ticket (07, Q24)', async () => {
+    workflow.config = { ...workflow.config!, worktreeDefault: true }
+    fakeApi().newSession.worktreeForm.mockResolvedValue({
+      base: 'main',
+      bases: ['main'],
+      dirty: false,
+      short: 'ab12',
+      names: { name: 'n', branch: 'minimap/n', path: '/r/n' }
+    })
+    await workflow.startBoardSession('alpha')
+    await flush()
+    expect(started).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        prompt:
+          'B Alpha .scratch/alpha\n\nDu arbeitest im Worktree {{worktree}} (Branch {{branch}}, Basis {{base}}). ' +
+          'Committe auf diesem Branch und merge nicht selbst.',
+        worktree: { kind: 'new', base: 'main', short: 'ab12', feature: 'alpha' }
+      }),
+      undefined
+    )
+  })
+
   it('läuft im Worktree des Tickets eine Session, fragt nur der Worktree, nicht auch das Ticket', async () => {
     useSessionsStore().sessions = [session({ id: 'frei', status: 'free', location: 'app', worktree: own.path })]
     workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['frei'] })] }

@@ -37,11 +37,22 @@ interface ActionSources {
   }
 }
 
-/** Der Worktree der Umgebung, in dem `cwd` liegt, auch in einem Unterordner; `undefined` im Hauptordner. */
-function worktreeOfCwd({ platform, worktrees }: Pick<ActionSources, 'platform' | 'worktrees'>) {
+/**
+ * Der Worktree der Umgebung, in dem `cwd` liegt, auch in einem Unterordner
+ * (bei verschachtelten der innerste); `undefined` im Hauptordner. Scheitert die
+ * Auskunft, geht das Fortsetzen ohne die Variablen weiter, statt zu scheitern.
+ */
+export function worktreeOfCwd({ platform, worktrees }: Pick<ActionSources, 'platform' | 'worktrees'>) {
   return async (environmentPath: string, cwd: string): Promise<AgentWorktree | undefined> => {
-    const root = worktrees.rootsOf(environmentPath).find((path) => cwdMatches(path, cwd, pathPlatformFor(platform.id)))
-    return root === undefined ? undefined : worktrees.agentWorktreeOf(environmentPath, root)
+    const root = worktrees
+      .rootsOf(environmentPath)
+      .filter((path) => cwdMatches(path, cwd, pathPlatformFor(platform.id)))
+      .reduce<string | undefined>(
+        (inner, path) => (inner === undefined || path.length > inner.length ? path : inner),
+        undefined
+      )
+    if (root === undefined) return undefined
+    return worktrees.agentWorktreeOf(environmentPath, root).catch(() => undefined)
   }
 }
 
