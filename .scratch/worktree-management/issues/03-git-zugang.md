@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 03: Zugang zu `git` als Port
 
 **What to build:** Minimap kann `git` aus dem PATH starten, prüft die Mindestversion und meldet „Kein Git“, wenn es fehlt oder der Ordner kein Repo ist; nur die Befehle aus ADR 0016.
@@ -10,12 +14,12 @@ Plan: [spec.md](../spec.md), [ADR 0016](../../../docs/adr/0016-git-nur-fuer-work
 
 ## Abnahmekriterien
 
-- [ ] Port und Adapter für `git` nach ADR 0015; der Port bietet nur die Befehle aus ADR 0016 (anlegen, auflisten, Zustand, aufräumen, Basis bestimmen).
-- [ ] Mindestversion festgelegt und geprüft; Ergebnis ist ein Grund aus einer geschlossenen Menge (vorhanden, fehlt, zu alt, kein Repo, keine Commits).
-- [ ] Einstellungen wie `core.longpaths` gehen nur per `git -c …` an den Aufruf; keine Git-Konfiguration wird geschrieben.
-- [ ] Die Auswertung der Ausgaben (`worktree list --porcelain`, `status --porcelain`, `rev-list --count`) liegt als reine Funktion in `src/shared`, mit Aufzeichnungen unter `fixtures/git/`.
-- [ ] Ein Ersatzteil für Unit-Tests (`tests/fakes/git-cli.ts`) mit allen Befehlen des Ports.
-- [ ] Die Branch-Anzeige bleibt ohne `git` wie bisher.
+- [x] Port und Adapter für `git` nach ADR 0015; der Port bietet nur die Befehle aus ADR 0016 (anlegen, auflisten, Zustand, aufräumen, Basis bestimmen).
+- [x] Mindestversion festgelegt und geprüft; Ergebnis ist ein Grund aus einer geschlossenen Menge (vorhanden, fehlt, zu alt, kein Repo, keine Commits).
+- [x] Einstellungen wie `core.longpaths` gehen nur per `git -c …` an den Aufruf; keine Git-Konfiguration wird geschrieben.
+- [x] Die Auswertung der Ausgaben (`worktree list --porcelain`, `status --porcelain`, `rev-list --count`) liegt als reine Funktion in `src/shared`, mit Aufzeichnungen unter `fixtures/git/`.
+- [x] Ein Ersatzteil für Unit-Tests (`tests/fakes/git-cli.ts`) mit allen Befehlen des Ports.
+- [x] Die Branch-Anzeige bleibt ohne `git` wie bisher.
 
 ## Comments
 
@@ -24,3 +28,16 @@ Plan: [spec.md](../spec.md), [ADR 0016](../../../docs/adr/0016-git-nur-fuer-work
 **2026-12-10 (Triage):** Alle Kriterien sind auf diesem Stand baubar; der Port wächst aus `GitCli` von app-rahmen/48 (nicht neu anlegen). Die Mindestversion 2.17 aus `src/shared/git/git-version.ts` gilt (`worktree add --lock`, `worktree remove`). Umsetzung in `feature/worktree-management-03-git-zugang`.
 
 **2026-12-10 (Triage):** Das Ersatzteil für E2E ist nach 08 verschoben, den ersten Nutzer der Befehle; im E2E antwortet `tests/fakes/platform.ts` heute immer „missing“.
+
+**2026-12-10 (Umsetzung):** Branch `feature/worktree-management-03-git-zugang`, Commits `0d7015c8`..`e4b5a7c2`.
+
+- Port `GitCli` mit `head`, `currentBranch`, `addWorktree` (`-c core.longpaths=true worktree add --no-track --lock -b <branch> -- <path> <base>`), `listWorktrees`, `countCommits`, `isMerged`, `unlockWorktree`, `removeWorktree` (ohne `--force`), `deleteBranch` (`-d`), `pruneWorktrees`; `version` und `status` unverändert. Alle Aufrufe im Hauptordner; Anlegen und Entfernen mit 300 s Zeitlimit.
+- Branch- und Basisnamen prüft `isSafeRefName` (`src/shared/git/ref-name.ts`) vor dem Start; abgelehnt gibt `{ reason: 'refused' }`. Anlass: Im Review löschte ein Branchname `-D` über `worktree add` einen anderen Branch.
+- Verfügbarkeit: `gitAvailability` in `src/shared/git/git-availability.ts` (present, missing, too-old, no-repo, no-commits) aus `git --version` und dem Exit-Code von `rev-parse --verify --quiet HEAD`. Auswertung in `src/shared/git/worktree-output.ts`, Aufzeichnungen in `fixtures/git/worktree.json` (git 2.48.1; von Hand gebaute Fälle sind so beschriftet).
+- Offene Punkte aus dem Review stehen in 04, 08 und 11.
+
+Ergebnisse auf `e4b5a7c2`:
+
+- `npm run check`: grün, 522 Testdateien, 5942 Tests bestanden, 29 übersprungen.
+- `npm run quality:change -- --base 24cc423a` (Start des Branches): „No issues in 13 changed files“. Ohne `--base` misst es gegen den alten Stand von `main` (rund 2000 Dateien) und meldet geerbte Funde, keinen in diesem Ticket.
+- E2E mit Ersatzteilen: Im ersten Lauf scheiterte „Anordnung je Umgebung merken“ (app-rahmen/43; Seite beim Neustart geschlossen), der zweite volle Lauf bestand mit 146 von 146. Unsicherer Test, nicht von dieser Änderung.
