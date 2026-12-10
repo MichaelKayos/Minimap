@@ -79,10 +79,10 @@ export function createWindows(
     window.on('close', (event) => {
       if (quitting() || confirmed) return
       event.preventDefault()
+      // Gilt nur für dieses eine Schließen, auch wenn schon eine Frage aussteht; ein abgelehntes fragt beim nächsten Mal wieder.
+      const skipShells = shellsAsked.delete(window.page.id)
       if (asking) return
       asking = true
-      // Gilt nur für dieses eine Schließen; ein abgelehntes fragt beim nächsten Mal wieder.
-      const skipShells = shellsAsked.delete(window.page.id)
       void leave
         .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {

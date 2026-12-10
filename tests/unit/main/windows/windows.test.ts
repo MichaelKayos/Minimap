@@ -408,6 +408,22 @@ describe('Rückfrage beim Schließen', () => {
     await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
   })
 
+  it('`shellsAsked` bleibt nicht hängen, wenn schon eine Frage aussteht: Das nächste Schließen fragt nach Shells', async () => {
+    let answer: (allowed: boolean) => void = () => {}
+    leave.askToLeave.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve))).mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    answer(false)
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+  })
+
   it('Neuladen fragt weder nach ungespeicherten Änderungen noch nach Shells (Entscheidung 9)', async () => {
     const window = openWindow(environment)
     window.webContents.reload()
