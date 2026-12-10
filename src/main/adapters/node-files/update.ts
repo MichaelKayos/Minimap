@@ -4,6 +4,7 @@
  * schreiben, und bei einer Änderung von außen mit dem neuen Stand von vorn.
  * Kennt kein `node:fs`: Jeder Adapter, der `readText` und `writeText` richtig
  * umsetzt, bekommt so dasselbe `update` (auch `memoryFiles` in den Tests).
+ * Eine schreibgeschützte Datei lehnt es mit `read-only` ab, bevor `change` läuft.
  * Die Reihenfolge je Eintrag hält der Adapter (`text-files.ts`).
  */
 import type {
@@ -44,6 +45,16 @@ async function currentOf(
   return mismatch(options.expect, read) ?? { found: read }
 }
 
+/** `read-only`, wenn die Datei selbst schreibgeschützt ist (ein Ersetzen über den Ordner ginge sonst durch). */
+async function protectedFile(
+  files: Pick<EnvironmentFiles, 'stat'>,
+  environment: string,
+  entry: string
+): Promise<Refused<'read-only'> | undefined> {
+  const found = await files.stat(environment, entry)
+  return 'reason' in found || found.writable ? undefined : { reason: 'read-only' }
+}
+
 /** Ohne neuen Text: der gelesene Stand, oder für eine fehlende Datei `missing` (nichts angelegt). */
 const unchanged = (found: TextVersion | undefined): UpdateResult =>
   found ? { ...found, written: false } : { reason: 'missing' }
@@ -64,7 +75,7 @@ async function writeNext(
 
 /** Ein Versuch: lesen, rechnen, schreiben. */
 async function attempt(
-  files: Pick<EnvironmentFiles, 'readText' | 'writeText'>,
+  files: Pick<EnvironmentFiles, 'readText' | 'writeText' | 'stat'>,
   environment: string,
   entry: string,
   change: UpdateChange,
@@ -73,6 +84,10 @@ async function attempt(
   const current = await currentOf(files, environment, entry, options)
   if ('reason' in current) return current
   const { found } = current
+  if (found) {
+    const refused = await protectedFile(files, environment, entry)
+    if (refused) return refused
+  }
   const next = await change(found?.text, found?.version)
   return next === undefined || next === found?.text
     ? unchanged(found)
@@ -81,7 +96,7 @@ async function attempt(
 
 /** Siehe `EnvironmentFiles.update`; ohne Sperre, die hält der Aufrufer. */
 export async function updateText(
-  files: Pick<EnvironmentFiles, 'readText' | 'writeText'>,
+  files: Pick<EnvironmentFiles, 'readText' | 'writeText' | 'stat'>,
   environment: string,
   entry: string,
   change: UpdateChange<string>,

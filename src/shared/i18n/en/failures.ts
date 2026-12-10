@@ -103,7 +103,7 @@ export const failures: FailuresMessages = {
     invalidPath: 'The path is not valid.',
     folderGone: 'The folder of this file no longer exists.',
     noPermission: 'You do not have permission to do this.',
-    readOnly: 'The drive is read-only.',
+    readOnly: 'The file or the drive is read-only.',
     diskFull: 'There is no free space left.',
     notSaved: 'The file could not be saved.',
     isFolder: 'This is a folder.',

@@ -230,7 +230,7 @@ describe('saveFile', () => {
       expect(await saveFile(environmentFiles, environment, 'schreibgeschuetzt.txt', 'neu', hash, false)).toEqual({
         ok: false,
         reason: 'failed',
-        message: 'Dafür fehlen die Rechte.'
+        message: 'Die Datei oder das Laufwerk ist schreibgeschützt.'
       })
       expect(await onDisk('schreibgeschuetzt.txt')).toBe('alt')
     }

@@ -1,11 +1,11 @@
 /**
  * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (technik/110). Ausgeführt
- * sind `kind`, `list`, `readText`, `writeText` und `update` (dasselbe `update` wie im
+ * sind `kind`, `list`, `readText`, `writeText`, `update` und `stat` (dasselbe `update` wie im
  * Node-Adapter, `adapters/node-files/update.ts`); jede andere Methode wirft, damit ein
  * Test, der mehr braucht, es merkt. Diese Methoden bestehen dieselbe Konformitätssuite
  * wie der Node-Adapter (`tests/files/conformance.ts`, technik/166). Einträge: Pfad
  * relativ zur Umgebung mit `/` und Inhalt als Text oder Bytes; Ordner ergeben sich aus
- * den Pfaden. Verweise und Rechte kennt der Fake nicht. Übergeben wie der
+ * den Pfaden. Verweise kennt der Fake nicht; schreibgeschützt ist nur, was `readOnly` nennt. Übergeben wie der
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
 import { sha1OfBytes, sha256OfBytes, sha256OfText } from '../../src/main/adapters/node-hash'
@@ -13,6 +13,7 @@ import { updateText } from '../../src/main/adapters/node-files/update'
 import { decodeText } from '../../src/shared/text-shape'
 import type {
   EntryKind,
+  EntryStat,
   EnvironmentFiles,
   FolderEntry,
   ReadTextResult,
@@ -24,7 +25,7 @@ import type {
 } from '../../src/main/ports/environment-files'
 
 /** Die Methoden, die `memoryFiles` ausführt. */
-export const MEMORY_FILES_METHODS = ['kind', 'list', 'readText', 'writeText', 'update'] as const
+export const MEMORY_FILES_METHODS = ['kind', 'list', 'readText', 'writeText', 'update', 'stat'] as const
 
 /** `EnvironmentFiles` im Speicher, dazu der Inhalt zum Nachsehen (Pfad → Bytes). */
 export interface MemoryFiles extends EnvironmentFiles {
@@ -50,7 +51,11 @@ function normalized(entry: string): string | undefined {
 
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 
-export function memoryFiles(entries: Record<string, string | Uint8Array>): MemoryFiles {
+/** `readOnly`: Pfade der Dateien, die schreibgeschützt sind (für `stat` und damit `update`). */
+export function memoryFiles(
+  entries: Record<string, string | Uint8Array>,
+  readOnly: readonly string[] = []
+): MemoryFiles {
   const missing: Refused<'missing'> = { reason: 'missing' }
   const outside: Refused<'outside'> = { reason: 'outside' }
   const files = new Map<string, Uint8Array>(
@@ -120,6 +125,19 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
       generations.set(path, (generations.get(path) ?? 0) + 1)
       return { version: sha256OfText(text) }
     },
+    async stat(_environment, entry): Promise<EntryStat | Refused> {
+      const path = normalized(entry)
+      if (path === undefined) return outside
+      if (isFolder(path)) return { kind: 'folder', identity: path, stamp: path, executable: false, writable: true }
+      if (!files.has(path)) return missing
+      return {
+        kind: 'file',
+        identity: path,
+        stamp: `g${generations.get(path) ?? 0}`,
+        executable: false,
+        writable: !readOnly.includes(path)
+      }
+    },
     update(environment: string, entry: string, change: UpdateChange<string>, options?: UpdateOptions) {
       return updateText(self, environment, entry, change, options)
     },
@@ -128,7 +146,6 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
     makeFolder: unsupported('makeFolder'),
     remove: unsupported('remove'),
     probeMove: unsupported('probeMove'),
-    stat: unsupported('stat'),
     checkReference: unsupported('checkReference'),
     writing: unsupported('writing'),
     resolve: unsupported('resolve'),

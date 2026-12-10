@@ -44,6 +44,8 @@ interface ConformanceCase {
   skipOn?: string[]
 }
 
+/** Der Modus, den der Fake kennt: schreibgeschützt. */
+const READ_ONLY_MODE = '444'
 const WORLD = 'env'
 const hidden = [WORLD, 'out']
 
@@ -238,7 +240,10 @@ export function environmentFilesConformance(name: string, create: () => Environm
 export function memoryFilesConformance(
   name: string,
   methods: readonly string[],
-  create: (entries: Record<string, Uint8Array>) => {
+  create: (
+    entries: Record<string, Uint8Array>,
+    readOnly: string[]
+  ) => {
     files: EnvironmentFiles
     contents(): ReadonlyMap<string, Uint8Array>
   }
@@ -246,7 +251,7 @@ export function memoryFilesConformance(
   const inside = `${WORLD}/`
   const fits = (example: ConformanceCase): boolean =>
     example.steps.every((step) => methods.includes(step.call)) &&
-    treeOf(example).every((node) => node.kind !== 'link' && !node.mode)
+    treeOf(example).every((node) => node.kind !== 'link' && (!node.mode || node.mode === READ_ONLY_MODE))
 
   describe(`EnvironmentFiles (${name}, Methoden: ${methods.join(', ')})`, () => {
     const here = (cases.cases as unknown as ConformanceCase[]).filter(fits)
@@ -260,7 +265,10 @@ export function memoryFilesConformance(
             node.bytes ? Uint8Array.from(node.bytes) : new TextEncoder().encode(node.text ?? node.path)
           ])
       )
-      const memory = create(entries)
+      const readOnly = nodes
+        .filter((node) => node.mode === READ_ONLY_MODE && node.path.startsWith(inside))
+        .map((node) => node.path.slice(inside.length))
+      const memory = create(entries, readOnly)
       await play(example, nodes, {
         files: memory.files,
         environment: `/speicher/${WORLD}`,
@@ -269,7 +277,8 @@ export function memoryFilesConformance(
           ...[...memory.contents()].map(([path, data]): TreeNode => ({
             path: `${inside}${path}`,
             kind: 'file',
-            bytes: [...data]
+            bytes: [...data],
+            ...(readOnly.includes(path) ? { mode: READ_ONLY_MODE } : {})
           }))
         ]
       })

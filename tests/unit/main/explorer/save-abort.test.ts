@@ -52,7 +52,7 @@ describe('saveFile bei einem Abbruch (dateien/25)', () => {
   // Aus den Gründen des Datei-Ports (technik/111): voll, nur lesbar, ohne Rechte, sonst eine Meldung aus dem Katalog.
   it.each([
     ['ENOSPC', 'Es ist kein Speicherplatz mehr frei.'],
-    ['EROFS', 'Das Laufwerk ist nur lesbar.'],
+    ['EROFS', 'Die Datei oder das Laufwerk ist schreibgeschützt.'],
     ['EACCES', 'Dafür fehlen die Rechte.'],
     ['EIO', 'Die Datei ließ sich nicht speichern.']
   ])('meldet %s mit eigenem Text und lässt die Datei, wie sie war', async (code, message) => {
