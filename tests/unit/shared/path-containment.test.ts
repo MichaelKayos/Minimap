@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import table from '../../../fixtures/path-containment/path-containment.json'
-import { containsPath, cwdMatches, pathPlatformFor, type PathPlatform } from '../../../src/shared/path-containment'
+import {
+  containsPath,
+  cwdMatches,
+  isRelativeInside,
+  pathPlatformFor,
+  sameFolder,
+  type PathPlatform
+} from '../../../src/shared/path-containment'
 import { entryNamesAllowed } from '../../../src/shared/workflow/paths'
 
 describe('containsPath', () => {
@@ -25,5 +32,28 @@ describe('entryNamesAllowed', () => {
 describe('pathPlatformFor', () => {
   it('kennt Windows und macOS, alles andere vergleicht wie Linux', () => {
     expect(['win32', 'darwin', 'linux', 'freebsd'].map(pathPlatformFor)).toEqual(['win32', 'darwin', 'posix', 'posix'])
+  })
+})
+
+describe('sameFolder', () => {
+  it('derselbe Ordner in beide Richtungen, ein Unterordner nicht', () => {
+    expect(sameFolder('C:\\repo.worktrees\\a', 'c:/repo.worktrees/a', 'win32')).toBe(true)
+    expect(sameFolder('/repo', '/repo/sub', 'posix')).toBe(false)
+    expect(sameFolder('/repo/sub', '/repo', 'posix')).toBe(false)
+  })
+})
+
+describe('isRelativeInside', () => {
+  it.each([
+    ['.scratch/a/issues/01-x.md', true],
+    ['.scratch\\a\\issues\\01-x.md', true],
+    ['../draußen.md', false],
+    ['a/./b', false],
+    ['/abs', false],
+    ['C:\\abs', false],
+    ['c:rel', false],
+    ['', false]
+  ])('%s', (path, expected) => {
+    expect(isRelativeInside(path)).toBe(expected)
   })
 })

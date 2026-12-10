@@ -7,17 +7,11 @@
  * Kein Commit, kein Merge, kein Push, kein Rebase, kein Schreiben der
  * Konfiguration; ein neuer Befehl braucht ein neues ADR. `repo` ist immer der
  * Hauptordner (Arbeitsordner des Aufrufs), ein Worktree nur Argument: So bleibt
- * der Arbeitsordner ein Ordner, den es gibt, auch wenn ein Worktree fehlt.
+ * der Arbeitsordner ein Ordner, den es gibt, auch wenn ein Worktree fehlt. Nur
+ * `status` und `listIgnored` laufen im Ordner, über den sie etwas sagen (`folder`).
  */
+import type { GitRunReason } from '../../shared/git/git-availability'
 import type { ShellResult } from './claude-cli'
-
-/**
- * Warum `git` kein Ergebnis gab: `missing` kein nutzbares `git` gefunden,
- * `timeout` Zeitlimit überschritten, `failed` lief nicht bis zum Ende,
- * `refused` nicht gestartet, weil ein Name von Branch, Basis oder Commit
- * als Option gelesen werden könnte (`isSafeRefName` in `src/shared/git/ref-name.ts`).
- */
-type GitRunReason = 'missing' | 'timeout' | 'failed' | 'refused'
 
 /** Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund. */
 export type GitRun = ShellResult | { reason: GitRunReason }
@@ -62,9 +56,11 @@ export interface GitCli {
   /** `git worktree prune`: entfernt alle verwaisten, nicht gesperrten Einträge des Repos. */
   pruneWorktrees(repo: string): Promise<GitRun>
   /**
-   * `git ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z`:
-   * die ignorierten Dateien des Hauptordners, ganz ignorierte Ordner als `name/`,
-   * für `.worktreeinclude` (worktree-management/06), nur lesend.
+   * `git ls-files --others --ignored --exclude-standard --directory --no-empty-directory -z`
+   * im Ordner `folder`, nur lesend: die ignorierten Dateien, ganz ignorierte Ordner
+   * als `name/`. Im Hauptordner für `.worktreeinclude` (worktree-management/06),
+   * im Worktree für die Rückfrage beim Aufräumen (worktree-management/11); wie
+   * `status` eine Ausnahme von „`repo` ist der Hauptordner“.
    */
-  listIgnored(repo: string): Promise<GitRun>
+  listIgnored(folder: string): Promise<GitRun>
 }

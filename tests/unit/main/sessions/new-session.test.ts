@@ -595,7 +595,7 @@ describe('Start im Worktree (worktree-management/04)', () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
     const viaTerminal = vi.fn(started)
     const result = await startNewSession(
-      withWorktrees(async () => ({ reason: 'exit' as const, detail: '128\nfatal: invalid reference: nope' })),
+      withWorktrees(async () => ({ reason: 'exit' as const })),
       import.meta.dirname,
       { folder: '' },
       owner,
@@ -607,7 +607,8 @@ describe('Start im Worktree (worktree-management/04)', () => {
       ok: false,
       failure: {
         kind: 'cli-failed',
-        message: 'Der Worktree wurde nicht angelegt: Git lehnte ab.\n128\nfatal: invalid reference: nope'
+        // Die Meldung von Git steht nur im Protokoll.
+        message: 'Der Worktree wurde nicht angelegt: Git lehnte ab.'
       }
     })
     expect(viaTerminal).not.toHaveBeenCalled()

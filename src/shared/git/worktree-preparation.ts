@@ -6,8 +6,9 @@
 
 /**
  * Warum kein Worktree entstand: `unavailable` Git taugt hier nicht (mehr),
- * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung in
- * `detail`), sonst der Grund des Ports (`missing`, `timeout`, `failed`, `refused`).
+ * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung von
+ * Git nur im Protokoll, nie im Text für den Nutzer), sonst der Grund des Ports
+ * (`missing`, `timeout`, `failed`, `refused`).
  */
 export type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 

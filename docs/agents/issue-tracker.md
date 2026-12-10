@@ -121,7 +121,9 @@ The board's columns, status mapping, base folder and session templates are store
   ],
   "prompt": "…",
   "featurePrompt": "…",
-  "boardPrompt": "…"
+  "boardPrompt": "…",
+  "worktreeDefault": false,
+  "worktreeLocation": ""
 }
 ```
 
@@ -131,6 +133,7 @@ The board's columns, status mapping, base folder and session templates are store
 - `mapping`: the column of each status; `resolved` names the closed column. `fallback`: the column for a missing or unknown status. `sessionTarget`: the column a ticket moves to when a build session starts (`""` keeps it); the columns right of it, before the closed one, are the review columns ("Nachprüfen"; _Prüfspalte_, see **Spalte** in `GLOSSARY.md`). A column's `id` stays when its title changes.
 - `epics`: the epics, a group of features shown as a card on the feature overview (_Epic_, see `GLOSSARY.md`). Each entry has `id`, `title` and an optional `description` (one sentence, without Markdown). The order of the list is the order on the board. `id` is lowercase letters, digits, `-` and `_` (at most 40) and is what `epic:` in a feature's `spec.md` holds; it stays fixed after creation, only `title` and `description` change. `title` is at most 80 characters and `description` at most 1000; a longer description is cut. Invalid entries are ignored when reading and dropped when Minimap next writes the file. The file holds no assignment of features; that is `epic:` in the `spec.md`.
 - `ticketSession`, `featureSession`: whether "Neues Ticket" and "Neues Feature" start a session by default. `prompt`, `featurePrompt`, `boardPrompt`: the former single session prompts. Without any template file they fill the built-in templates "Ticket bearbeiten", "Feature klären" and "Feature testen"; "Workflow konfigurieren" no longer edits them, its "Vorlagen" tab edits the template files instead. Once any session template file exists (in `.minimap/templates/` or locally), these three are no longer the source of the built-in set and the board no longer writes them to this file.
+- `worktreeDefault`, `worktreeLocation` (worktree-management/05): whether new sessions start in a new worktree by default when neither ticket nor feature has one (default `false`), and where worktrees live, absolute or relative to the folder (empty: next to the folder under `<folder name>.worktrees`).
 - Missing or invalid values fall back to the defaults, the same way as for the local configuration. The board writes the known keys in this order, indented by two spaces, with a newline at the end. Keys it does not know, at the top level and inside `epics` entries, are kept after the known ones when it writes the file.
 
 ### Session templates: `.minimap/templates/`

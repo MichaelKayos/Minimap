@@ -8,6 +8,7 @@ import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import type { GitRun } from '../../../../src/main/ports/git-cli'
 import type { WorktreeSupport, WorktreeView } from '../../../../src/shared/git/worktrees'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
 const VERSION = gitOutput('git version 2.48.1.windows.1\n')
 const HEAD = gitOutput('d7d5b1d2bdd3804e9bdae2c103695137a670671a\n')
@@ -27,15 +28,7 @@ function listing(worktrees: { path: string; branch?: string; head?: string }[], 
 }
 
 /** Die Ordner, die es gibt; `links` nennt echte Pfade hinter Verknüpfungen. */
-function folders(...paths: string[]): WorktreeFiles & { links: Record<string, string> } {
-  const links: Record<string, string> = {}
-  return {
-    links,
-    kind: async (entry) => (paths.includes(entry) || entry in links ? 'directory' : undefined),
-    realPath: async (entry) => links[entry] ?? (paths.includes(entry) ? entry : undefined),
-    copyFile: async () => true
-  }
-}
+const folders = (...paths: string[]) => fakeWorktreeFiles(paths)
 
 function memoryData(stored: unknown = undefined) {
   const setKey = vi.fn()
@@ -506,7 +499,11 @@ describe('createWorktrees', () => {
       } as unknown as AppData,
       rootsChanged
     })
-    expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', async () => false)).toEqual({ ok: true })
+    const idle = {
+      sessions: { environmentSessions: async () => [] },
+      terminals: { isStartingIn: () => false, isResuming: () => false }
+    }
+    expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', idle)).toEqual({ ok: true })
     expect(worktrees.removedOf('/repo')).toEqual(['/repo.worktrees/a'])
     expect(rootsChanged).toHaveBeenCalledTimes(1)
   })
@@ -591,5 +588,49 @@ describe('createWorktrees', () => {
     await worktrees.form('/repo', {})
     expect(worktrees.locationFolderOf('/repo')).toBe('/ssd/wt')
     expect(worktrees.locationFolderOf('/other')).toBe('/other.worktrees')
+  })
+
+  it('hält für das Board die Pfade aus `git status` je Worktree; scheitert status, gilt der letzte Stand (worktree-management/12)', async () => {
+    let status: GitRun = gitOutput(
+      '# branch.oid abc\0# branch.head x\u00001 .M N... 100644 100644 100644 a b .scratch/a/issues/04-x.md\0'
+    )
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a/feature' }]),
+      status: (folder) => (folder === '/repo.worktrees/a' ? status : CLEAN)
+    })
+    const scopes = createWindowScopes(vi.fn())
+    const worktrees = createWorktrees({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a'),
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged: vi.fn()
+    })
+    const heard: string[] = []
+    worktrees.onViewsChanged((environmentPath) => heard.push(environmentPath))
+    const window = page(8)
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/04-x.md']))
+    // Was die Seite bekommt, bleibt ohne die Pfade.
+    const send = (window as unknown as { send: ReturnType<typeof vi.fn> }).send
+    const sent = send.mock.calls.findLast(([channel]) => channel === 'git.worktrees')?.[1] as object[]
+    expect(sent[0]).not.toHaveProperty('changed')
+    // Ändern sich nur die Pfade, erfährt es das Board trotzdem.
+    const before = heard.length
+    status = gitOutput(
+      '# branch.oid abc\0# branch.head x\u00001 .M N... 100644 100644 100644 a b .scratch/a/issues/05-y.md\0'
+    )
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/05-y.md']))
+    expect(heard.length).toBeGreaterThan(before)
+    // Sagt Git nichts Lesbares, springt die Karte nicht auf den Hauptordner zurück.
+    status = { reason: 'timeout' }
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo')[0]?.state).toBeNull())
+    expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/05-y.md'])
+    scopes.endScopeOf(window)
   })
 })

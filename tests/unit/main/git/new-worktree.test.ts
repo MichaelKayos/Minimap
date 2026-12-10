@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktree, worktreeForm, type NewWorktreeSources } from '../../../../src/main/git/new-worktree'
 import type { GitCli } from '../../../../src/main/ports/git-cli'
+import type { FileCopy } from '../../../../src/main/ports/git-files'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
 const HEAD = 'd7d5b1d2bdd3804e9bdae2c103695137a670671a'
 const ticket = '.scratch/board/issues/12-karte.md'
@@ -31,16 +33,11 @@ function repo(answers: Partial<Parameters<typeof fakeGitCli>[0]> = {}) {
   })
 }
 
-function sources(cli: GitCli, copyFile = vi.fn(async () => true)) {
+function sources(cli: GitCli, copy: FileCopy = 'copied') {
   const log = { error: vi.fn() }
-  const parts: NewWorktreeSources = {
-    cli,
-    files: { kind: async () => 'directory', realPath: async (path) => path, copyFile },
-    platform: 'posix',
-    log,
-    shortId: () => '7f3a'
-  }
-  return { parts, copyFile, log }
+  const files = fakeWorktreeFiles('all', { copy })
+  const parts: NewWorktreeSources = { cli, files, platform: 'posix', log, shortId: () => '7f3a' }
+  return { parts, copies: files.copies, log }
 }
 
 describe('Was der Dialog zur Wahl eines Worktrees bekommt', () => {
@@ -124,7 +121,7 @@ describe('Einen Worktree anlegen', () => {
 
   it('legt gesperrt an, merkt Besitzer und Basis, kopiert nichts ohne Änderung am Ticket', async () => {
     const cli = repo()
-    const { parts, copyFile } = sources(cli)
+    const { parts, copies } = sources(cli)
     const remembered = memory()
     const created = await createWorktree(
       '/repo',
@@ -141,7 +138,7 @@ describe('Einen Worktree anlegen', () => {
       owner: { kind: 'ticket', feature: 'board', number: '12' },
       base: 'develop'
     })
-    expect(copyFile).not.toHaveBeenCalled()
+    expect(copies).toEqual([])
   })
 
   it('für ein Feature: Branch `minimap/<feature>/feature`, das Feature als Besitzer, am eingestellten Ort', async () => {
@@ -167,20 +164,20 @@ describe('Einen Worktree anlegen', () => {
   })
 
   it('kopiert genau die Datei des Tickets, wenn sie nicht committet ist', async () => {
-    const { parts, copyFile } = sources(repo({ status: status(`? ${ticket}`) }))
+    const { parts, copies } = sources(repo({ status: status(`? ${ticket}`) }))
     await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
-    expect(copyFile).toHaveBeenCalledTimes(1)
-    expect(copyFile.mock.calls[0]).toEqual([
-      expect.stringMatching(/repo[\\/]\.scratch[\\/]board[\\/]issues[\\/]12-karte\.md$/),
-      expect.stringMatching(/repo\.worktrees[\\/]board-12[\\/]\.scratch[\\/]board[\\/]issues[\\/]12-karte\.md$/)
+    expect(copies).toEqual([
+      {
+        from: expect.stringMatching(/repo[\\/]\.scratch[\\/]board[\\/]issues[\\/]12-karte\.md$/),
+        to: expect.stringMatching(/repo\.worktrees[\\/]board-12[\\/]\.scratch[\\/]board[\\/]issues[\\/]12-karte\.md$/),
+        // Das Ziel muss in diesem Worktree bleiben, auch hinter Verknüpfungen.
+        root: '/repo.worktrees/board-12'
+      }
     ])
   })
 
   it('scheitert die Kopie, steht der Worktree trotzdem', async () => {
-    const { parts, log } = sources(
-      repo({ status: status(`? ${ticket}`) }),
-      vi.fn(async () => false)
-    )
+    const { parts, log } = sources(repo({ status: status(`? ${ticket}`) }), 'outside')
     expect(
       await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
     ).toMatchObject({
@@ -209,7 +206,7 @@ describe('Einen Worktree anlegen', () => {
     [
       'Git lehnt ab',
       { addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\n', exitCode: 128 } },
-      { reason: 'exit', detail: '128\nfatal: invalid reference: nope' }
+      { reason: 'exit' }
     ],
     ['kein freier Name', { listBranches: gitOutput('refs/heads/minimap\n') }, { reason: 'exists' }]
   ])('%s: ein Grund, nichts gemerkt', async (_name, answers, expected) => {
@@ -219,5 +216,15 @@ describe('Einen Worktree anlegen', () => {
       expected
     )
     expect(remembered.remember).not.toHaveBeenCalled()
+  })
+
+  it('die Meldung von Git geht nur ins Protokoll, nicht ins Ergebnis', async () => {
+    const { parts, log } = sources(
+      repo({ addWorktree: { stdout: '', stderr: 'fatal: invalid reference: nope\n', exitCode: 128 } })
+    )
+    expect(await createWorktree('/repo', { kind: 'new', base: 'nope', short: 'x' }, parts, memory())).toEqual({
+      reason: 'exit'
+    })
+    expect(log.error).toHaveBeenCalledWith('worktrees.add', new Error('128\nfatal: invalid reference: nope'))
   })
 })

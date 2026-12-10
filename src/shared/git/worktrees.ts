@@ -5,7 +5,7 @@
  * gehört und sein Zustand als Wort. Reine Funktionen; Fälle in
  * `fixtures/git/worktrees.json`.
  */
-import { cwdMatches, type PathPlatform } from '../path-containment'
+import { cwdMatches, sameFolder, type PathPlatform } from '../path-containment'
 import type { WorktreeEntry } from './worktree-output'
 
 /** Wem ein Worktree gehört (Q2, Q8): einem Ticket, einem Feature oder keinem (freie Session). */
@@ -45,10 +45,6 @@ const FREE_SESSION = /^session-[^/]+$/
 /** Das Blatt eines Feature-Branches (Q33), auch mit Zusatz: `feature`, `feature-2`. */
 const FEATURE_LEAF = /^feature(?:-\d+)?$/
 const TICKET = /^(\d+)(?:-[^/]+)?$/
-
-/** Gleicher Ordner nach den Regeln von `cwdMatches`, in beide Richtungen. */
-const sameFolder = (a: string, b: string, platform: PathPlatform): boolean =>
-  cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
 
 /**
  * Die verknüpften Worktrees, wenn die Umgebung der Hauptordner des Repos ist,

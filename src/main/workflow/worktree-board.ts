@@ -3,12 +3,13 @@
  * Hauptordner und jedem Worktree, und der Ordner, in den die App ein Ticket
  * schreibt. Welche Fassung gilt, entscheidet `shared/workflow/worktree-tickets.ts`.
  */
-import { ticketLocation } from '../../shared/workflow/markdown'
+import { readTicket, ticketLocation } from '../../shared/workflow/markdown'
 import type { WorkflowSnapshot } from '../../shared/workflow/model'
 import { mergeWorktreeSnapshots, ticketSource, type BoardWorktree } from '../../shared/workflow/worktree-tickets'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
 import type { ReadWorkflow } from './read'
+import { readEntry } from './write-queue'
 
 /** Die aktiven Worktrees einer Umgebung, wie das Board sie braucht (`boardWorktrees`). */
 export type BoardWorktreesOf = (environmentPath: string) => readonly BoardWorktree[]
@@ -44,17 +45,18 @@ export async function readBoard(
   )
 }
 
-/** Gibt es die Datei `entry` unter `base`? */
-async function holds(files: EnvironmentFiles, base: string, entry: string): Promise<boolean> {
-  return (await files.kind(base, entry)) === 'file'
+/** Der Text des Tickets `entry` unter `base`, wie das Board ihn vergleicht; `undefined`: keine lesbare Datei. */
+async function ticketText(files: EnvironmentFiles, base: string, entry: string): Promise<string | undefined> {
+  const read = await readEntry(files, base, entry)
+  return read && (readTicket(entry, read.text, read.version)?.markdown ?? read.text)
 }
 
 /**
  * Der Worktree, in den die App das Ticket `entry` (relativ zur Umgebung)
  * schreibt; `undefined`: der Hauptordner. Nach derselben Regel wie die Anzeige
- * (`ticketSource`), aus den Dateien, wie sie jetzt sind, nie aus einem Pfad der
- * Oberfläche. Zeigte die Karte eine andere Fassung, passt ihr `hash` nicht, und
- * das Schreiben endet mit `changed`.
+ * (`ticketSource`), aus den Dateien, wie sie jetzt sind, und dem letzten
+ * `git status` je Worktree, nie aus einem Pfad der Oberfläche. Zeigte die Karte
+ * eine andere Fassung, passt ihr `hash` nicht, und das Schreiben endet mit `changed`.
  */
 export async function ticketCopy(
   files: EnvironmentFiles,
@@ -64,13 +66,12 @@ export async function ticketCopy(
 ): Promise<string | undefined> {
   const location = ticketLocation(entry)
   if (!location || worktrees.length === 0) return undefined
-  const [inMain, ...held] = await Promise.all([
-    holds(files, environmentPath, entry),
-    ...worktrees.map((worktree) => holds(files, worktree.path, entry))
-  ])
-  return ticketSource(
-    location,
-    inMain ?? false,
-    worktrees.filter((_, index) => held[index])
+  const [main, ...copies] = await Promise.all(
+    [environmentPath, ...worktrees.map(({ path }) => path)].map((base) => ticketText(files, base, entry))
   )
+  const holders = worktrees.flatMap((worktree, index) => {
+    const copy = copies[index]
+    return copy === undefined ? [] : [{ worktree, differs: copy !== main }]
+  })
+  return ticketSource({ path: entry, ...location }, main !== undefined, holders)
 }

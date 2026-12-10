@@ -3,13 +3,14 @@ import {
   cleanUpPreview,
   cleanUpWorktree,
   removeEntries,
-  removeEntriesPreview
+  removeEntriesPreview,
+  sessionRunningIn
 } from '../../../../src/main/git/worktree-cleanup'
 import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import type { GitRun } from '../../../../src/main/ports/git-cli'
-import type { WorktreeFiles } from '../../../../src/main/ports/git-files'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeWorktreeFiles } from '../../../fakes/worktree-files'
 
 const MAIN_HEAD = 'd7d5b1d2bdd3804e9bdae2c103695137a670671a'
 const CLEAN = gitOutput('# branch.oid abc\0# branch.head x\0')
@@ -31,13 +32,7 @@ function listing(worktrees: Listed[]): GitRun {
   return gitOutput([block({ path: '/repo', branch: 'main' }), ...worktrees.map(block)].join('\n') + '\n')
 }
 
-function folders(...paths: string[]): WorktreeFiles {
-  return {
-    kind: async (entry) => (paths.includes(entry) ? 'directory' : undefined),
-    realPath: async (entry) => (paths.includes(entry) ? entry : undefined),
-    copyFile: async () => true
-  }
-}
+const folders = (...paths: string[]) => fakeWorktreeFiles(paths)
 
 /** Das Gedächtnis mit einem Worktree, den Minimap angelegt hat und der schon Commits voraus hatte. */
 function memoryOf(
@@ -102,6 +97,17 @@ describe('Aufräumen: Reihenfolge der Schritte', () => {
     const memory = memoryOf({ [WORKTREE]: { commitsOn: BRANCH } })
     expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({ ok: true })
     expect(changes(cli)).toEqual(['removeWorktree', 'deleteBranch'])
+  })
+
+  it('ein fremd gesperrter Worktree: keine fremde Sperre lösen, nichts geändert', async () => {
+    const cli = mergedGit()
+    const memory = memoryOf({ [WORKTREE]: { commitsOn: BRANCH } })
+    expect(await cleanUpWorktree('/repo', WORKTREE, sourcesOf(cli), memory, notRunning)).toEqual({
+      ok: false,
+      reason: 'locked'
+    })
+    expect(changes(cli)).toEqual([])
+    expect(memory.removedOf('/repo')).toEqual([])
   })
 
   it('ein eigener, den die Liste nicht als gesperrt nennt (Git vor 2.31): Ein Nein beim Entsperren hält nicht auf', async () => {
@@ -295,11 +301,107 @@ describe('Eintrag entfernen (Q30)', () => {
     expect(changes(cli)).toEqual([])
   })
 
+  it('scheitert das zweite Entsperren, sperrt Minimap das erste wieder; kein prune', async () => {
+    const SECOND_OWN = '/repo.worktrees/board-10'
+    const both = [
+      { path: GONE_OWN, branch: 'minimap/board/09-x', locked: true },
+      { path: SECOND_OWN, branch: 'minimap/board/10-y', locked: true }
+    ]
+    const cli = fakeGitCli({
+      listWorktrees: listing(both),
+      unlockWorktree: (_repo: string, path: string) => gitOutput('', path === SECOND_OWN ? 128 : 0),
+      lockWorktree: gitOutput('')
+    })
+    const remembered = memoryOf({
+      [GONE_OWN]: { owner: { kind: 'none' }, base: 'main' },
+      [SECOND_OWN]: { owner: { kind: 'none' }, base: 'main' }
+    })
+    expect(await removeEntries('/repo', [GONE_OWN, SECOND_OWN], sourcesOf(cli), remembered)).toEqual({
+      ok: false,
+      reason: 'git'
+    })
+    expect(changes(cli)).toEqual(['unlockWorktree', 'unlockWorktree', 'lockWorktree'])
+    expect(cli.calls.find(({ command }) => command === 'lockWorktree')?.args).toEqual(['/repo', GONE_OWN])
+    expect(remembered.removedOf('/repo')).toEqual([])
+  })
+
+  it('verweigert Git prune, sperrt Minimap wieder, was sie entsperrt hat', async () => {
+    const cli = fakeGitCli({
+      listWorktrees: listing(entries),
+      unlockWorktree: gitOutput(''),
+      lockWorktree: gitOutput(''),
+      pruneWorktrees: gitOutput('', 1)
+    })
+    await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(cli), memory())
+    expect(changes(cli)).toEqual(['unlockWorktree', 'pruneWorktrees', 'lockWorktree'])
+  })
+
+  it('Git vor 2.31: lässt prune einen Eintrag stehen, ist das kein Erfolg; der eigene wird trotzdem entsperrt', async () => {
+    // Ohne `locked` in der Liste; der eigene ist in Wahrheit gesperrt, `prune` lässt ihn stehen.
+    const unreported = entries.map(({ locked: _locked, ...entry }) => entry)
+    const cli = fakeGitCli({
+      listWorktrees: listing(unreported),
+      unlockWorktree: gitOutput('', 128),
+      pruneWorktrees: gitOutput('')
+    })
+    const remembered = memory()
+    const result = await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN, LOCKED_FOREIGN], sourcesOf(cli), remembered)
+    expect(result).toEqual({ ok: false, reason: 'kept' })
+    expect(cli.calls.find(({ command }) => command === 'unlockWorktree')?.args).toEqual(['/repo', GONE_OWN])
+    expect(remembered.removedOf('/repo')).toEqual([])
+  })
+
+  it('sagt Git nach prune nichts Lesbares, gilt nichts als entfernt, und das Ergebnis sagt es', async () => {
+    let pruned = false
+    const cli = fakeGitCli({
+      listWorktrees: () => (pruned ? ({ reason: 'failed' } as GitRun) : listing(entries)),
+      unlockWorktree: gitOutput(''),
+      pruneWorktrees: () => {
+        pruned = true
+        return gitOutput('')
+      }
+    })
+    const remembered = memory()
+    expect(await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(cli), remembered)).toEqual({
+      ok: false,
+      reason: 'unconfirmed'
+    })
+    expect(remembered.removedOf('/repo')).toEqual([])
+  })
+
   it('verweigert Git prune, gilt nichts als entfernt', async () => {
     const remembered = memory()
     expect(
       await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(pruningGit(gitOutput('', 1))), remembered)
     ).toEqual({ ok: false, reason: 'git' })
     expect(remembered.removedOf('/repo')).toEqual([])
+  })
+})
+
+describe('Läuft eine Session im Worktree? (Q17)', () => {
+  const activity = (worktree: string, location: 'nowhere' | 'background' = 'background') => ({
+    sessions: { environmentSessions: vi.fn(async () => [{ id: '1', worktree, location }]) },
+    terminals: { isStartingIn: vi.fn(() => false), isResuming: vi.fn(() => false) }
+  })
+
+  it('derselbe Ordner, wie Git und die Session ihn verschieden schreiben', async () => {
+    const running = sessionRunningIn('C:\\repo', activity('C:/repo.worktrees/a'), 'win32')
+    expect(await running('c:\\Repo.worktrees\\A')).toBe(true)
+    expect(await running('C:\\repo.worktrees\\b')).toBe(false)
+  })
+
+  it('fragt frisch; eine beendete läuft nur, solange sie fortgesetzt wird', async () => {
+    const sources = activity('/repo.worktrees/a', 'nowhere')
+    const running = sessionRunningIn('/repo', sources, 'posix')
+    expect(await running('/repo.worktrees/a')).toBe(false)
+    expect(sources.sessions.environmentSessions).toHaveBeenCalledWith('/repo', { fresh: true })
+    sources.terminals.isResuming.mockReturnValue(true)
+    expect(await running('/repo.worktrees/a')).toBe(true)
+  })
+
+  it('eine Session, die dort gerade startet, läuft auch', async () => {
+    const sources = activity('/anderswo')
+    sources.terminals.isStartingIn.mockReturnValue(true)
+    expect(await sessionRunningIn('/repo', sources, 'posix')('/repo.worktrees/a')).toBe(true)
   })
 })

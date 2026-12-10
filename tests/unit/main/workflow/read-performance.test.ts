@@ -129,7 +129,11 @@ describe('Leistungsvertrag des Boards: Aufrufe am Port der Dateien', () => {
   it('erneutes Lesen mit drei aktiven Worktrees: nur Auflistungen, je Basisordner wie ohne (worktree-management/12)', async () => {
     // Im Speicher lesen Hauptordner und Worktrees dieselben Dateien; das Gedächtnis gilt je Basisordner.
     const port = counted(board())
-    const worktrees: BoardWorktree[] = ['/wt/a', '/wt/b', '/wt/c'].map((path) => ({ path, owner: { kind: 'none' } }))
+    const worktrees: BoardWorktree[] = ['/wt/a', '/wt/b', '/wt/c'].map((path) => ({
+      path,
+      owner: { kind: 'none' },
+      changed: []
+    }))
     const log = { error: () => undefined }
     await readBoard(readWorkflow, port.files, '/env', '.scratch', worktrees, log)
     port.reset()

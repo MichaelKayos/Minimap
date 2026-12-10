@@ -4,7 +4,9 @@
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { GitFiles, PlainCopy, PreparationFiles, WorktreeFiles } from '../../ports/git-files'
+import { containsPath } from '../../../shared/path-containment'
+import type { FileCopy, GitFiles, PlainCopy, PreparationFiles, WorktreeFiles } from '../../ports/git-files'
+import { pathPlatform } from '../platform'
 
 /** Größer ist keine Datei, die die Vorbereitung steuert. */
 const CONFIG_LIMIT = 256 * 1024
@@ -15,6 +17,34 @@ async function filesUnder(folder: string, prefix: string, found: string[]): Prom
     const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`
     if (entry.isDirectory()) await filesUnder(join(folder, entry.name), relative, found)
     else if (entry.isFile()) found.push(relative)
+  }
+}
+
+/**
+ * Bleibt das Ziel `to` im Worktree `root`, auch nach dem Auflösen von
+ * Verknüpfungen? Geprüft am nächsten Ordner darüber, den es schon gibt, vor dem
+ * Anlegen der übrigen (sonst legte `mkdir` sie hinter einer Verknüpfung an),
+ * und an `to` selbst: Eine Verknüpfung dort folgte `copyFile` beim Ersetzen.
+ */
+async function landsInside(root: string, to: string): Promise<boolean> {
+  const inside = containsPath(await realpath(root), await realpath(await nearestExisting(dirname(to))), pathPlatform)
+  if (!inside) return false
+  try {
+    return !(await lstat(to)).isSymbolicLink()
+  } catch {
+    return true
+  }
+}
+
+/** Der nächste Ordner von `folder` aufwärts, den es gibt. */
+async function nearestExisting(folder: string): Promise<string> {
+  for (let current = folder; ; current = dirname(current)) {
+    try {
+      await lstat(current)
+      return current
+    } catch (error) {
+      if (dirname(current) === current) throw error
+    }
   }
 }
 
@@ -42,13 +72,14 @@ export const nodeGitFiles: GitFiles & WorktreeFiles & PreparationFiles = {
       return undefined
     }
   },
-  async copyFile(from, to) {
+  async copyFile(from, to, root): Promise<FileCopy> {
     try {
+      if (!(await landsInside(root, to))) return 'outside'
       await mkdir(dirname(to), { recursive: true })
       await copyFile(from, to)
-      return true
+      return 'copied'
     } catch {
-      return false
+      return 'failed'
     }
   },
   async readConfig(file) {
@@ -69,9 +100,10 @@ export const nodeGitFiles: GitFiles & WorktreeFiles & PreparationFiles = {
       return undefined
     }
   },
-  async copyPlainFile(from, to): Promise<PlainCopy> {
+  async copyPlainFile(from, to, root): Promise<PlainCopy> {
     try {
       if (!(await lstat(from)).isFile()) return 'skipped'
+      if (root !== undefined && !(await landsInside(root, to))) return 'skipped'
     } catch {
       return 'failed'
     }

@@ -17,6 +17,7 @@
  *
  * Reine Funktionen; Pfade relativ zum Hauptordner, mit `/`.
  */
+import { isRelativeInside } from '../path-containment'
 
 /** Ein Muster aus der Datei. */
 interface IncludeRule {
@@ -163,23 +164,18 @@ function reachesInto(rule: IncludeRule, folder: string): boolean {
   return segments.length > names.length
 }
 
-/** Ein Pfad, wie Git ihn nennt, der im Ordner bleibt: relativ, ohne `..`. */
-function isInsidePath(path: string): boolean {
-  if (path === '' || /^([a-z]:|[\\/])/i.test(path)) return false
-  return !path.split(/[\\/]/).some((part) => part === '..' || part === '.')
-}
-
 /**
  * Liest `git ls-files --others --ignored --exclude-standard --directory -z`:
  * Dateien und, mit `/` am Ende, ganz ignorierte Ordner. Pfade, die den Ordner
- * verlassen, fallen weg.
+ * verlassen, fallen weg. Der eine Leser dieser Ausgabe, für die Vorbereitung
+ * wie für die Rückfrage beim Aufräumen (`ignoredFilesOf`).
  */
 export function parseIgnoredEntries(output: string): { path: string; folder: boolean }[] {
   return output
     .split('\0')
     .filter((entry) => entry !== '')
     .map((entry) => ({ path: entry.replace(/\/$/, ''), folder: entry.endsWith('/') }))
-    .filter(({ path }) => isInsidePath(path))
+    .filter(({ path }) => isRelativeInside(path))
 }
 
 /** Was aus den ignorierten Einträgen zu kopieren oder zu durchsuchen ist. */

@@ -54,12 +54,11 @@ export interface WorktreeBusyQuestion {
 type ParagraphMode = 'append' | 'shown' | 'none'
 
 /**
- * Was an einem Worktree schon geht (worktree-management/09). Die Einträge
- * stehen im Menü ⋯ und in der Ansicht, gesperrt, bis ihr Ticket sie bringt:
- * Shell im Worktree (terminal/29), Zusammenführen (worktree-management/10);
- * Aufräumen und Eintrag entfernen kamen mit worktree-management/11. Neue Session im
- * Worktree geht über den Start aus worktree-management/04. Jedes Ticket schaltet seinen Schalter ein
- * und füllt seine Funktion unten.
+ * Was an einem Worktree geht (worktree-management/09), im Menü ⋯ und in der
+ * Ansicht: Zusammenführen (worktree-management/10), Aufräumen und Eintrag
+ * entfernen (worktree-management/11), Neue Session im Worktree (über den Start
+ * aus worktree-management/04). Gesperrt bleibt nur die Shell im Worktree, bis
+ * terminal/29 sie bringt.
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
   shell: false,

@@ -93,7 +93,7 @@ async function copyIncluded(
   if (!found) return { ok: false, step: 'copy', ignored: true }
   const failed: string[] = []
   for (const file of found) {
-    const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file))
+    const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file), worktree)
     if (copied === 'failed') failed.push(file)
   }
   return failed.length ? { ok: false, step: 'copy', files: failed } : { ok: true }

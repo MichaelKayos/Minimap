@@ -42,6 +42,7 @@ export const sidebar = {
         unknown: 'Git kennt diesen Worktree nicht mehr.',
         changed: 'Nicht mehr zusammengeführt und sauber. Nichts wurde entfernt.',
         running: 'Eine Session läuft darin. Nichts wurde entfernt.',
+        locked: 'Der Worktree ist von anderer Seite gesperrt. Nichts wurde entfernt.',
         unmerged: 'Der Branch steckt nicht im Branch des Hauptordners. Nichts wurde entfernt.',
         git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
         'remove-refused': 'Git hat das Entfernen verweigert. Der Worktree bleibt.',
@@ -60,7 +61,9 @@ export const sidebar = {
       failed: {
         unknown: 'Dieser Ordner ist nicht der Hauptordner eines Repos.',
         changed: 'Die Einträge haben sich geändert. Nichts wurde entfernt.',
-        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.'
+        git: 'Git hat nicht geantwortet. Nichts wurde entfernt.',
+        kept: 'Git hat nicht alle Einträge entfernt; gesperrte bleiben.',
+        unconfirmed: 'Git hat danach nicht geantwortet. Ob die Einträge entfernt sind, ist offen.'
       }
     }
   },

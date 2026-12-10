@@ -24,7 +24,7 @@ import { currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
 import type { NewWorktreeReason } from '../../shared/git/worktree-preparation'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
-import type { PathPlatform } from '../../shared/path-containment'
+import { isRelativeInside, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -47,19 +47,13 @@ export interface NewWorktreeSources {
 }
 
 /** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06). */
-export type NewWorktreeResult =
-  | { path: string; branch: string; base: string }
-  | { reason: NewWorktreeReason; detail?: string }
+export type NewWorktreeResult = { path: string; branch: string; base: string } | { reason: NewWorktreeReason }
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
   Math.floor(Math.random() * 0x10000)
     .toString(16)
     .padStart(4, '0')
-
-/** Ein Pfad eines Tickets relativ zur Umgebung, ohne Ausbruch nach oben. */
-const isRelativeTicket = (path: string): boolean =>
-  !/^([a-z]:|[\\/])/i.test(path) && !path.split(/[\\/]/).some((part) => part === '..')
 
 /** Taugt Git in diesem Ordner, und ist er der Hauptordner? Mit der Liste seiner Worktrees. */
 async function inspect(environmentPath: string, sources: NewWorktreeSources) {
@@ -108,7 +102,7 @@ function freeNames(
 /** Ticket (relativ zur Umgebung, ohne Ausbruch) und Feature für den Zweck. */
 const purposeOf = (subject: { ticket?: string | undefined; feature?: string | undefined }) =>
   worktreePurpose(
-    subject.ticket !== undefined && isRelativeTicket(subject.ticket) ? subject.ticket : undefined,
+    subject.ticket !== undefined && isRelativeInside(subject.ticket) ? subject.ticket : undefined,
     subject.feature
   )
 
@@ -150,9 +144,9 @@ export async function worktreeForm(
 async function copyTicket(environmentPath: string, worktree: string, ticket: string, sources: NewWorktreeSources) {
   const status = await sources.cli.status(environmentPath)
   if ('reason' in status || status.exitCode !== 0 || !ticketNeedsCopy(status.stdout, ticket)) return
-  const copied = await sources.files.copyFile(join(environmentPath, ticket), join(worktree, ticket))
+  const copied = await sources.files.copyFile(join(environmentPath, ticket), join(worktree, ticket), worktree)
   // Der Worktree steht trotzdem; der Agent findet das Ticket dann im Stand des letzten Commits.
-  if (!copied) sources.log.error('worktrees.copy-ticket', new Error(ticket))
+  if (copied !== 'copied') sources.log.error('worktrees.copy-ticket', new Error(`${copied}: ${ticket}`))
 }
 
 /**
@@ -168,7 +162,7 @@ export async function createWorktree(
 ): Promise<NewWorktreeResult> {
   const found = await inspect(environmentPath, sources)
   if ('unavailable' in found) return { reason: 'unavailable' }
-  const ticket = request.ticket !== undefined && isRelativeTicket(request.ticket) ? request.ticket : undefined
+  const ticket = request.ticket !== undefined && isRelativeInside(request.ticket) ? request.ticket : undefined
   const purpose = purposeOf(request)
   const [branches, location] = await Promise.all([
     branchesIn(environmentPath, sources.cli),
@@ -189,7 +183,11 @@ export async function createWorktree(
     base: request.base
   })
   if ('reason' in run) return { reason: run.reason }
-  if (run.exitCode !== 0) return { reason: 'exit', detail: `${run.exitCode}\n${run.stderr.trim()}`.trim() }
+  if (run.exitCode !== 0) {
+    // Freier Text von Git, übersetzt und mit Pfaden: nur ins Protokoll.
+    sources.log.error('worktrees.add', new Error(`${run.exitCode}\n${run.stderr.trim()}`.trim()))
+    return { reason: 'exit' }
+  }
   memory.remember(environmentPath, names.path, { owner: worktreeOwnerOf(purpose), base: request.base })
   if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
   return { path: names.path, branch: names.branch, base: request.base }

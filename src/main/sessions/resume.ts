@@ -27,6 +27,8 @@ export interface ResumeDependencies {
   whereabouts(sessionId: string): Promise<Whereabouts>
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
   cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined>
+  /** Liegt der Arbeitsordner in einem aufgeräumten Worktree (worktree-management/11)? Dann nur lesbar. */
+  inRemovedWorktree(environmentPath: string, cwd: string): boolean
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: string): Promise<string | undefined>
@@ -74,6 +76,8 @@ async function resume(deps: ResumeDependencies, environmentPath: string, session
   // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
   const cwd = /^[\w-]+$/.test(sessionId) ? await deps.cwdInEnvironment(environmentPath, sessionId) : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
+  // Auch wenn es den Ordner wieder gibt: Er ist nicht mehr der Worktree der Session.
+  if (deps.inRemovedWorktree(environmentPath, cwd)) throw new Failed('gone', messages().failures.resume.worktreeRemoved)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
   if (!(await isFolder(deps.files, cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
 

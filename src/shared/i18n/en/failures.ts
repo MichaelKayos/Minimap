@@ -77,6 +77,7 @@ export const failures: FailuresMessages = {
     folderMissing: (folder) => `The working folder "${folder}" is missing.`,
     inTerminal: 'The session is now running in a terminal.',
     elsewhere: 'The session is now running somewhere else.',
+    worktreeRemoved: "This session's worktree was cleaned up. It can only be read now.",
     newId: 'The session now continues under a new ID.',
     listFailed: (attachId, error) =>
       `The session ${attachId} is running in the background, but Claude Code could not list the sessions (${error}). ` +

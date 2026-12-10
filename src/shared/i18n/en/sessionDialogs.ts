@@ -13,7 +13,7 @@ export const sessionDialogs: SessionDialogsMessages = {
       existing: 'Existing',
       base: 'Base',
       branch: 'Branch',
-      dirty: 'Unsaved changes stay in the main folder',
+      dirty: 'Uncommitted changes stay in the main folder',
       unavailable: {
         'no-git': 'No Git',
         'git-too-old': 'Git too old',

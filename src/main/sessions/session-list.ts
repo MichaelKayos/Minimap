@@ -90,7 +90,7 @@ export interface EnvironmentFolders {
 const allRoots = ({ roots, removed = [] }: EnvironmentFolders): readonly string[] => [...roots, ...removed]
 
 /** Liegt der Arbeitsordner in einem entfernten Worktree und in keinem, den es gibt? */
-const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolders): true | undefined =>
+export const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolders): true | undefined =>
   worktreeRootOf(cwd, roots, pathPlatform) === undefined && worktreeRootOf(cwd, removed, pathPlatform) !== undefined
     ? true
     : undefined

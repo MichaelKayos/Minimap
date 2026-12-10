@@ -13,6 +13,7 @@ import { fileHeadings } from '../../shared/workflow/prompt'
 import { isFolderName, sunsetNote, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { BoardState } from './write-queue'
+import { readBoard, ticketCopy } from './worktree-board'
 import { findFeature } from './write-spec'
 import { writeTicket } from './write-ticket'
 
@@ -39,7 +40,14 @@ export async function setFeatureSunset(
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(board, files, environmentPath, config, input.feature)
   if ('kind' in found) return found
-  const sunset = { board, files, environmentPath, config, language, ...found }
+  // Die Tickets, wie die Karten sie zeigen: mit den Fassungen aus den Worktrees (worktree-management/12).
+  // Ein Worktree, der sich nicht lesen lässt, zählt nicht; das Protokoll hat ihn schon beim Lesen des Boards.
+  const worktrees = board.worktreesOf?.(environmentPath) ?? []
+  const { tickets } =
+    worktrees.length === 0
+      ? found
+      : await readBoard(board.readWorkflow, files, environmentPath, config.root, worktrees, { error: () => undefined })
+  const sunset = { board, files, environmentPath, config, language, ...found, tickets }
 
   const done = input.reason === undefined ? 0 : await sunsetTickets(sunset, input.reason)
   if (typeof done !== 'number') return done
@@ -154,8 +162,10 @@ function wontfix(
 /**
  * Wendet eine Änderung des Einstellens oder Wiederbelebens auf ein Ticket an,
  * über den Helfer für Tickets (`writeTicket` ohne Stand): Ändert es sich
- * gerade, rechnet `update` mit dem neuen Stand noch einmal. `changed` sagt, ob
- * das gespeicherte Ticket die Änderung trägt; sonst war nichts zu tun.
+ * gerade, rechnet `update` mit dem neuen Stand noch einmal. Gilt die Fassung
+ * aus einem Worktree, geht das Schreiben dorthin (`ticketCopy`,
+ * worktree-management/12). `changed` sagt, ob das gespeicherte Ticket die
+ * Änderung trägt; sonst war nichts zu tun.
  */
 async function rewrite(
   board: BoardState,
@@ -168,8 +178,10 @@ async function rewrite(
   changed: (ticket: Ticket) => boolean
 ): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
   const entry = ticketTarget(config.root, path)
-  if (!entry || typeof (await files.kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
-  const result = await writeTicket(board, files, environmentPath, config, entry, undefined, change, language)
+  if (!entry) return { kind: 'skipped' }
+  const copy = await ticketCopy(files, environmentPath, entry, board.worktreesOf?.(environmentPath) ?? [])
+  if (typeof (await files.kind(copy ?? environmentPath, entry)) === 'object') return { kind: 'skipped' }
+  const result = await writeTicket(board, files, environmentPath, config, entry, undefined, change, language, copy)
   switch (result.kind) {
     case 'saved':
       return { kind: changed(result.ticket) ? 'saved' : 'skipped' }

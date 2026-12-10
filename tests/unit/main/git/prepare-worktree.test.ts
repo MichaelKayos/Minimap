@@ -46,8 +46,10 @@ function files(tree: Record<string, string>, failing: string[] = []) {
         .filter((file) => file.startsWith(prefix))
         .map((file) => file.slice(prefix.length))
     },
-    async copyPlainFile(from, to): Promise<PlainCopy> {
+    async copyPlainFile(from, to, root): Promise<PlainCopy> {
       if (failing.includes(normal(from))) return 'failed'
+      // Ohne den Worktree als Grenze folgte ein Ziel einer Verknüpfung aus ihm hinaus.
+      if (root === undefined || !normal(to).startsWith(`${normal(root)}/`)) return 'skipped'
       copies.push([normal(from), normal(to)])
       return 'copied'
     }

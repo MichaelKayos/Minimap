@@ -19,6 +19,7 @@ import type { ListedNow } from '../../shared/sessions/listed-activity'
 import { watchActivity, type ActivityWatch, type Whereabouts } from './activity'
 import {
   cacheSessionList,
+  inRemoved,
   isSessionInside,
   overviewOf,
   sessionsOf,
@@ -210,6 +211,15 @@ export function createSessions({
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
     const roots = [...worktreeRootsOf(environmentPath), ...removedWorktreesOf(environmentPath)]
     return info && inEnvironment(environmentPath, info.cwd, roots, pathPlatform) ? info.cwd : undefined
+  }
+
+  /**
+   * Liegt der Arbeitsordner in einem aufgeräumten Worktree der Umgebung
+   * (worktree-management/11)? Solche Sessions sind nur lesbar: Ihr Verlauf
+   * bleibt (`cwdInEnvironment`), Fortsetzen nicht.
+   */
+  function inRemovedWorktree(environmentPath: string, cwd: string): boolean {
+    return inRemoved(cwd, foldersOf(environmentPath)) === true
   }
 
   /** Die ID, unter der die Session laut ihrem Transkript weiterläuft. */
@@ -411,6 +421,7 @@ export function createSessions({
     listedAfresh,
     whereabouts,
     cwdInEnvironment,
+    inRemovedWorktree,
     continuationOf,
     sessionIdOfAttachId,
     forgetLocation,

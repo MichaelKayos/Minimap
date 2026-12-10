@@ -8,7 +8,7 @@ import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
-import { cwdMatches, pathPlatformFor } from '../../shared/path-containment'
+import { pathPlatformFor, sameFolder } from '../../shared/path-containment'
 import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import type { NewWorktreeReason, PrepareResult } from '../../shared/git/worktree-preparation'
 import type { WorktreeRequest } from '../../shared/new-session'
@@ -59,9 +59,7 @@ export interface NewSessionDependencies {
     create(
       environmentPath: string,
       request: Extract<WorktreeRequest, { kind: 'new' }>
-    ): Promise<
-      { path: string; branch: string; base: string } | { reason: NewWorktreeReason; detail?: string | undefined }
-    >
+    ): Promise<{ path: string; branch: string; base: string } | { reason: NewWorktreeReason }>
     /**
      * Bereitet einen Worktree vor (worktree-management/06): Dateien nach
      * `.worktreeinclude`, dann die Befehle, mit den Variablen des Worktrees
@@ -209,16 +207,14 @@ async function placeOf(
   if (worktree.kind === 'existing') {
     const known = worktrees.rootsOf(environmentPath)
     const pathPlatform = pathPlatformFor(platform.id)
-    const same = (root: string) =>
-      cwdMatches(root, worktree.path, pathPlatform) && cwdMatches(worktree.path, root, pathPlatform)
-    if (!known.some(same)) throw new Failed('gone', text.notAWorktree)
+    if (!known.some((root) => sameFolder(root, worktree.path, pathPlatform)))
+      throw new Failed('gone', text.notAWorktree)
     return worktree.path
   }
   progress('worktree')
   const result = await timeOperation('sessions:start.worktree', () => worktrees.create(environmentPath, worktree))
   if ('reason' in result) {
-    const reason = text.worktreeFailed(text.worktreeReasons[result.reason])
-    throw new Failed('cli-failed', result.detail ? `${reason}\n${result.detail}` : reason)
+    throw new Failed('cli-failed', text.worktreeFailed(text.worktreeReasons[result.reason]))
   }
   notes.created = result.path
   return result.path

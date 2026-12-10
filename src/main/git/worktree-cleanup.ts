@@ -8,7 +8,7 @@
  * bevor sich die Ordner der Umgebung ändern: Seine Sessions bleiben so in der
  * Umgebung, als „Worktree entfernt“.
  */
-import { commitCountOf, mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
 import {
   cleanUpRefusal,
   ignoredFilesOf,
@@ -18,12 +18,13 @@ import {
   type PruneCandidate,
   type RemoveEntriesReason
 } from '../../shared/git/worktree-cleanup'
-import { worktreeState, type WorktreeState } from '../../shared/git/worktrees'
-import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
+import type { WorktreeState } from '../../shared/git/worktrees'
+import { sameFolder, type PathPlatform } from '../../shared/path-containment'
+import type { Session } from '../../shared/session'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
-import { changesIn, listOf, NOT_MAIN } from './worktree-list'
+import { listOf, NOT_MAIN, stateOf } from './worktree-list'
 import type { WorktreeMemory } from './worktree-memory'
 
 interface CleanUpSources {
@@ -50,9 +51,6 @@ type RemoveEntriesResult = { ok: true } | { ok: false; reason: RemoveEntriesReas
 /** Ist der Lauf gelungen? Nur der Exit-Code zählt, nie der Text einer Meldung (ADR 0016). */
 const succeeded = (run: GitRun): boolean => !('reason' in run) && run.exitCode === 0
 
-const samePath = (a: string, b: string, platform: PathPlatform): boolean =>
-  cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
-
 /** Der Hauptordner und der verknüpfte Worktree `path`, frisch von Git; sonst der Grund. */
 async function findWorktree(
   environmentPath: string,
@@ -62,8 +60,39 @@ async function findWorktree(
   const list = await listOf(environmentPath, sources)
   if (list === undefined) return { reason: 'git' }
   if (list === NOT_MAIN) return { reason: 'unknown' }
-  const entry = list.linked.find((linked) => samePath(linked.path, path, sources.platform))
+  const entry = list.linked.find((linked) => sameFolder(linked.path, path, sources.platform))
   return entry ? { main: list.main, entry } : { reason: 'unknown' }
+}
+
+/** Was „läuft eine Session darin?“ braucht: die Sessions der Umgebung und was die Terminals gerade starten oder fortsetzen. */
+export interface SessionActivity {
+  sessions: {
+    environmentSessions(
+      environmentPath: string,
+      options: { fresh: boolean }
+    ): Promise<readonly Pick<Session, 'id' | 'worktree' | 'location'>[]>
+  }
+  terminals: { isStartingIn(folder: string): boolean; isResuming(sessionId: string): boolean }
+}
+
+/**
+ * Läuft gerade eine Session im Worktree `path`? Frisch gelesen, kurz vor dem
+ * Aufräumen (Q17); auch eine, die dort gerade startet oder fortgesetzt wird.
+ * Derselbe Ordner zählt, wie Git und die Session ihn auch schreiben (`sameFolder`).
+ */
+export function sessionRunningIn(
+  environmentPath: string,
+  { sessions, terminals }: SessionActivity,
+  platform: PathPlatform
+): (path: string) => Promise<boolean> {
+  return async (path) =>
+    terminals.isStartingIn(path) ||
+    (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
+      (session) =>
+        session.worktree !== undefined &&
+        sameFolder(session.worktree, path, platform) &&
+        (session.location !== 'nowhere' || terminals.isResuming(session.id))
+    )
 }
 
 /** Die Rückfrage beim Aufräumen: Ordner, Branch und die ignorierten Dateien im Worktree, die verloren gehen. */
@@ -80,7 +109,7 @@ export async function cleanUpPreview(
   return { ok: true, path: found.entry.path, branch: found.entry.branch, ignored: ignoredFilesOf(run.stdout) }
 }
 
-/** Der Zustand des Worktrees, frisch wie im Beobachter (`worktree-watch.ts`), ohne Gemerktes über Zahlen. */
+/** Der Zustand des Worktrees wie im Beobachter (`stateOf`), aber frisch gezählt: ohne gemerkte Zahlen. */
 async function freshState(
   environmentPath: string,
   { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
@@ -88,15 +117,9 @@ async function freshState(
   memory: WorktreeMemory
 ): Promise<WorktreeState | null> {
   const folder = (await sources.files.kind(entry.path)) === 'directory'
-  if (!folder) return { kind: 'missing' }
-  const known = memory.recall(environmentPath, entry.path, entry.branch)
-  const base = known.base ?? main?.branch ?? null
-  const changes = await changesIn(entry.path, sources.cli)
-  const ahead =
-    entry.branch && base
-      ? (commitCountOf(await sources.cli.countCommits(environmentPath, base, entry.branch)) ?? null)
-      : 'no-base'
-  return worktreeState({ folder, changes, ahead, hadCommits: known.hadCommits })
+  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
+  const inputs = { environmentPath, main, cli: sources.cli, memory, cache: new Map() }
+  return (await stateOf(entry, folder, base, inputs)).state
 }
 
 /** Enthält der HEAD des Hauptordners den Branch? Daran misst `branch -d` (die Branches haben keinen Upstream). */
@@ -128,13 +151,16 @@ export async function cleanUpWorktree(
   if ('reason' in found) return { ok: false, reason: found.reason }
   const { main, entry } = found
   const { cli } = sources
+  const own = memory.isOwn(environmentPath, entry.path)
   const refusal = cleanUpRefusal({
     state: await freshState(environmentPath, found, sources, memory),
     mergedIntoMain: await mergedIntoMain(environmentPath, entry.branch, main, cli),
+    locked: entry.locked,
+    own,
     running: await running(entry.path)
   })
   if (refusal) return { ok: false, reason: refusal }
-  const unlocked = await unlockFor(environmentPath, entry, cli, memory)
+  const unlocked = own ? await unlockOwn(environmentPath, entry, cli) : false
   if (unlocked === 'failed') return { ok: false, reason: 'git' }
   const removed = await cli.removeWorktree(environmentPath, entry.path)
   if (!succeeded(removed)) {
@@ -148,20 +174,13 @@ export async function cleanUpWorktree(
 }
 
 /**
- * Löst die Sperre vor `worktree remove`: `true` entsperrt, `false` war nicht
- * gesperrt, `failed` Git verweigerte. Vor Git 2.31 meldet die Liste keine
- * Sperre; einen eigenen Worktree versucht Minimap dann trotzdem zu entsperren
- * und nimmt ein Nein als „war nicht gesperrt“.
+ * Löst die eigene Sperre vor `worktree remove`: `true` entsperrt, `false` war
+ * nicht gesperrt, `failed` Git verweigerte. Eine fremde Sperre erreicht diesen
+ * Schritt nie (`cleanUpRefusal`). Vor Git 2.31 meldet die Liste keine Sperre;
+ * Minimap versucht es dann trotzdem und nimmt ein Nein als „war nicht gesperrt“.
  */
-async function unlockFor(
-  environmentPath: string,
-  entry: WorktreeEntry,
-  cli: GitCli,
-  memory: WorktreeMemory
-): Promise<boolean | 'failed'> {
-  if (!entry.locked && !memory.isOwn(environmentPath, entry.path)) return false
-  const done = succeeded(await cli.unlockWorktree(environmentPath, entry.path))
-  if (done) return true
+async function unlockOwn(environmentPath: string, entry: WorktreeEntry, cli: GitCli): Promise<boolean | 'failed'> {
+  if (succeeded(await cli.unlockWorktree(environmentPath, entry.path))) return true
   return entry.locked ? 'failed' : false
 }
 
@@ -215,16 +234,50 @@ export async function removeEntries(
   const candidates = await candidatesOf(environmentPath, sources, memory)
   if ('reason' in candidates) return { ok: false, reason: candidates.reason }
   if (!sameEntries(confirmed, candidates)) return { ok: false, reason: 'changed' }
-  const { cli } = sources
-  for (const { path } of candidates.filter(({ unlock }) => unlock))
-    if (!succeeded(await cli.unlockWorktree(environmentPath, path))) return { ok: false, reason: 'git' }
-  if (!succeeded(await cli.pruneWorktrees(environmentPath))) return { ok: false, reason: 'git' }
+  const unlocked = await unlockCandidates(environmentPath, candidates, sources)
+  if (unlocked === undefined) return { ok: false, reason: 'git' }
+  if (!succeeded(await sources.cli.pruneWorktrees(environmentPath))) {
+    await lockAll(environmentPath, unlocked, sources)
+    return { ok: false, reason: 'git' }
+  }
   const after = await listOf(environmentPath, sources)
-  const still = typeof after === 'object' ? after.linked : []
-  const gone = candidates.filter(({ path }) => !still.some((entry) => samePath(entry.path, path, sources.platform)))
+  // Was Git danach nennt, weiß Minimap nicht: Nichts gilt als entfernt.
+  if (typeof after !== 'object') return { ok: false, reason: 'unconfirmed' }
+  const still = (path: string) => after.linked.some((entry) => sameFolder(entry.path, path, sources.platform))
+  const gone = candidates.filter(({ path }) => !still(path))
   memory.markRemoved(
     environmentPath,
     gone.map(({ path }) => path)
   )
-  return { ok: true }
+  if (gone.length === candidates.length) return { ok: true }
+  // Was blieb, sperrt Minimap wieder, wenn sie es entsperrt hatte.
+  await lockAll(environmentPath, unlocked.filter(still), sources)
+  return { ok: false, reason: 'kept' }
+}
+
+/**
+ * Löst die Sperren der Kandidaten, die es versuchen sollen; die Ordner, die
+ * entsperrt sind. Verweigert Git bei einem gemeldet gesperrten, sperrt Minimap
+ * die schon entsperrten wieder: `undefined`. Ein Nein bei einem eigenen, den
+ * Git nicht gesperrt nennt (vor 2.31), hält nicht auf.
+ */
+async function unlockCandidates(
+  environmentPath: string,
+  candidates: readonly PruneCandidate[],
+  sources: CleanUpSources
+): Promise<string[] | undefined> {
+  const unlocked: string[] = []
+  for (const { path, unlock, locked } of candidates) {
+    if (!unlock) continue
+    if (succeeded(await sources.cli.unlockWorktree(environmentPath, path))) unlocked.push(path)
+    else if (locked) {
+      await lockAll(environmentPath, unlocked, sources)
+      return undefined
+    }
+  }
+  return unlocked
+}
+
+async function lockAll(environmentPath: string, paths: readonly string[], sources: CleanUpSources): Promise<void> {
+  for (const path of paths) await lockAgain(environmentPath, path, sources)
 }
