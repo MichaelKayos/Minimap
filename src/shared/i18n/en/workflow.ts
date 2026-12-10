@@ -733,6 +733,10 @@ export const workflow: Messages['workflow'] = {
       'recherche-ohne-ticket': {
         name: 'Research without a ticket',
         description: 'Answer a question from primary sources with /research, without a ticket.'
+      },
+      'worktree-zusammenfuehren': {
+        name: 'Merge worktree',
+        description: 'Take over the base, resolve conflicts, check, then merge or open a PR.'
       }
     },
     picker: {
@@ -746,6 +750,7 @@ export const workflow: Messages['workflow'] = {
       forNewTicket: 'For the new ticket',
       forNewBug: 'For the new bug',
       forNewFeature: (name) => `For the new feature "${name}"`,
+      forWorktree: (name) => `Worktree · ${name}`,
       list: 'Templates',
       origin: { repo: 'Repo', local: 'Local', builtin: 'Built-in' },
       originHint: {
@@ -819,7 +824,8 @@ export const workflow: Messages['workflow'] = {
         'new-bug': 'New bug',
         'new-feature': 'New feature',
         'feature-session': 'Session in feature',
-        session: 'Session without a feature'
+        session: 'Session without a feature',
+        worktree: 'Merge worktree'
       },
       offer: (entry) => `Offer at "${entry}"`,
       standard: 'Default',

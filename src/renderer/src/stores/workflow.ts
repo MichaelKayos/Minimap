@@ -59,6 +59,7 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../../shared/workflow/templates'
+import { fillWorktreePlaceholders } from '../../../shared/git/worktree-agent'
 import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin-templates'
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
@@ -290,13 +291,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /**
    * Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start.
    * Eine Session ohne Feature braucht keine Konfiguration: Die Datei kommt auch ohne sie in den Prompt.
+   * Ebenso ein Worktree (worktree-management/10): nur Name, Branch und Basis.
    */
   const fillTemplate = (text: string, subject: PromptSubject): string =>
     subject.kind === 'session'
       ? freeSessionPrompt(text, subject.file)
-      : config.value
-        ? fillPrompt(text, subject, config.value, currentLanguage())
-        : text
+      : subject.kind === 'worktree'
+        ? fillWorktreePlaceholders(text, subject.worktree)
+        : config.value
+          ? fillPrompt(text, subject, config.value, currentLanguage())
+          : text
   /** Der Prompt zum Start: der geänderte Text wörtlich, sonst die Vorlage gefüllt. */
   const promptOf = (choice: TemplateChoice, subject: PromptSubject): string =>
     choice.text ?? fillTemplate(choice.template.prompt, subject)
