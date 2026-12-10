@@ -60,7 +60,7 @@ Nicht in einer Vorlage: Session-Einstellungen (Modell, Berechtigungsmodus, Workt
 
 Entschieden beim Start der Umsetzung (2026-12-07), damit Tickets 02–06 einheitlich bauen:
 
-- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board), `session` (Knopf „Neue Session“ im Session-Raster, ohne Feature).
+- **Einstiege (IDs):** `ticket` (Ticket-Karte, alle Typen außer `bug`), `bug-ticket` (Karte vom Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session` (Knopf „Neue Session“ im Board), `epic-session` (Menü der Epic-Karte, „Neue Session in diesem Epic“, workflow-board/57), `session` (Knopf „Neue Session“ im Session-Raster, ohne Feature).
 - **Dateiformat:** `<id>.md`, die ID ist der Dateiname (Kleinbuchstaben, Ziffern, `-`). Frontmatter mit `name`, `description`, `entries` (Liste der Einstiegs-IDs), `default` (Liste der Einstiege, für die sie Standard ist) und optional `target`; darunter der Prompt. `target` fehlt: die Spalte aus `sessionTarget` der Workflow-Konfiguration; `target: ""`: das Ticket bleibt stehen; sonst eine Spalten-ID. Unbekannte Spalten zählen wie ein fehlendes `target`.
 - **Platzhalter:** dieselben wie heute, je Einstieg wie in `prompt.ts` (`{{file}}`, `{{spec}}`, `{{references}}`, `{{task}}` für Tickets; `{{name}}`, `{{folder}}`, `{{spec}}`, `{{description}}`, `{{ticket}}` für Features), deutsch und englisch. `{{task}}` bleibt der Auftrag nach Phase und Typ.
 - **`sessionTarget` bleibt** in der Workflow-Konfiguration: Es legt weiter die Bau-Spalte und die Spalten zum Nachprüfen fest. Die Zielspalte einer Vorlage ersetzt nur, wohin das Ticket beim Start wandert.

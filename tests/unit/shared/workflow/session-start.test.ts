@@ -120,6 +120,45 @@ describe('Prompt aus dem Text der Vorlage', () => {
   })
 })
 
+describe('Prompt einer Session im Epic (workflow-board/57)', () => {
+  const epic = (fields: Partial<Extract<PromptSubject, { kind: 'epic' }>['epic']> = {}): PromptSubject => ({
+    kind: 'epic',
+    epic: { id: 'farm', title: 'Farm', description: '', features: [], ...fields }
+  })
+
+  it('füllt Name, ID, Beschreibung und je Feature eine Zeile mit Spezifikation oder Ordner', () => {
+    const subject = epic({
+      description: ' Alles rund um den Hof. ',
+      features: [
+        { title: 'Ställe', path: '.scratch/staelle', hasSpec: true },
+        { title: 'Felder', path: '.scratch/felder', hasSpec: false }
+      ]
+    })
+    expect(fillPrompt('{{name}}|{{epic}}|{{beschreibung}}{{features}}', subject, config, 'de')).toBe(
+      'Farm|farm|Beschreibung: Alles rund um den Hof.\n\n- Ställe: .scratch/staelle/spec.md\n- Felder: .scratch/felder/'
+    )
+  })
+
+  it('ohne Beschreibung bleibt der Platzhalter leer, ohne Features steht es da', () => {
+    expect(fillPrompt('{{description}}{{features}}', epic(), config, 'en')).toBe('- (no features yet)')
+    expect(fillPrompt('{{beschreibung}}{{features}}', epic(), config, 'de')).toBe('- (noch keine Features)')
+  })
+
+  it('die eingebaute Vorlage nennt Epic und Features', () => {
+    const template = builtin.find(({ entries }) => entries.includes('epic-session'))!
+    const text = fillPrompt(
+      template.prompt,
+      epic({ features: [{ title: 'Ställe', path: '.scratch/staelle', hasSpec: true }] }),
+      config,
+      'de'
+    )
+    expect(text).toContain('Wir arbeiten am Epic „Farm“.')
+    expect(text).toContain('- Ställe: .scratch/staelle/spec.md')
+    expect(text).toContain('epic: "farm"')
+    expect(text).not.toMatch(/\{\{/)
+  })
+})
+
 describe('Prompt einer Session ohne Feature (session-templates/07 und 08)', () => {
   const session = (file?: string): PromptSubject => ({ kind: 'session', ...(file === undefined ? {} : { file }) })
 
