@@ -19,6 +19,7 @@ import AskDialog from './AskDialog.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
+import LinkTicketDialog from '../workflow/LinkTicketDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
@@ -74,6 +75,12 @@ function continueWithFile(choice: TemplateChoice): void {
     :session-id="open.sessionId"
     :sessions="sessions"
     @close="dialogs.close()"
+  />
+  <LinkTicketDialog
+    v-else-if="open?.kind === 'link'"
+    :key="open.sessionId"
+    :session-id="open.sessionId"
+    @close="dialogs.close('link')"
   />
   <FileSearch
     v-else-if="open?.kind === 'search'"

@@ -2,7 +2,7 @@
 /**
  * Die Brücke von einer Session zum Board, an Kachel und Kopf:
  * - verknüpft: der Chip „Alpha #02“ springt zum Ticket;
- * - am Feature selbst (sessions/51): der Chip „Alpha“ öffnet sein Board;
+ * - am Feature selbst (sessions/54): der Chip „Alpha“ öffnet sein Board;
  * - Verknüpfung gescheitert: „#04 nicht verknüpft“ mit „Erneut verknüpfen“, bis es klappt oder verworfen ist;
  * - sonst, wenn es ein laufendes Feature gibt: „Verknüpfen …“ öffnet die Auswahl.
  */
@@ -56,6 +56,17 @@ const canLink = computed(() => state.value?.kind === 'offer')
   >
     <AppIcon name="board" />
     <span class="feature truncate">{{ feature.title }}</span>
+  </button>
+  <!-- Vertan? Die Verknüpfung lässt sich ändern oder lösen (sessions/55). -->
+  <button
+    v-if="(ticket || feature) && sessionId"
+    type="button"
+    class="link-action icon change-link"
+    :title="t.workflow.links.change"
+    :aria-label="t.workflow.links.change"
+    @click.stop="picking = true"
+  >
+    <AppIcon name="link" />
   </button>
   <span
     v-else-if="failed && sessionId"

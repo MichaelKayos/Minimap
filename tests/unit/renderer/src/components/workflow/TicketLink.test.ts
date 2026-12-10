@@ -41,6 +41,16 @@ describe('TicketLink', () => {
     expect(workflow.view).toBe('board')
   })
 
+  it('verknüpft: „Verknüpfung ändern …“ neben dem Chip öffnet die Auswahl (sessions/55)', async () => {
+    const tickets = standardTickets().map((one) => (one.number === '02' ? { ...one, sessions: ['s1'] } : one))
+    const { wrapper } = await mountLink('s1', tickets)
+    const change = wrapper.get('button.change-link')
+    expect(change.attributes('aria-label')).toBe('Verknüpfung ändern …')
+    expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(false)
+    await change.trigger('click')
+    expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(true)
+  })
+
   it('gescheitert: „Erneut verknüpfen“ und Verwerfen', async () => {
     const { wrapper, api } = await mountLink('s2', standardTickets(), () => {
       useWorkflowWritesStore().failedLinks = [{ sessionId: 's2', path: '.scratch/alpha/issues/02-t.md' }]
@@ -61,7 +71,7 @@ describe('TicketLink', () => {
     expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(true)
     expect(wrapper.get('button.link-offer').attributes('aria-label')).toBe('Mit Ticket oder Feature verknüpfen …')
 
-    // Auch ohne offenes Ticket: Das Feature selbst lässt sich wählen (sessions/51).
+    // Auch ohne offenes Ticket: Das Feature selbst lässt sich wählen (sessions/54).
     const closedOnly = await mountLink('s3', [ticket('01', { status: 'resolved' })])
     expect(closedOnly.wrapper.find('button.link-offer').exists()).toBe(true)
     const sunset = await mountLink('s3', standardTickets(), (store) => {
@@ -70,7 +80,7 @@ describe('TicketLink', () => {
     expect(sunset.wrapper.find('button.link-offer').exists()).toBe(false)
   })
 
-  it('am Feature selbst: der Chip „Alpha“ öffnet sein Board (sessions/51)', async () => {
+  it('am Feature selbst: der Chip „Alpha“ öffnet sein Board (sessions/54)', async () => {
     const { wrapper, workflow } = await mountLink('s4', standardTickets(), (store) => {
       store.snapshot = {
         ...store.snapshot!,
@@ -86,7 +96,7 @@ describe('TicketLink', () => {
     expect(workflow.view).toBe('board')
   })
 
-  it('gescheitert am Feature: sein Name mit „Erneut verknüpfen“ (sessions/51)', async () => {
+  it('gescheitert am Feature: sein Name mit „Erneut verknüpfen“ (sessions/54)', async () => {
     const { wrapper, api } = await mountLink('s5', standardTickets(), () => {
       useWorkflowWritesStore().failedLinks = [{ sessionId: 's5', path: '.scratch/alpha', feature: true }]
     })

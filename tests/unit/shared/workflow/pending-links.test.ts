@@ -55,7 +55,7 @@ describe('Ausstehende Verknüpfungen von Ticket und Session', () => {
     expect(links.at(-1)?.sessionId).toBe(`s${MAX_PENDING_LINKS + 4}`)
   })
 
-  it('behält bei einem Feature die Marke feature und schreibt sie sonst nicht (sessions/51)', () => {
+  it('behält bei einem Feature die Marke feature und schreibt sie sonst nicht (sessions/54)', () => {
     const env = environment()
     expect(rememberLink(env, { sessionId: 's1', path: '.scratch/a', feature: true })).toEqual([
       { sessionId: 's1', path: '.scratch/a', feature: true }

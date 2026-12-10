@@ -40,6 +40,8 @@ const session = (fields: Partial<SessionMenuState> = {}): SessionMenuState => ({
   stop: {},
   stopping: false,
   ticket: false,
+  linked: false,
+  linkable: false,
   ...fields
 })
 const ids = <Id extends string>(entries: { id: Id }[]): Id[] => entries.map(({ id }) => id)
@@ -88,6 +90,12 @@ describe('Befehls-Register (technik/140)', () => {
     ).toEqual(['session-rename'])
     const tree = menuEntries(sessionMenuCommands, de, session({ stop: undefined, ticket: true }), 'win32')
     expect(ids(tree)).toContain('session-ticket')
+    // sessions/55: „Verknüpfen …“ nur mit laufendem Feature, „Verknüpfung ändern …“, wenn sie hängt
+    expect(ids(tree)).not.toContain('session-link')
+    const offer = menuEntries(sessionMenuCommands, de, session({ linkable: true }), 'win32')
+    expect(offer.find(({ id }) => id === 'session-link')?.label).toBe('Verknüpfen …')
+    const change = menuEntries(sessionMenuCommands, de, session({ linked: true }), 'win32')
+    expect(change.find(({ id }) => id === 'session-link')?.label).toBe('Verknüpfung ändern …')
     expect(tree.find(({ id }) => id === 'session-stop')).toMatchObject({
       enabled: false,
       danger: true,
