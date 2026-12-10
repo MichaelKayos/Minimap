@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { SetupPlan, SetupStatus } from '@src/shared/setup/model'
 import ProjectSetup from '@src/renderer/src/components/setup/ProjectSetup.vue'
@@ -12,6 +12,13 @@ const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
 })
 const plan: SetupPlan = { kind: 'ready', root: '.scratch', rootLocked: false, agentFile: 'AGENTS.md', items: [] }
 
+// Der Dialog lädt erst beim Öffnen nach (defineAsyncComponent): erst warten, bis der Import da ist.
+async function settle() {
+  await flushPromises()
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
+
 async function mountSetup(initial: SetupStatus | Promise<SetupStatus>, language: 'de' | 'en' = 'de') {
   const mounted = mountWithApp(ProjectSetup, {
     props: { environmentName: 'Ostlicht' },
@@ -19,7 +26,7 @@ async function mountSetup(initial: SetupStatus | Promise<SetupStatus>, language:
     language,
     api: { setup: { status: () => Promise.resolve(initial), plan: () => Promise.resolve(plan) } }
   })
-  await flushPromises()
+  await settle()
   return mounted
 }
 
@@ -47,7 +54,7 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
       props: { environmentName: 'Ostlicht' },
       api: { setup: { status: () => new Promise<SetupStatus>(() => undefined) } }
     })
-    await flushPromises()
+    await settle()
     expect(pending.wrapper.find('.setup-hint').exists()).toBe(false)
   })
 
@@ -56,7 +63,7 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
       props: { environmentName: 'Ostlicht' },
       api: { setup: { status: () => Promise.reject(new Error('x')) } }
     })
-    await flushPromises()
+    await settle()
     expect(mounted.wrapper.find('.setup-hint').exists()).toBe(false)
     expect(mounted.api.setup.markOffered).not.toHaveBeenCalled()
   })
@@ -65,11 +72,11 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
     const { wrapper } = await mountSetup(status())
     expect(dialogOpen(wrapper)).toBe(false)
     await wrapper.get('.setup-hint-action').trigger('click')
-    await flushPromises()
+    await settle()
     expect(dialogOpen(wrapper)).toBe(true)
     expect(wrapper.get('dialog h1').text()).toBe('Projekt einrichten')
     wrapper.getComponent({ name: 'SetupDialog' }).vm.$emit('close')
-    await flushPromises()
+    await settle()
     expect(dialogOpen(wrapper)).toBe(false)
     wrapper.unmount()
   })
@@ -85,10 +92,10 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
   it('folgt dem Stand, den der Hauptprozess meldet', async () => {
     const { wrapper, api } = await mountSetup(status())
     api.emit('setup.statusChanged', status({ configured: true }))
-    await flushPromises()
+    await settle()
     expect(wrapper.find('.setup-hint').exists()).toBe(false)
     api.emit('setup.statusChanged', status({ hintDismissed: false }))
-    await flushPromises()
+    await settle()
     expect(wrapper.find('.setup-hint').exists()).toBe(true)
     wrapper.unmount()
   })
@@ -96,7 +103,7 @@ describe('ProjectSetup: Hinweis in der Kopfzeile', () => {
   it('öffnet den Dialog auf Anfrage des Menüs, auch ohne Hinweis', async () => {
     const { wrapper, api } = await mountSetup(status({ hintDismissed: true }))
     api.emit('app.commandRequested', 'project-setup')
-    await flushPromises()
+    await settle()
     expect(dialogOpen(wrapper)).toBe(true)
     wrapper.unmount()
   })
@@ -141,9 +148,9 @@ describe('ProjectSetup: Angebot von selbst', () => {
   it('geht nicht noch einmal auf, wenn der Nutzer ihn geschlossen hat und sich der Stand meldet', async () => {
     const { wrapper, api } = await mountSetup(status({ offered: false }))
     wrapper.getComponent({ name: 'SetupDialog' }).vm.$emit('close')
-    await flushPromises()
+    await settle()
     api.emit('setup.statusChanged', status({ offered: true }))
-    await flushPromises()
+    await settle()
     expect(dialogOpen(wrapper)).toBe(false)
     expect(api.setup.markOffered).toHaveBeenCalledTimes(1)
     wrapper.unmount()
