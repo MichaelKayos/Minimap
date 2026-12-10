@@ -5,7 +5,6 @@
 import type { MainCommandId } from '../../shared/app-menu-commands'
 import { execute, type Handlers } from '../../shared/commands'
 import type { AppFiles, SystemHost } from '../host'
-import type { AutoSave } from '../explorer'
 import type { EnvironmentOpener } from '../environment'
 import { publish, type Broadcast } from '../page/publish'
 import type { Diagnostics } from '../ports/diagnostics'
@@ -23,7 +22,7 @@ import { messages } from '../../shared/i18n/current'
 import type { ClaudeReady } from '../claude-check'
 import { ENVIRONMENT_ONLY, NEEDS_CLAUDE, SIDEBAR_MENU_ID } from './app-menu-items'
 import { app as appContract } from '../../shared/contract/app'
-import type { SidebarCollapsed } from '../sidebar'
+import type { Settings } from '../settings'
 import type { AppShell } from '../ports/app-shell'
 import type { Disposable } from '../ports/disposable'
 
@@ -33,7 +32,7 @@ export interface MenuParts {
   menus: MenuHost
   platform: HostPlatform
   appFiles: Pick<AppFiles, 'info' | 'logFolder'>
-  autoSave: AutoSave
+  settings: Pick<Settings, 'get' | 'set' | 'onSet'>
   opener: Pick<EnvironmentOpener, 'chooseEnvironment'>
   broadcast: Broadcast
   diagnostics: Diagnostics
@@ -42,7 +41,6 @@ export interface MenuParts {
   registry: Pick<WindowRegistry, 'focusedPage' | 'environmentOf'>
   language: AppLanguage
   claudeReady: ClaudeReady
-  sidebar: SidebarCollapsed
   log: Pick<Logger, 'error'>
   /** Die Ereignisse der App; das Menü meldet sich nur hierüber an, nicht direkt an `app` (technik/148). */
   shell: Pick<AppShell, 'on'>
@@ -57,7 +55,7 @@ export function installMenu(parts: MenuParts): Disposable {
     menus,
     platform,
     appFiles,
-    autoSave,
+    settings,
     opener,
     broadcast,
     diagnostics,
@@ -65,7 +63,6 @@ export function installMenu(parts: MenuParts): Disposable {
     registry,
     language,
     claudeReady,
-    sidebar,
     log
   } = parts
   const { dialog, shell } = parts.host
@@ -76,7 +73,7 @@ export function installMenu(parts: MenuParts): Disposable {
    * ändert: Electron hat das Häkchen beim Klick schon umgelegt.
    */
   function syncSidebarMenuItem(): void {
-    menus.setChecked(SIDEBAR_MENU_ID, !sidebar.sidebarCollapsed())
+    menus.setChecked(SIDEBAR_MENU_ID, !settings.get('sidebarCollapsed'))
   }
 
   /** Zeigt das Fenster vorn eine Umgebung? Ohne Fenster vorn bleibt alles an. */
@@ -159,7 +156,7 @@ export function installMenu(parts: MenuParts): Disposable {
     'open-folder': ({ page }) => {
       opener.chooseEnvironment(page).catch((error: unknown) => log.error('menu.open-folder', error))
     },
-    'auto-save': ({ checked }) => autoSave.setAutoSave(checked),
+    'auto-save': ({ checked }) => settings.set('autoSave', checked),
     'start-page': () => windows.showStartWindow(),
     // Nicht über die Rollen von Electron: Nach dem Zoomen müssen die Fensterknöpfe mitgehen (app-rahmen/28).
     'zoom-reset': zoom('reset'),
@@ -191,8 +188,8 @@ export function installMenu(parts: MenuParts): Disposable {
         recording: diagnostics.diagnosticsRecording(),
         inEnvironment: focusedIsEnvironment(),
         packaged: appFiles.info().packaged,
-        autoSave: autoSave.autoSaveOn(),
-        sidebarCollapsed: sidebar.sidebarCollapsed()
+        autoSave: settings.get('autoSave'),
+        sidebarCollapsed: settings.get('sidebarCollapsed')
       }
     )
     updateEnvironmentItems()
@@ -203,7 +200,9 @@ export function installMenu(parts: MenuParts): Disposable {
   const focused = parts.shell.on('browser-window-focus', () => void setImmediate(updateEnvironmentItems))
   const unsubscribe = [
     claudeReady.onChanged(updateEnvironmentItems),
-    sidebar.onSidebarCollapsedSet(syncSidebarMenuItem),
+    settings.onSet((key) => {
+      if (key === 'sidebarCollapsed') syncSidebarMenuItem()
+    }),
     language.onLanguageChanged((chosen) => {
       buildMenu()
       broadcast(appContract.languageChanged, chosen)

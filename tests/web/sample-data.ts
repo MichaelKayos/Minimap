@@ -11,6 +11,7 @@ import type { Environment, RecentEnvironment } from '../../src/shared/environmen
 import type { ExplorerEntry, ExplorerListing, PreviewUpdate } from '../../src/shared/explorer'
 import { messagesFor } from '../../src/shared/i18n'
 import type { Session } from '../../src/shared/session'
+import { settingDefaults } from '../../src/shared/settings'
 import type { SetupStatus } from '../../src/shared/setup/model'
 import { defaultConfig } from '../../src/shared/workflow/config'
 import type { Feature, Ticket, WorkflowConfigState, WorkflowSnapshot } from '../../src/shared/workflow/model'
@@ -183,6 +184,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
     explorer,
     preview,
     setup,
+    settings,
     workflow,
     clipboard
   } = contract
@@ -197,7 +199,7 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(clipboard.writeText, same({ ok: true }))
   answer(app.environment, same(view === 'start' ? null : environment))
   answer(app.language, same('de'))
-  answer(app.sidebarWidth, same(null))
+  answer(settings.all, settingDefaults)
   answer(environments.recent, same(recent))
   answer(sessionRoutes.list, () => ({ revision: ++revision, sessions: view === 'start' ? [] : sessions }))
   answer(
@@ -211,11 +213,8 @@ export function createSampleTransport(view: WebView): FakeTransport {
   answer(newSession.claudeDefaults, same({}))
   answer(terminal.attach, same({ ok: true, attached: true }))
   answer(terminal.showElsewhere, same(false))
-  answer(preview.autoSave, same(false))
   answer(setup.status, same(status))
   answer(workflow.config, same(configState))
-  answer(workflow.preferences, same({ openOnly: false, layout: 'board' }))
-  answer(workflow.backlogCollapsed, same({}))
   answer(workflow.pendingLinks, same([]))
   answer(workflow.templates, same({ repo: [], local: [], invalid: [] }))
   answer(workflow.checkRoot, same(null))

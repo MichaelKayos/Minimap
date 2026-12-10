@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
-import { ref, shallowReactive, shallowRef } from 'vue'
-import { followValue } from '../../../shared/contract/follow-value'
+import { computed, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import type { EditGuard, HeldDraft } from '../explorer/edit-guard'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
+import { useSettingsStore } from './settings'
 
 interface AskChoice {
   id: string
@@ -35,8 +35,9 @@ type UnsavedChoice = 'save' | 'discard' | 'cancel'
  * Änderungen geschieht. Jede offene Datei meldet sich mit der ID ihres Feldes an.
  */
 export const useEditingStore = defineStore('editing', () => {
-  /** „Automatisch speichern“, für die ganze App. */
-  const autoSave = ref(false)
+  const settings = useSettingsStore()
+  /** „Automatisch speichern“, für die ganze App (Menü Datei). */
+  const autoSave = computed(() => settings.values.autoSave)
   const guards = shallowReactive(new Map<PaneId, EditGuard>())
   /** Die Rückfrage, die gerade zu sehen ist. */
   const asking = shallowRef<Ask>()
@@ -160,7 +161,7 @@ export const useEditingStore = defineStore('editing', () => {
   function follow(): void {
     if (following) return
     following = true
-    followValue(api.preview.onAutoSaveChanged, api.preview.autoSave, (on) => (autoSave.value = on))
+    settings.follow()
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
     api.app.onLeaveRequested((requestId) => {
       void confirmWindowLeave()

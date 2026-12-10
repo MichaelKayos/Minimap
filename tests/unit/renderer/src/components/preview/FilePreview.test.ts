@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import { mountWithApp } from '@tests/unit/mount'
 import type { FilePreview as Preview } from '@src/shared/explorer'
 import { AUTO_SAVE_DELAY_MS } from '@src/renderer/src/preview/auto-saver'
-import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
 
@@ -397,7 +397,7 @@ describe('FilePreview', () => {
     async function openAuto() {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       const mounted = await open(text('alt'))
-      useEditingStore(mounted.pinia).autoSave = true
+      useSettingsStore(mounted.pinia).set('autoSave', true)
       await nextTick()
       mounted.api.preview.save.mockResolvedValue({ ok: true, hash: 'h2' })
       return mounted
@@ -453,7 +453,7 @@ describe('FilePreview', () => {
       await vi.advanceTimersByTimeAsync(AUTO_SAVE_DELAY_MS * 2)
       expect(api.preview.save).not.toHaveBeenCalled()
 
-      useEditingStore(pinia).autoSave = true
+      useSettingsStore(pinia).set('autoSave', true)
       await nextTick()
       await vi.advanceTimersByTimeAsync(AUTO_SAVE_DELAY_MS)
       expect(api.preview.save).toHaveBeenCalledOnce()

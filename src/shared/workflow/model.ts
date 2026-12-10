@@ -26,21 +26,6 @@ export const manualStatuses = ['needs-triage', 'needs-info', 'ready-for-agent', 
 export type ManualStatus = (typeof manualStatuses)[number]
 
 /** Die bekannten Ticket-Typen. Andere zeigt das Board unverändert. */
-/** Wie der Nutzer Boards sieht. Gilt für alle Boards und Fenster. */
-export interface BoardPreferences {
-  /** „Nur offene“: geschlossene Tickets ausblenden. */
-  openOnly: boolean
-  /** Spalten oder eine Liste. */
-  layout: 'board' | 'list'
-  /**
-   * Die letzte Wahl „Danach gleich eine Session starten“ in „Neues Ticket“
-   * und „Neuer Bug“ (workflow-board/39). `undefined`: noch keine Wahl, es gilt
-   * `WorkflowConfig.ticketSession`.
-   */
-  ticketSession?: boolean | undefined
-  bugSession?: boolean | undefined
-}
-
 export const ticketTypes = ['task', 'bug', 'research', 'prototype', 'grilling', 'review'] as const
 
 /**
