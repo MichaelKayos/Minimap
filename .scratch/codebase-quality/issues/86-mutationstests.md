@@ -21,3 +21,4 @@ Bezug: Entscheidung vom 10. Dezember 2026 (Gespräch während Welle 4 der [Polit
 ## Comments
 
 - 2026-12-10, angelegt und eingebaut (Koordinator).
+- 2026-12-10, Probelauf `npm run test:mutation -- --mutate src/shared/util/as-object.ts --concurrency 1`: 13 Mutanten, 13 getötet, Score 100 %, Bericht unter `reports/mutation/index.html`, 6 Minuten 34 Sekunden; der erste Lauf (alle Tests, mit Abdeckung je Test) braucht davon rund 2 Minuten. Zwei Fehler auf dem Weg: `ignorePatterns` `out*` traf auch `src/main/page/outgoing.ts`, jetzt an der Wurzel verankert (`/out`); `.scratch` muss in den Sandbox-Ordner, weil ein Test die Tickets dieses Repos liest.

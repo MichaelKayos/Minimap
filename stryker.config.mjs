@@ -15,7 +15,6 @@ export default {
   tempDirName: '.stryker-tmp',
   ignorePatterns: [
     '/.claude',
-    '/.scratch',
     '/out',
     '/out-e2e',
     '/out-e2e-real',
