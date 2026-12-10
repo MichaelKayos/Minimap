@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Page } from '@src/main/ports/page'
 import type { SessionList } from '@src/shared/session'
 import { sessions as contract } from '@src/shared/contract/sessions'
-import { sessionsWithFakes, type EnvironmentPage } from './sessions-fakes'
+import { sessionsWithFakes, type EnvironmentPage } from '@tests/fakes/sessions'
 import { sid } from '@tests/fakes/session-id'
 
 afterEach(() => {

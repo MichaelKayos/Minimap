@@ -21,7 +21,7 @@ import { stopRunning } from '@src/main/quit/stop'
 import { renameSession } from '@src/main/rename'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '@tests/fakes/pty'
-import { sid } from '@tests/fakes/session-id'
+import { aid, sid } from '@tests/fakes/session-id'
 
 const ENVIRONMENT = absolutePath('/umgebung')
 
@@ -57,7 +57,7 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 /** Lässt alles laufen, was schon bereit ist (auch Ketten von Mikrotasks). */
 const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
 
-const id = (value: string): AttachId => value as AttachId
+const id = aid
 
 /** Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. */
 function world() {
