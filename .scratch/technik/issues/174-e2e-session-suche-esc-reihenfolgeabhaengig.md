@@ -3,7 +3,7 @@ references:
   - .scratch/technik/issues/152-zeitlimits-unter-last.md
 ---
 
-# 166: E2E „sucht Sessions … Esc“ hängt von der Reihenfolge ab
+# 174: E2E „sucht Sessions … Esc“ hängt von der Reihenfolge ab
 
 **What to build:** Den E2E-Fall „sucht Sessions … Esc“ in `tests/e2e/fake/22-session-baum.e2e.mjs` so machen, dass er unabhängig davon besteht, welche Datei vorher lief.
 

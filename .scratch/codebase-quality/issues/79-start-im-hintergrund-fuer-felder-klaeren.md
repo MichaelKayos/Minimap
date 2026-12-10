@@ -4,7 +4,7 @@ references:
   - .scratch/app-rahmen/issues/39-jede-session-und-datei-nur-einmal.md
 ---
 
-# 77: Start im Hintergrund für Felder klären
+# 79: Start im Hintergrund für Felder klären
 
 **What to build:** Klären und aufräumen, wie eine neue Session in einem Feld startet. PR 20 hat `startInBackground` in `stores/new-session.ts` für das Board bewusst entfernt; die Felder-Arbeit (app-rahmen/38, 39) hält es intern am Leben für `startInPane` und `startInActivePane`.
 
