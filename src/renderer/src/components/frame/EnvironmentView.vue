@@ -777,6 +777,8 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           @ready="newSessions.startInTerminal"
           @retry="newSessions.retryNewSession"
           @confirm="newSessions.confirmNewSession"
+          @anyway="newSessions.startAnyway"
+          @cancel="newSessions.cancelNewSession"
           @key="typeAheadBase"
         />
         <!-- Auch hinter dem Raster: Die Anordnung bleibt mit allem darin erhalten (app-rahmen/43). -->

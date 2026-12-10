@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addOutput,
+  showsOutput,
+  startAnyway,
   attachBuild,
   continueWith,
   currentStep,
@@ -67,7 +70,15 @@ describe('Aufbau einer neuen Session', () => {
 
   it('ein neuer Worktree beginnt mit „Worktree wird angelegt“; scheitert er, steht dieser Schritt gescheitert da', () => {
     const build = startBuild(0, { worktree: { kind: 'new' } })
-    expect(Object.keys(states(build))).toEqual(['worktree', 'folder', 'started', 'found', 'connecting', 'drawing'])
+    expect(Object.keys(states(build))).toEqual([
+      'worktree',
+      'copying',
+      'folder',
+      'started',
+      'found',
+      'connecting',
+      'drawing'
+    ])
     expect(stepLine(build)).toBe('Worktree wird angelegt …')
     expect(states(reach(build, 'started', 100))).toMatchObject({ worktree: 'done', folder: 'done' })
     const failed = fail(build, 'Der Worktree wurde nicht angelegt: Zeitlimit überschritten.', 300)
@@ -76,6 +87,57 @@ describe('Aufbau einer neuen Session', () => {
 
   it('in einem vorhandenen Worktree kein Schritt dafür', () => {
     expect(states(startBuild(0, { worktree: { kind: 'existing' } }))).not.toHaveProperty('worktree')
+  })
+})
+
+describe('Vorbereitung eines neuen Worktrees (worktree-management/06)', () => {
+  const prepared = () => startBuild(0, { worktree: { kind: 'new', prepares: true } })
+
+  it('mit Befehlen: anlegen, kopieren, vorbereiten', () => {
+    expect(Object.keys(states(prepared())).slice(0, 4)).toEqual(['worktree', 'copying', 'setup', 'folder'])
+    expect(stepLine(reach(prepared(), 'copying', 10))).toBe('Dateien werden kopiert …')
+    expect(stepLine(reach(prepared(), 'setup', 10))).toBe('Worktree wird vorbereitet …')
+  })
+
+  it('ohne Befehle kein Schritt „Worktree wird vorbereitet“', () => {
+    expect(states(startBuild(0, { worktree: { kind: 'new' } }))).not.toHaveProperty('setup')
+  })
+
+  it('die Ausgabe sammelt sich und lässt sich aufklappen, sobald die Vorbereitung läuft', () => {
+    const running = addOutput(addOutput(reach(prepared(), 'setup', 10), '> npm ci\n'), 'added 3\n')
+    expect(running.output).toBe('> npm ci\nadded 3\n')
+    const setup = running.steps.find((step) => step.key === 'setup')!
+    expect(showsOutput(setup, running)).toBe(true)
+    expect(showsOutput(setup, { output: '' })).toBe(false)
+    expect(showsOutput({ key: 'setup', state: 'open' }, running)).toBe(false)
+    expect(showsOutput({ key: 'folder', state: 'running' }, running)).toBe(false)
+  })
+
+  it('eine lange Vorbereitung gilt nicht als „dauert länger als üblich“', () => {
+    expect(isSlow(reach(prepared(), 'setup', 10), 60_000)).toBe(false)
+    expect(isSlow(reach(prepared(), 'folder', 10), 60_000)).toBe(true)
+  })
+
+  it('„Trotzdem starten“: der gescheiterte Schritt gilt als übergangen, weiter geht es beim Startordner', () => {
+    const failed = fail(addOutput(reach(prepared(), 'setup', 10), 'npm error\n'), '„npm ci“ endete mit Code 1.', 50)
+    expect(stepLine(failed)).toBe('Worktree konnte nicht vorbereitet werden')
+    const anyway = startAnyway(failed, 60)
+    expect(states(anyway)).toMatchObject({ worktree: 'done', copying: 'done', setup: 'skipped', folder: 'running' })
+    expect(anyway.failure).toBeUndefined()
+    expect(anyway.output).toBe('npm error\n')
+    expect(stepLabel({ key: 'setup', state: 'skipped' }, anyway)).toBe('Worktree konnte nicht vorbereitet werden')
+    expect(isComplete(finish(anyway, 100))).toBe(true)
+    expect(states(finish(anyway, 100))['setup']).toBe('skipped')
+  })
+
+  it('scheitert schon das Kopieren, gilt auch die Vorbereitung danach als übergangen', () => {
+    const anyway = startAnyway(fail(reach(prepared(), 'copying', 10), 'Nicht kopiert: .env.', 20), 30)
+    expect(states(anyway)).toMatchObject({ copying: 'skipped', setup: 'skipped', folder: 'running' })
+  })
+
+  it('nach einem anderen Scheitern gibt es kein „Trotzdem starten“', () => {
+    const failed = fail(prepared(), 'Der Worktree wurde nicht angelegt: Git fehlt.', 10)
+    expect(startAnyway(failed, 20)).toBe(failed)
   })
 })
 

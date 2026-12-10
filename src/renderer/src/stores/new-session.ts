@@ -5,7 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { confirmsInTerminal } from '../../../shared/failure'
+import { confirmsInTerminal, startsAnyway } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
@@ -241,6 +241,31 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
+   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06):
+   * derselbe Start im angelegten Worktree, ohne Vorbereitung. Die Schritte
+   * bleiben stehen, der gescheiterte als übergangen.
+   */
+  async function startAnyway(): Promise<void> {
+    const failed = terminals.newSession
+    if (!failed?.failure || !startsAnyway(failed.failure) || dialogs.busy()) return
+    const state: NewSessionState = {
+      requestId: ++requestId,
+      request: failed.request,
+      ticket: failed.ticket,
+      build: steps.startAnyway(failed.build, performance.now())
+    }
+    showNewSession(state)
+    await launch(state)
+  }
+
+  /** „Abbrechen“ nach einer gescheiterten Vorbereitung: zurück, ohne Start; der Worktree bleibt. */
+  function cancelNewSession(): void {
+    if (terminals.newSession?.failure === undefined) return
+    terminals.newSession = undefined
+    void terminals.back()
+  }
+
+  /**
    * Öffnet den Dialog über dem Raster. Während eines Starts zeigt die App nur
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
@@ -266,12 +291,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   function showProgress(progress: SessionProgress): void {
-    if (progress.kind !== 'start') return
+    if (progress.kind === 'stop') return
     const state = terminals.newSession
-    if (state?.requestId === progress.requestId && !state.failure) {
-      const build = steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
-      terminals.newSession = { ...state, build }
-    }
+    if (state?.requestId !== progress.requestId || state.failure) return
+    const build =
+      progress.kind === 'output'
+        ? steps.addOutput(state.build, progress.text)
+        : steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
+    terminals.newSession = { ...state, build }
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
@@ -290,6 +317,8 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startNewSession,
     retryNewSession,
     confirmNewSession,
+    startAnyway,
+    cancelNewSession,
     startInTerminal,
     showStarting,
     onTicketSessionStarted,

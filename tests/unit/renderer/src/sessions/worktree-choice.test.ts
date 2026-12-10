@@ -76,6 +76,13 @@ describe('Das Feld „Worktree“ (worktree-management/04)', () => {
       ticket: '.scratch/b/issues/12-k.md'
     })
     expect(worktreeRequest('new', form, 'main', undefined)).toEqual({ kind: 'new', base: 'main', short: '7f3a' })
+    // Gibt es Befehle der Vorbereitung, zeigt der Aufbau ihren Schritt (worktree-management/06).
+    expect(worktreeRequest('new', { ...form, prepares: true }, 'main', undefined)).toEqual({
+      kind: 'new',
+      base: 'main',
+      short: '7f3a',
+      prepares: true
+    })
     expect(worktreeRequest('/repo.worktrees/idle', form, 'main', undefined)).toEqual({
       kind: 'existing',
       path: '/repo.worktrees/idle'

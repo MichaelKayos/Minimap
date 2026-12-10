@@ -165,6 +165,26 @@ target: "build"
 - Minimap writes the keys in this order, strings in double quotes, lists as `- ` lines (`[]` when empty), with LF (`
 `) line endings and a newline at the end. Saving rewrites the whole file: other frontmatter keys are not kept.
 
+### Worktree preparation: `.worktreeinclude` and `.minimap/worktree.json`
+
+When Minimap creates a worktree for a session, it prepares it before `claude` starts, as steps of the build: "Worktree wird angelegt", "Dateien werden kopiert", "Worktree wird vorbereitet" (the last one only when there are commands). Both files are optional and checked in for the team; "Projekt einrichten …" creates neither, the setup session may suggest `.minimap/worktree.json`.
+
+- `.worktreeinclude` in the root folder, the same format Claude Code, Codex, Conductor and worktrunk read: `.gitignore` syntax; Minimap copies the files that are ignored by Git **and** match a pattern from the root folder into the new worktree (tracked files never). Into a wholly ignored folder (such as `node_modules/`) a pattern only reaches if it matches the folder itself, starts with the folder (`vendor/**/config.json`), or, for `**/…` and patterns without `/`, if the first name after `**/` is one of the folder's names. Symbolic links and files that already exist in the worktree are skipped.
+- `.minimap/worktree.json`, read from the new worktree, holds the commands per operating system:
+
+```json
+{
+  "setup": {
+    "windows": ["npm ci", "copy .env.example .env"],
+    "posix": ["npm ci", "cp .env.example .env"]
+  }
+}
+```
+
+- `setup.windows` runs in `cmd.exe`, `setup.posix` in `/bin/sh` on macOS and Linux, each in the worktree, one after the other; a single command may be a string. An empty list means no preparation. Invalid entries count as missing.
+- Without commands for the system, Minimap installs by lockfile in the worktree root, one per ecosystem: `bun.lock`/`bun.lockb` `bun install`, `pnpm-lock.yaml` `pnpm install`, `yarn.lock` `yarn`, `package-lock.json`/`npm-shrinkwrap.json` `npm ci`, `uv.lock` `uv sync`, `poetry.lock` `poetry install`, `Pipfile.lock` `pipenv sync`, `Gemfile.lock` `bundle install`, `composer.lock` `composer install`. Without a lockfile there is no preparation step. `node_modules` is never linked to the main folder.
+- The commands get `MINIMAP_WORKTREE` (name), `MINIMAP_WORKTREE_BRANCH` and `MINIMAP_WORKTREE_BASE`. Their output can be expanded under the step. If a step fails, it stays as failed with "Trotzdem starten" (start in the worktree without the rest of the preparation) and "Abbrechen"; the worktree remains either way.
+
 ### Setup record: `.minimap/setup.json`
 
 "Projekt einrichten …" (File menu, or the hint in the header of a folder that is not set up) creates what agents need in a folder: the agent file, `GLOSSARY.md`, `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`, `docs/adr/README.md`, the ticket folder (with a first feature "Erste Schritte" / "Getting started" and its ticket `01` "check the setup", only if the folder has no feature yet), `.minimap/workflow.json` and the starting session templates. It writes only after confirmation in its dialog and only what is missing; an existing `AGENTS.md` (or, without it, `CLAUDE.md`) gets a section between `<!-- minimap:start -->` and `<!-- minimap:end -->` that points to `docs/agents/`, unless it already has one or already mentions `docs/agents/` (its own section for agents, with or without the markers). Its last step writes `.minimap/setup.json`; while the file exists, the folder counts as set up. A run that fails writes no `setup.json`, and the next run continues without overwriting anything.

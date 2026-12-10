@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createWorktreePreparation,
+  prepareWorktree,
+  type PrepareSources
+} from '../../../../src/main/git/prepare-worktree'
+import type { PlainCopy } from '../../../../src/main/ports/git-files'
+import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
+import { fakeSetupShell } from '../../../fakes/setup-shell'
+
+const MAIN = '/repo'
+const WT = '/repo.worktrees/wt'
+
+/** Dateien als Pfad → Inhalt; Ordner ergeben sich aus den Pfaden. */
+function files(tree: Record<string, string>, failing: string[] = []) {
+  const copies: [string, string][] = []
+  const normal = (path: string) => path.replaceAll('\\', '/')
+  const source: PrepareSources['files'] = {
+    async kind(path) {
+      const p = normal(path)
+      if (p in tree) return 'file'
+      return Object.keys(tree).some((file) => file.startsWith(`${p}/`)) ? 'directory' : undefined
+    },
+    readConfig: async (path) => tree[normal(path)],
+    async listFiles(folder) {
+      const prefix = `${normal(folder)}/`
+      return Object.keys(tree)
+        .filter((file) => file.startsWith(prefix))
+        .map((file) => file.slice(prefix.length))
+    },
+    async copyPlainFile(from, to): Promise<PlainCopy> {
+      if (failing.includes(normal(from))) return 'failed'
+      copies.push([normal(from), normal(to)])
+      return 'copied'
+    }
+  }
+  return { source, copies }
+}
+
+function report() {
+  const phases: string[] = []
+  let output = ''
+  return {
+    phases,
+    output: () => output,
+    value: {
+      phase: (step: 'copying' | 'setup') => void phases.push(step),
+      output: (text: string) => void (output += text),
+      env: { MINIMAP_WORKTREE: 'wt' }
+    }
+  }
+}
+
+describe('Worktree vorbereiten: Dateien nach .worktreeinclude (worktree-management/06)', () => {
+  it('kopiert ignorierte Dateien, die ein Muster trifft, auch aus einem ganzen Ordner', async () => {
+    const { source, copies } = files({
+      [`${MAIN}/.worktreeinclude`]: '.env\ncerts/\n',
+      [`${MAIN}/.env`]: 'A=1',
+      [`${MAIN}/certs/dev.pem`]: 'x',
+      [`${MAIN}/node_modules/a/.env`]: 'nein'
+    })
+    const cli = fakeGitCli({ listIgnored: gitOutput('.env\0certs/\0node_modules/\0') })
+    const r = report()
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli, files: source, setup: fakeSetupShell(), platform: 'posix' },
+      r.value
+    )
+    expect(result).toEqual({ ok: true })
+    expect(copies).toEqual([
+      [`${MAIN}/.env`, `${WT}/.env`],
+      [`${MAIN}/certs/dev.pem`, `${WT}/certs/dev.pem`]
+    ])
+    expect(r.phases).toEqual(['copying'])
+  })
+
+  it('ohne .worktreeinclude fragt sie Git nicht', async () => {
+    const cli = fakeGitCli()
+    const { source, copies } = files({})
+    expect(
+      await prepareWorktree(
+        MAIN,
+        WT,
+        { cli, files: source, setup: fakeSetupShell(), platform: 'posix' },
+        report().value
+      )
+    ).toEqual({ ok: true })
+    expect(cli.calls).toEqual([])
+    expect(copies).toEqual([])
+  })
+
+  it('nennt Git die ignorierten Dateien nicht, scheitert das Kopieren', async () => {
+    const { source } = files({ [`${MAIN}/.worktreeinclude`]: '.env' })
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup: fakeSetupShell(), platform: 'posix' },
+      report().value
+    )
+    expect(result).toEqual({ ok: false, step: 'copy', ignored: true })
+  })
+
+  it('eine Datei, die sich nicht kopieren lässt, wird genannt; die Befehle laufen dann nicht', async () => {
+    const { source } = files(
+      {
+        [`${MAIN}/.worktreeinclude`]: '.env*',
+        [`${MAIN}/.env`]: 'A',
+        [`${MAIN}/.env.local`]: 'B',
+        [`${WT}/package-lock.json`]: '{}'
+      },
+      [`${MAIN}/.env.local`]
+    )
+    const setup = fakeSetupShell()
+    const cli = fakeGitCli({ listIgnored: gitOutput('.env\0.env.local\0') })
+    const result = await prepareWorktree(MAIN, WT, { cli, files: source, setup, platform: 'posix' }, report().value)
+    expect(result).toEqual({ ok: false, step: 'copy', files: ['.env.local'] })
+    expect(setup.calls).toEqual([])
+  })
+})
+
+describe('Worktree vorbereiten: Befehle (worktree-management/06)', () => {
+  it('ohne Datei und Lockdatei kein Schritt „Worktree wird vorbereitet“', async () => {
+    const setup = fakeSetupShell()
+    const r = report()
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: files({}).source, setup, platform: 'win32' },
+      r.value
+    )
+    expect(result).toEqual({ ok: true })
+    expect(r.phases).toEqual(['copying'])
+    expect(setup.calls).toEqual([])
+  })
+
+  it('die Lockdatei im Worktree entscheidet, nicht die im Hauptordner', async () => {
+    const setup = fakeSetupShell({ 'npm ci': { output: '\u001b[32madded 3 packages\u001b[0m\n' } })
+    const r = report()
+    const { source } = files({ [`${WT}/package-lock.json`]: '{}', [`${MAIN}/yarn.lock`]: '' })
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'win32' },
+      r.value
+    )
+    expect(result).toEqual({ ok: true })
+    expect(r.phases).toEqual(['copying', 'setup'])
+    expect(setup.calls.map(({ command }) => command)).toEqual(['npm ci'])
+    expect(setup.calls[0]!.options).toMatchObject({ cwd: WT, env: { MINIMAP_WORKTREE: 'wt' } })
+    expect(r.output()).toBe('> npm ci\nadded 3 packages\n')
+  })
+
+  it('Befehle aus .minimap/worktree.json je System, nacheinander; der erste, der scheitert, beendet', async () => {
+    const config = JSON.stringify({ setup: { windows: ['a', 'b', 'c'], posix: ['x'] } })
+    const setup = fakeSetupShell({ b: { output: 'kaputt\n', run: { exitCode: 2 } } })
+    const r = report()
+    const { source } = files({ [`${WT}/.minimap/worktree.json`]: config, [`${WT}/package-lock.json`]: '{}' })
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'win32' },
+      r.value
+    )
+    expect(result).toEqual({ ok: false, step: 'setup', command: 'b', exitCode: 2 })
+    expect(setup.calls.map(({ command }) => command)).toEqual(['a', 'b'])
+    expect(r.output()).toBe('> a\n> b\nkaputt\n')
+  })
+
+  it('ein Befehl ohne Ergebnis nennt seinen Grund', async () => {
+    const setup = fakeSetupShell({ x: { run: { reason: 'timeout' } } })
+    const { source } = files({ [`${WT}/.minimap/worktree.json`]: '{"setup":{"posix":"x"}}' })
+    expect(
+      await prepareWorktree(MAIN, WT, { cli: fakeGitCli(), files: source, setup, platform: 'darwin' }, report().value)
+    ).toEqual({ ok: false, step: 'setup', command: 'x', reason: 'timeout' })
+  })
+})
+
+describe('createWorktreePreparation', () => {
+  it('gibt den Befehlen die Variablen des Worktrees', async () => {
+    const setup = fakeSetupShell()
+    const preparation = createWorktreePreparation({
+      cli: fakeGitCli(),
+      files: files({ [`${WT}/uv.lock`]: '' }).source,
+      setup,
+      platform: 'posix'
+    })
+    await preparation.prepare(
+      MAIN,
+      { path: WT, branch: 'minimap/f/01-a', base: 'main' },
+      { phase: () => {}, output: () => {} }
+    )
+    expect(setup.calls[0]!.options.env).toEqual({
+      MINIMAP_WORKTREE: 'wt',
+      MINIMAP_WORKTREE_BRANCH: 'minimap/f/01-a',
+      MINIMAP_WORKTREE_BASE: 'main'
+    })
+  })
+
+  it('weiß nach dem Hauptordner, ob es Befehle gibt', async () => {
+    const preparation = createWorktreePreparation({
+      cli: fakeGitCli(),
+      files: files({ [`${MAIN}/pnpm-lock.yaml`]: '' }).source,
+      setup: fakeSetupShell(),
+      platform: 'posix'
+    })
+    expect(await preparation.expectsSetup(MAIN)).toBe(true)
+    expect(await preparation.expectsSetup('/anders')).toBe(false)
+  })
+
+  it('beim Beenden der App bricht ein laufender Befehl ab', async () => {
+    let started!: () => void
+    const running = new Promise<void>((resolve) => (started = resolve))
+    const preparation = createWorktreePreparation({
+      cli: fakeGitCli(),
+      files: files({ [`${WT}/package-lock.json`]: '' }).source,
+      setup: {
+        run: (_command, { signal }) =>
+          new Promise((resolve) => {
+            started()
+            signal?.addEventListener('abort', () => resolve({ reason: 'cancelled' }))
+          })
+      },
+      platform: 'posix'
+    })
+    const result = preparation.prepare(
+      MAIN,
+      { path: WT, branch: 'b', base: 'main' },
+      { phase: () => {}, output: () => {} }
+    )
+    await running
+    preparation.dispose()
+    expect(await result).toEqual({ ok: false, step: 'setup', command: 'npm ci', reason: 'cancelled' })
+  })
+})

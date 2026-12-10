@@ -99,6 +99,10 @@ The board's columns, status mapping and base folder are shared with the team in 
 
 A session template is the first message for a session started from the board, with the places where it is offered. Each template is one file `<id>.md` with frontmatter (`name`, `description`, `entries`, `default`, `target`) and the prompt below it. Shared templates live in `.minimap/templates/`; personal ones in `templates/` in Minimap's user data folder. A personal template with the same id replaces the shared one for that user. The id is the file name: lowercase letters and digits in groups joined by single `-` (`bug-diagnose`). `entries` says where the template is offered: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `session` (a session without a feature). Skills are written into the prompt text (`/grilling …`).
 
+### Worktree preparation: `.worktreeinclude` and `.minimap/worktree.json`
+
+When Minimap creates a worktree for a session, it prepares it before `claude` starts. `.worktreeinclude` in the root folder (`.gitignore` syntax, as in Claude Code) names ignored files, such as `.env`, that are copied from the main folder into the worktree. `.minimap/worktree.json` names the commands per operating system, such as `{ "setup": { "windows": ["npm ci"], "posix": ["npm ci"] } }`; without them Minimap installs by lockfile (`npm ci`, `pnpm install`, `yarn`, `bun install`, `uv sync` …). Both files are optional and belong in the repository.
+
 ### Setup record: `.minimap/setup.json`
 
 Minimap writes this file at the end of "Set Up Project …". While it exists, the folder counts as set up. It records which files the setup created, extended or left as they were. Do not edit it by hand.

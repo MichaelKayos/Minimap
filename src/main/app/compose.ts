@@ -24,7 +24,7 @@ import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '.
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
 import { pathPlatformFor } from '../../shared/path-containment'
-import { createWorktrees } from '../git'
+import { createWorktreePreparation, createWorktrees } from '../git'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
@@ -42,7 +42,8 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { GitCli } from '../ports/git-cli'
-import type { GitFiles, WorktreeFiles } from '../ports/git-files'
+import type { GitFiles, PreparationFiles, WorktreeFiles } from '../ports/git-files'
+import type { SetupShell } from '../ports/setup-shell'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
@@ -61,9 +62,11 @@ export interface AppParts {
   files: EnvironmentFiles
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
-  gitFiles: GitFiles & WorktreeFiles
+  gitFiles: GitFiles & WorktreeFiles & PreparationFiles
   /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
   gitCli: GitCli
+  /** Die Shell für die Befehle, die einen neuen Worktree vorbereiten (worktree-management/06). */
+  setupShell: SetupShell
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
   /**
@@ -154,7 +157,18 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, watcher, gitFiles, gitCli, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  {
+    platform,
+    files,
+    watcher,
+    gitFiles,
+    gitCli,
+    setupShell,
+    cli,
+    logged,
+    startClock = processStartClock,
+    ...parts
+  }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -251,6 +265,15 @@ function build(
     sessionCwdsOf: (environmentPath) => sessions.pushedCwdsOf(environmentPath),
     rootsChanged: () => sessions.schedulePush()
   })
+  // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
+  const preparation = own(
+    createWorktreePreparation({
+      cli: gitCli,
+      files: gitFiles,
+      setup: setupShell,
+      platform: pathPlatformFor(platform.id)
+    })
+  )
   // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
   own(worktrees.onViewsChanged((environmentPath) => board.watch.worktreesChanged(environmentPath)))
   const sessions = createSessions({
@@ -304,7 +327,7 @@ function build(
         },
         gitFiles,
         gitCli,
-        worktrees,
+        worktrees: { ...worktrees, prepare: preparation.prepare, expectsSetup: preparation.expectsSetup },
         files,
         watcher,
         board,

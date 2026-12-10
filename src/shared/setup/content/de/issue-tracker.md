@@ -99,6 +99,10 @@ Spalten, Status-Zuordnung und Basisordner des Boards werden mit dem Team in `.mi
 
 Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `session` (eine Session ohne Feature). Skills stehen im Text des Prompts (`/grilling …`).
 
+### Vorbereitung eines Worktrees: `.worktreeinclude` und `.minimap/worktree.json`
+
+Legt Minimap für eine Session einen Worktree an, bereitet sie ihn vor, bevor `claude` startet. `.worktreeinclude` im Wurzelordner (Syntax von `.gitignore`, wie bei Claude Code) nennt ignorierte Dateien, etwa `.env`, die aus dem Hauptordner in den Worktree kopiert werden. `.minimap/worktree.json` nennt die Befehle je Betriebssystem, etwa `{ "setup": { "windows": ["npm ci"], "posix": ["npm ci"] } }`; ohne sie installiert Minimap passend zur Lockdatei (`npm ci`, `pnpm install`, `yarn`, `bun install`, `uv sync` …). Beide Dateien sind freiwillig und gehören ins Repo.
+
 ### Einrichtungsprotokoll: `.minimap/setup.json`
 
 Minimap schreibt diese Datei am Ende von „Projekt einrichten …“. Solange es sie gibt, gilt der Ordner als eingerichtet. Sie hält fest, welche Dateien die Einrichtung angelegt, ergänzt oder unverändert gelassen hat. Nicht von Hand bearbeiten.

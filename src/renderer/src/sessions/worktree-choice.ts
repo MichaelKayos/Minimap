@@ -73,5 +73,11 @@ export function worktreeRequest(
   if (kind === 'none' || !form || form.unavailable) return undefined
   if (kind === 'existing') return { kind: 'existing', path: choice }
   if (!base) return undefined
-  return { kind: 'new', base, short: form.short, ...(ticket !== undefined && { ticket }) }
+  return {
+    kind: 'new',
+    base,
+    short: form.short,
+    ...(ticket !== undefined && { ticket }),
+    ...(form.prepares && { prepares: true })
+  }
 }
