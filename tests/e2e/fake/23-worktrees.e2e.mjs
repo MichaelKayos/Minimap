@@ -7,8 +7,8 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { expect, find, test, e2eRoot } from '../support/harness.mjs'
-import { project } from './support/shared.mjs'
+import { Key, expect, find, holdKey, releaseKey, test, e2eRoot } from '../support/harness.mjs'
+import { backToGrid, project } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
@@ -83,6 +83,66 @@ nordlicht(({ openProject }) => {
       await expect(find('.worktree-name', bar)).toHaveText('karte-12')
       await expect(find('.worktree-state', bar)).toHaveText('2 Commits voraus')
       await expect(find('.worktree-branch', bar)).toHaveText(branch)
+    })
+
+    test('startet eine Session in einem neuen Worktree und zeigt ihn auf der Kachel (worktree-management/04)', async () => {
+      const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
+      // Ein Repo ohne Worktrees; `worktree add` legt den Ordner an und nennt ihn danach in der Liste.
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          { args: ['--version'], stdout: 'git version 2.48.1\n' },
+          { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${'d'.repeat(40)}\n` },
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
+          { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+          {
+            args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
+            cwd: project,
+            stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
+          },
+          {
+            args: [
+              '-c',
+              'core.longpaths=true',
+              'worktree',
+              'add',
+              '--no-track',
+              '--lock',
+              '-b',
+              '*',
+              '--',
+              '*',
+              'main'
+            ],
+            cwd: project,
+            stdout: '',
+            addsWorktree: true
+          },
+          { args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], stdout: clean },
+          { args: ['rev-list', '--count', '*', '--'], cwd: project, stdout: '0\n' }
+        ])
+      )
+      await openProject()
+      // Alt+Klick auf „Neue Session“ öffnet den Dialog wie „Mit Optionen…“.
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption('new')
+      await expect(find('select.worktree-base', form)).toHaveValue('main')
+      await expect(find('input.worktree-branch', form)).toHaveValue(/^minimap\/session-[0-9a-f]{4}$/)
+      await find('textarea', form).fill('langsamer Start')
+      await find('button*=Starten', form).click()
+      // Der Schritt steht vorn im Aufbau und wird fertig.
+      await expect(find('.start-steps')).toContainText('Worktree angelegt')
+      // Im Raster gehört die Session zur Umgebung; ihre Kachel nennt den Worktree.
+      await backToGrid()
+      await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
     })
   })
 })

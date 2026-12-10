@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import type { HostPlatform } from '../../src/main/ports/host-platform'
@@ -17,12 +17,39 @@ const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
 /** Aufzeichnungen für `git`, die ein Fall ins Testprofil legt; ohne die Datei fehlt `git`. */
 const GIT_ANSWERS = 'git-antworten.json'
 
-/** Eine Antwort von `git` auf genau diese Argumente, mit `cwd` nur in diesem Ordner. */
+/**
+ * Eine Antwort von `git` auf genau diese Argumente (`*` passt auf ein beliebiges),
+ * mit `cwd` nur in diesem Ordner. `addsWorktree` für `worktree add`
+ * (worktree-management/04): legt den Ordner an und nennt den Worktree danach in
+ * der Antwort auf `worktree list --porcelain`, wie Git es täte.
+ */
 interface RecordedGit {
   args: string[]
   cwd?: string
   stdout: string
   exitCode?: number
+  addsWorktree?: boolean
+}
+
+const LIST_WORKTREES = JSON.stringify(['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'])
+
+const argsMatch = (recorded: readonly string[], args: readonly string[]): boolean =>
+  recorded.length === args.length && recorded.every((arg, index) => arg === '*' || arg === args[index])
+
+/** Was `git worktree add … -b <branch> -- <pfad> <basis>` angelegt hätte: Ordner und Eintrag in der Liste. */
+async function addWorktree(args: readonly string[], answers: RecordedGit[]): Promise<void> {
+  const branch = args[args.indexOf('-b') + 1]
+  const path = args[args.indexOf('--') + 1]
+  if (!branch || !path) return
+  await mkdir(path, { recursive: true })
+  const gitPath = isWindows ? path.replaceAll('\\', '/') : path
+  const entry = `worktree ${gitPath}\nHEAD ${'e'.repeat(40)}\nbranch refs/heads/${branch}\nlocked\n\n`
+  const next = answers.map((answer) =>
+    JSON.stringify(answer.args) === LIST_WORKTREES
+      ? { ...answer, stdout: `${answer.stdout}${answer.stdout.endsWith('\n\n') ? '' : '\n'}${entry}` }
+      : answer
+  )
+  await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
 }
 
 /** Git nennt Ordner unter Windows mit `/`, das System mit `\`; Groß- und Kleinschreibung zählt dort nicht. */
@@ -176,10 +203,9 @@ export const platform: HostPlatform = {
       () => []
     )
     const recorded = answers.find(
-      (answer) =>
-        JSON.stringify(answer.args) === JSON.stringify(args) &&
-        (answer.cwd === undefined || sameFolder(answer.cwd, options.cwd))
+      (answer) => argsMatch(answer.args, args) && (answer.cwd === undefined || sameFolder(answer.cwd, options.cwd))
     )
+    if (recorded?.addsWorktree) await addWorktree(args, answers)
     return recorded ? { stdout: recorded.stdout, stderr: '', exitCode: recorded.exitCode ?? 0 } : { reason: 'missing' }
   },
   claudeInstallCommand: isWindows
