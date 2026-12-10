@@ -78,7 +78,8 @@ export const menu = {
     start: 'Performance-Aufzeichnung starten',
     stop: 'Aufzeichnung speichern',
     openFolder: 'Diagnoseordner öffnen',
-    openCrashFolder: 'Absturzberichte-Ordner öffnen'
+    openCrashFolder: 'Absturzberichte-Ordner öffnen',
+    devTools: 'Entwicklerwerkzeuge öffnen'
   },
   window: {
     label: 'Fenster',

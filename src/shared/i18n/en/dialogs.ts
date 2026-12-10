@@ -84,5 +84,17 @@ export const dialogs: DialogsMessages = {
     detail: 'Your sessions keep running. “Reload” shows them again.',
     reload: 'Reload',
     close: 'Close Window'
+  },
+  unresponsive: {
+    message: 'The view is not responding',
+    detail: 'Your sessions keep running. “Reload” restarts the view, “Wait” gives it more time.',
+    reload: 'Reload',
+    wait: 'Wait'
+  },
+  loadFailed: {
+    message: 'The view could not be loaded',
+    detail: (logFolder) => `Your sessions keep running. The log says what happened:\n${logFolder}`,
+    reload: 'Reload',
+    close: 'Close Window'
   }
 }

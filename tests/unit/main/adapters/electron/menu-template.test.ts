@@ -89,7 +89,8 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
       ['Diagnoseordner öffnen', undefined],
-      ['Absturzberichte-Ordner öffnen', undefined]
+      ['Absturzberichte-Ordner öffnen', undefined],
+      ['Entwicklerwerkzeuge öffnen', undefined]
     ])
   })
 
@@ -230,6 +231,20 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
     expect(roles.filter((role) => role === 'reload' || role === 'forceReload' || role === 'toggleDevTools')).toEqual([])
   })
 
+  it.each(['darwin', 'win32', 'linux'] as const)(
+    'öffnet paketiert die Entwicklerwerkzeuge nur über „Diagnose“, ohne Kürzel (%s, technik/182)',
+    (host) => {
+      const all = items(menuTemplate(host, actions, state('de', { packaged: true }), pageOf))
+      const devTools = all.filter((item) => item.role === 'toggleDevTools' || item.id === 'diagnostics-devtools')
+      expect(devTools).toEqual([
+        expect.objectContaining({ id: 'diagnostics-devtools', label: 'Entwicklerwerkzeuge öffnen' })
+      ])
+      expect(devTools[0]!.accelerator).toBeUndefined()
+      devTools[0]!.click!(undefined as never, undefined, undefined as never)
+      expect(actions.run).toHaveBeenCalledWith(noPage, 'diagnostics-devtools')
+    }
+  )
+
   it('hat unter Windows eine Hilfe mit „Über Minimap“, Protokoll und Diagnose', () => {
     const help = menuTemplate('win32', actions, state('de'), pageOf).find((item) => item.role === 'help')!
     expect((help.submenu as MenuItemConstructorOptions[]).map((item) => item.label ?? '—')).toEqual([
@@ -240,7 +255,8 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
       'Performance-Aufzeichnung starten',
       'Aufzeichnung speichern',
       'Diagnoseordner öffnen',
-      'Absturzberichte-Ordner öffnen'
+      'Absturzberichte-Ordner öffnen',
+      'Entwicklerwerkzeuge öffnen'
     ])
     ;(help.submenu as MenuItemConstructorOptions[])[0]!.click!(undefined as never, undefined, undefined as never)
     expect(actions.run).toHaveBeenCalledWith(noPage, 'about')

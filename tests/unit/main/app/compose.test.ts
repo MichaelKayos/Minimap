@@ -4,7 +4,6 @@
  * ersetzt und zählen nur in der Reihenfolge des Starts mit; App-Daten, Sprache,
  * Sessions und Routen sind die echten.
  */
-import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -273,6 +272,8 @@ describe('compose', () => {
       'absturzberichte',
       'hülle.dunkel',
       'hülle.on:web-contents-created',
+      // Der Schutz jeder Seite, vor dem ersten Fenster (technik/182).
+      'hülle.on:web-contents-created',
       'hülle.on:before-quit',
       'hülle.on:will-quit',
       'hülle.on:query-session-end',
@@ -319,7 +320,7 @@ describe('compose', () => {
     expect(registered().events).toContain('web-contents-created')
 
     // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
-    const page = Object.assign(new EventEmitter(), { id: 4711, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({
       dispose: () => {
@@ -336,7 +337,7 @@ describe('compose', () => {
       expect.objectContaining({ operation: 'Fenster-Bereich beenden', message: 'Bereich kaputt' })
     )
 
-    const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
+    const later = createFakeWebContents()
     const held = { dispose: vi.fn() }
     host.scopeOf!(later).own(held)
     composed.dispose()
@@ -367,7 +368,7 @@ describe('compose', () => {
     compose(parts('win32'), shell)
     await settle()
     // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
-    const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
+    const page = createFakeWebContents()
     emit('web-contents-created', {}, page)
     host.scopeOf!(page).own({ dispose: () => void started.order.push('bereich.terminal') })
     started.order.length = 0

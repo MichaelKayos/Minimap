@@ -91,6 +91,18 @@ export const dialogs = {
     detail: 'Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.',
     reload: 'Neu laden',
     close: 'Fenster schließen'
+  },
+  unresponsive: {
+    message: 'Die Ansicht reagiert nicht',
+    detail: 'Die Sessions laufen weiter. „Neu laden“ startet die Ansicht neu, „Warten“ gibt ihr mehr Zeit.',
+    reload: 'Neu laden',
+    wait: 'Warten'
+  },
+  loadFailed: {
+    message: 'Die Ansicht ließ sich nicht laden',
+    detail: (logFolder: string) => `Die Sessions laufen weiter. Was geschah, steht im Protokoll:\n${logFolder}`,
+    reload: 'Neu laden',
+    close: 'Fenster schließen'
   }
 }
 

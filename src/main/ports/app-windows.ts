@@ -29,10 +29,20 @@ export interface WindowState {
 export type ZoomStep = 'in' | 'out' | 'reset'
 
 /** Die Seite eines Fensters, mit dem, was ihr Zustand braucht (`page/page-health.ts`). */
-interface WindowPage extends Page {
+export interface WindowPage extends Page {
   on(
     event: 'render-process-gone',
     listener: (event: unknown, details: { reason: string; exitCode: number }) => void
+  ): unknown
+  on(
+    event: 'did-fail-load',
+    listener: (
+      event: unknown,
+      errorCode: number,
+      errorDescription: string,
+      validatedURL: string,
+      isMainFrame: boolean
+    ) => void
   ): unknown
   on(event: 'unresponsive' | 'responsive', listener: () => void): unknown
   reload(): void
@@ -88,6 +98,8 @@ export interface WindowHost {
   isAppPage(url: string): boolean
   /** Zoomt die Seite; die Fensterknöpfe aller Fenster gehen mit (app-rahmen/28). */
   zoom(page: Pick<Page, 'id'>, step: ZoomStep): void
+  /** Öffnet die Entwicklerwerkzeuge der Seite; im Paket nur über das Menü „Diagnose“ (technik/182). */
+  openDevTools(page: Pick<Page, 'id'>): void
   /** Plakette am Dock (leer: keine) und einmal Springen. Nur wo es ein Dock gibt (macOS). */
   setDock(badge: string, bounce: boolean): void
 }

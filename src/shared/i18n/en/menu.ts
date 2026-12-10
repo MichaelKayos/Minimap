@@ -67,7 +67,8 @@ export const menu: MenuMessages = {
     start: 'Start Performance Recording',
     stop: 'Save Recording',
     openFolder: 'Open Diagnostics Folder',
-    openCrashFolder: 'Open Crash Reports Folder'
+    openCrashFolder: 'Open Crash Reports Folder',
+    devTools: 'Open Developer Tools'
   },
   window: {
     label: 'Window',
