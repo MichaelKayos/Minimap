@@ -156,6 +156,17 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     expect(api.git.openFolder).toHaveBeenCalledWith({ path: board.path })
   })
 
+  it('zusammengeführt oder ohne Ordner: kein „Zusammenführen …“, wie im Clickdummy', async () => {
+    const { wrapper, api, open } = await view()
+    const buttons = () => wrapper.findAll('.worktree-top .list-buttons button').map((button) => button.text())
+    api.emit('git.worktrees', [{ ...board, state: { kind: 'merged' } }])
+    await open(board.path)
+    expect(buttons()).not.toContain('Zusammenführen …')
+    api.emit('git.worktrees', [{ ...board, state: { kind: 'missing' } }])
+    await flushPromises()
+    expect(buttons()).toEqual(['Im Explorer öffnen', 'Im Terminal öffnen'])
+  })
+
   it('„Zusammenführen …“ im Kopf öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ (worktree-management/10)', async () => {
     const { wrapper, open } = await view()
     // Die eingebauten Vorlagen kommen mit der Workflow-Konfiguration.

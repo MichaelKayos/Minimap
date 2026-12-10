@@ -3,7 +3,8 @@
  * Der Kopf über dem Raster in der Ansicht eines Worktrees (worktree-management/09,
  * Q28, wie im Clickdummy): der Name, darunter Zustand · Besitzer · `Branch ← Basis`,
  * die Aktionen und die Zähler der Status. Beim Hauptordner (Q29) nur der Branch,
- * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt.
+ * ohne „Zusammenführen …“ und „Aufräumen“. Fehlt der Ordner, ist Öffnen gesperrt;
+ * „Zusammenführen …“ fehlt dann wie bei „zusammengeführt“, wie im Clickdummy.
  * Abstände und Breite des Kopfs setzt EnvironmentView (`.top`), wie bei OverviewTop.vue.
  */
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
@@ -41,7 +42,8 @@ const worktree = computed(() => store.worktrees.find(({ path }) => path === prop
 const name = computed(() => (props.path === null ? t.value.sidebar.worktreeList.mainFolder : worktreeName(props.path)))
 const missing = computed(() => worktree.value?.state?.kind === 'missing')
 const branch = computed(() => (props.path === null ? (gitBranch.branch ?? '') : (worktree.value?.branch ?? '')))
-const canMerge = computed(() => store.offers.merge && !missing.value && worktree.value?.state?.kind !== 'merged')
+/** Ein fehlender oder schon zusammengeführter Worktree hat nichts zusammenzuführen. */
+const showMerge = computed(() => props.path !== null && !missing.value && worktree.value?.state?.kind !== 'merged')
 const offerCleanUp = computed(
   () =>
     store.offers.cleanUp &&
@@ -75,7 +77,13 @@ defineExpose({ focusHeading: () => heading.value?.focus({ preventScroll: true })
         <bdi>{{ name }}</bdi>
       </h1>
       <div class="list-buttons">
-        <button v-if="path !== null" type="button" class="button" :disabled="!canMerge" @click="store.merge(path)">
+        <button
+          v-if="showMerge && path !== null"
+          type="button"
+          class="button"
+          :disabled="!store.offers.merge"
+          @click="store.merge(path)"
+        >
           {{ t.sidebar.worktreeList.menu.merge }}
         </button>
         <button type="button" class="button open-folder" :disabled="missing" @click="store.openFolder(folder)">
