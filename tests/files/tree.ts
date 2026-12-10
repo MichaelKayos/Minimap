@@ -15,7 +15,7 @@ export interface TreeNode {
   kind: 'file' | 'folder' | 'link'
   text?: string
   bytes?: number[]
-  /** Rechte einer Datei, oktal; ohne Wirkung unter Windows. */
+  /** Rechte einer Datei, oktal; unter Windows wirkt nur das Schreibrecht (ohne: Attribut „Schreibgeschützt“). */
   mode?: string
   to?: string
   type?: string
@@ -37,7 +37,9 @@ async function create(root: string, node: TreeNode): Promise<boolean> {
 
 async function createFile(path: string, node: TreeNode): Promise<void> {
   await writeFile(path, node.bytes ? Uint8Array.from(node.bytes) : (node.text ?? node.path))
-  if (node.mode && process.platform !== 'win32') await chmod(path, parseInt(node.mode, 8))
+  // Unter Windows setzt Node mit `chmod` ohne Schreibrecht das Attribut „Schreibgeschützt“ (`stat` meldet dann 444, sonst 666);
+  // `rm` räumt es beim Löschen des Temp-Ordners selbst ab.
+  if (node.mode) await chmod(path, parseInt(node.mode, 8))
 }
 
 /** Legt `nodes` unter `root` an; die Pfade der Datei-Verweise, die sich hier nicht anlegen ließen (Windows ohne Rechte), kommen zurück. */
