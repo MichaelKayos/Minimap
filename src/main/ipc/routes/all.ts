@@ -60,7 +60,7 @@ export interface RouteDependencies {
   /** `git` für den Zustand des Checkouts (ADR 0017). */
   gitCli: GitCli
   /** Die Worktrees der Umgebungen (worktree-management/08). */
-  worktrees: Pick<Worktrees, 'show' | 'rootsOf' | 'create' | 'form'>
+  worktrees: Pick<Worktrees, 'show' | 'rootsOf' | 'create' | 'form' | 'agentWorktreeOf'>
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher

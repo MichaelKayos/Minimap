@@ -92,8 +92,8 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           : await startChoices(appData, files, path)
         const viaTerminal: RunInTerminal | undefined =
           terminal &&
-          ((args, cwd, stop) =>
-            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, terminals, stop))
+          ((args, cwd, stop, env) =>
+            runInStartTerminal(platform, args, cwd, terminal, sender, requestId, pty, log, terminals, stop, env))
         return startNewSession(
           dependencies,
           path,

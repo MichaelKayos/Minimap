@@ -518,11 +518,20 @@ describe('Start im Worktree (worktree-management/04)', () => {
     return realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
   }
 
+  /** Was der Agent über jeden Worktree erfährt (worktree-management/07). */
+  const agentWorktreeOf = vi.fn(async (_environment: string, path: string) => ({
+    name: path.split(/[\\/]/).at(-1) ?? path,
+    branch: 'minimap/wm/07-x',
+    base: 'main',
+    portBase: 41020
+  }))
+
   function withWorktrees(
     create: NonNullable<NewSessionDependencies['worktrees']>['create'],
-    roots: string[] = []
+    roots: string[] = [],
+    run: ClaudeProcess['runClaude'] = runClaude
   ): NewSessionDependencies {
-    return { ...dependencies(runClaude, lookup), worktrees: { rootsOf: () => roots, create } }
+    return { ...dependencies(run, lookup), worktrees: { rootsOf: () => roots, create, agentWorktreeOf } }
   }
 
   it('legt den Worktree an und startet claude --bg mit ihm als Startordner', async () => {
@@ -544,7 +553,13 @@ describe('Start im Worktree (worktree-management/04)', () => {
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(create).toHaveBeenCalledWith(import.meta.dirname, request)
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path)
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Im Worktree'], path, undefined, {
+        MINIMAP_WORKTREE: path.split(/[\\/]/).at(-1),
+        MINIMAP_WORKTREE_BRANCH: 'minimap/wm/07-x',
+        MINIMAP_WORKTREE_BASE: 'main',
+        MINIMAP_PORT_BASE: '41020'
+      })
+      expect(agentWorktreeOf).toHaveBeenCalledWith(import.meta.dirname, path)
       expect(phases).toEqual(['worktree', 'launching', 'discovering'])
     } finally {
       releaseNewSessionsOf(owner)
@@ -609,7 +624,12 @@ describe('Start im Worktree (worktree-management/04)', () => {
         { kind: 'existing', path }
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
-      expect(viaTerminal).toHaveBeenCalledWith(['--bg'], path)
+      expect(viaTerminal).toHaveBeenCalledWith(
+        ['--bg'],
+        path,
+        undefined,
+        expect.objectContaining({ MINIMAP_PORT_BASE: '41020' })
+      )
       expect(create).not.toHaveBeenCalled()
     } finally {
       releaseNewSessionsOf(owner)
@@ -631,5 +651,96 @@ describe('Start im Worktree (worktree-management/04)', () => {
     )
     expect(result).toMatchObject({ ok: false, failure: { kind: 'gone' } })
     expect(viaTerminal).not.toHaveBeenCalled()
+  })
+})
+
+describe('Was der Agent über seinen Worktree erfährt (worktree-management/07)', () => {
+  const lookup = async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined)
+  const started = async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 })
+  const agentWorktreeOf = vi.fn(async () => ({
+    name: '07-x',
+    branch: 'minimap/wm/07-x',
+    base: 'main',
+    portBase: 41020
+  }))
+  const variables = {
+    MINIMAP_WORKTREE: '07-x',
+    MINIMAP_WORKTREE_BRANCH: 'minimap/wm/07-x',
+    MINIMAP_WORKTREE_BASE: 'main',
+    MINIMAP_PORT_BASE: '41020'
+  }
+  const prompt = 'Arbeite in {{worktree}} auf {{branch}} ab {{base}}. {{spec}}'
+
+  function withWorktree(path: string, run: ClaudeProcess['runClaude']): NewSessionDependencies {
+    return {
+      ...dependencies(run, lookup),
+      worktrees: { rootsOf: () => [path], create: vi.fn(), agentWorktreeOf }
+    }
+  }
+
+  it('claude --bg ohne Terminal bekommt die Variablen, die Platzhalter sind gefüllt', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
+    const run = vi.fn<ClaudeProcess['runClaude']>(started)
+    try {
+      const result = await startNewSession(
+        withWorktree(path, run),
+        import.meta.dirname,
+        { folder: '', prompt },
+        owner,
+        () => {},
+        undefined,
+        { kind: 'existing', path }
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(run).toHaveBeenCalledExactlyOnceWith(
+        ['--bg', '--', 'Arbeite in 07-x auf minimap/wm/07-x ab main. {{spec}}'],
+        { cwd: path, timing: 'bg', env: variables }
+      )
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+
+  it('auch der Weg über den Hinweis zu bypassPermissions bekommt die Variablen', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const path = await realpath(await mkdtemp(join(tmpdir(), 'minimap-worktree-')))
+    const run = vi.fn<ClaudeProcess['runClaude']>(started)
+    try {
+      const result = await startNewSession(
+        withWorktree(path, run),
+        import.meta.dirname,
+        { folder: '', permissionMode: 'bypassPermissions' },
+        owner,
+        () => {},
+        vi.fn(started),
+        { kind: 'existing', path }
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(run).toHaveBeenCalledWith(expect.any(Array), { cwd: path, timing: 'bg', env: variables })
+    } finally {
+      releaseNewSessionsOf(owner)
+      await rm(path, { recursive: true, force: true })
+    }
+  })
+
+  it('ohne Worktree: keine Variablen, die Platzhalter werden leer', async () => {
+    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const viaTerminal = vi.fn(started)
+    try {
+      const result = await startNewSession(
+        dependencies(vi.fn(), lookup),
+        import.meta.dirname,
+        { folder: '', prompt: 'Los {{worktree}}\n{{branch}}' },
+        owner,
+        () => {},
+        viaTerminal
+      )
+      expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--', 'Los\n'], import.meta.dirname)
+    } finally {
+      releaseNewSessionsOf(owner)
+    }
   })
 })
