@@ -38,7 +38,7 @@ import {
 import { createRenderer } from '../../preview/renderer'
 import { useEditingStore } from '../../stores/editing'
 import { useEntryMenuStore } from '../../stores/entry-menu'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
 import FilePreviewContent from './FilePreviewContent.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'

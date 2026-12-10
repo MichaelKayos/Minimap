@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const startup = useStartupStore()
 const t = useMessages()

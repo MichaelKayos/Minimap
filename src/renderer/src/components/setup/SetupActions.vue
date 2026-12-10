@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { submitLabel as submitKey } from '../../setup/setup-state'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'
 
 /**

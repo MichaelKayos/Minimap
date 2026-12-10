@@ -17,7 +17,7 @@ import { placeWithoutAnchor } from '../../terminal/anchor-placement'
 import { useMessages } from '../../composables/use-i18n'
 import { usePopupMenu } from '../../composables/use-popup-menu'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ path: string; status: string; busy: boolean }>()
 const workflow = useWorkflowStore()

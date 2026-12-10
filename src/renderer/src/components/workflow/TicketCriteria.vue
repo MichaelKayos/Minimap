@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import type { Criterion, Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import { criteriaProgress, criterionChecked } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()

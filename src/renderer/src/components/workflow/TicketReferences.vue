@@ -14,7 +14,7 @@ import { reportError } from '../../shell/report-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import FileSearch from '../explorer/FileSearch.vue'
 import { referenceToAdd } from '../../workflow/ticket-view'
 

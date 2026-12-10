@@ -16,7 +16,7 @@ import { useStartupStore } from '../../stores/startup'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useWorkflowStore } from '../../stores/workflow'
 import type { TemplateChoice } from '../../workflow/template-picker'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 
 const newSessions = useNewSessionStore()

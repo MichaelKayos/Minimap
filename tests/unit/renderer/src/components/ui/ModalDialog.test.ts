@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import { mountWithApp } from '../../../../mount'
-import ModalDialog from '../../../../../../src/renderer/src/components/dialogs/ModalDialog.vue'
+import ModalDialog from '../../../../../../src/renderer/src/components/ui/ModalDialog.vue'
 import { useOverlaysStore } from '../../../../../../src/renderer/src/stores/overlays'
 
 const views: { unmount(): void }[] = []

@@ -2,7 +2,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
-import ContextMenu from '../../../../../../src/renderer/src/components/frame/ContextMenu.vue'
+import ContextMenu from '../../../../../../src/renderer/src/components/ui/ContextMenu.vue'
 import { menuEntries, sessionMenuCommands, type SessionMenuState } from '../../../../../../src/shared/commands'
 import { messagesFor } from '../../../../../../src/shared/i18n'
 import { toMenuItems } from '../../../../../../src/renderer/src/shell/menu-items'

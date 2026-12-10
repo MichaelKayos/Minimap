@@ -11,7 +11,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from './AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import { visibleFeatures } from '../../workflow/feature-list'
 
 defineProps<{

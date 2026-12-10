@@ -22,10 +22,10 @@ import {
 } from '../../start/start-page'
 import { useStartReportStore } from '../../stores/start-report'
 import { useStartupStore } from '../../stores/startup'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import BrandLogo from '../frame/BrandLogo.vue'
-import ErrorDetails from '../frame/ErrorDetails.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import RecentCard from './RecentCard.vue'
 
 const environments = ref<RecentEnvironment[]>()

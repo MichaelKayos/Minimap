@@ -11,7 +11,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../sessions/status'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorkflowStore, type StartQuestion } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import { questionId, questionSession } from '../../workflow/start-question'
 import WorkflowDialog from './WorkflowDialog.vue'
 

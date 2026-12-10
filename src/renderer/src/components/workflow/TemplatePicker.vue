@@ -30,7 +30,7 @@ import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import type { TemplateChoice } from '../../workflow/template-picker'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import {
   closesPicker,
   initialSelection,

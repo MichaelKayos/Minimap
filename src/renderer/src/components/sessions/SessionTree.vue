@@ -38,11 +38,11 @@ import { useDialogsStore } from '../../stores/dialogs'
 import { useNoticesStore } from '../../stores/notices'
 import { useSessionMenuStore } from '../../stores/session-menu'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
-import ContextMenu from '../frame/ContextMenu.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>

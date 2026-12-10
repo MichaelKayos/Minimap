@@ -7,7 +7,7 @@
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ blocker: Blocker }>()
 const workflow = useWorkflowStore()

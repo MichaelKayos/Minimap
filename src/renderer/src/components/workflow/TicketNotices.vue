@@ -12,7 +12,7 @@ import { useNoticesStore } from '../../stores/notices'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useWorkflowStore } from '../../stores/workflow'
 import { noticeTone, showsNotices } from '../../workflow/workflow-notices'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import { pendingText as pendingTextOf } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean }>()

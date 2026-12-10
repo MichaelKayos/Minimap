@@ -21,10 +21,10 @@ import {
 } from '../../search/file-search-logic'
 import { nameParts } from '../../search/name-parts'
 import type { SearchRequest, SearchState } from '../../search/search-messages'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import FileGlyph from './FileGlyph.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
-import ModalDialog from '../dialogs/ModalDialog.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
 import { reportError } from '../../shell/report-error'
 import { api } from '../../app/api'
 

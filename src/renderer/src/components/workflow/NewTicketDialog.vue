@@ -15,7 +15,7 @@ import { errorText } from '../../shell/readable-error'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import { useWorkflowStore } from '../../stores/workflow'
 import type { TemplateChoice } from '../../workflow/template-picker'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import {
   createProblem,
   createTicketRequest,

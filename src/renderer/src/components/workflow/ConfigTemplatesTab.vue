@@ -27,7 +27,7 @@ import {
 import { useMessages } from '../../composables/use-i18n'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import ConfigCodeText from './ConfigCodeText.vue'
 import {
   draftDirty,

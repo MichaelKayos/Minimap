@@ -14,7 +14,7 @@ import { ticketImageTypes, type TicketImage } from '../../../../shared/workflow/
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { ticketImageOf } from '../../workflow/workflow-images'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import { carriesFiles, focusAfterRemove, pastedImages } from '../../workflow/ticket-images'
 
 export interface NewTicketImage {

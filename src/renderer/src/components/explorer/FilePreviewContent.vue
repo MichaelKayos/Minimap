@@ -8,7 +8,7 @@ import { PREVIEW_IMAGE_BYTES, type FilePreview } from '../../../../shared/explor
 import { useMessages } from '../../composables/use-i18n'
 import { canOpenExternally, isImageShown, nothingOf } from '../../preview/file-view'
 import FilePreviewCode from './FilePreviewCode.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import MarkdownView from './MarkdownView.vue'
 
 const props = defineProps<{

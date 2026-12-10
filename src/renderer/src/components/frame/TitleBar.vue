@@ -26,7 +26,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { useDrawerStore } from '../../stores/drawer'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useViewHistoryStore } from '../../stores/view-history'
-import AppIcon from './AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import FolderSwitcher from '../start/FolderSwitcher.vue'
 import ProjectSetup from '../setup/ProjectSetup.vue'
 

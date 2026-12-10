@@ -12,8 +12,8 @@ import {
   SHOWN_FOLDER_HITS,
   steppedHighlight
 } from '../../search/folder-search-logic'
-import AppIcon from '../frame/AppIcon.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 
 /** Suchfeld über die Ordner der Umgebung, wie Cmd+P, nur Ordner. */
 const props = defineProps<{

@@ -1,6 +1,6 @@
 # Dialog
 
-Jeder Dialog baut auf `src/renderer/src/components/dialogs/ModalDialog.vue` (technik/137, Commit 2d5b83e8): ein `<dialog>` in der obersten Ebene, angemeldet im Stapel der Overlays (`src/renderer/src/stores/overlays.ts`), sodass Esc nur das oberste schließt. Eigene Tasten am Fenster nur über `useWindowKey` (`src/renderer/src/composables/use-window-key.ts`).
+Jeder Dialog baut auf `src/renderer/src/components/ui/ModalDialog.vue` (technik/137, Commit 2d5b83e8): ein `<dialog>` in der obersten Ebene, angemeldet im Stapel der Overlays (`src/renderer/src/stores/overlays.ts`), sodass Esc nur das oberste schließt. Eigene Tasten am Fenster nur über `useWindowKey` (`src/renderer/src/composables/use-window-key.ts`).
 
 Beispiele: „Umbenennen“ (`src/renderer/src/components/dialogs/RenameDialog.vue`, offen über `renameId` im Store); „Projekt einrichten …“ mit Menüeintrag (Commit ed44c153, app-rahmen/22; heute `src/renderer/src/components/setup/ProjectSetup.vue`, offen über ein `ref` in der Komponente); Dateisuche mit Menü und Kürzel (`searchOpen` in `src/renderer/src/stores/dialogs.ts`).
 

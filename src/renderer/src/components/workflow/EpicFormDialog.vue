@@ -10,7 +10,7 @@ import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore } from '../../stores/workflow'
 import { oneLine } from '../../stores/workflow-epics'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ mode: 'new' | 'register' | 'edit'; epicId?: string | undefined }>()

@@ -13,8 +13,8 @@ import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../shell/menu-items'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import ContextMenu from '../frame/ContextMenu.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import ContextMenu from '../ui/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()

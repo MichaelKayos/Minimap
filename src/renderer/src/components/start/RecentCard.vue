@@ -6,7 +6,7 @@ import { api } from '../../app/api'
 import { formatTime, formatWhen } from '../../shell/format'
 import { useMessages } from '../../composables/use-i18n'
 import { statusClass, statusHint, sessionStatusWord } from '../../sessions/status'
-import AppIcon from '../frame/AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 import StartCardLabel from './StartCardLabel.vue'
 
 /** Ein zuletzt geöffneter Ordner auf der Startseite, mit seiner Übersicht, soweit es eine gibt. */
