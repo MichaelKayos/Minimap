@@ -4,7 +4,7 @@ Namen, die außerhalb des Codes leben: in Dateien auf der Platte, in Tastenbeleg
 
 ## Befehls-IDs
 
-Die IDs der Befehle und Menüeinträge (`src/shared/commands.ts`, `src/shared/app-menu-commands.ts`, Kürzel in `src/shared/menu-keys.ts`) sind stabil. Ein Befehl bekommt einen neuen Namen nur mit neuer ID; die alte fällt weg, statt etwas anderes zu tun.
+Die IDs der Befehle und Menüeinträge sind stabil (Kopf von `src/shared/commands.ts`; Register auch in `src/shared/app-menu-commands.ts`, `src/shared/entry-menu-commands.ts`; die Kürzel stehen seit app-rahmen/49 dort beim Befehl). Sie sind die `id` im nativen Menü, die Werte von `data-command` und von `app.commandRequested`; E2E klickt über sie. Ein Befehl bekommt einen neuen Namen nur mit neuer ID; die alte fällt weg, statt etwas anderes zu tun.
 
 ## Schlüssel der Einstellungen
 

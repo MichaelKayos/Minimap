@@ -104,9 +104,5 @@ export const newSession = {
   }),
   resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }), reads: true }),
   /** Das Fenster zeigt das Terminal nicht mehr: Der Start darin endet. */
-  closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }), reads: true }),
-  /** Im Menü wurde „Neue Session“ gewählt. */
-  requested: event('new-session.requested', nothing),
-  /** Im Menü wurde der Dialog „Neue Session“ gewählt. */
-  dialogRequested: event('new-session.dialog-requested', nothing)
+  closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }), reads: true })
 }

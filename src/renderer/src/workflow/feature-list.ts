@@ -87,15 +87,3 @@ export function rootNotices(
     unreadableMore: Math.max(0, unreadable.length - UNREADABLE_SHOWN)
   }
 }
-
-/**
- * Strg/Cmd+F (ohne Alt und Umschalt) springt in die Suche. Unter einem Overlay
- * kommt die Taste gar nicht an (`useWindowKey`). Hat schon jemand die Taste
- * behandelt (die Session-Suche der Seitenleiste, sessions/42), bleibt sie dort.
- */
-export function isSearchKey(
-  event: Pick<KeyboardEvent, 'key' | 'altKey' | 'shiftKey' | 'defaultPrevented'>,
-  modifier: boolean
-): boolean {
-  return modifier && !event.altKey && !event.shiftKey && !event.defaultPrevented && event.key.toLowerCase() === 'f'
-}

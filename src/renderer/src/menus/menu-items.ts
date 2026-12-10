@@ -1,8 +1,9 @@
 /**
  * Die Einträge von `ContextMenu.vue` aus dem Register (`shared/commands.ts`,
- * technik/140); was ein Eintrag tut, gibt die Ansicht je Kennung hinein.
+ * technik/140); was ein Eintrag tut, gibt die Ansicht als Tabelle je Kennung
+ * hinein, ausgeführt über `execute` (app-rahmen/49).
  */
-import { keyLabel, type CommandId, type MenuEntry } from '../../../shared/commands'
+import { execute, keyLabel, type CommandId, type MenuEntry } from '../../../shared/commands'
 
 export interface MenuItem {
   /** Die Kennung im Register. */
@@ -26,7 +27,7 @@ export function toMenuItems<Id extends CommandId>(
   return entries.map(({ id, label, enabled, reason, danger, separated, keys }) => ({
     id,
     label,
-    run: runs[id],
+    run: () => void execute(runs, id, undefined),
     disabled: !enabled,
     title: reason,
     danger,

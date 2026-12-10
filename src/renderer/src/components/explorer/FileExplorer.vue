@@ -58,7 +58,7 @@ const deleting = useDeletingStore()
 const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
-const searchShortcut = shortcutsFor(api.host).command('fileSearch')
+const searchShortcut = shortcutsFor(api.host).command('file-search')
 const activeFile = computed(() => mainView.activeFile)
 
 const scroller = useTemplateRef('scroller')

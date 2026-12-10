@@ -21,5 +21,17 @@ export const useEnvironmentStore = defineStore('environment', () => {
     return loading
   }
 
-  return { environment, load }
+  /** Nimmt eine Umgebung aus der Liste der zuletzt geöffneten; Argument und Antwort gehen unverändert durch. */
+  function forget(path: string): ReturnType<typeof api.environments.forget> {
+    return api.environments.forget(path)
+  }
+
+  /** Stellt eine vergessene Umgebung wieder her. */
+  function restore(
+    request: Parameters<typeof api.environments.restore>[0]
+  ): ReturnType<typeof api.environments.restore> {
+    return api.environments.restore(request)
+  }
+
+  return { environment, load, forget, restore }
 })

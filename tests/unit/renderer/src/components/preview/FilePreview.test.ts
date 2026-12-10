@@ -74,7 +74,7 @@ describe('FilePreview', () => {
     await wrapper.get('textarea').setValue('eins und mehr')
     expect(wrapper.find('.dirty').exists()).toBe(true)
 
-    api.emit('preview.saveRequested', undefined)
+    api.emit('app.commandRequested', 'save')
     await flushPromises()
     expect(api.preview.save).toHaveBeenCalledWith({
       path: 'docs/notiz.txt',
@@ -287,7 +287,7 @@ describe('FilePreview', () => {
       const { wrapper, api, area } = await open(text('alt'))
       api.preview.save.mockResolvedValue({ ok: false, reason: 'failed', message: 'Schreibgeschützt' })
       await wrapper.get('textarea').setValue('alt neu')
-      api.emit('preview.saveRequested', undefined)
+      api.emit('app.commandRequested', 'save')
       await flushPromises()
       expect(wrapper.get('.banner.failure').attributes('role')).toBe('alert')
       expect(wrapper.get('.banner.failure').text()).toBe('Das Speichern ist fehlgeschlagen: Schreibgeschützt')
@@ -299,7 +299,7 @@ describe('FilePreview', () => {
       const { wrapper, api } = await open(text('alt'))
       api.preview.save.mockRejectedValue(new Error('Verbindung weg'))
       await wrapper.get('textarea').setValue('alt neu')
-      api.emit('preview.saveRequested', undefined)
+      api.emit('app.commandRequested', 'save')
       await flushPromises()
       expect(wrapper.get('.banner.failure').text()).toContain('Verbindung weg')
     })
@@ -310,9 +310,9 @@ describe('FilePreview', () => {
       await left.wrapper.get('textarea').setValue('links L')
       await right.wrapper.get('textarea').setValue('rechts R')
       right.api.preview.save.mockResolvedValue({ ok: true, hash: 'h2' })
-      // Beide Fenster teilen die Meldung `saveRequested` nicht: jede Fake-API ist eigen.
-      left.api.emit('preview.saveRequested', undefined)
-      right.api.emit('preview.saveRequested', undefined)
+      // Beide Fenster teilen den Befehl `save` nicht: jede Fake-API ist eigen.
+      left.api.emit('app.commandRequested', 'save')
+      right.api.emit('app.commandRequested', 'save')
       await flushPromises()
       expect(left.api.preview.save).not.toHaveBeenCalled()
       expect(right.api.preview.save).toHaveBeenCalledWith(expect.objectContaining({ path: 'r.txt', text: 'rechts R' }))
@@ -322,7 +322,7 @@ describe('FilePreview', () => {
 
     it('speichert nicht, was nicht bearbeitbar ist', async () => {
       const { api } = await open(text('Anfang', 'h1', true))
-      api.emit('preview.saveRequested', undefined)
+      api.emit('app.commandRequested', 'save')
       await flushPromises()
       expect(api.preview.save).not.toHaveBeenCalled()
     })
@@ -365,7 +365,7 @@ describe('FilePreview', () => {
       expect(wrapper.find('.dirty').exists()).toBe(true)
 
       api.preview.save.mockResolvedValue({ ok: true, hash: 'h10' })
-      api.emit('preview.saveRequested', undefined)
+      api.emit('app.commandRequested', 'save')
       await flushPromises()
       expect(api.preview.save).toHaveBeenCalledWith(
         expect.objectContaining({ text: 'alt meine', expectedHash: 'h9', overwrite: false })
@@ -422,7 +422,7 @@ describe('FilePreview', () => {
     it('speichert mit Cmd+S weiter sofort', async () => {
       const { wrapper, api } = await openAuto()
       await wrapper.get('textarea').setValue('alt neu')
-      api.emit('preview.saveRequested', undefined)
+      api.emit('app.commandRequested', 'save')
       await vi.advanceTimersByTimeAsync(0)
       expect(api.preview.save).toHaveBeenCalledOnce()
       await vi.advanceTimersByTimeAsync(AUTO_SAVE_DELAY_MS * 2)

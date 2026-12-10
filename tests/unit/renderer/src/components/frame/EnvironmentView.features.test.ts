@@ -88,7 +88,7 @@ const dirtyGuard = (): EditGuard =>
 describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
   it('zeigt die Features im Raster', async () => {
     const { api, showFeatures, workflow } = await view()
-    api.emit('go.requested', 'features')
+    api.emit('app.commandRequested', 'go-features')
     await flushPromises()
     expect(showFeatures).toHaveBeenCalledOnce()
     expect(workflow.view).toBe('features')
@@ -98,7 +98,7 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
     const { api, mainView, showFeatures, workflow } = await view()
     mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
     expect(mainView.activeFile).toBe('notiz.txt')
-    api.emit('go.requested', 'features')
+    api.emit('app.commandRequested', 'go-features')
     await flushPromises()
     expect(mainView.activeFile).toBeUndefined()
     expect(showFeatures).toHaveBeenCalledOnce()
@@ -109,7 +109,7 @@ describe('EnvironmentView: Menü „Gehe zu → Features“', () => {
     const { api, mainView, edits, showFeatures, workflow } = await view()
     mainView.set(openView({ kind: 'file', path: 'notiz.txt' }))
     edits.register('p1', dirtyGuard())
-    api.emit('go.requested', 'features')
+    api.emit('app.commandRequested', 'go-features')
     await flushPromises()
     expect(edits.asking).toBeUndefined()
     expect(mainView.activeFile).toBeUndefined()

@@ -35,7 +35,7 @@ const state = computed(() => listState(!!store.failure, props.sessions))
       <button
         type="button"
         class="button quiet back back-link"
-        :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')"
+        :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'go-backToGrid')"
         @click="$emit('back')"
       >
         <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}

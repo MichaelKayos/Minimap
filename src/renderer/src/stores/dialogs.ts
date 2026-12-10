@@ -6,6 +6,7 @@ import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import type { DialogPreset } from '../sessions/dialog-preset'
 import { useOverlaysStore } from './overlays'
+import { followCommands } from '../menus/window-commands'
 
 /**
  * Was über dem Hauptbereich liegt: die Dialoge „Neue Session“ und
@@ -86,7 +87,7 @@ export const useDialogsStore = defineStore('dialogs', () => {
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   const follow = followOnce(() => [
-    api.search.onRequested(openSearch),
+    followCommands({ 'file-search': openSearch }),
     api.sessions.onStopQuestion((question) => {
       closeSearch()
       stopQuestions.value = [...stopQuestions.value, question]

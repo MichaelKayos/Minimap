@@ -66,7 +66,7 @@ onBeforeUnmount(() => stopChoices?.())
       :disabled="!!startup.sessionBlock"
       :title="
         startup.sessionBlockText ??
-        t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))
+        t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog'))
       "
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
@@ -104,7 +104,7 @@ onBeforeUnmount(() => stopChoices?.())
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">
-      {{ t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog')) }}
+      {{ t.environment.view.newSessionHint(shortcut.command('new-session'), shortcut.command('new-session-dialog')) }}
     </span>
   </div>
 </template>

@@ -52,7 +52,7 @@ export const entryMenuCommands = {
   'entry-show-in-folder': { title: (m, s) => m.dialogs.entryMenu.showInFolder[s.host] },
   'entry-copy-path': { title: (m) => m.dialogs.entryMenu.copyPath },
   // Für die ganze Auswahl, falls der Eintrag dazugehört: Das weiß die Oberfläche (dateien/24).
-  'entry-delete': { title: (m) => m.dialogs.entryMenu.delete, separated: true }
+  'entry-delete': { title: (m) => m.dialogs.entryMenu.delete, section: 'delete' }
 } as const satisfies Group<string, EntryMenuState>
 
 export type EntryMenuCommandId = keyof typeof entryMenuCommands

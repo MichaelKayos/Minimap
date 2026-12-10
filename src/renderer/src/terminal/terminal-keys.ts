@@ -1,5 +1,5 @@
 import type { HostInfo } from '../../../shared/host'
-import { menuLettersWithCtrlShift } from '../../../shared/menu-keys'
+import { menuLettersWithCtrlShift } from '../../../shared/app-menu-commands'
 
 /** Was der Handler von einem Tastendruck wissen muss. */
 export interface KeyInput {

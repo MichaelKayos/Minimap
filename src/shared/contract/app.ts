@@ -1,4 +1,5 @@
 /** Vertrag für das, was zum Fenster und zur App gehört. */
+import { windowCommandIds, type WindowCommandId } from '../app-menu-commands'
 import type { ClaudeStatus } from '../claude-check'
 import type { Environment } from '../environment'
 import type { Language } from '../i18n'
@@ -129,8 +130,12 @@ export const app = {
    * des Fensters (`main/windows/layout-store.ts`).
    */
   setLayout: message('app.set-layout', { in: v.nullable(storedLayout) }),
-  /** „Ansicht → Seitenleiste“ wurde gewählt: Das Fenster vorn tut, was sein Knopf in der Titelzeile tut. */
-  sidebarToggleRequested: event('app.sidebar-toggle-requested', nothing),
+  /**
+   * Ein Befehl des App-Menüs, den das Register ans Fenster schickt (`window: true` in
+   * `app-menu-commands.ts`), gewählt im Menü oder über sein Kürzel. Das Fenster führt ihn
+   * über seine Tabelle von Handlern aus (`followCommands`, app-rahmen/49).
+   */
+  commandRequested: event('app.command-requested', schemaOf<WindowCommandId>()(v.picklist(windowCommandIds))),
   /**
    * Eine Meldung des Hauptprozesses, die zu diesem Fenster gehört, etwa ein
    * gescheitertes Beenden (U8). Das Fenster zeigt sie als Hinweis.

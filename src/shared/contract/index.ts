@@ -8,7 +8,6 @@ import { entriesOf, type ApiOf } from './define'
 import { environments } from './environments'
 import { explorer } from './explorer'
 import { git } from './git'
-import { go } from './go'
 import { newSession } from './new-session'
 import { preview } from './preview'
 import { search } from './search'
@@ -29,7 +28,6 @@ export const contract = {
   canvas,
   search,
   clipboard,
-  go,
   git,
   workflow,
   setup,

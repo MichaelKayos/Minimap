@@ -17,6 +17,7 @@ import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore } from './view'
+import { followCommands } from '../menus/window-commands'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -286,10 +287,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   const follow = followOnce(() => [
-    api.newSession.onRequested(() => void startNewSession()),
-    api.newSession.onDialogRequested(() => openDialog()),
+    followCommands({ 'new-session': () => void startNewSession(), 'new-session-dialog': () => openDialog() }),
     api.sessions.onProgress(showProgress)
   ])
+
+  /** Vergisst die gemerkte Wahl (Ordner, Modell, Aufwand, Berechtigung); die Antwort geht unverändert durch. */
+  function resetChoices(): ReturnType<typeof api.newSession.resetChoices> {
+    return api.newSession.resetChoices()
+  }
 
   return {
     startingPanes,
@@ -302,6 +307,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     onTicketSessionStarted,
     openDialog,
     submitDialog,
+    resetChoices,
     follow
   }
 })
