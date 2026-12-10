@@ -138,9 +138,51 @@ function show(view: View, content: Content, keepSplit: boolean, id: PaneId): Vie
   return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content) }, viaOf(view))
 }
 
-/** ✕ eines Feldes: nur, wenn es mehr als eins gibt. */
-function closePane(view: View, pane: PaneId): View {
-  return inLayout(view, (layout) => layouts.close(layout, pane) ?? layout)
+/** Ereignisse, die nur die Anordnung des Vollbilds ändern; ohne Vollbild bleibt die Ansicht. */
+type LayoutEvent = Extract<
+  ViewEvent,
+  { type: 'split' | 'splitRoot' | 'move' | 'replace' | 'activate' | 'close' | 'follow' }
+>
+
+const LAYOUT_EVENTS: ReadonlySet<ViewEvent['type']> = new Set<LayoutEvent['type']>([
+  'split',
+  'splitRoot',
+  'move',
+  'replace',
+  'activate',
+  'close',
+  'follow'
+])
+
+const isLayoutEvent = (event: ViewEvent): event is LayoutEvent => LAYOUT_EVENTS.has(event.type)
+
+function changeLayout(layout: Layout, event: LayoutEvent, id: PaneId): Layout {
+  switch (event.type) {
+    case 'split': {
+      // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (Ziehen auf eine Randzone verschiebt es: `move`, `stores/drag.ts`).
+      const existing = event.content && paneWith(layout, event.content)
+      return existing
+        ? layouts.activate(layout, existing.id)
+        : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
+    }
+    case 'splitRoot': {
+      const existing = paneWith(layout, event.content)
+      return existing
+        ? layouts.activate(layout, existing.id)
+        : layouts.insertRoot(layout, event.edge, id, event.content)
+    }
+    case 'move':
+      return layouts.move(layout, event.pane, event.target, event.edge)
+    case 'replace':
+      return layouts.replace(layout, event.pane, event.content)
+    case 'activate':
+      return layouts.activate(layout, event.pane)
+    case 'close':
+      // ✕ eines Feldes: nur, wenn es mehr als eins gibt.
+      return layouts.close(layout, event.pane) ?? layout
+    case 'follow':
+      return layouts.followSession(layout, event.from, event.to)
+  }
 }
 
 /**
@@ -149,6 +191,7 @@ function closePane(view: View, pane: PaneId): View {
  * die ein neues Feld bekommt, falls das Ereignis eins anlegt.
  */
 export function next(view: View, event: ViewEvent, id: PaneId): View {
+  if (isLayoutEvent(event)) return inLayout(view, (layout) => changeLayout(layout, event, id))
   switch (event.type) {
     case 'show':
       return show(view, event.content, event.keepSplit ?? false, id)
@@ -156,31 +199,6 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return view.kind === 'open' || view.kind === 'starting' ? viewOfVia(view.via) : view
     case 'starting':
       return withVia({ kind: 'starting' }, viaOf(view))
-    case 'split':
-      return inLayout(view, (layout) => {
-        // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (Ziehen auf eine Randzone verschiebt es: `move`, `stores/drag.ts`).
-        const existing = event.content && paneWith(layout, event.content)
-        return existing
-          ? layouts.activate(layout, existing.id)
-          : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
-      })
-    case 'splitRoot':
-      return inLayout(view, (layout) => {
-        const existing = paneWith(layout, event.content)
-        return existing
-          ? layouts.activate(layout, existing.id)
-          : layouts.insertRoot(layout, event.edge, id, event.content)
-      })
-    case 'move':
-      return inLayout(view, (layout) => layouts.move(layout, event.pane, event.target, event.edge))
-    case 'replace':
-      return inLayout(view, (layout) => layouts.replace(layout, event.pane, event.content))
-    case 'activate':
-      return inLayout(view, (layout) => layouts.activate(layout, event.pane))
-    case 'close':
-      return closePane(view, event.pane)
-    case 'follow':
-      return inLayout(view, (layout) => layouts.followSession(layout, event.from, event.to))
     case 'arrange':
       return withVia({ kind: 'open', layout: event.layout }, viaOf(view))
     case 'grid':

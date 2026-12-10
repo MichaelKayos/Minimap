@@ -2,7 +2,6 @@
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { tileWorktree } from '../../sessions/worktree-facts'
-import { formatTime, formatWhen } from '../../shell/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'
@@ -28,7 +27,7 @@ import RenameButton from './RenameButton.vue'
 import StopButton from './StopButton.vue'
 import SubagentList from './SubagentList.vue'
 import TileSurface from './TileSurface.vue'
-import WorktreeName from './WorktreeName.vue'
+import TileFacts from './TileFacts.vue'
 
 const props = defineProps<{
   session: Session
@@ -172,17 +171,15 @@ function retry(): void {
         <StopButton :session="session" />
       </div>
     </div>
-    <p class="facts" :class="{ 'with-worktree': worktree }">
-      <span class="status-word" :class="{ empty: !statusText }" :title="statusTitle">{{ statusText }}</span>
-      <WorktreeName v-if="worktree" :name="worktree" :title="worktree" />
-      <span class="model" :title="session.model">{{ modelText }}</span>
-      <time
-        v-if="!provisional"
-        :datetime="new Date(session.lastActivity).toISOString()"
-        :title="`${t.environment.tile.lastActivity}: ${formatTime(session.lastActivity)}`"
-        >{{ formatWhen(session.lastActivity, now) }}</time
-      >
-    </p>
+    <TileFacts
+      :status="statusText"
+      :status-title="statusTitle"
+      :worktree="worktree"
+      :model="session.model"
+      :model-text="modelText"
+      :last-activity="provisional ? undefined : session.lastActivity"
+      :now="now"
+    />
     <!-- Die letzte Nachricht steht immer hier, über der Fläche, mit und ohne Terminal (app-rahmen/21, F1). -->
     <p class="message" :title="session.lastMessage">{{ session.lastMessage }}</p>
     <!-- Hierher zieht das Live-Terminal der Session. Darüber, bis das Bild steht: Schritt oder Fehler. -->
@@ -277,7 +274,6 @@ function retry(): void {
 }
 
 .title,
-.facts,
 .message,
 .elsewhere,
 .location {
@@ -347,81 +343,6 @@ function retry(): void {
 /* Eine Zeile: So stehen Statuszeile und Fläche aller Kacheln einer Rasterzeile gleich hoch (F2). */
 .title span {
   -webkit-line-clamp: 1;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0 8px;
-  align-items: baseline;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-/* Mit Worktree eine Spalte mehr, direkt nach dem Status; ohne bleibt die Zeile wie zuvor. */
-.facts.with-worktree {
-  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
-}
-
-.facts .status-word {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-}
-
-.facts .status-word.empty::before {
-  display: none;
-}
-
-.facts .status-word::before {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  background: currentColor;
-  border-radius: 50%;
-  content: '';
-}
-
-/*
- * Mit Worktree inline statt Flex: So teilt das Statuswort die Grundlinie mit
- * dem Namen des Worktrees. Ein Flex-Element mit dem Punkt als erstem Kind nähme
- * dessen Unterkante als Grundlinie, dann stünde es tiefer. Ohne Worktree bricht
- * das Statuswort um wie zuvor.
- */
-.facts.with-worktree .status-word {
-  display: inline;
-  white-space: nowrap;
-}
-
-.facts.with-worktree .status-word::before {
-  display: inline-block;
-  margin-inline-end: 5px;
-  vertical-align: 1px;
-}
-
-.facts .worktree {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.facts time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Model und Zeit sind zwei Angaben, nicht eine (F13). */
-.facts .model:not(:empty) + time::before {
-  margin-inline-end: 8px;
-  content: '·';
-}
-
-.facts .model {
-  max-width: 100%;
-  overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .summary {
@@ -564,12 +485,5 @@ function retry(): void {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-}
-
-/* Im Kontrastmodus von Windows fällt die Füllung weg; der Rand hält den Punkt sichtbar (U25). */
-@media (forced-colors: active) {
-  .facts .status-word::before {
-    border: 1px solid CanvasText;
-  }
 }
 </style>

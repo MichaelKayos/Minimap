@@ -62,7 +62,7 @@ import EnvironmentStatusBar from './EnvironmentStatusBar.vue'
 import LayoutArea from './LayoutArea.vue'
 import NewSessionCard from '../sessions/NewSessionCard.vue'
 import OperationStack from './OperationStack.vue'
-import OverviewTop from '../sessions/OverviewTop.vue'
+import RasterTop from '../sessions/RasterTop.vue'
 import RasterNotice from './RasterNotice.vue'
 import SidePanel from './SidePanel.vue'
 import SessionTile from '../sessions/SessionTile.vue'
@@ -70,7 +70,6 @@ import PaneTerminal from '../terminal/PaneTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
 import WorktreeEnded from '../sessions/WorktreeEnded.vue'
 import WorktreeNewSession from '../sessions/WorktreeNewSession.vue'
-import WorktreeTop from '../sessions/WorktreeTop.vue'
 
 // Erst beim Öffnen des Boards.
 const WorkflowView = defineAsyncComponent(() => import('../workflow/WorkflowView.vue'))
@@ -108,8 +107,7 @@ const drawerVisible = computed(() => drawer.visible)
 const sidebarClosed = computed(() => !drawer.narrow && sidebarWidth.collapsed)
 const content = ref<HTMLElement>()
 const overview = ref<HTMLElement>()
-const overviewTop = useTemplateRef('overviewTop')
-const worktreeTop = useTemplateRef('worktreeTop')
+const rasterTop = useTemplateRef('rasterTop')
 let overviewFocus: HTMLElement | undefined
 /** Zeigt statt des Rasters die archivierten oder die beendeten Sessions. */
 const list = computed(() => mainView.list)
@@ -197,6 +195,17 @@ function outsideWorktree(session: Session): boolean {
   const shown = worktreeShown.value
   return !!shown && (session.worktree ?? null) !== shown.path
 }
+
+/** Verborgen, samt Terminal: vom Filter der Status oder, in der Ansicht eines Worktrees, aus einem anderen. */
+const tileHidden = (session: Session): boolean => filteredOut(session) || outsideWorktree(session)
+/** In der Ansicht eines Worktrees oder des Hauptordners steht der Worktree nicht auf den Kacheln. */
+const inWorktreeView = computed(() => !!worktreeShown.value)
+/** Der gezeigte Worktree; leer im ganzen Raster und in der Ansicht des Hauptordners. */
+const shownWorktreePath = computed(() => worktreeShown.value?.path ?? undefined)
+/** Die Sessions sind gelesen, und keine steht im Raster. */
+const rasterEmpty = computed(() => !!store.sessions && !tiles.value.length)
+/** Der Hinweis zum leeren Raster, nicht in der Ansicht eines Worktrees. */
+const noticeEmpty = computed(() => !worktreeShown.value && !tiles.value.length)
 
 /** Die beendeten Sessions des gezeigten Worktrees, unter seinem Raster. */
 const endedInWorktree = computed(() => (worktreeShown.value ? sessionsIn(store.ended, worktreeShown.value.path) : []))
@@ -623,7 +632,7 @@ async function backToGrid(): Promise<void> {
 
 /** Die Überschrift über dem Raster: die aller Sessions oder die des gezeigten Worktrees. */
 function focusTopHeading(): void {
-  ;(overviewTop.value ?? worktreeTop.value)?.focusHeading()
+  rasterTop.value?.focusHeading()
 }
 
 // Zurück und Vor in der Titelzeile (app-rahmen/30).
@@ -784,47 +793,36 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           @focusin="rememberOverviewFocus"
           @keydown="clearFilterOnEscape"
         >
-          <WorktreeTop
-            v-if="worktreeShown"
-            :key="worktreeShown.path ?? ''"
-            ref="worktreeTop"
-            :path="worktreeShown.path"
+          <RasterTop
+            ref="rasterTop"
+            :worktree="worktreeShown"
             :environment-path="environment.path"
             :counts="counts"
             :show-counts="showCounts"
             :status-filter="statusFilter"
             @back="backToGrid"
-            @toggle="toggleFilter"
-            @show-all="showAll"
-          />
-          <OverviewTop
-            v-else
-            ref="overviewTop"
-            :counts="counts"
-            :show-counts="showCounts"
-            :status-filter="statusFilter"
             @list="showSessionList"
             @open-layout="openArrangement"
             @toggle="toggleFilter"
             @show-all="showAll"
           />
-          <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
-            <WorktreeNewSession v-if="worktreeShown?.path" :path="worktreeShown.path" />
+          <div class="raster" :class="{ empty: rasterEmpty }" @keydown="moveInRaster">
+            <WorktreeNewSession v-if="shownWorktreePath" :path="shownWorktreePath" />
             <NewSessionCard v-else />
-            <RasterNotice :empty="!worktreeShown && !tiles.length" />
+            <RasterNotice :empty="noticeEmpty" />
             <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
             <SessionTile
               v-for="tile in tiles"
               :key="tile.key"
-              :class="{ 'filtered-out': filteredOut(tile.session) || outsideWorktree(tile.session) }"
+              :class="{ 'filtered-out': tileHidden(tile.session) }"
               :session="tile.session"
-              :without-worktree="!!worktreeShown"
+              :without-worktree="inWorktreeView"
               :provisional="tile.provisional"
               @open="openTile(tile)"
               @slot="setTileSlot"
             />
           </div>
-          <WorktreeEnded v-if="worktreeShown" :sessions="endedInWorktree" @open="openFromTree" />
+          <WorktreeEnded :sessions="endedInWorktree" @open="openFromTree" />
         </div>
         <ArchiveList v-if="list === 'archive'" v-show="!fullscreen" @back="backToGrid" />
         <EndedList v-if="list === 'ended'" v-show="!fullscreen" @back="backToGrid" />

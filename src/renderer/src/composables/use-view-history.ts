@@ -59,16 +59,22 @@ export function useViewHistory(): void {
   const worktreeExists = (shown: string | null): boolean =>
     shown === null || worktrees.worktrees.some(({ path }) => path === shown)
 
+  /** Ohne Epic oder mit einem, das es noch gibt. */
+  const epicShown = (epic: string | undefined): boolean => !epic || epicExists(epic)
+
+  /** Gibt es Board oder Übersicht noch, aus denen eine offene Anordnung kam? */
+  function viaExists(via: Extract<View, { kind: 'open' }>['via']): boolean {
+    if (via?.kind === 'board') return featureExists(via.feature) && epicShown(via.epic)
+    return via?.kind !== 'features' || epicShown(via.epic)
+  }
+
   function resolves(view: View): boolean {
     if (view.kind === 'worktree') return worktreeExists(view.path)
-    if (view.kind === 'features') return !view.epic || epicExists(view.epic)
-    if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
-    if (view.kind !== 'open') return true
-    if (view.via?.kind === 'board' && !featureExists(view.via.feature)) return false
-    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic))
-      return false
+    if (view.kind === 'features') return epicShown(view.epic)
+    if (view.kind === 'board') return featureExists(view.feature) && epicShown(view.epic)
     // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
-    return !!refresh(view.layout, resolveToday())
+    if (view.kind === 'open') return viaExists(view.via) && !!refresh(view.layout, resolveToday())
+    return true
   }
 
   /** Die Dateien der Ansicht, die es nicht mehr gibt. Scheitert die Nachfrage, gelten alle als da. */

@@ -57,11 +57,8 @@ function ruleOf(raw: string): IncludeRule | undefined {
   if (dirOnly) line = line.replace(/\/+$/, '')
   if (line === '') return undefined
   const anchored = line.includes('/')
-  const segments = line
-    .replace(/^\//, '')
-    .split('/')
-    .filter((part) => part !== '')
-  if (segments.length === 0) return undefined
+  // Ohne leere Teile: auch ohne das führende `/`. Es bleibt immer einer, die Zeile ist nicht leer.
+  const segments = line.split('/').filter((part) => part !== '')
   return { negate, dirOnly, segments: anchored ? segments : ['**', ...segments] }
 }
 
@@ -73,29 +70,34 @@ export function parseWorktreeInclude(text: string): IncludeRule[] {
   })
 }
 
-const SPECIAL = /[.+^${}()|\\]/
+/** Zeichen, die im regulären Ausdruck etwas bedeuten; als Text stehen sie mit `\`. */
+const SPECIAL = /[.+^${}()|\\*?[\]]/
+
+/** Ein Zeichen, das für sich selbst steht. */
+const literal = (char: string): string => (SPECIAL.test(char) ? `\\${char}` : char)
+
+/** `[…]` ab `at`: der Ausdruck und wo er endet; ohne `]` danach nur das Zeichen `[`. */
+function bracketAt(segment: string, at: number): [source: string, end: number] {
+  const close = segment.indexOf(']', at + 2)
+  if (close < 0) return ['\\[', at]
+  const body = segment.slice(at + 1, close)
+  const negated = body.startsWith('!')
+  return [`[${negated ? '^' : ''}${(negated ? body.slice(1) : body).replace(/[\\\]^]/g, '\\$&')}]`, close]
+}
 
 /** Ein Teil eines Musters (ohne `/`) als regulärer Ausdruck: `*`, `?`, `[…]`, `\x`. */
 function segmentSource(segment: string): string {
   let source = ''
   for (let at = 0; at < segment.length; at++) {
     const char = segment[at]!
-    if (char === '\\' && at + 1 < segment.length) {
-      const next = segment[++at]!
-      source += SPECIAL.test(next) || next === '*' || next === '?' || next === '[' || next === ']' ? `\\${next}` : next
-    } else if (char === '*') source += '[^/]*'
+    if (char === '\\' && at + 1 < segment.length) source += literal(segment[++at]!)
+    else if (char === '*') source += '[^/]*'
     else if (char === '?') source += '[^/]'
     else if (char === '[') {
-      const close = segment.indexOf(']', at + 2)
-      if (close < 0) {
-        source += '\\['
-        continue
-      }
-      const body = segment.slice(at + 1, close)
-      const negated = body.startsWith('!')
-      source += `[${negated ? '^' : ''}${(negated ? body.slice(1) : body).replace(/[\\\]^]/g, '\\$&')}]`
-      at = close
-    } else source += SPECIAL.test(char) || char === ']' ? `\\${char}` : char
+      const [bracket, end] = bracketAt(segment, at)
+      source += bracket
+      at = end
+    } else source += literal(char)
   }
   return source
 }
