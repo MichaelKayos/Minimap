@@ -20,7 +20,9 @@ import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { SidebarCollapsed, SidebarTabs, SidebarWidth } from '../../sidebar'
-import type { BacklogSections, BoardPreferencesStore } from '../../workflow'
+import type { BacklogSections, Board, BoardPreferencesStore } from '../../workflow'
+import type { Leave } from '../../windows'
+import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { WindowScopes } from '../../page/window-scope'
@@ -50,12 +52,17 @@ export interface RouteDependencies {
   pty: PtyPort
   /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
   terminals: Terminals
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log'>
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log' | 'quit'>
   windows: AppWindowShell
   gitFiles: GitFiles
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
+  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (technik/170). */
+  board: Board
+  /** Die Rückfragen mit ihrem Zustand (technik/170). */
+  leave: Leave
+  quit: Quit
   registry: WindowRegistry
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
@@ -127,7 +134,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeSearch(router, files, registry, scopeOf, log),
       routeWorkflow(router, {
         files,
-        watcher,
+        board: parts.board,
         appData,
         appFiles,
         registry,
@@ -138,7 +145,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeSetup(router, { files, appData, appFiles, registry, log }),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
-      routeSessions(router, { ...sessions, list, registry, terminals, menus: parts.menus, log })
+      routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
     ],
     log
   )

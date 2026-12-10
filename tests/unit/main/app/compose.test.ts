@@ -24,21 +24,25 @@ import type { PtyPort } from '../../../../src/main/ports/pty'
 import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
 import type { ScopeOf } from '../../../../src/main/page/window-scope'
 import type { AppWindows, WindowParts } from '../../../../src/main/windows/windows'
+import type { Leave } from '../../../../src/main/windows/leave'
 import { app } from '../../../../src/shared/contract/app'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { asContents, createFakeWebContents } from '../../fake-window'
 
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
 const started = { order: [] as string[], pages: [] as unknown[] }
 /** Was die Teile vom Zusammenbau bekommen: den Bereich der Fenster und wie viele Menüs gerade angemeldet sind. */
-const host = { scopeOf: undefined as ScopeOf | undefined, menus: 0 }
+const host = { scopeOf: undefined as ScopeOf | undefined, menus: 0, windowParts: [] as WindowParts[] }
 
 /** Die Fenster: zählen nur mit; `scopeOf` hält der Test fest (technik/156). */
-function fakeWindows({ scopeOf }: WindowParts): AppWindows {
+function fakeWindows(windowParts: WindowParts): AppWindows {
+  const { scopeOf } = windowParts
   const step = (name: string) => vi.fn(() => void started.order.push(name))
   started.order.push('fenster.anlegen')
   host.scopeOf = scopeOf
+  host.windowParts.push(windowParts)
   return {
     isAppPage: () => true,
     // Jede Seite im Test gehört zu einem Fenster der App (`ipc/sender.ts`).
@@ -238,6 +242,7 @@ beforeEach(() => {
   started.pages = []
   host.scopeOf = undefined
   host.menus = 0
+  host.windowParts = []
 })
 
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
@@ -553,5 +558,43 @@ describe('compose', () => {
 
     expect(spy.quit).not.toHaveBeenCalled()
     composed.dispose()
+  })
+})
+
+describe('zwei Aufrufe von compose (technik/170)', () => {
+  it('teilen keinen Zustand: Eine offene Rückfrage der einen Instanz sieht die andere nicht', async () => {
+    const first = fakeShell()
+    const second = fakeShell()
+    const one = compose(parts(), first.shell)
+    const two = compose(parts(), second.shell)
+    await settle()
+    const [windowsOne, windowsTwo] = host.windowParts
+    expect(host.windowParts).toHaveLength(2)
+    // Die Fenster nehmen nur `askToLeave`; das Objekt dahinter hat auch `answerLeave`.
+    const leaveOne = windowsOne!.leave as Leave
+    const leaveTwo = windowsTwo!.leave as Leave
+    // Eigene Bereiche der Fenster und eigene Rückfragen je Instanz.
+    expect(windowsOne!.scopeOf).not.toBe(windowsTwo!.scopeOf)
+    expect(leaveOne).not.toBe(leaveTwo)
+
+    const page = createFakeWebContents()
+    first.emit('web-contents-created', {}, page)
+    let settled: boolean | undefined
+    const asked = leaveOne
+      .askToLeave(asContents(page), { message: vi.fn(async () => 1) }, windowsOne!.scopeOf)
+      .then((allowed) => (settled = allowed))
+    const requestId = page.send.mock.lastCall![1] as number
+
+    // Die andere Instanz kennt die Nummer nicht: Ihre Antwort ändert nichts.
+    leaveTwo.answerLeave(requestId, true, asContents(page))
+    await settle()
+    expect(settled).toBeUndefined()
+
+    leaveOne.answerLeave(requestId, false, asContents(page))
+    await asked
+    expect(settled).toBe(false)
+
+    one.dispose()
+    two.dispose()
   })
 })

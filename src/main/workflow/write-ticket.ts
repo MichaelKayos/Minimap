@@ -23,8 +23,8 @@ import {
 import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
-import { checkRoot, readWorkflow } from './read'
-import { checkReference, namesIn, queueKey, readEntry, serially, writeOutcome } from './write-queue'
+import { checkRoot } from './read'
+import { checkReference, namesIn, queueKey, readEntry, writeOutcome, type BoardState } from './write-queue'
 
 /** So oft sucht die App eine freie Nummer, wenn gleichzeitig jemand anlegt. */
 const CREATE_TRIES = 20
@@ -42,6 +42,7 @@ async function isFeatureSunset(
 
 /** Holt die Fakten, die `change` braucht (`factsNeeded`). */
 async function gatherFacts(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -52,7 +53,7 @@ async function gatherFacts(
   const facts: ChangeFacts = {}
   if (needed.reference !== undefined)
     facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
-  if (needed.board) facts.boardTickets = (await readWorkflow(files, environmentPath, config.root)).tickets
+  if (needed.board) facts.boardTickets = (await board.readWorkflow(files, environmentPath, config.root)).tickets
   if (needed.sunset) facts.featureSunset = await isFeatureSunset(files, environmentPath, config, ticket.feature)
   return facts
 }
@@ -62,6 +63,7 @@ async function gatherFacts(
  * Geschrieben wird in eine Temp-Datei daneben, die dann die alte ersetzt.
  */
 export async function updateTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -72,7 +74,7 @@ export async function updateTicket(
 ): Promise<TicketWriteResult> {
   const entry = ticketTarget(config.root, path)
   if (!entry) return { kind: 'refused', reason: 'outside' }
-  return writeTicket(files, environmentPath, config, entry, hash, change, language)
+  return writeTicket(board, files, environmentPath, config, entry, hash, change, language)
 }
 
 type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
@@ -85,6 +87,7 @@ type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
  * mit dem neuen noch einmal (Einstellen und Wiederbeleben).
  */
 export async function writeTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -103,7 +106,7 @@ export async function writeTicket(
         refused = 'outside'
         return undefined
       }
-      const facts = await gatherFacts(files, environmentPath, config, ticket, change)
+      const facts = await gatherFacts(board, files, environmentPath, config, ticket, change)
       const applied = applyTicketChange(ticket, text, change, facts, config, language)
       refused = 'refused' in applied ? applied.refused : undefined
       return 'text' in applied ? applied.text : undefined
@@ -138,6 +141,7 @@ export async function writeTicket(
  * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird.
  */
 export async function createTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -157,7 +161,7 @@ export async function createTicket(
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
-  return serially(queueKey(environmentPath, issues), () =>
+  return board.serially(queueKey(environmentPath, issues), () =>
     writeNewTicket(files, environmentPath, input, issues, created, language)
   )
 }

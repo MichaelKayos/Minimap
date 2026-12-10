@@ -11,9 +11,6 @@ import type { DialogHost } from '../ports/host-dialog'
 import { windowQuestions } from '../page/window-question'
 import type { ScopeOf } from '../page/window-scope'
 
-// Ein Fenster, das schließt, abstürzt oder neu lädt, hat nichts mehr zu verlieren.
-const questions = windowQuestions(true)
-
 /** Antwortet die Oberfläche nicht, fragt das System, ob das Fenster trotzdem schließen soll. */
 async function askNatively(contents: Page, dialog: Pick<DialogHost, 'message'>): Promise<boolean> {
   const text = messages().dialogs.leaveUnanswered
@@ -28,18 +25,31 @@ async function askNatively(contents: Page, dialog: Pick<DialogHost, 'message'>):
   return response === 0
 }
 
-/** `true`: Das Fenster darf sich schließen. */
-export function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>, scopeOf: ScopeOf): Promise<boolean> {
-  if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
-    return Promise.resolve(true)
+/**
+ * Die Rückfrage vor dem Schließen mit ihren offenen Fragen: ein Zustand für alle Fenster, im Zusammenbau gebaut
+ * (technik/170). Ein Fenster, das schließt, abstürzt oder neu lädt, hat nichts mehr zu verlieren.
+ */
+export function createLeave() {
+  const questions = windowQuestions(true)
+
+  /** `true`: Das Fenster darf sich schließen. */
+  function askToLeave(contents: Page, dialog: Pick<DialogHost, 'message'>, scopeOf: ScopeOf): Promise<boolean> {
+    if (contents.isDestroyed() || contents.isCrashed() || contents.isLoading()) {
+      return Promise.resolve(true)
+    }
+    return questions.ask(
+      contents,
+      scopeOf,
+      (requestId) => publish(contents, app.leaveRequested, requestId),
+      () => askNatively(contents, dialog)
+    )
   }
-  return questions.ask(
-    contents,
-    scopeOf,
-    (requestId) => publish(contents, app.leaveRequested, requestId),
-    () => askNatively(contents, dialog)
-  )
+
+  return {
+    askToLeave,
+    /** Nur das Fenster, das gefragt wurde, antwortet. */
+    answerLeave: questions.answer
+  }
 }
 
-/** Nur das Fenster, das gefragt wurde, antwortet. */
-export const answerLeave = questions.answer
+export type Leave = ReturnType<typeof createLeave>

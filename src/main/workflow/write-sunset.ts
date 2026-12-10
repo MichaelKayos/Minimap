@@ -12,6 +12,7 @@ import { joinPath } from '../../shared/workflow/paths'
 import { fileHeadings } from '../../shared/workflow/prompt'
 import { isFolderName, sunsetNote, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { BoardState } from './write-queue'
 import { findFeature } from './write-spec'
 import { writeTicket } from './write-ticket'
 
@@ -28,6 +29,7 @@ import { writeTicket } from './write-ticket'
  * mit den übrigen weiter.
  */
 export async function setFeatureSunset(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -35,9 +37,9 @@ export async function setFeatureSunset(
   language: Language
 ): Promise<SunsetResult> {
   if (!isFolderName(input.feature)) return { kind: 'refused', reason: 'outside' }
-  const found = await findFeature(files, environmentPath, config, input.feature)
+  const found = await findFeature(board, files, environmentPath, config, input.feature)
   if ('kind' in found) return found
-  const sunset = { files, environmentPath, config, language, ...found }
+  const sunset = { board, files, environmentPath, config, language, ...found }
 
   const done = input.reason === undefined ? 0 : await sunsetTickets(sunset, input.reason)
   if (typeof done !== 'number') return done
@@ -48,6 +50,7 @@ export async function setFeatureSunset(
 
 /** Was Einstellen und Wiederbeleben über ein Feature wissen müssen. */
 interface SunsetContext {
+  board: BoardState
   files: EnvironmentFiles
   environmentPath: string
   config: WorkflowConfig
@@ -60,14 +63,14 @@ const today = (): string => new Date().toISOString().slice(0, 10)
 
 /** Setzt die offenen Tickets des Features auf `wontfix`. Wie viele es wurden, oder der Fehler. */
 async function sunsetTickets(
-  { files, environmentPath, config, language, feature, tickets }: SunsetContext,
+  { board, files, environmentPath, config, language, feature, tickets }: SunsetContext,
   reason: string
 ): Promise<number | SunsetResult> {
   const date = today()
   let done = 0
   for (const ticket of tickets.filter((one) => one.feature === feature.id && isOpenWork(one))) {
     const note = sunsetNote(language, date, ticket.status, reason)
-    const result = await wontfix(files, environmentPath, config, ticket.path, note, language)
+    const result = await wontfix(board, files, environmentPath, config, ticket.path, note, language)
     if (result.kind === 'failed') return { ...result, tickets: done }
     if (result.kind === 'saved') done++
   }
@@ -99,6 +102,7 @@ async function writeSunsetSpec(
 
 /** Gibt den Tickets, die noch `wontfix` sind und `sunset_from` tragen, ihren Status zurück. */
 async function reviveTickets({
+  board,
   files,
   environmentPath,
   config,
@@ -110,6 +114,7 @@ async function reviveTickets({
   let restored = 0
   for (const ticket of restorableTickets(tickets, feature.id)) {
     const result = await rewrite(
+      board,
       files,
       environmentPath,
       config,
@@ -126,6 +131,7 @@ async function reviveTickets({
 
 /** Setzt ein Ticket auf `wontfix`. Ändert es sich gerade, mit dem neuen Stand noch einmal. */
 function wontfix(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -134,6 +140,7 @@ function wontfix(
   language: Language
 ): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
   return rewrite(
+    board,
     files,
     environmentPath,
     config,
@@ -151,6 +158,7 @@ function wontfix(
  * das gespeicherte Ticket die Änderung trägt; sonst war nichts zu tun.
  */
 async function rewrite(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -161,7 +169,7 @@ async function rewrite(
 ): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
   const entry = ticketTarget(config.root, path)
   if (!entry || typeof (await files.kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
-  const result = await writeTicket(files, environmentPath, config, entry, undefined, change, language)
+  const result = await writeTicket(board, files, environmentPath, config, entry, undefined, change, language)
   switch (result.kind) {
     case 'saved':
       return { kind: changed(result.ticket) ? 'saved' : 'skipped' }

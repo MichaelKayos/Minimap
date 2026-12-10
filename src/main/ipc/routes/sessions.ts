@@ -15,7 +15,7 @@ import { showSessionMenu } from '../../menu'
 import type { Logger } from '../../ports/logger'
 import type { MenuHost } from '../../ports/menu-host'
 import type { Page } from '../../ports/page'
-import { stopFromWindow, type StopFromWindowDependencies, stopAnswerReceived } from '../../quit'
+import type { Quit, StopFromWindowDependencies } from '../../quit'
 import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
@@ -26,6 +26,8 @@ import { environmentPathIn, reportSessionProgress } from './window'
 export interface SessionsDependencies {
   resume: ResumeDependencies
   stop: StopFromWindowDependencies
+  /** Beenden aus einem Fenster, mit dem Zustand aus dem Zusammenbau (technik/170). */
+  quit: Pick<Quit, 'stopFromWindow' | 'stopAnswerReceived'>
   rename: RenameDependencies
   archive: ArchiveDependencies
   /** Die Sessions-Daten aus dem Zusammenbau (`sessions/sessions.ts`). */
@@ -93,10 +95,11 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
       ),
     overviews: () => list.sessionOverviews(),
     resume: (sessionId, sender) => resumeFrom(dependencies.resume, dependencies, sessionId, sender),
-    answerStop: ({ requestId, confirmed }, sender) => stopAnswerReceived(requestId, confirmed, sender),
+    answerStop: ({ requestId, confirmed }, sender) =>
+      dependencies.quit.stopAnswerReceived(requestId, confirmed, sender),
     stop: ({ sessionId, title, requestId }, sender) =>
       timeOperation('sessions:stop', () =>
-        stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
+        dependencies.quit.stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
           reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
         )
       ),

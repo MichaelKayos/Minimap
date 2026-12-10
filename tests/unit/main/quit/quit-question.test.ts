@@ -33,7 +33,9 @@ const host = {
   }
 } as unknown as QuitQuestionHost
 
-const { askQuit, questionPage, quitAnswerReceived } = await import('../../../../src/main/quit/quit-question')
+const { createQuitQuestion, questionPage } = await import('../../../../src/main/quit/quit-question')
+/** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (technik/170). */
+const { askQuit, quitAnswerReceived } = createQuitQuestion()
 const { QUESTION_TIMEOUT_MS } = await import('../../../../src/main/page/window-question')
 
 type FakePage = Page & EventEmitter & { sent: QuitQuestion[] }

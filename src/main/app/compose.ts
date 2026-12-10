@@ -18,12 +18,12 @@ import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
 import type { MenuHost } from '../ports/menu-host'
-import { mayQuit } from '../quit'
+import { createQuit } from '../quit'
 import { createSessions, sessionActions } from '../sessions'
 import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
-import type { AppWindows, WindowParts } from '../windows'
+import { createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
@@ -50,7 +50,7 @@ import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoardPreferences } from '../workflow'
+import { createBacklogSections, createBoard, createBoardPreferences } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -186,6 +186,10 @@ function build(
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({ platform, pty, log, scopeOf })
   const startReport = createStartReport(log, startClock)
+  // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
+  const leave = createLeave()
+  const quit = createQuit(leave)
+  const board = createBoard({ files, watcher, scopeOf, log })
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -198,6 +202,7 @@ function build(
     language,
     dialog,
     scopeOf,
+    leave,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -266,6 +271,9 @@ function build(
         gitFiles,
         files,
         watcher,
+        board,
+        leave,
+        quit,
         registry,
         scopes,
         system,
@@ -290,7 +298,7 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, watcher, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, board, appData, appFiles, scopeOf, log }))
   }
 
   shell.useDarkTheme()
@@ -311,7 +319,7 @@ function build(
     { on: events.on, quit: shell.quit.bind(shell) },
     {
       ask: () =>
-        mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
+        quit.mayQuit({ ...actions.stop, openSessions: sessions.openWindowSessions, dialog, windows: registry, log }),
       // Ohne Umgebung und ohne Stoppen gibt es nichts zu fragen; dann hält nichts das Beenden an.
       quiet: () => registry.environmentPages().length === 0 && !terminals.anyStopping(),
       steps: lifecycle.quitSteps,

@@ -8,8 +8,6 @@ import { routeApp, type AppRouteDependencies } from '../../../../../src/main/ipc
 
 const host = fakeSystemHost()
 const openExternal = host.shell.openUrl
-vi.mock('../../../../../src/main/windows/leave', () => ({ answerLeave: vi.fn() }))
-vi.mock('../../../../../src/main/quit/quit-question', () => ({ quitAnswerReceived: vi.fn() }))
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
@@ -24,6 +22,8 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   registry: { environmentOf: vi.fn(), focusPage: vi.fn() },
   scopes,
   shell: host.shell,
+  leave: { answerLeave: vi.fn() },
+  quit: { quitAnswerReceived: vi.fn() },
   language: { chosenLanguage: vi.fn() },
   sidebarWidth: { sidebarWidth: vi.fn(), setSidebarWidth: vi.fn() },
   sidebarCollapsed: { sidebarCollapsed: vi.fn(), setSidebarCollapsed: vi.fn() },

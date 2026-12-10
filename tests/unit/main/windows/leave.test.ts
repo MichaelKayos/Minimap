@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { app as appContract } from '../../../../src/shared/contract/app'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { askToLeave, answerLeave } from '../../../../src/main/windows/leave'
+import { createLeave } from '../../../../src/main/windows/leave'
 import { QUESTION_TIMEOUT_MS } from '../../../../src/main/page/window-question'
 import { fakeSystemHost } from '../../fake-system-host'
 import { asContents, createFakeWebContents as createContents } from '../../fake-window'
@@ -20,8 +20,11 @@ function createFakeWebContents(): ReturnType<typeof createContents> {
 
 /** Der Dialog des Systems, je Fall neu: Er fragt, wenn die Seite nicht antwortet. */
 let host = fakeSystemHost()
+/** Je Fall neu: Die offenen Fragen gehören zum Objekt des Zusammenbaus (technik/170). */
+let { askToLeave, answerLeave } = createLeave()
 beforeEach(() => {
   host = fakeSystemHost()
+  ;({ askToLeave, answerLeave } = createLeave())
 })
 
 /** Die Listener der Seite, je Ereignis gezählt. */

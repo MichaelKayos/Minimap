@@ -11,35 +11,40 @@ export interface TitledWindow {
   isDestroyed(): boolean
 }
 
-const bases = new Map<number, string>()
-const suffixes = new Map<number, string>()
+/** Was die Titel der Fenster halten: je Seite der eigentliche Titel und der Fortschritt dahinter. */
+export function createWindowTitles() {
+  const bases = new Map<number, string>()
+  const suffixes = new Map<number, string>()
 
-function apply(pageId: number, window: TitledWindow): void {
-  if (window.isDestroyed()) return
-  let base = bases.get(pageId)
-  if (base === undefined) {
-    base = window.getTitle()
-    bases.set(pageId, base)
+  function apply(pageId: number, window: TitledWindow): void {
+    if (window.isDestroyed()) return
+    let base = bases.get(pageId)
+    if (base === undefined) {
+      base = window.getTitle()
+      bases.set(pageId, base)
+    }
+    const suffix = suffixes.get(pageId)
+    window.setTitle(suffix ? `${base} – ${suffix}` : base)
   }
-  const suffix = suffixes.get(pageId)
-  window.setTitle(suffix ? `${base} – ${suffix}` : base)
+
+  return {
+    /** Der eigentliche Titel; ein laufender Fortschritt bleibt dahinter stehen. */
+    setBaseTitle(pageId: number, window: TitledWindow, title: string): void {
+      bases.set(pageId, title)
+      apply(pageId, window)
+    },
+    /** Fortschritt hinter dem Titel; `undefined` entfernt ihn. */
+    setTitleProgress(pageId: number, window: TitledWindow, text: string | undefined): void {
+      if (text === undefined) suffixes.delete(pageId)
+      else suffixes.set(pageId, text)
+      apply(pageId, window)
+    },
+    /** Das Fenster ist zu: Seine Teile braucht niemand mehr. */
+    forgetTitle(pageId: number): void {
+      bases.delete(pageId)
+      suffixes.delete(pageId)
+    }
+  }
 }
 
-/** Der eigentliche Titel; ein laufender Fortschritt bleibt dahinter stehen. */
-export function setBaseTitle(pageId: number, window: TitledWindow, title: string): void {
-  bases.set(pageId, title)
-  apply(pageId, window)
-}
-
-/** Fortschritt hinter dem Titel; `undefined` entfernt ihn. */
-export function setTitleProgress(pageId: number, window: TitledWindow, text: string | undefined): void {
-  if (text === undefined) suffixes.delete(pageId)
-  else suffixes.set(pageId, text)
-  apply(pageId, window)
-}
-
-/** Das Fenster ist zu: Seine Teile braucht niemand mehr. */
-export function forgetTitle(pageId: number): void {
-  bases.delete(pageId)
-  suffixes.delete(pageId)
-}
+export type WindowTitles = ReturnType<typeof createWindowTitles>

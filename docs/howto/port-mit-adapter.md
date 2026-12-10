@@ -27,6 +27,6 @@ Erreicht eine Route den Nutzer: Feld in `RouteDependencies` in `src/main/ipc/rou
 ## Tests
 
 - Adapter: `tests/unit/main/adapters/`; Nutzer mit einem Ersatz aus `tests/fakes/` (etwa `tests/fakes/memory-files.ts`) statt `vi.mock`. Der Ersatz besteht dieselbe Konformitätssuite für die Methoden, die er anbietet (`tests/unit/main/adapters/node-files/conformance.fake.test.ts`).
-- Kein Zustand auf Modulebene, kein `provide…`/`init…`: `tests/lint/zustand-auf-modulebene.test.ts`.
+- Kein Zustand auf Modulebene (`let`, `new Map`, `new Set`), kein `provide…`/`init…` außerhalb der Adapter: ESLint, `tests/lint/kein-zustand-auf-modulebene.test.ts`. Was ein Teil sich merkt, baut eine Fabrikfunktion im Zusammenbau.
 
 Dateien ohne Tests (nachgezählt mit technik/168): 5 (Schritte 1 bis 5), mit Fake 6, mit Route 7, mit Lint-Regel 8. Vorher: 6 (der E2E-Einstieg wiederholte die Verdrahtung), Weg B ohne Ersatz im E2E 4.

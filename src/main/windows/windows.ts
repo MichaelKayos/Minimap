@@ -16,12 +16,12 @@ import type { AppLanguage } from '../i18n'
 import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
-import { askToLeave } from './leave'
+import type { Leave } from './leave'
 import type { Page } from '../ports/page'
 import type { ScopeOf } from '../page/window-scope'
 import type { WindowRegistry } from '../ports/window-registry'
-import { showAttention } from './attention-window'
-import { forgetTitle, setTitleProgress } from './window-title'
+import { createAttention } from './attention-window'
+import { createWindowTitles } from './window-title'
 import type { AppWindow, Rectangle, WindowHost, WindowState, ZoomStep } from '../ports/app-windows'
 import type { PlatformId } from '../ports/host-platform'
 
@@ -34,6 +34,8 @@ export interface WindowParts {
   language: Pick<AppLanguage, 'chosenLanguage'>
   dialog: Pick<DialogHost, 'message'>
   scopeOf: ScopeOf
+  /** Die Rückfrage vor dem Schließen; ihren Zustand baut der Zusammenbau (`createLeave`). */
+  leave: Pick<Leave, 'askToLeave'>
   log: Logger
   /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
   workAreas(): Rectangle[]
@@ -47,8 +49,11 @@ export interface WindowParts {
 
 export function createWindows(
   native: WindowHost,
-  { host, appFiles, appData, language, dialog, scopeOf, log, workAreas, quitting }: WindowParts
+  { host, appFiles, appData, language, dialog, scopeOf, leave, log, workAreas, quitting }: WindowParts
 ) {
+  // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
+  const titles = createWindowTitles()
+  const { showAttention } = createAttention(titles)
   let startWindow: AppWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
   const environmentWindows = new Map<string, { window: AppWindow; environment: Environment }>()
@@ -66,7 +71,8 @@ export function createWindows(
       event.preventDefault()
       if (asking) return
       asking = true
-      void askToLeave(window.page, dialog, scopeOf)
+      void leave
+        .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
           confirmed = true
@@ -99,7 +105,7 @@ export function createWindows(
     })
     // Titel und Fortschritt gelten nach der `id` der Seite; nach `closed` ist sie nicht mehr zu lesen.
     const pageId = window.page.id
-    window.on('closed', () => forgetTitle(pageId))
+    window.on('closed', () => titles.forgetTitle(pageId))
     // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
     watchPageHealth(
       window.page,
@@ -205,7 +211,7 @@ export function createWindows(
       const window = native.ofPage({ id: pageId })
       if (!window) return
       window.setBusy(text !== undefined)
-      setTitleProgress(pageId, window, text)
+      titles.setTitleProgress(pageId, window, text)
     },
 
     showAttention(pageId, name, sessions) {

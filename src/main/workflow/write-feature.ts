@@ -13,6 +13,7 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import { checkRoot } from './read'
 import { namesIn } from './write-queue'
 import { createTicket } from './write-ticket'
+import type { BoardState } from './write-queue'
 
 /**
  * Mit `featureSession` bekommt ein neues Feature das Ticket „Erstes Konzept“,
@@ -21,6 +22,7 @@ import { createTicket } from './write-ticket'
  * das Feature trotzdem angelegt.
  */
 async function firstTicket(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -31,7 +33,7 @@ async function firstTicket(
   const names = await namesIn(files, environmentPath, joinPath(config.root, feature, 'issues'))
   const input = firstTicketInput(feature, Array.isArray(names) ? names : undefined, startSession, language)
   if (!input) return undefined
-  const result = await createTicket(files, environmentPath, config, input, language)
+  const result = await createTicket(board, files, environmentPath, config, input, language)
   return result.kind === 'created' ? result.path : undefined
 }
 
@@ -43,6 +45,7 @@ async function firstTicket(
  * für dieses eine Feature die Einstellung `featureSession`.
  */
 export async function createFeature(
+  board: BoardState,
   files: EnvironmentFiles,
   environmentPath: string,
   config: WorkflowConfig,
@@ -63,6 +66,7 @@ export async function createFeature(
     kind: 'created',
     path: folder,
     ticket: await firstTicket(
+      board,
       files,
       environmentPath,
       config,

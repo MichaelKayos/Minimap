@@ -56,8 +56,6 @@ vi.mock('electron', async () => {
   }
 })
 
-const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
-vi.mock('../../../../src/main/windows/leave', () => leave)
 vi.mock('../../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
 vi.mock('../../../../src/main/windows/window-state-store', () => state)
@@ -68,6 +66,8 @@ let windows: Windows
 let quitting = false
 const appData = {} as AppData
 const dialog = { message: vi.fn() }
+/** Die Rückfrage vor dem Schließen, ersetzt; der Zusammenbau reicht sie (technik/170). */
+const leave = { askToLeave: vi.fn() }
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 
@@ -93,6 +93,7 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
       language: { chosenLanguage: () => 'de' },
       dialog,
       scopeOf: scopes.scopeOf,
+      leave,
       log,
       workAreas: () => workAreas,
       quitting: () => quitting

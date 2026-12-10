@@ -3,8 +3,11 @@ import type { Session } from '../../../../src/shared/session'
 import { useLanguage } from '../../../../src/shared/i18n/current'
 import { session as buildSession } from '../../builders'
 import { createFakeWindow, type FakeWindow } from '../../fake-window'
+import { createAttention } from '../../../../src/main/windows/attention-window'
+import { createWindowTitles } from '../../../../src/main/windows/window-title'
 
-import { showAttention } from '../../../../src/main/windows/attention-window'
+/** Je Fall neu: Die Zahlen je Fenster gehören zum Objekt des Zusammenbaus (technik/170). */
+let showAttention: ReturnType<typeof createAttention>['showAttention']
 
 const session = (id: string, status: Session['status']): Session => buildSession({ id, status })
 /** Das Protokoll, das die Fenster sonst reichen. */
@@ -21,11 +24,11 @@ const newWindow = (fields?: Parameters<typeof createFakeWindow>[0]): FakeWindow 
 }
 
 beforeEach(() => {
+  ;({ showAttention } = createAttention(createWindowTitles()))
   vi.clearAllMocks()
   useLanguage('de')
 })
 
-// Das Modul zählt die Fenster über Tests hinweg; Schließen nimmt sie wieder heraus.
 afterEach(() => {
   opened.splice(0).forEach((window) => window.close())
 })

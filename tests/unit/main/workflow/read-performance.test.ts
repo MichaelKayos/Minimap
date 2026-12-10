@@ -4,12 +4,19 @@
  * erneutes Lesen nur so viele, wie sich geändert hat; ein Schreiben liest das
  * Board nicht noch einmal.
  */
-import { describe, expect, it } from 'vitest'
-import { readWorkflow } from '../../../../src/main/workflow/read'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createWorkflowReader, type ReadWorkflow } from '../../../../src/main/workflow/read'
+import { createSerially } from '../../../../src/main/workflow/write-queue'
 import { updateTicket } from '../../../../src/main/workflow/write-ticket'
 import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
 import { defaultConfig } from '../../../../src/shared/workflow/config'
 import { memoryFiles } from '../../../fakes/memory-files'
+
+/** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (technik/170). */
+let readWorkflow: ReadWorkflow
+beforeEach(() => {
+  readWorkflow = createWorkflowReader()
+})
 
 const FEATURES = 8
 const PER_FEATURE = 50
@@ -101,7 +108,16 @@ describe('Leistungsvertrag des Boards: Aufrufe am Port der Dateien', () => {
     const read = await readWorkflow(port.files, '/env', '.scratch')
     port.reset()
     const hash = read.tickets.find(({ path }) => path === first)!.hash
-    const result = await updateTicket(port.files, '/env', config, first, hash, { kind: 'resolve' }, 'de')
+    const result = await updateTicket(
+      { readWorkflow, serially: createSerially() },
+      port.files,
+      '/env',
+      config,
+      first,
+      hash,
+      { kind: 'resolve' },
+      'de'
+    )
     expect(result.kind).toBe('saved')
     // Aufrufe nur für die Auflistungen, nicht für die 400 Tickets.
     expect(port.calls()['readText'] ?? 0).toBeLessThanOrEqual(2)

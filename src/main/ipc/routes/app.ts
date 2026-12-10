@@ -2,9 +2,9 @@
 import { app } from '../../../shared/contract/app'
 import type { ClaudeStatusKeeper } from '../../claude-check'
 import type { AppLanguage } from '../../i18n'
-import { answerLeave, LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW } from '../../windows'
+import { LINKS_PER_WINDOW, openOutside, UI_ERRORS_PER_WINDOW, type Leave } from '../../windows'
 import { uiErrorReporter, type FolderLog, type StartReporter } from '../../diagnostics'
-import { quitAnswerReceived } from '../../quit'
+import type { Quit } from '../../quit'
 import type { Page } from '../../ports/page'
 import type { ShellHost } from '../../ports/host-shell'
 import type { WindowRegistry } from '../../ports/window-registry'
@@ -31,6 +31,9 @@ export interface AppRouteDependencies {
   /** Die Grenzen je Fenster (`page/window-scope.ts`). */
   scopes: Pick<WindowScopes, 'rateLimitPerPage'>
   shell: Pick<ShellHost, 'openUrl'>
+  /** Die Rückfragen mit ihrem Zustand aus dem Zusammenbau (technik/170). */
+  leave: Pick<Leave, 'answerLeave'>
+  quit: Pick<Quit, 'quitAnswerReceived'>
   language: Pick<AppLanguage, 'chosenLanguage'>
   sidebarWidth: SidebarWidth
   sidebarCollapsed: Pick<SidebarCollapsed, 'sidebarCollapsed' | 'setSidebarCollapsed'>
@@ -62,7 +65,7 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
     setSidebarTab: ({ folder, tab }) => sidebarTabs.setSidebarTab(folder, tab),
     reportError: (report, sender) => reportUiError(errorsOf(sender), report),
     reportStart: (report, sender) => dependencies.startReport.rendered(sender.id, report),
-    answerLeave: ({ requestId, allowed }, sender) => answerLeave(requestId, allowed, sender),
+    answerLeave: ({ requestId, allowed }, sender) => dependencies.leave.answerLeave(requestId, allowed, sender),
     openExternal: ({ url }, sender) =>
       openOutside(
         url,
@@ -71,6 +74,6 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
       ),
     focusWindow: (_input, sender) => registry.focusPage(sender.id),
     showMenu: (point, sender) => windows.showMenu(sender, point),
-    answerQuit: ({ requestId, choice }, sender) => quitAnswerReceived(requestId, choice, sender)
+    answerQuit: ({ requestId, choice }, sender) => dependencies.quit.quitAnswerReceived(requestId, choice, sender)
   })
 }
