@@ -1,39 +1,59 @@
 {
-  "comment": "Was Minimap aus den Worktrees eines Repos ableitet (worktree-management/08): ob die Umgebung der Hauptordner ist, zu welchem Worktree eine Session gehört, der Besitzer aus dem Branch-Namen und der Zustand als Wort. `expected: null`: nichts. Pfade wie Git sie nennt, unter Windows mit `/`.",
+  "comment": "Was Minimap aus den Worktrees eines Repos ableitet (worktree-management/08): ob die Umgebung der Hauptordner ist, zu welchem Worktree eine Session gehört, der Besitzer aus dem Branch-Namen und der Zustand als Wort. `expected: null`: nichts. Pfade wie Git sie nennt, unter Windows mit `/`. `ahead`: Zahl, `no-base` ohne Branch oder Basis, `null` wenn `rev-list` nichts Lesbares sagte.",
   "mainFolder": [
     {
       "name": "Umgebung ist der erste Eintrag: die übrigen sind ihre Worktrees",
       "platform": "posix",
       "environment": "/repos/app",
-      "entries": ["/repos/app", "/repos/app.worktrees/board-12", "/repos/app/.claude/worktrees/x"],
-      "expected": ["/repos/app.worktrees/board-12", "/repos/app/.claude/worktrees/x"]
+      "entries": [
+        "/repos/app",
+        "/repos/app.worktrees/board-12",
+        "/repos/app/.claude/worktrees/x"
+      ],
+      "expected": [
+        "/repos/app.worktrees/board-12",
+        "/repos/app/.claude/worktrees/x"
+      ]
     },
     {
       "name": "unter Windows mit `/` von Git und `\\` der Umgebung, ohne Groß- und Kleinschreibung",
       "platform": "win32",
       "environment": "C:\\Repos\\App",
-      "entries": ["C:/repos/app", "C:/repos/app.worktrees/board-12"],
-      "expected": ["C:/repos/app.worktrees/board-12"]
+      "entries": [
+        "C:/repos/app",
+        "C:/repos/app.worktrees/board-12"
+      ],
+      "expected": [
+        "C:/repos/app.worktrees/board-12"
+      ]
     },
     {
       "name": "Umgebung ist ein Unterordner des Repos: keine Worktrees",
       "platform": "posix",
       "environment": "/repos/app/packages/web",
-      "entries": ["/repos/app", "/repos/app.worktrees/board-12"],
+      "entries": [
+        "/repos/app",
+        "/repos/app.worktrees/board-12"
+      ],
       "expected": null
     },
     {
       "name": "Umgebung ist selbst ein verknüpfter Worktree: keine Worktrees",
       "platform": "posix",
       "environment": "/repos/app.worktrees/board-12",
-      "entries": ["/repos/app", "/repos/app.worktrees/board-12"],
+      "entries": [
+        "/repos/app",
+        "/repos/app.worktrees/board-12"
+      ],
       "expected": null
     },
     {
       "name": "nur der Hauptordner",
       "platform": "posix",
       "environment": "/repos/app",
-      "entries": ["/repos/app"],
+      "entries": [
+        "/repos/app"
+      ],
       "expected": []
     }
   ],
@@ -42,49 +62,66 @@
       "name": "Session im Hauptordner gehört zu keinem Worktree",
       "platform": "posix",
       "cwd": "/repos/app/src",
-      "roots": ["/repos/app.worktrees/board-12"],
+      "roots": [
+        "/repos/app.worktrees/board-12"
+      ],
       "expected": null
     },
     {
       "name": "Session neben dem Ordner, in einem Unterordner des Worktrees",
       "platform": "posix",
       "cwd": "/repos/app.worktrees/board-12/src",
-      "roots": ["/repos/app.worktrees/board-12"],
+      "roots": [
+        "/repos/app.worktrees/board-12"
+      ],
       "expected": "/repos/app.worktrees/board-12"
     },
     {
       "name": "Nachbar mit gleichem Anfang gehört nicht dazu",
       "platform": "posix",
       "cwd": "/repos/app.worktrees/board-123",
-      "roots": ["/repos/app.worktrees/board-12"],
+      "roots": [
+        "/repos/app.worktrees/board-12"
+      ],
       "expected": null
     },
     {
       "name": "Worktree in .claude/worktrees im Hauptordner",
       "platform": "posix",
       "cwd": "/repos/app/.claude/worktrees/x",
-      "roots": ["/repos/app.worktrees/board-12", "/repos/app/.claude/worktrees/x"],
+      "roots": [
+        "/repos/app.worktrees/board-12",
+        "/repos/app/.claude/worktrees/x"
+      ],
       "expected": "/repos/app/.claude/worktrees/x"
     },
     {
       "name": "im innersten von zwei verschachtelten Worktrees",
       "platform": "posix",
       "cwd": "/repos/wt/a/inner/src",
-      "roots": ["/repos/wt/a", "/repos/wt/a/inner"],
+      "roots": [
+        "/repos/wt/a",
+        "/repos/wt/a/inner"
+      ],
       "expected": "/repos/wt/a/inner"
     },
     {
       "name": "dasselbe in umgekehrter Reihenfolge",
       "platform": "posix",
       "cwd": "/repos/wt/a/inner/src",
-      "roots": ["/repos/wt/a/inner", "/repos/wt/a"],
+      "roots": [
+        "/repos/wt/a/inner",
+        "/repos/wt/a"
+      ],
       "expected": "/repos/wt/a/inner"
     },
     {
       "name": "unter Windows: Arbeitsordner mit `\\`, Git mit `/`",
       "platform": "win32",
       "cwd": "C:\\Repos\\App.worktrees\\board-12",
-      "roots": ["C:/repos/app.worktrees/board-12"],
+      "roots": [
+        "C:/repos/app.worktrees/board-12"
+      ],
       "expected": "C:/repos/app.worktrees/board-12"
     }
   ],
@@ -92,56 +129,167 @@
     {
       "name": "Ticket: Feature und Nummer mit Slug",
       "branch": "minimap/worktree-management/04-worktree-anlegen",
-      "expected": { "kind": "ticket", "feature": "worktree-management", "number": "04" }
+      "expected": {
+        "kind": "ticket",
+        "feature": "worktree-management",
+        "number": "04"
+      }
     },
     {
       "name": "Ticket nur mit Nummer",
       "branch": "minimap/terminal/35",
-      "expected": { "kind": "ticket", "feature": "terminal", "number": "35" }
+      "expected": {
+        "kind": "ticket",
+        "feature": "terminal",
+        "number": "35"
+      }
     },
-    { "name": "Feature", "branch": "minimap/codebase-quality", "expected": { "kind": "feature", "feature": "codebase-quality" } },
-    { "name": "freie Session", "branch": "minimap/session-7f3a", "expected": { "kind": "none" } },
-    { "name": "fremder Branch: nicht abzuleiten", "branch": "feature/login", "expected": null },
-    { "name": "Ticket ohne Nummer: nicht abzuleiten", "branch": "minimap/terminal/neues-feld", "expected": null },
-    { "name": "zu tief: nicht abzuleiten", "branch": "minimap/a/01-b/c", "expected": null },
-    { "name": "nur das Präfix: nicht abzuleiten", "branch": "minimap/", "expected": null },
-    { "name": "ohne Branch: nicht abzuleiten", "branch": null, "expected": null }
+    {
+      "name": "Feature",
+      "branch": "minimap/codebase-quality",
+      "expected": {
+        "kind": "feature",
+        "feature": "codebase-quality"
+      }
+    },
+    {
+      "name": "freie Session",
+      "branch": "minimap/session-7f3a",
+      "expected": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "fremder Branch: nicht abzuleiten",
+      "branch": "feature/login",
+      "expected": null
+    },
+    {
+      "name": "Ticket ohne Nummer: nicht abzuleiten",
+      "branch": "minimap/terminal/neues-feld",
+      "expected": null
+    },
+    {
+      "name": "zu tief: nicht abzuleiten",
+      "branch": "minimap/a/01-b/c",
+      "expected": null
+    },
+    {
+      "name": "nur das Präfix: nicht abzuleiten",
+      "branch": "minimap/",
+      "expected": null
+    },
+    {
+      "name": "ohne Branch: nicht abzuleiten",
+      "branch": null,
+      "expected": null
+    }
   ],
   "states": [
     {
       "name": "Ordner fehlt, auch wenn ein gesperrter Eintrag bleibt",
-      "facts": { "folder": false, "changes": null, "ahead": null, "hadCommits": false },
-      "expected": { "kind": "missing" }
+      "facts": {
+        "folder": false,
+        "changes": null,
+        "ahead": "no-base",
+        "hadCommits": false
+      },
+      "expected": {
+        "kind": "missing"
+      }
     },
     {
       "name": "Fehler von git ist nie „sauber“",
-      "facts": { "folder": true, "changes": null, "ahead": 0, "hadCommits": false },
+      "facts": {
+        "folder": true,
+        "changes": null,
+        "ahead": 0,
+        "hadCommits": false
+      },
       "expected": null
     },
     {
       "name": "ungespeicherte Änderungen vor Commits voraus",
-      "facts": { "folder": true, "changes": 3, "ahead": 2, "hadCommits": true },
-      "expected": { "kind": "dirty" }
+      "facts": {
+        "folder": true,
+        "changes": 3,
+        "ahead": 2,
+        "hadCommits": true
+      },
+      "expected": {
+        "kind": "dirty"
+      }
     },
     {
       "name": "Commits voraus",
-      "facts": { "folder": true, "changes": 0, "ahead": 2, "hadCommits": true },
-      "expected": { "kind": "ahead", "commits": 2 }
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 2,
+        "hadCommits": true
+      },
+      "expected": {
+        "kind": "ahead",
+        "commits": 2
+      }
     },
     {
       "name": "frischer Branch ohne Commits ist sauber, nicht zusammengeführt",
-      "facts": { "folder": true, "changes": 0, "ahead": 0, "hadCommits": false },
-      "expected": { "kind": "clean" }
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 0,
+        "hadCommits": false
+      },
+      "expected": {
+        "kind": "clean"
+      }
     },
     {
       "name": "hatte Commits, jetzt keine mehr voraus: zusammengeführt",
-      "facts": { "folder": true, "changes": 0, "ahead": 0, "hadCommits": true },
-      "expected": { "kind": "merged" }
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": 0,
+        "hadCommits": true
+      },
+      "expected": {
+        "kind": "merged"
+      }
     },
     {
       "name": "ohne Branch oder Basis nur sauber oder ungespeichert",
-      "facts": { "folder": true, "changes": 0, "ahead": null, "hadCommits": true },
-      "expected": { "kind": "clean" }
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": "no-base",
+        "hadCommits": true
+      },
+      "expected": {
+        "kind": "clean"
+      }
+    },
+    {
+      "name": "`rev-list` scheiterte: kein Zustand, nie „sauber“",
+      "facts": {
+        "folder": true,
+        "changes": 0,
+        "ahead": null,
+        "hadCommits": false
+      },
+      "expected": null
+    },
+    {
+      "name": "`rev-list` scheiterte bei ungespeicherten Änderungen: die Änderungen zählen",
+      "facts": {
+        "folder": true,
+        "changes": 2,
+        "ahead": null,
+        "hadCommits": true
+      },
+      "expected": {
+        "kind": "dirty"
+      }
     }
   ]
 }

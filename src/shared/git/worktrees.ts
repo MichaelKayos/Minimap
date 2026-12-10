@@ -31,8 +31,11 @@ export interface WorktreeFacts {
   folder: boolean
   /** Einträge aus `git status` (Änderungen und Konflikte); `null`: Git sagte nichts Lesbares. */
   changes: number | null
-  /** Commits des Branches, die der Basis fehlen; `null` ohne Branch, ohne Basis oder bei einem Fehler. */
-  ahead: number | null
+  /**
+   * Commits des Branches, die der Basis fehlen; `no-base` ohne Branch oder ohne
+   * Basis (etwa ein Hauptordner ohne Branch), `null`: `rev-list` sagte nichts Lesbares.
+   */
+  ahead: number | 'no-base' | null
   /** War der Branch schon einmal voraus? Gemerkt im Benutzerdatenordner, Git weiß es nicht. */
   hadCommits: boolean
 }
@@ -110,8 +113,10 @@ export function worktreeState({ folder, changes, ahead, hadCommits }: WorktreeFa
   if (!folder) return { kind: 'missing' }
   if (changes === null) return null
   if (changes > 0) return { kind: 'dirty' }
-  if (ahead !== null && ahead > 0) return { kind: 'ahead', commits: ahead }
-  return ahead === 0 && hadCommits ? { kind: 'merged' } : { kind: 'clean' }
+  if (ahead === null) return null
+  if (ahead === 'no-base') return { kind: 'clean' }
+  if (ahead > 0) return { kind: 'ahead', commits: ahead }
+  return hadCommits ? { kind: 'merged' } : { kind: 'clean' }
 }
 
 /** Der Name eines Worktrees: der letzte Teil seines Pfads. */
