@@ -7,7 +7,7 @@ import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test('„Neues Terminal“ aus „Daneben“: mit Pfeiltaste unter das Feld, gezogen an den linken Rand', async () => {
-    const popup = () => find('[role="dialog"][aria-label="Session daneben öffnen"]')
+    const popup = () => find('//*[@role="dialog"][.//h1[normalize-space(.)="Session daneben öffnen"]]')
     const fields = () => findAll('section.field')
     const newCard = (what) => find(`[data-new="${what}"]`)
 

@@ -32,7 +32,7 @@ describe('ShellTile (terminal/42)', () => {
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeDefined()
     const view = useViewStore()
     void view.navigate({ type: 'show', content: { kind: 'shell', shell: '1' } })
-    view.park()
+    void view.park()
     await wrapper.vm.$nextTick()
     expect(wrapper.get('.in-layout').attributes('hidden')).toBeUndefined()
     expect(wrapper.get('.in-layout').text()).toBe('in der Anordnung')

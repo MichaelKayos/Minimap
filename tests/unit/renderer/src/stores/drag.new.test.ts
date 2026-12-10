@@ -168,7 +168,7 @@ describe('Neue Shell an einer Seite (shells.openAt)', () => {
   it('ohne dieses Feld oder ohne Anordnung entsteht keine Shell', () => {
     shells.openAt({ pane: 'p9', edge: 'left' })
     expect(shells.shells).toEqual([])
-    view.park()
+    void view.park()
     shells.openAt({ pane: 'p1', edge: 'left' })
     shells.openAt({ pane: 'root', edge: 'left' })
     expect(shells.shells).toEqual([])

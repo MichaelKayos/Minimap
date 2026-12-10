@@ -70,7 +70,7 @@ export function shellStateWord(shell: ShellFacts, texts: ShellTexts): string {
       return texts.lost
     case 'start-failed':
       return texts.startFailed
-    default:
+    case undefined:
       return texts.ended
   }
 }

@@ -241,7 +241,7 @@ describe('ShellTerminal (terminal/42)', () => {
 
   it('auf der Kachel bekommt es keine Tastatur', async () => {
     const { wrapper } = mountShell(false)
-    useViewStore().park()
+    void useViewStore().park()
     await flushPromises()
     expect(xterm.instances[0]!.focused).toBe(false)
     wrapper.unmount()

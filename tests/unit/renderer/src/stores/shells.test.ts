@@ -60,7 +60,7 @@ describe('Shells des Fensters (terminal/42)', () => {
   it('trägt „in der Anordnung“, auch solange die Anordnung hinter dem Raster wartet', () => {
     shells.openNew()
     expect(shells.inArrangement).toEqual(new Set(['1']))
-    view.park()
+    void view.park()
     expect(shells.paneOf('1')).toBeUndefined()
     expect(shells.inArrangement).toEqual(new Set(['1']))
   })
@@ -285,10 +285,10 @@ describe('Ende und Schließen (terminal/43)', () => {
     shells.openNew()
     shells.exited('1', exit(0))
     expect(contents()).toEqual([file('a.md'), shell('2')])
-    view.park()
+    void view.park()
     shells.exited('2', exit(0))
     expect(shells.shells).toEqual([])
-    view.unpark()
+    void view.unpark()
     expect(contents()).toEqual([file('a.md')])
   })
 
@@ -397,7 +397,7 @@ describe('Ende und Schließen (terminal/43)', () => {
   it('„Neu öffnen“ in der Anordnung hinter dem Raster ersetzt die Shell dort; eine offene öffnet nicht neu', () => {
     fakeApi()
     shells.openNew()
-    view.park()
+    void view.park()
     shells.reopen('1')
     expect(shells.shells.map(({ id }) => id)).toEqual(['1'])
     shells.exited('1', exit(1))

@@ -136,7 +136,7 @@ export const useShellsStore = defineStore('shells', () => {
    * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46).
    */
   function openNew(startIn?: string): void {
-    afterRestore(() => view.open({ kind: 'shell', shell: create(startIn) }))
+    afterRestore(() => void view.open({ kind: 'shell', shell: create(startIn) }))
   }
 
   /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
@@ -167,7 +167,7 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** Ein Klick auf die Kachel: Ihr Feld wird aktiv, sonst bekommt sie ein neues (Entscheidung 22). */
   function show(id: string): void {
-    view.open({ kind: 'shell', shell: id })
+    void view.open({ kind: 'shell', shell: id })
   }
 
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */

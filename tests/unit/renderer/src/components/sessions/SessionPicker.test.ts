@@ -344,7 +344,6 @@ describe('SessionPicker', () => {
       return event
     }
     const other = card(wrapper, 'other').element as HTMLElement
-    const first = newCard(wrapper, 'session').element as HTMLElement
     const cancel = wrapper.get('button.cancel').element as HTMLElement
     const close = wrapper.get('.dialog-heading button.close').element as HTMLElement
     // Die Seiten-Knöpfe sind noch gesperrt: Ziele sind ✕, die freien Karten und „Abbrechen“.

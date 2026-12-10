@@ -4,7 +4,7 @@
  * Nur ohne ein Fenster mit bereiter Oberfläche fragt die App mit einer Meldung
  * des Systems (ADR 0011).
  */
-import { app as appContract, QUIT_CHOICES, type QuitChoice, type QuitQuestion } from '../../shared/contract/app'
+import { app as appContract, type QuitChoice, type QuitQuestion } from '../../shared/contract/app'
 import { messages } from '../../shared/i18n/current'
 import { publish } from '../page/publish'
 import type { Page } from '../ports/page'
