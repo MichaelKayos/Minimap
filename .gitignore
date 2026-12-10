@@ -20,3 +20,7 @@ coverage/
 # Von scripts/package/licenses.mjs erzeugt
 build/licenses/
 .claude/worktrees/
+
+# Von npm run test:mutation erzeugt (Stryker)
+reports/
+.stryker-tmp/

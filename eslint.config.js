@@ -464,6 +464,14 @@ export default tseslint.config(
       '@typescript-eslint/switch-exhaustiveness-check': 'error'
     }
   },
+  // Zeilen je Datei ohne Leer- und Kommentarzeilen (codebase-quality/85): vorerst Warnung, wird nach und nach abgebaut.
+  ...[
+    ['src/**/*.{ts,vue}', 400],
+    ['tests/**/*.{ts,mjs,cjs}', 450]
+  ].map(([files, max]) => ({
+    files: [files],
+    rules: { 'max-lines': ['warn', { max, skipBlankLines: true, skipComments: true }] }
+  })),
   { languageOptions: { globals: globals.node }, rules: { '@typescript-eslint/no-unused-vars': ['error', underscore] } },
   {
     files: ['**/*.cjs'],

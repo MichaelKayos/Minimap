@@ -136,6 +136,8 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 
 `npm run quality` (`scripts/quality/quality.mjs`) blockiert bei totem Code, Zyklen und Grenzen (beide Läufe); Duplikate, Komplexität und CRAP berichtet es nur (bis codebase-quality/06). `npm run quality:change` blockiert jeden neuen Befund gegenüber der Basis und danach jeden Befund des Laufs mit `.fallowrc.main.jsonc`.
 
+Zwei Maße nur als Hinweis, sie blockieren nicht und werden nach und nach abgebaut: ESLint warnt bei mehr als 400 Codezeilen je Datei unter `src/` und 450 unter `tests/` (`max-lines` ohne Leer- und Kommentarzeilen, codebase-quality/85; `eslint.config.js` ist ausgenommen). Mutationstests mit Stryker laufen nur von Hand: `npm run test:mutation -- --mutate "src/shared/workflow/**/*.ts"` (`stryker.config.mjs`, Vitest über `vitest.mutation.config.ts` ohne die Lint-Tests; Bericht unter `reports/mutation/`; nicht in `check` und nicht in der CI, codebase-quality/86).
+
 Vor dem Verschieben einer Datei: `eslint-suppressions.json` zählt je Datei; ein Umzug einer Datei mit Ausnahme bricht die Ratsche. Die Lint-Tests nennen keine echten Dateien unter `src/` (codebase-quality/74).
 
 ## Fehler und Ergebnisse

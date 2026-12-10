@@ -28,7 +28,10 @@
     "tests/e2e/**/*.e2e.mjs",
     "tests/e2e/build/main*.ts",
     "tests/e2e/fixtures/*.cjs",
-    "tests/fake-claude/claude.cjs"
+    "tests/fake-claude/claude.cjs",
+    // Mutationstests von Hand (codebase-quality/86): Stryker liest seine Konfiguration und die von Vitest selbst.
+    "stryker.config.mjs",
+    "vitest.mutation.config.ts"
   ],
   // Pakete, die Vite in out/renderer bündelt und die darum in devDependencies stehen (electron-builder soll
   // sie nicht doppelt einpacken). fallow meldet sie sonst als "devDependency in Produktion". Der Eintrag

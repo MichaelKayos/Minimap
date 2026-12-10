@@ -33,6 +33,7 @@
     "check:full": "npm run check && npm run test:pty && npm run test:web && npm run test:e2e && node scripts/package/check-package.mjs",
     "build:e2e": "electron-vite build --config tests/e2e/build/electron.vite.config.ts --outDir out-e2e && electron-vite build --config tests/e2e/build/electron.vite.real.config.ts --outDir out-e2e-real",
     "test:e2e": "npm run build:e2e && node tests/e2e/run.mjs",
+    "test:mutation": "stryker run",
     "screenshots": "npm run build:e2e && node tests/e2e/run.mjs --screenshots",
     "install-app": "npm run build && electron-builder --mac --arm64 && node scripts/install/install-app.mjs",
     "postinstall": "install-electron && node scripts/install/fix-node-pty.mjs"
@@ -46,6 +47,8 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "24.19.4",
     "@valibot/to-json-schema": "1.8.1",
     "@vitejs/plugin-vue": "6.1.1",
