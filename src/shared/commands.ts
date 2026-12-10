@@ -25,7 +25,10 @@ export interface Command<S> {
 export type Group<Id extends string, S> = { readonly [id in Id]: Command<S> }
 
 export const sameKey = (key: string) => (): string => key
-const perHost = (darwin: string, other: string) => (host: PlatformId): string => (host === 'darwin' ? darwin : other)
+const perHost =
+  (darwin: string, other: string) =>
+  (host: PlatformId): string =>
+    host === 'darwin' ? darwin : other
 
 /** Was das Menü einer Session über sie weiß. */
 export interface SessionMenuState {
@@ -50,7 +53,11 @@ const inTree = ({ place }: SessionMenuState): boolean => place === 'tree'
 
 /** Folge des Menüs; die Kachel zeigt nur, was sie ausführt. */
 export const sessionMenuCommands = {
-  'session-open': { title: (m) => m.sidebar.menu.open, keys: sameKey('Enter'), visible: (s) => inTree(s) || s.openable },
+  'session-open': {
+    title: (m) => m.sidebar.menu.open,
+    keys: sameKey('Enter'),
+    visible: (s) => inTree(s) || s.openable
+  },
   'session-beside': { title: (m) => m.sidebar.menu.beside, visible: inTree, enabled: (s) => s.canOpenBeside },
   'session-rename': {
     title: (m) => m.sidebar.menu.rename,
@@ -79,7 +86,10 @@ export const sessionMenuCommands = {
 } as const satisfies Group<string, SessionMenuState>
 
 export type SessionMenuCommandId = keyof typeof sessionMenuCommands
-export const sessionMenuCommandIds = Object.keys(sessionMenuCommands) as [SessionMenuCommandId, ...SessionMenuCommandId[]]
+export const sessionMenuCommandIds = Object.keys(sessionMenuCommands) as [
+  SessionMenuCommandId,
+  ...SessionMenuCommandId[]
+]
 
 export interface TreeHeadingState {
   /** Ordner, Ticket oder eine andere Gruppe. */
@@ -148,15 +158,29 @@ const listed = (s: EpicMenuState): boolean => s.listed
 
 export const epicMenuCommands = {
   'epic-open': { title: (m) => m.workflow.features.epics.menu.open },
-  'epic-register': { title: (m) => m.workflow.features.epics.menu.register, visible: (s) => !s.listed, enabled: configured, separated: true },
+  'epic-register': {
+    title: (m) => m.workflow.features.epics.menu.register,
+    visible: (s) => !s.listed,
+    enabled: configured,
+    separated: true
+  },
   'epic-new-feature': { title: (m) => m.workflow.features.epics.menu.newFeature, visible: listed, enabled: configured },
   'epic-assign': { title: (m) => m.workflow.features.epics.menu.assign, visible: listed, enabled: configured },
-  'epic-edit': { title: (m) => m.workflow.features.epics.menu.edit, visible: listed, enabled: configured, separated: true },
-  'epic-delete': { title: (m) => m.workflow.features.epics.menu.delete, visible: listed, enabled: configured, danger: true }
+  'epic-edit': {
+    title: (m) => m.workflow.features.epics.menu.edit,
+    visible: listed,
+    enabled: configured,
+    separated: true
+  },
+  'epic-delete': {
+    title: (m) => m.workflow.features.epics.menu.delete,
+    visible: listed,
+    enabled: configured,
+    danger: true
+  }
 } as const satisfies Group<string, EpicMenuState>
 
 type EpicMenuCommandId = keyof typeof epicMenuCommands
-
 
 /** Menüs an einem Knopf und Kürzel der Oberfläche; Tasten in einem Widget sind keine Befehle. */
 export const uiCommands = {
@@ -178,7 +202,12 @@ export const uiCommands = {
 
 export type UiCommandId = keyof typeof uiCommands
 
-export type CommandId = SessionMenuCommandId | TreeHeadingCommandId | FeatureMenuCommandId | EpicMenuCommandId | UiCommandId
+export type CommandId =
+  | SessionMenuCommandId
+  | TreeHeadingCommandId
+  | FeatureMenuCommandId
+  | EpicMenuCommandId
+  | UiCommandId
 
 export interface MenuEntry<Id extends string> {
   id: Id
@@ -234,7 +263,10 @@ export function commandKeys(host: PlatformId, id: WithKeys<typeof uiCommands>): 
 const LABEL_WORDS: Record<string, string> = { Control: 'Ctrl', Command: 'Cmd', Left: '←', Right: '→' }
 const ARIA_WORDS: Record<string, string> = { Command: 'Meta', Left: 'ArrowLeft', Right: 'ArrowRight' }
 const translate = (keys: string, words: Record<string, string>): string =>
-  keys.split('+').map((part) => words[part] ?? part).join('+')
+  keys
+    .split('+')
+    .map((part) => words[part] ?? part)
+    .join('+')
 
 /** Für Menü und Tooltip: `Ctrl+Shift+G`, `Alt+←`. */
 export function keyLabel(keys: string): string {

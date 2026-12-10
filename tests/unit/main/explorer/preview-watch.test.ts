@@ -37,9 +37,7 @@ function watch(path: string): void {
 async function shows(expected: string): Promise<void> {
   await vi.waitFor(() => {
     const last = seen.at(-1)
-    expect(
-      last?.kind === 'text' ? last.text : last?.kind === 'unavailable' ? last.reason : last?.kind
-    ).toBe(expected)
+    expect(last?.kind === 'text' ? last.text : last?.kind === 'unavailable' ? last.reason : last?.kind).toBe(expected)
   })
 }
 

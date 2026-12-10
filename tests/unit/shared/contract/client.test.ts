@@ -16,8 +16,7 @@ function fakeTransport() {
     }),
     boot: { host: { id: 'linux' }, language: 'en' }
   } satisfies Transport
-  const emit = (channel: string, value: unknown): void =>
-    handlers.get(channel)?.forEach((handler) => handler(value))
+  const emit = (channel: string, value: unknown): void => handlers.get(channel)?.forEach((handler) => handler(value))
   return { transport, emit }
 }
 
@@ -28,7 +27,6 @@ const area = {
   write: message('area.write', { in: v.object({ id: v.string(), data: v.string() }) }),
   changed: event('area.changed', v.array(v.string()))
 }
-
 
 describe('apiOf', () => {
   it('gibt Anfragen und Nachrichten mit dem Kanal und genau einem Argument weiter', async () => {
@@ -267,7 +265,15 @@ describe('createApi', () => {
     createApi(transport)
 
     const channels = transport.on.mock.calls.map(([channel]) => channel)
-    expect(channels).toEqual(expect.arrayContaining(['sessions.changed', 'terminal.data', 'terminal.read-screen', 'terminal.exit', 'app.leave-requested']))
+    expect(channels).toEqual(
+      expect.arrayContaining([
+        'sessions.changed',
+        'terminal.data',
+        'terminal.read-screen',
+        'terminal.exit',
+        'app.leave-requested'
+      ])
+    )
     expect(new Set(channels).size).toBe(channels.length)
   })
 

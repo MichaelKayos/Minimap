@@ -1,12 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
-import NewTicketImages, { type NewTicketImage } from '../../../../../../src/renderer/src/components/workflow/NewTicketImages.vue'
+import NewTicketImages, {
+  type NewTicketImage
+} from '../../../../../../src/renderer/src/components/workflow/NewTicketImages.vue'
 
-const image = (key: number): NewTicketImage => ({ key, url: `blob:bild-${key}`, image: { type: 'image/png', data: new Uint8Array([key]) } })
+const image = (key: number): NewTicketImage => ({
+  key,
+  url: `blob:bild-${key}`,
+  image: { type: 'image/png', data: new Uint8Array([key]) }
+})
 
 function mountField(images: NewTicketImage[] = [], props: { disabled?: boolean } = {}) {
   const mounted = mountWithApp(NewTicketImages, {
-    props: { hintId: 'hint', modelValue: images, 'onUpdate:modelValue': (next: NewTicketImage[]) => void mounted.wrapper.setProps({ modelValue: next }), ...props },
+    props: {
+      hintId: 'hint',
+      modelValue: images,
+      'onUpdate:modelValue': (next: NewTicketImage[]) => void mounted.wrapper.setProps({ modelValue: next }),
+      ...props
+    },
     slots: { default: '<textarea class="actual"></textarea>' },
     attach: true
   })
@@ -33,8 +44,14 @@ describe('NewTicketImages', () => {
 
   it('zeigt jedes Bild mit Nummer und Knopf zum Entfernen', () => {
     const { wrapper } = mountField([image(1), image(2)])
-    expect(wrapper.findAll('.thumb img').map((img) => [img.attributes('src'), img.attributes('alt')])).toEqual([['blob:bild-1', 'Bild 1'], ['blob:bild-2', 'Bild 2']])
-    expect(wrapper.findAll('.thumb-remove').map((b) => b.attributes('aria-label'))).toEqual(['Bild 1 entfernen', 'Bild 2 entfernen'])
+    expect(wrapper.findAll('.thumb img').map((img) => [img.attributes('src'), img.attributes('alt')])).toEqual([
+      ['blob:bild-1', 'Bild 1'],
+      ['blob:bild-2', 'Bild 2']
+    ])
+    expect(wrapper.findAll('.thumb-remove').map((b) => b.attributes('aria-label'))).toEqual([
+      'Bild 1 entfernen',
+      'Bild 2 entfernen'
+    ])
     wrapper.unmount()
   })
 
@@ -43,7 +60,10 @@ describe('NewTicketImages', () => {
     await wrapper.findAll('.thumb-remove')[1]!.trigger('click')
     await new Promise((resolve) => setTimeout(resolve))
     expect(revoke).toHaveBeenCalledWith('blob:bild-2')
-    expect(wrapper.emitted('update:modelValue')![0]![0]).toEqual([expect.objectContaining({ key: 1 }), expect.objectContaining({ key: 3 })])
+    expect(wrapper.emitted('update:modelValue')![0]![0]).toEqual([
+      expect.objectContaining({ key: 1 }),
+      expect.objectContaining({ key: 3 })
+    ])
     expect(wrapper.get('[role="status"]').text()).toBe('Bild 2 entfernt.')
     expect(document.activeElement).toBe(wrapper.findAll('.thumb-remove')[1]!.element)
     await wrapper.findAll('.thumb-remove')[1]!.trigger('click')
@@ -71,13 +91,22 @@ describe('NewTicketImages', () => {
   it('nimmt beim Einfügen ohne Text die Bilder und verhindert das normale Einfügen; mit Text nichts', () => {
     const { wrapper } = mountField()
     const file = new File([new Uint8Array([1])], 'a.png', { type: 'image/png' })
-    const withText = { preventDefault: vi.fn(), clipboardData: { types: ['text/plain'], files: [file] } } as unknown as ClipboardEvent
+    const withText = {
+      preventDefault: vi.fn(),
+      clipboardData: { types: ['text/plain'], files: [file] }
+    } as unknown as ClipboardEvent
     wrapper.vm.paste(withText)
     expect(withText.preventDefault).not.toHaveBeenCalled()
-    const withoutFiles = { preventDefault: vi.fn(), clipboardData: { types: ['text/html'], files: [] } } as unknown as ClipboardEvent
+    const withoutFiles = {
+      preventDefault: vi.fn(),
+      clipboardData: { types: ['text/html'], files: [] }
+    } as unknown as ClipboardEvent
     wrapper.vm.paste(withoutFiles)
     expect(withoutFiles.preventDefault).not.toHaveBeenCalled()
-    const withImage = { preventDefault: vi.fn(), clipboardData: { types: ['Files'], files: [file] } } as unknown as ClipboardEvent
+    const withImage = {
+      preventDefault: vi.fn(),
+      clipboardData: { types: ['Files'], files: [file] }
+    } as unknown as ClipboardEvent
     wrapper.vm.paste(withImage)
     expect(withImage.preventDefault).toHaveBeenCalledTimes(1)
     wrapper.unmount()
@@ -88,11 +117,19 @@ describe('NewTicketImages', () => {
     const create = vi.fn(() => 'blob:neu')
     URL.createObjectURL = create
     const png = new File([new Uint8Array([1, 2])], 'a.png', { type: 'image/png' })
-    wrapper.vm.paste({ preventDefault: vi.fn(), clipboardData: { types: ['Files'], files: [png] } } as unknown as ClipboardEvent)
+    wrapper.vm.paste({
+      preventDefault: vi.fn(),
+      clipboardData: { types: ['Files'], files: [png] }
+    } as unknown as ClipboardEvent)
     await new Promise((resolve) => setTimeout(resolve))
-    expect(wrapper.emitted('update:modelValue')![0]![0]).toEqual([expect.objectContaining({ url: 'blob:neu', image: { type: 'image/png', data: new Uint8Array([1, 2]) } })])
+    expect(wrapper.emitted('update:modelValue')![0]![0]).toEqual([
+      expect.objectContaining({ url: 'blob:neu', image: { type: 'image/png', data: new Uint8Array([1, 2]) } })
+    ])
     const pdf = new File([new Uint8Array([1])], 'a.pdf', { type: 'application/pdf' })
-    wrapper.vm.paste({ preventDefault: vi.fn(), clipboardData: { types: ['Files'], files: [pdf] } } as unknown as ClipboardEvent)
+    wrapper.vm.paste({
+      preventDefault: vi.fn(),
+      clipboardData: { types: ['Files'], files: [pdf] }
+    } as unknown as ClipboardEvent)
     await new Promise((resolve) => setTimeout(resolve))
     expect(wrapper.get('.error').text()).toBe('Nur PNG, JPEG, WebP und GIF lassen sich anhängen.')
     wrapper.unmount()

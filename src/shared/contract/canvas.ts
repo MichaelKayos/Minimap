@@ -4,7 +4,7 @@ import { CANVAS_EDIT_BYTES, type CanvasSaveResult, type CanvasState, type Canvas
 import type { FilePreview } from '../explorer'
 import { event, message, request, schemaOf } from './define'
 import { filePreview, previewSlot, unavailableReason } from './preview'
-import { path } from './values'
+import { fileProblemFields, path } from './values'
 
 const slot = previewSlot
 
@@ -17,19 +17,23 @@ export interface CanvasFilePreview {
 /** So viele Dateiknoten einer Canvas hält die App höchstens aktuell. */
 export const MAX_CANVAS_FILES = 50
 
-const canvasState = schemaOf<CanvasState>()(v.variant('kind', [
-  v.object({ kind: v.literal('text'), text: v.string(), hash: v.string() }),
-  v.object({ kind: v.literal('tooLarge') }),
-  v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
-]))
+const canvasState = schemaOf<CanvasState>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('text'), text: v.string(), hash: v.string() }),
+    v.object({ kind: v.literal('tooLarge') }),
+    v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
+  ])
+)
 
 const canvasUpdate = schemaOf<CanvasUpdate>()(v.object({ slot, path: v.string(), state: canvasState }))
 
-const canvasSaveResult = schemaOf<CanvasSaveResult>()(v.variant('kind', [
-  v.object({ kind: v.literal('saved'), hash: v.string() }),
-  v.object({ kind: v.literal('changed'), state: canvasState }),
-  v.object({ kind: v.literal('failed'), reason: v.picklist(['missing', 'outside', 'unreadable', 'locked']), message: v.string() })
-]))
+const canvasSaveResult = schemaOf<CanvasSaveResult>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('saved'), hash: v.string() }),
+    v.object({ kind: v.literal('changed'), state: canvasState }),
+    v.object({ kind: v.literal('failed'), ...fileProblemFields })
+  ])
+)
 
 const canvasFilePreview = schemaOf<CanvasFilePreview>()(v.object({ path: v.string(), preview: filePreview }))
 

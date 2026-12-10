@@ -5,16 +5,12 @@
  * prüft er auch das Ergebnis und protokolliert, was nicht passt (`./outgoing`).
  */
 import * as v from 'valibot'
-import type {
-  MessageEntry,
-  OutputOf,
-  RequestEntry
-} from '../../shared/contract/define'
-import { ipcError } from '../../shared/failure'
+import type { MessageEntry, OutputOf, RequestEntry } from '../../shared/contract/define'
+import { failureOf, ipcError } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { IpcEventLike, RouterIpc } from '../ports/app-shell'
 import { checkOutgoing } from '../page/outgoing'
-import type { Disposable } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
 
 export interface Router<Event extends IpcEventLike> {
   handle<E extends RequestEntry<v.GenericSchema, unknown>>(
@@ -28,11 +24,7 @@ export interface Router<Event extends IpcEventLike> {
 }
 
 /** Die Eingabe steht im einzigen Argument. Ohne Argument ist sie `undefined`. */
-function checked<In extends v.GenericSchema>(
-  channel: string,
-  schema: In,
-  args: unknown[]
-): v.InferOutput<In> {
+function checked<In extends v.GenericSchema>(channel: string, schema: In, args: unknown[]): v.InferOutput<In> {
   const result = v.safeParse(schema, args[0])
   if (args.length > 1 || !result.success) {
     // Ohne den empfangenen Wert: Die Meldung kommt ins Protokoll, und eine
@@ -40,13 +32,15 @@ function checked<In extends v.GenericSchema>(
     const text = messages().failures.router
     const issue = result.success
       ? text.tooManyArguments
-      : result.issues.map((item) => text.expected(v.getDotPath(item) ?? undefined, item.expected ?? item.type)).join('; ')
+      : result.issues
+          .map((item) => text.expected(v.getDotPath(item) ?? undefined, item.expected ?? item.type))
+          .join('; ')
     throw new Error(text.invalidInput(channel, issue))
   }
   return result.output
 }
 
-/** `log` bekommt jede abgewiesene Anfrage. Die Eingabe selbst steht nicht darin. */
+/** `log` bekommt jede abgewiesene Anfrage und jeden Fehler eines Handlers ohne Art. Die Eingabe selbst steht nicht darin. */
 export function createRouter<Event extends IpcEventLike>(
   ipc: RouterIpc<Event>,
   isAppFrame: (event: Event) => boolean,
@@ -83,6 +77,9 @@ export function createRouter<Event extends IpcEventLike>(
         } catch (error) {
           // Ein Fehler mit Art behält sie über IPC (U3), jeder andere kommt als
           // `unexpected` an: Die Oberfläche liest jede Ablehnung mit `remoteFailure`.
+          // Einen ohne Art protokolliert der Router (technik/164); die Oberfläche
+          // zeigt dafür einen allgemeinen Satz und den rohen Text nur unter „Details“.
+          if (failureOf(error).kind === 'unexpected') log(`Anfrage ${channel}`, error)
           throw ipcError(error)
         }
       })

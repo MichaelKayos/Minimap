@@ -23,7 +23,10 @@ function mountPicker(list = sessions) {
 
 const card = (wrapper: ReturnType<typeof mountPicker>['wrapper'], id: string) => wrapper.get(`[data-session="${id}"]`)
 const sideButtons = (wrapper: ReturnType<typeof mountPicker>['wrapper']) =>
-  wrapper.get('.placement').findAll('button').filter((button) => !button.classes().includes('cancel'))
+  wrapper
+    .get('.placement')
+    .findAll('button')
+    .filter((button) => !button.classes().includes('cancel'))
 
 describe('SessionPicker', () => {
   it('ist ein Dialog mit Titel, Hinweis und einer Karte je Session', () => {
@@ -107,7 +110,9 @@ describe('SessionPicker', () => {
   it('schließt mit „Abbrechen“, mit Esc und mit einem Klick neben das Popup, aber nicht im Popup', async () => {
     const closes = [
       (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('button.cancel').trigger('click'),
-      () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })) },
+      () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      },
       (w: ReturnType<typeof mountPicker>['wrapper']) => w.get('.backdrop').trigger('click')
     ]
     for (const close of closes) {

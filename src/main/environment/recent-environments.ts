@@ -1,5 +1,6 @@
 /** Merkt sich in einer JSON-Datei, welche Umgebungen zuletzt geöffnet wurden. */
 import { basename } from 'node:path'
+import { asObject } from '../../shared/util/as-object'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import { APP_FILES, type AppData } from '../ports/app-data'
 
@@ -17,7 +18,8 @@ function isStoredEntry(value: unknown): value is StoredEntry {
 }
 
 function entriesOf(stored: unknown): StoredEntry[] {
-  return Array.isArray(stored) ? stored.filter(isStoredEntry) : []
+  const entries = asObject(stored)['entries']
+  return Array.isArray(entries) ? entries.filter(isStoredEntry) : []
 }
 
 function readEntries(data: AppData): StoredEntry[] {
@@ -39,7 +41,7 @@ export function forgetEnvironment(data: AppData, path: string): StoredEntry | un
   data.update(APP_FILES.environments, (current) => {
     const entries = entriesOf(current)
     removed = entries.find((entry) => entry.path === path)
-    return entries.filter((entry) => entry.path !== path)
+    return { entries: entries.filter((entry) => entry.path !== path) }
   })
   if (!removed) return undefined
   return { path: removed.path, openedAt: removed.openedAt }
@@ -51,19 +53,17 @@ export function isRecentEnvironment(data: AppData, path: string): boolean {
 }
 
 export function rememberEnvironment(data: AppData, path: string): void {
-  data.update(APP_FILES.environments, (current) => [
-    { path, openedAt: Date.now() },
-    ...entriesOf(current).filter((entry) => entry.path !== path)
-  ])
+  data.update(APP_FILES.environments, (current) => ({
+    entries: [{ path, openedAt: Date.now() }, ...entriesOf(current).filter((entry) => entry.path !== path)]
+  }))
 }
 
 /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück, außer er ist schon wieder da (U19). */
 export function restoreEnvironment(data: AppData, entry: StoredEntry): void {
   if (isRecentEnvironment(data, entry.path)) return
-  data.update(APP_FILES.environments, (current) => [
-    ...entriesOf(current),
-    { path: entry.path, openedAt: entry.openedAt }
-  ])
+  data.update(APP_FILES.environments, (current) => ({
+    entries: [...entriesOf(current), { path: entry.path, openedAt: entry.openedAt }]
+  }))
 }
 
 /** Markiert die Einträge, deren Ordner fehlt. Die Startseite zeigt sie mit Hinweis (U19). */

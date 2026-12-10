@@ -79,7 +79,11 @@ export async function readBytesAt(target: string, maxBytes: number, options: Rea
   }
 }
 
-export async function readTextAt(target: string, maxBytes: number, options: Pick<ReadOptions, 'follow'> = {}): Promise<string | undefined> {
+export async function readTextAt(
+  target: string,
+  maxBytes: number,
+  options: Pick<ReadOptions, 'follow'> = {}
+): Promise<string | undefined> {
   const read = await readBytesAt(target, maxBytes, options)
   return read.kind === 'bytes' ? decodeText(read.data) : undefined
 }

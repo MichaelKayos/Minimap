@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { affectedBy, collapseSelection, isWithin, listed, nextFocus, rangeOf, sensitiveIn } from '../../../src/shared/explorer-delete'
+import {
+  affectedBy,
+  collapseSelection,
+  isWithin,
+  listed,
+  nextFocus,
+  rangeOf,
+  sensitiveIn
+} from '../../../src/shared/explorer-delete'
 
 describe('collapseSelection', () => {
   it('zählt Einträge in einem ebenfalls gewählten Ordner nicht mit', () => {
@@ -18,8 +26,10 @@ describe('collapseSelection', () => {
 
 describe('affectedBy', () => {
   it('nennt offene Dateien in gelöschten Ordnern und gelöschte Dateien selbst', () => {
-    expect(affectedBy(['src/tief/c.ts', 'README.md', 'docs/b.md'], ['src', 'docs/b.md']))
-      .toEqual(['src/tief/c.ts', 'docs/b.md'])
+    expect(affectedBy(['src/tief/c.ts', 'README.md', 'docs/b.md'], ['src', 'docs/b.md'])).toEqual([
+      'src/tief/c.ts',
+      'docs/b.md'
+    ])
   })
 })
 

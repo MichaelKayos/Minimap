@@ -63,20 +63,30 @@ onBeforeUnmount(() => stopChoices?.())
       type="button"
       class="new-session"
       :disabled="!!startup.sessionBlock"
-      :title="startup.sessionBlockText ?? t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))"
+      :title="
+        startup.sessionBlockText ??
+        t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))
+      "
       aria-describedby="new-session-hint"
       @click="newSessionClicked"
     >
       <span class="new-icon"><AppIcon name="plus" /></span>
       {{ t.environment.common.newSession }}
       <!-- Was der Schnellstart nimmt, wenn es vom Standard abweicht (U10). -->
-      <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{ t.environment.background.claudeUnavailable }}</small>
+      <small v-if="startup.claudeUnavailable" class="claude-unavailable">{{
+        t.environment.background.claudeUnavailable
+      }}</small>
       <small v-else-if="startup.claudePending" class="claude-pending">{{ t.environment.background.claude }}</small>
       <small v-else-if="quickChoices" class="quick-choices">{{ quickChoices }}</small>
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button type="button" class="button quiet new-options" :disabled="!!startup.sessionBlock" @click="newSessions.openDialog()">
+      <button
+        type="button"
+        class="button quiet new-options"
+        :disabled="!!startup.sessionBlock"
+        @click="newSessions.openDialog()"
+      >
         {{ t.environment.view.withOptions }}
       </button>
       <TemplateSplitButton
@@ -188,7 +198,9 @@ onBeforeUnmount(() => stopChoices?.())
 }
 
 @container (max-width: 560px) {
-  .new-card { min-height: 116px; }
+  .new-card {
+    min-height: 116px;
+  }
 }
 
 /* Ohne Claude Code: gedämpft, mit dem Grund als Wort (app-rahmen/32). */

@@ -24,6 +24,7 @@ export function useCreateStart(entry: TemplateEntry, startSession: Ref<boolean>)
   const picker = computed(() => t.value.workflow.templates.picker)
   const alt = createAltSubmit()
   /** `picked` kommt aus der Auswahl der Vorlage; ohne sie gilt bei Alt+Klick „Mit Optionen“, sonst die Standard-Vorlage. */
-  const choiceOf = (picked?: TemplateChoice): TemplateChoice | undefined => picked ?? (alt.take() ? workflow.optionsChoice(entry) : undefined)
+  const choiceOf = (picked?: TemplateChoice): TemplateChoice | undefined =>
+    picked ?? (alt.take() ? workflow.optionsChoice(entry) : undefined)
   return { startup, startNow, template, withTemplate, picker, alt, choiceOf }
 }

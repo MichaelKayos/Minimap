@@ -10,8 +10,9 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'
 import type { PlatformId } from '../../ports/host-platform'
 import type { AppRouter } from '../sender'
-import type { Disposable, ScopeOf } from '../../page/window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
+import type { ScopeOf } from '../../page/window-scope'
+import { disposeAll } from '../../lifecycle/dispose-all'
 import { environmentPathIn } from './window'
 
 /** Was die Routen der Vorschau brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -28,15 +29,21 @@ interface PreviewParts {
 export function routePreview(router: AppRouter, parts: PreviewParts): Disposable {
   const { files, registry, autoSave } = parts
   const environmentPathOf = environmentPathIn(registry)
-  return disposeAll([
-    router.on(preview.show, ({ slot, path }, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (environment) showPreview(files, environment.path, slot, path, sender, parts.scopeOf, parts.log)
-    }),
-    router.handle(preview.openFile, async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null),
-    router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>
-      saveFile(files, environmentPathOf(sender), path, text, expectedHash, overwrite)
-    ),
-    router.handle(preview.autoSave, () => autoSave.autoSaveOn())
-  ])
+  return disposeAll(
+    [
+      router.on(preview.show, ({ slot, path }, sender) => {
+        const environment = registry.environmentOf(sender)
+        if (environment) showPreview(files, environment.path, slot, path, sender, parts.scopeOf, parts.log)
+      }),
+      router.handle(
+        preview.openFile,
+        async (path, sender) => (await openEntry(parts, environmentPathOf(sender), path, sender)) ?? null
+      ),
+      router.handle(preview.save, ({ path, text, expectedHash, overwrite }, sender) =>
+        saveFile(files, environmentPathOf(sender), path, text, expectedHash, overwrite)
+      ),
+      router.handle(preview.autoSave, () => autoSave.autoSaveOn())
+    ],
+    parts.log
+  )
 }

@@ -40,7 +40,9 @@ const t = useMessages()
       <button type="button" class="button quiet cancel" autofocus @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button primary confirm" @click="answer(() => emit('answer', true))">{{ t.dialogs.link.open }}</button>
+      <button type="button" class="button primary confirm" @click="answer(() => emit('answer', true))">
+        {{ t.dialogs.link.open }}
+      </button>
     </div>
   </ModalDialog>
 </template>

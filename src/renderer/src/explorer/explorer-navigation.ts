@@ -12,7 +12,11 @@ export type NavigableRow = { kind: 'note' } | { kind: 'folder' | 'file'; name: s
  * Der erste Eintrag ab `from` (zyklisch), der kein Hinweis ist, oder `undefined`.
  * Gibt es ihn nicht in dieser Richtung, bleibt der Cursor stehen.
  */
-export function nextSelectable(rows: readonly Pick<NavigableRow, 'kind'>[], from: number, step: number): number | undefined {
+export function nextSelectable(
+  rows: readonly Pick<NavigableRow, 'kind'>[],
+  from: number,
+  step: number
+): number | undefined {
   for (let next = from; next >= 0 && next < rows.length; next += step) {
     if (rows[next]!.kind !== 'note') return next
   }

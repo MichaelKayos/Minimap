@@ -60,6 +60,8 @@ flowchart TB
 
 ### 2.2 Ordner
 
+> **Überholt (9. Dezember 2026).** Diese Ordner gibt es so nicht, und es wird nicht nach `features/` umgezogen: entschieden in `.scratch/technik/issues/135-entscheidung-ordnerumzug-features.md`. Den heutigen Aufbau beschreibt [docs/architecture.md](../architecture.md). Der Abschnitt bleibt als Teil des damaligen Plans stehen.
+
 ```
 src/
   shared/

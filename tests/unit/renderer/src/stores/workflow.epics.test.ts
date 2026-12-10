@@ -6,7 +6,14 @@ import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflo
 import { feature, snapshot } from '../../../builders'
 import { gameEpics, gameFeatures } from '../../../game-repo.testutil'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 
 let workflow: ReturnType<typeof useWorkflowStore>
 
@@ -71,7 +78,9 @@ describe('Epic öffnen (workflow-board/49)', () => {
     workflow.showEpic('welt')
     workflow.showBoard('dorf')
     expect(workflow.backEpic).toEqual({ id: 'welt', title: 'Welt' })
-    workflow.snapshot = snapshot({ features: gameFeatures.map((one) => (one.id === 'dorf' ? { ...one, epic: 'farm' } : one)) })
+    workflow.snapshot = snapshot({
+      features: gameFeatures.map((one) => (one.id === 'dorf' ? { ...one, epic: 'farm' } : one))
+    })
     expect(workflow.backEpic).toBeUndefined()
     workflow.showParent()
     expect(workflow.view).toBe('features')

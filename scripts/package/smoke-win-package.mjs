@@ -34,8 +34,14 @@ writeFileSync(join(profile, 'environments.json'), JSON.stringify([{ path: projec
 writeFileSync(join(bin, 'claude.cmd'), '@ECHO off\r\nnode "%~dp0\\claude.js" %*\r\n')
 writeFileSync(join(bin, 'claude.js'), fakeClaude({ project: projectPath, breakTerminal }))
 
-const env = { ...process.env, PATH: [bin, process.env.PATH].join(delimiter), CLAUDE_CONFIG_DIR: claudeHome, MINIMAP_LANGUAGE: 'de' }
-for (const name of ['ELECTRON_RUN_AS_NODE', 'TERM_PROGRAM', 'WT_SESSION', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT']) delete env[name]
+const env = {
+  ...process.env,
+  PATH: [bin, process.env.PATH].join(delimiter),
+  CLAUDE_CONFIG_DIR: claudeHome,
+  MINIMAP_LANGUAGE: 'de'
+}
+for (const name of ['ELECTRON_RUN_AS_NODE', 'TERM_PROGRAM', 'WT_SESSION', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'])
+  delete env[name]
 
 const app = spawn(exe, [`--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`], { env, stdio: 'ignore' })
 const failure = await attachAndClose(PORT, projectPath)

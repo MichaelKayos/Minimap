@@ -7,10 +7,19 @@ import { fakeApi } from '../../../api-module'
 import { feature, snapshot } from '../../../builders'
 import { gameEpics, gameFeatures } from '../../../game-repo.testutil'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const base = defaultConfig(titles, 'a', 'b', 'c')
-const saved = (config: WorkflowConfig): { kind: 'saved'; state: WorkflowConfigState } =>
-  ({ kind: 'saved', state: { config, source: 'repo', hash: 'h2' } as WorkflowConfigState })
+const saved = (config: WorkflowConfig): { kind: 'saved'; state: WorkflowConfigState } => ({
+  kind: 'saved',
+  state: { config, source: 'repo', hash: 'h2' } as WorkflowConfigState
+})
 
 let workflow: ReturnType<typeof useWorkflowStore>
 
@@ -26,8 +35,15 @@ const savedEpics = () => fakeApi().workflow.saveConfig.mock.calls.at(-1)![0].con
 
 describe('Epics anlegen (workflow-board/50)', () => {
   it('leitet die ID aus dem Titel ab und hängt das Epic ans Ende der Liste', async () => {
-    expect(await workflow.epicWork.addEpic('  Farm und Wirtschaft 2 ', ' Ein\nSatz. ')).toEqual({ ok: true, id: 'farm-und-wirtschaft-2' })
-    expect(savedEpics().at(-1)).toEqual({ id: 'farm-und-wirtschaft-2', title: 'Farm und Wirtschaft 2', description: 'Ein Satz.' })
+    expect(await workflow.epicWork.addEpic('  Farm und Wirtschaft 2 ', ' Ein\nSatz. ')).toEqual({
+      ok: true,
+      id: 'farm-und-wirtschaft-2'
+    })
+    expect(savedEpics().at(-1)).toEqual({
+      id: 'farm-und-wirtschaft-2',
+      title: 'Farm und Wirtschaft 2',
+      description: 'Ein Satz.'
+    })
     expect(savedEpics()).toHaveLength(gameEpics.length + 1)
     expect(workflow.config?.epics.at(-1)?.id).toBe('farm-und-wirtschaft-2')
   })
@@ -48,26 +64,39 @@ describe('Epics anlegen (workflow-board/50)', () => {
   })
 
   it('schreibt nichts, wenn sich die Konfiguration inzwischen geändert hat, und sagt es', async () => {
-    fakeApi().workflow.saveConfig.mockResolvedValue({ kind: 'changed', state: { config: { ...base, epics: [] }, source: 'repo', hash: 'h9' } as WorkflowConfigState })
+    fakeApi().workflow.saveConfig.mockResolvedValue({
+      kind: 'changed',
+      state: { config: { ...base, epics: [] }, source: 'repo', hash: 'h9' } as WorkflowConfigState
+    })
     const result = await workflow.epicWork.addEpic('Neu', '')
     expect(result).toEqual({ ok: false, message: expect.stringContaining('wurde inzwischen geändert') })
   })
 
   it('trägt ein nur über epic: bekanntes Epic mit seiner ID ein', async () => {
-    expect(await workflow.epicWork.addEpic('Außenwelt', 'Portale.', 'aussenwelt')).toEqual({ ok: true, id: 'aussenwelt' })
+    expect(await workflow.epicWork.addEpic('Außenwelt', 'Portale.', 'aussenwelt')).toEqual({
+      ok: true,
+      id: 'aussenwelt'
+    })
     expect(savedEpics().at(-1)).toEqual({ id: 'aussenwelt', title: 'Außenwelt', description: 'Portale.' })
   })
 
   it('ändert beim Bearbeiten Titel und Beschreibung, nie die ID und keine spec.md', async () => {
     expect(await workflow.epicWork.changeEpic('welt', 'Weltkarte', 'Neu.')).toEqual({ ok: true, id: 'welt' })
-    expect(savedEpics().find(({ id }) => id === 'welt')).toEqual({ id: 'welt', title: 'Weltkarte', description: 'Neu.' })
+    expect(savedEpics().find(({ id }) => id === 'welt')).toEqual({
+      id: 'welt',
+      title: 'Weltkarte',
+      description: 'Neu.'
+    })
     expect(savedEpics().map(({ id }) => id)).toEqual(gameEpics.map(({ id }) => id))
     expect(fakeApi().workflow.assignEpic).not.toHaveBeenCalled()
   })
 
   it('meldet beim Bearbeiten eines inzwischen gelöschten Epics einen Fehler und schreibt nichts', async () => {
     workflow.config = { ...workflow.config!, epics: gameEpics.filter(({ id }) => id !== 'welt') }
-    expect(await workflow.epicWork.changeEpic('welt', 'Weltkarte', 'Neu.')).toEqual({ ok: false, message: 'Das Epic gibt es nicht mehr.' })
+    expect(await workflow.epicWork.changeEpic('welt', 'Weltkarte', 'Neu.')).toEqual({
+      ok: false,
+      message: 'Das Epic gibt es nicht mehr.'
+    })
     expect(fakeApi().workflow.saveConfig).not.toHaveBeenCalled()
   })
 
@@ -81,10 +110,20 @@ describe('Epics anlegen (workflow-board/50)', () => {
   })
 
   it('meldet einen Fehler beim Speichern der Konfiguration', async () => {
-    fakeApi().workflow.saveConfig.mockResolvedValue({ kind: 'failed', message: 'Platte voll' })
-    expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({ ok: false, message: expect.stringContaining('Platte voll') })
+    fakeApi().workflow.saveConfig.mockResolvedValue({
+      kind: 'failed',
+      reason: 'no-space',
+      entry: '.minimap/workflow.json'
+    })
+    expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({
+      ok: false,
+      message: expect.stringContaining('.minimap/workflow.json: Es ist kein Speicherplatz mehr frei.')
+    })
     fakeApi().workflow.saveConfig.mockRejectedValue(new Error('Verbindung weg'))
-    expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({ ok: false, message: expect.stringContaining('Verbindung weg') })
+    expect(await workflow.epicWork.addEpic('Neu', '')).toEqual({
+      ok: false,
+      message: expect.stringContaining('Verbindung weg')
+    })
   })
 })
 
@@ -94,16 +133,25 @@ describe('Features zuordnen und Epic löschen (workflow-board/50)', () => {
       { feature: 'ideen', result: { kind: 'saved' } },
       { feature: 'notizen', result: { kind: 'changed' } }
     ])
-    expect(await workflow.epicWork.assign(['ideen', 'notizen'], 'welt')).toEqual({ ok: true, saved: 1, failed: ['Notizen'], failedIds: ['notizen'] })
+    expect(await workflow.epicWork.assign(['ideen', 'notizen'], 'welt')).toEqual({
+      ok: true,
+      saved: 1,
+      failed: ['Notizen'],
+      failedIds: ['notizen']
+    })
     expect(fakeApi().workflow.assignEpic).toHaveBeenCalledWith({
       epic: 'welt',
-      features: [{ feature: 'ideen', hash: 'hash-ideen' }, { feature: 'notizen', hash: 'hash-notizen' }]
+      features: [
+        { feature: 'ideen', hash: 'hash-ideen' },
+        { feature: 'notizen', hash: 'hash-notizen' }
+      ]
     })
   })
 
   it('löscht den Eintrag und die Zeile epic: aller Features, sonst nichts', async () => {
     fakeApi().workflow.assignEpic.mockImplementation(({ features }) =>
-      Promise.resolve(features.map(({ feature: id }) => ({ feature: id, result: { kind: 'saved' as const } }))))
+      Promise.resolve(features.map(({ feature: id }) => ({ feature: id, result: { kind: 'saved' as const } })))
+    )
     const result = await workflow.epicWork.removeEpic('steuerung')
     expect(result).toEqual({ ok: true, failed: [], members: 3 })
     expect(savedEpics().map(({ id }) => id)).not.toContain('steuerung')
@@ -118,19 +166,30 @@ describe('Features zuordnen und Epic löschen (workflow-board/50)', () => {
     fakeApi().workflow.assignEpic.mockResolvedValue([
       { feature: 'gamepad', result: { kind: 'saved' } },
       { feature: 'zuschauer', result: { kind: 'changed' } },
-      { feature: 'tastatur', result: { kind: 'failed', message: 'gesperrt' } }
+      { feature: 'tastatur', result: { kind: 'failed', reason: 'locked', entry: 'tastatur/spec.md' } }
     ])
-    expect(await workflow.epicWork.removeEpic('steuerung')).toEqual({ ok: true, failed: ['Zuschauer', 'Tastatur'], members: 3 })
+    expect(await workflow.epicWork.removeEpic('steuerung')).toEqual({
+      ok: true,
+      failed: ['Zuschauer', 'Tastatur'],
+      members: 3
+    })
     expect(workflow.config?.epics.map(({ id }) => id)).not.toContain('steuerung')
   })
 
   it('nennt alle Features, wenn das Schreiben der spec.md ganz fehlschlägt', async () => {
     fakeApi().workflow.assignEpic.mockRejectedValue(new Error('weg'))
-    expect(await workflow.epicWork.removeEpic('darstellung')).toEqual({ ok: true, failed: ['Kamera', 'Licht'], members: 2 })
+    expect(await workflow.epicWork.removeEpic('darstellung')).toEqual({
+      ok: true,
+      failed: ['Kamera', 'Licht'],
+      members: 2
+    })
   })
 
   it('fasst keine spec.md an, wenn der Eintrag nicht entfernt werden konnte', async () => {
-    fakeApi().workflow.saveConfig.mockResolvedValue({ kind: 'changed', state: { config: workflow.config, source: 'repo', hash: 'h9' } as WorkflowConfigState })
+    fakeApi().workflow.saveConfig.mockResolvedValue({
+      kind: 'changed',
+      state: { config: workflow.config, source: 'repo', hash: 'h9' } as WorkflowConfigState
+    })
     expect((await workflow.epicWork.removeEpic('steuerung')).ok).toBe(false)
     expect(fakeApi().workflow.assignEpic).not.toHaveBeenCalled()
   })

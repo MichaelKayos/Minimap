@@ -73,8 +73,8 @@
   --file-red: #e8a7ae;
   --file-indigo: #bac6ed;
   --file-folder: #b5c7e4;
-  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, Menlo, monospace;
   /* Schriftgrößen: nichts unter 12 px (U25). */
   --text-s: 12px;
   --text-m: 13px;

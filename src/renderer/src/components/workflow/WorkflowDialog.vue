@@ -43,8 +43,13 @@ function submit(answer: (run: () => void) => void): void {
   else emit('submit')
 }
 
-const pick = ({ key, ctrlKey, metaKey, repeat, isComposing }: KeyboardEvent): Omit<DialogKeyEvent, 'target'> =>
-  ({ key, ctrlKey, metaKey, repeat, isComposing })
+const pick = ({ key, ctrlKey, metaKey, repeat, isComposing }: KeyboardEvent): Omit<DialogKeyEvent, 'target'> => ({
+  key,
+  ctrlKey,
+  metaKey,
+  repeat,
+  isComposing
+})
 
 function keydown(event: KeyboardEvent): void {
   const target = event.target instanceof Element ? event.target : null
@@ -72,7 +77,13 @@ function keydown(event: KeyboardEvent): void {
     <form ref="form" :aria-busy="busy || undefined" @submit.prevent="submit(answer)">
       <header class="dialog-heading">
         <h1 :id="titleId">{{ title }}</h1>
-        <button type="button" class="button quiet close" :disabled="busy" :aria-label="t.sessionDialogs.closeDialog" @click="close">
+        <button
+          type="button"
+          class="button quiet close"
+          :disabled="busy"
+          :aria-label="t.sessionDialogs.closeDialog"
+          @click="close"
+        >
           <AppIcon name="close" />
         </button>
       </header>

@@ -19,7 +19,11 @@ afterEach(() => {
 
 function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
-  const transcripts = { summaryOf: async () => ({}), neighboursOf: () => [], close: vi.fn() } as unknown as TranscriptIndex
+  const transcripts = {
+    summaryOf: async () => ({}),
+    neighboursOf: () => [],
+    close: vi.fn()
+  } as unknown as TranscriptIndex
   const archive = { isArchived: () => false, close: vi.fn() }
   const listAgents = vi.fn(async () => [])
   const data = {
@@ -28,7 +32,8 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
       transcriptChanged = changed
       return transcripts
     },
-    watchDesktopArchive: async () => archive
+    watchDesktopArchive: async () => archive,
+    watchJobs: async () => ({ close: vi.fn() })
   } as unknown as ClaudeData
   const sessions = createSessions({
     // Unter Windows gibt es auch den Zeitgeber für die Titel.
@@ -36,13 +41,20 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
     cli: { listAgents },
     data,
     appData: { read: () => undefined, setKey: vi.fn() } as unknown as AppData,
-    registry: { startPage: () => null, environmentPages, showAttention: vi.fn() },
+    registry: { startPage: () => null, environmentPages, showAttention: vi.fn(), focusedPage: () => null },
+    onFocus: () => ({ dispose: vi.fn() }),
     isAttached: () => false,
     isStopping: () => false,
     recentEnvironments: () => [],
     log: { error: vi.fn() }
   })
-  return { sessions, transcripts, archive, listAgents, changed: (change?: TranscriptChange) => transcriptChanged(change) }
+  return {
+    sessions,
+    transcripts,
+    archive,
+    listAgents,
+    changed: (change?: TranscriptChange) => transcriptChanged(change)
+  }
 }
 
 it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Titel', async () => {

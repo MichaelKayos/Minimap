@@ -59,9 +59,15 @@ vi.mock('@xterm/xterm', () => ({
     }
   }
 }))
-vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit(): void {} } }))
+vi.mock('@xterm/addon-fit', () => ({
+  FitAddon: class {
+    fit(): void {}
+  }
+}))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../../src/renderer/src/composables/use-terminal-font', () => ({ loadTerminalFont: () => Promise.resolve() }))
+vi.mock('../../../../../../src/renderer/src/composables/use-terminal-font', () => ({
+  loadTerminalFont: () => Promise.resolve()
+}))
 
 beforeEach(() => {
   xterm.instances.length = 0
@@ -118,15 +124,18 @@ describe('StartTerminal', () => {
     ['en', { kind: 'start-timeout' }, 'Connecting the terminal took too long.\r\n'],
     ['en', { kind: 'host-lost' }, '\r\nThe terminal connection was lost.\r\n'],
     ['en', { ...exited, code: 1, beforeOutput: true }, 'The terminal could not be started (code 1).\r\n']
-  ] as const)('schreibt zum Ende den Hinweis in der Sprache der App (%s: %o)', async (language, exit: PtyExit, text) => {
-    const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true, language })
-    await flushPromises()
-    api.emit('newSession.terminalExit', { requestId: 8, exit })
-    expect(xterm.instances[0]!.written).toEqual([])
-    api.emit('newSession.terminalExit', { requestId: 7, exit })
-    expect(xterm.instances[0]!.written).toEqual([text])
-    wrapper.unmount()
-  })
+  ] as const)(
+    'schreibt zum Ende den Hinweis in der Sprache der App (%s: %o)',
+    async (language, exit: PtyExit, text) => {
+      const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true, language })
+      await flushPromises()
+      api.emit('newSession.terminalExit', { requestId: 8, exit })
+      expect(xterm.instances[0]!.written).toEqual([])
+      api.emit('newSession.terminalExit', { requestId: 7, exit })
+      expect(xterm.instances[0]!.written).toEqual([text])
+      wrapper.unmount()
+    }
+  )
 
   it('schreibt bei einem gewöhnlichen Ende nichts', async () => {
     const { wrapper, api } = mountWithApp(StartTerminal, { props: { requestId: 7 }, attach: true })

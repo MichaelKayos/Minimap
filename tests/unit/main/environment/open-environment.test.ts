@@ -1,4 +1,13 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,6 +51,7 @@ const {
   openRecentEnvironment,
   openRecentEnvironmentBeside,
   recentEnvironments,
+  refreshMissing,
   restoreRecentEnvironment
 } = createEnvironmentOpener({
   appData: createAppData((name) => `${electron.userData}/${name}`),
@@ -56,7 +66,7 @@ function pageOf(window: FakeWindow): Page {
   return window.webContents as unknown as Page
 }
 const recentFile = () => join(electron.userData, 'environments.json')
-const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8'))
+const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8')).entries
 
 /** Ein Ordner unter `root`, schon aufgelöst (macOS liefert sonst /var statt /private/var). */
 function folder(name: string): string {
@@ -78,7 +88,9 @@ beforeEach(() => {
   target = createFakeWindow()
   windows.known.push(target)
   windows.showEnvironmentWindow.mockImplementation((environment: Environment) => ({
-    page: target.webContents, opened: true, environment
+    page: target.webContents,
+    opened: true,
+    environment
   }))
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -114,7 +126,11 @@ describe('Umgebung öffnen', () => {
     await openEnvironment(join(root, 'gibt-es-nicht'), pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
     expect(origin.close).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(host.dialog, origin.webContents, expect.objectContaining({ message: expect.any(String), detail: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(
+      host.dialog,
+      origin.webContents,
+      expect.objectContaining({ message: expect.any(String), detail: expect.any(String) })
+    )
   })
 
   it('weist eine Datei als Ordner ab und nennt den Pfad', async () => {
@@ -263,6 +279,25 @@ describe('Zuletzt geöffnete Umgebungen', () => {
     expect(windows.recentShown).toHaveBeenCalledWith([expect.objectContaining({ path, missing: true })])
   })
 
+  it('„fehlt“ kommt nach (technik/165): Die Liste entsteht ohne Prüfen, dann meldet refreshMissing den Hinweis', async () => {
+    const da = folder('da')
+    const weg = join(root, 'weg')
+    remember(da, weg)
+    expect(recentEnvironments().map((entry) => entry.missing)).toEqual([undefined, undefined])
+    expect(windows.recentShown).not.toHaveBeenCalled()
+
+    await refreshMissing()
+
+    expect(windows.recentShown).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ path: da }),
+      expect.objectContaining({ path: weg, missing: true })
+    ])
+    expect(recentEnvironments().map((entry) => entry.missing)).toEqual([undefined, true])
+    // Ohne Änderung meldet es nichts mehr.
+    await refreshMissing()
+    expect(windows.recentShown).toHaveBeenCalledOnce()
+  })
+
   it('öffnet einen vorhandenen Eintrag', async () => {
     const path = folder('bekannt')
     remember(path)
@@ -332,7 +367,11 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
     const origin = createFakeWindow()
     await openRecentEnvironmentBeside(path, pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
-    expect(showNotice).toHaveBeenCalledWith(host.dialog, origin.webContents, expect.objectContaining({ message: expect.any(String) }))
+    expect(showNotice).toHaveBeenCalledWith(
+      host.dialog,
+      origin.webContents,
+      expect.objectContaining({ message: expect.any(String) })
+    )
     expect(origin.close).not.toHaveBeenCalled()
   })
 

@@ -48,12 +48,20 @@ const hasTickets = computed(() => !!workflow.feature && all.value.length > 0)
 
 /** Die Zähler „braucht dich“ und „läuft“ filtern die Karten, wie im Raster. */
 const attention = ref<Attention>()
-watch(() => workflow.featureId, () => (attention.value = undefined))
+watch(
+  () => workflow.featureId,
+  () => (attention.value = undefined)
+)
 function toggleAttention(status: Attention): void {
   attention.value = attention.value === status ? undefined : status
 }
 
-const filter = computed(() => ({ query: workflow.query, openOnly: workflow.openOnly, attention: attention.value, showArchived: workflow.showArchived }))
+const filter = computed(() => ({
+  query: workflow.query,
+  openOnly: workflow.openOnly,
+  attention: attention.value,
+  showArchived: workflow.showArchived
+}))
 const filtersActive = computed(() => filtersActiveOf(filter.value))
 /** Archivierte nur mit „Archiv zeigen“, dann in ihrer eigenen Spalte. */
 const shown = computed(() => filterTickets(all.value, filter.value, workflow.sessionState, workflow.typeName).shown)
@@ -65,14 +73,21 @@ function resetFilters(): void {
   if (workflow.openOnly) workflow.setOpenOnly(false)
 }
 
-const columns = computed(() => (workflow.config
-  ? boardColumns(workflow.config, shown.value, {
-    openOnly: workflow.openOnly,
-    showArchived: workflow.showArchived,
-    archivedCount: counts.value.archived,
-    archiveTitle: t.value.workflow.board.archiveColumn
-  }, workflow.sortForColumn)
-  : []))
+const columns = computed(() =>
+  workflow.config
+    ? boardColumns(
+        workflow.config,
+        shown.value,
+        {
+          openOnly: workflow.openOnly,
+          showArchived: workflow.showArchived,
+          archivedCount: counts.value.archived,
+          archiveTitle: t.value.workflow.board.archiveColumn
+        },
+        workflow.sortForColumn
+      )
+    : []
+)
 const showColumns = computed(() => hasTickets.value && workflow.layout === 'board')
 
 /** Die Liste: dieselben Tickets in derselben Reihenfolge wie in den Spalten. */
@@ -100,25 +115,34 @@ async function keyMove(event: KeyboardEvent, ticket: Ticket): Promise<void> {
 }
 
 /** Die Karte wandert in eine andere Spalte und wird neu gebaut; der Fokus geht mit. */
-watch(columns, () => {
-  const path = refocus.value
-  if (!path) return
-  const title = page.value?.querySelector<HTMLElement>(`.card-title[data-path="${CSS.escape(path)}"]`)
-  // Hat der Titel den Fokus noch, steht die Karte noch in der alten Spalte: weiter warten.
-  if (title && document.activeElement !== title) {
-    title.focus()
-    refocus.value = undefined
-  }
-}, { flush: 'post' })
+watch(
+  columns,
+  () => {
+    const path = refocus.value
+    if (!path) return
+    const title = page.value?.querySelector<HTMLElement>(`.card-title[data-path="${CSS.escape(path)}"]`)
+    // Hat der Titel den Fokus noch, steht die Karte noch in der alten Spalte: weiter warten.
+    if (title && document.activeElement !== title) {
+      title.focus()
+      refocus.value = undefined
+    }
+  },
+  { flush: 'post' }
+)
 
 /* Das geöffnete Ticket rollt ins Bild, etwa ein eben angelegtes unten in einer langen Spalte (workflow-board/39). */
-watch(() => workflow.ticketPath, async (path) => {
-  if (!path) return
-  await nextTick()
-  const title = page.value?.querySelector<HTMLElement>(`.card-title[data-path="${CSS.escape(path)}"]`)
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  title?.closest('.card, tr')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
-})
+watch(
+  () => workflow.ticketPath,
+  async (path) => {
+    if (!path) return
+    await nextTick()
+    const title = page.value?.querySelector<HTMLElement>(`.card-title[data-path="${CSS.escape(path)}"]`)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    title
+      ?.closest('.card, tr')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }
+)
 
 /** Liegt das Board vorn: Es ist zu sehen. Unter einem Overlay kommt die Taste gar nicht an (`useWindowKey`). */
 const boardInFront = (): boolean => !!page.value && page.value.offsetParent !== null
@@ -148,14 +172,26 @@ useWindowKey(onKeydown)
       >
         <AppIcon name="back" /> {{ workflow.backEpic.title }}
       </button>
-      <button v-else type="button" class="button quiet back" :title="t.workflow.board.backTitle" @click="workflow.showFeatures()">
+      <button
+        v-else
+        type="button"
+        class="button quiet back"
+        :title="t.workflow.board.backTitle"
+        @click="workflow.showFeatures()"
+      >
         <AppIcon name="back" /> {{ t.workflow.board.back }}
       </button>
       <div class="title-row">
         <BoardHeading />
         <BoardActions v-if="canAdd" />
       </div>
-      <BoardSummary v-if="hasTickets" :attention="attention" :counts="counts" :shown="shown.length" @toggle="toggleAttention" />
+      <BoardSummary
+        v-if="hasTickets"
+        :attention="attention"
+        :counts="counts"
+        :shown="shown.length"
+        @toggle="toggleAttention"
+      />
       <BoardFilters v-if="hasTickets" ref="filters" :archived="counts.archived" />
     </header>
 
@@ -170,7 +206,9 @@ useWindowKey(onKeydown)
     <BoardEmpty v-else-if="!all.length" />
     <p v-else-if="!shown.length" class="notice board-notice no-match">
       {{ t.workflow.board.noMatch }}
-      <button v-if="filtersActive" type="button" class="text-button reset" @click="resetFilters">{{ t.workflow.board.resetFilters }}</button>
+      <button v-if="filtersActive" type="button" class="text-button reset" @click="resetFilters">
+        {{ t.workflow.board.resetFilters }}
+      </button>
     </p>
 
     <BoardColumns v-if="showColumns" v-model:info-open="infoOpen" :columns="columns" @key-move="keyMove" />

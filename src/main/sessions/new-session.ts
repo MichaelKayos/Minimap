@@ -8,6 +8,7 @@ import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
+import { cwdMatches, pathPlatformFor, type PathPlatform } from '../../shared/path-containment'
 import { backgroundedAttachId, newSessionArguments } from '../../shared/claude/claude-cli'
 import { bypassDisclaimerArguments, commandNames } from '../adapters/claude-cli'
 import { resolveFolder } from '../environment/folders'
@@ -16,11 +17,12 @@ import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
 import { isAttached } from '../terminal/terminals'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 
-/** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
-const pending = new Map<Promise<StartSessionResult>, Page>()
+/** Die laufenden Starts, mit dem Fenster, das sie verlangt hat, seiner Umgebung und deren Pfadregeln. */
+const pending = new Map<Promise<StartSessionResult>, { owner: Page; environmentPath: string; platform: PathPlatform }>()
 /**
  * Neue Sessions, die ihr Fenster noch nicht angehängt hat. Nur dieses darf es:
  * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
@@ -134,10 +136,11 @@ async function start(
     )
     if (found) return { sessionId: found, attachId }
   }
-  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
-    .catch((error: unknown) => {
+  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId)).catch(
+    (error: unknown) => {
       throw new Failed('cli-failed', `${text.listFailed(attachId)}\n${String(error)}`)
-    })
+    }
+  )
   if (!sessionId) throw new Failed('cli-failed', `${text.notListed(attachId)}\n${output}`)
   return { sessionId, attachId }
 }
@@ -171,20 +174,43 @@ export function startNewSession(
       })
     )
     .finally(() => pending.delete(result))
-  pending.set(result, owner)
+  pending.set(result, { owner, environmentPath, platform: pathPlatformFor(dependencies.platform.id) })
   return result
 }
 
 /**
+ * Kann eine Session aus einem Start in `started` auch zur Umgebung `asking`
+ * gehören? Ja, wenn einer der Pfade den anderen enthält: Eine Session gehört
+ * zu jeder Umgebung, in der ihr Arbeitsordner liegt (`cwdMatches`), und der
+ * Startordner kann ein Unterordner sein.
+ */
+function mayShareSessions(started: string, asking: string, platform: PathPlatform): boolean {
+  return cwdMatches(started, asking, platform) || cwdMatches(asking, started, platform)
+}
+
+/**
  * Darf `asking` die Session anhängen? Läuft gerade ein Start eines anderen
- * Fensters, wartet das darauf: Erst danach steht fest, welche Session neu ist.
+ * Fensters, dessen Session auch zur Umgebung von `asking` gehören kann
+ * (dieselbe, ein Ober- oder Unterordner), wartet das darauf: Erst danach steht
+ * fest, welche Session neu ist. Ein Start in einer fremden Umgebung hält es
+ * nicht auf (sessions/46): Seine Session liegt dort nicht. Kennt der Aufrufer
+ * die Umgebung von `asking` nicht, wartet es auf jeden Start, sicherheitshalber.
  * Hat `asking` sie gerade gestartet, kommt ihre kurze ID aus dem Start mit.
  */
 export async function mayAttach(
   sessionId: string,
-  asking: Page
+  asking: Page,
+  environmentPath?: string
 ): Promise<false | { attachId?: AttachId | undefined }> {
-  await Promise.all([...pending].filter(([, owner]) => owner.id !== asking.id).map(([result]) => result))
+  await Promise.all(
+    [...pending]
+      .filter(
+        ([, start]) =>
+          start.owner.id !== asking.id &&
+          (environmentPath === undefined || mayShareSessions(start.environmentPath, environmentPath, start.platform))
+      )
+      .map(([result]) => result)
+  )
   const reservation = reserved.get(sessionId)
   if (reservation && reservation.owner.id !== asking.id) return false
   reserved.delete(sessionId)

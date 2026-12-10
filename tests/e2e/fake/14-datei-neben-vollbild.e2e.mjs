@@ -1,14 +1,27 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Key, expect, find, findAll, inPage, keys, pause, pointer, releaseInput, test, textOf, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  findAll,
+  inPage,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  test,
+  textOf,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { project, backToGrid, menuOf, chooseInEntryMenu, restoreMenus } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Datei neben das Vollbild ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) =>
-      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const second = 'zweite-notiz.md'
     const fileRow = (name) => find(`[role="treeitem"][title="${name}"]`)
     const terminalHost = () => find('.pane:not(.preview) .host')
@@ -31,21 +44,27 @@ nordlicht(({ openProject }) => {
     }
 
     const attachStarted = (attachId) =>
-      waitUntil(() => received(attachId).then(() => true, () => false))
+      waitUntil(() =>
+        received(attachId).then(
+          () => true,
+          () => false
+        )
+      )
 
     /** Breite und Lage des Hauptbereichs, damit „halbiert“ messbar ist. */
-    const rects = () => inPage(() => {
-      const box = (element) => {
-        const rect = element?.getBoundingClientRect()
-        return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
-      }
-      return {
-        content: box(document.querySelector('.content')),
-        session: box(document.querySelector('.fullscreen:not(.hidden)')),
-        previews: [...document.querySelectorAll('.file-preview')].map(box),
-        terminal: box(document.querySelector('.pane:not(.preview) .host'))
-      }
-    })
+    const rects = () =>
+      inPage(() => {
+        const box = (element) => {
+          const rect = element?.getBoundingClientRect()
+          return rect && { x: Math.round(rect.x), width: Math.round(rect.width) }
+        }
+        return {
+          content: box(document.querySelector('.content')),
+          session: box(document.querySelector('.fullscreen:not(.hidden)')),
+          previews: [...document.querySelectorAll('.file-preview')].map(box),
+          terminal: box(document.querySelector('.pane:not(.preview) .host'))
+        }
+      })
 
     /** Die Hälfte liegt links oder rechts und ist halb so breit wie der Hauptbereich. */
     const isHalf = (box, content, side) =>
@@ -90,7 +109,8 @@ nordlicht(({ openProject }) => {
         // Ein Klick in die Session macht sie aktiv.
         await terminalHost().click()
         await waitUntil(async () =>
-          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled))
+          (await menuOf(fileRow(second))).some(([l, enabled]) => l === 'In Session einfügen' && enabled)
+        )
         await chooseInEntryMenu('In Session einfügen')
         await waitUntil(async () => (await received('geteilt8')).includes(second))
         expect(await received('geteilt8')).toBe(`\x1b[200~@${second} \x1b[201~`)
@@ -279,7 +299,9 @@ nordlicht(({ openProject }) => {
       expect(share((await rects()).previews[0], now.content)).toBe(15)
 
       // Tastatursteuerung behält den Fokus am Teiler, auch neben einem Terminal.
-      await inPage(() => document.querySelector('[role="separator"]:not([aria-controls="environment-explorer"])').focus())
+      await inPage(() =>
+        document.querySelector('[role="separator"]:not([aria-controls="environment-explorer"])').focus()
+      )
       await keys(Key.Home)
       await expect(divider()).toHaveAttribute('aria-valuenow', '15')
       await keys(Key.ArrowRight)

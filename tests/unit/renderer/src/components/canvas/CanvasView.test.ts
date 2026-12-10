@@ -14,7 +14,11 @@ const flow = await vi.hoisted(async () => {
     selectedNodes: ref<{ id: string }[]>([]),
     selectedEdges: ref<{ id: string }[]>([]),
     viewport: ref({ x: 0, y: 0, zoom: 1 }),
-    store: { dimensions: { width: 0, height: 0 }, nodes: [] as { id: string; hidden?: boolean }[], edges: [] as { id: string; hidden?: boolean }[] }
+    store: {
+      dimensions: { width: 0, height: 0 },
+      nodes: [] as { id: string; hidden?: boolean }[],
+      edges: [] as { id: string; hidden?: boolean }[]
+    }
   }
 })
 vi.mock('@xyflow/vue', async () => {
@@ -29,8 +33,29 @@ vi.mock('@xyflow/vue', async () => {
     VueFlow: define({
       name: 'VueFlow',
       props: ['id', 'nodes', 'edges', 'nodesDraggable', 'nodesConnectable', 'edgesReconnectable'],
-      emits: ['update:nodes', 'update:edges', 'init', 'nodesInitialized', 'connectStart', 'connect', 'connectEnd', 'reconnectStart', 'reconnect', 'reconnectEnd', 'nodeDoubleClick', 'nodeDragStart', 'nodeDrag', 'nodeDragStop', 'selectionDragStart', 'selectionDrag', 'selectionDragStop'],
-      setup: (_props, { slots }) => () => render('div', { class: 'vue-flow' }, slots['default']?.())
+      emits: [
+        'update:nodes',
+        'update:edges',
+        'init',
+        'nodesInitialized',
+        'connectStart',
+        'connect',
+        'connectEnd',
+        'reconnectStart',
+        'reconnect',
+        'reconnectEnd',
+        'nodeDoubleClick',
+        'nodeDragStart',
+        'nodeDrag',
+        'nodeDragStop',
+        'selectionDragStart',
+        'selectionDrag',
+        'selectionDragStop'
+      ],
+      setup:
+        (_props, { slots }) =>
+        () =>
+          render('div', { class: 'vue-flow' }, slots['default']?.())
     }),
     setupVueFlow: () => ({
       fitView: vi.fn(),
@@ -51,7 +76,9 @@ vi.mock('@xyflow/vue', async () => {
 })
 
 // Der Arbeits-Thread rendert Markdown; ohne ihn zeigen die Knoten den reinen Text.
-vi.mock('../../../../../../src/renderer/src/preview/renderer', () => ({ createRenderer: () => ({ render: vi.fn(), close: vi.fn() }) }))
+vi.mock('../../../../../../src/renderer/src/preview/renderer', () => ({
+  createRenderer: () => ({ render: vi.fn(), close: vi.fn() })
+}))
 
 /** So lange nach der letzten Änderung wird geschrieben (`canvas/document.ts`). */
 const SAVE_DELAY_MS = 500
@@ -66,7 +93,10 @@ const TEXT = JSON.stringify({
 const FileSearchStub = defineComponent({
   name: 'FileSearch',
   emits: ['close', 'open'],
-  setup: (_props, { emit }) => () => h('button', { class: 'pick', onClick: () => emit('open', 'v/Notizen/neu.md') }, 'wählen')
+  setup:
+    (_props, { emit }) =>
+    () =>
+      h('button', { class: 'pick', onClick: () => emit('open', 'v/Notizen/neu.md') }, 'wählen')
 })
 
 /** Jede Ansicht hängt am Fenster (Tasten) und an der Fake-API; keine darf in den nächsten Test hineinwirken. */
@@ -86,7 +116,12 @@ interface Options {
   half?: 'primary' | 'secondary'
   active?: boolean
   text?: string | null
-  save?: (input: { path: string; baseHash: string; text: string; create?: boolean | undefined }) => Promise<CanvasSaveResult>
+  save?: (input: {
+    path: string
+    baseHash: string
+    text: string
+    create?: boolean | undefined
+  }) => Promise<CanvasSaveResult>
 }
 
 async function open({ path = 'plan.canvas', half = 'primary', active = true, text = TEXT, save }: Options = {}) {
@@ -96,7 +131,11 @@ async function open({ path = 'plan.canvas', half = 'primary', active = true, tex
     stubs: { FileSearch: FileSearchStub },
     attach: true
   })
-  const update = async (state: Parameters<typeof mounted.api.emit<'canvas.update'>>[1]['state'], slot = half, from = path) => {
+  const update = async (
+    state: Parameters<typeof mounted.api.emit<'canvas.update'>>[1]['state'],
+    slot = half,
+    from = path
+  ) => {
     mounted.api.emit('canvas.update', { slot, path: from, state })
     await flushPromises()
   }
@@ -107,7 +146,10 @@ async function open({ path = 'plan.canvas', half = 'primary', active = true, tex
 }
 
 /** Der Text, den die Ansicht zuletzt zum Schreiben gab. */
-function written(api: Awaited<ReturnType<typeof open>>['api']): { nodes: { id: string; [k: string]: unknown }[]; edges: { id: string; [k: string]: unknown }[] } {
+function written(api: Awaited<ReturnType<typeof open>>['api']): {
+  nodes: { id: string; [k: string]: unknown }[]
+  edges: { id: string; [k: string]: unknown }[]
+} {
   const calls = api.canvas.save.mock.calls
   return JSON.parse(calls[calls.length - 1]![0].text)
 }
@@ -154,7 +196,11 @@ describe('CanvasView', () => {
   it('beachtet nur Meldungen der eigenen Hälfte und Datei', async () => {
     const { wrapper, update, api, vueFlow } = await open()
     await update({ kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' }, 'secondary')
-    await update({ kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' }, 'primary', 'andere.canvas')
+    await update(
+      { kind: 'text', text: JSON.stringify({ nodes: [], edges: [] }), hash: 'z' },
+      'primary',
+      'andere.canvas'
+    )
     expect((vueFlow().props('nodes') as unknown[]).length).toBe(2)
     api.emit('canvas.files', { slot: 'secondary', files: {} })
     wrapper.unmount()
@@ -170,7 +216,10 @@ describe('CanvasView', () => {
     it('legt einen Textknoten in der Mitte der Fläche an und schreibt nach der Wartezeit', async () => {
       vi.useFakeTimers()
       const { wrapper, api } = await open()
-      await wrapper.findAll('[aria-label="Canvas bearbeiten"] button').find((b) => b.text() === 'Text')!.trigger('click')
+      await wrapper
+        .findAll('[aria-label="Canvas bearbeiten"] button')
+        .find((b) => b.text() === 'Text')!
+        .trigger('click')
       await flushPromises()
       expect(api.canvas.save).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
@@ -202,7 +251,8 @@ describe('CanvasView', () => {
     it('legt Gruppe und Link an, und nur gültige Adressen', async () => {
       vi.useFakeTimers()
       const { wrapper, api } = await open()
-      const button = (name: string) => wrapper.findAll('[aria-label="Canvas bearbeiten"] button').find((b) => b.text() === name)!
+      const button = (name: string) =>
+        wrapper.findAll('[aria-label="Canvas bearbeiten"] button').find((b) => b.text() === name)!
       await button('Gruppe').trigger('click')
       await flushPromises()
       await button('Link').trigger('click')
@@ -218,7 +268,10 @@ describe('CanvasView', () => {
     it('öffnet die Dateisuche und legt den gewählten Pfad als Dateiknoten an', async () => {
       vi.useFakeTimers()
       const { wrapper, api } = await open()
-      await wrapper.findAll('[aria-label="Canvas bearbeiten"] button').find((b) => b.text() === 'Datei')!.trigger('click')
+      await wrapper
+        .findAll('[aria-label="Canvas bearbeiten"] button')
+        .find((b) => b.text() === 'Datei')!
+        .trigger('click')
       await wrapper.get('.pick').trigger('click')
       await flushPromises()
       expect(wrapper.find('.pick').exists()).toBe(false)
@@ -230,10 +283,16 @@ describe('CanvasView', () => {
     it('berichtigt den Pfad, sobald der Hauptprozess das Ziel meldet', async () => {
       vi.useFakeTimers()
       const { wrapper, api } = await open()
-      await wrapper.findAll('[aria-label="Canvas bearbeiten"] button').find((b) => b.text() === 'Datei')!.trigger('click')
+      await wrapper
+        .findAll('[aria-label="Canvas bearbeiten"] button')
+        .find((b) => b.text() === 'Datei')!
+        .trigger('click')
       await wrapper.get('.pick').trigger('click')
       await flushPromises()
-      api.emit('canvas.files', { slot: 'primary', files: { 'v/Notizen/neu.md': { path: 'v/v/Notizen/neu.md', preview: { kind: 'none' } } } })
+      api.emit('canvas.files', {
+        slot: 'primary',
+        files: { 'v/Notizen/neu.md': { path: 'v/v/Notizen/neu.md', preview: { kind: 'none' } } }
+      })
       await flushPromises()
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       // Das Ziel liegt unter dem Vault `v`: Der Pfad im Knoten gilt ab dort.
@@ -257,7 +316,10 @@ describe('CanvasView', () => {
       api.emit('canvas.files', { slot: 'primary', files: { 'a.md': { path: 'a.md', preview: { kind: 'none' } } } })
       await flushPromises()
       expect(shown()).toEqual({ 'a.md': { path: 'a.md', preview: { kind: 'none' } } })
-      api.emit('canvas.files', { slot: 'primary', files: { 'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } } } })
+      api.emit('canvas.files', {
+        slot: 'primary',
+        files: { 'b.txt': { path: 'b.txt', preview: { kind: 'none', tooLarge: true } } }
+      })
       await flushPromises()
       // Beide stehen da; die frühere wurde nicht verdrängt.
       expect(shown()).toEqual({
@@ -318,7 +380,9 @@ describe('CanvasView', () => {
       const { wrapper, api, vueFlow } = await open()
       vueFlow().vm.$emit('connect', { source: 'a', target: 'b', sourceHandle: 'right', targetHandle: 'left' })
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
-      expect(written(api).edges).toEqual([expect.objectContaining({ fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })])
+      expect(written(api).edges).toEqual([
+        expect.objectContaining({ fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' })
+      ])
       wrapper.unmount()
     })
 
@@ -335,9 +399,14 @@ describe('CanvasView', () => {
         })
       })
       vueFlow().vm.$emit('reconnectStart', { edge: { id: 'e' }, handleType: 'source' })
-      vueFlow().vm.$emit('reconnect', { edge: { id: 'e' }, connection: { source: 'a', target: 'c', sourceHandle: 'right', targetHandle: 'top' } })
+      vueFlow().vm.$emit('reconnect', {
+        edge: { id: 'e' },
+        connection: { source: 'a', target: 'c', sourceHandle: 'right', targetHandle: 'top' }
+      })
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
-      expect(written(api).edges).toEqual([expect.objectContaining({ id: 'e', fromNode: 'a', toNode: 'c', toSide: 'top' })])
+      expect(written(api).edges).toEqual([
+        expect.objectContaining({ id: 'e', fromNode: 'a', toNode: 'c', toSide: 'top' })
+      ])
       wrapper.unmount()
     })
   })
@@ -351,7 +420,11 @@ describe('CanvasView', () => {
       await wrapper.get('button.remove').trigger('click')
       press('z', { ctrlKey: true })
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
-      expect(written(api).nodes.map((n) => n.id).sort()).toEqual(['a', 'b'])
+      expect(
+        written(api)
+          .nodes.map((n) => n.id)
+          .sort()
+      ).toEqual(['a', 'b'])
       press('z', { ctrlKey: true, shiftKey: true })
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       expect(written(api).nodes.map((n) => n.id)).toEqual(['b'])
@@ -394,7 +467,9 @@ describe('CanvasView', () => {
       const { wrapper, api } = await open()
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
-      const input = wrapper.get('.link-field, [aria-label="Stil der Auswahl"] input, [aria-label="Stil der Auswahl"] select')
+      const input = wrapper.get(
+        '.link-field, [aria-label="Stil der Auswahl"] input, [aria-label="Stil der Auswahl"] select'
+      )
       input.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       expect(api.canvas.save).not.toHaveBeenCalled()
@@ -420,7 +495,10 @@ describe('CanvasView', () => {
       const banner = wrapper.get('[role=status]')
       expect(banner.classes()).toContain('is-deleted')
       expect(banner.text()).toContain('Die Datei wurde gelöscht oder umbenannt.')
-      await banner.findAll('button').find((b) => b.text() === 'Wiederherstellen')!.trigger('click')
+      await banner
+        .findAll('button')
+        .find((b) => b.text() === 'Wiederherstellen')!
+        .trigger('click')
       await flushPromises()
       expect(api.canvas.save).toHaveBeenCalledWith(expect.objectContaining({ create: true }))
       wrapper.unmount()
@@ -429,14 +507,18 @@ describe('CanvasView', () => {
     it('meldet „Schließen“ des Hinweises „gelöscht“ nach oben', async () => {
       const { wrapper, update } = await open()
       await update({ kind: 'unavailable', reason: 'missing' })
-      await wrapper.get('[role=status]').findAll('button').find((b) => b.text() === 'Schließen')!.trigger('click')
+      await wrapper
+        .get('[role=status]')
+        .findAll('button')
+        .find((b) => b.text() === 'Schließen')!
+        .trigger('click')
       expect(wrapper.emitted('close')).toHaveLength(1)
       wrapper.unmount()
     })
 
     it('zeigt einen Schreibfehler mit „Erneut versuchen“', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
@@ -444,7 +526,7 @@ describe('CanvasView', () => {
       await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS)
       const banner = wrapper.get('[role=status]')
       expect(banner.classes()).toContain('is-saveFailed')
-      expect(banner.text()).toContain('gesperrt')
+      expect(banner.text()).toContain('a.canvas: Ein anderes Programm hält die Datei.')
       const before = api.canvas.save.mock.calls.length
       await banner.get('button').trigger('click')
       await flushPromises()
@@ -469,7 +551,7 @@ describe('CanvasView', () => {
 
     it('schreibt vor dem Schließen und fragt erst, wenn es dreimal scheitert', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
       const { wrapper, api } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
@@ -487,7 +569,7 @@ describe('CanvasView', () => {
 
     it('lässt nach „Verwerfen“ in der Rückfrage der App schließen', async () => {
       vi.useFakeTimers()
-      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', message: 'gesperrt' })
+      const save = () => Promise.resolve<CanvasSaveResult>({ kind: 'failed', reason: 'locked', entry: 'a.canvas' })
       const { wrapper } = await open({ save })
       flow.selectedNodes.value = [{ id: 'a' }]
       await flushPromises()
@@ -536,19 +618,36 @@ describe('CanvasView', () => {
     it('meldet die Dateien der Knoten im Ausschnitt, gedrosselt und nur bei Änderung', async () => {
       vi.useFakeTimers()
       const { wrapper, api, update } = await open({
-        text: JSON.stringify({ nodes: [{ id: 'f', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' }], edges: [] })
+        text: JSON.stringify({
+          nodes: [{ id: 'f', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' }],
+          edges: []
+        })
       })
       await vi.advanceTimersByTimeAsync(250)
-      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({ slot: 'primary', canvasPath: 'plan.canvas', files: ['a.md'] })
+      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({
+        slot: 'primary',
+        canvasPath: 'plan.canvas',
+        files: ['a.md']
+      })
       const calls = api.canvas.watchFiles.mock.calls.length
       await update({
         kind: 'text',
-        text: JSON.stringify({ nodes: [{ id: 'f', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' }, { id: 'g', type: 'file', x: 0, y: 100, width: 100, height: 50, file: 'b.md' }], edges: [] }),
+        text: JSON.stringify({
+          nodes: [
+            { id: 'f', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' },
+            { id: 'g', type: 'file', x: 0, y: 100, width: 100, height: 50, file: 'b.md' }
+          ],
+          edges: []
+        }),
         hash: 'h9'
       })
       expect(api.canvas.watchFiles.mock.calls.length).toBe(calls)
       await vi.advanceTimersByTimeAsync(250)
-      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({ slot: 'primary', canvasPath: 'plan.canvas', files: ['a.md', 'b.md'] })
+      expect(api.canvas.watchFiles).toHaveBeenLastCalledWith({
+        slot: 'primary',
+        canvasPath: 'plan.canvas',
+        files: ['a.md', 'b.md']
+      })
       wrapper.unmount()
     })
   })

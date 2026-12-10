@@ -16,9 +16,15 @@ export const APP_FILES = {
 
 export type AppFile = (typeof APP_FILES)[keyof typeof APP_FILES]
 
+/**
+ * Jede Datei ist ein JSON-Objekt und trägt `version` (die Fassung der App, die sie
+ * schrieb); der Adapter setzt sie beim Schreiben und nimmt sie beim Lesen weg. Eine Datei
+ * ohne `version` gilt als Fassung 1. Gültiges JSON in anderer Form (Liste, Zahl, `null`)
+ * gilt wie eine Datei, die kein JSON ist.
+ */
 export interface AppData {
   /**
-   * Der Inhalt der Datei; `undefined`, wenn es sie nicht gibt oder sie kein JSON enthält.
+   * Der Inhalt der Datei, ohne `version`; `undefined`, wenn es sie nicht gibt oder sie kein JSON enthält.
    * Ist sie nicht lesbar, wirft der Aufruf: Nicht lesbar heißt nicht leer.
    */
   read(file: AppFile): unknown

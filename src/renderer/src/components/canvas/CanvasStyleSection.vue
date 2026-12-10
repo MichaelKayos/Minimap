@@ -78,7 +78,9 @@ function leave(event: KeyboardEvent): void {
 
 .field select {
   padding-right: 24px;
-  background-position: right 13px center, right 7px center;
+  background-position:
+    right 13px center,
+    right 7px center;
 }
 
 .field input {

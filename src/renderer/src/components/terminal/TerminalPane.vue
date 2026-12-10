@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { attachFollowUp, exitFollowUp } from '../../sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../sessions/attach-outcome'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
@@ -251,7 +251,8 @@ function keepSelection(event: MouseEvent): void {
 function fit(): void {
   if (!host.value?.clientWidth || !host.value.clientHeight) return
   // Für die E2E: wie oft ein Terminal neu rechnet.
-  if (__MINIMAP_E2E__) Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
+  if (__MINIMAP_E2E__)
+    Object.assign(host.value, { minimapFits: ((host.value as { minimapFits?: number }).minimapFits ?? 0) + 1 })
   fitAddon.fit()
 }
 
@@ -385,6 +386,14 @@ async function afterAttach(sessionId: string, next: ReturnType<typeof attachFoll
   }
 }
 
+/** Nach der Antwort des Hauptprozesses: aufräumen, was inzwischen nicht mehr gebraucht wird, dann weiter. */
+async function settleAttach(sessionId: string, attached: boolean): Promise<void> {
+  // Schon abgebaut und kein neues Terminal der Session hier: Das `attach` endet gleich wieder (terminal/28).
+  if (orphanedAttach(attached, unmounted, store.openIds.includes(sessionId))) store.detach(sessionId)
+  if (!attached) store.attachDone(turn)
+  await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
+}
+
 async function attach(): Promise<void> {
   const { sessionId } = props
   listen(sessionId)
@@ -404,14 +413,9 @@ async function attach(): Promise<void> {
     }
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
-    resizes = resizeThrottle(
-      (next) => api.terminal.resize({ sessionId, size: next }),
-      sizing.resizeIntervalMs,
-      size
-    )
+    resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
     const attached = await api.terminal.attach({ sessionId, size })
-    if (!attached) store.attachDone(turn)
-    await afterAttach(sessionId, attachFollowUp(attached ? 'attached' : 'elsewhere', unmounted))
+    await settleAttach(sessionId, attached)
   } catch (error) {
     store.attachDone(turn)
     if (attachFollowUp('failed', unmounted) === 'nothing') return
@@ -463,8 +467,8 @@ function dragOver(event: DragEvent): void {
 
 function dragLeave(event: DragEvent): void {
   const surface = event.currentTarget
-  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node &&
-      surface.contains(event.relatedTarget)) return
+  if (surface instanceof HTMLElement && event.relatedTarget instanceof Node && surface.contains(event.relatedTarget))
+    return
   dragOverTerminal.value = false
 }
 
@@ -553,12 +557,17 @@ watch(
 
 // Außerhalb des Vollbilds nimmt das Terminal nichts an.
 watch(() => props.fullscreen, syncInsertable)
-watch(() => drag.dragging, (dragging) => {
-  if (!dragging) dragOverTerminal.value = false
-})
+watch(
+  () => drag.dragging,
+  (dragging) => {
+    if (!dragging) dragOverTerminal.value = false
+  }
+)
 
 onUnmounted(() => {
   unmounted = true
+  // Mit dem Terminal endet sein `claude attach` (terminal/28).
+  store.detach(props.sessionId)
   syncInsertable()
   screen.dispose()
   store.attachDone(turn)
@@ -590,7 +599,12 @@ onUnmounted(() => {
     </div>
   </Teleport>
   <Teleport to="body">
-    <p v-if="linkTip" class="link-tip" role="tooltip" :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }">
+    <p
+      v-if="linkTip"
+      class="link-tip"
+      role="tooltip"
+      :style="{ left: `${linkTip.x + 12}px`, top: `${linkTip.y + 16}px` }"
+    >
       {{ linkTip.uri }}
     </p>
   </Teleport>

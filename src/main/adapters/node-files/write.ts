@@ -6,7 +6,19 @@
  */
 import { randomBytes } from 'node:crypto'
 import { constants, realpathSync } from 'node:fs'
-import { chmod, link, lstat, mkdir, readdir, rename, rm, rmdir, unlink, writeFile, type FileHandle } from 'node:fs/promises'
+import {
+  chmod,
+  link,
+  lstat,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  unlink,
+  writeFile,
+  type FileHandle
+} from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { containsPath } from '../../../shared/path-containment'
 import { sha256OfBytes } from '../node-hash'
@@ -48,7 +60,9 @@ export function writing(environment: string): { busy: boolean; stamp: number } {
 
 /** Merkt, wann die App selbst nach `target` schreibt (`writing`), in jeder Umgebung, die es enthält. */
 export async function marked<T>(target: string, run: () => Promise<T>): Promise<T> {
-  const touched = [...environments.values()].filter(({ paths }) => paths.some((path) => containsPath(path, target, pathPlatform)))
+  const touched = [...environments.values()].filter(({ paths }) =>
+    paths.some((path) => containsPath(path, target, pathPlatform))
+  )
   for (const one of touched) {
     one.active++
     one.stamp++
@@ -65,7 +79,11 @@ export async function marked<T>(target: string, run: () => Promise<T>): Promise<
 
 export const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code
 
-/** Unter Windows scheitert das Ersetzen, solange ein anderes Programm die Datei hält. */
+/**
+ * Unter Windows scheitert das Ersetzen, solange ein anderes Programm die Datei
+ * hält; nur dort lohnt das Warten. Anderswo sind dieselben Codes echte
+ * Absagen (Rechte, Besitzer): Sie gehen sofort weiter.
+ */
 const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES'])
 const RENAME_TRIES = 10
 const RENAME_PAUSE_MS = 20
@@ -98,11 +116,15 @@ async function refusal(target: string, expect: Exclude<TargetExpectation, 'absen
 }
 
 /**
- * Die eine Wiederholregel: bei `BUSY` bis zu `RENAME_TRIES` Versuche im Abstand
+ * Die eine Wiederholregel: unter Windows bei `BUSY` bis zu `RENAME_TRIES` Versuche im Abstand
  * von `RENAME_PAUSE_MS`. Vor jedem Versuch gilt `expect` neu: Die Wiederholung
  * greift gerade dann, wenn ein anderes Programm die Datei hält und schreibt.
  */
-async function replaceWith(temp: string, target: string, expect: Exclude<TargetExpectation, 'absent'>): Promise<'saved' | 'changed'> {
+async function replaceWith(
+  temp: string,
+  target: string,
+  expect: Exclude<TargetExpectation, 'absent'>
+): Promise<'saved' | 'changed'> {
   for (let attempt = 1; ; attempt++) {
     const refused = await refusal(target, expect)
     if (refused) return refused
@@ -110,7 +132,7 @@ async function replaceWith(temp: string, target: string, expect: Exclude<TargetE
       await rename(temp, target)
       return 'saved'
     } catch (error) {
-      if (attempt >= RENAME_TRIES || !BUSY.has(codeOf(error) ?? '')) throw error
+      if (attempt >= RENAME_TRIES || platform.id !== 'win32' || !BUSY.has(codeOf(error) ?? '')) throw error
       await wait(RENAME_PAUSE_MS)
     }
   }
@@ -122,8 +144,12 @@ async function replaceWith(temp: string, target: string, expect: Exclude<TargetE
  */
 const NO_HARD_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EMLINK'])
 
+/** Text als UTF-8, Bytes wie sie sind. */
+const encodingOf = (data: string | Uint8Array): { encoding?: 'utf8' } =>
+  typeof data === 'string' ? { encoding: 'utf8' } : {}
+
 /** `'absent'`: Anlegen und Prüfen in einem Schritt; `link` scheitert an allem, was dort liegt, mit `EEXIST`. */
-async function createFrom(temp: string, target: string, text: string): Promise<'saved' | 'exists'> {
+async function createFrom(temp: string, target: string, data: string | Uint8Array): Promise<'saved' | 'exists'> {
   try {
     await link(temp, target)
     return 'saved'
@@ -133,7 +159,7 @@ async function createFrom(temp: string, target: string, text: string): Promise<'
     if (!NO_HARD_LINKS.has(code ?? '')) throw error
   }
   try {
-    await writeFile(target, text, { encoding: 'utf8', flag: 'wx', flush: true })
+    await writeFile(target, data, { ...encodingOf(data), flag: 'wx', flush: true })
     return 'saved'
   } catch (error) {
     if (codeOf(error) === 'EEXIST') return 'exists'
@@ -160,6 +186,10 @@ const tempName = (name: string, id: string): string => `.${name}.minimap-${id}.t
 const isTempOf = (name: string, entry: string): boolean =>
   entry.startsWith(`.${name}.minimap-`) && /^[0-9a-f]{12}\.tmp$/.test(entry.slice(name.length + 10))
 
+/** Ein frischer Name für die Temp-Datei neben `target`. */
+const newTemp = (target: string): string =>
+  join(dirname(target), tempName(basename(target), randomBytes(6).toString('hex')))
+
 /** Räumt Temp-Dateien desselben Ziels weg, die ein Absturz vor über einer Stunde liegen ließ. */
 async function sweep(target: string): Promise<void> {
   const folder = dirname(target)
@@ -182,7 +212,10 @@ const locks = new Map<string, Promise<unknown>>()
  */
 export function locked<T>(target: string, run: () => Promise<T>): Promise<T> {
   const result = (locks.get(target) ?? Promise.resolve()).then(run, run)
-  const tail = result.then(() => undefined, () => undefined)
+  const tail = result.then(
+    () => undefined,
+    () => undefined
+  )
   locks.set(target, tail)
   void tail.then(() => {
     if (locks.get(target) === tail) locks.delete(target)
@@ -195,10 +228,14 @@ export function locked<T>(target: string, run: () => Promise<T>): Promise<T> {
  * passt nicht mehr (`{ sha256 }`), `exists`: Es gibt das Ziel (`'absent'`). Fehler
  * gehen weiter, die Temp-Datei nicht. Ohne Sperre: Der Aufrufer hält sie (`locked`).
  */
-export function writeUnlocked(target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'> {
+export function writeUnlocked(
+  target: string,
+  text: string,
+  expect: TargetExpectation
+): Promise<'saved' | 'changed' | 'exists'> {
   return marked(target, async () => {
     await sweep(target)
-    const temp = join(dirname(target), tempName(basename(target), randomBytes(6).toString('hex')))
+    const temp = newTemp(target)
     try {
       // `flush`: Die Bytes liegen auf der Platte, bevor die Temp-Datei das Ziel ersetzt.
       await writeFile(temp, text, { encoding: 'utf8', flag: 'wx', flush: true })
@@ -213,18 +250,26 @@ export function writeUnlocked(target: string, text: string, expect: TargetExpect
 }
 
 /** `writeUnlocked` unter der Sperre des Ziels. Der Port nimmt dafür `writeText`; die Fälle aus `fixtures/files/text-files.json` prüfen es hier. */
-export const writeTextAt = (target: string, text: string, expect: TargetExpectation): Promise<'saved' | 'changed' | 'exists'> =>
-  locked(target, () => writeUnlocked(target, text, expect))
+export const writeTextAt = (
+  target: string,
+  text: string,
+  expect: TargetExpectation
+): Promise<'saved' | 'changed' | 'exists'> => locked(target, () => writeUnlocked(target, text, expect))
 
-/** Legt eine Datei an, nie über eine vorhandene (`wx`). Text als UTF-8. */
+/**
+ * Legt eine Datei an, nie über eine vorhandene, und zwar ganz oder gar nicht:
+ * Die Bytes liegen erst in einer Temp-Datei (`fsync`), dann legt `link` sie
+ * unter dem Namen des Ziels an (wie `writeTextAt` mit `'absent'`). Text als UTF-8.
+ */
 export function createExclusiveAt(target: string, data: string | Uint8Array): Promise<'created' | 'exists'> {
   return marked(target, async () => {
+    await sweep(target)
+    const temp = newTemp(target)
     try {
-      await writeFile(target, data, typeof data === 'string' ? { encoding: 'utf8', flag: 'wx' } : { flag: 'wx' })
-      return 'created'
-    } catch (error) {
-      if (codeOf(error) === 'EEXIST') return 'exists'
-      throw error
+      await writeFile(temp, data, { ...encodingOf(data), flag: 'wx', flush: true })
+      return (await createFrom(temp, target, data)) === 'saved' ? 'created' : 'exists'
+    } finally {
+      await rm(temp, { force: true }).catch(() => undefined)
     }
   })
 }
@@ -259,16 +304,27 @@ async function removeLink(path: string): Promise<void> {
 /**
  * Löscht eine Datei oder einen Verweis, mit `recursive` auch einen Ordner mit
  * allem darin. `rm` folgt Verweisen darin nicht, es löscht nur sie selbst.
+ * Mit `expect` (`{ sha256 }`) nur, wenn die Datei noch diesen Stand hat, sonst
+ * `changed`; das Prüfen und Löschen läuft unter der Sperre des Ziels.
  */
-export function removeAt(target: string, recursive: boolean): Promise<'removed' | 'missing'> {
-  return marked(target, async () => {
-    try {
-      if ((await lstat(target)).isSymbolicLink()) await removeLink(target)
-      else await rm(target, { recursive })
-      return 'removed'
-    } catch (error) {
-      if (codeOf(error) === 'ENOENT') return 'missing'
-      throw error
-    }
-  })
+export function removeAt(
+  target: string,
+  recursive: boolean,
+  expect?: { sha256: string }
+): Promise<'removed' | 'missing' | 'changed'> {
+  const run = (): Promise<'removed' | 'missing' | 'changed'> =>
+    marked(target, async () => {
+      try {
+        if ((await lstat(target)).isSymbolicLink()) await removeLink(target)
+        else {
+          if (expect && (await refusal(target, expect))) return 'changed'
+          await rm(target, { recursive })
+        }
+        return 'removed'
+      } catch (error) {
+        if (codeOf(error) === 'ENOENT') return 'missing'
+        throw error
+      }
+    })
+  return expect ? locked(target, run) : run()
 }

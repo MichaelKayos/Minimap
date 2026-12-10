@@ -4,7 +4,12 @@ import TicketConfirmDialog from '../../../../../../src/renderer/src/components/w
 
 function mountConfirm() {
   return mountWithApp(TicketConfirmDialog, {
-    props: { title: '#02 archivieren?', text: 'Das Ticket wandert ins Archiv.', confirm: 'Archivieren', icon: 'archive' },
+    props: {
+      title: '#02 archivieren?',
+      text: 'Das Ticket wandert ins Archiv.',
+      confirm: 'Archivieren',
+      icon: 'archive'
+    },
     attach: true
   })
 }

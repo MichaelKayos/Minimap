@@ -8,7 +8,11 @@
  * etwa für die Suchzeilen ohne Rahmen oder die Felder der Leinwand. Das
  * versteckte Eingabefeld von xterm.js bleibt außen vor.
  */
-:where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']), select, textarea):where(:not(.xterm-helper-textarea)) {
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'], [type='hidden']),
+  select,
+  textarea
+):where(:not(.xterm-helper-textarea)) {
   min-height: 34px;
   box-sizing: border-box;
   padding: 6px 8px;
@@ -28,9 +32,23 @@
   appearance: none;
   /* Zwei Striche zu einem Winkel, je ein Quadrat von 6 px, unten zusammen. */
   background-image:
-    linear-gradient(45deg, transparent calc(50% - 0.8px), var(--muted) calc(50% - 0.8px), var(--muted) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
-    linear-gradient(-45deg, transparent calc(50% - 0.8px), var(--muted) calc(50% - 0.8px), var(--muted) calc(50% + 0.8px), transparent calc(50% + 0.8px));
-  background-position: right 17px center, right 11px center;
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 0.8px),
+      var(--muted) calc(50% - 0.8px),
+      var(--muted) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    );
+  background-position:
+    right 17px center,
+    right 11px center;
   background-size: 6px 6px;
   background-repeat: no-repeat;
   cursor: pointer;

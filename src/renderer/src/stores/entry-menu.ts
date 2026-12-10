@@ -46,7 +46,12 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
 
   /** Das zuletzt gezeigte Menü eines Eintrags, mit dem, was es einfügen würde. */
   let entryMenu:
-    | { path: string; mention: string | undefined; targets: string[]; sessionFiles: { path: string; mention: string }[] }
+    | {
+        path: string
+        mention: string | undefined
+        targets: string[]
+        sessionFiles: { path: string; mention: string }[]
+      }
     | undefined
 
   /**
@@ -61,7 +66,10 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     path: string,
     mention: string | undefined,
     canOpenBeside: boolean,
-    { targets = [path], sessionFiles = [] }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
+    {
+      targets = [path],
+      sessionFiles = []
+    }: { targets?: string[]; sessionFiles?: { path: string; mention: string }[] } = {}
   ): void {
     entryMenu = { path, mention, targets, sessionFiles }
     api.explorer.showMenu({
@@ -81,7 +89,10 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(files.map((file) => file.path), files.map((file) => file.mention).join(' '))
+    dialogs.openFileSession(
+      files.map((file) => file.path),
+      files.map((file) => file.mention).join(' ')
+    )
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */

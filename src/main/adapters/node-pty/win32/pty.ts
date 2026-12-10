@@ -81,7 +81,8 @@ export function windowsPty(log: Logger): PtyPort {
     } else if (message.kind === 'fatal') {
       log.error('ConPTY-Helfer: Ausnahme', message.stack)
     } else if (message.kind === 'conpty-missing') {
-      if (!reportedMissingConpty) log.error('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
+      if (!reportedMissingConpty)
+        log.error('Mitgeliefertes ConPTY fehlt, Terminals laufen mit dem eingebauten', message.path)
       reportedMissingConpty = true
     } else {
       const terminal = current.terminals.get(message.id)
@@ -130,7 +131,10 @@ export function windowsPty(log: Logger): PtyPort {
     stopping = false
     // stderr lesen: Stürzt der Helfer ab, steht das Ende davon im Protokoll. stdout
     // liest niemand; eine Leitung dafür könnte volllaufen und den Helfer anhalten.
-    const child = utilityProcess.fork(helperPath, [], { serviceName: 'Minimap ConPTY', stdio: ['ignore', 'ignore', 'pipe'] })
+    const child = utilityProcess.fork(helperPath, [], {
+      serviceName: 'Minimap ConPTY',
+      stdio: ['ignore', 'ignore', 'pipe']
+    })
     const startedAt = Date.now()
     const current: Helper = { child, terminals: new Map(), failedOpens: 0 }
     helper = current
@@ -229,7 +233,13 @@ export function windowsPty(log: Logger): PtyPort {
           id,
           file: request.file,
           args: [...request.args],
-          options: { name: 'xterm-256color', cols: request.cols, rows: request.rows, cwd: request.cwd, env: { ...request.env } }
+          options: {
+            name: 'xterm-256color',
+            cols: request.cols,
+            rows: request.rows,
+            cwd: request.cwd,
+            env: { ...request.env }
+          }
         })
       } catch (error) {
         log.error('Terminal öffnen', error)

@@ -20,17 +20,23 @@ interface WindowLifecycle {
   showStartWindow(): void
   /** Über den Ablauf beim Beenden (`quit-flow.ts`), also mit Rückfrage. */
   requestQuit(): void
+  /** Das Beenden ist beschlossen oder läuft: Dann öffnet sich kein Fenster mehr (app-rahmen/37). */
+  quitting(): boolean
 }
 
 /** `window-all-closed` darf vor `ready` angemeldet werden, `activate` erst danach. */
-export function followWindowLifecycle(app: LifecycleApp, event: 'window-all-closed' | 'activate', deps: WindowLifecycle): void {
+export function followWindowLifecycle(
+  app: LifecycleApp,
+  event: 'window-all-closed' | 'activate',
+  deps: WindowLifecycle
+): void {
   if (event === 'window-all-closed') {
     app.on(event, () => {
       if (quitsWhenAllClosed(deps.platform)) deps.requestQuit()
     })
   } else {
     app.on(event, () => {
-      if (showsStartOnActivate(deps.openWindowCount())) deps.showStartWindow()
+      if (!deps.quitting() && showsStartOnActivate(deps.openWindowCount())) deps.showStartWindow()
     })
   }
 }

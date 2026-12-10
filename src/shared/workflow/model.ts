@@ -2,6 +2,7 @@
  * Das Workflow-Board: Features und Tickets aus Markdown-Dateien in der Umgebung
  * (.scratch/workflow-board/specs/ai-workflow.md). Pfade sind relativ zur Umgebung, mit `/`.
  */
+import type { FileProblem } from '../file-problem'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
 export const triageStatuses = [
@@ -246,8 +247,21 @@ export type TicketWriteResult =
   | { kind: 'changed'; ticket?: Ticket | undefined }
   /** `triage`: Ein Ticket in der Triage darf nicht über die Klärungs-Spalten hinaus (`moveRefusal`). */
   /** `sunset`: Das Feature ist eingestellt; der Status bleibt (workflow-board/43). */
-  | { kind: 'refused'; reason: 'blocked' | 'criteria' | 'closed' | 'column' | 'triage' | 'outside' | 'unsupported' | 'gone' | 'limit' | 'sunset' }
-  | { kind: 'failed'; message: string }
+  | {
+      kind: 'refused'
+      reason:
+        | 'blocked'
+        | 'criteria'
+        | 'closed'
+        | 'column'
+        | 'triage'
+        | 'outside'
+        | 'unsupported'
+        | 'gone'
+        | 'limit'
+        | 'sunset'
+    }
+  | ({ kind: 'failed' } & FileProblem)
 
 /**
  * Ergebnis von Einstellen und Wiederbeleben eines Features. `tickets`: beim
@@ -262,7 +276,7 @@ export type SunsetResult =
    * unverändert. Wiederbeleben: `spec.md` ist wieder aktiv, `tickets` sind
    * schon zurückgesetzt.
    */
-  | { kind: 'failed'; message: string; tickets: number }
+  | ({ kind: 'failed'; tickets: number } & FileProblem)
 
 /** Ergebnis von „Feature bearbeiten“. */
 export type FeatureEditResult =
@@ -270,7 +284,7 @@ export type FeatureEditResult =
   /** `spec.md` hat sich seit dem gelesenen Stand geändert. Sie bleibt, wie sie ist. */
   | { kind: 'changed' }
   | { kind: 'refused'; reason: 'outside' | 'gone' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Ergebnis von „Features zuordnen“: je Feature, was mit seiner `spec.md` geschah. */
 export interface EpicAssignment {
@@ -285,7 +299,7 @@ export type CreateResult =
   /** `image`: Ein Bild hat einen Typ, den der Inhalt nicht trägt, oder hängt an keinem Bug (workflow-board/42). */
   | { kind: 'invalid'; reason: 'name' | 'reserved' | 'root' | 'sunset' | 'image' }
   /** Teilzustand: Was schon angelegt ist, steht in `created`. */
-  | { kind: 'failed'; message: string; created: string[] }
+  | ({ kind: 'failed'; created: string[] } & FileProblem)
 
 /**
  * Ein Bild für ein neues Bug-Ticket, etwa ein Screenshot aus der
@@ -302,7 +316,10 @@ export type TicketImageType = (typeof ticketImageTypes)[number]
 
 /** Die Endung der Datei je Typ. */
 export const ticketImageExtensions: Record<TicketImageType, string> = {
-  'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
 }
 
 /** Höchstens so groß ist ein Bild, und so viele hat ein neues Ticket höchstens. */

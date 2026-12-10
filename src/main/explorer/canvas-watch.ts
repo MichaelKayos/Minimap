@@ -12,7 +12,8 @@ import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
 import { canvas as contract, MAX_CANVAS_FILES, type CanvasFilePreview } from '../../shared/contract/canvas'
 import type { FilePreview, PreviewSlot } from '../../shared/explorer'
 import { publish } from '../page/publish'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Logger } from '../ports/logger'
 import { readCanvas, vaultRootOf } from './canvas-file'
 import { readPreview } from './preview'
@@ -194,10 +195,16 @@ export function showCanvas(
   if (entry === undefined) return
   part.slots.set(slot, {
     path: entry,
-    closeCanvas: watchCanvas(files, environmentPath, entry, (state) => {
-      const update: CanvasUpdate = { slot, path: entry, state }
-      publish(contents, contract.update, update)
-    }, log)
+    closeCanvas: watchCanvas(
+      files,
+      environmentPath,
+      entry,
+      (state) => {
+        const update: CanvasUpdate = { slot, path: entry, state }
+        publish(contents, contract.update, update)
+      },
+      log
+    )
   })
 }
 

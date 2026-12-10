@@ -38,7 +38,18 @@ export default defineConfig({
           name: 'node',
           environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: [...exclude, 'tests/unit/renderer/**']
+          exclude: [...exclude, 'tests/unit/renderer/**', 'tests/lint/**']
+        }
+      },
+      {
+        // Regeln für den Quelltext (tests/lint/): Sie starten ESLint und dauern lange, darum ein
+        // eigenes Projekt. `check:fast` lässt es aus, `npm test` und `check` führen es aus
+        // (codebase-quality/73).
+        test: {
+          name: 'lint',
+          environment: 'node',
+          include: ['tests/lint/**/*.test.ts'],
+          exclude
         }
       },
       {
@@ -48,9 +59,12 @@ export default defineConfig({
         test: {
           name: 'dom',
           environment: 'happy-dom',
-          // Je Worker einmal happy-dom statt je Datei; jede Datei bleibt in
-          // ihrem eigenen VM-Kontext getrennt (ADR 0010).
-          pool: 'vmThreads',
+          // `threads` mit der Vorgabe `isolate`: Jede Datei bekommt ihren eigenen happy-dom und
+          // gibt ihn danach frei. `vmThreads` (einmal happy-dom je Worker) war um 15 s schneller,
+          // wuchs aber auf über 4,6 GB, weil die VM-Kontexte der Dateien nicht freigegeben werden;
+          // `vmMemoryLimit` und weniger Worker (`--maxWorkers=3`) hielten es nicht unter 4 GB
+          // (codebase-quality/72, ADR 0010). Gemessen: Spitze 2,3 GB, 56 s auf 8 Kernen und 7 GB.
+          pool: 'threads',
           include: ['tests/unit/renderer/**/*.test.ts'],
           exclude: [...exclude, 'tests/unit/renderer/**/*.ssr.test.ts'],
           setupFiles: ['./tests/unit/setup-dom.ts']
@@ -69,8 +83,8 @@ export default defineConfig({
         }
       }
     ],
-    // Gemessene Abdeckung für die CRAP-Werte von fallow (codebase-quality/13). Nur `npm test` schaltet
-    // sie ein (--coverage), damit ein direkter `vitest run <datei>` die Datei nicht mit Teilwerten
+    // Gemessene Abdeckung für die CRAP-Werte von fallow (codebase-quality/13). Nur `npm test` (und damit `check`) schaltet
+    // sie ein (--coverage); `check:fast`, `test:watch` und ein direkter `vitest run <datei>` laufen ohne, damit sie die Datei nicht mit Teilwerten
     // überschreibt (`npm test -- <datei>` tut es).
     // scripts/quality/quality.mjs gibt coverage/coverage-final.json an fallow weiter. Nur das Istanbul-JSON,
     // keine Text- oder HTML-Tabelle: Sie wäre lang und hier kein Ziel.

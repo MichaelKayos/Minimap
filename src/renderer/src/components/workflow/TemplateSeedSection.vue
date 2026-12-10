@@ -5,7 +5,12 @@
  * Stand (`choosing`, `plan`) hält der Reiter.
  */
 import { computed } from 'vue'
-import { REPO_TEMPLATES_PATH, templateFileName, type SeedEntry, type TemplateFileOrigin } from '../../../../shared/workflow/templates'
+import {
+  REPO_TEMPLATES_PATH,
+  templateFileName,
+  type SeedEntry,
+  type TemplateFileOrigin
+} from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
 import { hasSomethingToSeed } from './template-tab'
 
@@ -19,7 +24,9 @@ const emit = defineEmits<{ choose: [choosing: boolean]; plan: [origin: TemplateF
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.manage)
 
-const planFolder = computed(() => (props.plan?.origin === 'repo' ? `${REPO_TEMPLATES_PATH}/` : t.value.workflow.templates.picker.localPath('')))
+const planFolder = computed(() =>
+  props.plan?.origin === 'repo' ? `${REPO_TEMPLATES_PATH}/` : t.value.workflow.templates.picker.localPath('')
+)
 const cannotSeed = computed(() => props.busy || !hasSomethingToSeed(props.plan?.entries ?? []))
 
 function seedLine(entry: SeedEntry): string {
@@ -36,8 +43,12 @@ function seedLine(entry: SeedEntry): string {
     <div v-else-if="!plan" class="seed-choice" role="group" :aria-label="words.seedQuestion">
       <span class="seed-question">{{ words.seedQuestion }}</span>
       <button type="button" class="button" :disabled="busy" @click="emit('plan', 'repo')">{{ words.seedRepo }}</button>
-      <button type="button" class="button" :disabled="busy" @click="emit('plan', 'local')">{{ words.seedLocal }}</button>
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('choose', false)">{{ words.seedCancel }}</button>
+      <button type="button" class="button" :disabled="busy" @click="emit('plan', 'local')">
+        {{ words.seedLocal }}
+      </button>
+      <button type="button" class="button quiet" :disabled="busy" @click="emit('choose', false)">
+        {{ words.seedCancel }}
+      </button>
     </div>
     <div v-else class="seed-plan">
       <p class="seed-question">{{ words.seedPlan(planFolder) }}</p>
@@ -47,8 +58,12 @@ function seedLine(entry: SeedEntry): string {
         </li>
       </ul>
       <div class="seed-actions">
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('cancel')">{{ words.seedCancel }}</button>
-        <button type="button" class="button" :disabled="cannotSeed" @click="emit('seed')">{{ words.seedConfirm }}</button>
+        <button type="button" class="button quiet" :disabled="busy" @click="emit('cancel')">
+          {{ words.seedCancel }}
+        </button>
+        <button type="button" class="button" :disabled="cannotSeed" @click="emit('seed')">
+          {{ words.seedConfirm }}
+        </button>
       </div>
     </div>
   </section>

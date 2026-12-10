@@ -12,13 +12,12 @@
 //
 // Aufruf: node scripts/measure/measure-pty-start.mjs <vertrauter Ordner> [runs]
 import { createRequire } from 'node:module'
-import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
+import { findClaudeExe } from '../lib/claude-exe.mjs'
 import { runChild } from '../lib/run-child.mjs'
 
-const [folder, runsArg = '10'] = process.argv.slice(2)
-if (!folder || process.platform !== 'win32') {
+const [folderArg, runsArg = '10'] = process.argv.slice(2)
+if (!folderArg || process.platform !== 'win32') {
   console.error('Aufruf unter Windows: node scripts/measure/measure-pty-start.mjs <vertrauter Ordner> [runs]')
   process.exit(2)
 }
@@ -26,13 +25,13 @@ const require = createRequire(join(import.meta.dirname, '..', '..', 'package.jso
 const pty = require('node-pty')
 const version = require('node-pty/package.json').version
 
-/** claude.exe im PATH oder in ~/.local/bin, wie die App ohne npm-Shim. */
-const claude = [...(process.env.PATH ?? '').split(delimiter), join(homedir(), '.local', 'bin')]
-  .map((entry) => join(entry.trim().replace(/^"(.*)"$/, '$1'), 'claude.exe')).find((file) => existsSync(file))
-if (!claude) {
+const folder = folderArg
+const found = findClaudeExe()
+if (!found) {
   console.error('claude.exe nicht gefunden')
   process.exit(2)
 }
+const claude = found
 
 const DA1_ANSWER = '\x1b[?1;2c'
 const PROLOGUE = /^(?:\x1b\[1t|\x1b\[0?c|\x1b\[\?1004h|\x1b\[\?9001h)+$/
@@ -44,7 +43,13 @@ const run = (args) => runChild(claude, args, { cwd: folder, windowsHide: true, s
 function attach(id) {
   return new Promise((done) => {
     const started = performance.now()
-    const term = pty.spawn(claude, ['attach', id], { cols: 120, rows: 40, cwd: folder, useConptyDll: true, env: { ...process.env, TERM: 'xterm-256color' } })
+    const term = pty.spawn(claude, ['attach', id], {
+      cols: 120,
+      rows: 40,
+      cwd: folder,
+      useConptyDll: true,
+      env: { ...process.env, TERM: 'xterm-256color' }
+    })
     let first = true
     let da1 = false
     /** Ob eine DA1-Abfrage irgendwo in der Ausgabe stand, nicht nur am Anfang. */
@@ -54,7 +59,11 @@ function attach(id) {
       if (finished) return
       finished = true
       clearTimeout(timer)
-      try { term.kill() } catch { /* schon weg */ }
+      try {
+        term.kill()
+      } catch {
+        /* schon weg */
+      }
       done(result)
     }
     const timer = setTimeout(() => finish({ firstOutputMs: undefined, da1 }), GIVE_UP_MS)
@@ -96,10 +105,17 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 500))
     const result = await attach(id)
     results.push(result)
-    console.log(`Lauf ${index + 1}: erste Ausgabe nach ${result.firstOutputMs ?? '–'} ms, DA1 im Vorspann ${result.da1 ? 'beantwortet' : 'nicht gefragt'}, DA1 gesamt ${result.da1Anywhere}`)
+    console.log(
+      `Lauf ${index + 1}: erste Ausgabe nach ${result.firstOutputMs ?? '–'} ms, DA1 im Vorspann ${result.da1 ? 'beantwortet' : 'nicht gefragt'}, DA1 gesamt ${result.da1Anywhere}`
+    )
   }
-  const times = results.map((result) => result.firstOutputMs).filter((ms) => ms !== undefined).sort((a, b) => a - b)
-  console.log(`Median ${times[Math.floor(times.length / 2)]} ms, größter Wert ${times.at(-1)} ms, ${times.length} von ${results.length} mit Ausgabe`)
+  const times = results
+    .map((result) => result.firstOutputMs)
+    .filter((ms) => ms !== undefined)
+    .sort((a, b) => a - b)
+  console.log(
+    `Median ${times[Math.floor(times.length / 2)]} ms, größter Wert ${times.at(-1)} ms, ${times.length} von ${results.length} mit Ausgabe`
+  )
 } finally {
   const stop = await run(['stop', id])
   console.log(`claude stop ${id}: Code ${stop.code}`)

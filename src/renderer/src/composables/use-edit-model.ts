@@ -33,12 +33,7 @@ interface Base {
 
 interface EditModelOptions {
   path: string
-  save(
-    path: string,
-    text: string,
-    expectedHash: string | null,
-    overwrite: boolean
-  ): Promise<FileSaveResult>
+  save(path: string, text: string, expectedHash: string | null, overwrite: boolean): Promise<FileSaveResult>
   /** Die Datei ist nicht mehr, wie sie geladen wurde. `true`: Trotzdem überschreiben. */
   confirmOverwrite(): Promise<boolean>
   /** Die Ansicht soll diesen Stand der Datei zeigen. */
@@ -61,9 +56,7 @@ export function createEditModel(options: EditModelOptions) {
 
   /** Die Datei ist bearbeitbar und der Editor zeigt sie. */
   const editing = computed(() => base.value !== undefined)
-  const dirty = computed(
-    () => !!base.value && (base.value.text === undefined || draft.value !== base.value.text)
-  )
+  const dirty = computed(() => !!base.value && (base.value.text === undefined || draft.value !== base.value.text))
 
   /** Nimmt einen Stand der Datei auf, wie ihn die Vorschau meldet. */
   function accept(preview: FilePreview): void {

@@ -31,7 +31,11 @@ import {
   setNodeStyle,
   type Patch
 } from '../../../../shared/canvas/edit'
-import type { CanvasEdge as CanvasEdgeRecord, CanvasNode as CanvasNodeRecord, Side } from '../../../../shared/canvas/model'
+import type {
+  CanvasEdge as CanvasEdgeRecord,
+  CanvasNode as CanvasNodeRecord,
+  Side
+} from '../../../../shared/canvas/model'
 import type { PreviewSlot } from '../../../../shared/explorer'
 import { MAX_CANVAS_FILES, type CanvasFilePreview } from '../../../../shared/contract/canvas'
 import { api } from '../../app/api'
@@ -203,7 +207,9 @@ const WATCH_THROTTLE_MS = 200
 function watchedPaths(): string[] {
   return visiblePaths(flow.value.nodes, viewRect(viewport.value, store.dimensions), MAX_CANVAS_FILES)
 }
-const watchReporter = createWatchReporter((files) => api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files }))
+const watchReporter = createWatchReporter((files) =>
+  api.canvas.watchFiles({ slot: props.half, canvasPath: props.path, files })
+)
 function sendWatched(force = false): void {
   watchReporter.report(watchedPaths(), force)
 }
@@ -238,7 +244,11 @@ watch(
       htmls.value = {}
       return
     }
-    const job: RenderJob = { kind: 'markdowns', texts: sources.value.map(([, text]) => text), uiLanguage: currentLanguage() }
+    const job: RenderJob = {
+      kind: 'markdowns',
+      texts: sources.value.map(([, text]) => text),
+      uiLanguage: currentLanguage()
+    }
     jobKeys.set(job, keys)
     renderer.render(job)
   },
@@ -294,7 +304,10 @@ const selectedEdges = computed<CanvasEdgeRecord[]>(() => {
   const ids = new Set(selectedEdgeIds.value)
   return (canvas.doc.value?.edges ?? []).filter((e) => ids.has(e.id))
 })
-const selection = computed(() => ({ nodes: selectedNodes.value.map((n) => n.id), edges: selectedEdges.value.map((e) => e.id) }))
+const selection = computed(() => ({
+  nodes: selectedNodes.value.map((n) => n.id),
+  edges: selectedEdges.value.map((e) => e.id)
+}))
 const hasSelection = computed(() => selection.value.nodes.length + selection.value.edges.length > 0)
 
 function remove(): void {
@@ -325,7 +338,10 @@ async function insert(node: Omit<CanvasNodeRecord, 'id'>, opts?: { undoGroup?: s
 
 function centerOfSurface(): { x: number; y: number } {
   const rect = surface.value?.getBoundingClientRect()
-  return screenToFlowPosition({ x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2, y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2 })
+  return screenToFlowPosition({
+    x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
+    y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2
+  })
 }
 
 async function addText(at?: { x: number; y: number }): Promise<void> {
@@ -454,7 +470,11 @@ function dropTarget(event: { clientX: number; clientY: number }): { node: string
   const id = element && surface.value?.contains(element) ? element.dataset['id'] : undefined
   const target = id === undefined ? undefined : getInternalNode(id)
   if (!target || target.hidden) return undefined
-  const box = { ...target.internals.positionAbsolute, width: target.measured.width ?? 0, height: target.measured.height ?? 0 }
+  const box = {
+    ...target.internals.positionAbsolute,
+    width: target.measured.width ?? 0,
+    height: target.measured.height ?? 0
+  }
   return { node: target.id, side: sideAt(box, screenToFlowPosition({ x: event.clientX, y: event.clientY })) }
 }
 /**
@@ -525,7 +545,9 @@ const KEY_ACTIONS: { [K in KeyAction['kind']]: (action: Extract<KeyAction, { kin
   move: (action) => {
     const chosen = selection.value
     // Aufeinanderfolgende Pfeiltasten auf derselben Auswahl sind ein Schritt.
-    canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), { undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}` })
+    canvas.apply((d) => moveSelection(d, chosen, action.dx, action.dy), {
+      undoGroup: `arrows:${[...chosen.nodes].sort().join(',')}`
+    })
   }
 }
 
@@ -550,7 +572,12 @@ const noticeButtons = computed(() => {
   const texts = t.value.files.canvas.edit
   const buttons: Record<NoticeAction, { label: string; run: () => void }> = {
     undoOverwritten: { label: texts.undoOverwritten, run: () => canvas.restoreOverwritten() },
-    dismiss: { label: texts.dismiss, run: () => { canvas.notice.value = undefined } },
+    dismiss: {
+      label: texts.dismiss,
+      run: () => {
+        canvas.notice.value = undefined
+      }
+    },
     restore: { label: texts.restore, run: () => void canvas.restore() },
     close: { label: texts.close, run: () => emit('close') },
     retry: { label: texts.retry, run: () => void canvas.flush() }
@@ -645,7 +672,9 @@ onBeforeUnmount(() => {
     <template v-else-if="usable && canvas.doc.value">
       <p v-if="notice" class="canvas-banner notice-banner" :class="`is-${notice.kind}`" role="status">
         <span>{{ notice.text }}</span>
-        <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">{{ action.label }}</button>
+        <button v-for="action in noticeButtons" :key="action.label" type="button" class="button" @click="action.run()">
+          {{ action.label }}
+        </button>
       </p>
       <div ref="surface" class="surface" @dblclick="onDoubleClick">
         <CanvasMarkers :uid="uid" :colors="markerColors" />
@@ -685,7 +714,13 @@ onBeforeUnmount(() => {
           <Background :gap="24" />
         </VueFlow>
         <div ref="bars" class="canvas-bars">
-          <CanvasToolbar :disabled="!editable" @text="addText()" @file="searching = true" @link="addLink" @group="addGroup" />
+          <CanvasToolbar
+            :disabled="!editable"
+            @text="addText()"
+            @file="searching = true"
+            @link="addLink"
+            @group="addGroup"
+          />
           <CanvasStyleBar
             v-if="editable && hasSelection"
             :nodes="selectedNodes"

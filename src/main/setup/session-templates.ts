@@ -30,7 +30,13 @@ export function sessionTemplateSeeder(files: EnvironmentFiles, language: Languag
       const created = entries.filter(({ action }) => action === 'create').map(({ id }) => pathOf(id))
       const failed = entries.find(({ reason }) => reason === 'failed')
       return failed
-        ? { kind: 'failed', path: pathOf(failed.id), message: failed.message ?? '', created, filesExist: filesExist(entries) }
+        ? {
+            kind: 'failed',
+            path: pathOf(failed.id),
+            fileReason: failed.problem?.reason ?? 'failed',
+            created,
+            filesExist: filesExist(entries)
+          }
         : { kind: 'done', created, filesExist: filesExist(entries) }
     }
   }

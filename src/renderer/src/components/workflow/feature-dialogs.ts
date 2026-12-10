@@ -4,6 +4,7 @@
  * was ein Ergebnis dem Dialog sagt und wie die Liste der betroffenen Tickets
  * gekürzt wird.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import { isOpenWork } from '../../../../shared/workflow/board'
 import type { Feature, FeatureEditResult, Ticket } from '../../../../shared/workflow/model'
 
@@ -30,11 +31,16 @@ export const canSunset = (dirty: boolean, busy: boolean): boolean => !busy && !d
 export const restoresTickets = (restorable: number, checked: boolean): boolean => restorable > 0 && checked
 
 /** Was das Ergebnis des Speicherns dem Dialog sagt; der Text kommt aus dem Katalog. */
-type EditEffect = { kind: 'saved' } | { kind: 'writeFailed'; message: string } | { kind: 'changed' } | { kind: 'outside' } | { kind: 'gone' }
+type EditEffect =
+  | { kind: 'saved' }
+  | { kind: 'writeFailed'; message: string }
+  | { kind: 'changed' }
+  | { kind: 'outside' }
+  | { kind: 'gone' }
 
 export function editEffect(result: FeatureEditResult): EditEffect {
   if (result.kind === 'saved') return { kind: 'saved' }
-  if (result.kind === 'failed') return { kind: 'writeFailed', message: result.message }
+  if (result.kind === 'failed') return { kind: 'writeFailed', message: fileProblemMessage(result) }
   if (result.kind === 'changed') return { kind: 'changed' }
   return { kind: result.reason }
 }

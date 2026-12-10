@@ -85,8 +85,9 @@ describe('Router für Anfragen', () => {
     router.handle(sessions.rename, rename)
 
     listeners.get(terminal.write.channel)?.(fromApp, { sessionId: 'a', data: 'x'.repeat(MAX_TERMINAL_TEXT + 1) })
-    await expect(handlers.get(sessions.rename.channel)?.(fromApp, { sessionId: 'a', name: 'x'.repeat(MAX_NAME + 1) }))
-      .rejects.toThrow('Ungültige Eingabe für sessions.rename')
+    await expect(
+      handlers.get(sessions.rename.channel)?.(fromApp, { sessionId: 'a', name: 'x'.repeat(MAX_NAME + 1) })
+    ).rejects.toThrow('Ungültige Eingabe für sessions.rename')
     expect(write).not.toHaveBeenCalled()
     expect(rename).not.toHaveBeenCalled()
     expect(log).toHaveBeenCalledTimes(2)
@@ -115,9 +116,12 @@ describe('Router für Anfragen', () => {
     const log = vi.fn()
     createRouter(ipc, isAppFrame, log).handle(open, vi.fn())
 
-    const rejectedInput: unknown = await Promise.resolve(handlers.get('test.open')?.(fromApp, 42)).catch((error) => error)
-    const rejectedSender: unknown = await Promise.resolve(handlers.get('test.open')?.(fromElsewhere, '/projekt'))
-      .catch((error) => error)
+    const rejectedInput: unknown = await Promise.resolve(handlers.get('test.open')?.(fromApp, 42)).catch(
+      (error) => error
+    )
+    const rejectedSender: unknown = await Promise.resolve(handlers.get('test.open')?.(fromElsewhere, '/projekt')).catch(
+      (error) => error
+    )
 
     expect(remoteFailure(rejectedInput)).toEqual({
       kind: 'unexpected',
@@ -128,9 +132,12 @@ describe('Router für Anfragen', () => {
       message: expect.stringMatching(/^Unbekannter Absender/)
     })
     // Das Protokoll bekommt den Fehler wie bisher, ohne Markierung.
-    expect(log).toHaveBeenCalledWith('Anfrage test.open', expect.objectContaining({
-      message: expect.stringMatching(/^Ungültige Eingabe für test\.open/)
-    }))
+    expect(log).toHaveBeenCalledWith(
+      'Anfrage test.open',
+      expect.objectContaining({
+        message: expect.stringMatching(/^Ungültige Eingabe für test\.open/)
+      })
+    )
   })
 
   it('markiert jeden Fehler eines Handlers: mit Art als diese, sonst als unexpected', async () => {
@@ -148,6 +155,29 @@ describe('Router für Anfragen', () => {
     expect(remoteFailure(plain)).toEqual({ kind: 'unexpected', message: 'x ist kein Ordner.' })
   })
 
+  it('protokolliert einen Fehler eines Handlers ohne Art, einen mit Art nicht (technik/164)', async () => {
+    const { ipc, handlers } = fakeIpc()
+    const log = vi.fn()
+    const router = createRouter(ipc, isAppFrame, log)
+    const thrown = new Error("ENOENT: no such file or directory, open '/home/nutzer/projekt/.scratch/a.md'")
+    router.handle(open, () => {
+      throw thrown
+    })
+    router.handle(recent, () => {
+      throw new Failed('busy', 'Gerade nicht.')
+    })
+
+    const rejected: unknown = await Promise.resolve(handlers.get('test.open')?.(fromApp, '/a')).catch((error) => error)
+    await Promise.resolve(handlers.get('test.recent')?.(fromApp)).catch(() => undefined)
+
+    // Im Protokoll steht der Fehler selbst; ein Fehler mit Art ist ein Ergebnis und steht dort nicht.
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith('Anfrage test.open', thrown)
+    // Über IPC geht er als `unexpected`; was die Oberfläche daraus zeigt, prüft
+    // `tests/unit/renderer/src/shell/readable-error.test.ts` mit demselben Text.
+    expect(remoteFailure(rejected)).toEqual({ kind: 'unexpected', message: thrown.message })
+  })
+
   it('lehnt auf Englisch ab, wenn die App Englisch spricht', async () => {
     const { ipc, handlers } = fakeIpc()
     createRouter(ipc, isAppFrame, vi.fn()).handle(open, vi.fn())
@@ -156,7 +186,9 @@ describe('Router für Anfragen', () => {
       await expect(handlers.get('test.open')?.(fromApp, '/a', '/b')).rejects.toThrow(
         'Invalid input for test.open: more than one argument'
       )
-      await expect(handlers.get('test.open')?.(fromElsewhere, '/projekt')).rejects.toThrow('Unknown sender for test.open.')
+      await expect(handlers.get('test.open')?.(fromElsewhere, '/projekt')).rejects.toThrow(
+        'Unknown sender for test.open.'
+      )
     } finally {
       useLanguage('de')
     }

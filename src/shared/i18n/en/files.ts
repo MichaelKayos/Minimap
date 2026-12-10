@@ -140,7 +140,8 @@ export const files: FilesMessages = {
         `A change to "${what}"${more > 0 ? ` and ${more} more` : ''} was overwritten from outside.`,
       undoOverwritten: 'Undo',
       dismiss: 'Dismiss',
-      invalid: 'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
+      invalid:
+        'The file became invalid from outside. The view stays as it is; nothing is saved until it is valid again.',
       deleted: 'The file was deleted or renamed. Your changes stay here.',
       restore: 'Restore',
       close: 'Close',
@@ -210,7 +211,8 @@ export const files: FilesMessages = {
     howTakeOver: 'How to take over?',
     whyNoTakeOver: 'Why no take over?',
     takeOverBefore: 'Type',
-    takeOverAfter: 'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
+    takeOverAfter:
+      'in the terminal, or press ← there with an empty prompt. The session then appears here on its own, as the same session.',
     hostAppOnly: 'Taking over only works from a terminal. You can resume it here once it has ended.',
     copy: 'copy',
     copied: 'Copied. Paste it in the terminal.',

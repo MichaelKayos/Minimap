@@ -21,12 +21,16 @@ export function toggled(sections: readonly BacklogSection[], section: BacklogSec
  * Features, bei denen eine Session dich braucht, zuerst, dann die mit laufender
  * Session; sonst bleibt die Folge (nach Name, wie gelesen).
  */
-export function byAttention<T extends { id: string }>(features: readonly T[], attentionOf: (id: string) => AttentionCounts): T[] {
+export function byAttention<T extends { id: string }>(
+  features: readonly T[],
+  attentionOf: (id: string) => AttentionCounts
+): T[] {
   const rank = (id: string): number => {
     const { needsYou, running } = attentionOf(id)
     return needsYou ? 0 : running ? 1 : 2
   }
-  return features.map((feature, index) => ({ feature, index, rank: rank(feature.id) }))
+  return features
+    .map((feature, index) => ({ feature, index, rank: rank(feature.id) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ feature }) => feature)
 }
@@ -98,7 +102,10 @@ export interface BacklogInput extends Lookups {
 
 function buildCard(input: BacklogInput, id: string, entry: WorkflowEpic | undefined): EpicCard {
   const all = input.features.filter((feature) => feature.epic === id)
-  const members = byAttention(all.filter((feature) => input.showSunset || !feature.sunset), input.attentionOf)
+  const members = byAttention(
+    all.filter((feature) => input.showSunset || !feature.sunset),
+    input.attentionOf
+  )
   return {
     id,
     listed: !!entry,
@@ -108,7 +115,9 @@ function buildCard(input: BacklogInput, id: string, entry: WorkflowEpic | undefi
     members,
     sums: sumsOf(members, input),
     needsYou: members.filter((feature) => input.attentionOf(feature.id).needsYou),
-    running: members.filter((feature) => !input.attentionOf(feature.id).needsYou && input.attentionOf(feature.id).running),
+    running: members.filter(
+      (feature) => !input.attentionOf(feature.id).needsYou && input.attentionOf(feature.id).running
+    ),
     state: !all.length ? 'empty' : !members.length ? 'all-sunset' : undefined
   }
 }
@@ -134,7 +143,10 @@ export function epicCardOf(input: BacklogInput, id: string): EpicCard | undefine
 
 /** Die sichtbaren Features ohne Epic nach Dringlichkeit, wie heute. Ein Feature mit unbekanntem Epic gehört zu dessen Karte. */
 export function looseFeatures(visible: readonly Feature[], attentionOf: (id: string) => AttentionCounts): Feature[] {
-  return byAttention(visible.filter((feature) => !feature.epic), attentionOf)
+  return byAttention(
+    visible.filter((feature) => !feature.epic),
+    attentionOf
+  )
 }
 
 /** So viele Namen nennt die Zeile einer Epic-Karte je Gruppe; der Rest steht als „+n“. */
@@ -147,11 +159,17 @@ interface AttentionGroup {
 
 function group(features: readonly Feature[]): AttentionGroup | undefined {
   if (!features.length) return undefined
-  return { names: features.slice(0, NAMES_PER_GROUP).map(({ title }) => title), more: Math.max(0, features.length - NAMES_PER_GROUP) }
+  return {
+    names: features.slice(0, NAMES_PER_GROUP).map(({ title }) => title),
+    more: Math.max(0, features.length - NAMES_PER_GROUP)
+  }
 }
 
 /** Die Zeile „braucht dich: A, B +n · läuft: C“ einer Epic-Karte; nur die Gruppen, in denen etwas ist. */
-export function attentionLine(card: Pick<EpicCard, 'needsYou' | 'running'>): { needsYou?: AttentionGroup; running?: AttentionGroup } {
+export function attentionLine(card: Pick<EpicCard, 'needsYou' | 'running'>): {
+  needsYou?: AttentionGroup
+  running?: AttentionGroup
+} {
   const needsYou = group(card.needsYou)
   const running = group(card.running)
   return { ...(needsYou ? { needsYou } : {}), ...(running ? { running } : {}) }
@@ -207,7 +225,10 @@ export function searchBacklog(input: BacklogInput, query: string): { epics: Epic
   const visible = input.features.filter((feature) => input.showSunset || !feature.sunset)
   return {
     epics: epicCards(input).filter((card) => matchesEpic(card, query)),
-    features: byAttention(visible.filter((feature) => matchesBacklogFeature(feature, input.epics, query)), input.attentionOf)
+    features: byAttention(
+      visible.filter((feature) => matchesBacklogFeature(feature, input.epics, query)),
+      input.attentionOf
+    )
   }
 }
 

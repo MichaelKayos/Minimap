@@ -181,7 +181,10 @@ type ClientApi = Omit<MinimapApi, 'pathOfFile'>
 /** Jeder Ereigniskanal des Vertrags. */
 function eventChannels(): string[] {
   const areas: Array<Record<string, Entry>> = Object.values(contract)
-  return areas.flatMap((area) => Object.values(area)).filter((entry) => entry.kind === 'event').map((entry) => entry.channel)
+  return areas
+    .flatMap((area) => Object.values(area))
+    .filter((entry) => entry.kind === 'event')
+    .map((entry) => entry.channel)
 }
 
 export function createApi(transport: Transport): ClientApi {

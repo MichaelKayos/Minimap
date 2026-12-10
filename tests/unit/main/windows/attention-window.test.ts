@@ -37,7 +37,14 @@ afterEach(() => {
 describe('Aufmerksamkeit am Fenster (Windows)', () => {
   it('setzt den Titel mit der Zahl der wartenden Sessions und die Plakette', () => {
     const window = newWindow()
-    showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('a', 'needs-you'), session('b', 'running')], log)
+    showAttention(
+      'win32',
+      window.webContents.id,
+      window,
+      'Nordlicht',
+      [session('a', 'needs-you'), session('b', 'running')],
+      log
+    )
     expect(window.title).toBe('(1) Nordlicht – Minimap')
     expect(window.setOverlayIcon).toHaveBeenCalledWith(expect.anything(), expect.any(String))
   })
@@ -46,7 +53,14 @@ describe('Aufmerksamkeit am Fenster (Windows)', () => {
     const window = newWindow()
     const titleAfter = (waiting: number): string => {
       const sessions = Array.from({ length: waiting }, (_, index) => session(`s${index}`, 'needs-you'))
-      showAttention('win32', window.webContents.id, window, 'Nordlicht', [session('ruhig', 'running'), ...sessions], log)
+      showAttention(
+        'win32',
+        window.webContents.id,
+        window,
+        'Nordlicht',
+        [session('ruhig', 'running'), ...sessions],
+        log
+      )
       return window.title
     }
     expect([titleAfter(0), titleAfter(1), titleAfter(2), titleAfter(0)]).toEqual([

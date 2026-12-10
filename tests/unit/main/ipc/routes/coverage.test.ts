@@ -19,7 +19,9 @@ function recordingRouter(): { router: AppRouter; registered: Map<string, number>
 }
 
 const entries = Object.values(contract).flatMap((section) => Object.values(section))
-const handled = entries.filter((entry) => entry.kind === 'request' || entry.kind === 'message').map((entry) => entry.channel)
+const handled = entries
+  .filter((entry) => entry.kind === 'request' || entry.kind === 'message')
+  .map((entry) => entry.channel)
 
 describe('Jeder Eintrag des Vertrags hat genau einen Handler (A9)', () => {
   let registered: Map<string, number>
@@ -48,7 +50,9 @@ describe('Jeder Eintrag des Vertrags hat genau einen Handler (A9)', () => {
   it('jede Anfrage und jede Nachricht ist genau einmal angemeldet, auch app.answerLeave', () => {
     expect(handled.length).toBeGreaterThan(50)
     expect(handled).toContain('app.answer-leave')
-    const wrong = handled.filter((channel) => registered.get(channel) !== 1).map((channel) => `${channel}: ${registered.get(channel) ?? 0}x`)
+    const wrong = handled
+      .filter((channel) => registered.get(channel) !== 1)
+      .map((channel) => `${channel}: ${registered.get(channel) ?? 0}x`)
     expect(wrong).toEqual([])
   })
 

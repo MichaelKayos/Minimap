@@ -17,7 +17,8 @@ import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Whereabouts } from './activity'
 import { isAttached } from '../terminal/terminals'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 
 export interface ResumeDependencies {
@@ -110,10 +111,7 @@ export function resumingWindow(sessionId: string): Page | undefined {
  * fortgesetzt. Wartet auf jedes laufende Fortsetzen, auch anderer Sessions:
  * Erst danach ist eine ungewollte Kopie wieder weg.
  */
-export async function resumeClaimFor(
-  sessionId: string,
-  asking: Page
-): Promise<ResumeClaim | false> {
+export async function resumeClaimFor(sessionId: string, asking: Page): Promise<ResumeClaim | false> {
   await Promise.all([...claims.values()].map(({ result }) => result))
   const claim = claims.get(sessionId)
   if (!claim) return {}
@@ -142,15 +140,9 @@ function releaseResumesOf(owner: Page): void {
 }
 
 /** Prüft den Ort direkt vor dem Start und startet, was nötig ist. */
-async function resume(
-  deps: ResumeDependencies,
-  environmentPath: string,
-  sessionId: string
-): Promise<ResumeClaim> {
+async function resume(deps: ResumeDependencies, environmentPath: string, sessionId: string): Promise<ResumeClaim> {
   // Bei einer unbekannten ID legte `claude --bg --resume` eine leere Session an.
-  const cwd = /^[\w-]+$/.test(sessionId)
-    ? await deps.cwdInEnvironment(environmentPath, sessionId)
-    : undefined
+  const cwd = /^[\w-]+$/.test(sessionId) ? await deps.cwdInEnvironment(environmentPath, sessionId) : undefined
   if (!cwd) throw new Failed('gone', messages().failures.resume.noHistory)
   // Die Session übernimmt den Ordner, in dem der Befehl läuft.
   if (!(await isFolder(deps.files, cwd))) throw new Failed('gone', messages().failures.resume.folderMissing(cwd))
@@ -162,9 +154,7 @@ async function resume(
     if (found.location === 'background') return {}
     throw new Failed(
       'elsewhere',
-      found.location === 'terminal'
-        ? messages().failures.resume.inTerminal
-        : messages().failures.resume.elsewhere
+      found.location === 'terminal' ? messages().failures.resume.inTerminal : messages().failures.resume.elsewhere
     )
   }
   // Läuft sie unter einer neuen ID, entstünde aus der alten eine zweite. Die
@@ -210,11 +200,7 @@ async function resumeInBackground(
 }
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */
-async function rejectCopy(
-  cli: Pick<ClaudeCli, 'stop' | 'remove'>,
-  attachId: AttachId,
-  output: string
-): Promise<never> {
+async function rejectCopy(cli: Pick<ClaudeCli, 'stop' | 'remove'>, attachId: AttachId, output: string): Promise<never> {
   const removed = await cli
     .stop(attachId)
     .then(async ({ exitCode }) => exitCode === 0 && (await cli.remove(attachId)).exitCode === 0)

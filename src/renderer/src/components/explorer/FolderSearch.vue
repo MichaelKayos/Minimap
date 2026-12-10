@@ -43,9 +43,7 @@ function label(path: string): string {
 }
 
 const hits = computed(() =>
-  query.value === undefined || !props.list
-    ? []
-    : fuzzyMatches(props.list.folders, query.value, SHOWN_HITS)
+  query.value === undefined || !props.list ? [] : fuzzyMatches(props.list.folders, query.value, SHOWN_HITS)
 )
 
 const listAriaState = computed(() => listAria(listOpen.value, !!props.list, hits.value.length, highlighted.value))
@@ -141,7 +139,10 @@ defineExpose({ settle })
       spellcheck="false"
       :placeholder="placeholder"
       @input="query = ($event.target as HTMLInputElement).value"
-      @focus="focused = true; ($event.target as HTMLInputElement).select()"
+      @focus="
+        focused = true;
+        ($event.target as HTMLInputElement).select()
+      "
       @click="open"
       @blur="blur"
       @keydown.down.prevent="move(1)"
@@ -167,7 +168,9 @@ defineExpose({ settle })
             <AppIcon name="folder" /> <span class="hit-name">{{ label(hit) }}</span>
           </li>
         </ul>
-        <p v-if="hitsNote(hits.length) === 'noMatch'" id="folder-search-hint" class="hint" role="status">{{ t.files.folderSearch.noMatch }}</p>
+        <p v-if="hitsNote(hits.length) === 'noMatch'" id="folder-search-hint" class="hint" role="status">
+          {{ t.files.folderSearch.noMatch }}
+        </p>
         <p v-else-if="hitsNote(hits.length) === 'firstHits'" class="hint">
           {{ t.files.folderSearch.firstHits(SHOWN_HITS) }}
         </p>

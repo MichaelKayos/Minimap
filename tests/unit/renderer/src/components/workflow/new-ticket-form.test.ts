@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { messagesFor } from '../../../../../../src/shared/i18n'
-import { createProblem, createTicketRequest, missingFields, startedTyping, submitLabelKind, ticketResultPath, type TicketFields } from '../../../../../../src/renderer/src/components/workflow/new-ticket-form'
+import {
+  createProblem,
+  createTicketRequest,
+  missingFields,
+  startedTyping,
+  submitLabelKind,
+  ticketResultPath,
+  type TicketFields
+} from '../../../../../../src/renderer/src/components/workflow/new-ticket-form'
 
-const fields = (more: Partial<TicketFields> = {}): TicketFields => ({ title: '', type: 'task', description: '', actual: '', expected: '', steps: '', ...more })
+const fields = (more: Partial<TicketFields> = {}): TicketFields => ({
+  title: '',
+  type: 'task',
+  description: '',
+  actual: '',
+  expected: '',
+  steps: '',
+  ...more
+})
 
 describe('missingFields', () => {
   it('verlangt beim Ticket nur den Titel', () => {
@@ -30,7 +46,8 @@ describe('startedTyping', () => {
   })
 
   it('zählt jedes Textfeld', () => {
-    for (const field of ['title', 'description', 'actual', 'expected', 'steps'] as const) expect(startedTyping(fields({ [field]: 'x' }))).toBe(true)
+    for (const field of ['title', 'description', 'actual', 'expected', 'steps'] as const)
+      expect(startedTyping(fields({ [field]: 'x' }))).toBe(true)
   })
 
   it('zählt den Typ nicht', () => {
@@ -62,42 +79,76 @@ describe('submitLabelKind', () => {
 
 describe('createTicketRequest', () => {
   it('baut die Anfrage für ein Ticket mit gekürztem Titel und gewähltem Typ', () => {
-    expect(createTicketRequest('alpha', fields({ title: ' Vier ', type: 'research', description: 'Text' }), false, [])).toEqual({
-      feature: 'alpha', title: 'Vier', type: 'research', description: 'Text'
+    expect(
+      createTicketRequest('alpha', fields({ title: ' Vier ', type: 'research', description: 'Text' }), false, [])
+    ).toEqual({
+      feature: 'alpha',
+      title: 'Vier',
+      type: 'research',
+      description: 'Text'
     })
   })
 
   it('baut die Anfrage für einen Bug: Typ bug, „Was passiert“ als Beschreibung', () => {
-    expect(createTicketRequest('alpha', fields({ title: 'Absturz', actual: 'Stürzt ab', expected: 'Läuft', steps: '1. x', description: 'verworfen' }), true, [])).toEqual({
-      feature: 'alpha', title: 'Absturz', type: 'bug', description: 'Stürzt ab', bug: { actual: 'Stürzt ab', expected: 'Läuft', steps: '1. x' }
+    expect(
+      createTicketRequest(
+        'alpha',
+        fields({ title: 'Absturz', actual: 'Stürzt ab', expected: 'Läuft', steps: '1. x', description: 'verworfen' }),
+        true,
+        []
+      )
+    ).toEqual({
+      feature: 'alpha',
+      title: 'Absturz',
+      type: 'bug',
+      description: 'Stürzt ab',
+      bug: { actual: 'Stürzt ab', expected: 'Läuft', steps: '1. x' }
     })
   })
 
   it('hängt Bilder nur an einen Bug', () => {
     const data = new Uint8Array([1, 2])
     const images = [{ type: 'image/png' as const, data }]
-    expect(createTicketRequest('alpha', fields({ title: 'A', actual: 'B' }), true, images)).toMatchObject({ images: [{ type: 'image/png', data }] })
+    expect(createTicketRequest('alpha', fields({ title: 'A', actual: 'B' }), true, images)).toMatchObject({
+      images: [{ type: 'image/png', data }]
+    })
     expect(createTicketRequest('alpha', fields({ title: 'A' }), false, images)).not.toHaveProperty('images')
   })
 })
 
 describe('Neues Ticket: Angaben an den Hauptprozess', () => {
-  const filled = fields({ title: '  Titel  ', description: 'Text', actual: 'Kaputt', expected: 'Heil', steps: '1. Klick' })
+  const filled = fields({
+    title: '  Titel  ',
+    description: 'Text',
+    actual: 'Kaputt',
+    expected: 'Heil',
+    steps: '1. Klick'
+  })
   const image = (n: number) => ({ type: 'image/png' as const, data: new Uint8Array([n]) })
 
   it('schickt Titel ohne Leerraum, Typ und Beschreibung, ohne Bug-Felder', () => {
-    expect(createTicketRequest('board', filled, false, [])).toEqual({ feature: 'board', title: 'Titel', type: 'task', description: 'Text' })
+    expect(createTicketRequest('board', filled, false, [])).toEqual({
+      feature: 'board',
+      title: 'Titel',
+      type: 'task',
+      description: 'Text'
+    })
   })
 
   it('schickt einen Bug mit „Was passiert“ als Beschreibung und seinen Abschnitten', () => {
     expect(createTicketRequest('board', filled, true, [])).toEqual({
-      feature: 'board', title: 'Titel', type: 'bug', description: 'Kaputt',
+      feature: 'board',
+      title: 'Titel',
+      type: 'bug',
+      description: 'Kaputt',
       bug: { actual: 'Kaputt', expected: 'Heil', steps: '1. Klick' }
     })
   })
 
   it('hängt Bilder nur an einen Bug und nur, wenn es welche gibt', () => {
-    expect(createTicketRequest('board', filled, true, [image(1), image(2)])).toMatchObject({ images: [image(1), image(2)] })
+    expect(createTicketRequest('board', filled, true, [image(1), image(2)])).toMatchObject({
+      images: [image(1), image(2)]
+    })
     expect(createTicketRequest('board', filled, true, [])).not.toHaveProperty('images')
     expect(createTicketRequest('board', filled, false, [image(1)])).not.toHaveProperty('images')
   })
@@ -107,7 +158,9 @@ describe('Neues Ticket: Meldung, wenn es nicht entsteht', () => {
   const workflow = messagesFor('de').workflow
 
   it('nennt den Fehler beim Schreiben', () => {
-    expect(createProblem({ kind: 'failed', message: 'EACCES', created: [] }, workflow)).toBe(workflow.ticket.writeFailed('EACCES'))
+    expect(createProblem({ kind: 'failed', reason: 'denied', entry: 'a/issues', created: [] }, workflow)).toBe(
+      workflow.ticket.writeFailed('a/issues: Dafür fehlen die Rechte.')
+    )
   })
 
   it('nennt eingestelltes Feature, ungültiges Bild und Basisordner', () => {

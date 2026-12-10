@@ -9,6 +9,7 @@ const hostApps: Record<HostApp, string> = {
 export const failures: FailuresMessages = {
   common: {
     unknown: 'Unknown error.',
+    unexpected: 'That did not work. The log has details.',
     details: 'Details',
     unexpectedId: (id) => `Unexpected ID: ${id}`,
     notInBackground: 'The session is not running in the background.',
@@ -43,9 +44,9 @@ export const failures: FailuresMessages = {
   newSession: {
     workspaceTrust: 'Claude Code wants you to confirm that you trust this folder.',
     bypassDisclaimer: 'Claude Code wants you to confirm before it works without asking.',
-    bypassDeclined: 'The bypassPermissions notice was not accepted. Without it, Claude Code does not start a session that works without asking.',
-    endedInTerminal: (command, exitCode) =>
-      `"${command}" exited without a new session (exit code ${exitCode}).`,
+    bypassDeclined:
+      'The bypassPermissions notice was not accepted. Without it, Claude Code does not start a session that works without asking.',
+    endedInTerminal: (command, exitCode) => `"${command}" exited without a new session (exit code ${exitCode}).`,
     notAFolder: (folder) => `The start folder "${folder}" is not inside this folder.`,
     listFailed: (attachId) => `The session ${attachId} has started, but Claude Code could not list the sessions.`,
     notListed: (attachId) => `The session ${attachId} has started, but Claude Code does not list it.`
@@ -82,11 +83,13 @@ export const failures: FailuresMessages = {
     connectionLost: 'The terminal connection was lost.'
   },
   platform: {
-    claudeExeMissing: 'Claude Code was not found: there is no claude.exe or claude.cmd in the PATH or in your user folder.',
+    claudeExeMissing:
+      'Claude Code was not found: there is no claude.exe or claude.cmd in the PATH or in your user folder.',
     claudeTimeout: 'Claude Code did not respond in time.',
     claudeEnded: 'Claude Code stopped before it finished.',
     workerEnded: (code) => `Minimap lost its connection to Claude Code (code ${code}).`,
-    workerNoMemory: (detail) => `Minimap could not start a worker thread for Claude Code (${detail}). Usually the computer is out of memory; close some programs or sessions.`,
+    workerNoMemory: (detail) =>
+      `Minimap could not start a worker thread for Claude Code (${detail}). Usually the computer is out of memory; close some programs or sessions.`,
     loginShellTimeout: 'The login shell did not respond in time.',
     loginShellFailed: 'The login shell did not run the command.'
   },
@@ -109,6 +112,22 @@ export const failures: FailuresMessages = {
     notAFile: 'This is not a regular file.',
     changed: 'The file was changed outside the app.',
     tooLarge: 'The file would be larger than 1 MB. The app does not edit files that large.'
+  },
+  file: {
+    missing: 'The entry or its folder does not exist.',
+    notAFile: 'Something else is there, such as a folder instead of a file.',
+    outside: 'The path is not inside the folder.',
+    tooLarge: 'The file is too large.',
+    notText: 'The file is not text.',
+    locked: 'Another program is holding the file.',
+    changed: 'The file has changed in the meantime.',
+    exists: 'Something already exists there.',
+    denied: 'You do not have permission to do this.',
+    noSpace: 'There is no free space left.',
+    readOnly: 'The drive is read-only.',
+    failed: 'That did not work.',
+    at: (entry, problem) => `${entry}: ${problem}`,
+    leftAs: (problem, name) => `${problem} It is now named "${name}".`
   },
   router: {
     invalidInput: (channel, issue) => `Invalid input for ${channel}: ${issue}`,

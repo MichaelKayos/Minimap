@@ -14,7 +14,7 @@ import {
   type Expansion,
   type TreeInput,
   type TreeNode,
-  type TreeSession,
+  type TreeSession
 } from '../../../../../src/renderer/src/sessions/session-tree'
 
 const NOW = 1_000_000_000_000
@@ -29,16 +29,13 @@ const ticket = (number: string, feature: string, sessions: string[], title = `Ti
   feature,
   number,
   title,
-  sessions,
+  sessions
 })
 
 const titleOf = (s: TestSession): string => s.title ?? `Session ${s.id}`
 
 const build = (input: Partial<TreeInput<TestSession>>): TreeNode<TestSession>[] =>
-  sessionTree<TestSession>(
-    { sessions: [], tickets: [], features: [], titleOf, now: NOW, ...input },
-    'Ohne Ticket',
-  )
+  sessionTree<TestSession>({ sessions: [], tickets: [], features: [], titleOf, now: NOW, ...input }, 'Ohne Ticket')
 
 /** Eine kompakte Darstellung: Art und Schlüssel, eingerückt nach Ebene. */
 const outline = (nodes: readonly TreeNode<TestSession>[], depth = 0): string[] =>
@@ -58,7 +55,7 @@ const find = (nodes: readonly TreeNode<TestSession>[], key: string): TreeNode<Te
 
 const features = [
   { id: 'a', title: 'Alpha' },
-  { id: 'b', title: 'Beta' },
+  { id: 'b', title: 'Beta' }
 ]
 
 describe('Gruppen im Session-Baum', () => {
@@ -66,7 +63,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1'), session('s2'), session('s3')],
       tickets: [ticket('10', 'a', ['s1']), ticket('2', 'a', ['s2']), ticket('3', 'a', ['s3'])],
-      features,
+      features
     })
     expect(tree).toHaveLength(1)
     expect(tree[0]).toMatchObject({ kind: 'feature', key: 'f:a', title: 'Alpha' })
@@ -85,7 +82,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('lose'), session('s1')],
       tickets: [ticket('1', 'a', ['s1'])],
-      features,
+      features
     })
     expect(tree.map((node) => node.kind)).toEqual(['ticket', 'loose'])
     expect(tree[1]).toMatchObject({ kind: 'loose', key: LOOSE_KEY, title: 'Ohne Ticket' })
@@ -101,7 +98,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1', { archived: true }), session('lose', { archived: true })],
       tickets: [ticket('1', 'a', ['s1'])],
-      features,
+      features
     })
     expect(tree).toEqual([])
   })
@@ -110,7 +107,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('neu', { replaces: ['alt'] })],
       tickets: [ticket('1', 'a', ['alt'])],
-      features,
+      features
     })
     expect(outline(tree)).toEqual(['ticket:t:tickets/a/1.md', '  session:s:neu'])
   })
@@ -119,7 +116,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1'), session('s2'), session('s3'), session('s4')],
       tickets: [ticket('1', 'b', ['s1']), ticket('2', 'b', ['s2']), ticket('1', 'a', ['s3']), ticket('2', 'a', ['s4'])],
-      features,
+      features
     })
     expect(tree.map((node) => node.key)).toEqual(['f:a', 'f:b'])
   })
@@ -127,8 +124,13 @@ describe('Gruppen im Session-Baum', () => {
   it('ein unbekanntes Feature nimmt seine ID als Titel und steht hinter den bekannten', () => {
     const tree = build({
       sessions: [session('s1'), session('s2'), session('s3'), session('s4')],
-      tickets: [ticket('1', 'zzz', ['s1']), ticket('2', 'zzz', ['s2']), ticket('1', 'b', ['s3']), ticket('2', 'b', ['s4'])],
-      features,
+      tickets: [
+        ticket('1', 'zzz', ['s1']),
+        ticket('2', 'zzz', ['s2']),
+        ticket('1', 'b', ['s3']),
+        ticket('2', 'b', ['s4'])
+      ],
+      features
     })
     expect(tree.map((node) => node.key)).toEqual(['f:b', 'f:zzz'])
     expect(tree[1]).toMatchObject({ kind: 'feature', title: 'zzz' })
@@ -143,7 +145,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1')],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['fehlt'])],
-      features,
+      features
     })
     // Das zweite Ticket hat keine Session, also gibt es keinen Knoten dafür.
     expect(outline(tree)).toEqual(['ticket:t:tickets/a/1.md', '  session:s:s1'])
@@ -153,7 +155,7 @@ describe('Gruppen im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1')],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s1'])],
-      features,
+      features
     })
     expect(sessionKeys(tree)).toEqual(['s:s1'])
   })
@@ -164,34 +166,30 @@ describe('Ketten im Session-Baum', () => {
     const tree = build({
       sessions: [session('eltern'), session('kind', { startedFrom: 'eltern' })],
       tickets: [ticket('1', 'a', ['eltern']), ticket('1', 'b', ['kind'])],
-      features,
+      features
     })
-    expect(outline(tree)).toEqual([
-      'ticket:t:tickets/a/1.md',
-      '  session:s:eltern',
-      '    session:s:kind',
-    ])
+    expect(outline(tree)).toEqual(['ticket:t:tickets/a/1.md', '  session:s:eltern', '    session:s:kind'])
   })
 
   it('ohne Ticket gehört das Kind trotzdem unter das Elternteil im Ticket', () => {
     const tree = build({
       sessions: [session('eltern'), session('kind', { startedFrom: 'eltern' })],
       tickets: [ticket('1', 'a', ['eltern'])],
-      features,
+      features
     })
     expect(outline(tree)).toEqual(['ticket:t:tickets/a/1.md', '  session:s:eltern', '    session:s:kind'])
   })
 
   it('startedFrom darf eine frühere ID des Elternteils nennen', () => {
     const tree = build({
-      sessions: [session('neu', { replaces: ['alt'] }), session('kind', { startedFrom: 'alt' })],
+      sessions: [session('neu', { replaces: ['alt'] }), session('kind', { startedFrom: 'alt' })]
     })
     expect(outline(tree)).toEqual(['loose:f:loose', '  session:s:neu', '    session:s:kind'])
   })
 
   it('mehrstufige Ketten sind verschachtelt', () => {
     const tree = build({
-      sessions: [session('a'), session('b', { startedFrom: 'a' }), session('c', { startedFrom: 'b' })],
+      sessions: [session('a'), session('b', { startedFrom: 'a' }), session('c', { startedFrom: 'b' })]
     })
     expect(outline(tree)).toEqual(['loose:f:loose', '  session:s:a', '    session:s:b', '      session:s:c'])
   })
@@ -200,7 +198,7 @@ describe('Ketten im Session-Baum', () => {
     const tree = build({
       sessions: [session('eltern', { archived: true }), session('kind', { startedFrom: 'eltern' })],
       tickets: [ticket('1', 'a', ['kind'])],
-      features,
+      features
     })
     expect(outline(tree)).toEqual(['ticket:t:tickets/a/1.md', '  session:s:kind'])
   })
@@ -212,7 +210,7 @@ describe('Ketten im Session-Baum', () => {
 
   it('ein Kreis hängt nicht und beide Sessions erscheinen genau einmal', () => {
     const tree = build({
-      sessions: [session('a', { startedFrom: 'b' }), session('b', { startedFrom: 'a' })],
+      sessions: [session('a', { startedFrom: 'b' }), session('b', { startedFrom: 'a' })]
     })
     const keys = sessionKeys(tree)
     expect(keys.sort()).toEqual(['s:a', 's:b'])
@@ -231,8 +229,8 @@ describe('Beendete im Session-Baum', () => {
         session('e1', { status: 'ended' }),
         session('l1', { status: 'running' }),
         session('e2', { status: 'ended' }),
-        session('l2', { status: 'free' }),
-      ],
+        session('l2', { status: 'free' })
+      ]
     })
     expect(outline(tree)).toEqual([
       'loose:f:loose',
@@ -240,7 +238,7 @@ describe('Beendete im Session-Baum', () => {
       '  session:s:l2',
       '  fold:fold:f:loose',
       '    session:s:e1',
-      '    session:s:e2',
+      '    session:s:e2'
     ])
   })
 
@@ -248,20 +246,20 @@ describe('Beendete im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1'), session('e', { status: 'ended', startedFrom: 's1' })],
       tickets: [ticket('1', 'a', ['s1'])],
-      features,
+      features
     })
     expect(find(tree, 'fold:s:s1')).toMatchObject({ kind: 'fold' })
     const tree2 = build({
       sessions: [session('s1'), session('e', { status: 'ended' })],
       tickets: [ticket('1', 'a', ['s1', 'e'])],
-      features,
+      features
     })
     expect(find(tree2, 'fold:t:tickets/a/1.md')).toMatchObject({ kind: 'fold' })
   })
 
   it('eine beendete Session mit laufendem Nachkommen bleibt sichtbar', () => {
     const tree = build({
-      sessions: [session('alt', { status: 'ended' }), session('neu', { status: 'running', startedFrom: 'alt' })],
+      sessions: [session('alt', { status: 'ended' }), session('neu', { status: 'running', startedFrom: 'alt' })]
     })
     expect(outline(tree)).toEqual(['loose:f:loose', '  session:s:alt', '    session:s:neu'])
   })
@@ -271,17 +269,23 @@ describe('Beendete im Session-Baum', () => {
       sessions: [
         session('a', { status: 'ended' }),
         session('b', { status: 'ended', startedFrom: 'a' }),
-        session('c', { status: 'free', startedFrom: 'b' }),
-      ],
+        session('c', { status: 'free', startedFrom: 'b' })
+      ]
     })
     expect(outline(tree)).toEqual(['loose:f:loose', '  session:s:a', '    session:s:b', '      session:s:c'])
   })
 
   it('eine beendete Kette ohne Laufende faltet sich je Ebene', () => {
     const tree = build({
-      sessions: [session('a', { status: 'ended' }), session('b', { status: 'ended', startedFrom: 'a' })],
+      sessions: [session('a', { status: 'ended' }), session('b', { status: 'ended', startedFrom: 'a' })]
     })
-    expect(outline(tree)).toEqual(['loose:f:loose', '  fold:fold:f:loose', '    session:s:a', '      fold:fold:s:a', '        session:s:b'])
+    expect(outline(tree)).toEqual([
+      'loose:f:loose',
+      '  fold:fold:f:loose',
+      '    session:s:a',
+      '      fold:fold:s:a',
+      '        session:s:b'
+    ])
   })
 
   it('lange beendete fehlen, außer sie haben einen laufenden Nachkommen', () => {
@@ -291,8 +295,8 @@ describe('Beendete im Session-Baum', () => {
         session('alt', { status: 'ended', lastActivity: old }),
         session('grenze', { status: 'ended', lastActivity: NOW - RECENT_ENDED_MS }),
         session('mit', { status: 'ended', lastActivity: old }),
-        session('kind', { status: 'running', startedFrom: 'mit' }),
-      ],
+        session('kind', { status: 'running', startedFrom: 'mit' })
+      ]
     })
     const keys = sessionKeys(tree)
     expect(keys).not.toContain('s:alt')
@@ -304,7 +308,7 @@ describe('Beendete im Session-Baum', () => {
     const tree = build({
       sessions: [session('s1', { status: 'needs-you' }), session('s2')],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s2'])],
-      features,
+      features
     })
     expect(tree[0]).toMatchObject({ kind: 'feature', needsYou: true })
     expect(find(tree, 't:tickets/a/1.md')).toMatchObject({ needsYou: true })
@@ -320,15 +324,15 @@ describe('Beendete im Session-Baum', () => {
       sessions: [
         session('a'),
         session('b', { startedFrom: 'a' }),
-        session('c', { startedFrom: 'b', status: 'needs-you' }),
+        session('c', { startedFrom: 'b', status: 'needs-you' })
       ],
       tickets: [ticket('1', 'a', ['a'])],
-      features,
+      features
     })
     expect(deep[0]).toMatchObject({ kind: 'ticket', needsYou: true })
 
     const endedHidden = build({
-      sessions: [session('a', { status: 'ended' }), session('b', { status: 'ended', startedFrom: 'a' })],
+      sessions: [session('a', { status: 'ended' }), session('b', { status: 'ended', startedFrom: 'a' })]
     })
     expect(endedHidden[0]).toMatchObject({ needsYou: false })
   })
@@ -339,7 +343,7 @@ describe('Suche im Session-Baum', () => {
     session('s1', { title: 'Login bauen' }),
     session('s2', { title: 'Tests schreiben' }),
     session('s3', { title: 'LOGIN prüfen', startedFrom: 's2' }),
-    session('s4', { title: 'Anderes' }),
+    session('s4', { title: 'Anderes' })
   ]
 
   it('matches ignoriert Groß- und Kleinschreibung und leere Suche', () => {
@@ -351,12 +355,7 @@ describe('Suche im Session-Baum', () => {
 
   it('zeigt Treffer samt Vorfahren und lässt andere Geschwister weg', () => {
     const tree = build({ sessions, query: 'login' })
-    expect(outline(tree)).toEqual([
-      'loose:f:loose',
-      '  session:s:s1',
-      '  session:s:s2',
-      '    session:s:s3',
-    ])
+    expect(outline(tree)).toEqual(['loose:f:loose', '  session:s:s1', '  session:s:s2', '    session:s:s3'])
     expect(find(tree, 's:s1')).toMatchObject({ hit: true })
     expect(find(tree, 's:s2')).toMatchObject({ hit: false })
     expect(find(tree, 's:s3')).toMatchObject({ hit: true })
@@ -365,8 +364,11 @@ describe('Suche im Session-Baum', () => {
 
   it('faltet beim Suchen nicht: beendete Treffer sind Session-Knoten', () => {
     const tree = build({
-      sessions: [session('e', { status: 'ended', title: 'Alt Login' }), session('x', { status: 'ended', title: 'Nope' })],
-      query: 'login',
+      sessions: [
+        session('e', { status: 'ended', title: 'Alt Login' }),
+        session('x', { status: 'ended', title: 'Nope' })
+      ],
+      query: 'login'
     })
     expect(outline(tree)).toEqual(['loose:f:loose', '  session:s:e'])
   })
@@ -378,9 +380,13 @@ describe('Suche im Session-Baum', () => {
 
   it('ein Ticket nach Nummer oder Titel zeigt alle seine Sessions', () => {
     const base = {
-      sessions: [session('s1', { title: 'Eins' }), session('s2', { title: 'Zwei', startedFrom: 's1' }), session('s3', { title: 'Drei' })],
+      sessions: [
+        session('s1', { title: 'Eins' }),
+        session('s2', { title: 'Zwei', startedFrom: 's1' }),
+        session('s3', { title: 'Drei' })
+      ],
       tickets: [ticket('22', 'a', ['s1'], 'Anmeldung'), ticket('23', 'a', ['s3'], 'Sonstiges')],
-      features,
+      features
     }
     for (const query of ['22', 'anmeld']) {
       const tree = build({ ...base, query })
@@ -395,7 +401,7 @@ describe('Suche im Session-Baum', () => {
       sessions: [session('s1'), session('s2'), session('s3')],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s2']), ticket('1', 'b', ['s3'])],
       features,
-      query: 'alph',
+      query: 'alph'
     })
     expect(tree).toHaveLength(1)
     expect(tree[0]).toMatchObject({ kind: 'feature', key: 'f:a', hit: true })
@@ -407,7 +413,7 @@ describe('Suche im Session-Baum', () => {
       sessions: [session('s1'), session('s2')],
       tickets: [ticket('1', 'a', ['s1', 's2'])],
       features,
-      query: 'alpha',
+      query: 'alpha'
     })
     expect(sessionKeys(tree).sort()).toEqual(['s:s1', 's:s2'])
   })
@@ -417,7 +423,7 @@ describe('Suche im Session-Baum', () => {
       sessions: [session('s1'), session('s2')],
       tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s2'])],
       features,
-      query: 'alpha',
+      query: 'alpha'
     })
     expect(tree[0]).toMatchObject({ hit: true })
     expect(find(tree, 't:tickets/a/1.md')).toMatchObject({ hit: false })
@@ -445,10 +451,10 @@ describe('sichtbare Zeilen', () => {
       session('s3'),
       session('e1', { status: 'ended' }),
       session('e2', { status: 'ended' }),
-      session('lose'),
+      session('lose')
     ],
     tickets: [ticket('1', 'a', ['s1', 's3', 'e1', 'e2']), ticket('2', 'a', ['lose-nicht'])],
-    features,
+    features
   })
   // Bau: Ticket 2 hat keine Session, also nur ein Ticket und damit eine gemeinsame Überschrift.
 
@@ -461,7 +467,7 @@ describe('sichtbare Zeilen', () => {
       '1:s:s3',
       '1:fold:t:tickets/a/1.md',
       '0:f:loose',
-      '1:s:lose',
+      '1:s:lose'
     ])
     expect(rows[0]).toMatchObject({ position: 1, siblings: 2, parentKey: undefined, expanded: true })
     expect(rows[1]).toMatchObject({ position: 1, siblings: 3, parentKey: 't:tickets/a/1.md', expanded: true })
@@ -477,7 +483,7 @@ describe('sichtbare Zeilen', () => {
       's:s1',
       's:s3',
       'fold:t:tickets/a/1.md',
-      'f:loose',
+      'f:loose'
     ])
     expect(rows.find(({ node }) => node.key === 's:s1')).toMatchObject({ expanded: false })
     expect(rows.find(({ node }) => node.key === 'f:loose')).toMatchObject({ expanded: false })
@@ -500,7 +506,7 @@ describe('sichtbare Zeilen', () => {
     const rows = visibleRows(tree, {
       collapsed: new Set(['fold:t:tickets/a/1.md']),
       openFolds: new Set(['s:s1', 't:tickets/a/1.md']),
-      searching: false,
+      searching: false
     })
     expect(rows.find(({ node }) => node.key === 'fold:t:tickets/a/1.md')).toMatchObject({ expanded: false })
     expect(rows.find(({ node }) => node.key === 's:s1')).toMatchObject({ expanded: true })
@@ -510,10 +516,10 @@ describe('sichtbare Zeilen', () => {
     const rows = visibleRows(tree, {
       collapsed: new Set(['s:s1', 't:tickets/a/1.md']),
       openFolds: new Set(),
-      searching: true,
+      searching: true
     })
     expect(rows.map(({ node }) => node.key)).toEqual(
-      expect.arrayContaining(['s:s2', 's:e1', 's:e2', 'fold:t:tickets/a/1.md']),
+      expect.arrayContaining(['s:s2', 's:e1', 's:e2', 'fold:t:tickets/a/1.md'])
     )
     expect(rows.filter(({ expanded }) => expanded === false)).toEqual([])
   })
@@ -527,7 +533,7 @@ describe('Vorfahren und erste Session', () => {
   const tree = build({
     sessions: [session('s1'), session('s2', { startedFrom: 's1' }), session('s3'), session('lose')],
     tickets: [ticket('1', 'a', ['s1']), ticket('2', 'a', ['s3'])],
-    features,
+    features
   })
   const closed: Expansion = { collapsed: new Set(), openFolds: new Set(), searching: false }
 
@@ -565,14 +571,16 @@ describe('Vorfahren und erste Session', () => {
 
 describe('Markieren des Gesuchten', () => {
   const marked = (text: string, query: string): string =>
-    highlight(text, query).map((part) => (part.hit ? `[${part.text}]` : part.text)).join('')
+    highlight(text, query)
+      .map((part) => (part.hit ? `[${part.text}]` : part.text))
+      .join('')
 
   it('markiert die erste Stelle ohne Groß- und Kleinschreibung', () => {
     expect(marked('Datei löschen, Datei', 'DATEI')).toBe('[Datei] löschen, Datei')
     expect(highlight('Abc', 'b')).toEqual([
       { text: 'A', hit: false },
       { text: 'b', hit: true },
-      { text: 'c', hit: false },
+      { text: 'c', hit: false }
     ])
   })
 
@@ -598,7 +606,11 @@ describe('Markieren des Gesuchten', () => {
   })
 
   it('passt zu matches: was matches findet, markiert highlight', () => {
-    for (const [text, query] of [['Größe ändern', 'GRÖSSE'], ['Größe ändern', 'größe'], ['ÄÖÜ', 'äöü']] as const) {
+    for (const [text, query] of [
+      ['Größe ändern', 'GRÖSSE'],
+      ['Größe ändern', 'größe'],
+      ['ÄÖÜ', 'äöü']
+    ] as const) {
       expect(highlight(text, query).some((part) => part.hit)).toBe(matches(text, query))
     }
   })
@@ -643,7 +655,7 @@ describe('Neue IDs (Fortsetzen, /bg)', () => {
       ['s:alt', 's:neu'],
       ['fold:s:alt', 'fold:s:neu'],
       ['s:älter', 's:neu'],
-      ['fold:s:älter', 'fold:s:neu'],
+      ['fold:s:älter', 'fold:s:neu']
     ])
     expect(renamedKeys([session('x')]).size).toBe(0)
   })

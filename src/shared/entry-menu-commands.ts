@@ -31,7 +31,8 @@ export const entryMenuCommands = {
   'entry-insert': { title: (m) => m.dialogs.entryMenu.insert, enabled: (s) => s.canInsert },
   // Öffnet erst die Auswahl der Vorlagen, dann „Neue Session“: darum „…“.
   'entry-new-session': {
-    title: (m, s) => (s.newSessionFiles > 1 ? m.dialogs.entryMenu.newSessionFiles(s.newSessionFiles) : m.dialogs.entryMenu.newSession),
+    title: (m, s) =>
+      s.newSessionFiles > 1 ? m.dialogs.entryMenu.newSessionFiles(s.newSessionFiles) : m.dialogs.entryMenu.newSession,
     visible: (s) => s.newSession,
     enabled: (s) => s.canStartSession ?? true
   },

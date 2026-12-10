@@ -10,9 +10,11 @@ const props = defineProps<{ ticket: Ticket; column: string }>()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
-const choices = computed(() => (workflow.config
-  ? columnChoices(workflow.config, props.column, (column) => workflow.moveRefusalOf(props.ticket, column))
-  : []))
+const choices = computed(() =>
+  workflow.config
+    ? columnChoices(workflow.config, props.column, (column) => workflow.moveRefusalOf(props.ticket, column))
+    : []
+)
 
 async function move(event: Event): Promise<void> {
   const select = event.target as HTMLSelectElement

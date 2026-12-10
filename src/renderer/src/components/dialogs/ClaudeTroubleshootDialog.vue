@@ -46,7 +46,12 @@ async function copy(): Promise<void> {
   >
     <header class="dialog-heading">
       <h1 id="claude-troubleshoot-title">{{ t.sessionDialogs.startupHint.title }}</h1>
-      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="emit('close')">
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        @click="emit('close')"
+      >
         <AppIcon name="close" />
       </button>
     </header>

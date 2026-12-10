@@ -13,15 +13,10 @@ import type {
   TranscriptIndex
 } from '../ports/claude-data'
 import type { ClaudeCli } from '../ports/claude-cli'
+import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import { watchActivity, type ActivityWatch, type ListedNow, type Whereabouts } from './activity'
-import {
-  cacheSessionList,
-  isSessionInside,
-  overviewOf,
-  sessionsOf,
-  type StartedFromSource
-} from './session-list'
+import { cacheSessionList, isSessionInside, overviewOf, sessionsOf, type StartedFromSource } from './session-list'
 import { createStartedFromScanner, createStartedFromStore } from './started-from'
 import type { AppData } from '../ports/app-data'
 import type { WindowRegistry } from '../ports/window-registry'
@@ -36,7 +31,9 @@ interface SessionSources {
   cli: Pick<ClaudeCli, 'listAgents'>
   data: ClaudeData
   appData: AppData
-  registry: Pick<WindowRegistry, 'startPage' | 'environmentPages' | 'showAttention'>
+  registry: Pick<WindowRegistry, 'startPage' | 'environmentPages' | 'showAttention' | 'focusedPage'>
+  /** Ein Fenster der App bekommt den Fokus. Die Abfrage des Status läuft dann sofort (sessions/47). */
+  onFocus(listener: () => void): Disposable
   /** Hat die App ein Terminal der Session offen? (`terminals.ts`) */
   isAttached(sessionId: string): boolean
   /** Hält die App die Session gerade an? (`stop.ts`) */
@@ -50,7 +47,18 @@ interface SessionSources {
  * Die Sessions-Daten des Hauptprozesses, einmal im Zusammenbau angelegt. Was sie
  * beobachten und zwischenspeichern, gehört zu diesem Objekt; ein Test legt sein eigenes an.
  */
-export function createSessions({ platform, cli, data, appData, registry, isAttached, isStopping, recentEnvironments, log }: SessionSources) {
+export function createSessions({
+  platform,
+  cli,
+  data,
+  appData,
+  registry,
+  isAttached,
+  isStopping,
+  recentEnvironments,
+  onFocus,
+  log
+}: SessionSources) {
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
   const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
   const sessionList = cacheSessionList(sessionListReuseMs, () => data.listSessions())
@@ -71,6 +79,8 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
 
   let transcripts: Promise<TranscriptIndex> | undefined
   let desktopArchive: Promise<DesktopArchive> | undefined
+  let jobs: Promise<{ close(): void }> | undefined
+  let focusListener: Disposable | undefined
   let activity: ActivityWatch | undefined
   let pushTimer: NodeJS.Timeout | undefined
   /** Der laufende Lauf von `push`. */
@@ -98,6 +108,8 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   }
 
   function transcriptChanged(change?: TranscriptChange): void {
+    // Auch Metadaten und Subagents: Jede Datei von Claude kann einen Statuswechsel bedeuten.
+    activity?.wake()
     if (!change || change === 'metadata') return invalidateSessionMetadata()
     if (change === 'append' && sessionListReuseMs > 0 && !disposed) {
       lastAppendAt = performance.now()
@@ -117,13 +129,24 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
 
   // Ohne offenes Fenster ruht die Abfrage.
   function watchedActivity(): ActivityWatch {
-    activity ??= watchActivity(
-      { cli, data, log },
-      hasOpenWindow,
-      schedulePush,
-      isAttached,
-      isStopping
-    )
+    if (!activity) {
+      const created = watchActivity(
+        { cli, data, log },
+        hasOpenWindow,
+        schedulePush,
+        isAttached,
+        isStopping,
+        () => registry.focusedPage() !== null
+      )
+      activity = created
+      // Nach dem Abbau startet nichts mehr.
+      if (!disposed) {
+        // Ohne den Wächter bleibt die Abfrage bei ihrem Takt: Ein Fehler hier ist nur zu protokollieren.
+        jobs = data.watchJobs(() => created.wake())
+        jobs.catch((error: unknown) => log.error('Jobs beobachten', error))
+        focusListener = onFocus(() => created.wake())
+      }
+    }
     // Erst nach dem Abbau verlangt, etwa von einer laufenden Anfrage: Sie fragt nicht laufend ab.
     if (disposed) activity.dispose()
     return activity
@@ -142,10 +165,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
   }
 
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung gehört. */
-  async function cwdInEnvironment(
-    environmentPath: string,
-    sessionId: string
-  ): Promise<string | undefined> {
+  async function cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
     return info && cwdMatches(environmentPath, info.cwd, pathPlatform) ? info.cwd : undefined
   }
@@ -190,8 +210,10 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
    */
   async function sessionInEnvironment(environmentPath: string, sessionId: string): Promise<boolean> {
     const liveActivity = watchedActivity()
-    return isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
+    return (
+      isSessionInside(environmentPath, sessionId, await sessionList.read(), liveActivity) ||
       isSessionInside(environmentPath, sessionId, await sessionList.fresh(), liveActivity)
+    )
   }
 
   /** Die Sessions aller offenen Umgebungs-Fenster. */
@@ -291,7 +313,7 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
       const start = registry.startPage()
       if (start && !start.isDestroyed()) {
         const overviews = await overviewsOf(all, watched, desktop)
-        if (!start.isDestroyed()) publish(start, contract.overviewsChanged, overviews)
+        publish(start, contract.overviewsChanged, overviews)
       }
     } catch (error) {
       // Die Fenster behalten die alte Liste, bis die nächste Änderung kommt.
@@ -315,6 +337,8 @@ export function createSessions({ platform, cli, data, appData, registry, isAttac
     const closed = (error: unknown) => log.error('Sessions abbauen', error)
     transcripts?.then((index) => index.close()).catch(closed)
     desktopArchive?.then((archive) => archive.close()).catch(closed)
+    jobs?.then((watching) => watching.close()).catch(closed)
+    focusListener?.dispose()
   }
 
   return {

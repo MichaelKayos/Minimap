@@ -9,20 +9,19 @@ import type { Page } from '../ports/page'
 import { popupMenuOn } from '../windows/windows'
 import type { SessionMenuChoice, SessionMenuEntry } from '../../shared/session'
 
-export function showSessionMenu(
-  sessionId: string,
-  entries: SessionMenuEntry[],
-  contents: Page
-): void {
+export function showSessionMenu(sessionId: string, entries: SessionMenuEntry[], contents: Page): void {
   if (contents.isDestroyed()) return
-  popupMenuOn(contents, Menu.buildFromTemplate(
-    entries.map(({ action, label, enabled }) => ({
-      label,
-      enabled,
-      click: () => {
-        const choice: SessionMenuChoice = { sessionId, action }
-        if (!contents.isDestroyed()) publish(contents, sessions.menuChosen, choice)
-      }
-    }))
-  ))
+  popupMenuOn(
+    contents,
+    Menu.buildFromTemplate(
+      entries.map(({ action, label, enabled }) => ({
+        label,
+        enabled,
+        click: () => {
+          const choice: SessionMenuChoice = { sessionId, action }
+          publish(contents, sessions.menuChosen, choice)
+        }
+      }))
+    )
+  )
 }

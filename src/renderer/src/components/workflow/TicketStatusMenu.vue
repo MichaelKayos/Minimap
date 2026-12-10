@@ -31,10 +31,15 @@ const root = ref<HTMLElement>()
 const toggle = ref<HTMLButtonElement>()
 const menu = ref<HTMLElement>()
 const items = ref<HTMLButtonElement[]>([])
-const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, { items: () => items.value, show: (focus) => void show(focus) })
+const { open, hide, onToggleKey, onMenuKey } = usePopupMenu(root, toggle, {
+  items: () => items.value,
+  show: (focus) => void show(focus)
+})
 
 const word = computed(() => (props.status ? workflow.statusLabel(props.status) : t.value.workflow.ticket.noStatus))
-const choices = computed(() => manualStatuses.map((status) => ({ status, word: workflow.statusLabel(status), title: workflow.statusTitle(status) })))
+const choices = computed(() =>
+  manualStatuses.map((status) => ({ status, word: workflow.statusLabel(status), title: workflow.statusTitle(status) }))
+)
 
 async function show(focus: 'current' | 'first' | 'last'): Promise<void> {
   open.value = true
@@ -55,8 +60,14 @@ async function choose(status: ManualStatus): Promise<void> {
   if (document.activeElement === document.body) toggle.value.focus()
 }
 
-watch(() => props.busy, (now) => now && hide(false))
-watch(() => props.path, () => hide(false))
+watch(
+  () => props.busy,
+  (now) => now && hide(false)
+)
+watch(
+  () => props.path,
+  () => hide(false)
+)
 </script>
 
 <template>
@@ -80,7 +91,13 @@ watch(() => props.path, () => hide(false))
     </button>
     <!-- Der Hinweis steht unter dem Menü, nicht darin: Ein Menü enthält nur Einträge. -->
     <div v-if="open" ref="menu" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
-      <div :id="menuId" class="menu-items" role="menu" :aria-label="commandTitle(t, 'ticket-status')" :aria-describedby="hintId">
+      <div
+        :id="menuId"
+        class="menu-items"
+        role="menu"
+        :aria-label="commandTitle(t, 'ticket-status')"
+        :aria-describedby="hintId"
+      >
         <button
           v-for="choice in choices"
           :key="choice.status"
@@ -164,7 +181,10 @@ watch(() => props.path, () => hide(false))
   -webkit-app-region: no-drag;
   top: calc(anchor(bottom) + 4px);
   left: calc(anchor(left) - 6px);
-  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
   z-index: 5;
   display: flex;
   flex-direction: column;

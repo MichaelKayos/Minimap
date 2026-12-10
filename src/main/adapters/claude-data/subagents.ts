@@ -112,9 +112,7 @@ export function collectEndings(text: string, endings: Endings): void {
   for (const line of text.split('\n')) {
     // Fast keine Zeile ist eine solche. So bleiben die großen ungeparst.
     const relevant =
-      line.includes('<task-notification>') ||
-      line.includes('"agentId"') ||
-      line.includes('"resumedAgentId"')
+      line.includes('<task-notification>') || line.includes('"agentId"') || line.includes('"resumedAgentId"')
     if (!relevant) continue
     const entry = parseLine(line)
     const event = entry && eventOf(entry)

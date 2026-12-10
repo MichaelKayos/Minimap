@@ -59,21 +59,25 @@ describe('contextSessionIds', () => {
   const base = { activeId: 'a', readingId: undefined, secondId: 'b', split: true, primaryHasKeys: true }
   it('ungeteilt nennt die Leiste nur die erste Hälfte', () => {
     expect(contextSessionIds({ ...base, split: false, secondId: undefined })).toEqual({ active: 'a', other: undefined })
-    expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', split: false })).toEqual({ active: 'r', other: undefined })
+    expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', split: false })).toEqual({
+      active: 'r',
+      other: undefined
+    })
   })
 
   it('geteilt: aktiv ist die Hälfte mit der Tastatur, die andere daneben', () => {
     expect(contextSessionIds(base)).toEqual({ active: 'a', other: 'b' })
     expect(contextSessionIds({ ...base, primaryHasKeys: false })).toEqual({ active: 'b', other: 'a' })
-    expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', primaryHasKeys: false }))
-      .toEqual({ active: 'b', other: 'r' })
+    expect(contextSessionIds({ ...base, activeId: undefined, readingId: 'r', primaryHasKeys: false })).toEqual({
+      active: 'b',
+      other: 'r'
+    })
   })
 
   it('zeigt die erste Hälfte eine Datei, hat sie keine Session', () => {
     expect(contextSessionIds({ ...base, activeId: undefined })).toEqual({ active: undefined, other: 'b' })
   })
 })
-
 
 describe('fileSessionContext', () => {
   it('nennt eine Datei, bei mehreren ihre Zahl', () => {

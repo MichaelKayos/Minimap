@@ -33,6 +33,7 @@
  *
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
+import type { FileReason } from '../../shared/file-problem'
 import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
 
 /**
@@ -50,20 +51,10 @@ import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
  * - `read-only`: Das Laufwerk ist nur lesbar.
  * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
  * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
+ * Die Liste steht in `shared/file-problem.ts`: Über den Vertrag geht ein Grund
+ * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (technik/164).
  */
-export type FileReason =
-  | 'missing'
-  | 'not-a-file'
-  | 'outside'
-  | 'too-large'
-  | 'not-text'
-  | 'locked'
-  | 'changed'
-  | 'exists'
-  | 'denied'
-  | 'no-space'
-  | 'read-only'
-  | 'failed'
+export type { FileReason }
 
 /** Ein gescheiterter Aufruf mit einem der Gründe `R`. */
 export interface Refused<R extends FileReason = FileReason> {
@@ -80,7 +71,9 @@ export interface TextVersion {
   version: string
 }
 
-export type ReadTextResult = TextVersion | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'>
+export type ReadTextResult =
+  | TextVersion
+  | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'>
 
 /**
  * Unter welcher Bedingung `writeText` ersetzt:
@@ -93,7 +86,18 @@ export type WriteExpectation = { version: string } | 'absent' | 'any'
 /** Nach dem Schreiben: die `version` des neuen Stands, oder warum nicht. */
 export type WriteTextResult =
   | { version: string }
-  | Refused<'missing' | 'not-a-file' | 'outside' | 'locked' | 'changed' | 'exists' | 'denied' | 'no-space' | 'read-only' | 'failed'>
+  | Refused<
+      | 'missing'
+      | 'not-a-file'
+      | 'outside'
+      | 'locked'
+      | 'changed'
+      | 'exists'
+      | 'denied'
+      | 'no-space'
+      | 'read-only'
+      | 'failed'
+    >
 
 /** Nach `update`: der Text danach und seine `version`; `written`, wenn er sich geändert hat. */
 export type UpdateResult = (TextVersion & { written: boolean }) | Refused
@@ -203,7 +207,12 @@ export interface EnvironmentFiles {
    * vorn, einige Male; danach `changed`. Fehlt die Datei, `missing`, ohne
    * `change` aufzurufen.
    */
-  update(environment: string, entry: string, change: (text: string) => string | undefined, options?: TextOptions): Promise<UpdateResult>
+  update(
+    environment: string,
+    entry: string,
+    change: (text: string) => string | undefined,
+    options?: TextOptions
+  ): Promise<UpdateResult>
   /** Legt eine Datei an, nie über etwas Vorhandenes (`exists`). Text als UTF-8. Die `version` des neuen Stands. */
   createExclusive(environment: string, entry: string, data: string | Uint8Array): Promise<{ version: string } | Refused>
   /**
@@ -211,14 +220,25 @@ export interface EnvironmentFiles {
    * etwas liegt. Mit `parents` auch fehlende Ordner darüber (`mkdir -p`),
    * solange der vorhandene Teil des Pfads in der Umgebung liegt.
    */
-  makeFolder(environment: string, entry: string, options?: { parents?: boolean }): Promise<'created' | 'exists' | Refused>
+  makeFolder(
+    environment: string,
+    entry: string,
+    options?: { parents?: boolean }
+  ): Promise<'created' | 'exists' | Refused>
   /**
    * Löscht eine Datei endgültig; bei einem Verweis (auch einer Junction unter
    * Windows) den Verweis, nie sein Ziel. Mit `recursive` auch einen Ordner mit
    * allem darin, ohne Verweisen darin zu folgen. `locked`: Ein anderes Programm
    * hält ihn. Den Papierkorb kennt der Port nicht (`ShellHost.trash`).
+   * Mit `expect: { version }` (wie bei `writeText`) nur, wenn die Datei noch
+   * diesen Stand hat, sonst `changed`; das gilt für eine normale Datei, nicht
+   * für Ordner und Verweise, und läuft unter der Sperre des Ziels.
    */
-  remove(environment: string, entry: string, options?: { recursive?: boolean }): Promise<'removed' | Refused>
+  remove(
+    environment: string,
+    entry: string,
+    options?: { recursive?: boolean; expect?: { version: string } }
+  ): Promise<'removed' | Refused>
   /**
    * Ließe sich `entry` bewegen (in den Papierkorb)? Benennt ihn kurz um und
    * zurück. `locked` oder `failed`, wenn nicht; ging das Zurückbenennen schief,

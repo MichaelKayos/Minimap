@@ -3,7 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { BASH_RESOLVE_SCRIPT, parseClaudeRuntime, RESOLVE_SCRIPT } from '../../../../../src/main/adapters/platform/darwin-runtime'
+import {
+  BASH_RESOLVE_SCRIPT,
+  parseClaudeRuntime,
+  RESOLVE_SCRIPT
+} from '../../../../../src/main/adapters/platform/darwin-runtime'
 import { createLinuxPlatform, linuxFlavor, linuxShellFor } from '../../../../../src/main/adapters/platform/linux'
 import type { DirectRun, LoginShell } from '../../../../../src/main/adapters/platform/unix'
 
@@ -18,11 +22,16 @@ interface ShellCase {
 
 /** `zsh`: das Skript von macOS (`whence`), `bash`: das für bash. */
 const SCRIPTS = { zsh: RESOLVE_SCRIPT, bash: BASH_RESOLVE_SCRIPT }
-const shellCases = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'linux-shell.json'), 'utf8')) as ShellCase[]
+const shellCases = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../../../fixtures/platform', 'linux-shell.json'), 'utf8')
+) as ShellCase[]
 
 describe('Linux: welche Shell die App fragt', () => {
   it.each(shellCases)('$name', ({ shell, expected }) => {
-    expect(linuxShellFor(shell ?? undefined)).toEqual({ shell: expected.shell, resolveScript: SCRIPTS[expected.script] })
+    expect(linuxShellFor(shell ?? undefined)).toEqual({
+      shell: expected.shell,
+      resolveScript: SCRIPTS[expected.script]
+    })
   })
 
   it('sucht die Einstellungen der Firma unter /etc/claude-code', () => {
@@ -67,14 +76,22 @@ describe.runIf(process.platform === 'linux')('Linux: das Skript für bash', () =
 describe('Linux: claude einmal auflösen, dann direkt starten', () => {
   it('startet claude direkt, sobald es ein Programm ist', async () => {
     const shell = vi.fn<LoginShell>(async (command) =>
-      command === BASH_RESOLVE_SCRIPT ? ok('claude: command\0/home/alice/.local/bin/claude\n\0PATH=/usr/bin\0') : ok('aus der Shell'))
+      command === BASH_RESOLVE_SCRIPT
+        ? ok('claude: command\0/home/alice/.local/bin/claude\n\0PATH=/usr/bin\0')
+        : ok('aus der Shell')
+    )
     const direct = vi.fn<DirectRun>(async () => ok('[]'))
     const platform = createLinuxPlatform(shell, direct, '/bin/bash')
 
     expect(platform.id).toBe('linux')
     expect(await platform.findClaude()).toEqual(ok('/home/alice/.local/bin/claude'))
     await platform.runClaude(['agents', '--json'])
-    expect(direct).toHaveBeenCalledWith('/home/alice/.local/bin/claude', ['agents', '--json'], { PATH: '/usr/bin' }, undefined)
+    expect(direct).toHaveBeenCalledWith(
+      '/home/alice/.local/bin/claude',
+      ['agents', '--json'],
+      { PATH: '/usr/bin' },
+      undefined
+    )
     expect(platform.claudeTerminal(['attach', 'abc'])).toMatchObject({
       file: '/home/alice/.local/bin/claude',
       args: ['attach', 'abc'],

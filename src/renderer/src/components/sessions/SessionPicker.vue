@@ -34,7 +34,11 @@ const selected = computed(() => props.sessions.find(({ id }) => id === selectedI
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
-  return titleFor(titleOf(session), { openHere: openHere.value.has(session.id), unavailable: unavailable(session) }, t.value.environment.picker)
+  return titleFor(
+    titleOf(session),
+    { openHere: openHere.value.has(session.id), unavailable: unavailable(session) },
+    t.value.environment.picker
+  )
 }
 
 function dragStart(event: DragEvent, session: Session): void {
@@ -97,11 +101,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    class="backdrop"
-    :class="{ dragging: drag.picker === 'dragging' }"
-    @click.self="dismiss"
-  >
+  <div class="backdrop" :class="{ dragging: drag.picker === 'dragging' }" @click.self="dismiss">
     <div ref="popup" class="popup" role="dialog" :aria-label="t.environment.picker.title" tabindex="-1">
       <h2 class="heading">{{ t.environment.picker.title }}</h2>
       <p class="hint">{{ t.environment.picker.hint }}</p>
@@ -137,11 +137,22 @@ onMounted(() => {
       </div>
       <!-- Von Anfang an da, damit der Hinweis stimmt und das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
       <div class="placement">
-        <button type="button" class="button quiet cancel" :title="`${t.environment.picker.cancel} (Esc)`" @click="dismiss">
+        <button
+          type="button"
+          class="button quiet cancel"
+          :title="`${t.environment.picker.cancel} (Esc)`"
+          @click="dismiss"
+        >
           {{ t.environment.picker.cancel }}
         </button>
         <span>{{ selected ? titleOf(selected) : t.environment.picker.chooseFirst }}</span>
-        <button ref="openLeft" type="button" class="button" :disabled="!selected || unavailable(selected)" @click="choose('left')">
+        <button
+          ref="openLeft"
+          type="button"
+          class="button"
+          :disabled="!selected || unavailable(selected)"
+          @click="choose('left')"
+        >
           <span class="side-desktop">{{ t.environment.picker.openLeft }}</span>
           <span class="side-mobile">{{ t.environment.picker.openTop }}</span>
         </button>
@@ -297,7 +308,11 @@ onMounted(() => {
 }
 
 @media (max-width: 560px) {
-  .side-desktop { display: none; }
-  .side-mobile { display: inline; }
+  .side-desktop {
+    display: none;
+  }
+  .side-mobile {
+    display: inline;
+  }
 }
 </style>

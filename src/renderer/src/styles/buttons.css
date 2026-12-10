@@ -23,7 +23,7 @@
 
 .button:disabled {
   color: var(--muted);
-  opacity: .48;
+  opacity: 0.48;
   cursor: default;
 }
 

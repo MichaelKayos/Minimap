@@ -52,6 +52,7 @@ const filesWith = (overrides: Partial<NonNullable<DeleteOps['files']>> = {}): No
 const ops = (overrides: Partial<DeleteOps> = {}): DeleteOps & { files: NonNullable<DeleteOps['files']> } => ({
   trash: vi.fn(removeEntry),
   files: filesWith(),
+  log: { error: vi.fn() },
   ...overrides
 })
 
@@ -92,24 +93,27 @@ describe('deleteEntries', () => {
     expect(await deleteEntries(env, ['weg.md'], false, ops())).toEqual([{ path: 'weg.md', result: 'gone' }])
   })
 
-  it('löscht die übrigen, wenn einer gesperrt ist, und nennt den Grund', async () => {
+  it('löscht die übrigen, wenn einer gesperrt ist, und nennt den Grund des Ports, nicht die Meldung des Systems', async () => {
     const trash = vi.fn(async (path: string) => {
-      if (path.endsWith('a.md')) throw new Error('EBUSY: resource busy or locked')
+      if (path.endsWith('a.md')) throw new Error(`EBUSY: resource busy or locked, ${path}`)
       await removeEntry(path)
     })
-    const outcomes = await deleteEntries(env, ['a.md', 'b.md'], false, ops({ trash }))
+    const probeMove = vi.fn().mockResolvedValue({ reason: 'locked' })
+    const used = ops({ trash, files: filesWith({ probeMove }) })
+    const outcomes = await deleteEntries(env, ['a.md', 'b.md'], false, used)
     expect(outcomes).toEqual([
-      { path: 'a.md', result: 'failed', reason: 'EBUSY: resource busy or locked' },
+      { path: 'a.md', result: 'failed', reason: 'locked' },
       { path: 'b.md', result: 'deleted' }
     ])
+    // Die Meldung des Systems mit dem absoluten Pfad steht nur im Protokoll (technik/164).
+    expect(used.log.error).toHaveBeenCalledWith('In den Papierkorb: a.md', expect.any(Error))
+    expect(JSON.stringify(outcomes)).not.toContain(env)
   })
 
   it('löscht ohne Papierkorb nichts endgültig, sondern meldet es zur Rückfrage', async () => {
     const used = ops({ trash: vi.fn().mockRejectedValue(new Error('Unable to find or create trash directory')) })
     const outcomes = await deleteEntries(env, ['a.md'], false, used)
-    expect(outcomes).toEqual([
-      { path: 'a.md', result: 'no-trash', reason: 'Unable to find or create trash directory' }
-    ])
+    expect(outcomes).toEqual([{ path: 'a.md', result: 'no-trash' }])
     expect(used.files.remove).not.toHaveBeenCalled()
     expect(await readFile(join(env, 'a.md'), 'utf8')).toBe('a')
   })
@@ -118,7 +122,9 @@ describe('deleteEntries', () => {
     // So meldet Windows eine gesperrte Datei aus `shell.trashItem`.
     const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
     const used = ops({ trash, files: filesWith({ probeMove: vi.fn().mockResolvedValue({ reason: 'locked' }) }) })
-    expect(await deleteEntries(env, ['a.md'], false, used)).toEqual([{ path: 'a.md', result: 'failed', reason: 'locked: a.md' }])
+    expect(await deleteEntries(env, ['a.md'], false, used)).toEqual([
+      { path: 'a.md', result: 'failed', reason: 'locked' }
+    ])
     expect(used.files.remove).not.toHaveBeenCalled()
   })
 
@@ -126,7 +132,7 @@ describe('deleteEntries', () => {
     const trash = vi.fn().mockRejectedValue(new Error('Operation was aborted'))
     const probeMove = vi.fn().mockResolvedValue({ reason: 'locked', leftAs: '.a.md.minimap-0123456789ab.probe' })
     expect(await deleteEntries(env, ['a.md'], false, ops({ trash, files: filesWith({ probeMove }) }))).toEqual([
-      { path: 'a.md', result: 'failed', reason: 'locked: a.md (.a.md.minimap-0123456789ab.probe)' }
+      { path: 'a.md', result: 'failed', reason: 'locked', leftAs: '.a.md.minimap-0123456789ab.probe' }
     ])
   })
 
@@ -146,7 +152,7 @@ describe('deleteEntries', () => {
     expect(await deleteEntries(env, ['a.md'], true, ops())).toEqual([{ path: 'a.md', result: 'deleted' }])
     const remove = vi.fn().mockResolvedValue({ reason: 'failed' })
     expect(await deleteEntries(env, ['b.md'], true, ops({ files: filesWith({ remove }) }))).toEqual([
-      { path: 'b.md', result: 'failed', reason: 'failed: b.md' }
+      { path: 'b.md', result: 'failed', reason: 'failed' }
     ])
   })
 
@@ -167,7 +173,9 @@ describe('endgültig löschen', () => {
   })
 
   it('löscht einen Verweis auf einen Ordner nur als Verweis', async () => {
-    expect(await deleteEntries(env, ['nach-draussen'], true, ops())).toEqual([{ path: 'nach-draussen', result: 'deleted' }])
+    expect(await deleteEntries(env, ['nach-draussen'], true, ops())).toEqual([
+      { path: 'nach-draussen', result: 'deleted' }
+    ])
     expect(await readdir(env)).not.toContain('nach-draussen')
     await outsideIntact()
   })
@@ -179,18 +187,31 @@ describe('probeMove des Datei-Ports', () => {
     expect((await readdir(env)).sort()).toEqual(['a.md', 'b.md', 'nach-draussen', 'src'])
   })
 
-  it.skipIf(!windows)('erkennt eine gesperrte Datei und einen Ordner mit ihr', async () => {
-    const file = join(env, 'src', 'tief', 'c.ts')
-    const lock = spawn('powershell', ['-NoProfile', '-Command',
-      `$f=[IO.File]::Open('${file}','Open','Read','None'); Write-Output bereit; Start-Sleep 30`])
-    try {
-      await new Promise<void>((resolve) => lock.stdout.on('data', (data) => String(data).includes('bereit') && resolve()))
-      expect(await environmentFiles.probeMove(env, 'src/tief/c.ts')).toMatchObject({ reason: expect.stringMatching(/^(locked|failed)$/) })
-      expect(await environmentFiles.probeMove(env, 'src')).toMatchObject({ reason: expect.stringMatching(/^(locked|failed)$/) })
-      expect((await readdir(join(env, 'src', 'tief')))).toEqual(['c.ts'])
-    } finally {
-      lock.kill()
-      await once(lock, 'exit')
-    }
-  }, 30_000)
+  it.skipIf(!windows)(
+    'erkennt eine gesperrte Datei und einen Ordner mit ihr',
+    async () => {
+      const file = join(env, 'src', 'tief', 'c.ts')
+      const lock = spawn('powershell', [
+        '-NoProfile',
+        '-Command',
+        `$f=[IO.File]::Open('${file}','Open','Read','None'); Write-Output bereit; Start-Sleep 30`
+      ])
+      try {
+        await new Promise<void>((resolve) =>
+          lock.stdout.on('data', (data) => String(data).includes('bereit') && resolve())
+        )
+        expect(await environmentFiles.probeMove(env, 'src/tief/c.ts')).toMatchObject({
+          reason: expect.stringMatching(/^(locked|failed)$/)
+        })
+        expect(await environmentFiles.probeMove(env, 'src')).toMatchObject({
+          reason: expect.stringMatching(/^(locked|failed)$/)
+        })
+        expect(await readdir(join(env, 'src', 'tief'))).toEqual(['c.ts'])
+      } finally {
+        lock.kill()
+        await once(lock, 'exit')
+      }
+    },
+    30_000
+  )
 })

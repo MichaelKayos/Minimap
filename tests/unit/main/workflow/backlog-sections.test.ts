@@ -10,7 +10,11 @@ const electron = vi.hoisted(() => ({ userData: '' }))
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Modul: wie ein neuer Start der App. */
-const fresh = async () => createBacklogSections(createAppData((name) => `${electron.userData}/${name}`), log)
+const fresh = async () =>
+  createBacklogSections(
+    createAppData((name) => `${electron.userData}/${name}`),
+    log
+  )
 
 describe('eingeklappte Abschnitte des Feature Backlogs je Umgebung merken (workflow-board/49, technik/144)', () => {
   let file: string
@@ -30,6 +34,7 @@ describe('eingeklappte Abschnitte des Feature Backlogs je Umgebung merken (workf
     first.setBacklogCollapsed('/projekte/a', ['epics'])
     first.setBacklogCollapsed('/projekte/b', ['loose', 'epics'])
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
       anderes: 1,
       backlogCollapsed: { '/projekte/a': ['epics'], '/projekte/b': ['loose', 'epics'] }
     })
@@ -45,7 +50,10 @@ describe('eingeklappte Abschnitte des Feature Backlogs je Umgebung merken (workf
   })
 
   it('ignoriert ungültige Einträge und eine kaputte Datei', async () => {
-    writeFileSync(file, JSON.stringify({ backlogCollapsed: { '/projekte/a': ['epics', 'anderes', 3], '/projekte/b': 'loose' } }))
+    writeFileSync(
+      file,
+      JSON.stringify({ backlogCollapsed: { '/projekte/a': ['epics', 'anderes', 3], '/projekte/b': 'loose' } })
+    )
     expect((await fresh()).backlogCollapsed()).toEqual({ '/projekte/a': ['epics'] })
     writeFileSync(file, '{kaputt')
     expect((await fresh()).backlogCollapsed()).toEqual({})

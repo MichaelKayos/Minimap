@@ -22,7 +22,10 @@ export const sessionDialogs = {
       manual: { name: 'Nachfragen', explanation: 'Fragt vor jeder Änderung an Dateien und vor Befehlen.' },
       acceptEdits: { name: 'Änderungen annehmen', explanation: 'Ändert Dateien ohne Rückfrage, fragt vor Befehlen.' },
       plan: { name: 'Nur planen', explanation: 'Liest und schlägt vor, ändert nichts.' },
-      auto: { name: 'Automatisch', explanation: 'Entscheidet selbst, was ohne Rückfrage geht, und fragt bei Riskantem.' },
+      auto: {
+        name: 'Automatisch',
+        explanation: 'Entscheidet selbst, was ohne Rückfrage geht, und fragt bei Riskantem.'
+      },
       dontAsk: { name: 'Nicht fragen', explanation: 'Fragt nie. Was nicht vorher erlaubt ist, lässt es.' },
       bypassPermissions: { name: 'Alles erlauben', explanation: 'Tut alles ohne jede Rückfrage, auch Riskantes.' }
     },
@@ -62,7 +65,8 @@ export const sessionDialogs = {
   startupHint: {
     title: 'Claude Code ist nicht bereit',
     /** Was ohne Claude Code geht und was nicht (app-rahmen/32). */
-    intro: 'Sessions starten und fortsetzen geht erst, wenn Claude Code bereit ist. Projekte, Explorer und Dateien gehen weiter.',
+    intro:
+      'Sessions starten und fortsetzen geht erst, wenn Claude Code bereit ist. Projekte, Explorer und Dateien gehen weiter.',
     close: 'Schließen',
     /** `shell` aus `shell` unten, je Plattform. */
     install: (shell: string) => `Installieren mit diesem Befehl ${shell}:`,

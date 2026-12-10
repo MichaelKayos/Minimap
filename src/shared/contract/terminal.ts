@@ -1,12 +1,6 @@
 /** Vertrag für den Bereich Terminal. */
 import * as v from 'valibot'
-import type {
-  TerminalData,
-  PtyExit,
-  TerminalExit,
-  TerminalScreen,
-  TerminalScreenRequest
-} from '../terminal'
+import type { TerminalData, PtyExit, TerminalExit, TerminalScreen, TerminalScreenRequest } from '../terminal'
 import { event, message, request, schemaOf } from './define'
 import { index, MAX_CELLS, requestId, sessionId, size, terminalText } from './values'
 
@@ -19,14 +13,24 @@ const screen: v.GenericSchema<TerminalScreen> = v.object({
 })
 
 /** Wie ein Prozess in einem Pseudoterminal endete (`PtyExit`); auch für das Terminal eines Starts. */
-export const ptyExit = schemaOf<PtyExit>()(v.variant('kind', [
-  v.object({ kind: v.literal('exited'), code: v.number(), signal: v.exactOptional(v.number()), beforeOutput: v.boolean(), killed: v.boolean() }),
-  v.object({ kind: v.literal('open-failed'), error: v.string() }),
-  v.object({ kind: v.literal('start-timeout') }),
-  v.object({ kind: v.literal('host-lost') })
-]))
+export const ptyExit = schemaOf<PtyExit>()(
+  v.variant('kind', [
+    v.object({
+      kind: v.literal('exited'),
+      code: v.number(),
+      signal: v.exactOptional(v.number()),
+      beforeOutput: v.boolean(),
+      killed: v.boolean()
+    }),
+    v.object({ kind: v.literal('open-failed'), error: v.string() }),
+    v.object({ kind: v.literal('start-timeout') }),
+    v.object({ kind: v.literal('host-lost') })
+  ])
+)
 
-const terminalExit = schemaOf<TerminalExit>()(v.object({ sessionId: v.string(), exit: ptyExit, stopping: v.exactOptional(v.boolean()) }))
+const terminalExit = schemaOf<TerminalExit>()(
+  v.object({ sessionId: v.string(), exit: ptyExit, stopping: v.exactOptional(v.boolean()) })
+)
 
 export const terminal = {
   /**
@@ -44,6 +48,12 @@ export const terminal = {
   attach: request('terminal.attach', { in: v.object({ sessionId, size }), out: v.boolean() }),
   write: message('terminal.write', { in: v.object({ sessionId, data: terminalText }) }),
   resize: message('terminal.resize', { in: v.object({ sessionId, size }) }),
+  /**
+   * Das Fenster baut das Terminal der Session ab; die App beendet ihr `claude attach`,
+   * die Session läuft weiter. `movedTo`: Das Terminal zog zu dieser neuen ID derselben
+   * Session (nach `/clear`); deren Anhängen wartet auf dieses Ende (terminal/28).
+   */
+  detach: message('terminal.detach', { in: v.object({ sessionId, movedTo: v.exactOptional(sessionId) }) }),
   /** Jedes Ende eines Terminals dieses Fensters. Je Session: `onSessionExit`. */
   exit: event('terminal.exit', terminalExit),
   /** Die Antwort auf `readScreen`. */
@@ -54,5 +64,8 @@ export const terminal = {
    */
   data: event('terminal.data', schemaOf<TerminalData>()(v.object({ sessionId: v.string(), data: v.string() }))),
   /** Der Hauptprozess will wissen, was ein Terminal zeigt. Zugeordnet wie `data`. */
-  readScreen: event('terminal.read-screen', schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId: v.string() })))
+  readScreen: event(
+    'terminal.read-screen',
+    schemaOf<TerminalScreenRequest>()(v.object({ requestId: v.number(), sessionId: v.string() }))
+  )
 }

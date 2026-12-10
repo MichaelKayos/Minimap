@@ -32,7 +32,11 @@ export function othersOf(groups: readonly SwitcherGroup[], activeId: string | un
  * Eine neue Session, die noch startet, steht nicht kurz mit „unbekannt“ oben
  * rechts (T7). `build` ist ihr Start, `newSessionRunning`: Es läuft gerade ein Start.
  */
-export function startsFresh(session: Pick<Session, 'status'>, build: Build | undefined, newSessionRunning: boolean): boolean {
+export function startsFresh(
+  session: Pick<Session, 'status'>,
+  build: Build | undefined,
+  newSessionRunning: boolean
+): boolean {
   if (build?.fresh) return !isComplete(build) || !session.status
   // Die Erkennung kann sie finden, bevor der Start ihre ID kennt, und sie
   // schon im Hintergrund anhängen.
@@ -57,12 +61,7 @@ export function badgeFor(
 }
 
 /** „Name · Status · andere Hälfte“ für Schnellziele. */
-export function shortcutLabel(
-  name: string,
-  status: string,
-  isOtherHalf: boolean,
-  otherHalf: string
-): string {
+export function shortcutLabel(name: string, status: string, isOtherHalf: boolean, otherHalf: string): string {
   return [name, status, isOtherHalf && otherHalf].filter(Boolean).join(' · ')
 }
 

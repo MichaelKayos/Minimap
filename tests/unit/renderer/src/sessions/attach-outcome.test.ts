@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { attachFollowUp, exitFollowUp } from '../../../../../src/renderer/src/sessions/attach-outcome'
+import { attachFollowUp, exitFollowUp, orphanedAttach } from '../../../../../src/renderer/src/sessions/attach-outcome'
 
 it('folgt dem Ergebnis des Anhängens, solange das Terminal noch da ist', () => {
   expect(attachFollowUp('attached', false)).toBe('fit')
@@ -18,4 +18,11 @@ it('beim Ende der Session: sauber heißt still, der Verlust der Verbindung ist k
   expect(exitFollowUp({ kind: 'host-lost' })).toBe('connection-lost')
   expect(exitFollowUp({ kind: 'exited', code: 255, beforeOutput: false, killed: false })).toBe('failed')
   expect(exitFollowUp({ kind: 'start-timeout' })).toBe('failed')
+})
+
+it('beendet ein zugesagtes attach nur, wenn das Terminal weg und kein neues der Session offen ist (terminal/28)', () => {
+  expect(orphanedAttach(true, true, false)).toBe(true)
+  expect(orphanedAttach(true, true, true)).toBe(false)
+  expect(orphanedAttach(true, false, false)).toBe(false)
+  expect(orphanedAttach(false, true, false)).toBe(false)
 })

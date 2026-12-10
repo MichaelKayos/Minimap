@@ -295,13 +295,13 @@ describe('Beenden und Fortsetzen', () => {
     await store.resume('a')
     expect(mainView.activeId).toBeUndefined()
     expect(mainView.readingId).toBe('a')
-    expect(store.resumeFailures.get('a')).toBe('weg')
+    expect(store.resumeFailures.get('a')?.message).toBe('weg')
     expect(store.resuming.has('a')).toBe(false)
   })
 
   it('setzt ein anderes Fenster sie fort, bleibt hier alles, wie es war', async () => {
     api.sessions.resume.mockResolvedValue({ outcome: 'elsewhere' })
-    store.openSession(session('a', 'nowhere'))
+    await store.openSession(session('a', 'nowhere'))
     await store.resume('a')
     expect(mainView.readingId).toBe('a')
     expect(store.openIds).toEqual([])
@@ -311,7 +311,7 @@ describe('Beenden und Fortsetzen', () => {
   it('wirft die Brücke, gilt das als gescheitert', async () => {
     api.sessions.resume.mockRejectedValue(new Error('Brücke kaputt'))
     await store.resume('a')
-    expect(store.resumeFailures.get('a')).toContain('Brücke kaputt')
+    expect(store.resumeFailures.get('a')).toEqual({ kind: 'unexpected', message: 'Brücke kaputt' })
   })
 
   it('endet das Terminal beim Beenden aus einem anderen Fenster, zeigt dieses die Leseansicht', async () => {
@@ -343,29 +343,29 @@ describe('Hinweise unter der Maus (Nachlauf 02)', () => {
 })
 
 describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
-  it('ohne Wächter wechselt der Hauptbereich sofort', () => {
-    store.showFile('a.canvas')
-    store.back()
+  it('ohne Wächter wechselt der Hauptbereich sofort', async () => {
+    await store.showFile('a.canvas')
+    await store.back()
     expect(mainView.previewPath).toBeUndefined()
   })
 
   it('der Wächter hält Zurück und Dateiwechsel auf, bis er zustimmt', async () => {
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     let answer = false
     const guard = vi.fn(() => Promise.resolve(answer))
     guards.registerLeaveGuard('primary', guard)
-    store.back()
+    await store.back()
     await Promise.resolve()
     await Promise.resolve()
     expect(guard).toHaveBeenCalled()
     expect(mainView.previewPath).toBe('a.canvas')
     answer = true
-    store.showFile('b.md')
+    await store.showFile('b.md')
     await vi.waitFor(() => expect(mainView.previewPath).toBe('b.md'))
   })
 
   it('mit Wächter lässt sich auf den Wechsel warten, etwa um danach den Fokus zu setzen', async () => {
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     guards.registerLeaveGuard('primary', () => Promise.resolve(true))
     await store.back()
     expect(mainView.previewPath).toBeUndefined()
@@ -374,18 +374,18 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   })
 
   it('lehnt der Wächter ab, endet das Warten ohne Wechsel', async () => {
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     guards.registerLeaveGuard('primary', () => Promise.resolve(false))
     await store.back()
     expect(mainView.previewPath).toBe('a.canvas')
   })
 
-  it('ein abgemeldeter Wächter hält nichts mehr auf', () => {
+  it('ein abgemeldeter Wächter hält nichts mehr auf', async () => {
     const guard = vi.fn(() => Promise.resolve(false))
-    store.showFile('a.canvas')
+    await store.showFile('a.canvas')
     guards.registerLeaveGuard('primary', guard)
     guards.unregisterLeaveGuard('primary', guard)
-    store.back()
+    await store.back()
     expect(mainView.previewPath).toBeUndefined()
   })
 })
@@ -418,17 +418,23 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
 
   it('bietet den Eintrag nur an, wenn es Dateien zu erwähnen gibt', () => {
     entryMenu.showEntryMenu('README.md', '@README.md', true, { sessionFiles: one('README.md', '@README.md') })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'README.md', newSession: true, newSessionFiles: 1 })
+    )
     entryMenu.showEntryMenu('src', '@src', false, { sessionFiles: [] })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', newSession: false }))
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.not.objectContaining({ newSessionFiles: expect.anything() }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ newSessionFiles: expect.anything() })
+    )
     // Die Kopfzeile der Vorschau sagt nichts dazu: dort kein Eintrag.
     entryMenu.showEntryMenu('README.md', '@README.md', false)
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: false }))
   })
 
   it('öffnet mit der Wahl die Auswahl für die Datei des gezeigten Menüs, mit ihrer Erwähnung', () => {
-    entryMenu.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, { sessionFiles: one('docs/a b.md', '@"docs/a b.md"') })
+    entryMenu.showEntryMenu('docs/a b.md', '@"docs/a b.md"', true, {
+      sessionFiles: one('docs/a b.md', '@"docs/a b.md"')
+    })
     entryMenu.entryNewSessionChosen('anderes.md')
     expect(dialogs.fileSession).toBeUndefined()
     entryMenu.entryNewSessionChosen('docs/a b.md')
@@ -440,10 +446,15 @@ describe('Neue Session mit Datei (session-templates/08 und 10)', () => {
   })
 
   it('nennt bei mehreren markierten Dateien deren Zahl und erwähnt alle, ohne die Ziele von „Löschen …“', () => {
-    const files = [{ path: 'a.md', mention: '@a.md' }, { path: 'docs/b c.md', mention: '@"docs/b c.md"' }]
+    const files = [
+      { path: 'a.md', mention: '@a.md' },
+      { path: 'docs/b c.md', mention: '@"docs/b c.md"' }
+    ]
     const targets = ['a.md', 'docs', 'docs/b c.md']
     entryMenu.showEntryMenu('a.md', '@a.md', true, { targets, sessionFiles: files })
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ newSession: true, newSessionFiles: 2 }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ newSession: true, newSessionFiles: 2 })
+    )
     entryMenu.entryNewSessionChosen('a.md')
     expect(dialogs.fileSession).toEqual({ paths: ['a.md', 'docs/b c.md'], mention: '@a.md @"docs/b c.md"' })
 
@@ -481,16 +492,22 @@ describe('Rechtsklick-Menü eines Eintrags: Einfügen und Daneben öffnen', () =
     entryMenu.follow()
     await store.open('a')
     entryMenu.showEntryMenu('src', '@src', false)
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'src', canOpenBeside: false }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'src', canOpenBeside: false })
+    )
     entryMenu.showEntryMenu('README.md', '@README.md', true)
-    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'README.md', canOpenBeside: true }))
+    expect(api.explorer.showMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: 'README.md', canOpenBeside: true })
+    )
 
     // Eine Wahl aus einem älteren Menü zählt nicht.
     chosen(api.explorer.onBesideChosen)('src')
     expect(mainView.splitView.second).toBeUndefined()
     chosen(api.explorer.onBesideChosen)('README.md')
     expect(mainView.activeId).toBe('a')
-    expect(mainView.splitView).toMatchObject({ second: { side: 'right', content: { kind: 'file', path: 'README.md' } } })
+    expect(mainView.splitView).toMatchObject({
+      second: { side: 'right', content: { kind: 'file', path: 'README.md' } }
+    })
     expect(mainView.secondPath).toBe('README.md')
   })
 })

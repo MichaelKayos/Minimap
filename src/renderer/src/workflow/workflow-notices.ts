@@ -57,5 +57,8 @@ export function commentItems(text: string): string[] {
     }
     return items
   }
-  return trimmed.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean)
+  return trimmed
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean)
 }

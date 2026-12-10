@@ -16,7 +16,9 @@ const t = useMessages()
 const handle = ref<HTMLElement>()
 const stacked = matchMedia('(max-width: 560px)')
 const verticalDivider = ref(!stacked.matches)
-const syncOrientation = (): void => { verticalDivider.value = !stacked.matches }
+const syncOrientation = (): void => {
+  verticalDivider.value = !stacked.matches
+}
 
 function start(event: PointerEvent): void {
   // Ctrl+Klick öffnet auf dem Mac das Kontextmenü, kein Ziehen.
@@ -122,7 +124,9 @@ onBeforeUnmount(() => {
   }
 
   .divider,
-  .shield { cursor: row-resize; }
+  .shield {
+    cursor: row-resize;
+  }
 
   .divider::after,
   .divider:hover::after,

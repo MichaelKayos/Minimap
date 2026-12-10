@@ -27,12 +27,7 @@ const t = useMessages()
   >
     <header class="dialog-heading">
       <h1 id="stop-question-title">{{ props.question.message }}</h1>
-      <button
-        type="button"
-        class="button quiet close"
-        :aria-label="t.sessionDialogs.closeDialog"
-        @click="close"
-      >
+      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="close">
         <AppIcon name="close" />
       </button>
     </header>
@@ -45,7 +40,9 @@ const t = useMessages()
       <button type="button" class="button quiet cancel" autofocus @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button danger confirm" @click="answer(() => emit('answer', true))">{{ t.sessionDialogs.stop.stop }}</button>
+      <button type="button" class="button danger confirm" @click="answer(() => emit('answer', true))">
+        {{ t.sessionDialogs.stop.stop }}
+      </button>
     </div>
   </ModalDialog>
 </template>

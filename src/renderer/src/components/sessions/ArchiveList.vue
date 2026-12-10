@@ -24,7 +24,12 @@ const t = useMessages()
   >
     <template #default="{ session }">
       <!-- Wie in „Beendet“: wann zuletzt, und eine Zeile der letzten Nachricht (U13). -->
-      <button type="button" class="title" :title="t.sessionDialogs.lists.openReading" @click="terminals.openSession(session)">
+      <button
+        type="button"
+        class="title"
+        :title="t.sessionDialogs.lists.openReading"
+        @click="terminals.openSession(session)"
+      >
         <SessionListLabel :session="session" />
         <!-- Ein Klick öffnet die Leseansicht: der Pfeil sagt es (F19). -->
         <svg class="row-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>

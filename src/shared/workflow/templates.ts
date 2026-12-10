@@ -8,6 +8,7 @@
  * Funktionen: Lesen und Schreiben des Textes, Zusammenführen, Standard und
  * Zielspalte je Einstieg.
  */
+import type { FileProblem } from '../file-problem'
 import { toLf } from '../text-shape'
 import { MAX_PROMPT_TEMPLATE } from './config'
 import { frontmatterField, normalize, readList, scalar, splitMarkdown } from './markdown'
@@ -22,7 +23,15 @@ import { isReservedName } from './paths'
  * Feature: „Neue Session“ im Session-Raster und „Neue Session mit Datei…“ im
  * Explorer, session-templates/07 und 08).
  */
-export const templateEntries = ['ticket', 'bug-ticket', 'new-ticket', 'new-bug', 'new-feature', 'feature-session', 'session'] as const
+export const templateEntries = [
+  'ticket',
+  'bug-ticket',
+  'new-ticket',
+  'new-bug',
+  'new-feature',
+  'feature-session',
+  'session'
+] as const
 export type TemplateEntry = (typeof templateEntries)[number]
 
 /**
@@ -82,7 +91,10 @@ export interface SessionTemplate {
 }
 
 /** Was in einer Vorlagen-Datei steht: alles außer ID, Herkunft und Kennzeichen. */
-export type TemplateContent = Pick<SessionTemplate, 'name' | 'description' | 'entries' | 'defaults' | 'target' | 'prompt'>
+export type TemplateContent = Pick<
+  SessionTemplate,
+  'name' | 'description' | 'entries' | 'defaults' | 'target' | 'prompt'
+>
 
 /** Eine Datei, die nicht taugt und darum fehlt: ihr Ordner und Name. */
 export interface InvalidTemplateFile {
@@ -110,7 +122,7 @@ export type TemplateWriteResult =
   | { kind: 'exists' }
   /** Der Ort führt über einen Verweis aus dem Ordner hinaus, oder die ID taugt nicht. */
   | { kind: 'refused' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Ergebnis beim Löschen einer Vorlagen-Datei. */
 export type TemplateDeleteResult =
@@ -118,7 +130,7 @@ export type TemplateDeleteResult =
   | { kind: 'missing' }
   | { kind: 'changed' }
   | { kind: 'refused' }
-  | { kind: 'failed'; message: string }
+  | ({ kind: 'failed' } & FileProblem)
 
 /** Was beim Anlegen des eingebauten Satzes mit einer Vorlage geschieht oder geschehen würde. */
 export interface SeedEntry {
@@ -131,8 +143,8 @@ export interface SeedEntry {
    * ID taugt nicht) oder `failed` (Schreiben scheiterte, nur bei `seed…`).
    */
   reason?: 'exists' | 'refused' | 'failed'
-  /** Bei `failed`: die Fehlermeldung. */
-  message?: string
+  /** Bei `failed`: warum das Schreiben scheiterte. */
+  problem?: FileProblem
 }
 
 /** Taugt der Text als ID (und damit als Dateiname)? */
@@ -185,7 +197,9 @@ export function parseTemplate(id: string, origin: TemplateOrigin, markdown: stri
   const prompt = body.replace(/^\n+/, '').replace(/\s+$/, '')
   if (prompt.length > MAX_TEMPLATE_PROMPT) return undefined
   const entries = entriesOf(readList(frontmatterField(frontmatter, 'entries')))
-  const defaults = entriesOf(readList(frontmatterField(frontmatter, 'default'))).filter((entry) => entries.includes(entry))
+  const defaults = entriesOf(readList(frontmatterField(frontmatter, 'default'))).filter((entry) =>
+    entries.includes(entry)
+  )
   const name = (textField(frontmatter, 'name') ?? '').trim().slice(0, MAX_TEMPLATE_NAME) || id
   const description = (textField(frontmatter, 'description') ?? '').trim().slice(0, MAX_TEMPLATE_DESCRIPTION)
   const target = targetOf(frontmatter)
@@ -213,7 +227,10 @@ export function serializeTemplate(template: TemplateContent): string {
     `name: ${quoted(template.name.trim())}`,
     `description: ${quoted(template.description.trim())}`,
     listLines('entries', entries),
-    listLines('default', entriesOf(template.defaults).filter((entry) => entries.includes(entry))),
+    listLines(
+      'default',
+      entriesOf(template.defaults).filter((entry) => entries.includes(entry))
+    ),
     ...(template.target === undefined ? [] : [`target: ${quoted(template.target)}`])
   ]
   const prompt = cleanPrompt(template.prompt)
@@ -235,7 +252,10 @@ export function mergeTemplates(repo: readonly SessionTemplate[], local: readonly
 }
 
 /** Repo-Vorlagen, die eine lokale gleicher ID verdeckt. */
-export function shadowedTemplates(repo: readonly SessionTemplate[], local: readonly SessionTemplate[]): SessionTemplate[] {
+export function shadowedTemplates(
+  repo: readonly SessionTemplate[],
+  local: readonly SessionTemplate[]
+): SessionTemplate[] {
   const ids = new Set(local.map(({ id }) => id))
   return repo.filter(({ id }) => ids.has(id))
 }
@@ -268,7 +288,11 @@ export function defaultFor(
 ): SessionTemplate | undefined {
   const offered = templatesFor(templates, entry, builtin)
   const marked = offered.filter(({ defaults }) => defaults.includes(entry))
-  return marked.find(({ origin }) => origin === 'local') ?? marked[0] ?? (explicitDefaultEntries.includes(entry) ? undefined : offered[0])
+  return (
+    marked.find(({ origin }) => origin === 'local') ??
+    marked[0] ??
+    (explicitDefaultEntries.includes(entry) ? undefined : offered[0])
+  )
 }
 
 /**
@@ -276,7 +300,10 @@ export function defaultFor(
  * `''`: Es bleibt stehen. Fehlt `target` oder nennt es eine Spalte, die es
  * nicht gibt, gilt `sessionTarget` der Workflow-Konfiguration.
  */
-export function templateTarget(template: Pick<SessionTemplate, 'target'>, config: Pick<WorkflowConfig, 'columns' | 'sessionTarget'>): string {
+export function templateTarget(
+  template: Pick<SessionTemplate, 'target'>,
+  config: Pick<WorkflowConfig, 'columns' | 'sessionTarget'>
+): string {
   const { target } = template
   if (target === '') return ''
   if (target !== undefined && config.columns.some(({ id }) => id === target)) return target

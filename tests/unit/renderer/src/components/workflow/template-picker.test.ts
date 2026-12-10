@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { templateFile } from './test-support'
 import { messagesFor } from '../../../../../../src/shared/i18n'
-import { closesPicker, filePathOf, initialSelection, manyFiles, mixedOrigins, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit } from '../../../../../../src/renderer/src/components/workflow/template-picker'
+import {
+  closesPicker,
+  filePathOf,
+  initialSelection,
+  manyFiles,
+  mixedOrigins,
+  moveInfo,
+  noTemplateOf,
+  pickedOf,
+  pickerTemplates,
+  selectedOf,
+  templateChips,
+  templateFilePath,
+  textOf,
+  withEdit,
+  withoutEdit
+} from '../../../../../../src/renderer/src/components/workflow/template-picker'
 
 const a = templateFile('a', { name: 'A' })
 const b = templateFile('b', { name: 'B' })
@@ -77,7 +93,9 @@ describe('Marken', () => {
 
   it('zeigt am Standard „Standard“ vor der Herkunft, an „Keine Vorlage“ nichts', () => {
     expect(templateChips(a, 'a', words).map(({ key }) => key)).toEqual(['standard', 'origin'])
-    expect(templateChips(b, 'a', words)).toEqual([{ key: 'origin', class: 'chip', title: words.originHint[b.origin], text: words.origin[b.origin] }])
+    expect(templateChips(b, 'a', words)).toEqual([
+      { key: 'origin', class: 'chip', title: words.originHint[b.origin], text: words.origin[b.origin] }
+    ])
     expect(templateChips(none, undefined, words)).toEqual([])
   })
 
@@ -86,7 +104,12 @@ describe('Marken', () => {
     expect(templateChips(b, 'a', words, false)).toEqual([])
     const local = { ...a, id: 'l', origin: 'local' as const }
     const builtin = { ...a, id: 'v', origin: 'builtin' as const }
-    expect(mixedOrigins([{ ...a, origin: 'repo' }, { ...b, origin: 'repo' }])).toBe(false)
+    expect(
+      mixedOrigins([
+        { ...a, origin: 'repo' },
+        { ...b, origin: 'repo' }
+      ])
+    ).toBe(false)
     expect(mixedOrigins([{ ...a, origin: 'repo' }, local])).toBe(true)
     expect(mixedOrigins([none, builtin])).toBe(false)
   })

@@ -5,13 +5,10 @@
  * Abschnitt C (`docs/review/tauri-readiness.md`).
  */
 import type { PtyExit } from '../../shared/terminal'
+import type { Disposable } from './disposable'
 
 /** Steht in `shared`, weil der Text dazu (`terminalNotice`) dort entsteht. */
 export type { PtyExit }
-
-interface Disposable {
-  dispose(): void
-}
 
 export interface PtySpawnRequest {
   file: string

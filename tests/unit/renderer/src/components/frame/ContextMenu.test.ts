@@ -48,8 +48,13 @@ describe('ContextMenu', () => {
   it('zeigt die Einträge des Registers mit Kennung, Kürzel, Sperre und Strich', async () => {
     const wrapper = await mountMenu()
     const entries = wrapper.findAll('[role="menuitem"]')
-    expect(entries.map((entry) => entry.attributes('data-command')))
-      .toEqual(['session-open', 'session-beside', 'session-rename', 'session-archive', 'session-stop'])
+    expect(entries.map((entry) => entry.attributes('data-command'))).toEqual([
+      'session-open',
+      'session-beside',
+      'session-rename',
+      'session-archive',
+      'session-stop'
+    ])
     expect(entries[0]!.get('kbd').text()).toBe('Enter')
     expect(entries[1]!.attributes('aria-disabled')).toBe('true')
     expect(wrapper.findAll('[role="separator"]')).toHaveLength(2)

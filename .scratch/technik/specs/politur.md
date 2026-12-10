@@ -61,36 +61,36 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
 Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die sich als falsch gewählt erweist, wird mit Begründung geändert, nicht umgangen. Die Tabelle enthält nur, was die Wellen 0 bis 2 bewegen; die Maße für die Oberfläche stehen im Ausblick.
 
-| Maß | Heute | Ziel |
-|---|---|---|
-| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB |
-| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s |
-| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 |
-| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 |
-| Neuer Port mit Adapter | 7 bis 9 | 5 |
-| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 |
-| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 |
-| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund |
-| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 |
-| `eslint.config.js` | 732 Zeilen | unter 450 |
-| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test |
+| Maß | Heute | Ziel | Nach Welle 0 |
+|---|---|---|---|
+| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) |
+| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) |
+| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) |
+| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt |
+| Neuer Port mit Adapter | 7 bis 9 | 5 | 4 bis 10 laut Rezept, nachgezählt (technik/160) |
+| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 | nicht bewegt |
+| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 | nicht bewegt |
+| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund | 26 in 23 Dateien, Deckel als Zahl im Test (cq/74) |
+| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 | 133, davon 39 Dateien mit `vi.mock` auf `app/api` |
+| `eslint.config.js` | 732 Zeilen | unter 450 | 444 Zeilen (cq/75) |
+| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test | ändert keinen Test (Probe in cq/74, zweimal) |
 
 ## Welle 0: Prüfschleife und billigere Leitplanken
 
-Zuerst, weil jede spätere Welle darauf steht: Die Prüfung muss auf dem Rechner und in CI grün laufen, schnell genug für die innere Schleife sein, und Umzüge dürfen keine Tests brechen. CI läuft wieder (auf PR 20: „Prüfungen“ grün; „Electron E2E“ unter Windows seit dem 9. Dezember rot, siehe 0.0a).
+Zuerst, weil jede spätere Welle darauf steht: Die Prüfung muss auf dem Rechner und in CI grün laufen, schnell genug für die innere Schleife sein, und Umzüge dürfen keine Tests brechen. CI läuft wieder; nach Welle 0 sind „Prüfungen“ und „Electron E2E“ auf PR 20 unter Windows und macOS grün.
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 0.0a | Windows-E2E wieder grün | `technik` | bug | S | – | `opus` |
-| 0.0b | Ein Formatierer für das ganze Repo | `codebase-quality` | task | S | 0.0a | `sonnet` |
-| 0.1 | `npm test` passt auf den Entwicklungsrechner | `codebase-quality` | bug | S | 0.0b | `sonnet` |
-| 0.2 | Schnelle Schleife: `check:fast`, `test:watch`, Lint-Tests als eigenes Projekt | `codebase-quality` | task | S | 0.1 | `sonnet` |
-| 0.3 | Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket | `codebase-quality` | task | M | 0.0b | `sonnet` |
-| 0.4 | Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen | `codebase-quality` | task | M | 0.3 | `opus` |
-| 0.5 | Überblick über die Architektur und Rezepte für häufige Änderungen | `technik` | task | M | 0.0b | `opus` |
-| 0.6 | Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis | `codebase-quality` | task | M | 0.0b | `sonnet` |
-| 0.7 | Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag | `technik` | task | S | 0.0b | `sonnet` |
-| 0.8 | E2E nimmt dem Entwickler nicht den Fokus | `technik` | task | S | 0.0b | `sonnet` |
+| 0.0a (`technik/159`) | Windows-E2E wieder grün | `technik` | bug | S | – | `opus` |
+| 0.0b (`codebase-quality/71`) | Ein Formatierer für das ganze Repo | `codebase-quality` | task | S | 0.0a | `sonnet` |
+| 0.1 (`codebase-quality/72`) | `npm test` passt auf den Entwicklungsrechner | `codebase-quality` | bug | S | 0.0b | `sonnet` |
+| 0.2 (`codebase-quality/73`) | Schnelle Schleife: `check:fast`, `test:watch`, Lint-Tests als eigenes Projekt | `codebase-quality` | task | S | 0.1 | `sonnet` |
+| 0.3 (`codebase-quality/74`) | Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket | `codebase-quality` | task | M | 0.0b | `sonnet` |
+| 0.4 (`codebase-quality/75`) | Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen | `codebase-quality` | task | M | 0.3 | `opus` |
+| 0.5 (`technik/160`) | Überblick über die Architektur und Rezepte für häufige Änderungen | `technik` | task | M | 0.0b | `opus` |
+| 0.6 (`codebase-quality/76`) | Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis | `codebase-quality` | task | M | 0.0b | `sonnet` |
+| 0.7 (`technik/161`) | Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag | `technik` | task | S | 0.0b | `sonnet` |
+| 0.8 (`technik/162`) | E2E nimmt dem Entwickler nicht den Fokus | `technik` | task | S | 0.0b | `sonnet` |
 
 Zuerst und allein 0.0a, dann 0.0b. Danach nebeneinander: 0.1, 0.3, 0.5, 0.6, 0.7, 0.8. Zuletzt 0.2 und 0.4.
 
@@ -201,18 +201,18 @@ Kleine, voneinander unabhängige Änderungen. Jedes Paket der Art `bug` beginnt 
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 1.1 | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
-| 1.2 | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
-| 1.3 | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
-| 1.4 | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
-| 1.5 | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
-| 1.6 | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
-| 1.7 | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
-| 1.8 | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
-| 1.9 | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
-| 1.10 | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
-| 1.11 | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
-| 1.12 | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
+| 1.1 (`dateien/28`) | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
+| 1.2 (`technik/163`) | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
+| 1.3 (`app-rahmen/37`) | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
+| 1.4 (`sessions/46`) | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
+| 1.5 (`technik/164`) | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
+| 1.6 (`terminal/28`) | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
+| 1.7 (`terminal/29`) | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
+| 1.8 (`technik/165`) | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
+| 1.9 (`dateien/29`) | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
+| 1.10 (`dateien/30`) | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
+| 1.11 (`sessions/47`) | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
+| 1.12 (`terminal/30`) | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
 
 Nebeneinander: alle außer den genannten Abhängigkeiten. 1.4, 1.6 und 1.7 berühren `src/main/sessions` und `src/main/terminal`: nacheinander oder mit klarer Aufteilung der Dateien.
 
@@ -714,3 +714,18 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 - Eine Befehlspalette, ein Dialog für Einstellungen, eine CLI, Suche im Terminal, eigene Kürzel, die Ansicht je Umgebung wiederherstellen: Produktfunktionen. Die Pakete 3.1 bis 3.3 machen sie billig; ob sie kommen, entscheidet der Plan des jeweiligen Bereichs.
 - Listen virtualisieren: weiter erst messen.
 - Automatische Aktualisierung: nach dem Signieren.
+
+## Stand nach Welle 0 (9. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** technik/159–162, codebase-quality/71–76. `npm run check` grün (482 Testdateien, 5357 Tests, 2 min), `npm run test:e2e` grün (alle vier Stufen), CI auf PR 20 (Stand e553c8be) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48414495287) unter Windows und macOS.
+
+**Was sich geändert hat:** ein Formatierer (oxfmt) für das ganze Repo; `npm test` läuft unter 4 GB (Pool `threads`); `check:fast` und `test:watch`, Lint-Tests als eigenes Projekt `lint`; Lint-Tests ohne feste Pfade, Budget des Einstiegs am gebauten Paket (`npm run budget`); Richtungen nur in fallow, Modul-Listen in ESLint aus einer Tabelle (`eslint.config.js` 444 Zeilen); Typprüfung in vier Projekten mit `tsconfig.base.json`; `docs/architecture.md` und acht Rezepte, per Probe ohne Vorwissen geprüft; `CLAUDE.md` je Teilsystem; E2E unter Linux nur auf virtueller Anzeige. Echter Fehler gefunden und behoben: Die Leseansicht zeigte unter macOS einen veralteten Verlauf (technik/159).
+
+**Offen geblieben, mit Grund:**
+- `technik/06` Kriterium 1 (Push auf `main`) erst nach dem Merge von PR 20 belegbar.
+- `quality:change` gegen den PR-20-Stand vor der Formatierung meldet die Formatierung als neue Befunde; gemessen wurde gegen ff364354. Nach dem Push stimmt die Basis wieder.
+- E2E und Skripte laufen `strict`, aber mit `noImplicitAny: false` (cq/76: 806 bzw. 178 Stellen); bei Bedarf eigenes Ticket.
+- Fenster der E2E unter macOS und Windows nehmen weiter den Fokus; die Fälle brauchen echten Fokus (technik/162).
+- Unter Tests von `shared` und `ports` prüft niemand mehr `electron` und `node-pty` (cq/75, kein echter Fall); reine Module der Oberfläche importieren Composables (gehört zu 3.10).
+- Smells aus dem Review, nicht behoben: Änderungsmarke doppelt in `transcripts.ts` und `watch-folder.ts` (der Test ersetzt `watch-folder` per `vi.mock`); acht Parameter nach Position in `FolderView`.
+- Wackelfall unter macOS „Subagents … mit vielen Subagents“ in Welle 0 nicht wieder aufgetreten, Vermutung zu `askScreen` nur im Kommentar von technik/159.

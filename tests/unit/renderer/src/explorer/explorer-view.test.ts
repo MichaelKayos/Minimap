@@ -129,13 +129,18 @@ describe('Tooltip einer Zeile', () => {
 
 describe('Klicks im Baum', () => {
   it('öffnet ohne Taste und hebt die Auswahl auf', () => {
-    expect(clickOutcome(state({ selection: ['a'] }), paths, 'c', { toggle: false, shift: false }))
-      .toEqual({ kind: 'open', anchor: 'c' })
+    expect(clickOutcome(state({ selection: ['a'] }), paths, 'c', { toggle: false, shift: false })).toEqual({
+      kind: 'open',
+      anchor: 'c'
+    })
   })
 
   it('wählt mit Umschalt von der Datei in der Vorschau bis zum Klick', () => {
-    expect(clickOutcome(state({ active: 'b' }), paths, 'd', { toggle: false, shift: true }))
-      .toEqual({ kind: 'select', selection: ['b', 'c', 'd'], anchor: 'b' })
+    expect(clickOutcome(state({ active: 'b' }), paths, 'd', { toggle: false, shift: true })).toEqual({
+      kind: 'select',
+      selection: ['b', 'c', 'd'],
+      anchor: 'b'
+    })
   })
 
   it('nimmt den Anker vor dem Cursor und den Cursor vor der Vorschau', () => {
@@ -146,29 +151,47 @@ describe('Klicks im Baum', () => {
   })
 
   it('wählt auch nach oben einen Bereich in Baumreihenfolge', () => {
-    expect(clickOutcome(state({ anchor: 'd' }), paths, 'b', { toggle: false, shift: true }))
-      .toEqual({ kind: 'select', selection: ['b', 'c', 'd'], anchor: 'd' })
+    expect(clickOutcome(state({ anchor: 'd' }), paths, 'b', { toggle: false, shift: true })).toEqual({
+      kind: 'select',
+      selection: ['b', 'c', 'd'],
+      anchor: 'd'
+    })
   })
 
   it('schaltet mit Strg einzelne Einträge um', () => {
     const toggle = { toggle: true, shift: false }
-    expect(clickOutcome(state({ selection: ['a', 'c'] }), paths, 'e', toggle))
-      .toEqual({ kind: 'select', selection: ['a', 'c', 'e'], anchor: 'e' })
-    expect(clickOutcome(state({ selection: ['a', 'c'] }), paths, 'c', toggle))
-      .toEqual({ kind: 'select', selection: ['a'], anchor: 'c' })
+    expect(clickOutcome(state({ selection: ['a', 'c'] }), paths, 'e', toggle)).toEqual({
+      kind: 'select',
+      selection: ['a', 'c', 'e'],
+      anchor: 'e'
+    })
+    expect(clickOutcome(state({ selection: ['a', 'c'] }), paths, 'c', toggle)).toEqual({
+      kind: 'select',
+      selection: ['a'],
+      anchor: 'c'
+    })
   })
 
   it('nimmt bei der ersten Wahl den Eintrag mit dem Cursor mit', () => {
-    expect(clickOutcome(state({ cursor: 'b' }), paths, 'd', { toggle: true, shift: false }))
-      .toEqual({ kind: 'select', selection: ['b', 'd'], anchor: 'd' })
+    expect(clickOutcome(state({ cursor: 'b' }), paths, 'd', { toggle: true, shift: false })).toEqual({
+      kind: 'select',
+      selection: ['b', 'd'],
+      anchor: 'd'
+    })
     // Ein Klick auf den Eintrag mit dem Cursor wählt ihn ab und lässt nichts übrig.
-    expect(clickOutcome(state({ cursor: 'b' }), paths, 'b', { toggle: true, shift: false }))
-      .toEqual({ kind: 'select', selection: [], anchor: 'b' })
+    expect(clickOutcome(state({ cursor: 'b' }), paths, 'b', { toggle: true, shift: false })).toEqual({
+      kind: 'select',
+      selection: [],
+      anchor: 'b'
+    })
   })
 
   it('wählt ohne Cursor nur den Eintrag selbst', () => {
-    expect(clickOutcome(state(), paths, 'd', { toggle: true, shift: false }))
-      .toEqual({ kind: 'select', selection: ['d'], anchor: 'd' })
+    expect(clickOutcome(state(), paths, 'd', { toggle: true, shift: false })).toEqual({
+      kind: 'select',
+      selection: ['d'],
+      anchor: 'd'
+    })
   })
 
   it('verändert den Zustand, aus dem es rechnet, nicht', () => {

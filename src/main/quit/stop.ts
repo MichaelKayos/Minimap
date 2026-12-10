@@ -39,6 +39,11 @@ export function isStopping(sessionId: string): boolean {
   return stopping.has(sessionId)
 }
 
+/** Ob gerade irgendeine Session beendet wird; dann wartet das Beenden der App darauf (app-rahmen/37). */
+export function anyStopping(): boolean {
+  return stopping.size > 0
+}
+
 /** Wartet auf jedes laufende Beenden. `false`: Mindestens eines ist gescheitert. */
 export async function stopsSucceeded(): Promise<boolean> {
   const results = await Promise.allSettled(stopping.values())
@@ -49,10 +54,7 @@ export async function stopsSucceeded(): Promise<boolean> {
  * Führt `query` so aus, dass kein Beenden der Session dazwischenkommt: Ein
  * Ergebnis von davor könnte sie noch als laufend nennen.
  */
-export async function undisturbedByStop<T>(
-  sessionId: string,
-  query: () => Promise<T>
-): Promise<T> {
+export async function undisturbedByStop<T>(sessionId: string, query: () => Promise<T>): Promise<T> {
   for (;;) {
     // Ob es gelingt, zeigt erst die Abfrage danach.
     await stopping.get(sessionId)?.catch(() => {})
@@ -97,11 +99,13 @@ export function stopRunning(
   const current = stopping.get(sessionId)
   if (current) return current
   // Der Eintrag entsteht ohne Warten: So kommt kein Anhängen dazwischen.
-  const result = Promise.resolve().then(() => halt(deps, sessionId, progress, justChecked)).finally(() => {
-    stopping.delete(sessionId)
-    deps.forgetLocation(sessionId)
-    deps.schedulePush()
-  })
+  const result = Promise.resolve()
+    .then(() => halt(deps, sessionId, progress, justChecked))
+    .finally(() => {
+      stopping.delete(sessionId)
+      deps.forgetLocation(sessionId)
+      deps.schedulePush()
+    })
   stopping.set(sessionId, result)
   rounds.set(sessionId, (rounds.get(sessionId) ?? 0) + 1)
   return result
@@ -132,9 +136,7 @@ async function halt(
     throw new Failed('elsewhere', messages().failures.common.notInBackground)
   }
   progress('stopping')
-  const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () =>
-    deps.cli.stop(attachId)
-  )
+  const { stdout, stderr, exitCode } = await timeOperation('sessions:stop.cli', () => deps.cli.stop(attachId))
   if (exitCode !== 0) {
     // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
     const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()

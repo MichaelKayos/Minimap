@@ -2,10 +2,29 @@ import { describe, expect, it } from 'vitest'
 import type { Language } from '../../../../src/shared/i18n'
 import { builtinTemplateIds, builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
 import { defaultConfig } from '../../../../src/shared/workflow/config'
-import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts, fillPrompt } from '../../../../src/shared/workflow/prompt'
-import { defaultFor, parseTemplate, serializeTemplate, templateEntries, templatesFor, type SessionTemplate } from '../../../../src/shared/workflow/templates'
+import {
+  defaultBoardPrompts,
+  defaultFeaturePrompts,
+  defaultPrompts,
+  fillPrompt
+} from '../../../../src/shared/workflow/prompt'
+import {
+  defaultFor,
+  parseTemplate,
+  serializeTemplate,
+  templateEntries,
+  templatesFor,
+  type SessionTemplate
+} from '../../../../src/shared/workflow/templates'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const config = defaultConfig(titles, 'P', 'F', 'B')
 const languages: Language[] = ['de', 'en']
 
@@ -15,7 +34,9 @@ describe('eingebauter Satz', () => {
   it.each(languages)('hat in %s dreizehn Vorlagen mit stabilen IDs und Herkunft builtin', (language) => {
     const set = builtinTemplates(language, config)
     expect(set.map(({ id }) => id)).toEqual([...builtinTemplateIds])
-    expect(set.every(({ origin, name, description, prompt }) => origin === 'builtin' && name && description && prompt)).toBe(true)
+    expect(
+      set.every(({ origin, name, description, prompt }) => origin === 'builtin' && name && description && prompt)
+    ).toBe(true)
     expect(set.every(({ defaults, entries }) => defaults.every((entry) => entries.includes(entry)))).toBe(true)
   })
 
@@ -31,8 +52,13 @@ describe('eingebauter Satz', () => {
   it.each(languages)('nutzt die Skills im Text (%s)', (language) => {
     const set = builtinTemplates(language, config)
     const skills = {
-      grilling: '/grilling', umsetzen: '/tdd', review: '/code-review', 'bug-diagnose': '/diagnosing-bugs', recherche: '/research',
-      'grilling-ohne-ticket': '/grilling', 'recherche-ohne-ticket': '/research'
+      grilling: '/grilling',
+      umsetzen: '/tdd',
+      review: '/code-review',
+      'bug-diagnose': '/diagnosing-bugs',
+      recherche: '/research',
+      'grilling-ohne-ticket': '/grilling',
+      'recherche-ohne-ticket': '/research'
     }
     for (const [id, skill] of Object.entries(skills)) expect(byId(set, id).prompt.startsWith(skill)).toBe(true)
   })
@@ -52,39 +78,59 @@ describe('eingebauter Satz', () => {
     expect(byId(set, 'review').entries).toEqual(['ticket'])
   })
 
-  it.each(languages)('bietet für „Session ohne Feature“ vier eigene Vorlagen an, keine ist Standard (%s)', (language) => {
-    const set = builtinTemplates(language, config)
-    expect(templatesFor([], 'session', set).map(({ id }) => id)).toEqual(['grilling-ohne-ticket', 'idee-zu-feature', 'recherche-ohne-ticket', 'worktree-vorbereiten'])
-    expect(defaultFor([], 'session', set)).toBeUndefined()
-    for (const id of ['idee-zu-feature', 'worktree-vorbereiten', 'grilling-ohne-ticket', 'recherche-ohne-ticket']) {
-      expect(byId(set, id).entries).toEqual(['session'])
-      expect(byId(set, id).defaults).toEqual([])
-      expect('target' in byId(set, id)).toBe(false)
+  it.each(languages)(
+    'bietet für „Session ohne Feature“ vier eigene Vorlagen an, keine ist Standard (%s)',
+    (language) => {
+      const set = builtinTemplates(language, config)
+      expect(templatesFor([], 'session', set).map(({ id }) => id)).toEqual([
+        'grilling-ohne-ticket',
+        'idee-zu-feature',
+        'recherche-ohne-ticket',
+        'worktree-vorbereiten'
+      ])
+      expect(defaultFor([], 'session', set)).toBeUndefined()
+      for (const id of ['idee-zu-feature', 'worktree-vorbereiten', 'grilling-ohne-ticket', 'recherche-ohne-ticket']) {
+        expect(byId(set, id).entries).toEqual(['session'])
+        expect(byId(set, id).defaults).toEqual([])
+        expect('target' in byId(set, id)).toBe(false)
+      }
     }
-  })
+  )
 
-  it.each(languages)('nutzt in Vorlagen für session nur den Platzhalter der Datei, hinter dem Skill (%s)', (language) => {
-    const set = templatesFor([], 'session', builtinTemplates(language, config))
-    for (const { prompt } of set) {
-      expect(prompt.replace(/\{\{(datei|file)\}\}/g, '')).not.toContain('{{')
-      // Ein Skill bleibt vorn, auch mit Datei: Sie steht dann hinter ihm.
-      const filled = fillPrompt(prompt, { kind: 'session', file: '@docs/notiz.md' }, config, language)
-      expect(filled).toContain('@docs/notiz.md')
-      if (prompt.startsWith('/')) expect(filled.split(' ')[0]).toBe(prompt.split(' ')[0])
-      expect(fillPrompt(prompt, { kind: 'session' }, config, language)).not.toContain('{{')
+  it.each(languages)(
+    'nutzt in Vorlagen für session nur den Platzhalter der Datei, hinter dem Skill (%s)',
+    (language) => {
+      const set = templatesFor([], 'session', builtinTemplates(language, config))
+      for (const { prompt } of set) {
+        expect(prompt.replace(/\{\{(datei|file)\}\}/g, '')).not.toContain('{{')
+        // Ein Skill bleibt vorn, auch mit Datei: Sie steht dann hinter ihm.
+        const filled = fillPrompt(prompt, { kind: 'session', file: '@docs/notiz.md' }, config, language)
+        expect(filled).toContain('@docs/notiz.md')
+        if (prompt.startsWith('/')) expect(filled.split(' ')[0]).toBe(prompt.split(' ')[0])
+        expect(fillPrompt(prompt, { kind: 'session' }, config, language)).not.toContain('{{')
+      }
     }
-  })
+  )
 
   it('stellt „Umsetzen“ in die Spalte Nachprüfen, ohne solche Spalte bleibt target weg', () => {
     expect(byId(builtinTemplates('de', config), 'umsetzen').target).toBe('verify')
     const without = { ...config, columns: config.columns.filter(({ id }) => id !== 'verify') }
     expect('target' in byId(builtinTemplates('de', without), 'umsetzen')).toBe(false)
     // Die übrigen Vorlagen setzen kein target; es gilt `sessionTarget`.
-    expect(builtinTemplates('de', config).filter(({ target }) => target !== undefined).map(({ id }) => id)).toEqual(['umsetzen'])
+    expect(
+      builtinTemplates('de', config)
+        .filter(({ target }) => target !== undefined)
+        .map(({ id }) => id)
+    ).toEqual(['umsetzen'])
   })
 
   it('übernimmt die alten Prompts, wenn welche in der Konfiguration stehen', () => {
-    const own = { ...config, prompt: 'Mein Ticket {{datei}}', featurePrompt: 'Mein Feature {{name}}', boardPrompt: 'Meine Session {{name}}' }
+    const own = {
+      ...config,
+      prompt: 'Mein Ticket {{datei}}',
+      featurePrompt: 'Mein Feature {{name}}',
+      boardPrompt: 'Meine Session {{name}}'
+    }
     const set = builtinTemplates('de', own)
     expect(byId(set, 'ticket-bearbeiten').prompt).toBe('Mein Ticket {{datei}}')
     expect(byId(set, 'feature-klaeren').prompt).toBe('Mein Feature {{name}}')
@@ -93,7 +139,10 @@ describe('eingebauter Satz', () => {
 
   it('nimmt die Vorgaben der Sprache, wenn die Konfiguration leer ist oder die Übernahme ausgeschaltet', () => {
     for (const language of languages) {
-      for (const set of [builtinTemplates(language, { ...config, prompt: ' ', featurePrompt: '', boardPrompt: '' }), builtinTemplates(language, { ...config, prompt: 'x', featurePrompt: 'y', boardPrompt: 'z' }, false)]) {
+      for (const set of [
+        builtinTemplates(language, { ...config, prompt: ' ', featurePrompt: '', boardPrompt: '' }),
+        builtinTemplates(language, { ...config, prompt: 'x', featurePrompt: 'y', boardPrompt: 'z' }, false)
+      ]) {
         expect(byId(set, 'ticket-bearbeiten').prompt).toBe(defaultPrompts[language])
         expect(byId(set, 'feature-klaeren').prompt).toBe(defaultFeaturePrompts[language])
         expect(byId(set, 'feature-testen').prompt).toBe(defaultBoardPrompts[language])
@@ -105,7 +154,13 @@ describe('eingebauter Satz', () => {
     for (const template of builtinTemplates(language, config)) {
       const { id, origin: _origin, hash: _hash, ...content } = template
       const read = parseTemplate(id, 'repo', serializeTemplate(content))
-      expect(read).toMatchObject({ id, name: template.name, entries: template.entries, defaults: template.defaults, prompt: template.prompt })
+      expect(read).toMatchObject({
+        id,
+        name: template.name,
+        entries: template.entries,
+        defaults: template.defaults,
+        prompt: template.prompt
+      })
       expect(read?.target).toBe(template.target)
     }
   })
@@ -113,20 +168,36 @@ describe('eingebauter Satz', () => {
   it('nutzt je Sprache nur deren Platzhalter und in gemischten Einstiegen nur gemeinsame', () => {
     const de = builtinTemplates('de', config)
     const en = builtinTemplates('en', config)
-    for (const [german, english] of [['{{datei}}', '{{file}}'], ['{{spezifikation}}', '{{spec}}'], ['{{auftrag}}', '{{task}}'], ['{{ordner}}', '{{folder}}']]) {
+    for (const [german, english] of [
+      ['{{datei}}', '{{file}}'],
+      ['{{spezifikation}}', '{{spec}}'],
+      ['{{auftrag}}', '{{task}}'],
+      ['{{ordner}}', '{{folder}}']
+    ]) {
       expect(de.some(({ prompt }) => prompt.includes(english!))).toBe(false)
       expect(en.some(({ prompt }) => prompt.includes(german!))).toBe(false)
     }
     // Grilling und Recherche gelten für Tickets und Features: nur {{ticket}} und die Spezifikation.
     for (const set of [de, en]) {
-      for (const id of ['grilling', 'recherche']) expect(byId(set, id).prompt).not.toMatch(/\{\{(datei|file|auftrag|task|referenzen|references|name|ordner|folder)\}\}/)
+      for (const id of ['grilling', 'recherche'])
+        expect(byId(set, id).prompt).not.toMatch(
+          /\{\{(datei|file|auftrag|task|referenzen|references|name|ordner|folder)\}\}/
+        )
     }
   })
 })
 
 describe('Vorgabe für leere Einstiege', () => {
   const set = builtinTemplates('de', config)
-  const file = (id: string, entries: SessionTemplate['entries']): SessionTemplate => ({ id, origin: 'repo', name: id, description: '', entries, defaults: [], prompt: 'x' })
+  const file = (id: string, entries: SessionTemplate['entries']): SessionTemplate => ({
+    id,
+    origin: 'repo',
+    name: id,
+    description: '',
+    entries,
+    defaults: [],
+    prompt: 'x'
+  })
 
   it('ohne Dateien bietet jeder Einstieg den eingebauten Satz an', () => {
     for (const entry of templateEntries) {

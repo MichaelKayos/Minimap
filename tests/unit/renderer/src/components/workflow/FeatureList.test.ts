@@ -31,7 +31,12 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     const { wrapper, workflow } = await mountList()
     const start = vi.spyOn(workflow, 'startBoardSession').mockResolvedValue()
     await rows(wrapper)[0]!.trigger('contextmenu', { clientX: 40, clientY: 40 })
-    expect(entries().map((entry) => entry.textContent?.trim())).toEqual(['Board öffnen', 'Neue Session in diesem Feature', 'Feature bearbeiten …', 'Epic …'])
+    expect(entries().map((entry) => entry.textContent?.trim())).toEqual([
+      'Board öffnen',
+      'Neue Session in diesem Feature',
+      'Feature bearbeiten …',
+      'Epic …'
+    ])
     expect(rows(wrapper)[0]!.classes()).toContain('menu-open')
     entries()[1]!.click()
     expect(start).toHaveBeenCalledWith('alpha')
@@ -104,7 +109,9 @@ describe('FeatureList', () => {
   })
 
   it('sucht, Enter öffnet den ersten Treffer', async () => {
-    const { wrapper, workflow } = await mountList({ features: [alpha, feature({ id: 'gamma', title: 'Gamma', path: '.scratch/gamma' })] })
+    const { wrapper, workflow } = await mountList({
+      features: [alpha, feature({ id: 'gamma', title: 'Gamma', path: '.scratch/gamma' })]
+    })
     const search = wrapper.get('input[type="search"]')
     await search.setValue('gam')
     expect(wrapper.get('#feature-list-heading').text()).toBe('1 von 2 Features')
@@ -159,7 +166,11 @@ describe('FeatureList', () => {
 
   it('nennt unlesbare Dateien als Fehler, höchstens drei beim Namen', async () => {
     const { wrapper, workflow } = await mountList()
-    workflow.snapshot = snapshot({ features: [alpha], tickets: standardTickets(), unreadable: ['a.md', 'b.md', 'c.md', 'd.md'] })
+    workflow.snapshot = snapshot({
+      features: [alpha],
+      tickets: standardTickets(),
+      unreadable: ['a.md', 'b.md', 'c.md', 'd.md']
+    })
     await flushPromises()
     const problem = wrapper.get('.problem.error')
     expect(problem.attributes('role')).toBe('alert')

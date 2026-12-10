@@ -46,16 +46,27 @@ function appEnv(without = []) {
 
 const run = (args, env) => runChild(launch.file, claudeArgs(args), { cwd: folder, env, windowsHide: true })
 
-const attach = (id, env, label) => new Promise((done) => {
-  let raw = ''
-  const p = pty.spawn(launch.file, claudeArgs(['attach', id]), { name: 'xterm-256color', cols: 120, rows: 40, cwd: folder, env })
-  p.onData((d) => (raw += d))
-  setTimeout(() => {
-    try { p.kill() } catch { /* schon beendet */ }
-    writeFileSync(join(outDir, `${label}.raw`), raw)
-    done(raw)
-  }, 9000)
-})
+const attach = (id, env, label) =>
+  new Promise((done) => {
+    let raw = ''
+    const p = pty.spawn(launch.file, claudeArgs(['attach', id]), {
+      name: 'xterm-256color',
+      cols: 120,
+      rows: 40,
+      cwd: folder,
+      env
+    })
+    p.onData((d) => (raw += d))
+    setTimeout(() => {
+      try {
+        p.kill()
+      } catch {
+        /* schon beendet */
+      }
+      writeFileSync(join(outDir, `${label}.raw`), raw)
+      done(raw)
+    }, 9000)
+  })
 
 const ESC = '\x1b'
 const SGR = new RegExp(`${ESC}\\[[\\d;:]*m`, 'g')
@@ -71,7 +82,11 @@ function stats(raw) {
 const shortId = (out) => /^backgrounded\W+([\w-]+)/m.exec(out.replace(CSI, ''))?.[1]
 
 function safe(fn) {
-  try { return fn() } catch (error) { return `Fehler: ${error instanceof Error ? error.message : String(error)}` }
+  try {
+    return fn()
+  } catch (error) {
+    return `Fehler: ${error instanceof Error ? error.message : String(error)}`
+  }
 }
 
 const report = {
@@ -81,8 +96,13 @@ const report = {
   claude,
   claudeVersion: safe(() => execFileSync(launch.file, claudeArgs(['--version']), { encoding: 'utf8' }).trim()),
   // Nur die Variablen, die Farben beeinflussen können; keine anderen Werte.
-  colorEnv: Object.fromEntries(Object.entries(process.env)
-    .filter(([name]) => /^(TERM|COLORTERM|TERM_PROGRAM|NO_COLOR|FORCE_COLOR|CI|CLICOLOR|CLICOLOR_FORCE|WT_SESSION|ConEmuANSI|ANSICON)$/i.test(name))),
+  colorEnv: Object.fromEntries(
+    Object.entries(process.env).filter(([name]) =>
+      /^(TERM|COLORTERM|TERM_PROGRAM|NO_COLOR|FORCE_COLOR|CI|CLICOLOR|CLICOLOR_FORCE|WT_SESSION|ConEmuANSI|ANSICON)$/i.test(
+        name
+      )
+    )
+  ),
   // Nur das Feld `theme` aus der Konfiguration von Claude Code.
   claudeTheme: safe(() => JSON.parse(readFileSync(join(homedir(), '.claude.json'), 'utf8')).theme ?? '(nicht gesetzt)'),
   cases: {}

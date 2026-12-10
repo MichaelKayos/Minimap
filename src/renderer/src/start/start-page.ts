@@ -16,20 +16,26 @@ interface StartCard {
 }
 
 /** Jede Umgebung mit ihrer Übersicht; ohne Liste (noch nicht geladen) gibt es keine Karten. */
-export function startCards(environments: RecentEnvironment[] | undefined, overviews: SessionOverviews): StartCard[] | undefined {
+export function startCards(
+  environments: RecentEnvironment[] | undefined,
+  overviews: SessionOverviews
+): StartCard[] | undefined {
   return environments?.map((environment) => ({ environment, overview: overviews[environment.path] }))
 }
 
 /** Wie viele Ordner eine Session haben, die dich braucht; ein fehlender Ordner zählt nicht. */
 export function needYouCount(cards: StartCard[] | undefined): number {
-  return cards?.filter(({ environment, overview }) => !environment.missing && overview?.status === 'needs-you').length ?? 0
+  return (
+    cards?.filter(({ environment, overview }) => !environment.missing && overview?.status === 'needs-you').length ?? 0
+  )
 }
 
 /** Die Liste ist geladen und leer. */
 export const noEnvironments = (environments: RecentEnvironment[] | undefined): boolean => environments?.length === 0
 
 /** Die Zahlen fehlen, obwohl es Karten gibt, die sie zeigen würden. */
-export const overviewFailed = (unavailable: boolean, cards: StartCard[] | undefined): boolean => unavailable && !!cards?.length
+export const overviewFailed = (unavailable: boolean, cards: StartCard[] | undefined): boolean =>
+  unavailable && !!cards?.length
 
 /** Die Tasten, mit denen man durch die Liste geht. */
 const MOVES = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])

@@ -64,7 +64,10 @@ export type ValueOf<E> = E extends EventEntry<infer T> ? T : never
  * wenn es passt, sonst die Stellen, die nicht passen. Ohne den Wert selbst:
  * Die Meldung kann ins Protokoll gehen, und ein Wert kann Inhalt sein.
  */
-export function outgoingProblem(entry: RequestEntry<v.GenericSchema, unknown> | EventEntry<unknown>, value: unknown): string | undefined {
+export function outgoingProblem(
+  entry: RequestEntry<v.GenericSchema, unknown> | EventEntry<unknown>,
+  value: unknown
+): string | undefined {
   const schema = entry.kind === 'request' ? entry.output : entry.value
   const result = v.safeParse(schema, value)
   if (result.success) return undefined
@@ -76,7 +79,7 @@ export function outgoingProblem(entry: RequestEntry<v.GenericSchema, unknown> | 
 type Plain<T> = T extends Uint8Array ? T : T extends object ? { [K in keyof T]: Plain<T[K]> } : T
 
 /** Genau gleich, nicht nur zuweisbar: Auch ein optionales Feld, das einer Seite fehlt, zählt. */
-type Same<A, B> = (<G>() => G extends Plain<A> ? 1 : 2) extends (<G>() => G extends Plain<B> ? 1 : 2) ? true : false
+type Same<A, B> = (<G>() => G extends Plain<A> ? 1 : 2) extends <G>() => G extends Plain<B> ? 1 : 2 ? true : false
 
 /**
  * Ein Schema für einen Typ, der schon in `src/shared` steht. Der Übersetzer
@@ -84,7 +87,9 @@ type Same<A, B> = (<G>() => G extends Plain<A> ? 1 : 2) extends (<G>() => G exte
  * `schemaOf<Session>()(v.object({ … }))`.
  */
 export function schemaOf<T>() {
-  return <S extends v.GenericSchema>(schema: S & (Same<v.InferOutput<S>, T> extends true ? unknown : { readonly passtNicht: T })): S => schema
+  return <S extends v.GenericSchema>(
+    schema: S & (Same<v.InferOutput<S>, T> extends true ? unknown : { readonly passtNicht: T })
+  ): S => schema
 }
 
 /** Ohne Eingabe kein Argument, bei optionaler Eingabe ein optionales. */
@@ -94,13 +99,14 @@ type Arguments<In extends v.GenericSchema> = [v.InferInput<In>] extends [undefin
     ? [input?: v.InferInput<In>]
     : [input: v.InferInput<In>]
 
-type Call<E> = E extends RequestEntry<infer In, infer Out>
-  ? (...input: Arguments<In>) => Promise<Out>
-  : E extends MessageEntry<infer In>
-    ? (...input: Arguments<In>) => void
-    : E extends EventEntry<infer T>
-      ? (listener: (value: T) => void) => () => void
-      : never
+type Call<E> =
+  E extends RequestEntry<infer In, infer Out>
+    ? (...input: Arguments<In>) => Promise<Out>
+    : E extends MessageEntry<infer In>
+      ? (...input: Arguments<In>) => void
+      : E extends EventEntry<infer T>
+        ? (listener: (value: T) => void) => () => void
+        : never
 
 /**
  * Was die Oberfläche von einem Bereich sieht: Anfragen und Nachrichten unter

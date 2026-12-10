@@ -3,8 +3,8 @@ import type { NewSessionRequest } from '../../../shared/new-session'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { confirmsInTerminal, unexpected } from '../../../shared/failure'
-import { errorText } from '../shell/readable-error'
+import { confirmsInTerminal } from '../../../shared/failure'
+import { readableFailure } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
 import type { DialogPreset, TicketLink } from '../shell/dialog-preset'
 import { useDialogsStore } from './dialogs'
@@ -61,7 +61,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
     dialogs.closeSearch()
     if (isStarting()) return showNewSession(terminals.newSession!)
     const state: NewSessionState = {
-      requestId: ++requestId, request, ticket, build: steps.startBuild(performance.now(), request)
+      requestId: ++requestId,
+      request,
+      ticket,
+      build: steps.startBuild(performance.now(), request)
     }
     showNewSession(state)
     await launch(state)
@@ -71,13 +74,18 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function launch(state: NewSessionState, terminal?: TerminalSize): Promise<void> {
     const result = await api.newSession
       .start({ request: state.request, requestId: state.requestId, terminal })
-      .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+      .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
     const current = terminals.newSession?.requestId === state.requestId ? terminals.newSession : state
     // Verlangt Claude Code eine Bestätigung, geht es gleich ins Terminal: Dort
     // fragt es selbst. Scheitert schon der Start im Terminal, bleibt der Fehler.
     // Wie ein Fehler kommt die Frage nach vorn, auch wenn man woanders ist. Der
     // Schritt „Session gestartet“ läuft dabei weiter.
-    if (!result.ok && confirmsInTerminal(result.failure) && !terminal && terminals.newSession?.requestId === state.requestId) {
+    if (
+      !result.ok &&
+      confirmsInTerminal(result.failure) &&
+      !terminal &&
+      terminals.newSession?.requestId === state.requestId
+    ) {
       return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
@@ -88,7 +96,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
     const wanted = view.newSessionShown
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.
-    terminals.builds.set(result.sessionId, steps.continueWith(current.build, terminals.builds.get(result.sessionId), performance.now()))
+    terminals.builds.set(
+      result.sessionId,
+      steps.continueWith(current.build, terminals.builds.get(result.sessionId), performance.now())
+    )
     terminals.newSession = undefined
     // Vielleicht hat sie schon ein Terminal, weil sie im Hintergrund läuft.
     terminals.add(result.sessionId)

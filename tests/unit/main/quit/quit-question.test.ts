@@ -143,12 +143,14 @@ describe('Rückfrage beim Beenden (app-rahmen/27)', () => {
     electron.all = [window({ loading: true })]
     electron.nativeResponse = 1
     await expect(askQuit(1, host)).resolves.toBe('stop')
-    expect(electron.nativeCalls).toEqual([expect.objectContaining({
-      message: 'Minimap beenden? 1 Session arbeitet noch.',
-      buttons: ['Im Hintergrund weiterlaufen lassen', '1 laufende beenden', 'Abbrechen'],
-      defaultId: 0,
-      cancelId: 2
-    })])
+    expect(electron.nativeCalls).toEqual([
+      expect.objectContaining({
+        message: 'Minimap beenden? 1 Session arbeitet noch.',
+        buttons: ['Im Hintergrund weiterlaufen lassen', '1 laufende beenden', 'Abbrechen'],
+        defaultId: 0,
+        cancelId: 2
+      })
+    ])
   })
 
   it('fragt nach der Zeitgrenze mit der Meldung des Systems, wenn die Seite nie antwortet', async () => {

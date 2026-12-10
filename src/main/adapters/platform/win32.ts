@@ -50,7 +50,8 @@ function runInWorker(file: string, args: readonly string[], cwd?: string, comman
     }
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
-      if ('error' in message) reject(message.notStarted ? new ClaudeNotStarted(message.error) : new Error(message.error))
+      if ('error' in message)
+        reject(message.notStarted ? new ClaudeNotStarted(message.error) : new Error(message.error))
       else resolve(message.result)
     })
     worker.once('error', (error) => reject(readableWorkerFailure(error)))

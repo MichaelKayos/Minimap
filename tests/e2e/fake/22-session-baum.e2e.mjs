@@ -5,12 +5,26 @@ import { appendFile, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/prom
 import { join } from 'node:path'
 import { projectName, sessionTitles } from '../fixtures/fixtures.mjs'
 import {
-  Key, ensureClaude, expect, find, findAll, inPage, innerText, keys, page, pointer, restartApp, switchTo, test, waitUntil,
-  windows
+  Key,
+  ensureClaude,
+  expect,
+  find,
+  findAll,
+  inPage,
+  innerText,
+  keys,
+  page,
+  pointer,
+  restartApp,
+  switchTo,
+  test,
+  waitUntil,
+  windows,
+  e2eRoot
 } from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 
-const root = process.env.MINIMAP_E2E_ROOT
+const root = e2eRoot
 const project = join(root, projectName)
 const transcripts = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'))
 const agentsFile = join(root, 'agents.json')
@@ -30,8 +44,8 @@ const separator = () => find('[role="separator"][aria-label="Breite der Seitenle
 const explorerRow = (name) => find(`[role="treeitem"]*=${name}`)
 const labels = () => treeRows().evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
 /** Der Fokus steht in diesem Baum (der Reiter-Baum selbst oder eine Zeile darin). */
-const focusIn = (panel) => inPage((wanted) =>
-  !!document.activeElement?.closest(`#sidebar-panel-${wanted} [role="tree"]`), panel)
+const focusIn = (panel) =>
+  inPage((wanted) => !!document.activeElement?.closest(`#sidebar-panel-${wanted} [role="tree"]`), panel)
 
 /** Gehe zu › … über das Menü, im Fenster des Projekts, wie die Kürzel es auslösen. */
 const goTo = (id) => host.menu.clickId(id, { window: { containing: projectName } })
@@ -41,15 +55,21 @@ async function openProject() {
   await expect(find('h1=Startseite')).toBeVisible()
   const known = windows()
   await find(`button*=${projectName}`).click()
-  const handle = await waitUntil(() => windows().find((candidate) => !known.includes(candidate)),
-    { timeoutMsg: 'Es wurde kein neues Fenster geöffnet.' })
+  const handle = await waitUntil(() => windows().find((candidate) => !known.includes(candidate)), {
+    timeoutMsg: 'Es wurde kein neues Fenster geöffnet.'
+  })
   await switchTo(handle)
   await expect(find('button*=Beendet (')).toBeVisible()
 }
 
 /** Eine Session, die im Hintergrund läuft und sich deshalb im Vollbild öffnen lässt. */
 const background = (id, attachId) => ({
-  sessionId: id, id: attachId, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now()
+  sessionId: id,
+  id: attachId,
+  kind: 'background',
+  status: 'idle',
+  cwd: project,
+  startedAt: Date.now()
 })
 
 async function showSessions() {
@@ -72,7 +92,9 @@ async function backToGrid() {
 async function seedTicket(linked = sessionId(2)) {
   await mkdir(join(scratch, 'issues'), { recursive: true })
   await writeFile(join(scratch, 'spec.md'), '---\ndescription: "Test des Session-Baums."\n---\n# Baum\n')
-  await writeFile(join(scratch, 'issues', '01-ansicht.md'), `---
+  await writeFile(
+    join(scratch, 'issues', '01-ansicht.md'),
+    `---
 sessions: ["${linked}"]
 ---
 # 01: Ansicht prüfen
@@ -84,13 +106,16 @@ sessions: ["${linked}"]
 ## Abnahmekriterien
 
 - [ ] a
-`)
+`
+  )
 }
 
 /** Das offene Kontextmenü des Baums und seine Einträge. */
 const treeMenu = () => find('.session-tree-panel [role="menu"]')
-const menuEntries = () => findAll('.session-tree-panel [role="menuitem"]')
-  .evaluateAll((items) => items.map((item) => item.querySelector('span').textContent.trim()))
+const menuEntries = () =>
+  findAll('.session-tree-panel [role="menuitem"]').evaluateAll((items) =>
+    items.map((item) => item.querySelector('span').textContent.trim())
+  )
 const focusedKey = () => inPage(() => document.activeElement?.getAttribute('data-key'))
 
 test.describe('Session-Baum (sessions/42)', () => {
@@ -137,10 +162,13 @@ test.describe('Session-Baum (sessions/42)', () => {
     const focusedLabel = () => inPage(() => document.activeElement?.getAttribute('aria-label'))
     const first = await focusedLabel()
     await keys(Key.ArrowDown)
-    await waitUntil(async () => {
-      const now = await focusedLabel()
-      return !!now && now !== first
-    }, { timeoutMsg: 'Pfeil nach unten hat die Zeile nicht gewechselt.' })
+    await waitUntil(
+      async () => {
+        const now = await focusedLabel()
+        return !!now && now !== first
+      },
+      { timeoutMsg: 'Pfeil nach unten hat die Zeile nicht gewechselt.' }
+    )
     await keys(Key.ArrowUp)
     await waitUntil(async () => (await focusedLabel()) === first, { timeoutMsg: 'Pfeil nach oben kam nicht zurück.' })
 
@@ -158,7 +186,10 @@ test.describe('Session-Baum (sessions/42)', () => {
     await showSessions()
     // Die Vorlage ist älter als eine Woche; ein frischer Eintrag macht die beendete Session „kürzlich“.
     const finished = transcriptOf(sessionId(3))
-    await appendFile(finished, `${JSON.stringify({ type: 'custom-title', sessionId: sessionId(3), customTitle: sessionTitles.finished })}\n`)
+    await appendFile(
+      finished,
+      `${JSON.stringify({ type: 'custom-title', sessionId: sessionId(3), customTitle: sessionTitles.finished })}\n`
+    )
     await utimes(finished, new Date(), new Date())
 
     await expect(find('li.kind-loose')).toHaveAttribute('aria-label', /^Ohne Ticket/)
@@ -247,37 +278,79 @@ test.describe('Session-Baum (sessions/42)', () => {
     const now = Date.now()
     const line = (entry) => `${JSON.stringify({ sessionId: childId, cwd: project, ...entry })}\n`
     // Erst die gestartete Session, dann der Aufruf mit der Antwort im Transkript der startenden.
-    await writeFile(join(transcripts, `${childId}.jsonl`),
-      line({ type: 'user', timestamp: new Date(now).toISOString(), message: { role: 'user', content: 'Prüfe den Baum.' } }) +
-      line({ type: 'custom-title', customTitle: 'Baumkind' }))
-    await writeFile(agentsFile, JSON.stringify([...JSON.parse(seededAgents),
-      { sessionId: childId, kind: 'interactive', status: 'busy', cwd: project, startedAt: now }]))
+    await writeFile(
+      join(transcripts, `${childId}.jsonl`),
+      line({
+        type: 'user',
+        timestamp: new Date(now).toISOString(),
+        message: { role: 'user', content: 'Prüfe den Baum.' }
+      }) + line({ type: 'custom-title', customTitle: 'Baumkind' })
+    )
+    await writeFile(
+      agentsFile,
+      JSON.stringify([
+        ...JSON.parse(seededAgents),
+        { sessionId: childId, kind: 'interactive', status: 'busy', cwd: project, startedAt: now }
+      ])
+    )
     const parent = sessionId(1)
-    await appendFile(transcriptOf(parent),
+    await appendFile(
+      transcriptOf(parent),
       `${JSON.stringify({
-        sessionId: parent, cwd: project, type: 'assistant', timestamp: new Date(now - 2000).toISOString(),
-        message: { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_baum42', name: 'Bash',
-          input: { command: 'claude --bg --name=baumkind -- "Prüfe den Baum."' } }] }
+        sessionId: parent,
+        cwd: project,
+        type: 'assistant',
+        timestamp: new Date(now - 2000).toISOString(),
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool_use',
+              id: 'toolu_baum42',
+              name: 'Bash',
+              input: { command: 'claude --bg --name=baumkind -- "Prüfe den Baum."' }
+            }
+          ]
+        }
       })}\n` +
-      `${JSON.stringify({
-        sessionId: parent, cwd: project, type: 'user', timestamp: new Date(now).toISOString(),
-        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_baum42',
-          content: `backgrounded · ${childId.slice(0, 8)} · baumkind` }] }
-      })}\n`)
+        `${JSON.stringify({
+          sessionId: parent,
+          cwd: project,
+          type: 'user',
+          timestamp: new Date(now).toISOString(),
+          message: {
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: 'toolu_baum42',
+                content: `backgrounded · ${childId.slice(0, 8)} · baumkind`
+              }
+            ]
+          }
+        })}\n`
+    )
 
     await expect(treeRow('Baumkind')).toBeVisible({ timeout: 30_000 })
     // „gestartet aus“ kommt erst mit der nächsten Meldung nach der ersten Liste: Das Kind rückt dann unter die Startende.
-    const placement = () => inPage((title) => {
-      const rows = [...document.querySelectorAll('#session-tree li[role="treeitem"]')]
-      const at = rows.findIndex((row) => row.getAttribute('aria-label')?.startsWith(`${title}, `))
-      const child = rows[at + 1]
-      return [Number(rows[at]?.getAttribute('aria-level')), Number(child?.getAttribute('aria-level')),
-        !!child?.getAttribute('aria-label')?.startsWith('Baumkind, ')]
-    }, sessionTitles.review)
-    await waitUntil(async () => {
-      const [parentLevel, childLevel, followsParent] = await placement()
-      return followsParent && childLevel === parentLevel + 1
-    }, { timeout: 30_000, timeoutMsg: 'Die gestartete Session steht nicht unter der startenden.' })
+    const placement = () =>
+      inPage((title) => {
+        const rows = [...document.querySelectorAll('#session-tree li[role="treeitem"]')]
+        const at = rows.findIndex((row) => row.getAttribute('aria-label')?.startsWith(`${title}, `))
+        const child = rows[at + 1]
+        return [
+          Number(rows[at]?.getAttribute('aria-level')),
+          Number(child?.getAttribute('aria-level')),
+          !!child?.getAttribute('aria-label')?.startsWith('Baumkind, ')
+        ]
+      }, sessionTitles.review)
+    await waitUntil(
+      async () => {
+        const [parentLevel, childLevel, followsParent] = await placement()
+        return followsParent && childLevel === parentLevel + 1
+      },
+      { timeout: 30_000, timeoutMsg: 'Die gestartete Session steht nicht unter der startenden.' }
+    )
     // Zugeklappt verschwindet das Kind, aufgeklappt kommt es zurück.
     await treeRow(sessionTitles.review).focus()
     await keys(Key.ArrowLeft)
@@ -356,7 +429,9 @@ test.describe('Session-Baum (sessions/42)', () => {
     try {
       // Am Ticket hängt die wartende Session: „Features“ nennt das statt der Zahl der Features.
       await seedTicket(sessionId(1))
-      await expect(features).toHaveAttribute('aria-label', 'Feature Backlog: 1 Ticket braucht dich', { timeout: 20_000 })
+      await expect(features).toHaveAttribute('aria-label', 'Feature Backlog: 1 Ticket braucht dich', {
+        timeout: 20_000
+      })
       await expect(find('.count.status-needs-you', features)).toHaveText('1 braucht dich', innerText)
 
       await features.click()
@@ -443,19 +518,28 @@ test.describe('Session-Baum (sessions/42)', () => {
       await pointer.moveTo(row)
       await expect(tip).toBeVisible()
       const placed = async () => {
-        const [box, rowTop, height] = [await tip.boundingBox(), (await row.boundingBox()).y, await inPage(() => window.innerHeight)]
+        const [box, rowTop, height] = [
+          await tip.boundingBox(),
+          (await row.boundingBox()).y,
+          await inPage(() => window.innerHeight)
+        ]
         return { box, rowTop, height }
       }
       const { box, rowTop, height } = await placed()
       // Sonst prüfte der Fall nichts: Auf Höhe der Zeile ragte der Tooltip hinaus.
       expect(rowTop + box.height).toBeGreaterThan(height - 8)
-      await waitUntil(async () => {
-        const now = await placed()
-        return Math.abs(now.box.y - (now.height - now.box.height - 8)) <= 1
-      }, { timeoutMsg: 'Der Tooltip ragt unten aus dem Fenster.' })
+      await waitUntil(
+        async () => {
+          const now = await placed()
+          return Math.abs(now.box.y - (now.height - now.box.height - 8)) <= 1
+        },
+        { timeoutMsg: 'Der Tooltip ragt unten aus dem Fenster.' }
+      )
     } finally {
       await pointer.move(1, 1)
-      await inPage(() => { document.querySelector('.session-tree-panel .scroller').style.paddingTop = '' })
+      await inPage(() => {
+        document.querySelector('.session-tree-panel .scroller').style.paddingTop = ''
+      })
     }
   })
 
@@ -464,8 +548,13 @@ test.describe('Session-Baum (sessions/42)', () => {
     // Ein Eintrag ohne bekannte Art: Minimap weiß nicht, wo die Session läuft. Die Session war in
     // diesem Lauf noch nie offen; eine offene ginge trotzdem auf.
     const others = JSON.parse(seededAgents).filter((agent) => agent.sessionId !== sessionId(1))
-    await writeFile(agentsFile, JSON.stringify([...others,
-      { sessionId: sessionId(1), kind: 'unbekannt', status: 'busy', cwd: project, startedAt: Date.now() }]))
+    await writeFile(
+      agentsFile,
+      JSON.stringify([
+        ...others,
+        { sessionId: sessionId(1), kind: 'unbekannt', status: 'busy', cwd: project, startedAt: Date.now() }
+      ])
+    )
     const row = treeRow(sessionTitles.review)
     // Erst wenn die neue Liste da ist („läuft“ statt „wartet“), fehlt der Ort.
     await expect(row).toHaveAttribute('aria-label', `${sessionTitles.review}, läuft`, { timeout: 20_000 })
@@ -483,8 +572,9 @@ test.describe('Session-Baum (sessions/42)', () => {
     // Weiter unbekannt: Der Grund bleibt, der Fokus geht auf die Zeile.
     await find('button=Erneut versuchen', error).click()
     await expect(error).toBeVisible()
-    await waitUntil(async () => (await focusedKey()) === `s:${sessionId(1)}`,
-      { timeoutMsg: '„Erneut versuchen“ hat die Zeile nicht fokussiert.' })
+    await waitUntil(async () => (await focusedKey()) === `s:${sessionId(1)}`, {
+      timeoutMsg: '„Erneut versuchen“ hat die Zeile nicht fokussiert.'
+    })
 
     // Kennt Minimap den Ort wieder (im Terminal), gilt der Grund nicht mehr.
     await writeFile(agentsFile, seededAgents)
@@ -504,8 +594,12 @@ test.describe('Session-Baum (sessions/42)', () => {
     await pointer.moveBy(40, 0, { duration: 100 })
     await pointer.moveBy(40, 0, { duration: 100 })
     await pointer.up()
-    await waitUntil(async () => (await widthOf()) === 332, { timeoutMsg: 'Das Ziehen hat die Breite nicht auf 332 gesetzt.' })
-    await waitUntil(async () => (await saved()) === 332, { timeoutMsg: 'settings.json enthält sidebarWidth 332 nicht.' })
+    await waitUntil(async () => (await widthOf()) === 332, {
+      timeoutMsg: 'Das Ziehen hat die Breite nicht auf 332 gesetzt.'
+    })
+    await waitUntil(async () => (await saved()) === 332, {
+      timeoutMsg: 'settings.json enthält sidebarWidth 332 nicht.'
+    })
 
     await restartApp()
     await openProject()
@@ -519,6 +613,8 @@ test.describe('Session-Baum (sessions/42)', () => {
     await keys(Key.Enter)
     await expect(separator()).toHaveAttribute('aria-valuenow', '252')
     expect(await widthOf()).toBe(252)
-    await waitUntil(async () => (await saved()) === 252, { timeoutMsg: 'settings.json enthält sidebarWidth 252 nicht.' })
+    await waitUntil(async () => (await saved()) === 252, {
+      timeoutMsg: 'settings.json enthält sidebarWidth 252 nicht.'
+    })
   })
 })

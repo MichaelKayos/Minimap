@@ -14,5 +14,7 @@ const parts = computed(() => codeParts(props.text))
 </script>
 
 <template>
-  <template v-for="(part, index) in parts" :key="index"><slot v-if="part.code" :text="part.text" /><template v-else>{{ part.text }}</template></template>
+  <template v-for="(part, index) in parts" :key="index"
+    ><slot v-if="part.code" :text="part.text" /><template v-else>{{ part.text }}</template></template
+  >
 </template>

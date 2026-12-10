@@ -20,14 +20,22 @@ export const platform: HostPlatform = {
   id: isWindows ? 'win32' : process.platform === 'linux' ? 'linux' : 'darwin',
   async findClaude() {
     // Liegt diese Datei im Testprofil, fehlt `claude` (Seite „claude fehlt“).
-    const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)
+    const missing = await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(
+      () => true,
+      () => false
+    )
     // Wie die echte Suche unter Windows: ohne Meldung, die Seite zeigt dann keine.
     if (missing) return { stdout: '', stderr: '', exitCode: 1 }
     return { stdout: '/demo/bin/claude', stderr: '', exitCode: 0 }
   },
   async runClaude(args, options) {
     // Ohne `claude` scheitert jeder Aufruf wie beim echten Fehlen (app-rahmen/32).
-    if (await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(() => true, () => false)) {
+    if (
+      await readFile(join(fixtureRoot, 'claude-fehlt'), 'utf8').then(
+        () => true,
+        () => false
+      )
+    ) {
       throw new Error('spawn claude ENOENT')
     }
     // Ein gelungener Start: Die Session steht danach in `claude agents --json`.
@@ -35,8 +43,14 @@ export const platform: HostPlatform = {
       await pause(1000)
       const file = join(fixtureRoot, 'agents.json')
       const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
-      const agent = { sessionId: SLOW_START_SESSION, id: 'langsam', kind: 'background', status: 'idle',
-        cwd: options?.cwd, startedAt: Date.now() }
+      const agent = {
+        sessionId: SLOW_START_SESSION,
+        id: 'langsam',
+        kind: 'background',
+        status: 'idle',
+        cwd: options?.cwd,
+        startedAt: Date.now()
+      }
       await writeFile(file, JSON.stringify([...agents, agent]))
       return { stdout: 'backgrounded · langsam', stderr: '', exitCode: 0 }
     }
@@ -45,8 +59,14 @@ export const platform: HostPlatform = {
       await pause(300)
       const file = join(fixtureRoot, 'agents.json')
       const agents: unknown[] = JSON.parse(await readFile(file, 'utf8'))
-      const agent = { sessionId: RESUMABLE_SESSION, id: 'weiter16', kind: 'background', status: 'idle',
-        cwd: options?.cwd, startedAt: Date.now() }
+      const agent = {
+        sessionId: RESUMABLE_SESSION,
+        id: 'weiter16',
+        kind: 'background',
+        status: 'idle',
+        cwd: options?.cwd,
+        startedAt: Date.now()
+      }
       await writeFile(file, JSON.stringify([...agents, agent]))
       return { stdout: 'backgrounded · weiter16', stderr: '', exitCode: 0 }
     }
@@ -131,5 +151,7 @@ export const platform: HostPlatform = {
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
   // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
-  claudeInstallCommand: isWindows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash',
+  claudeInstallCommand: isWindows
+    ? 'irm https://claude.ai/install.ps1 | iex'
+    : 'curl -fsSL https://claude.ai/install.sh | bash'
 }

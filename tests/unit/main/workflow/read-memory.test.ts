@@ -13,7 +13,9 @@ describe('Board einlesen gegen Dateien im Speicher (technik/110)', () => {
     const snapshot = await readWorkflow(files, '/gibt/es/nicht', '.scratch')
     expect(snapshot.problem).toBeUndefined()
     expect(snapshot.features.map(({ id, title }) => ({ id, title }))).toEqual([{ id: 'a', title: 'Alpha' }])
-    expect(snapshot.tickets.map(({ path, status }) => ({ path, status }))).toEqual([{ path: '.scratch/a/issues/01-eins.md', status: 'ready-for-agent' }])
+    expect(snapshot.tickets.map(({ path, status }) => ({ path, status }))).toEqual([
+      { path: '.scratch/a/issues/01-eins.md', status: 'ready-for-agent' }
+    ])
   })
 
   it('meldet einen fehlenden Basisordner', async () => {

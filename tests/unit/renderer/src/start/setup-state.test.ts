@@ -24,10 +24,25 @@ import {
   submitLabel
 } from '../../../../../src/renderer/src/start/setup-state'
 
-const item = (path: string, action: SetupPlanItem['action'], kind: SetupPlanItem['kind'] = 'content'): SetupPlanItem => ({ path, kind, action })
-const ready = (rootLocked = false, items: SetupPlanItem[] = []): SetupPlan => ({ kind: 'ready', root: '.scratch', rootLocked, agentFile: 'AGENTS.md', items })
+const item = (
+  path: string,
+  action: SetupPlanItem['action'],
+  kind: SetupPlanItem['kind'] = 'content'
+): SetupPlanItem => ({ path, kind, action })
+const ready = (rootLocked = false, items: SetupPlanItem[] = []): SetupPlan => ({
+  kind: 'ready',
+  root: '.scratch',
+  rootLocked,
+  agentFile: 'AGENTS.md',
+  items
+})
 const done: SetupResult = { kind: 'done', created: ['AGENTS.md'], initPrompt: '' }
-const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({ configured: false, hintDismissed: false, offered: false, ...over })
+const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
+  configured: false,
+  hintDismissed: false,
+  offered: false,
+  ...over
+})
 
 describe('Dialog: Plan und Ordner (6793)', () => {
   it('meldet einen Ticket-Ordner außerhalb als Problem und sperrt „Einrichten“', () => {
@@ -51,7 +66,10 @@ describe('Dialog: Plan und Ordner (6793)', () => {
   })
 
   it('zeigt Ordner mit Schrägstrich und sagt je Aktion, was geschieht', () => {
-    expect([item('AGENTS.md', 'create'), item('tickets', 'create', 'folder')].map(shownPath)).toEqual(['AGENTS.md', 'tickets/'])
+    expect([item('AGENTS.md', 'create'), item('tickets', 'create', 'folder')].map(shownPath)).toEqual([
+      'AGENTS.md',
+      'tickets/'
+    ])
     expect(de.setup.dialog.action('create')).toBe('wird angelegt')
     expect(de.setup.dialog.action('section')).toBe('bekommt den Minimap-Abschnitt')
     expect(de.setup.dialog.action('skip')).toBe('ist da, bleibt unverändert')
@@ -124,14 +142,22 @@ describe('Dialog: Ergebnis (6793, 6841, 6879)', () => {
   })
 
   it('meldet eine gescheiterte Anfrage als Fehler ohne Pfad und ohne Angelegtes', () => {
-    expect(requestFailed(new Error('Verbindung weg'))).toEqual({ kind: 'failed', path: '', reason: 'error', message: 'Verbindung weg', created: [] })
+    expect(requestFailed(new Error('Verbindung weg'))).toEqual({
+      kind: 'failed',
+      path: '',
+      reason: 'error',
+      message: 'Verbindung weg',
+      created: []
+    })
     expect(requestFailed('Text')).toMatchObject({ message: 'Text' })
     expect(failureOf(requestFailed('x'))).toBeDefined()
     expect(failureOf(done)).toBeUndefined()
   })
 
   it('nennt im Fehlertext den Pfad und den Grund; die Liste des Angelegten und „Ein neuer Versuch“ stehen im Katalog', () => {
-    expect(de.setup.dialog.failed('docs/agents/issue-tracker.md', 'error', 'ENOTDIR')).toBe('Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert: ENOTDIR')
+    expect(de.setup.dialog.failed('docs/agents/issue-tracker.md', 'error', 'ENOTDIR')).toBe(
+      'Die Einrichtung ist bei docs/agents/issue-tracker.md gescheitert: ENOTDIR'
+    )
     expect(de.setup.dialog.failed('', 'error')).toBe('Die Einrichtung ist gescheitert: unbekannter Fehler')
     expect(de.setup.dialog.failed('AGENTS.md', 'exists')).toContain('Die Datei ist inzwischen entstanden.')
     expect(de.setup.dialog.createdBefore).toBe('Bis dahin angelegt:')

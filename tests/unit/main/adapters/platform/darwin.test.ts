@@ -9,7 +9,8 @@ const env = 'PATH=/opt/homebrew/bin:/usr/bin\0HOME=/Users/alice\0ANTHROPIC_MODEL
 /** Eine Login-Shell, in der `claude` die genannte Art hat. */
 function loginShell(kind: string): LoginShell & ReturnType<typeof vi.fn> {
   return vi.fn(async (command: string) =>
-    command === RESOLVE_SCRIPT ? ok(`claude: ${kind}\n\0/Users/alice/.local/bin/claude\n\0${env}`) : ok('aus der Shell'))
+    command === RESOLVE_SCRIPT ? ok(`claude: ${kind}\n\0/Users/alice/.local/bin/claude\n\0${env}`) : ok('aus der Shell')
+  )
 }
 
 describe('macOS: claude einmal auflösen, dann direkt starten', () => {
@@ -48,7 +49,9 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     const platform = createMacPlatform(loginShell('command'), vi.fn())
     await platform.findClaude()
     const forwarded: string[] = []
-    const filter = startFilter(platform.claudeTerminal(['attach', 'abc12345']).startMarker, (data) => forwarded.push(data))
+    const filter = startFilter(platform.claudeTerminal(['attach', 'abc12345']).startMarker, (data) =>
+      forwarded.push(data)
+    )
     const chunks = ['\u001b[1t\u001b[c', 'Starting background service…\r\n', '  \u001b[2mAttaching…\u001b[0m\r\n']
     for (const chunk of chunks) filter.receive(chunk)
     expect(forwarded).toEqual(chunks)
@@ -68,7 +71,9 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
 
   it('meldet ein fehlendes claude und liest bei „Erneut prüfen“ neu', async () => {
     let kind = 'none'
-    const shell = vi.fn<LoginShell>(async () => ok(`claude: ${kind}\n\0${kind === 'none' ? '' : '/usr/local/bin/claude'}\n\0${env}`))
+    const shell = vi.fn<LoginShell>(async () =>
+      ok(`claude: ${kind}\n\0${kind === 'none' ? '' : '/usr/local/bin/claude'}\n\0${env}`)
+    )
     const platform = createMacPlatform(shell, vi.fn())
 
     expect((await platform.findClaude()).exitCode).toBe(1)

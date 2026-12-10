@@ -2,6 +2,7 @@
  * Stellt Features des Boards ein und belebt sie wieder: die offenen Tickets
  * auf `wontfix` und zurück, dazu der Status in `spec.md`.
  */
+import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import type { Change } from '../../shared/workflow/apply-change'
 import { isOpenWork, restorableTickets } from '../../shared/workflow/board'
@@ -62,13 +63,16 @@ interface SunsetContext {
 const today = (): string => new Date().toISOString().slice(0, 10)
 
 /** Setzt die offenen Tickets des Features auf `wontfix`. Wie viele es wurden, oder der Fehler. */
-async function sunsetTickets({ files, environmentPath, config, language, feature, tickets }: SunsetContext, reason: string): Promise<number | SunsetResult> {
+async function sunsetTickets(
+  { files, environmentPath, config, language, feature, tickets }: SunsetContext,
+  reason: string
+): Promise<number | SunsetResult> {
   const date = today()
   let done = 0
   for (const ticket of tickets.filter((one) => one.feature === feature.id && isOpenWork(one))) {
     const note = sunsetNote(language, date, ticket.status, reason)
     const result = await wontfix(files, environmentPath, config, ticket.path, note, language)
-    if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: done }
+    if (result.kind === 'failed') return { ...result, tickets: done }
     if (result.kind === 'saved') done++
   }
   return done
@@ -79,7 +83,11 @@ async function sunsetTickets({ files, environmentPath, config, language, feature
  * legt eine fehlende an. Nur über den gelesenen Stand: Ändert sich die Datei
  * dazwischen, mit dem neuen Stand noch einmal, wie bei den Tickets.
  */
-function writeSunsetSpec({ files, environmentPath, language, feature }: SunsetContext, reason: string | undefined, done: number): Promise<SunsetResult> {
+function writeSunsetSpec(
+  { files, environmentPath, language, feature }: SunsetContext,
+  reason: string | undefined,
+  done: number
+): Promise<SunsetResult> {
   const spec = joinPath(feature.path, 'spec.md')
   return serially(queueKey(environmentPath, spec), async (): Promise<SunsetResult> => {
     for (let attempt = 0; attempt < SUNSET_TRIES; attempt++) {
@@ -89,20 +97,34 @@ function writeSunsetSpec({ files, environmentPath, language, feature }: SunsetCo
       if (next === current?.text) return { kind: 'saved', tickets: done }
       const written = await writeSpec(files, environmentPath, spec, current, next)
       if (written === 'saved') return { kind: 'saved', tickets: done }
-      if (written !== 'changed') return { kind: 'failed', message: written.problem, tickets: done }
+      if (written !== 'changed') return { kind: 'failed', ...written.problem, tickets: done }
     }
-    return { kind: 'failed', message: spec, tickets: done }
+    return { kind: 'failed', ...fileProblem('changed', spec), tickets: done }
   })
 }
 
 /** Gibt den Tickets, die noch `wontfix` sind und `sunset_from` tragen, ihren Status zurück. */
-async function reviveTickets({ files, environmentPath, config, language, feature, tickets }: SunsetContext): Promise<SunsetResult> {
+async function reviveTickets({
+  files,
+  environmentPath,
+  config,
+  language,
+  feature,
+  tickets
+}: SunsetContext): Promise<SunsetResult> {
   const date = today()
   let restored = 0
   for (const ticket of restorableTickets(tickets, feature.id)) {
-    const result = await rewrite(files, environmentPath, config, ticket.path, { kind: 'revive', date }, language,
-      (saved) => saved.status !== 'wontfix')
-    if (result.kind === 'failed') return { kind: 'failed', message: result.message, tickets: restored }
+    const result = await rewrite(
+      files,
+      environmentPath,
+      config,
+      ticket.path,
+      { kind: 'revive', date },
+      language,
+      (saved) => saved.status !== 'wontfix'
+    )
+    if (result.kind === 'failed') return { ...result, tickets: restored }
     if (result.kind === 'saved') restored++
   }
   return { kind: 'saved', tickets: restored }
@@ -116,8 +138,16 @@ function wontfix(
   path: string,
   note: string,
   language: Language
-): Promise<{ kind: 'saved' | 'skipped' } | { kind: 'failed'; message: string }> {
-  return rewrite(files, environmentPath, config, path, { kind: 'wontfix', note }, language, (saved) => saved.status === 'wontfix')
+): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
+  return rewrite(
+    files,
+    environmentPath,
+    config,
+    path,
+    { kind: 'wontfix', note },
+    language,
+    (saved) => saved.status === 'wontfix'
+  )
 }
 
 /**
@@ -133,17 +163,18 @@ async function rewrite(
   change: Change,
   language: Language,
   changed: (ticket: Ticket) => boolean
-): Promise<{ kind: 'saved' | 'skipped' } | { kind: 'failed'; message: string }> {
+): Promise<{ kind: 'saved' | 'skipped' } | ({ kind: 'failed' } & FileProblem)> {
   const entry = ticketTarget(config.root, path)
   if (!entry || typeof (await files.kind(environmentPath, entry)) === 'object') return { kind: 'skipped' }
   for (let attempt = 0; attempt < SUNSET_TRIES; attempt++) {
     const read = await readEntry(files, environmentPath, entry)
     if (!read) return { kind: 'skipped' }
     const result = await serially(queueKey(environmentPath, entry), () =>
-      writeTicket(files, environmentPath, config, entry, read.version, change, language))
+      writeTicket(files, environmentPath, config, entry, read.version, change, language)
+    )
     if (result.kind === 'saved') return { kind: changed(result.ticket) ? 'saved' : 'skipped' }
     if (result.kind === 'failed') return result
     if (result.kind === 'refused') return { kind: 'skipped' }
   }
-  return { kind: 'failed', message: path }
+  return { kind: 'failed', ...fileProblem('changed', entry) }
 }

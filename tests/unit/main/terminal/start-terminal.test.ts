@@ -3,13 +3,8 @@ import type { Page } from '../../../../src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { newSession } from '../../../../src/shared/contract/new-session'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import {
-  COLLECTED_LIMIT,
-  closeStartTerminal,
-  resizeStartTerminal,
-  runInStartTerminal,
-  writeStartTerminal
-} from '../../../../src/main/terminal/start-terminal'
+import { COLLECTED_LIMIT, runInStartTerminal } from '../../../../src/main/terminal/start-terminal'
+import { closeStartTerminal, resizeStartTerminal, writeStartTerminal } from '../../../../src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 import { SHOW_ALL_AFTER_MS } from '../../../../src/shared/terminal/terminal-lifecycle'
 
@@ -160,15 +155,22 @@ describe('claude --bg im Terminal des Fensters', () => {
     ptys.last().exit({ kind: 'open-failed', error: 'Error: EINVAL' })
     await expect(run).resolves.toEqual({ stdout: '', stderr: '', exitCode: 1 })
     expect(sent).toEqual([
-      { channel: newSession.terminalExit.channel, value: { requestId: 5, exit: { kind: 'open-failed', error: 'Error: EINVAL' } } }
+      {
+        channel: newSession.terminalExit.channel,
+        value: { requestId: 5, exit: { kind: 'open-failed', error: 'Error: EINVAL' } }
+      }
     ])
   })
 })
 
 describe('Start-Terminal über die Login-Shell: Startmarke', () => {
-  const shell = { claudeTerminal: (args: readonly string[]) => ({ file: 'zsh', args: [...args], env: {}, startMarker: 'MARKE' }) }
+  const shell = {
+    claudeTerminal: (args: readonly string[]) => ({ file: 'zsh', args: [...args], env: {}, startMarker: 'MARKE' })
+  }
   const data = (sent: { channel: string; value: unknown }[]) =>
-    sent.filter(({ channel }) => channel === newSession.terminalData.channel).map(({ value }) => (value as { data: string }).data)
+    sent
+      .filter(({ channel }) => channel === newSession.terminalData.channel)
+      .map(({ value }) => (value as { data: string }).data)
 
   it('verwirft die Startdateien bis zur Marke', async () => {
     const { owner, sent } = window()
@@ -208,7 +210,18 @@ describe('Start-Terminal: die App beendet den Prozess selbst', () => {
     const { owner } = window()
     const ptys = fakePorts()
     const stop = new AbortController()
-    const run = runInStartTerminal(platform, ['--dangerously-skip-permissions'], '/tmp', size, owner, 1, ptys.port, log, scopes.scopeOf, stop.signal)
+    const run = runInStartTerminal(
+      platform,
+      ['--dangerously-skip-permissions'],
+      '/tmp',
+      size,
+      owner,
+      1,
+      ptys.port,
+      log,
+      scopes.scopeOf,
+      stop.signal
+    )
     expect(ptys.last().kills).toEqual([])
     stop.abort()
     expect(ptys.last().kills).toEqual(['terminate'])
@@ -233,6 +246,38 @@ describe('Start-Terminal: endet der Prozess auf die Bitte nicht (technik/129)', 
       await vi.advanceTimersByTimeAsync(1)
       expect(ptys.last().kills).toEqual(['terminate', 'force'])
       await expect(run).resolves.toMatchObject({ exitCode: 137 })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Start-Terminal: überlebt der Prozess das harte Beenden (terminal/29)', () => {
+  it('endet der Start nach der Frist mit einem Ergebnis, statt für immer zu hängen', async () => {
+    vi.useFakeTimers()
+    try {
+      const { owner, sent } = window()
+      // Ein Prozess, der jede Bitte und auch `force` überhört.
+      const ptys = fakePtyPort({ startedAtOnce: true })
+      const run = runInStartTerminal(platform, ['--bg'], '/tmp', size, owner, 1, ptys.port, log, scopes.scopeOf)
+      ptys.last().output('Trust this folder?')
+      await vi.advanceTimersByTimeAsync(0)
+      closeStartTerminal(owner, 1)
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(ptys.last().kills).toEqual(['terminate', 'force'])
+      const pending = Symbol('hängt')
+      await vi.advanceTimersByTimeAsync(4_999)
+      await expect(Promise.race([run, Promise.resolve(pending)])).resolves.toBe(pending)
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(Promise.race([run, Promise.resolve(pending)])).resolves.toEqual({
+        stdout: 'Trust this folder?',
+        stderr: '',
+        exitCode: 1
+      })
+      expect(log.info).toHaveBeenCalledWith('Terminal verloren', expect.anything())
+      // Ein Ende kam nie: Das Fenster bekommt keines erfunden.
+      expect(sent.map(({ channel }) => channel)).not.toContain(newSession.terminalExit.channel)
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()

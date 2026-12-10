@@ -30,8 +30,17 @@ defineExpose({ focus: () => search.value?.focus() })
       :aria-keyshortcuts="filterKey"
       data-command="board-filter"
     />
-    <label class="toggle"><input :checked="workflow.openOnly" type="checkbox" @change="workflow.setOpenOnly(($event.target as HTMLInputElement).checked)" /> {{ t.workflow.board.openOnly }}</label>
-    <label v-if="archived" class="toggle"><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label>
+    <label class="toggle"
+      ><input
+        :checked="workflow.openOnly"
+        type="checkbox"
+        @change="workflow.setOpenOnly(($event.target as HTMLInputElement).checked)"
+      />
+      {{ t.workflow.board.openOnly }}</label
+    >
+    <label v-if="archived" class="toggle"
+      ><input v-model="workflow.showArchived" type="checkbox" /> {{ t.workflow.board.showArchived }}</label
+    >
     <div class="layout" role="group" :aria-label="t.workflow.board.layout">
       <button type="button" :aria-pressed="workflow.layout === 'board'" @click="workflow.setLayout('board')">
         <AppIcon name="board" /> {{ t.workflow.board.layoutBoard }}

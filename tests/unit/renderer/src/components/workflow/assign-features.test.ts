@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { assignGroups, groupOpen, matchesAssign, shownInGroup } from '../../../../../../src/renderer/src/components/workflow/assign-features'
-import { epicChanged, epicChoiceReady, epicOptions, featureCountOf, NEW_EPIC, noEpicChoice } from '../../../../../../src/renderer/src/components/workflow/epic-field'
+import {
+  assignGroups,
+  groupOpen,
+  matchesAssign,
+  shownInGroup
+} from '../../../../../../src/renderer/src/components/workflow/assign-features'
+import {
+  epicChanged,
+  epicChoiceReady,
+  epicOptions,
+  featureCountOf,
+  NEW_EPIC,
+  noEpicChoice
+} from '../../../../../../src/renderer/src/components/workflow/epic-field'
 import { gameEpics, gameFeatures } from '../../../../game-repo.testutil'
 
 describe('assignGroups: „Ohne Epic“ zuerst, danach je anderes Epic (Entscheidung 21)', () => {
@@ -12,19 +24,39 @@ describe('assignGroups: „Ohne Epic“ zuerst, danach je anderes Epic (Entschei
   })
 
   it('führt danach die Epics in ihrer Reihenfolge und zuletzt die nicht eingetragenen, ohne das Ziel und ohne leere Epics', () => {
-    expect(groups.map(({ epic }) => epic)).toEqual(['', 'farm', 'figuren', 'steuerung', 'darstellung', 'werkzeuge', 'aussenwelt'])
+    expect(groups.map(({ epic }) => epic)).toEqual([
+      '',
+      'farm',
+      'figuren',
+      'steuerung',
+      'darstellung',
+      'werkzeuge',
+      'aussenwelt'
+    ])
     expect(groups.find(({ epic }) => epic === 'aussenwelt')).toMatchObject({ title: 'aussenwelt' })
-    expect(groups.find(({ epic }) => epic === 'steuerung')!.features.map(({ id }) => id)).toEqual(['gamepad', 'tastatur', 'zuschauer'])
+    expect(groups.find(({ epic }) => epic === 'steuerung')!.features.map(({ id }) => id)).toEqual([
+      'gamepad',
+      'tastatur',
+      'zuschauer'
+    ])
   })
 
   it('lässt „Ohne Epic“ weg, wenn jedes Feature in einem Epic liegt', () => {
-    const only = assignGroups(gameFeatures.filter((one) => one.epic), gameEpics, 'welt', 'Ohne Epic')
+    const only = assignGroups(
+      gameFeatures.filter((one) => one.epic),
+      gameEpics,
+      'welt',
+      'Ohne Epic'
+    )
     expect(only[0]!.epic).toBe('farm')
   })
 })
 
 describe('Suche im Dialog', () => {
-  const [loose, farm] = assignGroups(gameFeatures, gameEpics, 'welt', 'Ohne Epic') as [ReturnType<typeof assignGroups>[number], ReturnType<typeof assignGroups>[number]]
+  const [loose, farm] = assignGroups(gameFeatures, gameEpics, 'welt', 'Ohne Epic') as [
+    ReturnType<typeof assignGroups>[number],
+    ReturnType<typeof assignGroups>[number]
+  ]
 
   it('findet über Titel, Ordner und den Namen des Epics, ohne Groß- und Kleinschreibung', () => {
     const acker = farm.features.find(({ id }) => id === 'acker')!

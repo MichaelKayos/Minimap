@@ -12,7 +12,9 @@ const windows = {
 const host = fakeSystemHost()
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
 vi.mock('../../../../src/main/quit/leave', () => leave)
-const question = vi.hoisted(() => ({ askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep') }))
+const question = vi.hoisted(() => ({
+  askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep')
+}))
 vi.mock('../../../../src/main/quit/quit-question', () => question)
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
@@ -50,7 +52,13 @@ describe('Die Rückfrage beim Beenden der App', () => {
   })
 
   it('zählt laufende Sessions im Hintergrund einmal je ID und fragt', async () => {
-    sessions = [running('a'), running('a'), running('b'), running('c', { archived: true }), running('d', { status: 'idle' } as never)]
+    sessions = [
+      running('a'),
+      running('a'),
+      running('b'),
+      running('c', { archived: true }),
+      running('d', { status: 'idle' } as never)
+    ]
     expect(await ask()).toBe(true)
     expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }))
   })

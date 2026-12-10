@@ -46,7 +46,10 @@ onMounted(async () => {
   )
   const input = terminal.onData((data) => api.newSession.writeTerminal({ requestId: props.requestId, data }))
   const resize = terminal.onResize((size) => api.newSession.resizeTerminal({ requestId: props.requestId, size }))
-  cleanups.push(() => input.dispose(), () => resize.dispose())
+  cleanups.push(
+    () => input.dispose(),
+    () => resize.dispose()
+  )
   const observer = new ResizeObserver(fit)
   observer.observe(host.value!)
   cleanups.push(() => observer.disconnect())

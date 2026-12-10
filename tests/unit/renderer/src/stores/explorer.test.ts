@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import { useExplorerStore } from '../../../../../src/renderer/src/stores/explorer'
 
-type Listener = (listing: { folder: string; revision: number; entries?: { name: string; kind: 'file' | 'folder' }[] }) => void
+type Listener = (listing: {
+  folder: string
+  revision: number
+  entries?: { name: string; kind: 'file' | 'folder' }[]
+}) => void
 
 const api = vi.hoisted(() => ({
   explorer: { onListing: vi.fn(), showFolders: vi.fn() }

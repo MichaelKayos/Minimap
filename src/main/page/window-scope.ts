@@ -5,18 +5,19 @@
  * Bereich und mit ihm alles darin. Lädt sie neu, beginnt ein neuer Bereich.
  */
 
+import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
 import { rateLimit } from '../diagnostics/rate-limit'
-
-export interface Disposable {
-  dispose(): void
-}
+import { disposeAll } from '../lifecycle/dispose-all'
 
 export class WindowScope implements Disposable {
   private readonly resources = new Set<Disposable>()
   private ended = false
 
-  constructor(private readonly log: (operation: string, error: unknown) => void) {}
+  private readonly log: (operation: string, error: unknown) => void
+  constructor(log: (operation: string, error: unknown) => void) {
+    this.log = log
+  }
 
   get alive(): boolean {
     return !this.ended
@@ -37,15 +38,9 @@ export class WindowScope implements Disposable {
   dispose(): void {
     if (this.ended) return
     this.ended = true
-    const all = [...this.resources].reverse()
+    const all = [...this.resources]
     this.resources.clear()
-    for (const resource of all) {
-      try {
-        resource.dispose()
-      } catch (error) {
-        this.log('Fenster-Bereich beenden', error)
-      }
-    }
+    disposeAll(all, { error: this.log }, 'Fenster-Bereich beenden').dispose()
   }
 }
 

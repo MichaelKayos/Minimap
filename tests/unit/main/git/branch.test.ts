@@ -33,9 +33,7 @@ describe.each(flavors)('readGitBranch unter $name-Pfaden', ({ paths, root }) => 
     readGitBranch(start, fakeFiles(entries, paths), paths)
 
   it('liest den Branch an der Wurzel des Repos', async () => {
-    expect(
-      await read(root, { [at('.git')]: null, [at('.git', 'HEAD')]: 'ref: refs/heads/main\n' })
-    ).toBe('main')
+    expect(await read(root, { [at('.git')]: null, [at('.git', 'HEAD')]: 'ref: refs/heads/main\n' })).toBe('main')
   })
 
   it('zeigt Branch-Namen mit Schrägstrich vollständig', async () => {
@@ -76,9 +74,7 @@ describe.each(flavors)('readGitBranch unter $name-Pfaden', ({ paths, root }) => 
   })
 
   it('zeigt bei detached HEAD den kurzen Hash', async () => {
-    expect(await read(root, { [at('.git')]: null, [at('.git', 'HEAD')]: `${HASH}\n` })).toBe(
-      'a1b2c3d'
-    )
+    expect(await read(root, { [at('.git')]: null, [at('.git', 'HEAD')]: `${HASH}\n` })).toBe('a1b2c3d')
   })
 
   it('zeigt nichts ohne Repo', async () => {
@@ -133,7 +129,10 @@ describe('readGitBranch und claudeDefaults lesen eine .git-Datei gleich', () => 
     await writeFile(path.join(gitDir, 'HEAD'), 'ref: refs/heads/zweig\n')
     await writeFile(path.join(worktree, '.git'), content(gitDir))
     // Je eine lokale Einstellungsdatei an der Wurzel des Haupt-Checkouts und im Worktree.
-    for (const [folder, model] of [[repository, 'haupt'], [worktree, 'worktree']] as const) {
+    for (const [folder, model] of [
+      [repository, 'haupt'],
+      [worktree, 'worktree']
+    ] as const) {
       await mkdir(path.join(folder, '.claude'), { recursive: true })
       await writeFile(path.join(folder, '.claude', 'settings.local.json'), JSON.stringify({ model }))
     }

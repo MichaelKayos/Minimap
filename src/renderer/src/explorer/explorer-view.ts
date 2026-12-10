@@ -106,9 +106,7 @@ export interface SelectionState {
 }
 
 /** Was ein Klick bewirkt: öffnen (ohne Auswahl) oder die Auswahl ändern. */
-type ClickOutcome =
-  | { kind: 'open'; anchor: string }
-  | { kind: 'select'; selection: string[]; anchor: string }
+type ClickOutcome = { kind: 'open'; anchor: string } | { kind: 'select'; selection: string[]; anchor: string }
 
 /**
  * Strg/Cmd-Klick (`toggle`) schaltet einen Eintrag um, Umschalt-Klick wählt
@@ -126,8 +124,7 @@ export function clickOutcome(
     return { kind: 'select', selection: rangeOf(entryPaths, anchor, path), anchor }
   }
   // Die erste Wahl nimmt den Eintrag mit, auf dem man gerade steht.
-  const start =
-    state.selection.length || state.cursor === undefined ? [...state.selection] : [state.cursor]
+  const start = state.selection.length || state.cursor === undefined ? [...state.selection] : [state.cursor]
   const selection = start.includes(path) ? start.filter((entry) => entry !== path) : [...start, path]
   return { kind: 'select', selection, anchor: path }
 }
@@ -164,10 +161,6 @@ export function stillShown(selection: readonly string[], shown: ReadonlySet<stri
  * Mit Umschalt wächst die Auswahl von `anchor` aus. Der Anker ist der alte,
  * solange es eine Auswahl gibt, sonst der Eintrag unter dem Cursor.
  */
-export function anchorWhenExtending(
-  selection: readonly string[],
-  anchor: string | undefined,
-  rowPath: string
-): string {
+export function anchorWhenExtending(selection: readonly string[], anchor: string | undefined, rowPath: string): string {
   return selection.length ? (anchor ?? rowPath) : rowPath
 }

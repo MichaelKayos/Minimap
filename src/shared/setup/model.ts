@@ -5,6 +5,7 @@
  * an, nie über Vorhandenes. Zuletzt entsteht `.minimap/setup.json`; ist sie
  * da, gilt der Ordner als eingerichtet. Pfade sind relativ zum Ordner, mit `/`.
  */
+import type { FileReason } from '../file-problem'
 import type { Language } from '../i18n'
 
 /** Das Kennzeichen der Einrichtung im Ordner. */
@@ -17,7 +18,19 @@ export const SETUP_VERSION = 1
 export const DEFAULT_TICKET_ROOT = '.scratch'
 
 /** Die eingebauten Vorlagen für Inhalte. */
-export const setupTemplateIds = ['agents', 'agents-section', 'claude-import', 'glossary', 'issue-tracker', 'triage-labels', 'domain', 'adr-readme', 'feature-spec', 'feature-ticket', 'init-session'] as const
+export const setupTemplateIds = [
+  'agents',
+  'agents-section',
+  'claude-import',
+  'glossary',
+  'issue-tracker',
+  'triage-labels',
+  'domain',
+  'adr-readme',
+  'feature-spec',
+  'feature-ticket',
+  'init-session'
+] as const
 export type SetupTemplateId = (typeof setupTemplateIds)[number]
 
 /** Woher der Inhalt kam: eingebaut oder eine Benutzervorlage im Benutzerdatenordner. */
@@ -81,14 +94,30 @@ export type SetupPlan =
 export type SetupFailure = 'outside' | 'changed' | 'exists' | 'error'
 
 export type SetupResult =
-  | { kind: 'done'; created: string[]; /** Die erste Nachricht der Einrichtungs-Session (Vorlage `init-session`, Platzhalter eingesetzt). */ initPrompt: string; /** Das Ticket „Einrichtung prüfen“, wenn es zu dieser Einrichtung gehört; die Einrichtungs-Session hängt daran. */ ticket?: string | undefined }
+  | {
+      kind: 'done'
+      created: string[]
+      /** Die erste Nachricht der Einrichtungs-Session (Vorlage `init-session`, Platzhalter eingesetzt). */ initPrompt: string
+      /** Das Ticket „Einrichtung prüfen“, wenn es zu dieser Einrichtung gehört; die Einrichtungs-Session hängt daran. */ ticket?:
+        | string
+        | undefined
+    }
   | { kind: 'configured'; newer: boolean }
   | { kind: 'invalid'; problem: SetupRootProblem }
   /**
    * Ein Schritt schlug fehl. `created`: was schon angelegt ist. Es gibt keine
-   * `setup.json`. `message` nur bei `error`: der Text des Systems.
+   * `setup.json`. Bei `error` entweder `fileReason`, der Grund des Datei-Ports
+   * (die Oberfläche übersetzt ihn), oder `message`, der Text eines unerwarteten
+   * Fehlers (steht auch im Protokoll).
    */
-  | { kind: 'failed'; path: string; reason: SetupFailure; message?: string | undefined; created: string[] }
+  | {
+      kind: 'failed'
+      path: string
+      reason: SetupFailure
+      fileReason?: FileReason | undefined
+      message?: string | undefined
+      created: string[]
+    }
 
 /** Für den Hinweis: Ist der Ordner eingerichtet, und hat der Nutzer den Hinweis für ihn ausgeblendet? */
 export interface SetupStatus {

@@ -62,7 +62,13 @@ watch([fileHtml, () => props.node.subpath], () => void scrollToHeading(), { imme
     </button>
     <p v-else-if="!preview" class="plain muted">{{ t.files.canvas.fileLoading }}</p>
     <div v-else ref="scroller" class="file-body nowheel">
-      <img v-if="preview.kind === 'image'" :src="imageUrl" :alt="fileName" draggable="false" @error="imageBroken = true" />
+      <img
+        v-if="preview.kind === 'image'"
+        :src="imageUrl"
+        :alt="fileName"
+        draggable="false"
+        @error="imageBroken = true"
+      />
       <MarkdownView v-else-if="fileHtml !== undefined" :html="fileHtml" />
       <pre v-else-if="preview.kind === 'text'" class="plain">{{ preview.text }}</pre>
     </div>

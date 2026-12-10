@@ -55,7 +55,7 @@ export async function listFiles(
   let reportedAt = performance.now()
   const due = (): boolean => tally.chunk.length >= CHUNK_FILES || performance.now() - reportedAt >= CHUNK_MS
 
-  for (let next = 0; next < folders.length && !tally.truncated; ) {
+  for (let next = 0; next < folders.length && !tally.truncated;) {
     if (signal?.aborted) return
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length

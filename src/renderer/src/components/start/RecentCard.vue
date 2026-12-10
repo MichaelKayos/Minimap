@@ -100,7 +100,9 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .card:hover:not(:disabled) {
@@ -177,7 +179,7 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 
 /* Der Punkt zwischen den Angaben entfällt, wenn eine Angabe fehlt. */
 .card-details > * + *::before {
-  content: "·";
+  content: '·';
   margin: 0 6px;
   color: var(--hidden);
 }
@@ -216,6 +218,8 @@ const forgetKey = commandKeys(api.host.id, 'recent-forget')
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .forget { transition: none; }
+  .forget {
+    transition: none;
+  }
 }
 </style>

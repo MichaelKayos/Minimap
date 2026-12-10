@@ -23,8 +23,10 @@ const advance = async (ms: number): Promise<void> => {
   await nextTick()
 }
 
-const mountSteps = (build: Build, props: { failure?: { kind: 'workspace-trust' | 'cli-failed'; message: string }; takesKeys?: boolean } = {}) =>
-  mountWithApp(StartSteps, { props: { build, ...props }, attach: true })
+const mountSteps = (
+  build: Build,
+  props: { failure?: { kind: 'workspace-trust' | 'cli-failed'; message: string }; takesKeys?: boolean } = {}
+) => mountWithApp(StartSteps, { props: { build, ...props }, attach: true })
 
 describe('StartSteps', () => {
   it('zeigt alle Schritte von Anfang an, den ersten laufend, mit Zustand für Bildschirmleser', () => {
@@ -91,7 +93,11 @@ describe('StartSteps', () => {
   })
 
   it('zeigt Weckruf, Dienst und Getipptes', () => {
-    const base = reach(reach(reach(reach(startBuild(clock), 'started', clock), 'found', clock), 'connecting', clock), 'drawing', clock)
+    const base = reach(
+      reach(reach(reach(startBuild(clock), 'started', clock), 'found', clock), 'connecting', clock),
+      'drawing',
+      clock
+    )
     const waking = mountSteps({ ...base, waking: true, typed: 'hallo' })
     expect(waking.wrapper.findAll('.label').at(-1)!.text()).toBe('Session wird geweckt …')
     expect(waking.wrapper.get('.typed').text()).toBe('hallo')

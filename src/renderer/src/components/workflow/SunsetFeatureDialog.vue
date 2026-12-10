@@ -75,10 +75,14 @@ function back(): void {
     <p class="hint">{{ t.workflow.sunset.hint(affected.length) }}</p>
     <div v-if="problem" class="error-row">
       <p class="error" role="alert">{{ problem }}</p>
-      <button type="button" class="button quiet" :disabled="busy" @click="confirm">{{ t.workflow.sunset.retry }}</button>
+      <button type="button" class="button quiet" :disabled="busy" @click="confirm">
+        {{ t.workflow.sunset.retry }}
+      </button>
     </div>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="back">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="back">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <!-- Ohne offene Tickets ist Einstellen ganz umkehrbar: dann kein roter Knopf. -->
       <button
         type="submit"
@@ -87,7 +91,8 @@ function back(): void {
         :disabled="busy"
         aria-describedby="sunset-consequence"
       >
-        <AppIcon name="archive" /> {{ busy ? t.workflow.sunset.busy : t.workflow.sunset.confirm }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+        <AppIcon name="archive" /> {{ busy ? t.workflow.sunset.busy : t.workflow.sunset.confirm }}
+        <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>
     </template>
   </WorkflowDialog>

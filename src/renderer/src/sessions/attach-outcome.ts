@@ -17,6 +17,14 @@ export function attachFollowUp(outcome: AttachOutcome, unmounted: boolean): Atta
 }
 
 /**
+ * Endet das gerade zugesagte `attach` gleich wieder? Ja, wenn das Terminal inzwischen abgebaut ist
+ * und kein neues Terminal derselben Session im Fenster offen ist (terminal/28).
+ */
+export function orphanedAttach(attached: boolean, unmounted: boolean, stillOpen: boolean): boolean {
+  return attached && unmounted && !stillOpen
+}
+
+/**
  * Was das Ende der Session im Terminal auslöst: nichts (sauberes Ende), den Verlust der Verbindung
  * (die Session läuft weiter, die Meldung kam schon als Ausgabe) oder ein Ende mit Fehler.
  */

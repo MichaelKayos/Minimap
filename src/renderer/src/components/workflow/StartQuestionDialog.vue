@@ -39,7 +39,9 @@ function answer(kind: 'open' | 'new' | 'cancel'): void {
   <WorkflowDialog once :title="words.title(id)" @close="answer('cancel')" @submit="answer('open')">
     <p class="start-question-text">{{ words.text(titleOf(session), sessionStatusWord(session?.status)) }}</p>
     <template #actions="{ keys, answer: once }">
-      <button type="button" class="button quiet" @click="once(() => answer('cancel'))">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" @click="once(() => answer('cancel'))">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <button type="button" class="button start-new" @click="once(() => answer('new'))">
         <AppIcon name="play" /> {{ words.startNew }}
       </button>

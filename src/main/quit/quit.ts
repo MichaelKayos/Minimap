@@ -14,12 +14,13 @@ import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from '.
 import type { Logger } from '../ports/logger'
 import type { WindowRegistry } from '../ports/window-registry'
 
-type QuitDependencies = StopDependencies & QuitQuestionHost & {
-  /** Die Sessions aller offenen Umgebungs-Fenster. */
-  openSessions(): Promise<Session[]>
-  windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
-  log: Pick<Logger, 'error'>
-}
+type QuitDependencies = StopDependencies &
+  QuitQuestionHost & {
+    /** Die Sessions aller offenen Umgebungs-Fenster. */
+    openSessions(): Promise<Session[]>
+    windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
+    log: Pick<Logger, 'error'>
+  }
 
 /** Nur was im Raster steht und im Hintergrund läuft, ob angehängt oder nicht. */
 function countsForQuit({ archived, status, location }: Session): boolean {
@@ -60,7 +61,9 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
         if (running) await stopRunning(deps, running.id)
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error)
-        failures.push(messages().dialogs.quit.stopFailedItem(sessionTitle(session, messages().environment.common.untitled), reason))
+        failures.push(
+          messages().dialogs.quit.stopFailedItem(sessionTitle(session, messages().environment.common.untitled), reason)
+        )
       }
     })
   ).finally(done)

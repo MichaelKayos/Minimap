@@ -12,7 +12,12 @@ export function dashFor(path: EdgeLook['path']): string | undefined {
 }
 
 /** Der Verweis auf die Pfeilspitze an einem Ende, oder `undefined` ohne Spitze. */
-export function markerRef(uid: string, arrow: string, color: string | undefined, end: 'none' | 'arrow'): string | undefined {
+export function markerRef(
+  uid: string,
+  arrow: string,
+  color: string | undefined,
+  end: 'none' | 'arrow'
+): string | undefined {
   return end === 'arrow' ? `url(#${markerId(uid, arrow, color)})` : undefined
 }
 

@@ -33,7 +33,10 @@ describe('Rückfrage vor dem Überschreiben', () => {
 })
 
 /** Eine offene Datei, wie `FilePreview` sie meldet. */
-function fakeGuard(name: string, overrides: Partial<EditGuard> = {}): EditGuard & {
+function fakeGuard(
+  name: string,
+  overrides: Partial<EditGuard> = {}
+): EditGuard & {
   save: Mock<() => Promise<boolean>>
   autoSave: Mock<() => Promise<boolean>>
 } {

@@ -31,7 +31,9 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
       <span class="label">
         <span class="epic-title">
           <strong :class="card.listed ? undefined : 'id'">{{ card.title }}</strong>
-          <span class="kind">{{ words.kind(card.members.length) }}<template v-if="!card.listed"> · {{ words.unlisted }}</template></span>
+          <span class="kind"
+            >{{ words.kind(card.members.length) }}<template v-if="!card.listed"> · {{ words.unlisted }}</template></span
+          >
         </span>
         <span v-if="card.listed && card.description" class="description">{{ card.description }}</span>
         <span v-else-if="!card.listed" class="description epic-note">{{ words.unlistedNote }}</span>
@@ -85,7 +87,9 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-l);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .epic-card:hover {
@@ -233,7 +237,9 @@ const hasLine = computed(() => !!line.value.needsYou || !!line.value.running)
 
 .go {
   color: var(--hidden);
-  transition: color 120ms ease, transform 120ms ease;
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
 }
 
 .epic-card:hover .go,

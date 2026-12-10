@@ -10,9 +10,17 @@ import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
 import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
+import { watchJobs } from './job-watch'
 import { liveJobAttachId, startedSessionId } from './jobs'
 import { inProjectDirOrAnywhere } from './session-mutation'
-import { bypassDisclaimerAccepted, defaultsFrom, settingsPlaces, variableNames, type SettingsSources, type Variables } from './settings'
+import {
+  bypassDisclaimerAccepted,
+  defaultsFrom,
+  settingsPlaces,
+  variableNames,
+  type SettingsSources,
+  type Variables
+} from './settings'
 import { transcriptCwds } from './transcript-cwd'
 import { watchTranscripts } from './transcripts'
 
@@ -35,8 +43,10 @@ interface SessionStore extends Pick<ClaudeData, 'renameSession' | 'archiveSessio
 
 const agentSdk: SessionStore = {
   listSessions: () => timeOperation('sdk.listSessions', () => listSessions()),
-  renameSession: (sessionId, title, dir) => inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
-  archiveSession: (sessionId, dir) => inProjectDirOrAnywhere(sessionId, dir, (options) => archiveSession(sessionId, options))
+  renameSession: (sessionId, title, dir) =>
+    inProjectDirOrAnywhere(sessionId, dir, (options) => renameSession(sessionId, title, options)),
+  archiveSession: (sessionId, dir) =>
+    inProjectDirOrAnywhere(sessionId, dir, (options) => archiveSession(sessionId, options))
 }
 
 /**
@@ -63,6 +73,7 @@ export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: Sess
     renameSession: (sessionId, title, dir) => store.renameSession(sessionId, title, dir),
     archiveSession: (sessionId, dir) => store.archiveSession(sessionId, dir),
     watchTranscripts: (changed) => watchTranscripts(places.claudeDir(), changed, logger),
+    watchJobs: (changed) => watchJobs(places.claudeDir(), changed, logger),
     watchDesktopArchive: (changed) => watchDesktopArchive(places.desktopSessionsDirs(), changed, logger),
     readHostApp: (pid, sessionId) => readHostApp(places.claudeDir(), pid, sessionId),
     startedSessionId: (attachId, cwd, launchedAt) => startedSessionId(places.claudeDir(), attachId, cwd, launchedAt),

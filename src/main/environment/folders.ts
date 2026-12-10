@@ -13,7 +13,8 @@ export const PARALLEL_READS = 32
  * nicht lesen lässt, ist keiner. Für Ordner, die nicht zu einer Umgebung
  * gehören müssen (der Arbeitsordner einer Session).
  */
-export const isFolder = (files: Pick<EnvironmentFiles, 'folderAt'>, path: string): Promise<boolean> => files.folderAt(path)
+export const isFolder = (files: Pick<EnvironmentFiles, 'folderAt'>, path: string): Promise<boolean> =>
+  files.folderAt(path)
 
 /** Ein nicht lesbarer Ordner hat für die Liste keine Unterordner. */
 async function subfoldersOf(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<string[]> {
@@ -31,7 +32,7 @@ async function subfoldersOf(files: EnvironmentFiles, environmentPath: string, fo
  */
 export async function listFolders(files: EnvironmentFiles, environmentPath: string): Promise<FolderList> {
   const folders = ['']
-  for (let next = 0; next < folders.length && folders.length <= MAX_FOLDERS; ) {
+  for (let next = 0; next < folders.length && folders.length <= MAX_FOLDERS;) {
     const batch = folders.slice(next, next + PARALLEL_READS)
     next += batch.length
     const found = await Promise.all(batch.map((folder) => subfoldersOf(files, environmentPath, folder)))
@@ -45,7 +46,11 @@ export async function listFolders(files: EnvironmentFiles, environmentPath: stri
  * kein Ordner ist oder außerhalb der Umgebung liegt, auch über einen Verweis.
  * `''` ist die Umgebung selbst; sonst gilt `EnvironmentFiles.resolve`.
  */
-export async function resolveFolder(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<string | undefined> {
+export async function resolveFolder(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  folder: string
+): Promise<string | undefined> {
   if (join(environmentPath, folder) === join(environmentPath)) {
     return (await files.kind(environmentPath, '')) === 'folder' ? environmentPath : undefined
   }

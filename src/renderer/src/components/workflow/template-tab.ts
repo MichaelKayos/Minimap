@@ -5,6 +5,7 @@
  * Einstieg, der Hinweis bei verdeckten Vorlagen, was ein Ergebnis des
  * Schreibens heißt und wie viele Vorgaben angelegt wurden.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import type {
   SeedEntry,
   SessionTemplate,
@@ -22,12 +23,22 @@ export const NEW_ORIGIN: TemplateFileOrigin = 'local'
 export function draftToOpen(template: SessionTemplate, lists: TemplateLists): TemplateDraft {
   const next = draftOf(template, NEW_ORIGIN)
   const taken = takenIds(lists)
-  return template.origin === 'builtin' && taken.has(next.id) ? { ...next, id: uniqueTemplateId(next.name, taken) } : next
+  return template.origin === 'builtin' && taken.has(next.id)
+    ? { ...next, id: uniqueTemplateId(next.name, taken) }
+    : next
 }
 
 /** Der Entwurf einer neuen Vorlage: lokal, am Einstieg „Ticket“, mit freier ID zum Namen. */
 export function newDraft(name: string, lists: TemplateLists): TemplateDraft {
-  return { id: uniqueTemplateId(name, takenIds(lists)), origin: NEW_ORIGIN, name, description: '', entries: ['ticket'], defaults: [], prompt: '' }
+  return {
+    id: uniqueTemplateId(name, takenIds(lists)),
+    origin: NEW_ORIGIN,
+    name,
+    description: '',
+    entries: ['ticket'],
+    defaults: [],
+    prompt: ''
+  }
 }
 
 /** Die ID folgt dem Namen nur, solange es die Datei noch nicht gibt; danach bleibt der Dateiname. */
@@ -36,7 +47,14 @@ export function renamed(draft: TemplateDraft, name: string, isNew: boolean, list
 }
 
 /** Neu und Vorgaben lassen sich auch unverändert speichern: Das legt die Datei an. */
-export function canSaveDraft(state: { hasDraft: boolean; problem: 'name' | 'prompt' | undefined; busy: boolean; dirty: boolean; isNew: boolean; isBuiltin: boolean }): boolean {
+export function canSaveDraft(state: {
+  hasDraft: boolean
+  problem: 'name' | 'prompt' | undefined
+  busy: boolean
+  dirty: boolean
+  isNew: boolean
+  isBuiltin: boolean
+}): boolean {
   return state.hasDraft && !state.problem && !state.busy && (state.dirty || state.isNew || state.isBuiltin)
 }
 
@@ -56,7 +74,10 @@ export function withTarget(draft: TemplateDraft, value: string): TemplateDraft {
 }
 
 /** Ein Ziel, das es als Spalte nicht (mehr) gibt, bleibt auswählbar. */
-export function unknownTargetOf(draft: Pick<TemplateDraft, 'target'> | undefined, columnIds: readonly string[]): string | undefined {
+export function unknownTargetOf(
+  draft: Pick<TemplateDraft, 'target'> | undefined,
+  columnIds: readonly string[]
+): string | undefined {
   const target = draft?.target
   return target && !columnIds.includes(target) ? target : undefined
 }
@@ -74,12 +95,24 @@ interface EntryRowInfo {
 }
 
 /** Was die Zeile eines Einstiegs zeigt; der Text kommt aus dem Katalog (`entryStateText`). */
-export function entryRowOf(state: Parameters<typeof entryStateText>[0], words: Parameters<typeof entryStateText>[1]): EntryRowInfo {
-  return { standard: state.kind === 'default', text: entryStateText(state, words), canMake: state.kind === 'implicit' || state.kind === 'other' }
+export function entryRowOf(
+  state: Parameters<typeof entryStateText>[0],
+  words: Parameters<typeof entryStateText>[1]
+): EntryRowInfo {
+  return {
+    standard: state.kind === 'default',
+    text: entryStateText(state, words),
+    canMake: state.kind === 'implicit' || state.kind === 'other'
+  }
 }
 
 /** Die Repo-Vorlage, die die gewählte lokale verdeckt (`shadowing`), oder umgekehrt (`shadowed`). */
-export function shadowKind(draft: TemplateDraft | undefined, lists: TemplateLists, isNew: boolean, isBuiltin: boolean): 'shadowing' | 'shadowed' | undefined {
+export function shadowKind(
+  draft: TemplateDraft | undefined,
+  lists: TemplateLists,
+  isNew: boolean,
+  isBuiltin: boolean
+): 'shadowing' | 'shadowed' | undefined {
   if (!draft || isNew || isBuiltin) return undefined
   if (draft.origin === 'local' && lists.repo.some(({ id }) => id === draft.id)) return 'shadowing'
   if (draft.origin === 'repo' && lists.local.some(({ id }) => id === draft.id)) return 'shadowed'
@@ -87,15 +120,28 @@ export function shadowKind(draft: TemplateDraft | undefined, lists: TemplateList
 }
 
 /** Was ein Ergebnis des Schreibens oder Löschens sagt, wenn es nicht gelang; `failed` trägt die Meldung. */
-type ResultReason = { kind: 'changed' } | { kind: 'exists' } | { kind: 'refused' } | { kind: 'failed'; message: string } | { kind: 'none' }
+type ResultReason =
+  | { kind: 'changed' }
+  | { kind: 'exists' }
+  | { kind: 'refused' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'none' }
 
 export function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): ResultReason {
   switch (result.kind) {
-    case 'changed': return { kind: 'changed' }
-    case 'exists': return { kind: 'exists' }
-    case 'refused': return { kind: 'refused' }
-    case 'failed': return { kind: 'failed', message: result.message }
-    case 'deleted': case 'missing': case 'saved': default: return { kind: 'none' }
+    case 'changed':
+      return { kind: 'changed' }
+    case 'exists':
+      return { kind: 'exists' }
+    case 'refused':
+      return { kind: 'refused' }
+    case 'failed':
+      return { kind: 'failed', message: fileProblemMessage(result) }
+    case 'deleted':
+    case 'missing':
+    case 'saved':
+    default:
+      return { kind: 'none' }
   }
 }
 
@@ -106,4 +152,5 @@ export function seedCounts(entries: readonly Pick<SeedEntry, 'action'>[]): { cre
 }
 
 /** Gibt es etwas anzulegen? Sonst bleibt „Anlegen“ gesperrt. */
-export const hasSomethingToSeed = (entries: readonly Pick<SeedEntry, 'action'>[]): boolean => entries.some(({ action }) => action === 'create')
+export const hasSomethingToSeed = (entries: readonly Pick<SeedEntry, 'action'>[]): boolean =>
+  entries.some(({ action }) => action === 'create')

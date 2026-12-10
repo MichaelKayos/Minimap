@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { CanvasDoc, CanvasNode } from '../../../../src/shared/canvas/model'
 import { edgePath, groupContents, nearestSide } from '../../../../src/shared/canvas/geometry'
 
-function node(id: string, x: number, y: number, width: number, height: number, type: CanvasNode['type'] = 'text'): CanvasNode {
+function node(
+  id: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  type: CanvasNode['type'] = 'text'
+): CanvasNode {
   return { id, type, x, y, width, height }
 }
 
@@ -14,9 +21,9 @@ describe('groupContents', () => {
         node('in', 10, 10, 50, 50),
         node('rand', 150, 150, 50, 50),
         node('halb', 180, 10, 50, 50),
-        node('aussen', 300, 300, 10, 10),
+        node('aussen', 300, 300, 10, 10)
       ],
-      edges: [],
+      edges: []
     }
     expect(groupContents(doc, 'g')).toEqual(['in', 'rand'])
   })

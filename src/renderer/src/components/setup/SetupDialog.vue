@@ -8,6 +8,7 @@
  * den Nutzer befragt und prüft, ob alles zur App und ihrem Workflow passt.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { fileReasonText } from '../../../../shared/file-problem'
 import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
@@ -108,7 +109,16 @@ const configured = computed(() => configuredPlan(plan.value))
 const notice = computed(() => configuredNotice(plan.value, result.value))
 const finished = computed(() => isFinished(result.value))
 const failure = computed(() => failureOf(result.value))
-const canSubmit = computed(() => canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value }))
+/** Der Satz zum Fehler: ein Grund des Datei-Ports übersetzt (technik/164), sonst der Text des Fehlers. */
+const failureText = computed(() => {
+  const found = failure.value
+  if (!found) return ''
+  const detail = found.fileReason ? fileReasonText(found.fileReason, t.value.failures.file) : found.message
+  return t.value.setup.dialog.failed(found.path, found.reason, detail)
+})
+const canSubmit = computed(() =>
+  canSubmitNow({ plan: plan.value, checking: checking.value, busy: busy.value, result: result.value })
+)
 
 /** Was geschieht, nach Zweck geordnet; was schon da ist und bleibt, liegt eingeklappt darunter. */
 const groups = computed(() => groupPlan(items.value))
@@ -144,7 +154,8 @@ async function submit(): Promise<void> {
   // Nach einem Fehler zeigt die Liste, was jetzt schon da ist.
   if (result.value?.kind === 'failed') await load(locked.value ? undefined : root.value)
   // Ohne bereites Claude Code keine Einrichtungs-Session (app-rahmen/32).
-  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock)) await startSetupSession(result.value)
+  if (shouldStartSession(result.value, startSession.value && !useStartupStore().sessionBlock))
+    await startSetupSession(result.value)
 }
 
 /**
@@ -157,7 +168,11 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
   notices.showNotice(t.value.setup.dialog.done(done.created.length))
   try {
     // Am Ticket „Einrichtung prüfen“, wenn es dazugehört.
-    await workflow.startSetupSession({ prompt: done.initPrompt, name: t.value.setup.dialog.sessionName, ticket: done.ticket })
+    await workflow.startSetupSession({
+      prompt: done.initPrompt,
+      name: t.value.setup.dialog.sessionName,
+      ticket: done.ticket
+    })
   } catch (error) {
     notices.showNotice(t.value.setup.dialog.sessionFailed(errorText(error)))
   }
@@ -165,7 +180,14 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
 </script>
 
 <template>
-  <WorkflowDialog class="setup-dialog" :title="t.setup.dialog.title" wide :busy="busy" @close="emit('close')" @submit="submit">
+  <WorkflowDialog
+    class="setup-dialog"
+    :title="t.setup.dialog.title"
+    wide
+    :busy="busy"
+    @close="emit('close')"
+    @submit="submit"
+  >
     <div v-if="result?.kind === 'done'" class="outcome" role="status">
       <p>{{ t.setup.dialog.done(result.created.length) }}</p>
       <CreatedPaths :paths="result.created" />
@@ -179,7 +201,7 @@ async function startSetupSession(done: Extract<SetupResult, { kind: 'done' }>): 
 
       <div v-if="failure" class="outcome failed">
         <!-- Nur der Grund ist eine Meldung; die Liste danach liest man selbst. -->
-        <p class="error" role="alert">{{ t.setup.dialog.failed(failure.path, failure.reason, failure.message) }}</p>
+        <p class="error" role="alert">{{ failureText }}</p>
         <p>{{ createdBefore }}</p>
         <CreatedPaths v-if="failure.created.length" :paths="failure.created" />
         <p>{{ t.setup.dialog.retry }}</p>

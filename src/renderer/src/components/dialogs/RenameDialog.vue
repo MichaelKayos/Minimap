@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { unexpected } from '../../../../shared/failure'
 import { renameBlock, sessionByAnyId, type Session } from '../../../../shared/session'
 import { cleanSessionName } from '../../../../shared/session-name'
 import { canRename } from '../../sessions/session-actions'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../frame/AppIcon.vue'
 import ModalDialog from './ModalDialog.vue'
-import { errorText } from '../../shell/readable-error'
+import { readableFailure } from '../../shell/readable-error'
 import { useSessionsStore } from '../../stores/sessions'
 
 /** Der Dialog „Umbenennen“. */
@@ -24,7 +23,12 @@ const name = ref(session.value?.title ?? '')
 const pending = ref(false)
 const failure = ref('')
 const possible = computed(() =>
-  canRename({ found: !!session.value, pending: pending.value, blocked: blocked.value, cleanName: cleanSessionName(name.value) })
+  canRename({
+    found: !!session.value,
+    pending: pending.value,
+    blocked: blocked.value,
+    cleanName: cleanSessionName(name.value)
+  })
 )
 
 const field = useTemplateRef('field')
@@ -50,7 +54,7 @@ async function submit(): Promise<void> {
   failure.value = ''
   const result = await sessionStore
     .rename({ sessionId: target.id, name: name.value })
-    .catch((error: unknown) => ({ ok: false as const, failure: unexpected(errorText(error)) }))
+    .catch((error: unknown) => ({ ok: false as const, failure: readableFailure(error) }))
   pending.value = false
   if (result.ok) emit('close')
   else failure.value = result.failure.message

@@ -13,7 +13,8 @@
  */
 import { git } from '../../shared/contract/git'
 import { publish } from '../page/publish'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
@@ -70,7 +71,5 @@ export function showGitBranch(environmentPath: string, contents: Page, scopeOf: 
   watcher.dispose()
   // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
   if (!scope.alive) return
-  watcher.close = watchGitBranch(environmentPath, (branch) => {
-    if (!contents.isDestroyed()) publish(contents, git.branch, branch ?? null)
-  }, files)
+  watcher.close = watchGitBranch(environmentPath, (branch) => publish(contents, git.branch, branch ?? null), files)
 }

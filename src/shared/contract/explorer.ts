@@ -2,29 +2,45 @@
 import * as v from 'valibot'
 import type { ExplorerListing } from '../explorer'
 import type { DeleteOutcome } from '../explorer-delete'
+import { FILE_REASONS } from '../file-problem'
 import { event, message, request, schemaOf } from './define'
 import { MAX_SHOWN_FOLDERS, filledPath, path, revision } from './values'
 
 /** So viele Einträge löscht ein Aufruf höchstens. */
 const MAX_DELETED = 10_000
 
-const listing = schemaOf<ExplorerListing>()(v.object({
-  folder: v.string(),
-  revision,
-  entries: v.exactOptional(v.array(v.object({
-    name: v.string(),
-    kind: v.picklist(['folder', 'file']),
-    link: v.exactOptional(v.picklist(['inside', 'outside', 'broken']))
-  })))
-}))
+const listing = schemaOf<ExplorerListing>()(
+  v.object({
+    folder: v.string(),
+    revision,
+    entries: v.exactOptional(
+      v.array(
+        v.object({
+          name: v.string(),
+          kind: v.picklist(['folder', 'file']),
+          link: v.exactOptional(v.picklist(['inside', 'outside', 'broken']))
+        })
+      )
+    )
+  })
+)
 
-const deleteOutcomes = schemaOf<DeleteOutcome[]>()(v.array(v.variant('result', [
-  v.object({ path: v.string(), result: v.literal('deleted') }),
-  v.object({ path: v.string(), result: v.literal('gone') }),
-  v.object({ path: v.string(), result: v.literal('refused') }),
-  v.object({ path: v.string(), result: v.literal('no-trash'), reason: v.string() }),
-  v.object({ path: v.string(), result: v.literal('failed'), reason: v.string() })
-])))
+const deleteOutcomes = schemaOf<DeleteOutcome[]>()(
+  v.array(
+    v.variant('result', [
+      v.object({ path: v.string(), result: v.literal('deleted') }),
+      v.object({ path: v.string(), result: v.literal('gone') }),
+      v.object({ path: v.string(), result: v.literal('refused') }),
+      v.object({ path: v.string(), result: v.literal('no-trash') }),
+      v.object({
+        path: v.string(),
+        result: v.literal('failed'),
+        reason: v.picklist(FILE_REASONS),
+        leftAs: v.optional(v.string())
+      })
+    ])
+  )
+)
 
 export const explorer = {
   /**

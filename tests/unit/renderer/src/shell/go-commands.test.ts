@@ -3,7 +3,13 @@ import type { Session } from '../../../../../src/shared/session'
 import { nextNeedingYou, planGo, type GoState } from '../../../../../src/renderer/src/shell/go-commands'
 
 const session = (id: string, status: Session['status'] = 'free', location: Session['location'] = 'app'): Session => ({
-  id, cwd: '/umgebung', lastActivity: 0, archived: false, location, status, title: `Titel ${id}`
+  id,
+  cwd: '/umgebung',
+  lastActivity: 0,
+  archived: false,
+  location,
+  status,
+  title: `Titel ${id}`
 })
 const canOpen = (candidate: Session): boolean => candidate.location !== undefined
 
@@ -36,7 +42,9 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
     it('öffnet das Popup, sobald eine Session, die Leseansicht oder eine Datei zu sehen ist', () => {
       expect(planGo('openBeside', state({ activeId: 'a' }))).toEqual({ do: 'openPicker' })
       expect(planGo('openBeside', state({ activeId: undefined, readingId: 'a' }))).toEqual({ do: 'openPicker' })
-      expect(planGo('openBeside', state({ activeId: undefined, previewPath: 'README.md' }))).toEqual({ do: 'openPicker' })
+      expect(planGo('openBeside', state({ activeId: undefined, previewPath: 'README.md' }))).toEqual({
+        do: 'openPicker'
+      })
     })
 
     it('im Raster sagt ein Hinweis, was fehlt', () => {
@@ -48,7 +56,12 @@ describe('Gehe zu: Befehle aus dem Menü und über Kürzel', () => {
   })
 
   describe('Nächste Session, die dich braucht', () => {
-    const sessions = [session('a', 'needs-you'), session('b', 'free'), session('c', 'needs-you'), session('d', 'needs-you')]
+    const sessions = [
+      session('a', 'needs-you'),
+      session('b', 'free'),
+      session('c', 'needs-you'),
+      session('d', 'needs-you')
+    ]
 
     it('nimmt reihum die nächste wartende Session in der Folge des Rasters', () => {
       expect(nextNeedingYou(sessions, undefined, canOpen)?.id).toBe('a')

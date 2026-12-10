@@ -26,20 +26,14 @@ export function toChoices(value: unknown): NewSessionChoices {
 export function rememberedChoices(data: AppData, environmentPath: string): NewSessionChoices {
   const choices = toChoices(readAll(data)[environmentPath])
   // Auch beim Lesen: Die Datei lässt sich von Hand ändern.
-  return choices.permissionMode === 'bypassPermissions'
-    ? { ...choices, permissionMode: undefined }
-    : choices
+  return choices.permissionMode === 'bypassPermissions' ? { ...choices, permissionMode: undefined } : choices
 }
 
 /**
  * `bypassPermissions` gilt nur für den einen Start. Gemerkt bleibt dann der
  * Modus von vorher, sonst fiele der Schnellstart auf „Standard“ zurück.
  */
-export function rememberChoices(
-  data: AppData,
-  environmentPath: string,
-  choices: NewSessionChoices
-): void {
+export function rememberChoices(data: AppData, environmentPath: string, choices: NewSessionChoices): void {
   const next = toChoices(choices)
   if (next.permissionMode === 'bypassPermissions') {
     next.permissionMode = rememberedChoices(data, environmentPath).permissionMode
@@ -57,7 +51,11 @@ export function forgetChoices(data: AppData, environmentPath: string): void {
  * Womit Schnellstart und Dialog beginnen. Fehlt der gemerkte Startordner
  * inzwischen, gilt die Umgebung.
  */
-export async function startChoices(data: AppData, files: EnvironmentFiles, environmentPath: string): Promise<NewSessionChoices> {
+export async function startChoices(
+  data: AppData,
+  files: EnvironmentFiles,
+  environmentPath: string
+): Promise<NewSessionChoices> {
   const choices = rememberedChoices(data, environmentPath)
   const folderExists = await resolveFolder(files, environmentPath, choices.folder)
   return folderExists ? choices : { ...choices, folder: '' }

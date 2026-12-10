@@ -26,7 +26,11 @@ beforeAll(() => {
   const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
   const lines = [
     { ...origin, type: 'user', message: { role: 'user', content: 'Bitte lies die Datei.' } },
-    { ...origin, type: 'assistant', message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: 'Gelesen.' }] } },
+    {
+      ...origin,
+      type: 'assistant',
+      message: { role: 'assistant', model: 'm', content: [{ type: 'text', text: 'Gelesen.' }] }
+    },
     { type: 'custom-title', sessionId, customTitle: 'Startseite entwerfen' }
   ]
   writeFileSync(transcript, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`)

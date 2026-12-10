@@ -21,7 +21,9 @@ const workflow = useWorkflowStore()
 const t = useMessages()
 
 const all = computed(() => workflow.featureTickets)
-const attentionItems = computed(() => attentionItemsOf(workflow.boardAttention, props.attention, t.value.workflow.needsYou))
+const attentionItems = computed(() =>
+  attentionItemsOf(workflow.boardAttention, props.attention, t.value.workflow.needsYou)
+)
 /** Wie viele geschlossene „Nur offene“ gerade ausblendet, für den Zähler. */
 const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly))
 </script>
@@ -41,12 +43,19 @@ const closedHidden = computed(() => closedHiddenOf(all.value, workflow.openOnly)
         </button>
       </li>
       <li><strong>{{ counts.open }}</strong> {{ t.workflow.counts.open }}</li>
-      <li v-if="counts.blocked"><AppIcon name="lock" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}</li>
-      <li v-if="counts.closed"><AppIcon name="check" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}</li>
-      <li v-if="counts.archived"><AppIcon name="archive" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}</li>
+      <li v-if="counts.blocked">
+        <AppIcon name="lock" /><strong>{{ counts.blocked }}</strong> {{ t.workflow.counts.blocked }}
+      </li>
+      <li v-if="counts.closed">
+        <AppIcon name="check" /><strong>{{ counts.closed }}</strong> {{ t.workflow.counts.closed }}
+      </li>
+      <li v-if="counts.archived">
+        <AppIcon name="archive" /><strong>{{ counts.archived }}</strong> {{ t.workflow.counts.archived }}
+      </li>
     </ul>
     <span class="result-count" role="status">
-      {{ t.workflow.board.shown(shown, all.length) }}<template v-if="closedHidden"> · {{ t.workflow.board.closedHidden(closedHidden) }}</template>
+      {{ t.workflow.board.shown(shown, all.length)
+      }}<template v-if="closedHidden"> · {{ t.workflow.board.closedHidden(closedHidden) }}</template>
     </span>
   </div>
 </template>

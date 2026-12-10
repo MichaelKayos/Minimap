@@ -138,7 +138,13 @@ function listen<T extends Listener>(pty: PtyHandle, seen: T, throws = false): T 
 
 function observe(terminal: DriverTerminal): Observed {
   const { pty } = terminal
-  const initial: Observed = { ...emptyListener(), terminal, dataAfterExit: false, startedValue: undefined, named: new Map() }
+  const initial: Observed = {
+    ...emptyListener(),
+    terminal,
+    dataAfterExit: false,
+    startedValue: undefined,
+    named: new Map()
+  }
   const seen = listen(pty, initial)
   void pty.started.then((value) => (seen.startedValue = value))
   // Nach `listen`: Ausgabe, die nach dem Ende noch kommt, fällt hier auf.
@@ -233,7 +239,8 @@ function checkOutput(want: NonNullable<Expectation['output']>, chunks: string[],
   }
   if (want.noReplacement) expect(output).not.toContain('�')
   if (want.wholeCodePoints) {
-    for (const chunk of chunks) expect(hasLoneSurrogate(chunk), `zerschnittenes Zeichen in ${JSON.stringify(chunk)}`).toBe(false)
+    for (const chunk of chunks)
+      expect(hasLoneSurrogate(chunk), `zerschnittenes Zeichen in ${JSON.stringify(chunk)}`).toBe(false)
   }
 }
 
@@ -263,7 +270,8 @@ async function checkTerminal(seen: Observed, want: Expectation, whole: string | 
   checkListeners(want.listeners, seen.named)
   // Gilt für jeden Fall: nach dem Ende keine Ausgabe, kein Ende während einer Anmeldung, started passt zum Ende.
   expect(seen.dataAfterExit, 'Ausgabe nach dem Ende').toBe(false)
-  for (const listener of [seen, ...seen.named.values()]) expect(listener.exitDuringSubscribe, 'Ende während onExit()').toBe(false)
+  for (const listener of [seen, ...seen.named.values()])
+    expect(listener.exitDuringSubscribe, 'Ende während onExit()').toBe(false)
   checkStartedMatchesExit(seen)
 }
 
@@ -278,7 +286,8 @@ async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promis
     await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
     await sleep(SETTLE_MS)
     await checkTerminal(main, test.expect, printed(test.program, session.workDir))
-    if (other && test.alongside) await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
+    if (other && test.alongside)
+      await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
   } finally {
     session.cleanup()
   }
@@ -295,6 +304,10 @@ export function registerConformance(driver: ConformanceDriver, options: { helper
   }
 }
 
-export function describeConformance(name: string, driver: ConformanceDriver, options: { skip?: boolean; helper?: boolean } = {}): void {
+export function describeConformance(
+  name: string,
+  driver: ConformanceDriver,
+  options: { skip?: boolean; helper?: boolean } = {}
+): void {
   describe.skipIf(options.skip ?? false)(name, () => registerConformance(driver, options))
 }

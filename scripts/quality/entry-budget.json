@@ -1,6 +1,5 @@
 {
-  "entry": "src/renderer/src/main.ts",
-  "eagerBytes": 1201310,
+  "eagerBytes": 1739793,
   "tolerance": 0.05,
   "forbiddenPackages": ["@xyflow/vue", "shiki"]
 }

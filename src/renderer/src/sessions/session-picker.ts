@@ -2,10 +2,7 @@ import type { Session } from '../../../shared/session'
 import { canOpen } from './session-facts'
 
 /** Jede Session ist höchstens einmal offen: die aktive oder gelesene und die zweite Hälfte. */
-export function openHereIds(
-  firstId: string | null | undefined,
-  secondId: string | null | undefined
-): Set<string> {
+export function openHereIds(firstId: string | null | undefined, secondId: string | null | undefined): Set<string> {
   return new Set([firstId, secondId].filter((id): id is string => !!id))
 }
 

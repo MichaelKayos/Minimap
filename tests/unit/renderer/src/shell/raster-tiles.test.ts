@@ -3,8 +3,14 @@ import type { Session } from '../../../../../src/shared/session'
 import { rasterTiles, tileAction } from '../../../../../src/renderer/src/shell/raster-tiles'
 import { continueWith, finish, reach, startBuild } from '../../../../../src/renderer/src/start/start-steps'
 
-const session = (id: string, status?: Session['status']): Session =>
-  ({ id, cwd: '/p', lastActivity: 0, archived: false, status, location: 'background' })
+const session = (id: string, status?: Session['status']): Session => ({
+  id,
+  cwd: '/p',
+  lastActivity: 0,
+  archived: false,
+  status,
+  location: 'background'
+})
 
 const keys = (tiles: ReturnType<typeof rasterTiles>): string[] => tiles.map(({ key }) => key)
 
@@ -34,14 +40,14 @@ describe('Kacheln im Raster', () => {
     // Mit Status, auch nach dem ersten Bild.
     const done = new Map([['neu', finish(withId.get('neu')!, 400)]])
     const ready = [...others, session('neu', 'free')]
-    expect(keys(rasterTiles({ sessions: ready, all: ready, builds: done })))
-      .toEqual(['a', 'b', 'start-100', 'c'])
+    expect(keys(rasterTiles({ sessions: ready, all: ready, builds: done }))).toEqual(['a', 'b', 'start-100', 'c'])
   })
 
   it('mit erstem Auftrag erwartet sie „läuft“', () => {
     const start = startBuild(100, { name: '', prompt: 'mach was' })
-    expect(keys(rasterTiles({ sessions: others, all: others, newSession: { build: start }, builds: new Map() })))
-      .toEqual(['a', 'b', 'c', 'start-100'])
+    expect(
+      keys(rasterTiles({ sessions: others, all: others, newSession: { build: start }, builds: new Map() }))
+    ).toEqual(['a', 'b', 'c', 'start-100'])
   })
 
   it('genau eine Kachel je Session, auch wenn Start und Erkennung sich überschneiden', () => {

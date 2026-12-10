@@ -83,8 +83,13 @@ describe('StartPage', () => {
   })
 
   it('zeigt einen Ladefehler statt der Karten, und „Erneut versuchen“ lädt neu', async () => {
-    const recent = vi.fn().mockRejectedValueOnce(new Error('kaputt')).mockResolvedValue([env('Nordlicht')])
-    const { wrapper } = mountWithApp(StartPage, { api: { environments: { recent }, sessions: { overviews: () => Promise.resolve({}) } } })
+    const recent = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('kaputt'))
+      .mockResolvedValue([env('Nordlicht')])
+    const { wrapper } = mountWithApp(StartPage, {
+      api: { environments: { recent }, sessions: { overviews: () => Promise.resolve({}) } }
+    })
     await flushPromises()
     const failure = wrapper.get('.state.error')
     expect(failure.attributes('role')).toBe('alert')
@@ -99,7 +104,10 @@ describe('StartPage', () => {
   it('nennt zuerst, wie viele Ordner dich brauchen', async () => {
     const { wrapper, api } = await mountPage()
     expect(wrapper.find('.need-you').exists()).toBe(false)
-    api.emit('sessions.overviewsChanged', { '/projekte/Nordlicht': { count: 1, status: 'needs-you' }, '/projekte/Westlicht': { count: 2, status: 'needs-you' } })
+    api.emit('sessions.overviewsChanged', {
+      '/projekte/Nordlicht': { count: 1, status: 'needs-you' },
+      '/projekte/Westlicht': { count: 2, status: 'needs-you' }
+    })
     await flushPromises()
     expect(wrapper.get('.need-you').text()).toBe('2 Ordner brauchen dich')
     wrapper.unmount()
@@ -128,7 +136,10 @@ describe('StartPage', () => {
   it('zeigt, wenn sich ein Ordner nicht öffnen ließ, einen Hinweis und lässt die Karten', async () => {
     const { wrapper } = await mountPage(undefined, {
       api: {
-        environments: { recent: () => Promise.resolve([env('Nordlicht')]), open: () => Promise.reject(new Error('nein')) },
+        environments: {
+          recent: () => Promise.resolve([env('Nordlicht')]),
+          open: () => Promise.reject(new Error('nein'))
+        },
         sessions: { overviews: () => Promise.resolve({}) }
       }
     })
@@ -196,7 +207,10 @@ describe('StartPage', () => {
     it('zeigt, wenn das Entfernen scheitert, einen Hinweis und kein „Rückgängig“', async () => {
       const { wrapper } = await mountPage(undefined, {
         api: {
-          environments: { recent: () => Promise.resolve([env('Nordlicht')]), forget: () => Promise.reject(new Error('gesperrt')) },
+          environments: {
+            recent: () => Promise.resolve([env('Nordlicht')]),
+            forget: () => Promise.reject(new Error('gesperrt'))
+          },
           sessions: { overviews: () => Promise.resolve({}) }
         }
       })
@@ -293,7 +307,9 @@ describe('StartPage', () => {
       }
     })
     expect(wrapper.get('h1').text()).toBe('Home')
-    expect(wrapper.get('.intro').text()).toBe('Minimap shows all Claude Code sessions in a folder. Open a folder to begin.')
+    expect(wrapper.get('.intro').text()).toBe(
+      'Minimap shows all Claude Code sessions in a folder. Open a folder to begin.'
+    )
     expect(wrapper.get('button.open').text()).toBe('Open folder')
     expect(wrapper.get('.card-details').text()).toContain('3 sessions')
     wrapper.unmount()

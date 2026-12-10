@@ -1,0 +1,21 @@
+# Vertrag zwischen Oberfläche und Hauptprozess: Regeln und Fallen
+
+Schritt für Schritt: [docs/howto/anfrage-oder-ereignis.md](../../../docs/howto/anfrage-oder-ereignis.md) (Anfrage, Nachricht, Ereignis, neuer Bereich, Tests). Gründe: [ADR 0002](../../../docs/adr/0002-valibot-fuer-den-ipc-vertrag.md), [ADR 0014](../../../docs/adr/0014-ausgaben-und-ereignisse-als-schemas.md), [ADR 0015](../../../docs/adr/0015-hauptprozess-als-duenne-schicht.md). Lage im Ganzen: [docs/architecture.md](../../../docs/architecture.md).
+
+## Anfrage, Nachricht oder Ereignis
+
+Die Regel steht im Kopf von `src/shared/contract/define.ts`; nicht abweichen, nicht hier wiederholen. Kurz zur Wahl: Zeigt die Oberfläche das Ergebnis oder wartet darauf, ist es eine Anfrage. Falle: `explorer.showMenu` war einmal Anfrage und zweimal Nachricht; seit dem Aufräumen gilt eine Art je Fall. Quelle: Commit `f19a88f2`, `.scratch/technik/issues/127-vertrag-aufraeumen.md`.
+
+## Regeln für Änderungen
+
+- `src/shared/contract/` importiert nur aus `src/shared`. Kein Node, kein Electron (siehe Tabelle in `docs/architecture.md`).
+- Jede Eingabe hat Grenzen (`v.maxLength`, `v.maxItems` …), jedes Ergebnis und Ereignis einen Aufbau. Eingaben prüft der Router immer, auch im ausgelieferten Build (ADR 0002).
+- `v.object`, nie `v.strictObject`: Der Router gibt dem Handler nur die Felder des Schemas; ein Feld zu viel darf nicht scheitern. Quelle: ADR 0014, Ticket `.scratch/technik/issues/125-ausgaben-und-ereignisse-als-schemas.md` (eine Stelle blieb zunächst `strictObject`, das Review holte sie zurück).
+- Kanalname `bereich.eintrag`, beide in kebab-case und einmalig; `tests/unit/shared/contract/channels.test.ts` prüft das.
+- Neuer Eintrag: Zahl in `tests/unit/main/ipc/contract-manifest.test.ts` erhöhen. Ein Eintrag ohne Handler fällt in `tests/unit/main/ipc/routes/coverage.test.ts` auf.
+- In `src/preload/` und `src/renderer/src/app/api.ts` nichts je Kanal ergänzen: `createApi` in `src/shared/contract/client.ts` leitet alles aus dem Vertrag ab. Was der Transport zusagt (sofortiges Anmelden, geordnete Leitung, Fehlerform): Kommentar an `Transport`, Quelle `.scratch/technik/issues/116-transport-zusagen-fehlerform-konformitaet.md`.
+
+## Bekannte Fallen
+
+- **Ein falsches Ergebnis oder Ereignis fällt im Build nicht auf.** Geprüft wird es nur im Fake-Transport und im Entwicklungs-Build (`src/main/page/outgoing.ts`), dort als Protokolleintrag, der die Nachricht trotzdem schickt. Wer ein Ereignis ändert, probiert es mit `api.emit(…)` in einem Test der Oberfläche. Quelle: ADR 0014, Ticket 125 (Commit `57c4cb33`).
+- **Fehler als Daten, nicht als Text.** Ein Dateifehler geht als `{ reason, entry }` über den Vertrag (`fileProblemFields` in `values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems; die Oberfläche übersetzt ihn mit `fileProblemText` (`src/shared/file-problem.ts`). Ein neuer Eintrag mit Fehlerfall liefert einen Grund, keinen Satz. Muster in `docs/architecture.md`, Abschnitt „Fehler und Ergebnisse“. Quelle: `.scratch/technik/issues/164-fehler-von-anfragen.md`, Review `docs/review/foundation-review-2.md` 3.5.

@@ -34,7 +34,9 @@ describe('RenameDialog', () => {
   })
 
   it('benennt um mit dem eingegebenen Namen und schließt bei Erfolg', async () => {
-    const { wrapper, api, closed } = mountDialog(undefined, { sessions: { rename: () => Promise.resolve({ ok: true }) } as never })
+    const { wrapper, api, closed } = mountDialog(undefined, {
+      sessions: { rename: () => Promise.resolve({ ok: true }) } as never
+    })
     await input(wrapper).setValue('Neu')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -57,7 +59,9 @@ describe('RenameDialog', () => {
   })
 
   it('meldet auch eine unerwartete Ausnahme der Anfrage', async () => {
-    const { wrapper } = mountDialog(undefined, { sessions: { rename: () => Promise.reject(new Error('kaputt')) } as never })
+    const { wrapper } = mountDialog(undefined, {
+      sessions: { rename: () => Promise.reject(new Error('kaputt')) } as never
+    })
     await input(wrapper).setValue('Neu')
     await wrapper.get('form').trigger('submit')
     await flushPromises()

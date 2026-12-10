@@ -36,7 +36,8 @@ async function file(path: string, text = ''): Promise<void> {
   await writeFile(join(environment, path), text)
 }
 
-const done = (searchId: number) => vi.waitFor(() => expect(chunks.some((c) => c.searchId === searchId && c.done)).toBe(true))
+const done = (searchId: number) =>
+  vi.waitFor(() => expect(chunks.some((c) => c.searchId === searchId && c.done)).toBe(true))
 const filesOf = (searchId: number): string[] =>
   chunks.filter((chunk) => chunk.searchId === searchId).flatMap((chunk) => chunk.files)
 

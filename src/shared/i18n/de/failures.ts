@@ -14,6 +14,8 @@ export const failures = {
   common: {
     /** Ein Fehler ohne Text. */
     unknown: 'Unbekannter Fehler.',
+    /** Ein Fehler ohne Art (`unexpected`): Der Router hat ihn protokolliert, sein Text steht unter „Details“. */
+    unexpected: 'Das hat nicht geklappt. Genaueres steht im Protokoll.',
     /** Klappt den ganzen Fehlertext auf. */
     details: 'Details',
     unexpectedId: (id: string) => `Unerwartete ID: ${id}`,
@@ -52,7 +54,8 @@ export const failures = {
   newSession: {
     workspaceTrust: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
     bypassDisclaimer: 'Claude Code verlangt eine Bestätigung, bevor es ohne jede Rückfrage arbeitet.',
-    bypassDeclined: 'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
+    bypassDeclined:
+      'Der Hinweis zu bypassPermissions ist nicht bestätigt. Ohne Bestätigung startet Claude Code keine Session ohne Rückfragen.',
     endedInTerminal: (command: string, exitCode: number | null) =>
       `„${command}“ hat ohne neue Session aufgehört (Exit-Code ${exitCode}).`,
     notAFolder: (folder: string) => `Der Startordner „${folder}“ liegt nicht im geöffneten Ordner.`,
@@ -97,7 +100,8 @@ export const failures = {
     claudeTimeout: 'Zeitlimit für Claude Code überschritten.',
     claudeEnded: 'Claude Code wurde vorzeitig beendet.',
     workerEnded: (code: number) => `CLI-Arbeits-Thread wurde beendet (Code ${code}).`,
-    workerNoMemory: (detail: string) => `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,
+    workerNoMemory: (detail: string) =>
+      `Minimap konnte keinen Arbeits-Thread für Claude Code starten (${detail}). Meist ist der Speicher des Rechners voll; schließe Programme oder Sessions.`,
     loginShellTimeout: 'Zeitlimit der Login-Shell überschritten.',
     loginShellFailed: 'Die Login-Shell hat den Befehl nicht ausgeführt.'
   },
@@ -121,6 +125,25 @@ export const failures = {
     notAFile: 'Das ist keine normale Datei.',
     changed: 'Die Datei wurde außerhalb geändert.',
     tooLarge: 'Die Datei wäre größer als 1 MB. So große Dateien bearbeitet die App nicht.'
+  },
+  /** Warum eine Datei der Umgebung nicht ging, je Grund des Datei-Ports (`fileProblemText`, technik/164). */
+  file: {
+    missing: 'Den Eintrag oder seinen Ordner gibt es nicht.',
+    notAFile: 'Dort liegt etwas anderes, etwa ein Ordner statt einer Datei.',
+    outside: 'Der Pfad liegt nicht in der Umgebung.',
+    tooLarge: 'Die Datei ist zu groß.',
+    notText: 'Die Datei ist kein Text.',
+    locked: 'Ein anderes Programm hält die Datei.',
+    changed: 'Die Datei wurde inzwischen geändert.',
+    exists: 'Dort gibt es schon etwas.',
+    denied: 'Dafür fehlen die Rechte.',
+    noSpace: 'Es ist kein Speicherplatz mehr frei.',
+    readOnly: 'Das Laufwerk ist nur lesbar.',
+    failed: 'Das ging nicht.',
+    /** `entry`: relativ zur Umgebung; `problem`: einer der Sätze oben. */
+    at: (entry: string, problem: string) => `${entry}: ${problem}`,
+    /** Beim Löschen: Das Zurückbenennen nach der Probe ging schief. */
+    leftAs: (problem: string, name: string) => `${problem} Er liegt jetzt unter dem Namen „${name}“.`
   },
   /** Abgewiesene Anfragen über IPC. Sie stehen auch im Protokoll. */
   router: {

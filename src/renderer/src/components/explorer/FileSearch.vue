@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { measureAfterPaint } from '../../shell/performance'
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../../shared/explorer'
 import { queryPieces } from '../../explorer/fuzzy'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
@@ -47,7 +39,7 @@ const state = shallowRef<SearchState>()
 /** Der Arbeits-Thread der Suche ist ausgefallen. */
 const failed = ref(false)
 const t = useMessages()
-const current = computed(() => state.value?.input === query.value ? state.value : undefined)
+const current = computed(() => (state.value?.input === query.value ? state.value : undefined))
 const hits = computed(() => current.value?.hits ?? [])
 const pieces = computed(() => queryPieces(query.value))
 const labeledHits = computed(() => hits.value.map((hit) => ({ hit, name: nameParts(hit.name, pieces.value) })))
@@ -61,7 +53,9 @@ const hint = computed(() => searchHint(failed.value, state.value, current.value)
 const activeDescendant = computed(() => activeHitId(hits.value.length, highlighted.value))
 const busy = computed(() => isSearching(failed.value, current.value))
 /** Solange Treffer kommen: neue Eingabe, oder die Dateien werden noch gelesen. */
-const loadingLabel = computed(() => (hint.value === 'updating' || hint.value === 'reading' ? t.value.files.fileSearch[hint.value] : undefined))
+const loadingLabel = computed(() =>
+  hint.value === 'updating' || hint.value === 'reading' ? t.value.files.fileSearch[hint.value] : undefined
+)
 /** Wie viele Treffer; fehlt, solange keine zur Eingabe da sind. */
 const countText = computed(() => {
   const note = countNote(current.value)
@@ -255,7 +249,10 @@ onBeforeUnmount(() => {
       </p>
       <footer class="search-footer">
         <span v-if="countText">{{ countText }}</span>
-        <span><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} · <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span>
+        <span
+          ><kbd>↑</kbd> <kbd>↓</kbd> {{ t.files.fileSearch.choose }} · <kbd>Enter</kbd> {{ t.files.fileSearch.open }} ·
+          <kbd>Esc</kbd> {{ t.files.fileSearch.dismiss }}</span
+        >
       </footer>
     </div>
   </ModalDialog>

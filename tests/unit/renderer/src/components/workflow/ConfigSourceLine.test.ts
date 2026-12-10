@@ -9,7 +9,10 @@ function mountLine(props: Props = {}, store: { source?: 'repo' | 'local'; proble
   const seeded = seedWorkflow()
   seeded.workflow.configSource = store.source ?? 'local'
   seeded.workflow.configProblem = store.problem
-  const mounted = mountWithApp(ConfigSourceLine, { props: { dirty: false, conflict: undefined, busy: false, ...props }, pinia: seeded.pinia })
+  const mounted = mountWithApp(ConfigSourceLine, {
+    props: { dirty: false, conflict: undefined, busy: false, ...props },
+    pinia: seeded.pinia
+  })
   return { ...mounted, ...seeded }
 }
 
@@ -31,7 +34,9 @@ describe('ConfigSourceLine', () => {
 
   it('zeigt eine kaputte Datei rot und bietet dann nichts an: Es gilt die lokale', () => {
     const { wrapper } = mountLine({}, { problem: 'invalid' })
-    expect(wrapper.get('.config-notice.error').text()).toBe('.minimap/workflow.json lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.')
+    expect(wrapper.get('.config-notice.error').text()).toBe(
+      '.minimap/workflow.json lässt sich nicht lesen. Es gilt die Konfiguration auf diesem Rechner.'
+    )
     expect(wrapper.get('.config-notice.error').attributes('role')).toBe('alert')
     expect(wrapper.get('.where').text()).toBe('Nur auf diesem Rechner')
     expect(wrapper.find('button.store').exists()).toBe(false)
@@ -47,7 +52,9 @@ describe('ConfigSourceLine', () => {
 
   it('zeigt nach dem Speichern das Ergebnis, auch einen Fehler als Warnung', async () => {
     const { wrapper, workflow } = mountLine()
-    const store = vi.spyOn(workflow, 'storeConfigInRepo').mockResolvedValue({ ok: true, message: 'Die Konfiguration liegt jetzt in `.minimap/workflow.json`.' })
+    const store = vi
+      .spyOn(workflow, 'storeConfigInRepo')
+      .mockResolvedValue({ ok: true, message: 'Die Konfiguration liegt jetzt in `.minimap/workflow.json`.' })
     await wrapper.get('button.store').trigger('click')
     await settle()
     expect(wrapper.get('.source-result').text()).toBe('Die Konfiguration liegt jetzt in .minimap/workflow.json.')
@@ -77,7 +84,9 @@ describe('ConfigSourceLine', () => {
 
   it('fragt bei einem neuen Stand: „Neu laden“ oder „Weiter bearbeiten“', async () => {
     const { wrapper } = mountLine({ conflict: 'outside' })
-    expect(wrapper.get('.config-notice[role="alert"] strong').text()).toBe('Die Konfiguration wurde geändert, während dieser Dialog offen war.')
+    expect(wrapper.get('.config-notice[role="alert"] strong').text()).toBe(
+      'Die Konfiguration wurde geändert, während dieser Dialog offen war.'
+    )
     await wrapper.findAll('.notice-actions button')[0]!.trigger('click')
     await wrapper.findAll('.notice-actions button')[1]!.trigger('click')
     expect(wrapper.emitted('reload')).toHaveLength(1)

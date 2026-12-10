@@ -56,7 +56,9 @@ export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log
   async function begin(host: PlatformId): Promise<void> {
     const directory = join(diagnosticFolder(), new Date().toISOString().replaceAll(':', '-'))
     await mkdir(directory, { recursive: true })
-    await pruneRecordings(diagnosticFolder(), RECORDINGS_KEPT).catch((error: unknown) => log.error('diagnostics.prune', error))
+    await pruneRecordings(diagnosticFolder(), RECORDINGS_KEPT).catch((error: unknown) =>
+      log.error('diagnostics.prune', error)
+    )
     await contentTracing.startRecording({
       included_categories: ['toplevel', 'electron', 'blink.user_timing', 'devtools.timeline', 'input', 'latencyInfo'],
       enable_argument_filter: true,
@@ -65,7 +67,10 @@ export function createDiagnostics(appFiles: Pick<AppFiles, 'file' | 'info'>, log
     })
     const delay = monitorEventLoopDelay({ resolution: 20 })
     const active: Recording = {
-      directory, delay, lines: [], dropped: 0,
+      directory,
+      delay,
+      lines: [],
+      dropped: 0,
       timer: setInterval(() => sample(active), 1000).unref()
     }
     recording = active

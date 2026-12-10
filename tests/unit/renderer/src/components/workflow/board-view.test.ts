@@ -37,8 +37,9 @@ const refusalFor = (one: Ticket) => (column: string) => moveRefusal(one, column,
 
 describe('plainDescription', () => {
   it('nimmt Betonung, Code, Links und Listenzeichen heraus', () => {
-    expect(plainDescription('Ein Auftrag mit **fett**, `code` und [Link](../x.md):\n\n- erster Punkt\n- *zweiter*'))
-      .toBe('Ein Auftrag mit fett, code und Link: erster Punkt zweiter')
+    expect(
+      plainDescription('Ein Auftrag mit **fett**, `code` und [Link](../x.md):\n\n- erster Punkt\n- *zweiter*')
+    ).toBe('Ein Auftrag mit fett, code und Link: erster Punkt zweiter')
   })
 
   it('lässt Wörter mit Unterstrich und Sternchen in Rechnungen stehen', () => {
@@ -67,16 +68,24 @@ describe('filterTickets', () => {
   })
 
   it('sucht in Titel, Nummer und Typ', () => {
-    expect(filterTickets(all, { ...noFilter, query: 'zwei' }, none, typeName).shown.map(({ number }) => number)).toEqual(['02'])
-    expect(filterTickets(all, { ...noFilter, query: '#03' }, none, typeName).shown.map(({ number }) => number)).toEqual(['03'])
+    expect(
+      filterTickets(all, { ...noFilter, query: 'zwei' }, none, typeName).shown.map(({ number }) => number)
+    ).toEqual(['02'])
+    expect(filterTickets(all, { ...noFilter, query: '#03' }, none, typeName).shown.map(({ number }) => number)).toEqual(
+      ['03']
+    )
     const bug = ticket('05', { type: 'bug' })
     expect(filterTickets([bug, ...all], { ...noFilter, query: 'bug' }, none, typeName).shown).toEqual([bug])
   })
 
   it('„Nur offene“ blendet Geschlossene aus, der Zähler-Filter nach Zustand der Session', () => {
-    expect(filterTickets(all, { ...noFilter, openOnly: true }, none, typeName).shown.map(({ number }) => number)).toEqual(['02', '03'])
+    expect(
+      filterTickets(all, { ...noFilter, openOnly: true }, none, typeName).shown.map(({ number }) => number)
+    ).toEqual(['02', '03'])
     const state = (one: Ticket): TicketSessionState => (one.number === '03' ? 'needs-you' : 'none')
-    expect(filterTickets(all, { ...noFilter, attention: 'needs-you' }, state, typeName).shown.map(({ number }) => number)).toEqual(['03'])
+    expect(
+      filterTickets(all, { ...noFilter, attention: 'needs-you' }, state, typeName).shown.map(({ number }) => number)
+    ).toEqual(['03'])
     expect(filterTickets(all, { ...noFilter, attention: 'running' }, state, typeName).shown).toEqual([])
   })
 })
@@ -115,7 +124,9 @@ describe('boardColumns', () => {
   it('„Nur offene“ blendet die leere geschlossene Spalte aus, eine volle bleibt', () => {
     const open = standardTickets().filter(({ status }) => status !== 'resolved')
     expect(boardColumns(config, open, { ...options, openOnly: true }, keep).map(({ id }) => id)).not.toContain('closed')
-    expect(boardColumns(config, standardTickets(), { ...options, openOnly: true }, keep).map(({ id }) => id)).toContain('closed')
+    expect(boardColumns(config, standardTickets(), { ...options, openOnly: true }, keep).map(({ id }) => id)).toContain(
+      'closed'
+    )
   })
 
   it('hängt die Archiv-Spalte nur mit Schalter und Archivierten an', () => {
@@ -123,7 +134,13 @@ describe('boardColumns', () => {
     expect(boardColumns(config, shown, { ...options, showArchived: true, archivedCount: 0 }, keep)).toHaveLength(6)
     expect(boardColumns(config, shown, { ...options, showArchived: false, archivedCount: 1 }, keep)).toHaveLength(6)
     const columns = boardColumns(config, shown, { ...options, showArchived: true, archivedCount: 1 }, keep)
-    expect(columns.at(-1)).toEqual({ id: ARCHIVE_COLUMN, title: 'Archiv', color: 'slate', archive: true, cards: [archived] })
+    expect(columns.at(-1)).toEqual({
+      id: ARCHIVE_COLUMN,
+      title: 'Archiv',
+      color: 'slate',
+      archive: true,
+      cards: [archived]
+    })
     // Archivierte stehen nur dort, nicht in ihrer früheren Spalte.
     expect(columns.slice(0, -1).flatMap(({ cards }) => cards)).not.toContain(archived)
   })
@@ -131,8 +148,18 @@ describe('boardColumns', () => {
 
 describe('listRows', () => {
   it('folgt den Spalten, das Archiv zuletzt', () => {
-    const columns = boardColumns(config, [...standardTickets(), archived], { openOnly: false, showArchived: true, archivedCount: 1, archiveTitle: 'Archiv' }, keep)
-    expect(listRows(columns).map(({ ticket: one, column }) => `${one.number} ${column.title}`)).toEqual(['03 Klären', '02 Bereit', '01 Geschlossen', '04 Archiv'])
+    const columns = boardColumns(
+      config,
+      [...standardTickets(), archived],
+      { openOnly: false, showArchived: true, archivedCount: 1, archiveTitle: 'Archiv' },
+      keep
+    )
+    expect(listRows(columns).map(({ ticket: one, column }) => `${one.number} ${column.title}`)).toEqual([
+      '03 Klären',
+      '02 Bereit',
+      '01 Geschlossen',
+      '04 Archiv'
+    ])
   })
 })
 
@@ -142,7 +169,9 @@ describe('attentionItems', () => {
     expect(attentionItems({ needsYou: 2, running: 0 }, undefined, text.needsYou)).toEqual([
       { status: 'needs-you', count: 2, text: text.needsYou.count(2) }
     ])
-    expect(attentionItems({ needsYou: 0, running: 0 }, 'running', text.needsYou).map(({ status }) => status)).toEqual(['running'])
+    expect(attentionItems({ needsYou: 0, running: 0 }, 'running', text.needsYou).map(({ status }) => status)).toEqual([
+      'running'
+    ])
   })
 })
 
@@ -152,11 +181,17 @@ describe('hintsOf mit den Texten des Boards', () => {
   })
 
   it('zählt geprüfte Kriterien, Referenzen und Sessions', () => {
-    const hints = hintsOf(ticket('01', {
-      criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }],
-      references: ['README.md'],
-      sessions: ['s1', 's2']
-    }), text.board)
+    const hints = hintsOf(
+      ticket('01', {
+        criteria: [
+          { label: 'a', checked: true },
+          { label: 'b', checked: false }
+        ],
+        references: ['README.md'],
+        sessions: ['s1', 's2']
+      }),
+      text.board
+    )
     expect(hints.map(({ key, text: shown, done }) => [key, shown, done])).toEqual([
       ['criteria', '1/2', false],
       ['references', '1', undefined],
@@ -182,7 +217,13 @@ describe('columnChoices', () => {
     const unclear = ticket('03', { status: 'needs-info' })
     expect(columnChoices(config, 'clarify', refusalFor(unclear)).map(({ id }) => id)).toEqual(['clarify'])
     const ready = ticket('02')
-    expect(columnChoices(config, 'ready', refusalFor(ready)).map(({ id }) => id)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+    expect(columnChoices(config, 'ready', refusalFor(ready)).map(({ id }) => id)).toEqual([
+      'inbox',
+      'clarify',
+      'ready',
+      'build',
+      'verify'
+    ])
   })
 })
 
@@ -195,11 +236,13 @@ describe('columnInfoText', () => {
   })
 
   it('nennt Status, Auffang und was eine Session tut', () => {
-    expect(columnInfoText('inbox', config, text.board, label, action)).toBe([
-      text.board.columnStatuses('ungeklärt (needs-triage), verworfen (wontfix)'),
-      text.board.columnFallback,
-      text.board.columnSession('triage')
-    ].join(' '))
+    expect(columnInfoText('inbox', config, text.board, label, action)).toBe(
+      [
+        text.board.columnStatuses('ungeklärt (needs-triage), verworfen (wontfix)'),
+        text.board.columnFallback,
+        text.board.columnSession('triage')
+      ].join(' ')
+    )
   })
 
   it('nennt die Zielspalte beim Start', () => {
@@ -240,7 +283,14 @@ describe('Ziehen', () => {
 })
 
 describe('Alt+←/→', () => {
-  const key = (fields: Partial<KeyboardEvent>) => ({ key: 'ArrowRight', altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, ...fields })
+  const key = (fields: Partial<KeyboardEvent>) => ({
+    key: 'ArrowRight',
+    altKey: true,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...fields
+  })
 
   it('nur Alt mit Pfeil links oder rechts', () => {
     expect(keyMoveDirection(key({}))).toBe(1)
@@ -271,12 +321,13 @@ describe('Alt+←/→', () => {
   it('sagt den Grund mit der Nummer', () => {
     expect(moveRefusalText('edge', '#02', text)).toBe(text.board.moveEdge('#02'))
     expect(moveRefusalText('sunset', '#02', text)).toBe(text.board.moveRefused('#02', text.startRefusal.sunset))
-    expect(moveRefusalText('triage', '#03', text)).toBe(text.board.moveRefused('#03', `${text.moveRefusal.triage}. ${text.moveRefusalHint.triage}`))
+    expect(moveRefusalText('triage', '#03', text)).toBe(
+      text.board.moveRefused('#03', `${text.moveRefusal.triage}. ${text.moveRefusalHint.triage}`)
+    )
     expect(moveRefusalText('triage', '#03', text)).toContain('#03: Erst triagieren')
     expect(moveRefusalText('closed', '#01', text)).toBe(text.board.moveRefused('#01', text.moveRefusal.closed))
   })
 })
-
 
 /** Ein Element, das nur die genannten Selektoren in seinen Vorfahren findet. */
 const element = (...matches: string[]): { closest: (selectors: string) => unknown } => ({
@@ -287,10 +338,20 @@ const body = element()
 const inBoard = element('.workflow')
 
 const key = (patch: Partial<Parameters<typeof boardShortcut>[0]> = {}): Parameters<typeof boardShortcut>[0] => ({
-  key: 'n', defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...patch
+  key: 'n',
+  defaultPrevented: false,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  isComposing: false,
+  ...patch
 })
 const context = (patch: Partial<Parameters<typeof boardShortcut>[1]> = {}): Parameters<typeof boardShortcut>[1] => ({
-  target: inBoard, body, inFront: () => true, canAdd: true, ...patch
+  target: inBoard,
+  body,
+  inFront: () => true,
+  canAdd: true,
+  ...patch
 })
 
 describe('Tasten im Board', () => {
@@ -302,7 +363,13 @@ describe('Tasten im Board', () => {
   })
 
   it('reagiert nicht mit Zusatztasten, beim Schreiben mit IME oder nach einer anderen Behandlung', () => {
-    for (const patch of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }, { defaultPrevented: true }]) {
+    for (const patch of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+      { isComposing: true },
+      { defaultPrevented: true }
+    ]) {
       expect(boardShortcut(key(patch), context())).toBeUndefined()
       expect(boardShortcut(key({ ...patch, key: '/' }), context())).toBeUndefined()
     }
@@ -350,11 +417,19 @@ describe('Hinweise auf Karte und Zeile', () => {
 
   it('nennt nur, was es gibt, in fester Folge', () => {
     expect(hintsOf({ criteria: [], references: [], sessions: [] }, words)).toEqual([])
-    expect(hintsOf({
-      criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }],
-      references: ['x.md'],
-      sessions: ['s1', 's2']
-    }, words)).toEqual([
+    expect(
+      hintsOf(
+        {
+          criteria: [
+            { label: 'a', checked: true },
+            { label: 'b', checked: false }
+          ],
+          references: ['x.md'],
+          sessions: ['s1', 's2']
+        },
+        words
+      )
+    ).toEqual([
       { key: 'criteria', icon: 'check', text: '1/2', label: '1 von 2', done: false },
       { key: 'references', icon: 'file', text: '1', label: '1 Referenzen' },
       { key: 'sessions', icon: 'history', text: '2', label: '2 Sessions' }
@@ -362,7 +437,8 @@ describe('Hinweise auf Karte und Zeile', () => {
   })
 
   it('markiert die Kriterien als erledigt, wenn alle geprüft sind', () => {
-    expect(hintsOf({ criteria: [{ label: 'a', checked: true }], references: [], sessions: [] }, words))
-      .toEqual([{ key: 'criteria', icon: 'check', text: '1/1', label: '1 von 1', done: true }])
+    expect(hintsOf({ criteria: [{ label: 'a', checked: true }], references: [], sessions: [] }, words)).toEqual([
+      { key: 'criteria', icon: 'check', text: '1/1', label: '1 von 1', done: true }
+    ])
   })
 })

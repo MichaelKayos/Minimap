@@ -25,7 +25,11 @@ function supportsAnchorPositioning(): boolean {
  * Setzt `box` ohne Anker unter `anchor`, oder darüber, wenn unten kein Platz ist.
  * `box` ist `position: fixed`, so dass die Werte sich auf das Fenster beziehen.
  */
-export function placeWithoutAnchor(box: HTMLElement | null | undefined, anchor: HTMLElement | null | undefined, placement: AnchorPlacement): void {
+export function placeWithoutAnchor(
+  box: HTMLElement | null | undefined,
+  anchor: HTMLElement | null | undefined,
+  placement: AnchorPlacement
+): void {
   if (supportsAnchorPositioning()) return
   const anchorRect = anchor?.getBoundingClientRect()
   if (!box || !anchorRect) return

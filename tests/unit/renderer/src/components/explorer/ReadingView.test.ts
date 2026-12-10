@@ -161,7 +161,7 @@ describe('ReadingView', () => {
 
     it('zeigt, warum sich die Session nicht fortsetzen ließ', async () => {
       const { wrapper, pinia } = await open(history)
-      useTerminalsStore(pinia).resumeFailures.set('s1', 'Kein Platz')
+      useTerminalsStore(pinia).resumeFailures.set('s1', { kind: 'cli-failed', message: 'Kein Platz' })
       await flushPromises()
       expect(wrapper.get('p.banner[role="alert"]').text()).toBe('Fortsetzen nicht möglich: Kein Platz')
     })
@@ -197,7 +197,14 @@ describe('ReadingView', () => {
 
     it('überlässt Esc einer modalen Rückfrage, die kein Schalter im Store meldet (app-rahmen/34)', async () => {
       const { wrapper, pinia, api } = await open(history)
-      const question = { requestId: 4, message: 'Minimap beenden?', detail: 'Sessions arbeiten noch.', keep: 'Weiter', stop: 'Beenden', cancel: 'Abbrechen' }
+      const question = {
+        requestId: 4,
+        message: 'Minimap beenden?',
+        detail: 'Sessions arbeiten noch.',
+        keep: 'Weiter',
+        stop: 'Beenden',
+        cancel: 'Abbrechen'
+      }
       const quit = mountWithApp(QuitQuestionDialog, { props: { question }, pinia, api, attach: true })
       views.push(quit.wrapper)
       press('Escape')
