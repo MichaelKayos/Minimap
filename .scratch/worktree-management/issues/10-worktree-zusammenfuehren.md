@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 10: Worktree zusammenführen über eine Session
@@ -16,12 +16,14 @@ Plan: [spec.md](../spec.md), Abschnitt „Zusammenführen und Aufräumen“.
 
 ## Abnahmekriterien
 
-- [ ] Neue eingebaute Vorlage `worktree-zusammenfuehren` (deutsch und englisch): Stand des Basis-Branches übernehmen, Konflikte lösen, prüfen, dann lokal mergen oder einen PR öffnen, wie es die Agenten-Datei des Projekts vorsieht.
-- [ ] Neuer Einstieg für Vorlagen an einem Worktree; die Vorlage ist dort Standard.
-- [ ] Die Session startet im Worktree, ohne einen neuen anzulegen.
-- [ ] Minimap startet dabei keinen Git-Befehl außer denen aus ADR 0016.
-- [ ] Unit-Test für die Vorlage und den Einstieg.
+- [x] Neue eingebaute Vorlage `worktree-zusammenfuehren` (deutsch und englisch): Stand des Basis-Branches übernehmen, Konflikte lösen, prüfen, dann lokal mergen oder einen PR öffnen, wie es die Agenten-Datei des Projekts vorsieht.
+- [x] Neuer Einstieg für Vorlagen an einem Worktree; die Vorlage ist dort Standard.
+- [x] Die Session startet im Worktree, ohne einen neuen anzulegen.
+- [x] Minimap startet dabei keinen Git-Befehl außer denen aus ADR 0016.
+- [x] Unit-Test für die Vorlage und den Einstieg.
 
 ## Comments
 
 **2026-12-10:** Gebaut in Welle 2 (Commits `42ada996`..`507b52d5`), Prüfung am Ende.
+
+**2026-12-10:** Gebaut, geprüft und in die Prüfspalte. Ergebnisse am Ende (Stand `db023535`): E2E-Stufe fake 157/157 grün; `quality:change -- --base f98fcacf` ohne neuen Befund; Typprüfung, Lint, Build, Budget und `quality` grün. `npm test` unter Last mit 9 Ausfällen (Zeitlimits in Lint-Regeltests, `templates.test.ts`, `explorer/watch.test.ts`), alle 59 Tests der fünf Dateien allein grün. Review (Spec, Zusammenspiel, Standards) mit Fix-Runde; Durchgang Verbesserung und Politur.

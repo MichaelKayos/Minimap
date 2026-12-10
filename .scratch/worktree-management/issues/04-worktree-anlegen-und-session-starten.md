@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 04: Worktree anlegen und die Session darin starten
@@ -16,14 +16,14 @@ Plan: [spec.md](../spec.md), Abschnitte „Anlegen und Ort“, „Besitzer“ un
 
 ## Abnahmekriterien
 
-- [ ] Branch-Name nach Besitzer: `minimap/<feature>/<nn-slug>`, `minimap/<feature>` oder `minimap/session-<kurz>`; bei einem Namen, den es schon gibt, ein eindeutiger Zusatz.
-- [ ] Basis ist der aktuelle `HEAD` des Hauptordners; im Dialog ist ein anderer Branch wählbar.
-- [ ] Ort ab Werk `<Ordnername>.worktrees/<name>` neben dem Ordner.
-- [ ] Sind im Hauptordner ungespeicherte Änderungen, warnt der Dialog „Ungespeicherte Änderungen bleiben im Hauptordner“ und startet trotzdem.
-- [ ] Ist die Datei des Tickets neu oder geändert und nicht committet, kopiert Minimap genau diese Datei in den Worktree; sonst nichts.
-- [ ] Ohne Git, ohne Repo oder ohne Commit ist die Auswahl ausgegraut und sagt den Grund als Wort.
-- [ ] Die Session wird wie bisher mit `claude --bg …` gestartet, nur mit dem Worktree als Startordner; keine Hooks, keine Änderung der Claude-Konfiguration.
-- [ ] Unit-Tests für Branch-Namen, Basis und Warnung; e2e für einen Start im Worktree mit dem Ersatzteil von `git`.
+- [x] Branch-Name nach Besitzer: `minimap/<feature>/<nn-slug>`, `minimap/<feature>` oder `minimap/session-<kurz>`; bei einem Namen, den es schon gibt, ein eindeutiger Zusatz.
+- [x] Basis ist der aktuelle `HEAD` des Hauptordners; im Dialog ist ein anderer Branch wählbar.
+- [x] Ort ab Werk `<Ordnername>.worktrees/<name>` neben dem Ordner.
+- [x] Sind im Hauptordner ungespeicherte Änderungen, warnt der Dialog „Ungespeicherte Änderungen bleiben im Hauptordner“ und startet trotzdem.
+- [x] Ist die Datei des Tickets neu oder geändert und nicht committet, kopiert Minimap genau diese Datei in den Worktree; sonst nichts.
+- [x] Ohne Git, ohne Repo oder ohne Commit ist die Auswahl ausgegraut und sagt den Grund als Wort.
+- [x] Die Session wird wie bisher mit `claude --bg …` gestartet, nur mit dem Worktree als Startordner; keine Hooks, keine Änderung der Claude-Konfiguration.
+- [x] Unit-Tests für Branch-Namen, Basis und Warnung; e2e für einen Start im Worktree mit dem Ersatzteil von `git`.
 
 ## Comments
 
@@ -34,3 +34,5 @@ Plan: [spec.md](../spec.md), Abschnitte „Anlegen und Ort“, „Besitzer“ un
 - Branch- und Basisnamen, die `isSafeRefName` (`src/shared/git/ref-name.ts`) ablehnt, ergeben `{ reason: 'refused' }`, ohne dass `git` startet.
 
 **2026-12-10:** Gebaut in Welle 1 (Commits `e479bdc3`..`6fc0d7db`), Prüfung am Ende.
+
+**2026-12-10:** Gebaut, geprüft und in die Prüfspalte. Ergebnisse am Ende (Stand `db023535`): E2E-Stufe fake 157/157 grün; `quality:change -- --base f98fcacf` ohne neuen Befund; Typprüfung, Lint, Build, Budget und `quality` grün. `npm test` unter Last mit 9 Ausfällen (Zeitlimits in Lint-Regeltests, `templates.test.ts`, `explorer/watch.test.ts`), alle 59 Tests der fünf Dateien allein grün. Review (Spec, Zusammenspiel, Standards) mit Fix-Runde; Durchgang Verbesserung und Politur.

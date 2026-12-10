@@ -1,5 +1,5 @@
 ---
-stage: build
+stage: verify
 ---
 
 # 12: Das Board liest Tickets aus den Worktrees
@@ -16,12 +16,12 @@ Plan: [spec.md](../spec.md), Abschnitt „Tickets und Board“.
 
 ## Abnahmekriterien
 
-- [ ] Das Board beobachtet den Ticket-Ordner (`root`) jedes aktiven Worktrees neben dem des Hauptordners.
-- [ ] Unterscheidet sich ein Ticket im Worktree vom Hauptordner, zeigt das Board die Fassung aus dem Worktree mit „im Worktree <Name>“; neue Tickets im Worktree erscheinen ebenso.
-- [ ] Verschieben, Session verknüpfen und Abhaken an einem solchen Ticket schreibt in die Datei im Worktree.
-- [ ] Ist der Worktree zusammengeführt oder aufgeräumt, gilt wieder nur der Hauptordner.
-- [ ] Ist dasselbe Ticket in zwei Worktrees geändert, legt das Ticket fest, welcher gilt; die Entscheidung steht im Kommentar dieses Tickets.
-- [ ] Unit-Tests für die Auswahl der Fassung und das Ziel des Schreibens.
+- [x] Das Board beobachtet den Ticket-Ordner (`root`) jedes aktiven Worktrees neben dem des Hauptordners.
+- [x] Unterscheidet sich ein Ticket im Worktree vom Hauptordner, zeigt das Board die Fassung aus dem Worktree mit „im Worktree <Name>“; neue Tickets im Worktree erscheinen ebenso.
+- [x] Verschieben, Session verknüpfen und Abhaken an einem solchen Ticket schreibt in die Datei im Worktree.
+- [x] Ist der Worktree zusammengeführt oder aufgeräumt, gilt wieder nur der Hauptordner.
+- [x] Ist dasselbe Ticket in zwei Worktrees geändert, legt das Ticket fest, welcher gilt; die Entscheidung steht im Kommentar dieses Tickets.
+- [x] Unit-Tests für die Auswahl der Fassung und das Ziel des Schreibens.
 
 ## Comments
 
@@ -56,3 +56,6 @@ Fall: Feature-Worktree F mit Kopien von #03 und #04 angelegt; der Ticket-Worktre
 - **„Datei öffnen“** (und „Datei ansehen“ nach einer Änderung von außen): Gilt die Fassung aus einem Worktree, öffnet der Hauptprozess deren Datei mit dem Programm des Systems (`workflow.openTicketFile`); die Vorschau der App kennt nur Dateien der Umgebung. Gilt der Hauptordner, zeigt die Vorschau sie wie bisher.
 - Noch offen: Ein Klick auf ein Bild öffnet es weiter in der Vorschau aus dem Hauptordner.
 - Grenze: Wird der Branch eines Feature-Worktrees per Squash oder Rebase in die Basis gebracht, gilt Git ihn nicht als zusammengeführt; der Worktree bleibt aktiv, und seine Tickets bleiben im Vergleich `<basis>...<branch>`. Solange ihre Fassung dem Hauptordner gleicht, gilt der Hauptordner; schreibt die App danach im Hauptordner, gewinnt die alte Kopie wieder. Abhilfe: den Worktree aufräumen.
+
+**2026-12-10:** Gebaut, geprüft und in die Prüfspalte. Ergebnisse am Ende (Stand `db023535`): E2E-Stufe fake 157/157 grün; `quality:change -- --base f98fcacf` ohne neuen Befund; Typprüfung, Lint, Build, Budget und `quality` grün. `npm test` unter Last mit 9 Ausfällen (Zeitlimits in Lint-Regeltests, `templates.test.ts`, `explorer/watch.test.ts`), alle 59 Tests der fünf Dateien allein grün. Review (Spec, Zusammenspiel, Standards) mit Fix-Runde; Durchgang Verbesserung und Politur.
+Grenzen siehe Kommentare oben (Squash-Merge, Bild-Klick öffnet die Datei im Hauptordner).
