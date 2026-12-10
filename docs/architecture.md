@@ -145,7 +145,7 @@ Gespeicherte und fremde Dateien (Einstellungen, Fensterzustand, zuletzt geöffne
 - Über den Vertrag geht ein Dateifehler als Daten, `{ kind: 'failed', reason, entry }` (`FileProblem`, Schema `fileProblemFields` in `src/shared/contract/values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems. Die Oberfläche übersetzt ihn an einer Stelle: `fileProblemText` in `src/shared/file-problem.ts`, in der Oberfläche `fileProblemMessage` (`src/renderer/src/errors/readable-error.ts`). Seit technik/164.
 - Aktionen an Sessions liefern `{ ok: true, … }` oder `{ ok: false, failure }` mit `Failure` aus `src/shared/failure.ts` (`kind: FailureKind`, `message`).
 - Wirft ein Handler, macht `src/main/ipc/router.ts` daraus mit `ipcError` einen markierten Fehler; die Oberfläche liest ihn mit `remoteFailure`. Ein `Failed` trägt seine Art, alles andere wird `unexpected`; diesen protokolliert der Router. Die Oberfläche zeigt für `unexpected` einen allgemeinen Satz und den rohen Text nur unter „Details“ (`readableError`). Wer aus einem Fehler ein `Failure` braucht, nimmt `failureFrom` (in der Oberfläche `readableFailure`): Es behält die Art.
-- Daneben gibt es weitere `*Result`-Typen mit eigener Form (Review `docs/review/foundation-review-2.md`, Abschnitt 7).
+- Daneben gibt es weitere `*Result`-Typen mit eigener Form (Review `docs/review/foundation-review-2.md`, Abschnitt 7); `tests/lint/ergebnisformen.test.ts` nennt sie mit Namen, die Liste darf nur schrumpfen.
 
 ## Tests
 

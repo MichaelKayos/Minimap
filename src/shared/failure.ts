@@ -1,3 +1,5 @@
+import * as v from 'valibot'
+
 /**
  * Ein Fehler als Ergebnis: eine Art, nach der die Oberfläche entscheidet, und
  * eine Meldung, die sie nur zeigt.
@@ -72,8 +74,8 @@ export class Failed extends Error {
  */
 const FAILURE_MARK = 'minimap-failure:'
 
-/** Nur eine bekannte Art: Eine Meldung aus dem Hauptprozess trägt keine andere. */
-const isFailureKind = (kind: string): kind is FailureKind => (FAILURE_KINDS as readonly string[]).includes(kind)
+/** Eine Meldung aus dem Hauptprozess trägt nur eine bekannte Art. */
+const failureSchema = v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() })
 
 /** Der Fehler, mit dem eine Anfrage über IPC ablehnt: immer markiert, ohne Art als `unexpected`. */
 export function ipcError(error: unknown): Error {
@@ -90,18 +92,8 @@ export function remoteFailure(error: unknown): Failure | undefined {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : undefined
   if (message === undefined || !message.startsWith(FAILURE_MARK)) return undefined
   try {
-    const failure: unknown = JSON.parse(message.slice(FAILURE_MARK.length))
-    if (
-      typeof failure === 'object' &&
-      failure !== null &&
-      'kind' in failure &&
-      'message' in failure &&
-      typeof failure.kind === 'string' &&
-      isFailureKind(failure.kind) &&
-      typeof failure.message === 'string'
-    ) {
-      return { kind: failure.kind, message: failure.message }
-    }
+    const parsed = v.safeParse(failureSchema, JSON.parse(message.slice(FAILURE_MARK.length)))
+    if (parsed.success) return { kind: parsed.output.kind, message: parsed.output.message }
   } catch {
     // Dann ist es ein gewöhnlicher Text.
   }
