@@ -195,6 +195,8 @@ nordlicht(({ openProject }) => {
       await find('#sidebar-tab-worktrees').click()
       await find('//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]').click()
       await expect(find('.worktree-top h1')).toHaveText('karte-12')
+      // Erst wenn die Liste die laufende Session kennt, kann der Start nach ihr fragen.
+      await expect(find(`button*=${title}`, find('#sidebar-panel-worktrees'))).toBeVisible()
       await find('.raster .new-card .new-session').click()
       const question = find('dialog[open].worktree-busy')
       await expect(find('h1', question)).toHaveText('In karte-12 läuft schon eine Session')
