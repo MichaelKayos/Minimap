@@ -3,8 +3,8 @@
  * ⋯ in der Kopfzeile eines Feldes (app-rahmen/38, Plan „Kopfzeile eines
  * Feldes“): öffnet die Aktionen des Feldes als Menü in der Oberfläche
  * (`ContextMenu.vue`). Jedes Feld hat das Raster-Popup, Rechts teilen, Unten
- * teilen und, wenn mehr als eins offen ist, Feld schließen; was nur eine Session
- * kann (Umbenennen, Beenden), steht davor. Die Einträge kommen aus dem Register
+ * teilen und, wenn mehr als eins offen ist, Feld schließen; Umbenennen steht
+ * davor, Beenden ganz am Ende. Die Einträge kommen aus dem Register
  * (`paneMenuCommands`, technik/140). Schließt das Menü mit Esc oder Tab, kommt
  * der Fokus zurück an ⋯.
  */

@@ -29,7 +29,7 @@ describe('SessionHeader', () => {
     expect(html).toContain('<span class="fact subagent-count" title="Suche · läuft">1 Subagent</span>')
     // Umbenennen und Beenden liegen im ⋯-Menü (app-rahmen/38); ✕ nur, wenn mehr als ein Feld offen ist.
     expect(html).toContain('class="button quiet square pane-more"')
-    expect(html).toContain('class="button split-session"')
+    expect(html).toContain('class="button quiet square split-session"')
     expect(html).not.toContain('class="button stop"')
     expect(html).not.toContain('close-pane')
   })
@@ -39,7 +39,7 @@ describe('SessionHeader', () => {
     expect(html).toContain('<bdi class="truncate">Neue Session</bdi>')
     expect(html).toMatch(/<span class="status-word" title="Status">startet<\/span>/)
     expect(html).toMatch(/class="button quiet square pane-more" disabled/)
-    expect(html).toMatch(/class="button split-session"[^>]* disabled/)
+    expect(html).toMatch(/class="button quiet square split-session"[^>]* disabled/)
   })
 
   it('zeigt in der Leseansicht das Verlaufs-Symbol und keinen Beenden-Knopf', async () => {

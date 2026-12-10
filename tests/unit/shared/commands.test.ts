@@ -107,8 +107,9 @@ describe('Befehls-Register (technik/140)', () => {
       maximized: false
     }
     const entries = menuEntries(paneMenuCommands, de, pane, 'win32')
-    expect(ids(entries)).toEqual(['pane-rename', 'pane-stop', 'pane-beside', 'pane-split-right', 'pane-split-down'])
-    expect(entries.map(({ separated }) => separated)).toEqual([false, false, true, false, false])
+    // Beenden steht ganz am Ende, mit Strich davor.
+    expect(ids(entries)).toEqual(['pane-rename', 'pane-beside', 'pane-split-right', 'pane-split-down', 'pane-stop'])
+    expect(entries.map(({ separated }) => separated)).toEqual([false, true, false, false, true])
     expect(entries.find(({ id }) => id === 'pane-split-right')?.keys).toBe('Control+Shift+D')
     expect(menuEntries(paneMenuCommands, de, pane, 'darwin').find(({ id }) => id === 'pane-split-down')?.keys).toBe(
       'Command+Shift+U'
