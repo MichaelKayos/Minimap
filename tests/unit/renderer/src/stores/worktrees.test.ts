@@ -138,6 +138,62 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     )
   })
 
+  it('jeder Start mit Auftrag im Worktree bekommt den Absatz für den Agenten, ein Schnellstart nicht (07, Q24)', async () => {
+    const store = ready([own])
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const request = {
+      folder: '',
+      name: '',
+      prompt: 'Bau die Karte.',
+      worktree: { kind: 'new' as const, base: 'main', short: '7f3a' }
+    }
+    await store.start(request, undefined, { ticket: ticketPath, feature: 'board' })
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          prompt:
+            'Bau die Karte.\n\nDu arbeitest im Worktree {{worktree}} (Branch {{branch}}, Basis {{base}}). ' +
+            `Committe auf diesem Branch und merge nicht selbst. Dein Ticket liegt im Worktree unter ${ticketPath}.`
+        })
+      })
+    )
+    await store.start({ ...request, prompt: '' })
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: { ...request, prompt: '' } })
+    )
+    const { worktree: _none, ...plain } = request
+    await store.start(plain)
+    expect(api.newSession.start).toHaveBeenLastCalledWith(expect.objectContaining({ request: plain }))
+    // Aus dem Dialog steht er schon sichtbar im Auftrag.
+    await store.start(request, undefined, {}, 'shown')
+    expect(api.newSession.start).toHaveBeenLastCalledWith(expect.objectContaining({ request }))
+  })
+
+  it('„Neuen Worktree“ in der Rückfrage tauscht den Absatz des Dialogs für den besetzten Worktree aus', async () => {
+    const store = ready([own])
+    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const shown =
+      'Du arbeitest im Worktree board-12 (Branch minimap/board/12-karte, Basis main). Committe auf diesem Branch und merge nicht selbst.'
+    const request = {
+      folder: '',
+      name: '',
+      prompt: `Los\n\n${shown}`,
+      worktree: { kind: 'existing' as const, path: own.path }
+    }
+    await store.start(request, undefined, {}, 'shown')
+    api.newSession.worktreeForm.mockResolvedValue(form)
+    await store.answerBusy('new')
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          prompt:
+            'Los\n\nDu arbeitest im Worktree {{worktree}} (Branch {{branch}}, Basis {{base}}). Committe auf diesem Branch und merge nicht selbst.'
+        })
+      })
+    )
+  })
+
   it('„Trotzdem hier starten“ startet wie gedacht, „Abbrechen“ nichts; eine beendete Session fragt nicht', async () => {
     const store = ready([own])
     useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
@@ -184,6 +240,23 @@ describe('„Zusammenführen …“ (worktree-management/10)', () => {
           worktree: { kind: 'existing', path: '/repo.worktrees/a' }
         }
       })
+    )
+  })
+
+  it('läuft im Worktree schon eine Session, fragt es erst, ohne „Neuen Worktree“ und ohne Absatz (Q12)', async () => {
+    api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    useSessionsStore().sessions = [
+      session({ id: 'a', worktree: '/repo.worktrees/a', status: 'running', location: 'app' })
+    ]
+    const store = useWorktreesStore()
+    store.merge('/repo.worktrees/a')
+    await store.startMerge('Worktree zusammenführen', 'Führe den Worktree a zusammen.')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    expect(store.busyQuestion).toMatchObject({ path: '/repo.worktrees/a', sessionId: 'a', offersNew: false })
+    await store.answerBusy('here')
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({ request: expect.objectContaining({ prompt: 'Führe den Worktree a zusammen.' }) })
     )
   })
 

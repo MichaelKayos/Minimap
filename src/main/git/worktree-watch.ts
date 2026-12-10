@@ -35,6 +35,7 @@ import {
 } from './worktree-list'
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
+import { worktreeLocation } from '../../shared/git/new-worktree'
 import { agentWorktree } from './agent-worktree'
 import {
   cleanUpPreview,
@@ -303,7 +304,17 @@ class WorktreesOfWindow implements Disposable {
  * Worktrees gelten, solange ein Fenster der Umgebung sie beobachtet; ohne
  * Fenster (etwa auf der Startseite) zählen nur Sessions im Ordner selbst.
  */
-export function createWorktrees({ appData, rootsChanged, ...sources }: WorktreesParts) {
+export function createWorktrees({ appData, rootsChanged, ...parts }: WorktreesParts) {
+  /** Der Ort je Umgebung, wie Dialog und Anlegen ihn zuletzt lasen: für `locationFolderOf`. */
+  const locations = new Map<string, string>()
+  const sources: WorktreeSources & Pick<WorktreesParts, 'locationOf'> = {
+    ...parts,
+    async locationOf(environmentPath) {
+      const location = (await parts.locationOf?.(environmentPath)) ?? ''
+      locations.set(environmentPath, location)
+      return location
+    }
+  }
   const memory = createWorktreeMemory(appData, sources.log, sources.platform)
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
@@ -453,6 +464,13 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     show,
     sessionsChanged,
     create,
+    /**
+     * Der Ordner, in dem neue Worktrees der Umgebung entstehen, ohne `await`
+     * (der Start meldet ihn vor dem ersten): nach dem Ort, den Dialog oder
+     * Anlegen zuletzt lasen, sonst ab Werk neben dem Ordner.
+     */
+    locationFolderOf: (environmentPath: string): string | undefined =>
+      worktreeLocation(environmentPath, 'x', sources.platform, locations.get(environmentPath))?.folder,
     /** Was der Dialog zur Wahl eines Worktrees braucht. */
     form: (environmentPath: string, subject: { ticket?: string | undefined; feature?: string | undefined }) =>
       worktreeForm(environmentPath, subject, sources),

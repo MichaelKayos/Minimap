@@ -24,7 +24,7 @@ import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '.
 import { createTerminals } from '../terminal'
 import { messages, processLanguage } from '../../shared/i18n/current'
 import { pathPlatformFor } from '../../shared/path-containment'
-import { createWorktreePreparation, createWorktrees } from '../git'
+import { createSetupApprovals, createWorktreePreparation, createWorktrees } from '../git'
 import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
@@ -275,7 +275,9 @@ function build(
       cli: gitCli,
       files: gitFiles,
       setup: setupShell,
-      platform: pathPlatformFor(platform.id)
+      platform: pathPlatformFor(platform.id),
+      // Befehle aus dem Repo erst nach Zustimmung je Ordner (Q34), gemerkt im Benutzerdatenordner.
+      approvals: createSetupApprovals(appData, log, pathPlatformFor(platform.id))
     })
   )
   // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
@@ -298,7 +300,16 @@ function build(
   })
   own(sessions)
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
-  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf, terminals })
+  const actions = sessionActions(sessions, {
+    platform,
+    cli,
+    data: claudeData,
+    files,
+    dialog,
+    scopeOf,
+    terminals,
+    worktrees
+  })
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(

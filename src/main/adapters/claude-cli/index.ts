@@ -50,8 +50,8 @@ export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli
     listAgents,
     startInBackground: (input, cwd, env) =>
       runInBackground(platform, newSessionArguments(input), cwd, commandNames.start, env),
-    async resumeInBackground(sessionId, cwd) {
-      const started = await runInBackground(platform, ['--bg', '--resume', sessionId], cwd, commandNames.resume)
+    async resumeInBackground(sessionId, cwd, env) {
+      const started = await runInBackground(platform, ['--bg', '--resume', sessionId], cwd, commandNames.resume, env)
       return { ...started, copy: announcedCopy(started.output) === started.attachId }
     },
     stop: async (attachId) => platform.runClaude(['stop', checkedAttachId(attachId)], { timing: 'stop' }),

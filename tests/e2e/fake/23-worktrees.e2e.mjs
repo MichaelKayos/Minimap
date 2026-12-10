@@ -11,7 +11,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
-import { Key, expect, find, holdKey, releaseKey, test, e2eRoot } from '../support/harness.mjs'
+import { Key, expect, find, holdKey, inPage, keys, releaseKey, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { backToGrid, project } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
@@ -29,6 +29,9 @@ nordlicht(({ openProject }) => {
     let createdMinimap = false
     /** Wie Git Ordner nennt: unter Windows mit `/`. */
     const gitPath = (path) => path.replaceAll('\\', '/')
+    /** Was das Terminal des Starts zeigt, als Text. */
+    const shownInStartTerminal = () =>
+      inPage(() => document.querySelector('.start-terminal .xterm-rows')?.textContent ?? '')
     const tileOf = (name) => find(`//article[.//h2[normalize-space(.)="${name}"]]`)
     let agents
 
@@ -158,6 +161,8 @@ nordlicht(({ openProject }) => {
         '//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]',
         panel
       )
+      // Erst wenn die Liste die laufende Session kennt, kann der Start nach ihr fragen.
+      await expect(find(`button*=${title}`, panel)).toBeVisible()
       await item.click()
       await find('//*[contains(@class,"worktree-top")]//button[normalize-space(.)="Zusammenführen …"]').click()
 
@@ -172,8 +177,16 @@ nordlicht(({ openProject }) => {
       await expect(prompt).not.toHaveValue(/merge nicht selbst/)
       await find('button*=Session starten', picker).click()
 
+      // Im Worktree läuft schon eine Session: erst die Rückfrage (Q12), ohne „Neuen Worktree“.
+      const question = find('dialog[open].worktree-busy')
+      await expect(find('h1', question)).toHaveText('In karte-12 läuft schon eine Session')
+      await expect(find('button.busy-new', question)).not.toBeAttached()
+      await find('button.busy-here', question).click()
       await expect(find('dialog[open]')).not.toBeAttached()
-      await expect(find('.start-steps')).not.toBeAttached()
+      // Das Ersatzteil von Claude Code fragt im Terminal nach dem Vertrauen in den Worktree.
+      await waitUntil(async () => (await shownInStartTerminal()).includes('Vertraust du diesem Ordner?'))
+      await keys('j')
+      await expect(find('.start-terminal')).not.toBeAttached()
       // Die neue Session arbeitet im Worktree: Die Kopfzeile nennt ihn.
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
@@ -184,6 +197,8 @@ nordlicht(({ openProject }) => {
       await find('#sidebar-tab-worktrees').click()
       await find('//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]').click()
       await expect(find('.worktree-top h1')).toHaveText('karte-12')
+      // Erst wenn die Liste die laufende Session kennt, kann der Start nach ihr fragen.
+      await expect(find(`button*=${title}`, find('#sidebar-panel-worktrees'))).toBeVisible()
       await find('.raster .new-card .new-session').click()
       const question = find('dialog[open].worktree-busy')
       await expect(find('h1', question)).toHaveText('In karte-12 läuft schon eine Session')
@@ -322,6 +337,9 @@ nordlicht(({ openProject }) => {
       const steps = find('.start-steps')
       await expect(steps).toContainText('Worktree angelegt')
       await expect(steps).toContainText('Dateien kopiert')
+      // Vor der ersten Vorbereitung fragt der Aufbau nach den Befehlen (Q34).
+      await expect(find('.approval .commands', steps)).toHaveText(failing)
+      await find('button*=Ausführen', steps).click()
       await expect(find('li.failed', steps)).toContainText('Worktree konnte nicht vorbereitet werden')
       await expect(find('.failure .reason', steps)).toHaveText(`„${failing}“ endete mit Code 3.`)
       // Nach dem Scheitern ist die Ausgabe aufgeklappt.
@@ -330,6 +348,39 @@ nordlicht(({ openProject }) => {
       await expect(find('button*=Abbrechen', steps)).toBeVisible()
 
       await find('button*=Trotzdem starten', steps).click()
+      await expect(find('.start-steps')).not.toBeAttached()
+      await backToGrid()
+      await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
+    })
+
+    test('Befehle aus dem Repo laufen erst nach Zustimmung; „Ohne Vorbereitung starten“ startet ohne sie (Q34)', async () => {
+      // Eine eigene Liste: Die Zustimmung aus dem Fall davor gilt nur für ihre.
+      const command = 'echo darf-nicht-laufen'
+      createdMinimap = await stat(join(project, '.minimap')).then(
+        () => false,
+        () => true
+      )
+      await mkdir(join(project, '.minimap'), { recursive: true })
+      await writeFile(setupFile, JSON.stringify({ setup: { windows: [command], posix: [command] } }))
+      await writeFile(answersFile, JSON.stringify(newWorktreeAnswers()))
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await find('textarea', form).fill('langsamer Start')
+      await find('button*=Starten', form).click()
+
+      const steps = find('.start-steps')
+      await expect(find('li.asking', steps)).toContainText('Befehle der Vorbereitung ausführen?')
+      await expect(find('.approval .commands', steps)).toHaveText(command)
+      await find('button*=Ohne Vorbereitung starten', steps).click()
       await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
@@ -345,7 +396,12 @@ nordlicht(({ openProject }) => {
       await expect(toggle).toHaveAttribute('aria-pressed', 'true')
       await find('.raster .new-card .new-session').click()
       await expect(find('.start-steps')).toContainText('Worktree angelegt')
-      await expect(find('.start-steps')).not.toBeAttached()
+      // Ein Schnellstart ohne Auftrag: Das Ersatzteil von Claude Code fragt im Terminal nach dem Vertrauen.
+      await expect(find('.start-terminal')).toBeVisible()
+      await waitUntil(async () => (await shownInStartTerminal()).includes('Vertraust du diesem Ordner?'))
+      await keys('j')
+      await expect(find('.start-terminal')).not.toBeAttached()
+      await expect(find('.terminal-frame .xterm-screen')).toBeVisible()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
     })

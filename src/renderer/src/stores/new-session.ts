@@ -5,7 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { confirmsInTerminal, startsAnyway } from '../../../shared/failure'
+import { confirmsInTerminal, startsAnyway, type Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
@@ -17,7 +17,7 @@ import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent } from '../shell/layout'
 import { useViewStore } from './view'
-import { retryRequest } from '../sessions/new-session-form'
+import { retryRequest, withSetup } from '../sessions/new-session-form'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -33,6 +33,20 @@ type BackgroundStart =
  * Board. Den Stand der neuen Session und ihren Aufbau hält der
  * Terminals-Store; der Start ist aus ihm gezogen (technik/136).
  */
+/**
+ * Der Stand nach einem gescheiterten Start: der Fehler im Schritt, oder die
+ * Frage nach den Befehlen der Vorbereitung (Q34), die erst nach Zustimmung laufen.
+ */
+function failedStart(
+  current: NewSessionState,
+  result: { failure: Failure; setup?: string[] | undefined },
+  now: number
+): NewSessionState {
+  const asks = result.failure.kind === 'setup-approval' ? result.setup : undefined
+  const build = asks ? steps.ask(current.build, asks, now) : steps.fail(current.build, result.failure.message, now)
+  return { ...current, inTerminal: false, failure: result.failure, build, setup: asks }
+}
+
 export const useNewSessionStore = defineStore('newSession', () => {
   const terminals = useTerminalsStore()
   const view = useViewStore()
@@ -128,10 +142,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
       return showNewSession({ ...current, requestId: ++requestId, inTerminal: true })
     }
     // Auch wenn man inzwischen woanders ist: Sonst ginge der Fehler verloren.
-    if (!result.ok) {
-      const build = steps.fail(current.build, result.failure.message, performance.now())
-      return showNewSession({ ...current, inTerminal: false, failure: result.failure, build })
-    }
+    if (!result.ok) return showNewSession(failedStart(current, result, performance.now()))
     const wanted = view.newSessionShown
     // Die Schritte bleiben stehen: Das Terminal setzt sie fort, auch eines, das
     // die Session schon im Hintergrund angehängt hat.
@@ -260,18 +271,30 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06):
-   * derselbe Start im angelegten Worktree, ohne Vorbereitung. Die Schritte
+   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06)
+   * und „Ohne Vorbereitung starten“ (Q34): derselbe Start im angelegten
+   * Worktree, ohne Vorbereitung, auch ohne eine eben zugelassene. Die Schritte
    * bleiben stehen, der gescheiterte als übergangen.
    */
-  async function startAnyway(): Promise<void> {
+  function startAnyway(): Promise<void> {
+    return relaunch(undefined, steps.startAnyway)
+  }
+
+  /** „Ausführen“ (Q34): derselbe Start im Worktree, mit genau den Befehlen, die der Aufbau zeigt. */
+  function runSetup(): Promise<void> {
+    const setup = terminals.newSession?.setup
+    return setup ? relaunch(setup, steps.runSetup) : Promise.resolve()
+  }
+
+  /** Startet nach der Frage oder dem Scheitern der Vorbereitung neu, im Vollbild mit den Schritten von eben. */
+  async function relaunch(setup: string[] | undefined, next: (build: steps.Build, now: number) => steps.Build) {
     const failed = terminals.newSession
     if (!failed?.failure || !startsAnyway(failed.failure) || dialogs.busy()) return
     const state: NewSessionState = {
       requestId: ++requestId,
-      request: failed.request,
+      request: withSetup(failed.request, setup),
       ticket: failed.ticket,
-      build: steps.startAnyway(failed.build, performance.now())
+      build: next(failed.build, performance.now())
     }
     showNewSession(state)
     await launch(state)
@@ -339,6 +362,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     retryNewSession,
     confirmNewSession,
     startAnyway,
+    runSetup,
     cancelNewSession,
     startInTerminal,
     showStarting,

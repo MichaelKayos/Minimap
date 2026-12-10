@@ -52,8 +52,15 @@ export interface ClaudeCli {
   listAgents(options?: { includeStopped?: boolean }): Promise<ListedAgent[]>
   /** `env` kommt zu den Variablen der Plattform dazu, etwa die des Worktrees (worktree-management/07). */
   startInBackground(input: StartInput, cwd: string, env?: Readonly<Record<string, string>>): Promise<Backgrounded>
-  /** `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet. */
-  resumeInBackground(sessionId: string, cwd: string): Promise<Backgrounded & { copy: boolean }>
+  /**
+   * `copy`: Die Session lief schon, `claude` hat stattdessen eine Kopie gestartet.
+   * `env` wie bei `startInBackground`: Eine Session im Worktree behält ihre Variablen.
+   */
+  resumeInBackground(
+    sessionId: string,
+    cwd: string,
+    env?: Readonly<Record<string, string>>
+  ): Promise<Backgrounded & { copy: boolean }>
   stop(attachId: AttachId): Promise<ShellResult>
   remove(attachId: AttachId): Promise<ShellResult>
 }

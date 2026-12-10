@@ -848,6 +848,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
           @retry="newSessions.retryNewSession"
           @confirm="newSessions.confirmNewSession"
           @anyway="newSessions.startAnyway"
+          @run="newSessions.runSetup"
           @cancel="newSessions.cancelNewSession"
           @key="typeAheadBase"
         />

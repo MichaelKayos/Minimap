@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import { de } from '../../../../../../src/shared/i18n/de'
 import {
+  ask,
   addOutput,
   fail,
   finish,
@@ -33,7 +34,7 @@ const advance = async (ms: number): Promise<void> => {
 const mountSteps = (
   build: Build,
   props: {
-    failure?: { kind: 'workspace-trust' | 'cli-failed' | 'preparation-failed'; message: string }
+    failure?: { kind: 'workspace-trust' | 'cli-failed' | 'preparation-failed' | 'setup-approval'; message: string }
     takesKeys?: boolean
   } = {}
 ) => mountWithApp(StartSteps, { props: { build, ...props }, attach: true })
@@ -235,6 +236,25 @@ describe('StartSteps: Vorbereitung eines neuen Worktrees (worktree-management/06
     await cancel!.trigger('click')
     expect(wrapper.emitted('anyway')).toHaveLength(1)
     expect(wrapper.emitted('cancel')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('vor nicht zugelassenen Befehlen: die Befehle, „Ohne Vorbereitung starten“ und „Ausführen“ (Q34)', async () => {
+    const failure = { kind: 'setup-approval', message: 'npm ci\nnpm run gen' } as const
+    const { wrapper } = mountSteps(ask(preparing(), ['npm ci', 'npm run gen'], clock), { failure })
+    await nextTick()
+    expect(wrapper.get('.asking .label').text()).toContain('Befehle der Vorbereitung ausführen?')
+    expect(wrapper.get('.asking .visually-hidden').text()).toBe('wartet auf dich:')
+    expect(wrapper.get('.approval .commands').text()).toBe('npm ci\nnpm run gen')
+    const [without, run] = wrapper.findAll('.approval button')
+    expect(without!.text()).toBe('Ohne Vorbereitung starten')
+    expect(run!.text()).toBe('Ausführen')
+    expect(run!.classes()).toContain('primary')
+    expect(wrapper.find('.failure').exists()).toBe(false)
+    await run!.trigger('click')
+    await without!.trigger('click')
+    expect(wrapper.emitted('run')).toHaveLength(1)
+    expect(wrapper.emitted('anyway')).toHaveLength(1)
     wrapper.unmount()
   })
 })

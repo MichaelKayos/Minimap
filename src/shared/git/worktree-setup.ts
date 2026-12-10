@@ -92,6 +92,18 @@ export interface SetupPlan {
   commands: string[]
 }
 
+/**
+ * Hat der Nutzer genau diese Befehle zugelassen (Q34)? Nur dieselbe Liste in
+ * derselben Reihenfolge; ändert sich ein Befehl, fragt Minimap neu.
+ */
+export function sameCommands(approved: readonly string[] | undefined, commands: readonly string[]): boolean {
+  return (
+    approved !== undefined &&
+    approved.length === commands.length &&
+    approved.every((command, index) => command === commands[index])
+  )
+}
+
 /** Die Vorbereitung; `undefined`: kein Schritt „Worktree wird vorbereitet“. */
 export function setupPlan(
   config: string | undefined,

@@ -43,6 +43,11 @@ export const start = {
       done: 'Worktree vorbereitet',
       failed: 'Worktree konnte nicht vorbereitet werden'
     },
+    // Vor der ersten Vorbereitung: Die Befehle aus dem Repository warten auf Zustimmung (Q34).
+    setupAsking: 'Befehle der Vorbereitung ausführen?',
+    setupDeclined: 'Ohne Vorbereitung gestartet',
+    runSetup: 'Ausführen',
+    withoutSetup: 'Ohne Vorbereitung starten',
     output: 'Ausgabe',
     startAnyway: 'Trotzdem starten',
     cancel: 'Abbrechen',
@@ -77,7 +82,9 @@ export const start = {
       running: 'läuft',
       done: 'erledigt',
       failed: 'gescheitert',
-      skipped: 'gescheitert, übergangen'
+      skipped: 'gescheitert, übergangen',
+      asking: 'wartet auf dich',
+      declined: 'übergangen'
     },
     ready: 'Session bereit'
   }

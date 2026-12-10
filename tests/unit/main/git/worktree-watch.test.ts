@@ -573,6 +573,23 @@ describe('createWorktrees', () => {
     listener.dispose()
   })
 
+  it('kennt ohne await den Ordner neuer Worktrees nach dem Ort, den der Dialog zuletzt las (worktree-management/05)', async () => {
+    const worktrees = createWorktrees({
+      cli: fakeGitCli({ version: VERSION, head: HEAD, listWorktrees: () => listing([]) }),
+      files: folders('/repo'),
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged: vi.fn(),
+      locationOf: async () => '/ssd/wt'
+    })
+    // Vor dem ersten Lesen gilt der Ort ab Werk.
+    expect(worktrees.locationFolderOf('/repo')).toBe('/repo.worktrees')
+    await worktrees.form('/repo', {})
+    expect(worktrees.locationFolderOf('/repo')).toBe('/ssd/wt')
+    expect(worktrees.locationFolderOf('/other')).toBe('/other.worktrees')
+  })
+
   it('hält für das Board die Pfade aus `git status` je Worktree; scheitert status, gilt der letzte Stand (worktree-management/12)', async () => {
     let status: GitRun = gitOutput(
       '# branch.oid abc\0# branch.head x\u00001 .M N... 100644 100644 100644 a b .scratch/a/issues/04-x.md\0'

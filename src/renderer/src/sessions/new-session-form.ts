@@ -61,6 +61,20 @@ export function retryRequest(
   return { ...request, worktree: { kind: 'existing', path: result.worktree } }
 }
 
+/**
+ * Der Start im vorhandenen Worktree der Anfrage, mit (`setup`: „Ausführen“)
+ * oder ohne zugelassene Befehle der Vorbereitung (Q34). Nur für eine Anfrage,
+ * die schon im Worktree startet (`retryRequest`); sonst bleibt sie, wie sie ist.
+ */
+export function withSetup(
+  request: NewSessionRequest | undefined,
+  setup: string[] | undefined
+): NewSessionRequest | undefined {
+  if (request?.worktree?.kind !== 'existing') return request
+  const { path } = request.worktree
+  return { ...request, worktree: setup === undefined ? { kind: 'existing', path } : { kind: 'existing', path, setup } }
+}
+
 /** Mit welchem Ticket die neue Session verknüpft wird, und ob es dabei die Spalte wechselt. */
 export function ticketLinkFor(preset: DialogPreset | undefined, moveTicket: boolean): TicketLink | undefined {
   if (preset?.ticket) return { path: preset.ticket.path, stage: moveTicket ? preset.ticket.moveTo?.id : undefined }

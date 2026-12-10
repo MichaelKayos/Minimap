@@ -5,8 +5,26 @@ import {
   type PrepareSources
 } from '../../../../src/main/git/prepare-worktree'
 import type { PlainCopy } from '../../../../src/main/ports/git-files'
+import { sameCommands } from '../../../../src/shared/git/worktree-setup'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { fakeSetupShell } from '../../../fakes/setup-shell'
+
+/**
+ * Zustimmungen im Speicher (Q34): `allowAll` hat alles zugelassen, `approvalsOf`
+ * nur die genannten Listen je Ordner und merkt neue.
+ */
+function approvalsOf(stored: Record<string, readonly string[]> = {}): PrepareSources['approvals'] & {
+  stored: Record<string, readonly string[]>
+} {
+  return {
+    stored,
+    approved: (folder, commands) => sameCommands(stored[folder], commands),
+    approve(folder, commands) {
+      stored[folder] = [...commands]
+    }
+  }
+}
+const allowAll = (): PrepareSources['approvals'] => ({ approved: () => true, approve: () => {} })
 
 const MAIN = '/repo'
 const WT = '/repo.worktrees/wt'
@@ -28,8 +46,10 @@ function files(tree: Record<string, string>, failing: string[] = []) {
         .filter((file) => file.startsWith(prefix))
         .map((file) => file.slice(prefix.length))
     },
-    async copyPlainFile(from, to): Promise<PlainCopy> {
+    async copyPlainFile(from, to, root): Promise<PlainCopy> {
       if (failing.includes(normal(from))) return 'failed'
+      // Ohne den Worktree als Grenze folgte ein Ziel einer Verknüpfung aus ihm hinaus.
+      if (root === undefined || !normal(to).startsWith(`${normal(root)}/`)) return 'skipped'
       copies.push([normal(from), normal(to)])
       return 'copied'
     }
@@ -64,7 +84,7 @@ describe('Worktree vorbereiten: Dateien nach .worktreeinclude (worktree-manageme
     const result = await prepareWorktree(
       MAIN,
       WT,
-      { cli, files: source, setup: fakeSetupShell(), platform: 'posix' },
+      { cli, files: source, setup: fakeSetupShell(), platform: 'posix', approvals: allowAll() },
       r.value
     )
     expect(result).toEqual({ ok: true })
@@ -82,7 +102,7 @@ describe('Worktree vorbereiten: Dateien nach .worktreeinclude (worktree-manageme
       await prepareWorktree(
         MAIN,
         WT,
-        { cli, files: source, setup: fakeSetupShell(), platform: 'posix' },
+        { cli, files: source, setup: fakeSetupShell(), platform: 'posix', approvals: allowAll() },
         report().value
       )
     ).toEqual({ ok: true })
@@ -95,7 +115,7 @@ describe('Worktree vorbereiten: Dateien nach .worktreeinclude (worktree-manageme
     const result = await prepareWorktree(
       MAIN,
       WT,
-      { cli: fakeGitCli(), files: source, setup: fakeSetupShell(), platform: 'posix' },
+      { cli: fakeGitCli(), files: source, setup: fakeSetupShell(), platform: 'posix', approvals: allowAll() },
       report().value
     )
     expect(result).toEqual({ ok: false, step: 'copy', ignored: true })
@@ -113,7 +133,12 @@ describe('Worktree vorbereiten: Dateien nach .worktreeinclude (worktree-manageme
     )
     const setup = fakeSetupShell()
     const cli = fakeGitCli({ listIgnored: gitOutput('.env\0.env.local\0') })
-    const result = await prepareWorktree(MAIN, WT, { cli, files: source, setup, platform: 'posix' }, report().value)
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli, files: source, setup, platform: 'posix', approvals: allowAll() },
+      report().value
+    )
     expect(result).toEqual({ ok: false, step: 'copy', files: ['.env.local'] })
     expect(setup.calls).toEqual([])
   })
@@ -126,7 +151,7 @@ describe('Worktree vorbereiten: Befehle (worktree-management/06)', () => {
     const result = await prepareWorktree(
       MAIN,
       WT,
-      { cli: fakeGitCli(), files: files({}).source, setup, platform: 'win32' },
+      { cli: fakeGitCli(), files: files({}).source, setup, platform: 'win32', approvals: allowAll() },
       r.value
     )
     expect(result).toEqual({ ok: true })
@@ -141,7 +166,7 @@ describe('Worktree vorbereiten: Befehle (worktree-management/06)', () => {
     const result = await prepareWorktree(
       MAIN,
       WT,
-      { cli: fakeGitCli(), files: source, setup, platform: 'win32' },
+      { cli: fakeGitCli(), files: source, setup, platform: 'win32', approvals: allowAll() },
       r.value
     )
     expect(result).toEqual({ ok: true })
@@ -159,7 +184,7 @@ describe('Worktree vorbereiten: Befehle (worktree-management/06)', () => {
     const result = await prepareWorktree(
       MAIN,
       WT,
-      { cli: fakeGitCli(), files: source, setup, platform: 'win32' },
+      { cli: fakeGitCli(), files: source, setup, platform: 'win32', approvals: allowAll() },
       r.value
     )
     expect(result).toEqual({ ok: false, step: 'setup', command: 'b', exitCode: 2 })
@@ -171,8 +196,84 @@ describe('Worktree vorbereiten: Befehle (worktree-management/06)', () => {
     const setup = fakeSetupShell({ x: { run: { reason: 'timeout' } } })
     const { source } = files({ [`${WT}/.minimap/worktree.json`]: '{"setup":{"posix":"x"}}' })
     expect(
-      await prepareWorktree(MAIN, WT, { cli: fakeGitCli(), files: source, setup, platform: 'darwin' }, report().value)
+      await prepareWorktree(
+        MAIN,
+        WT,
+        { cli: fakeGitCli(), files: source, setup, platform: 'darwin', approvals: allowAll() },
+        report().value
+      )
     ).toEqual({ ok: false, step: 'setup', command: 'x', reason: 'timeout' })
+  })
+})
+
+describe('Worktree vorbereiten: nur nach Zustimmung je Ordner (Q34)', () => {
+  const config = JSON.stringify({ setup: { posix: ['npm ci', 'npm run gen'] } })
+
+  it('fragt vor nicht zugelassenen Befehlen und führt keinen aus', async () => {
+    const setup = fakeSetupShell()
+    const r = report()
+    const { source } = files({ [`${WT}/.minimap/worktree.json`]: config })
+    const approvals = approvalsOf({ [MAIN]: ['npm ci'] })
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'posix', approvals },
+      r.value
+    )
+    expect(result).toEqual({ ok: false, step: 'setup', approval: ['npm ci', 'npm run gen'] })
+    expect(r.phases).toEqual(['copying', 'setup'])
+    expect(setup.calls).toEqual([])
+    expect(approvals.stored).toEqual({ [MAIN]: ['npm ci'] })
+  })
+
+  it('mit „Ausführen“: merkt genau diese Liste, kopiert nicht noch einmal und führt aus', async () => {
+    const setup = fakeSetupShell()
+    const r = report()
+    const { source, copies } = files({
+      [`${WT}/.minimap/worktree.json`]: config,
+      [`${MAIN}/.worktreeinclude`]: '.env',
+      [`${MAIN}/.env`]: 'A'
+    })
+    const approvals = approvalsOf()
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli({ listIgnored: gitOutput('.env\0') }), files: source, setup, platform: 'posix', approvals },
+      { ...r.value, approved: ['npm ci', 'npm run gen'] }
+    )
+    expect(result).toEqual({ ok: true })
+    expect(r.phases).toEqual(['setup'])
+    expect(copies).toEqual([])
+    expect(setup.calls.map(({ command }) => command)).toEqual(['npm ci', 'npm run gen'])
+    expect(approvals.stored).toEqual({ [MAIN]: ['npm ci', 'npm run gen'] })
+  })
+
+  it('nennt der Worktree inzwischen andere Befehle, gilt die Zustimmung nicht und es fragt neu', async () => {
+    const setup = fakeSetupShell()
+    const { source } = files({ [`${WT}/.minimap/worktree.json`]: config })
+    const approvals = approvalsOf()
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'posix', approvals },
+      { ...report().value, approved: ['npm ci'] }
+    )
+    expect(result).toEqual({ ok: false, step: 'setup', approval: ['npm ci', 'npm run gen'] })
+    expect(setup.calls).toEqual([])
+    expect(approvals.stored).toEqual({})
+  })
+
+  it('zugelassene Befehle laufen ohne Frage, auch die Installation nach der Lockdatei', async () => {
+    const setup = fakeSetupShell()
+    const { source } = files({ [`${WT}/package-lock.json`]: '{}' })
+    const result = await prepareWorktree(
+      MAIN,
+      WT,
+      { cli: fakeGitCli(), files: source, setup, platform: 'posix', approvals: approvalsOf({ [MAIN]: ['npm ci'] }) },
+      report().value
+    )
+    expect(result).toEqual({ ok: true })
+    expect(setup.calls.map(({ command }) => command)).toEqual(['npm ci'])
   })
 })
 
@@ -183,7 +284,8 @@ describe('createWorktreePreparation', () => {
       cli: fakeGitCli(),
       files: files({ [`${WT}/uv.lock`]: '' }).source,
       setup,
-      platform: 'posix'
+      platform: 'posix',
+      approvals: allowAll()
     })
     await preparation.prepare(
       MAIN,
@@ -204,7 +306,8 @@ describe('createWorktreePreparation', () => {
       cli: fakeGitCli(),
       files: files({ [`${MAIN}/pnpm-lock.yaml`]: '' }).source,
       setup: fakeSetupShell(),
-      platform: 'posix'
+      platform: 'posix',
+      approvals: allowAll()
     })
     expect(await preparation.expectsSetup(MAIN)).toBe(true)
     expect(await preparation.expectsSetup('/anders')).toBe(false)
@@ -223,7 +326,8 @@ describe('createWorktreePreparation', () => {
             signal?.addEventListener('abort', () => resolve({ reason: 'cancelled' }))
           })
       },
-      platform: 'posix'
+      platform: 'posix',
+      approvals: allowAll()
     })
     const result = preparation.prepare(
       MAIN,

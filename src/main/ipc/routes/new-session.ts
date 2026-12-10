@@ -98,14 +98,14 @@ export interface NewSessionRouteDependencies extends NewSessionDependencies {
   registry: Pick<WindowRegistry, 'environmentOf'>
   log: Logger
   /** Dazu, was der Dialog zur Wahl eines Worktrees braucht (worktree-management/04). */
-  worktrees: NonNullable<NewSessionDependencies['worktrees']> & {
+  worktrees: NewSessionDependencies['worktrees'] & {
     form(
       environmentPath: string,
       subject: { ticket?: string | undefined; feature?: string | undefined }
     ): Promise<WorktreeForm>
     /** Gäbe es Befehle der Vorbereitung (worktree-management/06)? */
-    expectsSetup?(environmentPath: string): Promise<boolean>
-  } & Required<Pick<NonNullable<NewSessionDependencies['worktrees']>, 'agentWorktreeOf'>>
+    expectsSetup(environmentPath: string): Promise<boolean>
+  }
 }
 
 export function routeNewSession(router: AppRouter, dependencies: NewSessionRouteDependencies): Disposable {
@@ -169,7 +169,7 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
       const { worktrees } = dependencies
       const [form, prepares] = await Promise.all([
         worktrees.form(path, { ticket, feature }),
-        worktrees.expectsSetup?.(path) ?? Promise.resolve(false)
+        worktrees.expectsSetup(path)
       ])
       return prepares && !form.unavailable ? { ...form, prepares } : form
     },

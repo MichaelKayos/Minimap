@@ -167,3 +167,31 @@ export function placeWorktreeParagraph(
   const kept = text.trimEnd()
   return { text: kept ? `${kept}\n\n${next}` : next, state: { kind: 'inserted', paragraph: next } }
 }
+
+/**
+ * Der Auftrag eines Starts im Worktree ohne Vorschau (worktree-management/07,
+ * Q24): Der Absatz kommt mit Platzhaltern ans Ende; der Start setzt Name,
+ * Branch und Basis des Worktrees ein, in dem die Session wirklich startet,
+ * auch eines, der erst noch entsteht. `shown`: der Absatz, den die Vorschau
+ * für einen anderen Worktree einsetzte („Neuen Worktree“ in der Rückfrage); er
+ * weicht, solange er unverändert dasteht, sonst gehört der Text dem Nutzer.
+ * Ohne Auftrag (Schnellstart) oder ohne Worktree bleibt der Auftrag, wie er ist.
+ */
+export function promptForWorktree(
+  prompt: string,
+  {
+    inWorktree,
+    ticket,
+    language,
+    shown
+  }: { inWorktree: boolean; ticket: string | undefined; language: Language; shown?: string | undefined }
+): string {
+  if (!inWorktree || !prompt.trim()) return prompt
+  const next = worktreeParagraph({ name: '{{worktree}}', branch: '{{branch}}', base: '{{base}}' }, ticket, language)
+  if (prompt.includes(next)) return prompt
+  return placeWorktreeParagraph(
+    prompt,
+    shown === undefined ? { kind: 'none' } : { kind: 'inserted', paragraph: shown },
+    next
+  ).text
+}

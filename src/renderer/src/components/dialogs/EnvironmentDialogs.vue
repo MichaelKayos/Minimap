@@ -62,7 +62,7 @@ function continueWithFile(choice: TemplateChoice): void {
 function startFromDialog(request: NewSessionRequest, ticket?: TicketLink): void {
   const subject = presetSubject(dialogs.dialogPreset)
   dialogs.closeDialog()
-  void worktrees.start(request, ticket, subject)
+  void worktrees.start(request, ticket, subject, 'shown')
 }
 </script>
 

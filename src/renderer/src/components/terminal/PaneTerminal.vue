@@ -37,6 +37,7 @@ const emit = defineEmits<{
   retry: []
   confirm: []
   anyway: []
+  run: []
   cancel: []
   key: [event: KeyboardEvent]
   ready: [size: TerminalSize]
@@ -69,6 +70,7 @@ defineExpose({ stage })
           @retry="emit('retry')"
           @confirm="emit('confirm')"
           @anyway="emit('anyway')"
+          @run="emit('run')"
           @cancel="emit('cancel')"
           @key="(event) => emit('key', event)"
         />

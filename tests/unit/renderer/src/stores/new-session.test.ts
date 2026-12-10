@@ -326,6 +326,48 @@ describe('Gescheiterte Vorbereitung eines neuen Worktrees (worktree-management/0
     expect(mainView.view.kind).toBe('starting')
   })
 
+  it('fragt die Vorbereitung nach ihren Befehlen, startet „Ausführen“ im Worktree mit genau ihnen (Q34)', async () => {
+    const commands = ['npm ci', 'npm run gen']
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'setup-approval', message: 'npm ci\nnpm run gen' },
+      worktree: created,
+      setup: commands
+    })
+    await newSessions.startNewSession(request)
+    expect(terminals.newSession?.build.steps.find((step) => step.key === 'setup')?.state).toBe('asking')
+    expect(terminals.newSession?.setup).toEqual(commands)
+    // Fehlschlag nach dem Ausführen: „Trotzdem starten“ lässt die Zustimmung weg.
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: preparationFailed })
+    await newSessions.runSetup()
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        request: { ...request, worktree: { kind: 'existing', path: created, setup: commands } }
+      })
+    )
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    await newSessions.startAnyway()
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: { ...request, worktree: { kind: 'existing', path: created } } })
+    )
+  })
+
+  it('„Ohne Vorbereitung starten“ startet im Worktree ohne die Befehle (Q34)', async () => {
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'setup-approval', message: 'npm ci' },
+      worktree: created,
+      setup: ['npm ci']
+    })
+    await newSessions.startNewSession(request)
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    await newSessions.startAnyway()
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: { ...request, worktree: { kind: 'existing', path: created } } })
+    )
+    expect(terminals.builds.get('neu')!.steps.find((step) => step.key === 'setup')?.state).toBe('declined')
+  })
+
   it('nach einem anderen Fehler kein „Trotzdem starten“', async () => {
     api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'x' } })
     await newSessions.startNewSession(request)

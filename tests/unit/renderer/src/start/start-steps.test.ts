@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   addOutput,
+  ask,
+  runSetup,
   showsOutput,
   startAnyway,
   attachBuild,
@@ -152,6 +154,59 @@ describe('Vorbereitung eines neuen Worktrees (worktree-management/06)', () => {
   it('nach einem anderen Scheitern gibt es kein „Trotzdem starten“', () => {
     const failed = fail(prepared(), 'Der Worktree wurde nicht angelegt: Git fehlt.', 10)
     expect(startAnyway(failed, 20)).toBe(failed)
+  })
+})
+
+describe('Vorbereitung nach dem Stand des Worktrees (worktree-management/06)', () => {
+  it('beginnt sie ohne Vorhersage, steht „Worktree wird vorbereitet“ vor dem Startordner', () => {
+    const unpredicted = reach(reach(startBuild(0, { worktree: { kind: 'new' } }), 'copying', 5), 'setup', 10)
+    expect(Object.keys(states(unpredicted)).slice(0, 4)).toEqual(['worktree', 'copying', 'setup', 'folder'])
+    expect(states(unpredicted)).toMatchObject({ copying: 'done', setup: 'running', folder: 'open' })
+  })
+
+  it('kommt sie trotz Vorhersage nicht, steht sie nicht als „Worktree vorbereitet“ da', () => {
+    const predicted = startBuild(0, { worktree: { kind: 'new', prepares: true } })
+    const skipped = reach(reach(predicted, 'copying', 5), 'folder', 10)
+    expect(states(skipped)).not.toHaveProperty('setup')
+    expect(states(skipped)).toMatchObject({ copying: 'done', folder: 'running' })
+  })
+})
+
+describe('Vorbereitung nur nach Zustimmung (Q34)', () => {
+  const asked = () =>
+    ask(reach(startBuild(0, { worktree: { kind: 'new', prepares: true } }), 'setup', 10), ['npm ci', 'npm run gen'], 20)
+
+  it('der Schritt wartet auf den Nutzer, die Befehle stehen zeilenweise darunter', () => {
+    const build = asked()
+    expect(states(build)).toMatchObject({ copying: 'done', setup: 'asking', folder: 'open' })
+    expect(build.failure).toBe('npm ci\nnpm run gen')
+    expect(stepLine(build)).toBe('Befehle der Vorbereitung ausführen?')
+    expect(currentStep(build)?.key).toBe('setup')
+    expect(isSlow(build, 60_000)).toBe(false)
+  })
+
+  it('auch ohne Vorhersage fragt der Schritt', () => {
+    const build = ask(reach(startBuild(0, { worktree: { kind: 'new' } }), 'copying', 5), ['npm ci'], 10)
+    expect(states(build)).toMatchObject({ setup: 'asking' })
+  })
+
+  it('„Ausführen“: der Schritt läuft wieder, ohne Fehler', () => {
+    const running = runSetup(asked(), 30)
+    expect(states(running)).toMatchObject({ setup: 'running' })
+    expect(running.failure).toBeUndefined()
+    expect(
+      stepDuration(
+        running.steps.find((step) => step.key === 'setup')!,
+        30
+      )
+    ).toBeUndefined()
+  })
+
+  it('„Ohne Vorbereitung starten“: der Schritt gilt als übergangen, ohne „konnte nicht“', () => {
+    const declined = startAnyway(asked(), 30)
+    expect(states(declined)).toMatchObject({ setup: 'declined', folder: 'running' })
+    expect(stepLabel({ key: 'setup', state: 'declined' }, declined)).toBe('Ohne Vorbereitung gestartet')
+    expect(isComplete(finish(declined, 100))).toBe(true)
   })
 })
 

@@ -3,10 +3,11 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeMenuState } from '../../../shared/commands'
 import type { CleanUpReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
+import { promptForWorktree } from '../../../shared/git/worktree-agent'
 import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktree-preselect'
 import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
 import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
-import { m } from '../composables/use-i18n'
+import { currentLanguage, m } from '../composables/use-i18n'
 import type { TicketLink } from '../shell/dialog-preset'
 import { mergeRequest } from '../sessions/worktree-merge'
 import { reportError } from '../shell/report-error'
@@ -14,6 +15,7 @@ import {
   NEW_WORKTREE,
   NO_WORKTREE,
   entryChoice,
+  existingWorktreeNote,
   switchKey,
   worktreeRequest,
   worktreeSubject,
@@ -37,15 +39,26 @@ export interface WorktreeBusyQuestion {
   ticket?: TicketLink | undefined
   /** Wofür „Neuen Worktree“ einen anlegt. */
   subject: StartSubject
+  /** Gibt es „Neuen Worktree“? Nicht für das Zusammenführen: Es gehört in genau diesen Worktree. */
+  offersNew: boolean
+  /** Der Absatz für den Agenten, den die Vorschau für diesen Worktree einsetzte; „Neuen Worktree“ tauscht ihn aus. */
+  shown?: string | undefined
 }
 
 /**
- * Was an einem Worktree schon geht (worktree-management/09). Die Einträge
- * stehen im Menü ⋯ und in der Ansicht, gesperrt, bis ihr Ticket sie bringt:
- * Shell im Worktree (terminal/29), Zusammenführen (worktree-management/10);
- * Aufräumen und Eintrag entfernen kamen mit worktree-management/11. Neue Session im
- * Worktree geht über den Start aus worktree-management/04. Jedes Ticket schaltet seinen Schalter ein
- * und füllt seine Funktion unten.
+ * Wie ein Start zum Absatz für den Agenten steht (worktree-management/07, Q24):
+ * `append` ohne Vorschau (Ticket, Board, Vorlagen), der Absatz kommt dazu;
+ * `shown` aus dem Dialog, der ihn schon sichtbar einsetzte; `none` beim
+ * Zusammenführen, dessen Vorlage selbst sagt, was zu tun ist (worktree-management/10).
+ */
+type ParagraphMode = 'append' | 'shown' | 'none'
+
+/**
+ * Was an einem Worktree geht (worktree-management/09), im Menü ⋯ und in der
+ * Ansicht: Zusammenführen (worktree-management/10), Aufräumen und Eintrag
+ * entfernen (worktree-management/11), Neue Session im Worktree (über den Start
+ * aus worktree-management/04). Gesperrt bleibt nur die Shell im Worktree, bis
+ * terminal/29 sie bringt.
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
   shell: false,
@@ -128,7 +141,8 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     merging.value = undefined
     try {
       const choices = await api.newSession.choices()
-      await useNewSessionStore().startNewSession(mergeRequest(choices, path, name, prompt))
+      // Über die Rückfrage (Q12): Läuft im Worktree schon eine Session, arbeiteten sonst zwei Agenten darin.
+      await start(mergeRequest(choices, path, name, prompt), undefined, {}, 'none')
     } catch (error) {
       reportError('Worktree über eine Session zusammenführen', error)
     }
@@ -222,19 +236,49 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     return undefined
   }
 
+  /** Der Auftrag mit dem Absatz für den Agenten, an einer Stelle für alle Einstiege (Q24). */
+  function withParagraph(request: NewSessionRequest, subject: StartSubject, shown?: string): NewSessionRequest {
+    const prompt = promptForWorktree(request.prompt, {
+      inWorktree: request.worktree !== undefined,
+      ticket: subject.ticket,
+      language: currentLanguage(),
+      shown
+    })
+    return prompt === request.prompt ? request : { ...request, prompt }
+  }
+
   /**
    * Startet, aber fragt zuerst, wenn im gewählten Worktree schon eine Session
-   * läuft (Q12). Jeder Einstieg startet hierüber; ein neuer Versuch nach einem
-   * Fehler nicht, er fragt nicht noch einmal.
+   * läuft (Q12). Jeder Einstieg startet hierüber, auch das Zusammenführen; ein
+   * neuer Versuch nach einem Fehler nicht, er fragt nicht noch einmal. Ohne
+   * Vorschau bekommt der Auftrag hier den Absatz für den Agenten (`paragraph`).
    */
-  async function start(request: NewSessionRequest, ticket?: TicketLink, subject: StartSubject = {}): Promise<void> {
-    const path = request.worktree?.kind === 'existing' ? request.worktree.path : undefined
+  async function start(
+    request: NewSessionRequest,
+    ticket?: TicketLink,
+    subject: StartSubject = {},
+    paragraph: ParagraphMode = 'append'
+  ): Promise<void> {
+    const asked = paragraph === 'append' ? withParagraph(request, subject) : request
+    const path = asked.worktree?.kind === 'existing' ? asked.worktree.path : undefined
     const running = path === undefined ? undefined : sessionInWorktree(path, useSessionsStore().sessions ?? [])
     if (path !== undefined && running) {
-      busyQuestion.value = { path, sessionId: running.id, request, ticket, subject }
+      const shown =
+        paragraph === 'shown'
+          ? existingWorktreeNote(path, worktrees.value, subject.ticket, currentLanguage())
+          : undefined
+      busyQuestion.value = {
+        path,
+        sessionId: running.id,
+        request: asked,
+        ticket,
+        subject,
+        offersNew: paragraph !== 'none',
+        shown
+      }
       return
     }
-    await useNewSessionStore().startNewSession(request, ticket)
+    await useNewSessionStore().startNewSession(asked, ticket)
   }
 
   /** Die Antwort auf die Rückfrage: zur Session, trotzdem hier, in einem neuen Worktree oder nichts. */
@@ -244,13 +288,16 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     if (!question || answer === 'cancel') return
     if (answer === 'open') {
       const session = useSessionsStore().sessions?.find(({ id }) => id === question.sessionId)
-      if (session) useTerminalsStore().openSession(session)
+      if (session) void useTerminalsStore().openSession(session)
       return
     }
     try {
       const extra = answer === 'new' ? await requestFor(NEW_WORKTREE, question.subject) : {}
       if (!extra) return
-      await useNewSessionStore().startNewSession({ ...question.request, ...extra }, question.ticket)
+      const request = { ...question.request, ...extra }
+      // Der Absatz nennt den neuen Worktree, nicht den, in dem schon eine Session läuft.
+      const next = answer === 'new' ? withParagraph(request, question.subject, question.shown) : request
+      await useNewSessionStore().startNewSession(next, question.ticket)
     } catch (error) {
       reportError('Neue Session nach der Rückfrage starten', error)
     }

@@ -37,7 +37,7 @@ const worktreeRequest = schemaOf<WorktreeRequest>()(
       short: v.pipe(v.string(), v.regex(/^[0-9a-z]{1,12}$/)),
       prepares: v.optional(v.boolean())
     }),
-    v.object({ kind: v.literal('existing'), path: filledPath })
+    v.object({ kind: v.literal('existing'), path: filledPath, setup: v.optional(v.array(v.string())) })
   ])
 )
 
@@ -77,7 +77,12 @@ const choices = schemaOf<NewSessionChoices>()(
 const startResult = schemaOf<StartSessionResult>()(
   v.variant('ok', [
     v.object({ ok: v.literal(true), sessionId: v.string() }),
-    v.object({ ok: v.literal(false), failure, worktree: v.optional(v.string()) })
+    v.object({
+      ok: v.literal(false),
+      failure,
+      worktree: v.optional(v.string()),
+      setup: v.optional(v.array(v.string()))
+    })
   ])
 )
 

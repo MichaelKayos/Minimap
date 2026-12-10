@@ -12,6 +12,7 @@
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
+import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import { isFolder } from '../environment'
 import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -31,6 +32,12 @@ export interface ResumeDependencies {
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: string): Promise<string | undefined>
+  /**
+   * Der Worktree der Umgebung, in dem der Arbeitsordner liegt, mit Port-Block
+   * (worktree-management/07); `undefined` im Hauptordner. Fortgesetzt bekommt
+   * die Session dieselben Variablen wie beim Start.
+   */
+  worktreeOf(environmentPath: string, cwd: string): Promise<AgentWorktree | undefined>
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): je Session ein
    * Fortsetzen; danach bleibt sie dem Fenster reserviert, bis es sie anhängt.
@@ -91,7 +98,8 @@ async function resume(deps: ResumeDependencies, environmentPath: string, session
     throw new Failed('elsewhere', messages().failures.resume.newId)
   }
   if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
-  await resumeInBackground(deps, sessionId, cwd)
+  const worktree = await deps.worktreeOf(environmentPath, cwd)
+  await resumeInBackground(deps, sessionId, cwd, worktree && worktreeEnvironment(worktree))
   return {}
 }
 
@@ -112,9 +120,10 @@ async function runsUnderNewId(
 async function resumeInBackground(
   { cli, sessionIdOf }: ResumeDependencies,
   sessionId: string,
-  cwd: string
+  cwd: string,
+  env: Readonly<Record<string, string>> | undefined
 ): Promise<void> {
-  const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd)
+  const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd, env)
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
   if (copy) await rejectCopy(cli, attachId, output)

@@ -2,7 +2,8 @@
  * Einen neuen Worktree vorbereiten (worktree-management/06, Spec Q21–Q23):
  * erst die ignorierten Dateien nach `.worktreeinclude` aus dem Hauptordner
  * kopieren, dann die Befehle aus `.minimap/worktree.json` des Worktrees
- * ausführen, sonst die Installation zur Lockdatei. Was gilt, entscheiden
+ * ausführen, sonst die Installation zur Lockdatei; Befehle nur, wenn der
+ * Nutzer genau diese für den Ordner zugelassen hat (Q34). Was gilt, entscheiden
  * `src/shared/git/worktree-include.ts` und `src/shared/git/worktree-setup.ts`.
  * Nie eine Ausnahme: Ein Fehler ist ein Ergebnis, der Worktree bleibt.
  */
@@ -11,6 +12,7 @@ import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
 import { includedIn, includePlan, parseIgnoredEntries, parseWorktreeInclude } from '../../shared/git/worktree-include'
 import {
   lockfileNames,
+  sameCommands,
   setupPlan,
   WORKTREE_CONFIG,
   type SetupPlan,
@@ -20,7 +22,9 @@ import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktr
 import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { PreparationFiles, WorktreeFiles } from '../ports/git-files'
-import type { SetupRunReason, SetupShell } from '../ports/setup-shell'
+import type { PrepareResult } from '../../shared/git/worktree-preparation'
+import type { SetupShell } from '../ports/setup-shell'
+import type { SetupApprovals } from './setup-approval'
 
 /** Die Datei mit den Mustern, im Hauptordner. */
 const INCLUDE_FILE = '.worktreeinclude'
@@ -34,6 +38,8 @@ export interface PrepareSources {
   files: Pick<WorktreeFiles, 'kind'> & PreparationFiles
   setup: SetupShell
   platform: PathPlatform
+  /** Welche Befehle der Nutzer je Ordner zugelassen hat (Q34). */
+  approvals: SetupApprovals
 }
 
 /** Wohin die Vorbereitung berichtet, und womit ihre Befehle laufen. */
@@ -45,20 +51,13 @@ interface PrepareReport {
   /** Variablen für die Befehle (`worktreeEnvironment`). */
   env: Readonly<Record<string, string>>
   signal?: AbortSignal | undefined
+  /**
+   * Die Befehle, die der Nutzer gerade mit „Ausführen“ zugelassen hat (Q34).
+   * Dann sind die Dateien schon kopiert; die Zustimmung gilt nur, wenn der
+   * Worktree noch genau diese Befehle nennt.
+   */
+  approved?: readonly string[] | undefined
 }
-
-/**
- * Wie die Vorbereitung scheiterte: beim Kopieren (`ignored`: Git nannte die
- * ignorierten Dateien nicht; `files`: diese ließen sich nicht kopieren) oder an
- * einem Befehl (Exit-Code oder Grund).
- */
-type PrepareFailure =
-  | { step: 'copy'; ignored: true }
-  | { step: 'copy'; files: string[] }
-  | { step: 'setup'; command: string; exitCode: number }
-  | { step: 'setup'; command: string; reason: SetupRunReason }
-
-export type PrepareResult = { ok: true } | ({ ok: false } & PrepareFailure)
 
 const systemOf = (platform: PathPlatform): SetupSystem => (platform === 'win32' ? 'windows' : 'posix')
 
@@ -94,7 +93,7 @@ async function copyIncluded(
   if (!found) return { ok: false, step: 'copy', ignored: true }
   const failed: string[] = []
   for (const file of found) {
-    const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file))
+    const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file), worktree)
     if (copied === 'failed') failed.push(file)
   }
   return failed.length ? { ok: false, step: 'copy', files: failed } : { ok: true }
@@ -134,9 +133,18 @@ async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, re
   return { ok: true as const }
 }
 
+/** Darf die Vorbereitung diese Befehle ausführen? Eine frische Zustimmung merkt sie sich. */
+function allowed(environmentPath: string, commands: string[], approvals: SetupApprovals, approved?: readonly string[]) {
+  if (!sameCommands(approved, commands)) return approvals.approved(environmentPath, commands)
+  approvals.approve(environmentPath, commands)
+  return true
+}
+
 /**
- * Bereitet den neuen Worktree `worktree` vor: Dateien, dann Befehle. Der
- * Schritt „Worktree wird vorbereitet“ beginnt nur, wenn es Befehle gibt.
+ * Bereitet den neuen Worktree `worktree` vor: Dateien, dann Befehle, die der
+ * Worktree selbst nennt. Der Schritt „Worktree wird vorbereitet“ beginnt nur,
+ * wenn es Befehle gibt; sind sie für den Ordner nicht zugelassen, endet die
+ * Vorbereitung dort mit der Frage danach (`approval`, Q34).
  */
 export async function prepareWorktree(
   environmentPath: string,
@@ -144,17 +152,23 @@ export async function prepareWorktree(
   sources: PrepareSources,
   report: PrepareReport
 ): Promise<PrepareResult> {
-  report.phase('copying')
-  const copied = await copyIncluded(environmentPath, worktree, sources)
-  if (!copied.ok) return copied
+  if (report.approved === undefined) {
+    report.phase('copying')
+    const copied = await copyIncluded(environmentPath, worktree, sources)
+    if (!copied.ok) return copied
+  }
   const plan = await setupPlanIn(worktree, sources)
   if (!plan) return { ok: true }
   report.phase('setup')
+  if (!allowed(environmentPath, plan.commands, sources.approvals, report.approved)) {
+    return { ok: false, step: 'setup', approval: plan.commands }
+  }
   return runSetup(worktree, plan, sources.setup, report)
 }
 
 /**
- * Die Vorbereitung, einmal im Zusammenbau angelegt. Beim Beenden der App bricht
+ * Die Vorbereitung, einmal im Zusammenbau angelegt. Mit `approved` (nach
+ * „Ausführen“) nur noch die Befehle. Beim Beenden der App bricht
  * `dispose` laufende Befehle ab, samt allem, was sie starteten.
  */
 export function createWorktreePreparation(sources: PrepareSources) {
@@ -165,7 +179,7 @@ export function createWorktreePreparation(sources: PrepareSources) {
       environmentPath: string,
       worktreePath: string,
       worktree: AgentWorktree,
-      report: Pick<PrepareReport, 'phase' | 'output'>
+      report: Pick<PrepareReport, 'phase' | 'output' | 'approved'>
     ): Promise<PrepareResult> {
       const controller = new AbortController()
       running.add(controller)

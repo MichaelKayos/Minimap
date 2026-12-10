@@ -407,7 +407,13 @@ describe('Worktree an Ticket und Feature (worktree-management/05)', () => {
     workflow.startSession(path, { template: workflow.defaultTemplate('ticket')!, text: 'Eigen' })
     await flush()
     expect(started).toHaveBeenLastCalledWith(
-      expect.objectContaining({ prompt: 'Eigen', worktree: { kind: 'existing', path: own.path } }),
+      expect.objectContaining({
+        // Mit dem Absatz für den Agenten (worktree-management/07, Q24); der Start setzt den Worktree ein.
+        prompt: expect.stringMatching(
+          /^Eigen\n\nDu arbeitest im Worktree \{\{worktree\}\} .* Dein Ticket liegt im Worktree unter /
+        ),
+        worktree: { kind: 'existing', path: own.path }
+      }),
       { path, stage: 'verify' }
     )
   })
@@ -434,6 +440,28 @@ describe('Worktree an Ticket und Feature (worktree-management/05)', () => {
     workflow.startSession(other)
     await flush()
     expect(started.mock.lastCall![0]).not.toHaveProperty('worktree')
+  })
+
+  it('„Neue Session“ im Board in einem neuen Worktree bekommt den Absatz für den Agenten, ohne Ticket (07, Q24)', async () => {
+    workflow.config = { ...workflow.config!, worktreeDefault: true }
+    fakeApi().newSession.worktreeForm.mockResolvedValue({
+      base: 'main',
+      bases: ['main'],
+      dirty: false,
+      short: 'ab12',
+      names: { name: 'n', branch: 'minimap/n', path: '/r/n' }
+    })
+    await workflow.startBoardSession('alpha')
+    await flush()
+    expect(started).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        prompt:
+          'B Alpha .scratch/alpha\n\nDu arbeitest im Worktree {{worktree}} (Branch {{branch}}, Basis {{base}}). ' +
+          'Committe auf diesem Branch und merge nicht selbst.',
+        worktree: { kind: 'new', base: 'main', short: 'ab12', feature: 'alpha' }
+      }),
+      undefined
+    )
   })
 
   it('läuft im Worktree des Tickets eine Session, fragt nur der Worktree, nicht auch das Ticket', async () => {

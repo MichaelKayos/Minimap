@@ -14,6 +14,8 @@ import {
 } from '../../start/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
+import StartApproval from './StartApproval.vue'
+import StartFailure from './StartFailure.vue'
 
 /**
  * Der Aufbau einer Session als Liste von Schritten, auf der Fläche des
@@ -23,6 +25,8 @@ import { terminalLookFor } from '../../terminal/terminal-look'
  * „In Minimap bestätigen“ (dann fragt es im Terminal der App selbst). Scheitert
  * die Vorbereitung eines neuen Worktrees, stattdessen „Abbrechen“ und „Trotzdem
  * starten“; ihre Ausgabe lässt sich aufklappen (worktree-management/06).
+ * Warten ihre Befehle auf Zustimmung, stehen sie da mit „Ohne Vorbereitung
+ * starten“ und „Ausführen“ (Q34).
  */
 const props = defineProps<{
   build: Build
@@ -31,7 +35,14 @@ const props = defineProps<{
   /** Nimmt vor dem ersten Bild die Tastatur. */
   takesKeys?: boolean
 }>()
-const emit = defineEmits<{ retry: []; confirm: []; anyway: []; cancel: []; key: [event: KeyboardEvent] }>()
+const emit = defineEmits<{
+  retry: []
+  confirm: []
+  anyway: []
+  run: []
+  cancel: []
+  key: [event: KeyboardEvent]
+}>()
 
 const { fontFamily, fontSize } = terminalLookFor(api.host)
 const root = useTemplateRef('root')
@@ -82,7 +93,8 @@ function keydown(event: KeyboardEvent): void {
  * Meldung und Knöpfe eines gescheiterten Schritts und die Ausgabe nehmen den Klick an.
  */
 function mousedown(event: MouseEvent): void {
-  if (event.target instanceof Element && event.target.closest('.failure, .output-toggle, .step-output')) return
+  if (event.target instanceof Element && event.target.closest('.failure, .approval, .output-toggle, .step-output'))
+    return
   event.preventDefault()
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
 }
@@ -121,29 +133,22 @@ onUnmounted(stopTicking)
           </button></span
         >
         <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
-        <template v-if="step.state === 'failed'">
-          <div class="failure">
-            <p class="reason">{{ build.failure }}</p>
-            <section v-if="confirms" aria-labelledby="confirm-title">
-              <h2 id="confirm-title">{{ t.start.steps.confirmTitle }}</h2>
-              <p>{{ t.start.steps.confirmText }}</p>
-            </section>
-            <div v-if="anyway" class="actions">
-              <button type="button" class="button" @click="emit('cancel')">{{ t.start.steps.cancel }}</button>
-              <button type="button" class="button primary" @click="emit('anyway')">
-                {{ t.start.steps.startAnyway }}
-              </button>
-            </div>
-            <div v-else class="actions">
-              <button v-if="confirms" type="button" class="button primary" @click="emit('confirm')">
-                {{ t.start.steps.confirmTitle }}
-              </button>
-              <button type="button" class="button" :class="{ primary: !confirms }" @click="emit('retry')">
-                {{ t.start.steps.retry }}
-              </button>
-            </div>
-          </div>
-        </template>
+        <StartApproval
+          v-if="step.state === 'asking'"
+          :commands="build.failure"
+          @anyway="emit('anyway')"
+          @run="emit('run')"
+        />
+        <StartFailure
+          v-if="step.state === 'failed'"
+          :reason="build.failure"
+          :confirms="confirms"
+          :anyway="anyway"
+          @retry="emit('retry')"
+          @confirm="emit('confirm')"
+          @anyway="emit('anyway')"
+          @cancel="emit('cancel')"
+        />
       </li>
     </ol>
     <p v-if="slow" class="slow">{{ t.start.steps.slow }}</p>
@@ -223,9 +228,24 @@ onUnmounted(stopTicking)
   content: '✕';
 }
 
-/* Gescheitert und mit „Trotzdem starten“ übergangen (worktree-management/06). */
+/* Die Befehle der Vorbereitung warten auf Zustimmung (Q34). */
+.asking {
+  color: var(--text);
+}
+
+.asking .mark::before {
+  color: var(--accent);
+  content: '?';
+}
+
+/* Gescheitert oder ohne Vorbereitung gestartet: übergangen (worktree-management/06, Q34). */
+.declined,
 .skipped {
   color: var(--muted);
+}
+
+.declined .mark::before {
+  content: '–';
 }
 
 .skipped .mark::before {
@@ -271,20 +291,6 @@ onUnmounted(stopTicking)
   font-variant-numeric: tabular-nums;
 }
 
-.failure {
-  grid-column: 2 / -1;
-  max-width: 70ch;
-  margin: 4px 0 12px;
-  font-family: var(--sans);
-}
-
-.failure p {
-  margin: 6px 0 10px;
-  overflow-wrap: anywhere;
-  /* Der Grund aus dem Terminal kommt in Zeilen (T8). */
-  white-space: pre-line;
-}
-
 .typed {
   margin: 14px 0 0 calc(1.4em + 10px);
   max-width: 70ch;
@@ -292,18 +298,6 @@ onUnmounted(stopTicking)
   opacity: 0.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.failure h2 {
-  margin: 14px 0 0;
-  color: var(--text);
-  font-size: var(--text-base);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .slow {

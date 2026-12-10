@@ -4,6 +4,8 @@
  * Zusammenbau; `app/compose.ts` reicht sie an die Routen und an die Rückfrage beim Beenden.
  */
 import { setTimeout as pause } from 'node:timers/promises'
+import type { AgentWorktree } from '../../shared/git/worktree-agent'
+import { cwdMatches, pathPlatformFor } from '../../shared/path-containment'
 import type { ScopeOf } from '../page/window-scope'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
@@ -28,6 +30,30 @@ interface ActionSources {
   scopeOf: ScopeOf
   /** Der Zugang zu den Sessions (`terminal/terminals.ts`). */
   terminals: Terminals
+  /** Die Worktrees der Umgebungen: Fortsetzen im Worktree mit seinen Variablen (worktree-management/07). */
+  worktrees: {
+    rootsOf(environmentPath: string): readonly string[]
+    agentWorktreeOf(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
+  }
+}
+
+/**
+ * Der Worktree der Umgebung, in dem `cwd` liegt, auch in einem Unterordner
+ * (bei verschachtelten der innerste); `undefined` im Hauptordner. Scheitert die
+ * Auskunft, geht das Fortsetzen ohne die Variablen weiter, statt zu scheitern.
+ */
+export function worktreeOfCwd({ platform, worktrees }: Pick<ActionSources, 'platform' | 'worktrees'>) {
+  return async (environmentPath: string, cwd: string): Promise<AgentWorktree | undefined> => {
+    const root = worktrees
+      .rootsOf(environmentPath)
+      .filter((path) => cwdMatches(path, cwd, pathPlatformFor(platform.id)))
+      .reduce<string | undefined>(
+        (inner, path) => (inner === undefined || path.length > inner.length ? path : inner),
+        undefined
+      )
+    if (root === undefined) return undefined
+    return worktrees.agentWorktreeOf(environmentPath, root).catch(() => undefined)
+  }
 }
 
 /** Die Bündel je Aktion, wie die Routen der Sessions sie nehmen (`ipc/routes/sessions.ts`). */
@@ -64,6 +90,7 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       inRemovedWorktree: sessions.inRemovedWorktree,
       sessionIdOf: sessions.sessionIdOfAttachId,
       continuationOf,
+      worktreeOf: worktreeOfCwd(sources),
       terminals
     },
     stop: { ...stop, dialog, scopeOf },

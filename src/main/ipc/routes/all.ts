@@ -67,12 +67,13 @@ export interface RouteDependencies {
     | 'create'
     | 'form'
     | 'agentWorktreeOf'
+    | 'locationFolderOf'
     | 'cleanUpPreview'
     | 'cleanUp'
     | 'removeEntriesPreview'
     | 'removeEntries'
   > &
-    Partial<Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>>
+    Pick<WorktreePreparation, 'prepare' | 'expectsSetup'>
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher

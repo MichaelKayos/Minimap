@@ -49,7 +49,7 @@ function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
       <button type="button" class="button quiet" @click="once(() => answer('cancel'))">
         {{ t.sessionDialogs.cancel }} <kbd>{{ keys.cancel }}</kbd>
       </button>
-      <button type="button" class="button busy-new" @click="once(() => answer('new'))">
+      <button v-if="question.offersNew" type="button" class="button busy-new" @click="once(() => answer('new'))">
         <AppIcon name="branch" /> {{ words.newWorktree }}
       </button>
       <button type="button" class="button busy-here" @click="once(() => answer('here'))">

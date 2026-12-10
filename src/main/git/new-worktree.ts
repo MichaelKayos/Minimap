@@ -22,6 +22,7 @@ import {
 } from '../../shared/git/new-worktree'
 import { currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
+import type { NewWorktreeReason } from '../../shared/git/worktree-preparation'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
 import { isRelativeInside, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
@@ -45,22 +46,8 @@ export interface NewWorktreeSources {
   locationOf?: (environmentPath: string) => Promise<string>
 }
 
-/**
- * Warum kein Worktree entstand: `unavailable` Git taugt hier nicht (mehr),
- * `exists` kein freier Name, `exit` Git lehnte ab (Exit-Code und Meldung von
- * Git nur im Protokoll, nie im Text für den Nutzer), sonst der Grund des Ports
- * (`missing`, `timeout`, `failed`, `refused`).
- */
-type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
-
 /** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06). */
-export type NewWorktreeResult =
-  | { path: string; branch: string; base: string }
-  | {
-      reason: NewWorktreeReason
-      /** Veraltet: kommt nicht mehr; die Meldung von Git steht im Protokoll (`worktrees.add`). */
-      detail?: string
-    }
+export type NewWorktreeResult = { path: string; branch: string; base: string } | { reason: NewWorktreeReason }
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
