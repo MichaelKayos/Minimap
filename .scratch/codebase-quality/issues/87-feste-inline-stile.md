@@ -21,3 +21,4 @@ Gemeldet wird eine Zuweisung eines festen Werts (Literal oder Template ohne Ausd
 ## Comments
 
 - 2026-12-10, angelegt (Koordinator).
+- 2026-12-10, in den Plan Politur aufgenommen als Paket 5.13 (Welle 5).

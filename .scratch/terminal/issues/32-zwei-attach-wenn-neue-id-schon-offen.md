@@ -6,7 +6,7 @@
 
 **Blocked by:** –
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 Folgeticket aus [terminal/28](28-nach-clear-bleibt-altes-anhaengen.md) (Politur Paket 1.6) und dem Spec-Review der Welle 1.
 
@@ -27,3 +27,4 @@ Der Hauptprozess erkennt den Wechsel selbst (`clearedFrom` in `src/main/sessions
 ## Comments
 
 - 2026-12-10, angelegt aus dem Spec-Review der Welle 1 (Politur).
+- 2026-12-10, in den Plan Politur aufgenommen als Paket 5.12 (Welle 5), Modell `opus`; triagiert: ready-for-agent.

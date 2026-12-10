@@ -718,22 +718,24 @@ Bezug: `codebase-quality/62`, `codebase-quality/06`; Entscheidung vom 10. Dezemb
 
 Die früheren Wellen 4 und 5, dazu die Marken für IDs und Pfade. Die Pakete aus Electron berühren `src/main/adapters/electron`, den Build und die Paketprüfung. Die aus Terminal und Sessions berühren Adapter und reine Tabellen. Paket 5.11 berührt jeden Bereich und läuft zuletzt.
 
-| Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
-|---|---|---|---|---|---|---|
-| 5.1 | Die Oberfläche über `app://` statt `file://` | `technik` | task | M | – | `opus` |
-| 5.2 | Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar | `technik` | task | S | 5.1 | `opus` |
-| 5.3 | Absturzberichte, nur lokal | `technik` | task | S | – | `sonnet` |
-| 5.4 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
-| 5.5 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
-| 5.6 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
-| 5.7 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
-| 5.8 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
-| 5.9 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
-| 5.10 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
-| 5.11 | Marken für IDs und Pfade | `technik` | task | L | alle übrigen der Welle | `opus` |
-| 5.12 (`terminal/32`) | Zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist | `terminal` | bug | S | – | `opus` |
+| Paket | Ticket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
+|---|---|---|---|---|---|---|---|
+| 5.1 | technik/181 | Die Oberfläche über `app://` statt `file://` | `technik` | task | M | – | `opus` |
+| 5.2 | technik/182 | Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar | `technik` | task | S | 5.1 | `opus` |
+| 5.3 | technik/183 | Absturzberichte, nur lokal | `technik` | task | S | – | `sonnet` |
+| 5.4 | technik/184 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
+| 5.5 | terminal/51 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
+| 5.6 | terminal/52 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
+| 5.7 | sessions/51 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
+| 5.8 | sessions/52 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
+| 5.9 | sessions/53 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
+| 5.10 | terminal/53 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
+| 5.11 | technik/185 | Marken für IDs und Pfade | `technik` | task | L | alle übrigen der Welle | `opus` |
+| 5.12 | terminal/32 | Zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist | `terminal` | bug | S | – | `opus` |
+| 5.13 | codebase-quality/87 | Keine festen Inline-Stile in der Oberfläche (Zeile in `allowedCalls`) | `codebase-quality` | task | S | – | `sonnet` |
+| 5.14 | codebase-quality/88 | `v-html` nur für abgesichertes HTML | `codebase-quality` | task | S | – | `opus` |
 
-Reihenfolge: zuerst 5.1, 5.5 und 5.6. Danach 5.2, 5.3 und 5.12. Dann 5.4, 5.7, 5.8, 5.9 und 5.10. Paket 5.11 zuletzt und allein.
+Reihenfolge: zuerst 5.1, 5.5 und 5.6. Danach 5.2, 5.3 und 5.12. Dann 5.4, 5.7, 5.8, 5.9, 5.10, 5.13 und 5.14. Paket 5.11 zuletzt und allein. 5.13 und 5.14 kamen am 10. Dezember 2026 dazu (Prüfung von `eslint-plugin-obsidianmd`, siehe „Stand nach Welle 4“).
 
 ### 5.1 `app://` statt `file://`
 
