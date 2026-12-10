@@ -23,8 +23,11 @@ const props = defineProps<{
    * ein Klick macht ihr Feld aktiv. Nicht ausgegraut und mit Hover wie jede Zeile, denn sie bleibt klickbar.
    */
   inField?: boolean
-  /** „n beendet“, deren Sessions gerade archiviert werden: Kreis und Wort hinter dem Titel. */
-  busy?: boolean
+  /**
+   * Was an der Zeile gerade läuft, als Wort („wird archiviert …“, „wird fortgesetzt …“):
+   * steht hinter dem Titel, dazu ein Kreis. Leer, solange nichts läuft.
+   */
+  busy?: string | undefined
 }>()
 const emit = defineEmits<{ 'open-ticket': [path: string] }>()
 
@@ -70,7 +73,7 @@ function ticketClicked(event: MouseEvent): void {
     :aria-expanded="row.expanded"
     :aria-current="current ? 'true' : undefined"
     :data-key="node.key"
-    :aria-busy="busy || undefined"
+    :aria-busy="busy ? 'true' : undefined"
     :style="{ '--depth': row.depth }"
   >
     <span class="chevron" aria-hidden="true">
@@ -82,6 +85,7 @@ function ticketClicked(event: MouseEvent): void {
       <template v-if="node.kind === 'session'">
         <MarkedText :text="node.title" :query="query" />
         <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
+        <span v-if="busy" class="busy-label"> · {{ busy }}</span>
       </template>
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
@@ -92,8 +96,7 @@ function ticketClicked(event: MouseEvent): void {
         /></span>
       </template>
       <template v-else-if="node.kind === 'fold'"
-        >{{ t.sidebar.ended(node.children.length)
-        }}<span v-if="busy" class="busy-label"> · {{ t.sidebar.archiving }}</span></template
+        >{{ t.sidebar.ended(node.children.length) }}<span v-if="busy" class="busy-label"> · {{ busy }}</span></template
       >
       <template v-else>{{ node.title }}</template>
     </span>

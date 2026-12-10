@@ -5,6 +5,7 @@ import type { Failure } from '@src/shared/failure'
 import type { Session } from '@src/shared/session'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 import { session as buildSession } from '@tests/unit/builders'
 
@@ -76,6 +77,39 @@ describe('SessionTree: „Alle archivieren“ auf „n beendet“', () => {
     finish()
     await flushPromises()
     expect(wrapper.find('[data-key="fold:f:loose"] .spinner').exists()).toBe(false)
+  })
+
+  it('zeigt Kreis und „wird archiviert …“ an einer einzelnen Session, solange sie archiviert wird', async () => {
+    let finish: () => void = () => undefined
+    const { wrapper } = await tree(
+      [session('e1'), session('e2')],
+      () => new Promise((resolve) => (finish = () => resolve({ ok: true })))
+    )
+    await (await openFoldMenu(wrapper)).at(-1)!.trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-key="s:e1"]').trigger('contextmenu')
+    const archive = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Archivieren')
+    await archive!.trigger('click')
+    await flushPromises()
+    const row = wrapper.get('[data-key="s:e1"]')
+    expect(row.attributes('aria-busy')).toBe('true')
+    expect(row.attributes('aria-label')).toContain('wird archiviert …')
+    expect(row.find('.spinner').exists()).toBe(true)
+    expect(wrapper.get('[data-key="s:e2"]').attributes('aria-busy')).toBeUndefined()
+    finish()
+    await flushPromises()
+    expect(wrapper.find('[data-key="s:e1"] .spinner').exists()).toBe(false)
+  })
+
+  it('zeigt „wird fortgesetzt …“ an einer Session, solange sie fortgesetzt wird', async () => {
+    const { wrapper } = await tree([session('e1')], () => Promise.resolve({ ok: true }))
+    await (await openFoldMenu(wrapper)).at(-1)!.trigger('click')
+    await flushPromises()
+    useTerminalsStore().resuming.add('e1')
+    await flushPromises()
+    const row = wrapper.get('[data-key="s:e1"]')
+    expect(row.text()).toContain('wird fortgesetzt …')
+    expect(row.find('.spinner').exists()).toBe(true)
   })
 
   it('meldet Fehlschläge am Ende in einem Hinweis', async () => {
