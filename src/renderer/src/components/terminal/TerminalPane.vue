@@ -412,18 +412,24 @@ async function attach(): Promise<void> {
     const size = { cols: terminal.cols, rows: terminal.rows }
     // Ab jetzt bekommt die PTY nur neue, echte Größen; unter Windows gebremst.
     resizes = resizeThrottle((next) => api.terminal.resize({ sessionId, size: next }), sizing.resizeIntervalMs, size)
-    const attached = await api.terminal.attach({ sessionId, size })
-    await settleAttach(sessionId, attached)
+    const result = await api.terminal.attach({ sessionId, size })
+    if (result.ok) await settleAttach(sessionId, result.attached)
+    else attachFailed(sessionId, result.failure.message)
   } catch (error) {
-    store.attachDone(turn)
-    if (attachFollowUp('failed', unmounted) === 'nothing') return
-    setAttachState('ended')
-    screen.dispose()
-    const message = m().environment.terminal.openFailed(errorText(error))
-    failBeforeShown(message)
-    terminal.write(`${toBottomLine}${message}`)
-    store.fail(sessionId)
+    attachFailed(sessionId, errorText(error))
   }
+}
+
+/** Das Anhängen ist gescheitert (`busy`, `elsewhere` oder Unerwartetes): Der Grund steht im Terminal. */
+function attachFailed(sessionId: string, reason: string): void {
+  store.attachDone(turn)
+  if (attachFollowUp('failed', unmounted) === 'nothing') return
+  setAttachState('ended')
+  screen.dispose()
+  const message = m().environment.terminal.openFailed(reason)
+  failBeforeShown(message)
+  terminal.write(`${toBottomLine}${message}`)
+  store.fail(sessionId)
 }
 
 /** Tastatur nur im Vollbild. */

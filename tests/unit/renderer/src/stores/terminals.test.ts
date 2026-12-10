@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import type { ResumeSessionResult, Session } from '../../../../../src/shared/session'
+import type { ResumeSessionResult, Session, StopSessionResult } from '../../../../../src/shared/session'
 import type { TerminalExit } from '../../../../../src/shared/terminal'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
@@ -190,8 +190,8 @@ describe('Rang beim Anhängen', () => {
 
 describe('Beenden und Fortsetzen', () => {
   it('nimmt einer beendeten Session im Vollbild das Terminal und zeigt die Leseansicht', async () => {
-    let answer: (stopped: boolean) => void = () => {}
-    api.sessions.stop.mockReturnValue(new Promise<boolean>((resolve) => (answer = resolve)))
+    let answer: (result: StopSessionResult) => void = () => {}
+    api.sessions.stop.mockReturnValue(new Promise<StopSessionResult>((resolve) => (answer = resolve)))
     await store.open('a')
     expect(mainView.activeId).toBe('a')
 
@@ -202,7 +202,7 @@ describe('Beenden und Fortsetzen', () => {
     expect(api.sessions.stop).toHaveBeenCalledOnce()
     expect(api.sessions.stop).toHaveBeenCalledWith({ sessionId: 'a', title: 'Titel a', requestId: expect.any(Number) })
 
-    answer(true)
+    answer({ ok: true, stopped: true })
     await stopping
     expect(notices.pendingStops.has('a')).toBe(false)
     expect(mainView.activeId).toBeUndefined()
@@ -212,7 +212,18 @@ describe('Beenden und Fortsetzen', () => {
   })
 
   it('abgebrochen bleibt alles, wie es war, ohne Hinweis', async () => {
-    api.sessions.stop.mockResolvedValue(false)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: false })
+    await store.open('a')
+    await sessionMenu.stop(session('a'))
+    expect(mainView.activeId).toBe('a')
+    expect(store.openIds).toEqual(['a'])
+    expect(notices.stopNotice).toBeUndefined()
+    expect(notices.pendingStops.size).toBe(0)
+  })
+
+  it('gescheitert mit Grund im Ergebnis bleibt das Terminal; die Meldung zeigt der Hauptprozess', async () => {
+    const failure = { kind: 'busy', message: 'Die Terminalverbindung ließ sich nicht vollständig trennen.' } as const
+    api.sessions.stop.mockResolvedValue({ ok: false, failure })
     await store.open('a')
     await sessionMenu.stop(session('a'))
     expect(mainView.activeId).toBe('a')
@@ -233,7 +244,7 @@ describe('Beenden und Fortsetzen', () => {
   })
 
   it('„Fortsetzen“ im Hinweis bringt die beendete Session wieder ins Vollbild', async () => {
-    api.sessions.stop.mockResolvedValue(true)
+    api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open('a')
     await sessionMenu.stop(session('a'))

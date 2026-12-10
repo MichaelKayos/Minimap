@@ -12,7 +12,8 @@ import {
   type SessionMenuChoice,
   type SessionMenuEntry,
   type SessionOverviews,
-  type StopQuestion
+  type StopQuestion,
+  type StopSessionResult
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
@@ -91,6 +92,13 @@ const renameResult = schemaOf<RenameSessionResult>()(
   v.variant('ok', [v.object({ ok: v.literal(true) }), v.object({ ok: v.literal(false), failure })])
 )
 
+const stopResult = schemaOf<StopSessionResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), stopped: v.boolean() }),
+    v.object({ ok: v.literal(false), failure })
+  ])
+)
+
 const stopQuestion = schemaOf<StopQuestion>()(
   v.object({ requestId: v.number(), message: v.string(), detail: v.string() })
 )
@@ -130,12 +138,12 @@ export const sessions = {
   resume: request('sessions.resume', { in: sessionId, out: resumeResult }),
   /**
    * Beendet eine Session mit Ort *App* oder *Hintergrund*. Beim Status *läuft*
-   * fragt die App vorher nach. Scheitert es, meldet sie das selbst. `true`: Die
-   * Session läuft nicht mehr.
+   * fragt die App vorher nach. Scheitert es, meldet sie das selbst; der Grund
+   * steht auch im Ergebnis. `stopped: true`: Die Session läuft nicht mehr.
    */
   stop: request('sessions.stop', {
     in: v.object({ sessionId, title: name, requestId }),
-    out: v.boolean()
+    out: stopResult
   }),
   /** Die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
   stopQuestion: event('sessions.stop-question', stopQuestion),

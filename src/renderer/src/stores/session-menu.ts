@@ -41,7 +41,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     notices.pendingStops.set(id, pending)
     let success: boolean
     try {
-      if (!(await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId }))) return
+      const result = await api.sessions.stop({ sessionId: id, title: pending.title, requestId: pending.requestId })
+      // Abgebrochen, oder gescheitert: Die Meldung dazu zeigt der Hauptprozess.
+      if (!result.ok || !result.stopped) return
       // Ein gescheitertes Terminal hatte kein `attach` mehr, das enden konnte.
       if (terminals.openIds.includes(id)) terminals.showStopped(id)
       success = true

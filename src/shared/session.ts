@@ -170,5 +170,11 @@ export type ResumeSessionResult =
 /** Ergebnis von „Umbenennen“. */
 export type RenameSessionResult = { ok: true } | { ok: false; failure: Failure }
 
+/**
+ * Ergebnis von „Beenden“. `stopped: false`: ohne Fehler nicht beendet, etwa
+ * nach „Abbrechen“ in der Rückfrage oder weil die geprüfte ID nicht mehr läuft.
+ */
+export type StopSessionResult = { ok: true; stopped: boolean } | { ok: false; failure: Failure }
+
 /** Ergebnis von „Archivieren“ im Session-Baum. */
 export type ArchiveSessionResult = RenameSessionResult

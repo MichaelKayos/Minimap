@@ -9,9 +9,10 @@
  * Wirkung an einer PTY tut: `terminal-runtime.ts`; die Schritte des Anhängens:
  * `attach-attempt.ts`; das Bild eines Terminals: `screen-requests.ts`.
  */
-import { Failed } from '../../shared/failure'
+import type { Failure } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { PathPlatform } from '../../shared/path-containment'
+import type { StopSessionResult } from '../../shared/session'
 import {
   isChanging,
   isResuming,
@@ -23,7 +24,7 @@ import {
 } from '../../shared/sessions/session-access'
 import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
 import type { Page } from '../ports/page'
-import type { TerminalScreen, TerminalSize } from '../../shared/terminal'
+import type { AttachSessionResult, TerminalScreen, TerminalSize } from '../../shared/terminal'
 import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
@@ -58,6 +59,9 @@ interface TerminalParts extends PtyParts {
 
 export type Terminals = ReturnType<typeof createTerminals>
 
+/** Ein `claude attach` der Session endet noch: Daneben startet kein neues, und kein Beenden beginnt. */
+const detachIncomplete = (): Failure => ({ kind: 'busy', message: messages().failures.stop.detachIncomplete })
+
 /** Die Terminals und der Zugang zu den Sessions eines Prozesses. */
 export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */
@@ -73,7 +77,7 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
   /** Das laufende Fortsetzen je Session; ein Doppelklick bekommt sein Ergebnis. */
   const resumes = new Map<string, ResumeRun>()
   /** Das laufende Beenden je Session. */
-  const stops = new Map<string, Promise<boolean>>()
+  const stops = new Map<string, Promise<StopSessionResult>>()
   const screens = createScreenRequests()
 
   const perform: Performers<AccessEffect> = {
@@ -130,25 +134,30 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
   /**
    * Startet `claude attach <attachId>` für die Session. Hat dieses Fenster sie
    * schon offen, passiert nichts. Hat ein anderes sie offen, ebenso, aber das
-   * Ergebnis ist `false`.
+   * Ergebnis ist `attached: false`. Endet ihr `attach` noch, ist es `busy`.
    */
-  function attachTerminal(session: AttachTarget, size: TerminalSize, owner: Page): boolean {
+  function attachTerminal(session: AttachTarget, size: TerminalSize, owner: Page): AttachSessionResult {
     const effects = dispatchTerminal({ type: 'attach', sessionId: session.id, owner: owner.id, size }, (effect) =>
       openAttachPty(ptyParts, session, effect, owner, dispatchTerminal)
     )
     const refused = effects.find((effect) => effect.kind === 'refused')
     // Neben einem endenden `claude attach` läuft kein neues: `attachSession` wartet vorher darauf.
-    if (refused?.reason === 'ending') throw new Failed('busy', messages().failures.stop.detachIncomplete)
+    if (refused?.reason === 'ending') return { ok: false, failure: detachIncomplete() }
     if (!refused) endWithWindow(owner)
-    return !refused
+    return { ok: true, attached: !refused }
   }
 
   /**
    * Hängt die Session für `asking` an, wenn der Zugang es erlaubt (`nextAccess`).
-   * `false`: Ein anderes Fenster hat sie reserviert, fortgesetzt oder offen,
+   * `attached: false`: Ein anderes Fenster hat sie reserviert, fortgesetzt oder offen,
    * oder die Seite lud beim Warten neu.
    */
-  function attachSession(sessionId: string, size: TerminalSize, asking: Page, steps: AttachSteps): Promise<boolean> {
+  function attachSession(
+    sessionId: string,
+    size: TerminalSize,
+    asking: Page,
+    steps: AttachSteps
+  ): Promise<AttachSessionResult> {
     const attempt = ++lastId
     // Der Seitenaufruf, der fragt, vor allem Warten: Lädt die Seite neu, ist er zu Ende (terminal/23).
     const scope = scopeOf(asking)
@@ -241,7 +250,7 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
    * Beendet die Session mit `run`. Der Eintrag entsteht ohne Warten: So kommt
    * kein Anhängen dazwischen. Läuft schon ein Beenden, gilt dessen Ergebnis.
    */
-  function stopSession(sessionId: string, run: () => Promise<boolean>): Promise<boolean> {
+  function stopSession(sessionId: string, run: () => Promise<StopSessionResult>): Promise<StopSessionResult> {
     const effects = dispatch({ type: 'stop-begin', sessionId })
     if (effects.some((effect) => effect.kind === 'stop-joined')) return stops.get(sessionId)!
     const result = Promise.resolve()
@@ -292,7 +301,7 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
     /** Wartet auf jedes laufende Beenden. `false`: Mindestens eines ist gescheitert. */
     async stopsSucceeded(): Promise<boolean> {
       const results = await Promise.allSettled(stops.values())
-      return results.every(({ status }) => status === 'fulfilled')
+      return results.every((result) => result.status === 'fulfilled' && result.value.ok)
     },
     /** `false`: Die Session wird schon umbenannt. Dann bleibt es beim laufenden. */
     beginRename(sessionId: string): boolean {
@@ -340,13 +349,12 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
      * Beendet vor dem Beenden der Session ihr `attach`, in welchem Fenster es auch
      * ist, und wartet auf sein Ende, auch wenn die App es schon vorher getrennt hat:
      * Fängt `claude attach` erst danach an, weckt es die Session wieder auf.
+     * `busy`: Es endete nicht rechtzeitig; dann beginnt kein Beenden.
      */
-    async closeTerminal(sessionId: string): Promise<void> {
+    async closeTerminal(sessionId: string): Promise<Failure | undefined> {
       dispatchTerminal({ type: 'close', sessionId })
       await terminalsEnded(sessionId)
-      if (endingOf(state.terminals, sessionId).length) {
-        throw new Failed('busy', messages().failures.stop.detachIncomplete)
-      }
+      return endingOf(state.terminals, sessionId).length ? detachIncomplete() : undefined
     },
     detachAllTerminals(): void {
       dispatchTerminal({ type: 'detach-all' })

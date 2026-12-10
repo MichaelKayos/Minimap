@@ -1,10 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
-import type { PtyExit } from '../../../../../../src/shared/terminal'
+import type { AttachSessionResult, PtyExit } from '../../../../../../src/shared/terminal'
 import TerminalPane from '../../../../../../src/renderer/src/components/terminal/TerminalPane.vue'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import { session } from '../../../../builders'
+import { createFakeApi } from '../../../../fake-api'
+import { terminal } from '../../../../../../src/shared/contract/terminal'
+import { Failed } from '../../../../../../src/shared/failure'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal geschrieben wird. */
 const xterm = vi.hoisted(() => ({ instances: [] as { written: string[] }[] }))
@@ -109,5 +112,29 @@ describe('TerminalPane: Abbau (terminal/28)', () => {
     store.syncWithSessions([session({ id: 'b', replaces: ['a'], location: 'background' })])
     wrapper.unmount()
     expect(api.terminal.detach).toHaveBeenCalledExactlyOnceWith({ sessionId: 'a', movedTo: 'b' })
+  })
+})
+
+describe('TerminalPane: Anhängen scheitert (sessions/50)', () => {
+  const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
+
+  async function failedWith(answer: () => AttachSessionResult): Promise<string[]> {
+    const api = createFakeApi()
+    api.answer(terminal.attach, answer)
+    const { wrapper } = mountWithApp(TerminalPane, { props: { sessionId: 'a', fullscreen: true }, attach: true, api })
+    const written = xterm.instances.at(-1)!.written
+    // Das Anhängen wartet auf Schrift und Layout (`calmLayout`), dann auf die Antwort.
+    await vi.waitFor(() => expect(written.join('')).toContain('Öffnen nicht möglich'))
+    wrapper.unmount()
+    return written
+  }
+
+  it('zeigt `busy` als Ergebnis mit demselben Satz wie früher als abgelehnte Anfrage', async () => {
+    const asResult = await failedWith(() => ({ ok: false, failure: { kind: 'busy', message } }))
+    const asRejection = await failedWith(() => {
+      throw new Failed('busy', message)
+    })
+    expect(asResult.join('')).toContain(`Öffnen nicht möglich: ${message}`)
+    expect(asResult).toEqual(asRejection)
   })
 })
