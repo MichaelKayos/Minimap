@@ -22,10 +22,15 @@ import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-p
 import type { Page } from '../../../../src/main/ports/page'
 import type { PtyPort } from '../../../../src/main/ports/pty'
 import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
-import type { ScopeOf } from '../../../../src/main/page/window-scope'
+import { WindowPart, type ScopeOf } from '../../../../src/main/page/window-scope'
 import type { AppWindows, WindowParts } from '../../../../src/main/windows/windows'
 import type { Leave } from '../../../../src/main/windows/leave'
 import { app } from '../../../../src/shared/contract/app'
+import { canvas } from '../../../../src/shared/contract/canvas'
+import { explorer } from '../../../../src/shared/contract/explorer'
+import { git } from '../../../../src/shared/contract/git'
+import { preview } from '../../../../src/shared/contract/preview'
+import { search } from '../../../../src/shared/contract/search'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
@@ -57,6 +62,8 @@ function fakeWindows(windowParts: WindowParts): AppWindows {
       pages: () => started.pages,
       focusedPage: () => null,
       environmentPages: () => [],
+      // Jede Seite zeigt den Testordner als Umgebung; so erreichen Nachrichten die Teile je Fenster.
+      environmentOf: () => ({ path: folder }),
       startPage: () => null,
       focusPage: () => {
         throw new Error('Fenster weg')
@@ -594,6 +601,36 @@ describe('zwei Aufrufe von compose (technik/170)', () => {
     await asked
     expect(settled).toBe(false)
 
+    one.dispose()
+    two.dispose()
+  })
+
+  it('teilen keinen WindowPart: Explorer, Vorschau, Canvas, Suche und Branch baut jeder Zusammenbau selbst (technik/174)', async () => {
+    const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
+    const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
+      for (const spy of used) spy.mockClear()
+      const page = { id: 7 }
+      shell.send(explorer.showFolders.channel, page, [])
+      shell.send(preview.show.channel, page, { slot: 'primary' })
+      shell.send(canvas.show.channel, page, { slot: 'primary' })
+      shell.send(search.stop.channel, page)
+      shell.send(git.watchBranch.channel, page)
+      return new Set(used.flatMap((spy) => spy.mock.contexts))
+    }
+    const first = fakeShell()
+    const second = fakeShell()
+    const one = compose(parts(), first.shell)
+    const two = compose(parts(), second.shell)
+    await settle()
+
+    const partsOne = partsOf(first)
+    const partsTwo = partsOf(second)
+
+    // Je Bereich ein Teil: Explorer, Vorschau, Canvas, Suche, Branch.
+    expect(partsOne.size).toBe(5)
+    expect(partsTwo.size).toBe(5)
+    expect([...partsOne].filter((part) => partsTwo.has(part))).toEqual([])
+    for (const spy of used) spy.mockRestore()
     one.dispose()
     two.dispose()
   })

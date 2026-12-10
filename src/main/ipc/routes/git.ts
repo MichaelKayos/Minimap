@@ -1,6 +1,6 @@
 /** Anfragen des Bereichs Git. */
 import { git } from '../../../shared/contract/git'
-import { showGitBranch } from '../../git'
+import type { BranchWatch } from '../../git'
 import type { GitFiles } from '../../ports/git-files'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
@@ -11,12 +11,13 @@ export function routeGit(
   router: AppRouter,
   gitFiles: GitFiles,
   registry: Pick<WindowRegistry, 'environmentOf'>,
-  scopeOf: ScopeOf
+  scopeOf: ScopeOf,
+  branches: BranchWatch
 ): Disposable {
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
-      if (environment) showGitBranch(environment.path, sender, scopeOf, gitFiles)
+      if (environment) branches.showGitBranch(environment.path, sender, scopeOf, gitFiles)
     }
   })
 }

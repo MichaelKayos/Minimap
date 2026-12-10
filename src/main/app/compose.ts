@@ -13,7 +13,14 @@
  * leitet seine Schritte daraus ab und endet mit dem Abbau.
  */
 import { createAppFiles, type AppFiles, type SystemHost } from '../host'
-import { createAutoSave } from '../explorer'
+import {
+  createAutoSave,
+  createCanvasWatch,
+  createExplorerWatch,
+  createFileSearch,
+  createPreviewWatch
+} from '../explorer'
+import { createBranchWatch } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
@@ -178,9 +185,9 @@ function build(
   // unter Windows den Helfer).
   const pty = parts.pty(log)
   own({ dispose: () => pty.shutdown() })
-  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156).
-  const scopes = createWindowScopes(log.error)
-  own(scopes)
+  // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/174).
+  const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({ platform, pty, log, scopeOf })
@@ -275,6 +282,11 @@ function build(
         quit,
         registry,
         scopes,
+        explorers: createExplorerWatch(),
+        previews: createPreviewWatch(),
+        canvases: createCanvasWatch(),
+        searches: createFileSearch(),
+        branches: createBranchWatch(),
         system,
         menus: parts.menus,
         appData,
