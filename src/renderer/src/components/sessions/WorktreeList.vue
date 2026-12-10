@@ -8,7 +8,7 @@
  * öffnet die Ansicht, Umschalt+F10 oder die Kontextmenü-Taste das Menü ⋯,
  * ebenso Rechtsklick (Q30).
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { menuEntries, worktreeMenuCommands, type WorktreeMenuState } from '../../../../shared/commands'
 import { worktreeName, type WorktreeView } from '../../../../shared/git/worktrees'
 import type { Session } from '../../../../shared/session'
@@ -25,6 +25,7 @@ import { useWorktreesStore } from '../../stores/worktrees'
 import ContextMenu from '../frame/ContextMenu.vue'
 import WorktreeItem from './WorktreeItem.vue'
 import WorktreeMainRow from './WorktreeMainRow.vue'
+import { focusMenuOpener } from '../../shell/menu-focus'
 
 const emit = defineEmits<{
   /** Die Ansicht eines Worktrees; `null` der Hauptordner. */
@@ -134,11 +135,7 @@ function showMenu(path: string, x: number, y: number, opener: HTMLElement): void
 
 function closeMenu(restoreFocus: boolean): void {
   menu.value = undefined
-  // Hat die Wahl einen Dialog geöffnet, bleibt der Fokus dort.
-  if (restoreFocus)
-    void nextTick(() => {
-      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
-    })
+  if (restoreFocus) focusMenuOpener(() => menuOpener)
 }
 
 const menuWorktree = computed(() => store.worktrees.find(({ path }) => path === menu.value?.path))

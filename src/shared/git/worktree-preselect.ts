@@ -7,7 +7,7 @@
  * in `fixtures/git/worktree-preselect.json`.
  */
 import { isLiveSession } from '../workflow/board'
-import type { Session, SessionStatus } from '../session'
+import { sessionStatuses, type Session } from '../session'
 import { slugOf } from './new-worktree'
 import type { WorktreeOwner, WorktreeView } from './worktrees'
 
@@ -68,11 +68,8 @@ export function preselectWorktree(
   return preferNew ? { kind: 'new' } : { kind: 'none' }
 }
 
-/** Die Dringlichkeit nach `sessionStatuses`: braucht dich vor frei vor läuft. */
-const URGENCY: Record<SessionStatus, number> = { 'needs-you': 0, free: 1, running: 2, ended: 3 }
-
-/** Eine eben gefundene Session ohne Status zählt wie „läuft“. */
-const urgency = ({ status }: Pick<Session, 'status'>): number => URGENCY[status ?? 'running']
+/** Die Dringlichkeit in der Reihenfolge von `sessionStatuses`; eine eben gefundene Session ohne Status zählt wie „läuft“. */
+const urgency = ({ status }: Pick<Session, 'status'>): number => sessionStatuses.indexOf(status ?? 'running')
 
 /**
  * Die Session, nach der die Rückfrage fragt (Q12): eine im Worktree `path`,

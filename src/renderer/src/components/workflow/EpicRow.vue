@@ -6,7 +6,7 @@
  * der ⋯-Knopf neben der Karte oder die Kontextmenü-Taste (Umschalt+F10), mit
  * Pfeiltasten; Esc gibt den Fokus zurück. Ein Klick auf die Karte öffnet das Epic.
  */
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { EpicCard as Card } from '../../../../shared/workflow/backlog'
 import { menuEntries, epicMenuCommands, type EpicMenuState } from '../../../../shared/commands'
 import { api } from '../../app/api'
@@ -16,6 +16,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import ContextMenu from '../frame/ContextMenu.vue'
 import EpicCard from './EpicCard.vue'
+import { focusMenuOpener } from '../../shell/menu-focus'
 
 const props = defineProps<{ card: Card; compact?: boolean | undefined }>()
 
@@ -61,11 +62,7 @@ function fromButton(event: MouseEvent): void {
 
 function close(restoreFocus: boolean): void {
   menu.value = undefined
-  // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus)
-    void nextTick(() => {
-      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
-    })
+  if (restoreFocus) focusMenuOpener(() => menuOpener)
 }
 </script>
 
