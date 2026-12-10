@@ -195,7 +195,7 @@ useWindowKey(onKey)
             <button
               v-if="openCard.listed"
               type="button"
-              class="icon-button edit"
+              class="icon-button square edit"
               :aria-label="t.workflow.features.epics.editLabel"
               :title="t.workflow.features.epics.editLabel"
               :aria-disabled="!workflow.config || undefined"
@@ -521,12 +521,6 @@ useWindowKey(onKey)
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-.name-line .edit {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
 }
 
 .name-line .edit .ui-icon {

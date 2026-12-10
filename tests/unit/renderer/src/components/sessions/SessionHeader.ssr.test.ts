@@ -21,13 +21,13 @@ describe('SessionHeader', () => {
       ]
     })
     expect(html).toContain('<header class="bar status-running">')
-    expect(html).toContain('<h1 class="title" title="Entwurf">\n<svg class="title-icon"')
+    expect(html).toContain('<h1 class="title" title="Entwurf">\n<svg class="line-icon small title-icon"')
     expect(html).toContain('<span class="status-word" title="läuft: arbeitet, du musst nichts tun">läuft</span>')
     expect(html).toContain('<span class="fact" title="Modell">claude-opus</span>')
     expect(html).toContain('<span class="fact" title="Läuft im Hintergrund.">Hintergrund</span>')
     expect(html).toContain('<span class="fact subagent-count" title="Suche · läuft">1 Subagent</span>')
     // Umbenennen und Beenden liegen im ⋯-Menü (app-rahmen/38); ✕ nur, wenn mehr als ein Feld offen ist.
-    expect(html).toContain('class="button quiet pane-more"')
+    expect(html).toContain('class="button quiet square pane-more"')
     expect(html).toContain('class="button split-session"')
     expect(html).not.toContain('class="button stop"')
     expect(html).not.toContain('close-pane')
@@ -37,13 +37,13 @@ describe('SessionHeader', () => {
     const html = await renderHtml(SessionHeader, { sessions: [] })
     expect(html).toContain('<bdi>Neue Session</bdi>')
     expect(html).toMatch(/<span class="status-word" title="Status">startet<\/span>/)
-    expect(html).toMatch(/class="button quiet pane-more" disabled/)
+    expect(html).toMatch(/class="button quiet square pane-more" disabled/)
     expect(html).toMatch(/class="button split-session"[^>]* disabled/)
   })
 
   it('zeigt in der Leseansicht das Verlaufs-Symbol und keinen Beenden-Knopf', async () => {
     const html = await renderHtml(SessionHeader, { sessionId: 's1', sessions: [session()], reading: true })
-    expect(html).not.toContain('class="title-icon"')
+    expect(html).not.toContain('title-icon')
     expect(html).not.toContain('button stop')
   })
 

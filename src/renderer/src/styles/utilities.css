@@ -18,6 +18,13 @@
   stroke-linejoin: round;
 }
 
+/* Klein in Kopfzeilen und Knöpfen: 14 px, feinerer Strich. */
+.line-icon.small {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.3;
+}
+
 /* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
 .visually-hidden {
   position: absolute;

@@ -28,7 +28,7 @@ const t = useMessages()
     :disabled="props.disabled"
     @click="drag.openPicker(props.pane)"
   >
-    <svg viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="line-icon small" viewBox="0 0 16 16" aria-hidden="true">
       <rect x="2" y="3" width="12" height="10" rx="1.5" />
       <path d="M8 3v10" />
     </svg>
@@ -43,15 +43,6 @@ const t = useMessages()
   flex-shrink: 0;
   align-items: center;
   gap: 5px;
-}
-
-svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
 }
 
 @container (max-width: 390px) {

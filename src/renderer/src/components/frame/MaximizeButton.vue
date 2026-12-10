@@ -23,38 +23,16 @@ const label = computed(() => (restoring.value ? t.value.environment.pane.restore
   <button
     v-if="view.isSplit && pane !== undefined"
     type="button"
-    class="button quiet maximize-pane"
+    class="button quiet square maximize-pane"
     :title="shortcut.titled(label, 'maximize')"
     :aria-label="label"
     @click="view.toggleMaximized(pane)"
   >
-    <svg v-if="restoring" viewBox="0 0 16 16" aria-hidden="true">
+    <svg v-if="restoring" class="line-icon small" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M6 2v4H2m8-4v4h4M6 14v-4H2m8 4v-4h4" />
     </svg>
-    <svg v-else viewBox="0 0 16 16" aria-hidden="true">
+    <svg v-else class="line-icon small" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M10 2h4v4m0-4-5 5M6 14H2v-4m0 4 5-5" />
     </svg>
   </button>
 </template>
-
-<style scoped>
-.maximize-pane {
-  flex-shrink: 0;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-
-svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-</style>

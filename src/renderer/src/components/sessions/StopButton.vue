@@ -34,7 +34,7 @@ function stop(): void {
   <button
     v-if="option"
     type="button"
-    class="button quiet stop-session"
+    class="button quiet square stop-session"
     :aria-disabled="!!blocked"
     :aria-label="blocked ? t.sessionDialogs.stop.blocked(blocked) : t.sessionDialogs.stop.stopSession"
     :title="blocked ?? t.sessionDialogs.stop.stopSession"
@@ -47,13 +47,6 @@ function stop(): void {
 </template>
 
 <style scoped>
-.stop-session {
-  flex-shrink: 0;
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-}
-
 .stop-session:hover:not([aria-disabled='true']) {
   color: var(--red);
 }
