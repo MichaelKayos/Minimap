@@ -28,7 +28,7 @@ So heute `createAppData`, `claudeCli`, `unixPty`, `windowsPty` in `src/main/app/
 
 ## Tests
 
-- Adapter: `tests/unit/main/adapters/`; Nutzer mit einem Ersatz aus `tests/fakes/` (etwa `tests/fakes/memory-files.ts`) statt `vi.mock`.
+- Adapter: `tests/unit/main/adapters/`; Nutzer mit einem Ersatz aus `tests/fakes/` (etwa `tests/fakes/memory-files.ts`) statt `vi.mock`. Der Ersatz besteht dieselbe Konformitätssuite für die Methoden, die er anbietet (`tests/unit/main/adapters/node-files/conformance.fake.test.ts`).
 - Kein Zustand auf Modulebene, kein `provide…`/`init…`: `tests/lint/zustand-auf-modulebene.test.ts`.
 
 Dateien ohne Tests: Weg A 6 (Schritte 1 bis 6), mit Route 8, mit Lint-Regel 10. Weg B 4.

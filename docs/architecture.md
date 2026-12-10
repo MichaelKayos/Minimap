@@ -44,6 +44,7 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 
 - **Entscheidung** (was geschieht, welcher Wert, welcher Text): reine Funktion in `src/shared`. Zeit kommt als Parameter; kein Dateisystem, kein Node, kein Electron.
 - **Zugang zum System**: Port in `src/main/ports/`, Adapter in `src/main/adapters/`, eingesetzt im Zusammenbau. Kein Setter auf Modulebene (`provide…`, `init…`); `let`, `Map` und `Set` auf Modulebene sind gedeckelt.
+- **Textdatei der Umgebung ändern oder anlegen**: ein Aufruf `files.update(environment, entry, change, { expect?, create? })` (Port `src/main/ports/environment-files.ts`, technik/166): lesen, gegen den Stand der Oberfläche prüfen (`expect`), rechnen, schreiben; bei einer Änderung von außen mit dem neuen Stand von vorn. `writeText` ruft nur der Adapter. Für Tickets ist der Helfer `writeTicket` in `src/main/workflow/write-ticket.ts`; die Schreiber im Board machen aus dem Ergebnis mit `writeOutcome` (`src/main/workflow/write-queue.ts`) ihr Ergebnis im Vertrag. `serially` dort nur für die Vergabe von Nummern.
 - **Verkehr zwischen Oberfläche und Hauptprozess**: nur über den Vertrag: `request` (Ergebnis), `message` (ohne Warten), `event` (vom Hauptprozess). Wann Anfrage, wann Nachricht: Kommentar oben in `src/shared/contract/define.ts`.
 - **Text der Oberfläche**: im Katalog, deutsch und englisch ([ADR 0005](adr/0005-eigener-katalog-statt-vue-i18n.md)). Logs bleiben deutsch.
 - **Ändern aus der Oberfläche**: im Store. Komponenten rufen `api.*` nur aus `componentApiAllowed` in `eslint.config.js`; Ereignisse (`on…`) und `api.host` immer.
@@ -88,7 +89,7 @@ Vor dem Verschieben einer Datei: `eslint-suppressions.json` zählt je Datei; ein
 
 Heutiger Stand; das Muster legt Paket 2.12 fest.
 
-- Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` (Liste in `src/shared/file-problem.ts`, Bedeutung an `src/main/ports/environment-files.ts`), etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`.
+- Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` (Liste in `src/shared/file-problem.ts`, Bedeutung an `src/main/ports/environment-files.ts`), etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`. Beim Schreiben im Board übersetzt nur `writeOutcome` aus `FileReason` (`changed`, `exists`, `refused`, sonst `failed` mit `FileProblem`); daneben Canvas (`src/main/explorer/canvas-file.ts`) und Editor (`saveProblemText`, Meldung als Text).
 - Über den Vertrag geht ein Dateifehler als Daten, `{ kind: 'failed', reason, entry }` (`FileProblem`, Schema `fileProblemFields` in `src/shared/contract/values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems. Die Oberfläche übersetzt ihn an einer Stelle: `fileProblemText` in `src/shared/file-problem.ts`, in der Oberfläche `fileProblemMessage` (`src/renderer/src/shell/readable-error.ts`). Seit technik/164.
 - Aktionen an Sessions liefern `{ ok: true, … }` oder `{ ok: false, failure }` mit `Failure` aus `src/shared/failure.ts` (`kind: FailureKind`, `message`).
 - Wirft ein Handler, macht `src/main/ipc/router.ts` daraus mit `ipcError` einen markierten Fehler; die Oberfläche liest ihn mit `remoteFailure`. Ein `Failed` trägt seine Art, alles andere wird `unexpected`; diesen protokolliert der Router. Die Oberfläche zeigt für `unexpected` einen allgemeinen Satz und den rohen Text nur unter „Details“ (`readableError`). Wer aus einem Fehler ein `Failure` braucht, nimmt `failureFrom` (in der Oberfläche `readableFailure`): Es behält die Art.
@@ -97,6 +98,6 @@ Heutiger Stand; das Muster legt Paket 2.12 fest.
 ## Tests
 
 - Unit-Tests: `tests/unit/` spiegelt `src/` (`tests/unit/main/`, `tests/unit/renderer/src/`, `tests/unit/shared/`). Vier Vitest-Projekte in `vitest.config.ts`: node, lint (Regeltests unter `tests/lint/`), dom (happy-dom, Fake-API statt `src/renderer/src/app/api.ts`), ssr (Dateien `*.ssr.test.ts`).
-- Hilfen: `tests/unit/mount.ts` (`mountWithApp`), `tests/unit/fake-api.ts`, `tests/unit/builders.ts`, `tests/unit/fake-window.ts`; Ersatzteile für Ports in `tests/fakes/`; Konformitätssuiten in `tests/files/`, `tests/file-watcher/`, `tests/pty/`.
+- Hilfen: `tests/unit/mount.ts` (`mountWithApp`), `tests/unit/fake-api.ts`, `tests/unit/builders.ts`, `tests/unit/fake-window.ts`; Ersatzteile für Ports in `tests/fakes/`; Konformitätssuiten in `tests/files/`, `tests/file-watcher/`, `tests/pty/`. Ein Ersatz besteht dieselbe Suite wie der Adapter, für die Methoden, die er anbietet (`memoryFiles`: `tests/unit/main/adapters/node-files/conformance.fake.test.ts`).
 - Sprachneutrale Fixtures für eine zweite Implementierung: `fixtures/`, ein Ordner je Bereich. Daten des E2E-Beispielprojekts: `tests/e2e/fixtures/`.
 - E2E unter `tests/e2e/`, siehe [electron-testing.md](electron-testing.md). PTY-Suite (`*.pty.test.ts`) mit `vitest.pty.config.ts`.
