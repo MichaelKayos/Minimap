@@ -219,7 +219,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     link!.activate(click, link!.text)
     await flushPromises()
     expect(showFile).toHaveBeenCalledOnce()
-    expect(showFile.mock.calls[0]).toStrictEqual(['src/foo.ts', { column: undefined, ...target }])
+    expect(showFile.mock.calls[0]).toStrictEqual(['src/foo.ts', target])
     wrapper.unmount()
   })
 
@@ -230,7 +230,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     const [link] = (await linksAt(1)) ?? []
     link!.activate(click, link!.text)
     await flushPromises()
-    expect(showFile).toHaveBeenCalledExactlyOnceWith('web/src/foo.ts')
+    expect(showFile).toHaveBeenCalledExactlyOnceWith('web/src/foo.ts', undefined)
     wrapper.unmount()
   })
 
@@ -258,7 +258,7 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     expect(handler.allowNonHttpProtocols).toBe(true)
     handler.activate(click, 'file:///C:/umgebung/src/foo.ts', range)
     await flushPromises()
-    expect(showFile).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    expect(showFile).toHaveBeenCalledExactlyOnceWith('src/foo.ts', undefined)
     expect(reveal).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
     for (const uri of ['file:///C:/Windows/win.ini', 'file:///C:/umgebung/src/weg.ts', 'mailto:a@example.com']) {
       handler.activate(click, uri, range)

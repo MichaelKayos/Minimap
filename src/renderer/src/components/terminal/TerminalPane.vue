@@ -16,8 +16,8 @@ import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useEnvironmentStore } from '../../stores/environment'
-import { useExplorerStore } from '../../stores/explorer'
 import { useViewStore } from '../../stores/view'
+import { useOpenFile } from '../../composables/use-open-file'
 import { useXterm } from '../../composables/use-xterm'
 import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
 import {
@@ -55,7 +55,6 @@ const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
 const environment = useEnvironmentStore()
-const explorer = useExplorerStore()
 const host = ref<HTMLElement>()
 const dragOverTerminal = ref(false)
 
@@ -79,15 +78,14 @@ const fileLinks: FileLinkSetup = {
   open: openFile
 }
 
+const openFileLikeSearch = useOpenFile()
+
 /**
  * Wie Cmd+P: die Datei in ihrem Feld oder daneben, dazu im Baum. Mit Zeile
  * springt das Feld dorthin (terminal/56); `:42-50` geht zu Zeile 42, ohne Auswahl.
  */
 function openFile({ entry, position }: FileLink): void {
-  void (position
-    ? mainView.showFile(entry, { line: position.line, column: position.column })
-    : mainView.showFile(entry))
-  explorer.reveal(entry)
+  void openFileLikeSearch(entry, position)
 }
 
 /** Das echte Ziel des Links unter der Maus (A2). */
