@@ -110,7 +110,7 @@ describe('Leistungsvertrag des Boards: Aufrufe am Port der Dateien', () => {
     const hash = read.tickets.find(({ path }) => path === first)!.hash
     const result = await updateTicket(
       {
-        board: { readWorkflow, serially: createSerially() },
+        state: { readWorkflow, serially: createSerially() },
         files: port.files,
         environmentPath: '/env',
         config,

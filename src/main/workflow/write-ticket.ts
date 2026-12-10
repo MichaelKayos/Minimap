@@ -43,7 +43,7 @@ async function isFeatureSunset(
 
 /** Holt die Fakten, die `change` braucht (`factsNeeded`). */
 async function gatherFacts(
-  { board, files, environmentPath, config }: BoardWrite,
+  { state, files, environmentPath, config }: BoardWrite,
   ticket: Ticket,
   change: Change
 ): Promise<ChangeFacts> {
@@ -51,7 +51,7 @@ async function gatherFacts(
   const facts: ChangeFacts = {}
   if (needed.reference !== undefined)
     facts.reference = (await checkReference(files, environmentPath, needed.reference)) ?? null
-  if (needed.board) facts.boardTickets = (await board.readWorkflow(files, environmentPath, config.root)).tickets
+  if (needed.board) facts.boardTickets = (await state.readWorkflow(files, environmentPath, config.root)).tickets
   if (needed.sunset) facts.featureSunset = await isFeatureSunset(files, environmentPath, config, ticket.feature)
   return facts
 }
@@ -132,7 +132,7 @@ export async function writeTicket(
  * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird.
  */
 export async function createTicket(write: BoardWrite, input: NewTicket): Promise<CreateResult> {
-  const { board, files, environmentPath, config, language } = write
+  const { state, files, environmentPath, config, language } = write
   if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'invalid', reason: 'name' }
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await checkRoot(files, environmentPath, config.root)
@@ -146,7 +146,7 @@ export async function createTicket(write: BoardWrite, input: NewTicket): Promise
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
-  return board.serially(queueKey(environmentPath, issues), () =>
+  return state.serially(queueKey(environmentPath, issues), () =>
     writeNewTicket(files, environmentPath, input, issues, created, language)
   )
 }

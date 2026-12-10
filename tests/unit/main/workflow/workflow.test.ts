@@ -34,7 +34,7 @@ const titles = {
 }
 /** Gedächtnis und Warteschlange des Boards, wie sie der Zusammenbau baut; für alle Fälle dieser Datei dieselben. */
 const readWorkflow = createWorkflowReader()
-const board: BoardState = { readWorkflow, serially: createSerially() }
+const state: BoardState = { readWorkflow, serially: createSerially() }
 const config = defaultConfig(titles, 'P', 'F', 'B')
 
 let temp: string
@@ -42,7 +42,7 @@ let environment: string
 
 /** Das Bündel für die Schreiber; `overrides` ersetzt einzelne Teile (Konfiguration, Sprache). */
 const write = (overrides: Partial<BoardWrite> = {}): BoardWrite => ({
-  board,
+  state,
   files: environmentFiles,
   environmentPath: environment,
   config,

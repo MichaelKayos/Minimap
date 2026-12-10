@@ -10,10 +10,10 @@ import { writeOutcome, type WriteOutcome } from './entries'
 
 /** Das Feature samt allen Tickets, oder warum es nicht geht. */
 export async function findFeature(
-  { board, files, environmentPath, config }: BoardWrite,
+  { state, files, environmentPath, config }: BoardWrite,
   id: string
 ): Promise<{ feature: Feature; tickets: Ticket[] } | { kind: 'refused'; reason: 'gone' | 'outside' }> {
-  const { features, tickets } = await board.readWorkflow(files, environmentPath, config.root)
+  const { features, tickets } = await state.readWorkflow(files, environmentPath, config.root)
   const feature = features.find((one) => one.id === id)
   if (!feature) return { kind: 'refused', reason: 'gone' }
   if (typeof (await files.kind(environmentPath, feature.path)) === 'object')
@@ -87,8 +87,8 @@ export async function assignEpic(
   write: BoardWrite,
   input: { epic: string; features: readonly { feature: string; hash: string }[] }
 ): Promise<EpicAssignment[]> {
-  const { board, files, environmentPath, config } = write
-  const { features } = await board.readWorkflow(files, environmentPath, config.root)
+  const { state, files, environmentPath, config } = write
+  const { features } = await state.readWorkflow(files, environmentPath, config.root)
   const results: EpicAssignment[] = []
   for (const { feature: id, hash } of input.features) {
     results.push({
