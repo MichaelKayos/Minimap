@@ -15,17 +15,14 @@ import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNewSessionStore } from '../../stores/new-session'
 import { useShellsStore } from '../../stores/shells'
-import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import MaximizeButton from './MaximizeButton.vue'
-import PaneMenu from './PaneMenu.vue'
+import PaneActions from './PaneActions.vue'
 
 const props = defineProps<{ pane: PaneId }>()
 const mainView = useViewStore()
 const drag = useDragStore()
 const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
-const terminals = useTerminalsStore()
 const shells = useShellsStore()
 const t = useMessages()
 
@@ -51,20 +48,7 @@ function chooseFile(): void {
         <h1 class="title">{{ t.environment.pane.empty }}</h1>
         <p class="facts">{{ t.environment.pane.emptyFacts }}</p>
       </div>
-      <div class="actions">
-        <MaximizeButton :pane="pane" />
-        <PaneMenu :pane="pane" :popup="false" />
-        <button
-          v-if="mainView.isSplit"
-          type="button"
-          class="button close-pane"
-          :title="t.environment.pane.close"
-          :aria-label="t.environment.pane.close"
-          @click="terminals.closePane(pane)"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
-      </div>
+      <PaneActions :pane="pane" />
     </header>
     <div class="body">
       <p v-if="starting" class="question" role="status">{{ t.environment.pane.starting }}</p>
@@ -139,29 +123,6 @@ function chooseFile(): void {
   font-size: var(--text-s);
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-}
-
-.actions svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-}
-
-.close-pane {
-  display: inline-flex;
-  align-items: center;
-  min-height: 29px;
-  padding: 3px 7px;
 }
 
 .body {

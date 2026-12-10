@@ -11,18 +11,13 @@ import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useShellsStore, type ShellEntry } from '../../stores/shells'
-import { useTerminalsStore } from '../../stores/terminals'
-import { useViewStore } from '../../stores/view'
 import { shellStateWord, shellTitle } from '../../terminal/shell-facts'
 import AppIcon from '../frame/AppIcon.vue'
-import MaximizeButton from '../frame/MaximizeButton.vue'
-import PaneMenu from '../frame/PaneMenu.vue'
+import PaneActions from '../frame/PaneActions.vue'
 
 const props = defineProps<{ shellId: string; pane: PaneId; current: boolean }>()
 
 const shells = useShellsStore()
-const terminals = useTerminalsStore()
-const view = useViewStore()
 const t = useMessages()
 const handle = usePaneHandle(() => props.pane)
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -49,20 +44,7 @@ defineExpose({ stage })
           <span v-if="shell.folder" class="fact folder" :title="shell.folder">{{ shell.folder }}</span>
         </p>
       </div>
-      <div class="actions">
-        <MaximizeButton :pane="pane" />
-        <PaneMenu :pane="pane" :popup="false" />
-        <button
-          v-if="view.isSplit"
-          type="button"
-          class="button close-pane"
-          :title="t.environment.pane.close"
-          :aria-label="t.environment.pane.close"
-          @click="terminals.closePane(pane)"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
-      </div>
+      <PaneActions :pane="pane" />
     </header>
     <div class="frame">
       <div ref="stage" class="stage"></div>
@@ -153,30 +135,6 @@ defineExpose({ stage })
 
 .folder {
   font-family: var(--mono);
-}
-
-.actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-}
-
-.actions svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-}
-
-.actions :deep(.button) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 29px;
-  padding: 3px 7px;
-  font-size: var(--text-s);
 }
 
 /* Wie der Rahmen des Terminals einer Session (PaneTerminal.vue). */

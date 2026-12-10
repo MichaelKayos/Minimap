@@ -69,7 +69,7 @@ vi.mock('@xterm/xterm', () => ({
 }))
 vi.mock('@xterm/addon-fit', () => ({
   FitAddon: class {
-    fit(): void {}
+    fit = vi.fn()
   }
 }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
