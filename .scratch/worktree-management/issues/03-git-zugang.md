@@ -41,3 +41,5 @@ Ergebnisse auf `e4b5a7c2`:
 - `npm run check`: grün, 522 Testdateien, 5942 Tests bestanden, 29 übersprungen.
 - `npm run quality:change -- --base 24cc423a` (Start des Branches): „No issues in 13 changed files“. Ohne `--base` misst es gegen den alten Stand von `main` (rund 2000 Dateien) und meldet geerbte Funde, keinen in diesem Ticket.
 - E2E mit Ersatzteilen: Im ersten Lauf scheiterte „Anordnung je Umgebung merken“ (app-rahmen/43; Seite beim Neustart geschlossen), der zweite volle Lauf bestand mit 146 von 146. Unsicherer Test, nicht von dieser Änderung.
+
+**2026-12-11:** Nach dem Merge von PR 20 (`4360d4a6`, 85 Konflikte gelöst) neu geprüft auf `09d50fbd`: `npm run check` grün (7600 Tests, Budget 679 kB von 960 kB); `quality:change` gegen den PR-20-Branch ohne neuen Befund. E2E-Stufe fake 171 grün, 7 rot; dieselben 7 scheitern auf `4360d4a6` ohne dieses Feature (Zwischenablage in 01, 02, 10, 11, 12). Die Rastermessung in 05 stockt gelegentlich auch auf der Basis (Leerlauf im Hauptprozess, kein Code der App).

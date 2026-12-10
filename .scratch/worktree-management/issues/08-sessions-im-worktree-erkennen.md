@@ -48,3 +48,5 @@ Ergebnisse auf `9c2eaab8`:
 - `npm run quality:change -- --base 6adeb171`: ohne Fund.
 - E2E mit Ersatzteilen: erster Lauf 145 bestanden, 2 gescheitert (07 „attach endet vor dem ersten Bild“, 14 „Anordnung je Umgebung merken“); zweiter voller Lauf 147 von 147.
 - Nicht im Bild geprüft: Kopfzeile und Kachel bei schmalen Breiten (jsdom misst keine Container-Abfragen).
+
+**2026-12-11:** Nach dem Merge von PR 20 (`4360d4a6`, 85 Konflikte gelöst) neu geprüft auf `09d50fbd`: `npm run check` grün (7600 Tests, Budget 679 kB von 960 kB); `quality:change` gegen den PR-20-Branch ohne neuen Befund. E2E-Stufe fake 171 grün, 7 rot; dieselben 7 scheitern auf `4360d4a6` ohne dieses Feature (Zwischenablage in 01, 02, 10, 11, 12). Die Rastermessung in 05 stockt gelegentlich auch auf der Basis (Leerlauf im Hauptprozess, kein Code der App).
