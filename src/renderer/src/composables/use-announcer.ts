@@ -5,7 +5,7 @@
  */
 import { nextTick, ref } from 'vue'
 import type { Messages } from '../../../shared/i18n/de'
-import { isComplete, stepLine, type Build } from '../start/start-steps'
+import { isComplete, stepLine, type Build } from '../sessions/start-steps'
 
 export const liveText = ref('')
 

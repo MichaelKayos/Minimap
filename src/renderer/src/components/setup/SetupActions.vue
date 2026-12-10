@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { submitLabel as submitKey } from '../../start/setup-state'
+import { submitLabel as submitKey } from '../../setup/setup-state'
 import { useStartupStore } from '../../stores/startup'
 import AppIcon from '../frame/AppIcon.vue'
 import StartSessionToggle from '../workflow/StartSessionToggle.vue'

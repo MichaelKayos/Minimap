@@ -20,7 +20,7 @@ import { allHalves, useLeaveGuardsStore } from './leave-guards'
 import { useStartupStore } from './startup'
 import { useViewStore } from './view'
 import type { Content, Half, Side } from '../sessions/split-view'
-import * as steps from '../start/start-steps'
+import * as steps from '../sessions/start-steps'
 import { exitCodeOfPty } from '../../../shared/terminal'
 
 /** Sessions, die nicht in der App laufen, öffnen sich als Leseansicht. */

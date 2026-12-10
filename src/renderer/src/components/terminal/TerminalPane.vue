@@ -29,7 +29,7 @@ import {
   terminalKeysFor,
   type TerminalAction
 } from '../../terminal/terminal-keys'
-import { isComplete } from '../../start/start-steps'
+import { isComplete } from '../../sessions/start-steps'
 import { linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'

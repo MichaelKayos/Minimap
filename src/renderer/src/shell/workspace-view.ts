@@ -5,7 +5,7 @@
  * Stand der Stores.
  */
 import { m } from '../composables/use-i18n'
-import { isComplete, type Build } from '../start/start-steps'
+import { isComplete, type Build } from '../sessions/start-steps'
 
 /** Etwas anderes füllt den Hauptbereich statt Raster oder Archiv. */
 export function isFullscreen(state: {

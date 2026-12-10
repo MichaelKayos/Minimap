@@ -12,7 +12,7 @@ import type { SetupStatus } from '../../../../shared/setup/model'
 import { followValue } from '../../../../shared/contract/follow-value'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../start/setup-state'
+import { dismissedStatus, shouldOffer, showHint as hintShown } from '../../setup/setup-state'
 import AppIcon from '../frame/AppIcon.vue'
 import SetupDialog from './SetupDialog.vue'
 

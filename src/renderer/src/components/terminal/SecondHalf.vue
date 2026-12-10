@@ -7,7 +7,7 @@
  */
 import { computed, useTemplateRef, type ClassValue } from 'vue'
 import type { Session } from '../../../../shared/session'
-import type { Build } from '../../start/start-steps'
+import type { Build } from '../../sessions/start-steps'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import FilePreview from '../explorer/FilePreview.vue'

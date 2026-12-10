@@ -30,14 +30,14 @@ import {
   rootToPlan,
   runInput,
   shouldStartSession
-} from '../../start/setup-state'
+} from '../../setup/setup-state'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { latest } from '../../shell/latest'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
-import { groupPlan } from './plan-groups'
+import { groupPlan } from '../../setup/plan-groups'
 import { useStartupStore } from '../../stores/startup'
 import SetupActions from './SetupActions.vue'
 import SetupLanguage from './SetupLanguage.vue'

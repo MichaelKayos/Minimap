@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { confirmsInTerminal, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { isComplete, isSlow, shownSteps, stepDuration, stepText, type Build } from '../../start/start-steps'
+import { isComplete, isSlow, shownSteps, stepDuration, stepText, type Build } from '../../sessions/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
 

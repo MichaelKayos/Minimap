@@ -22,7 +22,7 @@ import {
   isPasteKey,
   routeInput,
   typeAheadKeysFor
-} from '../../../../../src/renderer/src/start/start-steps'
+} from '../../../../../src/renderer/src/sessions/start-steps'
 
 const states = (build: Build): Record<string, StepState> =>
   Object.fromEntries(build.steps.map((step) => [step.key, step.state]))

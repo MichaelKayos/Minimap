@@ -22,7 +22,7 @@ import {
   shownPath,
   showHint,
   submitLabel
-} from '../../../../../src/renderer/src/start/setup-state'
+} from '../../../../../src/renderer/src/setup/setup-state'
 
 const item = (
   path: string,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SetupPlanItem } from '../../../../../../src/shared/setup/model'
+import type { SetupPlanItem } from '../../../../../src/shared/setup/model'
 import {
   groupPlan,
   rowsOf,
@@ -7,7 +7,7 @@ import {
   templateName,
   type SetupGroup,
   type SetupGroupId
-} from '../../../../../../src/renderer/src/components/setup/plan-groups'
+} from '../../../../../src/renderer/src/setup/plan-groups'
 
 const content = (
   path: string,

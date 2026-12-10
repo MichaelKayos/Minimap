@@ -3,8 +3,8 @@
  * lesen, wo die Tickets liegen, was das Board braucht. Oben steht, was
  * geschieht; was schon da ist und bleibt, steht für sich.
  */
-import type { SetupPlanItem } from '../../../../shared/setup/model'
-import { shownPath } from '../../start/setup-state'
+import type { SetupPlanItem } from '../../../shared/setup/model'
+import { shownPath } from './setup-state'
 
 export type SetupGroupId = 'agents' | 'tickets' | 'board'
 

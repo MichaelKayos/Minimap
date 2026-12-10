@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachBuild, fail, finish } from '../../../../../src/renderer/src/start/start-steps'
+import { attachBuild, fail, finish } from '../../../../../src/renderer/src/sessions/start-steps'
 import {
   closesDrawerOn,
   contextSessionIds,

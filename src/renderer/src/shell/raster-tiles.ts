@@ -3,7 +3,7 @@
  * (T16). Reine Funktion.
  */
 import { sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
-import type { Build } from '../start/start-steps'
+import type { Build } from '../sessions/start-steps'
 
 export interface RasterTile {
   /** Bleibt für eine neue Session vom Klick an gleich, auch wenn die ID kommt. */

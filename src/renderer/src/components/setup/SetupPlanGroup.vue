@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
-import type { SetupGroup } from './plan-groups'
+import type { SetupGroup } from '../../setup/plan-groups'
 import SetupPlanList from './SetupPlanList.vue'
 
 /** Eine Gruppe im Plan von „Projekt einrichten“: Zweck, Zahl, Hinweis und ihre Zeilen. */

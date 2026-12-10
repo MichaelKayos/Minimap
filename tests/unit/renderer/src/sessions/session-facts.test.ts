@@ -15,7 +15,7 @@ import {
   tileSummary,
   tileSurface
 } from '../../../../../src/renderer/src/sessions/session-facts'
-import { attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/start/start-steps'
+import { attachBuild, fail, finish, reach, startBuild } from '../../../../../src/renderer/src/sessions/start-steps'
 
 const fresh = startBuild(0, { name: 'Wunschname' })
 const done = finish(startBuild(0), 10)
