@@ -277,8 +277,6 @@ export const settings: Pick<Messages['workflow'], 'config' | 'templates' | 'conf
     filter: 'Filter tickets and features',
     none: 'No active feature in this folder.',
     noMatch: (query) => `Nothing matches "${query}".`,
-    wholeFeature: 'The feature itself',
-    linkFeature: (feature) => `Link to feature ${feature}`,
     failed: (id) => `${id} not linked`,
     failedTitle: (id) => `Linking to ${id} failed. The session keeps running.`
   }

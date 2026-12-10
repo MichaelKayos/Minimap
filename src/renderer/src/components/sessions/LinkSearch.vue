@@ -98,11 +98,10 @@ defineExpose({ settle })
             :id="`link-hit-${index}`"
             role="option"
             :aria-selected="selected(index)"
-            :class="{ highlighted: selected(index) }"
+            :class="{ highlighted: selected(index), feature: row.kind === 'feature' }"
             @click="pick(row)"
           >
-            <span v-if="row.number" class="number">{{ row.number }}</span>
-            <AppIcon v-else name="board" class="number" />
+            <span class="number">{{ row.number }}</span>
             <span class="title">{{ row.title }}</span>
             <span class="status" :title="row.statusTitle">{{ row.statusLabel }}</span>
           </li>
@@ -193,10 +192,16 @@ li.highlighted {
   font-variant-numeric: tabular-nums;
 }
 
-svg.number {
-  align-self: center;
-  width: 14px;
-  height: 14px;
+/* Das Feature ist die Überschrift seiner Gruppe und wählbar wie ein Ticket. */
+li.feature {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+li.feature .number,
+li.feature .status {
+  display: none;
 }
 
 .status {

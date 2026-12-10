@@ -16,6 +16,7 @@ import {
   tileSummary,
   tileSurface
 } from '../../sessions/session-facts'
+import { runsElsewhere } from '../../../../shared/session'
 import { originIcon, originTitle, statusClass, sessionStatusTitle } from '../../sessions/status'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useNewSessionStore } from '../../stores/new-session'
@@ -161,7 +162,8 @@ function retry(): void {
         </button>
         <span v-else>{{ titleText }}</span>
       </h2>
-      <div v-if="isSettled(session, provisional)" class="heading-actions">
+      <!-- Läuft sie außerhalb der App, bedient man sie dort: kein ✎, kein ■. -->
+      <div v-if="isSettled(session, provisional) && !runsElsewhere(session.location)" class="heading-actions">
         <RenameButton :session="session" />
         <StopButton :session="session" />
       </div>

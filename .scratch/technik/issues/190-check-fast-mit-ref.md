@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 190: `check:fast` nimmt einen Ref
 
 **What to build:** `npm run check:fast` nimmt einen optionalen Ref und gibt ihn an `vitest --changed <ref>` weiter; die Zeile in `CLAUDE.md` stimmt danach.
@@ -22,8 +25,8 @@ Bezug: Entscheidung 20 im Gespräch nach Welle 5; Befund in [technik/185](185-ma
 
 ## Abnahmekriterien
 
-- [ ] `npm run check:fast -- <ref>` (oder die gewählte Form mit Umgebungsvariable) läuft die Tests, die sich gegen `<ref>` geändert haben, und scheitert nicht am Argument (Lauf gegen `feature/fundament` im Ticket belegt); ohne Ref wie bisher.
-- [ ] `CLAUDE.md` nennt den Aufruf mit Ref so, wie er funktioniert.
+- [x] `npm run check:fast -- <ref>` (oder die gewählte Form mit Umgebungsvariable) läuft die Tests, die sich gegen `<ref>` geändert haben, und scheitert nicht am Argument (Lauf gegen `feature/fundament` im Ticket belegt); ohne Ref wie bisher.
+- [x] `CLAUDE.md` nennt den Aufruf mit Ref so, wie er funktioniert.
 
 ## Comments
 
@@ -33,3 +36,4 @@ Bezug: Entscheidung 20 im Gespräch nach Welle 5; Befund in [technik/185](185-ma
   - Kriterium 2 (erfüllt): Zeile in `CLAUDE.md` aktualisiert.
   - Abweichung: `scripts/lib/health-ceiling.d.mts` und `max-lines-ceiling.d.mts` hatten seit codebase-quality/91 veraltete Typen (Parameter `ci`, Export `judgeMissingMaxLinesReport`), der Typecheck scheiterte darum schon vor dieser Änderung; beides ergänzt, sonst lief `check:fast` nicht durch.
   - Nicht geprüft: Lauf unter Windows/cmd.exe; `npm run check`; Zahl der max-lines-Warnungen unverändert (keine Datei über der Grenze angefasst).
+- 2026-12-10, Abschluss Welle 6 (Koordinator): `npm run check` grün auf `a0e3dbe7` (6305 Tests bestanden, 3 erwartet gescheitert: die Windows-Lücken aus terminal/55, 19 übersprungen); `npm run test:e2e` grün auf `f4d0306e` (Stufe fake 143 bestanden, 7 übersprungen; Stufe real 3 bestanden, 1 übersprungen); `quality:change` gegen PR 20 ohne neuen Befund; Standards- und Spec-Review durch, Befunde behoben (`pol/review-6`); CI auf PR 20 grün (Stand `7d9a0ed8`, [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48577649182), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48577648797), Windows und macOS). Kriterien 1 und 2 wie oben belegt. Alle Kriterien abgehakt, in die Prüfspalte.

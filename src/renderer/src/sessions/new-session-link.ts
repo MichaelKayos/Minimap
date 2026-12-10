@@ -5,52 +5,61 @@
  * Liste mit Pfeiltasten.
  */
 import type { Feature, Ticket } from '../../../shared/workflow/model'
-import { m } from '../composables/use-i18n'
 import { linkGroups } from '../workflow/link-ticket'
 import { statusLabel, statusTitle } from '../workflow/ticket-words'
 import { isFeatureLink, type SessionLink } from './dialog-preset'
 
-/** Eine Zeile der Liste: das Feature selbst (ohne `number`) oder eines seiner offenen Tickets. */
+/**
+ * Eine wählbare Zeile der Liste: ein Feature, das als Überschrift seiner Gruppe
+ * selbst wählbar ist, oder eines seiner offenen Tickets.
+ */
 interface LinkRow {
   key: string
-  /** Der Name des Features über der ersten Zeile seiner Gruppe. */
+  kind: 'feature' | 'ticket'
+  /**
+   * Eine Überschrift, die sich nicht wählen lässt, über dem ersten Ticket: wenn
+   * der Filter nur Tickets des Features trifft.
+   */
   group?: string | undefined
   /** Was die Wahl bedeutet: ein Ticket nur verknüpft, ohne Wechsel der Spalte. */
   link: SessionLink
-  /** „#03“; fehlt beim Feature selbst. */
+  /** „#03“; leer beim Feature. */
   number?: string | undefined
   title: string
-  /** Statuswort und Tooltip eines Tickets; beim Feature selbst leer. */
+  /** Statuswort und Tooltip eines Tickets; leer beim Feature. */
   statusLabel: string
   statusTitle: string
 }
 
-/** Je Feature, das nicht eingestellt ist, das Feature selbst und seine offenen Tickets, wie der Filter sie trifft. */
+/**
+ * Je Feature, das nicht eingestellt ist, das Feature als wählbare Überschrift
+ * und seine offenen Tickets, wie der Filter sie trifft.
+ */
 export function linkRows(features: readonly Feature[], tickets: readonly Ticket[], query: string): LinkRow[] {
-  return linkGroups(features, tickets, undefined, query).flatMap(({ feature, offerFeature, tickets: found }) => {
-    const rows: Omit<LinkRow, 'group'>[] = [
-      ...(offerFeature
-        ? [
-            {
-              key: `f:${feature.id}`,
-              link: { feature: feature.id },
-              title: m().workflow.links.wholeFeature,
-              statusLabel: '',
-              statusTitle: ''
-            }
-          ]
-        : []),
-      ...found.map((ticket) => ({
-        key: ticket.path,
-        link: { path: ticket.path },
-        number: `#${ticket.number}`,
-        title: ticket.title,
-        statusLabel: statusLabel(ticket.status),
-        statusTitle: statusTitle(ticket.status)
-      }))
-    ]
-    return rows.map((row, index) => ({ ...row, group: index === 0 ? feature.title : undefined }))
-  })
+  return linkGroups(features, tickets, undefined, query).flatMap(({ feature, offerFeature, tickets: found }) => [
+    ...(offerFeature
+      ? [
+          {
+            key: `f:${feature.id}`,
+            kind: 'feature' as const,
+            link: { feature: feature.id },
+            title: feature.title,
+            statusLabel: '',
+            statusTitle: ''
+          }
+        ]
+      : []),
+    ...found.map((ticket, index) => ({
+      key: ticket.path,
+      kind: 'ticket' as const,
+      group: !offerFeature && index === 0 ? feature.title : undefined,
+      link: { path: ticket.path },
+      number: `#${ticket.number}`,
+      title: ticket.title,
+      statusLabel: statusLabel(ticket.status),
+      statusTitle: statusTitle(ticket.status)
+    }))
+  ])
 }
 
 /** Die Wahl im Feld: „Alpha“ für ein Feature, „Alpha #03 Titel“ für ein Ticket; `''` ohne Wahl. */

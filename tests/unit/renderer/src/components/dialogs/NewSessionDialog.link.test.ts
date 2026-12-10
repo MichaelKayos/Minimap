@@ -71,15 +71,22 @@ describe('NewSessionDialog: Verknüpfen mit (sessions/60)', () => {
     const field = linkField(wrapper)
     await field.trigger('focus')
     await field.trigger('click')
-    expect(wrapper.findAll('.group').map((group) => group.text())).toEqual(['Alpha', 'Beta'])
-    expect(wrapper.findAll('[role="option"]')).toHaveLength(4)
+    const options = wrapper.findAll('[role="option"]')
+    expect(options.map((option) => option.text())).toEqual([
+      'Alpha',
+      expect.stringContaining('#01'),
+      'Beta',
+      expect.stringContaining('#02')
+    ])
+    expect(options.map((option) => option.classes('feature'))).toEqual([true, false, true, false])
+    expect(wrapper.findAll('.group')).toHaveLength(0)
     await field.setValue('#02')
     await field.trigger('keydown', { key: 'Enter' })
     expect((field.element as HTMLInputElement).value).toBe('Beta #02 Zweites')
     expect((await start(wrapper))![0]![1]).toEqual({ path: '.scratch/beta/issues/02-zweites.md' })
   })
 
-  it('verknüpft mit dem Feature selbst per Klick', async () => {
+  it('verknüpft mit dem Feature per Klick auf seine Zeile', async () => {
     const wrapper = await mountDialog()
     await linkField(wrapper).trigger('focus')
     await linkField(wrapper).trigger('click')

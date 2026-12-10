@@ -156,6 +156,19 @@ describe('SessionTile', () => {
     expect(retryNewSession).toHaveBeenCalled()
   })
 
+  it('zeigt ✎ und ■ nicht, wenn die Session außerhalb der App läuft', () => {
+    for (const hostApp of [undefined, 'vscode'] as const) {
+      const { wrapper } = tile(session({ title: 'Fremd', status: 'running', location: 'terminal', hostApp }))
+      expect(wrapper.find('.heading-actions').exists()).toBe(false)
+    }
+  })
+
+  it('zeigt ✎ und ■ bei einer Session in der App', () => {
+    const { wrapper } = tile(session({ title: 'Eigen', status: 'needs-you', location: 'app' }))
+    expect(wrapper.find('.rename').exists()).toBe(true)
+    expect(wrapper.find('.stop-session').exists()).toBe(true)
+  })
+
   it('ohne Herkunft keine `.location`, die Fußzeile bleibt (sessions/40)', () => {
     const { wrapper } = tile(session({ title: 'Ohne', status: 'free', location: 'terminal' }))
     expect(wrapper.find('.location').exists()).toBe(false)
