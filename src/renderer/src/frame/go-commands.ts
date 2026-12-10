@@ -79,6 +79,17 @@ export function goHandlers(run: (command: GoCommand) => void): { [id in GoComman
   }
 }
 
+type PaneCommand = keyof typeof paneActions
+
+/**
+ * Am aktiven Feld: Zeigt es eine Shell, schließt Schließen sie wie ihr ✕, auch
+ * ohne Teilung (terminal/43, Entscheidung 21); sonst braucht alles mehr als ein Feld.
+ */
+function planPane(command: PaneCommand, state: GoState): GoPlan {
+  if (command === 'closePane' && state.shellPane) return { do: 'closeShell' }
+  return state.multiplePanes ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
+}
+
 export function planGo(command: GoCommand, state: GoState): GoPlan {
   if (state.covered) return { do: 'nothing' }
   switch (command) {
@@ -98,14 +109,12 @@ export function planGo(command: GoCommand, state: GoState): GoPlan {
       return state.hasLayout
         ? { do: 'pane', action: { split: command === 'splitRight' ? 'right' : 'bottom' } }
         : { do: 'notice', notice: 'besideNeedsContent' }
-    case 'closePane':
-      if (state.shellPane) return { do: 'closeShell' }
-      return state.multiplePanes ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
     case 'maximize':
+    case 'closePane':
     case 'paneLeft':
     case 'paneRight':
     case 'paneUp':
     case 'paneDown':
-      return state.multiplePanes ? { do: 'pane', action: paneActions[command] } : { do: 'nothing' }
+      return planPane(command, state)
   }
 }

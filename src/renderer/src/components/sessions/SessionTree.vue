@@ -10,7 +10,7 @@
  * sie wie ihre Kachel.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
+import { menuEntries, shellMenuCommands, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
@@ -557,10 +557,11 @@ const menuView = computed(() => {
   const row = rowOf(menu.value?.key)
   if (!row) return undefined
   const session = sessionOf(row.node)
-  const title = row.node.kind === 'session' ? row.node.title : labelOf(row)
+  const shell = shellOf(row.node)
+  const title = row.node.kind === 'session' ? row.node.title : (shell?.title ?? labelOf(row))
   return {
     label: t.value.sidebar.menuLabel(title),
-    items: session ? sessionItems(session, title) : headingItems(row)
+    items: session ? sessionItems(session, title) : shell ? shellItems(shell.shell.id) : headingItems(row)
   }
 })
 
@@ -587,6 +588,15 @@ function sessionItems(session: Session, title: string): MenuItem[] {
   })
 }
 
+/** Wie ✕ und „Neu öffnen“ auf Kachel und Feld (terminal/45): Schließen fragt, solange ein Programm läuft. */
+function shellItems(id: string): MenuItem[] {
+  const ended = shells.byId(id)?.state === 'ended'
+  return toMenuItems(menuEntries(shellMenuCommands, t.value, { ended }, api.host.id), {
+    'shell-reopen': () => shells.reopen(id),
+    'shell-close': () => void shells.close(id)
+  })
+}
+
 function headingItems(row: TreeRow): MenuItem[] {
   const { node } = row
   const fold = node.kind === 'fold' ? node : undefined
@@ -610,8 +620,6 @@ function headingItems(row: TreeRow): MenuItem[] {
 
 function showMenu(row: TreeRow, x: number, y: number): void {
   hideTip()
-  // Eine Shell hat kein Menü im Baum: Schließen kommt mit terminal/43.
-  if (row.node.kind === 'shell') return
   focusKey.value = row.node.key
   menu.value = { id: ++menuCount, key: row.node.key, x, y }
 }

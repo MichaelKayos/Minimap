@@ -41,7 +41,7 @@ const dialogs = useDialogsStore()
 const drag = useDragStore()
 const host = useTemplateRef('host')
 
-const { terminal, open, fit, useWebgl, bindKeys } = useXterm(host, {
+const { terminal, openLive, fit, useWebgl, bindKeys } = useXterm(host, {
   addons: () => [new WebLinksAddon((_event, url) => api.app.openExternal({ url }))],
   resized: () => fits.request(props.fullscreen)
 })
@@ -63,15 +63,21 @@ let unmounted = false
  */
 let replaying = false
 
-/** Die Tastatur nur im aktiven Feld; ein Dialog oder die Suche behält sie. */
+/** Die Kopfzeile des Feldes, die Suche, ein Dialog oder das Fenster „Daneben“ hat die Tastatur und behält sie. */
+function keysHeldElsewhere(): boolean {
+  const focused = document.activeElement
+  if (props.target?.closest('.shell-pane')?.contains(focused)) return true
+  if (focused?.closest('#sidebar-panel-sessions .search-field')) return true
+  return dialogs.open?.kind === 'rename' || dialogs.open?.kind === 'search' || drag.pickerOpen
+}
+
+/** Die Tastatur nur im aktiven Feld. */
 function activate(): void {
   if (!props.fullscreen) return terminal.blur()
   useWebgl()
   fit()
   if (!shells.hasKeys(props.shellId)) return terminal.blur()
-  if (props.target?.closest('.shell-pane')?.contains(document.activeElement)) return
-  if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (dialogs.open?.kind !== 'rename' && dialogs.open?.kind !== 'search' && !drag.pickerOpen) terminal.focus()
+  if (!keysHeldElsewhere()) terminal.focus()
 }
 
 /** Strg+V, Strg+C mit Markierung, Umschalt+Enter und der Rechtsklick unter Windows und Linux, wie bei einer Session. */
@@ -163,14 +169,7 @@ async function start(): Promise<void> {
 }
 
 onMounted(async () => {
-  // Erst danach ist das Terminal an seinem Ziel.
-  await nextTick()
-  if (!(await open())) return
-  const element = host.value!
-  if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
-  useWebgl()
-  fit()
-  activate()
+  if (!(await openLive(activate))) return
   if (keys)
     bindKeys(
       keys,

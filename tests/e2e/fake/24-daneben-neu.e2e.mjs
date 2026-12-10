@@ -4,6 +4,7 @@
 // Sperre ohne Claude Code prüfen die Unit-Tests (`drag.new.test.ts`, `SessionPicker.test.ts`).
 import { Key, expect, find, findAll, inPage, keys, pause, pointer, releaseInput, test } from '../support/harness.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
+import { sidebarTab } from './support/shared.mjs'
 
 nordlicht(({ openProject }) => {
   test('„Neues Terminal“ aus „Daneben“: mit Pfeiltaste unter das Feld, gezogen an den linken Rand', async () => {
@@ -12,6 +13,8 @@ nordlicht(({ openProject }) => {
     const newCard = (what) => find(`[data-new="${what}"]`)
 
     await openProject()
+    // Der Reiter der Seitenleiste bleibt, wie ihn der Fall davor ließ (etwa „Sessions“ nach 22).
+    await sidebarTab('explorer').click()
     await find('[role="treeitem"][title="README.md"]').click()
     await expect(find('.file-preview')).toBeVisible()
     await expect(fields()).toHaveCount(1)

@@ -83,7 +83,7 @@ function answerLink(open: boolean): void {
 
 const {
   terminal,
-  open,
+  openLive,
   fit,
   useWebgl,
   bindKeys: bindTerminalKeys
@@ -475,14 +475,8 @@ function bindKeys(keys: NonNullable<ReturnType<typeof terminalKeysFor>>, element
 }
 
 onMounted(async () => {
-  // Erst danach ist das Terminal an seinem Ziel.
-  await nextTick()
-  if (!(await open())) return
-  const element = host.value!
-  if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
-  useWebgl()
-  fit()
-  activate()
+  const element = await openLive(activate)
+  if (!element) return
   terminal.onData(input)
   if (keys) bindKeys(keys, element)
   terminal.onResize((size) => resizes?.request(size))

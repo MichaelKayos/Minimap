@@ -25,7 +25,9 @@ afterEach(() => {
 })
 
 async function tree(sessions: Session[] = [session('a')]) {
-  const { wrapper } = mountWithApp(SessionTree, { attach: true })
+  // Ohne laufendes Programm schließt eine offene Shell ohne Rückfrage (terminal/49).
+  const program = () => Promise.resolve({ running: false as const })
+  const { wrapper } = mountWithApp(SessionTree, { attach: true, api: { shell: { program } } })
   mounted = wrapper
   useSessionsStore().sessions = sessions
   await flushPromises()
@@ -73,7 +75,7 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     const second = rowOf(wrapper, 'sh:2')
     expect(second.attributes('aria-label')).toBe('Terminal · src, Terminal, beendet')
     expect(second.attributes('title')).toBe('Terminal · src · beendet')
-    expect(second.classes()).toContain('shell-ended')
+    expect(second.classes()).toContain('entry-ended')
     expect(second.attributes('aria-disabled')).toBeUndefined()
   })
 
@@ -118,11 +120,31 @@ describe('SessionTree: Gruppe „Terminals“ (terminal/45)', () => {
     expect(shells.hasKeys('2')).toBe(true)
   })
 
-  it('Rechtsklick auf eine Shell zeigt kein Menü', async () => {
+  it('Rechtsklick auf eine offene Shell: „Terminal schließen“, ohne laufendes Programm ohne Rückfrage', async () => {
     const wrapper = await tree()
-    await twoShells()
-    await rowOf(wrapper, 'sh:2').trigger('contextmenu')
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    const { shells } = await twoShells()
+    await rowOf(wrapper, 'sh:1').trigger('contextmenu')
+    const items = wrapper.findAll('[role="menuitem"]')
+    expect(wrapper.get('[role="menu"]').attributes('aria-label')).toContain('Terminal · Minimap')
+    expect(items.map((item) => item.text())).toEqual(['Terminal schließen'])
+    await items[0]!.trigger('click')
+    await flushPromises()
+    expect(shells.shells.map(({ id }) => id)).toEqual(['2'])
+  })
+
+  it('Umschalt+F10 auf einer beendeten Shell: vorn „Neu öffnen“, dann „Terminal schließen“', async () => {
+    const wrapper = await tree()
+    const { shells } = await twoShells()
+    await rowOf(wrapper, 'sh:2').trigger('focus')
+    await rowOf(wrapper, 'sh:2').trigger('keydown', { key: 'F10', shiftKey: true })
+    const items = wrapper.findAll('[role="menuitem"]')
+    expect(items.map((item) => item.text())).toEqual(['Neu öffnen', 'Terminal schließen'])
+    await items[0]!.trigger('click')
+    await flushPromises()
+    expect(shells.shells.map(({ id, state }) => ({ id, state }))).toEqual([
+      { id: '1', state: 'open' },
+      { id: '3', state: 'open' }
+    ])
   })
 })
 

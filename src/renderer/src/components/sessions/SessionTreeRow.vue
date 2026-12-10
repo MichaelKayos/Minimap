@@ -27,12 +27,29 @@ const emit = defineEmits<{ 'open-ticket': [path: string] }>()
 
 const t = useMessages()
 
+/** Die Klasse je Art der Zeile, ausgeschrieben: So findet die Prüfung der Stile (fallow) jede. */
+const KIND_CLASS = {
+  session: 'kind-session',
+  fold: 'kind-fold',
+  ticket: 'kind-ticket',
+  shell: 'kind-shell',
+  feature: 'kind-feature',
+  loose: 'kind-loose',
+  hosted: 'kind-hosted',
+  terminals: 'kind-terminals'
+} as const satisfies Record<TreeNode['kind'], string>
+
 const node = computed(() => props.row.node)
+/** Eine beendete Session oder Shell: Titel und Punkt treten zurück. */
+const ended = computed(
+  () =>
+    (node.value.kind === 'session' && node.value.session.status === 'ended') ||
+    (node.value.kind === 'shell' && node.value.shell.ended)
+)
 const kindClass = computed(() => [
-  `kind-${node.value.kind}`,
+  KIND_CLASS[node.value.kind],
   node.value.kind === 'session' && statusClass(node.value.session.status),
-  node.value.kind === 'shell' && node.value.shell.ended && 'shell-ended',
-  { current: props.current, 'in-field': props.inField }
+  { current: props.current, 'in-field': props.inField, 'entry-ended': ended.value }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen, Shells keinen. */
@@ -204,8 +221,7 @@ function ticketClicked(event: MouseEvent): void {
   white-space: nowrap;
 }
 
-.status-ended .title,
-.shell-ended .title {
+.entry-ended .title {
   color: var(--hidden);
 }
 
@@ -216,7 +232,7 @@ function ticketClicked(event: MouseEvent): void {
   color: var(--hidden);
 }
 
-.status-ended .dot {
+.entry-ended .dot {
   background: var(--hidden);
 }
 

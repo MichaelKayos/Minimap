@@ -2,7 +2,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal, type ITerminalAddon, type ITerminalOptions } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { onUnmounted, type Ref } from 'vue'
+import { nextTick, onUnmounted, type Ref } from 'vue'
 import { api } from '../app/api'
 import { reportError } from '../errors/report-error'
 import { keyInputOf, type TerminalAction, type TerminalKeys } from '../terminal/terminal-keys'
@@ -26,6 +26,12 @@ export interface Xterm {
    * des Zeichners. `false`: Inzwischen ist die Komponente weg oder ohne `host`.
    */
   open: () => Promise<boolean>
+  /**
+   * Das Live-Terminal einer Session oder Shell, aus `onMounted`: erst nach dem
+   * Umzug an sein Ziel (`nextTick`) öffnen, dann WebGL, Größe und Tastatur
+   * (`activate`). Das Ergebnis ist `host`; `undefined` wie bei `open`.
+   */
+  openLive: (activate: () => void) => Promise<HTMLElement | undefined>
   /** Passt die Zeichenzahl an. Ohne Größe gäbe es nichts zu rechnen. */
   fit: () => void
   /** Zeichnet mit WebGL, wo das System es vorsieht und solange der Browser den Kontext lässt. */
@@ -95,6 +101,18 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
     return true
   }
 
+  async function openLive(activate: () => void): Promise<HTMLElement | undefined> {
+    // Erst danach ist das Terminal an seinem Ziel.
+    await nextTick()
+    if (!(await open())) return undefined
+    const element = host.value!
+    if (__MINIMAP_E2E__) Object.assign(element, { minimapTerminal: terminal })
+    useWebgl()
+    fit()
+    activate()
+    return element
+  }
+
   function bindKeys(keys: TerminalKeys, perform: (action: TerminalAction) => void, menuAllowed: () => boolean): void {
     const element = host.value
     if (!element) return
@@ -123,5 +141,5 @@ export function useXterm(host: Readonly<Ref<HTMLElement | null | undefined>>, se
     terminal.dispose()
   })
 
-  return { terminal, open, fit, useWebgl, bindKeys }
+  return { terminal, open, openLive, fit, useWebgl, bindKeys }
 }

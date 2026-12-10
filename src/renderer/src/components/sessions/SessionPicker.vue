@@ -6,6 +6,7 @@ import { useWindowKey } from '../../composables/use-window-key'
 import { startNewDrag, startSessionDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
+import PickerCard from './PickerCard.vue'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../../sessions/status'
 import {
   cardTitle as titleFor,
@@ -222,43 +223,29 @@ onMounted(() => {
         </button>
       </header>
       <div class="grid">
-        <article
+        <PickerCard
           v-for="card in newCards"
           :key="card.what"
-          class="card new"
-          :class="{ disabled: card.blocked }"
+          class="new"
           :data-new="card.what"
-          :draggable="!card.blocked"
-          role="button"
-          :tabindex="card.blocked ? -1 : 0"
-          :aria-disabled="card.blocked"
-          :aria-pressed="chosenNew?.what === card.what"
+          :disabled="card.blocked"
+          :pressed="chosenNew?.what === card.what"
           :title="card.title"
-          @click="selectNew(card)"
-          @keydown.enter.prevent="selectNew(card)"
-          @keydown.space.prevent
-          @keyup.space.prevent="selectNew(card)"
+          @choose="selectNew(card)"
           @dragstart="dragNewStart($event, card)"
           @dragend="drag.fileDragEnded()"
         >
           <span class="title"><AppIcon :name="card.icon" /> {{ card.label }}</span>
-        </article>
-        <article
+        </PickerCard>
+        <PickerCard
           v-for="session in ordered"
           :key="session.id"
-          class="card"
-          :class="[statusClass(session.status), { disabled: unavailable(session) }]"
+          :class="statusClass(session.status)"
           :data-session="session.id"
-          :draggable="!unavailable(session)"
-          role="button"
-          :tabindex="unavailable(session) ? -1 : 0"
-          :aria-disabled="unavailable(session)"
-          :aria-pressed="selected?.id === session.id"
+          :disabled="unavailable(session)"
+          :pressed="selected?.id === session.id"
           :title="cardTitle(session)"
-          @click="select(session)"
-          @keydown.enter.prevent="select(session)"
-          @keydown.space.prevent
-          @keyup.space.prevent="select(session)"
+          @choose="select(session)"
           @dragstart="dragStart($event, session)"
           @dragend="drag.fileDragEnded()"
         >
@@ -270,7 +257,7 @@ onMounted(() => {
             <span v-else-if="unavailable(session)" class="reason">{{ t.environment.picker.locationUnknown }}</span>
             <span v-else>{{ originWord(session) }}</span>
           </span>
-        </article>
+        </PickerCard>
         <p v-if="into && !sessions.length" class="empty">{{ t.environment.picker.none }}</p>
       </div>
       <!-- Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->

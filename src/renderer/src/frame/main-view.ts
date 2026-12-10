@@ -116,9 +116,11 @@ function inLayout(view: View, change: (layout: Layout) => Layout): View {
 /**
  * Das Feld, in dem `content` schon steht: dieselbe Datei, dieselbe Shell oder
  * dieselbe Session, als Terminal oder Leseansicht. Jede Session, Shell und Datei
- * steht in höchstens einem Feld (app-rahmen/39, terminal/42).
+ * steht in höchstens einem Feld (app-rahmen/39, terminal/42). Ohne Inhalt (ein
+ * leeres neues Feld) keines.
  */
-function paneWith(layout: Layout, content: Content): Pane | undefined {
+function paneWith(layout: Layout, content: Content | undefined): Pane | undefined {
+  if (!content) return undefined
   if (content.kind === 'file') return layouts.paneOfFile(layout, content.path)
   if (content.kind === 'shell') return layouts.paneOfShell(layout, content.shell)
   return layouts.paneOfSession(layout, content.id)
@@ -176,14 +178,14 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'split':
       return inLayout(view, (layout) => {
         // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (Ziehen auf eine Randzone verschiebt es: `move`, `stores/drag.ts`).
-        const existing = event.content && paneWith(layout, event.content)
+        const existing = paneWith(layout, event.content)
         return existing
           ? layouts.activate(layout, existing.id)
           : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
       })
     case 'splitRoot':
       return inLayout(view, (layout) => {
-        const existing = event.content && paneWith(layout, event.content)
+        const existing = paneWith(layout, event.content)
         return existing
           ? layouts.activate(layout, existing.id)
           : layouts.insertRoot(layout, event.edge, id, event.content)
