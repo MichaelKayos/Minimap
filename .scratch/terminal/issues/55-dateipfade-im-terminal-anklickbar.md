@@ -16,8 +16,8 @@ Aus dem Grilling vom 2026-12-10 (Fragen Q1 bis Q12, Q17).
 
 1. **Was ein Link ist:** Nur Text, der sich zu einer **bestehenden Datei** in der Umgebung auflöst. Relativ (`src/foo.ts`) oder absolut, mit optionalem `:zeile`, `:zeile:spalte` oder `:a-b` dahinter; der Zusatz gehört zum Link. Ordner sind keine Links.
 2. **Außerhalb der Umgebung:** Ein Pfad außerhalb der Umgebung bleibt Text, auch wenn die Datei existiert (`C:\Users\…\.claude\settings.json`, `/tmp/x`).
-3. **Sessions im Worktree:** Ihre Pfade liegen außerhalb der Umgebung (Worktrees liegen neben dem Ordner) und sind darum nach 2 keine Links. Das ändert sich erst, wenn die App Dateien aus Worktrees zeigen kann.
-4. **Auflösen:** Ein relativer Pfad zuerst gegen den Arbeitsordner der Session (`Session.cwd`, kann ein Unterordner sein), sonst gegen die Wurzel der Umgebung.
+3. **Sessions im Worktree:** Liegt der Worktree neben dem Ordner, liegen ihre Pfade außerhalb der Umgebung und sind nach 2 keine Links; das ändert sich erst, wenn die App Dateien aus solchen Worktrees zeigen kann. Liegt er in der Umgebung (Worktrees von Claude Code unter `.claude/worktrees/<name>`), gelten relative Pfade nur gegen diesen Worktree, ohne Rückfall auf die Wurzel: Ein Link öffnet nie eine andere Fassung der Datei (Entscheidung nach dem Review, 2026-12-10).
+4. **Auflösen:** Ein relativer Pfad zuerst gegen den Arbeitsordner der Session (`Session.cwd`, kann ein Unterordner sein), sonst gegen die Wurzel der Umgebung (außer im Worktree, siehe 3). Kennt die App den Arbeitsordner noch nicht, sind relative Pfade keine Links; absolute gelten weiter (Entscheidung nach dem Review, 2026-12-10).
 5. **Schreibweise:** `/` und `\` zählen auf jedem System als Trenner. Nicht zum Link gehören umgebende Anführungszeichen, Backticks, Klammern und ein `.` oder `,` am Ende.
 6. **Umbruch:** Ein Pfad, den xterm wegen der Breite umbricht (umgebrochene Zeile, `isWrapped`), ist ein Link. Einen Pfad, den Claude Code selbst auf zwei Zeilen setzt, erkennt die App nicht.
 7. **Nur bedienbar:** Links gelten nur im Feld (Vollbild). Die Kachel bleibt zum Zusehen.

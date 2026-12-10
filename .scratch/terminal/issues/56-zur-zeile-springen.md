@@ -16,7 +16,7 @@ stage: "build"
 
 Aus dem Grilling vom 2026-12-10 (Fragen Q8, Q13 bis Q16).
 
-1. **Ziel merken:** Der Inhalt eines Feldes mit Datei (`Content` `{ kind: 'file', path }` in `src/renderer/src/frame/layout.ts`) bekommt eine optionale Zielzeile und -spalte. `view.showFile` nimmt sie mit.
+1. **Ziel merken:** `view.showFile` nimmt eine optionale Zielzeile und -spalte mit. Sie gilt als einmaliger Sprung je Feld im View-Store, nicht im Inhalt des Feldes (`Content`): So bleiben Verlauf und gespeicherte Anordnung unberührt (geändert nach dem Review, 2026-12-10, vom Nutzer bestätigt).
 2. **Anzeige:** Die Zeile steht etwa im oberen Drittel des Editors; die Schreibmarke steht am Zeilenanfang, bei `:zeile:spalte` an der Spalte. Keine zusätzliche Hervorhebung.
 3. **Bereiche:** `:42-50` springt zu Zeile 42, ohne Auswahl.
 4. **Schon offen:** Ist die Datei schon in einem Feld, springt dieses Feld bei einem neuen Klick zur neuen Zeile. Ungespeicherte Änderungen bleiben.
