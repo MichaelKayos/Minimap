@@ -45,12 +45,11 @@ import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 import { createRouter } from '../ipc/router'
 import { routeAll } from '../ipc/routes/all'
-import { followWorkflow } from '../ipc/routes/workflow'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
 import { createWindowScopes } from '../page/window-scope'
-import { createBacklogSections, createBoard, createBoardPreferences } from '../workflow'
+import { createBacklogSections, createBoard, createBoardPreferences, followWorkflow } from '../workflow'
 
 /** Was der Hauptprozess von außen bekommt. */
 export interface AppParts {
@@ -298,7 +297,7 @@ function build(
 
   /** Was von außen am Board geschieht (workflow.json, Vorlagen), erfahren die Fenster (technik/165). */
   function followBoard(): void {
-    own(followWorkflow({ files, board, appData, appFiles, scopeOf, log }))
+    own(followWorkflow({ files, board, appData, appFiles, log }))
   }
 
   shell.useDarkTheme()

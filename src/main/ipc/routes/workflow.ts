@@ -2,22 +2,19 @@
 import { workflow } from '../../../shared/contract/workflow'
 import { processLanguage } from '../../../shared/i18n/current'
 import { normalizeConfig } from '../../../shared/workflow/config'
-import { publish } from '../../page/publish'
 import type { Logger } from '../../ports/logger'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
-import type { Page } from '../../ports/page'
 import type { RootProblem, WorkflowConfigState } from '../../../shared/workflow/model'
-import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
+import type { TemplateFileOrigin } from '../../../shared/workflow/templates'
 import {
   saveWorkflowConfig,
   storedWorkflowEntry,
   workflowDefaults,
   readTicketImage,
   resolveRoot,
-  workflowConfigState,
   writeRepoConfig,
   type Board,
   type BacklogSections,
@@ -31,17 +28,22 @@ import {
   assignEpic,
   editFeature,
   checkReference,
+  existingEntries,
   createFeature,
   setFeatureSunset,
   createTicket,
-  updateTicket
+  updateTicket,
+  localTemplatesFolder,
+  publishConfig,
+  publishLinks,
+  publishTemplates,
+  workflowState
 } from '../../workflow'
 import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
 import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
-import { disposeAll } from '../../lifecycle'
 import { environmentPathIn } from './window'
 
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
@@ -58,12 +60,6 @@ export interface WorkflowParts {
   log: Logger
 }
 
-/** Was die Zuhörer des Boards brauchen (`followWorkflow`). */
-type FollowParts = Pick<WorkflowParts, 'files' | 'board' | 'appData' | 'appFiles' | 'scopeOf' | 'log'>
-
-/** Die lokalen Session-Vorlagen: neben der lokalen Workflow-Konfiguration (session-templates/03). */
-const localTemplatesFolder = (parts: FollowParts): string => parts.appFiles.file(LOCAL_TEMPLATES_FOLDER)
-
 const templateStore = (parts: WorkflowParts, origin: TemplateFileOrigin, environmentPath: string): TemplateStore =>
   origin === 'repo' ? { origin, environmentPath } : { origin, folder: localTemplatesFolder(parts) }
 
@@ -76,26 +72,6 @@ async function seedSet(parts: WorkflowParts, environmentPath: string): Promise<R
   return builtinTemplates(processLanguage(), await configOf(parts, environmentPath))
 }
 
-/** Liest die Vorlagen für ein Fenster und schickt sie ihm. */
-async function publishTemplatesTo(parts: FollowParts, contents: Page, environmentPath: string): Promise<void> {
-  const lists = await readTemplateLists(parts.files, environmentPath, localTemplatesFolder(parts))
-  publish(contents, workflow.templatesChanged, lists)
-}
-
-/**
- * Nach einem eigenen Schreiben: Lokale Vorlagen gelten in allen Fenstern,
- * die aus dem Repository nur in den Fenstern dieser Umgebung.
- */
-function publishTemplates(parts: WorkflowParts, origin: TemplateFileOrigin, environmentPath: string): void {
-  for (const { environment, page: contents } of parts.registry.environmentPages()) {
-    if (origin === 'local' || environment.path === environmentPath) {
-      void publishTemplatesTo(parts, contents, environment.path).catch((error: unknown) =>
-        parts.log.error('Vorlagen lesen', error)
-      )
-    }
-  }
-}
-
 /**
  * Gibt es Datei-Vorlagen (Repo oder lokal)? Ab dann sind `prompt`,
  * `featurePrompt` und `boardPrompt` keine Quelle mehr und kommen nicht mehr in
@@ -106,62 +82,8 @@ async function hasFileTemplates(parts: WorkflowParts, environmentPath: string): 
   return lists.repo.length + lists.local.length > 0
 }
 
-/** Die Konfiguration der Umgebung und woher sie kommt: `.minimap/workflow.json` oder die lokale (workflow-board/41). */
-const stateOf = (parts: FollowParts, environmentPath: string): Promise<WorkflowConfigState> =>
-  workflowConfigState(parts.appData, parts.files, environmentPath, processLanguage())
-
 const configOf = async (parts: WorkflowParts, environmentPath: string): Promise<WorkflowConfigState['config']> =>
-  (await stateOf(parts, environmentPath)).config
-
-/** Alle Fenster der Umgebung bekommen den neuen Stand und lesen vom Basisordner darin. */
-function publishConfig(parts: WorkflowParts, environmentPath: string, state: WorkflowConfigState): void {
-  for (const { environment, page: contents } of parts.registry.environmentPages()) {
-    if (environment.path !== environmentPath) continue
-    publishConfigTo(parts, contents, environmentPath, state)
-  }
-}
-
-function publishConfigTo(
-  parts: FollowParts,
-  contents: Page,
-  environmentPath: string,
-  state: WorkflowConfigState
-): void {
-  if (contents.isDestroyed()) return
-  publish(contents, workflow.configChanged, state)
-  parts.board.watch.showWorkflow(environmentPath, state.config.root, contents)
-}
-
-/** Alle Fenster der Umgebung erfahren die gescheiterten Verknüpfungen. */
-function publishLinks(parts: WorkflowParts, environmentPath: string, links: ReturnType<typeof pendingLinks>): void {
-  for (const { environment, page: contents } of parts.registry.environmentPages()) {
-    if (environment.path === environmentPath) publish(contents, workflow.pendingLinksChanged, links)
-  }
-}
-
-/**
- * Was von außen am Board geschieht, erfahren die Fenster: Die Zuhörer entstehen
- * im Zusammenbau (`app/compose.ts`, mit `own()`) und werden mit der App frei.
- */
-export function followWorkflow(parts: FollowParts): Disposable {
-  return disposeAll(
-    [
-      // `.minimap/workflow.json` hat sich geändert, auch durch git oder einen Editor: Das Fenster bekommt den neuen Stand.
-      parts.board.watch.onRepoConfigChange((environmentPath, contents) => {
-        void stateOf(parts, environmentPath)
-          .then((state) => publishConfigTo(parts, contents, environmentPath, state))
-          .catch((error: unknown) => parts.log.error('Konfiguration des Boards lesen', error))
-      }),
-      // Vorlagen von außen geändert: Das Fenster, dessen Wächter es sah, liest neu.
-      parts.board.watch.onTemplatesChange(localTemplatesFolder(parts), (environmentPath, contents) => {
-        void publishTemplatesTo(parts, contents, environmentPath).catch((error: unknown) =>
-          parts.log.error('Vorlagen lesen', error)
-        )
-      })
-    ],
-    parts.log
-  )
-}
+  (await workflowState(parts, environmentPath)).config
 
 /**
  * Was am Ordner der Tickets nicht geht, wenn man ihn speichern will. Ein unbrauchbarer Pfad fällt beim
@@ -188,7 +110,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       if (environment)
         parts.board.watch.showWorkflow(environment.path, (await configOf(parts, environment.path)).root, sender)
     },
-    config: (_input, sender) => stateOf(parts, environmentPathOf(sender)),
+    config: (_input, sender) => workflowState(parts, environmentPathOf(sender)),
     preferences: () => preferences.boardPreferences(),
     setPreferences: (change) => preferences.setBoardPreferences(change),
     backlogCollapsed: () => backlog.backlogCollapsed(),
@@ -203,7 +125,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       const wanted = normalizeConfig(input, workflowDefaults(language))
       const problem = await rootProblem(files, environmentPath, input.root)
       if (problem) return { kind: 'invalid' as const, problem }
-      const before = await stateOf(parts, environmentPath)
+      const before = await workflowState(parts, environmentPath)
       // Der Dialog hat einen anderen Stand bearbeitet: Die Datei im Repository ist entstanden, verschwunden oder geändert.
       if (before.hash !== hash) {
         publishConfig(parts, environmentPath, before)
@@ -217,7 +139,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
           before.hash ?? '',
           !(await hasFileTemplates(parts, environmentPath))
         )
-        const after = await stateOf(parts, environmentPath)
+        const after = await workflowState(parts, environmentPath)
         if (written.kind === 'failed') return written
         if (written.kind !== 'saved') {
           publishConfig(parts, environmentPath, after)
@@ -227,14 +149,14 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         return { kind: 'saved' as const, state: after }
       }
       saveWorkflowConfig(appData, environmentPath, wanted, language)
-      const after = await stateOf(parts, environmentPath)
+      const after = await workflowState(parts, environmentPath)
       // Alle Fenster dieser Umgebung lesen vom neuen Ordner.
       publishConfig(parts, environmentPath, after)
       return { kind: 'saved' as const, state: after }
     },
     storeConfigInRepo: async (_input, sender) => {
       const environmentPath = environmentPathOf(sender)
-      const before = await stateOf(parts, environmentPath)
+      const before = await workflowState(parts, environmentPath)
       if (before.source === 'repo') return { kind: 'exists' as const, state: before }
       const carried = before.source === 'local' ? storedWorkflowEntry(appData, environmentPath) : undefined
       const written = await writeRepoConfig(
@@ -245,7 +167,7 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         !(await hasFileTemplates(parts, environmentPath)),
         carried
       )
-      const after = await stateOf(parts, environmentPath)
+      const after = await workflowState(parts, environmentPath)
       if (written.kind === 'refused') return { kind: 'refused' as const }
       if (written.kind === 'failed') return written
       publishConfig(parts, environmentPath, after)
@@ -366,17 +288,6 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
       publishLinks(parts, environmentPathOf(sender), rememberLink(environmentPathOf(sender), link)),
     forgetLink: ({ sessionId }, sender) =>
       publishLinks(parts, environmentPathOf(sender), forgetLink(environmentPathOf(sender), sessionId)),
-    existing: async (paths, sender) => {
-      const environmentPath = environmentPathOf(sender)
-      const entries = await Promise.all(
-        paths.map(async (path) => {
-          const inside = await checkReference(files, environmentPath, path)
-          // Es gibt ihn in der Umgebung, auch über einen Verweis nach innen; die Umgebung selbst zählt nicht.
-          const found = inside === undefined || inside === '' ? undefined : await files.kind(environmentPath, inside)
-          return [path, typeof found === 'string'] as const
-        })
-      )
-      return Object.fromEntries(entries)
-    }
+    existing: (paths, sender) => existingEntries(files, environmentPathOf(sender), paths)
   })
 }

@@ -66,7 +66,7 @@
       { "from": "environment", "allow": ["page"] },
       { "from": "git", "allow": ["page"] },
       { "from": "sidebar", "allow": ["page"] },
-      { "from": "workflow", "allow": ["page"] },
+      { "from": "workflow", "allow": ["lifecycle", "page"] },
       // Board und Einrichtung nichts aus dem Explorer (technik/71): Auflösen und Lesen gehen über den Port.
       { "from": "setup", "allow": ["workflow"] },
       { "from": "terminal", "allow": ["page", "rename"] },

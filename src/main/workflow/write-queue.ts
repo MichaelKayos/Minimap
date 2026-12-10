@@ -91,6 +91,25 @@ export const checkReference = (
   path: string
 ): Promise<string | undefined> => files.checkReference(environmentPath, path)
 
+/**
+ * Welche der Pfade es in der Umgebung gibt, auch über einen Verweis nach
+ * innen; die Umgebung selbst zählt nicht (Verweise in einem Ticket).
+ */
+export async function existingEntries(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  paths: readonly string[]
+): Promise<Record<string, boolean>> {
+  const entries = await Promise.all(
+    paths.map(async (path) => {
+      const inside = await checkReference(files, environmentPath, path)
+      const found = inside === undefined || inside === '' ? undefined : await files.kind(environmentPath, inside)
+      return [path, typeof found === 'string'] as const
+    })
+  )
+  return Object.fromEntries(entries)
+}
+
 /** Die Namen in einem Ordner der Umgebung, oder warum es sie nicht gibt. */
 export async function namesIn(
   files: EnvironmentFiles,
