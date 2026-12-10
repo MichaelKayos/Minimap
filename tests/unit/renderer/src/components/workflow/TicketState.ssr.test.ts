@@ -7,7 +7,9 @@ import type { Feature, Ticket } from '@src/shared/workflow/model'
 import type { SessionTemplate } from '@src/shared/workflow/templates'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
+import { statusLabel, statusTitle } from '@src/renderer/src/workflow/ticket-words'
 import { renderHtml } from '../render.testutil'
 import TicketState from '@src/renderer/src/components/workflow/TicketState.vue'
 
@@ -86,14 +88,14 @@ const blocker = (number: string, target?: Ticket): Blocker => ({
 
 const t = useMessages()
 let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P {{file}}', 'F {{name}}', 'B {{name}}')
-  workflow.templateLists = {
+  useWorkflowTemplatesStore().templateLists = {
     repo: [
       template('bauen', {
         name: 'Bauen',
@@ -122,11 +124,11 @@ function wordClasses(html: string): string[] {
 describe('TicketState: das Wort', () => {
   it('nennt archivierte und geschlossene Tickets, ohne Knöpfe', async () => {
     let html = await render(ticket('01', { status: 'archived' }))
-    expect(html).toContain(`<span class="state archived" title="${workflow.statusTitle('archived')}">`)
-    expect(html).toContain(workflow.statusLabel('archived'))
+    expect(html).toContain(`<span class="state archived" title="${statusTitle('archived')}">`)
+    expect(html).toContain(statusLabel('archived'))
     expect(html).not.toContain('state-actions')
     html = await render(ticket('01', { status: 'resolved' }))
-    expect(html).toContain(`<span class="state closed" title="${workflow.statusTitle('resolved')}">`)
+    expect(html).toContain(`<span class="state closed" title="${statusTitle('resolved')}">`)
     expect(html).not.toContain('state-actions')
   })
 
@@ -146,7 +148,7 @@ describe('TicketState: das Wort', () => {
   it('zeigt sonst den Status als Wort, ohne Status „ohne Status“', async () => {
     let html = await render(ticket('01', { status: 'needs-info' }))
     expect(html).toContain(
-      `<span class="state status" title="${workflow.statusTitle('needs-info')}">${workflow.statusLabel('needs-info')}</span>`
+      `<span class="state status" title="${statusTitle('needs-info')}">${statusLabel('needs-info')}</span>`
     )
     html = await render(ticket('01', { status: '' }))
     expect(html).toContain(`<span class="state none">${t.value.workflow.board.noStatus}</span>`)

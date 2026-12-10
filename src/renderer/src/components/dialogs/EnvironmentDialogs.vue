@@ -11,7 +11,7 @@ import { useEditingStore } from '../../stores/editing'
 import { useSessionsStore } from '../../stores/sessions'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import { fileSessionContext } from '../../frame/workspace-view'
 import AskDialog from './AskDialog.vue'
@@ -28,7 +28,7 @@ const emit = defineEmits<{ openFound: [path: string] }>()
 const store = useSessionsStore()
 const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
-const workflow = useWorkflowStore()
+const workflowTemplates = useWorkflowTemplatesStore()
 const edits = useEditingStore()
 const t = useMessages()
 
@@ -43,7 +43,7 @@ const sessions = computed(() => store.sessions ?? [])
 function continueWithFile(choice: TemplateChoice): void {
   const file = dialogs.fileSession?.mention
   dialogs.closeFileSession()
-  newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session', file }) })
+  newSessions.openDialog({ name: '', prompt: workflowTemplates.promptOf(choice, { kind: 'session', file }) })
 }
 </script>
 

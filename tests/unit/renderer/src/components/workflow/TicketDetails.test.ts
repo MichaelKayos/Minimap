@@ -5,7 +5,8 @@ import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket, TicketChange } from '@src/shared/workflow/model'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
@@ -28,7 +29,7 @@ async function openDetails(number: string, options: Parameters<typeof openBoard>
 
 /** Das Schreiben gelingt und gibt das Ticket mit der Änderung zurück, wie der Hauptprozess. */
 function saves(api: FakeApi): void {
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   api.workflow.update.mockImplementation(({ path: at, change }: { path: string; change: TicketChange }) => {
     const before = workflow.tickets.find((one) => one.path === at)!
     return Promise.resolve({ kind: 'saved', ticket: applied(before, change) })
@@ -137,12 +138,12 @@ describe('TicketDetails', () => {
     expect((wrapper.get('.criteria li:nth-child(1) input').element as HTMLInputElement).checked).toBe(false)
 
     // Der Konflikt gehört zu #02: Die Details von #03 zeigen keinen Hinweiskasten.
-    workflow.openTicket(path('03'))
+    useWorkflowNavigationStore().openTicket(path('03'))
     await flushPromises()
     expect(wrapper.get('h2').text()).toContain('#03 Drei')
     expect(wrapper.find('.notices').exists()).toBe(false)
 
-    workflow.openTicket(path('02'))
+    useWorkflowNavigationStore().openTicket(path('02'))
     await flushPromises()
     saves(api)
     await button(wrapper, 'Auf neuem Stand anwenden')!.trigger('click')
@@ -254,7 +255,7 @@ describe('TicketDetails', () => {
   it('fügt ein Kriterium an und leert das Feld', async () => {
     const { wrapper, api } = await openDetails('02')
     api.workflow.update.mockImplementation(({ path: at }: { path: string }) =>
-      Promise.resolve({ kind: 'saved', ticket: useWorkflowStore().tickets.find((one) => one.path === at)! })
+      Promise.resolve({ kind: 'saved', ticket: useWorkflowStateStore().tickets.find((one) => one.path === at)! })
     )
     await wrapper.get('#ticket-new-criterion').setValue('  c  ')
     await wrapper.get('form.manual').trigger('submit')

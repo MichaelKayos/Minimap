@@ -9,9 +9,9 @@ import SessionTree from '@src/renderer/src/components/sessions/SessionTree.vue'
 
 /** Tickets und Features kommen sonst aus dem Hauptprozess. */
 const board = vi.hoisted(() => ({ tickets: [] as Partial<Ticket>[], features: [] as Partial<Feature>[] }))
-vi.mock('@src/renderer/src/stores/workflow', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@src/renderer/src/stores/workflow')>()
-  return { ...original, useWorkflowStore: () => board }
+vi.mock('@src/renderer/src/stores/workflow-state', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@src/renderer/src/stores/workflow-state')>()
+  return { ...original, useWorkflowStateStore: () => board }
 })
 
 const NOW = Date.now()

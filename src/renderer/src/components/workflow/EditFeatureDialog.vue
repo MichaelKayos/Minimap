@@ -8,7 +8,10 @@
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../errors/readable-error'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
 import { epicChanged, epicChoiceReady, isNewEpic, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
@@ -17,11 +20,14 @@ import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
-const workflow = useWorkflowStore()
+const board = useWorkflowStateStore()
+const boardNotices = useWorkflowNoticesStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const t = useMessages()
 
-const title = ref(workflow.feature?.title ?? '')
-const description = ref(workflow.feature?.description ?? '')
+const title = ref(board.feature?.title ?? '')
+const description = ref(board.feature?.description ?? '')
 /** Was gerade geschrieben wird; der Knopf sagt es, Esc wartet. */
 const working = ref<'save' | 'revive'>()
 const busy = computed(() => working.value !== undefined)
@@ -29,24 +35,24 @@ const problem = ref<string>()
 const reviveProblem = ref<string>()
 /** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
 /** Das Epic (workflow-board/50): `epic:` in der `spec.md`; „Neues Epic …“ entsteht erst beim Speichern. */
-const epic = ref<EpicChoice>(noEpicChoice(workflow.feature?.epic ?? ''))
+const epic = ref<EpicChoice>(noEpicChoice(board.feature?.epic ?? ''))
 const epicInvalid = ref(false)
 /** Das Epic, das dieser Dialog angelegt hat, solange das Speichern fehlte: Wer abbricht, nimmt es wieder heraus. */
 const madeEpic = ref<string>()
 
 /** Schließen ohne gespeichertes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
 function leave(): void {
-  if (madeEpic.value) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+  if (madeEpic.value) void board.epicWork.discardEmptyEpic(madeEpic.value)
   emit('close')
 }
-const epicDirty = computed(() => epicChanged(epic.value, workflow.feature?.epic ?? ''))
-const dirty = computed(() => editDirty(workflow.feature, title.value, description.value, epicDirty.value))
+const epicDirty = computed(() => epicChanged(epic.value, board.feature?.epic ?? ''))
+const dirty = computed(() => editDirty(board.feature, title.value, description.value, epicDirty.value))
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
-const restorable = computed(() => (workflow.featureId ? workflow.restorableOf(workflow.featureId).length : 0))
+const restorable = computed(() => (board.featureId ? board.restorableOf(board.featureId).length : 0))
 const restoreTickets = ref(true)
 
 // Für die Knöpfe: Einstellen nur für ein aktives Feature und ohne ungespeicherte Eingaben (`canSunset`).
-const sunsetOffered = computed(() => !!workflow.feature && !workflow.feature.sunset)
+const sunsetOffered = computed(() => !!board.feature && !board.feature.sunset)
 const sunsetBlocked = computed(() => !canSunset(dirty.value, busy.value))
 const sunsetTitle = computed(() => (dirty.value ? t.value.workflow.editFeature.saveFirst : undefined))
 const saveBlocked = computed(() => !canSaveEdit(title.value, dirty.value, busy.value))
@@ -62,16 +68,16 @@ const reviveLabel = computed(() =>
 function sunset(): void {
   if (!canSunset(dirty.value, false)) return
   emit('close')
-  workflow.sunsetOpen = true
+  workflowDialogs.sunsetOpen = true
 }
 
 async function revive(): Promise<void> {
-  const id = workflow.featureId
+  const id = board.featureId
   if (busy.value || !id) return
   working.value = 'revive'
   reviveProblem.value = undefined
   try {
-    const result = await workflow.revive(id, {
+    const result = await writes.revive(id, {
       restoreTickets: restoresTickets(restorable.value, restoreTickets.value)
     })
     if (result.ok) emit('close')
@@ -82,7 +88,7 @@ async function revive(): Promise<void> {
 }
 
 async function save(): Promise<void> {
-  const feature = workflow.feature
+  const feature = board.feature
   if (!feature || !canSaveEdit(title.value, dirty.value, busy.value)) return
   if (!epicChoiceReady(epic.value)) {
     epicInvalid.value = true
@@ -94,7 +100,7 @@ async function save(): Promise<void> {
   try {
     let epicId = epic.value.value
     if (isNewEpic(epic.value)) {
-      const added = await workflow.epicWork.addEpic(epic.value.title, epic.value.description)
+      const added = await board.epicWork.addEpic(epic.value.title, epic.value.description)
       if (!added.ok) {
         problem.value = added.message
         return
@@ -105,7 +111,7 @@ async function save(): Promise<void> {
       epic.value = noEpicChoice(added.id)
     }
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
-    const result = await workflow.saveFeature({
+    const result = await writes.saveFeature({
       feature: feature.id,
       hash: feature.specHash,
       title: title.value.trim(),
@@ -114,9 +120,9 @@ async function save(): Promise<void> {
     })
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
-      if (madeEpic.value && madeEpic.value !== epicId) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+      if (madeEpic.value && madeEpic.value !== epicId) void board.epicWork.discardEmptyEpic(madeEpic.value)
       madeEpic.value = undefined
-      workflow.notifyBoard(text.saved)
+      boardNotices.notifyBoard(text.saved)
       emit('close')
       return
     }
@@ -142,18 +148,18 @@ async function save(): Promise<void> {
       >
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
-    <EpicField v-if="workflow.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
+    <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
     <div class="field">
       <span class="caption">{{ t.workflow.editFeature.folder }}</span>
-      <p class="path">{{ workflow.feature?.path }}/</p>
+      <p class="path">{{ board.feature?.path }}/</p>
       <small>{{ t.workflow.editFeature.hint }}</small>
     </div>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
 
     <!-- Ein eingestelltes Feature: Zustand, Grund und der Weg zurück, mit den Tickets. -->
-    <section v-if="workflow.feature?.sunset" class="revive" aria-labelledby="edit-feature-sunset">
+    <section v-if="board.feature?.sunset" class="revive" aria-labelledby="edit-feature-sunset">
       <p id="edit-feature-sunset" class="state">
-        {{ t.workflow.editFeature.sunsetState(workflow.feature.sunsetReason) }}
+        {{ t.workflow.editFeature.sunsetState(board.feature.sunsetReason) }}
       </p>
       <label v-if="restorable > 0" class="toggle">
         <input v-model="restoreTickets" type="checkbox" aria-describedby="edit-feature-restore-hint" />

@@ -6,7 +6,9 @@ import type { FakeApiOverrides } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import { snapshot } from '@tests/unit/builders'
 import { gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowSessionsStore } from '@src/renderer/src/stores/workflow-sessions'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 
@@ -27,10 +29,10 @@ afterEach(() => {
 async function mountList(environmentPath: string | undefined = 'C:/a', api: FakeApiOverrides = {}) {
   const result = mountWithApp(FeatureList, { attach: true, props: { environmentPath }, api })
   mounted.push(result.wrapper)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
   workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
-  workflow.showFeatures()
+  useWorkflowNavigationStore().showFeatures()
   await flushPromises()
   return { ...result, workflow }
 }
@@ -52,7 +54,7 @@ describe('FeatureList mit Epics: Bedienung', () => {
 
   it('führt vom Epic mit dem Weg „Feature Backlog“ zurück nach oben', async () => {
     const { wrapper, workflow } = await mountList()
-    workflow.showEpic('welt')
+    useWorkflowNavigationStore().showEpic('welt')
     await flushPromises()
     const back = wrapper.get('button.back')
     expect(back.text()).toBe('Feature Backlog')
@@ -70,7 +72,7 @@ describe('FeatureList mit Epics: Bedienung', () => {
     await input.trigger('keydown', { key: 'Enter' })
     expect(workflow.epicId).toBe('steuerung')
 
-    workflow.showFeatures()
+    useWorkflowNavigationStore().showFeatures()
     await flushPromises()
     await wrapper.get('input[type="search"]').setValue('ideen')
     await wrapper.get('input[type="search"]').trigger('keydown', { key: 'Enter' })
@@ -108,9 +110,9 @@ describe('FeatureList mit Epics: Bedienung', () => {
   })
 
   it('zeigt eingeklappt die Chips „braucht dich“ und „läuft“ des Abschnitts', async () => {
-    const { wrapper, workflow } = await mountList()
+    const { wrapper } = await mountList()
     // Ein Ticket mit wartender Session in einem Epic: den Zustand liefert die Sitzungsabfrage des Stores.
-    workflow.attentionOf = (id: string) =>
+    useWorkflowSessionsStore().attentionOf = (id: string) =>
       id === 'gamepad'
         ? { needsYou: 2, running: 0 }
         : id === 'dorf'
@@ -131,7 +133,7 @@ describe('Board aus einem Epic', () => {
   function mountBoard() {
     const result = mountWithApp(WorkflowBoard, { attach: true })
     mounted.push(result.wrapper)
-    const workflow = useWorkflowStore()
+    const workflow = useWorkflowStateStore()
     workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: gameEpics }
     workflow.snapshot = snapshot({ features: gameFeatures, tickets: gameTickets })
     return { ...result, workflow }
@@ -139,8 +141,8 @@ describe('Board aus einem Epic', () => {
 
   it('hat aus einem Epic geöffnet „← <Epic>“ als Rückweg, sonst „← Feature Backlog“', async () => {
     const { wrapper, workflow } = mountBoard()
-    workflow.showEpic('steuerung')
-    workflow.showBoard('gamepad')
+    useWorkflowNavigationStore().showEpic('steuerung')
+    useWorkflowNavigationStore().showBoard('gamepad')
     await flushPromises()
     const back = wrapper.get('button.back')
     expect(back.text()).toBe('Steuerung')
@@ -148,8 +150,8 @@ describe('Board aus einem Epic', () => {
     expect(workflow.view).toBe('features')
     expect(workflow.epicId).toBe('steuerung')
 
-    workflow.showFeatures()
-    workflow.showBoard('ideen')
+    useWorkflowNavigationStore().showFeatures()
+    useWorkflowNavigationStore().showBoard('ideen')
     await flushPromises()
     expect(wrapper.get('button.back').text()).toBe('Feature Backlog')
   })

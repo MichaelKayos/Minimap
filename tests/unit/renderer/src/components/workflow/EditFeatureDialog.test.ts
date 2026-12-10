@@ -4,6 +4,9 @@ import { mountWithApp } from '@tests/unit/mount'
 import type { Feature, FeatureEditResult } from '@src/shared/workflow/model'
 import EditFeatureDialog from '@src/renderer/src/components/workflow/EditFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
+import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
 
 function mountDialog(
   fields: Partial<Feature> = {},
@@ -25,7 +28,7 @@ function mountDialog(
       tickets: [ticket()]
     }
   })
-  const notify = vi.spyOn(seeded.workflow, 'notifyBoard').mockImplementation(() => undefined)
+  const notify = vi.spyOn(useWorkflowNoticesStore(seeded.pinia), 'notifyBoard').mockImplementation(() => undefined)
   const mounted = mountWithApp(EditFeatureDialog, {
     pinia: seeded.pinia,
     api: { workflow: { editFeature } },
@@ -101,7 +104,7 @@ describe('EditFeatureDialog', () => {
   })
 
   it('öffnet „Feature einstellen“ erst ohne ungespeicherte Eingaben', async () => {
-    const { wrapper, workflow } = mountDialog()
+    const { wrapper } = mountDialog()
     const sunset = wrapper.get('button.side-action')
     await name(wrapper).setValue('Anders')
     expect(sunset.attributes('disabled')).toBeDefined()
@@ -110,15 +113,15 @@ describe('EditFeatureDialog', () => {
     expect(sunset.attributes('disabled')).toBeUndefined()
     await sunset.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(workflow.sunsetOpen).toBe(true)
+    expect(useWorkflowDialogsStore().sunsetOpen).toBe(true)
     wrapper.unmount()
   })
 
   it('zeigt bei einem eingestellten Feature Grund und „Wiederbeleben“ statt „Einstellen“', async () => {
-    const { wrapper, workflow } = mountDialog({ sunset: true, sunsetReason: 'Nicht mehr nötig' })
+    const { wrapper } = mountDialog({ sunset: true, sunsetReason: 'Nicht mehr nötig' })
     expect(wrapper.find('button.side-action').exists()).toBe(false)
     expect(wrapper.get('.revive .state').text()).toBe('Eingestellt. Grund: Nicht mehr nötig')
-    const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: true })
+    const revive = vi.spyOn(useWorkflowWritesStore(), 'revive').mockResolvedValue({ ok: true })
     await wrapper.get('.revive-action button').trigger('click')
     await settle()
     expect(revive).toHaveBeenCalledWith('alpha', { restoreTickets: false })
@@ -128,7 +131,7 @@ describe('EditFeatureDialog', () => {
 
   it('stellt Tickets nur wieder her, wenn es welche gibt und der Haken steht', async () => {
     const { wrapper, workflow } = mountDialog({ sunset: true })
-    const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: false, message: 'Platte voll' })
+    const revive = vi.spyOn(useWorkflowWritesStore(), 'revive').mockResolvedValue({ ok: false, message: 'Platte voll' })
     workflow.snapshot = {
       ...workflow.snapshot!,
       tickets: [

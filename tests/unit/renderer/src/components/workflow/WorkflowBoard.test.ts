@@ -4,7 +4,11 @@ import { feature } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Ticket, TicketChange } from '@src/shared/workflow/model'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '@src/renderer/src/stores/workflow-dialogs'
+import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
 import WorkflowBoard from '@src/renderer/src/components/workflow/WorkflowBoard.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
@@ -25,7 +29,7 @@ async function mountBoard(options: Parameters<typeof openBoard>[0] = {}) {
 }
 
 /** Das Schreiben gelingt: Der Hauptprozess gibt das Ticket mit der Änderung zurück. */
-function saves(api: FakeApi, workflow: ReturnType<typeof useWorkflowStore>): void {
+function saves(api: FakeApi, workflow: ReturnType<typeof useWorkflowStateStore>): void {
   api.workflow.update.mockImplementation(({ path, change }: { path: string; change: TicketChange }) => {
     const before = workflow.tickets.find((one) => one.path === path)!
     const after: Ticket = change.kind === 'stage' ? { ...before, stage: change.stage } : before
@@ -87,11 +91,11 @@ describe('WorkflowBoard', () => {
   })
 
   it('ohne Treffer: Hinweis und „Filter zurücksetzen“', async () => {
-    const { wrapper, workflow } = await mountBoard()
+    const { wrapper } = await mountBoard()
     await wrapper.get('input[type="search"]').setValue('xyz')
     expect(wrapper.get('.no-match').text()).toContain('Filter zurücksetzen')
     await wrapper.get('.no-match button.reset').trigger('click')
-    expect(workflow.query).toBe('')
+    expect(useWorkflowNavigationStore().query).toBe('')
     expect(wrapper.find('.no-match').exists()).toBe(false)
   })
 
@@ -119,8 +123,8 @@ describe('WorkflowBoard', () => {
   })
 
   it('bietet in der Liste nur erlaubte Spalten an: kein „Bauen“ für ein ungeklärtes Ticket', async () => {
-    const { wrapper, workflow } = await mountBoard()
-    workflow.setLayout('list')
+    const { wrapper } = await mountBoard()
+    useWorkflowNavigationStore().setLayout('list')
     await flushPromises()
     const options = (label: string) =>
       wrapper
@@ -138,7 +142,7 @@ describe('WorkflowBoard', () => {
       reason: 'denied',
       entry: '.scratch/alpha/issues/02-t.md'
     } as never)
-    useWorkflowStore().setLayout('list')
+    useWorkflowNavigationStore().setLayout('list')
     await flushPromises()
     const select = wrapper.get('select[aria-label="Spalte von #02"]')
     await select.setValue('build')
@@ -170,7 +174,7 @@ describe('WorkflowBoard', () => {
     ).toEqual(['#04'])
     // Die Archiv-Spalte hat keine Erklärung und nimmt nichts an.
     expect(wrapper.get('section.column.archive').find('button.info').exists()).toBe(false)
-    useWorkflowStore().setLayout('list')
+    useWorkflowNavigationStore().setLayout('list')
     await flushPromises()
     expect(wrapper.get('.ticket-list tbody tr:last-child .column-name').text()).toBe('Archiv')
     expect(wrapper.get('.ticket-list tbody tr:last-child .ticket-id').text()).toBe('#04')
@@ -280,22 +284,22 @@ describe('WorkflowBoard', () => {
   })
 
   it('ohne Tickets: kein Filter, dafür der Weg zum ersten Ticket', async () => {
-    const { wrapper, workflow } = await mountBoard({ tickets: [] })
+    const { wrapper } = await mountBoard({ tickets: [] })
     expect(wrapper.find('.filters').exists()).toBe(false)
     expect(wrapper.get('.board-empty .empty-hint').text()).toContain('Eingang')
     await wrapper.get('.board-empty button').trigger('click')
-    expect(workflow.newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
   })
 
   it('„Neues Ticket“ und „Neuer Bug“ öffnen ihre Dialoge, der Stift „Feature bearbeiten“', async () => {
-    const { wrapper, workflow } = await mountBoard()
+    const { wrapper } = await mountBoard()
     await wrapper.get('.new-split .main').trigger('click')
-    expect(workflow.newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
     await wrapper.get('.new-split .more').trigger('click')
     await wrapper.get('[role="menuitem"]').trigger('click')
-    expect(workflow.newBugOpen).toBe(true)
+    expect(useWorkflowDialogsStore().newBugOpen).toBe(true)
     await wrapper.get('button[aria-label="Feature bearbeiten"]').trigger('click')
-    expect(workflow.editFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().editFeatureOpen).toBe(true)
   })
 
   it('in der Inbox-Spalte legt „Neues Ticket“ ein Ticket an, in keiner anderen', async () => {
@@ -305,30 +309,30 @@ describe('WorkflowBoard', () => {
     const column = wrapper.findAll('section.column').find((one) => one.find('button.add-ticket').exists())!
     expect(column.attributes('aria-labelledby')).toBe(`column-${workflow.inboxColumn}`)
     await buttons[0]!.trigger('click')
-    expect(workflow.newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
   })
 
   it('N legt ein Ticket an, / springt in die Suche; nicht aus einem Feld heraus', async () => {
-    const { wrapper, workflow } = await mountBoard()
+    const { wrapper } = await mountBoard()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))
     expect(document.activeElement).toBe(wrapper.get('input[type="search"]').element)
     wrapper
       .get('input[type="search"]')
       .element.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
-    expect(workflow.newTicketOpen).toBe(false)
+    expect(useWorkflowDialogsStore().newTicketOpen).toBe(false)
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
-    expect(workflow.newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
   })
 
   it('„Neue Session“ startet die Vorlage des Boards, Alt+Klick mit Optionen', async () => {
-    const { wrapper, workflow } = await mountBoard()
-    const start = vi.spyOn(workflow, 'startBoardSession').mockResolvedValue()
+    const { wrapper } = await mountBoard()
+    const start = vi.spyOn(useWorkflowStore(), 'startBoardSession').mockResolvedValue()
     const button = wrapper.get('button.new-session')
-    expect(button.text()).toBe(workflow.defaultTemplate('feature-session')!.name)
+    expect(button.text()).toBe(useWorkflowTemplatesStore().defaultTemplate('feature-session')!.name)
     await button.trigger('click')
     expect(start).toHaveBeenLastCalledWith('alpha', undefined)
     await button.trigger('click', { altKey: true })
-    expect(start).toHaveBeenLastCalledWith('alpha', workflow.optionsChoice('feature-session'))
+    expect(start).toHaveBeenLastCalledWith('alpha', useWorkflowTemplatesStore().optionsChoice('feature-session'))
     expect(start.mock.lastCall![1]).toMatchObject({ withOptions: true })
   })
 

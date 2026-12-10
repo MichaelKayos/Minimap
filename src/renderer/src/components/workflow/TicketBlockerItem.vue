@@ -6,11 +6,11 @@
  */
 import { blockerLabel, type Blocker } from '../../../../shared/workflow/board'
 import { useMessages } from '../../composables/use-i18n'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ blocker: Blocker }>()
-const workflow = useWorkflowStore()
+const navigation = useWorkflowNavigationStore()
 const t = useMessages()
 </script>
 
@@ -21,7 +21,7 @@ const t = useMessages()
       v-if="blocker.ticket"
       type="button"
       class="text-button blocker"
-      @click="workflow.openTicket(blocker.ticket.path)"
+      @click="navigation.openTicket(blocker.ticket.path)"
     >
       <span class="mono">{{ blockerLabel(blocker) }}</span> <span>{{ blocker.ticket.title }}</span>
     </button>

@@ -2,7 +2,7 @@ import { computed, type Ref } from 'vue'
 import type { TemplateEntry } from '../../../shared/workflow/templates'
 import { createAltSubmit } from '../terminal/alt-submit'
 import { useStartupStore } from '../stores/startup'
-import { useWorkflowStore } from '../stores/workflow'
+import { useWorkflowTemplatesStore } from '../stores/workflow-templates'
 import type { TemplateChoice } from '../workflow/template-picker'
 import { useMessages } from './use-i18n'
 
@@ -13,19 +13,19 @@ import { useMessages } from './use-i18n'
  * mit der angelegt wird (Alt+Klick: „Neue Session“ mit Optionen, session-templates/11).
  */
 export function useCreateStart(entry: TemplateEntry, startSession: Ref<boolean>) {
-  const workflow = useWorkflowStore()
+  const workflowTemplates = useWorkflowTemplatesStore()
   const startup = useStartupStore()
   const t = useMessages()
   const startNow = computed({
     get: () => startSession.value && !startup.sessionBlock,
     set: (value: boolean) => (startSession.value = value)
   })
-  const template = computed(() => workflow.defaultTemplate(entry))
+  const template = computed(() => workflowTemplates.defaultTemplate(entry))
   const withTemplate = computed(() => startNow.value && !!template.value)
   const picker = computed(() => t.value.workflow.templates.picker)
   const alt = createAltSubmit()
   /** `picked` kommt aus der Auswahl der Vorlage; ohne sie gilt bei Alt+Klick „Mit Optionen“, sonst die Standard-Vorlage. */
   const choiceOf = (picked?: TemplateChoice): TemplateChoice | undefined =>
-    picked ?? (alt.take() ? workflow.optionsChoice(entry) : undefined)
+    picked ?? (alt.take() ? workflowTemplates.optionsChoice(entry) : undefined)
   return { startup, startNow, template, withTemplate, picker, alt, choiceOf }
 }

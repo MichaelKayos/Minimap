@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '@src/shared/workflow/config'
 import type { Ticket, WorkflowConfig } from '@src/shared/workflow/model'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import WorkflowConfigDialog from '@src/renderer/src/components/workflow/WorkflowConfigDialog.vue'
 
@@ -42,7 +42,7 @@ const ticket = (stage: string, status = 'ready-for-agent'): Ticket =>
 function render(patch: Partial<WorkflowConfig> = {}, tickets: Ticket[] = []): Promise<string> {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const workflow = useWorkflowStore()
+  const workflow = useWorkflowStateStore()
   workflow.config = { ...defaultConfig(titles, 'P', 'F', 'B'), ...patch }
   workflow.snapshot = { root: '.scratch', features: [], tickets, unreadable: [] }
   return renderHtml(WorkflowConfigDialog, {}, (app) => app.use(pinia))

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ticket } from '@src/shared/workflow/model'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 import { renderHtml } from '../render.testutil'
 import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.vue'
 
@@ -33,12 +34,12 @@ const ticket = {
 const t = useMessages()
 
 let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 let notices: ReturnType<typeof useNoticesStore>
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   notices = useNoticesStore()
 })
 
@@ -77,7 +78,7 @@ describe('TicketNotices', () => {
   })
 
   it('zeigt je gescheiterter Verknüpfung dieses Tickets einen Kasten', async () => {
-    workflow.failedLinks = [
+    useWorkflowWritesStore().failedLinks = [
       { sessionId: 's1', path },
       { sessionId: 's2', path },
       { sessionId: 's3', path: 'anderes.md' }

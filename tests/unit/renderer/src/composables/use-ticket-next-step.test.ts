@@ -6,7 +6,8 @@ import type { NextStart } from '@src/shared/workflow/board'
 import { useTicketNextStep } from '@src/renderer/src/composables/use-ticket-next-step'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowSessionsStore } from '@src/renderer/src/stores/workflow-sessions'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow-board'
 
 const linked = session({ id: 's1', location: 'background' })
 const start = (fields: Partial<NextStart>): NextStart => ({
@@ -22,11 +23,10 @@ describe('useTicketNextStep: der Start am Ticket', () => {
   })
 
   function setup(next: NextStart | undefined, { busy = false, withTicket = true } = {}) {
-    const workflow = useWorkflowStore()
     const terminals = useTerminalsStore()
     useSessionsStore().sessions = [linked]
-    vi.spyOn(workflow, 'nextStart').mockReturnValue(next)
-    const requestStart = vi.spyOn(workflow, 'requestStart').mockImplementation(() => {})
+    vi.spyOn(useWorkflowSessionsStore(), 'nextStart').mockReturnValue(next)
+    const requestStart = vi.spyOn(useWorkflowStore(), 'requestStart').mockImplementation(() => {})
     const openSession = vi.spyOn(terminals, 'openSession').mockResolvedValue()
     const step = useTicketNextStep(shallowRef(withTicket ? ticket({ path: 't.md' }) : undefined), {
       closed: shallowRef(false),

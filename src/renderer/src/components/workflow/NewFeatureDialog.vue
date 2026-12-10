@@ -12,7 +12,11 @@ import { firstTickets, type PromptSubject } from '../../../../shared/workflow/pr
 import { useCreateStart } from '../../composables/use-create-start'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { errorText } from '../../errors/readable-error'
-import { useWorkflowStore } from '../../stores/workflow'
+import { useWorkflowStateStore } from '../../stores/workflow-state'
+import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
+import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
+import { useWorkflowWritesStore } from '../../stores/workflow-writes'
+import { useWorkflowStore } from '../../stores/workflow-board'
 import type { TemplateChoice } from '../../workflow/template-picker'
 import AppIcon from '../ui/AppIcon.vue'
 import ConfigDiscardConfirm from './ConfigDiscardConfirm.vue'
@@ -35,6 +39,10 @@ import WorkflowDialog from './WorkflowDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
+const board = useWorkflowStateStore()
+const navigation = useWorkflowNavigationStore()
+const workflowDialogs = useWorkflowDialogsStore()
+const writes = useWorkflowWritesStore()
 const workflow = useWorkflowStore()
 const t = useMessages()
 
@@ -50,7 +58,7 @@ const problem = ref<string>()
  */
 const epic = ref<EpicChoice>(
   noEpicChoice(
-    usableEpic(workflow.newFeatureEpic ?? (workflow.view === 'features' ? workflow.backEpic?.id : undefined))
+    usableEpic(workflowDialogs.newFeatureEpic ?? (board.view === 'features' ? navigation.backEpic?.id : undefined))
   )
 )
 const epicInvalid = ref(false)
@@ -59,7 +67,7 @@ const madeEpic = ref<string>()
 /** Nach einem Teilzustand: Fehlendes ergänzen, ohne Vorhandenes zu ändern. */
 const offerComplete = ref(false)
 /** Vorgabe aus der Konfiguration; gilt nur für dieses Feature. */
-const startSession = ref(!!workflow.config?.featureSession)
+const startSession = ref(!!board.config?.featureSession)
 const { startNow, template, withTemplate, picker, alt, choiceOf } = useCreateStart('new-feature', startSession)
 
 /* Getippte Eingaben gehen nicht ohne Rückfrage verloren: Esc, × und Abbrechen fragen erst. */
@@ -74,7 +82,7 @@ const typed = computed(() => typedAnything(fields.value) || (isNewEpic(epic.valu
 
 /** Schließen ohne geschriebenes Feature: ein dafür angelegtes, noch leeres Epic geht wieder. */
 function leave(): void {
-  if (madeEpic.value) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+  if (madeEpic.value) void board.epicWork.discardEmptyEpic(madeEpic.value)
   emit('close')
 }
 
@@ -83,7 +91,7 @@ function requestClose(): void {
   confirming.value = !confirming.value
 }
 
-const root = computed(() => workflow.config?.root ?? workflow.snapshot?.root ?? '')
+const root = computed(() => board.config?.root ?? board.snapshot?.root ?? '')
 const shownSlug = computed(() => slugOf(fields.value))
 const resultPath = computed(() => pathOf(root.value, shownSlug.value))
 const slugProblem = computed(() => {
@@ -140,7 +148,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
   try {
     let epicId = epic.value.value
     if (isNewEpic(epic.value)) {
-      const added = await workflow.epicWork.addEpic(epic.value.title, epic.value.description)
+      const added = await board.epicWork.addEpic(epic.value.title, epic.value.description)
       if (!added.ok) {
         problem.value = added.message
         return
@@ -150,13 +158,13 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       madeEpic.value = added.id
       epic.value = noEpicChoice(added.id)
     }
-    const result = await workflow.writeFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
+    const result = await writes.writeFeature(createFeatureRequest(fields.value, complete, startNow.value, epicId))
     if (result.kind === 'created') {
       // Hat man nach dem Fehler ein anderes Epic gewählt, bleibt das angelegte leer: raus damit.
-      if (madeEpic.value && madeEpic.value !== epicId) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
+      if (madeEpic.value && madeEpic.value !== epicId) void board.epicWork.discardEmptyEpic(madeEpic.value)
       madeEpic.value = undefined
       emit('close')
-      workflow.openCreatedFeature(shownSlug.value)
+      navigation.openCreatedFeature(shownSlug.value)
       void workflow.startFeatureSession({
         title: title.value.trim(),
         path: result.path,
@@ -217,7 +225,7 @@ async function create(complete = false, picked?: TemplateChoice): Promise<void> 
       >
       <textarea v-model="description" rows="3" maxlength="2000" @input="confirming = false"></textarea>
     </label>
-    <EpicField v-if="workflow.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
+    <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
     <StartSessionToggle
       v-model="startSession"
       :label="t.workflow.newFeature.startSession"

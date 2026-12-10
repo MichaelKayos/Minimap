@@ -6,6 +6,8 @@ import type { PendingChange } from '@src/renderer/src/workflow/ticket-view'
 import TicketNotices from '@src/renderer/src/components/workflow/TicketNotices.vue'
 import { openBoard, standardTickets } from './workflow-fixture'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useWorkflowNoticesStore } from '@src/renderer/src/stores/workflow-notices'
+import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
 
 const two = standardTickets()[1]!
 let pinia: Pinia
@@ -56,7 +58,7 @@ describe('TicketNotices', () => {
   it('ein Schreibfehler bietet „Erneut speichern“; die gleiche Meldung steht nicht doppelt', async () => {
     const { wrapper } = await mountNotices((store) => {
       store.pending = new Map([[two.path, conflict('failed')]])
-      store.notify('x')
+      useWorkflowNoticesStore().notify('x')
     })
     expect(wrapper.get('.ticket-notice.error').text()).toContain('Speichern gescheitert')
     expect(wrapper.get('.ticket-notice.error button').text()).toBe('Erneut speichern')
@@ -65,10 +67,10 @@ describe('TicketNotices', () => {
   })
 
   it('eine gescheiterte Verknüpfung: erneut verknüpfen oder nicht mehr', async () => {
-    const { wrapper, workflow, api } = await mountNotices((store) => {
-      store.failedLinks = [{ sessionId: 's1', path: two.path }]
+    const { wrapper, api } = await mountNotices(() => {
+      useWorkflowWritesStore().failedLinks = [{ sessionId: 's1', path: two.path }]
     })
-    const retry = vi.spyOn(workflow, 'retryLink').mockImplementation(() => undefined)
+    const retry = vi.spyOn(useWorkflowWritesStore(), 'retryLink').mockImplementation(() => undefined)
     const box = wrapper.get('.ticket-notice.error')
     expect(box.text()).toContain('Verknüpfung mit dem Ticket ist gescheitert')
     await box.findAll('button')[0]!.trigger('click')
@@ -79,14 +81,18 @@ describe('TicketNotices', () => {
 
   it('ein Erfolg wird höflich angesagt, mit Aktion und zum Ausblenden', async () => {
     const run = vi.fn()
-    const { wrapper, workflow } = await mountNotices((store) => {
-      store.notify('Datei zum Ticket hinzugefügt.', false, { kind: 'undoRemove', label: 'Rückgängig', run })
+    const { wrapper } = await mountNotices(() => {
+      useWorkflowNoticesStore().notify('Datei zum Ticket hinzugefügt.', false, {
+        kind: 'undoRemove',
+        label: 'Rückgängig',
+        run
+      })
     })
     const notice = wrapper.get('.ticket-notice.success')
     expect(notice.attributes('role')).toBe('status')
     await notice.get('button.notice-action').trigger('click')
     expect(run).toHaveBeenCalled()
     await notice.get('button.dismiss').trigger('click')
-    expect(workflow.ticketNotice).toBeUndefined()
+    expect(useWorkflowNoticesStore().ticketNotice).toBeUndefined()
   })
 })

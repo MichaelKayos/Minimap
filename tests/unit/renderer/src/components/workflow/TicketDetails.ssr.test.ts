@@ -5,7 +5,7 @@ import { defaultConfig } from '@src/shared/workflow/config'
 import type { Feature, Ticket } from '@src/shared/workflow/model'
 import { useMessages } from '@src/renderer/src/composables/use-i18n'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { renderHtml } from '../render.testutil'
 import TicketDetails from '@src/renderer/src/components/workflow/TicketDetails.vue'
 
@@ -63,12 +63,12 @@ function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
 
 const t = useMessages()
 let pinia: Pinia
-let workflow: ReturnType<typeof useWorkflowStore>
+let workflow: ReturnType<typeof useWorkflowStateStore>
 
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
-  workflow = useWorkflowStore()
+  workflow = useWorkflowStateStore()
   workflow.config = defaultConfig(titles, 'P {{file}}', 'F {{name}}', 'B {{name}}')
   workflow.featureId = 'alpha'
 })
