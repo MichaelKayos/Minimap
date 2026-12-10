@@ -24,7 +24,7 @@
       "count": 1
     }
   },
-  "src/main/terminal/terminals.ts": {
+  "src/main/terminal/terminal-runtime.ts": {
     "no-restricted-imports": {
       "count": 1
     }

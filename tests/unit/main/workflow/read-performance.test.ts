@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createWorkflowReader, type ReadWorkflow } from '../../../../src/main/workflow/read'
-import { createSerially } from '../../../../src/main/workflow/write-queue'
+import { createSerially } from '../../../../src/main/workflow/board'
 import { updateTicket } from '../../../../src/main/workflow/write-ticket'
 import type { EnvironmentFiles } from '../../../../src/main/ports/environment-files'
 import { defaultConfig } from '../../../../src/shared/workflow/config'

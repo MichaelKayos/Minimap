@@ -1,18 +1,13 @@
 /**
- * Baustein „Terminal“: je offener Session ein `claude attach` in einer eigenen
- * PTY. Jede Session ist in der ganzen App höchstens einmal offen. Die Sessions
- * selbst laufen weiter, wenn die App einen `attach`-Prozess beendet. Dazu die
- * Start-Terminals (`claude --bg` im Fenster, `start-terminal.ts`) und der
- * Zugang zu einer Session: Start, Fortsetzen, Beenden, Umbenennen und Anhängen.
- *
- * Was wann geschieht, entscheiden reine Funktionen: `nextAccess` in
- * `shared/sessions/session-access.ts` (wer darf anhängen, wer wartet worauf,
- * sessions/48) mit `next` aus `shared/terminal/terminal-lifecycle.ts` darin
- * (Besitz, Größe vor dem Start, gestuftes Beenden, Fristen). Hier stehen nur
- * die Wirkungen: PTYs, Zeitgeber, Meldungen an Fenster und die Schritte, die
- * Ein- und Ausgabe brauchen, für alle an dieser einen Stelle (technik/129,
- * terminal/29). Der Zustand lebt im Objekt aus `createTerminals`, das der
- * Zusammenbau einmal anlegt.
+ * Baustein „Terminal“: der Zugang zu den Sessions (Start, Fortsetzen, Beenden,
+ * Umbenennen, Anhängen) und der Lebenszyklus ihrer Terminals, auch der
+ * Start-Terminals. Was wann geschieht, entscheidet `nextAccess`
+ * (`shared/sessions/session-access.ts`, sessions/48) mit `next` aus
+ * `shared/terminal/terminal-lifecycle.ts` darin. Hier steht `dispatch`, der
+ * einzige Ausführer ihrer Wirkungen (technik/129, terminal/29), mit dem Zustand
+ * im Objekt aus `createTerminals`, das der Zusammenbau einmal anlegt. Was eine
+ * Wirkung an einer PTY tut: `terminal-runtime.ts`; die Schritte des Anhängens:
+ * `attach-attempt.ts`; das Bild eines Terminals: `screen-requests.ts`.
  */
 import { Failed } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
@@ -26,85 +21,27 @@ import {
   type AccessEffect,
   type AccessEvent
 } from '../../shared/sessions/session-access'
-import { startFilter, steadyCursor, type OutputFilter } from '../../shared/terminal/terminal-output'
-import {
-  endingOf,
-  LOST_AFTER_MS,
-  type LifecycleEffect,
-  type LifecycleEvent,
-  type LifecycleTimer
-} from '../../shared/terminal/terminal-lifecycle'
-import { terminal } from '../../shared/contract/terminal'
-import { publish } from '../page/publish'
+import { endingOf, type LifecycleEffect, type LifecycleEvent } from '../../shared/terminal/terminal-lifecycle'
 import type { Page } from '../ports/page'
-import type { PtyExit, TerminalScreen, TerminalScreenRequest, TerminalSize } from '../../shared/terminal'
-import { attachCommand, type AttachId } from '../adapters/claude-cli'
-import type { HostPlatform } from '../ports/host-platform'
-import type { Logger } from '../ports/logger'
-import type { PtyHandle, PtyPort } from '../ports/pty'
-import { namedTimers, ptyEnvironment } from './terminal-pty'
+import type { TerminalScreen, TerminalSize } from '../../shared/terminal'
+import type { AttachId } from '../adapters/claude-cli'
 import type { RenameTerminal } from '../rename'
 import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
-import { terminalTimings, type TerminalTimings } from './terminal-timings'
-
-/** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
-interface Runtime {
-  pty: PtyHandle
-  /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
-  owner: Page
-  /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
-  timings?: TerminalTimings
-  /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
-  filter: OutputFilter
-  cursor: ReturnType<typeof steadyCursor>
-  timers: ReturnType<typeof namedTimers<LifecycleTimer>>
-  /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
-  settled: Promise<void>
-  settle(): void
-  /** Das Protokoll, das das Terminal bekam. */
-  log: Pick<Logger, 'info'>
-  /** Nur beim Start-Terminal: sein Ende, ohne `exit`, wenn die App den Prozess verloren gab. */
-  ended?(exit?: PtyExit): void
-}
-
-/** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `track` dazu. */
-type RuntimeParts = Omit<Runtime, 'timers' | 'settled' | 'settle'>
-
-/** Startet die PTY zur Wirkung `spawn`. */
-type Spawn = (effect: Extract<LifecycleEffect, { kind: 'spawn' }>) => Runtime
-
-type Performers = {
-  [K in AccessEffect['kind']]: (effect: Extract<AccessEffect, { kind: K }>, spawn?: Spawn) => void
-}
-
-/** Die Session, wie `claude attach` sie startet. */
-interface AttachTarget {
-  id: string
-  attachId: AttachId
-  cwd: string
-}
-
-/**
- * Was das Anhängen an Ein- und Ausgabe braucht; kommt von der Route. Die
- * Reihenfolge der Stufen und das Warten dazwischen entscheidet `nextAccess`.
- */
-interface AttachSteps {
-  /** Die Umgebung des Fensters, wenn bekannt: Nur Starts, deren Session dazu gehören kann, halten auf. */
-  environment?: string | undefined
-  /** Die kurze ID, wenn kein eigener Start oder kein eigenes Fortsetzen sie schon nennt. */
-  lookUp(): Promise<AttachId | undefined>
-  /**
-   * Prüft vor dem Anhängen. `false`: ohne Fehler nicht anhängen; ein Fehler
-   * wird das Ergebnis. `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt.
-   */
-  check(found: { attachId?: AttachId | undefined; own: boolean }): Promise<AttachTarget | false>
-}
-
-/** Die Schritte eines Anhängens, ausgelöst durch die Wirkungen des Zugangs. */
-type AttemptRun = {
-  [K in 'look-up' | 'check' | 'ready' | 'denied']: (effect: Extract<AccessEffect, { kind: K }>) => void
-}
+import { attachAttempt, type AttachSteps, type AttemptRun } from './attach-attempt'
+import { createScreenRequests } from './screen-requests'
+import {
+  forgetUnknown,
+  lifecyclePerformers,
+  openAttachPty,
+  trackPty,
+  type AttachTarget,
+  type Performers,
+  type PtyParts,
+  type Runtime,
+  type RuntimeParts,
+  type Spawn
+} from './terminal-runtime'
 
 /** Ein Fortsetzen, bis sein Ergebnis da ist. */
 interface ResumeRun {
@@ -114,26 +51,15 @@ interface ResumeRun {
 }
 
 /** Was die Terminals von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
-interface TerminalParts {
-  platform: Pick<HostPlatform, 'claudeTerminal'>
-  pty: PtyPort
-  log: Pick<Logger, 'info'>
+interface TerminalParts extends PtyParts {
   /** Der Bereich eines Fensters: Was es hält, endet mit ihm (`page/window-scope.ts`). */
   scopeOf: ScopeOf
-}
-
-/** So lange darf ein Fenster brauchen, um zu sagen, was ein Terminal zeigt. */
-const SCREEN_TIMEOUT_MS = 1_000
-
-interface ScreenRequest {
-  owner: Page
-  answer(screen: TerminalScreen): void
 }
 
 export type Terminals = ReturnType<typeof createTerminals>
 
 /** Die Terminals und der Zugang zu den Sessions eines Prozesses. */
-export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: TerminalParts) {
+export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
   /** Der Zugang zu allen Sessions, mit dem Lebenszyklus der Terminals darin. */
   let state = noAccess
   /** Die PTYs, die der Lebenszyklus kennt, nach ihrer Nummer. */
@@ -148,40 +74,10 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
   const resumes = new Map<string, ResumeRun>()
   /** Das laufende Beenden je Session. */
   const stops = new Map<string, Promise<boolean>>()
-  /** Die offenen Fragen nach einem Bildschirm, nach ihrer Nummer. */
-  const screenRequests = new Map<number, ScreenRequest>()
+  const screens = createScreenRequests()
 
-  const runtime = (pty: number): Runtime | undefined => runtimes.get(pty)
-
-  const perform: Performers = {
-    spawn(effect, spawn) {
-      if (spawn) runtimes.set(effect.pty, spawn(effect))
-    },
-    write: ({ pty, data }) => runtime(pty)?.pty.write(data),
-    resize({ pty, size }) {
-      const own = runtime(pty)
-      own?.timings?.resized()
-      own?.pty.resize(size.cols, size.rows)
-    },
-    kill({ pty, mode }) {
-      const own = runtime(pty)
-      own?.timings?.killing()
-      own?.pty.kill(mode)
-    },
-    'set-timer': ({ pty, timer, ms }) => runtime(pty)?.timers.set(timer, ms),
-    'clear-timer': ({ pty, timer }) => runtime(pty)?.timers.clear(timer),
-    show: ({ pty, data }) => runtime(pty)?.filter.receive(data),
-    'show-held': ({ pty }) => runtime(pty)?.filter.release(),
-    'end-output': ({ pty }) => runtime(pty)?.cursor.end(),
-    'report-exit'({ pty, sessionId, exit, stopping }) {
-      const owner = runtime(pty)?.owner
-      if (owner) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
-    },
-    changed: ({ exitedId }) => changed(exitedId),
-    refused() {},
-    settled: ({ pty }) => runtime(pty)?.settle(),
-    lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS }),
-    'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit),
+  const perform: Performers<AccessEffect> = {
+    ...lifecyclePerformers(runtimes, (exitedId) => changed(exitedId)),
     'look-up': (effect) => attempts.get(effect.attempt)?.['look-up'](effect),
     check: (effect) => attempts.get(effect.attempt)?.check(effect),
     ready: (effect) => attempts.get(effect.attempt)?.ready(effect),
@@ -201,41 +97,12 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     state = step.state
     for (const effect of step.effects)
       (perform[effect.kind] as (effect: AccessEffect, spawn?: Spawn) => void)(effect, spawn)
-    for (const pty of runtimes.keys()) {
-      if (!isKnown(pty)) runtimes.delete(pty)
-    }
+    forgetUnknown(runtimes, state.terminals)
     return step.effects
   }
 
   const dispatchTerminal = (event: LifecycleEvent, spawn?: Spawn): readonly AccessEffect[] =>
     dispatch({ type: 'terminal', event }, spawn)
-
-  function isKnown(pty: number): boolean {
-    const lifecycle = state.terminals
-    return (
-      pty in lifecycle.ending ||
-      pty in lifecycle.starts ||
-      Object.values(lifecycle.attached).some((open) => open.pty === pty)
-    )
-  }
-
-  /** Hängt die PTY an den Lebenszyklus: Ihre Ereignisse und Zeitgeber gehen an `dispatch`. */
-  function track(id: number, parts: RuntimeParts): Runtime {
-    const { pty, timings } = parts
-    let settle!: () => void
-    const settled = new Promise<void>((resolve) => (settle = resolve))
-    const timers = namedTimers<LifecycleTimer>((timer) => dispatchTerminal({ type: 'timeout', pty: id, timer }))
-    pty.onData((data) => {
-      timings?.output(data)
-      dispatchTerminal({ type: 'output', pty: id, data })
-    })
-    pty.onExit((exit) => {
-      timings?.exited()
-      dispatchTerminal({ type: 'exit', pty: id, exit })
-    })
-    void pty.started.then(() => dispatchTerminal({ type: 'started', pty: id }))
-    return { ...parts, timers, settled, settle }
-  }
 
   /**
    * Was das Fenster hält (Terminals, Starts, Reservierungen, Fortsetzen,
@@ -260,34 +127,6 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     await Promise.all(endingOf(state.terminals, sessionId).map((pty) => runtimes.get(pty)?.settled))
   }
 
-  function openPty(
-    session: AttachTarget,
-    { pty: id, size }: { pty: number; size: TerminalSize },
-    owner: Page
-  ): Runtime {
-    const command = attachCommand(platform, session.attachId)
-    const pty = ptyPort.spawn({
-      file: command.file,
-      args: command.args,
-      cwd: session.cwd,
-      env: ptyEnvironment(command.env),
-      cols: size.cols,
-      rows: size.rows
-    })
-    const cursor = steadyCursor((data) => {
-      publish(owner, terminal.data, { sessionId: session.id, data })
-    })
-    // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
-    return track(id, {
-      pty,
-      owner,
-      timings: terminalTimings(pty.started),
-      filter: startFilter(command.startMarker, (data) => cursor.push(data)),
-      cursor,
-      log
-    })
-  }
-
   /**
    * Startet `claude attach <attachId>` für die Session. Hat dieses Fenster sie
    * schon offen, passiert nichts. Hat ein anderes sie offen, ebenso, aber das
@@ -295,7 +134,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
    */
   function attachTerminal(session: AttachTarget, size: TerminalSize, owner: Page): boolean {
     const effects = dispatchTerminal({ type: 'attach', sessionId: session.id, owner: owner.id, size }, (effect) =>
-      openPty(session, effect, owner)
+      openAttachPty(ptyParts, session, effect, owner, dispatchTerminal)
     )
     const refused = effects.find((effect) => effect.kind === 'refused')
     // Neben einem endenden `claude attach` läuft kein neues: `attachSession` wartet vorher darauf.
@@ -313,49 +152,25 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     const attempt = ++lastId
     // Der Seitenaufruf, der fragt, vor allem Warten: Lädt die Seite neu, ist er zu Ende (terminal/23).
     const scope = scopeOf(asking)
-    return new Promise((resolve, reject) => {
-      let target: AttachTarget | undefined
-      const finish = (outcome: () => void): void => {
-        attempts.delete(attempt)
-        dispatch({ type: 'attach-end', attempt })
-        outcome()
-      }
-      const fail = (error: unknown): void => finish(() => reject(error))
-      attempts.set(attempt, {
-        'look-up': ({ attachId }) =>
-          void (attachId ? Promise.resolve(attachId as AttachId) : steps.lookUp()).then(
-            (found) => dispatch({ type: 'looked-up', attempt, ...(found && { attachId: found }) }),
-            fail
-          ),
-        check: ({ attachId, own }) =>
-          void steps.check({ attachId: attachId as AttachId | undefined, own }).then((checked) => {
-            if (!checked) return finish(() => resolve(false))
-            target = checked
-            dispatch({ type: 'checked', attempt })
-          }, fail),
-        // Nach dem laufenden Schritt: Hier beginnt die PTY, das Ereignis kann noch Wirkungen haben.
-        ready: () =>
-          void Promise.resolve().then(() => {
-            if (state.attaching[attempt]?.gone) return finish(() => resolve(false))
-            try {
-              const attached = attachTerminal(target!, size, asking)
-              finish(() => resolve(attached))
-            } catch (error) {
-              fail(error)
-            }
-          }),
-        denied: () => finish(() => resolve(false))
-      })
-      dispatch({
-        type: 'attach-begin',
-        attempt,
-        sessionId,
-        owner: asking.id,
-        ...(steps.environment !== undefined && { environment: steps.environment })
-      })
-      // Nach dem Eintrag: Ist der Bereich schon zu Ende, gilt das sofort auch für dieses Anhängen.
-      endWithWindow(asking, scope)
+    const { run, result } = attachAttempt({
+      attempt,
+      steps,
+      dispatch,
+      forget: () => attempts.delete(attempt),
+      gone: () => !!state.attaching[attempt]?.gone,
+      attach: (target) => attachTerminal(target, size, asking)
     })
+    attempts.set(attempt, run)
+    dispatch({
+      type: 'attach-begin',
+      attempt,
+      sessionId,
+      owner: asking.id,
+      ...(steps.environment !== undefined && { environment: steps.environment })
+    })
+    // Nach dem Eintrag: Ist der Bereich schon zu Ende, gilt das sofort auch für dieses Anhängen.
+    endWithWindow(asking, scope)
+    return result
   }
 
   /**
@@ -439,23 +254,6 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
     return result
   }
 
-  /** Den Bildschirm kennt nur das Fenster: Dort läuft xterm.js. */
-  function askScreen(owner: Page, sessionId: string): Promise<TerminalScreen | undefined> {
-    if (owner.isDestroyed()) return Promise.resolve(undefined)
-    const requestId = ++lastId
-    return new Promise((resolve) => {
-      const done = (screen?: TerminalScreen): void => {
-        clearTimeout(timer)
-        screenRequests.delete(requestId)
-        resolve(screen)
-      }
-      const timer = setTimeout(done, SCREEN_TIMEOUT_MS)
-      screenRequests.set(requestId, { owner, answer: done })
-      const request: TerminalScreenRequest = { requestId, sessionId }
-      publish(owner, terminal.readScreen, request)
-    })
-  }
-
   return {
     attachTerminal,
     attachSession,
@@ -517,8 +315,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
 
     /** Nur das Fenster, das gefragt wurde, darf antworten. */
     terminalScreenReceived(requestId: number, screen: TerminalScreen, from: Page): void {
-      const request = screenRequests.get(requestId)
-      if (request?.owner.id === from.id) request.answer(screen)
+      screens.received(requestId, screen, from)
     },
     /**
      * Das `attach` der Session zum Umbenennen. Lesen und Tippen gelten nur diesem:
@@ -529,7 +326,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
       if (!attachment) return undefined
       const isCurrent = (): boolean => attachedRuntime(sessionId) === attachment
       return {
-        screen: async () => (isCurrent() ? askScreen(attachment.owner, sessionId) : undefined),
+        screen: async () => (isCurrent() ? screens.ask(attachment.owner, sessionId) : undefined),
         write(data) {
           if (!isCurrent()) return false
           attachment.pty.write(data)
@@ -569,7 +366,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf }: Termin
      */
     openStartTerminal(owner: Page, requestId: number, size: TerminalSize, open: (size: TerminalSize) => RuntimeParts) {
       const effects = dispatchTerminal({ type: 'start', owner: owner.id, requestId, size }, (effect) =>
-        track(effect.pty, open(effect.size))
+        trackPty(effect.pty, open(effect.size), dispatchTerminal)
       )
       endWithWindow(owner)
       return effects.find((effect): effect is Extract<LifecycleEffect, { kind: 'spawn' }> => effect.kind === 'spawn')!

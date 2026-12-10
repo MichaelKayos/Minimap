@@ -1,0 +1,172 @@
+/**
+ * Die PTYs der Terminals: was zu einer PTY gehört, solange der Lebenszyklus
+ * sie kennt, wie ihre Ereignisse und Zeitgeber zum Lebenszyklus kommen und wie
+ * seine Wirkungen sie erreichen (Schreiben, Größe, Beenden, Ausgabe, Ende).
+ * Ausgeführt werden die Wirkungen nur von `dispatch` in `terminals.ts`
+ * (technik/129, terminal/29); hier steht, was eine einzelne Wirkung tut.
+ */
+import { startFilter, steadyCursor, type OutputFilter } from '../../shared/terminal/terminal-output'
+import {
+  LOST_AFTER_MS,
+  type Lifecycle,
+  type LifecycleEffect,
+  type LifecycleEvent,
+  type LifecycleTimer
+} from '../../shared/terminal/terminal-lifecycle'
+import { terminal } from '../../shared/contract/terminal'
+import type { PtyExit, TerminalSize } from '../../shared/terminal'
+import { publish } from '../page/publish'
+import type { Page } from '../ports/page'
+import { attachCommand, type AttachId } from '../adapters/claude-cli'
+import type { HostPlatform } from '../ports/host-platform'
+import type { Logger } from '../ports/logger'
+import type { PtyHandle, PtyPort } from '../ports/pty'
+import { namedTimers, ptyEnvironment } from './terminal-pty'
+import { terminalTimings, type TerminalTimings } from './terminal-timings'
+
+/** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
+export interface Runtime {
+  pty: PtyHandle
+  /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
+  owner: Page
+  /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
+  timings?: TerminalTimings
+  /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
+  filter: OutputFilter
+  cursor: ReturnType<typeof steadyCursor>
+  timers: ReturnType<typeof namedTimers<LifecycleTimer>>
+  /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
+  settled: Promise<void>
+  settle(): void
+  /** Das Protokoll, das das Terminal bekam. */
+  log: Pick<Logger, 'info'>
+  /** Nur beim Start-Terminal: sein Ende, ohne `exit`, wenn die App den Prozess verloren gab. */
+  ended?(exit?: PtyExit): void
+}
+
+/** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `trackPty` dazu. */
+export type RuntimeParts = Omit<Runtime, 'timers' | 'settled' | 'settle'>
+
+/** Startet die PTY zur Wirkung `spawn`. */
+export type Spawn = (effect: Extract<LifecycleEffect, { kind: 'spawn' }>) => Runtime
+
+/** Je Art einer Wirkung, was sie tut; `spawn` startet die PTY zur Wirkung `spawn`. */
+export type Performers<E extends { kind: string }> = {
+  [K in E['kind']]: (effect: Extract<E, { kind: K }>, spawn?: Spawn) => void
+}
+
+/** Die Session, wie `claude attach` sie startet. */
+export interface AttachTarget {
+  id: string
+  attachId: AttachId
+  cwd: string
+}
+
+/** Was eine PTY zum Anhängen von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
+export interface PtyParts {
+  platform: Pick<HostPlatform, 'claudeTerminal'>
+  pty: PtyPort
+  log: Pick<Logger, 'info'>
+}
+
+/**
+ * Die Wirkungen des Lebenszyklus an den PTYs in `runtimes`. `changed` hört,
+ * wenn eine Session in der App auf- oder zugeht.
+ */
+export function lifecyclePerformers(
+  runtimes: Map<number, Runtime>,
+  changed: (exitedId?: string) => void
+): Performers<LifecycleEffect> {
+  const runtime = (pty: number): Runtime | undefined => runtimes.get(pty)
+  return {
+    spawn(effect, spawn) {
+      if (spawn) runtimes.set(effect.pty, spawn(effect))
+    },
+    write: ({ pty, data }) => runtime(pty)?.pty.write(data),
+    resize({ pty, size }) {
+      const own = runtime(pty)
+      own?.timings?.resized()
+      own?.pty.resize(size.cols, size.rows)
+    },
+    kill({ pty, mode }) {
+      const own = runtime(pty)
+      own?.timings?.killing()
+      own?.pty.kill(mode)
+    },
+    'set-timer': ({ pty, timer, ms }) => runtime(pty)?.timers.set(timer, ms),
+    'clear-timer': ({ pty, timer }) => runtime(pty)?.timers.clear(timer),
+    show: ({ pty, data }) => runtime(pty)?.filter.receive(data),
+    'show-held': ({ pty }) => runtime(pty)?.filter.release(),
+    'end-output': ({ pty }) => runtime(pty)?.cursor.end(),
+    'report-exit'({ pty, sessionId, exit, stopping }) {
+      const owner = runtime(pty)?.owner
+      if (owner) publish(owner, terminal.exit, { sessionId, exit, ...(stopping && { stopping }) })
+    },
+    changed: ({ exitedId }) => changed(exitedId),
+    refused() {},
+    settled: ({ pty }) => runtime(pty)?.settle(),
+    lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS }),
+    'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit)
+  }
+}
+
+/** Was der Lebenszyklus nicht mehr kennt, fällt aus `runtimes` heraus. */
+export function forgetUnknown(runtimes: Map<number, Runtime>, lifecycle: Lifecycle): void {
+  const attached = new Set(Object.values(lifecycle.attached).map((open) => open.pty))
+  for (const pty of runtimes.keys()) {
+    if (!(pty in lifecycle.ending || pty in lifecycle.starts || attached.has(pty))) runtimes.delete(pty)
+  }
+}
+
+/** Hängt die PTY an den Lebenszyklus: Ihre Ereignisse und Zeitgeber gehen an `dispatch`. */
+export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: LifecycleEvent) => void): Runtime {
+  const { pty, timings } = parts
+  let settle!: () => void
+  const settled = new Promise<void>((resolve) => (settle = resolve))
+  const timers = namedTimers<LifecycleTimer>((timer) => dispatch({ type: 'timeout', pty: id, timer }))
+  pty.onData((data) => {
+    timings?.output(data)
+    dispatch({ type: 'output', pty: id, data })
+  })
+  pty.onExit((exit) => {
+    timings?.exited()
+    dispatch({ type: 'exit', pty: id, exit })
+  })
+  void pty.started.then(() => dispatch({ type: 'started', pty: id }))
+  return { ...parts, timers, settled, settle }
+}
+
+/** Startet `claude attach` für die Session in der PTY `id`; ihre Ausgabe geht an `owner`. */
+export function openAttachPty(
+  { platform, pty: ptyPort, log }: PtyParts,
+  session: AttachTarget,
+  { pty: id, size }: { pty: number; size: TerminalSize },
+  owner: Page,
+  dispatch: (event: LifecycleEvent) => void
+): Runtime {
+  const command = attachCommand(platform, session.attachId)
+  const pty = ptyPort.spawn({
+    file: command.file,
+    args: command.args,
+    cwd: session.cwd,
+    env: ptyEnvironment(command.env),
+    cols: size.cols,
+    rows: size.rows
+  })
+  const cursor = steadyCursor((data) => {
+    publish(owner, terminal.data, { sessionId: session.id, data })
+  })
+  // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
+  return trackPty(
+    id,
+    {
+      pty,
+      owner,
+      timings: terminalTimings(pty.started),
+      filter: startFilter(command.startMarker, (data) => cursor.push(data)),
+      cursor,
+      log
+    },
+    dispatch
+  )
+}

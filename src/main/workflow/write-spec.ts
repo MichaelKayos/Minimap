@@ -13,14 +13,12 @@ import {
 import { joinPath } from '../../shared/workflow/paths'
 import { assignedEpicSpec, editedFeatureSpec, isFolderName } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { writeOutcome, type BoardState, type WriteOutcome } from './write-queue'
+import type { BoardState, BoardWrite } from './board'
+import { writeOutcome, type WriteOutcome } from './entries'
 
 /** Das Feature samt allen Tickets, oder warum es nicht geht. */
 export async function findFeature(
-  board: BoardState,
-  files: EnvironmentFiles,
-  environmentPath: string,
-  config: WorkflowConfig,
+  { board, files, environmentPath, config }: BoardWrite,
   id: string
 ): Promise<{ feature: Feature; tickets: Ticket[] } | { kind: 'refused'; reason: 'gone' | 'outside' }> {
   const { features, tickets } = await board.readWorkflow(files, environmentPath, config.root)
@@ -46,10 +44,11 @@ export async function editFeature(
   language: Language
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'refused', reason: 'outside' }
-  const found = await findFeature(board, files, environmentPath, config, input.feature)
+  const write = { board, files, environmentPath, config, language }
+  const found = await findFeature(write, input.feature)
   if ('kind' in found) return found
   const { feature } = found
-  return writeFeatureSpec(files, environmentPath, joinPath(feature.path, 'spec.md'), input.hash, (current) =>
+  return writeFeatureSpec(write, joinPath(feature.path, 'spec.md'), input.hash, (current) =>
     editedFeatureSpec(current, feature, input, language)
   )
 }
@@ -60,8 +59,7 @@ export async function editFeature(
  * gleicher Text) bleibt die Datei.
  */
 async function writeFeatureSpec(
-  files: EnvironmentFiles,
-  environmentPath: string,
+  { files, environmentPath }: Pick<BoardWrite, 'files' | 'environmentPath'>,
   spec: string,
   hash: string,
   next: (current: string | undefined) => string | undefined
@@ -106,18 +104,17 @@ export async function assignEpic(
   input: { epic: string; features: readonly { feature: string; hash: string }[] },
   language: Language
 ): Promise<EpicAssignment[]> {
+  const write = { board, files, environmentPath, config, language }
   const { features } = await board.readWorkflow(files, environmentPath, config.root)
   const results: EpicAssignment[] = []
   for (const { feature: id, hash } of input.features) {
     results.push({
       feature: id,
       result: await assignEpicTo(
-        files,
-        environmentPath,
+        write,
         features.find((one) => one.id === id),
         hash,
-        input.epic,
-        language
+        input.epic
       )
     })
   }
@@ -125,17 +122,15 @@ export async function assignEpic(
 }
 
 async function assignEpicTo(
-  files: EnvironmentFiles,
-  environmentPath: string,
+  write: BoardWrite,
   feature: Feature | undefined,
   hash: string,
-  epic: string,
-  language: Language
+  epic: string
 ): Promise<FeatureEditResult> {
   if (!feature) return { kind: 'refused', reason: 'gone' }
-  if (typeof (await files.kind(environmentPath, feature.path)) === 'object')
+  if (typeof (await write.files.kind(write.environmentPath, feature.path)) === 'object')
     return { kind: 'refused', reason: 'outside' }
-  return writeFeatureSpec(files, environmentPath, joinPath(feature.path, 'spec.md'), hash, (current) =>
-    assignedEpicSpec(current, feature, epic, language)
+  return writeFeatureSpec(write, joinPath(feature.path, 'spec.md'), hash, (current) =>
+    assignedEpicSpec(current, feature, epic, write.language)
   )
 }

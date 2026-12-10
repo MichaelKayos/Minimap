@@ -11,9 +11,9 @@ import { fileHeadings } from '../../shared/workflow/prompt'
 import { featureFolderTaken, firstTicketInput } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { checkRoot } from './read'
-import { namesIn } from './write-queue'
+import { namesIn } from './entries'
 import { createTicket } from './write-ticket'
-import type { BoardState } from './write-queue'
+import type { BoardState } from './board'
 
 /**
  * Mit `featureSession` bekommt ein neues Feature das Ticket „Erstes Konzept“,

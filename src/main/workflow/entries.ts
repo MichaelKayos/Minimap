@@ -1,12 +1,11 @@
 /**
- * Was Lesen und Schreiben im Board teilen: das eine Ergebnis eines Schreibens
- * (`writeOutcome`) und die Warteschlange für die Vergabe von Nummern. Ändern
- * und Anlegen einer Datei geht über `update` des Datei-Ports (technik/166);
- * dort laufen Aufrufe auf denselben Eintrag nacheinander.
+ * Einträge der Umgebung im Board: lesen (`readEntry`, `namesIn`), Referenzen
+ * prüfen (`checkReference`, `existingEntries`) und der eine Ausgang eines
+ * Schreibens (`writeOutcome`). Ändern und Anlegen einer Datei geht über
+ * `update` des Datei-Ports (technik/166); dort laufen Aufrufe auf denselben
+ * Eintrag nacheinander. Die Vergabe von Nummern (`serially`) steht in `board.ts`.
  */
-import { join } from 'node:path'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
-import type { ReadWorkflow } from './read'
 import type { EnvironmentFiles, FileReason, Refused, TextVersion, UpdateResult } from '../ports/environment-files'
 
 /** Welche Gründe des Datei-Ports beim Schreiben ein eigenes Ergebnis haben; die übrigen sind `failed`. */
@@ -34,42 +33,6 @@ export function writeOutcome(result: UpdateResult | Refused, entry: string): Wri
   return kind ? { kind } : { kind: 'failed', ...fileProblem(result.reason, entry) }
 }
 
-/** Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist (`createSerially`). */
-type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
-
-/**
- * Was das Board zwischen zwei Aufrufen hält: das Gedächtnis des Lesens und die Warteschlange der Nummern. Der
- * Zusammenbau baut es einmal (`createBoard`); die Schreiber bekommen es als erstes Argument (technik/170).
- */
-export interface BoardState {
-  readWorkflow: ReadWorkflow
-  serially: Serially
-}
-
-/**
- * Die Warteschlange: Sie führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Nur
- * für die Vergabe von Nummern: Alle Fenster legen über diesen Prozess an, und
- * zwei gleichzeitig angelegte Tickets bekommen verschiedene Nummern.
- */
-export function createSerially(): Serially {
-  const queues = new Map<string, Promise<unknown>>()
-  return function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
-    const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
-    const tail = result.then(
-      () => undefined,
-      () => undefined
-    )
-    queues.set(key, tail)
-    void tail.then(() => {
-      if (queues.get(key) === tail) queues.delete(key)
-    })
-    return result
-  }
-}
-
-/** Der Schlüssel für `serially`: ein Eintrag einer Umgebung. */
-export const queueKey = (environmentPath: string, entry: string): string => join(environmentPath, ...entry.split('/'))
-
 /** Der Text eines Eintrags mit seiner Version; `undefined`, wenn er sich nicht als Text lesen lässt. */
 export async function readEntry(
   files: EnvironmentFiles,
@@ -90,6 +53,25 @@ export const checkReference = (
   environmentPath: string,
   path: string
 ): Promise<string | undefined> => files.checkReference(environmentPath, path)
+
+/**
+ * Welche der Pfade es in der Umgebung gibt, auch über einen Verweis nach
+ * innen; die Umgebung selbst zählt nicht (Verweise in einem Ticket).
+ */
+export async function existingEntries(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  paths: readonly string[]
+): Promise<Record<string, boolean>> {
+  const entries = await Promise.all(
+    paths.map(async (path) => {
+      const inside = await checkReference(files, environmentPath, path)
+      const found = inside === undefined || inside === '' ? undefined : await files.kind(environmentPath, inside)
+      return [path, typeof found === 'string'] as const
+    })
+  )
+  return Object.fromEntries(entries)
+}
 
 /** Die Namen in einem Ordner der Umgebung, oder warum es sie nicht gibt. */
 export async function namesIn(
