@@ -222,3 +222,27 @@ describe('WorkflowBoard: Liste', () => {
     expect(html).toMatch(/<button type="button" aria-pressed="true">[\s\S]*?Liste/)
   })
 })
+
+describe('WorkflowBoard: Tickets aus einem Worktree (worktree-management/12)', () => {
+  const fromWorktree = (): Ticket[] => [
+    ticket('01', { worktree: '/repos/app.worktrees/alpha-01-ein-langer-name' }),
+    ticket('02')
+  ]
+  const hints = (html: string): string[] =>
+    html.match(/<span class="(?:hint in-worktree|in-worktree hint)"[^>]*>/g) ?? []
+
+  it('sagt auf der Karte „im Worktree <Name>“, den Namen ganz im Tooltip', async () => {
+    setup(fromWorktree())
+    const html = await render()
+    expect(hints(html)).toEqual([expect.stringContaining('title="im Worktree alpha-01-ein-langer-name"')])
+    expect(html).toMatch(/im Worktree<\/span>\s*<bdi class="worktree-name">alpha-01-ein-langer-name<\/bdi>/)
+  })
+
+  it('sagt es ebenso in der Liste', async () => {
+    setup(fromWorktree())
+    workflow.layout = 'list'
+    const html = await render()
+    expect(hints(html)).toHaveLength(1)
+    expect(html).toContain('<bdi class="worktree-name">alpha-01-ein-langer-name</bdi>')
+  })
+})
