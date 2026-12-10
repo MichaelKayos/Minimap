@@ -17,11 +17,8 @@ type Via = NonNullable<OpenView['via']>
 
 /** Was im Hauptbereich geschieht. */
 export type ViewEvent =
-  /**
-   * Das aktive Feld zeigt `content`; ohne Anordnung entsteht eine mit einem
-   * Feld. Ohne `keepSplit` schließen alle anderen Felder.
-   */
-  | { type: 'show'; content: Content; keepSplit?: boolean }
+  /** Das Vollbild zeigt `content`: eine Anordnung mit einem Feld, das das aktive ersetzt. */
+  | { type: 'show'; content: Content }
   /**
    * Was geöffnet wird (terminal/35): Steht es schon in einem Feld, wird dieses
    * aktiv; ein leeres aktives Feld zeigt es; sonst bekommt es ein neues Feld an
@@ -160,7 +157,7 @@ function closePane(view: View, pane: PaneId): View {
 export function next(view: View, event: ViewEvent, id: PaneId): View {
   switch (event.type) {
     case 'show':
-      return show(view, event.content, event.keepSplit === true, id)
+      return show(view, event.content, false, id)
     case 'open':
       return open(view, event.content, event.edge, id)
     case 'leave':

@@ -189,13 +189,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
 
   /**
    * Das aktive Feld zeigt `content`, oder mit `undefined` geht das Vollbild
-   * (`leave` in `main-view.ts`). Ohne `keepSplit` schließen die anderen Felder.
+   * (`leave` in `main-view.ts`). Die anderen Felder schließen.
    */
-  function showInActive(content: Content | undefined, keepSplit = false): void {
-    const left = keepSplit ? [view.active?.content] : view.panes.map((pane) => pane.content)
+  function showInActive(content: Content | undefined): void {
+    const left = view.panes.map((pane) => pane.content)
     // Wer die Fehlermeldung verlässt, verwirft sie.
     if (newSession.value?.failure !== undefined) newSession.value = undefined
-    view.dispatch(content ? { type: 'show', content, keepSplit } : { type: 'leave' })
+    view.dispatch(content ? { type: 'show', content } : { type: 'leave' })
     left.forEach(forgetLeft)
   }
 
@@ -212,9 +212,9 @@ export const useTerminalsStore = defineStore('terminals', () => {
     before.forEach(forgetLeft)
   }
 
-  /** Das Terminal der Session im aktiven Feld; ohne `keepSplit` als einziges Feld. */
-  function activate(sessionId: string, keepSplit = false): void {
-    showInActive({ kind: 'session', id: sessionId, reading: false }, keepSplit)
+  /** Das Terminal der Session im Vollbild, als einziges Feld. */
+  function activate(sessionId: string): void {
+    showInActive({ kind: 'session', id: sessionId, reading: false })
   }
 
   function back(): void {
