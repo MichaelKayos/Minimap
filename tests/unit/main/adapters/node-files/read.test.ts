@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { tryFileSymlink } from '../../../../file-symlink'
 import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
-import { readBytesAt } from '../../../../../src/main/adapters/node-files/read'
+import { readBytesAt, STAMP_SETTLE_MS } from '../../../../../src/main/adapters/node-files/read'
 
 let root: string
 const at = (...parts: string[]): string => join(root, ...parts)
@@ -91,6 +91,38 @@ describe('Lesen über den Datei-Port (technik/71)', () => {
     // `''` ist die Umgebung selbst.
     expect(Array.isArray(await files.list(root, ''))).toBe(true)
     expect(await files.list(root, 'text.md')).toEqual({ reason: 'not-a-file' })
+  })
+
+  it('gibt mit `stamps` jeder ruhigen Datei einen Stempel, der sich mit jeder Änderung ändert (workflow-board/54)', async () => {
+    await mkdir(at('stempel'))
+    await writeFile(at('stempel', 'a.md'), 'eins')
+    await mkdir(at('stempel', 'unter'))
+    const stamps = async (): Promise<Record<string, string | undefined>> => {
+      const entries = await files.list(root, 'stempel', { stamps: true })
+      return Object.fromEntries((Array.isArray(entries) ? entries : []).map(({ name, stamp }) => [name, stamp]))
+    }
+    // Eben erst geändert: Der Stempel trägt nicht, die Zeitstempel der Dateisysteme sind grob.
+    expect((await stamps())['a.md']).toBeUndefined()
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + STAMP_SETTLE_MS + 1_000 })
+    try {
+      const first = await stamps()
+      expect(first['a.md']).toEqual(expect.any(String))
+      expect(first['unter']).toBeUndefined()
+      expect((await stamps())['a.md']).toBe(first['a.md'])
+      // Ohne `stamps` kein Stempel.
+      expect(await files.list(root, 'stempel')).not.toContainEqual(
+        expect.objectContaining({ stamp: expect.anything() })
+      )
+
+      // Gleiche Größe, `mtime` zurückgesetzt: `ctime` verrät die Änderung trotzdem.
+      const { mtime } = await stat(at('stempel', 'a.md'))
+      await writeFile(at('stempel', 'a.md'), 'zwei')
+      await utimes(at('stempel', 'a.md'), mtime, mtime)
+      expect((await stamps())['a.md']).not.toBe(first['a.md'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('beschreibt mit `links`, wohin Verweise zeigen (technik/111)', async () => {

@@ -6,10 +6,6 @@ import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/work
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) })
-}))
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
 vi.stubGlobal(
   'ResizeObserver',

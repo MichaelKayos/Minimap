@@ -12,8 +12,10 @@
  *
  * Zwei Absichten beim Lesen: Lesen zum Anzeigen darf später aus einem
  * Zwischenspeicher kommen, Lesen zum Schreiben nie. `readText` ist heute beides
- * und liest immer von der Platte; wer schreiben will, schreibt gegen die
- * `version` des gelesenen Stands oder nimmt `update`.
+ * und liest immer von der Platte. Wer eine vorhandene Textdatei ändert oder
+ * anlegt, nimmt `update` (technik/166): lesen, prüfen, rechnen und schreiben in
+ * einem Aufruf, mit dem Stand, den die Oberfläche gelesen hat (`expect`).
+ * `writeText` ist der Baustein darunter; außerhalb der Adapter ruft ihn niemand.
  *
  * Fehler kommen als geschlossene Menge von Gründen (`FileReason`), nie als
  * Ausnahme, Text oder Code des Systems.
@@ -23,7 +25,9 @@
  * hinter einem Verweis liegt also nicht in sich selbst:
  * - `resolve`: ein Eintrag, den es geben soll, mit seinem Pfad. Benutzt von
  *   allen Methoden mit Umgebung und Eintrag und von Aufrufern, die einen
- *   absoluten Pfad weitergeben (Papierkorb, Öffnen, Wächter).
+ *   absoluten Pfad weitergeben: Papierkorb (`path`), Öffnen, Wächter und
+ *   Arbeitsordner einer Session (`target`). Wer nur wissen will, ob es einen
+ *   Eintrag gibt, fragt `kind` (technik/166).
  * - `checkReference`: ein Pfad, der noch nicht ganz existieren muss (Verweise
  *   in Tickets, `makeFolder` mit `parents`). Es zählt der tiefste vorhandene
  *   Teil; kein Pfad, nur der bereinigte relative Pfad.
@@ -99,17 +103,57 @@ export type WriteTextResult =
       | 'failed'
     >
 
-/** Nach `update`: der Text danach und seine `version`; `written`, wenn er sich geändert hat. */
+/**
+ * Unter welcher Bedingung `update` ändert:
+ * - `expect: { version }`: Die Datei hat noch diesen Stand (den die Oberfläche
+ *   gelesen hat). Sonst `changed`, auch wenn sie fehlt, ohne `change` aufzurufen.
+ * - `expect: 'absent'`: Es gibt dort nichts; sonst `exists`. Legt an.
+ * - ohne `expect`: jeder Stand. Ändert ein anderes Programm die Datei zwischen
+ *   Lesen und Ersetzen, beginnt es mit dem neuen Stand von vorn, einige Male;
+ *   danach `changed`.
+ * - `create`: Fehlt die Datei, bekommt `change` `undefined` und sie entsteht
+ *   neu, auch mit `expect: { version }` (eine gelöschte Datei wiederherstellen);
+ *   ihr Ordner muss da sein. Ohne `create` und ohne `'absent'`: `missing`.
+ */
+export interface UpdateOptions extends TextOptions {
+  expect?: { version: string } | 'absent' | undefined
+  create?: boolean | undefined
+}
+
+/**
+ * Was aus dem Text wird: der neue Text, oder `undefined` für keine Änderung.
+ * `text` und `version` sind der gelesene Stand; `undefined` für eine fehlende
+ * Datei (nur mit `create` oder `expect: 'absent'`). Darf warten (etwa auf das
+ * Lesen anderer Dateien) und läuft je Versuch einmal.
+ */
+export type UpdateChange<T extends string | undefined = string | undefined> = (
+  text: T,
+  version: T
+) => string | undefined | Promise<string | undefined>
+
+/**
+ * Nach `update`: der Text danach und seine `version`; `written`, wenn er sich
+ * geändert hat. Gibt `change` für eine fehlende Datei nichts zurück, bleibt sie
+ * fehlend: `missing`.
+ */
 export type UpdateResult = (TextVersion & { written: boolean }) | Refused
 
 /** Was ein Eintrag ist. `link`: ein Verweis, ohne ihm zu folgen. */
 export type EntryKind = 'file' | 'folder' | 'link' | 'other'
 
-/** Ein Eintrag eines Ordners. `link` nur bei einem Verweis und nur mit `list(…, { links: true })`. */
+/**
+ * Ein Eintrag eines Ordners. `link` nur bei einem Verweis und nur mit
+ * `list(…, { links: true })`. `stamp` nur bei einer Datei und nur mit
+ * `list(…, { stamps: true })`: ändert sich mit Inhalt, Größe, Rechten oder
+ * einem Ersetzen, undurchsichtig, nur zum Vergleichen. Fehlt er bei einer
+ * Datei, ist ihr Stand nicht gesichert (sie wurde eben erst geändert, siehe
+ * `STAMP_SETTLE_MS` im Adapter); wer ihn braucht, liest sie dann neu.
+ */
 export interface FolderEntry {
   name: string
   kind: EntryKind
   link?: LinkTarget | undefined
+  stamp?: string | undefined
 }
 
 export interface TextOptions {
@@ -192,6 +236,7 @@ export interface EnvironmentFiles {
     options?: { mode?: 'whole' | 'start' }
   ): Promise<FileBytes | BytesRefusal>
   /**
+   * Der Baustein unter `update`; außerhalb der Adapter ruft ihn niemand.
    * Schreibt `text` (UTF-8, so wie er ist: Zeilenenden und BOM bestimmt der
    * Aufrufer) erst in eine Temp-Datei im selben Ordner, prüft dann `expect` und
    * legt sie über das Ziel. Ein Absturz lässt keine halbe Datei zurück. Ist
@@ -201,18 +246,20 @@ export interface EnvironmentFiles {
    */
   writeText(environment: string, entry: string, text: string, expect: WriteExpectation): Promise<WriteTextResult>
   /**
-   * Lesen, ändern, schreiben unter der Sperre des Ziels: `change` bekommt den
-   * Text und gibt den neuen zurück (`undefined`: nichts zu tun). Ändert ein
-   * anderes Programm die Datei dazwischen, beginnt es mit dem neuen Stand von
-   * vorn, einige Male; danach `changed`. Fehlt die Datei, `missing`, ohne
-   * `change` aufzurufen.
+   * Der eine Weg, eine Textdatei der Umgebung zu ändern oder anzulegen
+   * (technik/166): lesen, Bedingung prüfen (`UpdateOptions`), `change` rechnen
+   * lassen, gegen den gelesenen Stand schreiben (wie `writeText` mit
+   * `{ version }` bzw. `'absent'`). Aufrufe auf denselben Eintrag laufen
+   * nacheinander. Liest sich die Datei nicht als Text, kommt der Grund des
+   * Lesens zurück, ohne `change` aufzurufen.
    */
   update(
     environment: string,
     entry: string,
-    change: (text: string) => string | undefined,
-    options?: TextOptions
+    change: UpdateChange<string>,
+    options?: UpdateOptions & { create?: false | undefined; expect?: { version: string } | undefined }
   ): Promise<UpdateResult>
+  update(environment: string, entry: string, change: UpdateChange, options: UpdateOptions): Promise<UpdateResult>
   /** Legt eine Datei an, nie über etwas Vorhandenes (`exists`). Text als UTF-8. Die `version` des neuen Stands. */
   createExclusive(environment: string, entry: string, data: string | Uint8Array): Promise<{ version: string } | Refused>
   /**
@@ -247,9 +294,15 @@ export interface EnvironmentFiles {
   probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string | undefined })>
   /**
    * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
-   * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt.
+   * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt. Mit
+   * `stamps` bekommt jede Datei ihren Stempel (`FolderEntry.stamp`), mit
+   * einem Auflösen des Ordners statt eines Aufrufs je Datei (technik/54).
    */
-  list(environment: string, folder: string, options?: { links?: boolean }): Promise<FolderEntry[] | Refused>
+  list(
+    environment: string,
+    folder: string,
+    options?: { links?: boolean; stamps?: boolean }
+  ): Promise<FolderEntry[] | Refused>
   /**
    * Was `entry` ist; `''` ist die Umgebung selbst. Ohne `follow: false` folgt
    * es einem Verweis, solange sein Ziel in der Umgebung liegt; mit beschreibt

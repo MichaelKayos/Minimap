@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { contract } from '../../../../src/shared/contract/index'
+import { contractEntries } from '../../../../src/shared/contract/index'
 
-const channels = Object.values(contract)
-  .flatMap((section) => Object.values(section))
-  .map((entry) => entry.channel)
+const channels = contractEntries.map((entry) => entry.channel)
 
 describe('Kanalnamen im Vertrag (A7)', () => {
   it('jeder Name hat die Form bereich.eintrag, beide in kebab-case', () => {

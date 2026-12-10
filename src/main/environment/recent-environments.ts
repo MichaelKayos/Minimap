@@ -1,5 +1,6 @@
 /** Merkt sich in einer JSON-Datei, welche Umgebungen zuletzt geöffnet wurden. */
 import { basename } from 'node:path'
+import * as v from 'valibot'
 import { asObject } from '../../shared/util/as-object'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import { APP_FILES, type AppData } from '../ports/app-data'
@@ -12,14 +13,15 @@ export function toEnvironment(path: string): Environment {
   return { path, name: basename(path) || path }
 }
 
-function isStoredEntry(value: unknown): value is StoredEntry {
-  const entry = value as Partial<StoredEntry> | null
-  return typeof entry?.path === 'string' && typeof entry.openedAt === 'number'
-}
+const storedEntrySchema = v.object({ path: v.string(), openedAt: v.number() })
 
 function entriesOf(stored: unknown): StoredEntry[] {
   const entries = asObject(stored)['entries']
-  return Array.isArray(entries) ? entries.filter(isStoredEntry) : []
+  if (!Array.isArray(entries)) return []
+  return entries.flatMap((entry) => {
+    const parsed = v.safeParse(storedEntrySchema, entry)
+    return parsed.success ? [parsed.output] : []
+  })
 }
 
 function readEntries(data: AppData): StoredEntry[] {

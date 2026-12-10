@@ -1,15 +1,15 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import { toggled } from '../../../../../src/shared/workflow/backlog'
 import { useBacklogSectionsStore } from '../../../../../src/renderer/src/stores/backlog-sections'
 
-const api = vi.hoisted(() => ({
-  workflow: {
-    backlogCollapsed: vi.fn(),
-    setBacklogCollapsed: vi.fn()
-  }
-}))
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
+})
 vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
 
 describe('eingeklappte Abschnitte des Feature Backlogs (workflow-board/49, technik/144)', () => {

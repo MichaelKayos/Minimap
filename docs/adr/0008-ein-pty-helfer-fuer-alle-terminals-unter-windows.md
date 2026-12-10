@@ -1,6 +1,6 @@
 # Ein PTY-Helfer für alle Terminals unter Windows
 
-Unter Windows laufen alle Terminals der App in **einem** Hilfsprozess, dem PTY-Helfer (`utilityProcess` mit dem Namen „Minimap ConPTY“). Er startet mit der App, nicht mit dem ersten Terminal, und hält jedes Terminal unter einer Nummer. Der Hauptprozess spricht mit ihm über Nachrichten (`windows-pty.ts`); die Logik des Helfers steht rein und getestet in `windows-pty-host.ts`, `windows-pty-process.ts` ist nur der Einstieg. Unter macOS gibt es keinen Helfer: node-pty läuft dort weiter im Hauptprozess (`app/pty-spawner.ts`).
+Unter Windows laufen alle Terminals der App in **einem** Hilfsprozess, dem PTY-Helfer (`utilityProcess` mit dem Namen „Minimap ConPTY“). Er startet mit der App, nicht mit dem ersten Terminal, und hält jedes Terminal unter einer Nummer. Der Hauptprozess spricht mit ihm über Nachrichten (`windows-pty.ts`); die Logik des Helfers steht rein und getestet in `windows-pty-host.ts`, `windows-pty-process.ts` ist nur der Einstieg. Unter macOS gibt es keinen Helfer: node-pty läuft dort weiter im Hauptprozess (`adapters/node-pty/unix.ts`).
 
 Vorher startete jedes Terminal einen eigenen Hilfsprozess. Gemessen mit neun Sessions: neun Prozesse zu je 38 bis 42 MB privat, zusammen rund 360 MB. Mit einem Helfer und zehn Sessions: 168 MB. node-pty direkt im Hauptprozess kam nicht in Frage: `pty.spawn` blockiert unter Windows 70 bis 130 ms je Aufruf, im Hauptprozess hieße das eine stehende Oberfläche beim Öffnen einer Umgebung. VS Code hat denselben Aufbau (ein PTY-Prozess für alle).
 

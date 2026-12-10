@@ -1,41 +1,17 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import type { TerminalExit } from '../../../../../src/shared/terminal'
 import { RECONNECT_AGAIN_AFTER_MS } from '../../../../../src/renderer/src/sessions/reconnect'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: {
-      resume: vi.fn(),
-      stop: vi.fn(),
-      answerStop: vi.fn(),
-      showMenu: vi.fn(),
-      onMenuChosen: listen(),
-      onProgress: listen(),
-      onStopQuestion: listen()
-    },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    search: { onRequested: listen() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(),
-      onActivateChosen: listen(),
-      onNewSessionChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    clipboard: { readText: vi.fn() },
-    app: { onLeaveRequested: vi.fn(), answerLeave: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 let store: ReturnType<typeof useTerminalsStore>
 let notices: ReturnType<typeof useNoticesStore>

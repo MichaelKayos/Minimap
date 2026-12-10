@@ -1,25 +1,25 @@
 /** Merkt sich in einer JSON-Datei je Umgebung die Wahl aus dem Dialog. */
+import * as v from 'valibot'
 import { efforts, models, permissionModes, type NewSessionChoices } from '../../shared/new-session'
-import { resolveFolder } from '../environment/folders'
-import { asObject } from '../../shared/util/as-object'
+import { resolveFolder } from '../environment'
+import { asObject, isRecord } from '../../shared/util/as-object'
+import { orUndefined } from '../../shared/util/lenient'
 import { APP_FILES, type AppData } from '../ports/app-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** Nach dem Pfad der Umgebung. */
 const readAll = (data: AppData): Record<string, unknown> => asObject(data.read(APP_FILES.newSession))
 
-const oneOf = <T extends string>(allowed: readonly T[], value: unknown): T | undefined =>
-  allowed.find((candidate) => candidate === value)
+const choicesSchema = v.object({
+  folder: v.optional(v.fallback(v.string(), ''), ''),
+  model: orUndefined(v.picklist(models)),
+  effort: orUndefined(v.picklist(efforts)),
+  permissionMode: orUndefined(v.picklist(permissionModes))
+})
 
 /** Übernimmt nur, was der Dialog auch anbietet. */
 export function toChoices(value: unknown): NewSessionChoices {
-  const entry = (value ?? {}) as Partial<Record<keyof NewSessionChoices, unknown>>
-  return {
-    folder: typeof entry.folder === 'string' ? entry.folder : '',
-    model: oneOf(models, entry.model),
-    effort: oneOf(efforts, entry.effort),
-    permissionMode: oneOf(permissionModes, entry.permissionMode)
-  }
+  return v.parse(choicesSchema, isRecord(value) ? value : {})
 }
 
 /** Ohne gemerkten Eintrag steht überall „Standard“. */

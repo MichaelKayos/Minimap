@@ -31,8 +31,8 @@ const windows = {
 }
 
 const showNotice = vi.hoisted(() => vi.fn())
-vi.mock('../../../../src/main/windows/window-notice', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../../src/main/windows/window-notice')>()),
+vi.mock('../../../../src/main/page/window-notice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../src/main/page/window-notice')>()),
   showNotice
 }))
 

@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import type { Session } from '../../../../../src/shared/session'
 import { useDragStore } from '../../../../../src/renderer/src/stores/drag'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
@@ -8,26 +10,13 @@ import { useTerminalsStore } from '../../../../../src/renderer/src/stores/termin
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { session as buildSession } from '../../../builders'
 
-/** Jede Session und Datei steht in höchstens einem Feld (app-rahmen/39). */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(),
-      onActivateChosen: listen(),
-      onNewSessionChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    app: { onLeaveRequested: listen(), answerLeave: vi.fn(), focusWindow: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+// Jede Session und Datei steht in höchstens einem Feld (app-rahmen/39).
+
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const running = (id: string): Session => buildSession({ id, location: 'background', title: `Titel ${id}` })
 const stopped = (id: string): Session => buildSession({ id, location: 'nowhere', title: `Titel ${id}` })
@@ -115,7 +104,7 @@ describe('Dateien', () => {
     entryMenu.showEntryMenu('a.md', '@a.md', true, { inPane: true })
     expect(api.explorer.showMenu).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'a.md', inPane: true }))
     // „Feld aktivieren“ macht das Feld aktiv.
-    ;(api.explorer.onActivateChosen.mock.calls.at(-1)![0] as (path: string) => void)('a.md')
+    api.emit('explorer.activateChosen', 'a.md')
     expect(mainView.activePane).toBe('p1')
     entryMenu.showEntryMenu('c.md', '@c.md', true)
     expect(api.explorer.showMenu.mock.calls.at(-1)![0]).not.toHaveProperty('inPane')

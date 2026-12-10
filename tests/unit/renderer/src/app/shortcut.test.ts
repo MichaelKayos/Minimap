@@ -1,16 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { messagesFor } from '../../../../../src/shared/i18n'
+import { createFakeApi } from '../../../fake-api'
 
-/** `appShortcut` hängt am System der Brücke; dafür wird das Modul je System neu geladen. */
+/**
+ * `appShortcut` hängt am System der Brücke; dafür werden die Module je System
+ * neu geladen, und die frisch geladene Fake-API (`tests/unit/api-module.ts`)
+ * meldet dieses System.
+ */
 async function shortcutOn(host: 'win32' | 'darwin' | 'linux') {
   vi.resetModules()
-  vi.doMock('../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: host } } }))
+  const { useFakeApi } = await import('../../../api-module')
+  useFakeApi(createFakeApi({ host: { id: host } }))
   return (await import('../../../../../src/renderer/src/app/shortcut')).appShortcut
 }
-
-afterEach(() => {
-  vi.doUnmock('../../../../../src/renderer/src/app/api')
-})
 
 describe.each([
   { host: 'win32', mod: 'Ctrl', folder: 'Ctrl+Shift+O' },

@@ -4,7 +4,6 @@ import { readdir, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { ruleKeeps, type FileWatch, type FileWatcher, type WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
-import { fileWatcher } from '../chokidar/file-watcher'
 
 /** Die Angaben zu einer Datei. Tests geben auch BigIntStats. */
 export type WatchedStats = Stats | BigIntStats
@@ -29,7 +28,7 @@ export function watchFolder<Change>(
   folder: FolderWatch<Change>,
   changed: (change?: Change) => void,
   logger: Logger,
-  watcher: FileWatcher = fileWatcher
+  watcher: FileWatcher
 ): Promise<FileWatch> {
   return new Promise((resolve) => {
     let closed = false

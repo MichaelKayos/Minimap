@@ -1,140 +1,114 @@
 /**
- * Der Zusammenbau ohne Electron (technik/123): eine falsche Hülle statt `app`,
- * `ipcMain`, `session` und `nativeTheme`. Die Fenster (`windows.ts`) sind hier
- * ersetzt und zählen nur in der Reihenfolge des Starts mit. Das Menü ist das
- * echte (`menu.ts`) über einem nachgebauten `Menu`; der PTY-Helfer unter Windows
- * läuft über einen nachgebauten `utilityProcess` (technik/148).
+ * Der Zusammenbau ohne Electron (technik/123), ohne `vi.mock` (technik/168): Alle
+ * Teile kommen als `AppParts` und Hülle herein. Fenster, Menüs, Aufzeichnung und PTY sind hier
+ * ersetzt und zählen nur in der Reihenfolge des Starts mit; App-Daten, Sprache,
+ * Sessions und Routen sind die echten.
  */
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAppData } from '../../../../src/main/adapters/app-data'
+import { compose, type AppParts } from '../../../../src/main/app/compose'
+import type { MenuParts } from '../../../../src/main/menu/menu'
+import type { Diagnostics } from '../../../../src/main/ports/diagnostics'
+import type { MenuHost } from '../../../../src/main/ports/menu-host'
 import type { AppShell, AppShellEvents } from '../../../../src/main/ports/app-shell'
+import type { ClaudeCli } from '../../../../src/main/ports/claude-cli'
 import type { ClaudeData } from '../../../../src/main/ports/claude-data'
 import type { GitFiles } from '../../../../src/main/ports/git-files'
 import type { HostPlatform, PlatformId } from '../../../../src/main/ports/host-platform'
 import type { Page } from '../../../../src/main/ports/page'
+import type { PtyPort } from '../../../../src/main/ports/pty'
 import type { AppIpcEvent } from '../../../../src/main/ipc/sender'
-import type { WindowScopes } from '../../../../src/main/page/window-scope'
+import type { ScopeOf } from '../../../../src/main/page/window-scope'
+import type { AppWindows, WindowParts } from '../../../../src/main/windows/windows'
+import type { Leave } from '../../../../src/main/windows/leave'
 import { app } from '../../../../src/shared/contract/app'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
+import { asContents, createFakeWebContents } from '../../fake-window'
 
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
-const started = vi.hoisted(() => ({ order: [] as string[], pages: [] as unknown[] }))
-/** Die gestarteten PTY-Helfer und die Zuhörer, die `onAttachmentsChanged` gerade hält. */
-const host = vi.hoisted(() => ({
-  helpers: [] as { kill: () => void }[],
-  attachmentListeners: 0,
-  languageListeners: 0,
-  scopes: undefined as WindowScopes | undefined
-}))
+const started = { order: [] as string[], pages: [] as unknown[] }
+/** Was die Teile vom Zusammenbau bekommen: den Bereich der Fenster und wie viele Menüs gerade angemeldet sind. */
+const host = { scopeOf: undefined as ScopeOf | undefined, menus: 0, windowParts: [] as WindowParts[] }
 
-// Nur Menü und PTY-Helfer brauchen Electron, beide nachgebaut; jeder andere Zugriff schlüge fehl.
-vi.mock('electron', async () => {
-  const { EventEmitter: Emitter } = await import('node:events')
-  return {
-    Menu: {
-      buildFromTemplate: () => ({ getMenuItemById: () => null }),
-      setApplicationMenu: () => void started.order.push('menü'),
-      getApplicationMenu: () => null
-    },
-    utilityProcess: {
-      fork: () => {
-        const kill = vi.fn(() => void started.order.push('pty.helfer.ende'))
-        const helper = Object.assign(new Emitter(), { postMessage: vi.fn(), kill, stderr: new Emitter() })
-        host.helpers.push(helper)
-        return helper
-      }
-    }
-  }
-})
-vi.mock('../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../src/main/windows/windows', () => {
+/** Die Fenster: zählen nur mit; `scopeOf` hält der Test fest (technik/156). */
+function fakeWindows(windowParts: WindowParts): AppWindows {
+  const { scopeOf } = windowParts
   const step = (name: string) => vi.fn(() => void started.order.push(name))
+  started.order.push('fenster.anlegen')
+  host.scopeOf = scopeOf
+  host.windowParts.push(windowParts)
   return {
-    createWindows: vi.fn(() => {
-      started.order.push('fenster.anlegen')
-      return {
-        isAppPage: () => true,
-        showStartWindow: step('fenster.start'),
-        bringAppToFront: step('fenster.nachVorn'),
-        showEnvironmentWindow: vi.fn(),
-        updateStartWindow: vi.fn(),
-        zoomPage: vi.fn(),
-        registry: {
-          pages: () => started.pages,
-          focusedPage: () => null,
-          environmentPages: () => [],
-          startPage: () => null,
-          focusPage: () => {
-            throw new Error('Fenster weg')
-          }
-        }
-      }
-    }),
-    showAppMenuOn: vi.fn(),
-    pageOfWindow: () => null,
+    isAppPage: () => true,
     // Jede Seite im Test gehört zu einem Fenster der App (`ipc/sender.ts`).
-    hasAppWindow: () => true
-  }
-})
-// Zählt die Zuhörer: Fehlt im Zusammenbau das `own(...)` darum, bleibt einer nach dem Abbau.
-vi.mock('../../../../src/main/terminal/terminals', async (original) => {
-  const terminals = await original<typeof import('../../../../src/main/terminal/terminals')>()
-  return {
-    ...terminals,
-    onAttachmentsChanged: (listener: (exitedId?: string) => void) => {
-      const subscription = terminals.onAttachmentsChanged(listener)
-      host.attachmentListeners++
-      return {
-        dispose() {
-          host.attachmentListeners--
-          subscription.dispose()
-        }
+    hasAppWindow: () => true,
+    showAppMenu: vi.fn(),
+    showStartWindow: step('fenster.start'),
+    bringAppToFront: step('fenster.nachVorn'),
+    showEnvironmentWindow: vi.fn(),
+    updateStartWindow: vi.fn(),
+    zoomPage: vi.fn(),
+    registry: {
+      pages: () => started.pages,
+      focusedPage: () => null,
+      environmentPages: () => [],
+      startPage: () => null,
+      focusPage: () => {
+        throw new Error('Fenster weg')
       }
     }
-  }
-})
-// Hält die Bereiche fest, die der Zusammenbau baut (technik/156).
-vi.mock('../../../../src/main/page/window-scope', async (original) => {
-  const scope = await original<typeof import('../../../../src/main/page/window-scope')>()
-  return {
-    ...scope,
-    createWindowScopes: (...given: Parameters<typeof scope.createWindowScopes>) =>
-      (host.scopes = scope.createWindowScopes(...given))
-  }
-})
-vi.mock('../../../../src/main/i18n/language', async (original) => {
-  const { createLanguage } = await original<typeof import('../../../../src/main/i18n/language')>()
-  return {
-    createLanguage: (...given: Parameters<typeof createLanguage>) => {
-      const language = createLanguage(...given)
-      return {
-        ...language,
-        useChosenLanguage: vi.fn(() => void started.order.push('sprache')),
-        // Zählt die Zuhörer des Menüs an der Sprache (technik/148).
-        onLanguageChanged: (listener: Parameters<typeof language.onLanguageChanged>[0]) => {
-          const stop = language.onLanguageChanged(listener)
-          host.languageListeners++
-          return () => {
-            host.languageListeners--
-            return stop()
-          }
-        }
-      }
-    }
-  }
-})
-vi.mock('../../../../src/main/claude-check/claude-check', () => ({
-  checkClaude: vi.fn(() => {
-    started.order.push('claude.prüfen')
-    return Promise.resolve({ ok: true })
-  })
-}))
+  } as unknown as AppWindows
+}
 
-const { compose } = await import('../../../../src/main/app/compose')
+/** Das Menü: Fehlt im Zusammenbau das `own(...)` darum, bleibt es nach dem Abbau angemeldet. */
+function fakeMenu(_parts: MenuParts) {
+  started.order.push('menü')
+  host.menus++
+  return { dispose: () => void host.menus-- }
+}
+
+/** Das native Menü und die Kontextmenüs (Port `MenuHost`): Hier geht kein Menü auf. */
+function fakeMenus(): MenuHost {
+  return {
+    popup: vi.fn(async () => undefined),
+    setAppMenu: vi.fn(),
+    setEnabled: vi.fn(),
+    setChecked: vi.fn(),
+    popupAppMenu: vi.fn()
+  }
+}
+
+/** Die Aufzeichnung (Port `Diagnostics`): Es läuft keine, das Beenden hat nichts zu speichern. */
+function fakeDiagnostics(): Diagnostics {
+  return {
+    diagnosticFolder: () => join(folder, 'diagnostics'),
+    diagnosticsRecording: () => false,
+    startDiagnostics: vi.fn(async () => {}),
+    stopDiagnostics: vi.fn(async () => {}),
+    finishDiagnostics: () => undefined
+  }
+}
+
+/** Der PTY-Port: Sein Ende steht in der Reihenfolge (technik/148, technik/163). */
+function fakePty(): PtyPort {
+  return {
+    spawn: vi.fn(),
+    warmUp: vi.fn(),
+    waitsForExitsOnQuit: false,
+    shutdown: vi.fn(() => void started.order.push('pty.ende'))
+  }
+}
+
+/** Die CLI: Die Prüfung von Claude Code bekommt Antworten, die nicht passen; das genügt hier. */
+const fakeCli = (): ClaudeCli => {
+  const empty = async () => ({ stdout: '', stderr: '', exitCode: 0 })
+  return { probeList: empty, probeAttach: empty, listAgents: async () => [] } as unknown as ClaudeCli
+}
 
 type Listener = (...args: never[]) => void
 
@@ -189,18 +163,23 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
       return { dispose: () => void set.delete(listener) }
     },
     useDarkTheme: vi.fn(() => void order.push('hülle.dunkel')),
+    workAreas: () => [{ x: 0, y: 0, width: 1920, height: 1040 }],
+    preferredLanguages: vi.fn(() => {
+      order.push('sprache')
+      return ['de-DE']
+    }),
     quit: vi.fn(),
     exit: vi.fn()
   } satisfies AppShell<AppIpcEvent>
   /** Löst ein Ereignis aus, wie die Hülle es täte. */
   const emit = (event: keyof AppShellEvents, ...args: unknown[]): void =>
     (events.get(event) ?? new Set()).forEach((listener) => (listener as (...given: unknown[]) => void)(...args))
-  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und die Zuhörer an den Terminals. */
+  /** Was noch angemeldet ist: IPC, Ereignisse, Rechte und das Menü. */
   const registered = () => ({
     ipc: handlers.size + listeners.size,
     events: [...events].filter(([, set]) => set.size > 0).map(([event]) => event),
     permissions: permissions.active,
-    attachments: host.attachmentListeners
+    menus: host.menus
   })
   /** Schickt eine Nachricht aus dem Hauptrahmen der Seite `page`, wie die Oberfläche es täte. */
   const send = (channel: string, page: object, ...args: unknown[]): void => {
@@ -214,7 +193,10 @@ function fakeShell({ single = true, ready = Promise.resolve() }: { single?: bool
 function platformFor(id: PlatformId): HostPlatform {
   return {
     id,
-    findClaude: async () => ({ stdout: '/bin/claude', stderr: '', exitCode: 0 }),
+    findClaude: async () => {
+      started.order.push('claude.prüfen')
+      return { stdout: '/bin/claude', stderr: '', exitCode: 0 }
+    },
     runClaude: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
     readsLocalSettingsAtRepositoryRoot: false,
     shellVariables: async () => ({}),
@@ -228,13 +210,22 @@ function platformFor(id: PlatformId): HostPlatform {
 /** Die Teile von außen; `system` hält der Test, `logged` gibt sie dem Zusammenbau. */
 function parts(id: PlatformId = 'linux') {
   const system = fakeSystemHost()
+  const pty = fakePty()
   return {
     system,
+    pty: vi.fn(() => pty),
     platform: platformFor(id),
     files: memoryFiles({}),
+    watcher: fakeFileWatcher(),
     gitFiles: {} as GitFiles,
+    cli: fakeCli(),
+    appData: createAppData,
+    windows: fakeWindows,
+    menus: fakeMenus(),
+    menu: fakeMenu,
+    diagnostics: fakeDiagnostics,
     logged: vi.fn(() => ({ claudeData: {} as ClaudeData, ...system }))
-  }
+  } satisfies AppParts & { system: unknown }
 }
 
 /** Bis alle Versprechen des Starts durch sind. */
@@ -249,7 +240,9 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'minimap-compose-'))
   started.order.length = 0
   started.pages = []
-  host.helpers.length = 0
+  host.scopeOf = undefined
+  host.menus = 0
+  host.windowParts = []
 })
 
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
@@ -277,7 +270,6 @@ describe('compose', () => {
       'hülle.rechte',
       'sprache',
       'menü',
-      'hülle.on:browser-window-focus',
       'fenster.start',
       // Nach dem ersten Fenster: Es lädt, während `claude` antwortet.
       'claude.prüfen',
@@ -293,19 +285,16 @@ describe('compose', () => {
     const composed = compose(parts(), shell)
     await settle()
     expect(registered().ipc).toBeGreaterThan(0)
-    expect(registered().events).toHaveLength(9)
-    expect(registered().events).toContain('browser-window-focus')
+    expect(registered().events).toHaveLength(8)
     expect(registered().permissions).toBe(1)
-    expect(registered().attachments).toBe(1)
-    expect(host.languageListeners).toBe(1)
+    expect(registered().menus).toBe(1)
     expect(processListeners()).toBe(before + 2)
 
     composed.dispose()
     composed.dispose()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
-    // Auch das Menü hört nicht mehr auf die Sprache.
-    expect(host.languageListeners).toBe(0)
+    // Auch das Menü ist abgemeldet.
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
     expect(processListeners()).toBe(before)
   })
 
@@ -319,7 +308,7 @@ describe('compose', () => {
     // Eine Seite entsteht; was an ihrem Bereich hängt, endet mit ihr, auch wenn es scheitert.
     const page = Object.assign(new EventEmitter(), { id: 4711, isDestroyed: () => false })
     emit('web-contents-created', {}, page)
-    host.scopes!.scopeOf(page).own({
+    host.scopeOf!(page).own({
       dispose: () => {
         throw new Error('Bereich kaputt')
       }
@@ -336,27 +325,27 @@ describe('compose', () => {
 
     const later = Object.assign(new EventEmitter(), { id: 4712, isDestroyed: () => false })
     const held = { dispose: vi.fn() }
-    host.scopes!.scopeOf(later).own(held)
+    host.scopeOf!(later).own(held)
     composed.dispose()
     expect(registered().events).not.toContain('web-contents-created')
     expect(held.dispose).toHaveBeenCalledOnce()
     printed.mockRestore()
   })
 
-  it('beendet unter Windows mit dem Abbau den PTY-Helfer, und er startet nicht neu (technik/148)', async () => {
+  it('wärmt den PTY-Port nach „bereit“ vor und beendet ihn mit dem Abbau genau einmal (technik/148)', async () => {
     const { shell } = fakeShell()
+    const given = parts('win32')
 
-    const composed = compose(parts('win32'), shell)
+    const composed = compose(given, shell)
     await settle()
-    expect(host.helpers).toHaveLength(1)
-    const [helper] = host.helpers as (EventEmitter & { kill: ReturnType<typeof vi.fn> })[]
+    const [pty] = given.pty.mock.results.map((result) => result.value as PtyPort)
+    expect(pty!.warmUp).toHaveBeenCalledOnce()
 
     composed.dispose()
+    composed.dispose()
 
-    expect(helper!.kill).toHaveBeenCalledOnce()
-    // Das Ende des Helfers kommt danach; es ist kein Absturz und startet keinen neuen.
-    helper!.emit('exit', 0)
-    expect(host.helpers).toHaveLength(1)
+    // Dass der Helfer danach nicht neu startet, prüft der Adapter (`win32/pty.test.ts`).
+    expect(pty!.shutdown).toHaveBeenCalledOnce()
   })
 
   it('gibt nach dem Beenden jede Ressource frei, die own() bekommen hat: erst die Bereiche der Fenster, dann den PTY-Port (technik/163)', async () => {
@@ -364,11 +353,10 @@ describe('compose', () => {
     const { shell, spy, emit, registered } = fakeShell()
     compose(parts('win32'), shell)
     await settle()
-    const [helper] = host.helpers
     // Ein Terminal im Bereich eines Fensters, das beim Beenden noch lebt.
     const page = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => false })
     emit('web-contents-created', {}, page)
-    host.scopes!.scopeOf(page).own({ dispose: () => void started.order.push('bereich.terminal') })
+    host.scopeOf!(page).own({ dispose: () => void started.order.push('bereich.terminal') })
     started.order.length = 0
 
     // Wie Electron: `before-quit`, dann `will-quit`. Keine Umgebung offen: keine Rückfrage (app-rahmen/37).
@@ -378,10 +366,8 @@ describe('compose', () => {
 
     expect(passed).not.toHaveBeenCalled()
     expect(spy.quit).not.toHaveBeenCalled()
-    expect(started.order).toEqual(['bereich.terminal', 'pty.helfer.ende'])
-    expect(helper!.kill).toHaveBeenCalledOnce()
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
-    expect(host.languageListeners).toBe(0)
+    expect(started.order).toEqual(['bereich.terminal', 'pty.ende'])
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
     expect(processListeners()).toBe(before)
   })
 
@@ -393,7 +379,7 @@ describe('compose', () => {
     ready()
     await settle()
 
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
     expect(started.order).not.toContain('fenster.start')
   })
 
@@ -406,7 +392,7 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(0)
     expect(spy.info).not.toHaveBeenCalled()
     expect(host.logged).not.toHaveBeenCalled()
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
   })
 
   it('setzt unter Windows zuerst die App-ID', () => {
@@ -452,7 +438,7 @@ describe('compose', () => {
     expect(spy.exit).toHaveBeenCalledWith(1)
     expect(printed).toHaveBeenCalledWith('Start der App:', new Error('Thema kaputt'))
     // Abgebaut, was schon angemeldet war; kein Fenster entsteht.
-    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, attachments: 0 })
+    expect(registered()).toEqual({ ipc: 0, events: [], permissions: 0, menus: 0 })
     expect(processListeners()).toBe(before)
     expect(started.order).not.toContain('fenster.start')
     printed.mockRestore()
@@ -543,7 +529,9 @@ describe('compose', () => {
 
     const composed = compose(parts(), shell)
     await settle()
-    expect(permissions.allows?.('media')).toBe(false)
+    for (const permission of ['media', 'geolocation', 'notifications', 'clipboard-read', 'openExternal', 'unknown']) {
+      expect(permissions.allows?.(permission), permission).toBe(false)
+    }
 
     // Ein zweiter Start holt die App nach vorn.
     emit('second-instance')
@@ -559,5 +547,54 @@ describe('compose', () => {
     emit('window-all-closed')
     expect(spy.quit).toHaveBeenCalledOnce()
     composed.dispose()
+  })
+
+  it('bleibt auf macOS ohne Fenster offen', async () => {
+    const { shell, spy, emit } = fakeShell()
+    const composed = compose(parts('darwin'), shell)
+    await settle()
+
+    emit('window-all-closed')
+
+    expect(spy.quit).not.toHaveBeenCalled()
+    composed.dispose()
+  })
+})
+
+describe('zwei Aufrufe von compose (technik/170)', () => {
+  it('teilen keinen Zustand: Eine offene Rückfrage der einen Instanz sieht die andere nicht', async () => {
+    const first = fakeShell()
+    const second = fakeShell()
+    const one = compose(parts(), first.shell)
+    const two = compose(parts(), second.shell)
+    await settle()
+    const [windowsOne, windowsTwo] = host.windowParts
+    expect(host.windowParts).toHaveLength(2)
+    // Die Fenster nehmen nur `askToLeave`; das Objekt dahinter hat auch `answerLeave`.
+    const leaveOne = windowsOne!.leave as Leave
+    const leaveTwo = windowsTwo!.leave as Leave
+    // Eigene Bereiche der Fenster und eigene Rückfragen je Instanz.
+    expect(windowsOne!.scopeOf).not.toBe(windowsTwo!.scopeOf)
+    expect(leaveOne).not.toBe(leaveTwo)
+
+    const page = createFakeWebContents()
+    first.emit('web-contents-created', {}, page)
+    let settled: boolean | undefined
+    const asked = leaveOne
+      .askToLeave(asContents(page), { message: vi.fn(async () => 1) }, windowsOne!.scopeOf)
+      .then((allowed) => (settled = allowed))
+    const requestId = page.send.mock.lastCall![1] as number
+
+    // Die andere Instanz kennt die Nummer nicht: Ihre Antwort ändert nichts.
+    leaveTwo.answerLeave(requestId, true, asContents(page))
+    await settle()
+    expect(settled).toBeUndefined()
+
+    leaveOne.answerLeave(requestId, false, asContents(page))
+    await asked
+    expect(settled).toBe(false)
+
+    one.dispose()
+    two.dispose()
   })
 })

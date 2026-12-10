@@ -3,8 +3,8 @@
  * zeigen, und die wenigen Dinge, die der Hauptprozess an ihrem Fenster tut.
  * Heraus kommen nur `Page` und JSON, nie ein Fenster-Objekt; Fenster gelten
  * nach der `id` ihrer Seite. Fenster anlegen und Menüs zeigen gehört nicht
- * dazu: Das bleibt bei Electron (`windows.ts`, `menu.ts`).
- * Umgesetzt in `windows.ts`; `window-registry.ts` reicht es weiter.
+ * dazu: Das sind die Ports `app-windows.ts` und `menu-host.ts` (technik/169).
+ * Umgesetzt in `windows/windows.ts` über den Port `WindowHost`.
  */
 import type { Environment } from '../../shared/environment'
 import type { Session } from '../../shared/session'

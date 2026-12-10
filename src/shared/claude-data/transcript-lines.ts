@@ -4,16 +4,14 @@
  * jedes Feld geprüft, und alles Unbekannte wird übergangen.
  */
 
-export type Json = Record<string, unknown>
+import { isRecord } from '../util/as-object'
 
-export function isObject(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+export type Json = Record<string, unknown>
 
 export function parseLine(line: string): Json | undefined {
   try {
     const value: unknown = JSON.parse(line)
-    return isObject(value) ? value : undefined
+    return isRecord(value) ? value : undefined
   } catch {
     return undefined
   }
@@ -25,7 +23,7 @@ export function textOf(content: unknown): string {
   if (!Array.isArray(content)) return ''
   return content
     .map((block) =>
-      isObject(block) && block['type'] === 'text' && typeof block['text'] === 'string' ? block['text'] : ''
+      isRecord(block) && block['type'] === 'text' && typeof block['text'] === 'string' ? block['text'] : ''
     )
     .join(' ')
 }
@@ -60,7 +58,7 @@ function isHidden(entry: Json): boolean {
   if (entry['isSidechain'] || entry['isMeta'] || entry['isCompactSummary']) return true
   if (entry['isVisibleInTranscriptOnly']) return true
   // Meldungen anderer Sessions und Aufgaben stehen als Eingabe im Transkript.
-  const kind = isObject(entry['origin']) ? entry['origin']['kind'] : undefined
+  const kind = isRecord(entry['origin']) ? entry['origin']['kind'] : undefined
   return typeof kind === 'string' && kind !== 'human'
 }
 
@@ -93,7 +91,7 @@ export function messageLine(line: string): MessageLine | undefined {
   }
   return {
     role: entry['type'],
-    message: isObject(entry['message']) ? entry['message'] : {},
+    message: isRecord(entry['message']) ? entry['message'] : {},
     entrypoint: entry['entrypoint']
   }
 }

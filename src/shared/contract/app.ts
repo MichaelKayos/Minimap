@@ -86,21 +86,21 @@ export const app = {
    * Ist `claude` da und neu genug? Der Hauptprozess prüft im Hintergrund ab dem
    * Start (app-rahmen/32); das hier ist der Stand jetzt, auch `checking`.
    */
-  claudeStatus: request('app.claude-status', { in: none, out: claudeStatus }),
+  claudeStatus: request('app.claude-status', { in: none, out: claudeStatus, reads: true }),
   /** „Erneut prüfen“: prüft nach einem Fehler neu. Ein Erfolg gilt bis zum Ende der App. */
   recheckClaude: request('app.recheck-claude', { in: none, out: claudeStatus }),
   /** Der Stand der Prüfung hat sich geändert. Geht an alle Fenster. */
   claudeStatusChanged: event('app.claude-status-changed', claudeStatus),
   /** Umgebung dieses Fensters. `null` im Fenster mit der Startseite. */
-  environment: request('app.environment', { in: none, out: v.nullable(environment) }),
+  environment: request('app.environment', { in: none, out: v.nullable(environment), reads: true }),
   /** Öffnet die Startseite oder holt ihr Fenster nach vorn. */
-  showStartPage: request('app.show-start-page', { in: none, out: nothing }),
+  showStartPage: request('app.show-start-page', { in: none, out: nothing, reads: true }),
   /** Die Sprache der App jetzt. Das Fenster kennt sie schon beim Laden; nach „Neu laden“ kann die von dort veraltet sein. */
-  language: request('app.language', { in: none, out: language }),
+  language: request('app.language', { in: none, out: language, reads: true }),
   /** Die Sprache wurde im Menü umgestellt. Geht an alle Fenster. */
   languageChanged: event('app.language-changed', language),
   /** Die gemerkte Breite der Seitenleiste in Pixeln; `null`, solange der Nutzer keine gewählt hat. */
-  sidebarWidth: request('app.sidebar-width', { in: none, out: v.nullable(v.number()) }),
+  sidebarWidth: request('app.sidebar-width', { in: none, out: v.nullable(v.number()), reads: true }),
   /** Der Nutzer hat die Seitenleiste breiter oder schmaler gezogen. */
   setSidebarWidth: message('app.set-sidebar-width', {
     in: v.pipe(v.number(), v.integer(), v.minValue(SIDEBAR_MIN_WIDTH), v.maxValue(SIDEBAR_MAX_WIDTH))
@@ -108,13 +108,17 @@ export const app = {
   /** Die Breite der Seitenleiste hat sich geändert, auch in einem anderen Fenster. Geht an alle Fenster. */
   sidebarWidthChanged: event('app.sidebar-width-changed', v.number()),
   /** Ist die Seitenleiste eingeklappt (app-rahmen/31)? `false`, solange der Nutzer sie nie eingeklappt hat. */
-  sidebarCollapsed: request('app.sidebar-collapsed', { in: none, out: v.boolean() }),
+  sidebarCollapsed: request('app.sidebar-collapsed', { in: none, out: v.boolean(), reads: true }),
   /** Der Nutzer hat die Seitenleiste im breiten Fenster ein- oder ausgeklappt. */
   setSidebarCollapsed: message('app.set-sidebar-collapsed', { in: v.boolean() }),
   /** Die Seitenleiste wurde ein- oder ausgeklappt, auch in einem anderen Fenster. Geht an alle Fenster. */
   sidebarCollapsedChanged: event('app.sidebar-collapsed-changed', v.boolean()),
   /** Der zuletzt gewählte Reiter je Ordner der Umgebung; leer, solange der Nutzer keinen gewählt hat. */
-  sidebarTabs: request('app.sidebar-tabs', { in: none, out: v.record(v.string(), v.picklist(SIDEBAR_TABS)) }),
+  sidebarTabs: request('app.sidebar-tabs', {
+    in: none,
+    out: v.record(v.string(), v.picklist(SIDEBAR_TABS)),
+    reads: true
+  }),
   /** Der Nutzer hat in diesem Ordner einen Reiter der Seitenleiste gewählt. */
   setSidebarTab: message('app.set-sidebar-tab', {
     in: v.object({ folder: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)), tab: v.picklist(SIDEBAR_TABS) })
@@ -131,7 +135,8 @@ export const app = {
         layout: storedLayout,
         missing: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES))
       })
-    )
+    ),
+    reads: true
   }),
   /**
    * Welche dieser Pfade es in der Umgebung dieses Fensters nicht mehr als Datei
@@ -140,7 +145,8 @@ export const app = {
    */
   missingFiles: request('app.missing-files', {
     in: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
-    out: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES))
+    out: v.pipe(v.array(v.pipe(v.string(), v.maxLength(MAX_PATH))), v.maxLength(MAX_STORED_PANES)),
+    reads: true
   }),
   /**
    * Die Anordnung der Umgebung dieses Fensters hat sich geändert; `null`: Es
@@ -180,15 +186,18 @@ export const app = {
    * Öffnet einen Link im Browser. Der Hauptprozess prüft ihn (nur http und
    * https, ohne Zugangsdaten) und begrenzt die Links je Fenster (A2).
    */
-  openExternal: message('app.open-external', { in: v.object({ url: v.pipe(v.string(), v.maxLength(2000)) }) }),
+  openExternal: message('app.open-external', {
+    in: v.object({ url: v.pipe(v.string(), v.maxLength(2000)) }),
+    reads: true
+  }),
   /**
    * Öffnet das App-Menü als natives Popup an dieser Stelle der Seite: ☰ in der
    * Titelzeile oder Alt allein (app-rahmen/28). Unter macOS ohne Wirkung, dort
    * steht das Menü in der Menüleiste des Systems.
    */
-  showMenu: message('app.show-menu', { in: pagePoint }),
+  showMenu: message('app.show-menu', { in: pagePoint, reads: true }),
   /** Holt das Fenster nach vorn, etwa weil es eine Rückfrage zeigt. */
-  focusWindow: message('app.focus-window', { in: none }),
+  focusWindow: message('app.focus-window', { in: none, reads: true }),
   /**
    * Die App soll enden, während Sessions laufen: Das Fenster fragt, was mit
    * ihnen geschieht (app-rahmen/27). Antwort mit `app.answerQuit`.

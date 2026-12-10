@@ -1,11 +1,14 @@
 // Startet fallow. Ohne Argumente (`npm run quality`, Teil von `npm run check`):
 //   blockierend: `fallow dead-code` (ungenutzte Dateien, Exporte, Typen, Abhängigkeiten, doppelte Exporte)
 //   `fallow architecture --cycles` (Import-Zyklen) und `fallow architecture --boundaries` (Grenzen
-//   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc); ein Befund beendet das Skript mit Exit 1.
+//   zwischen den Zonen, siehe `boundaries` in .fallowrc.jsonc), dazu dasselbe mit .fallowrc.main.jsonc (Ordner
+//   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; codebase-quality/77); ein Befund beendet das
+//   Skript mit Exit 1.
 //   berichtend: `fallow dupes` und `fallow health` (Duplikate, Komplexität, CRAP); Befunde ändern
 //   den Exit-Code nicht, bis codebase-quality/06 entschieden ist.
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
-//   prüft nur, was die Änderung hinzufügt. Weitere Argumente dahinter gehen an fallow audit, auch ein
+//   prüft nur, was die Änderung hinzufügt; danach die Ordner des Hauptprozesses ganz (audit liest nur
+//   .fallowrc.jsonc, und dort steht heute kein Befund). Weitere Argumente dahinter gehen an fallow audit, auch ein
 //   eigenes `--base <Ref>` (etwa `npm run quality:change -- --base feature/fundament`).
 // Sonst gehen die Argumente unverändert und berichtend an fallow, etwa `npm run quality -- health --format markdown`.
 //
@@ -82,17 +85,21 @@ function mergeBase() {
   process.exit(2)
 }
 
+// Die Ordner des Hauptprozesses: eigene Datei, weil `publicFiles` sonst auch die Unit-Tests träfe.
+const mainFolders = ['architecture', '--boundaries', '--config', '.fallowrc.main.jsonc']
+
 if (args[0] === '--change') {
   const rest = args.slice(1)
   // Ein eigenes --base (etwa der Zweig, auf dem aufgebaut wird) geht vor.
   const ownBase = rest.some((arg) => arg === '--base' || arg.startsWith('--base='))
-  process.exit(step(['audit', ...(ownBase ? [] : ['--base', mergeBase()]), ...rest]))
+  const status = step(['audit', ...(ownBase ? [] : ['--base', mergeBase()]), ...rest])
+  process.exit(status !== 0 ? status : step(mainFolders))
 }
 if (args.length > 0) process.exit(reporting(args))
 
 // Blockierend: erster Befund oder Fehler beendet den Lauf. Reihenfolge: erst die blockierenden Schritte,
 // dann die berichtenden, damit ein Befund nicht hinter langer Ausgabe verschwindet.
-for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries']]) {
+for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architecture', '--boundaries'], mainFolders]) {
   const status = step(blocking)
   if (status !== 0) process.exit(status)
 }

@@ -7,6 +7,7 @@
 import { archiveSession, listSessions, renameSession } from '@anthropic-ai/claude-agent-sdk'
 import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData, LocatedSession } from '../../ports/claude-data'
+import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import { watchDesktopArchive } from './desktop-archive'
 import { readHostApp } from './host-app'
@@ -63,7 +64,13 @@ async function located(all: ListedSession[], cwdOf: (sessionId: string) => Promi
   return found.flat()
 }
 
-export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: SessionStore = agentSdk): ClaudeData {
+/** `watcher`: der Wächter der App (Port `FileWatcher`), aus dem Zusammenbau. */
+export function claudeData(
+  places: ClaudeDataPlaces,
+  logger: Logger,
+  watcher: FileWatcher,
+  store: SessionStore = agentSdk
+): ClaudeData {
   let cwdOf: ReturnType<typeof transcriptCwds> | undefined
   return {
     async listSessions() {
@@ -72,9 +79,9 @@ export function claudeData(places: ClaudeDataPlaces, logger: Logger, store: Sess
     },
     renameSession: (sessionId, title, dir) => store.renameSession(sessionId, title, dir),
     archiveSession: (sessionId, dir) => store.archiveSession(sessionId, dir),
-    watchTranscripts: (changed) => watchTranscripts(places.claudeDir(), changed, logger),
-    watchJobs: (changed) => watchJobs(places.claudeDir(), changed, logger),
-    watchDesktopArchive: (changed) => watchDesktopArchive(places.desktopSessionsDirs(), changed, logger),
+    watchTranscripts: (changed) => watchTranscripts(places.claudeDir(), changed, logger, watcher),
+    watchJobs: (changed) => watchJobs(places.claudeDir(), changed, logger, watcher),
+    watchDesktopArchive: (changed) => watchDesktopArchive(places.desktopSessionsDirs(), changed, logger, watcher),
     readHostApp: (pid, sessionId) => readHostApp(places.claudeDir(), pid, sessionId),
     startedSessionId: (attachId, cwd, launchedAt) => startedSessionId(places.claudeDir(), attachId, cwd, launchedAt),
     liveJobAttachId: (sessionId) => liveJobAttachId(places.claudeDir(), sessionId),

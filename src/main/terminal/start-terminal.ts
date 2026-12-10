@@ -12,14 +12,13 @@ import { newSession } from '../../shared/contract/new-session'
 import { exitCodeOfPty, type StartTerminalData, type StartTerminalExit, type TerminalSize } from '../../shared/terminal'
 import { startFilter, steadyCursor } from '../../shared/terminal/terminal-output'
 import { publish } from '../page/publish'
-import type { ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { ShellResult } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
 import type { PtyPort } from '../ports/pty'
 import { ptyEnvironment } from './terminal-pty'
-import { openStartTerminal, stopStartTerminal } from './terminals'
+import type { Terminals } from './terminals'
 
 /**
  * So viel der Ausgabe hebt die App für das Ergebnis auf, das Ende davon (A14).
@@ -42,7 +41,7 @@ export function runInStartTerminal(
   requestId: number,
   ptyPort: PtyPort,
   log: Pick<Logger, 'info'>,
-  scopeOf: ScopeOf,
+  terminals: Pick<Terminals, 'openStartTerminal' | 'stopStartTerminal'>,
   stop?: AbortSignal
 ): Promise<ShellResult> {
   if (owner.isDestroyed()) return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
@@ -50,7 +49,7 @@ export function runInStartTerminal(
     let done = false
     let collected = ''
     const command = platform.claudeTerminal(args)
-    const pty = openStartTerminal(owner, requestId, size, scopeOf, (start) => {
+    const pty = terminals.openStartTerminal(owner, requestId, size, (start) => {
       // Nur fürs Fenster: Das Ergebnis bekommt die Ausgabe, wie sie kam (terminal/26).
       const cursor = steadyCursor((data) => {
         publish(owner, newSession.terminalData, { requestId, data } satisfies StartTerminalData)
@@ -86,7 +85,7 @@ export function runInStartTerminal(
     })
     // Die App beendet den Prozess selbst, etwa sobald der Hinweis bestätigt ist.
     function stopNow(): void {
-      stopStartTerminal(pty)
+      terminals.stopStartTerminal(pty)
     }
     if (stop?.aborted) stopNow()
     else if (!done) stop?.addEventListener('abort', stopNow, { once: true })

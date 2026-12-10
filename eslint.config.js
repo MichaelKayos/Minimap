@@ -1,8 +1,8 @@
 // ESLint mit den Grenzen aus docs/review/spec.md, Abschnitt 2.1. oxlint läuft vorher (`npm run lint`) mit den
 // Regeln aus .oxlintrc.json; eslint-plugin-oxlint schaltet genau diese hier ab (letzter Block). ESLint behält die
 // Listen erlaubter Module und Aufrufe (exportiert für tests/lint), Vue-Templates und die Regeln, die oxlint nicht
-// kennt. Die Richtungen zwischen den Zonen (wer wen importiert) prüft allein fallow (.fallowrc.jsonc, Zuständigkeit
-// je Richtung in docs/architecture.md).
+// kennt. Die Richtungen zwischen den Zonen (wer wen importiert) prüft allein fallow (.fallowrc.jsonc, für die Ordner
+// des Hauptprozesses .fallowrc.main.jsonc; Zuständigkeit je Richtung in docs/architecture.md).
 //
 // Heutige Verstöße stehen in eslint-suppressions.json. Die Liste darf nur kürzer werden: ESLint bricht ab, wenn ein
 // Eintrag nicht mehr gebraucht wird; danach `npm run lint -- --prune-suppressions`. Neue Einträge nur mit Begründung
@@ -17,6 +17,7 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 import oxlint from 'eslint-plugin-oxlint'
 import tseslint from 'typescript-eslint'
+import { runnerImport } from 'vite'
 
 const tests = ['**/*.test.ts', 'tests/**']
 /** Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92). */
@@ -65,7 +66,8 @@ export const allowedModules = {
     tests: true,
     message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
   },
-  // Auch als Typ (technik/65). Heutige Dateien stehen in eslint-suppressions.json.
+  // Auch als Typ (technik/65). Fenster, Menüs und Aufzeichnung sind Ports (technik/169); die einzige Ausnahme, der
+  // PTY-Helfer unter Windows (`utilityProcess`), steht in eslint-suppressions.json.
   electron: {
     paths: ['electron'],
     patterns: ['electron/*'],
@@ -91,6 +93,17 @@ export const allowedModules = {
     allowed: ['src/main/adapters/chokidar/**'],
     tests: true,
     message: 'chokidar steht nur in src/main/adapters/chokidar. Sonst gilt der Port ports/file-watcher.ts.'
+  },
+  // Den Wächter wählt nur der Zusammenbau und reicht ihn weiter (technik/167); Typen dürfen alle.
+  fileWatcher: {
+    // `../chokidar/…`: aus einem anderen Adapter.
+    patterns: {
+      group: ['**/adapters/chokidar', '**/adapters/chokidar/**', '../chokidar', '../chokidar/**'],
+      allowTypeImports: true
+    },
+    allowed: ['src/main/app/**', 'src/main/adapters/chokidar/**'],
+    message:
+      'Den Wächter (Port FileWatcher) wählt der Zusammenbau (src/main/app/host-parts.ts) und reicht ihn weiter; sonst importiert niemand den chokidar-Adapter.'
   },
   node: {
     paths: builtinModules
@@ -124,13 +137,6 @@ export const allowedModules = {
     message:
       'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
   },
-  // technik/71
-  explorer: {
-    patterns: ['**/explorer/*', '**/explorer'],
-    in: board,
-    message:
-      'Board und Einrichtung importieren nichts aus src/main/explorer. Auflösen und Lesen gehen über den Port environmentFiles.'
-  },
   // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow).
   vue: {
     paths: ['vue', 'pinia'],
@@ -145,23 +151,26 @@ export const allowedModules = {
 
 /**
  * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Verboten ist jeder
- * `api.<Bereich>.<Name>` in einer Komponente außer den Einträgen der Erlaubnisliste; ein neuer Eintrag des Vertrags
- * ist darum zunächst verboten, auch in einem Bereich, aus dem schon etwas erlaubt ist. Immer erlaubt sind Ereignisse
- * (`on…`) und `api.host` (Lesen). Erlaubt je Eintrag: Lesen für sich selbst, Fenster und die eigene Fläche.
+ * `api.<Bereich>.<Name>` in einer Komponente außer den Einträgen, die der Vertrag als lesend markiert
+ * (`reads: true` in `src/shared/contract/`, technik/172), und der vorläufigen Liste darunter; ein neuer Eintrag ohne
+ * Marke ist darum zunächst verboten. Immer erlaubt sind Ereignisse (`on…`) und `api.host` (Lesen). Der Vertrag ist
+ * TypeScript; Vite lädt ihn (`runnerImport`, ohne Konfiguration, etwa 0,2 s).
  */
-export const componentApiAllowed = {
-  app: ['openExternal', 'showMenu', 'showStartPage'],
-  environments: ['recent', 'choose', 'open', 'openBeside', 'chooseBeside'],
-  newSession: ['form', 'choices', 'folders', 'claudeDefaults', 'writeTerminal', 'resizeTerminal', 'closeTerminal'],
-  clipboard: ['readText', 'readPaste', 'writeText'],
-  terminal: ['attach', 'write', 'resize', 'sendScreen'],
-  preview: ['show', 'openFile'],
-  canvas: ['show', 'watchFiles'],
-  search: ['start', 'stop'],
-  setup: ['status', 'plan'],
-  sessions: ['overviews', 'history'],
-  workflow: ['checkRoot', 'existing']
-}
+const { contract } = (
+  await runnerImport(resolve(import.meta.dirname, 'src/shared/contract/index.ts'), {
+    configFile: false,
+    logLevel: 'silent'
+  })
+).module
+/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert. */
+const componentApiReads = Object.fromEntries(
+  Object.entries(contract).map(([area, entries]) => [
+    area,
+    Object.entries(entries)
+      .filter(([, entry]) => entry.kind !== 'event' && entry.reads)
+      .map(([name]) => name)
+  ])
+)
 /** Vorläufig: Diese Einträge ändern Daten; technik/146 legt sie hinter Stores und streicht sie. Neue kommen nicht dazu. */
 export const componentApiTemporary = {
   preview: ['save'],
@@ -170,8 +179,10 @@ export const componentApiTemporary = {
   environments: ['forget', 'restore'],
   newSession: ['resetChoices']
 }
-const componentApiNames = (area) => [...(componentApiAllowed[area] ?? []), ...(componentApiTemporary[area] ?? [])]
+const componentApiNames = (area) => [...(componentApiReads[area] ?? []), ...(componentApiTemporary[area] ?? [])]
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
+const collections = '/^(Map|Set|WeakMap|WeakSet)$/'
+const setterNames = '/^(provide|init)[A-Z]/'
 const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 
 /** Die Liste erlaubter Aufrufe, wie `allowedModules`, für `no-restricted-syntax`. */
@@ -197,6 +208,33 @@ const allowedCalls = {
     message:
       'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
   },
+  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170): Was sich ein Teil merkt, gehört zu einem Objekt,
+  // das der Zusammenbau (`app/compose.ts`) einmal baut und weiterreicht; so teilen zwei Zusammenbauten nichts.
+  // Der Selektor trifft `let` und `new Map/Set/WeakMap/WeakSet` unmittelbar auf Modulebene, auch exportiert und mit
+  // Typangabe oder `as`. Konstanten, die nur gelesen werden, stehen als Liste oder Objekt, nicht als Map oder Set.
+  moduleState: {
+    selectors: [
+      "Program > VariableDeclaration[kind='let']",
+      "Program > ExportNamedDeclaration > VariableDeclaration[kind='let']",
+      `Program > VariableDeclaration > VariableDeclarator[init.type='NewExpression'][init.callee.name=${collections}]`,
+      `Program > VariableDeclaration > VariableDeclarator[init.expression.type='NewExpression'][init.expression.callee.name=${collections}]`,
+      `Program > ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[init.type='NewExpression'][init.callee.name=${collections}]`
+    ],
+    in: ['src/main/**'],
+    allowed: ['src/main/adapters/**'],
+    message:
+      'Kein Zustand auf Modulebene im Hauptprozess (let, new Map, new Set): Er gehört in eine Fabrikfunktion (createX), die der Zusammenbau (src/main/app/compose.ts) einmal baut und weiterreicht. Adapter sind ausgenommen.'
+  },
+  // Die Teile kommen vom Zusammenbau, nicht über einen Setter auf Modulebene (technik/124).
+  moduleSetter: {
+    selectors: [
+      `ExportNamedDeclaration > FunctionDeclaration[id.name=${setterNames}]`,
+      `ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name=${setterNames}]`
+    ],
+    in: ['src/main/**'],
+    message:
+      'Kein exportiertes provide… oder init… im Hauptprozess: Die Teile kommen vom Zusammenbau (src/main/app/compose.ts) als Parameter oder aus einer Fabrikfunktion (createX).'
+  },
   // `navigator.clipboard` ohne `window.`; `navigator.clipboard` selbst trifft `no-restricted-properties`.
   clipboard: {
     selectors: [
@@ -208,7 +246,8 @@ const allowedCalls = {
   componentApi: {
     selectors: [
       "MemberExpression[object.type='MemberExpression'][object.object.name='api']:not([property.name=/^on[A-Z]/]):not([object.property.name='host'])" +
-        Object.keys({ ...componentApiAllowed, ...componentApiTemporary })
+        Object.keys(contract)
+          .filter((area) => componentApiNames(area).length > 0)
           .map(
             (area) => `:not([object.property.name='${area}'][property.name=/^(${componentApiNames(area).join('|')})$/])`
           )
@@ -216,7 +255,18 @@ const allowedCalls = {
     ],
     in: ['src/renderer/src/components/**'],
     message:
-      'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Lesen für sich selbst und Fensterdinge.'
+      'Eine Komponente ändert nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Einträge, die der Vertrag als lesend markiert (reads: true in src/shared/contract).'
+  },
+  // Tests der Oberfläche ersetzen `app/api` nicht selbst: Die Vitest-Konfiguration tauscht es gegen die Fake-API, deren
+  // Antworten (`answer`) gegen den Vertrag geprüft werden (technik/171).
+  fakeApiMock: {
+    selectors: [
+      "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/][arguments.0.value=/app.api(\\.ts)?$/]"
+    ],
+    in: ['src/renderer/**'],
+    tests: true,
+    message:
+      'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
   },
   // `keydown`, `keyup` und `keypress` an `window`, `document`, `globalThis` und `self`, auch ohne Objekt davor.
   windowKey: {

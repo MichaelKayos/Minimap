@@ -16,7 +16,7 @@
  * `emit`.
  */
 import * as v from 'valibot'
-import { contract } from '../../src/shared/contract'
+import { contractEntries } from '../../src/shared/contract'
 import type { Transport } from '../../src/shared/contract/client'
 import {
   outgoingProblem,
@@ -33,11 +33,6 @@ type AnyRequest = RequestEntry<v.GenericSchema, unknown>
 type AnyMessage = MessageEntry<v.GenericSchema>
 type AnyEvent = EventEntry<unknown>
 export type FakeEntry = AnyRequest | AnyMessage | AnyEvent
-
-/** Die Einträge des Vertrags, flach. */
-function contractEntries(): FakeEntry[] {
-  return Object.values(contract).flatMap((section) => Object.values<FakeEntry>(section))
-}
 
 /** Der Handler zu einem Eintrag: Eingabe nach dem Schema, Ergebnis nur bei einer Anfrage. */
 type Handler<E> =
@@ -74,7 +69,7 @@ export interface FakeTransportOptions {
 
 export function createFakeTransport(options: FakeTransportOptions = {}): FakeTransport {
   const known = new Map<string, FakeEntry>()
-  for (const entry of [...contractEntries(), ...(options.entries ?? [])]) known.set(entry.channel, entry)
+  for (const entry of [...contractEntries, ...(options.entries ?? [])]) known.set(entry.channel, entry)
   const handlers = new Map<string, (input: unknown) => unknown>()
   const receivers = new Map<string, (value: unknown) => void>()
 

@@ -1,16 +1,11 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
 import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
 import TicketNotices from '../../../../../../src/renderer/src/components/workflow/TicketNotices.vue'
-
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) })
-}))
 
 const path = '.scratch/alpha/issues/01-t.md'
 const ticket = {

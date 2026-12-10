@@ -20,7 +20,7 @@ import { useEntryMenuStore } from '../../stores/entry-menu'
 import { useViewStore } from '../../stores/view'
 import { loadTerminalFont } from '../../composables/use-terminal-font'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../terminal/terminal-look'
-import { pathsAsText } from '../../terminal/clipboard-paste'
+import { droppedInput, pasteStepOf } from '../../terminal/clipboard-paste'
 import {
   keepsRightButton,
   keepsSelection,
@@ -202,11 +202,9 @@ async function perform(action: TerminalAction): Promise<void> {
   } else if (action.kind === 'send') {
     api.terminal.write({ sessionId, data: action.data })
   } else if (action.kind === 'paste') {
-    const content = await api.clipboard.readPaste()
-    if (content.kind === 'text') paste(content.text)
-    // Nur ein Bild: Claude Code liest es selbst aus der Zwischenablage (Alt+V bzw. Strg+V).
-    else if (content.kind === 'image' && keys) api.terminal.write({ sessionId, data: keys.pasteImage })
-    else if (content.kind === 'files') paste(pathsAsText(content.paths))
+    const step = pasteStepOf(await api.clipboard.readPaste(), keys?.pasteImage)
+    if (step.kind === 'insert') paste(step.text)
+    else if (step.kind === 'image') api.terminal.write({ sessionId, data: step.data })
     else showPasteNotice()
   }
 }
@@ -348,7 +346,7 @@ function listen(sessionId: string): void {
       // Erst wenn alle Ausgabe von davor gezeichnet ist.
       terminal.write('', () => api.terminal.sendScreen({ requestId, screen: screenOf(terminal) }))
     }),
-    api.terminal.onSessionExit(sessionId, (exit) => {
+    api.terminal.onExit(sessionId, (exit) => {
       setAttachState('ended')
       screen.dispose()
       store.attachDone(turn)
@@ -481,10 +479,12 @@ function drop(event: DragEvent): void {
   dragOverTerminal.value = false
   if (!takes(event)) return
   event.preventDefault()
-  const mention = droppedMention(event.dataTransfer)
-  if (mention !== undefined) return paste(`${mention} `)
-  if (!keys || !event.dataTransfer) return
-  const text = keys.droppedPathsText([...event.dataTransfer.files].map((file) => api.pathOfFile(file)))
+  const transfer = event.dataTransfer
+  const text = droppedInput(
+    droppedMention(transfer),
+    keys?.droppedPathsText,
+    transfer ? () => [...transfer.files].map((file) => api.pathOfFile(file)) : undefined
+  )
   if (text) paste(text)
 }
 

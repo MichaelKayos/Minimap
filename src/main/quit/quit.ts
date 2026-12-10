@@ -7,15 +7,18 @@
  */
 import { runsInBackground, type Session } from '../../shared/session'
 import { sessionTitle } from '../../shared/session-title'
-import { askToLeave } from './leave'
-import { askQuit, type QuitQuestionHost } from './quit-question'
+import type { Leave } from '../windows'
+import type { QuitQuestionHost, QuitQuestions } from './quit-question'
 import { messages } from '../../shared/i18n/current'
-import { runningOf, stopRunning, stopsSucceeded, type StopDependencies } from './stop'
+import { runningOf, stopRunning, type StopDependencies } from './stop'
 import type { Logger } from '../ports/logger'
 import type { WindowRegistry } from '../ports/window-registry'
 
-type QuitDependencies = StopDependencies &
+export type QuitDependencies = StopDependencies &
   QuitQuestionHost & {
+    /** Die Rückfragen, mit ihrem Zustand aus dem Zusammenbau. */
+    leave: Pick<Leave, 'askToLeave'>
+    quitQuestion: Pick<QuitQuestions, 'askQuit'>
     /** Die Sessions aller offenen Umgebungs-Fenster. */
     openSessions(): Promise<Session[]>
     windows: QuitQuestionHost['windows'] & Pick<WindowRegistry, 'environmentPages' | 'setProgress'>
@@ -80,9 +83,9 @@ async function stopAll(deps: QuitDependencies, sessions: Session[]): Promise<boo
  * Jedes Fenster mit ungespeicherten Änderungen fragt selbst nach, eines nach
  * dem anderen. Bricht der Nutzer in einem ab, bleibt die App offen.
  */
-async function noUnsavedChanges({ dialog, windows, scopeOf }: QuitDependencies): Promise<boolean> {
+async function noUnsavedChanges({ dialog, windows, scopeOf, leave }: QuitDependencies): Promise<boolean> {
   for (const { page } of windows.environmentPages()) {
-    if (!(await askToLeave(page, dialog, scopeOf))) return false
+    if (!(await leave.askToLeave(page, dialog, scopeOf))) return false
   }
   return true
 }
@@ -93,14 +96,14 @@ export async function mayQuit(deps: QuitDependencies): Promise<boolean> {
   if (!(await noUnsavedChanges(deps))) return false
   // Sonst endete die App vielleicht vor einem schon verlangten `claude stop`.
   // Scheitert es, bleibt sie offen; die Meldung kommt vom Fenster.
-  if (!(await stopsSucceeded())) return false
+  if (!(await deps.terminals.stopsSucceeded())) return false
   // Ohne Stand keine Rückfrage: Mit der App endet keine Session von selbst.
   const running = await runningSessions(deps).catch((error: unknown) => {
     deps.log.error('Laufende Sessions vor dem Beenden lesen', error)
     return []
   })
   if (!running.length) return true
-  const choice = await askQuit(running.length, deps)
+  const choice = await deps.quitQuestion.askQuit(running.length, deps)
   if (choice === 'stop') return stopAll(deps, running)
   return choice === 'keep'
 }
