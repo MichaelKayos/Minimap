@@ -161,6 +161,8 @@ nordlicht(({ openProject }) => {
         '//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]',
         panel
       )
+      // Erst wenn die Liste die laufende Session kennt, kann der Start nach ihr fragen.
+      await expect(find(`button*=${title}`, panel)).toBeVisible()
       await item.click()
       await find('//*[contains(@class,"worktree-top")]//button[normalize-space(.)="Zusammenführen …"]').click()
 
