@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
-import { terminalDrain } from '@src/main/app/quit-drain'
+import { quitWaitMs, terminalDrain } from '@src/main/app/quit-drain'
+import { unixPty } from '@src/main/adapters/node-pty/unix'
 
-/** `waitsForExitsOnQuit`: wie unter Windows mit seinem PTY-Helfer. */
-function setup(exits: Promise<void>[], waitsForExitsOnQuit = true) {
+/** `waitsForExitsOnQuit`: wie auf jedem System seit terminal/54; `waitMs` wie unter Windows. */
+function setup(exits: Promise<void>[], waitsForExitsOnQuit = true, waitMs = 5_000) {
   const pty = fakePtyPort({ waitsForExitsOnQuit })
   const deps = {
     pty: pty.port,
     detachAll: vi.fn(),
     pendingExits: vi.fn(() => exits),
-    waitMs: 5_000
+    waitMs
   }
   return { deps, drain: terminalDrain(deps) }
 }
@@ -48,7 +49,27 @@ describe('Ende der App mit hängenden Terminals', () => {
     expect(drain.settled()).toBeUndefined()
   })
 
-  it('unter macOS und Linux wartet der Port nicht: nur trennen', () => {
+  it('unter macOS und Linux wartet das Beenden höchstens 3 s, unter Windows unverändert 5 s (terminal/54)', async () => {
+    expect(quitWaitMs('win32')).toBe(5_000)
+    expect(quitWaitMs('darwin')).toBe(3_000)
+    vi.useFakeTimers()
+    try {
+      const unix = unixPty({ error: vi.fn(), info: vi.fn() })
+      const deps = { pty: unix, detachAll: vi.fn(), pendingExits: () => [new Promise<void>(() => {})] }
+      const drain = terminalDrain({ ...deps, waitMs: quitWaitMs('linux') })
+      drain.detach()
+      let done = false
+      void drain.settled()!.then(() => (done = true))
+      await vi.advanceTimersByTimeAsync(2_999)
+      expect(done).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(done).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ein Port, der nicht warten muss: nur trennen', () => {
     const { deps, drain } = setup([new Promise(() => {})], false)
     drain.detach()
     expect(deps.detachAll).toHaveBeenCalled()

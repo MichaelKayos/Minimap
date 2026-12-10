@@ -6,7 +6,7 @@
  * verdrahten es mit `unixPty` und mit dem Helfer `ptyHost`.
  */
 import { StringDecoder } from 'node:string_decoder'
-import { byKind, launchReport, type ConformanceProgram, type ProgramHandlers } from './programs'
+import { byKind, launchReport, treeReport, type ConformanceProgram, type ProgramHandlers } from './programs'
 
 export type ProgramSignal = 'hangup' | 'terminate' | 'force'
 
@@ -35,6 +35,9 @@ const PIECE = 4093
 
 let nextPid = 1000
 
+/** Die PID des Kinds, das `tree` startet. Ob es lebt, bildet der Treiber nach: Ein Signal an das Programm erreicht es nicht. */
+export const treeChildOf = (pid: number): number => pid + 100_000
+
 const later = (run: () => void, ms = 0): void => void setTimeout(run, ms)
 
 /** Startet `program`. Wirft für `unopenable`, wie ein `spawn`, der die PTY nicht anlegen kann. */
@@ -55,10 +58,11 @@ export function scriptedProcess(program: ConformanceProgram, launch: ScriptedLau
     for (const listener of exitListeners) listener(result)
   }
 
-  byKind(programs, program, { emit, exit, size: () => size, launch })
+  const pid = ++nextPid
+  byKind(programs, program, { emit, exit, size: () => size, launch, pid })
 
   return {
-    pid: ++nextPid,
+    pid,
     write(data) {
       if (!ended && program.kind === 'echo-input') later(() => emit(data))
     },
@@ -81,6 +85,7 @@ interface Script {
   exit(code: number): void
   size(): [number, number]
   launch: ScriptedLaunch
+  pid: number
 }
 
 const still = (): void => {}
@@ -102,6 +107,7 @@ const programs: ProgramHandlers<[Script], void> = {
     later(() => (emit(text.slice(at)), exit(0)), 20)
   },
   stubborn: (_program, { emit }) => later(() => emit('ready')),
+  tree: (_program, { emit, pid }) => later(() => emit(treeReport(pid, treeChildOf(pid)))),
   'size-report': (_program, { emit, exit, size }) =>
     later(() => {
       const [cols, rows] = size()

@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PtyExit, PtyHandle } from '../../src/main/ports/pty'
 import cases from '../../fixtures/pty/conformance-cases.json'
-import { printed, type ConformanceProgram } from './programs'
+import { printed, treePids, type ConformanceProgram } from './programs'
 
 type KillMode = Parameters<PtyHandle['kill']>[0]
 
@@ -38,6 +38,8 @@ interface Expectation {
   rawKills?: 'none' | 'once-per-mode'
   /** Je Zuhörer aus einem `listen`-Schritt: wie oft das Ende und welche Ausgabe kam. */
   listeners?: Record<string, { exits: number; output?: string }>
+  /** `none`: Von den PIDs, die das Programm meldet (`tree`), lebt nach dem Ende bald keine mehr. */
+  survivors?: 'none'
 }
 
 interface ConformanceCase {
@@ -50,7 +52,12 @@ interface ConformanceCase {
   expect: Expectation
   /** Ein zweites Terminal derselben Sitzung, gleichzeitig gestartet, mit eigener Erwartung. */
   alongside?: { program: ConformanceProgram; expect: Expectation }
+  /** Bekannte Lücke je Adapter mit Ticket: Dort muss der Fall scheitern, bis das Ticket sie schließt. */
+  knownGap?: Partial<Record<Adapter, string>>
 }
+
+/** Die Adapter, für die ein Fall eine bekannte Lücke nennen kann. */
+type Adapter = 'win32'
 
 /** Ein gestartetes Terminal und was beim Programm an rohen Kills ankam (Signal, Schließen …). */
 interface DriverTerminal {
@@ -72,6 +79,8 @@ interface ConformanceSession {
     /** Der Helfer endet unerwartet. */
     crash(): void
   }
+  /** Lebt der Prozess noch? Ein Zombie zählt als beendet. Für Fälle mit `survivors`. */
+  alive(pid: number): boolean
   /** Räumt Reste weg, auch nach einem gescheiterten Fall. */
   cleanup(): void
 }
@@ -275,6 +284,18 @@ async function checkTerminal(seen: Observed, want: Expectation, whole: string | 
   checkStartedMatchesExit(seen)
 }
 
+/** Wartet, bis keiner der gemeldeten Prozesse mehr lebt (das Beenden der Sitzung darf nach dem Ende kommen). */
+async function checkSurvivors(session: ConformanceSession, seen: Observed): Promise<void> {
+  const pids = treePids(seen.chunks.join(''))
+  expect(pids, 'gemeldete PIDs').toHaveLength(2)
+  await until(() => !pids.some((pid) => session.alive(pid)), `Ende von ${pids.join(', ')}`).catch(() => {
+    expect(
+      pids.filter((pid) => session.alive(pid)),
+      'lebt noch'
+    ).toEqual([])
+  })
+}
+
 async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promise<void> {
   const session = driver.open()
   try {
@@ -286,6 +307,7 @@ async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promis
     await until(() => run.all.every((seen) => seen.exits.length > 0), 'Ende')
     await sleep(SETTLE_MS)
     await checkTerminal(main, test.expect, printed(test.program, session.workDir))
+    if (test.expect.survivors === 'none') await checkSurvivors(session, main)
     if (other && test.alongside)
       await checkTerminal(other, test.alongside.expect, printed(test.alongside.program, session.workDir))
   } finally {
@@ -293,21 +315,29 @@ async function runCase(driver: ConformanceDriver, test: ConformanceCase): Promis
   }
 }
 
+interface RegisterOptions {
+  helper?: boolean
+  /** Welcher Adapter; ein Fall mit `knownGap` für ihn muss scheitern (`it.fails`). */
+  adapter?: Adapter
+}
+
 /**
  * Je Fall ein Test; `describe.skipIf` und Zeitgrenzen setzt der Aufrufer.
  * Fälle mit `needs: helper` laufen nur, wenn der Treiber `helper` meldet.
  */
-export function registerConformance(driver: ConformanceDriver, options: { helper?: boolean } = {}): void {
+export function registerConformance(driver: ConformanceDriver, options: RegisterOptions = {}): void {
   for (const test of cases.cases as ConformanceCase[]) {
     if (test.needs === 'helper' && !options.helper) continue
-    it(test.name, () => runCase(driver, test), 15_000)
+    const gap = options.adapter && test.knownGap?.[options.adapter]
+    if (gap) it.fails(`${test.name} (bekannte Lücke: ${gap})`, () => runCase(driver, test), 15_000)
+    else it(test.name, () => runCase(driver, test), 15_000)
   }
 }
 
 export function describeConformance(
   name: string,
   driver: ConformanceDriver,
-  options: { skip?: boolean; helper?: boolean } = {}
+  options: RegisterOptions & { skip?: boolean } = {}
 ): void {
   describe.skipIf(options.skip ?? false)(name, () => registerConformance(driver, options))
 }
