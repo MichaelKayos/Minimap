@@ -26,27 +26,30 @@ export function matchesTicket(ticket: Pick<Ticket, 'number' | 'title'>, words: s
  * Je Feature, das nicht eingestellt ist, das Feature selbst und seine offenen
  * Tickets nach Nummer, ohne das, was schon an der Session hängt. Trifft der
  * Filter das Feature, zeigt die Gruppe alles; sonst nur die getroffenen Tickets.
+ * Eine neue Session (Dialog „Neue Session“, sessions/60) hat noch keine ID
+ * (`undefined`) und hängt an nichts.
  */
 export function linkGroups(
   features: readonly Feature[],
   tickets: readonly Ticket[],
-  sessionId: string,
+  sessionId: string | undefined,
   query: string
 ): LinkGroup[] {
   const words = query.trim().toLowerCase()
+  const holds = (sessions: readonly string[]): boolean => sessionId !== undefined && sessions.includes(sessionId)
   return features
     .filter((feature) => !feature.sunset)
     .map((feature) => {
       const featureHit = feature.title.toLowerCase().includes(words)
       return {
         feature,
-        offerFeature: featureHit && !feature.sessions.includes(sessionId),
+        offerFeature: featureHit && !holds(feature.sessions),
         tickets: tickets
           .filter(
             (ticket) =>
               ticket.feature === feature.id &&
               isOpenWork(ticket) &&
-              !ticket.sessions.includes(sessionId) &&
+              !holds(ticket.sessions) &&
               (featureHit || matchesTicket(ticket, words))
           )
           .sort((a, b) => Number(a.number) - Number(b.number))

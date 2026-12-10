@@ -53,6 +53,12 @@ describe('linkGroups', () => {
     expect(linkGroups([daran], [t('leer', '01')], 's', '')[0]).toMatchObject({ offerFeature: false })
   })
 
+  it('bietet einer neuen Session ohne ID alles an, auch was an anderen Sessions hängt (sessions/60)', () => {
+    const daran = feature({ id: 'leer', title: 'Leer', sessions: ['s'] })
+    const groups = linkGroups([daran], [t('leer', '01', { sessions: ['s'] })], undefined, '')
+    expect(groups).toMatchObject([{ offerFeature: true, tickets: [{ number: '01' }] }])
+  })
+
   it('filtert nach Ticket oder Feature-Name; nur ein getroffenes Feature ist selbst wählbar', () => {
     expect(linkGroups([alpha, beta], tickets, 's', ' #02 ').map(({ feature: f }) => f.id)).toEqual(['beta'])
     expect(linkGroups([alpha, beta], tickets, 's', ' #02 ')[0]!.offerFeature).toBe(false)

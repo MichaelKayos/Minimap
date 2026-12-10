@@ -36,7 +36,7 @@ epic: "launch"
 - `description` is one sentence, without Markdown, at most about 160 characters. It is read **only** from the frontmatter; the board does not fall back to the first paragraph, so a spec without it shows no description. Do not repeat it as a paragraph in the body.
 - Write both as double-quoted strings.
 - `epic: "<id>"` is optional and puts the feature into an epic of `.minimap/workflow.json` (see `epics` there). It is the only place of the assignment: `workflow.json` holds no list of features per epic. The line moves with the `spec.md`, so renaming or moving the folder keeps the epic. A feature belongs to at most one epic, and tickets never hang on an epic, only features do. An epic is a view on the board, not a folder.
-- `sessions: ["<id>", …]` lists Claude Code sessions linked to the feature itself rather than to one of its tickets (sessions/54). The board writes it when a session starts from "New session" on the feature's board, from the "Link …" dialog or by dragging in the session tree; leave it as it is.
+- `sessions: ["<id>", …]` lists Claude Code sessions linked to the feature itself rather than to one of its tickets (sessions/54). The board writes it when a session starts from "New session" on the feature's board or with the feature picked under "Link to" in the "New session" dialog (sessions/60), from the "Link …" dialog or by dragging in the session tree; leave it as it is.
 - A feature that is no longer pursued gets `Status: sunset` and an optional `Sunset reason:` line (see `triage-labels.md`). Do not add any other status line to a spec.
 
 ### Ticket: `issues/<NN>-<slug>.md`

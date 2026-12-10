@@ -21,21 +21,21 @@ export function fieldText(query: string | undefined, folderLabel: string): strin
   return query ?? folderLabel
 }
 
-/** Wie eine Suche endet. */
-type Resolution =
-  /** Nichts eingegeben und nichts gewählt: Der alte Ordner gilt. */
+/** Wie eine Suche endet; die Ordnersuche und „Verknüpfen mit“ (sessions/60) teilen das. */
+type Resolution<Hit> =
+  /** Nichts eingegeben und nichts gewählt: Die alte Wahl gilt. */
   | { kind: 'keep' }
-  | { kind: 'pick'; folder: string }
-  /** Nichts passt: Die Eingabe bleibt stehen, und der alte Ordner gilt nicht. */
+  | { kind: 'pick'; hit: Hit }
+  /** Nichts passt: Die Eingabe bleibt stehen, und die alte Wahl gilt nicht. */
   | { kind: 'invalid' }
 
 /**
  * Wer etwas eingegeben oder mit den Pfeiltasten gewählt hat (`moved`), meint
  * den markierten Treffer.
  */
-export function resolution(query: string | undefined, moved: boolean, hit: string | undefined): Resolution {
+export function resolution<Hit>(query: string | undefined, moved: boolean, hit: Hit | undefined): Resolution<Hit> {
   if (!query && !moved) return { kind: 'keep' }
-  return hit === undefined ? { kind: 'invalid' } : { kind: 'pick', folder: hit }
+  return hit === undefined ? { kind: 'invalid' } : { kind: 'pick', hit }
 }
 
 /** Der Hinweis unter den Treffern: keiner passt, oder es sind mehr, als zu sehen sind. */
