@@ -14,7 +14,7 @@
  */
 import { execFile, execFileSync } from 'node:child_process'
 
-export interface ProcessRow {
+interface ProcessRow {
   pid: number
   pgid: number
   /** Das steuernde Terminal, wie `ps` es nennt; ohne eins `?` (Linux) oder `??` (macOS). */

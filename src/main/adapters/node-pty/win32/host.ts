@@ -242,6 +242,19 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
     terminal.pty.kill()
   }
 
+  /** Das Beenden durch die App: die PTY oder der Prozess, dazu der ganze Baum (terminal/25). */
+  function end(terminal: Running, kind: 'kill' | 'force'): void {
+    terminal.killed = true
+    contain(terminal)
+    if (kind === 'force') endTree(terminal)
+    else terminal.treeTimer ??= setTimeout(() => endTree(terminal), TREE_KILL_AFTER_MS)
+    if (kind === 'kill') killOnce(terminal)
+    // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
+    // träfe den Helfer selbst und mit ihm alle Terminals.
+    else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
+    else killOnce(terminal)
+  }
+
   function processes(request: Extract<PtyRequest, { kind: 'processes' }>): void {
     const terminal = running.get(request.id)
     let found: readonly JobProcess[] | undefined
@@ -265,17 +278,7 @@ export function ptyHost(dependencies: PtyHostDependencies): { handle(request: Pt
         else if (request.kind === 'resize') terminal.pty.resize(request.cols, request.rows)
         else if (request.kind === 'pause') terminal.pty.pause()
         else if (request.kind === 'resume') terminal.pty.resume()
-        else {
-          terminal.killed = true
-          contain(terminal)
-          if (request.kind === 'force') endTree(terminal)
-          else terminal.treeTimer ??= setTimeout(() => endTree(terminal), TREE_KILL_AFTER_MS)
-          if (request.kind === 'kill') killOnce(terminal)
-          // Unter der Beta ist die PID 0, bis der Prozess steht: process.kill(0)
-          // träfe den Helfer selbst und mit ihm alle Terminals.
-          else if (terminal.pty.pid > 0) dependencies.killProcess(terminal.pty.pid)
-          else killOnce(terminal)
-        }
+        else end(terminal, request.kind)
       } catch {
         // Der Prozess kann zwischen Nachricht und Verarbeitung beendet worden sein.
         terminal.swallowed[request.kind] = (terminal.swallowed[request.kind] ?? 0) + 1

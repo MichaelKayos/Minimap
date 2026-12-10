@@ -105,17 +105,20 @@ export function windowsPty(log: Logger, addon?: string): WindowsPtyPort {
   /** Fehlt das mitgelieferte ConPTY, steht das einmal im Protokoll, nicht je Terminal. */
   let reportedMissingConpty = false
 
+  function hello(message: Extract<PtyMessage, { kind: 'hello' }>): void {
+    log.info('ConPTY-Helfer gestartet', {
+      nodePty: message.nodePty,
+      conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
+      ...(message.conpty.present ? {} : { missing: message.conpty.path }),
+      jobObject: message.jobs.loaded ? 'geladen' : message.jobs.reason
+    })
+    // Ohne Job-Objekt lebt nach dem Beenden weiter, was sich von der Pseudokonsole gelöst hat (terminal/25).
+    if (!message.jobs.loaded) log.error('Job-Objekt fehlt, Prozessbäume enden nicht ganz', message.jobs.detail)
+  }
+
   function handleMessage(current: Helper, message: PtyMessage): void {
-    if (message.kind === 'hello') {
-      log.info('ConPTY-Helfer gestartet', {
-        nodePty: message.nodePty,
-        conpty: message.conpty.present ? 'mitgeliefert' : 'eingebaut',
-        ...(message.conpty.present ? {} : { missing: message.conpty.path }),
-        jobObject: message.jobs.loaded ? 'geladen' : message.jobs.reason
-      })
-      // Ohne Job-Objekt lebt nach dem Beenden weiter, was sich von der Pseudokonsole gelöst hat (terminal/25).
-      if (!message.jobs.loaded) log.error('Job-Objekt fehlt, Prozessbäume enden nicht ganz', message.jobs.detail)
-    } else if (message.kind === 'fatal') {
+    if (message.kind === 'hello') hello(message)
+    else if (message.kind === 'fatal') {
       log.error('ConPTY-Helfer: Ausnahme', message.stack)
     } else if (message.kind === 'processes') {
       asked.get(message.request)?.(message.processes)
