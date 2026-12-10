@@ -378,7 +378,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
 
   it('„Ansicht → Seitenleiste“ tut dasselbe wie der Knopf', async () => {
     const { wrapper, api } = await view()
-    api.emit('app.sidebarToggleRequested', undefined)
+    api.emit('app.commandRequested', 'sidebar-toggle')
     await flushPromises()
     expect(api.app.setSidebarCollapsed).toHaveBeenCalledExactlyOnceWith(true)
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
@@ -405,7 +405,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     useSidebarStore().collapsed = true
     await nextTick()
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
-    api.emit('go.requested', 'sessions')
+    api.emit('app.commandRequested', 'go-sessions')
     await flushPromises()
     expect(api.app.setSidebarCollapsed).toHaveBeenLastCalledWith(false)
     expect(wrapper.get('.environment').classes()).not.toContain('side-closed')

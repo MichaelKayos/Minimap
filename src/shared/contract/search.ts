@@ -1,7 +1,7 @@
 /** Vertrag für den Bereich Suche. */
 import type { FileSearchChunk } from '../explorer'
 import * as v from 'valibot'
-import { event, message, none, nothing, schemaOf } from './define'
+import { event, message, none, schemaOf } from './define'
 import { requestId } from './values'
 
 const fileSearchChunk = schemaOf<FileSearchChunk>()(
@@ -15,8 +15,6 @@ const fileSearchChunk = schemaOf<FileSearchChunk>()(
 )
 
 export const search = {
-  /** Im Menü wurde „Datei suchen“ gewählt, auch mit dem Kürzel. */
-  requested: event('search.requested', nothing),
   /**
    * Liest alle Dateien der Umgebung. Sie kommen in Stücken über `files`, darum
    * vorher dort anmelden. Eine frühere Liste dieses Fensters endet.

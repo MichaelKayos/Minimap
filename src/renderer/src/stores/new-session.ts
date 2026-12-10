@@ -16,6 +16,7 @@ import { useStartupStore } from './startup'
 import { useTerminalsStore, type NewSessionState } from './terminals'
 import { sameContent, type Pane } from '../frame/layout'
 import { useViewStore } from './view'
+import { followCommands } from '../menus/window-commands'
 
 /** Ergebnis von `startInBackground`. */
 type BackgroundStart =
@@ -288,8 +289,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function follow(): void {
     if (following) return
     following = true
-    api.newSession.onRequested(() => void startNewSession())
-    api.newSession.onDialogRequested(() => openDialog())
+    followCommands({ 'new-session': () => void startNewSession(), 'new-session-dialog': () => openDialog() })
     api.sessions.onProgress(showProgress)
   }
 

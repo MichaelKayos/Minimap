@@ -203,8 +203,8 @@ function moveFocus(event: KeyboardEvent): void {
       <button
         type="button"
         class="button primary open"
-        :title="shortcut.titled(t.start.openFolder, 'openFolder')"
-        :aria-keyshortcuts="ariaShortcut(shortcut.command('openFolder'))"
+        :title="shortcut.titled(t.start.openFolder, 'open-folder')"
+        :aria-keyshortcuts="ariaShortcut(shortcut.command('open-folder'))"
         @click="chooseEnvironment()"
       >
         <AppIcon name="plus" />
@@ -257,7 +257,7 @@ function moveFocus(event: KeyboardEvent): void {
     </div>
     <div v-else-if="noEnvironments" class="state empty">
       <p class="empty-title">{{ t.start.noEnvironments }}</p>
-      <p>{{ t.start.emptyHint(shortcut.command('openFolder')) }}</p>
+      <p>{{ t.start.emptyHint(shortcut.command('open-folder')) }}</p>
     </div>
     <LoadingNotice v-else-if="!environments" :label="t.start.loadingEnvironments" />
     <ul v-else ref="list" class="cards" aria-labelledby="recent-heading" @keydown="moveFocus">

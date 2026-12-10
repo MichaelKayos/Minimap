@@ -21,8 +21,7 @@ import {
   type BacklogSection as SectionId
 } from '../../../../shared/workflow/backlog'
 import type { Feature } from '../../../../shared/workflow/model'
-import { appShortcut as shortcut } from '../../app/shortcut'
-import { useWindowKey } from '../../composables/use-window-key'
+import { useKeys } from '../../composables/use-keys'
 import { useMessages } from '../../composables/use-i18n'
 import { useBacklogSectionsStore } from '../../stores/backlog-sections'
 import { useWorkflowStore } from '../../stores/workflow'
@@ -34,7 +33,6 @@ import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 import {
   featureStats,
-  isSearchKey,
   openTotal as openTotalOf,
   rootNotices,
   shownFeatures,
@@ -164,15 +162,17 @@ function assignInto(id: string): void {
   if (workflow.config) workflow.epicDialog = { kind: 'assign', id }
 }
 
-/* Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Overlay darüber liegt. */
-function onKey(event: KeyboardEvent): void {
-  if (!isSearchKey(event, event[shortcut.modifier]) || !search.value) return
-  event.preventDefault()
-  search.value.focus()
-  search.value.select()
-}
-
-useWindowKey(onKey)
+/*
+ * Strg/Cmd+F setzt den Fokus in die Suche, solange die Übersicht offen ist und kein Overlay darüber liegt.
+ * Hat schon jemand die Taste genommen (die Session-Suche der Seitenleiste, sessions/42), bleibt sie dort.
+ */
+useKeys({
+  'features-search': () => {
+    if (!search.value) return false
+    search.value.focus()
+    search.value.select()
+  }
+})
 </script>
 
 <template>

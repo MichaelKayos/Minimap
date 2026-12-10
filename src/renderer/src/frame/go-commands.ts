@@ -2,9 +2,9 @@
  * Was die Einträge unter „Gehe zu“ tun, auch über ihr Kürzel aus dem Terminal.
  * Reine Entscheidung ohne Vue: `planGo` nennt den Schritt, die Ansicht führt ihn aus.
  * Titel, Kürzel und wann sie wählbar sind, stehen im Register (`go-…` in
- * `shared/commands.ts`, technik/140).
+ * `shared/app-menu-commands.ts`, technik/140).
  */
-import type { GoCommand } from '../../../shared/contract/go'
+import { appMenuCommands, type GoCommand, type GoCommandId } from '../../../shared/app-menu-commands'
 import type { Session } from '../../../shared/session'
 import type { Edge } from './layout'
 
@@ -62,6 +62,18 @@ const paneActions = {
   paneUp: { focus: 'top' },
   paneDown: { focus: 'bottom' }
 } as const satisfies Record<string, PaneAction>
+
+/** Die Befehle unter „Gehe zu“ aus dem Register. */
+const goCommands = Object.keys(appMenuCommands)
+  .filter((id): id is GoCommandId => id.startsWith('go-'))
+  .map((id) => id.slice('go-'.length) as GoCommand)
+
+/** Die Tabelle der Handler für „Gehe zu“: jeder Eintrag führt `run` mit seinem Befehl aus. */
+export function goHandlers(run: (command: GoCommand) => void): { [id in GoCommandId]: () => void } {
+  return Object.fromEntries(goCommands.map((command) => [`go-${command}`, () => run(command)])) as {
+    [id in GoCommandId]: () => void
+  }
+}
 
 export function planGo(command: GoCommand, state: GoState): GoPlan {
   if (state.covered) return { do: 'nothing' }

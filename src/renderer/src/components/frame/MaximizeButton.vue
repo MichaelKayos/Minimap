@@ -24,7 +24,7 @@ const label = computed(() => (restoring.value ? t.value.environment.pane.restore
     v-if="view.isSplit && pane !== undefined"
     type="button"
     class="button quiet square maximize-pane"
-    :title="shortcut.titled(label, 'maximize')"
+    :title="shortcut.titled(label, 'go-maximize')"
     :aria-label="label"
     @click="view.toggleMaximized(pane)"
   >

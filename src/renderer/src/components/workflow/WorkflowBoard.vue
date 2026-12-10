@@ -9,7 +9,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { countTickets } from '../../../../shared/workflow/board'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
-import { useWindowKey } from '../../composables/use-window-key'
+import { api } from '../../app/api'
+import { useKeys, type KeyContext } from '../../composables/use-keys'
 import { useWorkflowStore } from '../../stores/workflow'
 import AppIcon from '../ui/AppIcon.vue'
 import BoardActions from './BoardActions.vue'
@@ -23,7 +24,7 @@ import BoardSunset from './BoardSunset.vue'
 import BoardTicketList from './BoardTicketList.vue'
 import {
   boardColumns,
-  boardShortcut,
+  boardTakesShortcut,
   filterTickets,
   filtersActive as filtersActiveOf,
   keyMoveDirection,
@@ -98,7 +99,7 @@ const refocus = ref<string>()
 /** Welche Spalte ihre Erklärung zeigt; hier statt in BoardColumns, damit ein Wechsel zur Liste sie nicht schließt. */
 const infoOpen = ref<string>()
 async function keyMove(event: KeyboardEvent, ticket: Ticket): Promise<void> {
-  const direction = keyMoveDirection(event)
+  const direction = keyMoveDirection(event, api.host.id)
   const config = workflow.config
   if (!direction || !config) return
   event.preventDefault()
@@ -144,19 +145,27 @@ watch(
   }
 )
 
-/** Liegt das Board vorn: Es ist zu sehen. Unter einem Overlay kommt die Taste gar nicht an (`useWindowKey`). */
+/** Liegt das Board vorn: Es ist zu sehen. Unter einem Overlay kommt die Taste gar nicht an (`useKeys`). */
 const boardInFront = (): boolean => !!page.value && page.value.offsetParent !== null
 
-/* Tasten im Board: N legt ein Ticket an, / springt in die Suche (Regeln in `boardShortcut`). */
-function onKeydown(event: KeyboardEvent): void {
-  const target = event.target instanceof HTMLElement ? event.target : undefined
-  const shortcut = boardShortcut(event, { target, body: document.body, inFront: boardInFront, canAdd: canAdd.value })
-  if (!shortcut) return
-  event.preventDefault()
-  if (shortcut === 'search') filters.value?.focus()
-  else workflow.newTicketOpen = true
-}
-useWindowKey(onKeydown)
+/* Tasten im Board: N legt ein Ticket an, / springt in die Suche (Regeln in `boardTakesShortcut`). */
+const takes = (shortcut: 'board-filter' | 'board-new-ticket', { target }: KeyContext): boolean =>
+  boardTakesShortcut(shortcut, {
+    target: target instanceof HTMLElement ? target : undefined,
+    body: document.body,
+    inFront: boardInFront,
+    canAdd: canAdd.value
+  })
+useKeys({
+  'board-filter': (context) => {
+    if (!takes('board-filter', context)) return false
+    filters.value?.focus()
+  },
+  'board-new-ticket': (context) => {
+    if (!takes('board-new-ticket', context)) return false
+    workflow.newTicketOpen = true
+  }
+})
 </script>
 
 <template>

@@ -55,7 +55,7 @@ const needsYou = computed(() => workflow.needsYouTotal)
         class="view-add add-session"
         :disabled="!!startup.sessionBlock"
         :aria-label="t.sidebar.nav.newSessionWithOptions"
-        :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'newSessionDialog')"
+        :title="startup.sessionBlockText ?? shortcut.titled(t.sidebar.nav.newSessionWithOptions, 'new-session-dialog')"
         @click="emit('new-session-dialog')"
       >
         <AppIcon name="plus" />

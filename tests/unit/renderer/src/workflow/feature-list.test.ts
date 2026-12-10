@@ -3,7 +3,6 @@ import type { AttentionCounts } from '@src/shared/workflow/board'
 import { feature, snapshot } from '../../../builders'
 import {
   featureStats,
-  isSearchKey,
   openTotal,
   rootNotices,
   shownFeatures,
@@ -84,31 +83,5 @@ describe('rootNotices', () => {
     const notices = rootNotices(snapshot({ unreadable: ['a', 'b', 'c', 'd', 'e'] }), 1)
     expect(notices.unreadable).toEqual(['a', 'b', 'c'])
     expect(notices.unreadableMore).toBe(2)
-  })
-})
-
-describe('isSearchKey', () => {
-  const press = (key: string, fields: Partial<KeyboardEvent> = {}) => ({
-    key,
-    altKey: false,
-    shiftKey: false,
-    defaultPrevented: false,
-    ...fields
-  })
-
-  it('Strg/Cmd+F, auch groß', () => {
-    expect(isSearchKey(press('f'), true)).toBe(true)
-    expect(isSearchKey(press('F'), true)).toBe(true)
-  })
-
-  it('nicht ohne Modifikator, mit Alt oder Umschalt', () => {
-    expect(isSearchKey(press('f'), false)).toBe(false)
-    expect(isSearchKey(press('f', { altKey: true }), true)).toBe(false)
-    expect(isSearchKey(press('f', { shiftKey: true }), true)).toBe(false)
-    expect(isSearchKey(press('g'), true)).toBe(false)
-  })
-
-  it('nicht, wenn die Taste schon behandelt ist (Session-Suche der Seitenleiste)', () => {
-    expect(isSearchKey(press('f', { defaultPrevented: true }), true)).toBe(false)
   })
 })

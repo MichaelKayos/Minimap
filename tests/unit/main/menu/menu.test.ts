@@ -9,7 +9,7 @@ import type { Language } from '@src/shared/i18n'
 import type { MenuParts } from '@src/main/menu/menu'
 
 import { installMenu } from '@src/main/menu/menu'
-import type { MenuHost } from '@src/main/ports/menu-host'
+import type { MenuActions, MenuHost } from '@src/main/ports/menu-host'
 
 /** Das native Menü ohne Electron (Port `MenuHost`): zählt, wie oft es gesetzt wurde, und merkt sich die Schalter. */
 function fakeMenus() {
@@ -49,7 +49,7 @@ function menuParts({ ready: isReady = true, focusedEnvironment = true } = {}) {
     platform: { id: 'linux' },
     appFiles: { info: () => ({ packaged: false, version: '1.0.0', runtime: '1' }), logFolder: () => '/logs' },
     autoSave: { setAutoSave: vi.fn(), autoSaveOn: () => false },
-    opener: { chooseEnvironment: vi.fn() },
+    opener: { chooseEnvironment: vi.fn(() => Promise.resolve()) },
     broadcast,
     diagnostics: { diagnosticsRecording: () => false },
     host: { dialog: {}, shell: {} },
@@ -128,6 +128,37 @@ describe('installMenu', () => {
     menu.dispose()
   })
 
+  it('schickt einen Befehl mit `window` im Register als ein Ereignis an die Seite, in der gewählt wurde (app-rahmen/49)', () => {
+    const { parts, native } = menuParts()
+    installMenu(parts).dispose()
+    const actions = native.menus.setAppMenu.mock.calls[0]![0] as MenuActions
+    const page = { isDestroyed: () => false, send: vi.fn() }
+    actions.toWindow({ page: page as never, checked: false }, 'go-features')
+    expect(page.send).toHaveBeenCalledOnce()
+    expect(JSON.stringify(page.send.mock.calls[0])).toContain('go-features')
+    // Ohne Fenster geht nichts hinaus; die Seitenleiste gleicht ihr Häkchen trotzdem ab.
+    actions.toWindow({ page: null, checked: true }, 'sidebar-toggle')
+    expect(page.send).toHaveBeenCalledOnce()
+    expect(native.menus.setChecked).toHaveBeenLastCalledWith('sidebar-toggle', true)
+  })
+
+  it('führt die Befehle des Hauptprozesses aus seiner Tabelle aus', () => {
+    const { parts, native } = menuParts()
+    installMenu(parts).dispose()
+    const actions = native.menus.setAppMenu.mock.calls[0]![0] as MenuActions
+    const page = { id: 3 } as never
+    actions.run({ page, checked: true }, 'auto-save')
+    expect(parts.autoSave.setAutoSave).toHaveBeenCalledWith(true)
+    actions.run({ page, checked: false }, 'zoom-in')
+    expect(parts.windows.zoomPage).toHaveBeenCalledWith(page, 'in')
+    actions.run({ page: null, checked: false }, 'zoom-out')
+    expect(parts.windows.zoomPage).toHaveBeenCalledOnce()
+    actions.run({ page: null, checked: false }, 'start-page')
+    expect(parts.windows.showStartWindow).toHaveBeenCalledOnce()
+    actions.run({ page, checked: false }, 'open-folder')
+    expect(parts.opener.chooseEnvironment).toHaveBeenCalledWith(page)
+  })
+
   describe('Diagnose aufzeichnen', () => {
     /** Das Menü mit einer Diagnose, die der Test steuert; heraus kommen die Befehle des Menüs und die Meldung. */
     function withDiagnostics(overrides: Record<string, unknown>) {
@@ -150,9 +181,11 @@ describe('installMenu', () => {
         }
       })
       installMenu(made.parts).dispose()
-      const actions = made.native.menus.setAppMenu.mock.calls[0]?.[0] as {
-        startDiagnostics(): void
-        stopDiagnostics(): void
+      const menuActions = made.native.menus.setAppMenu.mock.calls[0]?.[0] as MenuActions
+      const context = { page: null, checked: false }
+      const actions = {
+        startDiagnostics: () => menuActions.run(context, 'diagnostics-start'),
+        stopDiagnostics: () => menuActions.run(context, 'diagnostics-stop')
       }
       const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
       return { ...made, actions, page, settle }

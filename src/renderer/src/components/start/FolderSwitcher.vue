@@ -10,7 +10,15 @@
  */
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
-import { commandTitle, type UiCommandId } from '../../../../shared/commands'
+import {
+  commandTitle,
+  execute,
+  folderMenuCommands,
+  menuEntries,
+  type FolderMenuCommandId,
+  type Handlers,
+  type UiCommandId
+} from '../../../../shared/commands'
 import type { Environment, RecentEnvironment } from '../../../../shared/environment'
 import { api } from '../../app/api'
 import { appShortcut } from '../../app/shortcut'
@@ -25,8 +33,14 @@ const props = defineProps<{ environment: Environment }>()
 const t = useMessages()
 const texts = computed(() => t.value.environment.titleBar.folder)
 const menuId = useId()
-const folderShortcut = appShortcut.command('openFolder')
+const folderShortcut = appShortcut.command('open-folder')
 const title = (id: UiCommandId): string => commandTitle(t.value, id)
+/** Die beiden Wege unter den Ordnern, aus dem Register. */
+const commands = computed(() => menuEntries(folderMenuCommands, t.value, undefined, api.host.id))
+const icons = { 'folder-choose': 'folder', 'folder-start-page': 'back' } as const satisfies Record<
+  FolderMenuCommandId,
+  string
+>
 
 const store = useGitBranchStore()
 const { branch } = storeToRefs(store)
@@ -83,14 +97,15 @@ function openRecent(entry: Environment): void {
   void api.environments.openBeside(entry.path)
 }
 
-function chooseFolder(): void {
-  hide(true)
-  void api.environments.chooseBeside()
-}
-
-function showStartPage(): void {
-  hide(true)
-  void api.app.showStartPage()
+const runs: Handlers<FolderMenuCommandId, void> = {
+  'folder-choose': () => {
+    hide(true)
+    void api.environments.chooseBeside()
+  },
+  'folder-start-page': () => {
+    hide(true)
+    void api.app.showStartPage()
+  }
 }
 </script>
 
@@ -134,27 +149,18 @@ function showStartPage(): void {
       </button>
       <hr />
       <button
+        v-for="entry in commands"
+        :key="entry.id"
         type="button"
         class="item"
         role="menuitem"
         tabindex="-1"
-        data-command="folder-choose"
-        @click="chooseFolder"
+        :data-command="entry.id"
+        @click="execute(runs, entry.id, undefined)"
       >
-        <AppIcon name="folder" class="icon" />
-        <span class="text">{{ title('folder-choose') }}</span>
-        <kbd class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
-      </button>
-      <button
-        type="button"
-        class="item"
-        role="menuitem"
-        tabindex="-1"
-        data-command="folder-start-page"
-        @click="showStartPage"
-      >
-        <AppIcon name="back" class="icon" />
-        <span class="text">{{ title('folder-start-page') }}</span>
+        <AppIcon :name="icons[entry.id]" class="icon" />
+        <span class="text">{{ entry.label }}</span>
+        <kbd v-if="entry.id === 'folder-choose'" class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
     </div>
   </div>
