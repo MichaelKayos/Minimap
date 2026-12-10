@@ -6,6 +6,18 @@
   flex: none;
 }
 
+/* Ein Strichsymbol direkt im Markup (svg mit 20er viewBox), etwa Lupe und Ordnerpfeil. */
+.line-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* Für Bildschirmleser da, auf dem Bildschirm nicht (Hinweise, Ansagen). */
 .visually-hidden {
   position: absolute;

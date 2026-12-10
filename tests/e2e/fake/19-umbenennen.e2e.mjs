@@ -72,9 +72,12 @@ nordlicht(({ openProject }) => {
       await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents), agent]))
       await openProject()
       await find('.live', tileOf(sessionTitles.finished)).click()
-      const pencil = find('header .rename')
-      // *frei* gilt erst nach fünf Sekunden.
-      await expect(pencil).toHaveAttribute('aria-disabled', 'false', { timeout: 15_000 })
+      // Umbenennen steht im ⋯-Menü der Kopfzeile (app-rahmen/38); *frei* gilt erst nach fünf Sekunden.
+      const pencil = find('[role="menuitem"]=Umbenennen …')
+      // Das offene Menü folgt dem Stand: Der Eintrag wird bedienbar, ohne es neu zu öffnen.
+      await find('header.bar button.pane-more').click()
+      await expect(pencil).toBeVisible()
+      await expect(pencil).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
       await pencil.click()
       await enterName('Aus der Kopfzeile')
       await expect(find('h1=Aus der Kopfzeile')).toBeVisible()

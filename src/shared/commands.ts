@@ -5,6 +5,7 @@
  */
 import type { HostInfo } from './host'
 import type { Messages } from './i18n'
+import { acceleratorOf } from './menu-keys'
 
 type PlatformId = HostInfo['id']
 
@@ -182,6 +183,65 @@ export const epicMenuCommands = {
 
 type EpicMenuCommandId = keyof typeof epicMenuCommands
 
+/** Was das ⋯-Menü in der Kopfzeile eines Feldes weiß (app-rahmen/38). */
+export interface PaneMenuState {
+  /** Die Kopfzeile steht in einem Feld der Anordnung; sonst gibt es nur die Einträge der Session. */
+  inPane: boolean
+  /** Das Feld zeigt eine Session: Umbenennen steht im Menü. */
+  session: boolean
+  renameBlocked: string | undefined
+  /** Beenden geht (`stopOption`, nicht in der Leseansicht). */
+  stoppable: boolean
+  stopping: boolean
+  /** Mit „Eine Session daneben öffnen“; nicht im leeren Feld. */
+  popup: boolean
+  /** Mehr als ein Feld ist offen. */
+  closable: boolean
+  /** Dieses Feld füllt gerade den ganzen Hauptbereich (app-rahmen/42). */
+  maximized: boolean
+}
+
+const inPane = (s: PaneMenuState): boolean => s.inPane
+
+/**
+ * Was nur eine Session kann, zuerst; dann, was jedes Feld kann. Ohne Session
+ * steht auch „Daneben öffnen“ nicht da, also braucht „Rechts teilen“ keinen Strich.
+ */
+export const paneMenuCommands = {
+  'pane-rename': {
+    title: (m) => m.environment.pane.rename,
+    visible: (s) => s.session,
+    enabled: (s) => !s.renameBlocked,
+    reason: (_m, s) => s.renameBlocked
+  },
+  'pane-stop': {
+    title: (m) => m.environment.sessionHeader.stop,
+    visible: (s) => s.stoppable,
+    enabled: (s) => !s.stopping,
+    danger: true
+  },
+  'pane-beside': { title: (m) => m.environment.split.openBeside, visible: (s) => s.inPane && s.popup, separated: true },
+  'pane-split-right': {
+    title: (m) => m.environment.pane.splitRight,
+    keys: (host) => acceleratorOf(host, 'splitRight'),
+    visible: inPane
+  },
+  'pane-split-down': {
+    title: (m) => m.environment.pane.splitDown,
+    keys: (host) => acceleratorOf(host, 'splitDown'),
+    visible: inPane
+  },
+  // Unter 330 px steht der Knopf nicht mehr in der Kopfzeile, nur noch hier.
+  'pane-maximize': {
+    title: (m, s) => (s.maximized ? m.environment.pane.restore : m.environment.pane.maximize),
+    keys: (host) => acceleratorOf(host, 'maximize'),
+    visible: (s) => s.inPane && s.closable
+  },
+  'pane-close': { title: (m) => m.environment.pane.close, visible: (s) => s.inPane && s.closable, separated: true }
+} as const satisfies Group<string, PaneMenuState>
+
+type PaneMenuCommandId = keyof typeof paneMenuCommands
+
 /** Menüs an einem Knopf und Kürzel der Oberfläche; Tasten in einem Widget sind keine Befehle. */
 export const uiCommands = {
   'folder-recent': { title: (m) => m.environment.titleBar.folder.recent },
@@ -207,6 +267,7 @@ export type CommandId =
   | TreeHeadingCommandId
   | FeatureMenuCommandId
   | EpicMenuCommandId
+  | PaneMenuCommandId
   | UiCommandId
 
 export interface MenuEntry<Id extends string> {

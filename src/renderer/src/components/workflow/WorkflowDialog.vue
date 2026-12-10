@@ -66,7 +66,7 @@ function keydown(event: KeyboardEvent): void {
 <template>
   <ModalDialog
     v-slot="{ close, answer }"
-    class="modal-dialog workflow-dialog"
+    class="modal-dialog workflow-dialog form-dialog"
     :class="{ wide }"
     :aria-labelledby="titleId"
     :busy="busy"
@@ -93,68 +93,31 @@ function keydown(event: KeyboardEvent): void {
   </ModalDialog>
 </template>
 
-<style>
-/* Rahmen und Schleier: `modal-dialog` in styles/dialogs.css. */
-.workflow-dialog {
+<style scoped>
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; die Felder darin: `form-dialog` in styles/forms.css. */
+:where(.workflow-dialog) {
   width: min(528px, calc(100vw - 24px));
   overflow: hidden;
 }
 
-.workflow-dialog.wide {
+:where(.workflow-dialog).wide {
   width: min(620px, calc(100vw - 24px));
 }
 
 /* Kopf und Fuß stehen, nur die Felder scrollen: Die Knöpfe bleiben erreichbar. */
-.workflow-dialog[open] {
+:where(.workflow-dialog)[open] {
   display: flex;
   flex-direction: column;
 }
 
-.workflow-dialog > form {
+:where(.workflow-dialog) > form {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
 }
 
-.workflow-dialog .dialog-heading,
-.workflow-dialog .dialog-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 16px;
-}
-
-.workflow-dialog .dialog-heading {
-  border-bottom: 1px solid var(--line);
-}
-
-.workflow-dialog .dialog-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
-}
-
-.workflow-dialog .dialog-heading .close {
-  width: 30px;
-  height: 30px;
-  min-height: 0;
-  padding: 0;
-}
-
-.workflow-dialog h1 {
-  margin: 0;
-  font-size: var(--text-l);
-}
-
-.workflow-dialog h2 {
-  margin: 6px 0 0;
-  font-size: var(--text-m);
-}
-
-.workflow-dialog .fields {
+:where(.workflow-dialog) .fields {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -163,72 +126,5 @@ function keydown(event: KeyboardEvent): void {
   padding: 14px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.workflow-dialog .field {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Beschriftungen wie in „Neue Session“: 600, „optional“ leise dahinter. */
-.workflow-dialog .caption {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
-.workflow-dialog .caption small {
-  font-weight: 400;
-}
-
-.workflow-dialog .hint,
-.workflow-dialog small {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
-.workflow-dialog .path {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: var(--text-s);
-  overflow-wrap: anywhere;
-}
-
-.workflow-dialog .error {
-  margin: 0;
-  color: var(--red);
-  overflow-wrap: anywhere;
-}
-
-/* Ein Satz links im Fuß, etwa was den Knopf noch sperrt. */
-.workflow-dialog .dialog-note {
-  flex: 1 1 12em;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-/* Ein Fehler mit einem Ausweg: Text, dahinter leise „Erneut versuchen“. */
-.workflow-dialog .error-row {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-
-.workflow-dialog .error-row .error {
-  flex: 1 1 16em;
-}
-
-.workflow-dialog .toggle {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
 }
 </style>

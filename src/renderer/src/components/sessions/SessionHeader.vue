@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
+import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useSessionOf } from '../../composables/use-session-of'
 import {
   hasFailed,
@@ -11,25 +12,30 @@ import {
   subagentCount,
   subagentTooltip
 } from '../../sessions/session-facts'
-import { isActiveHalf, type Half } from '../../sessions/split-view'
+import type { PaneId } from '../../../../shared/pane'
 import { originTitle, originWord, statusClass, statusHint } from '../../sessions/status'
 import { stopOption, useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import { useNoticesStore } from '../../stores/notices'
-import { useSessionMenuStore } from '../../stores/session-menu'
 import AppIcon from '../ui/AppIcon.vue'
 import TicketLink from '../workflow/TicketLink.vue'
-import RenameButton from './RenameButton.vue'
+import MaximizeButton from '../frame/MaximizeButton.vue'
+import PaneMenu from '../frame/PaneMenu.vue'
 import ResumeButton from './ResumeButton.vue'
 import SplitSessionButton from './SplitSessionButton.vue'
 
-/** Minimap-Bedienelemente für eine geöffnete Session. */
+/**
+ * Die Kopfzeile eines Feldes mit einer Session (app-rahmen/38, Plan „Kopfzeile
+ * eines Feldes“): Titel, darunter Status als Wort, Model, Ort, Subagents und das
+ * verknüpfte Ticket; rechts Raster-Popup, Vergrößern, ⋯ (Umbenennen, Beenden,
+ * Teilen, Vergrößern, Schließen) und ✕. Unter 330 px stehen Raster-Popup und
+ * Vergrößern nur noch im ⋯-Menü.
+ */
 const props = defineProps<{
   /** Ohne ID: die neue Session, solange sie startet. */
   sessionId?: string | undefined
   sessions: Session[]
-  /** In welcher Hälfte des Hauptbereichs die Kopfzeile steht. */
-  half?: Half
+  /** In welchem Feld des Hauptbereichs die Kopfzeile steht. */
+  pane?: PaneId | undefined
   reading?: boolean
   takeOver?: boolean
 }>()
@@ -38,12 +44,9 @@ defineEmits<{ 'take-over': [] }>()
 const terminals = useTerminalsStore()
 
 const mainView = useViewStore()
-
-const notices = useNoticesStore()
-
-const sessionMenu = useSessionMenuStore()
 const t = useMessages()
 const session = useSessionOf(props)
+const handle = usePaneHandle(() => props.pane)
 /** Der Aufbau dieser Session; ohne ID der der neuen. */
 const build = computed(() =>
   props.sessionId === undefined ? terminals.newSession?.build : terminals.builds.get(props.sessionId)
@@ -81,11 +84,12 @@ const statusTitle = computed(() => statusHint(session.value?.status) ?? t.value.
 const agentCount = computed(() => subagentCount(session.value?.subagents))
 const agentList = computed(() => subagentTooltip(session.value?.subagents))
 const originText = computed(() => originWord(session.value ?? {}))
-const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ?? 'primary'))
+/** Geteilt und dieses Feld hat die Tastatur: Die Kopfzeile ist hervorgehoben. */
+const active = computed(() => mainView.isSplit && props.pane !== undefined && mainView.activePane === props.pane)
 </script>
 
 <template>
-  <header class="bar" :class="[statusClass(session?.status), { 'active-half': activeHalf }]">
+  <header class="bar" :class="[statusClass(session?.status), { 'active-pane': active }]" v-bind="handle">
     <div class="bar-content">
       <div class="identity">
         <h1 class="title" :title="titleText">
@@ -107,45 +111,36 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
         </p>
       </div>
       <div class="actions">
-        <RenameButton v-if="session" :session="session" />
-        <template v-else-if="placeholderButtons">
-          <button
-            type="button"
-            class="button quiet rename-placeholder"
-            disabled
-            :aria-label="t.sessionDialogs.rename.rename"
-          >
-            <AppIcon name="rename" />
-          </button>
-          <button type="button" class="button stop" disabled :aria-label="t.environment.sessionHeader.stop">
-            <AppIcon name="stop" />
-            <span>{{ t.environment.sessionHeader.stop }}</span>
-          </button>
-        </template>
         <button v-if="takeOver" type="button" class="button" @click="$emit('take-over')">
           {{ t.environment.sessionHeader.takeOver }}
         </button>
-        <button
-          v-if="stoppable"
-          type="button"
-          class="button stop"
-          :title="t.environment.sessionHeader.stop"
-          :aria-label="t.environment.sessionHeader.stop"
-          :disabled="notices.pendingStops.has(session!.id)"
-          @click="sessionMenu.stop(session!)"
-        >
-          <AppIcon name="stop" />
-          <span>{{ t.environment.sessionHeader.stop }}</span>
-        </button>
         <ResumeButton :session="session" />
-        <SplitSessionButton v-if="sessionId || placeholderButtons" :disabled="!sessionId" />
+        <SplitSessionButton v-if="sessionId || placeholderButtons" :pane="pane" :disabled="!sessionId" />
+        <MaximizeButton :pane="pane" />
+        <!-- Bis die Session bekannt ist, steht ⋯ schon da, ausgegraut. -->
         <button
-          v-if="mainView.splitView.second"
+          v-if="placeholderButtons"
           type="button"
-          class="button close-half"
-          :title="t.environment.sessionHeader.closeHalf"
-          :aria-label="t.environment.sessionHeader.closeHalf"
-          @click="terminals.closeHalf(half ?? 'primary')"
+          class="button quiet pane-more"
+          disabled
+          :aria-label="t.environment.pane.more"
+        >
+          <AppIcon name="more" />
+        </button>
+        <PaneMenu
+          v-else-if="pane !== undefined || session"
+          :pane="pane"
+          :session="session"
+          :stoppable="stoppable"
+          :popup="!!sessionId"
+        />
+        <button
+          v-if="mainView.isSplit"
+          type="button"
+          class="button close-pane"
+          :title="t.environment.sessionHeader.closePane"
+          :aria-label="t.environment.sessionHeader.closePane"
+          @click="terminals.closePane(pane)"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
@@ -167,7 +162,7 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
   container-type: inline-size;
 }
 
-.bar.active-half {
+.bar.active-pane {
   background: var(--accent-bg);
   box-shadow: inset 0 2px var(--accent);
 }
@@ -262,17 +257,12 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
   gap: 4px;
 }
 
-.rename-placeholder {
+.actions .pane-more {
   width: 30px;
   min-height: 30px;
   padding: 0;
   border-color: transparent;
   background: transparent;
-}
-
-.actions .button:disabled {
-  opacity: 0.48;
-  cursor: default;
 }
 
 /* Wie ■ auf der Kachel: Beenden zeigt unter der Maus, dass es etwas beendet (F25). */
@@ -290,6 +280,7 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
   white-space: nowrap;
 }
 
+/* Schmale Felder: Model, Ort und Subagents fallen weg; Statuswort und Ticket bleiben immer. */
 @container (max-width: 390px) {
   .bar-content {
     gap: 6px;
@@ -300,8 +291,16 @@ const activeHalf = computed(() => isActiveHalf(mainView.splitView, props.half ??
   .facts .fact {
     display: none;
   }
-  .actions .stop span {
+}
+
+/* Noch schmaler: Das Raster-Popup steht nur noch im ⋯-Menü (Vorschlag aus dem Clickdummy). */
+@container (max-width: 330px) {
+  .actions :deep(.split-session),
+  .actions :deep(.maximize-pane) {
     display: none;
+  }
+  .title {
+    font-size: var(--text-m);
   }
 }
 

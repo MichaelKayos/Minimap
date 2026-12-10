@@ -12,7 +12,8 @@ import {
 import { fileReasonText } from '../../../shared/file-problem'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import type { Half } from '../sessions/split-view'
+import { fileOf } from '../frame/main-view'
+import type { PaneId } from '../../../shared/pane'
 import { useEditingStore } from './editing'
 import { useEntryMenuStore } from './entry-menu'
 import { useLeaveGuardsStore } from './leave-guards'
@@ -49,15 +50,12 @@ export const useDeletingStore = defineStore('deleting', () => {
   const current = shallowRef<DeleteRun>()
   let following = false
 
-  /** Die Dateien der Hälften, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
-  function openFiles(targets: string[]): { path: string; half: Half; unsaved: boolean }[] {
-    const halves: [Half, string | undefined][] = [
-      ['primary', mainView.previewPath],
-      ['secondary', mainView.secondPath]
-    ]
-    return halves.flatMap(([half, path]) =>
+  /** Die Dateien der Felder, die das Löschen mitnimmt, und ob sie Ungespeichertes haben. */
+  function openFiles(targets: string[]): { path: string; pane: PaneId; unsaved: boolean }[] {
+    const shown = mainView.panes.map(({ id, content }): [PaneId, string | undefined] => [id, fileOf(content)])
+    return shown.flatMap(([pane, path]) =>
       path !== undefined && affectedBy([path], targets).length
-        ? [{ path, half, unsaved: editing.hasUnsaved([half]) || guards.hasGuardedUnsaved(half) }]
+        ? [{ path, pane, unsaved: editing.hasUnsaved([pane]) || guards.hasGuardedUnsaved(pane) }]
         : []
     )
   }

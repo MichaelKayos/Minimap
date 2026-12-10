@@ -1,4 +1,4 @@
-# 38: Menüs und Fenster nach technik/169 von Hand prüfen
+# 47: Menüs und Fenster nach technik/169 von Hand prüfen
 
 **What to build:** Die Teile, die mit technik/169 aus Electron in Ports gewandert sind, an der echten App unter Windows und macOS prüfen.
 

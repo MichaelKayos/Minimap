@@ -23,7 +23,7 @@ export async function showEntryMenu(
   parts: EntryMenuParts,
   environmentPath: string,
   entry: string,
-  { canInsert, canOpenBeside, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
+  { canInsert, canOpenBeside, inPane, newSession, newSessionFiles }: Omit<EntryMenuOffer, 'canOpenDefault'>,
   contents: Page
 ): Promise<void> {
   const { files, host, system } = parts
@@ -41,12 +41,18 @@ export async function showEntryMenu(
   /** Gibt nur den Pfad an die Oberfläche zurück; was daraus wird, entscheidet sie. */
   const answer = (channel: typeof explorer.insertChosen): void =>
     void withEntry(() => publish(contents, channel, entry))
+  /** „Rechts daneben öffnen“ und „Darunter öffnen“: derselbe Weg, mit der Seite des neuen Feldes. */
+  const beside = (edge: 'right' | 'bottom'): void =>
+    void withEntry(() => publish(contents, explorer.besideChosen, { path: entry, edge }))
 
   const text = messages().dialogs.entryMenu
   const actions: { [id in EntryMenuCommandId]: () => void } = {
     'entry-insert': () => answer(explorer.insertChosen),
     'entry-new-session': () => answer(explorer.newSessionChosen),
-    'entry-beside': () => answer(explorer.besideChosen),
+    // „Feld aktivieren“: derselbe Weg wie „In Session einfügen“.
+    'entry-activate': () => answer(explorer.activateChosen),
+    'entry-beside': () => beside('right'),
+    'entry-below': () => beside('bottom'),
     'entry-open-default': () =>
       void withEntry(async () => {
         const failure = await openEntry(parts, environmentPath, entry, contents)
@@ -63,6 +69,7 @@ export async function showEntryMenu(
     entryMenuItems(messages(), host, {
       canInsert,
       canOpenBeside,
+      inPane,
       newSession,
       newSessionFiles,
       canStartSession: parts.claudeReady(),

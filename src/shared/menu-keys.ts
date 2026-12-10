@@ -22,7 +22,14 @@ export type MenuCommand =
   | 'explorer'
   | 'sessions'
   | 'nextNeedsYou'
-  | 'openBeside'
+  | 'splitRight'
+  | 'splitDown'
+  | 'maximize'
+  | 'closePane'
+  | 'paneLeft'
+  | 'paneRight'
+  | 'paneUp'
+  | 'paneDown'
 
 /** Windows und Linux: Strg, und Strg+Umschalt dort, wo Strg allein `claude` gehört. */
 const CONTROL: { [command in MenuCommand]: string } = {
@@ -38,7 +45,18 @@ const CONTROL: { [command in MenuCommand]: string } = {
   explorer: 'Control+Shift+E',
   sessions: 'Control+Shift+S',
   nextNeedsYou: 'Control+Shift+A',
-  openBeside: 'Control+Shift+D'
+  // Das aktive Feld teilen (app-rahmen/38); bis dahin „Daneben öffnen …“.
+  splitRight: 'Control+Shift+D',
+  splitDown: 'Control+Shift+U',
+  // Das aktive Feld vergrößern und zurück (app-rahmen/42).
+  maximize: 'Control+Shift+M',
+  // Das aktive Feld schließen (app-rahmen/41); Strg+W bleibt bei der Rolle `close` des Fensters.
+  closePane: 'Control+Shift+W',
+  // Das Nachbarfeld in Pfeilrichtung. Die App fängt es vor dem Terminal ab (`terminal-keys.ts`).
+  paneLeft: 'Control+Alt+Left',
+  paneRight: 'Control+Alt+Right',
+  paneUp: 'Control+Alt+Up',
+  paneDown: 'Control+Alt+Down'
 }
 
 /** Als Wert je System, nicht als Zweig: So bleibt jedes System für sich prüfbar. */
@@ -54,7 +72,14 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
     explorer: 'Command+Shift+E',
     sessions: 'Command+Shift+S',
     nextNeedsYou: 'Command+Shift+A',
-    openBeside: 'Command+Shift+D'
+    splitRight: 'Command+Shift+D',
+    splitDown: 'Command+Shift+U',
+    maximize: 'Command+Shift+M',
+    closePane: 'Command+Shift+W',
+    paneLeft: 'Command+Alt+Left',
+    paneRight: 'Command+Alt+Right',
+    paneUp: 'Command+Alt+Up',
+    paneDown: 'Command+Alt+Down'
   },
   win32: CONTROL,
   linux: CONTROL

@@ -63,8 +63,8 @@ watch(
   </div>
 </template>
 
-<style>
-/* Gemeinsam für Übersicht, Board und Details. Nicht `scoped`: Die Teile sind eigene Komponenten. */
+<style scoped>
+/* Übersicht oder Board, daneben die Details. Seitengerüst: `page` in styles/pages.css. */
 .workflow {
   container: workflow / inline-size;
   position: relative;
@@ -89,112 +89,5 @@ watch(
     z-index: 2;
     border-left: 0;
   }
-}
-
-.workflow-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
-
-.workflow-page > header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: var(--page-top) var(--page-inline) 12px;
-  /* Derselbe Platz für die Scrollleiste wie darunter: Die Knöpfe enden bündig mit der Liste. */
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}
-
-.workflow-page .title-row {
-  display: flex;
-  flex-wrap: wrap;
-  /* Die Knöpfe stehen auf der Höhe der Überschrift, wie bei „Sessions“ (OverviewTop.vue). */
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px 16px;
-  width: 100%;
-}
-
-.workflow-page h1 {
-  margin: 0;
-  font-size: var(--text-display);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-}
-
-.workflow-page .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.workflow-page > .body {
-  /* Bezug für absolut gesetzte Kinder (.visually-hidden): Sonst rollen sie nicht mit und verlängern die ganze Seite. */
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  padding: 4px var(--page-inline) 18px;
-  overflow: auto;
-  scrollbar-gutter: stable;
-}
-
-.workflow .notice {
-  margin: 0 0 10px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.workflow .list-heading {
-  margin: 6px 0 8px;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.workflow .text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-.workflow .text-button:hover:not(:disabled) {
-  color: var(--accent);
-}
-
-/*
- * Einträge der kleinen Menüs an einem Knopf: „Neues Ticket ▾“ im Board und das
- * Statuswort in den Details. Aufbau und Abstände setzt jedes Menü selbst.
- */
-.workflow .menu-item {
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.workflow .menu-item:hover,
-.workflow .menu-item:focus-visible {
-  background: var(--hover);
-}
-
-.workflow .menu-item:focus-visible {
-  outline-offset: -2px;
 }
 </style>

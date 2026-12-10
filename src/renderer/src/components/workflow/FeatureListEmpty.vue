@@ -110,9 +110,4 @@ div.empty .hint {
   justify-content: center;
   margin-top: 8px;
 }
-
-.empty-actions .button[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
 </style>

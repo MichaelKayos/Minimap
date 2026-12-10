@@ -153,7 +153,7 @@ function keydown(event: KeyboardEvent): void {
     „close“. Ein Klick daneben schließt nicht, sonst ginge der Text verloren.
   -->
   <ModalDialog
-    class="modal-dialog simple-dialog new-session-dialog"
+    class="modal-dialog form-dialog new-session-dialog"
     aria-labelledby="new-session-title"
     @close="$emit('cancel')"
     @keydown="keydown"
@@ -298,7 +298,7 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; Felder: `form-dialog` in styles/forms.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
   overflow: auto;
@@ -307,11 +307,6 @@ function keydown(event: KeyboardEvent): void {
 .new-session-dialog[open] {
   display: flex;
   flex-direction: column;
-}
-
-.dialog-heading,
-.actions {
-  flex-shrink: 0;
 }
 
 .fields {
@@ -362,7 +357,6 @@ function keydown(event: KeyboardEvent): void {
 }
 
 .options-summary:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -396,24 +390,6 @@ function keydown(event: KeyboardEvent): void {
   margin: 0;
   color: var(--red);
   overflow-wrap: anywhere;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 4px;
-  min-width: 0;
-}
-
-.caption {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
-.caption small {
-  font-weight: 400;
 }
 
 .pair {

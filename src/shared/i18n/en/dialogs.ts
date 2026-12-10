@@ -47,7 +47,10 @@ export const dialogs: DialogsMessages = {
     insert: 'Insert into Session',
     newSession: 'New Session with File…',
     newSessionFiles: (count) => `New Session with ${count} Files…`,
-    openBeside: 'Open Beside',
+    /** When the file already stands in a pane, this entry activates it and the two “beside” entries are off (app-rahmen/39). */
+    activatePane: 'Activate Pane',
+    openBeside: 'Open to the Right',
+    openBelow: 'Open Below',
     openDefault: 'Open in Default App',
     copyPath: 'Copy Path',
     showInFolder: { darwin: 'Show in Finder', win32: 'Show in File Explorer', linux: 'Show in File Manager' },

@@ -5,7 +5,19 @@ import { event, schemaOf } from './define'
 
 export type GoCommand = Extract<
   MenuCommand,
-  'backToGrid' | 'features' | 'explorer' | 'sessions' | 'nextNeedsYou' | 'openBeside'
+  | 'backToGrid'
+  | 'features'
+  | 'explorer'
+  | 'sessions'
+  | 'nextNeedsYou'
+  | 'splitRight'
+  | 'splitDown'
+  | 'maximize'
+  | 'closePane'
+  | 'paneLeft'
+  | 'paneRight'
+  | 'paneUp'
+  | 'paneDown'
 >
 
 const goCommands = [
@@ -14,7 +26,14 @@ const goCommands = [
   'explorer',
   'sessions',
   'nextNeedsYou',
-  'openBeside'
+  'splitRight',
+  'splitDown',
+  'maximize',
+  'closePane',
+  'paneLeft',
+  'paneRight',
+  'paneUp',
+  'paneDown'
 ] as const satisfies readonly GoCommand[]
 
 export const go = {

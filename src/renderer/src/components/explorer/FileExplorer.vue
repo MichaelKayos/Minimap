@@ -59,7 +59,7 @@ const t = useMessages()
 /** macOS wählt mit Cmd einzeln dazu und löscht mit Cmd+Rücktaste, die anderen mit Strg und Entf. */
 const isMac = api.host.id === 'darwin'
 const searchShortcut = shortcutsFor(api.host).command('fileSearch')
-const activeFile = computed(() => (mainView.primaryHasKeys ? mainView.previewPath : mainView.secondPath))
+const activeFile = computed(() => mainView.activeFile)
 
 const scroller = useTemplateRef('scroller')
 const tree = useTemplateRef('tree')
@@ -179,6 +179,9 @@ function mentionOf(row: EntryRow): string | undefined {
   return entryMention(row.link, row.path)
 }
 
+/** Die Datei steht schon in einem Feld: Sie bleibt dort, ein Klick macht das Feld aktiv. */
+const inField = (row: EntryRow): boolean => row.kind === 'file' && mainView.filesInPanes.has(row.path)
+
 const titleOf = (row: EntryRow): string => rowTitle(row, t.value.files.explorer)
 
 /** Die Zeile unter dem Cursor für Screenreader. */
@@ -197,12 +200,12 @@ function expandedState(row: EntryRow): boolean | undefined {
 }
 
 function isDraggable(row: EntryRow): boolean {
-  return mentionOf(row) !== undefined
+  return mentionOf(row) !== undefined && !inField(row)
 }
 
 function dragStarted(event: DragEvent, row: EntryRow): void {
   const mention = mentionOf(row)
-  if (mention === undefined || !event.dataTransfer) return
+  if (mention === undefined || inField(row) || !event.dataTransfer) return event.preventDefault()
   startFileDrag(event.dataTransfer, mention, row.path, row.kind)
   // Ein Ordner lässt sich nicht neben das Vollbild ziehen: keine Randzonen.
   if (row.kind === 'file') drag.fileDragStarted()
@@ -364,7 +367,8 @@ function showMenu(row: EntryRow): void {
   )
   entryMenu.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
     targets,
-    sessionFiles: sessionFiles(row, selectedRows)
+    sessionFiles: sessionFiles(row, selectedRows),
+    inPane: inField(row)
   })
 }
 </script>
@@ -380,12 +384,12 @@ function showMenu(row: EntryRow): void {
         :title="t.files.explorer.searchFileShortcut(searchShortcut)"
         @click="dialogs.openSearch"
       >
-        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="4.7" />
           <path d="m12 12 4 4" />
         </svg>
         <span>{{ t.files.explorer.searchFile }}</span>
-        <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
+        <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
       </button>
       <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
       <slot name="beside-search" />
@@ -432,6 +436,8 @@ function showMenu(row: EntryRow): void {
             :aria-posinset="places[first + offset]?.position"
             :aria-setsize="places[first + offset]?.size"
             :aria-expanded="expandedState(row)"
+            :aria-disabled="inField(row) || undefined"
+            :aria-description="inField(row) ? t.files.explorer.inFieldHint : undefined"
             :title="titleOf(row)"
             :style="{ height: `${ROW_HEIGHT}px`, '--depth': row.depth }"
             :draggable="isDraggable(row)"
@@ -440,6 +446,7 @@ function showMenu(row: EntryRow): void {
             :expandable="row.expandable"
             :expanded="row.expanded"
             :link="row.link"
+            :in-field="inField(row)"
             @dragstart="dragStarted($event, row)"
             @dragend="drag.fileDragEnded"
             @click="pointed($event, row)"
@@ -454,17 +461,6 @@ function showMenu(row: EntryRow): void {
 <style scoped>
 header {
   flex-shrink: 0;
-}
-
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
@@ -508,15 +504,6 @@ header {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.search-trigger kbd {
-  flex: none;
-  padding: 1px 5px;
-  color: var(--muted);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: var(--text-s)/1.5 var(--sans);
 }
 
 .scroller {

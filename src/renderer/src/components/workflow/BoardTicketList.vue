@@ -224,7 +224,7 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   color: var(--text);
 }
 
-/* Schlägt die allgemeine Feldregel in WorkflowView: kompakt in der Zeile. */
+/* Schlägt die allgemeine Feldregel in styles/fields.css: kompakt in der Zeile. */
 .ticket-list .column-select {
   /* Alle Auswahlen gleich breit, damit die Spalte ruhig steht. */
   inline-size: 100%;

@@ -57,11 +57,4 @@ function stop(): void {
 .stop-session:hover:not([aria-disabled='true']) {
   color: var(--red);
 }
-
-.button.stop-session[aria-disabled='true'] {
-  border-color: transparent;
-  background: transparent;
-  opacity: 0.48;
-  cursor: default;
-}
 </style>

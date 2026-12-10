@@ -60,19 +60,19 @@ export function badgeFor(
   return { attention: true, text: shown ? `+${words}` : words }
 }
 
-/** „Name · Status · andere Hälfte“ für Schnellziele. */
-export function shortcutLabel(name: string, status: string, isOtherHalf: boolean, otherHalf: string): string {
-  return [name, status, isOtherHalf && otherHalf].filter(Boolean).join(' · ')
+/** „Name · Status · Nebenan geöffnet“ für Schnellziele. */
+export function shortcutLabel(name: string, status: string, isBeside: boolean, besideLabel: string): string {
+  return [name, status, isBeside && besideLabel].filter(Boolean).join(' · ')
 }
 
 /** Was am Ende eines Eintrags steht: „Aktuell“, „Nebenan geöffnet“ oder (`undefined`) ein Pfeil. */
 export function openMarker(
   sessionId: string,
   activeId: string | undefined,
-  otherHalfId: string | undefined
-): 'current' | 'otherHalf' | undefined {
+  besideId: string | undefined
+): 'current' | 'beside' | undefined {
   if (sessionId === activeId) return 'current'
-  return sessionId === otherHalfId ? 'otherHalf' : undefined
+  return sessionId === besideId ? 'beside' : undefined
 }
 
 /** Der Anfang eines Gruppennamens groß. */

@@ -2,6 +2,7 @@ import { flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
+import { openView } from '@tests/unit/builders'
 import type { FakeApi } from '@tests/unit/fake-api'
 import type { ExplorerEntry } from '@src/shared/explorer'
 import { useDeletingStore } from '@src/renderer/src/stores/deleting'
@@ -229,7 +230,7 @@ describe('FileExplorer: Baum', () => {
 
   it('hebt die Datei in der Vorschau hervor', async () => {
     const { wrapper } = await mountTree()
-    useViewStore().set({ kind: 'open', primary: { kind: 'file', path: 'start.txt' } })
+    useViewStore().set(openView({ kind: 'file', path: 'start.txt' }))
     await flushPromises()
     expect(selected(wrapper)).toEqual(['start.txt'])
     expect(row(wrapper, 'start.txt').classes()).toContain('selected')

@@ -224,17 +224,6 @@ function move(id: string, by: -1 | 1): void {
   color: var(--red);
 }
 
-/* Gesperrt, aber fokussierbar: wie ein gesperrter Knopf, ohne Hover. */
-.workflow-config .row-actions .remove[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
-
-.workflow-config .row-actions .remove[aria-disabled='true']:hover {
-  color: var(--muted);
-  background: transparent;
-}
-
 /* Schmal: Name und Knöpfe oben, ID und Farben darunter. */
 @container (max-width: 559px) {
   .workflow-config .column-row {

@@ -87,6 +87,8 @@ export const failures: FailuresMessages = {
       'Claude Code was not found: there is no claude.exe or claude.cmd in the PATH or in your user folder.',
     claudeTimeout: 'Claude Code did not respond in time.',
     claudeEnded: 'Claude Code stopped before it finished.',
+    gitTimeout: 'git did not respond in time.',
+    gitEnded: 'git stopped before it finished.',
     workerEnded: (code) => `Minimap lost its connection to Claude Code (code ${code}).`,
     workerNoMemory: (detail) =>
       `Minimap could not start a worker thread for Claude Code (${detail}). Usually the computer is out of memory; close some programs or sessions.`,

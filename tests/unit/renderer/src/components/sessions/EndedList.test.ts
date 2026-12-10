@@ -68,7 +68,7 @@ describe('EndedList', () => {
   it('öffnet einen Eintrag in der Leseansicht', async () => {
     const { wrapper } = mountList([ended('a')])
     await wrapper.get('button.title').trigger('click')
-    expect(useViewStore().readingId).toBe('a')
+    expect(useViewStore().activeReading).toBe('a')
   })
 
   it('hat je Eintrag „Umbenennen“ und „Fortsetzen“', async () => {

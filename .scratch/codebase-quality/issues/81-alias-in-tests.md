@@ -4,7 +4,7 @@
 
 **Type:** task
 
-**Blocked by:** [dateien/31](../../dateien/issues/31-update-lehnt-schreibgeschuetzt-ab.md), [technik/174](../../technik/issues/174-besitz-primitiv-und-window-part.md), [sessions/49](../../sessions/issues/49-sessionliste-ueber-follow.md), [technik/175](../../technik/issues/175-terminals-teilen-follow-workflow-write-queue.md), [sessions/50](../../sessions/issues/50-busy-als-ergebnis.md), [codebase-quality/78](78-sperrliste-alte-ergebnisformen.md), [codebase-quality/79](79-eslint-config-aus-tabelle.md), [codebase-quality/80](80-ordnerregel-der-oberflaeche.md)
+**Blocked by:** [dateien/31](../../dateien/issues/31-update-lehnt-schreibgeschuetzt-ab.md), [technik/177](../../technik/issues/177-besitz-primitiv-und-window-part.md), [sessions/49](../../sessions/issues/49-sessionliste-ueber-follow.md), [technik/175](../../technik/issues/175-terminals-teilen-follow-workflow-write-queue.md), [sessions/50](../../sessions/issues/50-busy-als-ergebnis.md), [codebase-quality/82](82-sperrliste-alte-ergebnisformen.md), [codebase-quality/83](83-eslint-config-aus-tabelle.md), [codebase-quality/80](80-ordnerregel-der-oberflaeche.md)
 
 **Status:** ready-for-agent
 

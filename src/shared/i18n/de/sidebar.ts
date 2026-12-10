@@ -18,12 +18,16 @@ export const sidebar = {
   empty: 'In diesem Ordner laufen keine Sessions.',
   newSession: 'Neue Session',
   loose: 'Ohne Ticket',
+  /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
+  hosted: 'In anderer App',
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),
   needsYou: (count: number) => (count === 1 ? '1 braucht dich' : `${count} brauchen dich`),
   ticket: (number: string, title: string) => `Ticket ${number} ${title}`,
   subagents: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
+  /** Hinter dem Titel einer Session, die schon in einem Feld der Anordnung steht (app-rahmen/39). */
+  inField: 'im Feld',
   tipHint: 'Klick öffnet im Vollbild · Rechtsklick für mehr',
   cannotOpen: 'Lässt sich nicht öffnen: Minimap weiß noch nicht, wo die Session läuft.',
   retry: 'Erneut versuchen',

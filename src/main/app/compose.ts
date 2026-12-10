@@ -20,7 +20,7 @@ import {
   createFileSearch,
   createPreviewWatch
 } from '../explorer'
-import { createBranchWatch } from '../git'
+import { createBranchWatch, createCheckoutWatch } from '../git'
 import { createLanguage } from '../i18n'
 import type { MenuParts } from '../menu'
 import type { Diagnostics } from '../ports/diagnostics'
@@ -30,7 +30,7 @@ import { createSessions, sessionActions } from '../sessions'
 import { createSidebarCollapsed, createSidebarTabs, createSidebarWidth } from '../sidebar'
 import { createTerminals } from '../terminal'
 import { messages } from '../../shared/i18n/current'
-import { createLeave, type AppWindows, type WindowParts } from '../windows'
+import { createLayoutStore, createLeave, type AppWindows, type WindowParts } from '../windows'
 import type { AppShell, AppShellEvents } from '../ports/app-shell'
 import { createEnvironmentOpener } from '../environment'
 import { broadcaster } from '../page/publish'
@@ -46,6 +46,7 @@ import type { ClaudeCli } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
+import type { GitCli } from '../ports/git-cli'
 import type { GitFiles } from '../ports/git-files'
 import type { HostPlatform } from '../ports/host-platform'
 import type { Logger } from '../ports/logger'
@@ -65,6 +66,8 @@ export interface AppParts {
   /** Der eine Wächter der App: Explorer, Board und die Dateien von Claude Code (technik/167). */
   watcher: FileWatcher
   gitFiles: GitFiles
+  /** `git` aus dem PATH, nur mit den Befehlen aus ADR 0016 und 0017. */
+  gitCli: GitCli
   /** Der einzige Weg zur CLI: Alle Bausteine bekommen dieses Objekt. */
   cli: ClaudeCli
   /**
@@ -155,7 +158,7 @@ export function compose(parts: AppParts, shell: AppShell<AppIpcEvent>): Disposab
 
 /** Der Zusammenbau nach der Instanz; ein Fehler darin endet in `failStart`. */
 function build(
-  { platform, files, watcher, gitFiles, cli, logged, startClock = processStartClock, ...parts }: AppParts,
+  { platform, files, watcher, gitFiles, gitCli, cli, logged, startClock = processStartClock, ...parts }: AppParts,
   shell: AppShell<AppIpcEvent>,
   failure: StartFailure
 ): Disposable {
@@ -186,7 +189,7 @@ function build(
   const pty = parts.pty(log)
   own({ dispose: () => pty.shutdown() })
   // Die Bereiche der Fenster: Tabelle und Protokoll leben in diesem Objekt (technik/156);
-  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/174).
+  // jeder Bereich ist ein Kind der Liste und endet spätestens mit ihr (technik/177).
   const scopes = createWindowScopes(log.error, lifecycle)
   const { scopeOf } = scopes
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
@@ -260,6 +263,7 @@ function build(
   )
 
   function handleRequests(): void {
+    const checkouts = createCheckoutWatch()
     own(
       routeAll(router, {
         platform,
@@ -275,6 +279,7 @@ function build(
           showMenu: (page, point) => parts.menus.popupAppMenu(page, point)
         },
         gitFiles,
+        gitCli,
         files,
         watcher,
         board,
@@ -286,7 +291,8 @@ function build(
         previews: createPreviewWatch(),
         canvases: createCanvasWatch(),
         searches: createFileSearch(),
-        branches: createBranchWatch(),
+        branches: createBranchWatch(checkouts),
+        checkouts,
         system,
         menus: parts.menus,
         appData,
@@ -299,6 +305,7 @@ function build(
         sidebarWidth: createSidebarWidth({ appData, broadcast, log }),
         sidebarCollapsed,
         sidebarTabs: createSidebarTabs(appData, log),
+        layouts: createLayoutStore(appData, log),
         backlog: createBacklogSections(appData, log),
         preferences: createBoardPreferences({ appData, broadcast, log }),
         log,

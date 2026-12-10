@@ -18,3 +18,5 @@ Plan: [spec.md](../spec.md), [ADR 0016](../../../docs/adr/0016-git-nur-fuer-work
 - [ ] Die Branch-Anzeige bleibt ohne `git` wie bisher.
 
 ## Comments
+
+**2026-12-10 (app-rahmen/48):** Der Anfang des Ports steht: `GitCli` in `src/main/ports/git-cli.ts` (heute nur `version` und `status`), Adapter `src/main/adapters/git-cli/git-cli.ts` über `HostPlatform.runGit` (PATH der Login-Shell, Worker unter Windows, Command Line Tools unter macOS), Mindestversion 2.17 in `src/shared/git/git-version.ts`, Auswertung von `status --porcelain=v2` in `src/shared/git/checkout-status.ts` mit `fixtures/git/`, Ersatzteil `tests/fakes/git-cli.ts`. Offen für dieses Ticket: die Befehle für Worktrees, die Gründe „kein Repo“ und „keine Commits“ und `git -c …`. ADR 0017 regelt den zweiten Zweck.

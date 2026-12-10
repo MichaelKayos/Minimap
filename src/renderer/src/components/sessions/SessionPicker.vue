@@ -10,12 +10,15 @@ import { cardTitle as titleFor, isUnavailable, openHereIds } from '../../session
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
-import type { Side } from '../../sessions/split-view'
+import type { Edge } from '../../frame/layout'
 
 /**
- * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an den Rand des
- * Hauptbereichs. Sobald das Ziehen beginnt, wird das Popup unsichtbar; es bleibt
- * im Dokument, bis das Ziehen endet, sonst käme das Ende nicht an der Quelle an.
+ * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an die Randzone
+ * eines Feldes oder an den äußeren Rand des Hauptbereichs, oder wählt eine
+ * Session und eine Seite des Feldes, aus dem das Popup kam. Für ein leeres Feld
+ * („Session wählen“) kommt die gewählte Session in dieses Feld. Sobald das
+ * Ziehen beginnt, wird das Popup unsichtbar; es bleibt im Dokument, bis das
+ * Ziehen endet, sonst käme das Ende nicht an der Quelle an.
  */
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
@@ -23,12 +26,21 @@ const drag = useDragStore()
 const mainView = useViewStore()
 const t = useMessages()
 const popup = useTemplateRef('popup')
-const openLeft = useTemplateRef('openLeft')
 const selectedId = ref<string>()
 let opener: HTMLElement | undefined
 
-/** Jede Session ist höchstens einmal offen. */
-const openHere = computed(() => openHereIds(mainView.activeId ?? mainView.readingId, mainView.secondSession?.id))
+/** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
+const openHere = computed(() =>
+  openHereIds(mainView.panes.map(({ content }) => (content?.kind === 'session' ? content.id : undefined)))
+)
+/** Für ein leeres Feld: Die Session kommt hinein, statt daneben. */
+const into = computed(() => drag.pickerFor?.mode === 'into')
+const edges: { edge: Edge; label: 'openLeft' | 'openRight' | 'openTop' | 'openBottom' }[] = [
+  { edge: 'left', label: 'openLeft' },
+  { edge: 'right', label: 'openRight' },
+  { edge: 'top', label: 'openTop' },
+  { edge: 'bottom', label: 'openBottom' }
+]
 const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
 const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
 
@@ -51,14 +63,37 @@ async function select(session: Session): Promise<void> {
   if (unavailable(session)) return
   selectedId.value = session.id
   await nextTick()
-  openLeft.value?.focus({ preventScroll: true })
+  popup.value?.querySelector<HTMLButtonElement>('.placement button:not(.cancel)')?.focus({ preventScroll: true })
 }
 
-function choose(side: Side): void {
+function choose(edge: Edge): void {
   if (selected.value && !unavailable(selected.value)) {
-    drag.chooseSessionAtEdge(side, selected.value.id)
+    drag.chooseSessionAtEdge(edge, selected.value.id)
   }
 }
+
+function chooseInto(): void {
+  if (selected.value && !unavailable(selected.value)) drag.chooseSessionInto(selected.value.id)
+}
+
+/** Überschrift und Hinweis: für ein leeres Feld „hinein“, sonst „daneben“. */
+const texts = computed(() => {
+  const words = t.value.environment.picker
+  return into.value ? { title: words.intoTitle, hint: words.intoHint } : { title: words.title, hint: words.hint }
+})
+/** Die Knöpfe unten: für ein leeres Feld einer, sonst einer je Seite des Feldes. */
+const choices = computed(() =>
+  into.value
+    ? [{ key: 'into', edge: undefined, label: t.value.environment.picker.openInto, run: chooseInto }]
+    : edges.map(({ edge, label }) => ({
+        key: edge,
+        edge,
+        label: t.value.environment.picker[label],
+        run: () => choose(edge)
+      }))
+)
+/** Noch keine Session gewählt, oder die gewählte geht nicht. */
+const cannotChoose = computed(() => !selected.value || unavailable(selected.value))
 
 async function dismiss(): Promise<void> {
   drag.closePicker()
@@ -102,9 +137,9 @@ onMounted(() => {
 
 <template>
   <div class="backdrop" :class="{ dragging: drag.picker === 'dragging' }" @click.self="dismiss">
-    <div ref="popup" class="popup" role="dialog" :aria-label="t.environment.picker.title" tabindex="-1">
-      <h2 class="heading">{{ t.environment.picker.title }}</h2>
-      <p class="hint">{{ t.environment.picker.hint }}</p>
+    <div ref="popup" class="popup" role="dialog" :aria-label="texts.title" tabindex="-1">
+      <h2 class="heading">{{ texts.title }}</h2>
+      <p class="hint">{{ texts.hint }}</p>
       <div class="grid">
         <article
           v-for="session in props.sessions"
@@ -147,18 +182,15 @@ onMounted(() => {
         </button>
         <span>{{ selected ? titleOf(selected) : t.environment.picker.chooseFirst }}</span>
         <button
-          ref="openLeft"
+          v-for="choice in choices"
+          :key="choice.key"
           type="button"
           class="button"
-          :disabled="!selected || unavailable(selected)"
-          @click="choose('left')"
+          :data-edge="choice.edge"
+          :disabled="cannotChoose"
+          @click="choice.run"
         >
-          <span class="side-desktop">{{ t.environment.picker.openLeft }}</span>
-          <span class="side-mobile">{{ t.environment.picker.openTop }}</span>
-        </button>
-        <button type="button" class="button" :disabled="!selected || unavailable(selected)" @click="choose('right')">
-          <span class="side-desktop">{{ t.environment.picker.openRight }}</span>
-          <span class="side-mobile">{{ t.environment.picker.openBottom }}</span>
+          {{ choice.label }}
         </button>
       </div>
     </div>
@@ -301,18 +333,5 @@ onMounted(() => {
   color: var(--muted);
   overflow-wrap: anywhere;
   font-size: var(--text-s);
-}
-
-.side-mobile {
-  display: none;
-}
-
-@media (max-width: 560px) {
-  .side-desktop {
-    display: none;
-  }
-  .side-mobile {
-    display: inline;
-  }
 }
 </style>

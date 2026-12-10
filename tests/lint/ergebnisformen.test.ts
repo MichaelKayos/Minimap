@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
-// Sperrliste für alte Ergebnisformen (codebase-quality/78, docs/architecture.md, „Fehler und Ergebnisse“).
+// Sperrliste für alte Ergebnisformen (codebase-quality/82, docs/architecture.md, „Fehler und Ergebnisse“).
 // Als Muster gilt: ein exportierter `*Result`-Typ ist entweder eine Vereinigung mit `Refused<…>` (Wert oder
 // `reason` aus einer geschlossenen Menge) oder eine Vereinigung von `{ ok: true, … }` und `{ ok: false, failure }`.
 // Alles andere steht unten mit Namen. Die Liste darf nur schrumpfen: Ein neuer Abweichler lässt den Test

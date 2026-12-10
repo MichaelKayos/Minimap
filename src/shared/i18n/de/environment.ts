@@ -1,4 +1,5 @@
 /** Texte: siehe ../index.ts. Abschnitt `environment`: Hauptansicht einer Umgebung. */
+import type { CheckoutOperation } from '../../git/checkout-status'
 import type { HostApp } from '../../session'
 
 const hostApps: Record<HostApp, string> = {
@@ -55,7 +56,7 @@ export const environment = {
     explorer: 'Explorer',
     switchFolder: 'Ordner wechseln',
     noneNeedsYou: 'Keine Session braucht dich gerade.',
-    besideNeedsContent: 'Daneben öffnen geht, sobald eine Session oder Datei offen ist.',
+    besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
     workspace: 'Arbeitsbereich',
     backToGrid: 'Zurück zu den Sessions',
     grid: 'Sessions',
@@ -67,6 +68,12 @@ export const environment = {
     sessions: 'Sessions',
     ended: (count: number) => `Beendet (${count})`,
     archive: (count: number) => `Archiv (${count})`,
+    /** Der Knopf vor „Beendet“, solange es eine gemerkte Anordnung gibt (app-rahmen/43). */
+    openLayout: 'Anordnung öffnen',
+    layoutPanes: (count: number) => `· ${count} ${count === 1 ? 'Feld' : 'Felder'}`,
+    openLayoutTitle: 'Die gemerkte Anordnung öffnen',
+    /** Auf der Kachel einer Session, die in der Anordnung steht. */
+    inLayout: 'in der Anordnung',
     countsLabel: 'Sessions je Status',
     showAll: 'Alle zeigen',
     /** Die Zähler sind Filter (U6). */
@@ -88,7 +95,22 @@ export const environment = {
     stopped: 'Session beendet',
     stopFailed: 'Die Session ließ sich nicht beenden.',
     /** Tooltip am Git-Branch in der Statusleiste. */
-    branch: (name: string) => `Branch: ${name}`
+    branch: (name: string) => `Branch: ${name}`,
+    /** Zustand des Checkouts neben dem Branch (app-rahmen/48, ADR 0017). */
+    checkout: {
+      clean: 'sauber',
+      changes: (count: number) => (count === 1 ? '1 Änderung' : `${count} Änderungen`),
+      conflicts: (count: number) => (count === 1 ? '1 Konflikt' : `${count} Konflikte`),
+      ahead: (count: number) => `${count} voraus`,
+      behind: (count: number) => `${count} zurück`,
+      operation: {
+        rebase: 'Rebase läuft',
+        merge: 'Merge läuft',
+        'cherry-pick': 'Cherry-pick läuft',
+        revert: 'Revert läuft',
+        bisect: 'Bisect läuft'
+      } satisfies Record<CheckoutOperation, string>
+    }
   },
   sessionHeader: {
     status: 'Status',
@@ -97,7 +119,7 @@ export const environment = {
     subagentCount: (count: number) => (count === 1 ? '1 Subagent' : `${count} Subagents`),
     takeOver: 'Übernehmen',
     stop: 'Beenden',
-    closeHalf: 'Diese Hälfte schließen'
+    closePane: 'Feld schließen'
   },
   tile: {
     open: 'Session öffnen',
@@ -125,7 +147,7 @@ export const environment = {
       (waiting ? ` · ${needsYou(waiting)}` : ''),
     activeCount: (count: number) => `${count} aktiv`,
     current: 'Aktuell',
-    otherHalf: 'Nebenan geöffnet',
+    beside: 'Nebenan geöffnet',
     empty: 'Keine aktiven Sessions in diesem Ordner.'
   },
   picker: {
@@ -141,14 +163,49 @@ export const environment = {
     openLeft: 'Links öffnen',
     openTop: 'Oben öffnen',
     openRight: 'Rechts öffnen',
-    openBottom: 'Unten öffnen'
+    openBottom: 'Unten öffnen',
+    /** „Session wählen“ im leeren Feld (app-rahmen/38). */
+    intoTitle: 'Session für das leere Feld',
+    intoHint: 'Wähle eine Session; sie kommt in das leere Feld.',
+    openInto: 'In diesem Feld öffnen'
   },
   split: {
     beside: 'Daneben',
     openBeside: 'Eine Session daneben öffnen',
-    alreadySplit: 'Es sind bereits zwei Hälften geöffnet.',
-    divider: 'Teiler zwischen den Hälften',
-    openHere: 'Hier öffnen'
+    divider: 'Teiler zwischen den Feldern',
+    /** Über der Randzone eines Feldes: wo das neue Feld entsteht. */
+    zone: { left: 'Links öffnen', right: 'Rechts öffnen', top: 'Oben öffnen', bottom: 'Unten öffnen' },
+    /** Über dem äußeren Rand des Hauptbereichs. */
+    outer: {
+      left: 'Ganz links öffnen, über die ganze Höhe',
+      right: 'Ganz rechts öffnen, über die ganze Höhe',
+      top: 'Ganz oben öffnen, über die ganze Breite',
+      bottom: 'Ganz unten öffnen, über die ganze Breite'
+    }
+  },
+  /** Ein Feld im Hauptbereich (app-rahmen/38, Begriff **Feld** in GLOSSARY.md). */
+  pane: {
+    empty: 'Leeres Feld',
+    emptyFacts: 'Session oder Datei wählen',
+    emptyQuestion: 'Was soll hier stehen?',
+    chooseSession: 'Session wählen',
+    newSession: 'Neue Session',
+    chooseFile: 'Datei wählen',
+    starting: 'Neue Session startet …',
+    startFailed: 'Die neue Session ließ sich nicht starten.',
+    close: 'Feld schließen',
+    more: 'Weitere Aktionen',
+    menu: 'Aktionen des Feldes',
+    rename: 'Umbenennen …',
+    splitRight: 'Rechts teilen',
+    splitDown: 'Unten teilen',
+    arrangement: 'Anordnung der Felder',
+    /** Ansage beim Wechsel des aktiven Feldes (app-rahmen/41); `status` ist das Wort, leer wenn es fehlt. */
+    active: (number: number, count: number, title: string, status: string) =>
+      `Feld ${number} von ${count}: ${title}${status ? `, ${status}` : ''}`,
+    maximize: 'Vergrößern',
+    restore: 'Anordnung wiederherstellen',
+    handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
   },
   subagents: {
     label: 'Subagents',

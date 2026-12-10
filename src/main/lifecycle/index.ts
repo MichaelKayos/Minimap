@@ -25,7 +25,7 @@ type Owned = object
 const releasable = (one: Owned): one is Disposable => 'dispose' in one && typeof one.dispose === 'function'
 
 /**
- * Das eine Besitz-Primitiv (technik/174): Was `own` bekommt, endet mit dem
+ * Das eine Besitz-Primitiv (technik/177): Was `own` bekommt, endet mit dem
  * Bereich, das Jüngste zuerst, nur einmal, Fehler je Eintrag über `disposeAll`;
  * nach dem Ende sofort. Ein Kind (`parent`) endet mit dem Elternbereich oder vorher
  * für sich. Die Methoden sind gebunden, man darf sie weitergeben.

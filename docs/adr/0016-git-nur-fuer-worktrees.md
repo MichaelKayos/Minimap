@@ -18,6 +18,7 @@ Entscheidung aus dem Grilling zu [Worktree Management](../../.scratch/worktree-m
 
 - `PRODUCT.md` nennt die Ausnahme bei „Not in version 1“.
 - Neue Git-Befehle außerhalb der Liste oben brauchen ein neues ADR.
+- [ADR 0017](0017-git-status-in-der-statusleiste.md) erlaubt einen zweiten Zweck: `git status` für den Zustand des Checkouts in der Statusleiste, nur lesend. Der Titel „nur für Worktrees“ gilt seitdem mit dieser Ausnahme.
 - Die Umsetzung ohne Git (Kopie) bekommt denselben Port mit eigener Umsetzung, damit Oberfläche und Modell Git nur als eine Umsetzung behandeln.
 - Die Variante „Minimap legt an, `claude --worktree <name>` übernimmt“ für die Isolation, die Claude Code erzwingt, wird erst geprüft (`worktree-management/13`).
 

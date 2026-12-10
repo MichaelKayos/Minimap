@@ -15,6 +15,7 @@ import { electronShell } from '../adapters/electron/shell'
 import { electronWindowHost, windowOfPage } from '../adapters/electron/windows'
 import { claudeData } from '../adapters/claude-data'
 import { fileWatcher } from '../adapters/chokidar/file-watcher'
+import { gitCliOn } from '../adapters/git-cli/git-cli'
 import { nodeGitFiles } from '../adapters/node-files/git-files'
 import { environmentFiles } from '../adapters/node-files/text-files'
 import { unixPty } from '../adapters/node-pty/unix'
@@ -37,6 +38,7 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     files: environmentFiles,
     watcher: fileWatcher,
     gitFiles: nodeGitFiles,
+    gitCli: gitCliOn(platform),
     cli: claudeCli(platform),
     // Unter Windows laufen alle Terminals im PTY-Helfer (`adapters/node-pty/win32/`),
     // unter macOS und Linux im Hauptprozess.

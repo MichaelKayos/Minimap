@@ -11,6 +11,7 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 
 - [Mehrsprachigkeit: Deutsch und Englisch](specs/i18n.md) (früher `i18n`): Minimap spricht Deutsch und Englisch, folgt beim ersten Start der Systemsprache und lässt sich im Menü sofort umstellen.
 - [Eigener Fensterrahmen](specs/fensterrahmen.md): Eine Titelzeile im Stil der App ersetzt Titelleiste, Menüleiste und Kopfzeile; Tickets 28 bis 31.
+- [Felder im Hauptbereich](specs/felder.md): Der Hauptbereich lässt sich wie ein Terminal-Multiplexer beliebig oft neben- und untereinander teilen, je Feld eine Session oder Datei, gemerkt je Umgebung; Tickets 37 bis 44, entschieden in 36.
 
 Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 

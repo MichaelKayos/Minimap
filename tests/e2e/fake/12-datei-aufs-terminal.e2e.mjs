@@ -315,7 +315,7 @@ nordlicht(({ openProject }) => {
       const form = find('dialog.new-session-dialog')
       try {
         await expect(fileRow(extra)).toBeVisible()
-        await fileRow('README.md').click()
+        await fileRow('README.md').click({ force: true })
         // Klick mit gedrückter Taste, wie ihn das System schickt.
         await fileRow(spaced).click({ modifiers: [toggleKey] })
         await fileRow('docs').click({ modifiers: [toggleKey] })
@@ -360,8 +360,8 @@ nordlicht(({ openProject }) => {
       } finally {
         await rm(join(project, extra), { force: true })
         await restoreMenus()
-        // Ein Klick ohne Taste hebt die Auswahl auf.
-        await fileRow('README.md').click()
+        // Ein Klick ohne Taste hebt die Auswahl auf (die Datei steht im Feld: ausgegraut, daher `force`).
+        await fileRow('README.md').click({ force: true })
       }
     })
 

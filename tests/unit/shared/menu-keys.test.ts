@@ -21,8 +21,29 @@ describe('Kürzel des Menüs', () => {
     expect(acceleratorOf('win32', 'save')).toBe('Control+S')
   })
 
+  it('legt die Kürzel der Felder fest: Schließen mit Umschalt+W, Nachbarfeld mit Cmd/Strg+Alt+Pfeil (app-rahmen/41)', () => {
+    expect(shortcutLabelOf('darwin', 'closePane')).toBe('Cmd+Shift+W')
+    expect(shortcutLabelOf('win32', 'closePane')).toBe('Ctrl+Shift+W')
+    expect(shortcutLabelOf('linux', 'paneLeft')).toBe('Ctrl+Alt+Left')
+    expect(shortcutLabelOf('darwin', 'paneDown')).toBe('Cmd+Alt+Down')
+    expect(acceleratorOf('win32', 'paneUp')).toBe('Control+Alt+Up')
+    expect(acceleratorOf('darwin', 'paneRight')).toBe('Command+Alt+Right')
+  })
+
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
-    expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual(['a', 'd', 'e', 'f', 'g', 'n', 'o', 's'])
+    expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual([
+      'a',
+      'd',
+      'e',
+      'f',
+      'g',
+      'm',
+      'n',
+      'o',
+      's',
+      'u',
+      'w'
+    ])
     // Unter macOS gilt Cmd, das xterm.js ohnehin nicht anfasst.
     expect(menuLettersWithCtrlShift('darwin').size).toBe(0)
   })

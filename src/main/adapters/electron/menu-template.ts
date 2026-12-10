@@ -106,7 +106,15 @@ export function menuTemplate(
       ...goItem('sessions'),
       ...goItem('nextNeedsYou'),
       separator,
-      ...goItem('openBeside')
+      ...goItem('splitRight'),
+      ...goItem('splitDown'),
+      ...goItem('maximize'),
+      ...goItem('closePane'),
+      separator,
+      ...goItem('paneLeft'),
+      ...goItem('paneRight'),
+      ...goItem('paneUp'),
+      ...goItem('paneDown')
     ]
   }
   const edit: MenuItemConstructorOptions = {

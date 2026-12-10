@@ -13,7 +13,8 @@
 import type { Page } from '../ports/page'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
-import type { FilePreview, PreviewSlot, PreviewUpdate } from '../../shared/explorer'
+import type { FilePreview, PreviewUpdate } from '../../shared/explorer'
+import type { PaneId } from '../../shared/pane'
 import { timeOperation } from '../../shared/util/timing'
 import { readPreview } from './preview'
 import { poll } from '../../shared/util/follow'
@@ -70,9 +71,13 @@ export function watchPreview(
   return () => poller.close()
 }
 
-/** Je Fenster und Hälfte läuft höchstens ein Wächter. Sie enden mit dem Fenster. */
+/**
+ * Je Fenster und Feld (Slot) läuft höchstens ein Wächter. Er endet, wenn die
+ * Oberfläche das Feld ohne Datei meldet (das Feld schließt oder zeigt anderes),
+ * spätestens mit dem Fenster.
+ */
 class PreviewsOfWindow implements Disposable {
-  readonly slots = new Map<PreviewSlot, () => void>()
+  readonly slots = new Map<PaneId, () => void>()
 
   dispose(): void {
     for (const close of this.slots.values()) close()
@@ -80,18 +85,19 @@ class PreviewsOfWindow implements Disposable {
   }
 }
 
-/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/174). */
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
 export function createPreviewWatch() {
   const previews = new WindowPart<PreviewsOfWindow>()
 
   /**
-   * Ab jetzt zeigt diese Hälfte des Fensters die Vorschau der Datei, ohne `entry`
-   * keine. Ihr Inhalt kommt sofort, danach bei jeder Änderung.
+   * Ab jetzt zeigt dieses Feld des Fensters die Vorschau der Datei, ohne `entry`
+   * keine: Dann endet sein Wächter, etwa weil das Feld schließt. Ihr Inhalt kommt
+   * sofort, danach bei jeder Änderung. Den Slot hat der Vertrag geprüft (`paneId`).
    */
   function showPreview(
     files: EnvironmentFiles,
     environmentPath: string,
-    slot: PreviewSlot,
+    slot: PaneId,
     entry: string | undefined,
     contents: Page,
     scopeOf: ScopeOf,

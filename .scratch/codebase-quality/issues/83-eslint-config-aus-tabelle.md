@@ -1,10 +1,10 @@
-# 79: `eslint.config.js` aus einer Tabelle, unter 450 Zeilen
+# 83: `eslint.config.js` aus einer Tabelle, unter 450 Zeilen
 
 **What to build:** eslint.config.js aus einer Tabelle, unter 450 Zeilen.
 
 **Type:** task
 
-**Blocked by:** [technik/174](../../technik/issues/174-besitz-primitiv-und-window-part.md), [codebase-quality/78](78-sperrliste-alte-ergebnisformen.md)
+**Blocked by:** [technik/177](../../technik/issues/177-besitz-primitiv-und-window-part.md), [codebase-quality/82](82-sperrliste-alte-ergebnisformen.md)
 
 **Status:** ready-for-agent
 

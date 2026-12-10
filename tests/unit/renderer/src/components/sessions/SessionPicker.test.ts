@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { session } from '@tests/unit/builders'
+import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { useDragStore } from '@src/renderer/src/stores/drag'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -14,7 +14,7 @@ const sessions = [
 
 function mountPicker(list = sessions) {
   const pinia = createPinia()
-  useViewStore(pinia).set({ kind: 'open', primary: { kind: 'session', id: 'here', reading: false } })
+  useViewStore(pinia).set(openView({ kind: 'session', id: 'here', reading: false }))
   const drag = useDragStore(pinia)
   drag.openPicker()
   const mounted = mountWithApp(SessionPicker, { props: { sessions: list }, pinia, attach: true })

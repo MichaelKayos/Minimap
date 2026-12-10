@@ -4,6 +4,7 @@
  */
 import * as v from 'valibot'
 import { FAILURE_KINDS, type Failure } from '../failure'
+import { MAX_PANE_ID, PANE_ID } from '../pane'
 import { FILE_REASONS } from '../file-problem'
 import type { TerminalSize } from '../terminal'
 import { schemaOf } from './define'
@@ -70,3 +71,6 @@ export const path = v.pipe(v.string(), v.maxLength(MAX_PATH))
 
 /** Ein Pfad, der nicht leer sein darf. */
 export const filledPath = v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_PATH))
+
+/** Die ID eines Feldes im Hauptbereich (`shared/pane.ts`): Slot von Vorschau und Canvas. */
+export const paneId = v.pipe(v.string(), v.maxLength(MAX_PANE_ID), v.regex(PANE_ID))

@@ -74,7 +74,8 @@ nordlicht(({ openProject }) => {
         const { x, width } = document.querySelector('.content').getBoundingClientRect()
         return { x: Math.round(x), width: Math.round(width) }
       })
-      const x = side === 'left' ? content.x + 20 : content.x + content.width - 20
+      // In der Randzone des Feldes, innerhalb des äußeren Streifens von 28 px (app-rahmen/38).
+      const x = side === 'left' ? content.x + 80 : content.x + content.width - 80
       await pointer.moveTo(row)
       await pointer.down()
       await pointer.moveBy(12, 0)
@@ -94,11 +95,16 @@ nordlicht(({ openProject }) => {
       await Promise.all(created.splice(0).map((file) => rm(file, { force: true })))
     })
 
-    /** Verlässt die Vorschau und verwirft dabei alles, was noch offen ist. */
+    /**
+     * Verlässt die Vorschau und verwirft dabei alles, was noch offen ist. Zurück zum Raster fragt
+     * nicht mehr, die Anordnung bleibt (app-rahmen/43): Erst eine andere Datei im Feld fragt.
+     */
     async function leaveDiscarding() {
+      await make('verworfen.txt', 'verworfen')
+      await explorerRow('verworfen.txt').click()
+      await choose('Verwerfen')
+      await expect(editor()).toHaveValue('verworfen')
       await keys(Key.Escape)
-      await expect(dialog()).toBeVisible()
-      await find('button=Verwerfen', dialog()).click()
     }
 
     test.describe('Bearbeiten und Speichern', () => {
@@ -163,7 +169,7 @@ nordlicht(({ openProject }) => {
         await expectGrid()
       })
 
-      test('schreibt nur in die aktive Hälfte', async () => {
+      test('schreibt nur in das aktive Feld', async () => {
         const left = await make('links.txt', 'links')
         const right = await make('rechts.txt', 'rechts')
         await openProject()
@@ -173,20 +179,20 @@ nordlicht(({ openProject }) => {
         await releaseInput()
         await expect(findAll('.file-preview')).toHaveCount(2)
 
-        await typeAtEnd(' L', '.file-preview.at-left')
-        await typeAtEnd(' R', '.file-preview.at-right')
-        await expect(mark('.file-preview.at-left')).toBeVisible()
-        await expect(mark('.file-preview.at-right')).toBeVisible()
-        // Die rechte Hälfte ist aktiv.
+        await typeAtEnd(' L', 'section.field:nth-of-type(1) .file-preview')
+        await typeAtEnd(' R', 'section.field:nth-of-type(2) .file-preview')
+        await expect(mark('section.field:nth-of-type(1) .file-preview')).toBeVisible()
+        await expect(mark('section.field:nth-of-type(2) .file-preview')).toBeVisible()
+        // Das rechte Feld ist aktiv.
         await save()
-        await expect(mark('.file-preview.at-right')).not.toBeAttached()
+        await expect(mark('section.field:nth-of-type(2) .file-preview')).not.toBeAttached()
         expect(await read(right)).toBe('rechts R')
         expect(await read(left)).toBe('links')
-        await expect(mark('.file-preview.at-left')).toBeVisible()
+        await expect(mark('section.field:nth-of-type(1) .file-preview')).toBeVisible()
 
-        await typeAtEnd('!', '.file-preview.at-left')
+        await typeAtEnd('!', 'section.field:nth-of-type(1) .file-preview')
         await save()
-        await expect(mark('.file-preview.at-left')).not.toBeAttached()
+        await expect(mark('section.field:nth-of-type(1) .file-preview')).not.toBeAttached()
         expect(await read(left)).toBe('links L!')
         await keys(Key.Escape)
         await keys(Key.Escape)
@@ -230,39 +236,53 @@ nordlicht(({ openProject }) => {
     })
 
     test.describe('Ungespeicherte Änderungen nicht verlieren', () => {
-      test('fragt bei Esc und lässt mit „Abbrechen“ alles, wie es war', async () => {
+      test('fragt nicht beim Zurück ins Raster, aber wenn eine andere Datei sie ersetzt; „Abbrechen“ lässt alles, wie es war (app-rahmen/43)', async () => {
         const file = await make('rueckfrage.txt', 'eins')
+        await make('andere.txt', 'andere')
         await openProject()
         await explorerRow('rueckfrage.txt').click()
         await typeAtEnd(' zwei')
+        // Esc und Zurück zum Raster fragen nicht: Die Änderungen bleiben in der Anordnung.
         await keys(Key.Escape)
-        await expect(dialog()).toBeVisible()
+        await expectGrid()
+        await expect(dialog()).not.toBeAttached()
+        await explorerRow('rueckfrage.txt').click()
+        await expect(editor()).toHaveValue('eins zwei')
+        await expect(mark()).toBeVisible()
+
+        // Eine andere Datei im Feld fragt; „Abbrechen“ lässt alles, wie es war.
+        await explorerRow('andere.txt').click()
         await expect(dialog()).toContainText('ungespeicherte Änderungen', innerText)
         await choose('Abbrechen')
         await expect(editor()).toHaveValue('eins zwei')
         await expect(mark()).toBeVisible()
 
         // Esc im Dialog bricht ab.
-        await keys(Key.Escape)
+        await explorerRow('andere.txt').click()
         await expect(dialog()).toBeVisible()
         await keys(Key.Escape)
         await expect(dialog()).not.toBeAttached()
         await expect(editor()).toHaveValue('eins zwei')
 
         // „Verwerfen“ verlässt die Datei, ohne zu schreiben.
-        await keys(Key.Escape)
+        await explorerRow('andere.txt').click()
         await choose('Verwerfen')
-        await expectGrid()
+        await expect(editor()).toHaveValue('andere')
         expect(await read(file)).toBe('eins')
 
-        // „Speichern“ schreibt und verlässt sie.
+        // „Speichern“ schreibt und verlässt sie; Zurück zum Raster dazwischen fragt nicht.
         await explorerRow('rueckfrage.txt').click()
         await expect(editor()).toHaveValue('eins')
         await typeAtEnd('!')
         await backToGrid()
-        await choose('Speichern')
         await expectGrid()
+        await expect(dialog()).not.toBeAttached()
+        await explorerRow('andere.txt').click()
+        await choose('Speichern')
+        await expect(editor()).toHaveValue('andere')
         expect(await read(file)).toBe('eins!')
+        await keys(Key.Escape)
+        await expectGrid()
       })
 
       test('fragt beim Wechseln der Umgebung, bevor das alte Fenster sich schließt', async () => {

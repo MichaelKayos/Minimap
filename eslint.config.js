@@ -213,7 +213,7 @@ const allowedCalls = {
     message:
       'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
   },
-  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 174): Was sich ein Teil merkt, gehört zu einem Objekt,
+  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 177): Was sich ein Teil merkt, gehört zu einem Objekt,
   // das der Zusammenbau (`app/compose.ts`) einmal baut und weiterreicht; so teilen zwei Zusammenbauten nichts.
   // Der Selektor trifft `let` und `new Map/Set/WeakMap/WeakSet/WindowPart` unmittelbar auf Modulebene, auch exportiert und mit
   // Typangabe oder `as`. Konstanten, die nur gelesen werden, stehen als Liste oder Objekt, nicht als Map oder Set.

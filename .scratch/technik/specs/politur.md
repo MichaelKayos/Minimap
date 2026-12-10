@@ -483,12 +483,12 @@ Zwei Stränge, die sich nicht berühren: der Hauptprozess (3.1 bis 3.7) und der 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
 | 3.1 (`dateien/31`) | `update` lehnt schreibgeschützte Dateien ab; der Editor speichert mit einem Aufruf | `dateien` | task | S | – | `sonnet` |
-| 3.2 (`technik/174`) | Ein Besitz-Primitiv `createScope`; `WindowPart` entsteht im Zusammenbau | `technik` | task | M | – | `opus` |
+| 3.2 (`technik/177`) | Ein Besitz-Primitiv `createScope`; `WindowPart` entsteht im Zusammenbau | `technik` | task | M | – | `opus` |
 | 3.3 (`sessions/49`) | Die Sessionliste folgt über `follow`/`poll` | `sessions` | task | M | – | `opus` |
 | 3.4 (`technik/175`) | `terminals.ts` teilen; `followWorkflow` nach `workflow/`; `write-queue.ts` umbenennen; Bündel der Schreiber als Objekt | `technik` | task | M | – | `opus` |
 | 3.5 (`sessions/50`) | `Failed('busy')` wird ein Ergebnis | `sessions` | task | S | 3.4 | `sonnet` |
-| 3.6 (`codebase-quality/78`) | Sperrliste für alte Ergebnisformen; `remoteFailure` über Valibot | `codebase-quality` | task | S | – | `sonnet` |
-| 3.7 (`codebase-quality/79`) | `eslint.config.js` aus einer Tabelle, unter 450 Zeilen | `codebase-quality` | task | M | 3.2, 3.6 | `opus` |
+| 3.6 (`codebase-quality/82`) | Sperrliste für alte Ergebnisformen; `remoteFailure` über Valibot | `codebase-quality` | task | S | – | `sonnet` |
+| 3.7 (`codebase-quality/83`) | `eslint.config.js` aus einer Tabelle, unter 450 Zeilen | `codebase-quality` | task | M | 3.2, 3.6 | `opus` |
 | 3.8 (`codebase-quality/80`) | Ordnerregel der Oberfläche aufschreiben und anwenden | `codebase-quality` | task | M | – | `opus` |
 | 3.9 (`codebase-quality/81`) | Ein Alias für `src` in Tests | `codebase-quality` | task | S | alle übrigen der Welle | `sonnet` |
 | 3.10 (`technik/176`) | `BoardWrite` für alle Schreiber des Boards und die Route | `technik` | task | S | 3.4 | `sonnet` |
@@ -915,7 +915,7 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 
 **Fertig, in der Prüfspalte:** technik/166, technik/168, technik/169, technik/170, technik/171, technik/172, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“). CI auf PR 20 (Stand `14c36de4`, mit den Commits, die parallel direkt auf PR 20 kamen) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48457965805), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48457965879) unter Windows und macOS.
 
-**In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von technik/168 (5 Dateien ohne Fake) und technik/172 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: app-rahmen/38 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
+**In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von technik/168 (5 Dateien ohne Fake) und technik/172 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: app-rahmen/47 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
 
 **Was sich am Verhalten geändert hat:**
 - Überschreiben im Editor scheitert, wenn die Datei inzwischen über 1 MB groß oder kein UTF-8 ist; ein Pfad außerhalb der Umgebung wird mit `outside` abgelehnt (technik/166).
@@ -935,7 +935,7 @@ Bezug: `terminal/32` (Folgeticket aus Welle 1); Grundsatz „nie zwei Prozesse i
 - Die Vorschau mit bis zu 2 s nach Ruhe ist annehmbar; erst bei Beschwerden eine Zahl in der Konfiguration.
 - Die Schleife der Sessionliste auf `follow`/`poll` wird ein Paket in Welle 3 (schließt technik/167).
 - Anhängen aus einem zweiten Fenster während eines Fortsetzens bleibt aus (nie zwei Prozesse in einer Session).
-- Prüfung von Hand: app-rahmen/38, vor Welle 3. `popup` löst ein ohne Wahl geschlossenes Menü jetzt mit „keine Wahl“ auf.
+- Prüfung von Hand: app-rahmen/47, vor Welle 3. `popup` löst ein ohne Wahl geschlossenes Menü jetzt mit „keine Wahl“ auf.
 - `eslint.config.js`: Ziel unter 450 Zeilen bleibt; Welle 3 erzeugt die Blöcke aus einer Tabelle.
 - Smells aus dem Review gehen in den Zuschnitt: `AttachId` ins Paket „Marken für IDs und Pfade“; `Failed('busy')` als Ergebnis nach dem Muster aus 2.12; Teilung von `terminals.ts`, `followWorkflow` nach `workflow/` und Umbenennen von `write-queue.ts` zusammen in ein Paket.
 - Effect: keine Bibliothek; die drei Ideen (Sperrliste für alte Ergebnisformen samt `remoteFailure` über Valibot, `createScope`, 3.8 auf `effectScope`) sind Kandidaten für Welle 3.

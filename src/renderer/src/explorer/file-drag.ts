@@ -3,6 +3,8 @@
  * liegt nur eine zufällige Marke. Was eingefügt wird, merkt sich das Fenster
  * selbst: Daten von außen kann jedes Programm beliebig füllen.
  */
+import type { PaneId } from '../../../shared/pane'
+
 const DRAG_TYPE = 'application/x-minimap-file'
 
 /** Der neueste Zug. Er darf stehen bleiben: Seine Marke trägt nichts anderes. */
@@ -57,15 +59,35 @@ export function startSessionDrag(data: DataTransfer, sessionId: string): void {
   data.effectAllowed = 'move'
 }
 
-/** Datei oder Session: beides nehmen die Randzonen an, einen Ordner nicht. */
+const PANE_TYPE = 'application/x-minimap-pane'
+
+/** Der neueste Zug eines Feldes an seiner Kopfzeile (app-rahmen/40), mit eigener Marke. */
+let latestPane: { token: string; pane: PaneId } | undefined
+
+/** Ein Feld wird an seiner Kopfzeile gezogen. */
+export function startPaneDrag(data: DataTransfer, pane: PaneId): void {
+  latestPane = { token: crypto.randomUUID(), pane }
+  data.setData(PANE_TYPE, latestPane.token)
+  data.effectAllowed = 'move'
+}
+
+/** Datei, Session oder Feld: das nehmen die Randzonen an, einen Ordner nicht. */
 export function isEdgeDrag(data: DataTransfer | null): boolean {
-  return (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) || !!data?.types.includes(SESSION_TYPE)
+  return (
+    (isFileDrag(data) && !data?.types.includes(FOLDER_TYPE)) ||
+    !!data?.types.includes(SESSION_TYPE) ||
+    !!data?.types.includes(PANE_TYPE)
+  )
 }
 
 /** Beim Loslassen am Rand. `undefined`: Das kommt nicht aus diesem Fenster. */
-export function droppedTarget(data: DataTransfer | null): { path: string } | { sessionId: string } | undefined {
+export function droppedTarget(
+  data: DataTransfer | null
+): { path: string } | { sessionId: string } | { pane: PaneId } | undefined {
   const path = droppedPath(data)
   if (path !== undefined) return { path }
+  const paneToken = data?.getData(PANE_TYPE)
+  if (paneToken && paneToken === latestPane?.token) return { pane: latestPane.pane }
   const token = data?.getData(SESSION_TYPE)
   if (token && token === latestSession?.token) return { sessionId: latestSession.sessionId }
   return undefined

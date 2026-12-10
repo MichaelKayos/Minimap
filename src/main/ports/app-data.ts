@@ -11,7 +11,8 @@ export const APP_FILES = {
   environments: 'environments.json',
   newSession: 'new-session.json',
   workflow: 'workflow.json',
-  startedFrom: 'started-from.json'
+  startedFrom: 'started-from.json',
+  layouts: 'layouts.json'
 } as const
 
 export type AppFile = (typeof APP_FILES)[keyof typeof APP_FILES]

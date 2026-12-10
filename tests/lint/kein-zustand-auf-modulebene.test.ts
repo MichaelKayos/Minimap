@@ -1,4 +1,4 @@
-// Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 174): `let`, `new Map`, `new Set`, `new WindowPart` und die
+// Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 177): `let`, `new Map`, `new Set`, `new WindowPart` und die
 // Setter `provide…`/`init…` auf Modulebene meldet ESLint (`moduleState`, `moduleSetter` in eslint.config.js),
 // außer in den Adaptern. Jeder Fall prüft den Text, als stünde er in der genannten ausgedachten Datei.
 import { describe, expect, it } from 'vitest'

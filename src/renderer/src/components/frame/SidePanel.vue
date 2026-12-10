@@ -253,7 +253,6 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
 }
 
 .switch [role='tab']:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -277,7 +276,6 @@ defineExpose({ show, reveal, focusCurrent, searchSessions })
 }
 
 .collapse:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
