@@ -162,7 +162,7 @@ describe('Feld an der Kopfzeile ziehen (app-rahmen/40)', () => {
   })
 })
 
-describe('„Neue Session“ und „Neues Terminal“ aus dem Popup ziehen (terminal/50)', () => {
+describe('„Neue Session“ und „Neues Terminal“ aus dem Popup ziehen (terminal/56)', () => {
   it.each(['session', 'shell'] as const)('gibt beim Loslassen „%s“ als Neues zurück, nur an den Rand', (what) => {
     const data = transfer()
     startNewDrag(data, what)

@@ -1,6 +1,6 @@
 // Shells sind keine Sessions (terminal/42, Entscheidung 12): Nur Raster, Felder,
 // Karte, Verlauf, die eigene Gruppe „Terminals“ im Session-Baum (terminal/45,
-// Entscheidung 2), „Daneben“ (terminal/50) und die gemerkte Anordnung
+// Entscheidung 2), „Daneben“ (terminal/56) und die gemerkte Anordnung
 // (terminal/48) lesen ihren Store. Kein Status-Zähler, Filter, keine
 // Benachrichtigung, keine Kosten und kein Canvas kennt sie.
 // Ein neuer Leser fällt hier auf und muss bewusst dazukommen.
@@ -38,7 +38,7 @@ it('nur Raster, Felder, Karte, Verlauf, die Gruppe „Terminals“, „Daneben�
     'composables/use-environment-followers.ts',
     'composables/use-go-commands.ts',
     'composables/use-view-history.ts',
-    // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/50).
+    // „Neues Terminal“ aus „Daneben“, gewählt oder an den Rand gezogen (terminal/56).
     'stores/drag.ts',
     'stores/layout-memory.ts',
     'stores/terminals.ts'

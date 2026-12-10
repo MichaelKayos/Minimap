@@ -341,7 +341,7 @@ export const useViewStore = defineStore('view', () => {
 
   /**
    * Ein neues Feld an der Seite `edge` des Feldes `pane` oder, mit `'root'`, am
-   * äußeren Rand, mit `content` oder leer (terminal/50). Es wird aktiv. Gibt
+   * äußeren Rand, mit `content` oder leer (terminal/56). Es wird aktiv. Gibt
    * seine ID, oder `undefined`, wenn keins entstand (kein solches Feld, keine
    * offene Anordnung, oder `content` stand schon in einem Feld).
    */

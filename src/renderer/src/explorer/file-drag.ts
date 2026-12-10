@@ -74,7 +74,7 @@ export function startPaneDrag(data: DataTransfer, pane: PaneId): void {
 
 const NEW_TYPE = 'application/x-minimap-new'
 
-/** Der neueste Zug einer der Karten „Neue Session“ und „Neues Terminal“ aus dem Popup (terminal/50). */
+/** Der neueste Zug einer der Karten „Neue Session“ und „Neues Terminal“ aus dem Popup (terminal/56). */
 let latestNew: { token: string; what: NewKind } | undefined
 
 /** Eine der beiden neuen Karten wird gezogen: Am Rand öffnet sie sich wie mit einer Seite gewählt. */

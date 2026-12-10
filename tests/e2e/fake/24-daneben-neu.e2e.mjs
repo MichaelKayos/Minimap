@@ -1,4 +1,4 @@
-// „Daneben“ bietet „Neue Session“ und „Neues Terminal“ (terminal/50): Karte wählen, dann eine
+// „Daneben“ bietet „Neue Session“ und „Neues Terminal“ (terminal/56): Karte wählen, dann eine
 // Seite mit Pfeiltaste; oder die Karte an einen Rand ziehen. Die Shell ist in der E2E
 // `tests/e2e/fixtures/fake-shell.cjs`. Den Start einer neuen Session an jeder Seite und die
 // Sperre ohne Claude Code prüfen die Unit-Tests (`drag.new.test.ts`, `SessionPicker.test.ts`).

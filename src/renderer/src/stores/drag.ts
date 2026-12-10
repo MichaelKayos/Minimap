@@ -137,7 +137,7 @@ export const useDragStore = defineStore('drag', () => {
     else if ('sessionId' in dropped) terminals.openSessionAt(target, dropped.sessionId)
   }
 
-  /** „Neue Session“ oder „Neues Terminal“ im neuen Feld an der Randzone (terminal/50). */
+  /** „Neue Session“ oder „Neues Terminal“ im neuen Feld an der Randzone (terminal/56). */
   function openNewAt(target: DropTarget, what: NewKind): void {
     if (what === 'shell') shells.openAt(target)
     else void newSessions.startAt(target)
@@ -151,7 +151,7 @@ export const useDragStore = defineStore('drag', () => {
     terminals.openSessionAt({ pane: chosen.pane, edge }, sessionId)
   }
 
-  /** „Neue Session“ oder „Neues Terminal“ an einer gewählten Seite des Feldes, aus dem das Popup kam (terminal/50). */
+  /** „Neue Session“ oder „Neues Terminal“ an einer gewählten Seite des Feldes, aus dem das Popup kam (terminal/56). */
   function chooseNewAtEdge(edge: Edge, what: NewKind): void {
     const chosen = pickerFor.value
     if (picker.value !== 'open' || chosen?.mode !== 'beside') return

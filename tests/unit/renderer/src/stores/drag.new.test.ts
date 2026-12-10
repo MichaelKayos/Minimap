@@ -11,7 +11,7 @@ import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
 
-/** „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ (terminal/50). */
+/** „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ (terminal/56). */
 
 let api: FakeApi
 let drag: ReturnType<typeof useDragStore>

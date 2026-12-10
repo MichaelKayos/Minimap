@@ -221,7 +221,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * „Neue Session“ im Fenster „Daneben“ (terminal/50): derselbe Schnellstart,
+   * „Neue Session“ im Fenster „Daneben“ (terminal/56): derselbe Schnellstart,
    * mit derselben Sperre ohne Claude Code, aber im neuen Feld an der Seite
    * `target` des Feldes, aus dem das Fenster kam, oder am äußeren Rand.
    */

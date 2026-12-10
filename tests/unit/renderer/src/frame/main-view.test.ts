@@ -102,7 +102,7 @@ const transitions: [string, View, ViewEvent, View][] = [
     split(file('x.md'), terminal('a'), 'base')
   ],
   [
-    'leeres Feld am äußeren Rand, für einen Start (terminal/50): neu und aktiv',
+    'leeres Feld am äußeren Rand, für einen Start (terminal/56): neu und aktiv',
     split(terminal('a'), file('x.md')),
     { type: 'splitRoot', edge: 'top' },
     {

@@ -28,7 +28,7 @@ import type { Edge } from '../../frame/layout'
  * („Session wählen“) kommt die gewählte Session in dieses Feld. Sobald das
  * Ziehen beginnt, wird das Popup unsichtbar; es bleibt im Dokument, bis das
  * Ziehen endet, sonst käme das Ende nicht an der Quelle an. Vor den Sessions
- * stehen daneben immer „Neue Session“ und „Neues Terminal“ (terminal/50):
+ * stehen daneben immer „Neue Session“ und „Neues Terminal“ (terminal/56):
  * gewählt und mit einer Seite bestätigt oder an einen Rand gezogen, entsteht
  * dort ein neues Feld mit einer neuen Session bzw. Shell. Die Seite geht auch
  * mit den Pfeiltasten.
@@ -87,7 +87,7 @@ const ordered = computed(() => [
 const choosable = computed(() => props.sessions.filter((session) => !unavailable(session)))
 /**
  * Für ein leeres Feld: Sessions gibt es, aber keine lässt sich wählen; statt gesperrter Knöpfe sagt das
- * Popup das. Daneben gibt es immer „Neues Terminal“ (terminal/50).
+ * Popup das. Daneben gibt es immer „Neues Terminal“ (terminal/56).
  */
 const nothingToChoose = computed(() => into.value && props.sessions.length > 0 && choosable.value.length === 0)
 
@@ -199,7 +199,7 @@ onMounted(() => {
   if (document.activeElement instanceof HTMLElement) opener = document.activeElement
   const [only, ...others] = choosable.value
   // Für ein leeres Feld kommt nur eine Session in Frage: Sie ist gleich gewählt. Daneben
-  // stehen immer auch „Neue Session“ und „Neues Terminal“ (terminal/50).
+  // stehen immer auch „Neue Session“ und „Neues Terminal“ (terminal/56).
   if (into.value && only && others.length === 0) return void select(only)
   popup.value?.focus({ preventScroll: true })
 })

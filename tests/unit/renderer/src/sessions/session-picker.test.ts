@@ -57,7 +57,7 @@ describe('Titel der Karte', () => {
   })
 })
 
-describe('Neue Session und neues Terminal im Fenster „Daneben“ (terminal/50)', () => {
+describe('Neue Session und neues Terminal im Fenster „Daneben“ (terminal/56)', () => {
   it.each([
     ['session', undefined, false],
     ['session', 'claudeUnavailable', true],

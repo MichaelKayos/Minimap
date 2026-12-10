@@ -81,14 +81,14 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('daneben gibt es immer etwas zu wählen: „Neues Terminal“ (terminal/50)', () => {
+  it('daneben gibt es immer etwas zu wählen: „Neues Terminal“ (terminal/56)', () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
     expect(wrapper.get('.selection').text()).toBe('')
     expect(sideButtons(wrapper)).toHaveLength(4)
     wrapper.unmount()
   })
 
-  it('wählt für ein leeres Feld die einzige wählbare Session gleich; daneben nicht (terminal/50)', async () => {
+  it('wählt für ein leeres Feld die einzige wählbare Session gleich; daneben nicht (terminal/56)', async () => {
     const { wrapper } = mountPicker([sessions[0]!, sessions[1]!], { mode: 'into' })
     await wrapper.vm.$nextTick()
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
@@ -116,7 +116,7 @@ describe('SessionPicker', () => {
     wrapper.unmount()
   })
 
-  it('zeigt vor allen Sessions „Neue Session“ und „Neues Terminal“, mit Zeichen und ohne Angaben (terminal/50)', () => {
+  it('zeigt vor allen Sessions „Neue Session“ und „Neues Terminal“, mit Zeichen und ohne Angaben (terminal/56)', () => {
     const { wrapper } = mountPicker()
     const cards = wrapper.findAll('article.card')
     expect(cards).toHaveLength(6)

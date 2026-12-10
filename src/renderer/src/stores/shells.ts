@@ -146,7 +146,7 @@ export const useShellsStore = defineStore('shells', () => {
   ])
 
   /**
-   * „Neues Terminal“ im Fenster „Daneben“ (terminal/50): eine neue Shell im neuen
+   * „Neues Terminal“ im Fenster „Daneben“ (terminal/56): eine neue Shell im neuen
    * Feld an der Seite `target` eines Feldes oder am äußeren Rand; es wird aktiv.
    * Ohne offene Anordnung oder ohne dieses Feld entsteht keine Shell.
    */

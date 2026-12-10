@@ -37,7 +37,7 @@ export type ViewEvent =
   | { type: 'split'; edge: Edge; pane?: PaneId | undefined; content?: Content | undefined }
   /**
    * Der äußere Rand des Hauptbereichs: `content` (ohne: leer, für einen Start,
-   * terminal/50) als Spalte oder Zeile über die ganze Höhe oder Breite.
+   * terminal/56) als Spalte oder Zeile über die ganze Höhe oder Breite.
    */
   | { type: 'splitRoot'; edge: Edge; content?: Content | undefined }
   /**

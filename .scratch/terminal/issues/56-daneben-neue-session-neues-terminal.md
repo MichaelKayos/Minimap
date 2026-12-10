@@ -1,4 +1,4 @@
-# 50: „Daneben“ bietet „Neue Session“ und „Neues Terminal“
+# 56: „Daneben“ bietet „Neue Session“ und „Neues Terminal“
 
 **What to build:** Das Fenster „Session daneben öffnen“ (Knopf „Daneben“ in der Kopfzeile eines Feldes, `SessionPicker.vue`) zeigt vor den Sessions immer zwei Karten „Neue Session“ und „Neues Terminal“. Wer eine davon wählt und dann eine Seite (Links, Rechts, Oben, Unten), startet eine neue Session bzw. öffnet eine neue Shell in einem neuen Feld an dieser Seite des Feldes, von dem aus „Daneben“ geöffnet wurde.
 
@@ -25,3 +25,4 @@ Plan: [Shell](../specs/shell.md), Entscheidung 23 (dazu 21, 22). Wunsch des Nutz
 
 - 2026-12-10, angelegt aus dem Wunsch des Nutzers (Bildschirmfoto „Open a session beside“).
 - 2026-12-10, Triage: Alle Kriterien sind auf der Basis von 42 baubar, keins hängt an einem parallelen Ticket. Wo der Plan schweigt: (1) Die Pfeiltasten wählen die Seite für alles Gewählte, auch für eine Session (das Fenster hatte noch keine); nur im Modus „daneben“, erst wenn etwas Wählbares gewählt ist. (2) „Keine Session verfügbar.“ steht nur noch im Modus für ein leeres Feld; daneben stehen immer die beiden Karten. (3) Zeichen: „Neue Session“ trägt das Plus wie die Karte im Raster (ein eigenes Session-Zeichen gibt es nicht), „Neues Terminal“ das Terminal-Zeichen wie sein Knopf. (4) Keine neuen Texte: die Karten nehmen „Neue Session“ und „Neues Terminal“ aus dem Katalog, die gesperrte Karte den Satz der Sperre als Tooltip wie im Raster; Überschrift, Hinweis und „Erst eine Session wählen.“ bleiben. (5) Am äußeren Rand geht beides wie bei Sessions (ganze Höhe bzw. Breite). (6) Scheitert der Start, geht das neue Feld wieder, wie bei „Neue Session“ neben dem aktiven Feld (terminal/35).
+- 2026-12-10, Integration mit PR 20: umnummeriert von 50 auf 56, weil PR 20 `terminal/50` (`useXterm`) vergab. Beim Merge mit dem neu gestalteten Fenster (✕ oben, Seiten mit Pfeil, kein Titel der Auswahl unten) stehen die beiden Karten weiter vor den Sessions; „Keine andere Session zum Öffnen.“ und das sofortige Wählen der einzigen Session gelten nur noch für ein leeres Feld, daneben gibt es immer „Neues Terminal“.

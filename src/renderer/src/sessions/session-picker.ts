@@ -21,7 +21,7 @@ export function cardTitle(
   return state.unavailable ? words.withReason(title, words.locationUnknown) : title
 }
 
-/** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/50). */
+/** Was die Karten „Neue Session“ und „Neues Terminal“ im Fenster „Daneben“ öffnen (terminal/56). */
 export type NewKind = 'session' | 'shell'
 
 /** Was im Fenster „Daneben“ gewählt ist: eine Session oder eine der beiden neuen Karten. */
