@@ -3,9 +3,10 @@
  * Eine Seite, die mehr schickt, ist kaputt oder nicht die App.
  */
 import * as v from 'valibot'
-import type { Failure } from '../failure'
+import { FAILURE_KINDS, type Failure } from '../failure'
 import { FILE_REASONS } from '../file-problem'
 import type { TerminalSize } from '../terminal'
+import { schemaOf } from './define'
 
 /** So viele Zeichen gehen höchstens auf einmal in ein Terminal, auch beim Einfügen. */
 export const MAX_TERMINAL_TEXT = 1_000_000
@@ -36,7 +37,7 @@ const count = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_CELL
 export const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_CELLS))
 
 /** Die Größe eines Terminals. */
-export const size = v.object({ cols: count, rows: count }) satisfies v.GenericSchema<TerminalSize>
+export const size = schemaOf<TerminalSize>()(v.object({ cols: count, rows: count }))
 
 /** Text für ein Terminal oder die Zwischenablage. */
 export const terminalText = v.pipe(v.string(), v.maxLength(MAX_TERMINAL_TEXT))
@@ -48,22 +49,7 @@ export const prompt = v.pipe(v.string(), v.maxLength(MAX_PROMPT))
 export const name = v.pipe(v.string(), v.maxLength(MAX_NAME))
 
 /** Ein Fehler als Ergebnis (`../failure`), in Ergebnissen mehrerer Bereiche. */
-export const failure = v.object({
-  kind: v.picklist([
-    'workspace-trust',
-    'bypass-disclaimer',
-    'ended-in-terminal',
-    'cli-failed',
-    'invalid-input',
-    'busy',
-    'elsewhere',
-    'not-running',
-    'gone',
-    'not-ready',
-    'unexpected'
-  ]),
-  message: v.string()
-}) satisfies v.GenericSchema<Failure>
+export const failure = schemaOf<Failure>()(v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() }))
 
 /**
  * Die Felder eines Dateifehlers (`FileProblem` in `../file-problem`): Grund und

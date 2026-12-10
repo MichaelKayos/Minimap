@@ -20,15 +20,17 @@ import { failure, name, requestId, revision, sessionId } from './values'
 
 const menuAction = v.picklist(sessionMenuCommandIds)
 
-const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.pipe(
-  v.array(
-    v.object({
-      action: menuAction,
-      label: name,
-      enabled: v.boolean()
-    })
-  ),
-  v.maxLength(10)
+const menuEntries = schemaOf<SessionMenuEntry[]>()(
+  v.pipe(
+    v.array(
+      v.object({
+        action: menuAction,
+        label: name,
+        enabled: v.boolean()
+      })
+    ),
+    v.maxLength(10)
+  )
 )
 
 const status = v.picklist(sessionStatuses)
@@ -111,13 +113,13 @@ const progress = schemaOf<SessionProgress>()(
 
 export const sessions = {
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
-  list: request('sessions.list', { in: none, out: sessionList }),
+  list: request('sessions.list', { in: none, out: sessionList, reads: true }),
   /** Jede neue Liste. `revision` ist derselbe Zähler wie bei `list`. */
   changed: event('sessions.changed', sessionList),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
-  history: request('sessions.history', { in: sessionId, out: history }),
+  history: request('sessions.history', { in: sessionId, out: history, reads: true }),
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
-  overviews: request('sessions.overviews', { in: none, out: overviews }),
+  overviews: request('sessions.overviews', { in: none, out: overviews, reads: true }),
   /** Jeder neue Stand der Übersichten. */
   overviewsChanged: event('sessions.overviews-changed', overviews),
   /**
@@ -152,7 +154,7 @@ export const sessions = {
   /** Archiviert eine Session der Umgebung über das Agent SDK (Session-Baum, sessions/42). */
   archive: request('sessions.archive', { in: sessionId, out: schemaOf<ArchiveSessionResult>()(renameResult) }),
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
-  showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }) }),
+  showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }), reads: true }),
   /** Was im Rechtsklick-Menü gewählt wurde. */
   menuChosen: event(
     'sessions.menu-chosen',

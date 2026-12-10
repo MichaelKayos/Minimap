@@ -48,7 +48,10 @@ export const explorer = {
    * neuen kommt sein Inhalt über `listing`, danach bei jeder Änderung. Dort
    * vorher anmelden.
    */
-  showFolders: message('explorer.show-folders', { in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)) }),
+  showFolders: message('explorer.show-folders', {
+    in: v.pipe(v.array(path), v.maxLength(MAX_SHOWN_FOLDERS)),
+    reads: true
+  }),
   listing: event('explorer.listing', listing),
   /**
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
@@ -68,7 +71,8 @@ export const explorer = {
       canOpenBeside: v.boolean(),
       newSession: v.boolean(),
       newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
-    })
+    }),
+    reads: true
   }),
   insertChosen: event('explorer.insert-chosen', v.string()),
   besideChosen: event('explorer.beside-chosen', v.string()),

@@ -51,11 +51,12 @@ export const preview = {
    * vorher anmelden.
    */
   show: message('preview.show', {
-    in: v.object({ slot: previewSlot, path: v.optional(path) })
+    in: v.object({ slot: previewSlot, path: v.optional(path) }),
+    reads: true
   }),
   update: event('preview.update', previewUpdate),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
-  openFile: request('preview.open-file', { in: path, out: v.nullable(v.string()) }),
+  openFile: request('preview.open-file', { in: path, out: v.nullable(v.string()), reads: true }),
   /**
    * Schreibt den Text in die Datei der Umgebung. `expectedHash` ist der Stand,
    * den der Editor geladen hat (`null`: Die Datei sollte fehlen). Hat sie sich
@@ -73,7 +74,7 @@ export const preview = {
   /** Im Menü wurde „Speichern“ gewählt, auch mit dem Kürzel. */
   saveRequested: event('preview.save-requested', nothing),
   /** Ob „Automatisch speichern“ an ist. Gilt für die ganze App. */
-  autoSave: request('preview.auto-save', { in: none, out: v.boolean() }),
+  autoSave: request('preview.auto-save', { in: none, out: v.boolean(), reads: true }),
   /** Jede Änderung des Schalters, auch aus einem anderen Fenster. Geht an alle Fenster. */
   autoSaveChanged: event('preview.auto-save-changed', v.boolean())
 }

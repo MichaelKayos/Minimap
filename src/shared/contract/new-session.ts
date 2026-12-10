@@ -18,14 +18,16 @@ import { failure, name, path, prompt, requestId, size, terminalText } from './va
 
 const model = v.optional(v.picklist(models))
 
-const newSessionRequest: v.GenericSchema<NewSessionRequest> = v.object({
-  folder: path,
-  model,
-  effort: v.optional(v.picklist(efforts)),
-  permissionMode: v.optional(v.picklist(permissionModes)),
-  name,
-  prompt
-})
+const newSessionRequest = schemaOf<NewSessionRequest>()(
+  v.object({
+    folder: path,
+    model,
+    effort: v.optional(v.picklist(efforts)),
+    permissionMode: v.optional(v.picklist(permissionModes)),
+    name,
+    prompt
+  })
+)
 
 const choices = schemaOf<NewSessionChoices>()(
   v.object({
@@ -57,9 +59,9 @@ export const newSession = {
     out: startResult
   }),
   /** Womit der Dialog beginnt. */
-  form: request('new-session.form', { in: none, out: schemaOf<NewSessionForm>()(v.object({ choices })) }),
+  form: request('new-session.form', { in: none, out: schemaOf<NewSessionForm>()(v.object({ choices })), reads: true }),
   /** Die gemerkte Wahl für den Schnellstart, blass auf der Karte (U10). */
-  choices: request('new-session.choices', { in: none, out: choices }),
+  choices: request('new-session.choices', { in: none, out: choices, reads: true }),
   /** „Zurücksetzen“ im Dialog: vergisst die gemerkte Wahl. */
   resetChoices: request('new-session.reset-choices', { in: none, out: nothing }),
   /** Die gemerkte Wahl hat sich geändert, durch einen Start aus dem Dialog oder „Zurücksetzen“. */
@@ -67,7 +69,8 @@ export const newSession = {
   /** Die wählbaren Startordner der Umgebung. */
   folders: request('new-session.folders', {
     in: none,
-    out: schemaOf<FolderList>()(v.object({ folders: v.array(v.string()), truncated: v.boolean() }))
+    out: schemaOf<FolderList>()(v.object({ folders: v.array(v.string()), truncated: v.boolean() })),
+    reads: true
   }),
   /**
    * Was bei diesem Startordner ohne Schalter nach den Claude-Einstellungen
@@ -81,7 +84,8 @@ export const newSession = {
         effort: v.optional(v.string()),
         permissionMode: v.optional(v.string())
       })
-    )
+    ),
+    reads: true
   }),
   /** Die Ausgabe des Terminals eines Starts. */
   terminalData: event(
@@ -94,10 +98,13 @@ export const newSession = {
     schemaOf<StartTerminalExit>()(v.object({ requestId: v.number(), exit: ptyExit }))
   ),
   /** Eingabe in das Terminal eines Starts. */
-  writeTerminal: message('new-session.write-terminal', { in: v.object({ requestId, data: terminalText }) }),
-  resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }) }),
+  writeTerminal: message('new-session.write-terminal', {
+    in: v.object({ requestId, data: terminalText }),
+    reads: true
+  }),
+  resizeTerminal: message('new-session.resize-terminal', { in: v.object({ requestId, size }), reads: true }),
   /** Das Fenster zeigt das Terminal nicht mehr: Der Start darin endet. */
-  closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }) }),
+  closeTerminal: message('new-session.close-terminal', { in: v.object({ requestId }), reads: true }),
   /** Im Menü wurde „Neue Session“ gewählt. */
   requested: event('new-session.requested', nothing),
   /** Im Menü wurde der Dialog „Neue Session“ gewählt. */

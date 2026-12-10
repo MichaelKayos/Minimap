@@ -62,56 +62,60 @@ const epicId = v.pipe(
 const epicOrNone = v.union([v.literal(''), epicId])
 const text = (max: number): v.GenericSchema<string> => v.pipe(v.string(), v.maxLength(max))
 
-const config: v.GenericSchema<WorkflowConfig> = v.object({
-  root: path,
-  columns: v.pipe(
-    v.array(v.object({ id: columnId, title: text(MAX_COLUMN_TITLE), color: v.picklist(columnColors) })),
-    v.maxLength(MAX_COLUMNS)
-  ),
-  mapping: v.object(
-    Object.fromEntries(triageStatuses.map((status) => [status, columnId])) as Record<
-      (typeof triageStatuses)[number],
-      typeof columnId
-    >
-  ),
-  fallback: columnId,
-  sessionTarget: columnId,
-  prompt: text(MAX_PROMPT_TEMPLATE),
-  ticketSession: v.boolean(),
-  featureSession: v.boolean(),
-  featurePrompt: text(MAX_PROMPT_TEMPLATE),
-  boardPrompt: text(MAX_PROMPT_TEMPLATE),
-  /** Dieselben Grenzen wie `normalizeConfig`, damit jede gelesene Konfiguration auch gespeichert werden kann. */
-  epics: v.pipe(
-    v.array(
-      v.object({
-        id: epicId,
-        title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
-        description: text(MAX_EPIC_DESCRIPTION)
-      })
+const config = schemaOf<WorkflowConfig>()(
+  v.object({
+    root: path,
+    columns: v.pipe(
+      v.array(v.object({ id: columnId, title: text(MAX_COLUMN_TITLE), color: v.picklist(columnColors) })),
+      v.maxLength(MAX_COLUMNS)
     ),
-    v.maxLength(MAX_EPICS)
-  )
-})
+    mapping: v.object(
+      Object.fromEntries(triageStatuses.map((status) => [status, columnId])) as Record<
+        (typeof triageStatuses)[number],
+        typeof columnId
+      >
+    ),
+    fallback: columnId,
+    sessionTarget: columnId,
+    prompt: text(MAX_PROMPT_TEMPLATE),
+    ticketSession: v.boolean(),
+    featureSession: v.boolean(),
+    featurePrompt: text(MAX_PROMPT_TEMPLATE),
+    boardPrompt: text(MAX_PROMPT_TEMPLATE),
+    /** Dieselben Grenzen wie `normalizeConfig`, damit jede gelesene Konfiguration auch gespeichert werden kann. */
+    epics: v.pipe(
+      v.array(
+        v.object({
+          id: epicId,
+          title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
+          description: text(MAX_EPIC_DESCRIPTION)
+        })
+      ),
+      v.maxLength(MAX_EPICS)
+    )
+  })
+)
 
 const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))
 /** Wie die Datei es nennt; kann leer sein. */
 const criterionLabel = v.pipe(v.string(), v.maxLength(5_000))
 
-const change: v.GenericSchema<TicketChange> = v.variant('kind', [
-  v.object({ kind: v.literal('stage'), stage: columnId }),
-  v.object({ kind: v.literal('criterion'), index, label: criterionLabel, checked: v.boolean() }),
-  v.object({ kind: v.literal('addCriterion'), label: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)) }),
-  v.object({ kind: v.literal('removeCriterion'), index, label: criterionLabel }),
-  v.object({ kind: v.literal('resolve') }),
-  v.object({ kind: v.literal('reopen') }),
-  v.object({ kind: v.literal('archive') }),
-  v.object({ kind: v.literal('restore') }),
-  v.object({ kind: v.literal('addReference'), path: filledPath }),
-  v.object({ kind: v.literal('removeReference'), path: filledPath }),
-  v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) }),
-  v.object({ kind: v.literal('status'), status: v.picklist(manualStatuses) })
-])
+const change = schemaOf<TicketChange>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('stage'), stage: columnId }),
+    v.object({ kind: v.literal('criterion'), index, label: criterionLabel, checked: v.boolean() }),
+    v.object({ kind: v.literal('addCriterion'), label: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)) }),
+    v.object({ kind: v.literal('removeCriterion'), index, label: criterionLabel }),
+    v.object({ kind: v.literal('resolve') }),
+    v.object({ kind: v.literal('reopen') }),
+    v.object({ kind: v.literal('archive') }),
+    v.object({ kind: v.literal('restore') }),
+    v.object({ kind: v.literal('addReference'), path: filledPath }),
+    v.object({ kind: v.literal('removeReference'), path: filledPath }),
+    v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) }),
+    v.object({ kind: v.literal('status'), status: v.picklist(manualStatuses) })
+  ])
+)
 
 /** Ein Bild für ein neues Bug-Ticket: Typ und Bytes, je höchstens `MAX_TICKET_IMAGE_BYTES`. */
 const image = v.object({
@@ -129,15 +133,17 @@ const configHash = text(128)
 const templateId = v.pipe(v.string(), v.maxLength(MAX_TEMPLATE_ID), v.check(isTemplateId))
 const templateOrigin = v.picklist(['repo', 'local'])
 const templateEntryList = v.pipe(v.array(v.picklist(templateEntries)), v.maxLength(templateEntries.length))
-const templateContent: v.GenericSchema<TemplateContent> = v.object({
-  name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_TEMPLATE_NAME)),
-  description: text(MAX_TEMPLATE_DESCRIPTION),
-  entries: templateEntryList,
-  defaults: templateEntryList,
-  /** Fehlt: `sessionTarget` der Konfiguration; `''`: Das Ticket bleibt stehen. */
-  target: v.optional(columnId),
-  prompt: text(MAX_TEMPLATE_PROMPT)
-})
+const templateContent = schemaOf<TemplateContent>()(
+  v.object({
+    name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_TEMPLATE_NAME)),
+    description: text(MAX_TEMPLATE_DESCRIPTION),
+    entries: templateEntryList,
+    defaults: templateEntryList,
+    /** Fehlt: `sessionTarget` der Konfiguration; `''`: Das Ticket bleibt stehen. */
+    target: v.optional(columnId),
+    prompt: text(MAX_TEMPLATE_PROMPT)
+  })
+)
 
 // Was der Hauptprozess schickt: nur der Aufbau, ohne die Grenzen der Eingaben.
 
@@ -375,13 +381,13 @@ export const workflow = {
    * `snapshot`, danach bei jeder Änderung im Basisordner. Dort vorher anmelden.
    * Scheitert das Lesen der Konfiguration, lehnt die Anfrage ab; kein Stand kommt.
    */
-  show: request('workflow.show', { in: none, out: nothing }),
+  show: request('workflow.show', { in: none, out: nothing, reads: true }),
   snapshot: event('workflow.snapshot', snapshot),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:
    * `.minimap/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
    */
-  config: request('workflow.config', { in: none, out: configState }),
+  config: request('workflow.config', { in: none, out: configState, reads: true }),
   /**
    * Speichert sie, wenn der Basisordner taugt; sonst kommt der Grund. Kommt
    * die Konfiguration aus dem Repository, schreibt die App die Datei, aber nur,
@@ -400,7 +406,7 @@ export const workflow = {
    * Session starten“ je Dialog: gilt für alle Boards, gemerkt in den
    * Einstellungen des Nutzers.
    */
-  preferences: request('workflow.preferences', { in: none, out: boardPreferences }),
+  preferences: request('workflow.preferences', { in: none, out: boardPreferences, reads: true }),
   setPreferences: message('workflow.set-preferences', {
     in: v.partial(
       v.object({
@@ -419,7 +425,8 @@ export const workflow = {
    */
   backlogCollapsed: request('workflow.backlog-collapsed', {
     in: none,
-    out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS))))
+    out: schemaOf<Record<string, BacklogSection[]>>()(v.record(v.string(), v.array(v.picklist(BACKLOG_SECTIONS)))),
+    reads: true
   }),
   /** Der Nutzer hat in dieser Umgebung einen Abschnitt des Feature Backlogs auf- oder zugeklappt. */
   setBacklogCollapsed: message('workflow.set-backlog-collapsed', {
@@ -429,7 +436,7 @@ export const workflow = {
     })
   }),
   /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
-  checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem) }),
+  checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem), reads: true }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
     in: v.object({ path: filledPath, hash: text(128), change }),
@@ -454,7 +461,8 @@ export const workflow = {
    */
   ticketImage: request('workflow.ticket-image', {
     in: v.object({ ticket: filledPath, src: v.pipe(v.string(), v.nonEmpty(), v.maxLength(1_000)) }),
-    out: ticketImageFile
+    out: ticketImageFile,
+    reads: true
   }),
   /** `complete`: Einen vorhandenen Ordner nur um Fehlendes ergänzen. */
   createFeature: request('workflow.create-feature', {
@@ -517,7 +525,7 @@ export const workflow = {
    * werden: So überstehen sie ein Neuladen des Fensters und gelten in allen
    * Fenstern der Umgebung (nicht über einen Neustart der App).
    */
-  pendingLinks: request('workflow.pending-links', { in: none, out: pendingLinks }),
+  pendingLinks: request('workflow.pending-links', { in: none, out: pendingLinks, reads: true }),
   rememberLink: message('workflow.remember-link', {
     in: v.object({ sessionId, path: filledPath, stage: v.optional(columnId) })
   }),
@@ -530,7 +538,7 @@ export const workflow = {
    * (`mergeTemplates`). Danach kommen Änderungen über `templatesChanged`;
    * beobachtet wird ab `show`.
    */
-  templates: request('workflow.templates', { in: none, out: templateLists }),
+  templates: request('workflow.templates', { in: none, out: templateLists, reads: true }),
   /** Die Vorlagen haben sich geändert: von außen, aus einem anderen Fenster oder durch eigenes Schreiben. */
   templatesChanged: event('workflow.templates-changed', templateLists),
   /**
@@ -559,11 +567,16 @@ export const workflow = {
    * schreibt nicht durch Verweise aus dem Ordner hinaus. Je Vorlage `create`
    * oder `skip` mit Grund (`SeedEntry`). Danach kommt `templatesChanged`.
    */
-  planTemplates: request('workflow.plan-templates', { in: v.object({ origin: templateOrigin }), out: seedEntries }),
+  planTemplates: request('workflow.plan-templates', {
+    in: v.object({ origin: templateOrigin }),
+    out: seedEntries,
+    reads: true
+  }),
   seedTemplates: request('workflow.seed-templates', { in: v.object({ origin: templateOrigin }), out: seedEntries }),
   /** Gibt es diese Dateien? Für Referenzen, deren Datei fehlt. */
   existing: request('workflow.existing', {
     in: v.pipe(v.array(path), v.maxLength(MAX_REFERENCE_PATHS)),
-    out: v.record(v.string(), v.boolean())
+    out: v.record(v.string(), v.boolean()),
+    reads: true
   })
 }

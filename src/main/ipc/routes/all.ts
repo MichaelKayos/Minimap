@@ -1,4 +1,7 @@
-/** Alle Routen der App an einer Stelle. Der Test `coverage.test.ts` prüft diese Liste gegen den Vertrag. */
+/**
+ * Alle Routen der App an einer Stelle. Je Bereich prüft `router.area` beim Übersetzen, dass jeder Eintrag einen
+ * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
+ */
 import type { AppFiles } from '../../host/app-files'
 import type { AutoSave } from '../../explorer/auto-save'
 import type { ClaudeReady } from '../../claude-check/claude-ready'
@@ -103,7 +106,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       routeEnvironments(router, parts.opener, log),
       routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
       routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
-      routeGit(router, gitFiles, registry, scopeOf, log),
+      routeGit(router, gitFiles, registry, scopeOf),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),

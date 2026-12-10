@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bySession } from '../../../../src/shared/contract/by-session'
+import { byKey } from '../../../../src/shared/contract/by-key'
 import type { Listen } from '../../../../src/shared/contract/client'
 
 /** Wie die Verteilung des Clients: merkt sich die Abonnenten je Kanal. */
@@ -13,10 +13,10 @@ function fakeListen() {
   return { listen, emit }
 }
 
-describe('bySession', () => {
+describe('byKey', () => {
   it('ruft bei 30 offenen Terminals je Ereignis genau einen Empfänger', () => {
     const { listen, emit } = fakeListen()
-    const subscribe = bySession<{ sessionId: string }>(listen, 'terminal.exit')
+    const subscribe = byKey(listen, 'terminal.exit', 'sessionId')
     const listeners = Array.from({ length: 30 }, (_, index) => {
       const listener = vi.fn()
       subscribe(`s${index}`, listener)
@@ -31,7 +31,7 @@ describe('bySession', () => {
 
   it('meldet nach dem Abmelden nichts mehr', () => {
     const { listen, emit } = fakeListen()
-    const subscribe = bySession<{ sessionId: string }>(listen, 'terminal.exit')
+    const subscribe = byKey(listen, 'terminal.exit', 'sessionId')
     const listener = vi.fn()
 
     subscribe('a', listener)()
@@ -42,7 +42,7 @@ describe('bySession', () => {
 
   it('lässt beim Ersetzen das neue Terminal angemeldet, auch wenn das alte sich abmeldet', () => {
     const { listen, emit } = fakeListen()
-    const subscribe = bySession<{ sessionId: string }>(listen, 'terminal.data')
+    const subscribe = byKey(listen, 'terminal.data', 'sessionId')
     const old = vi.fn()
     const replacement = vi.fn()
 
@@ -53,5 +53,18 @@ describe('bySession', () => {
 
     expect(old).not.toHaveBeenCalled()
     expect(replacement).toHaveBeenCalledTimes(1)
+  })
+
+  it('ordnet nach dem Feld, das der Eintrag nennt, und übergeht Werte ohne dieses Feld', () => {
+    const { listen, emit } = fakeListen()
+    const subscribe = byKey(listen, 'area.changed', 'id')
+    const listener = vi.fn()
+
+    subscribe('x', listener)
+    emit('area.changed', { sessionId: 'x' })
+    emit('area.changed', null)
+    emit('area.changed', { id: 'x' })
+
+    expect(listener.mock.calls).toEqual([[{ id: 'x' }]])
   })
 })
