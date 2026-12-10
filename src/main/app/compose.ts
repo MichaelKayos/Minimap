@@ -297,7 +297,16 @@ function build(
   })
   own(sessions)
   // Die Bündel für Fortsetzen, Beenden, Umbenennen und Archivieren baut das Modul Sessions.
-  const actions = sessionActions(sessions, { platform, cli, data: claudeData, files, dialog, scopeOf, terminals })
+  const actions = sessionActions(sessions, {
+    platform,
+    cli,
+    data: claudeData,
+    files,
+    dialog,
+    scopeOf,
+    terminals,
+    worktrees
+  })
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(

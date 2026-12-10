@@ -112,4 +112,17 @@ describe('Start mit den Variablen des Worktrees (worktree-management/07)', () =>
     await cli.startInBackground({ folder: '' }, '/w')
     expect(runClaude).toHaveBeenLastCalledWith(['--bg'], { cwd: '/w', timing: 'bg' })
   })
+
+  it('auch beim Fortsetzen einer Session im Worktree', async () => {
+    const runClaude = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
+    const cli = claudeCli({ runClaude })
+    await cli.resumeInBackground('s1', '/w', { MINIMAP_PORT_BASE: '41020' })
+    expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--resume', 's1'], {
+      cwd: '/w',
+      timing: 'bg',
+      env: { MINIMAP_PORT_BASE: '41020' }
+    })
+    await cli.resumeInBackground('s1', '/w')
+    expect(runClaude).toHaveBeenLastCalledWith(['--bg', '--resume', 's1'], { cwd: '/w', timing: 'bg' })
+  })
 })

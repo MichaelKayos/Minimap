@@ -9,6 +9,7 @@ import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { resumeSession, type ResumeDependencies } from '../../../../src/main/sessions/resume'
 import { createTerminals } from '../../../../src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
+import type { AgentWorktree } from '../../../../src/shared/git/worktree-agent'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -83,6 +84,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
     cwdInEnvironment: vi.fn(async () => folder),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),
     continuationOf: vi.fn(async () => undefined as string | undefined),
+    worktreeOf: vi.fn(async () => undefined as AgentWorktree | undefined),
     terminals,
     ...overrides
   }
@@ -179,9 +181,24 @@ describe('Fortsetzen im Hintergrund', () => {
     const deps = fake({ sessionIdOf: vi.fn(async () => 'gestartet') })
     const owner = window()
     expect(await resumeSession(deps, '/umgebung', 'gestartet', owner)).toEqual({ outcome: 'resumed' })
-    expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder)
+    expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder, undefined)
     expect(deps.sessionIdOf).toHaveBeenCalledWith('kurz')
     expect(deps.cli.stop).not.toHaveBeenCalled()
+    scopes.endScopeOf(owner)
+  })
+
+  it('eine Session im Worktree bekommt dieselben Variablen wie beim Start, samt Port-Block (worktree-management/07)', async () => {
+    const worktreeOf = vi.fn(async () => ({ name: '07-x', branch: 'minimap/wm/07-x', base: 'main', portBase: 41020 }))
+    const deps = fake({ sessionIdOf: vi.fn(async () => 'gestartet'), worktreeOf })
+    const owner = window()
+    expect(await resumeSession(deps, '/umgebung', 'gestartet', owner)).toEqual({ outcome: 'resumed' })
+    expect(worktreeOf).toHaveBeenCalledWith('/umgebung', folder)
+    expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder, {
+      MINIMAP_WORKTREE: '07-x',
+      MINIMAP_WORKTREE_BRANCH: 'minimap/wm/07-x',
+      MINIMAP_WORKTREE_BASE: 'main',
+      MINIMAP_PORT_BASE: '41020'
+    })
     scopes.endScopeOf(owner)
   })
 

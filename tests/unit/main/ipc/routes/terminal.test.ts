@@ -141,6 +141,7 @@ function world() {
           cwdInEnvironment: async () => ENVIRONMENT,
           sessionIdOf: async () => sessionId,
           continuationOf: async () => undefined,
+          worktreeOf: async () => undefined,
           terminals
         },
         ENVIRONMENT,
