@@ -53,6 +53,8 @@ export type ViewEvent =
   | { type: 'arrange'; layout: Layout }
   | { type: 'grid' }
   | { type: 'list'; kind: 'archive' | 'ended' }
+  /** Die Ansicht eines Worktrees; `null` der Hauptordner (worktree-management/09). */
+  | { type: 'worktree'; path: string | null }
   /**
    * Features oder Board: unter einem Vollbild bleiben sie darunter liegen.
    * `epic`: in der Übersicht die Seite des Epics, im Board der Rückweg dorthin (workflow-board/49).
@@ -185,6 +187,8 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return { kind: 'grid' }
     case 'list':
       return { kind: event.kind }
+    case 'worktree':
+      return { kind: 'worktree', path: event.path }
     case 'features':
       return workflow(view, withEpic({ kind: 'features' as const }, event.epic))
     case 'board':

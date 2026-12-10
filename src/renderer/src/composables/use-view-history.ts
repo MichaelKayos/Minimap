@@ -17,6 +17,7 @@ import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStore } from '../stores/workflow'
+import { useWorktreesStore } from '../stores/worktrees'
 import { contentsOf, historyView, viewKey, type View } from '../shell/view-history'
 import { useWindowKey } from './use-window-key'
 
@@ -28,6 +29,7 @@ export function useViewHistory(): void {
   const sessions = useSessionsStore()
   const shown = useViewStore()
   const history = useViewHistoryStore()
+  const worktrees = useWorktreesStore()
 
   const current = computed(() => historyView(shown.view))
 
@@ -54,6 +56,9 @@ export function useViewHistory(): void {
   }
 
   function resolves(view: View): boolean {
+    // Einen aufgeräumten Worktree gibt es nicht mehr; der Hauptordner bleibt.
+    if (view.kind === 'worktree')
+      return view.path === null || worktrees.worktrees.some(({ path }) => path === view.path)
     if (view.kind === 'features') return !view.epic || epicExists(view.epic)
     if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
     if (view.kind !== 'open') return true

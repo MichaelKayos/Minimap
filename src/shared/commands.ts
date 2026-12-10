@@ -242,6 +242,52 @@ export const paneMenuCommands = {
 
 type PaneMenuCommandId = keyof typeof paneMenuCommands
 
+/**
+ * Was das Menü ⋯ eines Worktrees im Reiter „Worktrees“ weiß (worktree-management/09,
+ * Q30). Die Schalter unter `offers` sagen, was es schon gibt: Shell im Worktree
+ * (terminal/29), Zusammenführen (worktree-management/10), Aufräumen und Eintrag
+ * entfernen (worktree-management/11).
+ */
+export interface WorktreeMenuState {
+  host: PlatformId
+  /** Der Ordner fehlt: Öffnen gesperrt, statt „Aufräumen“ „Eintrag entfernen …“. */
+  missing: boolean
+  merged: boolean
+  /** Zusammengeführt, sauber und ohne laufende Session (Q17). */
+  cleanable: boolean
+  offers: { shell: boolean; merge: boolean; cleanUp: boolean; removeEntry: boolean }
+}
+
+const present = (s: WorktreeMenuState): boolean => !s.missing
+
+export const worktreeMenuCommands = {
+  'worktree-open-folder': { title: (m, s) => m.sidebar.worktreeList.menu.openFolder[s.host], enabled: present },
+  'worktree-open-terminal': {
+    title: (m) => m.sidebar.worktreeList.menu.openTerminal,
+    enabled: (s) => present(s) && s.offers.shell
+  },
+  'worktree-copy-path': { title: (m) => m.sidebar.worktreeList.menu.copyPath, separated: true },
+  'worktree-merge': {
+    title: (m) => m.sidebar.worktreeList.menu.merge,
+    enabled: (s) => present(s) && !s.merged && s.offers.merge,
+    separated: true
+  },
+  'worktree-clean-up': {
+    title: (m) => m.sidebar.worktreeList.menu.cleanUp,
+    visible: present,
+    enabled: (s) => s.cleanable && s.offers.cleanUp,
+    danger: true
+  },
+  'worktree-remove-entry': {
+    title: (m) => m.sidebar.worktreeList.menu.removeEntry,
+    visible: (s) => s.missing,
+    enabled: (s) => s.offers.removeEntry,
+    danger: true
+  }
+} as const satisfies Group<string, WorktreeMenuState>
+
+export type WorktreeMenuCommandId = keyof typeof worktreeMenuCommands
+
 /** Menüs an einem Knopf und Kürzel der Oberfläche; Tasten in einem Widget sind keine Befehle. */
 export const uiCommands = {
   'folder-recent': { title: (m) => m.environment.titleBar.folder.recent },
@@ -268,6 +314,7 @@ export type CommandId =
   | FeatureMenuCommandId
   | EpicMenuCommandId
   | PaneMenuCommandId
+  | WorktreeMenuCommandId
   | UiCommandId
 
 export interface MenuEntry<Id extends string> {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { sessionPreview, sessionsIn, worktreeSections } from '../../../../../src/renderer/src/sessions/worktree-list'
+import {
+  cleanable,
+  ownerParts,
+  sessionPreview,
+  sessionsIn,
+  worktreeSections
+} from '../../../../../src/renderer/src/sessions/worktree-list'
 import type { WorktreeState, WorktreeView } from '../../../../../src/shared/git/worktrees'
 import { session } from '../../../builders'
 
@@ -84,5 +90,40 @@ describe('Höchstens zwei Sessions je Worktree, dringendste zuerst', () => {
 
   it('ohne Sessions nichts und kein „+n“', () => {
     expect(sessionPreview([])).toEqual({ shown: [], more: 0 })
+  })
+})
+
+describe('Besitzer im Reiter', () => {
+  const titles: Record<string, string> = { board: 'Workflow Board' }
+  const title = (id: string) => titles[id]
+
+  it('Ticket: Titel des Features und Nummer', () => {
+    expect(ownerParts({ kind: 'ticket', feature: 'board', number: '12' }, title)).toEqual({
+      feature: 'Workflow Board',
+      number: '12'
+    })
+  })
+
+  it('Feature ohne bekannten Titel: sein Ordnername', () => {
+    expect(ownerParts({ kind: 'feature', feature: 'neu' }, title)).toEqual({ feature: 'neu' })
+  })
+
+  it('ohne Besitzer nichts', () => {
+    expect(ownerParts({ kind: 'none' }, title)).toBeUndefined()
+  })
+})
+
+describe('Aufräumen anbieten (Q17)', () => {
+  it('zusammengeführt und ohne laufende Session', () => {
+    expect(cleanable({ state: { kind: 'merged' } }, [])).toBe(true)
+  })
+
+  it('nicht, solange eine Session darin läuft', () => {
+    expect(cleanable({ state: { kind: 'merged' } }, [session({ status: 'running' })])).toBe(false)
+  })
+
+  it('nicht, solange er nicht zusammengeführt ist', () => {
+    expect(cleanable({ state: { kind: 'clean' } }, [])).toBe(false)
+    expect(cleanable({ state: null }, [])).toBe(false)
   })
 })

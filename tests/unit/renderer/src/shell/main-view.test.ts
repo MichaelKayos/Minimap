@@ -231,6 +231,16 @@ const transitions: [string, View, ViewEvent, View][] = [
   ['ins Raster, auch aus dem Vollbild', split(terminal('a'), file('x')), { type: 'grid' }, grid],
   ['ins Archiv', grid, { type: 'list', kind: 'archive' }, archive],
   ['zu den Beendeten', board, { type: 'list', kind: 'ended' }, { kind: 'ended' }],
+  // Worktrees (worktree-management/09): die Sessions eines Worktrees oder des Hauptordners
+  ['ein Worktree aus dem Raster', grid, { type: 'worktree', path: '/wt/a' }, { kind: 'worktree', path: '/wt/a' }],
+  ['der Hauptordner aus dem Board', board, { type: 'worktree', path: null }, { kind: 'worktree', path: null }],
+  ['vom Worktree ins Raster', { kind: 'worktree', path: '/wt/a' }, { type: 'grid' }, grid],
+  [
+    'Session aus der Ansicht des Worktrees',
+    { kind: 'worktree', path: '/wt/a' },
+    { type: 'show', content: terminal('a') },
+    open(terminal('a'))
+  ],
   ['Features aus dem Raster', grid, { type: 'features' }, features],
   ['Board aus den Features', features, { type: 'board', feature: 'f' }, board],
   ['Board unter dem Vollbild', open(terminal('a')), { type: 'board', feature: 'f' }, open(terminal('a'), viaBoard)],

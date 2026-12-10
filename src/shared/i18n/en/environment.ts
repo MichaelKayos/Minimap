@@ -114,6 +114,10 @@ export const environment: EnvironmentMessages = {
       ahead: (count) => (count === 1 ? '1 commit ahead' : `${count} commits ahead`),
       merged: 'merged',
       missing: 'missing'
+    },
+    view: {
+      newSession: 'New session',
+      ended: (count) => `${count} ended`
     }
   },
   tile: {

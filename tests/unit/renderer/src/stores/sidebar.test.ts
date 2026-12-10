@@ -126,4 +126,9 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     await vi.advanceTimersByTimeAsync(0)
     expect(restarted.tabOf('/projekte/b')).toBe('sessions')
   })
+  it('merkt auch den Reiter „Worktrees“ (worktree-management/09)', () => {
+    const sidebar = useSidebarStore()
+    sidebar.setTab('/projekte/c', 'worktrees')
+    expect(sidebar.tabOf('/projekte/c')).toBe('worktrees')
+  })
 })

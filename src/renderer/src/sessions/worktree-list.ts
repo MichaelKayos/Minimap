@@ -4,7 +4,7 @@
  * Reihenfolge der Worktrees, die Sessions eines Worktrees und welche davon im
  * Reiter stehen. Reine Funktionen.
  */
-import type { WorktreeView } from '../../../shared/git/worktrees'
+import type { WorktreeOwner, WorktreeView } from '../../../shared/git/worktrees'
 import type { Session } from '../../../shared/session'
 import { rasterRank } from '../shell/raster-tiles'
 
@@ -44,4 +44,22 @@ export function sessionPreview(sessions: readonly Session[]): { shown: Session[]
   )
   const shown = ordered.slice(0, PREVIEW_SESSIONS)
   return { shown, more: ordered.length - shown.length }
+}
+
+/**
+ * Der Besitzer, wie der Reiter ihn nennt: das Feature mit seinem Titel, beim
+ * Ticket dazu die Nummer. `undefined` ohne Besitzer (freie Session).
+ */
+export function ownerParts(
+  owner: WorktreeOwner,
+  featureTitle: (id: string) => string | undefined
+): { feature: string; number?: string } | undefined {
+  if (owner.kind === 'none') return undefined
+  const feature = featureTitle(owner.feature) || owner.feature
+  return owner.kind === 'ticket' ? { feature, number: owner.number } : { feature }
+}
+
+/** „Aufräumen“ anbieten (Q17): zusammengeführt, also auch sauber, und keine Session läuft darin. */
+export function cleanable(worktree: Pick<WorktreeView, 'state'>, running: readonly Session[]): boolean {
+  return worktree.state?.kind === 'merged' && running.length === 0
 }
