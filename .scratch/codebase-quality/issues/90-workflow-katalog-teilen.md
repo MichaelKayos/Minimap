@@ -30,3 +30,6 @@ Bezug: Entscheidung 7 im Gespräch nach Welle 5 (Sprachkataloge teilen, nicht au
 ## Comments
 
 - 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
+- 2026-12-10, umgesetzt (Paket 6.5): `de/workflow.ts` und `en/workflow.ts` sind je ein Ordner `workflow/` mit `board.ts` (Standardspalten, Features, Zähler, Board), `ticket.ts` (Ticket, Details, Bilder), `dialogs.ts` (neues Ticket, Bug, Epic, neues Feature, Feature bearbeiten, Sunset), `settings.ts` (config, templates, configSource, links), `session.ts` (Sessions, Status, Rückgängig, Menüs, Rest) und `index.ts`, das `workflow` per Spread zusammensetzt. `en` typisiert die Teile mit `Pick<Messages['workflow'], …>`. Keine Textänderung, die Reihenfolge der Schlüssel auf oberster Ebene ändert sich (ohne Folgen). Größte Datei: `de/workflow/settings.ts`, 314 Zeilen mit Leerzeilen.
+  - Warnungen im Repo (`npm run lint`): vorher 32 (30 nachher plus die zwei Katalogdateien), nachher 30. `npx eslint src/shared/i18n`: keine Ausgabe.
+  - Geprüft: `npm run typecheck` grün, `tests/unit/shared/i18n/i18n.test.ts` (7) und Lint-Tests `feste-texte`, `luecken-der-regeln` (60) grün, unverändert. Nicht geprüft: `npm run check`, E2E. Kriterien nicht abgehakt (laut Regeln).
