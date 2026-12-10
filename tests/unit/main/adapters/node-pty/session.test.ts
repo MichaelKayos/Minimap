@@ -47,12 +47,12 @@ describe('Prozesse der Sitzung', () => {
   ]
 
   it('Sitzung, Gruppe des Terminals und Nachfahren gehören dazu; Fremde, die App und PID 1 nicht', () => {
-    expect(sessionMembers(rows, LEADER, SELF).sort()).toEqual([LEADER, 301, 302, 303, 304])
+    expect(sessionMembers(rows, LEADER, SELF).sort((a, b) => a - b)).toEqual([LEADER, 301, 302, 303, 304])
   })
 
   it('ohne Sitzung in der Liste (macOS) tragen Gruppe und Nachfahren', () => {
     const mac = rows.map(({ session: _session, ...row }) => row)
-    expect(sessionMembers(mac, LEADER, SELF).sort()).toEqual([LEADER, 301, 303, 304])
+    expect(sessionMembers(mac, LEADER, SELF).sort((a, b) => a - b)).toEqual([LEADER, 301, 303, 304])
   })
 
   it('die App gehört nie dazu, auch wenn sie in der Gruppe stünde', () => {
@@ -68,7 +68,7 @@ describe('Prozesse der Sitzung', () => {
       { pid: 306, parent: 303, group: 306, session: 306 }
     ]
     const members = sessionMembers(after, LEADER, SELF, new Set([303]))
-    expect(members.sort()).toEqual([303, 305, 306])
+    expect(members.sort((a, b) => a - b)).toEqual([303, 305, 306])
   })
 
   it('Gruppen: die des Terminals und die der Mitglieder, nie 0 oder 1', () => {
