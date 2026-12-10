@@ -91,6 +91,10 @@ const choosable = computed(() => props.sessions.filter((session) => !unavailable
  * Popup das. Daneben gibt es immer „Neues Terminal“ (terminal/56).
  */
 const nothingToChoose = computed(() => into.value && props.sessions.length > 0 && choosable.value.length === 0)
+/** Für ein leeres Feld ohne Sessions: „Keine Sessions“ (daneben stehen die neuen Karten). */
+const noSessions = computed(() => into.value && !props.sessions.length)
+/** Welche Karte gewählt ist: eine Session oder eine der neuen. */
+const pressed = computed(() => (choice.value?.kind === 'new' ? `new:${choice.value.what}` : selected.value?.id))
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
@@ -229,7 +233,7 @@ onMounted(() => {
           class="new"
           :data-new="card.what"
           :disabled="card.blocked"
-          :pressed="chosenNew?.what === card.what"
+          :pressed="pressed === `new:${card.what}`"
           :title="card.title"
           @choose="selectNew(card)"
           @dragstart="dragNewStart($event, card)"
@@ -243,7 +247,7 @@ onMounted(() => {
           :class="statusClass(session.status)"
           :data-session="session.id"
           :disabled="unavailable(session)"
-          :pressed="selected?.id === session.id"
+          :pressed="pressed === session.id"
           :title="cardTitle(session)"
           @choose="select(session)"
           @dragstart="dragStart($event, session)"
@@ -258,7 +262,7 @@ onMounted(() => {
             <span v-else>{{ originWord(session) }}</span>
           </span>
         </PickerCard>
-        <p v-if="into && !sessions.length" class="empty">{{ t.environment.picker.none }}</p>
+        <p v-if="noSessions" class="empty">{{ t.environment.picker.none }}</p>
       </div>
       <!-- Von Anfang an da, damit das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
       <div class="placement actions">
