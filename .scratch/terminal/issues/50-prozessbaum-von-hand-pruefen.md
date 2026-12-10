@@ -12,6 +12,7 @@ Plan: [Shell](../specs/shell.md), Entscheidung 15. ADR: [0018](../../../docs/adr
 
 ## Abnahmekriterien
 
+- [ ] macOS, vor der Freigabe von `terminal/25`: Der Hintergrunddienst von Claude Code (`claude daemon run`) hat kein steuerndes Terminal (`ps -A -o pid= -o pgid= -o tty= -o command=` zeigt `??`), auch wenn ihn ein `claude attach` in Minimap gestartet hat; nach dem Schließen dieser Kachel läuft er weiter. Unter Linux dasselbe, wenn möglich.
 - [ ] macOS: In einer Session `npm run dev` (oder `sleep 600 &` mit `trap '' HUP`) starten, die Kachel schließen; `ps -A -o pid,pgid,tty,command` zeigt nach 2 s keinen Prozess mehr aus dem Terminal. Der Dienst `claude daemon` und andere Sessions laufen weiter. Ergebnis mit Zahlen im Ticket.
 - [ ] macOS: Beenden der App mit offener Session und laufendem Job; danach lebt kein Prozess aus dem Terminal.
 - [ ] Windows, gebautes Paket (`npm run build:win`): `main.log` nennt beim Start `jobObject: geladen`; ein Kind mit `detached` (etwa `start /b` in einer Shell oder `node -e` mit `spawn(…, { detached: true })`) endet 1 s nach dem Schließen. `claude daemon` läuft weiter.

@@ -430,14 +430,13 @@ describe('Absturz des Helfers (Nachlauf 02)', () => {
 describe('Job-Objekt je Terminal (terminal/25)', () => {
   it('nimmt den Prozess auf, sobald die PID feststeht: unter der Beta mit der ersten Ausgabe, nur einmal', () => {
     const { jobs, contained } = fakeJobs()
-    let pid = 0
     const { ptys, start } = setup(() => 0, jobs)
     start(1)
     expect(contained).toEqual([])
-    ptys[0]!.pid = pid = 4711
+    ptys[0]!.pid = 4711
     ptys[0]!.output('\x1b[?25l')
     ptys[0]!.output('mehr')
-    expect(contained).toEqual([pid])
+    expect(contained).toEqual([4711])
   })
 
   it('steht die PID schon beim Start fest, gleich dort', () => {

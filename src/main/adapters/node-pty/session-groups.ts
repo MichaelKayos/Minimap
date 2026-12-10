@@ -3,8 +3,10 @@
  * (terminal/25, ADR 0018). node-pty startet die Shell als Leiter einer eigenen
  * Sitzung mit dem Terminal als steuerndem Terminal; jeder Job der Shell liegt in
  * einer eigenen Gruppe derselben Sitzung. Zur Sitzung zählt, wer dasselbe
- * steuernde Terminal hat. Wer die Sitzung verlässt (`setsid`, etwa der
- * Hintergrunddienst von Claude Code), hat keins mehr und bleibt.
+ * steuernde Terminal hat: Die Sitzungs-ID kennt `ps` nach POSIX nicht. Wer die
+ * Sitzung verlässt (`setsid`), hat kein steuerndes Terminal mehr und bleibt;
+ * dass der Hintergrunddienst von Claude Code das unter Unix tut, ist
+ * angenommen, nicht gemessen (`terminal/50`).
  *
  * Die Gruppen stehen fest, solange der Leiter lebt: Nach seinem Ende verlieren
  * die übrigen Prozesse unter Linux das steuernde Terminal, und ihre Eltern
@@ -29,7 +31,7 @@ export interface SessionProcesses {
   kill(groups: readonly number[]): void
 }
 
-/** Liest `ps -A -o pid=,pgid=,tty=`; Zeilen, die nicht passen, fallen weg. */
+/** Liest `ps -A -o pid= -o pgid= -o tty=`; Zeilen, die nicht passen, fallen weg. */
 export function parseProcessTable(text: string): ProcessRow[] {
   const rows: ProcessRow[] = []
   for (const line of text.split('\n')) {
@@ -53,7 +55,11 @@ export function sessionGroups(rows: readonly ProcessRow[], leader: number, self:
   return [...groups].filter((group) => group > 1 && group !== own)
 }
 
-const PS_ARGS = ['-A', '-o', 'pid=,pgid=,tty=']
+/**
+ * Je Spalte ein `-o`: Nach POSIX (und unter macOS) gilt nach `=` der ganze Rest
+ * des Arguments als Überschrift; `pid=,pgid=` gäbe nur eine Spalte.
+ */
+const PS_ARGS = ['-A', '-o', 'pid=', '-o', 'pgid=', '-o', 'tty=']
 /** So lange darf `ps` brauchen; danach gilt nur die Gruppe der Shell. */
 const PS_LIMIT_MS = 1_000
 

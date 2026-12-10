@@ -48,12 +48,15 @@ export interface PtyHandle {
    * Zusage über den Prozessbaum (terminal/25, ADR 0018): Hat die App ein
    * Terminal beendet, lebt spätestens 1 s nach dem ersten `kill` kein Prozess
    * mehr, den es gestartet hat, auch wenn das Terminal selbst schon geendet hat;
-   * nach `force` sofort. Gilt für Sessions und Shells. Ausgenommen ist, wer sich
-   * ausdrücklich löst: unter Unix mit einer eigenen Sitzung (`setsid`, etwa der
-   * Hintergrunddienst von Claude Code), unter Windows mit
+   * nach `force` sofort. Gilt für Sessions und Shells. Das harte Ende trifft auch
+   * den Prozess des Terminals selbst; die Stufe `force` des Lebenszyklus nach 3 s
+   * kommt darum kaum noch an. Ausgenommen ist, wer sich ausdrücklich löst: unter
+   * Unix mit einer eigenen Sitzung (`setsid`), unter Windows mit
    * `CREATE_BREAKAWAY_FROM_JOB` oder ein Kind aus den ersten Millisekunden, bevor
-   * die PID feststeht. Unter Windows nur mit geladenem Addon; fehlt es, steht das
-   * im Protokoll. Endet ein Terminal von selbst, bleibt, was es gestartet hat.
+   * die PID feststeht. Der Hintergrunddienst von Claude Code hängt unter Windows
+   * an keinem Terminal (gemessen); unter Unix ist das angenommen (`terminal/50`).
+   * Unter Windows nur mit geladenem Addon; fehlt es, steht das im Protokoll.
+   * Endet ein Terminal von selbst, bleibt, was es gestartet hat.
    */
   kill(mode: 'hangup' | 'terminate' | 'force'): void
   /**
