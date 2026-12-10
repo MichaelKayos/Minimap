@@ -1,4 +1,5 @@
 /** Pfade im Workflow: relativ zur Umgebung, mit `/`, ohne Ausweg nach oben. */
+import { entryPath, type EntryPath } from '../brands'
 import type { PathPlatform } from '../path-containment'
 
 /** Zeichen, die Windows in Namen verbietet, und ein Leerzeichen oder Punkt am Ende. */
@@ -32,16 +33,16 @@ export function entryNamesAllowed(entry: string, platform: PathPlatform): boolea
  * `''` ist die Umgebung selbst und gilt nur mit `allowEmpty`. Abgewiesen
  * werden absolute Pfade, `..`, leere Teile und Namen, die Windows nicht kennt.
  */
-export function relativePath(value: string, allowEmpty = false): string | undefined {
+export function relativePath(value: string, allowEmpty = false): EntryPath | undefined {
   const path = value
     .trim()
     .replace(/\\/g, '/')
     .replace(/^(\.\/)+/, '')
     .replace(/\/+$/, '')
-  if (!path) return allowEmpty ? '' : undefined
+  if (!path) return allowEmpty ? entryPath() : undefined
   if (path.startsWith('/') || /^[a-z]:/i.test(path)) return undefined
   const valid = path.split('/').every((part) => part && part !== '.' && part !== '..' && isWindowsName(part))
-  return valid ? path : undefined
+  return valid ? entryPath(path) : undefined
 }
 
 /**
@@ -57,5 +58,3 @@ export function pathProblem(value: string): 'outside' | 'unsupported' | undefine
 
 /** Ein Ordnername für ein Feature: klein, Ziffern und Bindestriche. */
 export const FEATURE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-
-export const joinPath = (...parts: string[]): string => parts.filter(Boolean).join('/')

@@ -6,6 +6,7 @@
  * beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters).
  * Eine kaputte Datei oder ein kaputter Eintrag gilt als leer, ohne Meldung.
  */
+import { type AbsolutePath, entryPath } from '../../shared/brands'
 import * as v from 'valibot'
 import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
 import { asObject } from '../../shared/util/as-object'
@@ -29,13 +30,13 @@ const realTimers: Timers = {
 /** Ein Schreiber je Fenster: Die letzte Anordnung gewinnt; `dispose` schreibt, was noch wartet. */
 export interface LayoutWriter {
   /** `null`: Die Umgebung hat keine Anordnung mehr. */
-  set(environmentPath: string, layout: StoredLayout | null): void
+  set(environmentPath: AbsolutePath, layout: StoredLayout | null): void
   dispose(): void
 }
 
 export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, timers: Timers = realTimers) {
   /** Die gemerkte Anordnung der Umgebung; ohne oder bei kaputtem Eintrag `undefined`. */
-  function remembered(environmentPath: string): StoredLayout | undefined {
+  function remembered(environmentPath: AbsolutePath): StoredLayout | undefined {
     try {
       const entry = asObject(appData.read(APP_FILES.layouts))[environmentPath]
       return v.is(storedLayout, entry) ? entry : undefined
@@ -45,7 +46,7 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
     }
   }
 
-  function write(environmentPath: string, layout: StoredLayout | null): void {
+  function write(environmentPath: AbsolutePath, layout: StoredLayout | null): void {
     try {
       appData.update(APP_FILES.layouts, (current) => {
         const next: Record<string, unknown> = { ...asObject(current) }
@@ -59,7 +60,7 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
   }
 
   function writer(): LayoutWriter {
-    let pending: { environmentPath: string; layout: StoredLayout | null } | undefined
+    let pending: { environmentPath: AbsolutePath; layout: StoredLayout | null } | undefined
     let timer: unknown
     function flush(): void {
       if (timer !== undefined) timers.clearTimeout(timer)
@@ -92,7 +93,7 @@ function filesOf(node: StoredNode): string[] {
 /** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
 export function missingFiles(
   files: Pick<EnvironmentFiles, 'kind'>,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   layout: StoredLayout
 ): Promise<string[]> {
   return missingPaths(files, environmentPath, filesOf(layout.root))
@@ -101,9 +102,11 @@ export function missingFiles(
 /** Die Pfade, die es in der Umgebung nicht mehr als Datei gibt (Zurück und Vor, app-rahmen/44). */
 export async function missingPaths(
   files: Pick<EnvironmentFiles, 'kind'>,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   paths: readonly string[]
 ): Promise<string[]> {
-  const kinds = await Promise.all(paths.map((path) => files.kind(environmentPath, path).catch(() => undefined)))
+  const kinds = await Promise.all(
+    paths.map((path) => files.kind(environmentPath, entryPath(path)).catch(() => undefined))
+  )
   return paths.filter((_path, at) => kinds[at] !== 'file')
 }

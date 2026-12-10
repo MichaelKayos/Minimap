@@ -5,6 +5,7 @@
  * `update` des Datei-Ports (technik/166); dort laufen Aufrufe auf denselben
  * Eintrag nacheinander. Die Vergabe von Nummern (`serially`) steht in `board.ts`.
  */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { EnvironmentFiles, FileReason, Refused, TextVersion, UpdateResult } from '../ports/environment-files'
 
@@ -36,8 +37,8 @@ export function writeOutcome(result: UpdateResult | Refused, entry: string): Wri
 /** Der Text eines Eintrags mit seiner Version; `undefined`, wenn er sich nicht als Text lesen lässt. */
 export async function readEntry(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string
+  environmentPath: AbsolutePath,
+  entry: EntryPath
 ): Promise<TextVersion | undefined> {
   const read = await files.readText(environmentPath, entry)
   return 'text' in read ? read : undefined
@@ -50,9 +51,9 @@ export async function readEntry(
  */
 export const checkReference = (
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   path: string
-): Promise<string | undefined> => files.checkReference(environmentPath, path)
+): Promise<EntryPath | undefined> => files.checkReference(environmentPath, path)
 
 /**
  * Welche der Pfade es in der Umgebung gibt, auch über einen Verweis nach
@@ -60,7 +61,7 @@ export const checkReference = (
  */
 export async function existingEntries(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   paths: readonly string[]
 ): Promise<Record<string, boolean>> {
   const entries = await Promise.all(
@@ -76,8 +77,8 @@ export async function existingEntries(
 /** Die Namen in einem Ordner der Umgebung, oder warum es sie nicht gibt. */
 export async function namesIn(
   files: EnvironmentFiles,
-  environmentPath: string,
-  folder: string
+  environmentPath: AbsolutePath,
+  folder: EntryPath
 ): Promise<string[] | Refused> {
   const entries = await files.list(environmentPath, folder)
   return Array.isArray(entries) ? entries.map(({ name }) => name) : entries

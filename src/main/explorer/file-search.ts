@@ -1,4 +1,5 @@
 /** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
+import type { AbsolutePath } from '../../shared/brands'
 import type { Page } from '../ports/page'
 import { search as contract } from '../../shared/contract/search'
 import { publish } from '../page/publish'
@@ -31,7 +32,7 @@ export function createFileSearch() {
   /** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
   function startFileSearch(
     files: EnvironmentFiles,
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     searchId: number,
     contents: Page,
     scopeOf: ScopeOf,

@@ -5,7 +5,9 @@
  * `adapters/node-files/` (`text-files.ts`, `entries.ts`, `resolve.ts`, `read.ts`, `write.ts`).
  *
  * Aufrufer nennen eine Umgebung (ein Ordner, beim Öffnen schon aufgelöst) und
- * einen Eintrag darin, relativ und mit `/`. Auflösen, Prüfen und Benutzen sind
+ * einen Eintrag darin, relativ und mit `/`. Beides sind Marken (`AbsolutePath`,
+ * `EntryPath` in `shared/brands.ts`, technik/185): Ein voller Pfad als Eintrag
+ * ist ein Fehler des Übersetzers. Auflösen, Prüfen und Benutzen sind
  * ein Aufruf: Der Adapter löst den Eintrag auf, prüft, dass er in der Umgebung
  * liegt, und benutzt dann genau dieses Ziel. Vorbild ist `Vault` über
  * `DataAdapter` bei Obsidian (Review 5.2, O1 bis O3).
@@ -37,6 +39,7 @@
  *
  * Nicht hier: die Dateien der App (`ports/app-data.ts`).
  */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import type { FileReason } from '../../shared/file-problem'
 import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
 
@@ -174,9 +177,9 @@ export interface TextOptions {
  * - `unreachable`: Sein Ordner fehlt (`missing`) oder lässt sich nicht lesen (`failed`).
  */
 export type Resolved =
-  | { kind: 'entry'; path: string; target: string }
-  | { kind: 'link'; path: string; to: 'outside' | 'missing' }
-  | { kind: 'absent'; path: string }
+  | { kind: 'entry'; path: AbsolutePath; target: AbsolutePath }
+  | { kind: 'link'; path: AbsolutePath; to: 'outside' | 'missing' }
+  | { kind: 'absent'; path: AbsolutePath }
   | { kind: 'outside' }
   | { kind: 'unreachable'; reason: 'missing' | 'failed' }
 
@@ -222,7 +225,7 @@ export interface EnvironmentFiles {
    * Nullbyte bis `maxBytes` ist; eine BOM bleibt im Text. Einem Verweis folgt
    * das Lesen, solange sein Ziel in der Umgebung liegt.
    */
-  readText(environment: string, entry: string, options?: TextOptions): Promise<ReadTextResult>
+  readText(environment: AbsolutePath, entry: EntryPath, options?: TextOptions): Promise<ReadTextResult>
   /**
    * Die Bytes der Datei `entry`. `whole` (Vorgabe): ganz, höchstens `limit`
    * Bytes, sonst `too-large`. `start`: höchstens `limit` Bytes vom Anfang, auch
@@ -230,8 +233,8 @@ export interface EnvironmentFiles {
    * Pipe oder einem Gerät liest es nicht (`not-a-file`, wie bei einem Ordner).
    */
   readBytes(
-    environment: string,
-    entry: string,
+    environment: AbsolutePath,
+    entry: EntryPath,
     limit: number,
     options?: { mode?: 'whole' | 'start' }
   ): Promise<FileBytes | BytesRefusal>
@@ -244,7 +247,12 @@ export interface EnvironmentFiles {
    * behält ihre Rechte; Schreibvorgänge auf dasselbe Ziel laufen nacheinander.
    * Scheitert es, bleibt alles, wie es ist.
    */
-  writeText(environment: string, entry: string, text: string, expect: WriteExpectation): Promise<WriteTextResult>
+  writeText(
+    environment: AbsolutePath,
+    entry: EntryPath,
+    text: string,
+    expect: WriteExpectation
+  ): Promise<WriteTextResult>
   /**
    * Der eine Weg, eine Textdatei der Umgebung zu ändern oder anzulegen
    * (technik/166): lesen, Bedingung prüfen (`UpdateOptions`), `change` rechnen
@@ -254,22 +262,31 @@ export interface EnvironmentFiles {
    * Lesens zurück, ohne `change` aufzurufen.
    */
   update(
-    environment: string,
-    entry: string,
+    environment: AbsolutePath,
+    entry: EntryPath,
     change: UpdateChange<string>,
     options?: UpdateOptions & { create?: false | undefined; expect?: { version: string } | undefined }
   ): Promise<UpdateResult>
-  update(environment: string, entry: string, change: UpdateChange, options: UpdateOptions): Promise<UpdateResult>
+  update(
+    environment: AbsolutePath,
+    entry: EntryPath,
+    change: UpdateChange,
+    options: UpdateOptions
+  ): Promise<UpdateResult>
   /** Legt eine Datei an, nie über etwas Vorhandenes (`exists`). Text als UTF-8. Die `version` des neuen Stands. */
-  createExclusive(environment: string, entry: string, data: string | Uint8Array): Promise<{ version: string } | Refused>
+  createExclusive(
+    environment: AbsolutePath,
+    entry: EntryPath,
+    data: string | Uint8Array
+  ): Promise<{ version: string } | Refused>
   /**
    * Legt einen Ordner an, nur die letzte Stufe; `exists`, wenn dort schon
    * etwas liegt. Mit `parents` auch fehlende Ordner darüber (`mkdir -p`),
    * solange der vorhandene Teil des Pfads in der Umgebung liegt.
    */
   makeFolder(
-    environment: string,
-    entry: string,
+    environment: AbsolutePath,
+    entry: EntryPath,
     options?: { parents?: boolean }
   ): Promise<'created' | 'exists' | Refused>
   /**
@@ -282,8 +299,8 @@ export interface EnvironmentFiles {
    * für Ordner und Verweise, und läuft unter der Sperre des Ziels.
    */
   remove(
-    environment: string,
-    entry: string,
+    environment: AbsolutePath,
+    entry: EntryPath,
     options?: { recursive?: boolean; expect?: { version: string } }
   ): Promise<'removed' | Refused>
   /**
@@ -291,7 +308,10 @@ export interface EnvironmentFiles {
    * zurück. `locked` oder `failed`, wenn nicht; ging das Zurückbenennen schief,
    * liegt er unter `leftAs` (Name im selben Ordner).
    */
-  probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string | undefined })>
+  probeMove(
+    environment: AbsolutePath,
+    entry: EntryPath
+  ): Promise<'movable' | (Refused & { leftAs?: string | undefined })>
   /**
    * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
    * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt. Mit
@@ -299,8 +319,8 @@ export interface EnvironmentFiles {
    * einem Auflösen des Ordners statt eines Aufrufs je Datei (technik/54).
    */
   list(
-    environment: string,
-    folder: string,
+    environment: AbsolutePath,
+    folder: EntryPath,
     options?: { links?: boolean; stamps?: boolean }
   ): Promise<FolderEntry[] | Refused>
   /**
@@ -308,23 +328,23 @@ export interface EnvironmentFiles {
    * es einem Verweis, solange sein Ziel in der Umgebung liegt; mit beschreibt
    * es den Verweis selbst (`link`).
    */
-  kind(environment: string, entry: string, options?: { follow?: boolean }): Promise<EntryKind | Refused>
+  kind(environment: AbsolutePath, entry: EntryPath, options?: { follow?: boolean }): Promise<EntryKind | Refused>
   /** Was über `entry` bekannt ist, siehe `EntryStat`; `''` ist die Umgebung selbst. Verweisen folgt es wie `kind`. */
-  stat(environment: string, entry: string): Promise<EntryStat | Refused>
+  stat(environment: AbsolutePath, entry: EntryPath): Promise<EntryStat | Refused>
   /**
    * Ein relativer Pfad (ohne `..`, siehe `relativePath`), dessen tiefster
    * vorhandener Teil nach dem Auflösen in der Umgebung liegt; der Rest darf
    * fehlen. Ein Verweis ohne Ziel am Ende zählt nicht. Der bereinigte Pfad,
    * sonst `undefined`. Geprüft gegen die Umgebung, wie sie dasteht, wie bei `resolve`.
    */
-  checkReference(environment: string, path: string): Promise<string | undefined>
+  checkReference(environment: AbsolutePath, path: string): Promise<EntryPath | undefined>
   /**
    * Ob die App gerade selbst in `environment` schreibt (`busy`), und eine
    * Marke, die sich mit jedem Beginn und Ende eines Schreibens dort ändert. Die
    * Vorschau liest dann nicht mit: Ein Stand mittendrin sähe wie eine Änderung
    * von außen aus.
    */
-  writing(environment: string): { busy: boolean; stamp: number }
+  writing(environment: AbsolutePath): { busy: boolean; stamp: number }
 
   /**
    * Löst `entry` (relativ zur Umgebung) auf, siehe `Resolved`. Die
@@ -332,9 +352,9 @@ export interface EnvironmentFiles {
    * die Umgebung, wie sie dasteht. Die eine Auflösung für vorhandene Einträge;
    * zum Unterschied zu `checkReference` siehe oben.
    */
-  resolve(environment: string, entry: unknown): Promise<Resolved>
+  resolve(environment: AbsolutePath, entry: unknown): Promise<Resolved>
   /** Wie `readText` an einem Pfad außerhalb der Umgebung (Benutzervorlagen); `undefined` statt eines Grunds. Mit `follow` folgt es einem Verweis am Ende. */
-  readTextAt(target: string, maxBytes: number, options?: { follow?: boolean }): Promise<string | undefined>
+  readTextAt(target: AbsolutePath, maxBytes: number, options?: { follow?: boolean }): Promise<string | undefined>
   /** Ob an einem Pfad außerhalb der Umgebung ein Ordner liegt, auch über einen Verweis (Arbeitsordner einer Session). */
-  folderAt(path: string): Promise<boolean>
+  folderAt(path: AbsolutePath): Promise<boolean>
 }

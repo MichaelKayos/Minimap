@@ -1,3 +1,4 @@
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { basename } from 'node:path'
 import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
@@ -27,11 +28,10 @@ export interface OpenEntryParts {
  */
 export async function openEntry(
   { files, host, system }: OpenEntryParts,
-  environmentPath: string,
-  entry: unknown,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   asking: Page | null
 ): Promise<string | undefined> {
-  if (typeof entry !== 'string') return messages().failures.explorer.outside
   const found = await resolveEntry(files, environmentPath, entry)
   const target = found?.target
   const info = target === undefined ? undefined : await statOfEntry(files, environmentPath, entry)

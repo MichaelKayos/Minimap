@@ -10,7 +10,7 @@ import type { Logger } from '../ports/logger'
 import { messages } from '../../shared/i18n/current'
 import { watchPageHealth, type PageTrouble, type TroubleAnswer } from '../page/page-health'
 import { environments as contract } from '../../shared/contract/environments'
-import type { Environment, RecentEnvironment } from '../../shared/environment'
+import type { RecentEnvironment } from '../../shared/environment'
 import { publish } from '../page/publish'
 import type { AppLanguage } from '../i18n'
 import { windowTitle } from './attention'
@@ -19,7 +19,7 @@ import { rememberWindowState, windowStateOf } from './window-state-store'
 import type { Leave } from './leave'
 import type { Page } from '../ports/page'
 import type { ScopeOf } from '../page/window-scope'
-import type { WindowRegistry } from '../ports/window-registry'
+import type { OpenEnvironment, WindowRegistry } from '../ports/window-registry'
 import { createAttention } from './attention-window'
 import { createWindowTitles } from './window-title'
 import type { AppWindow, Rectangle, WindowHost, WindowState, ZoomStep } from '../ports/app-windows'
@@ -56,7 +56,7 @@ export function createWindows(
   const { showAttention } = createAttention(titles)
   let startWindow: AppWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
-  const environmentWindows = new Map<string, { window: AppWindow; environment: Environment }>()
+  const environmentWindows = new Map<string, { window: AppWindow; environment: OpenEnvironment }>()
 
   /**
    * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
@@ -161,7 +161,7 @@ export function createWindows(
    * Öffnet das Fenster der Umgebung. Ist sie schon offen, kommt es nur nach vorn,
    * und `opened` ist `false`.
    */
-  function showEnvironmentWindow(environment: Environment): { page: Page; opened: boolean } {
+  function showEnvironmentWindow(environment: OpenEnvironment): { page: Page; opened: boolean } {
     const open = environmentWindows.get(environment.path)
     if (open) {
       open.window.bringToFront()

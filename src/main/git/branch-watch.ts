@@ -12,6 +12,7 @@
  * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`; solange sich
  * nichts ändert, seltener (`poll`, technik/167).
  */
+import type { AbsolutePath } from '../../shared/brands'
 import { git } from '../../shared/contract/git'
 import { publish } from '../page/publish'
 import type { Disposable } from '../ports/disposable'
@@ -27,7 +28,7 @@ const CHECK_MS = 500
 
 /** Meldet den Branch und danach jede Änderung. Gibt eine Funktion zum Beenden zurück. */
 export function watchGitBranch(
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   show: (branch: string | undefined) => void,
   files: GitFiles,
   checkMs = CHECK_MS
@@ -61,7 +62,7 @@ export function createBranchWatch(checkouts: Pick<GitCheckoutWatch, 'refreshGitC
   const branches = new WindowPart<BranchOfWindow>()
 
   /** Ab jetzt zeigt das Fenster den Branch der Umgebung. Er kommt sofort, danach bei jeder Änderung. */
-  function showGitBranch(environmentPath: string, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
+  function showGitBranch(environmentPath: AbsolutePath, contents: Page, scopeOf: ScopeOf, files: GitFiles): void {
     const scope = scopeOf(contents)
     const watcher = branches.of(scope, () => new BranchOfWindow())
     watcher.dispose()

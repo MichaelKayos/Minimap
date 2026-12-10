@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +12,7 @@ let folder: string
 let file: string
 let data: AppData
 const log = { error: vi.fn() }
-const environment = '/projekte/nordlicht'
+const environment = absolutePath('/projekte/nordlicht')
 
 /** Zwei Felder nebeneinander: eine Datei und eine Session, die Session aktiv. */
 const twoPanes: StoredLayout = {

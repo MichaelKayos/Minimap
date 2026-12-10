@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,14 +17,14 @@ import type { AppData } from '@src/main/ports/app-data'
 let folder: string
 let file: string
 let data: AppData
-let environment: string
+let environment: AbsolutePath
 
 beforeEach(() => {
   // Wie in der App ein echter Pfad: Unter Windows nennt tmpdir() oft eine 8.3-Kurzform.
   folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-choices-')))
   file = join(folder, 'new-session.json')
   data = createAppData((name) => join(folder, name))
-  environment = join(folder, 'projekt')
+  environment = absolutePath(join(folder, 'projekt'))
   mkdirSync(join(environment, 'app'), { recursive: true })
 })
 
@@ -76,7 +77,7 @@ describe('rememberedChoices', () => {
 
 describe('rememberChoices', () => {
   it('merkt sich die Wahl je Umgebung und lässt andere stehen', () => {
-    rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(data, absolutePath('/anderes'), { folder: '', model: 'haiku' })
     rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
 
     expect(stored()).toEqual({
@@ -130,7 +131,7 @@ describe('rememberedChoices: kaputte Datei', () => {
 
 describe('forgetChoices', () => {
   it('vergisst die Wahl dieser Umgebung und lässt andere stehen', () => {
-    rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
+    rememberChoices(data, absolutePath('/anderes'), { folder: '', model: 'haiku' })
     rememberChoices(data, environment, { folder: 'app', model: 'opus' })
     forgetChoices(data, environment)
     expect(stored()).toEqual({ version: 1, '/anderes': { folder: '', model: 'haiku' } })

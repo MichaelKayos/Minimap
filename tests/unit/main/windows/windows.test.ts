@@ -2,6 +2,8 @@
  * Die Fenster der App (`windows/windows.ts`) mit dem Adapter für Electron
  * (`adapters/electron/windows.ts`) über einem nachgebauten `BrowserWindow`.
  */
+import type { OpenEnvironment } from '@src/main/ports/window-registry'
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import { asContents, asWindow, createFakeWindow, type FakeWindow } from '../../fake-window'
@@ -104,13 +106,12 @@ async function load(host: PlatformId = 'win32'): Promise<Windows> {
   }
 }
 
-const environment = { path: '/a/nordlicht', name: 'nordlicht' }
+const environment = { path: absolutePath('/a/nordlicht'), name: 'nordlicht' }
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
 /** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
 const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
-const openWindow = (shown: { path: string; name: string }): FakeWindow =>
-  windowOf(windows.showEnvironmentWindow(shown).page)
+const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 const registry = () => windows.registry
 
 beforeEach(async () => {
@@ -177,7 +178,7 @@ describe('Umgebungs-Fenster', () => {
 
   it('kennt Umgebung und Seite je Fenster', () => {
     const one = openWindow(environment)
-    const two = openWindow({ path: '/b', name: 'b' })
+    const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     expect(registry().environmentOf(asContents(two.webContents))).toEqual({ path: '/b', name: 'b' })
     expect(registry().environmentOf(asContents(createFakeWindow().webContents))).toBeNull()
     expect(
@@ -443,7 +444,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('environmentPages: die Seiten aller Umgebungs-Fenster mit ihrer Umgebung, ohne die Startseite', () => {
     windows.showStartWindow()
     const one = windows.showEnvironmentWindow(environment).page
-    const two = windows.showEnvironmentWindow({ path: '/b', name: 'b' }).page
+    const two = windows.showEnvironmentWindow({ path: absolutePath('/b'), name: 'b' }).page
     expect(registry().environmentPages()).toEqual([
       { environment, page: one },
       { environment: { path: '/b', name: 'b' }, page: two }
@@ -466,7 +467,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
   it('pages: die Seiten aller offenen Fenster, auch der Startseite', () => {
     windows.showStartWindow()
     const one = openWindow(environment)
-    const two = openWindow({ path: '/b', name: 'b' })
+    const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     one.destroy()
     expect(registry().pages()).toEqual([created()[0]!.webContents, two.webContents])
   })

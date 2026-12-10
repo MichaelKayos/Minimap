@@ -8,6 +8,7 @@
  * den Pfaden. Verweise kennt der Fake nicht; schreibgeschützt ist nur, was `readOnly` nennt. Übergeben wie der
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
+import type { AbsolutePath, EntryPath } from '@src/shared/brands'
 import { sha1OfBytes, sha256OfBytes, sha256OfText } from '../../src/main/adapters/node-hash'
 import { updateText } from '../../src/main/adapters/node-files/update'
 import { decodeText } from '../../src/shared/text-shape'
@@ -138,7 +139,7 @@ export function memoryFiles(
         writable: !readOnly.includes(path)
       }
     },
-    update(environment: string, entry: string, change: UpdateChange<string>, options?: UpdateOptions) {
+    update(environment: AbsolutePath, entry: EntryPath, change: UpdateChange<string>, options?: UpdateOptions) {
       return updateText(self, environment, entry, change, options)
     },
     readBytes: unsupported('readBytes'),

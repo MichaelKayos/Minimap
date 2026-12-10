@@ -1,3 +1,4 @@
+import { absolutePath } from '@src/shared/brands'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalScreen } from '@src/shared/terminal'
 import type { ListedNow } from '@src/shared/sessions/listed-activity'
@@ -58,7 +59,8 @@ function setup({ listed = {}, continuedIn = {}, terminal, sessions }: Setup = {}
   } satisfies RenameDependencies
 }
 
-const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') => renameSession(deps, '/projekt', id, name)
+const rename = (deps: RenameDependencies, name = 'Neu', id = 'eins') =>
+  renameSession(deps, absolutePath('/projekt'), id, name)
 
 const free: ListedNow = { location: 'background', status: 'free', name: 'Alt' }
 const notFree = { ok: false, failure: { kind: 'busy', message: 'Geht, sobald die Session frei ist.' } }

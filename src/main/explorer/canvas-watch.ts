@@ -7,6 +7,7 @@
  * offen ist, und fragen je Durchgang höchstens `MAX_CANVAS_FILES` Stände ab;
  * solange sich nichts ändert, seltener (`poll`, technik/167).
  */
+import { entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Page } from '../ports/page'
 import type { CanvasState, CanvasUpdate } from '../../shared/canvas/model'
@@ -31,8 +32,8 @@ const CHECK_MS = 500
  */
 export function watchCanvas(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: string,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   show: (state: CanvasState) => void,
   log: Pick<Logger, 'error'>,
   checkMs = CHECK_MS
@@ -60,10 +61,10 @@ interface FilesWatcher {
 /** Wie der Wächter der Dateiknoten an die Dateien kommt. Tests ersetzen das. */
 export interface CanvasFiles {
   /** Die Vault-Wurzel der Canvas, leer ohne Vault. */
-  vaultRoot(environmentPath: string, canvasEntry: string): Promise<string>
+  vaultRoot(environmentPath: AbsolutePath, canvasEntry: EntryPath): Promise<EntryPath>
   /** Ändert sich, sobald sich ändert, was die Vorschau zeigt. */
-  state(environmentPath: string, entry: string): Promise<string>
-  preview(environmentPath: string, entry: string): Promise<FilePreview>
+  state(environmentPath: AbsolutePath, entry: EntryPath): Promise<string>
+  preview(environmentPath: AbsolutePath, entry: EntryPath): Promise<FilePreview>
 }
 
 /** Die Dateiknoten über den Datei-Port. */
@@ -74,9 +75,8 @@ export const canvasFilesOf = (files: EnvironmentFiles): CanvasFiles => ({
 })
 
 /** Pfade im Knoten gelten ab dem Vault. */
-function inVault(vault: string, file: string): string {
-  const clean = file.replace(/^[\\/]+/, '')
-  return vault ? `${vault}/${clean}` : clean
+function inVault(vault: EntryPath, file: string): EntryPath {
+  return entryPath(vault, file.replace(/^[\\/]+/, ''))
 }
 
 /**
@@ -84,8 +84,8 @@ function inVault(vault: string, file: string): string {
  * ersten Mal alle, danach nur, was sich geändert hat, je Datei ein Ereignis.
  */
 export function watchCanvasFiles(
-  environmentPath: string,
-  canvasEntry: string,
+  environmentPath: AbsolutePath,
+  canvasEntry: EntryPath,
   show: (files: Record<string, CanvasFilePreview>) => void,
   access: CanvasFiles,
   log: Pick<Logger, 'error'>,
@@ -96,9 +96,9 @@ export function watchCanvasFiles(
   const known = new Map<string, string>()
 
   /** Je gewünschter Datei: wie im Knoten, im Vault, und ihr Stand. */
-  async function look(): Promise<[string, string, string][]> {
+  async function look(): Promise<[string, EntryPath, string][]> {
     const vault = await access.vaultRoot(environmentPath, canvasEntry)
-    const seen: [string, string, string][] = []
+    const seen: [string, EntryPath, string][] = []
     for (const file of files) {
       const entry = inVault(vault, file)
       seen.push([file, entry, `${entry}|${await access.state(environmentPath, entry)}`])
@@ -176,9 +176,9 @@ export function createCanvasWatch() {
    */
   function showCanvas(
     files: EnvironmentFiles,
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     slot: PaneId,
-    entry: string | undefined,
+    entry: EntryPath | undefined,
     contents: Page,
     scopeOf: ScopeOf,
     log: Pick<Logger, 'error'>
@@ -207,9 +207,9 @@ export function createCanvasWatch() {
    */
   function watchFilesOf(
     files: EnvironmentFiles,
-    environmentPath: string,
+    environmentPath: AbsolutePath,
     slot: PaneId,
-    canvasPath: string,
+    canvasPath: EntryPath,
     paths: readonly string[],
     contents: Page,
     scopeOf: ScopeOf,

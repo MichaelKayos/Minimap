@@ -1,4 +1,5 @@
 /** Anfragen der Einrichtung eines Ordners (setup-onboarding/01). */
+import type { AbsolutePath } from '../../../shared/brands'
 import { setup } from '../../../shared/contract/setup'
 import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
@@ -32,7 +33,7 @@ export interface SetupParts {
 }
 
 /** Merkt den Ordner unter `key`; die übrigen Einstellungen bleiben, wie sie sind. */
-function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, environmentPath: string): void {
+function addFolder({ settings }: Pick<SetupParts, 'settings'>, key: FolderKey, environmentPath: AbsolutePath): void {
   const folders = settings.get(key)
   if (!folders.includes(environmentPath)) settings.set(key, [...folders, environmentPath])
 }
@@ -45,7 +46,7 @@ const context = ({ files, appFiles }: SetupParts, language: Language = processLa
   sessionTemplates: sessionTemplateSeeder(files, language)
 })
 
-async function statusOf(parts: SetupParts, environmentPath: string): Promise<SetupStatus> {
+async function statusOf(parts: SetupParts, environmentPath: AbsolutePath): Promise<SetupStatus> {
   const state = await setupState(parts.files, environmentPath)
   return {
     configured: state.configured,
@@ -56,7 +57,7 @@ async function statusOf(parts: SetupParts, environmentPath: string): Promise<Set
 }
 
 /** Alle Fenster der Umgebung bekommen den neuen Stand. */
-async function publishStatus(parts: SetupParts, environmentPath: string): Promise<void> {
+async function publishStatus(parts: SetupParts, environmentPath: AbsolutePath): Promise<void> {
   const status = await statusOf(parts, environmentPath)
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
     if (environment.path === environmentPath) publish(contents, setup.statusChanged, status)

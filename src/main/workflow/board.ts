@@ -2,6 +2,7 @@
  * Das Board als ein Objekt: Gedächtnis des Lesens, Warteschlange der Nummern (`serially`) und die Wächter der
  * Fenster. Der Zusammenbau baut es einmal und reicht es den Routen; zwei Zusammenbauten teilen nichts (technik/170).
  */
+import type { AbsolutePath } from '../../shared/brands'
 import { join } from 'node:path'
 import type { Language } from '../../shared/i18n'
 import type { WorkflowConfig } from '../../shared/workflow/model'
@@ -32,7 +33,7 @@ export interface BoardState {
 export interface BoardWrite {
   state: BoardState
   files: EnvironmentFiles
-  environmentPath: string
+  environmentPath: AbsolutePath
   config: WorkflowConfig
   language: Language
 }
@@ -59,7 +60,8 @@ export function createSerially(): Serially {
 }
 
 /** Der Schlüssel für `serially`: ein Eintrag einer Umgebung. */
-export const queueKey = (environmentPath: string, entry: string): string => join(environmentPath, ...entry.split('/'))
+export const queueKey = (environmentPath: AbsolutePath, entry: string): string =>
+  join(environmentPath, ...entry.split('/'))
 
 interface BoardParts {
   files: EnvironmentFiles

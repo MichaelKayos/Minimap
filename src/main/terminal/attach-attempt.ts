@@ -69,12 +69,12 @@ export function attachAttempt({ attempt, steps, dispatch, forget, gone, attach }
     const fail = (error: unknown): void => finish(() => reject(error))
     run = {
       'look-up': ({ attachId }) =>
-        void (attachId ? Promise.resolve(attachId as AttachId) : steps.lookUp()).then(
+        void (attachId ? Promise.resolve(attachId) : steps.lookUp()).then(
           (found) => dispatch({ type: 'looked-up', attempt, ...(found && { attachId: found }) }),
           fail
         ),
       check: ({ attachId, own }) =>
-        void steps.check({ attachId: attachId as AttachId | undefined, own }).then((checked) => {
+        void steps.check({ attachId, own }).then((checked) => {
           if (!checked) return finish(() => resolve(notAttached))
           if ('kind' in checked) return finish(() => resolve({ ok: false, failure: checked }))
           target = checked

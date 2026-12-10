@@ -2,6 +2,7 @@
  * Schreibt Tickets des Boards: ändern und anlegen (mit Bildern). Die
  * Warteschlange der Nummern steht in `board.ts`, das Lesen eines Eintrags in `entries.ts`.
  */
+import { type AbsolutePath, entryPath, type EntryPath } from '../../shared/brands'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import {
@@ -20,7 +21,6 @@ import {
   type TicketWriteResult,
   type WorkflowConfig
 } from '../../shared/workflow/model'
-import { joinPath } from '../../shared/workflow/paths'
 import { assetsFolder, imagesValid, isFolderName, newTicketFiles, ticketTarget } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles, Refused } from '../ports/environment-files'
 import { checkRoot } from './read'
@@ -33,11 +33,11 @@ const CREATE_TRIES = 20
 /** Ist das Feature eingestellt (`Status: sunset` in `spec.md`)? */
 async function isFeatureSunset(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   config: WorkflowConfig,
   feature: string
 ): Promise<boolean> {
-  const spec = await readEntry(files, environmentPath, joinPath(config.root, feature, 'spec.md'))
+  const spec = await readEntry(files, environmentPath, entryPath(config.root, feature, 'spec.md'))
   return !!spec && featureInfo(feature, spec.text).sunset
 }
 
@@ -62,7 +62,7 @@ async function gatherFacts(
  */
 export async function updateTicket(
   write: BoardWrite,
-  path: string,
+  path: EntryPath,
   hash: string,
   change: TicketChange
 ): Promise<TicketWriteResult> {
@@ -82,7 +82,7 @@ type TicketRefusal = Extract<TicketWriteResult, { kind: 'refused' }>['reason']
  */
 export async function writeTicket(
   write: BoardWrite,
-  path: string,
+  path: EntryPath,
   hash: string | undefined,
   change: Change
 ): Promise<TicketWriteResult> {
@@ -137,11 +137,11 @@ export async function createTicket(write: BoardWrite, input: NewTicket): Promise
   if (!imagesValid(input)) return { kind: 'invalid', reason: 'image' }
   const root = await checkRoot(files, environmentPath, config.root)
   if ('problem' in root) return { kind: 'invalid', reason: 'root' }
-  const feature = joinPath(config.root, input.feature)
+  const feature = entryPath(config.root, input.feature)
   if (typeof (await files.kind(environmentPath, feature)) === 'object') return { kind: 'invalid', reason: 'root' }
   // Ein eingestelltes Feature bekommt keine neue Arbeit.
   if (await isFeatureSunset(files, environmentPath, config, input.feature)) return { kind: 'invalid', reason: 'sunset' }
-  const issues = joinPath(feature, 'issues')
+  const issues = entryPath(feature, 'issues')
   const created: string[] = []
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
@@ -154,8 +154,8 @@ export async function createTicket(write: BoardWrite, input: NewTicket): Promise
 /** Legt `issues/assets` an, wenn es fehlt. Warum nicht, wenn es nicht geht oder dort kein Ordner ist. */
 async function prepareAssets(
   files: EnvironmentFiles,
-  environmentPath: string,
-  assets: string,
+  environmentPath: AbsolutePath,
+  assets: EntryPath,
   created: string[]
 ): Promise<FileProblem | undefined> {
   const made = await files.makeFolder(environmentPath, assets)
@@ -170,9 +170,9 @@ async function prepareAssets(
 /** Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
 async function namesFor(
   files: EnvironmentFiles,
-  environmentPath: string,
-  issues: string,
-  assets: string | undefined
+  environmentPath: AbsolutePath,
+  issues: EntryPath,
+  assets: EntryPath | undefined
 ): Promise<{ issues: string[]; assets: string[] } | Refused> {
   const names = await namesIn(files, environmentPath, issues)
   if (!Array.isArray(names)) return names
@@ -187,12 +187,12 @@ async function namesFor(
  */
 async function writeTicketFiles(
   files: EnvironmentFiles,
-  environmentPath: string,
-  ticket: string,
+  environmentPath: AbsolutePath,
+  ticket: EntryPath,
   text: string,
-  images: readonly { file: string; data: TicketImage['data'] }[]
+  images: readonly { file: EntryPath; data: TicketImage['data'] }[]
 ): Promise<'written' | 'taken' | { problem: FileProblem }> {
-  const written: string[] = []
+  const written: EntryPath[] = []
   const rollBack = (): Promise<unknown> => Promise.all(written.map((file) => files.remove(environmentPath, file)))
   for (const { file, data } of [...images, { file: ticket, data: text }]) {
     const made = await files.createExclusive(environmentPath, file, data)
@@ -208,9 +208,9 @@ async function writeTicketFiles(
 /** `issues`: der Ordner des Features, relativ zur Umgebung. */
 async function writeNewTicket(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   input: NewTicket,
-  issues: string,
+  issues: EntryPath,
   created: string[],
   language: Language
 ): Promise<CreateResult> {

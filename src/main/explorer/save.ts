@@ -4,6 +4,7 @@
  * die Datei ersetzt. Die Datei ist zu jedem Zeitpunkt der alte oder der neue
  * Stand. Ein harter Verweis auf sie zeigt danach auf den alten Stand (dateien/25).
  */
+import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { PREVIEW_TEXT_BYTES, type FileSaveResult } from '../../shared/explorer'
 import type { FileReason } from '../../shared/file-problem'
 import { messages } from '../../shared/i18n/current'
@@ -18,7 +19,7 @@ const changed = (): FileSaveResult => ({ ok: false, reason: 'changed', message: 
 export const lineEndingOf = (text: string): LineEnding => editorShape.shapeOf(text).eol
 
 /** Wo der Eintrag liegt, als Satz: ein Verweis nach draußen oder ins Leere, draußen, oder sein Ordner fehlt. */
-async function placeText(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<string> {
+async function placeText(files: EnvironmentFiles, environmentPath: AbsolutePath, entry: EntryPath): Promise<string> {
   const text = messages().failures.save
   const found = await files.resolve(environmentPath, entry)
   if (found.kind === 'link') return found.to === 'outside' ? text.linkOutside : text.linkMissing
@@ -28,8 +29,8 @@ async function placeText(files: EnvironmentFiles, environmentPath: string, entry
 /** Was `refusal` über den Eintrag weiß. */
 interface Refusing {
   files: EnvironmentFiles
-  environmentPath: string
-  entry: string
+  environmentPath: AbsolutePath
+  entry: EntryPath
   overwrite: boolean
 }
 
@@ -73,8 +74,8 @@ async function refusal(refusing: Refusing, reason: FileReason): Promise<FileSave
  */
 export async function saveFile(
   files: EnvironmentFiles,
-  environmentPath: string,
-  entry: unknown,
+  environmentPath: AbsolutePath,
+  entry: EntryPath,
   text: unknown,
   expectedHash: unknown,
   overwrite: unknown
@@ -82,7 +83,6 @@ export async function saveFile(
   if (typeof text !== 'string' || (expectedHash !== null && typeof expectedHash !== 'string')) {
     return failed(messages().failures.save.invalidInput)
   }
-  if (typeof entry !== 'string') return failed(messages().failures.save.invalidPath)
   let refused: 'changed' | 'too-large' | undefined
   let bytes = new Uint8Array()
   const result = await files.update(

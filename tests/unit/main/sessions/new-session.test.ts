@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +14,9 @@ import { fakePtyPort } from '../../../fakes/pty'
 import { createWindowScopes } from '@src/main/page/window-scope'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { fakeFileWatcher } from '../../../fakes/file-watcher'
+
+/** Der Ordner dieser Datei: eine Umgebung, die es gibt. */
+const folder = absolutePath(import.meta.dirname)
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -102,7 +106,7 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
     const owner = { id: pageId(), isDestroyed: () => false } as Page
     const lookup = vi.fn(async () => sessionId)
     try {
-      const cwd = await realpath(root)
+      const cwd = absolutePath(await realpath(root))
       const job = join(cwd, 'jobs', attachId)
       await mkdir(job, { recursive: true })
       const result = await startNewSession(
@@ -140,14 +144,14 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
 })
 
 describe('Warten auf offene Starts (sessions/46)', () => {
-  const environmentA = import.meta.dirname
+  const environmentA = folder
   /** Eine Geschwisterumgebung: Keine enthält die andere. */
   const environmentB = join(import.meta.dirname, '..', 'ipc')
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
   const page = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
 
   /** Ein Start, der im Start-Terminal auf den Nutzer wartet, bis `finish` ihn beendet. */
-  function openStart(owner: Page, environment: string): { finish: () => void; result: Promise<unknown> } {
+  function openStart(owner: Page, environment: AbsolutePath): { finish: () => void; result: Promise<unknown> } {
     let finish = (): void => {}
     const waiting = new Promise<void>((resolve) => (finish = resolve))
     const result = startNewSession(
@@ -229,7 +233,6 @@ describe('Warten auf offene Starts (sessions/46)', () => {
 })
 
 describe('Fehler beim Start einer Claude-Session', () => {
-  const folder = import.meta.dirname
   const owner = { id: pageId() } as Page
 
   it('erkennt den Vertrauensfehler, den ein Terminal in der App lösen kann', async () => {
@@ -327,7 +330,6 @@ describe('Fehler beim Start einer Claude-Session', () => {
 })
 
 describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
-  const folder = import.meta.dirname
   const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
 
   it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
@@ -407,8 +409,8 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
   const backgrounded = { stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }
 
   /** Ein leerer Ordner für die Daten von Claude Code und ein Ordner zum Starten. */
-  async function withFolders(test: (claudeDir: string, cwd: string) => Promise<void>): Promise<void> {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-bypass-')))
+  async function withFolders(test: (claudeDir: string, cwd: AbsolutePath) => Promise<void>): Promise<void> {
+    const root = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-bypass-'))))
     const owner = { id: pageId(), isDestroyed: () => false } as Page
     try {
       await test(root, root)

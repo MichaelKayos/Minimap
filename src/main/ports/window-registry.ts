@@ -6,19 +6,25 @@
  * dazu: Das sind die Ports `app-windows.ts` und `menu-host.ts` (technik/169).
  * Umgesetzt in `windows/windows.ts` über den Port `WindowHost`.
  */
+import type { AbsolutePath } from '../../shared/brands'
 import type { Environment } from '../../shared/environment'
 import type { Session } from '../../shared/session'
 import type { Page } from './page'
 
+/** Eine offene Umgebung: Ihr Pfad ist beim Öffnen aufgelöst (`open-environment.ts`). */
+export interface OpenEnvironment extends Environment {
+  path: AbsolutePath
+}
+
 /** Die Seite eines offenen Umgebungs-Fensters mit ihrer Umgebung. */
 interface EnvironmentPage {
-  environment: Environment
+  environment: OpenEnvironment
   page: Page
 }
 
 export interface WindowRegistry {
   /** Die Umgebung, die die Seite zeigt. `null`: die Startseite oder kein Fenster der App. */
-  environmentOf(page: Pick<Page, 'id'>): Environment | null
+  environmentOf(page: Pick<Page, 'id'>): OpenEnvironment | null
   /** Die Seite im Fenster mit dem Fokus. `null`: Kein Fenster der App hat ihn. */
   focusedPage(): Page | null
   /** Das Fenster der Seite nach vorn. Ohne offenes Fenster geschieht nichts. */

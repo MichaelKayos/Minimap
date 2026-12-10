@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,12 +7,12 @@ import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
 import type { GitFiles } from '@src/main/ports/git-files'
 import { watchGitBranch } from '@src/main/git/branch-watch'
 
-let environment: string
+let environment: AbsolutePath
 let seen: (string | undefined)[]
 let close: (() => void) | undefined
 
 beforeEach(async () => {
-  environment = await realpath(await mkdtemp(join(tmpdir(), 'minimap-branch-watch-')))
+  environment = absolutePath(await realpath(await mkdtemp(join(tmpdir(), 'minimap-branch-watch-'))))
   seen = []
   close = undefined
 })

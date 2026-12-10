@@ -6,6 +6,7 @@
  * Im Ordner gilt dieselbe Vorsicht wie bei Tickets: Gelesen und geschrieben
  * wird nur, was nach dem Auflösen von Verweisen im Ordner liegt.
  */
+import { absolutePath, entryPath, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { fileProblem } from '../../shared/file-problem'
 import { basename, dirname, join } from 'node:path'
 import type { FileWatcher } from '../ports/file-watcher'
@@ -31,10 +32,10 @@ import type { Logger } from '../ports/logger'
 import { checkReference, writeOutcome, type WriteOutcome } from './entries'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
-export type TemplateStore = { origin: 'repo'; environmentPath: string } | { origin: 'local'; folder: string }
+export type TemplateStore = { origin: 'repo'; environmentPath: AbsolutePath } | { origin: 'local'; folder: string }
 
 /** Der Ordner der Repo-Vorlagen auf der Platte, auch wenn es ihn noch nicht gibt. */
-export const repoTemplatesFolder = (environmentPath: string): string =>
+export const repoTemplatesFolder = (environmentPath: AbsolutePath): string =>
   join(environmentPath, ...REPO_TEMPLATES_PATH.split('/'))
 
 /**
@@ -42,16 +43,17 @@ export const repoTemplatesFolder = (environmentPath: string): string =>
  * in der Umgebung, bei `local` im Ordner darüber. So gilt auch dort: Gelesen
  * und geschrieben wird nur, was nach dem Auflösen von Verweisen darin liegt.
  */
-function folderOf(store: TemplateStore): { root: string; entry: string } {
+function folderOf(store: TemplateStore): { root: AbsolutePath; entry: EntryPath } {
   return store.origin === 'repo'
     ? { root: store.environmentPath, entry: REPO_TEMPLATES_PATH }
-    : { root: dirname(store.folder), entry: basename(store.folder) }
+    : // Der lokale Ordner ist ein voller Pfad im Benutzerdatenordner.
+      { root: absolutePath(dirname(store.folder)), entry: entryPath(basename(store.folder)) }
 }
 
 /** Die Datei einer Vorlage, als Wurzel und Eintrag (`folderOf`). */
-function locate(store: TemplateStore, id: string): { root: string; entry: string } {
+function locate(store: TemplateStore, id: string): { root: AbsolutePath; entry: EntryPath } {
   const { root, entry } = folderOf(store)
-  return { root, entry: `${entry}/${templateFileName(id)}` }
+  return { root, entry: entryPath(entry, templateFileName(id)) }
 }
 
 /** Der Text einer Vorlagen-Datei und seine Version, wenn sie lesbar ist und im Ordner liegt. */
@@ -93,7 +95,7 @@ export async function readTemplates(
 /** Die Vorlagen aus dem geöffneten Ordner und aus dem lokalen Ordner, noch nicht zusammengeführt. */
 export async function readTemplateLists(
   files: EnvironmentFiles,
-  environmentPath: string,
+  environmentPath: AbsolutePath,
   localFolder: string
 ): Promise<TemplateLists> {
   const [repo, local] = await Promise.all([

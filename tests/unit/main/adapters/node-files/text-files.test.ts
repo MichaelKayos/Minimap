@@ -1,3 +1,4 @@
+import { absolutePath, type AbsolutePath, entryPath } from '@src/shared/brands'
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,7 +22,7 @@ const sha256 = sha256OfText
 const busy = (code: string): NodeJS.ErrnoException => Object.assign(new Error(`${code}: busy`), { code })
 
 let temp: string
-let folder: string
+let folder: AbsolutePath
 let counter = 0
 
 beforeAll(async () => {
@@ -29,7 +30,7 @@ beforeAll(async () => {
 })
 afterAll(() => rm(temp, { recursive: true, force: true }))
 beforeEach(async () => {
-  folder = join(temp, `case-${++counter}`)
+  folder = absolutePath(join(temp, `case-${++counter}`))
   await mkdir(folder)
 })
 afterEach(() => {
@@ -108,7 +109,7 @@ describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => 
   })
 
   it('meldet sich als schreibend, solange es schreibt, nur in der eigenen Umgebung', async () => {
-    const other = join(temp, 'andere')
+    const other = absolutePath(join(temp, 'andere'))
     await mkdir(other, { recursive: true })
     const before = files.writing(folder)
     const elsewhere = files.writing(other)
@@ -119,7 +120,7 @@ describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => 
       duringElsewhere = files.writing(other)
       return actual.rename(...args)
     })
-    expect('version' in (await files.writeText(folder, 'a.md', 'neu', 'any'))).toBe(true)
+    expect('version' in (await files.writeText(folder, entryPath('a.md'), 'neu', 'any'))).toBe(true)
     expect(before.busy).toBe(false)
     expect(during).toMatchObject({ busy: true })
     expect(during!.stamp).not.toBe(before.stamp)
@@ -135,57 +136,62 @@ describe('Einträge der Umgebung (technik/109)', () => {
     await writeFile(join(folder, 'bin'), new Uint8Array([0x41, 0]))
     await writeFile(join(folder, 'gross'), 'x'.repeat(20))
     await mkdir(join(folder, 'ordner'))
-    expect(await files.readText(folder, 'a.md')).toEqual({ text: '\uFEFFalt\r\n', version: sha256('\uFEFFalt\r\n') })
-    expect(await files.readText(folder, 'bin')).toEqual({ reason: 'not-text' })
-    expect(await files.readText(folder, 'gross', { maxBytes: 10 })).toEqual({ reason: 'too-large' })
-    expect(await files.readText(folder, 'ordner')).toEqual({ reason: 'not-a-file' })
-    expect(await files.readText(folder, 'fehlt.md')).toEqual({ reason: 'missing' })
-    expect(await files.readText(folder, 'fehlt/a.md')).toEqual({ reason: 'missing' })
-    expect(await files.readText(folder, '../a.md')).toEqual({ reason: 'outside' })
+    expect(await files.readText(folder, entryPath('a.md'))).toEqual({
+      text: '\uFEFFalt\r\n',
+      version: sha256('\uFEFFalt\r\n')
+    })
+    expect(await files.readText(folder, entryPath('bin'))).toEqual({ reason: 'not-text' })
+    expect(await files.readText(folder, entryPath('gross'), { maxBytes: 10 })).toEqual({ reason: 'too-large' })
+    expect(await files.readText(folder, entryPath('ordner'))).toEqual({ reason: 'not-a-file' })
+    expect(await files.readText(folder, entryPath('fehlt.md'))).toEqual({ reason: 'missing' })
+    expect(await files.readText(folder, entryPath('fehlt/a.md'))).toEqual({ reason: 'missing' })
+    expect(await files.readText(folder, entryPath('../a.md'))).toEqual({ reason: 'outside' })
   })
 
   it('schreibt gegen die gelesene Version und nennt die neue', async () => {
     await writeFile(join(folder, 'a.md'), 'eins')
-    const read = await files.readText(folder, 'a.md')
+    const read = await files.readText(folder, entryPath('a.md'))
     if (!('version' in read)) throw new Error('nicht gelesen')
-    const written = await files.writeText(folder, 'a.md', 'zwei', { version: read.version })
+    const written = await files.writeText(folder, entryPath('a.md'), 'zwei', { version: read.version })
     expect(written).toEqual({ version: sha256('zwei') })
-    expect(await files.writeText(folder, 'a.md', 'drei', { version: read.version })).toEqual({ reason: 'changed' })
-    expect(await files.writeText(folder, 'a.md', 'drei', 'absent')).toEqual({ reason: 'exists' })
-    expect(await files.writeText(folder, 'neu/a.md', 'drei', 'any')).toEqual({ reason: 'missing' })
-    expect(await files.writeText(folder, '../a.md', 'drei', 'any')).toEqual({ reason: 'outside' })
+    expect(await files.writeText(folder, entryPath('a.md'), 'drei', { version: read.version })).toEqual({
+      reason: 'changed'
+    })
+    expect(await files.writeText(folder, entryPath('a.md'), 'drei', 'absent')).toEqual({ reason: 'exists' })
+    expect(await files.writeText(folder, entryPath('neu/a.md'), 'drei', 'any')).toEqual({ reason: 'missing' })
+    expect(await files.writeText(folder, entryPath('../a.md'), 'drei', 'any')).toEqual({ reason: 'outside' })
     expect(await readFile(join(folder, 'a.md'), 'utf8')).toBe('zwei')
   })
 
   it('nennt einen Grund statt eines Fehlers des Systems', async () => {
     vi.mocked(fs.rename).mockRejectedValue(busy('EBUSY'))
-    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'locked' })
+    expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'locked' })
     vi.mocked(fs.rename).mockRejectedValue(busy('EIO'))
-    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'failed' })
+    expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'failed' })
     // Rechte und Laufwerk (technik/111).
     vi.mocked(fs.rename).mockRejectedValue(busy('ENOSPC'))
-    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'no-space' })
+    expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'no-space' })
     vi.mocked(fs.rename).mockRejectedValue(busy('EROFS'))
-    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'read-only' })
+    expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'read-only' })
     vi.mocked(fs.rename).mockRejectedValue(busy('EACCES'))
-    expect(await files.writeText(folder, 'a.md', 'x', 'any')).toEqual({ reason: 'denied' })
+    expect(await files.writeText(folder, entryPath('a.md'), 'x', 'any')).toEqual({ reason: 'denied' })
     expect(await readdir(folder)).toEqual([])
   })
 
   it('update ändert unter der Sperre und schreibt nichts ohne Änderung', async () => {
     await writeFile(join(folder, 'a.md'), 'eins')
-    expect(await files.update(folder, 'a.md', (text) => `${text} zwei`)).toEqual({
+    expect(await files.update(folder, entryPath('a.md'), (text) => `${text} zwei`)).toEqual({
       text: 'eins zwei',
       version: sha256('eins zwei'),
       written: true
     })
-    expect(await files.update(folder, 'a.md', () => undefined)).toEqual({
+    expect(await files.update(folder, entryPath('a.md'), () => undefined)).toEqual({
       text: 'eins zwei',
       version: sha256('eins zwei'),
       written: false
     })
     const change = vi.fn((text: string) => text)
-    expect(await files.update(folder, 'fehlt.md', change)).toEqual({ reason: 'missing' })
+    expect(await files.update(folder, entryPath('fehlt.md'), change)).toEqual({ reason: 'missing' })
     expect(change).not.toHaveBeenCalled()
   })
 
@@ -200,7 +206,7 @@ describe('Einträge der Umgebung (technik/109)', () => {
       outside = false
       return actual.writeFile(...args)
     })
-    const result = await files.update(folder, 'a.md', (text) => {
+    const result = await files.update(folder, entryPath('a.md'), (text) => {
       seen.push(text)
       return `${text}!`
     })
@@ -219,7 +225,7 @@ describe('Einträge der Umgebung (technik/109)', () => {
       return actual.writeFile(...args)
     })
     let calls = 0
-    expect(await files.update(folder, 'a.md', (text) => `${text}!${++calls}`)).toEqual({ reason: 'changed' })
+    expect(await files.update(folder, entryPath('a.md'), (text) => `${text}!${++calls}`)).toEqual({ reason: 'changed' })
     expect(calls).toBe(3)
     expect(await readFile(target, 'utf8')).toBe(`von außen ${round}`)
     expect(await readdir(folder)).toEqual(['a.md'])
@@ -228,14 +234,14 @@ describe('Einträge der Umgebung (technik/109)', () => {
 
 describe('createExclusive, makeFolder, remove, list', () => {
   it('legt Text und Bytes an, nie über eine vorhandene Datei', async () => {
-    expect(await files.createExclusive(folder, 'a.md', 'eins')).toEqual({ version: sha256('eins') })
-    expect(await files.createExclusive(folder, 'a.md', 'zwei')).toEqual({ reason: 'exists' })
+    expect(await files.createExclusive(folder, entryPath('a.md'), 'eins')).toEqual({ version: sha256('eins') })
+    expect(await files.createExclusive(folder, entryPath('a.md'), 'zwei')).toEqual({ reason: 'exists' })
     expect(await readFile(join(folder, 'a.md'), 'utf8')).toBe('eins')
-    expect(await files.createExclusive(folder, 'b.png', new Uint8Array([1, 2, 3]))).toMatchObject({
+    expect(await files.createExclusive(folder, entryPath('b.png'), new Uint8Array([1, 2, 3]))).toMatchObject({
       version: expect.any(String)
     })
     expect([...(await readFile(join(folder, 'b.png')))]).toEqual([1, 2, 3])
-    expect(await files.createExclusive(folder, '../c.md', 'x')).toEqual({ reason: 'outside' })
+    expect(await files.createExclusive(folder, entryPath('../c.md'), 'x')).toEqual({ reason: 'outside' })
   })
 
   it.for([
@@ -258,7 +264,9 @@ describe('createExclusive, makeFolder, remove, list', () => {
           flag: 'a'
         })
       })
-      expect(await files.createExclusive(folder, 'neu.md', data)).toMatchObject({ version: expect.any(String) })
+      expect(await files.createExclusive(folder, entryPath('neu.md'), data)).toMatchObject({
+        version: expect.any(String)
+      })
       expect(seen.length).toBeGreaterThan(0)
       for (const one of seen) expect(one === undefined || one.equals(whole)).toBe(true)
       expect(await readFile(target)).toEqual(whole)
@@ -268,22 +276,22 @@ describe('createExclusive, makeFolder, remove, list', () => {
 
   it('legt ohne harte Verweise mit `wx` an und räumt die Temp-Datei weg', async () => {
     vi.mocked(fs.link).mockRejectedValue(busy('EPERM'))
-    expect(await files.createExclusive(folder, 'neu.md', 'eins')).toEqual({ version: sha256('eins') })
-    expect(await files.createExclusive(folder, 'neu.md', 'zwei')).toEqual({ reason: 'exists' })
+    expect(await files.createExclusive(folder, entryPath('neu.md'), 'eins')).toEqual({ version: sha256('eins') })
+    expect(await files.createExclusive(folder, entryPath('neu.md'), 'zwei')).toEqual({ reason: 'exists' })
     expect(await readFile(join(folder, 'neu.md'), 'utf8')).toBe('eins')
     expect(await readdir(folder)).toEqual(['neu.md'])
   })
 
   it('legt einen Ordner an und meldet einen vorhandenen', async () => {
-    expect(await files.makeFolder(folder, 'x')).toBe('created')
-    expect(await files.makeFolder(folder, 'x')).toBe('exists')
-    expect(await files.makeFolder(folder, 'fehlt/x')).toEqual({ reason: 'missing' })
+    expect(await files.makeFolder(folder, entryPath('x'))).toBe('created')
+    expect(await files.makeFolder(folder, entryPath('x'))).toBe('exists')
+    expect(await files.makeFolder(folder, entryPath('fehlt/x'))).toEqual({ reason: 'missing' })
   })
 
   it('löscht eine Datei und meldet eine fehlende', async () => {
     await writeFile(join(folder, 'a.md'), 'x')
-    expect(await files.remove(folder, 'a.md')).toBe('removed')
-    expect(await files.remove(folder, 'a.md')).toEqual({ reason: 'missing' })
-    expect(await files.remove(folder, '../a.md')).toEqual({ reason: 'outside' })
+    expect(await files.remove(folder, entryPath('a.md'))).toBe('removed')
+    expect(await files.remove(folder, entryPath('a.md'))).toEqual({ reason: 'missing' })
+    expect(await files.remove(folder, entryPath('../a.md'))).toEqual({ reason: 'outside' })
   })
 })
