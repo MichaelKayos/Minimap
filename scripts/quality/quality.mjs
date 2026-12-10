@@ -9,6 +9,8 @@
 //   weil die Coverage je System verschieden ist (übersprungene Tests unter Windows, macOS, Linux).
 //   Der Deckel gilt nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript es und prüft nicht
 //   (codebase-quality/62).
+//   gegen einen zweiten Deckel: Dateien über der Zeilengrenze (`max-lines`), MAX_LONG_FILES, gezählt aus dem Bericht
+//   von `npm run lint` (codebase-quality/89); fehlt der Bericht, wird nicht geprüft.
 //   berichtend: `fallow dupes` (Duplikate); Befunde ändern den Exit-Code nicht (codebase-quality/06).
 // `npm run quality:change` (Argument `--change`): `fallow audit --base <Merge-Basis zu main>`, blockierend;
 //   prüft nur, was die Änderung hinzufügt; danach die Ordner des Hauptprozesses ganz (audit liest nur
@@ -26,10 +28,11 @@
 // und `fallow dupes` lehnen --coverage ab („unexpected argument“, Exit 2), die Variable lesen nur
 // health, audit und der kombinierte Lauf. Eigene Angaben (--coverage oder FALLOW_COVERAGE) gehen vor.
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { judgeHealth } from '../lib/health-ceiling.mjs'
+import { judgeMaxLines } from '../lib/max-lines-ceiling.mjs'
 
 /**
  * Deckel für Funktionen über einer Schwelle von `fallow health` (zyklomatisch, kognitiv, CRAP; Schwellen in
@@ -37,6 +40,15 @@ import { judgeHealth } from '../lib/health-ceiling.mjs'
  * Die Zahl darf nur fallen. Es gibt keine Liste einzelner Befunde; wer eine Funktion teilt oder testet, senkt die Zahl.
  */
 const MAX_HEALTH_FINDINGS = 39
+
+/**
+ * Deckel für Dateien über der Zeilengrenze (ESLint `max-lines`: 400 Codezeilen unter src/, 450 unter tests/;
+ * codebase-quality/85, 89). Stand vom 10. Dezember 2026 nach dem Teilen des Workflow-Katalogs: 30 (15 unter src/, 15 unter tests/).
+ * Die Zahl darf nur fallen und wird von Hand gesenkt. Regel: Jede Änderung an einer Datei über der Grenze teilt sie mit.
+ * Gezählt werden die Warnungen des letzten `npm run lint` (reports/eslint-max-lines.json, vom Formatter
+ * scripts/quality/lint-formatter.mjs), damit ESLint nicht ein zweites Mal läuft.
+ */
+const MAX_LONG_FILES = 30
 
 const bin = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 const coverage = fileURLToPath(new URL('../../coverage/coverage-final.json', import.meta.url))
@@ -108,6 +120,31 @@ function healthCeiling() {
   return verdict.exit
 }
 
+// Dateien über der Zeilengrenze gegen den Deckel. Gibt den Exit-Status zurück.
+function maxLinesCeiling() {
+  console.error('\n> max-lines (Deckel)')
+  const report = fileURLToPath(new URL('../../reports/eslint-max-lines.json', import.meta.url))
+  if (!existsSync(report)) {
+    console.error(
+      'Kein Bericht von `npm run lint` (reports/eslint-max-lines.json): der Deckel wird nicht geprüft. Erst `npm run lint` ausführen.'
+    )
+    return 0
+  }
+  let files
+  try {
+    files = JSON.parse(readFileSync(report, 'utf8')).files
+  } catch {
+    files = undefined
+  }
+  if (!Array.isArray(files)) {
+    console.error('reports/eslint-max-lines.json ist nicht lesbar; `npm run lint` erneut ausführen.')
+    return 2
+  }
+  const verdict = judgeMaxLines(files, MAX_LONG_FILES)
+  console.error(verdict.message)
+  return verdict.exit
+}
+
 // Merge-Basis der Änderung zu main (lokal, sonst origin/main).
 function mergeBase() {
   for (const ref of ['main', 'origin/main']) {
@@ -136,4 +173,4 @@ for (const blocking of [['dead-code'], ['architecture', '--cycles'], ['architect
   const status = step(blocking)
   if (status !== 0) process.exit(status)
 }
-process.exit(Math.max(reporting(['dupes']), healthCeiling()))
+process.exit(Math.max(reporting(['dupes']), healthCeiling(), maxLinesCeiling()))
