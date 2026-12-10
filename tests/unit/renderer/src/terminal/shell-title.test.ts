@@ -54,24 +54,26 @@ describe('Titel aus der Sequenz (terminal/47)', () => {
 })
 
 describe('Wahl des Titels', () => {
-  it('ohne Sequenz „Terminal · <Ordnername>“, auf Deutsch und Englisch', () => {
-    expect(shellTitleText({ folder: 'C:\\Projekte\\Minimap' }, 1, texts(de))).toBe('Terminal · Minimap')
-    expect(shellTitleText({ folder: '/home/luis/minimap' }, 1, texts(en))).toBe('Terminal · minimap')
+  it('ohne Sequenz „Terminal · <Ordnername>“, auf Deutsch und Englisch; in der Wurzel der Name der Umgebung', () => {
+    expect(shellTitleText({}, 'Minimap', 1, texts(de))).toBe('Terminal · Minimap')
+    expect(shellTitleText({ folder: '/home/luis/minimap' }, undefined, 1, texts(en))).toBe('Terminal · minimap')
   })
 
   it('„Terminal hier öffnen“: der Ordnername schon vor der Antwort des Hauptprozesses', () => {
-    expect(shellTitleText({ startIn: 'src/main' }, 1, texts(de))).toBe('Terminal · main')
+    expect(shellTitleText({ startIn: 'src/main' }, 'Minimap', 1, texts(de))).toBe('Terminal · main')
   })
 
   it('der gesetzte Titel ersetzt ihn; ab 2 mit Nummer', () => {
-    expect(shellTitleText({ title: 'npm run dev', startIn: 'src' }, 1, texts(de))).toBe('npm run dev')
-    expect(shellTitleText({ startIn: 'src' }, 2, texts(de))).toBe('Terminal · src (2)')
+    expect(shellTitleText({ title: 'npm run dev', startIn: 'src' }, 'Minimap', 1, texts(de))).toBe('npm run dev')
+    expect(shellTitleText({ startIn: 'src' }, 'Minimap', 2, texts(de))).toBe('Terminal · src (2)')
   })
 
-  it('zählt nach gesetztem Titel oder Startordner', () => {
-    expect(titleKey({})).toBe('folder:')
-    expect(titleKey({ startIn: 'src', folder: 'C:\\x\\src' })).toBe('folder:src')
-    expect(titleKey({ title: 'npm run dev', startIn: 'src' })).toBe('title:npm run dev')
+  it('zählt nach gesetztem Titel oder gezeigtem Ordnernamen', () => {
+    expect(titleKey({}, 'Minimap')).toBe('folder:Minimap')
+    expect(titleKey({ startIn: 'src', folder: 'C:\\x\\src' }, 'Minimap')).toBe('folder:src')
+    // Gleicher Name, gleicher Titel: `src` und `src/renderer/src` heißen beide „Terminal · src“.
+    expect(titleKey({ startIn: 'src/renderer/src' }, 'Minimap')).toBe('folder:src')
+    expect(titleKey({ title: 'npm run dev', startIn: 'src' }, 'Minimap')).toBe('title:npm run dev')
   })
 
   it('der Startordner relativ zur Umgebung', () => {

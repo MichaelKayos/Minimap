@@ -27,7 +27,7 @@ export function cleanTitle(raw: string): string | undefined {
 }
 
 /** Was eine Shell für ihren Titel weiß. */
-export interface TitleFacts {
+interface TitleFacts {
   /** Der Titel aus der Sequenz, schon bereinigt (`cleanTitle`). */
   title?: string | undefined
   /** „Terminal hier öffnen“: der Ordner relativ zur Umgebung; ohne die Wurzel. */
@@ -37,12 +37,22 @@ export interface TitleFacts {
 }
 
 /**
- * Wonach gleiche Titel gezählt werden, unabhängig von der Sprache: der gesetzte
- * Titel oder der Startordner. Den kennt die Shell schon vor der Antwort des
- * Hauptprozesses; so bekommt sie keine zweite Nummer, wenn die kommt.
+ * Der Ordnername im Titel: der letzte Teil des Ordners aus „Terminal hier
+ * öffnen“, sonst der Name der Umgebung (`rootName`), bis er bekannt ist der
+ * des Startordners vom Hauptprozess.
  */
-export function titleKey({ title, startIn }: TitleFacts): string {
-  return title === undefined ? `folder:${startIn ?? ''}` : `title:${title}`
+function shownFolder({ startIn, folder }: TitleFacts, rootName: string | undefined): string {
+  return folderName(startIn) || rootName || folderName(folder)
+}
+
+/**
+ * Wonach gleiche Titel gezählt werden, unabhängig von der Sprache: der gesetzte
+ * Titel oder der gezeigte Ordnername. Den kennt die Shell mit dem Namen der
+ * Umgebung schon vor der Antwort des Hauptprozesses; so bekommt sie keine
+ * zweite Nummer, wenn die kommt.
+ */
+export function titleKey(shell: TitleFacts, rootName: string | undefined): string {
+  return shell.title === undefined ? `folder:${shownFolder(shell, rootName)}` : `title:${shell.title}`
 }
 
 /** Die Nummer einer Shell und der Schlüssel, für den sie gilt. */
@@ -86,8 +96,13 @@ interface TitleTexts {
 }
 
 /** Der Titel, wie Kachel, Feld und Baum ihn zeigen: gesetzt oder „Terminal · Ordner“, ab 2 mit Nummer. */
-export function shellTitleText(shell: TitleFacts, number: number, texts: TitleTexts): string {
-  const base = shell.title ?? texts.title(folderName(shell.startIn) || folderName(shell.folder))
+export function shellTitleText(
+  shell: TitleFacts,
+  rootName: string | undefined,
+  number: number,
+  texts: TitleTexts
+): string {
+  const base = shell.title ?? texts.title(shownFolder(shell, rootName))
   return number > 1 ? texts.numbered(base, number) : base
 }
 

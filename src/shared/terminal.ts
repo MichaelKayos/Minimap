@@ -108,4 +108,4 @@ export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: fa
  * Warum keine Shell startet: `no-environment` (das Fenster zeigt keine Umgebung)
  * oder `no-folder` (der gewünschte Ordner ist kein Ordner in der Umgebung, terminal/46).
  */
-export type ShellRefusal = 'no-environment' | 'no-folder'
+type ShellRefusal = 'no-environment' | 'no-folder'

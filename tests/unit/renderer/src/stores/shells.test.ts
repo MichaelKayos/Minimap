@@ -124,6 +124,18 @@ describe('Titel (terminal/47)', () => {
     expect(shells.titleOf('3')).toBe('npm run dev (2)')
   })
 
+  it('zählt nach dem gezeigten Titel: gleiche Ordnernamen und die Wurzel mit dem Namen der Umgebung', () => {
+    useEnvironmentStore().environment = { name: 'src', path: 'C:\\Projekte\\src' }
+    shells.openNew()
+    shells.openNew('src')
+    shells.openNew('lib/src')
+    expect([shells.titleOf('1'), shells.titleOf('2'), shells.titleOf('3')]).toEqual([
+      'Terminal · src',
+      'Terminal · src (2)',
+      'Terminal · src (3)'
+    ])
+  })
+
   it('ein leerer Titel oder der Pfad einer .exe fällt auf den Standard zurück', () => {
     shells.openNew('docs')
     shells.retitled('1', 'vim')

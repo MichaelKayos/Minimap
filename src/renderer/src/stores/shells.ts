@@ -121,10 +121,13 @@ export const useShellsStore = defineStore('shells', () => {
    * merkt sich die Zuordnung; nur ein Wechsel ihres Titels gibt die Nummer frei.
    */
   let numbers: ReadonlyMap<string, TitleNumber> = new Map()
+  const environment = useEnvironmentStore()
+  /** Der Name der Umgebung: der Ordnername einer Shell in ihrer Wurzel. */
+  const rootName = computed(() => environment.environment?.name)
   const numbered = computed(() => {
     numbers = numberTitles(
       numbers,
-      shells.value.map((shell) => ({ id: shell.id, key: titleKey(shell) }))
+      shells.value.map((shell) => ({ id: shell.id, key: titleKey(shell, rootName.value) }))
     )
     return numbers
   })
@@ -132,13 +135,13 @@ export const useShellsStore = defineStore('shells', () => {
   /** Der Titel der Shell, wie Kachel, Feld und Baum ihn zeigen (terminal/47). */
   function titleOf(id: string): string {
     const texts = { title: m().environment.shell.title, numbered: m().environment.shellTitle.numbered }
-    return shellTitleText(byId(id) ?? {}, numbered.value.get(id)?.number ?? 1, texts)
+    return shellTitleText(byId(id) ?? {}, rootName.value, numbered.value.get(id)?.number ?? 1, texts)
   }
 
   /** Der Startordner relativ zur Umgebung, klein unter dem Titel: „Minimap/src“. */
   function folderOf(id: string): string | undefined {
     const shell = byId(id)
-    const name = useEnvironmentStore().environment?.name ?? (shell?.startIn ? undefined : folderName(shell?.folder))
+    const name = rootName.value ?? (shell?.startIn ? undefined : folderName(shell?.folder))
     return name ? startFolderLabel(name, shell?.startIn) : undefined
   }
 

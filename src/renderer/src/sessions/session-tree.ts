@@ -46,7 +46,7 @@ interface TicketNode<S extends TreeSession = TreeSession> {
 }
 
 /** Was der Baum von einer Shell braucht (terminal/45): keine Session, ohne Status. */
-export interface TreeShell {
+interface TreeShell {
   id: string
   title: string
   /** Die Shell läuft nicht mehr: Ihre Zeile ist gedämpft. */

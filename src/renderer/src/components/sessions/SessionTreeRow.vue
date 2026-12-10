@@ -35,10 +35,16 @@ const kindClass = computed(() => [
   { current: props.current, 'in-field': props.inField }
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
-/** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
-const headingNeedsYou = computed(
-  () =>
-    node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.kind !== 'shell' && node.value.needsYou
+/** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen, Shells keinen. */
+const dotClass = computed(() => {
+  const shown = node.value
+  if (shown.kind === 'session') return 'dot'
+  if (shown.kind === 'fold' || shown.kind === 'shell' || !shown.needsYou) return undefined
+  return 'dot status-needs-you'
+})
+/** Sessions und Shells zeigen ihren Titel mit dem Gesuchten markiert und „im Feld“. */
+const entryTitle = computed(() =>
+  node.value.kind === 'session' || node.value.kind === 'shell' ? node.value.title : undefined
 )
 
 /** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
@@ -81,8 +87,8 @@ function ticketClicked(event: MouseEvent): void {
     </span>
     <AppIcon v-if="node.kind === 'shell'" name="terminal" class="shell-icon" />
     <span class="title" :title="headingTitle(node)">
-      <template v-if="node.kind === 'session' || node.kind === 'shell'">
-        <MarkedText :text="node.title" :query="query" />
+      <template v-if="entryTitle !== undefined">
+        <MarkedText :text="entryTitle" :query="query" />
         <span v-if="inField" class="in-field-label"> · {{ t.sidebar.inField }}</span>
       </template>
       <template v-else-if="node.kind === 'ticket'">
@@ -96,8 +102,7 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
     </span>
-    <span v-if="node.kind === 'session'" class="dot" aria-hidden="true"></span>
-    <span v-else-if="headingNeedsYou" class="dot status-needs-you" aria-hidden="true"></span>
+    <span v-if="dotClass" :class="dotClass" aria-hidden="true"></span>
   </li>
 </template>
 

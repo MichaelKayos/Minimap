@@ -404,17 +404,22 @@ function searchKeydown(event: KeyboardEvent): void {
     focusRow(first?.key ?? rows.value[0]?.node.key)
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    const first = firstOpenable(rows.value)
-    if (!first) return
-    // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
-    if (event.target instanceof HTMLElement) event.target.blur()
-    if (first.kind === 'shell') openShell(first.shell.id)
-    else openSession(first.session)
+    openFirst(event.target)
   } else if (event.key === 'Escape' && query.value) {
     event.preventDefault()
     event.stopPropagation()
     query.value = ''
   }
+}
+
+/** Enter im Suchfeld: die erste Session oder Shell. */
+function openFirst(search: EventTarget | null): void {
+  const first = firstOpenable(rows.value)
+  if (!first) return
+  // Die geöffnete Session soll die Tastatur bekommen; die Suche hält sie sonst fest (TerminalPane.vue).
+  if (search instanceof HTMLElement) search.blur()
+  if (first.kind === 'shell') openShell(first.shell.id)
+  else openSession(first.session)
 }
 
 function clearSearch(): void {
