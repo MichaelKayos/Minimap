@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import type { HostPlatform } from '../../src/main/ports/host-platform'
@@ -21,7 +21,9 @@ const GIT_ANSWERS = 'git-antworten.json'
  * Eine Antwort von `git` auf genau diese Argumente (`*` passt auf ein beliebiges),
  * mit `cwd` nur in diesem Ordner. `addsWorktree` für `worktree add`
  * (worktree-management/04): legt den Ordner an und nennt den Worktree danach in
- * der Antwort auf `worktree list --porcelain`, wie Git es täte.
+ * der Antwort auf `worktree list --porcelain`, wie Git es täte. `removesWorktree`
+ * für `worktree remove` (worktree-management/11): löscht den Ordner und nimmt
+ * den Eintrag aus der Liste.
  */
 interface RecordedGit {
   args: string[]
@@ -29,6 +31,7 @@ interface RecordedGit {
   stdout: string
   exitCode?: number
   addsWorktree?: boolean
+  removesWorktree?: boolean
 }
 
 const LIST_WORKTREES = JSON.stringify(['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'])
@@ -56,6 +59,25 @@ async function addWorktree(args: readonly string[], answers: RecordedGit[]): Pro
 const sameFolder = (a: string, b: string | undefined): boolean => {
   const normal = (path: string) => (isWindows ? path.replaceAll('\\', '/').toLowerCase() : path)
   return b !== undefined && normal(a) === normal(b)
+}
+
+/** Was `git worktree remove -- <pfad>` entfernt hätte: Ordner und Eintrag in der Liste. */
+async function removeWorktree(args: readonly string[], answers: RecordedGit[]): Promise<void> {
+  const path = args[args.indexOf('--') + 1]
+  if (!path) return
+  await rm(path, { recursive: true, force: true })
+  const next = answers.map((answer) =>
+    JSON.stringify(answer.args) === LIST_WORKTREES
+      ? {
+          ...answer,
+          stdout: answer.stdout
+            .split('\n\n')
+            .filter((block) => !sameFolder(block.split('\n')[0]?.slice('worktree '.length) ?? '', path))
+            .join('\n\n')
+        }
+      : answer
+  )
+  await writeFile(join(fixtureRoot, GIT_ANSWERS), JSON.stringify(next))
 }
 
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
@@ -206,6 +228,7 @@ export const platform: HostPlatform = {
       (answer) => argsMatch(answer.args, args) && (answer.cwd === undefined || sameFolder(answer.cwd, options.cwd))
     )
     if (recorded?.addsWorktree) await addWorktree(args, answers)
+    if (recorded?.removesWorktree) await removeWorktree(args, answers)
     return recorded ? { stdout: recorded.stdout, stderr: '', exitCode: recorded.exitCode ?? 0 } : { reason: 'missing' }
   },
   claudeInstallCommand: isWindows
