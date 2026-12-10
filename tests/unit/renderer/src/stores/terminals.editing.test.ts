@@ -205,7 +205,7 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
 
   it('der Dialog „Neue Session“ lässt die Anordnung stehen, auch der Start fragt nicht (terminal/35)', async () => {
     newSessions.openDialog()
-    expect(dialogs.dialogOpen).toBe(true)
+    expect(dialogs.open?.kind === 'new-session').toBe(true)
     newSessions.submitDialog({ prompt: 'los' } as never)
     await settle()
     expect(asked()).toBe(false)

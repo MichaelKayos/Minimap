@@ -129,7 +129,7 @@ describe('Neues Feature: Feld „Epic“', () => {
 
   it('ist über „Neues Feature darin …“ vorbelegt, auch mit einem nicht eingetragenen Epic', async () => {
     const { wrapper } = mountNew(() => {
-      useWorkflowDialogsStore().newFeatureEpic = 'aussenwelt'
+      useWorkflowDialogsStore().openNewFeature('aussenwelt')
     })
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('aussenwelt')
     wrapper.unmount()
@@ -137,7 +137,7 @@ describe('Neues Feature: Feld „Epic“', () => {
 
   it('bietet keine von Hand geschriebene ungültige Epic-ID an und belegt sie auch nicht vor', async () => {
     const { wrapper, api } = mountNew(() => {
-      useWorkflowDialogsStore().newFeatureEpic = 'Farm Wirtschaft'
+      useWorkflowDialogsStore().openNewFeature('Farm Wirtschaft')
     })
     expect(optionTexts(wrapper)).not.toContain('Farm Wirtschaft (nicht eingetragen)')
     expect((select(wrapper).element as HTMLSelectElement).value).toBe('')

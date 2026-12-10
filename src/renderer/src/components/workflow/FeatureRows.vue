@@ -12,6 +12,7 @@ import { menuEntries, featureMenuCommands, type FeatureMenuState } from '../../.
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { toMenuItems, type MenuItem } from '../../menus/menu-items'
+import { useOverlaysStore } from '../../stores/overlays'
 import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
@@ -39,6 +40,7 @@ const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const workflow = useWorkflowStore()
 const startup = useStartupStore()
+const overlays = useOverlaysStore()
 const t = useMessages()
 
 const statsOf = (id: string): FeatureStats => props.stats.get(id) ?? NO_STATS
@@ -66,12 +68,13 @@ function planFocus(feature: Feature): void {
 function focusAfterDeparture(): void {
   const plan = departing
   if (!plan) return
-  // Ein Dialog hat den Fokus noch: danach noch einmal.
-  if (document.querySelector('dialog[open]'))
-    return void document.addEventListener('close', () => void nextTick(focusAfterDeparture), {
-      capture: true,
-      once: true
-    })
+  // Ein Dialog hat den Fokus noch: danach noch einmal (der Stapel der Overlays, nicht das DOM).
+  if (overlays.has('dialog'))
+    return void watch(
+      () => overlays.has('dialog'),
+      () => void nextTick(focusAfterDeparture),
+      { once: true }
+    )
   const active = document.activeElement
   departing = undefined
   // Der Fokus ist schon an einer sinnvollen Stelle: nicht wegnehmen.
@@ -112,7 +115,7 @@ const menuItems = computed<MenuItem[]>(() => {
     'feature-edit': () => workflowDialogs.editFeature(feature.id),
     'feature-epic': () => {
       if (inOpenEpic) planFocus(feature)
-      workflowDialogs.epicDialog = { kind: 'pick', feature: feature.id }
+      workflowDialogs.openEpic({ kind: 'pick', feature: feature.id })
     },
     'feature-remove-from-epic': () => void removeFromEpic(feature)
   })
@@ -152,7 +155,7 @@ function closeMenu(restoreFocus: boolean): void {
   // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
   if (restoreFocus)
     void nextTick(() => {
-      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
+      if (menuOpener?.isConnected && !overlays.has('dialog')) menuOpener.focus()
     })
 }
 </script>

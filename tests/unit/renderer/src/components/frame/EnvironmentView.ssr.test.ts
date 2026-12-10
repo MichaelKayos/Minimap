@@ -207,7 +207,7 @@ describe('EnvironmentView', () => {
   it('zeigt Leseansicht, Vorschau und darüber Dialog oder Auswahl', async () => {
     useSessionsStore().sessions = [session('a', { location: 'terminal' })]
     useViewStore().set(open({ kind: 'session', id: 'a', reading: true }))
-    useDialogsStore().renameId = 'a'
+    useDialogsStore().open = { kind: 'rename', sessionId: 'a' }
     let html = await render()
     expect(html).not.toContain('class="fullscreen')
     expect(html).toContain('data-pane="p1"> <div class="reading">')

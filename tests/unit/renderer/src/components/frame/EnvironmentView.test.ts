@@ -466,7 +466,7 @@ describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Fea
     panel.vm.$emit('new-feature')
     await flushPromises()
     expect(workflow.view).toBe('features')
-    expect(useWorkflowDialogsStore().newFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
   })
 
   it('das Plus neben „Alle Sessions“ öffnet „Neue Session“ über dem Raster, nicht über den Features', async () => {

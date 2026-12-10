@@ -28,7 +28,7 @@ const workflowDialogs = useWorkflowDialogsStore()
 const t = useMessages()
 
 function assignInto(id: string): void {
-  if (board.config) workflowDialogs.epicDialog = { kind: 'assign', id }
+  if (board.config) workflowDialogs.openEpic({ kind: 'assign', id })
 }
 </script>
 
@@ -59,7 +59,7 @@ function assignInto(id: string): void {
       <template v-else>{{ t.workflow.features.emptyHint(root) }}</template>
     </p>
     <!-- Der eine helle Knopf der Ansicht: Ohne Features ist das der Weg hinein. -->
-    <button type="button" class="button primary empty-action" @click="workflowDialogs.newFeatureOpen = true">
+    <button type="button" class="button primary empty-action" @click="workflowDialogs.openNewFeature()">
       <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
     </button>
   </div>

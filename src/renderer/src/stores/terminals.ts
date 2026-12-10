@@ -681,7 +681,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     following = true
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
     api.terminal.onShow((sessionId) => {
-      dialogs.closeSearch()
+      dialogs.close('search')
       show(sessionId)
     })
     api.terminal.onExit(({ sessionId, exit, stopping }) => {

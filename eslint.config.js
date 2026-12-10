@@ -294,6 +294,12 @@ const allowedCalls = {
     message:
       'Tasten am Fenster nur über useWindowKey (composables/use-window-key.ts): Es fragt den Stapel der Overlays (technik/137).'
   },
+  // Ob ein Dialog offen ist, weiß der Stapel der Overlays, auch solange er nachlädt; das DOM weiß es erst danach (app-rahmen/52).
+  dialogQuery: {
+    selectors: ['Literal[raw', 'TemplateElement[value.raw'].map((node) => `${node}=/dialog(\\[open\\]|:modal)/]`),
+    in: ['src/renderer/**'],
+    message: "Offene Dialoge fragt die Oberfläche beim Stapel der Overlays (overlays.has('dialog')), nicht im DOM."
+  },
   // Kürzel von Befehlen gehen über useKeys aus dem Register; useWindowKey bleibt den genannten Eingabefeldern.
   ownWindowKeys: {
     selectors: ["CallExpression[callee.name='useWindowKey']"],

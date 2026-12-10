@@ -25,7 +25,7 @@ type Dialog = NonNullable<ReturnType<typeof useWorkflowDialogsStore>['epicDialog
 
 function mountDialog(dialog: Dialog) {
   const seeded = seedWorkflow({ config: { epics }, snapshot: { features } })
-  useWorkflowDialogsStore(seeded.pinia).epicDialog = dialog
+  useWorkflowDialogsStore(seeded.pinia).openEpic(dialog)
   const mounted = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
   // Das Speichern der Konfiguration gibt den neuen Stand zurück, wie der Hauptprozess.
   mounted.api.workflow.saveConfig.mockImplementation(({ config }) =>
@@ -426,7 +426,7 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
 
   it('klappt alle Gruppen auf, wenn es keine Features ohne Epic gibt', () => {
     const seeded = seedWorkflow({ config: { epics }, snapshot: { features: features.filter((one) => one.epic) } })
-    useWorkflowDialogsStore(seeded.pinia).epicDialog = { kind: 'assign', id: 'welt' }
+    useWorkflowDialogsStore(seeded.pinia).openEpic({ kind: 'assign', id: 'welt' })
     const { wrapper } = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
     expect(wrapper.findAll('details').every((one) => (one.element as HTMLDetailsElement).open)).toBe(true)
     wrapper.unmount()
@@ -437,7 +437,7 @@ describe('„Features zuordnen“ (Entscheidung 21)', () => {
       config: { epics },
       snapshot: { features: features.filter((one) => one.epic === 'welt') }
     })
-    useWorkflowDialogsStore(seeded.pinia).epicDialog = { kind: 'assign', id: 'welt' }
+    useWorkflowDialogsStore(seeded.pinia).openEpic({ kind: 'assign', id: 'welt' })
     const { wrapper } = mountWithApp(EpicDialogs, { pinia: seeded.pinia, attach: true })
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
     expect(wrapper.get('.choice-empty').text()).toBe('Es gibt keine anderen Features.')

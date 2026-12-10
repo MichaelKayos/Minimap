@@ -86,7 +86,7 @@ export const useDragStore = defineStore('drag', () => {
    */
   function openPicker(pane?: PaneId, mode: PickerFor['mode'] = 'beside'): void {
     const target = pane ?? view.activePane
-    if (target === undefined || dialogs.busy() || dialogs.searchOpen) return
+    if (target === undefined || dialogs.open) return
     pickerFor.value = { pane: target, mode }
     picker.value = 'open'
   }

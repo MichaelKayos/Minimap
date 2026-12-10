@@ -58,7 +58,10 @@ const problem = ref<string>()
  */
 const epic = ref<EpicChoice>(
   noEpicChoice(
-    usableEpic(workflowDialogs.newFeatureEpic ?? (board.view === 'features' ? navigation.backEpic?.id : undefined))
+    usableEpic(
+      (workflowDialogs.current?.kind === 'new-feature' ? workflowDialogs.current.epic : undefined) ??
+        (board.view === 'features' ? navigation.backEpic?.id : undefined)
+    )
   )
 )
 const epicInvalid = ref(false)

@@ -49,7 +49,7 @@ describe('FeatureList: Rechtsklick-Menü', () => {
     await flushPromises()
     expect(workflow.view).toBe('features')
     expect(workflow.featureId).toBe('alpha')
-    expect(useWorkflowDialogsStore().editFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'edit-feature').toBe(true)
   })
 
   it('öffnet sich mit Umschalt+F10 an der Zeile; Esc gibt den Fokus zurück', async () => {
@@ -148,11 +148,14 @@ describe('FeatureList', () => {
     const buttons = wrapper.findAll('.actions button')
     expect(buttons.map((button) => button.text())).toEqual(['Workflow konfigurieren', 'Neues Epic', 'Neues Feature'])
     await buttons[0]!.trigger('click')
-    expect(useWorkflowDialogsStore().configOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'config').toBe(true)
+    // Ein Dialog sperrt den nächsten; im Test schließt ihn niemand.
+    useWorkflowDialogsStore().close()
     await buttons[1]!.trigger('click')
     expect(useWorkflowDialogsStore().epicDialog).toEqual({ kind: 'new' })
+    useWorkflowDialogsStore().close()
     await buttons[2]!.trigger('click')
-    expect(useWorkflowDialogsStore().newFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
     expect(wrapper.find('button.back').exists()).toBe(false)
   })
 
@@ -164,7 +167,7 @@ describe('FeatureList', () => {
     expect(wrapper.find('p.problem').exists()).toBe(false)
     expect(wrapper.get('.empty .hint').text()).toBeTruthy()
     await wrapper.get('.empty-action').trigger('click')
-    expect(useWorkflowDialogsStore().newFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-feature').toBe(true)
   })
 
   it('nennt unlesbare Dateien als Fehler, höchstens drei beim Namen', async () => {

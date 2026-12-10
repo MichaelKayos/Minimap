@@ -25,7 +25,8 @@ export function useOverlay(kind: OverlayKind, open?: () => boolean): OverlayHand
     }
   }
 
-  if (open) watch(open, show, { immediate: true })
+  // Synchron: Ein gesetzter Zustand steht sofort im Stapel, nicht erst vor dem nächsten Zeichnen (app-rahmen/52).
+  if (open) watch(open, show, { immediate: true, flush: 'sync' })
   else show(true)
   onScopeDispose(() => show(false))
 

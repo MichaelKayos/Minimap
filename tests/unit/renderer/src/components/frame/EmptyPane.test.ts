@@ -42,7 +42,7 @@ describe('EmptyPane (app-rahmen/38)', () => {
     const { wrapper, mainView } = mountEmpty()
     await wrapper.get('button.choose-file').trigger('click')
     expect(mainView.activePane).toBe('p2')
-    expect(useDialogsStore().searchOpen).toBe(true)
+    expect(useDialogsStore().open?.kind === 'search').toBe(true)
   })
 
   it('„Neue Session“ startet in diesem Feld und sagt es, solange es läuft', async () => {

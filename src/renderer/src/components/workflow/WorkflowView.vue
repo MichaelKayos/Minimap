@@ -4,7 +4,7 @@
  * (.scratch/workflow-board/issues/03-feature-uebersicht-und-board.md). Die
  * Ticket-Details stehen neben dem Board; bei schmaler Ansicht darüber.
  */
-import { defineAsyncComponent, nextTick, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
 import { useWorkflowDialogsStore } from '../../stores/workflow-dialogs'
@@ -28,6 +28,9 @@ const board = useWorkflowStateStore()
 const navigation = useWorkflowNavigationStore()
 const workflowDialogs = useWorkflowDialogsStore()
 const workflow = useWorkflowStore()
+const dialog = computed(() => workflowDialogs.current?.kind)
+// Ohne das Board kein Dialog des Boards: Er stünde sonst unsichtbar im Stapel der Overlays.
+onBeforeUnmount(workflowDialogs.close)
 
 // Ein Wechsel der Ansicht setzt den Fokus auf ihre Überschrift. In der Übersicht wählt
 // „Feature bearbeiten“ ein Feature, ohne dass sich die Ansicht ändert: kein Sprung.
@@ -54,12 +57,12 @@ watch(
       <WorkflowBoard />
       <TicketDetails />
     </template>
-    <WorkflowConfigDialog v-if="workflowDialogs.configOpen" @close="workflowDialogs.configOpen = false" />
-    <NewFeatureDialog v-if="workflowDialogs.newFeatureOpen" @close="workflowDialogs.newFeatureOpen = false" />
-    <NewTicketDialog v-if="workflowDialogs.newTicketOpen" @close="workflowDialogs.newTicketOpen = false" />
-    <NewTicketDialog v-if="workflowDialogs.newBugOpen" bug @close="workflowDialogs.newBugOpen = false" />
-    <SunsetFeatureDialog v-if="workflowDialogs.sunsetOpen" @close="workflowDialogs.sunsetOpen = false" />
-    <EditFeatureDialog v-if="workflowDialogs.editFeatureOpen" @close="workflowDialogs.editFeatureOpen = false" />
+    <WorkflowConfigDialog v-if="dialog === 'config'" @close="workflowDialogs.close" />
+    <NewFeatureDialog v-else-if="dialog === 'new-feature'" @close="workflowDialogs.close" />
+    <NewTicketDialog v-else-if="dialog === 'new-ticket'" @close="workflowDialogs.close" />
+    <NewTicketDialog v-else-if="dialog === 'new-bug'" bug @close="workflowDialogs.close" />
+    <SunsetFeatureDialog v-else-if="dialog === 'sunset'" @close="workflowDialogs.close" />
+    <EditFeatureDialog v-else-if="dialog === 'edit-feature'" @close="workflowDialogs.close" />
     <EpicDialogs />
     <StartQuestionDialog
       v-if="workflow.startQuestion"
