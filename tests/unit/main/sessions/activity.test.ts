@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { claudeCli } from '@src/main/adapters/claude-cli'
+import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
@@ -368,6 +368,30 @@ describe('Fehlerzählung', () => {
       for (let n = 1; n <= 3; n++) await afterPoll(n)
 
       expect(watch.clearedFrom(third)).toBe(after)
+      expect(watch.clearedFrom(after)).toBe(before)
+    })
+
+    it('beim Fortsetzen zählt die vorläufige ID des startenden Prozesses nicht (sessions/resume-windows)', async () => {
+      const { watch, afterPoll, cleared } = watchWith([[job(before)], [job(after)], [job(before)]])
+      await afterPoll(1)
+      const release = watch.holdStarting(checkedAttachId('aaaaaaaa'), before)
+
+      await afterPoll(2)
+      expect(watch.activityOf(after)).toEqual({ status: 'ended', location: 'nowhere' })
+      expect(watch.clearedFrom(after)).toBeUndefined()
+      expect(cleared).not.toHaveBeenCalled()
+
+      await afterPoll(3)
+      release()
+      expect(watch.activityOf(before).location).toBe('background')
+    })
+
+    it('nach der Freigabe gilt derselbe Wechsel wieder als /clear', async () => {
+      const { watch, afterPoll } = watchWith([[job(before)], [job(after)]])
+      await afterPoll(1)
+      watch.holdStarting(checkedAttachId('aaaaaaaa'), before)()
+
+      await afterPoll(2)
       expect(watch.clearedFrom(after)).toBe(before)
     })
 

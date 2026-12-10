@@ -67,6 +67,18 @@ export interface ActivityWatch {
    */
   clearedFrom(sessionId: SessionId): SessionId | undefined
   /**
+   * Der Eintrag mit dieser ID für `claude attach`, wie eine Abfrage ihn jetzt
+   * nennt, auch unter einer vorläufigen ID (`holdStarting`). Fragt dafür neu ab.
+   */
+  jobOf(attachId: AttachId): Promise<ListedAgent | undefined>
+  /**
+   * Nach `claude --bg --resume` nennt `claude agents` den startenden Prozess
+   * einige Sekunden unter einer anderen Session-ID mit derselben ID für
+   * `claude attach` (beobachtet mit 2.1.340 und 2.1.341 unter Windows). Bis zur
+   * Freigabe zählt so ein Eintrag nicht als eigene Session, auch nicht als `/clear`.
+   */
+  holdStarting(attachId: AttachId, sessionId: SessionId): () => void
+  /**
    * Nach dem Ende eines `attach` zeigt der bisherige Stand vielleicht noch eine
    * Session, die gerade beendet wurde. Darum fehlt ihr Ort, bis eine Abfrage
    * gelingt, die erst danach begonnen hat. So hängt sich kein Fenster nach
@@ -122,6 +134,14 @@ export function watchActivity(
   /** Das alte `attach` einer Session nach `/clear` zeigt schon die neue ID. Für die alte zählt es nicht mehr. */
   const inApp = (sessionId: SessionId): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
 
+  /** Nach der ID für `claude attach` die Session, die gerade startet (`holdStarting`). */
+  const starting = new Map<AttachId, SessionId>()
+  /** Ein vorläufiger Eintrag einer startenden Session: nicht als eigene Session zählen. */
+  const provisional = (listed: ListedAgent): boolean => {
+    const held = listed.attachId && starting.get(listed.attachId)
+    return !!held && held !== listed.sessionId
+  }
+
   /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
   let attachQuery: Promise<Map<SessionId, TrackedActivity>> | undefined
   /** Der geplante nächste Lauf von `poll`. */
@@ -173,11 +193,13 @@ export function watchActivity(
   async function query(startedAt: number): Promise<Map<SessionId, TrackedActivity>> {
     const found = new Map(
       await Promise.all(
-        (await list()).map(async (listed) => {
-          const previous = sessions?.get(listed.sessionId)
-          const tracked = track(listed, previous, startedAt)
-          return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
-        })
+        (await list())
+          .filter((listed) => !provisional(listed))
+          .map(async (listed) => {
+            const previous = sessions?.get(listed.sessionId)
+            const tracked = track(listed, previous, startedAt)
+            return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
+          })
       )
     )
     noteCleared(found)
@@ -341,6 +363,15 @@ export function watchActivity(
     },
     detailsOf,
     clearedFrom: (sessionId) => cleared.get(sessionId),
+    async jobOf(attachId) {
+      return (await list()).find((listed) => listed.attachId === attachId)
+    },
+    holdStarting(attachId, sessionId) {
+      starting.set(attachId, sessionId)
+      return () => {
+        if (starting.get(attachId) === sessionId) starting.delete(attachId)
+      }
+    },
     firstStartOf: (sessionId) => firstStarts.get(sessionId),
     inBackground: () =>
       [...(sessions ?? [])]
