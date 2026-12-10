@@ -5,7 +5,7 @@ import {
   QUIET_POLL_MS,
   nextPollInMs,
   type PollMoment
-} from '../../../../src/shared/sessions/poll-interval'
+} from '@src/shared/sessions/poll-interval'
 
 const moment = (part: Partial<PollMoment>): PollMoment => ({
   focused: false,

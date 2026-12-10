@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { templateFile } from '../components/workflow/test-support'
-import { messagesFor } from '../../../../../src/shared/i18n'
+import { messagesFor } from '@src/shared/i18n'
 import {
   closesPicker,
   filePathOf,
@@ -17,7 +17,7 @@ import {
   textOf,
   withEdit,
   withoutEdit
-} from '../../../../../src/renderer/src/workflow/template-picker'
+} from '@src/renderer/src/workflow/template-picker'
 
 const a = templateFile('a', { name: 'A' })
 const b = templateFile('b', { name: 'B' })

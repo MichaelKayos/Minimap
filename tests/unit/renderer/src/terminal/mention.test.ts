@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  entryMention,
-  fileMention,
-  sessionFiles,
-  type MentionedEntry
-} from '../../../../../src/renderer/src/terminal/mention'
+import { entryMention, fileMention, sessionFiles, type MentionedEntry } from '@src/renderer/src/terminal/mention'
 
 describe('fileMention', () => {
   it.each([

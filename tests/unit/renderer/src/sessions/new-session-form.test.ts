@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { DialogPreset } from '../../../../../src/renderer/src/sessions/dialog-preset'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
 import {
   isStartShortcut,
   optionSummary,
   startRequest,
   ticketLinkFor,
   type NewSessionInput
-} from '../../../../../src/renderer/src/sessions/new-session-form'
+} from '@src/renderer/src/sessions/new-session-form'
 
 const input = (fields: Partial<NewSessionInput> = {}): NewSessionInput => ({
   folder: '',

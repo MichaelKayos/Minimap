@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AttentionCounts } from '../../../../../src/shared/workflow/board'
+import type { AttentionCounts } from '@src/shared/workflow/board'
 import { feature, snapshot } from '../../../builders'
 import {
   featureStats,
@@ -9,7 +9,7 @@ import {
   shownFeatures,
   sunsetCount,
   visibleFeatures
-} from '../../../../../src/renderer/src/workflow/feature-list'
+} from '@src/renderer/src/workflow/feature-list'
 import { standardTickets, ticket } from '../components/workflow/workflow-fixture'
 
 const alpha = feature({ description: 'Erstes Feature.' })

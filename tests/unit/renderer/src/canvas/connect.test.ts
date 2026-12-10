@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asSide, createConnector } from '../../../../../src/renderer/src/canvas/connect'
+import { asSide, createConnector } from '@src/renderer/src/canvas/connect'
 
 const conn = (source: string, sourceHandle: string | null, target: string, targetHandle: string | null) => ({
   source,

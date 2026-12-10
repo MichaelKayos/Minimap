@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWatchReporter } from '../../../../../src/renderer/src/canvas/watch-files'
+import { createWatchReporter } from '@src/renderer/src/canvas/watch-files'
 
 describe('createWatchReporter', () => {
   it('meldet die erste Menge und danach nur Änderungen', () => {

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import type { PtyExit } from '../../../../../src/main/ports/pty'
-import { unixPty, type NodePtySpawn } from '../../../../../src/main/adapters/node-pty/unix'
+import type { PtyExit } from '@src/main/ports/pty'
+import { unixPty, type NodePtySpawn } from '@src/main/adapters/node-pty/unix'
 
 /** node-pty, wie der Adapter es sieht: was ankam, und Ereignisse auf Zuruf. */
 function fakeNodePty(options: { resizeThrows?: boolean; killThrows?: boolean } = {}) {

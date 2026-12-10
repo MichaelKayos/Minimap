@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, realpath, rm, stat, symlink, truncate, utimes, writeFil
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { tryFileSymlink } from '../../../../file-symlink'
-import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
-import { readBytesAt, STAMP_SETTLE_MS } from '../../../../../src/main/adapters/node-files/read'
+import { tryFileSymlink } from '@tests/file-symlink'
+import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
+import { readBytesAt, STAMP_SETTLE_MS } from '@src/main/adapters/node-files/read'
 
 let root: string
 const at = (...parts: string[]): string => join(root, ...parts)

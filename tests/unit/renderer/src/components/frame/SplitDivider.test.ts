@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
-import SplitDivider from '../../../../../../src/renderer/src/components/frame/SplitDivider.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import SplitDivider from '@src/renderer/src/components/frame/SplitDivider.vue'
 
 function mountDivider(left: number) {
   const mounted = mountWithApp(SplitDivider)

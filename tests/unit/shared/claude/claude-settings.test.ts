@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { claudeDefaults, type SettingsFile, type Variables } from '../../../../src/shared/claude/claude-settings'
-import table from '../../../../fixtures/claude-settings/claude-settings.json'
-import type { Model } from '../../../../src/shared/new-session'
+import { claudeDefaults, type SettingsFile, type Variables } from '@src/shared/claude/claude-settings'
+import table from '@fixtures/claude-settings/claude-settings.json'
+import type { Model } from '@src/shared/new-session'
 
 interface Case {
   note: string

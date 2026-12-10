@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forgetLink, pendingLinks, rememberLink } from '../../../../src/shared/workflow/pending-links'
+import { forgetLink, pendingLinks, rememberLink } from '@src/shared/workflow/pending-links'
 
 /** Wie `MAX_PENDING_LINKS` in pending-links.ts. */
 const MAX_PENDING_LINKS = 100

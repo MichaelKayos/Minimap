@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tryFileSymlink } from '../../../file-symlink'
-import { PREVIEW_TEXT_BYTES } from '../../../../src/shared/explorer'
-import { readPreview } from '../../../../src/main/explorer/preview'
-import { encodeLike } from '../../../../src/shared/text-shape'
-import { lineEndingOf, saveFile } from '../../../../src/main/explorer/save'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
+import { PREVIEW_TEXT_BYTES } from '@src/shared/explorer'
+import { readPreview } from '@src/main/explorer/preview'
+import { encodeLike } from '@src/shared/text-shape'
+import { lineEndingOf, saveFile } from '@src/main/explorer/save'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 let root: string
 let environment: string

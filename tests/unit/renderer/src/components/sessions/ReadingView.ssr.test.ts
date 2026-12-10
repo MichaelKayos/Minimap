@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import ReadingView from '../../../../../../src/renderer/src/components/sessions/ReadingView.vue'
+import type { Session } from '@src/shared/session'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import ReadingView from '@src/renderer/src/components/sessions/ReadingView.vue'
 import { renderHtml } from '../render.testutil'
 
 const session = (extra: Partial<Session> = {}): Session =>

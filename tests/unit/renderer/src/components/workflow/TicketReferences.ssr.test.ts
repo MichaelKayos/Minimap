@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Ticket } from '../../../../../../src/shared/workflow/model'
-import { useMessages } from '../../../../../../src/renderer/src/composables/use-i18n'
-import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
+import type { Ticket } from '@src/shared/workflow/model'
+import { useMessages } from '@src/renderer/src/composables/use-i18n'
+import { useDragStore } from '@src/renderer/src/stores/drag'
 import { renderHtml } from '../render.testutil'
-import TicketReferences from '../../../../../../src/renderer/src/components/workflow/TicketReferences.vue'
+import TicketReferences from '@src/renderer/src/components/workflow/TicketReferences.vue'
 
 function ticket(references: string[] = []): Ticket {
   return {

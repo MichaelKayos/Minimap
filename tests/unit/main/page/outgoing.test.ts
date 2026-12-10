@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { app } from '../../../../src/shared/contract/app'
-import { checkOutgoing, outgoingCheckOf } from '../../../../src/main/page/outgoing'
+import { app } from '@src/shared/contract/app'
+import { checkOutgoing, outgoingCheckOf } from '@src/main/page/outgoing'
 
 const wrong = '300' as unknown
 

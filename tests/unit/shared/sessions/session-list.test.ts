@@ -6,7 +6,7 @@ import {
   sortByStart,
   subagentsWithStatus,
   summaryAcrossIds
-} from '../../../../src/shared/sessions/session-list'
+} from '@src/shared/sessions/session-list'
 
 const listed = (
   sessionId: string,

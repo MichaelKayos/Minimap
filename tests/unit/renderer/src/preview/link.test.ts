@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followLinkAction } from '../../../../../src/renderer/src/preview/link'
+import { followLinkAction } from '@src/renderer/src/preview/link'
 
 const link = (href: string | null) => ({ getAttribute: () => href })
 

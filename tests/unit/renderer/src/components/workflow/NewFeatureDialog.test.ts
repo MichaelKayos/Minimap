@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { CreateResult } from '../../../../../../src/shared/workflow/model'
-import NewFeatureDialog from '../../../../../../src/renderer/src/components/workflow/NewFeatureDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { CreateResult } from '@src/shared/workflow/model'
+import NewFeatureDialog from '@src/renderer/src/components/workflow/NewFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
 function mountDialog(

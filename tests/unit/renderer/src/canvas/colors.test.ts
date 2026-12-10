@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { presetColor } from '../../../../../src/renderer/src/canvas/colors'
+import { presetColor } from '@src/renderer/src/canvas/colors'
 
 describe('presetColor', () => {
   it('kennt 1 bis 6 und lässt 7 farblos', () => {

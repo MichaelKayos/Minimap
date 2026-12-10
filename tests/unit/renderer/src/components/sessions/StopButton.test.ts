@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import StopButton from '../../../../../../src/renderer/src/components/sessions/StopButton.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import StopButton from '@src/renderer/src/components/sessions/StopButton.vue'
 
 function mountButton(fields: Parameters<typeof session>[0]) {
   const mounted = mountWithApp(StopButton, { props: { session: session({ id: 's1', ...fields }) } })

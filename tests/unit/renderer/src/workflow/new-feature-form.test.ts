@@ -10,7 +10,7 @@ import {
   slugProblemOf,
   typedAnything,
   type FeatureFields
-} from '../../../../../src/renderer/src/workflow/new-feature-form'
+} from '@src/renderer/src/workflow/new-feature-form'
 
 const fields = (more: Partial<FeatureFields> = {}): FeatureFields => ({
   title: '',

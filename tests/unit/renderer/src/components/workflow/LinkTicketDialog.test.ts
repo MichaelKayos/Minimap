@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { feature, ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import LinkTicketDialog from '../../../../../../src/renderer/src/components/workflow/LinkTicketDialog.vue'
+import { feature, ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import LinkTicketDialog from '@src/renderer/src/components/workflow/LinkTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
 const t = (featureId: string, number: string, fields: Parameters<typeof ticket>[0] = {}) =>

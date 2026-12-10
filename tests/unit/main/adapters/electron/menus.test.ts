@@ -1,7 +1,7 @@
 /** Port `MenuHost` mit einem nachgebauten `Menu` von Electron (technik/169). */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { messagesFor } from '../../../../../src/shared/i18n'
-import type { MenuActions } from '../../../../../src/main/ports/menu-host'
+import { messagesFor } from '@src/shared/i18n'
+import type { MenuActions } from '@src/main/ports/menu-host'
 
 /** Was `Menu` gebaut und gezeigt hat; `items` sind die Einträge des App-Menüs nach Kennung. */
 const electron = vi.hoisted(() => ({
@@ -28,7 +28,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-const { electronMenuHost, popupTemplate } = await import('../../../../../src/main/adapters/electron/menus')
+const { electronMenuHost, popupTemplate } = await import('@src/main/adapters/electron/menus')
 
 const window = { id: 1, webContents: { id: 7, getZoomFactor: () => 1.5 }, isDestroyed: () => false }
 

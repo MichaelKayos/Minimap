@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import type { TranscriptIndex } from '../../../../src/main/ports/claude-data'
-import { createStartedFromScanner, createStartedFromStore } from '../../../../src/main/sessions/started-from'
+import { createAppData } from '@src/main/adapters/app-data'
+import type { TranscriptIndex } from '@src/main/ports/claude-data'
+import { createStartedFromScanner, createStartedFromStore } from '@src/main/sessions/started-from'
 
 /** Der Pfad einer Datei in einem neuen Ordner. */
 const inTempFolder = () => {

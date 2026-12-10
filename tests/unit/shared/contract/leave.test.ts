@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Listen } from '../../../../src/shared/contract/client'
-import { leaveListener } from '../../../../src/shared/contract/leave'
+import type { Listen } from '@src/shared/contract/client'
+import { leaveListener } from '@src/shared/contract/leave'
 
 function fakeListen() {
   let handler: ((value: unknown) => void) | undefined

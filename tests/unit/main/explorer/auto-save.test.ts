@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { createAutoSave, type AutoSave } from '../../../../src/main/explorer/auto-save'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createAutoSave, type AutoSave } from '@src/main/explorer/auto-save'
 
 const electron = vi.hoisted(() => ({ userData: '' }))
 const broadcast = vi.fn()

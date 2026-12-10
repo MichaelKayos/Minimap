@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { RETRY_MS, WRITE_ATTEMPTS, canLeave, flushWithRetries } from '../../../../../src/renderer/src/canvas/leave'
+import { RETRY_MS, WRITE_ATTEMPTS, canLeave, flushWithRetries } from '@src/renderer/src/canvas/leave'
 
 describe('flushWithRetries', () => {
   it('schreibt einmal, wenn es gelingt, ohne zu warten', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridKeyOf, isGridKey, nextTile, type Box } from '../../../../../src/renderer/src/sessions/grid-navigation'
+import { gridKeyOf, isGridKey, nextTile, type Box } from '@src/renderer/src/sessions/grid-navigation'
 
 /** Zwei Spalten, 100 breit, 50 hoch, 10 Abstand. */
 function grid(count: number, columns = 2): Box[] {

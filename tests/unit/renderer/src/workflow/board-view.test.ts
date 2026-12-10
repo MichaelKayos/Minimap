@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { columnOf, moveRefusal, type TicketSessionState } from '../../../../../src/shared/workflow/board'
-import { messagesFor } from '../../../../../src/shared/i18n'
-import type { Ticket } from '../../../../../src/shared/workflow/model'
+import { columnOf, moveRefusal, type TicketSessionState } from '@src/shared/workflow/board'
+import { messagesFor } from '@src/shared/i18n'
+import type { Ticket } from '@src/shared/workflow/model'
 import {
   ARCHIVE_COLUMN,
   attentionItems,
@@ -24,7 +24,7 @@ import {
   showKind,
   hintsOf,
   type BoardFilter
-} from '../../../../../src/renderer/src/workflow/board-view'
+} from '@src/renderer/src/workflow/board-view'
 import { config, standardTickets, ticket } from '../components/workflow/workflow-fixture'
 
 const text = messagesFor('de').workflow

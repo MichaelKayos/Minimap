@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters as nodeStrip } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
-import { stripVTControlCharacters } from '../../../../../src/shared/terminal/vt-control'
-import { attachCommand, checkedAttachId, claudeCli } from '../../../../../src/main/adapters/claude-cli'
+import { stripVTControlCharacters } from '@src/shared/terminal/vt-control'
+import { attachCommand, checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 
 describe('Fehler von claude agents (A15)', () => {
   it('nennt Befehl und Code, nicht die Ausgabe des Prozesses', async () => {

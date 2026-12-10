@@ -4,8 +4,8 @@
  * Beide folgen denselben Regeln, weil sie dieselbe Implementierung haben.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { createLifecycle } from '../../../../src/main/app/lifecycle'
-import { createWindowScopes, WindowScope } from '../../../../src/main/page/window-scope'
+import { createLifecycle } from '@src/main/app/lifecycle'
+import { createWindowScopes, WindowScope } from '@src/main/page/window-scope'
 
 const users = [
   ['Lebenszyklus', (log: (operation: string, error: unknown) => void) => createLifecycle({ error: log })],

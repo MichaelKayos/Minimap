@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { HistoryEntry } from '../../../../../src/shared/session'
-import { textsToRender } from '../../../../../src/renderer/src/sessions/message-markdown'
+import type { HistoryEntry } from '@src/shared/session'
+import { textsToRender } from '@src/renderer/src/sessions/message-markdown'
 
 const user = (text: string): HistoryEntry => ({
   kind: 'message',

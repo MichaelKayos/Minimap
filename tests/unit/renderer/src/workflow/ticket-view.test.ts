@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '../../../../../src/shared/i18n'
-import type { NextStart } from '../../../../../src/shared/workflow/board'
+import { messagesFor } from '@src/shared/i18n'
+import type { NextStart } from '@src/shared/workflow/board'
 import { feature, session } from '../../../builders'
 import {
   archiveNeedsConfirmation,
@@ -15,7 +15,7 @@ import {
   sessionTicket,
   statusComment,
   ticketAccess
-} from '../../../../../src/renderer/src/workflow/ticket-view'
+} from '@src/renderer/src/workflow/ticket-view'
 import { ticket } from '../components/workflow/workflow-fixture'
 
 const text = messagesFor('de').workflow

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { newSession } from '../../../../src/shared/contract/new-session'
+import { newSession } from '@src/shared/contract/new-session'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 

@@ -1,13 +1,13 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { session } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import { unexpected } from '../../../../../../src/shared/failure'
-import type { Session, Subagent } from '../../../../../../src/shared/session'
-import { attachBuild, fail, startBuild } from '../../../../../../src/renderer/src/sessions/start-steps'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { useSessionMenuStore } from '../../../../../../src/renderer/src/stores/session-menu'
-import SessionHeader from '../../../../../../src/renderer/src/components/sessions/SessionHeader.vue'
+import { session } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import { unexpected } from '@src/shared/failure'
+import type { Session, Subagent } from '@src/shared/session'
+import { attachBuild, fail, startBuild } from '@src/renderer/src/sessions/start-steps'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
+import SessionHeader from '@src/renderer/src/components/sessions/SessionHeader.vue'
 
 type Props = { sessionId?: string; sessions: Session[]; reading?: boolean; takeOver?: boolean }
 

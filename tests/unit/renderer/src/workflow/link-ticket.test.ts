@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { feature, ticket } from '../../../builders'
-import {
-  anyOpenTicket,
-  firstLinkable,
-  linkGroups,
-  matchesTicket
-} from '../../../../../src/renderer/src/workflow/link-ticket'
+import { anyOpenTicket, firstLinkable, linkGroups, matchesTicket } from '@src/renderer/src/workflow/link-ticket'
 
 const alpha = feature({ id: 'alpha', title: 'Alpha' })
 const beta = feature({ id: 'beta', title: 'Beta Ändern' })

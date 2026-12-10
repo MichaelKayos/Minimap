@@ -1,9 +1,9 @@
 import { computed, nextTick, shallowRef } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import type { Session } from '../../../../../src/shared/session'
-import { useStatusFilter } from '../../../../../src/renderer/src/composables/use-status-filter'
-import { statusCounts } from '../../../../../src/renderer/src/sessions/status-filter'
+import type { Session } from '@src/shared/session'
+import { useStatusFilter } from '@src/renderer/src/composables/use-status-filter'
+import { statusCounts } from '@src/renderer/src/sessions/status-filter'
 
 const review = session({ id: 'a', status: 'needs-you', location: 'background' })
 const busy = session({ id: 'b', status: 'running', location: 'background' })

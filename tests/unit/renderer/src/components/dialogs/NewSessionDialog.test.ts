@@ -1,9 +1,9 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { FakeApiOverrides } from '../../../../fake-api'
-import type { DialogPreset } from '../../../../../../src/renderer/src/sessions/dialog-preset'
-import NewSessionDialog from '../../../../../../src/renderer/src/components/dialogs/NewSessionDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import type { DialogPreset } from '@src/renderer/src/sessions/dialog-preset'
+import NewSessionDialog from '@src/renderer/src/components/dialogs/NewSessionDialog.vue'
 
 const ticketPreset: DialogPreset = {
   name: 'Ticket 02',

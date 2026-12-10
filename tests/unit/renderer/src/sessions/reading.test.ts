@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { HistoryEntry } from '../../../../../src/shared/session'
+import type { HistoryEntry } from '@src/shared/session'
 import {
   canTakeOver,
   groupHistory,
@@ -8,7 +8,7 @@ import {
   toolLabel,
   toolSummary,
   topLineIndex
-} from '../../../../../src/renderer/src/sessions/reading'
+} from '@src/renderer/src/sessions/reading'
 
 describe('canTakeOver', () => {
   it('geht nur aus einem Terminal ohne Host-App', () => {

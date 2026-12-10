@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachBuild, fail, finish } from '../../../../../src/renderer/src/sessions/start-steps'
+import { attachBuild, fail, finish } from '@src/renderer/src/sessions/start-steps'
 import {
   closesDrawerOn,
   contextSessionIds,
@@ -8,7 +8,7 @@ import {
   showsFeaturesAfterBack,
   startsInTerminal,
   unfinishedBuild
-} from '../../../../../src/renderer/src/frame/workspace-view'
+} from '@src/renderer/src/frame/workspace-view'
 
 describe('isFullscreen', () => {
   const none = { activeId: undefined, readingId: undefined, previewPath: undefined, newSessionShown: false }

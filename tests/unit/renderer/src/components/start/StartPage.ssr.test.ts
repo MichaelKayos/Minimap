@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderHtml } from '../render.testutil'
-import StartPage from '../../../../../../src/renderer/src/components/start/StartPage.vue'
+import StartPage from '@src/renderer/src/components/start/StartPage.vue'
 
 /** Ohne DOM nur der Stand vor dem Laden: Die Karten zeigt `RecentCard.test.ts`. */
 describe('StartPage', () => {

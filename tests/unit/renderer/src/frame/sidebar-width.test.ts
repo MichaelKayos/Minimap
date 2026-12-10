@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_WIDTH,
-  drawerWidth,
-  maxWidthFor,
-  shownWidth,
-  stepWidth
-} from '../../../../../src/renderer/src/frame/sidebar-width'
+import { DEFAULT_WIDTH, drawerWidth, maxWidthFor, shownWidth, stepWidth } from '@src/renderer/src/frame/sidebar-width'
 
 describe('Breite der Seitenleiste (session-baum-seitenleiste/42)', () => {
   it('erlaubt höchstens die Hälfte des Fensters, bis 480, nie unter 200', () => {

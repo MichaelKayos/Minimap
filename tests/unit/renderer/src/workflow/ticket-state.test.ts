@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ticketStateWord, type TicketStateFacts } from '../../../../../src/renderer/src/workflow/ticket-state'
+import { ticketStateWord, type TicketStateFacts } from '@src/renderer/src/workflow/ticket-state'
 
 const facts = (patch: Partial<TicketStateFacts> = {}): TicketStateFacts => ({
   archived: false,

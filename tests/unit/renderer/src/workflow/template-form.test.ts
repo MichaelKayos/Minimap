@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isTemplateId, type SessionTemplate, type TemplateLists } from '../../../../../src/shared/workflow/templates'
+import { isTemplateId, type SessionTemplate, type TemplateLists } from '@src/shared/workflow/templates'
 import {
   contentOf,
   draftDirty,
@@ -21,7 +21,7 @@ import {
   uniqueTemplateId,
   type TemplateIo,
   type TemplateStep
-} from '../../../../../src/renderer/src/workflow/template-form'
+} from '@src/renderer/src/workflow/template-form'
 
 const template = (
   id: string,

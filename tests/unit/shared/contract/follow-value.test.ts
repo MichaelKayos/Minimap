@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followValue } from '../../../../src/shared/contract/follow-value'
+import { followValue } from '@src/shared/contract/follow-value'
 
 /** Ein Ereigniskanal und eine Anfrage, deren Antwort der Test selbst auslöst. */
 function setup<T>() {

@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import FileSearch from '../../../../../../src/renderer/src/components/search/FileSearch.vue'
+import FileSearch from '@src/renderer/src/components/search/FileSearch.vue'
 import { renderHtml } from '../render.testutil'
 
 /** Ohne DOM nur der Stand vor dem ersten Ergebnis: Die Dateien werden gelesen. */

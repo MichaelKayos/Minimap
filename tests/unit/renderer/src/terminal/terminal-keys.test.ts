@@ -8,7 +8,7 @@ import {
   terminalIsOperable,
   terminalKeysFor,
   type KeyInput
-} from '../../../../../src/renderer/src/terminal/terminal-keys'
+} from '@src/renderer/src/terminal/terminal-keys'
 
 const key = (input: Partial<KeyInput> & Pick<KeyInput, 'key'>): KeyInput => ({
   type: 'keydown',

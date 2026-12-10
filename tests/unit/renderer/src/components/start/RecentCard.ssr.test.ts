@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { RecentEnvironment } from '../../../../../../src/shared/environment'
-import RecentCard from '../../../../../../src/renderer/src/components/start/RecentCard.vue'
+import type { RecentEnvironment } from '@src/shared/environment'
+import RecentCard from '@src/renderer/src/components/start/RecentCard.vue'
 import { renderHtml } from '../render.testutil'
 
 const environment = (extra: Partial<RecentEnvironment> = {}): RecentEnvironment =>

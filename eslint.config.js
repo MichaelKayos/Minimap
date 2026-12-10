@@ -38,6 +38,12 @@ const environmentFilesMessage =
 const nodeSystemMessage =
   'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
 
+/** Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (codebase-quality/81). */
+const deepImport = {
+  regex: String.raw`^(\.\./){4}`,
+  message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/… oder @fixtures/…'
+}
+
 /**
  * Die Liste erlaubter Module: je Modul die Globs, in denen es stehen darf (`allowed`, sonst nirgends). `in` begrenzt
  * die Zeile (sonst gilt sie für src/**), `messageIn` ändert die Meldung für einen Glob. Tests sind frei, außer bei
@@ -298,6 +304,7 @@ const allowedCalls = {
     message: (name) =>
       `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst (editing.ask).`
   },
+  deepRelative: { patterns: deepImport, message: deepImport.message, tests: 'only' }, // nur Tests, nicht src
   windowDialogs: {
     globals: ['alert', 'prompt', 'print', 'close'],
     in: ['src/renderer/**'],
@@ -336,7 +343,9 @@ places.sort((a, b) => fixed(b) - fixed(a) || a.includes('*') - b.includes('*') |
 const sample = (place) => place.replace(/\*\*$/, 'x/x.ts').replaceAll('*', 'x')
 const covers = (globs, place) => globs.some((glob) => matchesGlob(sample(place), glob))
 const forbiddenAt = (place, forTests) =>
-  rows.filter((row) => (row.tests || !forTests) && covers(row.in, place) && !covers(row.allowed, place))
+  rows.filter(
+    (row) => (forTests ? row.tests : row.tests !== 'only') && covers(row.in, place) && !covers(row.allowed, place)
+  )
 const messageAt = (row, place) =>
   Object.entries(row.messageIn).find(([glob]) => covers([glob], place))?.[1] ?? row.message
 const patternOf = ({ patterns }) => (Array.isArray(patterns) ? { group: patterns } : patterns)
@@ -438,6 +447,8 @@ export default tseslint.config(
   },
   // Die Oberfläche (ohne Tests) kennt die Node-Globals nicht.
   { files: ['src/renderer/**/*.{ts,vue}'], ignores: tests, languageOptions: { globals: nodeOnlyGlobals } },
+  // Testhilfen und tests/lint; die Spiegel unter tests/unit bekommen die Regel mit den Blöcken darunter (allowedModules).
+  { files: ['tests/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [deepImport] }] } },
   // `no-restricted-imports`, `-syntax`, `-properties` und `-globals` aus allowedModules und allowedCalls, je Ort ein Block.
   ...placeBlocks,
   // Links in Vorlagen öffnen über api.app.openExternal: Der Hauptprozess erlaubt kein Fenster der App (app-rahmen/33).

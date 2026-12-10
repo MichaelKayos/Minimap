@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import FolderSearch from '../../../../../../src/renderer/src/components/search/FolderSearch.vue'
+import FolderSearch from '@src/renderer/src/components/search/FolderSearch.vue'
 import { renderHtml } from '../render.testutil'
 
 /** Ohne DOM nur der Stand vor dem ersten Fokus: Feld zu, keine Liste. */

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  commentItems,
-  noticeTone,
-  numberedSteps,
-  showsNotices
-} from '../../../../../src/renderer/src/workflow/workflow-notices'
+import { commentItems, noticeTone, numberedSteps, showsNotices } from '@src/renderer/src/workflow/workflow-notices'
 
 describe('noticeTone (workflow-board/26)', () => {
   it('unterscheidet einen Eingabehinweis von einem Fehler beim Speichern', () => {

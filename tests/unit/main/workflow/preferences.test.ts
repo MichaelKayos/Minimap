@@ -2,9 +2,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { workflow } from '../../../../src/shared/contract/workflow'
-import { createAppData } from '../../../../src/main/adapters/app-data'
-import { createBoardPreferences, type BoardPreferencesStore } from '../../../../src/main/workflow/preferences'
+import { workflow } from '@src/shared/contract/workflow'
+import { createAppData } from '@src/main/adapters/app-data'
+import { createBoardPreferences, type BoardPreferencesStore } from '@src/main/workflow/preferences'
 
 let userData: string
 const sent: { channel: string; value: unknown }[] = []

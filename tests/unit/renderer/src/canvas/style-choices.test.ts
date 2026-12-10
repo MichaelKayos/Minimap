@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasEdge, CanvasNode } from '../../../../../src/shared/canvas/model'
-import { messagesFor } from '../../../../../src/shared/i18n'
-import {
-  edgeChoices,
-  edgeLabelField,
-  groupNameField,
-  nodeChoices
-} from '../../../../../src/renderer/src/canvas/style-choices'
+import type { CanvasEdge, CanvasNode } from '@src/shared/canvas/model'
+import { messagesFor } from '@src/shared/i18n'
+import { edgeChoices, edgeLabelField, groupNameField, nodeChoices } from '@src/renderer/src/canvas/style-choices'
 
 const texts = messagesFor('de').files.canvas.edit
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({

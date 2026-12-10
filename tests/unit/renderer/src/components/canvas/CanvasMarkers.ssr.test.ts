@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ARROWS } from '../../../../../../src/shared/canvas/model'
+import { ARROWS } from '@src/shared/canvas/model'
 import { renderHtml } from '../render.testutil'
-import CanvasMarkers from '../../../../../../src/renderer/src/components/canvas/CanvasMarkers.vue'
+import CanvasMarkers from '@src/renderer/src/components/canvas/CanvasMarkers.vue'
 
 /** Der `<marker>` mit dieser id samt Inhalt. */
 function marker(html: string, id: string): string {

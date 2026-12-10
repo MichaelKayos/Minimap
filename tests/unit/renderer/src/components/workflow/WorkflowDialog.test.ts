@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import WorkflowDialog from '../../../../../../src/renderer/src/components/workflow/WorkflowDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import WorkflowDialog from '@src/renderer/src/components/workflow/WorkflowDialog.vue'
 
 function mountDialog(props: { busy?: boolean; wide?: boolean } = {}) {
   return mountWithApp(WorkflowDialog, {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PtyExit } from '../../../../../src/shared/terminal'
-import { RECONNECT_AGAIN_AFTER_MS, reconnects } from '../../../../../src/renderer/src/sessions/reconnect'
+import type { PtyExit } from '@src/shared/terminal'
+import { RECONNECT_AGAIN_AFTER_MS, reconnects } from '@src/renderer/src/sessions/reconnect'
 
 const lost: PtyExit = { kind: 'host-lost' }
 

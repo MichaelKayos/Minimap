@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { droppedInput, pasteStepOf, pathsAsText } from '../../../../../src/renderer/src/terminal/clipboard-paste'
+import { droppedInput, pasteStepOf, pathsAsText } from '@src/renderer/src/terminal/clipboard-paste'
 
 describe('Kopierte Dateien im Terminal', () => {
   it('setzt Pfade mit Leerzeichen in Anführungszeichen und trennt mit Leerzeichen', () => {

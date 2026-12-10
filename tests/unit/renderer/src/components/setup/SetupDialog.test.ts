@@ -1,13 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp, type MountOptions } from '../../../../mount'
-import { de } from '../../../../../../src/shared/i18n/de'
-import { en } from '../../../../../../src/shared/i18n/en'
-import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../../../src/shared/setup/model'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import SetupDialog from '../../../../../../src/renderer/src/components/setup/SetupDialog.vue'
+import { mountWithApp, type MountOptions } from '@tests/unit/mount'
+import { de } from '@src/shared/i18n/de'
+import { en } from '@src/shared/i18n/en'
+import type { SetupPlan, SetupPlanItem, SetupResult } from '@src/shared/setup/model'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import SetupDialog from '@src/renderer/src/components/setup/SetupDialog.vue'
 
 const item = (
   path: string,

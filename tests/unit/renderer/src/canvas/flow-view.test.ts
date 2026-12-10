@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CanvasDoc, CanvasNode } from '../../../../../src/shared/canvas/model'
-import { collapsedGroups, keepSelected, viewRect } from '../../../../../src/renderer/src/canvas/flow'
+import type { CanvasDoc, CanvasNode } from '@src/shared/canvas/model'
+import { collapsedGroups, keepSelected, viewRect } from '@src/renderer/src/canvas/flow'
 
 const node = (id: string, extra: Partial<CanvasNode> = {}): CanvasNode => ({
   id,

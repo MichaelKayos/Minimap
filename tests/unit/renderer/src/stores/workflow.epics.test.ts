@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
 import { feature, snapshot } from '../../../builders'
 import { gameEpics, gameFeatures } from '../../../game-repo.testutil'
 

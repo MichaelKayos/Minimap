@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { moveRefusal } from '../../../../../src/shared/workflow/board'
-import { defaultConfig } from '../../../../../src/shared/workflow/config'
-import { columnInfo, keyboardMove } from '../../../../../src/renderer/src/workflow/board-rules'
+import { moveRefusal } from '@src/shared/workflow/board'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { columnInfo, keyboardMove } from '@src/renderer/src/workflow/board-rules'
 
 const titles = {
   inbox: 'Eingang',

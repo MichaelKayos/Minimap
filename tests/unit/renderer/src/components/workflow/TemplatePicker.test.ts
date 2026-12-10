@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import { ticket } from '../../../../builders'
-import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
-import TemplatePicker from '../../../../../../src/renderer/src/components/workflow/TemplatePicker.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import { ticket } from '@tests/unit/builders'
+import type { PromptSubject } from '@src/shared/workflow/prompt'
+import TemplatePicker from '@src/renderer/src/components/workflow/TemplatePicker.vue'
 import { seedWorkflow, templateFile } from './test-support'
 
 const bauen = templateFile('bauen', {

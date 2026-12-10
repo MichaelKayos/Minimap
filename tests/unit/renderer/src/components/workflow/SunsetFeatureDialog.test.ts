@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { feature, ticket } from '../../../../builders'
-import { mountWithApp } from '../../../../mount'
-import SunsetFeatureDialog from '../../../../../../src/renderer/src/components/workflow/SunsetFeatureDialog.vue'
+import { feature, ticket } from '@tests/unit/builders'
+import { mountWithApp } from '@tests/unit/mount'
+import SunsetFeatureDialog from '@src/renderer/src/components/workflow/SunsetFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
 function mountDialog(open = 2, result: { ok: boolean; message?: string } = { ok: true }) {

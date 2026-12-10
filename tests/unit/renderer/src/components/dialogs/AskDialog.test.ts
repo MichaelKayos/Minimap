@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { Ask } from '../../../../../../src/renderer/src/stores/editing'
-import AskDialog from '../../../../../../src/renderer/src/components/dialogs/AskDialog.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { Ask } from '@src/renderer/src/stores/editing'
+import AskDialog from '@src/renderer/src/components/dialogs/AskDialog.vue'
 
 function ask(fields: Partial<Ask> = {}): Ask {
   return {

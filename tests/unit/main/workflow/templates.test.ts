@@ -2,12 +2,12 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { builtinTemplates } from '../../../../src/shared/workflow/builtin-templates'
-import { defaultConfig } from '../../../../src/shared/workflow/config'
-import { mergeTemplates, serializeTemplate, type TemplateContent } from '../../../../src/shared/workflow/templates'
-import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { sha256OfText } from '../../../../src/main/adapters/node-hash'
-import { chokidarFileWatcher } from '../../../../src/main/adapters/chokidar/file-watcher'
+import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { mergeTemplates, serializeTemplate, type TemplateContent } from '@src/shared/workflow/templates'
+import { environmentFiles } from '@src/main/adapters/node-files/text-files'
+import { sha256OfText } from '@src/main/adapters/node-hash'
+import { chokidarFileWatcher } from '@src/main/adapters/chokidar/file-watcher'
 import {
   deleteTemplate,
   planBuiltinTemplates,
@@ -18,7 +18,7 @@ import {
   watchTemplateFolder,
   writeTemplate,
   type TemplateFolderWatch
-} from '../../../../src/main/workflow/templates'
+} from '@src/main/workflow/templates'
 
 /** Das Protokoll, das die Route sonst reicht. */
 const log = { error: vi.fn(), info: vi.fn() }

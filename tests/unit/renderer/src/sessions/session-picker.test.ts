@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import { cardTitle, isUnavailable, openHereIds } from '../../../../../src/renderer/src/sessions/session-picker'
+import { cardTitle, isUnavailable, openHereIds } from '@src/renderer/src/sessions/session-picker'
 
 describe('Welche Sessions hier offen sind', () => {
   it('nimmt beide Hälften und lässt Leeres weg', () => {

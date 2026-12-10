@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, symlink, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
+import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 
 /**
  * Lässt, sobald gesetzt, den Eintrag unter diesem Pfad genau dann entstehen,

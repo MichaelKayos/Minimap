@@ -2,10 +2,10 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, w
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import fixture from '../../../../../fixtures/files/text-files.json'
-import { sha256OfText } from '../../../../../src/main/adapters/node-hash'
-import { environmentFiles as files } from '../../../../../src/main/adapters/node-files/text-files'
-import { writeTextAt } from '../../../../../src/main/adapters/node-files/write'
+import fixture from '@fixtures/files/text-files.json'
+import { sha256OfText } from '@src/main/adapters/node-hash'
+import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
+import { writeTextAt } from '@src/main/adapters/node-files/write'
 
 // Ersetzen und Temp-Datei lassen sich so scheitern oder dazwischenfunken lassen,
 // ohne `chmod` (das unter Windows und als Administrator nicht sperrt).

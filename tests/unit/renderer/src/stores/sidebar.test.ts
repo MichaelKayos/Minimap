@@ -2,14 +2,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
-import { useSidebarStore } from '../../../../../src/renderer/src/stores/sidebar'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
 beforeEach(() => {
   api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('@src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
 describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seitenleiste/42)', () => {
   beforeEach(() => {

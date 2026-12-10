@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import table from '../../../../fixtures/terminal-lifecycle/cases.json'
+import table from '@fixtures/terminal-lifecycle/cases.json'
 import {
   beginEnding,
   endingOf,
@@ -8,7 +8,7 @@ import {
   stepEnding,
   type Lifecycle,
   type LifecycleEvent
-} from '../../../../src/shared/terminal/terminal-lifecycle'
+} from '@src/shared/terminal/terminal-lifecycle'
 
 /**
  * Die Invariante der Tabelle: je Session höchstens eine PTY, angehängt oder endend.

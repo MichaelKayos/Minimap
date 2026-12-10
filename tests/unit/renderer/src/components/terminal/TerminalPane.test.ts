@@ -1,13 +1,13 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { AttachSessionResult, PtyExit } from '../../../../../../src/shared/terminal'
-import TerminalPane from '../../../../../../src/renderer/src/components/terminal/TerminalPane.vue'
-import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
-import { session } from '../../../../builders'
-import { createFakeApi } from '../../../../fake-api'
-import { terminal } from '../../../../../../src/shared/contract/terminal'
-import { Failed } from '../../../../../../src/shared/failure'
+import { mountWithApp } from '@tests/unit/mount'
+import type { AttachSessionResult, PtyExit } from '@src/shared/terminal'
+import TerminalPane from '@src/renderer/src/components/terminal/TerminalPane.vue'
+import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
+import { session } from '@tests/unit/builders'
+import { createFakeApi } from '@tests/unit/fake-api'
+import { terminal } from '@src/shared/contract/terminal'
+import { Failed } from '@src/shared/failure'
 
 /** xterm.js zeichnet in happy-dom nicht; das Fake merkt sich, was ins Terminal geschrieben wird. */
 const xterm = vi.hoisted(() => ({ instances: [] as { written: string[] }[] }))
@@ -52,7 +52,7 @@ vi.mock('@xterm/addon-fit', () => ({
 vi.mock('@xterm/addon-web-links', () => ({ WebLinksAddon: class {} }))
 vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}))
-vi.mock('../../../../../../src/renderer/src/composables/use-terminal-font', () => ({
+vi.mock('@src/renderer/src/composables/use-terminal-font', () => ({
   loadTerminalFont: () => Promise.resolve()
 }))
 

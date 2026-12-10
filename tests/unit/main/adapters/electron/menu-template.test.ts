@@ -1,10 +1,10 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
-import { messagesFor, type Language } from '../../../../../src/shared/i18n'
-import { appMenuCommands } from '../../../../../src/shared/app-menu-commands'
-import { menuTemplate } from '../../../../../src/main/adapters/electron/menu-template'
-import type { MenuActions, MenuState } from '../../../../../src/main/ports/menu-host'
-import type { Page } from '../../../../../src/main/ports/page'
+import { messagesFor, type Language } from '@src/shared/i18n'
+import { appMenuCommands } from '@src/shared/app-menu-commands'
+import { menuTemplate } from '@src/main/adapters/electron/menu-template'
+import type { MenuActions, MenuState } from '@src/main/ports/menu-host'
+import type { Page } from '@src/main/ports/page'
 
 /** Die Seite des Fensters, in dem geklickt wurde; ohne Fenster keine. */
 const clickedPage = { id: 7 } as Page

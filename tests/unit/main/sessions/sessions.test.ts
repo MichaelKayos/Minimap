@@ -3,13 +3,13 @@
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSessions } from '../../../../src/main/sessions/sessions'
-import type { AppData } from '../../../../src/main/ports/app-data'
-import type { ClaudeData, TranscriptChange, TranscriptIndex } from '../../../../src/main/ports/claude-data'
-import type { WindowRegistry } from '../../../../src/main/ports/window-registry'
-import type { Page } from '../../../../src/main/ports/page'
-import type { SessionList } from '../../../../src/shared/session'
-import { sessions as contract } from '../../../../src/shared/contract/sessions'
+import { createSessions } from '@src/main/sessions/sessions'
+import type { AppData } from '@src/main/ports/app-data'
+import type { ClaudeData, TranscriptChange, TranscriptIndex } from '@src/main/ports/claude-data'
+import type { WindowRegistry } from '@src/main/ports/window-registry'
+import type { Page } from '@src/main/ports/page'
+import type { SessionList } from '@src/shared/session'
+import { sessions as contract } from '@src/shared/contract/sessions'
 
 type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[number]
 

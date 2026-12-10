@@ -2,12 +2,12 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { mountWithApp, type MountOptions } from '../../mount'
-import type { ClaudeStatus } from '../../../../src/shared/claude-check'
-import type { Environment } from '../../../../src/shared/environment'
-import { de } from '../../../../src/shared/i18n/de'
-import { announce } from '../../../../src/renderer/src/composables/use-announcer'
-import App from '../../../../src/renderer/src/App.vue'
-import StartPage from '../../../../src/renderer/src/components/start/StartPage.vue'
+import type { ClaudeStatus } from '@src/shared/claude-check'
+import type { Environment } from '@src/shared/environment'
+import { de } from '@src/shared/i18n/de'
+import { announce } from '@src/renderer/src/composables/use-announcer'
+import App from '@src/renderer/src/App.vue'
+import StartPage from '@src/renderer/src/components/start/StartPage.vue'
 
 /** Die Umgebungsansicht ist groß und hat eigene Tests: Hier genügt, dass sie erscheint. */
 const EnvironmentView = defineComponent({

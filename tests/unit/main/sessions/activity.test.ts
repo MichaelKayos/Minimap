@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { claudeCli } from '../../../../src/main/adapters/claude-cli'
-import { watchActivity } from '../../../../src/main/sessions/activity'
+import { claudeCli } from '@src/main/adapters/claude-cli'
+import { watchActivity } from '@src/main/sessions/activity'
 
 /** Das Protokoll, das die Sessions sonst reichen. */
 const log = { error: vi.fn(), info: vi.fn() }

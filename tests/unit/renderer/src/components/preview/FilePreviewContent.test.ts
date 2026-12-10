@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { FilePreview } from '../../../../../../src/shared/explorer'
+import type { FilePreview } from '@src/shared/explorer'
 import { renderHtml } from '../render.testutil'
-import FilePreviewContent from '../../../../../../src/renderer/src/components/preview/FilePreviewContent.vue'
+import FilePreviewContent from '@src/renderer/src/components/preview/FilePreviewContent.vue'
 
 const textPreview = (text: string): FilePreview => ({ kind: 'text', text, truncated: false, hash: 'h' })
 

@@ -1,12 +1,12 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defaultConfig } from '../../../../../../src/shared/workflow/config'
-import { mountWithApp } from '../../../../mount'
-import { snapshot } from '../../../../builders'
-import { gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
-import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
-import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
-import FeatureList from '../../../../../../src/renderer/src/components/workflow/FeatureList.vue'
+import { defaultConfig } from '@src/shared/workflow/config'
+import { mountWithApp } from '@tests/unit/mount'
+import { snapshot } from '@tests/unit/builders'
+import { gameEpics, gameFeatures, gameTickets } from '@tests/unit/game-repo.testutil'
+import { useNoticesStore } from '@src/renderer/src/stores/notices'
+import { useWorkflowStore } from '@src/renderer/src/stores/workflow'
+import FeatureList from '@src/renderer/src/components/workflow/FeatureList.vue'
 
 const titles = {
   inbox: 'Eingang',

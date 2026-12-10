@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { DirectRun, LoginShell } from '../../../../../src/main/adapters/platform/unix'
-import { createUnixPlatform, type UnixFlavor } from '../../../../../src/main/adapters/platform/unix'
-import table from '../../../../../fixtures/platform/unix-launch.json'
+import type { DirectRun, LoginShell } from '@src/main/adapters/platform/unix'
+import { createUnixPlatform, type UnixFlavor } from '@src/main/adapters/platform/unix'
+import table from '@fixtures/platform/unix-launch.json'
 
 // Die Startregel der POSIX-Plattformen als Tabelle (technik/105), auch für eine
 // zweite Implementierung: Quoting der Argumente, Shell-Argumente mit Marke und

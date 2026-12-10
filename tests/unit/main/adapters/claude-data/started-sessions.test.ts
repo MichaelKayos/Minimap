@@ -8,7 +8,7 @@ import {
   followStarts,
   newStartScan,
   readDerivedFrom
-} from '../../../../../src/main/adapters/claude-data/started-sessions'
+} from '@src/main/adapters/claude-data/started-sessions'
 
 const call = (id: string, command: string, name = 'Bash', at = '2026-12-07T19:36:41.000Z'): string =>
   JSON.stringify({

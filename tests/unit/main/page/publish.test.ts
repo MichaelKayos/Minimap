@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { app } from '../../../../src/shared/contract/app'
-import { broadcaster, publish } from '../../../../src/main/page/publish'
+import { app } from '@src/shared/contract/app'
+import { broadcaster, publish } from '@src/main/page/publish'
 
 const page = (destroyed = false) => ({ isDestroyed: () => destroyed, send: vi.fn() })
 

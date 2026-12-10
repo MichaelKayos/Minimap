@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { effectScope, nextTick } from 'vue'
-import { useExplorerStore } from '../../../../../src/renderer/src/stores/explorer'
+import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 
 type Listener = (listing: {
   folder: string

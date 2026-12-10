@@ -1,8 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import type { SetupPlan, SetupStatus } from '../../../../../../src/shared/setup/model'
-import ProjectSetup from '../../../../../../src/renderer/src/components/setup/ProjectSetup.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import type { SetupPlan, SetupStatus } from '@src/shared/setup/model'
+import ProjectSetup from '@src/renderer/src/components/setup/ProjectSetup.vue'
 
 const status = (over: Partial<SetupStatus> = {}): SetupStatus => ({
   configured: false,

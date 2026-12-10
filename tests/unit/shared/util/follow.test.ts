@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { follow, poll } from '../../../../src/shared/util/follow'
+import { follow, poll } from '@src/shared/util/follow'
 
 beforeEach(() => {
   vi.useFakeTimers()

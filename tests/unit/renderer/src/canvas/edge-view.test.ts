@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dashFor, markerRef, midpoint } from '../../../../../src/renderer/src/canvas/edge-view'
+import { dashFor, markerRef, midpoint } from '@src/renderer/src/canvas/edge-view'
 
 describe('Kantenansicht', () => {
   it('gibt jeder gestrichelten Strichart ihr Muster, der durchgezogenen keins', () => {

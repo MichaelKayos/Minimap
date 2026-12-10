@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Session } from '../../../../../../src/shared/session'
+import type { Session } from '@src/shared/session'
 import { renderHtml } from '../render.testutil'
-import SessionTile from '../../../../../../src/renderer/src/components/sessions/SessionTile.vue'
+import SessionTile from '@src/renderer/src/components/sessions/SessionTile.vue'
 
 vi.stubGlobal(
   'IntersectionObserver',

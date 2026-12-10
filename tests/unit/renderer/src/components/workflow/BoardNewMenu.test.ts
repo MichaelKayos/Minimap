@@ -1,7 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import BoardNewMenu from '../../../../../../src/renderer/src/components/workflow/BoardNewMenu.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import BoardNewMenu from '@src/renderer/src/components/workflow/BoardNewMenu.vue'
 
 const mounted: VueWrapper[] = []
 afterEach(() => {

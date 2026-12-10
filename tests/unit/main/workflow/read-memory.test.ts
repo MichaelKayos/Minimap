@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createWorkflowReader, type ReadWorkflow } from '../../../../src/main/workflow/read'
+import { createWorkflowReader, type ReadWorkflow } from '@src/main/workflow/read'
 import { memoryFiles } from '../../../fakes/memory-files'
 
 /** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (technik/170). */

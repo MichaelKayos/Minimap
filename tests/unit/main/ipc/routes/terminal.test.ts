@@ -4,25 +4,21 @@
  * Attrappen (sessions/48). Jeder Fall nennt, wer gerade Zugang zur Session hat.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { terminal } from '../../../../../src/shared/contract/terminal'
-import type { AttachSessionResult } from '../../../../../src/shared/terminal'
-import { routeHarness } from '../../../../support/route-harness'
-import { createWindowScopes } from '../../../../../src/main/page/window-scope'
-import type { AttachId, Backgrounded } from '../../../../../src/main/ports/claude-cli'
-import type { EnvironmentFiles } from '../../../../../src/main/ports/environment-files'
-import type { Page } from '../../../../../src/main/ports/page'
-import type { Whereabouts } from '../../../../../src/main/sessions/activity'
-import {
-  routeTerminal,
-  showTerminalElsewhere,
-  type TerminalDependencies
-} from '../../../../../src/main/ipc/routes/terminal'
-import { startNewSession } from '../../../../../src/main/sessions/new-session'
-import { resumeSession } from '../../../../../src/main/sessions/resume'
-import { stopRunning } from '../../../../../src/main/quit/stop'
-import { renameSession } from '../../../../../src/main/rename'
-import { createTerminals } from '../../../../../src/main/terminal/terminals'
-import { fakePtyPort } from '../../../../fakes/pty'
+import { terminal } from '@src/shared/contract/terminal'
+import type { AttachSessionResult } from '@src/shared/terminal'
+import { routeHarness } from '@tests/support/route-harness'
+import { createWindowScopes } from '@src/main/page/window-scope'
+import type { AttachId, Backgrounded } from '@src/main/ports/claude-cli'
+import type { EnvironmentFiles } from '@src/main/ports/environment-files'
+import type { Page } from '@src/main/ports/page'
+import type { Whereabouts } from '@src/main/sessions/activity'
+import { routeTerminal, showTerminalElsewhere, type TerminalDependencies } from '@src/main/ipc/routes/terminal'
+import { startNewSession } from '@src/main/sessions/new-session'
+import { resumeSession } from '@src/main/sessions/resume'
+import { stopRunning } from '@src/main/quit/stop'
+import { renameSession } from '@src/main/rename'
+import { createTerminals } from '@src/main/terminal/terminals'
+import { fakePtyPort } from '@tests/fakes/pty'
 
 const ENVIRONMENT = '/umgebung'
 

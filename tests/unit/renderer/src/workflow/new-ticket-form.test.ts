@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { messagesFor } from '../../../../../src/shared/i18n'
+import { messagesFor } from '@src/shared/i18n'
 import {
   createProblem,
   createTicketRequest,
@@ -8,7 +8,7 @@ import {
   submitLabelKind,
   ticketResultPath,
   type TicketFields
-} from '../../../../../src/renderer/src/workflow/new-ticket-form'
+} from '@src/renderer/src/workflow/new-ticket-form'
 
 const fields = (more: Partial<TicketFields> = {}): TicketFields => ({
   title: '',

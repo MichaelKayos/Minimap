@@ -3,7 +3,7 @@
  * entstehen aus `own()`; ein neuer Dienst braucht nichts weiter.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { createLifecycle } from '../../../../src/main/app/lifecycle'
+import { createLifecycle } from '@src/main/app/lifecycle'
 
 /** Eine Ressource, die ins gemeinsame Protokoll schreibt, wann sie endet. */
 function resource(name: string, order: string[]) {

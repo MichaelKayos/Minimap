@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import SetupDialog from '../../../../../../src/renderer/src/components/setup/SetupDialog.vue'
+import SetupDialog from '@src/renderer/src/components/setup/SetupDialog.vue'
 import { renderHtml } from '../render.testutil'
 
 /**

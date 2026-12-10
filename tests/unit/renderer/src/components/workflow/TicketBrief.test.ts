@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mountWithApp } from '../../../../mount'
-import TicketBrief from '../../../../../../src/renderer/src/components/workflow/TicketBrief.vue'
+import { mountWithApp } from '@tests/unit/mount'
+import TicketBrief from '@src/renderer/src/components/workflow/TicketBrief.vue'
 import { ticket } from './workflow-fixture'
 
 const TicketImageView = {
