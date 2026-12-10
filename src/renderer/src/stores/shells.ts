@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { api } from '../app/api'
 import { computed, ref } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { ShellOpened } from '../../../shared/terminal'
@@ -24,6 +25,8 @@ export interface ShellEntry {
   shell?: string
   /** Der Startordner, sobald der Hauptprozess ihn nennt. */
   folder?: string
+  /** „Terminal hier öffnen“: der gewünschte Ordner relativ zur Umgebung (terminal/46); ohne die Wurzel. */
+  startIn?: string
 }
 
 /**
@@ -51,19 +54,29 @@ export const useShellsStore = defineStore('shells', () => {
     shells.value = shells.value.map((shell) => (shell.id === id ? { ...shell, ...update } : shell))
   }
 
-  function create(): string {
+  function create(startIn?: string): string {
     const id = String(++count)
-    shells.value = [...shells.value, { id, state: 'open', connected: false }]
+    shells.value = [...shells.value, { id, state: 'open', connected: false, ...(startIn ? { startIn } : {}) }]
     return id
   }
 
   /**
    * „Neues Terminal“: eine neue Shell in einem neuen Feld neben dem aktiven; ein
    * leeres aktives Feld füllt sie, ohne Anordnung steht sie im Vollbild
-   * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst.
+   * (Entscheidung 22). Ihr Terminal holt sich die Tastatur selbst. `startIn`:
+   * ein Ordner relativ zur Umgebung („Terminal hier öffnen“, terminal/46).
    */
-  function openNew(): void {
-    view.open({ kind: 'shell', shell: create() })
+  function openNew(startIn?: string): void {
+    view.open({ kind: 'shell', shell: create(startIn) })
+  }
+
+  /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
+  let following = false
+  function follow(): void {
+    if (following) return
+    following = true
+    api.shell.onRequested(() => openNew())
+    api.explorer.onTerminalChosen((folder) => openNew(folder))
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
@@ -116,6 +129,7 @@ export const useShellsStore = defineStore('shells', () => {
     byId,
     titleOf,
     openNew,
+    follow,
     openInto,
     show,
     opened,

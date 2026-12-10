@@ -25,6 +25,8 @@ export interface PopupEntry<Id extends string = string> {
 export interface MenuActions {
   newSession(page: Page | null): void
   newSessionDialog(page: Page | null): void
+  /** „Neues Terminal“ (terminal/46): Das Fenster öffnet eine Shell. */
+  newTerminal(page: Page | null): void
   fileSearch(page: Page | null): void
   openFolder(page: Page | null): void
   /** „Projekt einrichten …“ geht an das Fenster der Umgebung (setup-onboarding/01). */

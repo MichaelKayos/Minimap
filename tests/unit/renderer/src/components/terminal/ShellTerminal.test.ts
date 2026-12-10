@@ -119,13 +119,13 @@ beforeEach(() => {
 const opened = { ok: true, shell: 'pwsh', folder: 'C:\\arbeit\\projekt' } as const
 
 /** Eine Shell im Vollbild, wie nach „Neues Terminal“ ohne Anordnung. */
-function mountShell(fullscreen = true) {
+function mountShell(fullscreen = true, startIn?: string) {
   const mounted = mountWithApp(ShellTerminal, {
     props: { shellId: '1', fullscreen },
     api: { shell: { open: () => Promise.resolve(opened) } },
     attach: true
   })
-  useShellsStore().openNew()
+  useShellsStore().openNew(startIn)
   return mounted
 }
 
@@ -137,6 +137,13 @@ describe('ShellTerminal (terminal/42)', () => {
     expect(useShellsStore().byId('1')).toMatchObject({ shell: 'pwsh', folder: 'C:\\arbeit\\projekt' })
     expect(xterm.instances[0]!.focused).toBe(true)
     expect(wrapper.find('.start-steps').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('„Terminal hier öffnen“: schickt den Ordner mit, den der Hauptprozess prüft (terminal/46)', async () => {
+    const { wrapper, api } = mountShell(true, 'src/main')
+    await flushPromises()
+    expect(api.shell.open).toHaveBeenCalledWith({ shellId: '1', size: { cols: 80, rows: 24 }, folder: 'src/main' })
     wrapper.unmount()
   })
 

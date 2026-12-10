@@ -153,7 +153,9 @@ async function start(): Promise<void> {
     () => resize.dispose()
   )
   try {
-    const result = await api.shell.open({ shellId: props.shellId, size: { cols: terminal.cols, rows: terminal.rows } })
+    const folder = shells.byId(props.shellId)?.startIn
+    const size = { cols: terminal.cols, rows: terminal.rows }
+    const result = await api.shell.open({ shellId: props.shellId, size, ...(folder ? { folder } : {}) })
     if (!unmounted) shells.opened(props.shellId, result)
   } catch (error) {
     reportError('Shell öffnen', error)

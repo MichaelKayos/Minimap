@@ -20,6 +20,7 @@ describe('Einträge, die das Menü der App nachschaltet (technik/140)', () => {
       'go-splitRight',
       'new-session',
       'new-session-dialog',
+      'new-terminal',
       'project-setup',
       'save',
       'sidebar-toggle'

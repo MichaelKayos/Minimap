@@ -30,6 +30,13 @@ describe('Kürzel des Menüs', () => {
     expect(acceleratorOf('darwin', 'paneRight')).toBe('Command+Alt+Right')
   })
 
+  it('„Neues Terminal“ ist überall Strg+Umschalt+`, auch unter macOS (terminal/46, Entscheidung 17)', () => {
+    expect(acceleratorOf('win32', 'newTerminal')).toBe('Control+Shift+`')
+    expect(acceleratorOf('linux', 'newTerminal')).toBe('Control+Shift+`')
+    expect(acceleratorOf('darwin', 'newTerminal')).toBe('Control+Shift+`')
+    expect(shortcutLabelOf('darwin', 'newTerminal')).toBe('Ctrl+Shift+`')
+  })
+
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
     expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual([
       'a',

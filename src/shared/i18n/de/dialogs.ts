@@ -51,6 +51,8 @@ export const dialogs = {
     newSession: 'Neue Session mit Datei…',
     /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
     newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,
+    /** Nur an Ordnern: eine Shell mit diesem Ordner als Startordner (terminal/46). */
+    terminalHere: 'Terminal hier öffnen',
     /** Steht die Datei schon in einem Feld, macht dieser Eintrag es aktiv; die beiden „daneben“-Einträge sind dann aus (app-rahmen/39). */
     activatePane: 'Feld aktivieren',
     openBeside: 'Rechts daneben öffnen',

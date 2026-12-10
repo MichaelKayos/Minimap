@@ -22,6 +22,7 @@ export const menu = {
     label: 'Datei',
     newSession: 'Neue Session',
     newSessionDialog: 'Neue Session mit Optionen …',
+    newTerminal: 'Neues Terminal',
     fileSearch: 'Datei suchen …',
     openFolder: 'Ordner öffnen …',
     // Wortlaut aus setup-onboarding/01; sonst heißt die Umgebung in der Oberfläche „Ordner“.

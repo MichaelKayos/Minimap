@@ -38,6 +38,7 @@ import { drawerWidth } from '../../shell/sidebar-width'
 import type { SidebarTab } from '../../../../shared/contract/app'
 import type { Session } from '../../../../shared/session'
 import { useShellsStore } from '../../stores/shells'
+import { opensNewTerminal } from '../../shell/new-terminal-key'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -516,6 +517,13 @@ function updateDrawerLayout(event: MediaQueryListEvent): void {
 
 /** Strg+F und Esc für die Schublade, im Erfassen; unter einem Overlay kommen sie nicht an (`useWindowKey`). */
 function onKeydown(event: KeyboardEvent): void {
+  // Im Erfassen, vor xterm: Sonst ginge die Taste an die Shell oder an `claude` (terminal/46).
+  if (opensNewTerminal(event)) {
+    event.preventDefault()
+    event.stopPropagation()
+    shells.openNew()
+    return
+  }
   if (searchesSessions(event)) {
     event.preventDefault()
     event.stopPropagation()
@@ -647,6 +655,7 @@ onMounted(() => {
   deleting.follow()
   terminals.follow()
   newSessions.follow()
+  shells.follow()
   dialogs.follow()
   sessionMenu.follow()
   entryMenu.follow()

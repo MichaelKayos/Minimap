@@ -14,6 +14,7 @@ type PlatformId = HostInfo['id']
 export type MenuCommand =
   | 'newSession'
   | 'newSessionDialog'
+  | 'newTerminal'
   | 'fileSearch'
   | 'openFolder'
   | 'save'
@@ -35,6 +36,9 @@ export type MenuCommand =
 const CONTROL: { [command in MenuCommand]: string } = {
   newSession: 'Control+N',
   newSessionDialog: 'Control+Shift+N',
+  // „Neues Terminal“ wie in VS Code (terminal/46, Entscheidung 17). Das Fenster erkennt es an der
+  // Lage der Taste (`Backquote`), nicht am Zeichen: Das Menü zeigt es nur (`registerAccelerator: false`).
+  newTerminal: 'Control+Shift+`',
   fileSearch: 'Control+P',
   openFolder: 'Control+Shift+O',
   // Wie „Datei suchen“ mit Strg allein: So kennt man „Speichern“ überall.
@@ -64,6 +68,8 @@ const ACCELERATORS: { [host in PlatformId]: { [command in MenuCommand]: string }
   darwin: {
     newSession: 'Command+N',
     newSessionDialog: 'Command+Shift+N',
+    // Ctrl wie in VS Code: Cmd+Umschalt+` gehört macOS (Fensterwechsel).
+    newTerminal: 'Control+Shift+`',
     fileSearch: 'Command+P',
     openFolder: 'Command+O',
     save: 'Command+S',

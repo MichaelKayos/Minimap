@@ -4,6 +4,7 @@ import type { Content } from '../../../../../src/renderer/src/shell/layout'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
+import { fakeApi } from '../../../api-module'
 
 const file = (path: string): Content => ({ kind: 'file', path })
 const shell = (id: string): Content => ({ kind: 'shell', shell: id })
@@ -80,6 +81,22 @@ describe('Shells des Fensters (terminal/42)', () => {
     shells.openNew()
     shells.opened('1', { ok: false, reason: 'no-environment' })
     expect(shells.byId('1')).toMatchObject({ state: 'ended', connected: true })
+  })
+})
+
+describe('Menü und Explorer (terminal/46)', () => {
+  it('„Neues Terminal“ im Menü öffnet eine Shell in der Wurzel', () => {
+    shells.follow()
+    fakeApi().emit('shell.requested', undefined)
+    expect(shells.shells).toEqual([{ id: '1', state: 'open', connected: false }])
+    expect(contents()).toEqual([shell('1')])
+  })
+
+  it('„Terminal hier öffnen“ merkt sich den Ordner für `shell.open`', () => {
+    shells.follow()
+    shells.follow()
+    fakeApi().emit('explorer.terminalChosen', 'src/main')
+    expect(shells.shells).toEqual([{ id: '1', state: 'open', connected: false, startIn: 'src/main' }])
   })
 })
 

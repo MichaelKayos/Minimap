@@ -102,4 +102,10 @@ export interface ShellExit {
  * Das Ergebnis von „Neues Terminal“: welche Shell in welchem Ordner läuft, oder
  * warum keine startet (`no-environment`: Das Fenster zeigt keine Umgebung).
  */
-export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: false; reason: 'no-environment' }
+export type ShellOpened = { ok: true; shell: string; folder: string } | { ok: false; reason: ShellRefusal }
+
+/**
+ * Warum keine Shell startet: `no-environment` (das Fenster zeigt keine Umgebung)
+ * oder `no-folder` (der gewünschte Ordner ist kein Ordner in der Umgebung, terminal/46).
+ */
+export type ShellRefusal = 'no-environment' | 'no-folder'

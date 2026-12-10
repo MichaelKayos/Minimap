@@ -152,7 +152,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
       }),
       routeSetup(router, { files, appData, appFiles, registry, log }),
       routeTerminal(router, { data, sessions: list, registry, terminals, log }),
-      routeShell(router, { platform, terminals, registry }),
+      routeShell(router, { platform, terminals, registry, files, scopeOf }),
       routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
     ],
     log

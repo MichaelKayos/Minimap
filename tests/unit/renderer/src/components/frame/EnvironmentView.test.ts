@@ -441,6 +441,31 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
   })
 })
 
+describe('EnvironmentView: „Neues Terminal“ per Kürzel und Menü (terminal/46)', () => {
+  const press = (init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    window.dispatchEvent(event)
+    return event
+  }
+
+  it('Strg+Umschalt an der Taste `Backquote` öffnet genau eine Shell, auch wenn sie ein anderes Zeichen trägt', async () => {
+    await view()
+    const event = press({ code: 'Backquote', key: 'Dead', ctrlKey: true, shiftKey: true })
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(useShellsStore().shells.map(({ id }) => id)).toEqual(['1'])
+    press({ code: 'Equal', key: '`', ctrlKey: true, shiftKey: true })
+    press({ code: 'Backquote', ctrlKey: true })
+    expect(useShellsStore().shells).toHaveLength(1)
+  })
+
+  it('der Eintrag im Menü öffnet eine Shell', async () => {
+    const { api } = await view()
+    api.emit('shell.requested', undefined)
+    expect(useShellsStore().shells).toHaveLength(1)
+  })
+})
+
 describe('EnvironmentView: Strg+F sucht Sessions, „Alle Sessions“ und „Features“ über dem Baum', () => {
   const ctrlF = (target: EventTarget = window) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))

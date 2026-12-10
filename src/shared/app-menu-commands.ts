@@ -42,6 +42,8 @@ export const appMenuCommands = {
     keys: menuKey('newSessionDialog'),
     enabled: startsSession
   },
+  // Auch ohne Claude Code (Entscheidung 4): nur `inEnvironment`, nicht `startsSession`.
+  'new-terminal': { title: (m) => m.menu.file.newTerminal, keys: menuKey('newTerminal'), enabled: inEnvironment },
   'file-search': { title: (m) => m.menu.file.fileSearch, keys: menuKey('fileSearch'), enabled: inEnvironment },
   'open-folder': { title: (m) => m.menu.file.openFolder, keys: menuKey('openFolder') },
   'project-setup': { title: (m) => m.menu.file.setup, enabled: inEnvironment },
