@@ -19,3 +19,5 @@ Plan: [spec.md](../spec.md), Abschnitte „Besitzer“ und „Start“.
 - [ ] Unit-Tests für die Vorauswahl und die Rückfrage-Bedingung.
 
 ## Comments
+
+**2026-12-10:** Entschieden (Spec Q33): Der Branch eines Feature-Worktrees heißt `minimap/<feature>/feature`, nicht `minimap/<feature>` (Konflikt der Ref-Namen in Git, gefunden in 04). Namensbildung und Besitzer aus dem Branch-Namen (`src/shared/git/new-worktree.ts`, `ownerOfBranch` in `src/shared/git/worktrees.ts`) passt 05 an.
