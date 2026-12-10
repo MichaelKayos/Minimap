@@ -44,12 +44,12 @@ export interface DropTarget {
   edge: Edge
 }
 
-/** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
 /** Ein Sprung zur Zeile (terminal/56), der auf die Vorschau seines Feldes wartet: für diese Datei, einmal. */
 interface Jump extends LineTarget {
   path: string
 }
 
+/** Was sich im Hauptbereich geändert hat: die Ansicht vorher und nachher und die Inhalte, die die Anordnung verlassen haben. */
 export interface ViewChange {
   before: View
   after: View

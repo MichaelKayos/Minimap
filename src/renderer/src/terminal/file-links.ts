@@ -8,13 +8,14 @@ import type { IBufferRange, ILink, ILinkProvider } from '@xterm/xterm'
 import type { EntryPath } from '../../../shared/brands'
 import { MAX_CHECKED_FILES } from '../../../shared/contract/explorer'
 import { MAX_PATH } from '../../../shared/contract/values'
-import { entriesOf, entryOfFileUri, type PathContext } from './file-paths'
-import { pathCandidates, type LinePosition, type PathCandidate } from './path-candidates'
+import { entriesOf, entryOfFileUri, type PathContext } from '../../../shared/terminal/file-paths'
+import type { LineTarget } from '../preview/line-target'
+import { pathCandidates, type PathCandidate } from './path-candidates'
 
 /** Was ein Klick öffnet: der Eintrag und, für terminal/56, die Stelle darin. */
 export interface FileLink {
   entry: EntryPath
-  position?: LinePosition | undefined
+  position?: LineTarget | undefined
 }
 
 interface CellReader {

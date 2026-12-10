@@ -1,15 +1,9 @@
 /**
  * Dateipfade in der Ausgabe einer Session (terminal/55): welcher Text ein
  * Link sein könnte. Ob die Datei existiert und in der Umgebung liegt, klären
- * `file-paths.ts` und der Hauptprozess.
+ * `shared/terminal/file-paths.ts` und der Hauptprozess.
  */
-
-/** Zeile, Zeile und Spalte oder Zeilen von bis; zählen ab 1. Springen: terminal/56. */
-export interface LinePosition {
-  line: number
-  column?: number
-  endLine?: number
-}
+import type { LineTarget } from '../preview/line-target'
 
 /** Ein Kandidat in einer Zeile: `start` bis vor `end` ist der Text des Links, mit Zusatz. */
 export interface PathCandidate {
@@ -17,7 +11,8 @@ export interface PathCandidate {
   end: number
   /** Der Pfad ohne den Zusatz, wie er dasteht. */
   path: string
-  position?: LinePosition
+  /** Zeile oder Zeile und Spalte (terminal/56); von `:10-20` nur die erste Zeile. */
+  position?: LineTarget
 }
 
 /**
@@ -31,7 +26,7 @@ const WORD = /[^\s"'`‘’‚“”„«»()[\]{}<>|,;*]+/gu
 const TRAILING = /[.:!?]+$/
 
 /** `:42`, `:42:7`, `:10-20` am Ende. */
-const SUFFIX = /:(\d+)(?::(\d+)|-(\d+))?$/
+const SUFFIX = /:(\d+)(?::(\d+)|-\d+)?$/
 
 /** Ein Dateiname ohne Ordner: mit einer Endung, die mit einem Buchstaben beginnt, oder eine Punktdatei. */
 const BARE_NAME = /^(?:\w[\w.-]*\.[a-z][a-z0-9]*|\.\w[\w.-]*)$/i
@@ -39,13 +34,9 @@ const BARE_NAME = /^(?:\w[\w.-]*\.[a-z][a-z0-9]*|\.\w[\w.-]*)$/i
 /** Abkürzungen wie `e.g`, `i.e`, `z.B` (der Punkt am Ende ist schon weg). */
 const ABBREVIATION = /^(?:[a-z]\.)+[a-z]?$/i
 
-function positionOf(match: RegExpExecArray): LinePosition {
-  const [, line, column, endLine] = match
-  return {
-    line: Number(line),
-    ...(column === undefined ? {} : { column: Number(column) }),
-    ...(endLine === undefined ? {} : { endLine: Number(endLine) })
-  }
+function positionOf(match: RegExpExecArray): LineTarget {
+  const [, line, column] = match
+  return column === undefined ? { line: Number(line) } : { line: Number(line), column: Number(column) }
 }
 
 /** Sieht `path` wie ein Pfad aus? Mit Trenner braucht es einen Namen, ohne eine Endung. */

@@ -8,7 +8,7 @@ import {
   type BufferReader,
   type FileLinkSetup
 } from '@src/renderer/src/terminal/file-links'
-import type { PathContext } from '@src/renderer/src/terminal/file-paths'
+import type { PathContext } from '@src/shared/terminal/file-paths'
 
 /** Breite Zeichen (hier nur CJK) belegen zwei Zellen. */
 const isWide = (char: string): boolean => /[一-鿿]/.test(char)

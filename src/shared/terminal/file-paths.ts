@@ -5,8 +5,8 @@
  * absolut nur, wenn er in der Umgebung liegt. Ob die Datei existiert, fragt
  * der Aufrufer den Hauptprozess.
  */
-import { entryPath, type EntryPath } from '../../../shared/brands'
-import { entryInside, type PathPlatform } from '../../../shared/path-containment'
+import { entryPath, type EntryPath } from '../brands'
+import { entryInside, type PathPlatform } from '../path-containment'
 
 /** Wogegen ein Pfad aufgelöst wird. */
 export interface PathContext {
@@ -17,7 +17,11 @@ export interface PathContext {
   platform: PathPlatform
 }
 
-/** `/` am Anfang, ein Laufwerk oder `\\server`: ein Pfad, der nicht von einem Ordner abhängt. */
+/**
+ * `/` am Anfang oder ein Laufwerk: ein Pfad, der nicht von einem Ordner
+ * abhängt. Geprüft wird nach dem Ersetzen von `\` durch `/`, darum zählt
+ * `\\server\share` als `//server/share` mit.
+ */
 const ABSOLUTE = /^(?:\/|[a-z]:\/)/i
 
 /** Die Ordner `.claude/worktrees/<name>`, in denen Claude Code seine Worktrees anlegt. */

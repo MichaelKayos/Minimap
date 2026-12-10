@@ -33,7 +33,7 @@ describe('pathCandidates', () => {
       { start: 0, end: 15, path: 'src/foo.ts', position: { line: 42, column: 7 } }
     ])
     expect(pathCandidates('src/foo.ts:10-20')).toEqual([
-      { start: 0, end: 16, path: 'src/foo.ts', position: { line: 10, endLine: 20 } }
+      { start: 0, end: 16, path: 'src/foo.ts', position: { line: 10 } }
     ])
     expect(found('C:\\app\\foo.ts:3:1')).toEqual([{ link: 'C:\\app\\foo.ts:3:1', path: 'C:\\app\\foo.ts' }])
   })

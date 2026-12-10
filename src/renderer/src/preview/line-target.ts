@@ -5,7 +5,7 @@
  */
 import { lineCount } from './line-count'
 
-/** Zeile und Spalte, ab 1. Ohne Spalte der Anfang der Zeile. */
+/** Zeile und Spalte, ab 1, etwa aus `pfad:42:7` im Terminal. Ohne Spalte der Anfang der Zeile. */
 export interface LineTarget {
   line: number
   column?: number | undefined

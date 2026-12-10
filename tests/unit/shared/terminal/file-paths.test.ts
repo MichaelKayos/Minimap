@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entriesOf, entryOfFileUri, pathOfFileUri, type PathContext } from '@src/renderer/src/terminal/file-paths'
+import { entriesOf, entryOfFileUri, pathOfFileUri, type PathContext } from '@src/shared/terminal/file-paths'
 
 const unix: PathContext = { root: '/home/a/app', cwd: '/home/a/app/packages/web', platform: 'posix' }
 const windows: PathContext = { root: 'C:\\Projekte\\App', cwd: 'C:\\Projekte\\App', platform: 'win32' }
