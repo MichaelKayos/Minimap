@@ -1,53 +1,114 @@
 /**
- * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (technik/110). Nur das
- * Lesen ist ausgeführt (`kind`, `list`, `readText`); jede andere Methode wirft, damit
- * ein Test, der mehr braucht, es merkt. Einträge: Pfad relativ zur Umgebung mit `/`
- * und Inhalt als Text; Ordner ergeben sich aus den Pfaden. Übergeben wie der
+ * Dateien der Umgebung im Speicher für Unit-Tests ohne Platte (technik/110). Ausgeführt
+ * sind `kind`, `list`, `readText`, `writeText` und `update` (dasselbe `update` wie im
+ * Node-Adapter, `adapters/node-files/update.ts`); jede andere Methode wirft, damit ein
+ * Test, der mehr braucht, es merkt. Diese Methoden bestehen dieselbe Konformitätssuite
+ * wie der Node-Adapter (`tests/files/conformance.ts`, technik/166). Einträge: Pfad
+ * relativ zur Umgebung mit `/` und Inhalt als Text oder Bytes; Ordner ergeben sich aus
+ * den Pfaden. Verweise und Rechte kennt der Fake nicht. Übergeben wie der
  * Node-Adapter, etwa `readWorkflow(memoryFiles({ … }), umgebung, root)`.
  */
-import { sha1OfBytes, sha256OfText } from '../../src/main/adapters/node-hash'
+import { sha1OfBytes, sha256OfBytes, sha256OfText } from '../../src/main/adapters/node-hash'
+import { updateText } from '../../src/main/adapters/node-files/update'
+import { decodeText } from '../../src/shared/text-shape'
 import type {
   EntryKind,
   EnvironmentFiles,
   FolderEntry,
   ReadTextResult,
-  Refused
+  Refused,
+  UpdateChange,
+  UpdateOptions,
+  WriteExpectation,
+  WriteTextResult
 } from '../../src/main/ports/environment-files'
 
-export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
-  const missing: Refused<'missing'> = { reason: 'missing' }
-  const folders = new Set<string>([''])
-  for (const path of Object.keys(entries)) {
-    const parts = path.split('/')
-    for (let length = 1; length < parts.length; length++) folders.add(parts.slice(0, length).join('/'))
+/** Die Methoden, die `memoryFiles` ausführt. */
+export const MEMORY_FILES_METHODS = ['kind', 'list', 'readText', 'writeText', 'update'] as const
+
+/** `EnvironmentFiles` im Speicher, dazu der Inhalt zum Nachsehen (Pfad → Bytes). */
+export interface MemoryFiles extends EnvironmentFiles {
+  contents(): ReadonlyMap<string, Uint8Array>
+}
+
+/** So groß darf ein Text ohne `maxBytes` sein, wie im Node-Adapter. */
+const TEXT_BYTES = 1_000_000
+
+const encoder = new TextEncoder()
+
+/** Der Eintrag als Pfad mit `/`, ohne `.` und `..`; `undefined`, wenn er aus der Umgebung hinausführt. */
+function normalized(entry: string): string | undefined {
+  if (entry.startsWith('/') || /^[a-zA-Z]:/.test(entry) || entry.includes('\\')) return undefined
+  const parts: string[] = []
+  for (const part of entry.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part !== '..') parts.push(part)
+    else if (parts.pop() === undefined) return undefined
   }
+  return parts.join('/')
+}
+
+const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
+
+export function memoryFiles(entries: Record<string, string | Uint8Array>): MemoryFiles {
+  const missing: Refused<'missing'> = { reason: 'missing' }
+  const outside: Refused<'outside'> = { reason: 'outside' }
+  const files = new Map<string, Uint8Array>(
+    Object.entries(entries).map(([path, data]) => [path, typeof data === 'string' ? encoder.encode(data) : data])
+  )
+  const isFolder = (path: string): boolean =>
+    path === '' || [...files.keys()].some((file) => file.startsWith(`${path}/`))
   const unsupported = (name: string) => (): never => {
     throw new Error(`memoryFiles: ${name} fehlt im Fake.`)
   }
-  return {
+  const self: MemoryFiles = {
     async kind(_environment, entry): Promise<EntryKind | Refused> {
-      if (folders.has(entry)) return 'folder'
-      return entry in entries ? 'file' : missing
+      const path = normalized(entry)
+      if (path === undefined) return outside
+      if (isFolder(path)) return 'folder'
+      return files.has(path) ? 'file' : missing
     },
     async list(_environment, folder): Promise<FolderEntry[] | Refused> {
-      if (!folders.has(folder)) return missing
-      const prefix = folder === '' ? '' : `${folder}/`
+      const path = normalized(folder)
+      if (path === undefined) return outside
+      if (files.has(path)) return { reason: 'not-a-file' }
+      if (!isFolder(path)) return missing
+      const prefix = path === '' ? '' : `${path}/`
       const names = new Map<string, EntryKind>()
-      for (const path of [...Object.keys(entries), ...folders]) {
-        if (!path.startsWith(prefix) || path === prefix.slice(0, -1) || path === '') continue
-        const [name, ...rest] = path.slice(prefix.length).split('/')
-        if (name) names.set(name, rest.length > 0 || folders.has(path) ? 'folder' : 'file')
+      for (const file of files.keys()) {
+        if (!file.startsWith(prefix)) continue
+        const [name, ...rest] = file.slice(prefix.length).split('/')
+        if (name) names.set(name, rest.length > 0 ? 'folder' : 'file')
       }
       return [...names].map(([name, kind]) => ({ name, kind }))
     },
-    async readText(_environment, entry): Promise<ReadTextResult> {
-      const text = entries[entry]
-      if (text === undefined) return missing
-      return { text, version: sha256OfText(text) }
+    async readText(_environment, entry, options = {}): Promise<ReadTextResult> {
+      const path = normalized(entry)
+      if (!path) return outside
+      if (isFolder(path)) return { reason: 'not-a-file' }
+      const data = files.get(path)
+      if (data === undefined) return missing
+      if (data.length > (options.maxBytes ?? TEXT_BYTES)) return { reason: 'too-large' }
+      const text = decodeText(data)
+      return text === undefined ? { reason: 'not-text' } : { text, version: sha256OfBytes(data) }
+    },
+    async writeText(_environment, entry, text, expect: WriteExpectation): Promise<WriteTextResult> {
+      const path = normalized(entry)
+      if (!path) return outside
+      if (!isFolder(parentOf(path))) return missing
+      const current = files.get(path)
+      // Wie `link` auf der Platte: Anlegen scheitert an allem, was dort liegt, auch an einem Ordner.
+      if (expect === 'absent' && (current !== undefined || isFolder(path))) return { reason: 'exists' }
+      if (isFolder(path)) return { reason: 'not-a-file' }
+      if (typeof expect === 'object' && (current === undefined || sha256OfBytes(current) !== expect.version))
+        return { reason: 'changed' }
+      files.set(path, encoder.encode(text))
+      return { version: sha256OfText(text) }
+    },
+    update(environment: string, entry: string, change: UpdateChange<string>, options?: UpdateOptions) {
+      return updateText(self, environment, entry, change, options)
     },
     readBytes: unsupported('readBytes'),
-    writeText: unsupported('writeText'),
-    update: unsupported('update'),
     createExclusive: unsupported('createExclusive'),
     makeFolder: unsupported('makeFolder'),
     remove: unsupported('remove'),
@@ -58,6 +119,8 @@ export function memoryFiles(entries: Record<string, string>): EnvironmentFiles {
     resolve: unsupported('resolve'),
     readTextAt: unsupported('readTextAt'),
     folderAt: unsupported('folderAt'),
-    hash: { sha1OfBytes, sha256OfText }
+    hash: { sha1OfBytes, sha256OfText },
+    contents: () => files
   }
+  return self
 }
