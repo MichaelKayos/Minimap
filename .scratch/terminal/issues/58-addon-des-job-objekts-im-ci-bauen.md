@@ -1,4 +1,4 @@
-# 55: Addon des Job-Objekts im CI bauen statt als Datei im Repository
+# 58: Addon des Job-Objekts im CI bauen statt als Datei im Repository
 
 **What to build:** Das Addon `native/job-object/` entsteht im Windows-Lauf des CI aus dem Quelltext und kommt von dort ins Paket, statt als gebaute Datei im Repository zu liegen, die niemand gegen den Quelltext prüfen kann.
 
