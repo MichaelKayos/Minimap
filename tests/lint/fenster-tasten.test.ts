@@ -31,7 +31,7 @@ describe('Tasten am Fenster nur über useWindowKey (technik/137)', { timeout: 30
   ])('meldet %s in Komponente, Composable und Store', async (call) => {
     for (const file of [
       probe.vue,
-      'src/renderer/src/components/workflow/probe.ts',
+      'src/renderer/src/workflow/probe.ts',
       'src/renderer/src/composables/use-probe.ts',
       'src/renderer/src/stores/probe.ts',
       'src/renderer/src/probe.ts'

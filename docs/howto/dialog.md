@@ -7,7 +7,7 @@ Beispiele: „Umbenennen“ (`src/renderer/src/components/dialogs/RenameDialog.v
 ## Dateien in dieser Reihenfolge
 
 1. Texte: `src/shared/i18n/de/sessionDialogs.ts` und `src/shared/i18n/en/sessionDialogs.ts` (oder der Bereich, zu dem der Dialog gehört). Titel, Knöpfe, Fehler.
-2. Komponente, etwa `src/renderer/src/components/dialogs/RenameDialog.vue`: `<ModalDialog @close="…">` mit Überschrift (`aria-labelledby`), Ereignis `close`. `busy` hält ihn offen, solange etwas läuft; `once` für eine Rückfrage. Logik, die sich ohne DOM prüfen lässt, in ein reines Modul daneben.
+2. Komponente, etwa `src/renderer/src/components/dialogs/RenameDialog.vue`: `<ModalDialog @close="…">` mit Überschrift (`aria-labelledby`), Ereignis `close`. `busy` hält ihn offen, solange etwas läuft; `once` für eine Rückfrage. Logik, die sich ohne DOM prüfen lässt, in ein reines Modul im Ordner des Bereichs (siehe Ordnerregel der Oberfläche in `docs/architecture.md`).
 3. Wer ihn öffnet, eins von beiden:
    - Andere Teile müssen wissen, ob er offen ist, oder er darf nicht über einem anderen aufgehen: Zustand und `open…`/`close…` in `src/renderer/src/stores/dialogs.ts`, mit der Sperre von Hand (Vorbild `openSearch`: `busy()` und `overlays.has(…)`). Eingebaut in `src/renderer/src/components/dialogs/EnvironmentDialogs.vue`.
    - Sonst: ein `ref` in der Komponente, die ihn zeigt (Vorbild `src/renderer/src/components/setup/ProjectSetup.vue`).

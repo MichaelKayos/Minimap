@@ -119,10 +119,15 @@
       { "name": "renderer-shell", "patterns": ["src/renderer/src/App.vue"] },
       { "name": "renderer-app", "patterns": ["src/renderer/src/app/**"] },
       { "name": "renderer-stores", "patterns": ["src/renderer/src/stores/**"] },
+      // Die Sprache (m(), currentLocale()) ist das eine Composable, das reine Module importieren dürfen
+      // (Ordnerregel der Oberfläche in docs/architecture.md, codebase-quality/80).
+      { "name": "renderer-language", "patterns": ["src/renderer/src/composables/use-i18n.ts"] },
       { "name": "renderer-composables", "patterns": ["src/renderer/src/composables/**"] },
-      { "name": "renderer-components", "patterns": ["src/renderer/src/components/**"] },
-      // Reine Module: alle übrigen Ordner (canvas, preview, search, shell, sessions …). Ohne vue und pinia
-      // (das prüft ESLint, es sind Module), ohne Store und Komponente.
+      // Komponente ist nur eine .vue-Datei. Ein .ts unter components/ fällt in die Zone der reinen Module,
+      // wie bei ESLint (allowedModules.vue): Dort gilt es als reines Modul (codebase-quality/80).
+      { "name": "renderer-components", "patterns": ["src/renderer/src/components/**/*.vue"] },
+      // Reine Module: alle übrigen Ordner (canvas, preview, search, frame, sessions …). Ohne vue und pinia
+      // (das prüft ESLint, es sind Module), ohne Store, Komponente und Composable außer der Sprache.
       { "name": "renderer", "patterns": ["src/renderer/**"] },
       // Die Spiegel unter tests/unit/ (technik/92).
       { "name": "test-shared", "patterns": ["tests/unit/shared/**"] },
@@ -150,6 +155,7 @@
           "renderer-shell",
           "renderer-app",
           "renderer-stores",
+          "renderer-language",
           "renderer-composables",
           "renderer-components",
           "renderer",
@@ -161,6 +167,7 @@
         "allow": [
           "renderer-app",
           "renderer-stores",
+          "renderer-language",
           "renderer-composables",
           "renderer-components",
           "renderer",
@@ -170,14 +177,22 @@
       // Der API-Zugang kennt nur reine Module und shared, keine Stores und keine Komponenten.
       { "from": "renderer-app", "allow": ["renderer", "shared"] },
       // Ein Store importiert keine Komponente: Die Schichten gehen von der Komponente zum Store.
-      { "from": "renderer-stores", "allow": ["renderer-app", "renderer-composables", "renderer", "shared"] },
-      { "from": "renderer-composables", "allow": ["renderer-app", "renderer-stores", "renderer", "shared"] },
+      {
+        "from": "renderer-stores",
+        "allow": ["renderer-app", "renderer-language", "renderer-composables", "renderer", "shared"]
+      },
+      { "from": "renderer-language", "allow": ["shared"] },
+      {
+        "from": "renderer-composables",
+        "allow": ["renderer-app", "renderer-stores", "renderer-language", "renderer", "shared"]
+      },
       {
         "from": "renderer-components",
-        "allow": ["renderer-app", "renderer-stores", "renderer-composables", "renderer", "shared"]
+        "allow": ["renderer-app", "renderer-stores", "renderer-language", "renderer-composables", "renderer", "shared"]
       },
       // Ein reines Modul kennt keinen Store: Eine reine Funktion, die ein Store braucht, zieht in ein reines Modul.
-      { "from": "renderer", "allow": ["renderer-app", "renderer-composables", "shared"] },
+      // Von den Composables nur die Sprache; braucht es einen Typ aus einem anderen, gehört der Typ ins reine Modul.
+      { "from": "renderer", "allow": ["renderer-app", "renderer-language", "shared"] },
       // Tests: was ihr Ordner darf, dazu die Tests derselben Zonen und die Testhilfen.
       { "from": "test-shared", "allow": ["shared", "tests"] },
       { "from": "test-ports", "allow": ["ports", "shared", "test-shared", "tests"] },
@@ -226,6 +241,7 @@
           "renderer-shell",
           "renderer-app",
           "renderer-stores",
+          "renderer-language",
           "renderer-composables",
           "renderer-components",
           "renderer",
