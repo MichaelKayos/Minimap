@@ -67,17 +67,14 @@ export interface ActivityWatch {
    */
   clearedFrom(sessionId: SessionId): SessionId | undefined
   /**
-   * Der Eintrag mit dieser ID für `claude attach`, wie eine Abfrage ihn jetzt
-   * nennt, auch unter einer vorläufigen ID (`holdStarting`). Fragt dafür neu ab.
+   * Startet der Prozess einer fortgesetzten Session (`claude --bg --resume` oder
+   * das Wecken durch `claude attach`), nennt `claude agents` ihn einige Sekunden
+   * unter einer anderen Session-ID mit derselben ID für `claude attach`
+   * (beobachtet mit 2.1.340 und 2.1.341 unter Windows). So ein Eintrag zählt
+   * nicht als eigene Session, auch nicht als `/clear`: bis eine Abfrage den
+   * Prozess unter `sessionId` nennt, höchstens `STARTING_HOLD_MS`.
    */
-  jobOf(attachId: AttachId): Promise<ListedAgent | undefined>
-  /**
-   * Nach `claude --bg --resume` nennt `claude agents` den startenden Prozess
-   * einige Sekunden unter einer anderen Session-ID mit derselben ID für
-   * `claude attach` (beobachtet mit 2.1.340 und 2.1.341 unter Windows). Bis zur
-   * Freigabe zählt so ein Eintrag nicht als eigene Session, auch nicht als `/clear`.
-   */
-  holdStarting(attachId: AttachId, sessionId: SessionId): () => void
+  holdStarting(attachId: AttachId, sessionId: SessionId): void
   /**
    * Nach dem Ende eines `attach` zeigt der bisherige Stand vielleicht noch eine
    * Session, die gerade beendet wurde. Darum fehlt ihr Ort, bis eine Abfrage
@@ -105,6 +102,9 @@ export interface ActivityWatch {
  * Änderung und `wake()`. `onCleared` hört, sobald eine Abfrage eine Session nach
  * `/clear` unter neuer ID sieht (`clearedFrom`), noch bevor ein Fenster davon weiß.
  */
+/** So lange höchstens gilt ein Eintrag einer startenden Session als vorläufig (`holdStarting`). */
+export const STARTING_HOLD_MS = 60_000
+
 export function watchActivity(
   sources: {
     cli: Pick<ClaudeCli, 'listAgents'>
@@ -134,12 +134,22 @@ export function watchActivity(
   /** Das alte `attach` einer Session nach `/clear` zeigt schon die neue ID. Für die alte zählt es nicht mehr. */
   const inApp = (sessionId: SessionId): boolean => !clearedAway.has(sessionId) && openInApp(sessionId)
 
-  /** Nach der ID für `claude attach` die Session, die gerade startet (`holdStarting`). */
-  const starting = new Map<AttachId, SessionId>()
+  /** Nach der ID für `claude attach` die Session, die gerade startet, bis wann (`holdStarting`). */
+  const starting = new Map<AttachId, { sessionId: SessionId; until: number }>()
   /** Ein vorläufiger Eintrag einer startenden Session: nicht als eigene Session zählen. */
   const provisional = (listed: ListedAgent): boolean => {
     const held = listed.attachId && starting.get(listed.attachId)
-    return !!held && held !== listed.sessionId
+    return !!held && held.sessionId !== listed.sessionId
+  }
+  /** Läuft ihr Prozess unter ihrer ID, oder ist die Frist um, gilt nichts mehr als vorläufig. */
+  function releaseStarted(agents: ListedAgent[], now: number): void {
+    for (const [attachId, held] of starting) {
+      const running = agents.some(
+        (listed) =>
+          listed.attachId === attachId && listed.sessionId === held.sessionId && typeof listed.pid === 'number'
+      )
+      if (running || now >= held.until) starting.delete(attachId)
+    }
   }
 
   /** Die laufende Abfrage vor dem Anhängen oder Beenden. */
@@ -174,6 +184,12 @@ export function watchActivity(
     return agents
   }
 
+  async function listWithoutProvisional(): Promise<ListedAgent[]> {
+    const agents = await list()
+    releaseStarted(agents, Date.now())
+    return agents.filter((listed) => !provisional(listed))
+  }
+
   /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
   async function withHostApp(
     listed: ListedAgent,
@@ -193,13 +209,11 @@ export function watchActivity(
   async function query(startedAt: number): Promise<Map<SessionId, TrackedActivity>> {
     const found = new Map(
       await Promise.all(
-        (await list())
-          .filter((listed) => !provisional(listed))
-          .map(async (listed) => {
-            const previous = sessions?.get(listed.sessionId)
-            const tracked = track(listed, previous, startedAt)
-            return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
-          })
+        (await listWithoutProvisional()).map(async (listed) => {
+          const previous = sessions?.get(listed.sessionId)
+          const tracked = track(listed, previous, startedAt)
+          return [listed.sessionId, await withHostApp(listed, tracked, previous)] as const
+        })
       )
     )
     noteCleared(found)
@@ -363,14 +377,8 @@ export function watchActivity(
     },
     detailsOf,
     clearedFrom: (sessionId) => cleared.get(sessionId),
-    async jobOf(attachId) {
-      return (await list()).find((listed) => listed.attachId === attachId)
-    },
     holdStarting(attachId, sessionId) {
-      starting.set(attachId, sessionId)
-      return () => {
-        if (starting.get(attachId) === sessionId) starting.delete(attachId)
-      }
+      starting.set(attachId, { sessionId, until: Date.now() + STARTING_HOLD_MS })
     },
     firstStartOf: (sessionId) => firstStarts.get(sessionId),
     inBackground: () =>

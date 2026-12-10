@@ -8,19 +8,13 @@
  * - Sonst: `claude --bg --resume <ID>`, dann Anhängen. Nicht `claude --resume`
  *   im eigenen Terminal: Dann endete die Session mit dem Fenster, und eine
  *   woanders laufende bekäme einen zweiten Schreiber.
- *
- * Nach `claude --bg --resume` ist die Session gelistet, ihr Prozess startet aber
- * erst Sekunden später (unter Windows gemessen 7 bis 9 s), zunächst unter einer
- * vorläufigen Session-ID. Ein `attach` davor zeigte ein Bild ohne laufende
- * Session, dann deren Start: Das Fortsetzen gilt darum erst, wenn ihr Prozess
- * unter ihrer ID läuft (`untilRunning`).
  */
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { ResumeSessionResult } from '../../shared/session'
 import { messages } from '../../shared/i18n/current'
 import { Failed, failureOf } from '../../shared/failure'
 import { isFolder } from '../environment'
-import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
+import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Whereabouts } from './activity'
 import type { Terminals } from '../terminal'
@@ -36,11 +30,11 @@ export interface ResumeDependencies {
   sessionIdOf(attachId: string): Promise<string | undefined>
   /** Die ID, unter der `/bg` die Session weitergeführt hat. */
   continuationOf(sessionId: SessionId): Promise<SessionId | undefined>
-  /** Der gelistete Eintrag zur ID für `claude attach`, frisch abgefragt, auch unter vorläufiger ID. */
-  jobOf(attachId: AttachId): Promise<ListedAgent | undefined>
-  /** Bis zur Freigabe zählt ein Eintrag mit `attachId` unter anderer ID nicht als eigene Session. */
-  holdStarting(attachId: AttachId, sessionId: SessionId): () => void
-  pause(milliseconds: number): Promise<unknown>
+  /**
+   * Ihr Prozess startet erst noch und steht so lange unter einer vorläufigen
+   * Session-ID in `claude agents`: Die zählt nicht als eigene Session (`activity.ts`).
+   */
+  holdStarting(attachId: AttachId, sessionId: SessionId): void
   /**
    * Der Zugang zu den Sessions (`terminal/terminals.ts`): je Session ein
    * Fortsetzen; danach bleibt sie dem Fenster reserviert, bis es sie anhängt.
@@ -102,7 +96,11 @@ async function resume(
   if (await runsUnderNewId(deps, sessionId)) {
     throw new Failed('elsewhere', messages().failures.resume.newId)
   }
-  if (found.stoppedAttachId) return { attachId: found.stoppedAttachId }
+  if (found.stoppedAttachId) {
+    // `claude attach` weckt sie gleich; ihr Prozess startet erst dann.
+    deps.holdStarting(found.stoppedAttachId, sessionId)
+    return { attachId: found.stoppedAttachId }
+  }
   await resumeInBackground(deps, sessionId, cwd)
   return {}
 }
@@ -121,16 +119,11 @@ async function runsUnderNewId(
   return false
 }
 
-/** So lange wartet das Fortsetzen höchstens auf den Prozess der Session; danach hängt es trotzdem an. */
-export const START_WAIT_MS = 20_000
-/** So oft fragt es dabei nach. */
-export const START_POLL_MS = 500
-/** Die Uhr von `claude` und der App: gleiche Maschine, etwas Spielraum. */
-const CLOCK_SLACK_MS = 1_000
-
-async function resumeInBackground(deps: ResumeDependencies, sessionId: SessionId, cwd: string): Promise<void> {
-  const { cli, sessionIdOf } = deps
-  const begun = Date.now()
+async function resumeInBackground(
+  { cli, sessionIdOf, holdStarting }: ResumeDependencies,
+  sessionId: SessionId,
+  cwd: string
+): Promise<void> {
   const { attachId, output, copy } = await cli.resumeInBackground(sessionId, cwd)
   // Lief die Session doch schon, startet `claude` stattdessen eine Kopie. Das
   // sagt seine Ausgabe, und die ID danach ist eine andere. Eins davon genügt.
@@ -142,36 +135,7 @@ async function resumeInBackground(deps: ResumeDependencies, sessionId: SessionId
   if (!startedId) throw unchecked(messages().failures.resume.notListed(attachId))
   if (startedId !== sessionId) await rejectCopy(cli, attachId, output)
   // Erst nach der Prüfung auf eine Kopie: Die hat auch eine andere ID.
-  const release = deps.holdStarting(attachId, sessionId)
-  try {
-    await untilRunning(deps, attachId, sessionId, begun)
-  } finally {
-    release()
-  }
-}
-
-/**
- * Wartet, bis der Prozess der Session unter ihrer ID läuft und nach `begun`
- * gestartet ist, höchstens `START_WAIT_MS`. Eine gescheiterte Abfrage wartet weiter.
- */
-async function untilRunning(
-  { jobOf, pause }: Pick<ResumeDependencies, 'jobOf' | 'pause'>,
-  attachId: AttachId,
-  sessionId: SessionId,
-  begun: number
-): Promise<void> {
-  const until = Date.now() + START_WAIT_MS
-  while (Date.now() < until) {
-    const job = await jobOf(attachId).catch(() => undefined)
-    if (job && runsAfter(job, sessionId, begun)) return
-    await pause(START_POLL_MS)
-  }
-}
-
-/** Der Eintrag ist der Prozess der Session, gestartet nach dem Fortsetzen. */
-function runsAfter(job: ListedAgent, sessionId: SessionId, begun: number): boolean {
-  if (job.sessionId !== sessionId || typeof job.pid !== 'number') return false
-  return typeof job.startedAt !== 'number' || job.startedAt >= begun - CLOCK_SLACK_MS
+  holdStarting(attachId, sessionId)
 }
 
 /** Räumt die Kopie weg und wirft immer, mit der Auskunft, was aus ihr wurde. */

@@ -63,9 +63,7 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       whereabouts: sessions.whereabouts,
       cwdInEnvironment: sessions.cwdInEnvironment,
       sessionIdOf: sessions.sessionIdOfAttachId,
-      jobOf: sessions.jobOf,
       holdStarting: sessions.holdStarting,
-      pause: (milliseconds) => pause(milliseconds),
       continuationOf,
       terminals
     },

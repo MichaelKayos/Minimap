@@ -5,10 +5,9 @@ import type { Page } from '@src/main/ports/page'
 import { describe, expect, it, vi } from 'vitest'
 import { messages, useLanguage } from '@src/shared/i18n/current'
 import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
-import type { AttachId, ListedAgent } from '@src/main/ports/claude-cli'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { createWindowScopes } from '@src/main/page/window-scope'
-import { resumeSession, START_POLL_MS, START_WAIT_MS, type ResumeDependencies } from '@src/main/sessions/resume'
+import { resumeSession, type ResumeDependencies } from '@src/main/sessions/resume'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 import { sid } from '@tests/fakes/session-id'
@@ -37,9 +36,6 @@ function dependencies(cwd: string): ResumeDependencies {
     cwdInEnvironment: vi.fn(async () => cwd),
     sessionIdOf: vi.fn(async () => undefined),
     continuationOf: vi.fn(async () => undefined),
-    jobOf: vi.fn(async () => undefined),
-    holdStarting: vi.fn(() => () => {}),
-    pause: vi.fn(async () => {}),
     terminals
   } as unknown as ResumeDependencies
 }
@@ -89,13 +85,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
     cwdInEnvironment: vi.fn(async () => folder),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),
     continuationOf: vi.fn(async () => undefined as string | undefined),
-    // Ohne Vorgabe läuft der Prozess der fortgesetzten Session sofort.
-    jobOf: vi.fn(async (attachId: AttachId): Promise<ListedAgent | undefined> => {
-      const resumed = vi.mocked(deps.cli.resumeInBackground).mock.lastCall?.[0] as SessionId | undefined
-      return resumed && { sessionId: resumed, attachId, pid: 1, startedAt: Date.now() }
-    }),
-    holdStarting: vi.fn((_attachId: AttachId, _sessionId: SessionId) => vi.fn()),
-    pause: vi.fn(async (_milliseconds: number) => {}),
+    holdStarting: vi.fn(),
     terminals,
     ...overrides
   }
@@ -104,78 +94,6 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
 
 const window = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
 const failed = (kind: string, message: string) => ({ outcome: 'failed', failure: { kind, message } })
-
-describe('Fortsetzen: erst wenn der Prozess der Session läuft (sessions/resume-windows)', () => {
-  it('wartet über die vorläufige ID hinweg, bis der Prozess unter ihrer ID läuft', async () => {
-    const owner = window()
-    const id = sid('startet-spaeter')
-    const begun = Date.now()
-    const deps = fake({ sessionIdOf: vi.fn(async () => id) })
-    const release = vi.fn()
-    vi.mocked(deps.holdStarting).mockReturnValue(release)
-    vi.mocked(deps.jobOf)
-      // Noch der alte Eintrag ohne Prozess, dann der Prozess unter vorläufiger ID.
-      .mockResolvedValueOnce({ sessionId: id, attachId: kurz, pid: null, startedAt: begun - 60_000 })
-      .mockResolvedValueOnce({ sessionId: sid('vorlaeufig'), attachId: kurz, pid: 7, startedAt: Date.now() })
-      .mockRejectedValueOnce(new Error('Abfrage gescheitert'))
-
-    expect(await resumeSession(deps, absolutePath('/umgebung'), id, owner)).toEqual({ outcome: 'resumed' })
-
-    expect(deps.jobOf).toHaveBeenCalledTimes(4)
-    expect(deps.pause).toHaveBeenCalledTimes(3)
-    expect(deps.holdStarting).toHaveBeenCalledWith(kurz, id)
-    expect(release).toHaveBeenCalledOnce()
-    scopes.endScopeOf(owner)
-  })
-
-  it('ein Prozess, der vor dem Fortsetzen startete, zählt nicht', async () => {
-    const owner = window()
-    const id = sid('alter-prozess')
-    const deps = fake({ sessionIdOf: vi.fn(async () => id) })
-    vi.mocked(deps.jobOf).mockResolvedValueOnce({
-      sessionId: id,
-      attachId: kurz,
-      pid: 3,
-      startedAt: Date.now() - 60_000
-    })
-
-    expect(await resumeSession(deps, absolutePath('/umgebung'), id, owner)).toEqual({ outcome: 'resumed' })
-    expect(deps.jobOf).toHaveBeenCalledTimes(2)
-    scopes.endScopeOf(owner)
-  })
-
-  it('hängt nach höchstens START_WAIT_MS trotzdem an und gibt frei', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    try {
-      const owner = window()
-      const id = sid('startet-nie')
-      const release = vi.fn()
-      const deps = fake({
-        sessionIdOf: vi.fn(async () => id),
-        jobOf: vi.fn(async () => undefined),
-        pause: vi.fn(async (milliseconds: number) => void vi.setSystemTime(Date.now() + milliseconds))
-      })
-      vi.mocked(deps.holdStarting).mockReturnValue(release)
-
-      expect(await resumeSession(deps, absolutePath('/umgebung'), id, owner)).toEqual({ outcome: 'resumed' })
-      expect(deps.pause).toHaveBeenCalledTimes(START_WAIT_MS / START_POLL_MS)
-      expect(release).toHaveBeenCalledOnce()
-      scopes.endScopeOf(owner)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('bei einer Kopie wartet es nicht und hält nichts zurück', async () => {
-    const owner = window()
-    const deps = fake({ sessionIdOf: vi.fn(async () => 'eine-kopie') })
-    const result = await resumeSession(deps, absolutePath('/umgebung'), sid('original'), owner)
-    expect(result).toMatchObject({ outcome: 'failed', failure: { kind: 'cli-failed' } })
-    expect(deps.holdStarting).not.toHaveBeenCalled()
-    expect(deps.jobOf).not.toHaveBeenCalled()
-    scopes.endScopeOf(owner)
-  })
-})
 
 describe('Fortsetzen: was vor dem Start geprüft wird', () => {
   it('fragt bei einer ID mit fremden Zeichen nicht nach und startet nichts', async () => {
@@ -259,6 +177,8 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
     // Die kurze ID nimmt das Anhängen dieses Fensters (Fall im Routentest `terminal.test.ts`).
     expect(resumingWindow(sid('gestoppte'))).toBe(owner.id)
+    // Das Wecken startet ihren Prozess erst; seine vorläufige ID zählt nicht als eigene Session.
+    expect(deps.holdStarting).toHaveBeenCalledExactlyOnceWith('gestoppt', sid('gestoppte'))
     scopes.endScopeOf(owner)
   })
 })
@@ -273,6 +193,7 @@ describe('Fortsetzen im Hintergrund', () => {
     expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder)
     expect(deps.sessionIdOf).toHaveBeenCalledWith('kurz')
     expect(deps.cli.stop).not.toHaveBeenCalled()
+    expect(deps.holdStarting).toHaveBeenCalledExactlyOnceWith(kurz, sid('gestartet'))
     scopes.endScopeOf(owner)
   })
 
@@ -289,6 +210,8 @@ describe('Fortsetzen im Hintergrund', () => {
     )
     expect(reported.cli.stop).toHaveBeenCalledWith('kurz')
     expect(reported.cli.remove).toHaveBeenCalledWith('kurz')
+    // Eine Kopie hat auch eine andere ID: Sie wird nicht als vorläufig ausgeblendet.
+    expect(reported.holdStarting).not.toHaveBeenCalled()
 
     const other = fake({ sessionIdOf: vi.fn(async () => 'eine-andere') })
     expect(await resumeSession(other, absolutePath('/umgebung'), sid('andere-id'), owner)).toEqual(

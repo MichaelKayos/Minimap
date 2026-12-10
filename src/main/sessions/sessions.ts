@@ -14,7 +14,7 @@ import type {
   TranscriptChange,
   TranscriptIndex
 } from '../ports/claude-data'
-import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
+import type { AttachId, ClaudeCli } from '../ports/claude-cli'
 import type { Disposable } from '../ports/disposable'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
@@ -201,12 +201,8 @@ export function createSessions({
     return watchedActivity().sessionIdOf(attachId)
   }
 
-  function jobOf(attachId: AttachId): Promise<ListedAgent | undefined> {
-    return watchedActivity().jobOf(attachId)
-  }
-
-  function holdStarting(attachId: AttachId, sessionId: SessionId): () => void {
-    return watchedActivity().holdStarting(attachId, sessionId)
+  function holdStarting(attachId: AttachId, sessionId: SessionId): void {
+    watchedActivity().holdStarting(attachId, sessionId)
   }
 
   function forgetLocation(sessionId: SessionId): void {
@@ -387,7 +383,6 @@ export function createSessions({
     cwdInEnvironment,
     continuationOf,
     sessionIdOfAttachId,
-    jobOf,
     holdStarting,
     forgetLocation,
     sessionHistory,
