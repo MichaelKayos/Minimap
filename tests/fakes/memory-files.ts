@@ -56,6 +56,8 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
   const files = new Map<string, Uint8Array>(
     Object.entries(entries).map(([path, data]) => [path, typeof data === 'string' ? encoder.encode(data) : data])
   )
+  /** Wie oft eine Datei geschrieben wurde: ihr Stempel für `list(…, { stamps: true })`. */
+  const generations = new Map<string, number>()
   const isFolder = (path: string): boolean =>
     path === '' || [...files.keys()].some((file) => file.startsWith(`${path}/`))
   /** Warum `writeText` an `path` nicht schreibt, wie auf der Platte. */
@@ -80,7 +82,7 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
       if (isFolder(path)) return 'folder'
       return files.has(path) ? 'file' : missing
     },
-    async list(_environment, folder): Promise<FolderEntry[] | Refused> {
+    async list(_environment, folder, options): Promise<FolderEntry[] | Refused> {
       const path = normalized(folder)
       if (path === undefined) return outside
       if (files.has(path)) return { reason: 'not-a-file' }
@@ -92,7 +94,11 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
         const [name, ...rest] = file.slice(prefix.length).split('/')
         if (name) names.set(name, rest.length > 0 ? 'folder' : 'file')
       }
-      return [...names].map(([name, kind]) => ({ name, kind }))
+      return [...names].map(([name, kind]) =>
+        options?.stamps && kind === 'file'
+          ? { name, kind, stamp: `g${generations.get(`${prefix}${name}`) ?? 0}` }
+          : { name, kind }
+      )
     },
     async readText(_environment, entry, options = {}): Promise<ReadTextResult> {
       const path = normalized(entry)
@@ -111,6 +117,7 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
       const refused = refusalOf(path, expect)
       if (refused) return refused
       files.set(path, encoder.encode(text))
+      generations.set(path, (generations.get(path) ?? 0) + 1)
       return { version: sha256OfText(text) }
     },
     update(environment: string, entry: string, change: UpdateChange<string>, options?: UpdateOptions) {

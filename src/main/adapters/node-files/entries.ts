@@ -310,12 +310,14 @@ export async function probeMove(
 export async function list(
   environment: string,
   folder: string,
-  options: { links?: boolean } = {}
+  options: { links?: boolean; stamps?: boolean } = {}
 ): Promise<FolderEntry[] | Refused> {
   const found = await placeOrRoot(environment, folder)
   if ('reason' in found) return found
   if (!found.exists) return { reason: 'missing' }
-  return caught(() => readDir(found.target, options.links ? environment : undefined))
+  return caught(() =>
+    readDir(found.target, { environment: options.links ? environment : undefined, stamps: options.stamps })
+  )
 }
 
 export async function kind(

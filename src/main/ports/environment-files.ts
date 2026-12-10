@@ -141,11 +141,19 @@ export type UpdateResult = (TextVersion & { written: boolean }) | Refused
 /** Was ein Eintrag ist. `link`: ein Verweis, ohne ihm zu folgen. */
 export type EntryKind = 'file' | 'folder' | 'link' | 'other'
 
-/** Ein Eintrag eines Ordners. `link` nur bei einem Verweis und nur mit `list(…, { links: true })`. */
+/**
+ * Ein Eintrag eines Ordners. `link` nur bei einem Verweis und nur mit
+ * `list(…, { links: true })`. `stamp` nur bei einer Datei und nur mit
+ * `list(…, { stamps: true })`: ändert sich mit Inhalt, Größe, Rechten oder
+ * einem Ersetzen, undurchsichtig, nur zum Vergleichen. Fehlt er bei einer
+ * Datei, ist ihr Stand nicht gesichert (sie wurde eben erst geändert, siehe
+ * `STAMP_SETTLE_MS` im Adapter); wer ihn braucht, liest sie dann neu.
+ */
 export interface FolderEntry {
   name: string
   kind: EntryKind
   link?: LinkTarget | undefined
+  stamp?: string | undefined
 }
 
 export interface TextOptions {
@@ -286,9 +294,15 @@ export interface EnvironmentFiles {
   probeMove(environment: string, entry: string): Promise<'movable' | (Refused & { leftAs?: string | undefined })>
   /**
    * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
-   * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt.
+   * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt. Mit
+   * `stamps` bekommt jede Datei ihren Stempel (`FolderEntry.stamp`), mit
+   * einem Auflösen des Ordners statt eines Aufrufs je Datei (technik/54).
    */
-  list(environment: string, folder: string, options?: { links?: boolean }): Promise<FolderEntry[] | Refused>
+  list(
+    environment: string,
+    folder: string,
+    options?: { links?: boolean; stamps?: boolean }
+  ): Promise<FolderEntry[] | Refused>
   /**
    * Was `entry` ist; `''` ist die Umgebung selbst. Ohne `follow: false` folgt
    * es einem Verweis, solange sein Ziel in der Umgebung liegt; mit beschreibt
