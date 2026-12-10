@@ -73,16 +73,18 @@ const fallow = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 
 /**
  * Die Richtungen zwischen den Zonen, die fallow meldet (`from → to`), für einen ausgedachten Baum mit der
- * echten .fallowrc.jsonc: Jede Datei aus `imports` importiert jede ihrer Zieldateien; jede Zieldatei gibt es.
+ * echten Konfiguration: Jede Datei aus `imports` importiert jede ihrer Zieldateien; jede Zieldatei gibt es.
+ * `config`: .fallowrc.jsonc (Schichten) oder .fallowrc.main.jsonc (Ordner des Hauptprozesses, codebase-quality/77).
+ * Eine Datei ohne Zone (`boundaries.coverage`) steht als `datei → (keine Zone)` in der Liste.
  */
-export function boundaryViolations(imports: Record<string, string[]>): string[] {
+export function boundaryViolations(imports: Record<string, string[]>, config = '.fallowrc.jsonc'): string[] {
   const root = mkdtempSync(join(tmpdir(), 'minimap-grenzen-'))
   const write = (file: string, text: string): void => {
     mkdirSync(dirname(join(root, file)), { recursive: true })
     writeFileSync(join(root, file), text)
   }
   try {
-    write('.fallowrc.jsonc', readFileSync('.fallowrc.jsonc', 'utf8'))
+    for (const file of ['.fallowrc.jsonc', '.fallowrc.main.jsonc']) write(file, readFileSync(file, 'utf8'))
     write('package.json', '{ "name": "probe", "private": true }\n')
     const files = new Map(
       [...Object.values(imports).flat(), ...Object.keys(imports)].map((file) => [file, [] as string[]])
@@ -93,13 +95,20 @@ export function boundaryViolations(imports: Record<string, string[]>): string[] 
       const code = `${lines.join('\n')}\nexport const probe = [${targets.map((_, index) => `p${index}`).join(', ')}]\n`
       write(file, file.endsWith('.vue') ? `<script lang="ts">\n${code}</script>\n` : code)
     }
-    const run = spawnSync(process.execPath, [fallow, 'architecture', '--boundaries', '--format', 'json'], {
-      cwd: root,
-      encoding: 'utf8'
-    })
+    const run = spawnSync(
+      process.execPath,
+      [fallow, 'architecture', '--boundaries', '--format', 'json', '--config', config],
+      { cwd: root, encoding: 'utf8' }
+    )
     if (run.status !== 0 && run.status !== 1) throw new Error(`fallow endete mit ${run.status}: ${run.stderr}`)
-    const result = JSON.parse(run.stdout) as { boundary_violations: { from_path: string; to_path: string }[] }
-    return result.boundary_violations.map(({ from_path, to_path }) => `${from_path} → ${to_path}`).sort()
+    const result = JSON.parse(run.stdout) as {
+      boundary_violations: { from_path: string; to_path: string }[]
+      boundary_coverage_violations: { path: string }[]
+    }
+    return [
+      ...result.boundary_violations.map(({ from_path, to_path }) => `${from_path} → ${to_path}`),
+      ...result.boundary_coverage_violations.map(({ path }) => `${path} → (keine Zone)`)
+    ].sort()
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

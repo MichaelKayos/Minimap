@@ -3,7 +3,7 @@
  * `createWindows` legt sie im Zusammenbau an; was offen ist, gehört zu diesem Objekt.
  * Die nativen Fenster kommen über den Port `WindowHost` (`adapters/electron/windows.ts`).
  */
-import type { AppFiles } from '../host/app-files'
+import type { AppFiles } from '../host'
 import type { DialogHost } from '../ports/host-dialog'
 import type { AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
@@ -12,11 +12,11 @@ import { watchPageHealth } from '../page/page-health'
 import { environments as contract } from '../../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import { publish } from '../page/publish'
-import type { AppLanguage } from '../i18n/language'
+import type { AppLanguage } from '../i18n'
 import { windowTitle } from './attention'
 import { DEFAULT_SIZE, MIN_SIZE } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
-import { askToLeave } from '../quit/leave'
+import { askToLeave } from './leave'
 import type { Page } from '../ports/page'
 import type { ScopeOf } from '../page/window-scope'
 import type { WindowRegistry } from '../ports/window-registry'

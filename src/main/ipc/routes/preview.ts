@@ -1,10 +1,7 @@
 /** Anfragen des Bereichs Vorschau. */
 import { preview } from '../../../shared/contract/preview'
-import type { AutoSave } from '../../explorer/auto-save'
-import type { SystemHost } from '../../host/system-host'
-import { openEntry } from '../../explorer/open-entry'
-import { showPreview } from '../../explorer/preview-watch'
-import { saveFile } from '../../explorer/save'
+import { type AutoSave, openEntry, showPreview, saveFile } from '../../explorer'
+import type { SystemHost } from '../../host'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'

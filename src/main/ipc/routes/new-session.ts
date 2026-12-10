@@ -3,21 +3,23 @@ import { newSession } from '../../../shared/contract/new-session'
 import type { NewSessionForm, NewSessionRequest } from '../../../shared/new-session'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
-import { listFolders, resolveFolder } from '../../environment/folders'
+import { listFolders, resolveFolder } from '../../environment'
 import {
   startNewSession,
   type NewSessionDependencies,
   type RunInTerminal,
-  type StartInput
-} from '../../sessions/new-session'
-import { forgetChoices, rememberChoices, startChoices, toChoices } from '../../sessions/new-session-choices'
+  type StartInput,
+  forgetChoices,
+  rememberChoices,
+  startChoices,
+  toChoices
+} from '../../sessions'
 import { timeOperation } from '../../../shared/util/timing'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
 import type { Logger } from '../../ports/logger'
-import { runInStartTerminal } from '../../terminal/start-terminal'
-import type { Terminals } from '../../terminal/terminals'
+import { runInStartTerminal, type Terminals } from '../../terminal'
 import type { Page } from '../../ports/page'
 import type { PtyPort } from '../../ports/pty'
 import type { AppRouter } from '../sender'

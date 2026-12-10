@@ -11,8 +11,8 @@ import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
 import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
-import type { ListedNow } from '../sessions/activity'
-import type { Terminals } from '../terminal/terminals'
+import type { ListedNow } from '../../shared/sessions/listed-activity'
+import type { Terminals } from '../terminal'
 
 export interface StopDependencies {
   platform: Pick<HostPlatform, 'id'>

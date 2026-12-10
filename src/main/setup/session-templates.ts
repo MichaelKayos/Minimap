@@ -9,7 +9,7 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import { builtinTemplates } from '../../shared/workflow/builtin-templates'
 import type { WorkflowConfig } from '../../shared/workflow/model'
 import { REPO_TEMPLATES_PATH, templateFileName, type SeedEntry } from '../../shared/workflow/templates'
-import { planBuiltinTemplates, seedBuiltinTemplates } from '../workflow/templates'
+import { planBuiltinTemplates, seedBuiltinTemplates } from '../workflow'
 import type { SessionTemplateSeeder } from './setup'
 
 const pathOf = (id: string): string => `${REPO_TEMPLATES_PATH}/${templateFileName(id)}`

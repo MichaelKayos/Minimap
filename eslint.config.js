@@ -1,8 +1,8 @@
 // ESLint mit den Grenzen aus docs/review/spec.md, Abschnitt 2.1. oxlint läuft vorher (`npm run lint`) mit den
 // Regeln aus .oxlintrc.json; eslint-plugin-oxlint schaltet genau diese hier ab (letzter Block). ESLint behält die
 // Listen erlaubter Module und Aufrufe (exportiert für tests/lint), Vue-Templates und die Regeln, die oxlint nicht
-// kennt. Die Richtungen zwischen den Zonen (wer wen importiert) prüft allein fallow (.fallowrc.jsonc, Zuständigkeit
-// je Richtung in docs/architecture.md).
+// kennt. Die Richtungen zwischen den Zonen (wer wen importiert) prüft allein fallow (.fallowrc.jsonc, für die Ordner
+// des Hauptprozesses .fallowrc.main.jsonc; Zuständigkeit je Richtung in docs/architecture.md).
 //
 // Heutige Verstöße stehen in eslint-suppressions.json. Die Liste darf nur kürzer werden: ESLint bricht ab, wenn ein
 // Eintrag nicht mehr gebraucht wird; danach `npm run lint -- --prune-suppressions`. Neue Einträge nur mit Begründung
@@ -136,13 +136,6 @@ export const allowedModules = {
     allowed: ['src/main/adapters/**', 'src/main/app/**', 'src/main/ipc/**', 'src/main/ports/**'],
     message:
       'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
-  },
-  // technik/71
-  explorer: {
-    patterns: ['**/explorer/*', '**/explorer'],
-    in: board,
-    message:
-      'Board und Einrichtung importieren nichts aus src/main/explorer. Auflösen und Lesen gehen über den Port environmentFiles.'
   },
   // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow).
   vue: {

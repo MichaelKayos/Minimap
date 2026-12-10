@@ -6,38 +6,46 @@ import { publish } from '../../page/publish'
 import type { Logger } from '../../ports/logger'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
-import type { AppFiles } from '../../host/app-files'
+import type { AppFiles } from '../../host'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
 import { LOCAL_TEMPLATES_FOLDER, type TemplateFileOrigin } from '../../../shared/workflow/templates'
-import { saveWorkflowConfig, storedWorkflowEntry, workflowDefaults } from '../../workflow/config-store'
-import { readTicketImage } from '../../workflow/images'
-import { resolveRoot } from '../../workflow/read'
-import { workflowConfigState, writeRepoConfig } from '../../workflow/repo-config'
-import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
-import type { BacklogSections } from '../../workflow/backlog-sections'
-import type { BoardPreferencesStore } from '../../workflow/preferences'
-import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import {
+  saveWorkflowConfig,
+  storedWorkflowEntry,
+  workflowDefaults,
+  readTicketImage,
+  resolveRoot,
+  workflowConfigState,
+  writeRepoConfig,
+  type BacklogSections,
+  type BoardPreferencesStore,
   deleteTemplate,
   planBuiltinTemplates,
   readTemplateLists,
   seedBuiltinTemplates,
   type TemplateStore,
-  writeTemplate
-} from '../../workflow/templates'
-import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow } from '../../workflow/watch'
-import { assignEpic, editFeature } from '../../workflow/write-spec'
-import { checkReference } from '../../workflow/write-queue'
-import { createFeature } from '../../workflow/write-feature'
-import { setFeatureSunset } from '../../workflow/write-sunset'
-import { createTicket, updateTicket } from '../../workflow/write-ticket'
+  writeTemplate,
+  onRepoConfigChange,
+  onTemplatesChange,
+  refreshWorkflow,
+  showWorkflow,
+  assignEpic,
+  editFeature,
+  checkReference,
+  createFeature,
+  setFeatureSunset,
+  createTicket,
+  updateTicket
+} from '../../workflow'
+import { forgetLink, pendingLinks, rememberLink } from '../../../shared/workflow/pending-links'
+import { builtinTemplates } from '../../../shared/workflow/builtin-templates'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
-import { disposeAll } from '../../lifecycle/dispose-all'
+import { disposeAll } from '../../lifecycle'
 import { environmentPathIn } from './window'
 
 /** Was die Routen des Boards brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */

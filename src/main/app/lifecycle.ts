@@ -11,7 +11,7 @@
  */
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
-import { disposeAll } from '../lifecycle/dispose-all'
+import { disposeAll } from '../lifecycle'
 import type { QuitStep } from './quit-flow'
 
 /**

@@ -21,10 +21,10 @@ import { unixPty } from '../adapters/node-pty/unix'
 import { windowsPty } from '../adapters/node-pty/win32/pty'
 import { platform as systemPlatform } from '../adapters/platform'
 import type { AppIpcEvent } from '../ipc/sender'
-import { installMenu } from '../menu/menu'
+import { installMenu } from '../menu'
 import type { AppShell } from '../ports/app-shell'
 import type { HostPlatform } from '../ports/host-platform'
-import { createWindows } from '../windows/windows'
+import { createWindows } from '../windows'
 import type { AppParts } from './compose'
 
 /**

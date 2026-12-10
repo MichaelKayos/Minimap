@@ -7,7 +7,7 @@
  */
 import { runsInBackground, type Session } from '../../shared/session'
 import { sessionTitle } from '../../shared/session-title'
-import { askToLeave } from './leave'
+import { askToLeave } from '../windows'
 import { askQuit, type QuitQuestionHost } from './quit-question'
 import { messages } from '../../shared/i18n/current'
 import { runningOf, stopRunning, type StopDependencies } from './stop'

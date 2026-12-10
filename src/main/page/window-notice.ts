@@ -3,7 +3,7 @@
  * als Hinweis. Ein Dialog des Systems kommt nur, wenn kein Fenster mehr da ist.
  */
 import { app as contract, type WindowNotice } from '../../shared/contract/app'
-import { publish } from '../page/publish'
+import { publish } from './publish'
 import type { Page } from '../ports/page'
 import type { DialogHost } from '../ports/host-dialog'
 

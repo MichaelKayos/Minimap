@@ -6,7 +6,7 @@ import { constants } from 'node:fs'
 import { access, realpath, stat } from 'node:fs/promises'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import type { AppData } from '../ports/app-data'
-import { detailOf, showNotice } from '../windows/window-notice'
+import { detailOf, showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
 import { messages } from '../../shared/i18n/current'
 import {

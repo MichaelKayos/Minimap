@@ -57,7 +57,7 @@ vi.mock('electron', async () => {
 })
 
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn() }))
-vi.mock('../../../../src/main/quit/leave', () => leave)
+vi.mock('../../../../src/main/windows/leave', () => leave)
 vi.mock('../../../../src/main/page/page-health', () => ({ watchPageHealth: vi.fn() }))
 const state = vi.hoisted(() => ({ windowStateOf: vi.fn(), rememberWindowState: vi.fn() }))
 vi.mock('../../../../src/main/windows/window-state-store', () => state)

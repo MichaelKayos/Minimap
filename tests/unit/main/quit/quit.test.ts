@@ -11,7 +11,7 @@ const windows = {
 }
 const host = fakeSystemHost()
 const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
-vi.mock('../../../../src/main/quit/leave', () => leave)
+vi.mock('../../../../src/main/windows/leave', () => leave)
 const question = vi.hoisted(() => ({
   askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep')
 }))

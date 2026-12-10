@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '../../../../src/main/adapters/app-data'
-import { createLanguage } from '../../../../src/main/i18n/language'
+import { createLanguage } from '../../../../src/main/i18n'
 
 /** Ordner der App-Daten und die Sprachen des Systems, wie die Hülle sie meldet. */
 const profile = { userData: '', system: ['de-DE'] }

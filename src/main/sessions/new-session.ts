@@ -15,12 +15,12 @@ import {
   commandNames,
   newSessionArguments
 } from '../../shared/claude/claude-cli'
-import { resolveFolder } from '../environment/folders'
+import { resolveFolder } from '../environment'
 import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
-import type { Terminals } from '../terminal/terminals'
+import type { Terminals } from '../terminal'
 import type { Page } from '../ports/page'
 
 export type { StartInput }
