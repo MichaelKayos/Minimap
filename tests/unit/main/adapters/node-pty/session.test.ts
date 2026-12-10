@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   groupsOf,
   killSessionsNow,
+  rememberMembers,
   parseProcessList,
   sessionMembers,
   systemProcesses,
@@ -210,6 +211,15 @@ describe('Sitzungen beim Beenden der App hart beenden', () => {
     )
     expect(fake.lists.now).toBe(1)
     expect(fake.signals).toEqual([[-LEADER, 'SIGKILL']])
+  })
+
+  it('rememberMembers merkt sich die Prozesse jeder Sitzung ohne das Terminal selbst; kein Signal', () => {
+    const fake = fakeProcesses(living)
+    const owing = { leader: LEADER, living: true, known: new Set([900]) }
+    rememberMembers([owing], SELF, fake.processes)
+    expect([...owing.known].sort((a, b) => a - b)).toEqual([301, 302, 900])
+    expect(fake.lists).toEqual({ async: 0, now: 1 })
+    expect(fake.signals).toEqual([])
   })
 
   it('mehrere Sitzungen: eine Liste für alle', () => {

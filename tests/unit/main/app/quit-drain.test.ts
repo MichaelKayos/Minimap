@@ -81,4 +81,19 @@ describe('Ende der App mit hängenden Terminals', () => {
     expect(deps.pendingExits).not.toHaveBeenCalled()
     expect(drain.settled()).toBeUndefined()
   })
+
+  it('der Port erfährt vom Beenden vor dem Trennen (beginQuit, terminal/54), auf jedem System', () => {
+    for (const waits of [true, false]) {
+      const order: string[] = []
+      const pty = { waitsForExitsOnQuit: waits, beginQuit: () => void order.push('beginQuit') }
+      const drain = terminalDrain({
+        pty,
+        detachAll: () => void order.push('detachAll'),
+        pendingExits: () => [],
+        waitMs: 1
+      })
+      drain.detach()
+      expect(order).toEqual(['beginQuit', 'detachAll'])
+    }
+  })
 })

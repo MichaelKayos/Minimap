@@ -79,17 +79,23 @@ export interface PtyPort {
   /** Ob das Beenden der App auf das Ende der Terminals warten muss (Frist: `quitWaitMs` in `app/quit-drain.ts`). */
   readonly waitsForExitsOnQuit: boolean
   /**
+   * Beim Beenden der App, vor dem Trennen der Terminals (`terminalDrain`).
+   * macOS und Linux: Ab hier schuldet `shutdown` jeder Sitzung eines Terminals,
+   * das jetzt lebt, das harte Beenden, auch wenn das Terminal vorher endet, etwa
+   * auf das hangup beim Trennen (terminal/54). Windows: ohne Wirkung.
+   */
+  beginQuit(): void
+  /**
    * Beim Beenden der App. Jedes Terminal, das dann noch lebt, endet genau
    * einmal, noch während des Aufrufs, mit `host-lost`; danach kommt von ihm
    * nichts mehr. macOS und Linux: Beendet hart, sofort und synchron (terminal/54,
-   * entschieden am 10. Dezember 2026). Jede Sitzung eines Terminals, das noch
-   * lebt oder dessen force noch läuft, bekommt SIGKILL, ohne SIGHUP und ohne
-   * Wartezeit: alle Prozesse der Sitzung und ihre Nachfahren, wie die letzte
-   * Stufe von force. Danach lebt kein Prozess aus diesen Terminals mehr; die
-   * Zusage von `PtyHandle.kill` gilt also auch beim Beenden der App. Endete ein
-   * Terminal schon vorher von selbst oder auf hangup oder terminate, bleibt
-   * seine Sitzung unberührt, wie ohne Beenden der App. Windows: noch keine
-   * Zusage über Kinder (terminal/55).
+   * entschieden am 10. Dezember 2026). SIGKILL bekommt jede Sitzung eines
+   * Terminals, das noch lebt, bei `beginQuit` lebte oder dessen force noch
+   * läuft, ohne SIGHUP und ohne Wartezeit: alle Prozesse der Sitzung und ihre
+   * Nachfahren, wie die letzte Stufe von force. Danach lebt kein Prozess aus
+   * diesen Terminals mehr; die Zusage von `PtyHandle.kill` gilt also auch beim
+   * Beenden der App. Ein Terminal, das vor `beginQuit` ohne force endete,
+   * bleibt unberührt. Windows: noch keine Zusage über Kinder (terminal/55).
    */
   shutdown(): void
 }

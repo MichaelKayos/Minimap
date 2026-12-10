@@ -21,7 +21,7 @@ export function quitWaitMs(platform: PlatformId): number {
 }
 
 interface QuitDrainDependencies {
-  pty: Pick<PtyPort, 'waitsForExitsOnQuit'>
+  pty: Pick<PtyPort, 'waitsForExitsOnQuit' | 'beginQuit'>
   detachAll(): void
   pendingExits(): Promise<void>[]
   waitMs: number
@@ -30,7 +30,7 @@ interface QuitDrainDependencies {
 }
 
 interface TerminalDrain {
-  /** Trennt alle Terminals; die Wartezeit läuft ab hier. */
+  /** Trennt alle Terminals; die Wartezeit läuft ab hier, und der Port weiß davon (`beginQuit`). */
   detach(): void
   /** Ein Versprechen, solange auf Terminals zu warten ist, sonst nichts. */
   settled(): Promise<void> | undefined
@@ -41,6 +41,7 @@ export function terminalDrain(deps: QuitDrainDependencies): TerminalDrain {
   let settled: Promise<void> | undefined
   return {
     detach() {
+      deps.pty.beginQuit()
       deps.detachAll()
       if (!deps.pty.waitsForExitsOnQuit) return
       const exits = deps.pendingExits()

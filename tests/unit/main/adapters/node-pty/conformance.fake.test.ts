@@ -80,6 +80,7 @@ const driver: ConformanceDriver = {
       },
       // Wie der Port es zusagt: shutdown beendet die Sitzungen hart.
       shutdown: () => (ports.port.shutdown(), living.clear()),
+      beginQuit: () => ports.port.beginQuit(),
       alive: (pid) => living.has(pid),
       cleanup: () => ports.spawned.forEach((pty) => pty.exit())
     }

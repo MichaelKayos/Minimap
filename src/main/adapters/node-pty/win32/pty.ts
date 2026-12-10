@@ -252,6 +252,8 @@ export function windowsPty(log: Logger): PtyPort {
       runningHelper()
     },
     waitsForExitsOnQuit: true,
+    // Ohne Job-Objekt keine Zusage über Kinder (terminal/55).
+    beginQuit() {},
     /**
      * Beim Beenden der App, nachdem die Terminals geendet haben. Wer noch lebt,
      * endet hier mit `host-lost`, nicht erst mit dem Ende des Helfers. Der Helfer

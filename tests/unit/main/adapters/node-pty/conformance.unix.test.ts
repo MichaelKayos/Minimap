@@ -76,6 +76,7 @@ const driver: ConformanceDriver = {
         return { pty, rawKills: kills }
       },
       shutdown: () => port.shutdown(),
+      beginQuit: () => port.beginQuit(),
       alive: (pid) => living.has(pid),
       cleanup: () => port.shutdown()
     }

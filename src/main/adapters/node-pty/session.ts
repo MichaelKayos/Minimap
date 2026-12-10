@@ -155,12 +155,25 @@ export async function endSession({ leader, self, killLeader, processes, wait, re
   for (const pid of sessionMembers(await processes.list(), leader, self, known)) processes.signal(pid, 'SIGKILL')
 }
 
+/**
+ * Beim Beginn des Beendens (`beginQuit`): merkt sich für jede Sitzung ihre
+ * Prozesse aus einer synchronen Liste, damit `killSessionsNow` sie auch nach
+ * dem Ende des Terminals findet (unter macOS fehlt die Sitzung in `ps`).
+ */
+export function rememberMembers(sessions: Iterable<OwedSession>, self: number, processes: SessionProcesses): void {
+  const rows = processes.listNow()
+  for (const owing of sessions) {
+    const members = sessionMembers(rows, owing.leader, self, owing.known).filter((pid) => pid !== owing.leader)
+    owing.known = new Set([...owing.known, ...members])
+  }
+}
+
 /** Eine Sitzung, die das Beenden der App noch hart beenden muss. */
 export interface OwedSession {
   leader: number
   /** Lebt der Prozess des Terminals noch? Dann ist seine Gruppe sicher seine. */
   living: boolean
-  /** Die vor `force` gesehenen Prozesse (`endSession`), sonst leer. */
+  /** Die vor `force` (`endSession`) oder bei `beginQuit` (`rememberMembers`) gesehenen Prozesse. */
   known: ReadonlySet<number>
 }
 

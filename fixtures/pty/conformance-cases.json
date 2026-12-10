@@ -104,6 +104,13 @@
       "knownGap": {"win32": "terminal/55: kein Job-Objekt im PTY-Helfer, das Kind überlebt"}
     },
     {
+      "name": "shutdown() nach beginQuit beendet auch die Sitzung eines Terminals, das schon auf hangup endete: das Kind, das SIGHUP ignoriert, lebt danach nicht mehr",
+      "program": {"kind": "tree"},
+      "steps": [{"waitStarted": true}, {"waitData": "ready"}, {"beginQuit": true}, {"kill": "hangup"}, {"waitExit": true}, {"shutdown": true}],
+      "expect": {"exitCount": 1, "exit": {"kind": "exited", "killed": true}, "survivors": "none"},
+      "knownGap": {"win32": "terminal/55: kein Job-Objekt im PTY-Helfer, das Kind überlebt"}
+    },
+    {
       "name": "force gleich nach spawn, noch vor started, beendet das Programm",
       "program": {"kind": "sleep"},
       "steps": [{"kill": "force"}],

@@ -97,6 +97,7 @@ function fakePty(): PtyPort {
   return {
     spawn: vi.fn(),
     warmUp: vi.fn(),
+    beginQuit: vi.fn(),
     waitsForExitsOnQuit: false,
     shutdown: vi.fn(() => void started.order.push('pty.ende'))
   }

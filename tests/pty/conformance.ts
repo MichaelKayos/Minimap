@@ -24,6 +24,7 @@ type Step =
   | { listen: string; throws?: boolean }
   | { unlisten: string }
   | { shutdown: true }
+  | { beginQuit: true }
   | { passStartLimit: true }
   | { crashHelper: true }
 
@@ -72,6 +73,8 @@ interface ConformanceSession {
   spawn(program: ConformanceProgram, cols: number, rows: number): DriverTerminal
   /** `PtyPort.shutdown`. */
   shutdown(): void
+  /** `PtyPort.beginQuit`. */
+  beginQuit(): void
   /** Nur bei Adaptern mit Helfer. */
   helper?: {
     /** Lässt die Zeit verstreichen, nach der ein Terminal, das nicht steht, aufgegeben wird. */
@@ -191,6 +194,7 @@ const steps: { [K in StepKey]: (run: Run, step: StepOf<K>) => void | Promise<voi
     // Der Port verspricht: Jedes lebende Terminal endet noch während des Aufrufs.
     for (const seen of all) expect(seen.exits, 'Ende während shutdown()').toHaveLength(1)
   },
+  beginQuit: ({ session }) => session.beginQuit(),
   passStartLimit: ({ session }) => helperOf(session).passStartLimit(),
   crashHelper: ({ session }) => helperOf(session).crash()
 }

@@ -402,9 +402,33 @@ describe('shutdown beendet die Sitzungen hart (terminal/54, Beenden der App)', (
     ])
   })
 
-  it('ein Terminal, das ohne force endete, berührt shutdown nicht', () => {
+  it('nach beginQuit: endet das Terminal auf hangup, bekommt seine Sitzung bei shutdown trotzdem SIGKILL', () => {
+    // macOS: keine Sitzung in der Liste; das Kind fände sich nach dem Ende nur über beginQuit.
+    const mac = living.map(({ session: _session, ...row }) => row)
+    const after: ProcessRow[] = [
+      { pid: 5001, parent: 1, group: 5001 },
+      { pid: 6000, parent: 1, group: 6000 }
+    ]
+    const node = fakeNodePty()
+    let now = mac
+    const fake = fakeSession()
+    const processes = { ...fake.session.processes, listNow: () => now }
+    const port = unixPty({ error: vi.fn(), info: vi.fn() }, node.spawn, { processes, wait: fake.session.wait })
+    port.spawn(request).kill('hangup')
+    port.beginQuit()
+    node.emit('exit', { exitCode: 0, signal: 1 })
+    now = after
+    port.shutdown()
+    expect(fake.signals).toEqual([
+      [-5001, 'SIGKILL'],
+      [5001, 'SIGKILL']
+    ])
+  })
+
+  it('ein Terminal, das vor beginQuit ohne force endete, berührt shutdown nicht', () => {
     const { node, port, fake } = setup({}, [])
     node.emit('exit', { exitCode: 0 })
+    port.beginQuit()
     port.shutdown()
     expect(fake.signals).toEqual([])
   })
