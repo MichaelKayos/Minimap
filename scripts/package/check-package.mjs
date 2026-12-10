@@ -2,17 +2,18 @@
 // Systems, auf dem er läuft, prüft seinen Inhalt und startet es einmal.
 //   Windows: build:win (prüft danach mit check-win-package.mjs), smoke-win-package.mjs
 //   Linux:   build:linux (prüft danach mit check-linux-package.mjs), smoke-linux-package.mjs
-//   macOS:   noch keiner (technik/45)
+//   macOS:   build:mac (prüft danach mit check-mac-package.mjs: Fuses), noch kein Starttest (technik/45)
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 
 const steps = {
   win32: { build: 'build:win', smoke: 'smoke-win-package.mjs' },
-  linux: { build: 'build:linux', smoke: 'smoke-linux-package.mjs' }
+  linux: { build: 'build:linux', smoke: 'smoke-linux-package.mjs' },
+  darwin: { build: 'build:mac' }
 }[process.platform]
 
 if (!steps) {
-  console.log(`Paketprüfung: für ${process.platform} noch keine (macOS: technik/45). Übersprungen.`)
+  console.log(`Paketprüfung: für ${process.platform} noch keine. Übersprungen.`)
   process.exit(0)
 }
 
@@ -24,4 +25,4 @@ function run(command, args) {
 }
 
 run('npm', ['run', steps.build])
-run(process.execPath, [join(import.meta.dirname, steps.smoke)])
+if (steps.smoke) run(process.execPath, [join(import.meta.dirname, steps.smoke)])
