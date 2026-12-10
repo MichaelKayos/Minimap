@@ -10,7 +10,7 @@
 import type { RenameSessionResult, Session } from '../../shared/session'
 import { renameBlock, sessionByAnyId } from '../../shared/session'
 import { cleanSessionName } from '../../shared/session-name'
-import { Failed, failureOf, type Failure } from '../../shared/failure'
+import { failureOf, type Failure, type FailureKind } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
 import type { TerminalScreen } from '../../shared/terminal'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
@@ -76,26 +76,26 @@ async function typeRename(
   name: string
 ): Promise<Failure | undefined> {
   const listed = await deps.listedAfresh(sessionId)
-  if (!listed) throw new Failed('not-running', text().gone)
+  if (!listed) return fail('not-running', text().gone)
   // Beim Ort *App* hängt die App an einer Session im Hintergrund.
   const location = listed.location === 'background' ? 'app' : listed.location
   const blocked = renameBlock({ ...listed, location }, messages())
   if (blocked) return blockedBy({ location }, blocked)
   // Nach der Abfrage: So liegt zwischen diesem Blick und dem Tippen nichts.
   const before = await terminal.screen()
-  if (!before || !showsEmptyPrompt(before, listed.name)) throw new Failed('not-ready', text().notReady)
+  if (!before || !showsEmptyPrompt(before, listed.name)) return fail('not-ready', text().notReady)
   if (deps.isChanging(sessionId)) return busy(text().changing)
   const command = `/rename ${name}`
-  if (!terminal.write(command)) throw new Failed('not-running', text().gone)
+  if (!terminal.write(command)) return fail('not-running', text().gone)
   // Enter erst, wenn nichts als dieser Befehl in der Eingabe steht.
   const typed = await appears(deps, terminal, (screen) => holdsCommand(screen, command, listed.name))
-  if (!typed) throw new Failed('not-ready', text().notSent)
-  if (!terminal.write('\r')) throw new Failed('not-running', text().gone)
+  if (!typed) return fail('not-ready', text().notSent)
+  if (!terminal.write('\r')) return fail('not-running', text().gone)
   // Angekommen ist er erst, wenn die Eingabe wieder leer ist. Welche Session
   // gemeint ist, stand vor Enter fest. Der neue Name im Rahmen kann in xterm
   // verschoben sein, etwa nach Emojis.
   const sent = await appears(deps, terminal, showsEmptyInput)
-  if (!sent) throw new Failed('not-ready', text().unconfirmed)
+  if (!sent) return fail('not-ready', text().unconfirmed)
   return undefined
 }
 
@@ -132,12 +132,16 @@ function blockedBy({ location }: { location?: string | undefined }, message: str
   return { kind: location === 'terminal' ? 'elsewhere' : 'busy', message }
 }
 
-/** Gerade nicht: Die Session wird geändert oder umbenannt. Ein Ergebnis, keine Ausnahme. */
-const busy = (message: string): Failure => ({ kind: 'busy', message })
+/** Ein erwartbarer Fehler: ein Ergebnis, keine Ausnahme. */
+const fail = (kind: FailureKind, message: string): Failure => ({ kind, message })
+
+/** Gerade nicht: Die Session wird geändert oder umbenannt. */
+const busy = (message: string): Failure => fail('busy', message)
 
 /**
  * Gibt der Session den Namen. `requestedId` darf eine frühere ID sein: Nach
- * `/bg` kann ein Fenster noch sie nennen. Ein Fehler ist ein normales Ergebnis.
+ * `/bg` kann ein Fenster noch sie nennen. Ein erwartbarer Fehler ist ein
+ * normales Ergebnis; nur Unerwartetes (etwa aus dem Agent SDK) fängt `catch`.
  */
 export async function renameSession(
   deps: RenameDependencies,
@@ -147,10 +151,10 @@ export async function renameSession(
 ): Promise<RenameSessionResult> {
   try {
     const name = cleanSessionName(rawName)
-    if (!name) throw new Failed('invalid-input', text().emptyName)
+    if (!name) return { ok: false, failure: fail('invalid-input', text().emptyName) }
     const sessions = await deps.sessionsOf(environmentPath)
     const session = sessionByAnyId(sessions, requestedId)
-    if (!session) throw new Failed('gone', text().sessionGone)
+    if (!session) return { ok: false, failure: fail('gone', text().sessionGone) }
     if (!deps.beginRename(session.id)) return { ok: false, failure: busy(text().renaming) }
     let failure: Failure | undefined
     try {
