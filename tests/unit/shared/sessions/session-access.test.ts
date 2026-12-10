@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import table from '@fixtures/session-access/cases.json'
+import { attachIdFrom } from '@src/shared/claude/claude-cli'
 import {
   isChanging,
   nextAccess,
@@ -84,7 +85,7 @@ describe('nach /clear: Die Reihenfolge von terminal.detach und terminal.attach s
   const rest: AccessEvent[] = [
     terminal({ type: 'cleared', sessionId: 'alt', movedTo: 'neu' }),
     { type: 'attach-begin', attempt: 1, sessionId: 'neu', owner: 1, environment: '/u' },
-    { type: 'looked-up', attempt: 1, attachId: 'k' },
+    { type: 'looked-up', attempt: 1, attachId: attachIdFrom('k')! },
     { type: 'checked', attempt: 1 }
   ]
   /** Die Kachel der alten ID baut ab (`terminal.detach`). */

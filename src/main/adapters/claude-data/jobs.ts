@@ -6,6 +6,7 @@
  */
 import { open } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
+import { attachIdFrom } from '../../../shared/claude/claude-cli'
 import type { AttachId } from '../../ports/claude-cli'
 
 interface JobState {
@@ -66,6 +67,5 @@ export async function liveJobAttachId(claudeDir: string, sessionId: string): Pro
   if (!isJobId(attachId)) return
   const job = await readJob(claudeDir, attachId)
   if (!job || typeof job.sessionId !== 'string' || job.sessionId.toLowerCase() !== sessionId.toLowerCase()) return
-  // Acht Hex-Ziffern sind eine gültige kurze ID (siehe `attachIdFrom`).
-  return isLive(job) ? (attachId as AttachId) : undefined
+  return isLive(job) ? attachIdFrom(attachId) : undefined
 }

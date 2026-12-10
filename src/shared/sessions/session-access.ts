@@ -19,6 +19,7 @@
  * angehängtes `claude attach`, ein endendes oder ein laufendes Fortsetzen.
  * Die Fälle stehen in `fixtures/session-access/cases.json`.
  */
+import type { AttachId } from '../claude/claude-cli'
 import { cwdMatches, type PathPlatform } from '../path-containment'
 import {
   endingOf,
@@ -39,7 +40,7 @@ interface Start {
 /** Eine neue Session, die nur ihr Fenster anhängen darf, mit der kurzen ID aus dem Start. */
 interface Reservation {
   readonly owner: number
-  readonly attachId: string
+  readonly attachId: AttachId
 }
 
 /**
@@ -54,7 +55,7 @@ interface Resume {
   /** Die PTYs, deren Ende es abwartet. */
   readonly ending: readonly number[]
   /** Nur für eine gestoppte Session: `claude attach` mit dieser ID weckt sie. */
-  readonly attachId?: string
+  readonly attachId?: AttachId
   /** Die Seite, die fortsetzen wollte, ist weg. Danach bleibt nichts reserviert. */
   readonly abandoned?: true
 }
@@ -75,7 +76,7 @@ interface Attempt {
   readonly resumes: readonly number[]
   /** Die endenden PTYs der Session, auf die es wartet. */
   readonly ending: readonly number[]
-  readonly attachId?: string
+  readonly attachId?: AttachId
   /** Die kurze ID kam aus einem eigenen Start oder Fortsetzen. */
   readonly own?: true
   /** Es hält die Session für das eigene Fortsetzen; das Ende gibt sie frei. */
@@ -126,7 +127,7 @@ export type AccessEvent =
   | {
       readonly type: 'start-done'
       readonly start: number
-      readonly session?: { readonly id: string; readonly attachId: string }
+      readonly session?: { readonly id: string; readonly attachId: AttachId }
     }
   | { readonly type: 'resume-begin'; readonly resume: number; readonly sessionId: string; readonly owner: number }
   /** `keep`: Die Session bleibt dem Fenster reserviert (gelungen, Seite noch da). */
@@ -135,7 +136,7 @@ export type AccessEvent =
       readonly resume: number
       readonly sessionId: string
       readonly keep: boolean
-      readonly attachId?: string
+      readonly attachId?: AttachId
     }
   | { readonly type: 'stop-begin'; readonly sessionId: string }
   | { readonly type: 'stop-done'; readonly sessionId: string }
@@ -150,7 +151,7 @@ export type AccessEvent =
       readonly environment?: string
     }
   /** Die kurze ID ist nachgeschlagen (auch: nicht gefunden). */
-  | { readonly type: 'looked-up'; readonly attempt: number; readonly attachId?: string }
+  | { readonly type: 'looked-up'; readonly attempt: number; readonly attachId?: AttachId }
   /** Die Prüfungen des Aufrufers sind bestanden. */
   | { readonly type: 'checked'; readonly attempt: number }
   /** Das Anhängen ist zu Ende, mit oder ohne PTY. */
@@ -160,9 +161,9 @@ export type AccessEvent =
 
 type AccessOwnEffect =
   /** Die kurze ID nachschlagen; `attachId`, wenn sie aus Start oder Fortsetzen schon feststeht. */
-  | { readonly kind: 'look-up'; readonly attempt: number; readonly attachId?: string }
+  | { readonly kind: 'look-up'; readonly attempt: number; readonly attachId?: AttachId }
   /** Prüfen; `own`: Das Fenster hat die Session selbst gestartet oder fortgesetzt. */
-  | { readonly kind: 'check'; readonly attempt: number; readonly attachId?: string; readonly own: boolean }
+  | { readonly kind: 'check'; readonly attempt: number; readonly attachId?: AttachId; readonly own: boolean }
   /** Jetzt anhängen. */
   | { readonly kind: 'ready'; readonly attempt: number }
   /** Nicht anhängen: Ein anderes Fenster hat sie reserviert oder fortgesetzt, oder die Seite ist weg. */
@@ -353,7 +354,10 @@ function attachBegin(
 }
 
 /** Kam ein Beenden dazwischen, gilt die Antwort nicht: nach dem Beenden noch einmal. */
-function lookedUp(state: SessionAccess, { attempt: id, attachId }: { attempt: number; attachId?: string }): AccessStep {
+function lookedUp(
+  state: SessionAccess,
+  { attempt: id, attachId }: { attempt: number; attachId?: AttachId }
+): AccessStep {
   const attempt = state.attaching[id]
   if (attempt?.phase !== 'lookup') return same(state)
   const { sessionId } = attempt
