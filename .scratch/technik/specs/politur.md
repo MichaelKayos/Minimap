@@ -457,7 +457,7 @@ Gezählt am 10. Dezember 2026 auf `9e16b2ba`. Die Zeilen mit Werten aus dem Revi
 | Eigene Schleifen zum Schicken eines Stands | 1 (Sessionliste, `push`/`pushNow`) | 0 | 3.3 |
 | Größte Datei der Terminals im Hauptprozess (`terminals.ts`) | 594 Zeilen | keine über 400 | 3.4 |
 | `throw new Failed('busy', …)` | 6 (`terminals.ts` 2, `rename/index.ts` 4) | 0 | 3.5 |
-| Exportierte `*Result`-Typen mit eigener Form | 21 exportierte `*Result`-Typen, die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 |
+| Exportierte `*Result`-Typen mit eigener Form | 24 exportierte `*Result`-Typen (nachgezählt in codebase-quality/82; anfangs 21 geschätzt), die Abweichler nachzählen | Deckel als Zahl, fällt nur | 3.6 |
 | `eslint.config.js` | 494 Zeilen | unter 450 | 3.7 |
 | Reine `.ts`-Dateien unter `components/` | 23 (22 in `workflow/`, 1 in `setup/`) | 0 | 3.8 |
 | Testdateien mit Importen über vier oder mehr `../` | 464 | 0, als Regel | 3.9 |
