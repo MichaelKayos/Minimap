@@ -3,7 +3,7 @@
  * Eine Seite, die mehr schickt, ist kaputt oder nicht die App.
  */
 import * as v from 'valibot'
-import { FAILURE_KINDS, type Failure } from '../failure'
+import { failureSchema, type Failure } from '../failure'
 import { MAX_PANE_ID, PANE_ID } from '../pane'
 import { FILE_REASONS } from '../file-problem'
 import type { TerminalSize } from '../terminal'
@@ -50,7 +50,7 @@ export const prompt = v.pipe(v.string(), v.maxLength(MAX_PROMPT))
 export const name = v.pipe(v.string(), v.maxLength(MAX_NAME))
 
 /** Ein Fehler als Ergebnis (`../failure`), in Ergebnissen mehrerer Bereiche. */
-export const failure = schemaOf<Failure>()(v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() }))
+export const failure = schemaOf<Failure>()(failureSchema)
 
 /**
  * Die Felder eines Dateifehlers (`FileProblem` in `../file-problem`): Grund und
