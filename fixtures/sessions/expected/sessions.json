@@ -1,11 +1,32 @@
 [
   {
+    "sessionId": "3c4d5e6f-0000-4000-8000-000000000013",
+    "cwd": "/demo",
+    "summary": "Plugin bauen",
+    "lastModified": 1796284803000,
+    "createdAt": 1796284800000
+  },
+  {
     "sessionId": "ffffffff-0000-4000-8000-000000000006",
     "cwd": "/home/alice/code/shop",
     "summary": "Räume die alten Notizen auf.",
     "lastModified": 1796202005000,
     "createdAt": 1796202000000,
     "archived": true
+  },
+  {
+    "sessionId": "2b3c4d5e-0000-4000-8000-000000000012",
+    "cwd": "/demo",
+    "summary": "Plugin bauen",
+    "lastModified": 1796198403000,
+    "createdAt": 1796198400000
+  },
+  {
+    "sessionId": "1a2b3c4d-0000-4000-8000-000000000011",
+    "cwd": "/demo",
+    "summary": "Plugin bauen",
+    "lastModified": 1796112003000,
+    "createdAt": 1796112002000
   },
   {
     "sessionId": "dddddddd-0000-4000-8000-000000000004",

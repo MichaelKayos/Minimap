@@ -24,6 +24,7 @@ export function fakeTranscriptIndex(): TranscriptIndex {
     clearedFrom: async () => undefined,
     neighboursOf: () => [],
     historyOf: async () => [],
+    jobOf: async () => undefined,
     close: vi.fn()
   }
 }

@@ -11,7 +11,7 @@ import { readHistoryFile } from './history'
 import type { FileWatcher, WatchRule } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
 import type { TranscriptChange, TranscriptIndex, TranscriptSummary } from '../../ports/claude-data'
-import { readTranscriptSummary } from './jsonl-reader'
+import { readTranscriptJob, readTranscriptSummary, type TranscriptJob } from './jsonl-reader'
 import {
   addEnding,
   followEndings,
@@ -108,6 +108,11 @@ export async function watchTranscripts(
   const fileStats = new Map<string, WatchedStats>()
   const summaries = new Map<string, Promise<TranscriptSummary>>()
   /**
+   * Der Job, nach Pfad des Transkripts. Sein Anfang ändert sich nicht mehr,
+   * sobald er feststeht: Dann bleibt der Eintrag bis zum Ersetzen der Datei.
+   */
+  const jobs = new Map<string, Promise<TranscriptJob>>()
+  /**
    * Der Verlauf, nach Pfad des Transkripts, mit dem Stand der Datei beim Lesen.
    * Eine Änderung der Datei verwirft ihn, auch bevor der Wächter sie meldet: Die
    * Liste der Sessions sieht die neue Änderungszeit schon über das SDK, und kommt
@@ -154,10 +159,11 @@ export async function watchTranscripts(
     histories.delete(file)
   }
 
-  /** Starts und Herkunft neu lesen, wenn die Datei ersetzt, gekürzt oder entfernt wurde. */
+  /** Starts, Herkunft und Job neu lesen, wenn die Datei ersetzt, gekürzt oder entfernt wurde. */
   function forgetStarts(file: string): void {
     startReaders.delete(file)
     origins.delete(file)
+    jobs.delete(file)
   }
 
   function updateTranscript(sessionId: SessionId, file: string, stats: WatchedStats | undefined): TranscriptChange {
@@ -285,6 +291,19 @@ export async function watchTranscripts(
     async clearedFrom(sessionId) {
       const file = files.get(sessionId)
       return file ? (await derivedFrom(file))?.clearedFrom : undefined
+    },
+    async jobOf(sessionId) {
+      const file = files.get(sessionId)
+      if (!file) return undefined
+      let read = jobs.get(file)
+      if (!read) {
+        read = readTranscriptJob(file)
+        jobs.set(file, read)
+      }
+      const found = await read
+      // Noch nicht geschrieben: Beim nächsten Mal liest er neu.
+      if (!found.settled && jobs.get(file) === read) jobs.delete(file)
+      return found.job
     },
     async subagentsOf(ids) {
       const transcriptFiles = ids.flatMap((id) => files.get(id) ?? [])
