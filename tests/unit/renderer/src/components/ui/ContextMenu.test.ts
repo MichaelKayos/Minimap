@@ -5,7 +5,7 @@ import { mountWithApp } from '../../../../mount'
 import ContextMenu from '../../../../../../src/renderer/src/components/ui/ContextMenu.vue'
 import { menuEntries, sessionMenuCommands, type SessionMenuState } from '../../../../../../src/shared/commands'
 import { messagesFor } from '../../../../../../src/shared/i18n'
-import { toMenuItems } from '../../../../../../src/renderer/src/shell/menu-items'
+import { toMenuItems } from '../../../../../../src/renderer/src/menus/menu-items'
 
 const mounted: VueWrapper[] = []
 afterEach(() => {

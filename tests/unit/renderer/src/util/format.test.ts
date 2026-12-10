@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { formatTime, formatWhen } from '../../../../../src/renderer/src/shell/format'
+import { formatTime, formatWhen } from '../../../../../src/renderer/src/util/format'
 import { setLanguage } from '../../../../../src/renderer/src/composables/use-i18n'
 import { attachBuild, reach, stepDuration } from '../../../../../src/renderer/src/sessions/start-steps'
 

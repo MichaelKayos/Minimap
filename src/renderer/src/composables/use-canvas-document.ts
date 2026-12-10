@@ -16,7 +16,7 @@ import {
 import { parseCanvas } from '../../../shared/canvas/parse'
 import { serializeCanvas } from '../../../shared/canvas/serialize'
 import { fileProblemText } from '../../../shared/file-problem'
-import { errorText } from '../shell/readable-error'
+import { errorText } from '../errors/readable-error'
 import { m } from './use-i18n'
 
 /** So lange nach der letzten Änderung wird geschrieben. */

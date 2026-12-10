@@ -12,7 +12,7 @@ import { fileReasonText } from '../../../../shared/file-problem'
 import type { Language } from '../../../../shared/i18n'
 import type { SetupPlan, SetupPlanItem, SetupResult } from '../../../../shared/setup/model'
 import { api } from '../../app/api'
-import { errorText } from '../../shell/readable-error'
+import { errorText } from '../../errors/readable-error'
 import {
   canChooseLanguage,
   canSubmit as canSubmitNow,
@@ -32,7 +32,7 @@ import {
   shouldStartSession
 } from '../../setup/setup-state'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
-import { latest } from '../../shell/latest'
+import { latest } from '../../util/latest'
 import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'

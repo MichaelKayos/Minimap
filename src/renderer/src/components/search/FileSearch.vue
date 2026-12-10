@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { measureAfterPaint } from '../../shell/performance'
+import { measureAfterPaint } from '../../util/performance'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { MAX_SEARCH_FILES } from '../../../../shared/explorer'
 import { queryPieces } from '../../explorer/fuzzy'
@@ -25,7 +25,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { api } from '../../app/api'
 
 /**

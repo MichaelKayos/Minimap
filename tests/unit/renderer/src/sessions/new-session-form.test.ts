@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DialogPreset } from '../../../../../src/renderer/src/shell/dialog-preset'
+import type { DialogPreset } from '../../../../../src/renderer/src/sessions/dialog-preset'
 import {
   isStartShortcut,
   optionSummary,

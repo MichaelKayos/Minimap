@@ -3,8 +3,8 @@ import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { HistoryEntry, Session } from '../../../../shared/session'
 import { currentLanguage, useMessages } from '../../composables/use-i18n'
 import { textsToRender } from '../../sessions/message-markdown'
-import { latest } from '../../shell/latest'
-import { readableError, type ReadableError } from '../../shell/readable-error'
+import { latest } from '../../util/latest'
+import { readableError, type ReadableError } from '../../errors/readable-error'
 import { handlesEscape, leaveKind } from '../../preview/escape'
 import {
   canTakeOver as canTakeOverSession,

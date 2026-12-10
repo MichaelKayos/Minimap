@@ -3,7 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { renameBlock, type Session, type StopQuestion } from '../../../shared/session'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import type { DialogPreset } from '../shell/dialog-preset'
+import type { DialogPreset } from '../sessions/dialog-preset'
 import { useOverlaysStore } from './overlays'
 
 /**

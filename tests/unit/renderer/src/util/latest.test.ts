@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { latest } from '../../../../../src/renderer/src/shell/latest'
+import { latest } from '../../../../../src/renderer/src/util/latest'
 
 describe('latest', () => {
   it('der erste Auftrag ist der letzte, solange keiner folgt', () => {

@@ -3,7 +3,7 @@
  * Datei, die entstehen wird, die Anfrage an den Hauptprozess und was ein
  * Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt. Ohne Seiteneffekte.
  */
-import { fileProblemMessage } from '../shell/readable-error'
+import { fileProblemMessage } from '../errors/readable-error'
 import type { Messages } from '../../../shared/i18n'
 import { nextNumber } from '../../../shared/workflow/board'
 import { folderSlug } from '../../../shared/workflow/markdown'

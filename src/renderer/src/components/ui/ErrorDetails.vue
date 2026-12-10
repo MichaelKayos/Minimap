@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMessages } from '../../composables/use-i18n'
-import type { ReadableError } from '../../shell/readable-error'
+import type { ReadableError } from '../../errors/readable-error'
 
 /** Der ganze Fehlertext hinter „Details“, nur wenn der Satz davor nicht alles sagt (U3). */
 defineProps<{ error: ReadableError | undefined }>()

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { formatTime, formatWhen } from '../../shell/format'
+import { formatTime, formatWhen } from '../../util/format'
 import { useMessages } from '../../composables/use-i18n'
 import { shortModel } from '../../sessions/model-name'
 import { useNow } from '../../composables/use-now'

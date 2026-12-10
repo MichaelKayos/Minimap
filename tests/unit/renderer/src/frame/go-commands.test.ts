@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from '../../../../../src/shared/session'
-import { nextNeedingYou, planGo, type GoState } from '../../../../../src/renderer/src/shell/go-commands'
+import { nextNeedingYou, planGo, type GoState } from '../../../../../src/renderer/src/frame/go-commands'
 
 const session = (id: string, status: Session['status'] = 'free', location: Session['location'] = 'app'): Session => ({
   id,

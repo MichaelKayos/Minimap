@@ -17,17 +17,17 @@ import {
   startRequest,
   ticketLinkFor
 } from '../../sessions/new-session-form'
-import { readableError, type ReadableError } from '../../shell/readable-error'
-import { shortcutsFor } from '../../shell/shortcuts'
+import { readableError, type ReadableError } from '../../errors/readable-error'
+import { shortcutsFor } from '../../menus/shortcuts'
 import AppIcon from '../ui/AppIcon.vue'
 import ErrorDetails from '../ui/ErrorDetails.vue'
 import FolderSearch from '../search/FolderSearch.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import TicketPreset from '../sessions/TicketPreset.vue'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
 import { useStartupStore } from '../../stores/startup'
-import type { DialogPreset, TicketLink } from '../../shell/dialog-preset'
+import type { DialogPreset, TicketLink } from '../../sessions/dialog-preset'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein

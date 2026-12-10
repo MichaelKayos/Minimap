@@ -8,7 +8,7 @@ import {
   showsFeaturesAfterBack,
   startsInTerminal,
   unfinishedBuild
-} from '../../../../../src/renderer/src/shell/workspace-view'
+} from '../../../../../src/renderer/src/frame/workspace-view'
 
 describe('isFullscreen', () => {
   const none = { activeId: undefined, readingId: undefined, previewPath: undefined, newSessionShown: false }

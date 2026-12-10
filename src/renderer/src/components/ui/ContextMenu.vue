@@ -10,8 +10,8 @@
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useOverlay } from '../../composables/use-overlay'
-import type { MenuItem } from '../../shell/menu-items'
-import { menuKey } from '../../shell/menu-keyboard'
+import type { MenuItem } from '../../menus/menu-items'
+import { menuKey } from '../../menus/menu-keyboard'
 
 const props = defineProps<{ items: MenuItem[]; x: number; y: number; label: string }>()
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>()

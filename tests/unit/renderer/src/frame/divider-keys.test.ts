@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dividerKeyTarget, dividerShareAt, dividerStep } from '../../../../../src/renderer/src/shell/divider-keys'
+import { dividerKeyTarget, dividerShareAt, dividerStep } from '../../../../../src/renderer/src/frame/divider-keys'
 import { minShare } from '../../../../../src/renderer/src/sessions/split-view'
 
 describe('Tasten am Teiler', () => {

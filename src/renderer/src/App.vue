@@ -9,14 +9,14 @@ import QuitQuestionDialog from './components/dialogs/QuitQuestionDialog.vue'
 import StartPage from './components/start/StartPage.vue'
 import TitleBar from './components/frame/TitleBar.vue'
 import { liveText } from './composables/use-announcer'
-import { appView } from './shell/app-view'
+import { appView } from './frame/app-view'
 import { useMessages } from './composables/use-i18n'
 import { api } from './app/api'
-import { measureStartup } from './shell/performance'
+import { measureStartup } from './util/performance'
 import { useEnvironmentStore } from './stores/environment'
 import { useStartReportStore } from './stores/start-report'
 import { useStartupStore } from './stores/startup'
-import { receiveNotice } from './shell/window-notices'
+import { receiveNotice } from './frame/window-notices'
 
 // `null`: Dieses Fenster zeigt die Startseite. `undefined`: noch nicht bekannt.
 const environments = useEnvironmentStore()

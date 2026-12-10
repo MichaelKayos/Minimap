@@ -9,11 +9,11 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import { menuEntries, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
 import type { Session } from '../../../../shared/session'
 import { api } from '../../app/api'
-import { toMenuItems, type MenuItem } from '../../shell/menu-items'
+import { toMenuItems, type MenuItem } from '../../menus/menu-items'
 import { useMessages } from '../../composables/use-i18n'
 import { useNow } from '../../composables/use-now'
-import { reportError } from '../../shell/report-error'
-import { readableError } from '../../shell/readable-error'
+import { reportError } from '../../errors/report-error'
+import { readableError } from '../../errors/readable-error'
 import {
   ancestorKeys,
   carriedKeys,

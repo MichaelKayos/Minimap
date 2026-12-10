@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { DEFAULT_WIDTH, MIN_WIDTH, maxWidthFor, stepWidth } from '../../shell/sidebar-width'
+import { DEFAULT_WIDTH, MIN_WIDTH, maxWidthFor, stepWidth } from '../../frame/sidebar-width'
 import { useSidebarStore } from '../../stores/sidebar'
 
 /**

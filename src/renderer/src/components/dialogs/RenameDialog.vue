@@ -6,7 +6,7 @@ import { canRename } from '../../sessions/session-actions'
 import { useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
-import { readableFailure } from '../../shell/readable-error'
+import { readableFailure } from '../../errors/readable-error'
 import { useSessionsStore } from '../../stores/sessions'
 
 /** Der Dialog „Umbenennen“. */

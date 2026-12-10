@@ -174,7 +174,7 @@ describe('Router für Anfragen', () => {
     expect(log).toHaveBeenCalledTimes(1)
     expect(log).toHaveBeenCalledWith('Anfrage test.open', thrown)
     // Über IPC geht er als `unexpected`; was die Oberfläche daraus zeigt, prüft
-    // `tests/unit/renderer/src/shell/readable-error.test.ts` mit demselben Text.
+    // `tests/unit/renderer/src/errors/readable-error.test.ts` mit demselben Text.
     expect(remoteFailure(rejected)).toEqual({ kind: 'unexpected', message: thrown.message })
   })
 

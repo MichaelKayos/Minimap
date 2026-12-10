@@ -3,7 +3,7 @@
  * sonst die Oberfläche und die Terminals.
  */
 import type { RenderJob, RenderResult } from './render-job'
-import { reportError } from '../shell/report-error'
+import { reportError } from '../errors/report-error'
 
 /** Danach gibt die App auf und zeigt den reinen Text. */
 const TIMEOUT_MS = 20_000

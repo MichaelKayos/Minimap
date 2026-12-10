@@ -4,7 +4,7 @@
  * erst), was das Ergebnis des Hauptprozesses für den Dialog heißt und wie die
  * Anfragen aussehen.
  */
-import { fileProblemMessage } from '../shell/readable-error'
+import { fileProblemMessage } from '../errors/readable-error'
 import { folderSlug } from '../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName } from '../../../shared/workflow/paths'

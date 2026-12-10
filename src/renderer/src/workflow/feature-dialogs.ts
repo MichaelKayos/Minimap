@@ -4,7 +4,7 @@
  * was ein Ergebnis dem Dialog sagt und wie die Liste der betroffenen Tickets
  * gekürzt wird.
  */
-import { fileProblemMessage } from '../shell/readable-error'
+import { fileProblemMessage } from '../errors/readable-error'
 import { isOpenWork } from '../../../shared/workflow/board'
 import type { Feature, FeatureEditResult, Ticket } from '../../../shared/workflow/model'
 

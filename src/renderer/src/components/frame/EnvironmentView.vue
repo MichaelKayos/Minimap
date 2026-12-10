@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onWindowNotice } from '../../shell/window-notices'
+import { onWindowNotice } from '../../frame/window-notices'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import {
   computed,
@@ -16,8 +16,8 @@ import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { measureAfterPaint } from '../../shell/performance'
-import { rasterTiles, tileAction, type RasterTile } from '../../shell/raster-tiles'
+import { measureAfterPaint } from '../../util/performance'
+import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
 import { halfClass, shareStyle } from '../../sessions/split-view'
 import { useStatusFilter } from '../../composables/use-status-filter'
@@ -29,14 +29,14 @@ import {
   showsFeaturesAfterBack,
   startsInTerminal as startsInAppTerminal,
   unfinishedBuild
-} from '../../shell/workspace-view'
+} from '../../frame/workspace-view'
 import { useEditingStore } from '../../stores/editing'
 import { useDeletingStore } from '../../stores/deleting'
 import { useExplorerStore } from '../../stores/explorer'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSidebarStore } from '../../stores/sidebar'
 import { useDrawerStore } from '../../stores/drawer'
-import { drawerWidth } from '../../shell/sidebar-width'
+import { drawerWidth } from '../../frame/sidebar-width'
 import type { SidebarTab } from '../../../../shared/contract/app'
 import type { Session } from '../../../../shared/session'
 import { useTerminalsStore } from '../../stores/terminals'
@@ -51,7 +51,7 @@ import { useNoticesStore } from '../../stores/notices'
 import { useWorkflowStore } from '../../stores/workflow'
 import { useOverlaysStore } from '../../stores/overlays'
 import type { GoCommand } from '../../../../shared/contract/go'
-import { planGo } from '../../shell/go-commands'
+import { planGo } from '../../frame/go-commands'
 import { useViewHistory } from '../../composables/use-view-history'
 import { useWindowKey } from '../../composables/use-window-key'
 import ReadingView from '../sessions/ReadingView.vue'

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import type { RecentEnvironment } from '../../../../../../src/shared/environment'
 import { de } from '../../../../../../src/shared/i18n/de'
-import { receiveNotice } from '../../../../../../src/renderer/src/shell/window-notices'
+import { receiveNotice } from '../../../../../../src/renderer/src/frame/window-notices'
 import { useStartReportStore } from '../../../../../../src/renderer/src/stores/start-report'
 import StartPage from '../../../../../../src/renderer/src/components/start/StartPage.vue'
 

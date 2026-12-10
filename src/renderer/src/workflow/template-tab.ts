@@ -5,7 +5,7 @@
  * Einstieg, der Hinweis bei verdeckten Vorlagen, was ein Ergebnis des
  * Schreibens heißt und wie viele Vorgaben angelegt wurden.
  */
-import { fileProblemMessage } from '../shell/readable-error'
+import { fileProblemMessage } from '../errors/readable-error'
 import type {
   SeedEntry,
   SessionTemplate,

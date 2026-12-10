@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../mount'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
+import type { View } from '../../../../../../src/renderer/src/frame/view-history'
 import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
 import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import SplitSessionButton from '../../../../../../src/renderer/src/components/sessions/SplitSessionButton.vue'

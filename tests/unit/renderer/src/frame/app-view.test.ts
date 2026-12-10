@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appView } from '../../../../../src/renderer/src/shell/app-view'
+import { appView } from '../../../../../src/renderer/src/frame/app-view'
 
 const folder = { name: 'a', path: '/a' }
 

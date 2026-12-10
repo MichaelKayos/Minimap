@@ -9,9 +9,9 @@ import {
   terminalOf,
   viaOf,
   type ViewEvent
-} from '../../../../../src/renderer/src/shell/main-view'
+} from '../../../../../src/renderer/src/frame/main-view'
 import type { Content } from '../../../../../src/renderer/src/sessions/split-view'
-import type { View } from '../../../../../src/renderer/src/shell/view-history'
+import type { View } from '../../../../../src/renderer/src/frame/view-history'
 
 const terminal = (id: string): Content => ({ kind: 'session', id, reading: false })
 const reading = (id: string): Content => ({ kind: 'session', id, reading: true })

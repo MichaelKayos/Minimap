@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortcutsFor } from '../../../../../src/renderer/src/shell/shortcuts'
+import { shortcutsFor } from '../../../../../src/renderer/src/menus/shortcuts'
 
 describe('Kürzel je System', () => {
   it('nimmt unter macOS Cmd', () => {
