@@ -176,6 +176,7 @@ describe('Feature-Suche', () => {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: ''
   }
 
@@ -299,6 +300,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     expect(sessionPrompt(ticket('02'), feature, { ...config, prompt: '{{ticket}}|{{datei}}' }, 'de')).toBe(
@@ -319,6 +321,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     expect(sessionPrompt(t, feature, config, 'de')).toBe(
@@ -341,6 +344,7 @@ describe('Pfade und erste Nachricht', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     const real = { ...config, prompt: defaultPrompts.en }
@@ -520,6 +524,7 @@ describe('Triage-Regel', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
+      sessions: [],
       specHash: ''
     }
     const real = { ...config, prompt: defaultPrompts.de }
@@ -657,6 +662,7 @@ describe('Nachprüfen schließt (workflow-board/40)', () => {
     sunset: false,
     sunsetReason: '',
     epic: '',
+    sessions: [],
     specHash: ''
   }
   const real = { ...config, prompt: defaultPrompts.de }

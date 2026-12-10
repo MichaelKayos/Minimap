@@ -326,7 +326,7 @@ export function readTicket(path: string, text: string, hash: string): Ticket | u
 export function featureInfo(
   id: string,
   spec: string | undefined
-): { title: string; description: string; sunset: boolean; sunsetReason: string; epic: string } {
+): { title: string; description: string; sunset: boolean; sunsetReason: string; epic: string; sessions: string[] } {
   const { frontmatter, body } = splitMarkdown(normalize(spec ?? ''))
   const sunset = statusLineWord(fieldText(frontmatter, 'status') || legacyField(body, 'Status') || '') === 'sunset'
   const sunsetReason = sunset ? fieldText(frontmatter, 'sunset_reason') || legacyField(body, 'Sunset reason') || '' : ''
@@ -336,7 +336,9 @@ export function featureInfo(
   const description = fieldText(frontmatter, 'description')
   // Das Epic steht nur im Frontmatter (workflow-board/48).
   const epic = fieldText(frontmatter, 'epic').trim()
-  return { title: title || fallback, description, sunset, sunsetReason, epic }
+  // Sessions am Feature selbst (sessions/51), wie `sessions:` im Ticket.
+  const sessions = [...new Set(readList(frontmatterField(frontmatter, 'sessions')))]
+  return { title: title || fallback, description, sunset, sunsetReason, epic, sessions }
 }
 
 /** Ein Wert fürs Frontmatter: Listen und Text mit Sonderzeichen als JSON, das YAML ebenso liest. */

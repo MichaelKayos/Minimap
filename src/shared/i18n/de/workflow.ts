@@ -614,7 +614,10 @@ export const workflow = {
     openTicket: (id: string) => `Ticket ${id} im Board öffnen`,
     /** Tooltip des Ticket-Chips an Kachel und Kopf: Feature voll ausgeschrieben. */
     ticketIn: (feature: string, id: string, title: string) => `${feature} · Ticket ${id}: ${title}`,
-    openTicketIn: (feature: string, id: string) => `Ticket ${id} aus ${feature} im Board öffnen`
+    openTicketIn: (feature: string, id: string) => `Ticket ${id} aus ${feature} im Board öffnen`,
+    /** Chip einer Session am Feature selbst (sessions/51). */
+    featureOf: (feature: string) => `Feature ${feature}`,
+    openFeature: (feature: string) => `Board von ${feature} öffnen`
   },
   // Phase: was eine Session mit dem Ticket tut (`sessionPhase`). Name des Starts und ein Satz dazu.
   phase: {
@@ -927,19 +930,22 @@ export const workflow = {
   },
   // Verknüpfen von Sessions mit Tickets.
   links: {
-    linkToTicket: 'Mit Ticket verknüpfen …',
+    linkTo: 'Mit Ticket oder Feature verknüpfen …',
     linked: (id: string) => `Die Session ist jetzt mit ${id} verknüpft.`,
     pending: (count: number) =>
       count === 1 ? '1 Verknüpfung steht noch aus.' : `${count} Verknüpfungen stehen noch aus.`,
     discard: 'Verwerfen',
     /** Knopf an Kachel und Kopf einer Session ohne Ticket. */
     link: 'Verknüpfen …',
-    /** Titel der Auswahl „Mit Ticket verknüpfen“. */
-    pickTitle: 'Mit Ticket verknüpfen',
-    pickHint: 'Die Session kommt an das Ticket; seine Spalte bleibt.',
-    filter: 'Tickets filtern',
-    none: 'Kein offenes Ticket in diesem Ordner.',
-    noMatch: (query: string) => `Kein Ticket passt zu „${query}“.`,
+    /** Titel der Auswahl „Mit Ticket oder Feature verknüpfen“. */
+    pickTitle: 'Mit Ticket oder Feature verknüpfen',
+    pickHint: 'Die Session kommt an das Ticket oder Feature; die Spalte eines Tickets bleibt.',
+    filter: 'Tickets und Features filtern',
+    none: 'Kein laufendes Feature in diesem Ordner.',
+    noMatch: (query: string) => `Nichts passt zu „${query}“.`,
+    /** Eintrag je Gruppe: die Session ans Feature selbst (sessions/51). */
+    wholeFeature: 'Feature selbst',
+    linkFeature: (feature: string) => `Mit Feature ${feature} verknüpfen`,
     /** An der Session, deren Verknüpfung scheiterte. */
     failed: (id: string) => `${id} nicht verknüpft`,
     failedTitle: (id: string) => `Die Verknüpfung mit ${id} ist gescheitert. Die Session läuft weiter.`

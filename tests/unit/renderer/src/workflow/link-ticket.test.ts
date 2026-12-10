@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { feature, ticket } from '../../../builders'
-import { anyOpenTicket, firstLinkable, linkGroups, matchesTicket } from '@src/renderer/src/workflow/link-ticket'
+import { anyLinkable, firstLinkable, linkGroups, matchesTicket } from '@src/renderer/src/workflow/link-ticket'
 
 const alpha = feature({ id: 'alpha', title: 'Alpha' })
 const beta = feature({ id: 'beta', title: 'Beta Ändern' })
@@ -35,30 +35,47 @@ describe('linkGroups', () => {
     expect(groups[0]!.tickets.map(({ number }) => number)).toEqual(['01', '03'])
   })
 
-  it('lässt Tickets weg, die schon an der Session hängen, und Gruppen ohne Tickets', () => {
+  it('lässt Tickets weg, die schon an der Session hängen; das Feature selbst bleibt wählbar', () => {
     const linked = [t('alpha', '01', { sessions: ['s'] }), t('beta', '02', { sessions: ['s'] })]
-    expect(linkGroups([alpha, beta], linked, 's', '')).toEqual([])
-    expect(linkGroups([alpha, beta], linked, 'andere', '').map(({ feature: f }) => f.id)).toEqual(['alpha', 'beta'])
+    const groups = linkGroups([alpha, beta], linked, 's', '')
+    expect(groups.map(({ feature: f, offerFeature, tickets: found }) => [f.id, offerFeature, found.length])).toEqual([
+      ['alpha', true, 0],
+      ['beta', true, 0]
+    ])
+    expect(linkGroups([alpha, beta], linked, 'andere', '').map(({ tickets: found }) => found.length)).toEqual([1, 1])
   })
 
-  it('filtert nach Ticket oder Feature-Name', () => {
+  it('bietet ein Feature ohne offenes Ticket an, eines mit der Session daran nicht (sessions/51)', () => {
+    const leer = feature({ id: 'leer', title: 'Leer' })
+    expect(linkGroups([leer], [], 's', '').map(({ feature: f }) => f.id)).toEqual(['leer'])
+    const daran = feature({ id: 'leer', title: 'Leer', sessions: ['s'] })
+    expect(linkGroups([daran], [], 's', '')).toEqual([])
+    expect(linkGroups([daran], [t('leer', '01')], 's', '')[0]).toMatchObject({ offerFeature: false })
+  })
+
+  it('filtert nach Ticket oder Feature-Name; nur ein getroffenes Feature ist selbst wählbar', () => {
     expect(linkGroups([alpha, beta], tickets, 's', ' #02 ').map(({ feature: f }) => f.id)).toEqual(['beta'])
+    expect(linkGroups([alpha, beta], tickets, 's', ' #02 ')[0]!.offerFeature).toBe(false)
+    expect(linkGroups([alpha, beta], tickets, 's', 'beta')[0]!.offerFeature).toBe(true)
     expect(linkGroups([alpha, beta], tickets, 's', 'beta').map(({ feature: f }) => f.id)).toEqual(['beta'])
     expect(linkGroups([alpha, beta], tickets, 's', 'ALPHA')[0]!.tickets).toHaveLength(2)
     expect(linkGroups([alpha, beta], tickets, 's', 'xyz')).toEqual([])
   })
 
-  it('nimmt das erste Ticket der ersten Gruppe für Enter', () => {
-    expect(firstLinkable(linkGroups([alpha, beta], tickets, 's', ''))?.number).toBe('01')
+  it('nimmt für Enter den ersten Eintrag der ersten Gruppe: das Feature selbst, sonst sein erstes Ticket', () => {
+    expect(firstLinkable(linkGroups([alpha, beta], tickets, 's', ''))).toEqual({ kind: 'feature', id: 'alpha' })
+    expect(firstLinkable(linkGroups([alpha, beta], tickets, 's', '#03'))).toEqual({
+      kind: 'ticket',
+      path: '.scratch/alpha/issues/03-x.md'
+    })
     expect(firstLinkable([])).toBeUndefined()
   })
 })
 
-describe('anyOpenTicket', () => {
-  it('zählt nur offene Tickets in Features, die nicht eingestellt sind', () => {
-    expect(anyOpenTicket([alpha], [t('alpha', '01')])).toBe(true)
-    expect(anyOpenTicket([alpha], [t('alpha', '01', { status: 'resolved' })])).toBe(false)
-    expect(anyOpenTicket([eingestellt], [t('alt', '01')])).toBe(false)
-    expect(anyOpenTicket([], [])).toBe(false)
+describe('anyLinkable', () => {
+  it('zählt Features, die nicht eingestellt sind, auch ohne offenes Ticket', () => {
+    expect(anyLinkable([alpha])).toBe(true)
+    expect(anyLinkable([eingestellt])).toBe(false)
+    expect(anyLinkable([])).toBe(false)
   })
 })

@@ -55,17 +55,44 @@ describe('TicketLink', () => {
     expect(wrapper.find('.link-failed').exists()).toBe(false)
   })
 
-  it('ohne Ticket: „Verknüpfen …“ öffnet die Auswahl, nur wenn es offene Tickets gibt', async () => {
+  it('ohne Ticket: „Verknüpfen …“ öffnet die Auswahl, solange es ein laufendes Feature gibt', async () => {
     const { wrapper } = await mountLink('s3', standardTickets())
     await wrapper.get('button.link-offer').trigger('click')
     expect(wrapper.findComponent({ name: 'LinkTicketDialog' }).exists()).toBe(true)
+    expect(wrapper.get('button.link-offer').attributes('aria-label')).toBe('Mit Ticket oder Feature verknüpfen …')
 
+    // Auch ohne offenes Ticket: Das Feature selbst lässt sich wählen (sessions/51).
     const closedOnly = await mountLink('s3', [ticket('01', { status: 'resolved' })])
-    expect(closedOnly.wrapper.find('button').exists()).toBe(false)
+    expect(closedOnly.wrapper.find('button.link-offer').exists()).toBe(true)
     const sunset = await mountLink('s3', standardTickets(), (store) => {
       store.snapshot = { ...store.snapshot!, features: [feature({ sunset: true })] }
     })
     expect(sunset.wrapper.find('button.link-offer').exists()).toBe(false)
+  })
+
+  it('am Feature selbst: der Chip „Alpha“ öffnet sein Board (sessions/51)', async () => {
+    const { wrapper, workflow } = await mountLink('s4', standardTickets(), (store) => {
+      store.snapshot = {
+        ...store.snapshot!,
+        features: store.snapshot!.features.map((one) => (one.id === 'alpha' ? { ...one, sessions: ['s4'] } : one))
+      }
+    })
+    const chip = wrapper.get('button.ticket-link')
+    expect(chip.text()).toBe('Alpha')
+    expect(chip.attributes('aria-label')).toBe('Board von Alpha öffnen')
+    vi.spyOn(useTerminalsStore(), 'back').mockResolvedValue()
+    await chip.trigger('click')
+    expect(workflow.featureId).toBe('alpha')
+    expect(workflow.view).toBe('board')
+  })
+
+  it('gescheitert am Feature: sein Name mit „Erneut verknüpfen“ (sessions/51)', async () => {
+    const { wrapper, api } = await mountLink('s5', standardTickets(), () => {
+      useWorkflowWritesStore().failedLinks = [{ sessionId: 's5', path: '.scratch/alpha', feature: true }]
+    })
+    expect(wrapper.get('.failed-word').text()).toContain('Alpha')
+    await wrapper.get('.link-failed button:not(.icon)').trigger('click')
+    expect(api.workflow.linkFeatureSession).toHaveBeenCalledWith({ feature: 'alpha', sessionId: 's5' })
   })
 
   it('ohne Session nichts', async () => {

@@ -22,7 +22,8 @@ export function rememberLink(environmentPath: string, link: PendingLink): Pendin
   links.set(link.sessionId, {
     sessionId: link.sessionId,
     path: link.path,
-    ...(link.stage ? { stage: link.stage } : {})
+    ...(link.stage ? { stage: link.stage } : {}),
+    ...(link.feature ? { feature: true as const } : {})
   })
   while (links.size > MAX_PENDING_LINKS) links.delete(links.keys().next().value!)
   byEnvironment.set(environmentPath, links)

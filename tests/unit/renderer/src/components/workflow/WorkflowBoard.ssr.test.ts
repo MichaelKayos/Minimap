@@ -37,6 +37,7 @@ const alpha: Feature = {
   sunset: false,
   sunsetReason: '',
   epic: '',
+  sessions: [],
   specHash: ''
 }
 

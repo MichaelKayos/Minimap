@@ -187,6 +187,7 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
         sunset: v.boolean(),
         sunsetReason: v.string(),
         epic: v.string(),
+        sessions: v.array(v.string()),
         specHash: v.string()
       })
     ),
@@ -316,11 +317,16 @@ const seedEntries = schemaOf<SeedEntry[]>()(
   )
 )
 
-/** Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die Spalte, in die es dabei wechselt. */
+/**
+ * Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die
+ * Spalte, in die es dabei wechselt. Mit `feature` (sessions/51) ist `path` der
+ * Ordner eines Features und die Session soll ans Feature selbst.
+ */
 export interface PendingLink {
   sessionId: string
   path: string
   stage?: string | undefined
+  feature?: true | undefined
 }
 
 export type SaveConfigResult =
@@ -343,7 +349,14 @@ type StoreInRepoResult =
   | ({ kind: 'failed' } & FileProblem)
 
 const pendingLinks = schemaOf<PendingLink[]>()(
-  v.array(v.object({ sessionId: v.string(), path: v.string(), stage: v.optional(v.string()) }))
+  v.array(
+    v.object({
+      sessionId: v.string(),
+      path: v.string(),
+      stage: v.optional(v.string()),
+      feature: v.optional(v.literal(true))
+    })
+  )
 )
 
 const saveConfigResult = schemaOf<SaveConfigResult>()(
@@ -446,6 +459,15 @@ export const workflow = {
     out: featureEditResult
   }),
   /**
+   * Verknüpft eine Session mit dem Feature selbst (sessions/51): ergänzt
+   * `sessions:` in seiner `spec.md` oder legt sie an. Ohne `hash`: Die
+   * Verknüpfung ergänzt nur und gilt für den Stand beim Schreiben.
+   */
+  linkFeatureSession: request('workflow.link-feature-session', {
+    in: v.object({ feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)), sessionId }),
+    out: featureEditResult
+  }),
+  /**
    * Setzt `epic:` in der `spec.md` von Features (`epic` leer: entfernt es) und
    * sonst nichts, je Feature nur über den gelesenen Stand `hash`. Das Ergebnis
    * sagt je Feature, was geschah (workflow-board/50).
@@ -482,7 +504,12 @@ export const workflow = {
    */
   pendingLinks: request('workflow.pending-links', { in: none, out: pendingLinks, reads: true }),
   rememberLink: message('workflow.remember-link', {
-    in: v.object({ sessionId, path: filledPath, stage: v.optional(columnId) })
+    in: v.object({
+      sessionId,
+      path: filledPath,
+      stage: v.optional(columnId),
+      feature: v.optional(v.literal(true))
+    })
   }),
   forgetLink: message('workflow.forget-link', { in: v.object({ sessionId }) }),
   /** Die gescheiterten Verknüpfungen haben sich geändert, auch aus einem anderen Fenster. */
