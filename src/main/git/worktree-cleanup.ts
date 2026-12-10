@@ -20,6 +20,7 @@ import {
 } from '../../shared/git/worktree-cleanup'
 import type { WorktreeState } from '../../shared/git/worktrees'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
+import type { Session } from '../../shared/session'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -61,6 +62,37 @@ async function findWorktree(
   if (list === NOT_MAIN) return { reason: 'unknown' }
   const entry = list.linked.find((linked) => sameFolder(linked.path, path, sources.platform))
   return entry ? { main: list.main, entry } : { reason: 'unknown' }
+}
+
+/** Was „läuft eine Session darin?“ braucht: die Sessions der Umgebung und was die Terminals gerade starten oder fortsetzen. */
+export interface SessionActivity {
+  sessions: {
+    environmentSessions(
+      environmentPath: string,
+      options: { fresh: boolean }
+    ): Promise<readonly Pick<Session, 'id' | 'worktree' | 'location'>[]>
+  }
+  terminals: { isStartingIn(folder: string): boolean; isResuming(sessionId: string): boolean }
+}
+
+/**
+ * Läuft gerade eine Session im Worktree `path`? Frisch gelesen, kurz vor dem
+ * Aufräumen (Q17); auch eine, die dort gerade startet oder fortgesetzt wird.
+ * Derselbe Ordner zählt, wie Git und die Session ihn auch schreiben (`sameFolder`).
+ */
+export function sessionRunningIn(
+  environmentPath: string,
+  { sessions, terminals }: SessionActivity,
+  platform: PathPlatform
+): (path: string) => Promise<boolean> {
+  return async (path) =>
+    terminals.isStartingIn(path) ||
+    (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
+      (session) =>
+        session.worktree !== undefined &&
+        sameFolder(session.worktree, path, platform) &&
+        (session.location !== 'nowhere' || terminals.isResuming(session.id))
+    )
 }
 
 /** Die Rückfrage beim Aufräumen: Ordner, Branch und die ignorierten Dateien im Worktree, die verloren gehen. */

@@ -506,7 +506,11 @@ describe('createWorktrees', () => {
       } as unknown as AppData,
       rootsChanged
     })
-    expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', async () => false)).toEqual({ ok: true })
+    const idle = {
+      sessions: { environmentSessions: async () => [] },
+      terminals: { isStartingIn: () => false, isResuming: () => false }
+    }
+    expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', idle)).toEqual({ ok: true })
     expect(worktrees.removedOf('/repo')).toEqual(['/repo.worktrees/a'])
     expect(rootsChanged).toHaveBeenCalledTimes(1)
   })

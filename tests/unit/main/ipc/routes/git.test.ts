@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { sessionRunningIn, type SessionActivity } from '../../../../../src/main/git/worktree-cleanup'
 import { routeGit } from '../../../../../src/main/ipc/routes/git'
 import { createWindowScopes } from '../../../../../src/main/page/window-scope'
 import type { GitFiles } from '../../../../../src/main/ports/git-files'
@@ -19,8 +20,10 @@ const worktrees = {
   show: vi.fn(),
   rootsOf: () => ['/repo.worktrees/a'],
   cleanUpPreview: vi.fn(async () => ({ ok: false as const, reason: 'unknown' as const })),
-  cleanUp: vi.fn(async (_environment: string, path: string, running: (path: string) => Promise<boolean>) =>
-    (await running(path)) ? { ok: false as const, reason: 'running' as const } : { ok: true as const }
+  cleanUp: vi.fn(async (environment: string, path: string, activity: SessionActivity) =>
+    (await sessionRunningIn(environment, activity, 'posix')(path))
+      ? { ok: false as const, reason: 'running' as const }
+      : { ok: true as const }
   ),
   removeEntriesPreview: vi.fn(async () => ({ ok: true as const, entries: [] })),
   removeEntries: vi.fn(async () => ({ ok: true as const }))

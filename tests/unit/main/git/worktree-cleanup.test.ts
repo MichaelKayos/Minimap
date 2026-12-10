@@ -3,7 +3,8 @@ import {
   cleanUpPreview,
   cleanUpWorktree,
   removeEntries,
-  removeEntriesPreview
+  removeEntriesPreview,
+  sessionRunningIn
 } from '../../../../src/main/git/worktree-cleanup'
 import { createWorktreeMemory } from '../../../../src/main/git/worktree-memory'
 import type { AppData } from '../../../../src/main/ports/app-data'
@@ -380,5 +381,33 @@ describe('Eintrag entfernen (Q30)', () => {
       await removeEntries('/repo', [GONE_OWN, GONE_FOREIGN], sourcesOf(pruningGit(gitOutput('', 1))), remembered)
     ).toEqual({ ok: false, reason: 'git' })
     expect(remembered.removedOf('/repo')).toEqual([])
+  })
+})
+
+describe('Läuft eine Session im Worktree? (Q17)', () => {
+  const activity = (worktree: string, location: 'nowhere' | 'background' = 'background') => ({
+    sessions: { environmentSessions: vi.fn(async () => [{ id: '1', worktree, location }]) },
+    terminals: { isStartingIn: vi.fn(() => false), isResuming: vi.fn(() => false) }
+  })
+
+  it('derselbe Ordner, wie Git und die Session ihn verschieden schreiben', async () => {
+    const running = sessionRunningIn('C:\\repo', activity('C:/repo.worktrees/a'), 'win32')
+    expect(await running('c:\\Repo.worktrees\\A')).toBe(true)
+    expect(await running('C:\\repo.worktrees\\b')).toBe(false)
+  })
+
+  it('fragt frisch; eine beendete läuft nur, solange sie fortgesetzt wird', async () => {
+    const sources = activity('/repo.worktrees/a', 'nowhere')
+    const running = sessionRunningIn('/repo', sources, 'posix')
+    expect(await running('/repo.worktrees/a')).toBe(false)
+    expect(sources.sessions.environmentSessions).toHaveBeenCalledWith('/repo', { fresh: true })
+    sources.terminals.isResuming.mockReturnValue(true)
+    expect(await running('/repo.worktrees/a')).toBe(true)
+  })
+
+  it('eine Session, die dort gerade startet, läuft auch', async () => {
+    const sources = activity('/anderswo')
+    sources.terminals.isStartingIn.mockReturnValue(true)
+    expect(await sessionRunningIn('/repo', sources, 'posix')('/repo.worktrees/a')).toBe(true)
   })
 })

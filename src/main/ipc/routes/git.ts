@@ -25,15 +25,6 @@ export function routeGit(
   sessions: Pick<Sessions, 'environmentSessions'>,
   terminals: Pick<Terminals, 'isStartingIn' | 'isResuming'>
 ): Disposable {
-  /**
-   * Läuft gerade eine Session im Worktree? Frisch gelesen, kurz vor dem
-   * Aufräumen (Q17); auch eine, die dort gerade startet oder fortgesetzt wird.
-   */
-  const runningIn = (environmentPath: string) => async (path: string) =>
-    terminals.isStartingIn(path) ||
-    (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
-      (session) => session.worktree === path && (session.location !== 'nowhere' || terminals.isResuming(session.id))
-    )
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -61,7 +52,7 @@ export function routeGit(
     cleanUp: async ({ path }, sender) => {
       const environment = registry.environmentOf(sender)
       if (!environment) return { ok: false, reason: 'unknown' }
-      return worktrees.cleanUp(environment.path, path, runningIn(environment.path))
+      return worktrees.cleanUp(environment.path, path, { sessions, terminals })
     },
     removeEntriesPreview: async (_input, sender) => {
       const environment = registry.environmentOf(sender)

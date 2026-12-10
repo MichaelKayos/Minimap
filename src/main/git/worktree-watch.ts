@@ -26,7 +26,14 @@ import { listOf, NOT_MAIN, stateOf, type AheadCache, type StateInputs } from './
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { agentWorktree } from './agent-worktree'
-import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } from './worktree-cleanup'
+import {
+  cleanUpPreview,
+  cleanUpWorktree,
+  removeEntries,
+  removeEntriesPreview,
+  sessionRunningIn,
+  type SessionActivity
+} from './worktree-cleanup'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -372,10 +379,11 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
   }
 
   /**
-   * Räumt einen Worktree auf (worktree-management/11); `running` sagt, ob
+   * Räumt einen Worktree auf (worktree-management/11); `activity` sagt, ob
    * gerade eine Session darin läuft. Auch ein halber Erfolg ändert die Ordner.
    */
-  async function cleanUp(environmentPath: string, path: string, running: (path: string) => Promise<boolean>) {
+  async function cleanUp(environmentPath: string, path: string, activity: SessionActivity) {
+    const running = sessionRunningIn(environmentPath, activity, sources.platform)
     const result = await cleanUpWorktree(environmentPath, path, sources, memory, running)
     if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
     return result
