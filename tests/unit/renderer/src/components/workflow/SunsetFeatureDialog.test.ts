@@ -59,7 +59,7 @@ describe('SunsetFeatureDialog', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.get('dialog').element.dispatchEvent(new Event('close'))
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(useWorkflowDialogsStore().editFeatureOpen).toBe(false)
+    expect(useWorkflowDialogsStore().current?.kind === 'edit-feature').toBe(false)
     wrapper.unmount()
   })
 
@@ -81,7 +81,7 @@ describe('SunsetFeatureDialog', () => {
     const { wrapper } = mountDialog()
     await wrapper.get('button.quiet:not(.close)').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(useWorkflowDialogsStore().editFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'edit-feature').toBe(true)
     wrapper.unmount()
   })
 })

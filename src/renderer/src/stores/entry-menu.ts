@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
 import { useViewStore } from './view'
@@ -83,10 +84,11 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
     if (entryMenu?.path !== path || !entryMenu.sessionFiles.length) return
     const files = entryMenu.sessionFiles
     entryMenu = undefined
-    dialogs.openFileSession(
-      files.map((file) => file.path),
-      files.map((file) => file.mention).join(' ')
-    )
+    dialogs.show({
+      kind: 'file-session',
+      paths: files.map((file) => file.path),
+      mention: files.map((file) => file.mention).join(' ')
+    })
   }
 
   /** Beim Wählen kann das Terminal schon weg sein: dieselbe Prüfung wie beim Ziehen. */
@@ -120,15 +122,12 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.explorer.onInsertChosen(entryInsertChosen)
-    api.explorer.onBesideChosen(entryBesideChosen)
-    api.explorer.onActivateChosen(entryActivateChosen)
+  const follow = followOnce(() => [
+    api.explorer.onInsertChosen(entryInsertChosen),
+    api.explorer.onBesideChosen(entryBesideChosen),
+    api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
-  }
+  ])
 
   return {
     insertText,

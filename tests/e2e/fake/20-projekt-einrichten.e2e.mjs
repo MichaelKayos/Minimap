@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, find, inPage, innerText, keys, test, waitUntil, e2eRoot } from '../support/harness.mjs'
 import { openFolder, switchToNewWindow, environmentReady, withDialogs, pick } from './support/shared.mjs'
@@ -20,12 +20,11 @@ nordlicht(({ start, startPage }) => {
     const submit = () => find('button[type="submit"]', setupDialog())
     /** Der Haken „Danach eine Einrichtungs-Session starten“ (setup-onboarding/02). */
     const sessionToggle = () => find('.session-choice input[type="checkbox"]', setupDialog())
-    const settingsFile = join(e2eRoot, 'profile', 'settings.json')
-    /** Schaltet in `settings.json` das Öffnen von selbst ein oder aus; die übrigen Einstellungen bleiben. */
-    const autoOffer = async (on) => {
-      const settings = JSON.parse(await readFile(settingsFile, 'utf8').catch(() => '{}'))
-      await writeFile(settingsFile, JSON.stringify({ ...settings, setupAutoOffer: on }))
-    }
+    /**
+     * Schaltet das Öffnen von selbst ein oder aus, über die App wie das Häkchen im Menü:
+     * Seit app-rahmen/50 liest der Hauptprozess `settings.json` nur einmal.
+     */
+    const autoOffer = (on) => inPage((value) => window.minimap.settings.set({ key: 'setupAutoOffer', value }), on)
     test.beforeAll(() => autoOffer(true))
     test.afterAll(() => autoOffer(false))
 

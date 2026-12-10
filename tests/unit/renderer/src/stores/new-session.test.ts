@@ -76,7 +76,7 @@ describe('„In Minimap bestätigen“', () => {
     newSessions.confirmNewSession()
     expect(terminals.newSession?.inTerminal).toBeUndefined()
     failed(trust)
-    useDialogsStore().showDialog(undefined)
+    useDialogsStore().show({ kind: 'new-session' })
     newSessions.confirmNewSession()
     expect(terminals.newSession?.inTerminal).toBeUndefined()
   })
@@ -262,7 +262,7 @@ describe('Neue Session bekommt ein neues Feld neben dem aktiven (terminal/35)', 
 
   it('der Dialog lässt die Anordnung stehen', () => {
     newSessions.openDialog()
-    expect(useDialogsStore().dialogOpen).toBe(true)
+    expect(useDialogsStore().open?.kind === 'new-session').toBe(true)
     expect(mainView.panes).toHaveLength(2)
   })
 })

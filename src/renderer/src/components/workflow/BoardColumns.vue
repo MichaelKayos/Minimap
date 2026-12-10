@@ -214,7 +214,7 @@ onBeforeUnmount(() => resize.disconnect())
           type="button"
           class="add-ticket"
           :title="t.workflow.board.shortcut(t.workflow.board.newTicket, 'N')"
-          @click="workflowDialogs.newTicketOpen = true"
+          @click="workflowDialogs.show({ kind: 'new-ticket' })"
         >
           <AppIcon name="plus" /> {{ t.workflow.board.newTicket }}
         </button>

@@ -288,18 +288,21 @@ describe('WorkflowBoard', () => {
     expect(wrapper.find('.filters').exists()).toBe(false)
     expect(wrapper.get('.board-empty .empty-hint').text()).toContain('Eingang')
     await wrapper.get('.board-empty button').trigger('click')
-    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-ticket').toBe(true)
   })
 
   it('„Neues Ticket“ und „Neuer Bug“ öffnen ihre Dialoge, der Stift „Feature bearbeiten“', async () => {
     const { wrapper } = await mountBoard()
     await wrapper.get('.new-split .main').trigger('click')
-    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-ticket').toBe(true)
+    // Ein Dialog sperrt den nächsten; im Test schließt ihn niemand.
+    useWorkflowDialogsStore().close()
     await wrapper.get('.new-split .more').trigger('click')
     await wrapper.get('[role="menuitem"]').trigger('click')
-    expect(useWorkflowDialogsStore().newBugOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-bug').toBe(true)
+    useWorkflowDialogsStore().close()
     await wrapper.get('button[aria-label="Feature bearbeiten"]').trigger('click')
-    expect(useWorkflowDialogsStore().editFeatureOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'edit-feature').toBe(true)
   })
 
   it('in der Inbox-Spalte legt „Neues Ticket“ ein Ticket an, in keiner anderen', async () => {
@@ -309,7 +312,7 @@ describe('WorkflowBoard', () => {
     const column = wrapper.findAll('section.column').find((one) => one.find('button.add-ticket').exists())!
     expect(column.attributes('aria-labelledby')).toBe(`column-${workflow.inboxColumn}`)
     await buttons[0]!.trigger('click')
-    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-ticket').toBe(true)
   })
 
   it('N legt ein Ticket an, / springt in die Suche; nicht aus einem Feld heraus', async () => {
@@ -319,9 +322,9 @@ describe('WorkflowBoard', () => {
     wrapper
       .get('input[type="search"]')
       .element.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
-    expect(useWorkflowDialogsStore().newTicketOpen).toBe(false)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-ticket').toBe(false)
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }))
-    expect(useWorkflowDialogsStore().newTicketOpen).toBe(true)
+    expect(useWorkflowDialogsStore().current?.kind === 'new-ticket').toBe(true)
   })
 
   it('„Neue Session“ startet die Vorlage des Boards, Alt+Klick mit Optionen', async () => {

@@ -55,8 +55,15 @@ afterEach(() => {
 
 type Wrapper = VueWrapper
 
+/** Der Baum, wie in der Umgebung: Dem Hauptprozess folgt der Store in der Liste von `EnvironmentView` (technik/179). */
+function mountExplorer(options: Parameters<typeof mountWithApp<typeof FileExplorer>>[1]) {
+  const mounted = mountWithApp(FileExplorer, options)
+  useExplorerStore(mounted.pinia).follow()
+  return mounted
+}
+
 async function mountTree(root: ExplorerEntry[] = ROOT, options: { host?: 'win32' | 'darwin' } = {}) {
-  const mounted = mountWithApp(FileExplorer, {
+  const mounted = mountExplorer({
     props: { environmentName: 'Beispielprojekt' },
     ...(options.host ? { api: { host: { id: options.host } } } : {})
   })
@@ -98,7 +105,7 @@ async function open(wrapper: Wrapper, api: FakeApi, path: string, entries: Explo
 
 describe('FileExplorer: Baum', () => {
   it('meldet „bedienbar“ erst, wenn der Baum gelesen ist (technik/151)', async () => {
-    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Beispielprojekt' } })
+    const mounted = mountExplorer({ props: { environmentName: 'Beispielprojekt' } })
     const usable = vi.spyOn(useStartReportStore(mounted.pinia), 'markUsable')
     await flushPromises()
     expect(usable).not.toHaveBeenCalled()
@@ -141,7 +148,7 @@ describe('FileExplorer: Baum', () => {
   })
 
   it('liest die Ordner beim Start und meldet sich nach dem Lesen fertig', async () => {
-    const mounted = mountWithApp(FileExplorer, { props: { environmentName: 'Umgebung' } })
+    const mounted = mountExplorer({ props: { environmentName: 'Umgebung' } })
     // Der Store beobachtet die Ordner selbst und meldet sie im nächsten Takt.
     await nextTick()
     expect(mounted.api.explorer.showFolders).toHaveBeenCalledWith([''])
@@ -250,7 +257,7 @@ describe('FileExplorer: Suche und Ziehen (dateien/23)', () => {
     // Oben, über dem Baum.
     expect(wrapper.html().indexOf('search-trigger')).toBeLessThan(wrapper.html().indexOf('role="tree"'))
     await trigger.trigger('click')
-    expect(dialogs.searchOpen).toBe(true)
+    expect(dialogs.open?.kind === 'search').toBe(true)
   })
 
   it('schreibt das Kürzel unter macOS mit Cmd', async () => {
@@ -494,7 +501,8 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
       newSessionFiles: 2
     })
     entryMenu.entryNewSessionChosen('README.md')
-    expect(dialogs.fileSession).toEqual({
+    expect(dialogs.open).toEqual({
+      kind: 'file-session',
       paths: ['mit Leerzeichen.md', 'README.md'],
       mention: '@"mit Leerzeichen.md" @README.md'
     })
@@ -508,7 +516,7 @@ describe('FileExplorer: „Neue Session mit Datei…“ (session-templates/10)',
 
     expect(await menuOf(wrapper, api, 'start.txt')).toMatchObject({ newSession: true, newSessionFiles: 1 })
     entryMenu.entryNewSessionChosen('start.txt')
-    expect(dialogs.fileSession).toEqual({ paths: ['start.txt'], mention: '@start.txt' })
+    expect(dialogs.open).toEqual({ kind: 'file-session', paths: ['start.txt'], mention: '@start.txt' })
 
     expect(await menuOf(wrapper, api, 'docs')).toMatchObject({ newSession: false, canOpenBeside: false })
   })

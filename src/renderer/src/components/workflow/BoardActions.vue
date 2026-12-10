@@ -70,8 +70,8 @@ function startFromButton(event: MouseEvent): void {
     <BoardNewMenu
       :light="!board.ticketPath"
       :disabled="false"
-      @ticket="workflowDialogs.newTicketOpen = true"
-      @bug="workflowDialogs.newBugOpen = true"
+      @ticket="workflowDialogs.show({ kind: 'new-ticket' })"
+      @bug="workflowDialogs.show({ kind: 'new-bug' })"
     />
   </div>
 </template>

@@ -1,37 +1,57 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
-import StopQuestionDialog from '@src/renderer/src/components/dialogs/StopQuestionDialog.vue'
+import ConfirmDialog from '@src/renderer/src/components/dialogs/ConfirmDialog.vue'
+import type { ConfirmQuestion } from '@src/renderer/src/stores/dialogs'
 
-const question = { requestId: 1, message: 'Session „Alpha“ beenden?', detail: 'Die Unterhaltung bleibt erhalten.' }
+const stop: ConfirmQuestion = {
+  title: 'Session „Alpha“ beenden?',
+  body: 'Die Unterhaltung bleibt erhalten.',
+  action: 'Beenden',
+  destructive: true,
+  name: 'stop-question'
+}
 
-function mountQuestion() {
+function mountQuestion(question: ConfirmQuestion = stop) {
   const onAnswer = vi.fn()
-  const mounted = mountWithApp(StopQuestionDialog, { props: { question, onAnswer }, attach: true })
+  const mounted = mountWithApp(ConfirmDialog, { props: { question, onAnswer }, attach: true })
   const answers = () => onAnswer.mock.calls
   return { ...mounted, answers }
 }
 
-describe('StopQuestionDialog', () => {
-  it('öffnet sich modal als Rückfrage mit Frage und Erklärung', () => {
+describe('ConfirmDialog (app-rahmen/52)', () => {
+  it('öffnet sich modal als Rückfrage mit Frage, Erklärung und Kennung', () => {
     const { wrapper } = mountQuestion()
     const dialog = wrapper.get('dialog')
     expect((dialog.element as HTMLDialogElement).open).toBe(true)
     expect(dialog.attributes('role')).toBe('alertdialog')
+    expect(dialog.classes()).toContain('stop-question')
     expect(wrapper.get('h1').text()).toBe('Session „Alpha“ beenden?')
-    expect(wrapper.get('#stop-question-detail').text()).toBe('Die Unterhaltung bleibt erhalten.')
+    expect(wrapper.get('#confirm-detail').text()).toBe('Die Unterhaltung bleibt erhalten.')
     wrapper.unmount()
   })
 
-  it('setzt den Fokus auf „Abbrechen“ (autofocus), nicht auf „Beenden“', () => {
+  it('setzt bei einer zerstörenden Frage den Fokus auf „Abbrechen“ (autofocus), Ja ist rot', () => {
     const { wrapper } = mountQuestion()
     const cancel = wrapper.get('button.cancel')
     expect(cancel.text()).toBe('Abbrechen Esc')
     expect((cancel.element as HTMLButtonElement).autofocus).toBe(true)
-    expect((wrapper.get('button.confirm').element as HTMLButtonElement).autofocus).toBe(false)
+    const confirm = wrapper.get('button.confirm')
+    expect((confirm.element as HTMLButtonElement).autofocus).toBe(false)
+    expect(confirm.classes()).toContain('danger')
     wrapper.unmount()
   })
 
-  it('antwortet mit „Beenden“ Ja', async () => {
+  it('wählt sonst Ja vor, ohne Erklärung auch ohne Absatz', () => {
+    const { wrapper } = mountQuestion({ title: 'Link öffnen?', action: 'Öffnen' })
+    const confirm = wrapper.get('button.confirm')
+    expect((confirm.element as HTMLButtonElement).autofocus).toBe(true)
+    expect(confirm.classes()).toContain('primary')
+    expect(wrapper.find('#confirm-detail').exists()).toBe(false)
+    expect(wrapper.get('dialog').attributes('aria-describedby')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('antwortet mit Ja', async () => {
     const { wrapper, answers } = mountQuestion()
     expect(wrapper.get('button.confirm').text()).toBe('Beenden')
     await wrapper.get('button.confirm').trigger('click')

@@ -173,7 +173,7 @@ useKeys({
   },
   'board-new-ticket': (context) => {
     if (!takes('board-new-ticket', context)) return false
-    workflowDialogs.newTicketOpen = true
+    workflowDialogs.show({ kind: 'new-ticket' })
   }
 })
 </script>

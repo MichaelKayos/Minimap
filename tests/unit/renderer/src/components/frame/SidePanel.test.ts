@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
-import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { settingDefaults } from '@src/shared/settings'
 import SidePanel from '@src/renderer/src/components/frame/SidePanel.vue'
 
@@ -21,7 +21,8 @@ async function panel() {
     stubs: { FileExplorer: true, SidebarResizer: true }
   })
   mounted = wrapper
-  useSidebarStore().follow()
+  // Den Einstellungen folgt die App für das ganze Fenster (technik/179).
+  useSettingsStore().follow()
   await flushPromises()
   return wrapper
 }

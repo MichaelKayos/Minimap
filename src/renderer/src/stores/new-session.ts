@@ -5,6 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { confirmsInTerminal } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
@@ -80,7 +81,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     // Der offene Dialog startet nur über sich selbst. Während „Umbenennen“
     // offen ist, wechselt nichts darunter.
     if (dialogs.busy()) return
-    dialogs.closeSearch()
+    dialogs.close('search')
     if (isStarting()) return showNewSession(terminals.newSession!)
     const state: NewSessionState = {
       requestId: ++requestId,
@@ -208,7 +209,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
   async function startBeside(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     const active = view.activePane
     if (dialogs.busy() || active === undefined || startingPanes.has(active)) return
-    dialogs.closeSearch()
+    dialogs.close('search')
     if (isStarting()) return showNewSession(terminals.newSession!)
     const fresh = view.active?.content !== undefined
     if (fresh) void view.navigate({ type: 'split', edge: view.side() })
@@ -253,23 +254,23 @@ export const useNewSessionStore = defineStore('newSession', () => {
    * diesen: Eine Eingabe ließe sich dann nicht abschicken.
    */
   function openDialog(preset?: DialogPreset): void {
-    if (dialogs.busy() || dialogs.stopQuestion || !startup.requireClaude()) return
+    if (dialogs.busy() || dialogs.question || !startup.requireClaude()) return
     // Mit offener Anordnung bleibt sie stehen; erst der Start bekommt ein Feld daneben (terminal/35).
     // Ohne gezeigte verlässt nichts ein Feld; eine behaltene bleibt (app-rahmen/43).
     openDialogNow(preset)
   }
 
   function openDialogNow(preset?: DialogPreset): void {
-    if (dialogs.busy() || dialogs.stopQuestion) return
-    dialogs.closeSearch()
+    if (dialogs.busy() || dialogs.question) return
+    dialogs.close('search')
     if (isStarting()) return showNewSession(terminals.newSession!)
     if (!view.layout) terminals.leave()
-    dialogs.showDialog(preset)
+    dialogs.show({ kind: 'new-session', preset })
   }
 
   /** Startet mit der Eingabe aus dem Dialog, für ein Ticket mit `ticket`. */
   function submitDialog(request: NewSessionRequest, ticket?: TicketLink): void {
-    dialogs.closeDialog()
+    dialogs.close('new-session')
     void startNewSession(request, ticket)
   }
 
@@ -283,13 +284,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    followCommands({ 'new-session': () => void startNewSession(), 'new-session-dialog': () => openDialog() })
+  const follow = followOnce(() => [
+    followCommands({ 'new-session': () => void startNewSession(), 'new-session-dialog': () => openDialog() }),
     api.sessions.onProgress(showProgress)
-  }
+  ])
 
   /** Vergisst die gemerkte Wahl (Ordner, Modell, Aufwand, Berechtigung); die Antwort geht unverändert durch. */
   function resetChoices(): ReturnType<typeof api.newSession.resetChoices> {

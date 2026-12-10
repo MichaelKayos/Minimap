@@ -14,6 +14,8 @@ import {
 import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
+import { useDomEvent } from '../../composables/use-dom-event'
+import { followOnce, useFollowers } from '../../composables/use-followers'
 import { measureAfterPaint } from '../../util/performance'
 import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -78,6 +80,8 @@ const store = useSessionsStore()
 const sidebarWidth = useSidebarStore()
 const terminals = useTerminalsStore()
 const dialogs = useDialogsStore()
+/** Der Dialog „Neue Session“ liegt über dem Raster. */
+const newSessionOpen = computed(() => dialogs.open?.kind === 'new-session')
 const entryMenu = useEntryMenuStore()
 const sessionMenu = useSessionMenuStore()
 const drag = useDragStore()
@@ -226,7 +230,7 @@ const activeContextSessionId = computed(() => mainView.activeTerminal ?? mainVie
 
 /** Aus der Suche: die Vorschau öffnen und die Datei im Baum zeigen. */
 async function openFound(path: string): Promise<void> {
-  dialogs.closeSearch()
+  dialogs.close('search')
   // Der Fokus folgt der neuen Vorschau.
   await mainView.showFile(path)
   explorer.reveal(path)
@@ -332,8 +336,7 @@ function showGoNotice(notice: 'noneNeedsYou' | 'besideNeedsContent'): void {
 /** Die Einträge unter „Gehe zu“, auch über ihr Kürzel aus dem Terminal (`go-commands.ts`). */
 function goTo(command: GoCommand): void {
   const plan = planGo(command, {
-    // Die Dateisuche lädt nach und steht bis dahin nicht im Stapel.
-    covered: overlays.has('dialog', 'search') || dialogs.searchOpen,
+    covered: overlays.has('dialog', 'search'),
     hasLayout: !!mainView.layout,
     multiplePanes: mainView.isSplit,
     sessions: tiles.value.map(({ session }) => session),
@@ -540,7 +543,7 @@ const backSteps = (): NavigationStep => (fullscreen.value ? { type: 'park' } : {
 async function backToGrid(steps: NavigationStep | NavigationStep[] = backSteps()): Promise<void> {
   await mainView.navigate(steps)
   await nextTick()
-  if (fullscreen.value || mainView.page || dialogs.dialogOpen || drawerVisible.value) return
+  if (fullscreen.value || mainView.page || newSessionOpen.value || drawerVisible.value) return
   if (overviewFocus && overview.value?.contains(overviewFocus) && !overviewFocus.matches(':disabled')) {
     overviewFocus.focus()
   } else overviewTop.value?.focusHeading()
@@ -550,12 +553,9 @@ async function backToGrid(steps: NavigationStep | NavigationStep[] = backSteps()
 useViewHistory()
 
 // Der Dialog liegt über dem Raster.
-watch(
-  () => dialogs.dialogOpen,
-  (open) => {
-    if (open) leaveList()
-  }
-)
+watch(newSessionOpen, (open) => {
+  if (open) leaveList()
+})
 
 // Rückt eine Kachel oder ein Session-Schalter an eine neue Stelle, nimmt ihm der
 // Umzug im Dokument den Fokus. Dieser Watcher läuft vor dem Zeichnen.
@@ -582,35 +582,38 @@ let stopToggle: (() => void) | undefined
 onMounted(() => {
   stopToggle = drawer.handleToggle(toggleSidebar)
   drawerLayout.addEventListener('change', updateDrawerLayout)
-  window.addEventListener('dragend', endFileDrag)
-  window.addEventListener('drop', endFileDrag)
 })
+useDomEvent('window', 'dragend', endFileDrag)
+useDomEvent('window', 'drop', endFileDrag)
 onBeforeUnmount(() => {
   stopToggle?.()
   drawer.open = false
   drawerLayout.removeEventListener('change', updateDrawerLayout)
-  window.removeEventListener('dragend', endFileDrag)
-  window.removeEventListener('drop', endFileDrag)
 })
 
-let stopCommands: (() => void) | undefined
-let stopNotices: (() => void) | undefined
-onMounted(() => {
-  edits.follow()
-  deleting.follow()
-  terminals.follow()
-  newSessions.follow()
-  dialogs.follow()
-  sessionMenu.follow()
-  entryMenu.follow()
-  workflow.follow()
-  store.follow()
-  layoutMemory.follow()
-  sidebarWidth.follow()
-  stopCommands = followCommands({ 'sidebar-toggle': () => void toggleSidebar(), ...goHandlers(goTo) })
-  // Meldungen des Hauptprozesses für dieses Fenster (U8).
-  stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
-})
+// Die Stores, die dem Hauptprozess folgen, solange die Ansicht steht, und die Befehle und
+// Meldungen des Hauptprozesses für dieses Fenster (U8); alle im Scope der Ansicht (technik/179).
+const windowCommands = {
+  follow: followOnce(() => [
+    followCommands({ 'sidebar-toggle': () => void toggleSidebar(), ...goHandlers(goTo) }),
+    onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
+  ])
+}
+useFollowers([
+  edits,
+  deleting,
+  terminals,
+  newSessions,
+  dialogs,
+  sessionMenu,
+  entryMenu,
+  workflow,
+  store,
+  explorer,
+  layoutMemory,
+  sidebarWidth,
+  windowCommands
+])
 // Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
 watch(
   () => props.environment.path,
@@ -618,8 +621,6 @@ watch(
 )
 onBeforeUnmount(() => {
   navigation.withoutEpic()
-  stopCommands?.()
-  stopNotices?.()
 })
 
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */

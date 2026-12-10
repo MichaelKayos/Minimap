@@ -4,6 +4,7 @@ import { attachLimitFor, attachQueue, type AttachRank } from '../sessions/attach
 import type { NewSessionRequest } from '../../../shared/new-session'
 import { runsInBackground, type Session } from '../../../shared/session'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import type { Failure } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { latest } from '../util/latest'
@@ -148,7 +149,6 @@ export const useTerminalsStore = defineStore('terminals', () => {
   const resumeFailures = shallowReactive(new Map<string, Failure>())
   /** Die Sessions, wie `syncWithSessions` sie zuletzt bekommen hat. */
   let lastSessions: Session[] = []
-  let following = false
   const nextSwitch = latest()
 
   /** Die Session, wie `syncWithSessions` sie zuletzt bekommen hat. */
@@ -613,14 +613,12 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => [
     // Ein anderes Fenster hat hierher geführt. Die Session soll zu sehen sein.
     api.terminal.onShow((sessionId) => {
-      dialogs.closeSearch()
+      dialogs.close('search')
       show(sessionId)
-    })
+    }),
     api.terminal.onExit(({ sessionId, exit, stopping }) => {
       if (stopping) showStopped(sessionId)
       // Ohne Fehler: getrennt mit Ctrl+Z oder die Session ist beendet. War sie
@@ -639,7 +637,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
         retryAttach(sessionId)
       } else fail(sessionId)
     })
-  }
+  ])
 
   return {
     openIds,

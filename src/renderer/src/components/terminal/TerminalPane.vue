@@ -45,6 +45,8 @@ const props = defineProps<{
 }>()
 const store = useTerminalsStore()
 const dialogs = useDialogsStore()
+/** „Umbenennen“ und die Dateisuche behalten die Tastatur: Das Terminal nimmt sie ihnen nicht. */
+const holdsKeys = computed(() => dialogs.open?.kind === 'rename' || dialogs.open?.kind === 'search')
 const drag = useDragStore()
 const entryMenu = useEntryMenuStore()
 const mainView = useViewStore()
@@ -411,7 +413,7 @@ function activate(): void {
   // fertig anhängt, nimmt ihr die Tastatur nicht weg. Öffnet Enter dort eine Session, gibt die Suche
   // den Fokus vorher ab (SessionTree.vue).
   if (document.activeElement?.closest('#sidebar-panel-sessions .search-field')) return
-  if (!dialogs.renameId && !dialogs.searchOpen && !drag.pickerOpen) terminal.focus()
+  if (!holdsKeys.value && !drag.pickerOpen) terminal.focus()
 }
 
 /**
@@ -506,8 +508,7 @@ watch(
   [
     () => props.fullscreen,
     () => props.target,
-    () => dialogs.renameId,
-    () => dialogs.searchOpen,
+    holdsKeys,
     () => drag.pickerOpen,
     () => mainView.hasKeys(props.sessionId)
   ],

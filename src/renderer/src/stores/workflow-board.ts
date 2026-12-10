@@ -17,6 +17,7 @@ import type { Ticket, WorkflowSnapshot } from '../../../shared/workflow/model'
 import { sessionName, type PromptFeature } from '../../../shared/workflow/prompt'
 import { ticketEntry, type SessionTemplate } from '../../../shared/workflow/templates'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import { errorText } from '../errors/readable-error'
 import { reportError } from '../errors/report-error'
@@ -24,7 +25,6 @@ import type { TemplateChoice, TicketStart } from '../workflow/template-picker'
 import { phaseAction, phaseExplain } from '../workflow/ticket-words'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
-import { useSettingsStore } from './settings'
 import { useTerminalsStore } from './terminals'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowNoticesStore } from './workflow-notices'
@@ -51,23 +51,19 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
   const terminals = useTerminalsStore()
   const newSessions = useNewSessionStore()
   const notices = useNoticesStore()
-  const settings = useSettingsStore()
 
   /** Die offene Rückfrage „Zur Session wechseln“ oder „Trotzdem neue starten“. */
   const startQuestion = shallowRef<StartQuestion>()
   const findTicket = (path: string): Ticket | undefined => state.tickets.find((one) => one.path === path)
 
-  let following = false
   /** Nur im E2E-Build: angehaltene Stände, siehe `follow`. */
   const e2eHold: { on: boolean; held?: WorkflowSnapshot | undefined } = { on: false }
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
+  const follow = followOnce(() => {
     // Der Stand kommt nur als Ereignis, ohne Anfrage dazu; darum ohne `followValue`.
     // Ein älterer Stand, der nach einem neueren ankommt, ändert nichts (technik/149).
     let seenRevision = -1
-    api.workflow.onSnapshot((next) => {
+    const stopSnapshot = api.workflow.onSnapshot((next) => {
       if (next.revision <= seenRevision) return
       seenRevision = next.revision
       if (__MINIMAP_E2E__ && e2eHold.on) {
@@ -102,14 +98,16 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
         navigation.showBoard(wanted.feature)
       }
     }
-    settings.follow()
-    followValue(api.workflow.onConfigChanged, api.workflow.config, state.useConfigState, {
+    const stopConfig = followValue(api.workflow.onConfigChanged, api.workflow.config, state.useConfigState, {
       onError: (error) => reportError('Workflow-Einstellungen lesen', error)
     })
-    followValue(api.workflow.onPendingLinksChanged, api.workflow.pendingLinks, (next) => (writes.failedLinks = next), {
-      onError: (error) => reportError('Verknüpfungen lesen', error)
-    })
-    followValue(
+    const stopLinks = followValue(
+      api.workflow.onPendingLinksChanged,
+      api.workflow.pendingLinks,
+      (next) => (writes.failedLinks = next),
+      { onError: (error) => reportError('Verknüpfungen lesen', error) }
+    )
+    const stopTemplates = followValue(
       api.workflow.onTemplatesChanged,
       api.workflow.templates,
       (next) => (workflowTemplates.templateLists = next),
@@ -121,7 +119,8 @@ export const useWorkflowBoardStore = defineStore('workflow', () => {
       useSnapshot({ root: '', problem: 'unreadable', features: [], tickets: [], unreadable: [] })
     })
     newSessions.onTicketSessionStarted((link, sessionId) => void writes.writeLink({ ...link, sessionId }))
-  }
+    return [stopSnapshot, stopConfig, stopLinks, stopTemplates]
+  })
 
   /**
    * Ein eben angelegtes Ticket öffnen, sobald der Wächter es gelesen hat. Mit

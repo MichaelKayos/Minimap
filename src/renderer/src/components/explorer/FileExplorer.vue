@@ -164,7 +164,6 @@ let resizes: ResizeObserver | undefined
 onMounted(() => {
   resizes = new ResizeObserver(() => (height.value = scroller.value?.clientHeight ?? 0))
   if (scroller.value) resizes.observe(scroller.value)
-  store.follow()
 })
 onUnmounted(() => {
   resizes?.disconnect()

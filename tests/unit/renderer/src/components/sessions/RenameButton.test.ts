@@ -16,7 +16,7 @@ describe('RenameButton', () => {
     expect(button.attributes('aria-label')).toBe('Umbenennen')
     expect(button.attributes('aria-disabled')).toBe('false')
     await button.trigger('click')
-    expect(dialogs.renameId).toBe('s1')
+    expect(dialogs.open).toEqual({ kind: 'rename', sessionId: 's1' })
   })
 
   it('ist in einem Terminal gesperrt und nennt den Grund im Hinweis', async () => {
@@ -27,7 +27,7 @@ describe('RenameButton', () => {
     expect(button.attributes('title')).toBe('Im Terminal /rename tippen.')
     expect(button.attributes('aria-label')).toContain('Im Terminal /rename tippen.')
     await button.trigger('click')
-    expect(dialogs.renameId).toBeUndefined()
+    expect(dialogs.open).toBeUndefined()
   })
 
   it('sperrt eine Session, die gerade arbeitet', () => {

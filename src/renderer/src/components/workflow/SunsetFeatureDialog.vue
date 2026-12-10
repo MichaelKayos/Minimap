@@ -52,7 +52,7 @@ function back(): void {
   if (finished) return
   finished = true
   emit('close')
-  workflowDialogs.editFeatureOpen = true
+  workflowDialogs.show({ kind: 'edit-feature' })
 }
 </script>
 

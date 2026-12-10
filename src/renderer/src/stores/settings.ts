@@ -8,6 +8,7 @@ import {
   type SettingValues
 } from '../../../shared/settings'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { reportError } from '../errors/report-error'
 
 /**
@@ -20,7 +21,6 @@ export const useSettingsStore = defineStore('settings', () => {
   const values = shallowRef<SettingValues>(settingDefaults())
   /** Was schon gesetzt oder gemeldet wurde, gilt vor der ersten Antwort: Es ist neuer. */
   const known = new Set<SettingKey>()
-  let following = false
 
   function take(change: SettingChange): void {
     known.add(change.key)
@@ -28,10 +28,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /** Lädt alle Einstellungen einmal und folgt Änderungen, auch aus anderen Fenstern und dem Menü. */
-  function follow(): void {
-    if (following) return
-    following = true
-    api.settings.onChanged(take)
+  const follow = followOnce(() => {
+    const stop = api.settings.onChanged(take)
     api.settings
       .all()
       .then((stored) => {
@@ -39,7 +37,8 @@ export const useSettingsStore = defineStore('settings', () => {
         values.value = { ...stored, ...Object.fromEntries([...known].map((key) => [key, now[key]])) }
       })
       .catch((error: unknown) => reportError('Einstellungen lesen', error))
-  }
+    return [stop]
+  })
 
   /** Setzt eine Einstellung sofort hier und merkt sie im Hauptprozess, für alle Fenster. */
   function set<K extends SettingKey>(key: K, value: SettingValue<K>): void {

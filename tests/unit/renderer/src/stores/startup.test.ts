@@ -53,7 +53,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     await terminals.resume('s1')
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(dialogs.dialogOpen).toBe(false)
+    expect(dialogs.open?.kind === 'new-session').toBe(false)
 
     api.emit('app.claudeStatusChanged', { state: 'ok' })
     expect(startup.claudePending).toBe(false)
@@ -139,7 +139,7 @@ describe('Was nach dem Start im Hintergrund läuft (app-rahmen/32)', () => {
     await terminals.resume('s1')
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(api.sessions.resume).not.toHaveBeenCalled()
-    expect(dialogs.dialogOpen).toBe(false)
+    expect(dialogs.open?.kind === 'new-session').toBe(false)
     expect(startup.troubleshooting).toBe(true)
   })
 })

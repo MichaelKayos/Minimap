@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import type { SidebarTab } from '../../../shared/contract/app'
 import { DEFAULT_WIDTH, MAX_ABS_WIDTH, MIN_WIDTH, shownWidth } from '../frame/sidebar-width'
+import { useDomEvent } from '../composables/use-dom-event'
+import { followOnce } from '../composables/use-followers'
 import { useSettingsStore } from './settings'
 
 /** Wartezeit, bis Tastenschritte gespeichert werden. */
@@ -21,7 +23,6 @@ export const useSidebarStore = defineStore('sidebar', () => {
   /** Der gewählte Reiter je Ordner; was der Nutzer nicht gewählt hat, ist der Explorer. */
   const tabs = computed(() => settings.values.sidebarTabs)
   const shown = computed(() => shownWidth(width.value, windowWidth.value))
-  let following = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const clamp = (px: number): number => Math.min(MAX_ABS_WIDTH, Math.max(MIN_WIDTH, Math.round(px)))
@@ -33,13 +34,12 @@ export const useSidebarStore = defineStore('sidebar', () => {
     }
   )
 
-  /** Lädt die gemerkte Breite und den gemerkten Stand und folgt Änderungen, auch aus anderen Fenstern. */
-  function follow(): void {
-    if (following) return
-    following = true
-    window.addEventListener('resize', () => (windowWidth.value = window.innerWidth))
-    settings.follow()
-  }
+  /** Folgt der Breite des Fensters; mit dem Besitzer meldet sich der Zuhörer ab (technik/179). */
+  const follow = followOnce(() => {
+    windowWidth.value = window.innerWidth
+    useDomEvent('window', 'resize', () => (windowWidth.value = window.innerWidth))
+    return []
+  })
 
   /** Der Reiter eines Ordners; `sessions` nur, wenn es gemerkt ist. */
   function tabOf(folder: string): SidebarTab {
