@@ -9,6 +9,7 @@ import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
 import type { Sessions } from '../../sessions'
+import type { Terminals } from '../../terminal'
 
 export function routeGit(
   router: AppRouter,
@@ -21,12 +22,17 @@ export function routeGit(
     'show' | 'rootsOf' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
   >,
   shell: Pick<ShellHost, 'openPath'>,
-  sessions: Pick<Sessions, 'environmentSessions'>
+  sessions: Pick<Sessions, 'environmentSessions'>,
+  terminals: Pick<Terminals, 'isStartingIn' | 'isResuming'>
 ): Disposable {
-  /** Läuft gerade eine Session im Worktree? Frisch gelesen, kurz vor dem Aufräumen (Q17). */
+  /**
+   * Läuft gerade eine Session im Worktree? Frisch gelesen, kurz vor dem
+   * Aufräumen (Q17); auch eine, die dort gerade startet oder fortgesetzt wird.
+   */
   const runningIn = (environmentPath: string) => async (path: string) =>
+    terminals.isStartingIn(path) ||
     (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
-      (session) => session.worktree === path && session.location !== 'nowhere'
+      (session) => session.worktree === path && (session.location !== 'nowhere' || terminals.isResuming(session.id))
     )
   return router.area(git, {
     watchBranch: (_input, sender) => {

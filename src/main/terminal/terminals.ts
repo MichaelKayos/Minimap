@@ -16,7 +16,7 @@
  */
 import { Failed } from '../../shared/failure'
 import { messages } from '../../shared/i18n/current'
-import type { PathPlatform } from '../../shared/path-containment'
+import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
 import {
   isChanging,
   isResuming,
@@ -372,6 +372,13 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktree
    * `also`: Ordner, in denen sie arbeiten wird, die die Worktrees der Umgebung
    * noch nicht nennen, etwa der Ort eines neuen Worktrees (worktree-management/04).
    */
+  /**
+   * Die offenen Starts mit den Ordnern aus `also` (worktree-management/11):
+   * Ein Start in einem vorhandenen Worktree nennt dessen Pfad, ein neuer
+   * Worktree nur den Ordner, in dem er entsteht.
+   */
+  const openStarts = new Map<number, { folders: readonly string[]; platform: PathPlatform }>()
+
   function beginStart(
     owner: Page,
     environment: string,
@@ -379,6 +386,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktree
     also: readonly string[] = []
   ): (session?: { id: string; attachId: AttachId }) => void {
     const start = ++lastId
+    openStarts.set(start, { folders: also, platform: pathPlatform })
     dispatch({
       type: 'start-begin',
       start,
@@ -388,6 +396,7 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktree
       platform: pathPlatform
     })
     return (session) => {
+      openStarts.delete(start)
       const keep = session && !owner.isDestroyed()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
       if (keep) endWithWindow(owner)
@@ -500,6 +509,12 @@ export function createTerminals({ platform, pty: ptyPort, log, scopeOf, worktree
       isAttached(sessionId) || endingOf(state.terminals, sessionId).length > 0,
     /** Das Fenster, in dem die Session offen ist. */
     terminalOwner: (sessionId: string): Page | undefined => attachedRuntime(sessionId)?.owner,
+    /**
+     * Ob gerade eine neue Session in `folder` oder darunter startet, etwa in
+     * einem vorhandenen Worktree (worktree-management/11: Aufräumen wartet darauf).
+     */
+    isStartingIn: (folder: string): boolean =>
+      [...openStarts.values()].some((open) => open.folders.some((one) => cwdMatches(folder, one, open.platform))),
     /** Die Session wird gerade fortgesetzt, oder ihr Fenster hängt sie gleich an. */
     isResuming: (sessionId: string): boolean => isResuming(state, sessionId),
     /** Das Fenster (seine `id`), das die Session fortsetzt und noch nicht angehängt hat. */

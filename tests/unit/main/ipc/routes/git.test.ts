@@ -26,6 +26,11 @@ const worktrees = {
   removeEntries: vi.fn(async () => ({ ok: true as const }))
 }
 const shell = { openPath: vi.fn(async (): Promise<string | null> => null) }
+/** Starts und Fortsetzen, die die Terminals gerade kennen. */
+const terminals = {
+  isStartingIn: vi.fn((_folder: string) => false),
+  isResuming: vi.fn((_sessionId: string) => false)
+}
 /** Die Sessions der Umgebung: eine beendete im Worktree `a`, eine laufende im Worktree `b`. */
 const sessions = {
   environmentSessions: vi.fn(async () => [
@@ -70,7 +75,7 @@ it('watchCheckout meldet den Zustand des Checkouts nach dem Vertrag (ADR 0017)',
   const sender = pageWith(1)
   page = sender
   routeHarness<Page>((router) =>
-    routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell, sessions)
+    routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
   ).send(git.watchCheckout, undefined, sender)
   await vi.waitFor(() =>
     expect(sender.sent).toContainEqual([
@@ -86,7 +91,7 @@ it('ohne git meldet watchCheckout nichts und startet kein status', async () => {
   const sender = pageWith(2)
   page = sender
   routeHarness<Page>((router) =>
-    routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell, sessions)
+    routeGit(router, files, cli, registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
   ).send(git.watchCheckout, undefined, sender)
   await vi.waitFor(() => expect(sender.sent).toEqual([['git.checkout', null]]))
   expect(cli.statusCalls).toEqual([])
@@ -96,7 +101,7 @@ it('watchWorktrees beobachtet die Worktrees der Umgebung des Fensters', () => {
   const sender = pageWith(3)
   page = sender
   routeHarness<Page>((router) =>
-    routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell, sessions)
+    routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
   ).send(git.watchWorktrees, undefined, sender)
   expect(worktrees.show).toHaveBeenCalledWith('/repo', sender, scopes.scopeOf)
 })
@@ -104,7 +109,7 @@ it('watchWorktrees beobachtet die Worktrees der Umgebung des Fensters', () => {
 describe('openFolder (worktree-management/09)', () => {
   const route = () =>
     routeHarness<Page>((router) =>
-      routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell, sessions)
+      routeGit(router, files, fakeGitCli(), registry, scopes.scopeOf, worktrees, shell, sessions, terminals)
     )
 
   it('öffnet einen Worktree und den Hauptordner der Umgebung im Dateimanager', async () => {
@@ -132,7 +137,7 @@ describe('openFolder (worktree-management/09)', () => {
 describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
   const route = (environmentOf: () => { name: string; path: string } | null = registry.environmentOf) =>
     routeHarness<Page>((router) =>
-      routeGit(router, files, fakeGitCli(), { environmentOf }, scopes.scopeOf, worktrees, shell, sessions)
+      routeGit(router, files, fakeGitCli(), { environmentOf }, scopes.scopeOf, worktrees, shell, sessions, terminals)
     )
 
   it('fragt frisch nach laufenden Sessions im Worktree, auch archivierten', async () => {
@@ -147,6 +152,22 @@ describe('Aufräumen und Eintrag entfernen (worktree-management/11)', () => {
       ['/repo', '/repo.worktrees/a'],
       ['/repo', '/repo.worktrees/b']
     ])
+  })
+
+  it('eine Session, die im Worktree gerade startet oder fortgesetzt wird, läuft auch', async () => {
+    page = pageWith(22)
+    terminals.isStartingIn.mockImplementationOnce((folder) => folder === '/repo.worktrees/a')
+    expect(await route().call(git.cleanUp, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    terminals.isResuming.mockImplementation((sessionId) => sessionId === '1')
+    expect(await route().call(git.cleanUp, { path: '/repo.worktrees/a' }, page)).toEqual({
+      ok: false,
+      reason: 'running'
+    })
+    terminals.isResuming.mockImplementation(() => false)
+    expect(await route().call(git.cleanUp, { path: '/repo.worktrees/a' }, page)).toEqual({ ok: true })
   })
 
   it('ohne Umgebung im Fenster geschieht nichts', async () => {

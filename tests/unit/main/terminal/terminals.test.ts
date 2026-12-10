@@ -713,6 +713,20 @@ describe('Starts in Worktrees halten das Anhängen auf (worktree-management/08)'
 describe('Ein Start in einem neuen Worktree hält das Anhängen an dessen Ort auf (worktree-management/04)', () => {
   const plain = createTerminals({ platform, pty: fakePtyPort().port, log, scopeOf: scopes.scopeOf })
 
+  it('nennt offene Starts je Ordner: der vorhandene Worktree ja, der Ort eines neuen nur für sich (worktree-management/11)', () => {
+    const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
+    const existing = plain.beginStart(starter, '/repo', 'posix', ['/repo.worktrees/a'])
+    const fresh = plain.beginStart(starter, '/repo', 'posix', ['/repo.worktrees'])
+    expect(plain.isStartingIn('/repo.worktrees/a')).toBe(true)
+    expect(plain.isStartingIn('/repo.worktrees/b')).toBe(false)
+    expect(plain.isStartingIn('/repo')).toBe(false)
+    existing()
+    expect(plain.isStartingIn('/repo.worktrees/a')).toBe(false)
+    expect(plain.isStartingIn('/repo.worktrees')).toBe(true)
+    fresh()
+    expect(plain.isStartingIn('/repo.worktrees')).toBe(false)
+  })
+
   it('der Ort des neuen Worktrees zählt mit, bevor Git ihn nennt', async () => {
     const starter = { id: pageId(), isDestroyed: () => false } as unknown as Page
     const done = plain.beginStart(starter, '/anderswo', 'posix', ['/repo.worktrees'])
