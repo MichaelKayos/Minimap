@@ -29,3 +29,9 @@ Bezug: Entscheidung 8 im Gespräch nach Welle 5; [codebase-quality/62](62-entsch
 ## Comments
 
 - 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
+- 2026-12-10, umgesetzt (nicht abgehakt).
+  - Änderung: `judgeHealth(report, max, ci = false)` liefert bei `unmeasured` mit `ci` `exit: 1`, sonst `exit: 0`; die reine Funktion bekommt die Umgebung als Parameter. `scripts/quality/quality.mjs` liest `CI` einmal (`env.CI === 'true' || '1'`; GitHub Actions setzt `CI=true`, das Repo hatte bisher keine eigene CI-Erkennung) und reicht es durch. Zusätzlich (Erweiterung, vom Auftrag genannt, nicht im Ticketentwurf): fehlt der `max-lines`-Bericht (`reports/eslint-max-lines.json`, codebase-quality/89), gilt dasselbe über die neue reine Funktion `judgeMissingMaxLinesReport(ci)` in `scripts/lib/max-lines-ceiling.mjs`.
+  - Doku: `docs/architecture.md` und `.scratch/codebase-quality/spec.md` je ein Halbsatz.
+  - Kriterium 1 (Tests): `tests/unit/scripts/health-ceiling.test.ts` (CI Exit 1, ohne CI Exit 0, gemessen unverändert) und `max-lines-ceiling.test.ts`; `npx vitest run --project node` auf beide Dateien: 12 Tests grün.
+  - Kriterium 2 (Lauf): ohne `coverage/coverage-final.json` und ohne Lint-Bericht: `CI=true npm run quality` endet mit Exit 1 (Meldungen „in der CI als Fehler gewertet. Erst `npm test` ausführen.“ bzw. `npm run lint`); ohne `CI` endet es mit Exit 0.
+  - Nicht geprüft: `npm run check` (Speicherregel), echter CI-Lauf.

@@ -5,17 +5,18 @@
  * Urteil über die Zahl der Funktionen über einer Schwelle.
  * `report`: `summary` (`functions_above_threshold`, `istanbul_matched`) und `findings` aus `fallow health --format json`.
  * `max`: der Deckel.
+ * `ci`: läuft die Prüfung in der CI (`CI=true`)? Dann ist ein fehlender Messwert (`unmeasured`) ein Fehler, sonst ein Hinweis.
  * Rückgabe: `status` `ok`, `unmeasured` (Coverage trifft keine Funktion, der Deckel gilt nicht), `lower`
  * (unter dem Deckel: Hinweis, ihn zu senken; kein Fehler, weil die Coverage je System verschieden ist) oder `over` (darüber); dazu `message` auf Deutsch und `exit` (0 oder 1).
  */
-export function judgeHealth(report, max) {
+export function judgeHealth(report, max, ci = false) {
   const { summary, findings } = report
   const found = summary.functions_above_threshold
   if (!summary.istanbul_matched) {
     return {
       status: 'unmeasured',
-      exit: 0,
-      message: `Die Coverage trifft keine Funktion (fehlt oder stammt aus einem anderen Ordner): CRAP wäre geschätzt, der Deckel (${max}) gilt nur gemessen und wird nicht geprüft. Erst \`npm test\` ausführen.`
+      exit: ci ? 1 : 0,
+      message: `Die Coverage trifft keine Funktion (fehlt oder stammt aus einem anderen Ordner): CRAP wäre geschätzt, der Deckel (${max}) gilt nur gemessen und wird ${ci ? 'in der CI als Fehler gewertet' : 'nicht geprüft'}. Erst \`npm test\` ausführen.`
     }
   }
   if (found === max) {

@@ -35,3 +35,16 @@ export function judgeMaxLines(files, max) {
     message: `${list}\n\n${found} Dateien über der Zeilengrenze, Deckel ${max}: Es kam eine hinzu. Die Datei teilen (jede Änderung an einer Datei über der Grenze teilt sie mit).`
   }
 }
+
+/**
+ * Urteil, wenn der Bericht von `npm run lint` fehlt (`reports/eslint-max-lines.json`).
+ * `ci`: läuft die Prüfung in der CI (`CI=true`)? Dann ein Fehler (`exit` 1), sonst ein Hinweis (`exit` 0).
+ * Rückgabe: `status` `unmeasured`, dazu `message` auf Deutsch und `exit`.
+ */
+export function judgeMissingMaxLinesReport(ci = false) {
+  return {
+    status: 'unmeasured',
+    exit: ci ? 1 : 0,
+    message: `Kein Bericht von \`npm run lint\` (reports/eslint-max-lines.json): der Deckel wird ${ci ? 'in der CI als Fehler gewertet' : 'nicht geprüft'}. Erst \`npm run lint\` ausführen.`
+  }
+}

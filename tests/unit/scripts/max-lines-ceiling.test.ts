@@ -1,6 +1,6 @@
 // Der Deckel für `max-lines` (codebase-quality/89): das Urteil mit erfundenen Pfaden, ohne ESLint.
 import { describe, expect, it } from 'vitest'
-import { judgeMaxLines, maxLinesFiles } from '../../../scripts/lib/max-lines-ceiling.mjs'
+import { judgeMaxLines, judgeMissingMaxLinesReport, maxLinesFiles } from '../../../scripts/lib/max-lines-ceiling.mjs'
 
 describe('maxLinesFiles', () => {
   it('nennt je Datei mit max-lines-Warnung den Pfad, sortiert und einmal', () => {
@@ -33,5 +33,18 @@ describe('judgeMaxLines', () => {
     expect(verdict.status).toBe('lower')
     expect(verdict.exit).toBe(0)
     expect(verdict.message).toContain('auf 2 senken')
+  })
+})
+
+describe('judgeMissingMaxLinesReport', () => {
+  it('lokal ein Hinweis ohne Fehler', () => {
+    expect(judgeMissingMaxLinesReport(false)).toMatchObject({ status: 'unmeasured', exit: 0 })
+    expect(judgeMissingMaxLinesReport()).toMatchObject({ exit: 0 })
+  })
+
+  it('in der CI ein Fehler, der auf npm run lint verweist', () => {
+    const verdict = judgeMissingMaxLinesReport(true)
+    expect(verdict).toMatchObject({ status: 'unmeasured', exit: 1 })
+    expect(verdict.message).toContain('npm run lint')
   })
 })
