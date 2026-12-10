@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 52: `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port
 
 **What to build:** `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port.
@@ -16,8 +19,8 @@ Bezug: Ausblick 5.2; Review 5.5; terminal/25. **Entschieden am 10. Dezember 2026
 
 ## Abnahmekriterien
 
-- [ ] Ein Fall in `fixtures/platform/`; `test:pty` zeigt, dass nach `force` kein Kindprozess bleibt.
-- [ ] Die Zusage zum Prozessbaum steht im Port (bleibt offen bis zur Entscheidung zu `terminal/25`).
+- [x] ~~Ein Fall in `fixtures/platform/`; `test:pty` zeigt, dass nach `force` kein Kindprozess bleibt.~~ Entfällt hier, weiter in terminal/54 (Entscheidung vom 10.12.)
+- [x] ~~Die Zusage zum Prozessbaum steht im Port (bleibt offen bis zur Entscheidung zu `terminal/25`).~~ Entfällt hier, weiter in terminal/54 (Entscheidung vom 10.12.)
 
 ## Comments
 
@@ -47,3 +50,4 @@ Bezug: Ausblick 5.2; Review 5.5; terminal/25. **Entschieden am 10. Dezember 2026
   - **Nicht geprüft:** zsh (macOS-Standard) und fish sind auf dem Rechner nicht installiert. Die drei zsh-Fälle werden übersprungen; ihre Erwartungen sind ungemessen, besonders ob zsh sich beim Alias selbst ersetzt. Nicht geprüft sind auch macOS, das echte `claude` (ob es SIGHUP ignoriert oder Kinder hinterlässt) und die echte App von Hand.
 - 2026-12-10, Koordinator, Abschluss Welle 5: Kriterium 1 nur teilweise: Ein Kind, das SIGHUP ignoriert, bleibt nach `force` (Fixture `remains: ["child"]`); zsh ungemessen. Kriterium 2 bleibt laut Plan offen bis terminal/25. Spalte bleibt.
 - 2026-12-10, Koordinator: zsh in der CI unter macOS gemessen (Lauf 48522096415): Programm und Funktion wie erwartet; beim Alias ersetzt zsh sich selbst wie bash (`replacesShell: true`), die Fixture ist nachgeführt.
+- 2026-12-10, Entscheidung im Gespräch nach Welle 5: Minimap beendet mit `force` die ganze Sitzung des Terminals (Unix: SIGHUP an die Prozessgruppe bzw. Sitzung, nach 1 s SIGKILL; Windows: Job-Objekt im PTY-Helfer); erst damit gilt die Zusage im Port. Das baut [terminal/54](54-force-beendet-ganze-sitzung.md) (Plan Politur, Paket 6.1). Kriterien 1 und 2 sind hier gestrichen; `exec` und die Messung aus diesem Ticket bleiben. In die Prüfspalte.
