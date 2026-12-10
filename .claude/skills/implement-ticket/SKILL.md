@@ -35,38 +35,43 @@ Offer research (`mattpocock-skills:research`, background agent, primary sources)
 
 Done when: the ticket is `ready-for-agent`, every criterion is buildable here, and no decision was changed without the user.
 
-## 4. Baseline and survey
+## 4. Survey
 
-In parallel:
+Dispatch a read-only `Explore` subagent (`model: sonnet`): every entry point the change touches with file:line, which ones must keep today's behaviour, where guards and prompts sit, and every unit and E2E test that asserts the old behaviour. From it, cut the work into **parts**: pieces that touch different files and can be built side by side (for example pure logic, main process, UI, docs).
 
-- Run `npm run check` on the untouched worktree, in the background, so later failures can be attributed.
-- Dispatch a read-only `Explore` subagent (`model: sonnet`): every entry point the change touches with file:line, which ones must keep today's behaviour, where guards and prompts sit, and every unit and E2E test that asserts the old behaviour.
-
-Done when: the baseline result is known and the survey names the entry points and the tests to change.
+Done when: the survey names the entry points and the tests to change, and you have the parts with the files each touches.
 
 ## 5. Implement
 
-Dispatch **one** writer subagent (`model: opus`; parallel writers collide in shared stores). Its brief carries:
+One writer subagent per part (`model: opus`; `sonnet` for a part that only changes text, docs, catalog entries or one small file). Parts that share a file go to the same writer. Several writers run in parallel, as many as the **resource budget** (`CLAUDE.md`) allows, each in its own worktree branched from the ticket branch (`git worktree add -b <branch>-<part> .claude/worktrees/<area>-<NN>-<part> <branch>`, `node_modules` linked from the ticket worktree); one writer works in the ticket worktree itself. Each brief carries:
 
 - the rule in your own words, with the cases that must stay as they are;
 - the survey's map, marked "verify before relying on it";
 - files another session is editing: add functions there rather than rework them, to keep the merge small;
 - the process: **red** first on the pure logic, then stores, then rewrite tests of the old behaviour (move guard coverage to cases where something really leaves, never drop it), then E2E, then the plan text the ticket names;
-- `npm run check` and `npm run quality:change` green, small German commits `<area>/<NN>: …` with the attribution line, no `--no-verify`, no push, ticket status untouched;
+- only the fast checks during the build: `npm run check:fast` and `npx vitest run <touched test files>`; never `npm run check`, E2E or coverage, which run once at the end;
+- small German commits `<area>/<NN>: …` with the attribution line, no `--no-verify`, no push, ticket status untouched;
 - a report: files, design choices, test counts, exact command results, what it did differently and why.
 
-Done when: the writer reports, with commit hashes.
+Merge the part branches into the ticket branch; a conflict goes back to the writer of the later branch. Then run `npm run check:fast` on the ticket branch.
 
-## 6. Review and verify
+Done when: every writer has reported with commit hashes, all parts are merged and `check:fast` is green.
 
-In parallel:
+## 6. Verify and review
 
-- A fresh reviewer subagent (`model: opus`, read-only) gets the ticket, the plan and the commit range, not your conclusion. It reports findings ranked P0–P2, each with file:line and a failure scenario.
-- You run `npm run check`, `npm run quality:change` and the full fake E2E stage yourself (`npm run build:e2e`, then `node tests/e2e/run.mjs --stage=fake`). When the branch carries unmerged work of another session, also run `quality:change -- --base <branch start>` so its findings are told apart from inherited ones. An E2E failure belongs to the change unless it also fails in a full run on the branch start (a detached worktree at that commit) or the full stage passes on rerun; passing alone (`MINIMAP_E2E_GREP`) does not clear it.
+Now the expensive runs, once: `npm run check`, `npm run quality:change` and the full fake E2E stage (`npm run build:e2e`, then `node tests/e2e/run.mjs --stage=fake`), side by side only as far as the resource budget allows. When the branch carries unmerged work of another session, also run `quality:change -- --base <branch start>` so its findings are told apart from inherited ones. A failure belongs to the change unless it also fails on the branch start (a detached worktree at that commit, checked only now that something failed) or the full stage passes on rerun; passing alone (`MINIMAP_E2E_GREP`) does not clear it.
 
-Send P0/P1 findings back to the same writer (`SendMessage`), then verify again.
+In parallel, fresh reviewer subagents (`model: opus`, read-only) get the ticket, the plan and the commit range, not your conclusion: one for the **spec** (every acceptance criterion), one for **standards** (`CLAUDE.md`, `docs/architecture.md`). They report findings ranked P0–P2, each with file:line and a failure scenario.
 
-Done when: check is green, `quality:change` adds no finding of this change, every E2E failure is fixed or shown to fail without the change, and no P0/P1 finding is open.
+Send failures and P0/P1 findings back to the writer of the part they belong to (`SendMessage`), one fix at a time, with `check:fast` after each.
+
+Done when: no P0/P1 finding is open and every failure is fixed or shown to fail without the change.
+
+## 6a. Improve and polish
+
+One pass over the ticket's change: the `simplify` skill on the commit range (reuse, duplication, names, dead code); for a screen, run the app (`run` skill), screenshot it at 1280 and 1030 px and compare it with the clickdummy and `DESIGN.md`, fixing gaps with the `impeccable` skill (`polish`). Then the expensive runs of step 6 once more.
+
+Done when: the pass is committed and check is green, `quality:change` adds no finding of this change, and the fake E2E stage passes.
 
 ## 7. Hand over
 
