@@ -208,6 +208,17 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     wrapper.unmount()
   })
 
+  it('löst einen relativen Pfad gegen den Arbeitsordner der Session auf', async () => {
+    const { wrapper, terminal, showFile, linksAt } = await mounted(true, ['web/src/foo.ts'])
+    useTerminalsStore().syncWithSessions([session({ id: 'a', cwd: 'C:\\umgebung\\web' })])
+    terminal.lines = ['Read(src/foo.ts)']
+    const [link] = (await linksAt(1)) ?? []
+    link!.activate(click, link!.text)
+    await flushPromises()
+    expect(showFile).toHaveBeenCalledExactlyOnceWith('web/src/foo.ts')
+    wrapper.unmount()
+  })
+
   it('macht in der Kachel keine Links und öffnet nichts', async () => {
     const { wrapper, api, terminal, showFile, linksAt } = await mounted(false)
     terminal.lines = ['src/foo.ts']

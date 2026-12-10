@@ -11,7 +11,7 @@ import { containsPath, entryInside, type PathPlatform } from '../../../shared/pa
 export interface PathContext {
   /** Die Wurzel der Umgebung. */
   root: string
-  /** Der Arbeitsordner der Session, absolut; unbekannt: nur die Wurzel. */
+  /** Der Arbeitsordner der Session, absolut; unbekannt: nur absolute Pfade. */
   cwd?: string | undefined
   platform: PathPlatform
 }
@@ -21,12 +21,11 @@ const ABSOLUTE = /^(?:\/|[a-z]:\/)/i
 
 /**
  * Wogegen ein relativer Pfad gilt, in dieser Reihenfolge. Liegt der
- * Arbeitsordner außerhalb der Umgebung (eine Session im Worktree), gegen
- * nichts: Seine Pfade meinen nicht die Dateien der Umgebung.
+ * Arbeitsordner außerhalb der Umgebung (eine Session im Worktree) oder ist er
+ * unbekannt, gegen nichts: Seine Pfade meinen vielleicht nicht die Dateien der Umgebung.
  */
 function basesOf({ root, cwd, platform }: PathContext): string[] {
-  if (cwd === undefined) return [root]
-  return containsPath(root, cwd, platform) ? [cwd, root] : []
+  return cwd !== undefined && containsPath(root, cwd, platform) ? [cwd, root] : []
 }
 
 /**

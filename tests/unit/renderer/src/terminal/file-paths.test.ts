@@ -13,8 +13,9 @@ describe('entriesOf', () => {
     expect(entriesOf('src\\foo.ts', windows)).toEqual(['src/foo.ts'])
   })
 
-  it('nimmt ohne bekannten Arbeitsordner die Wurzel', () => {
-    expect(entriesOf('./src/foo.ts', { ...unix, cwd: undefined })).toEqual(['src/foo.ts'])
+  it('löst ohne bekannten Arbeitsordner nur absolute Pfade auf: Es könnte eine Session im Worktree sein', () => {
+    expect(entriesOf('./src/foo.ts', { ...unix, cwd: undefined })).toEqual([])
+    expect(entriesOf('/home/a/app/src/foo.ts', { ...unix, cwd: undefined })).toEqual(['src/foo.ts'])
   })
 
   it('löst .. auf, solange der Pfad in der Umgebung bleibt', () => {
@@ -40,7 +41,7 @@ describe('entriesOf', () => {
 
   it('kennt für die Wurzel selbst keinen Eintrag', () => {
     expect(entriesOf('/home/a/app', unix)).toEqual([])
-    expect(entriesOf('.', { ...unix, cwd: undefined })).toEqual([])
+    expect(entriesOf('.', { ...unix, cwd: unix.root })).toEqual([])
   })
 
   it('löst in einer Session im Worktree nichts auf: Ihr Arbeitsordner liegt außerhalb der Umgebung', () => {
