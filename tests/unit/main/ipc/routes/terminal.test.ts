@@ -132,6 +132,7 @@ function world() {
           files: { folderAt: async () => true },
           whereabouts: () => found.promise,
           cwdInEnvironment: async () => ENVIRONMENT,
+          inRemovedWorktree: () => false,
           sessionIdOf: async () => sessionId,
           continuationOf: async () => undefined,
           terminals

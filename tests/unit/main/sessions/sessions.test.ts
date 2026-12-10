@@ -28,8 +28,14 @@ function sessionsWithFakes(
   {
     listed = [],
     roots = [],
+    removed = [],
     sessionCwdsChanged
-  }: { listed?: LocatedSession[]; roots?: string[]; sessionCwdsChanged?: (path: string) => void } = {}
+  }: {
+    listed?: LocatedSession[]
+    roots?: string[]
+    removed?: string[]
+    sessionCwdsChanged?: (path: string) => void
+  } = {}
 ) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
   const transcripts = {
@@ -71,6 +77,7 @@ function sessionsWithFakes(
     isStopping: () => false,
     recentEnvironments: () => [],
     worktreeRootsOf: () => roots,
+    removedWorktreesOf: () => removed,
     ...(sessionCwdsChanged && { sessionCwdsChanged }),
     log: { error: vi.fn() }
   })
@@ -163,6 +170,21 @@ it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach
 
   sessions.dispose()
   expect(attachments.size).toBe(0)
+})
+
+it('eine Session in einem aufgeräumten Worktree: Ihr Verlauf bleibt lesbar, Fortsetzen erkennt den Ort', async () => {
+  const environment = resolve('/demo')
+  const removed = resolve('/demo.worktrees/board-12')
+  const cwd = resolve('/demo.worktrees/board-12/src')
+  const listed = [{ sessionId: 'wt', cwd, summary: 'Im Worktree', lastModified: 1 }]
+  const { sessions } = sessionsWithFakes(undefined, { listed, removed: [removed] })
+  try {
+    expect(await sessions.cwdInEnvironment(environment, 'wt')).toBe(cwd)
+    expect(sessions.inRemovedWorktree(environment, cwd)).toBe(true)
+    expect(sessions.inRemovedWorktree(environment, resolve('/demo/src'))).toBe(false)
+  } finally {
+    sessions.dispose()
+  }
 })
 
 it('eine Session in einem Worktree neben dem Ordner gehört zur Umgebung: Anhängen und Fortsetzen finden sie', async () => {

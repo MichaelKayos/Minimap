@@ -92,6 +92,7 @@ export const failures = {
     folderMissing: (folder: string) => `Der Arbeitsordner „${folder}“ fehlt.`,
     inTerminal: 'Die Session läuft inzwischen in einem Terminal.',
     elsewhere: 'Die Session läuft inzwischen woanders.',
+    worktreeRemoved: 'Der Worktree dieser Session ist aufgeräumt. Sie lässt sich nur noch lesen.',
     newId: 'Die Session läuft inzwischen unter einer neuen ID weiter.',
     listFailed: (attachId: string, error: string) =>
       `Die Session ${attachId} läuft im Hintergrund, aber „claude agents --json“ ist gescheitert (${error}). ` +

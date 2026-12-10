@@ -32,6 +32,7 @@ function dependencies(cwd: string): ResumeDependencies {
     files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),
+    inRemovedWorktree: vi.fn(() => false),
     sessionIdOf: vi.fn(async () => undefined),
     continuationOf: vi.fn(async () => undefined),
     terminals
@@ -81,6 +82,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
     files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => folder),
+    inRemovedWorktree: vi.fn((_environmentPath: string, _cwd: string) => false),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),
     continuationOf: vi.fn(async () => undefined as string | undefined),
     terminals,
@@ -109,6 +111,17 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(await resumeSession(deps, '/umgebung', 'ohne-verlauf', owner)).toEqual(
       failed('gone', messages().failures.resume.noHistory)
     )
+    scopes.endScopeOf(owner)
+  })
+
+  it('in einem aufgeräumten Worktree: „gone“, nichts startet, auch wenn es den Ordner wieder gibt', async () => {
+    const deps = fake({ inRemovedWorktree: vi.fn(() => true) })
+    const owner = window()
+    expect(await resumeSession(deps, '/umgebung', 'im-worktree', owner)).toEqual(
+      failed('gone', messages().failures.resume.worktreeRemoved)
+    )
+    expect(deps.inRemovedWorktree).toHaveBeenCalledWith('/umgebung', folder)
+    expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
     scopes.endScopeOf(owner)
   })
 

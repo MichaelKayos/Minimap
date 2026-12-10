@@ -61,6 +61,7 @@ export function sessionActions(sessions: Sessions, sources: ActionSources): Sess
       files,
       whereabouts: sessions.whereabouts,
       cwdInEnvironment: sessions.cwdInEnvironment,
+      inRemovedWorktree: sessions.inRemovedWorktree,
       sessionIdOf: sessions.sessionIdOfAttachId,
       continuationOf,
       terminals
