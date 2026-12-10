@@ -94,6 +94,8 @@ function fakeMenus(): MenuHost {
 /** Die Aufzeichnung (Port `Diagnostics`): Es läuft keine, das Beenden hat nichts zu speichern. */
 function fakeDiagnostics(): Diagnostics {
   return {
+    crashFolder: () => join(folder, 'crashDumps'),
+    startCrashReports: vi.fn(() => void started.order.push('absturzberichte')),
     diagnosticFolder: () => join(folder, 'diagnostics'),
     diagnosticsRecording: () => false,
     startDiagnostics: vi.fn(async () => {}),
@@ -267,6 +269,8 @@ describe('compose', () => {
       'hülle.einzigeInstanz',
       'hülle.angaben',
       'fenster.anlegen',
+      // Vor „bereit“ (technik/183).
+      'absturzberichte',
       'hülle.dunkel',
       'hülle.on:web-contents-created',
       'hülle.on:before-quit',

@@ -223,6 +223,8 @@ function build(
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
+  // Vor `ready`; die Berichte bleiben auf dem Rechner (technik/183).
+  diagnostics.startCrashReports()
 
   const sessions = createSessions({
     platform,

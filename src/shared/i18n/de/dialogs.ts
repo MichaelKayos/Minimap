@@ -7,7 +7,8 @@ export const dialogs = {
   diagnostics: {
     startFailed: 'Die Aufzeichnung ließ sich nicht starten.',
     stopFailed: 'Die Aufzeichnung ließ sich nicht vollständig speichern.',
-    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.'
+    folderFailed: 'Der Diagnoseordner ließ sich nicht öffnen.',
+    crashFolderFailed: 'Der Ordner der Absturzberichte ließ sich nicht öffnen.'
   },
   about: {
     message: 'Minimap',

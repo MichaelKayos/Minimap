@@ -88,7 +88,8 @@ describe.each(['darwin', 'win32'] as const)('menuTemplate (%s)', (host) => {
       ['Protokoll-Ordner öffnen', undefined],
       ['Performance-Aufzeichnung starten', undefined],
       ['Aufzeichnung speichern', undefined],
-      ['Diagnoseordner öffnen', undefined]
+      ['Diagnoseordner öffnen', undefined],
+      ['Absturzberichte-Ordner öffnen', undefined]
     ])
   })
 
@@ -238,7 +239,8 @@ describe('Wörter, Entwickler-Einträge und Hilfe (Feinschliff 15)', () => {
       '—',
       'Performance-Aufzeichnung starten',
       'Aufzeichnung speichern',
-      'Diagnoseordner öffnen'
+      'Diagnoseordner öffnen',
+      'Absturzberichte-Ordner öffnen'
     ])
     ;(help.submenu as MenuItemConstructorOptions[])[0]!.click!(undefined as never, undefined, undefined as never)
     expect(actions.run).toHaveBeenCalledWith(noPage, 'about')

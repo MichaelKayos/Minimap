@@ -231,4 +231,21 @@ describe('installMenu', () => {
       expect(page.send).toHaveBeenCalledOnce()
     })
   })
+
+  describe('Ordner der Absturzberichte', () => {
+    it('öffnet den Ordner von Chromium', async () => {
+      const made = menuParts()
+      const openFolder = vi.fn(() => Promise.resolve(null))
+      Object.assign(made.parts, {
+        diagnostics: { diagnosticsRecording: () => false, crashFolder: () => '/abstürze' },
+        host: { dialog: {}, shell: { openFolder } }
+      })
+      installMenu(made.parts).dispose()
+      const menuActions = made.native.menus.setAppMenu.mock.calls[0]?.[0] as MenuActions
+
+      menuActions.run({ page: null, checked: false }, 'diagnostics-crash-folder')
+
+      await vi.waitFor(() => expect(openFolder).toHaveBeenCalledWith('/abstürze'))
+    })
+  })
 })
