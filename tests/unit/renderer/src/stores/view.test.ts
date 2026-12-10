@@ -332,6 +332,30 @@ describe('Zur Zeile springen (terminal/56)', () => {
     expect(view.jumpOf(pane)).toBeUndefined()
   })
 
+  it('verfällt, wenn sein Feld geht', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    await view.navigate({ type: 'split', edge: 'right', content: file('b.md') })
+    await view.navigate({ type: 'close', pane })
+    expect(view.jumpOf(pane)).toBeUndefined()
+  })
+
+  it('verfällt, wenn sein Feld eine andere Datei zeigt; zurück zur Datei springt es nicht mehr', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    await view.navigate({ type: 'replace', pane, content: file('b.md') })
+    expect(view.jumpOf(pane)).toBeUndefined()
+    await view.navigate({ type: 'replace', pane, content: file('src/foo.ts') })
+    expect(view.jumpOf(pane)).toBeUndefined()
+  })
+
+  it('bleibt, solange die Anordnung nur behalten ist (zurück zum Raster)', async () => {
+    await view.showFile('src/foo.ts', { line: 42 })
+    const pane = view.paneOfFile('src/foo.ts')!
+    await view.park()
+    expect(view.jumpOf(pane)).toEqual({ path: 'src/foo.ts', line: 42 })
+  })
+
   it('ohne Ziel springt nichts', async () => {
     await view.showFile('src/foo.ts')
     expect(view.jumpOf(view.paneOfFile('src/foo.ts')!)).toBeUndefined()

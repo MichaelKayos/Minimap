@@ -123,6 +123,7 @@ export const useViewStore = defineStore('view', () => {
     maximized.value = after.maximized
     paneCount = after.paneCount
     if (after.view === before.view && after.parked === before.parked) return
+    dropStaleJumps()
     const change = {
       before: before.view,
       after: after.view,
@@ -350,6 +351,20 @@ export const useViewStore = defineStore('view', () => {
   /** Der Sprung, der im Feld auf seine Vorschau wartet. */
   function jumpOf(pane: PaneId): Jump | undefined {
     return jumps.value.get(pane)
+  }
+
+  /**
+   * Sprünge, deren Feld gegangen ist oder eine andere Datei zeigt, verfallen:
+   * Sonst spränge die Datei später, wieder geladen, zu einer alten Zeile.
+   */
+  function dropStaleJumps(): void {
+    if (!jumps.value.size) return
+    const shown = new Map(arrangementPanes.value.map(({ id, content }) => [id, content]))
+    const kept = [...jumps.value].filter(([pane, { path }]) => {
+      const content = shown.get(pane)
+      return content?.kind === 'file' && content.path === path
+    })
+    if (kept.length < jumps.value.size) jumps.value = new Map(kept)
   }
 
   /** Die Vorschau hat den Sprung ausgeführt oder verworfen: Er gilt nur einmal. */
