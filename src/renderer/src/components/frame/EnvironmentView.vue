@@ -37,6 +37,7 @@ import { useDrawerStore } from '../../stores/drawer'
 import { drawerWidth } from '../../shell/sidebar-width'
 import type { SidebarTab } from '../../../../shared/contract/app'
 import type { Session } from '../../../../shared/session'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { canOpen } from '../../sessions/session-facts'
 import { useDialogsStore } from '../../stores/dialogs'
@@ -65,6 +66,8 @@ import RasterNotice from './RasterNotice.vue'
 import SidePanel from './SidePanel.vue'
 import SessionTile from '../sessions/SessionTile.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
+import ShellTerminal from '../terminal/ShellTerminal.vue'
+import ShellTile from '../terminal/ShellTile.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
 
 // Erst beim Öffnen des Boards.
@@ -77,6 +80,7 @@ const props = defineProps<{ environment: Environment }>()
 const store = useSessionsStore()
 const sidebarWidth = useSidebarStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const dialogs = useDialogsStore()
 const entryMenu = useEntryMenuStore()
 const sessionMenu = useSessionMenuStore()
@@ -128,6 +132,19 @@ function setPaneStage(pane: string, stage: HTMLElement | undefined): void {
 function targetOf(sessionId: string): HTMLElement | undefined {
   const pane = mainView.paneOfTerminal(sessionId)
   return pane === undefined ? tileSlots.get(sessionId) : paneStages.get(pane)
+}
+
+/** Nach der Nummer der Shell die Stelle auf ihrer Kachel (`ShellTile.vue`, terminal/42). */
+const shellSlots = shallowReactive(new Map<string, HTMLElement>())
+function setShellSlot(shellId: string, slot: HTMLElement | undefined): void {
+  if (slot) shellSlots.set(shellId, slot)
+  else shellSlots.delete(shellId)
+}
+
+/** Wohin das Terminal der Shell gehört: in ihr Feld, sonst auf ihre Kachel. */
+function shellTargetOf(shellId: string): HTMLElement | undefined {
+  const pane = shells.paneOf(shellId)
+  return pane === undefined ? shellSlots.get(shellId) : paneStages.get(pane)
 }
 
 /** Ein neuer Wert baut das Terminal neu, nach jedem Neuverbinden. */
@@ -737,7 +754,11 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             @toggle="toggleFilter"
             @show-all="showAll"
           />
-          <div class="raster" :class="{ empty: store.sessions && !tiles.length }" @keydown="moveInRaster">
+          <div
+            class="raster"
+            :class="{ empty: store.sessions && !tiles.length && !shells.shells.length }"
+            @keydown="moveInRaster"
+          >
             <NewSessionCard />
             <RasterNotice :empty="!tiles.length" />
             <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
@@ -749,6 +770,14 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
               :provisional="tile.provisional"
               @open="openTile(tile)"
               @slot="setTileSlot"
+            />
+            <!-- Die Shells als eigener Block hinter allen Sessions, nach Erstellung; kein Status, also kein Filter (terminal/42). -->
+            <ShellTile
+              v-for="shell in shells.shells"
+              :key="`shell:${shell.id}`"
+              :class="{ 'filtered-out': !!statusFilter }"
+              :shell="shell"
+              @slot="setShellSlot"
             />
           </div>
         </div>
@@ -787,6 +816,13 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             :session-id="id"
             :fullscreen="inPane(id)"
             :target="targetOf(id)"
+          />
+          <ShellTerminal
+            v-for="shell in shells.shells"
+            :key="`shell:${shell.id}`"
+            :shell-id="shell.id"
+            :fullscreen="shells.paneOf(shell.id) !== undefined"
+            :target="shellTargetOf(shell.id)"
           />
         </div>
       </div>

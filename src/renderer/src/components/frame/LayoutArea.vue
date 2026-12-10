@@ -21,9 +21,11 @@ import type { Pane } from '../../shell/layout'
 import { paneAnnouncement, paneFacts, type PaneFacts } from '../../shell/pane-announcement'
 import { startTitle } from '../../sessions/session-facts'
 import { sessionStatusWord } from '../../sessions/status'
+import { shellStateWord, shellTitle } from '../../terminal/shell-facts'
 import { arrange, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
 import { useTerminalsStore } from '../../stores/terminals'
+import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
 import LayoutPane from './LayoutPane.vue'
 import SplitDivider from './SplitDivider.vue'
@@ -42,6 +44,7 @@ const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | 
 const mainView = useViewStore()
 const drag = useDragStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const t = useMessages()
 const scroller = useTemplateRef('scroller')
 const viewport = ref({ width: 0, height: 0 })
@@ -101,9 +104,19 @@ watch(
 const factsOf = ({ content }: Pane): PaneFacts =>
   paneFacts(
     content,
-    (id) => {
-      const session = props.sessions.find((candidate) => candidate.id === id)
-      return { title: startTitle(session, terminals.builds.get(id), false), status: sessionStatusWord(session?.status) }
+    {
+      session: (id) => {
+        const session = props.sessions.find((candidate) => candidate.id === id)
+        return {
+          title: startTitle(session, terminals.builds.get(id), false),
+          status: sessionStatusWord(session?.status)
+        }
+      },
+      shell: (id) => {
+        const shell = shells.byId(id) ?? { state: 'ended' as const }
+        const texts = t.value.environment.shell
+        return { title: shellTitle(shell, texts), status: shellStateWord(shell, texts) }
+      }
     },
     t.value.environment.pane.empty
   )

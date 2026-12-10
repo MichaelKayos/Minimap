@@ -207,6 +207,17 @@ export const environment = {
     restore: 'Anordnung wiederherstellen',
     handle: 'Feld verschieben: Kopfzeile auf den Rand eines anderen Feldes ziehen'
   },
+  /** Eine Shell: ein Terminal ohne Claude (terminal/42, Begriff **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'Neues Terminal',
+    /** Bis die Shell selbst einen Titel setzt (terminal/47): „Terminal“ und der Ordnername. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    kind: 'Terminal',
+    open: 'offen',
+    ended: 'beendet',
+    connecting: 'Terminal wird verbunden',
+    openNamed: (title: string) => `Terminal öffnen: ${title}`
+  },
   subagents: {
     label: 'Subagents',
     status: 'Subagent-Status',

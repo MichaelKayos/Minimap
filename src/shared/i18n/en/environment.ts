@@ -189,6 +189,17 @@ export const environment: EnvironmentMessages = {
     restore: 'Restore layout',
     handle: 'Move pane: drag the header onto the edge of another pane'
   },
+  /** A shell: a terminal without Claude (terminal/42, term **Shell** in GLOSSARY.md). */
+  shell: {
+    newTerminal: 'New terminal',
+    /** Until the shell sets a title itself (terminal/47): “Terminal” and the folder name. */
+    title: (folder: string) => (folder ? `Terminal · ${folder}` : 'Terminal'),
+    kind: 'Terminal',
+    open: 'open',
+    ended: 'exited',
+    connecting: 'Connecting terminal',
+    openNamed: (title: string) => `Open terminal: ${title}`
+  },
   subagents: {
     label: 'Subagents',
     status: 'Subagent status',

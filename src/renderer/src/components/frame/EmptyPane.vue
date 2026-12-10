@@ -3,7 +3,8 @@
  * Ein leeres Feld (app-rahmen/38): Es entsteht mit Cmd/Ctrl+Shift+D oder
  * Cmd/Ctrl+Shift+U oder über „Rechts teilen“ und „Unten teilen“ im ⋯-Menü. Es
  * bietet „Session wählen“ (das Raster-Popup für dieses Feld), „Neue Session“
- * (Schnellstart in diesem Feld) und „Datei wählen“ (die Dateisuche, Ziel ist
+ * (Schnellstart in diesem Feld), „Neues Terminal“ (eine Shell in diesem Feld,
+ * terminal/42) und „Datei wählen“ (die Dateisuche, Ziel ist
  * dieses Feld, weil es aktiv ist). Bricht man ab, bleibt es leer.
  */
 import { computed } from 'vue'
@@ -13,6 +14,7 @@ import { usePaneHandle } from '../../composables/use-pane-handle'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDragStore } from '../../stores/drag'
 import { useNewSessionStore } from '../../stores/new-session'
+import { useShellsStore } from '../../stores/shells'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import MaximizeButton from './MaximizeButton.vue'
@@ -24,6 +26,7 @@ const drag = useDragStore()
 const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
 const terminals = useTerminalsStore()
+const shells = useShellsStore()
 const t = useMessages()
 
 const starting = computed(() => newSessions.startingPanes.has(props.pane))
@@ -73,6 +76,9 @@ function chooseFile(): void {
           </button>
           <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
             {{ t.environment.pane.newSession }}
+          </button>
+          <button type="button" class="button new-terminal-here" @click="shells.openInto(pane)">
+            {{ t.environment.shell.newTerminal }}
           </button>
           <button type="button" class="button choose-file" @click="chooseFile">
             {{ t.environment.pane.chooseFile }}
