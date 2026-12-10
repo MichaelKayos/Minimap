@@ -726,7 +726,7 @@ Die früheren Wellen 4 und 5, dazu die Marken für IDs und Pfade. Die Pakete aus
 | 5.4 | technik/184 | Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen | `technik` | task | S | 5.1 | `sonnet` |
 | 5.5 | terminal/51 | Dauerlast messen: Ausgabe schneller, als das Terminal malt | `terminal` | research | S | – | `sonnet` |
 | 5.6 | terminal/52 | `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port | `terminal` | task | S | – | `opus` |
-| 5.7 | sessions/51 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
+| 5.7 | sessions/54 | Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet | `sessions` | research | S | – | `sonnet` |
 | 5.8 | sessions/52 | Abweichungen von Claude Code sichtbar machen | `sessions` | task | M | – | `sonnet` |
 | 5.9 | sessions/53 | Rangfolge der Status als vollständige Tabelle | `sessions` | task | S | – | `sonnet` |
 | 5.10 | terminal/53 | Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß | `terminal` | task | S | 5.5 | `sonnet` |
