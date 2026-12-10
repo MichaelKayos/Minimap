@@ -1,8 +1,9 @@
 /**
  * Was Minimap über einen Worktree weiß, Git aber nicht (worktree-management/08,
  * Spec „Besitzer“): je Ordner der Umgebung in `userData/worktrees.json`, ein
- * Schlüssel je Umgebung, darin je Worktree der Besitzer, wenn ihn der
- * Branch-Name nicht sagt, die Basis und auf welchem Branch er schon einmal
+ * Schlüssel je Umgebung, darin je Worktree der Besitzer (gemerkt beim Anlegen,
+ * worktree-management/04; er gilt vor dem Branch-Namen), die Basis und auf
+ * welchem Branch er schon einmal
  * Commits voraus hatte. Ungültige Teile fallen weg, nie die Datei. Pfade gelten
  * als Schlüssel in einer Schreibweise (`pathKey`): unter Windows ohne Groß und
  * klein und mit `/`, wie Git sie nennt.

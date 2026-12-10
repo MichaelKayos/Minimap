@@ -9,16 +9,15 @@
  */
 import { parseCheckoutStatus } from '../../shared/git/checkout-status'
 import { gitAvailability } from '../../shared/git/git-availability'
-import { commitCountOf, parseWorktreeList, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { commitCountOf, type WorktreeEntry } from '../../shared/git/worktree-output'
 import {
-  linkedWorktrees,
   ownerOfBranch,
   worktreeRootOf,
   worktreeState,
   type WorktreeState,
   type WorktreeView
 } from '../../shared/git/worktrees'
-import type { PathPlatform } from '../../shared/path-containment'
+import { cwdMatches, type PathPlatform } from '../../shared/path-containment'
 import { git } from '../../shared/contract/git'
 import { poll } from '../../shared/util/follow'
 import { publish } from '../page/publish'
@@ -30,6 +29,7 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { Page } from '../ports/page'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
+import { listOf, NOT_MAIN } from './worktree-list'
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 
@@ -55,29 +55,6 @@ interface WorktreeSources {
 
 /** Die Zahl der Commits voraus, gemerkt je Worktree für ein Paar aus seinem und dem Commit der Basis. */
 type AheadCache = Map<string, { key: string; ahead: number }>
-
-/** Ein Blick, der nichts zeigt: Der Ordner ist nicht der Hauptordner des Repos. */
-export const NOT_MAIN = 'not-main'
-
-/**
- * Ein Blick: der Hauptordner und seine verknüpften Worktrees. `undefined`: Git
- * sagte gerade nichts Lesbares. Verglichen werden die echten Pfade beider
- * Seiten, so zählt ein Fenster über eine Verknüpfung als derselbe Ordner.
- */
-export async function listOf(
-  environmentPath: string,
-  { cli, files, platform }: Pick<WorktreeSources, 'cli' | 'files' | 'platform'>
-) {
-  const run = await cli.listWorktrees(environmentPath)
-  if ('reason' in run || run.exitCode !== 0) return undefined
-  const entries = parseWorktreeList(run.stdout)
-  if (!entries) return undefined
-  const [main, ...rest] = entries
-  const real = async (path: string) => (await files.realPath(path)) ?? path
-  const resolved = main ? [{ ...main, path: await real(main.path) }, ...rest] : entries
-  const linked = linkedWorktrees(resolved, await real(environmentPath), platform)
-  return linked ? { main, linked } : NOT_MAIN
-}
 
 /** Einträge aus `git status` im Worktree; `null` bei einem Fehler, nie „keine“. */
 async function changesIn(folder: string, cli: GitCli): Promise<number | null> {
@@ -306,18 +283,33 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
   const windows = new WindowPart<WorktreesOfWindow>()
   /** Die Ordner je Beobachter; je Umgebung gelten die aller ihrer Fenster. */
   const watched = new Map<WorktreesOfWindow, { environmentPath: string; paths: string[] }>()
+  /**
+   * Gerade angelegte Worktrees je Umgebung: Sie gelten sofort als Ordner der
+   * Umgebung, nicht erst, wenn ein Beobachter sie gelistet hat. So findet ein
+   * zweiter Start (Vertrauensfrage, „Erneut versuchen“) seinen Worktree auch,
+   * während der Beobachter noch nachsieht.
+   */
+  const fresh = new Map<string, string[]>()
 
   function rootsOf(environmentPath: string): readonly string[] {
     const paths = [...watched.values()].flatMap((entry) =>
       entry.environmentPath === environmentPath ? entry.paths : []
     )
-    return [...new Set(paths)]
+    return [...new Set([...paths, ...(fresh.get(environmentPath) ?? [])])]
   }
+
+  const samePath = (a: string, b: string) => cwdMatches(a, b, sources.platform) && cwdMatches(b, a, sources.platform)
 
   function setRoots(owner: WorktreesOfWindow, environmentPath: string, paths: string[] | undefined): void {
     const before = rootsOf(environmentPath)
     if (paths) watched.set(owner, { environmentPath, paths })
     else watched.delete(owner)
+    // Hat ein Beobachter den neuen Worktree gelistet, gilt seine Liste.
+    const waiting = (fresh.get(environmentPath) ?? []).filter(
+      (path) => !paths?.some((listed) => samePath(listed, path))
+    )
+    if (waiting.length) fresh.set(environmentPath, waiting)
+    else fresh.delete(environmentPath)
     const after = rootsOf(environmentPath)
     if (before.length !== after.length || before.some((path, index) => path !== after[index])) rootsChanged()
   }
@@ -354,7 +346,11 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     request: Extract<WorktreeRequest, { kind: 'new' }>
   ): Promise<NewWorktreeResult> {
     const created = await createWorktree(environmentPath, request, sources, memory)
-    if ('path' in created) sessionsChanged(environmentPath)
+    if ('path' in created) {
+      fresh.set(environmentPath, [...(fresh.get(environmentPath) ?? []), created.path])
+      rootsChanged()
+      sessionsChanged(environmentPath)
+    }
     return created
   }
 

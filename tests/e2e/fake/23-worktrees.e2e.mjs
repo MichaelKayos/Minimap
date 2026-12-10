@@ -133,14 +133,16 @@ nordlicht(({ openProject }) => {
       const form = find('dialog[open]')
       const choice = find('select.worktree-choice', form)
       await expect(choice).toBeEnabled()
-      await choice.selectOption('new')
+      await choice.selectOption({ value: 'new' })
       await expect(find('select.worktree-base', form)).toHaveValue('main')
       await expect(find('input.worktree-branch', form)).toHaveValue(/^minimap\/session-[0-9a-f]{4}$/)
       await find('textarea', form).fill('langsamer Start')
       await find('button*=Starten', form).click()
       // Der Schritt steht vorn im Aufbau und wird fertig.
       await expect(find('.start-steps')).toContainText('Worktree angelegt')
-      // Im Raster gehört die Session zur Umgebung; ihre Kachel nennt den Worktree.
+      // Erst wenn der Start steht, zurück ins Raster: Dort gehört die Session zur
+      // Umgebung, und ihre Kachel nennt den Worktree.
+      await expect(find('.start-steps')).not.toBeAttached()
       await backToGrid()
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
     })

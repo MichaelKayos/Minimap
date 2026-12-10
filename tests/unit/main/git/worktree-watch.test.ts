@@ -403,6 +403,32 @@ describe('createWorktrees', () => {
     scopes.endScopeOf(window)
   })
 
+  it('ein gerade angelegter Worktree gehört sofort zur Umgebung, nicht erst nach dem nächsten Blick (worktree-management/04)', async () => {
+    const rootsChanged = vi.fn()
+    const worktrees = createWorktrees({
+      cli: fakeGitCli({
+        version: VERSION,
+        head: HEAD,
+        listBranches: gitOutput('refs/heads/main\n'),
+        listWorktrees: listing([]),
+        status: CLEAN,
+        addWorktree: gitOutput('')
+      }),
+      files: folders('/repo'),
+      platform: 'posix',
+      sessionCwdsOf: () => [],
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged
+    })
+    expect(await worktrees.create('/repo', { kind: 'new', base: 'main', short: '7f3a' })).toEqual({
+      path: '/repo.worktrees/session-7f3a'
+    })
+    // Kein Fenster hat nachgesehen: Ein zweiter Start findet den Ordner trotzdem.
+    expect(worktrees.rootsOf('/repo')).toEqual(['/repo.worktrees/session-7f3a'])
+    expect(rootsChanged).toHaveBeenCalledTimes(1)
+  })
+
   it('gleiche Ordner melden nichts', async () => {
     const { worktrees, rootsChanged, scopes } = world()
     const one = page(4)
