@@ -62,17 +62,20 @@ const t = useMessages()
   align-items: center;
 }
 
-.status-word.empty::before {
-  display: none;
-}
-
 .status-word::before {
+  /* Im Flex ohne Wirkung; mit Worktree (inline, unten) braucht der Punkt sie für seine Größe. */
+  display: inline-block;
   width: 7px;
   height: 7px;
   flex: none;
   background: currentColor;
   border-radius: 50%;
   content: '';
+}
+
+/* Ohne Statuswort auch kein Punkt, mit und ohne Worktree: Die Farbe steht nie allein. */
+.status-word.empty::before {
+  display: none;
 }
 
 /*
@@ -86,9 +89,7 @@ const t = useMessages()
   white-space: nowrap;
 }
 
-/* Ohne Statuswort auch kein Punkt, wie ohne Worktree: Die Farbe steht nie allein. */
-.with-worktree .status-word:not(.empty)::before {
-  display: inline-block;
+.with-worktree .status-word::before {
   margin-inline-end: 5px;
   vertical-align: 1px;
 }
