@@ -7,6 +7,7 @@ import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktree
 import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
 import { m } from '../composables/use-i18n'
 import type { TicketLink } from '../shell/dialog-preset'
+import { mergeRequest } from '../sessions/worktree-merge'
 import { reportError } from '../shell/report-error'
 import {
   NEW_WORKTREE,
@@ -47,7 +48,7 @@ export interface WorktreeBusyQuestion {
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
   shell: false,
-  merge: false,
+  merge: true,
   cleanUp: false,
   removeEntry: false,
   startIn: true
@@ -100,8 +101,37 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   /** „Im Terminal öffnen“: eine Shell im Worktree; kommt mit der Shell (terminal/29), bis dahin gesperrt. */
   function openShell(_path: string): void {}
 
-  /** „Zusammenführen …“ (Q16): die Vorlage „Worktree zusammenführen“; kommt mit worktree-management/10. */
-  function merge(_path: string): void {}
+  /**
+   * Der Worktree, für den die Auswahl der Vorlage von „Zusammenführen …“
+   * offen ist (`WorktreeMergePicker.vue` in `EnvironmentDialogs.vue`).
+   */
+  const merging = ref<string>()
+
+  /** „Zusammenführen …“ (Q16, worktree-management/10): öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“. */
+  function merge(path: string): void {
+    merging.value = path
+  }
+
+  function closeMerge(): void {
+    merging.value = undefined
+  }
+
+  /**
+   * Startet die gewählte Vorlage im Worktree der Auswahl, ohne einen neuen
+   * anzulegen (`existing`), mit der gemerkten Wahl. Die Auswahl schließt
+   * vorher. Minimap selbst startet dafür kein `git` (ADR 0016).
+   */
+  async function startMerge(name: string, prompt: string): Promise<void> {
+    const path = merging.value
+    if (path === undefined) return
+    merging.value = undefined
+    try {
+      const choices = await api.newSession.choices()
+      await useNewSessionStore().startNewSession(mergeRequest(choices, path, name, prompt))
+    } catch (error) {
+      reportError('Worktree über eine Session zusammenführen', error)
+    }
+  }
 
   /** „Aufräumen“ mit Rückfrage (Q17, Q25); kommt mit worktree-management/11. */
   function cleanUp(_path: string): void {}
@@ -231,7 +261,10 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     openFolder,
     copyPath,
     openShell,
+    merging,
     merge,
+    closeMerge,
+    startMerge,
     cleanUp,
     removeEntry,
     startSessionIn

@@ -36,6 +36,11 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     ['listBranches', (cli) => cli.listBranches('/repo'), ['for-each-ref', '--format=%(refname)', 'refs/heads']],
     ['listWorktrees', (cli) => cli.listWorktrees('/repo'), [...longPaths, 'list', '--porcelain']],
     [
+      'listIgnored',
+      (cli) => cli.listIgnored('/repo'),
+      ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--no-empty-directory', '-z']
+    ],
+    [
       'countCommits',
       (cli) => cli.countCommits('/repo', 'main', 'minimap/feat/01-a'),
       ['rev-list', '--count', 'main..minimap/feat/01-a', '--']
@@ -98,7 +103,8 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       cli.unlockWorktree('/r', '/w'),
       cli.removeWorktree('/r', '/w'),
       cli.deleteBranch('/r', 'b'),
-      cli.pruneWorktrees('/r')
+      cli.pruneWorktrees('/r'),
+      cli.listIgnored('/r')
     ])
     const all = runGit.mock.calls.flatMap(([args]) => args)
     expect(all).not.toContain('--force')

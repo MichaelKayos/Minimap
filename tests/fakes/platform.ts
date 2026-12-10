@@ -36,12 +36,28 @@ const LIST_WORKTREES = JSON.stringify(['-c', 'core.longpaths=true', 'worktree', 
 const argsMatch = (recorded: readonly string[], args: readonly string[]): boolean =>
   recorded.length === args.length && recorded.every((arg, index) => arg === '*' || arg === args[index])
 
-/** Was `git worktree add … -b <branch> -- <pfad> <basis>` angelegt hätte: Ordner und Eintrag in der Liste. */
-async function addWorktree(args: readonly string[], answers: RecordedGit[]): Promise<void> {
+/** Eingecheckte Dateien, die ein neuer Worktree wie beim Auschecken mitbekommt (worktree-management/06). */
+const CHECKED_IN = ['.minimap/worktree.json']
+
+async function copyCheckedIn(repo: string, worktree: string): Promise<void> {
+  for (const file of CHECKED_IN) {
+    const text = await readFile(join(repo, file), 'utf8').catch(() => undefined)
+    if (text === undefined) continue
+    await mkdir(join(worktree, file, '..'), { recursive: true })
+    await writeFile(join(worktree, file), text)
+  }
+}
+
+/**
+ * Was `git worktree add … -b <branch> -- <pfad> <basis>` angelegt hätte: Ordner
+ * und Eintrag in der Liste, dazu die Dateien aus `CHECKED_IN`, die im Hauptordner liegen.
+ */
+async function addWorktree(args: readonly string[], answers: RecordedGit[], repo: string | undefined): Promise<void> {
   const branch = args[args.indexOf('-b') + 1]
   const path = args[args.indexOf('--') + 1]
   if (!branch || !path) return
   await mkdir(path, { recursive: true })
+  if (repo) await copyCheckedIn(repo, path)
   const gitPath = isWindows ? path.replaceAll('\\', '/') : path
   const entry = `worktree ${gitPath}\nHEAD ${'e'.repeat(40)}\nbranch refs/heads/${branch}\nlocked\n\n`
   const next = answers.map((answer) =>
@@ -205,7 +221,7 @@ export const platform: HostPlatform = {
     const recorded = answers.find(
       (answer) => argsMatch(answer.args, args) && (answer.cwd === undefined || sameFolder(answer.cwd, options.cwd))
     )
-    if (recorded?.addsWorktree) await addWorktree(args, answers)
+    if (recorded?.addsWorktree) await addWorktree(args, answers, options.cwd)
     return recorded ? { stdout: recorded.stdout, stderr: '', exitCode: recorded.exitCode ?? 0 } : { reason: 'missing' }
   },
   claudeInstallCommand: isWindows

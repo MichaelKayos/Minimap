@@ -57,6 +57,16 @@ export function gitCliOn(platform: Pick<HostPlatform, 'runGit'>): GitCli {
     unlockWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'unlock', '--', path]),
     removeWorktree: (repo, path) => inRepo(repo, [...WORKTREE, 'remove', '--', path], WORKTREE_WRITE_TIMEOUT_MS),
     deleteBranch: (repo, branch) => withRefs([branch], () => inRepo(repo, ['branch', '-d', '--', branch])),
-    pruneWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'prune'])
+    pruneWorktrees: (repo) => inRepo(repo, [...WORKTREE, 'prune']),
+    listIgnored: (repo) =>
+      inRepo(repo, [
+        'ls-files',
+        '--others',
+        '--ignored',
+        '--exclude-standard',
+        '--directory',
+        '--no-empty-directory',
+        '-z'
+      ])
   }
 }

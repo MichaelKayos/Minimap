@@ -4,6 +4,7 @@
  * Die Vorlage ist Teil der Workflow-Einstellungen, die Nutzer ändern können.
  * Nur die Vorgabe richtet sich nach der Sprache beim ersten Öffnen.
  */
+import { fillWorktreePlaceholders, type AgentWorktree } from '../git/worktree-agent'
 import type { Language } from '../i18n'
 import { reviewColumn, sessionPhase, type SessionPhase } from './board'
 import type { Feature, Ticket, WorkflowConfig } from './model'
@@ -343,21 +344,24 @@ export function freeSessionPrompt(text: string, file?: string): string {
 /**
  * Wofür eine Vorlage gefüllt wird: ein Ticket (Karte, „Neues Ticket“, „Neuer
  * Bug“), ein neues Feature („Neues Feature“), das Board eines Features
- * („Neue Session“) oder eine Session ohne Feature, mit oder ohne Datei. Je
- * nach Art gelten die Platzhalter von `sessionPrompt`, `featureSessionPrompt`,
- * `boardSessionPrompt` oder `freeSessionPrompt`.
+ * („Neue Session“), eine Session ohne Feature, mit oder ohne Datei, oder ein
+ * Worktree („Zusammenführen …“, worktree-management/10). Je nach Art gelten
+ * die Platzhalter von `sessionPrompt`, `featureSessionPrompt`,
+ * `boardSessionPrompt`, `freeSessionPrompt` oder `fillWorktreePlaceholders`.
  */
 export type PromptSubject =
   | { kind: 'ticket'; ticket: PromptTicket; feature: Pick<Feature, 'path' | 'hasSpec'> | undefined }
   | { kind: 'feature'; feature: PromptFeature }
   | { kind: 'board'; feature: Pick<Feature, 'title' | 'path' | 'hasSpec'> }
   | { kind: 'session'; file?: string | undefined }
+  | { kind: 'worktree'; worktree: Pick<AgentWorktree, 'name' | 'branch' | 'base'> }
 
 /** Füllt den Text einer Vorlage für ihren Einstieg (session-templates/05). */
 export function fillPrompt(text: string, subject: PromptSubject, config: WorkflowConfig, language: Language): string {
   if (subject.kind === 'ticket') return sessionPrompt(text, subject.ticket, subject.feature, config, language)
   if (subject.kind === 'feature') return featureSessionPrompt(text, subject.feature, language)
   if (subject.kind === 'session') return freeSessionPrompt(text, subject.file)
+  if (subject.kind === 'worktree') return fillWorktreePlaceholders(text, subject.worktree)
   return boardSessionPrompt(text, subject.feature, language)
 }
 

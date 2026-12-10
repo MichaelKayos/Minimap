@@ -34,7 +34,8 @@ const worktreeRequest = schemaOf<WorktreeRequest>()(
       base: refName,
       ticket: v.optional(path),
       feature: v.optional(featureName),
-      short: v.pipe(v.string(), v.regex(/^[0-9a-z]{1,12}$/))
+      short: v.pipe(v.string(), v.regex(/^[0-9a-z]{1,12}$/)),
+      prepares: v.optional(v.boolean())
     }),
     v.object({ kind: v.literal('existing'), path: filledPath })
   ])
@@ -59,7 +60,8 @@ const worktreeForm = schemaOf<WorktreeForm>()(
     bases: v.array(v.string()),
     dirty: v.boolean(),
     short: v.string(),
-    names: v.optional(v.object({ name: v.string(), branch: v.string(), path: v.string() }))
+    names: v.optional(v.object({ name: v.string(), branch: v.string(), path: v.string() })),
+    prepares: v.optional(v.boolean())
   })
 )
 

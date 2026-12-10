@@ -52,7 +52,10 @@ export interface NewWorktreeSources {
  */
 type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 
-export type NewWorktreeResult = { path: string } | { reason: NewWorktreeReason; detail?: string }
+/** Ein neuer Worktree mit Branch und Basis (für `worktreeEnvironment`, worktree-management/06). */
+export type NewWorktreeResult =
+  | { path: string; branch: string; base: string }
+  | { reason: NewWorktreeReason; detail?: string }
 
 /** Vier Zeichen aus `0-9a-f`. */
 const randomShort = (): string =>
@@ -195,5 +198,5 @@ export async function createWorktree(
   if (run.exitCode !== 0) return { reason: 'exit', detail: `${run.exitCode}\n${run.stderr.trim()}`.trim() }
   memory.remember(environmentPath, names.path, { owner: worktreeOwnerOf(purpose), base: request.base })
   if (ticket !== undefined && purpose.kind === 'ticket') await copyTicket(environmentPath, names.path, ticket, sources)
-  return { path: names.path }
+  return { path: names.path, branch: names.branch, base: request.base }
 }

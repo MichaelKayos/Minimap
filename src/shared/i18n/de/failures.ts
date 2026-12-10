@@ -74,7 +74,18 @@ export const failures = {
       failed: 'Git lief nicht bis zum Ende',
       refused: 'Name abgelehnt'
     },
-    notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.'
+    notAWorktree: 'Dieser Worktree gehört nicht zum geöffneten Ordner.',
+    /** Die Vorbereitung des Worktrees scheiterte (worktree-management/06); er steht trotzdem. */
+    ignoredUnknown: 'Git nannte die ignorierten Dateien nicht. Aus .worktreeinclude wurde nichts kopiert.',
+    copyFailed: (files: string) => `Nicht kopiert: ${files}.`,
+    setupExit: (command: string, exitCode: number) => `„${command}“ endete mit Code ${exitCode}.`,
+    setupStopped: (command: string, reason: string) => `„${command}“: ${reason}.`,
+    setupReasons: {
+      missing: 'die Shell startete nicht',
+      timeout: 'Zeitlimit überschritten',
+      cancelled: 'abgebrochen',
+      failed: 'lief nicht bis zum Ende'
+    }
   },
   resume: {
     noHistory: 'Zu dieser Session gibt es in diesem Ordner keinen Verlauf.',

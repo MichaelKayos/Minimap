@@ -4,9 +4,11 @@
 // Die Regeln prüfen tests/unit/shared/git/worktrees.test.ts und tests/unit/main/git/, dass sie ohne Git
 // draußen bleibt tests/unit/main/sessions/sessions.test.ts; hier nur der Weg durch Hauptprozess, Vertrag
 // und Oberfläche. Dazu der Reiter „Worktrees“ der Seitenleiste (worktree-management/09): von dort
-// in die Ansicht des Worktrees und in seine Session. Dazu der Schalter an der Karte und die
-// Rückfrage bei einer laufenden Session im Worktree (worktree-management/05).
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+// in die Ansicht des Worktrees und in seine Session. „Zusammenführen …“ (worktree-management/10)
+// öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“ und startet im vorhandenen Worktree.
+// Dazu der Schalter an der Karte und die Rückfrage bei einer laufenden Session im Worktree
+// (worktree-management/05).
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { projectName } from '../fixtures/fixtures.mjs'
 import { Key, expect, find, holdKey, releaseKey, test, e2eRoot } from '../support/harness.mjs'
@@ -21,6 +23,10 @@ nordlicht(({ openProject }) => {
     const worktree = join(root, `${projectName}.worktrees`, 'karte-12')
     const branch = 'minimap/board/12-karte'
     const title = 'Karte im Worktree bauen'
+    /** `.minimap/worktree.json` des Beispielprojekts (worktree-management/06); nur ein Fall legt sie an. */
+    const setupFile = join(project, '.minimap', 'worktree.json')
+    /** Gab es `.minimap` vorher nicht, räumt der Fall den Ordner wieder weg. */
+    let createdMinimap = false
     /** Wie Git Ordner nennt: unter Windows mit `/`. */
     const gitPath = (path) => path.replaceAll('\\', '/')
     const tileOf = (name) => find(`//article[.//h2[normalize-space(.)="${name}"]]`)
@@ -45,6 +51,30 @@ nordlicht(({ openProject }) => {
       { args: ['rev-list', '--count', `main..${branch}`, '--'], cwd: project, stdout: '2\n' }
     ]
 
+    /** Ein Repo ohne Worktrees; `worktree add` legt den Ordner an und nennt ihn danach in der Liste. */
+    const newWorktreeAnswers = () => [
+      { args: ['--version'], stdout: 'git version 2.48.1\n' },
+      { args: ['rev-parse', '--verify', '--quiet', 'HEAD'], cwd: project, stdout: `${'d'.repeat(40)}\n` },
+      { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' },
+      { args: ['for-each-ref', '--format=%(refname)', 'refs/heads'], cwd: project, stdout: 'refs/heads/main\n' },
+      {
+        args: ['-c', 'core.longpaths=true', 'worktree', 'list', '--porcelain'],
+        cwd: project,
+        stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
+      },
+      {
+        args: ['-c', 'core.longpaths=true', 'worktree', 'add', '--no-track', '--lock', '-b', '*', '--', '*', 'main'],
+        cwd: project,
+        stdout: '',
+        addsWorktree: true
+      },
+      {
+        args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'],
+        stdout: `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
+      },
+      { args: ['rev-list', '--count', '*', '--'], cwd: project, stdout: '0\n' }
+    ]
+
     test.beforeAll(async () => {
       agents = await readFile(agentsFile, 'utf8')
     })
@@ -67,6 +97,8 @@ nordlicht(({ openProject }) => {
     test.afterEach(async () => {
       await writeFile(agentsFile, agents)
       await rm(answersFile, { force: true })
+      await rm(createdMinimap ? join(project, '.minimap') : setupFile, { recursive: true, force: true })
+      createdMinimap = false
       await rm(join(root, `${projectName}.worktrees`), { recursive: true, force: true })
     })
 
@@ -106,6 +138,43 @@ nordlicht(({ openProject }) => {
 
       // Die Session-Zeile im Eintrag öffnet die Session.
       await find(`//button[contains(@class,"session-row")][normalize-space(.)="${title}"]`, item).click()
+      await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
+    })
+
+    test('„Zusammenführen …“ startet die Vorlage „Worktree zusammenführen“ im Worktree (worktree-management/10)', async () => {
+      // Dazu der Branch für das, was der Agent über seinen Worktree erfährt; kein `worktree add`.
+      await writeFile(
+        answersFile,
+        JSON.stringify([
+          ...answers(),
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: gitPath(worktree), stdout: `${branch}\n` },
+          { args: ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd: project, stdout: 'main\n' }
+        ])
+      )
+      await openProject()
+      await find('#sidebar-tab-worktrees').click()
+      const panel = find('#sidebar-panel-worktrees')
+      const item = find(
+        '//li[@data-worktree-item][.//*[contains(@class,"name")][normalize-space(.)="karte-12"]]',
+        panel
+      )
+      await item.click()
+      await find('//*[contains(@class,"worktree-top")]//button[normalize-space(.)="Zusammenführen …"]').click()
+
+      const picker = find('dialog[open]')
+      await expect(find('input:checked', picker)).toBeFocused()
+      await expect(find('.template-option:has(input:checked) .option-name', picker)).toHaveText(
+        'Worktree zusammenführen'
+      )
+      const prompt = find('textarea', picker)
+      await expect(prompt).toHaveValue(/^Führe den Worktree karte-12 zusammen\./)
+      await expect(prompt).toHaveValue(/\nBranch: minimap\/board\/12-karte\nBasis: main\n/)
+      await expect(prompt).not.toHaveValue(/merge nicht selbst/)
+      await find('button*=Session starten', picker).click()
+
+      await expect(find('dialog[open]')).not.toBeAttached()
+      await expect(find('.start-steps')).not.toBeAttached()
+      // Die neue Session arbeitet im Worktree: Die Kopfzeile nennt ihn.
       await expect(find('.worktree-name', find('header.bar'))).toHaveText('karte-12')
     })
 
@@ -187,7 +256,7 @@ nordlicht(({ openProject }) => {
       await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
     })
 
-    test('der Schalter „Worktree“ an der Karte startet ohne Dialog in einem neuen Worktree (worktree-management/05)', async () => {
+    test('hängt mit einem Worktree den Absatz für den Agenten sichtbar an den Auftrag (worktree-management/07)', async () => {
       const clean = `# branch.oid ${'d'.repeat(40)}\0# branch.head main\0`
       await writeFile(
         answersFile,
@@ -201,28 +270,73 @@ nordlicht(({ openProject }) => {
             cwd: project,
             stdout: `worktree ${gitPath(project)}\nHEAD ${'d'.repeat(40)}\nbranch refs/heads/main\n\n`
           },
-          {
-            args: [
-              '-c',
-              'core.longpaths=true',
-              'worktree',
-              'add',
-              '--no-track',
-              '--lock',
-              '-b',
-              '*',
-              '--',
-              '*',
-              'main'
-            ],
-            cwd: project,
-            stdout: '',
-            addsWorktree: true
-          },
-          { args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], stdout: clean },
-          { args: ['rev-list', '--count', '*', '--'], cwd: project, stdout: '0\n' }
+          { args: ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], stdout: clean }
         ])
       )
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const prompt = find('textarea', form)
+      await prompt.fill('Baue die Karte.')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await expect(prompt).toHaveValue(
+        /^Baue die Karte\.\n\nDu arbeitest im Worktree session-[0-9a-f]{4} \(Branch minimap\/session-[0-9a-f]{4}, Basis main\)\. Committe auf diesem Branch und merge nicht selbst\.$/
+      )
+      await choice.selectOption({ value: 'none' })
+      await expect(prompt).toHaveValue('Baue die Karte.')
+      await find('button*=Abbrechen', form).click()
+    })
+
+    test('ein gescheiterter Schritt der Vorbereitung: Ausgabe, „Trotzdem starten“, der Worktree bleibt (worktree-management/06)', async () => {
+      // Eingecheckt im Hauptordner; das Ersatzteil von git gibt sie dem neuen Worktree mit.
+      // Der Befehl läuft wirklich, in cmd.exe oder /bin/sh, und scheitert mit Code 3.
+      const failing = 'echo vorbereitung-kaputt && exit 3'
+      createdMinimap = await stat(join(project, '.minimap')).then(
+        () => false,
+        () => true
+      )
+      await mkdir(join(project, '.minimap'), { recursive: true })
+      await writeFile(setupFile, JSON.stringify({ setup: { windows: [failing], posix: [failing] } }))
+      await writeFile(answersFile, JSON.stringify(newWorktreeAnswers()))
+      await openProject()
+      await holdKey(Key.Alt)
+      try {
+        await find('button*=Neue Session').click()
+      } finally {
+        await releaseKey(Key.Alt)
+      }
+      const form = find('dialog[open]')
+      const choice = find('select.worktree-choice', form)
+      await expect(choice).toBeEnabled()
+      await choice.selectOption({ value: 'new' })
+      await find('textarea', form).fill('langsamer Start')
+      await find('button*=Starten', form).click()
+
+      const steps = find('.start-steps')
+      await expect(steps).toContainText('Worktree angelegt')
+      await expect(steps).toContainText('Dateien kopiert')
+      await expect(find('li.failed', steps)).toContainText('Worktree konnte nicht vorbereitet werden')
+      await expect(find('.failure .reason', steps)).toHaveText(`„${failing}“ endete mit Code 3.`)
+      // Nach dem Scheitern ist die Ausgabe aufgeklappt.
+      await expect(find('.output-toggle', steps)).toHaveAttribute('aria-expanded', 'true')
+      await expect(find('.step-output', steps)).toContainText('vorbereitung-kaputt')
+      await expect(find('button*=Abbrechen', steps)).toBeVisible()
+
+      await find('button*=Trotzdem starten', steps).click()
+      await expect(find('.start-steps')).not.toBeAttached()
+      await backToGrid()
+      await expect(find('article .facts .worktree-name')).toHaveText(/^session-[0-9a-f]{4}$/)
+    })
+
+    test('der Schalter „Worktree“ an der Karte startet ohne Dialog in einem neuen Worktree (worktree-management/05)', async () => {
+      await writeFile(answersFile, JSON.stringify(newWorktreeAnswers()))
       await openProject()
       const toggle = find('.raster .new-card button.worktree-switch')
       await expect(toggle).toBeEnabled()

@@ -8,6 +8,8 @@
 import { showsDirtyWarning, type WorktreeChoiceKind } from '../../../shared/git/new-worktree'
 import type { WorktreePreselection, WorktreeSubject } from '../../../shared/git/worktree-preselect'
 import { ticketLocation } from '../../../shared/workflow/markdown'
+import { worktreeParagraph } from '../../../shared/git/worktree-agent'
+import type { Language } from '../../../shared/i18n'
 import { worktreeName, type WorktreeView } from '../../../shared/git/worktrees'
 import type { WorktreeForm, WorktreeRequest } from '../../../shared/new-session'
 import { m } from '../composables/use-i18n'
@@ -80,7 +82,8 @@ export function worktreeRequest(
     base,
     short: form.short,
     ...(ticket !== undefined && { ticket }),
-    ...(feature !== undefined && { feature })
+    ...(feature !== undefined && { feature }),
+    ...(form.prepares && { prepares: true })
   }
 }
 
@@ -118,4 +121,32 @@ export function entryChoice(preselected: WorktreePreselection, toggled: boolean 
   if (toggled === undefined) return choice
   if (!toggled) return NO_WORKTREE
   return choice === NO_WORKTREE ? NEW_WORKTREE : choice
+}
+
+/**
+ * Der feste Absatz für den Agenten (worktree-management/07): Worktree, Branch,
+ * Basis, die Regel und das Ticket. Für einen neuen Name und Branch wie im Feld
+ * und die gewählte Basis, für einen vorhandenen seine. `undefined` ohne
+ * Worktree, solange die Antwort fehlt, oder wenn der Worktree unbekannt ist.
+ */
+export function worktreeNote(
+  choice: WorktreeChoice,
+  form: WorktreeForm | undefined,
+  base: string,
+  worktrees: readonly WorktreeView[],
+  ticket: string | undefined,
+  language: Language
+): string | undefined {
+  const kind = choiceKind(choice)
+  if (kind === 'none' || !form || form.unavailable) return undefined
+  if (kind === 'new') {
+    return form.names && worktreeParagraph({ name: form.names.name, branch: form.names.branch, base }, ticket, language)
+  }
+  const found = worktrees.find((worktree) => worktree.path === choice)
+  if (!found) return undefined
+  return worktreeParagraph(
+    { name: worktreeName(found.path), branch: found.branch ?? '', base: found.base ?? '' },
+    ticket,
+    language
+  )
 }

@@ -95,6 +95,14 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     expect(api.newSession.worktreeForm).toHaveBeenCalledWith({ feature: 'board' })
   })
 
+  it('gibt es Befehle der Vorbereitung, bekommt der Start ihren Schritt mit (worktree-management/06)', async () => {
+    const store = ready()
+    api.newSession.worktreeForm.mockResolvedValue({ ...form, prepares: true })
+    expect(await store.requestFor('new', { ticket: ticketPath, feature: 'board' })).toEqual({
+      worktree: { kind: 'new', base: 'main', short: '7f3a', ticket: ticketPath, feature: 'board', prepares: true }
+    })
+  })
+
   it('geht kein neuer, startet nichts und ein Hinweis sagt warum', async () => {
     const store = ready()
     api.newSession.worktreeForm.mockResolvedValue({ unavailable: 'not-main', bases: [], dirty: false, short: 'x' })
@@ -146,5 +154,42 @@ describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-manage
     await store.start(request)
     expect(store.busyQuestion).toBeUndefined()
     expect(api.newSession.start).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('„Zusammenführen …“ (worktree-management/10)', () => {
+  it('ist angeboten und öffnet die Auswahl für den Worktree', () => {
+    const store = useWorktreesStore()
+    expect(store.offers.merge).toBe(true)
+    store.merge('/repo.worktrees/a')
+    expect(store.merging).toBe('/repo.worktrees/a')
+    store.closeMerge()
+    expect(store.merging).toBeUndefined()
+  })
+
+  it('schließt die Auswahl und startet im vorhandenen Worktree', async () => {
+    api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const store = useWorktreesStore()
+    store.merge('/repo.worktrees/a')
+    await store.startMerge('Worktree zusammenführen', 'Führe den Worktree a zusammen.')
+    expect(store.merging).toBeUndefined()
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: {
+          folder: '',
+          model: 'opus',
+          name: 'Worktree zusammenführen',
+          prompt: 'Führe den Worktree a zusammen.',
+          worktree: { kind: 'existing', path: '/repo.worktrees/a' }
+        }
+      })
+    )
+  })
+
+  it('startet nichts ohne offene Auswahl', async () => {
+    const store = useWorktreesStore()
+    await store.startMerge('Worktree zusammenführen', 'x')
+    expect(api.newSession.start).not.toHaveBeenCalled()
   })
 })

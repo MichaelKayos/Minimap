@@ -5,6 +5,7 @@ import {
   entryChoice,
   switchKey,
   worktreeField,
+  worktreeNote,
   worktreeRequest,
   worktreeSubject
 } from '../../../../../src/renderer/src/sessions/worktree-choice'
@@ -95,6 +96,13 @@ describe('Das Feld „Worktree“ (worktree-management/04)', () => {
       ticket: '.scratch/b/issues/12-k.md'
     })
     expect(worktreeRequest('new', form, 'main', {})).toEqual({ kind: 'new', base: 'main', short: '7f3a' })
+    // Gibt es Befehle der Vorbereitung, zeigt der Aufbau ihren Schritt (worktree-management/06).
+    expect(worktreeRequest('new', { ...form, prepares: true }, 'main', {})).toEqual({
+      kind: 'new',
+      base: 'main',
+      short: '7f3a',
+      prepares: true
+    })
     expect(worktreeRequest('/repo.worktrees/idle', form, 'main', {})).toEqual({
       kind: 'existing',
       path: '/repo.worktrees/idle'
@@ -136,5 +144,41 @@ describe('Schalter an den Einstiegen (worktree-management/05)', () => {
     ['eingeschaltet ohne Vorauswahl ein neuer', { kind: 'none' }, true, 'new']
   ] as const)('%s', (_name, preselected, toggled, expected) => {
     expect(entryChoice(preselected, toggled)).toBe(expected)
+  })
+})
+
+describe('Der Absatz für den Agenten im Auftrag (worktree-management/07)', () => {
+  const ticket = '.scratch/b/issues/12-k.md'
+  const known: WorktreeView[] = [
+    { ...worktrees[0]!, base: 'develop' },
+    { ...worktrees[1]!, base: null }
+  ]
+
+  it('ohne Worktree keiner', () => {
+    expect(worktreeNote('none', form, 'main', known, ticket, 'de')).toBeUndefined()
+  })
+
+  it('ein neuer: Name und Branch wie im Feld, die gewählte Basis, das Ticket', () => {
+    expect(worktreeNote('new', form, 'develop', known, ticket, 'de')).toBe(
+      'Du arbeitest im Worktree session-7f3a (Branch minimap/session-7f3a, Basis develop). ' +
+        'Committe auf diesem Branch und merge nicht selbst. Dein Ticket liegt im Worktree unter .scratch/b/issues/12-k.md.'
+    )
+  })
+
+  it('ein vorhandener: sein Branch und seine Basis; ohne Basis fehlt sie', () => {
+    expect(worktreeNote('/repo.worktrees/board-12', form, 'main', known, undefined, 'en')).toBe(
+      'You are working in the worktree board-12 (branch minimap/board/12-karte, base develop). ' +
+        'Commit on this branch and do not merge it yourself.'
+    )
+    expect(worktreeNote('/repo.worktrees/idle', form, 'main', known, undefined, 'de')).toBe(
+      'Du arbeitest im Worktree idle (Branch minimap/session-1). Committe auf diesem Branch und merge nicht selbst.'
+    )
+  })
+
+  it('solange Antwort oder Namen fehlen, oder Git nicht taugt, keiner', () => {
+    expect(worktreeNote('new', undefined, 'main', known, ticket, 'de')).toBeUndefined()
+    expect(worktreeNote('new', { ...form, names: undefined }, 'main', known, ticket, 'de')).toBeUndefined()
+    expect(worktreeNote('new', { ...form, unavailable: 'no-git' }, 'main', known, ticket, 'de')).toBeUndefined()
+    expect(worktreeNote('/repo.worktrees/unbekannt', form, 'main', known, ticket, 'de')).toBeUndefined()
   })
 })

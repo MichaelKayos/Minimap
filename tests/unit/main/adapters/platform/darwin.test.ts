@@ -91,3 +91,28 @@ describe('macOS: claude einmal auflösen, dann direkt starten', () => {
     expect(shell).toHaveBeenCalledOnce()
   })
 })
+
+describe('Variablen des Worktrees für claude (worktree-management/07)', () => {
+  const worktree = { MINIMAP_WORKTREE: '07-x', MINIMAP_PORT_BASE: '41020' }
+
+  it('direkt gestartet: zu den Variablen der Login-Shell dazu', async () => {
+    const direct = vi.fn<DirectRun>(async () => ok('backgrounded · e122b841'))
+    const platform = createMacPlatform(loginShell('command'), direct)
+    await platform.findClaude()
+    await platform.runClaude(['--bg'], { cwd: '/w', env: worktree })
+    expect(direct).toHaveBeenLastCalledWith(
+      '/Users/alice/.local/bin/claude',
+      ['--bg'],
+      expect.objectContaining({ PATH: '/opt/homebrew/bin:/usr/bin', ...worktree }),
+      '/w'
+    )
+  })
+
+  it('über die Login-Shell: die Shell bekommt sie mit', async () => {
+    const shell = loginShell('alias')
+    const platform = createMacPlatform(shell, vi.fn())
+    await platform.findClaude()
+    await platform.runClaude(['--bg'], { cwd: '/w', env: worktree })
+    expect(shell).toHaveBeenLastCalledWith("claude '--bg'", expect.objectContaining({ cwd: '/w', env: worktree }))
+  })
+})

@@ -1,0 +1,192 @@
+/**
+ * Einen neuen Worktree vorbereiten (worktree-management/06, Spec Q21–Q23):
+ * erst die ignorierten Dateien nach `.worktreeinclude` aus dem Hauptordner
+ * kopieren, dann die Befehle aus `.minimap/worktree.json` des Worktrees
+ * ausführen, sonst die Installation zur Lockdatei. Was gilt, entscheiden
+ * `src/shared/git/worktree-include.ts` und `src/shared/git/worktree-setup.ts`.
+ * Nie eine Ausnahme: Ein Fehler ist ein Ergebnis, der Worktree bleibt.
+ */
+import { join } from 'node:path'
+import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
+import { includedIn, includePlan, parseIgnoredEntries, parseWorktreeInclude } from '../../shared/git/worktree-include'
+import {
+  lockfileNames,
+  setupPlan,
+  WORKTREE_CONFIG,
+  type SetupPlan,
+  type SetupSystem
+} from '../../shared/git/worktree-setup'
+import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
+import type { PathPlatform } from '../../shared/path-containment'
+import type { GitCli } from '../ports/git-cli'
+import type { PreparationFiles, WorktreeFiles } from '../ports/git-files'
+import type { SetupRunReason, SetupShell } from '../ports/setup-shell'
+
+/** Die Datei mit den Mustern, im Hauptordner. */
+const INCLUDE_FILE = '.worktreeinclude'
+
+/** So lange darf ein Befehl der Vorbereitung laufen; eine Installation großer Repos braucht Minuten. */
+const SETUP_TIMEOUT_MS = 20 * 60_000
+
+/** Was die Vorbereitung braucht. */
+export interface PrepareSources {
+  cli: Pick<GitCli, 'listIgnored'>
+  files: Pick<WorktreeFiles, 'kind'> & PreparationFiles
+  setup: SetupShell
+  platform: PathPlatform
+}
+
+/** Wohin die Vorbereitung berichtet, und womit ihre Befehle laufen. */
+interface PrepareReport {
+  /** Der Schritt beginnt: `copying` die Dateien, `setup` die Befehle (nur wenn es welche gibt). */
+  phase(step: 'copying' | 'setup'): void
+  /** Ausgabe der Befehle, ohne Steuerzeichen des Terminals. */
+  output(text: string): void
+  /** Variablen für die Befehle (`worktreeEnvironment`). */
+  env: Readonly<Record<string, string>>
+  signal?: AbortSignal | undefined
+}
+
+/**
+ * Wie die Vorbereitung scheiterte: beim Kopieren (`ignored`: Git nannte die
+ * ignorierten Dateien nicht; `files`: diese ließen sich nicht kopieren) oder an
+ * einem Befehl (Exit-Code oder Grund).
+ */
+type PrepareFailure =
+  | { step: 'copy'; ignored: true }
+  | { step: 'copy'; files: string[] }
+  | { step: 'setup'; command: string; exitCode: number }
+  | { step: 'setup'; command: string; reason: SetupRunReason }
+
+export type PrepareResult = { ok: true } | ({ ok: false } & PrepareFailure)
+
+const systemOf = (platform: PathPlatform): SetupSystem => (platform === 'win32' ? 'windows' : 'posix')
+
+/** Die Dateien, die nach `.worktreeinclude` in den Worktree gehören, relativ zum Hauptordner. */
+async function includedFiles(
+  environmentPath: string,
+  { cli, files }: Pick<PrepareSources, 'cli' | 'files'>
+): Promise<string[] | undefined> {
+  const text = await files.readConfig(join(environmentPath, INCLUDE_FILE))
+  const rules = text === undefined ? [] : parseWorktreeInclude(text)
+  if (rules.length === 0) return []
+  const ignored = await cli.listIgnored(environmentPath)
+  if ('reason' in ignored || ignored.exitCode !== 0) return undefined
+  const plan = includePlan(rules, parseIgnoredEntries(ignored.stdout))
+  const found = [...plan.files]
+  for (const folder of [...plan.folders, ...plan.search]) {
+    const inside = (await files.listFiles(join(environmentPath, folder))) ?? []
+    for (const file of inside) {
+      const path = `${folder}/${file}`
+      if (plan.folders.includes(folder) || includedIn(rules, folder, path)) found.push(path)
+    }
+  }
+  return found
+}
+
+/** Kopiert, was `.worktreeinclude` nennt; ohne die Datei nichts. */
+async function copyIncluded(
+  environmentPath: string,
+  worktree: string,
+  sources: Pick<PrepareSources, 'cli' | 'files'>
+): Promise<PrepareResult> {
+  const found = await includedFiles(environmentPath, sources)
+  if (!found) return { ok: false, step: 'copy', ignored: true }
+  const failed: string[] = []
+  for (const file of found) {
+    const copied = await sources.files.copyPlainFile(join(environmentPath, file), join(worktree, file))
+    if (copied === 'failed') failed.push(file)
+  }
+  return failed.length ? { ok: false, step: 'copy', files: failed } : { ok: true }
+}
+
+/** Die Befehle der Vorbereitung in `folder` (Worktree oder, für den Dialog, Hauptordner). */
+async function setupPlanIn(
+  folder: string,
+  { files, platform }: Pick<PrepareSources, 'files' | 'platform'>
+): Promise<SetupPlan | undefined> {
+  const names = lockfileNames()
+  const [config, kinds] = await Promise.all([
+    files.readConfig(join(folder, WORKTREE_CONFIG)),
+    Promise.all(names.map((name) => files.kind(join(folder, name))))
+  ])
+  return setupPlan(
+    config,
+    names.filter((_name, index) => kinds[index] === 'file'),
+    systemOf(platform)
+  )
+}
+
+/** Führt die Befehle nacheinander aus; der erste, der scheitert, beendet die Vorbereitung. */
+async function runSetup(worktree: string, plan: SetupPlan, setup: SetupShell, report: PrepareReport) {
+  for (const command of plan.commands) {
+    report.output(`> ${command}\n`)
+    const run = await setup.run(command, {
+      cwd: worktree,
+      env: report.env,
+      timeoutMs: SETUP_TIMEOUT_MS,
+      signal: report.signal,
+      output: (chunk) => report.output(stripVTControlCharacters(chunk))
+    })
+    if ('reason' in run) return { ok: false as const, step: 'setup' as const, command, reason: run.reason }
+    if (run.exitCode !== 0) return { ok: false as const, step: 'setup' as const, command, exitCode: run.exitCode }
+  }
+  return { ok: true as const }
+}
+
+/**
+ * Bereitet den neuen Worktree `worktree` vor: Dateien, dann Befehle. Der
+ * Schritt „Worktree wird vorbereitet“ beginnt nur, wenn es Befehle gibt.
+ */
+export async function prepareWorktree(
+  environmentPath: string,
+  worktree: string,
+  sources: PrepareSources,
+  report: PrepareReport
+): Promise<PrepareResult> {
+  report.phase('copying')
+  const copied = await copyIncluded(environmentPath, worktree, sources)
+  if (!copied.ok) return copied
+  const plan = await setupPlanIn(worktree, sources)
+  if (!plan) return { ok: true }
+  report.phase('setup')
+  return runSetup(worktree, plan, sources.setup, report)
+}
+
+/**
+ * Die Vorbereitung, einmal im Zusammenbau angelegt. Beim Beenden der App bricht
+ * `dispose` laufende Befehle ab, samt allem, was sie starteten.
+ */
+export function createWorktreePreparation(sources: PrepareSources) {
+  const running = new Set<AbortController>()
+  return {
+    /** Bereitet einen gerade angelegten Worktree vor, mit seinen Variablen (`worktreeEnvironment` aus `worktree-agent.ts`, samt `MINIMAP_PORT_BASE`). */
+    async prepare(
+      environmentPath: string,
+      worktreePath: string,
+      worktree: AgentWorktree,
+      report: Pick<PrepareReport, 'phase' | 'output'>
+    ): Promise<PrepareResult> {
+      const controller = new AbortController()
+      running.add(controller)
+      try {
+        return await prepareWorktree(environmentPath, worktreePath, sources, {
+          ...report,
+          env: worktreeEnvironment(worktree),
+          signal: controller.signal
+        })
+      } finally {
+        running.delete(controller)
+      }
+    },
+    /** Gäbe es im Hauptordner Befehle der Vorbereitung? Für die Schritte, die der Aufbau zeigt. */
+    expectsSetup: async (environmentPath: string): Promise<boolean> =>
+      (await setupPlanIn(environmentPath, sources)) !== undefined,
+    dispose(): void {
+      for (const controller of running) controller.abort()
+      running.clear()
+    }
+  }
+}
+
+export type WorktreePreparation = ReturnType<typeof createWorktreePreparation>

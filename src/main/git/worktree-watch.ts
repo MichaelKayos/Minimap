@@ -32,6 +32,7 @@ import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
 import { listOf, NOT_MAIN } from './worktree-list'
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
+import { agentWorktree } from './agent-worktree'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -412,6 +413,9 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     /** Was der Dialog zur Wahl eines Worktrees braucht. */
     form: (environmentPath: string, subject: { ticket?: string | undefined; feature?: string | undefined }) =>
       worktreeForm(environmentPath, subject, sources),
+    /** Was der Agent über einen Worktree erfährt, mit seinem Port-Block (worktree-management/07). */
+    agentWorktreeOf: (environmentPath: string, worktreePath: string) =>
+      agentWorktree(environmentPath, worktreePath, sources.cli, memory),
     viewsOf,
     onViewsChanged
   }

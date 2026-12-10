@@ -30,6 +30,19 @@ export const start: StartMessages = {
       done: 'Worktree created',
       failed: 'Could not create the worktree'
     },
+    copying: {
+      running: 'Copying files',
+      done: 'Files copied',
+      failed: 'Could not copy the files'
+    },
+    setup: {
+      running: 'Preparing worktree',
+      done: 'Worktree prepared',
+      failed: 'Could not prepare the worktree'
+    },
+    output: 'Output',
+    startAnyway: 'Start anyway',
+    cancel: 'Cancel',
     folder: {
       running: 'Checking start folder',
       done: 'Start folder checked',
@@ -51,7 +64,7 @@ export const start: StartMessages = {
     confirmText:
       'Minimap starts the session again in a terminal in this window. Claude Code then asks you directly, for example whether you trust the folder or want it to work without asking. Answer there, and the session starts on its own.',
     retry: 'Try again',
-    state: { open: 'pending', running: 'in progress', done: 'done', failed: 'failed' },
+    state: { open: 'pending', running: 'in progress', done: 'done', failed: 'failed', skipped: 'failed, skipped' },
     ready: 'Session ready'
   }
 }

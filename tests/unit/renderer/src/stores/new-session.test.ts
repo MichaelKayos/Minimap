@@ -264,3 +264,104 @@ describe('Schnellstart aus Menü und Kürzel mit Schalter „Worktree“ (worktr
     expect(api.newSession.start).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Gescheiterte Vorbereitung eines neuen Worktrees (worktree-management/06)', () => {
+  const request = {
+    folder: '',
+    name: 'Neu',
+    prompt: '',
+    worktree: { kind: 'new' as const, base: 'main', short: '7f3a', prepares: true }
+  }
+  const created = '/repo.worktrees/session-7f3a'
+  const preparationFailed = { kind: 'preparation-failed', message: '„npm ci“ endete mit Code 1.' } as const
+
+  it('die Ausgabe der laufenden Anfrage kommt zum Aufbau', async () => {
+    newSessions.follow()
+    const progress = api.sessions.onProgress.mock.calls[0]![0]
+    api.newSession.start.mockReturnValue(new Promise(() => {}))
+    void newSessions.startNewSession(request)
+    await vi.waitFor(() => expect(terminals.newSession).toBeDefined())
+    const { requestId } = terminals.newSession!
+    progress({ kind: 'start', requestId, phase: 'setup' })
+    progress({ kind: 'output', requestId, text: '> npm ci\n' })
+    progress({ kind: 'output', requestId: requestId + 1, text: 'fremd\n' })
+    expect(terminals.newSession!.build.output).toBe('> npm ci\n')
+  })
+
+  it('„Trotzdem starten“ startet im angelegten Worktree ohne Vorbereitung; die Schritte bleiben', async () => {
+    newSessions.follow()
+    const progress = api.sessions.onProgress.mock.calls[0]![0]
+    let fail!: (result: unknown) => void
+    api.newSession.start.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)) as never)
+    const first = newSessions.startNewSession(request)
+    await vi.waitFor(() => expect(terminals.newSession).toBeDefined())
+    progress({ kind: 'start', requestId: terminals.newSession!.requestId, phase: 'setup' })
+    fail({ ok: false, failure: preparationFailed, worktree: created })
+    await first
+    expect(terminals.newSession?.failure?.kind).toBe('preparation-failed')
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    await newSessions.startAnyway()
+    expect(api.newSession.start).toHaveBeenLastCalledWith(
+      expect.objectContaining({ request: { ...request, worktree: { kind: 'existing', path: created } } })
+    )
+    const build = terminals.builds.get('neu')!
+    expect(build.steps.find((step) => step.key === 'setup')?.state).toBe('skipped')
+  })
+
+  it('„Abbrechen“ verwirft den Start; nichts startet', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: preparationFailed, worktree: created })
+    await newSessions.startNewSession(request)
+    newSessions.cancelNewSession()
+    expect(terminals.newSession).toBeUndefined()
+    expect(mainView.view.kind).not.toBe('starting')
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('„Erneut versuchen“ von der Kachel startet nichts, sondern zeigt die Wahl im Vollbild', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: preparationFailed, worktree: created })
+    await newSessions.startNewSession(request)
+    mainView.dispatch({ type: 'leave' })
+    await newSessions.retryNewSession()
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
+    expect(mainView.view.kind).toBe('starting')
+  })
+
+  it('nach einem anderen Fehler kein „Trotzdem starten“', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: false, failure: { kind: 'cli-failed', message: 'x' } })
+    await newSessions.startNewSession(request)
+    await newSessions.startAnyway()
+    expect(api.newSession.start).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Neuer Worktree bei offener Anordnung (worktree-management/06)', () => {
+  const request = {
+    folder: '',
+    name: 'Neu',
+    prompt: '',
+    worktree: { kind: 'new' as const, base: 'main', short: '7f3a', prepares: true }
+  }
+  beforeEach(() => {
+    mainView.dispatch({ type: 'show', content: { kind: 'file', path: 'a.md' } })
+    mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: 'b.md' } })
+  })
+
+  it('zeigt eine gescheiterte Vorbereitung im Vollbild mit „Trotzdem starten“', async () => {
+    api.newSession.start.mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'preparation-failed', message: '„npm ci“ endete mit Code 1.' },
+      worktree: '/repo.worktrees/session-7f3a'
+    })
+    await newSessions.startNewSession(request)
+    expect(mainView.view.kind).toBe('starting')
+    expect(terminals.newSession?.failure?.kind).toBe('preparation-failed')
+    expect(terminals.newSession?.request?.worktree).toEqual({ kind: 'existing', path: '/repo.worktrees/session-7f3a' })
+  })
+
+  it('gelingt der Start, kommt die Session ins aktive Feld der Anordnung', async () => {
+    api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: 'neu' })
+    await newSessions.startNewSession(request)
+    expect(mainView.contentOf('p2')).toEqual({ kind: 'session', id: 'neu', reading: false })
+    expect(mainView.contentOf('p1')).toEqual({ kind: 'file', path: 'a.md' })
+  })
+})

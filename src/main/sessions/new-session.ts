@@ -10,6 +10,8 @@ import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
 import { cwdMatches, pathPlatformFor, type PathPlatform } from '../../shared/path-containment'
 import { worktreeLocation } from '../../shared/git/new-worktree'
+import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
+import { worktreeName } from '../../shared/git/worktrees'
 import type { WorktreeRequest } from '../../shared/new-session'
 import {
   backgroundedAttachId,
@@ -53,18 +55,55 @@ export interface NewSessionDependencies {
     create(
       environmentPath: string,
       request: Extract<WorktreeRequest, { kind: 'new' }>
-    ): Promise<{ path: string } | { reason: NewWorktreeReason; detail?: string | undefined }>
+    ): Promise<
+      { path: string; branch: string; base: string } | { reason: NewWorktreeReason; detail?: string | undefined }
+    >
+    /**
+     * Bereitet einen gerade angelegten Worktree vor (worktree-management/06):
+     * Dateien nach `.worktreeinclude`, dann die Befehle, mit den Variablen des
+     * Worktrees (`worktreeEnvironment`). Ohne sie startet die Session gleich nach dem Anlegen.
+     */
+    prepare?(
+      environmentPath: string,
+      worktreePath: string,
+      worktree: AgentWorktree,
+      report: { phase(step: 'copying' | 'setup'): void; output(text: string): void }
+    ): Promise<PrepareResult>
+    /**
+     * Name, Branch, Basis und Port-Block eines Worktrees der Umgebung, für
+     * Umgebungsvariablen und Platzhalter (worktree-management/07). Vergibt den
+     * Block beim ersten Start darin. Nie eine Ausnahme: Unbekanntes bleibt leer.
+     * Ohne sie startet die Session ohne Variablen, die Platzhalter werden leer.
+     */
+    agentWorktreeOf?(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   }
 }
+
+/** Wie `prepareWorktree` in `src/main/git/` endet. */
+type PrepareResult =
+  | { ok: true }
+  | { ok: false; step: 'copy'; ignored: true }
+  | { ok: false; step: 'copy'; files: string[] }
+  | { ok: false; step: 'setup'; command: string; exitCode: number }
+  | { ok: false; step: 'setup'; command: string; reason: 'missing' | 'timeout' | 'cancelled' | 'failed' }
 
 /** Warum kein Worktree entstand, wie `createWorktree` in `src/main/git/` es sagt. */
 type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 
 /**
  * `claude` in einem Terminal, das das Fenster zeigt (start-terminal.ts). `stop`
- * beendet den Prozess vorzeitig.
+ * beendet den Prozess vorzeitig; `env` kommt zu den Variablen der Plattform
+ * dazu (worktree-management/07).
  */
-export type RunInTerminal = (args: readonly string[], cwd: string, stop?: AbortSignal) => Promise<ShellResult>
+export type RunInTerminal = (
+  args: readonly string[],
+  cwd: string,
+  stop?: AbortSignal,
+  env?: Readonly<Record<string, string>>
+) => Promise<ShellResult>
+
+/** Zusätzliche Umgebungsvariablen für `claude`, etwa die des Worktrees. */
+type ExtraEnvironment = Readonly<Record<string, string>> | undefined
 
 /** So oft schaut die App nach, ob der Hinweis zu `bypassPermissions` bestätigt ist. */
 const BYPASS_POLL_MS = 250
@@ -83,10 +122,11 @@ async function confirmBypassDisclaimer(
   run: RunInTerminal,
   { cli, data }: Pick<NewSessionDependencies, 'cli' | 'data'>,
   input: StartInput,
-  cwd: string
+  cwd: string,
+  env: ExtraEnvironment
 ): Promise<Backgrounded | undefined> {
   try {
-    return await cli.startInBackground(input, cwd)
+    return await (env ? cli.startInBackground(input, cwd, env) : cli.startInBackground(input, cwd))
   } catch (error) {
     // Etwas anderes, etwa der Ordner: Der Start im Terminal fragt danach.
     if (failureOf(error).kind !== 'bypass-disclaimer') return undefined
@@ -96,7 +136,9 @@ async function confirmBypassDisclaimer(
     if (data.bypassDisclaimerAccepted()) accepted.abort()
   }, BYPASS_POLL_MS)
   try {
-    await run(bypassDisclaimerArguments, cwd, accepted.signal)
+    await (env
+      ? run(bypassDisclaimerArguments, cwd, accepted.signal, env)
+      : run(bypassDisclaimerArguments, cwd, accepted.signal))
   } finally {
     clearInterval(timer)
   }
@@ -111,18 +153,59 @@ async function runInTerminal(
   run: RunInTerminal,
   dependencies: Pick<NewSessionDependencies, 'cli' | 'data'>,
   input: StartInput,
-  cwd: string
+  cwd: string,
+  env: ExtraEnvironment
 ): Promise<Backgrounded> {
   if (input.permissionMode === 'bypassPermissions') {
-    const started = await confirmBypassDisclaimer(run, dependencies, input, cwd)
+    const started = await confirmBypassDisclaimer(run, dependencies, input, cwd, env)
     if (started) return started
   }
-  const { stdout, exitCode } = await run(newSessionArguments(input), cwd)
+  const args = newSessionArguments(input)
+  const { stdout, exitCode } = await (env ? run(args, cwd, undefined, env) : run(args, cwd))
   const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {
     throw new Failed('ended-in-terminal', messages().failures.newSession.endedInTerminal(commandNames.start, exitCode))
   }
   return { attachId, output: stripVTControlCharacters(stdout) }
+}
+
+/** Die Meldung einer gescheiterten Vorbereitung, als Text der Oberfläche. */
+function preparationMessage(result: Exclude<PrepareResult, { ok: true }>): string {
+  const text = messages().failures.newSession
+  if (result.step === 'copy')
+    return 'ignored' in result ? text.ignoredUnknown : text.copyFailed(result.files.join(', '))
+  return 'exitCode' in result
+    ? text.setupExit(result.command, result.exitCode)
+    : text.setupStopped(result.command, text.setupReasons[result.reason])
+}
+
+/**
+ * Bereitet den neuen Worktree vor. Scheitert es, bleibt er; der Fehler
+ * `preparation-failed` lässt die Oberfläche „Trotzdem starten“ anbieten.
+ */
+async function prepareCreated(
+  worktrees: NonNullable<NewSessionDependencies['worktrees']>,
+  environmentPath: string,
+  worktreePath: string,
+  worktree: AgentWorktree,
+  progress: (phase: StartPhase) => void,
+  output: (text: string) => void
+): Promise<void> {
+  if (!worktrees.prepare) return
+  const prepared = await timeOperation('sessions:start.prepare', () =>
+    worktrees.prepare!(environmentPath, worktreePath, worktree, { phase: progress, output })
+  )
+  if (!prepared.ok) throw new Failed('preparation-failed', preparationMessage(prepared))
+}
+
+/**
+ * Wo die Session startet: `path` ist die Umgebung, ein vorhandener Worktree
+ * oder ein neuer; mit Worktree dazu, was der Agent über ihn erfährt (`worktree`,
+ * worktree-management/07).
+ */
+interface Place {
+  path: string
+  worktree?: AgentWorktree | undefined
 }
 
 /**
@@ -135,7 +218,7 @@ async function placeOf(
   environmentPath: string,
   worktree: WorktreeRequest | undefined,
   progress: (phase: StartPhase) => void,
-  created: (path: string) => void
+  created: (made: { path: string; branch: string; base: string }) => void
 ): Promise<string> {
   if (!worktree) return environmentPath
   const text = messages().failures.newSession
@@ -154,8 +237,37 @@ async function placeOf(
     const reason = text.worktreeFailed(text.worktreeReasons[result.reason])
     throw new Failed('cli-failed', result.detail ? `${reason}\n${result.detail}` : reason)
   }
-  created(result.path)
+  created(result)
   return result.path
+}
+
+/**
+ * Wie `placeOf`, mit dem, was der Agent über den Worktree erfährt
+ * (worktree-management/07). Einen neuen Worktree bereitet es danach vor, mit
+ * denselben Variablen wie `claude` (worktree-management/06); ein vorhandener
+ * (auch „Trotzdem starten“) wird nicht vorbereitet.
+ */
+async function placeWithWorktree(
+  dependencies: Pick<NewSessionDependencies, 'worktrees' | 'platform'>,
+  environmentPath: string,
+  worktree: WorktreeRequest | undefined,
+  progress: (phase: StartPhase) => void,
+  created: (path: string) => void,
+  output: (text: string) => void = () => {}
+): Promise<Place> {
+  let made: { path: string; branch: string; base: string } | undefined
+  const path = await placeOf(dependencies, environmentPath, worktree, progress, (result) => {
+    made = result
+    created(result.path)
+  })
+  const { worktrees } = dependencies
+  const agent =
+    worktree && worktrees?.agentWorktreeOf ? await worktrees.agentWorktreeOf(environmentPath, path) : undefined
+  if (made && worktrees) {
+    const facts = agent ?? { name: worktreeName(made.path), branch: made.branch, base: made.base }
+    await prepareCreated(worktrees, environmentPath, made.path, facts, progress, output)
+  }
+  return agent ? { path, worktree: agent } : { path }
 }
 
 async function start(
@@ -164,18 +276,26 @@ async function start(
   input: StartInput,
   progress: (phase: StartPhase) => void,
   viaTerminal: RunInTerminal | undefined,
-  place: () => Promise<string>
+  place: () => Promise<Place>
 ): Promise<{ sessionId: string; attachId: AttachId }> {
   const { platform, cli, data, files, sessionIdOf } = dependencies
-  const root = await place()
+  const { path: root, worktree } = await place()
   const cwd = await resolveFolder(files, root, input.folder)
   if (!cwd) {
     throw new Failed('invalid-input', messages().failures.newSession.notAFolder(input.folder))
   }
+  // Was der Agent über seinen Worktree erfährt: Platzhalter jeder Vorlage, ohne Worktree leer, und die Variablen.
+  const env = worktree && worktreeEnvironment(worktree)
+  const filled: StartInput =
+    input.prompt === undefined ? input : { ...input, prompt: fillWorktreePlaceholders(input.prompt, worktree) }
   progress('launching')
   const launchedAt = Date.now()
   const { attachId, output } = await timeOperation('sessions:start.cli', () =>
-    viaTerminal ? runInTerminal(viaTerminal, dependencies, input, cwd) : cli.startInBackground(input, cwd)
+    viaTerminal
+      ? runInTerminal(viaTerminal, dependencies, filled, cwd, env)
+      : env
+        ? cli.startInBackground(filled, cwd, env)
+        : cli.startInBackground(filled, cwd)
   )
   // Die App führt jede Session unter ihrer vollen ID.
   const text = messages().failures.newSession
@@ -216,6 +336,7 @@ function startFolders(
  * zeigt, damit Claude Code dort selbst nach einer Bestätigung fragen kann.
  * Mit `worktree` startet sie in einem Worktree (worktree-management/04); ein
  * neuer bleibt, auch wenn der Start danach scheitert, und das Ergebnis nennt ihn.
+ * `output` bekommt die Ausgabe der Vorbereitung eines neuen Worktrees (worktree-management/06).
  */
 export function startNewSession(
   dependencies: NewSessionDependencies,
@@ -224,7 +345,8 @@ export function startNewSession(
   owner: Page,
   progress: (phase: StartPhase) => void = () => {},
   viaTerminal?: RunInTerminal,
-  worktree?: WorktreeRequest
+  worktree?: WorktreeRequest,
+  output?: (text: string) => void
 ): Promise<StartSessionResult> {
   const pathPlatform = pathPlatformFor(dependencies.platform.id)
   // Vor dem ersten `await`: Anhängen in der Umgebung und am Ort des Worktrees wartet ab jetzt.
@@ -236,9 +358,16 @@ export function startNewSession(
   )
   let created: string | undefined
   const place = () =>
-    placeOf(dependencies, environmentPath, worktree, progress, (path) => {
-      created = path
-    })
+    placeWithWorktree(
+      dependencies,
+      environmentPath,
+      worktree,
+      progress,
+      (path) => {
+        created = path
+      },
+      output
+    )
   return start(dependencies, environmentPath, input, progress, viaTerminal, place).then(
     ({ sessionId, attachId }): StartSessionResult => {
       done({ id: sessionId, attachId })
