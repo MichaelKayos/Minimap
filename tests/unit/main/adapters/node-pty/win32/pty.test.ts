@@ -393,7 +393,7 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
 })
 
 describe('Prozesse unter dem Terminal (terminal/49)', () => {
-  it('nicht feststellbar, bis das Job-Objekt aus terminal/25 sie nennt; nichts geht an den Helfer', async () => {
+  it('noch nicht feststellbar (Weg offen); nichts geht an den Helfer', async () => {
     const pty = spawn()
     const before = helper().postMessage.mock.calls.length
     expect(await pty.processes()).toBeUndefined()

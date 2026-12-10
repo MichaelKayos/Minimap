@@ -1,5 +1,5 @@
 {
-  "about": "Fälle für shellProgram() aus src/shared/terminal/shell-program.ts (terminal/49): Läuft in einer Shell gerade ein Programm? processes sind die Prozesse unter der Shell, wie die PTY sie nennt (PtyProcess im Port), flachste bzw. älteste zuerst; null heißt nicht feststellbar. system sagt nur, woher die Liste stammt: Unix nennt die Befehlszeile (ps args), Windows den Namen der Datei (Job-Objekt, terminal/25) oder nichts.",
+  "about": "Fälle für shellProgram() aus src/shared/terminal/shell-program.ts (terminal/49): Läuft in einer Shell gerade ein Programm? processes sind die Prozesse unter der Shell, wie die PTY sie nennt (PtyProcess im Port), flachste bzw. älteste zuerst; null heißt nicht feststellbar. system sagt nur, woher die Liste stammt: Unix nennt die Befehlszeile (ps args). Unter Windows ist der Weg offen (Kommentare in Ticket terminal/49); die Fälle mit system win32 zeigen, wie Namen und Befehlszeilen von dort gelesen würden. Mit dem Namen allein ist eine Shell zum Tippen nicht von einer mit Skript zu unterscheiden und zählt nicht.",
   "cases": [
     {
       "note": "nichts unter der Shell: kein Programm",
@@ -32,16 +32,28 @@
       "expected": { "running": true, "command": "sleep 600" }
     },
     {
-      "note": "eine Shell in der Shell zählt nicht selbst",
+      "note": "eine Shell zum Tippen in der Shell zählt nicht selbst, auch mit Schaltern",
       "system": "linux",
-      "processes": [{ "command": "bash" }],
+      "processes": [{ "command": "bash" }, { "command": "-zsh" }, { "command": "/bin/bash -l --norc" }],
       "expected": { "running": false }
     },
     {
       "note": "was in der Shell in der Shell läuft, zählt",
       "system": "darwin",
-      "processes": [{ "command": "-zsh" }, { "command": "/bin/sh -c make" }, { "command": "make" }],
+      "processes": [{ "command": "-zsh" }, { "command": "make" }],
       "expected": { "running": true, "command": "make" }
+    },
+    {
+      "note": "eine Shell mit Skript zählt, etwa ein Installer, der auf eine Eingabe wartet",
+      "system": "linux",
+      "processes": [{ "command": "/bin/bash ./deploy.sh --staging" }],
+      "expected": { "running": true, "command": "bash ./deploy.sh --staging" }
+    },
+    {
+      "note": "eine Shell mit -c zählt",
+      "system": "darwin",
+      "processes": [{ "command": "/bin/sh -c read answer" }],
+      "expected": { "running": true, "command": "sh -c read answer" }
     },
     {
       "note": "Helfer der Eingabezeile (powerlevel10k, starship) zählen nicht",
@@ -67,8 +79,14 @@
     {
       "note": "Windows: nur Shells an der Konsole, etwa pwsh in powershell",
       "system": "win32",
-      "processes": [{ "command": "pwsh.exe" }, { "command": "OH-MY-POSH.EXE" }],
+      "processes": [{ "command": "pwsh.exe -NoLogo" }, { "command": "OH-MY-POSH.EXE" }],
       "expected": { "running": false }
+    },
+    {
+      "note": "Windows: cmd mit /c führt einen Befehl aus und zählt (npm unter Windows)",
+      "system": "win32",
+      "processes": [{ "command": "C:\\WINDOWS\\system32\\cmd.exe /d /s /c \"vite\"" }],
+      "expected": { "running": true, "command": "cmd.exe /d /s /c \"vite\"" }
     },
     {
       "note": "ein Prozess ohne Namen zählt; genannt wird einer mit Namen, wenn es ihn gibt",

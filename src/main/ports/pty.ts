@@ -55,7 +55,7 @@ export interface PtyHandle {
   /**
    * Die Prozesse unter dem Prozess des Terminals, nur auf Anfrage, nie laufend
    * (terminal/49): unter Unix seine Nachkommen, flachste zuerst. Unter Windows
-   * `undefined`, bis das Job-Objekt aus terminal/25 im Helfer sie nennt.
+   * noch `undefined`; der Weg dort ist offen (Ticket terminal/49, Kommentare).
    * `undefined`: ließ sich nicht feststellen. Nach dem Ende `[]`. Wirft nie und
    * erfüllt sich binnen 2 s; viele Aufrufe zugleich teilen sich eine Abfrage.
    */

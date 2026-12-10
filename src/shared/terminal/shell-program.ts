@@ -2,8 +2,9 @@
  * Läuft in einer Shell gerade ein Programm (terminal/49, Plan
  * `.scratch/terminal/specs/shell.md`, Entscheidung 8 und 9)? Das steuert nur die
  * Rückfragen beim Schließen und Beenden und wird nicht angezeigt. Wie
- * `confirmOnKill` in VS Code zählt ein Kindprozess der Shell, außer Shells in der
- * Shell (deren Kinder zählen) und Helfer der Eingabezeile. Was sich nicht
+ * `confirmOnKill` in VS Code zählt ein Kindprozess der Shell, außer einer
+ * interaktiven Shell in der Shell (was in ihr läuft, zählt) und Helfern der
+ * Eingabezeile. Eine Shell mit Skript oder `-c` zählt. Was sich nicht
  * feststellen lässt, gilt als laufend: lieber einmal zu viel fragen.
  */
 
@@ -23,7 +24,7 @@ interface ProcessBelow {
 /** So lang wird ein Befehl höchstens; den Rest kürzt die Oberfläche. */
 export const PROGRAM_COMMAND_MAX = 200
 
-/** Shells in der Shell zählen nicht selbst, nur was in ihnen läuft. */
+/** Eine interaktive Shell in der Shell zählt nicht selbst, nur was in ihr läuft. */
 const SHELLS = new Set([
   'sh',
   'bash',
@@ -40,7 +41,7 @@ const SHELLS = new Set([
   'cmd'
 ])
 
-/** Helfer der Eingabezeile, die dauernd unter der Shell laufen (wie `ignoreProcessNames` in VS Code). */
+/** Helfer der Eingabezeile, die dauernd unter der Shell laufen (powerlevel10k, starship, oh-my-posh). */
 const PROMPT_HELPERS = ['starship', 'oh-my-posh', 'gitstatusd']
 
 /** Das erste Wort des Befehls; in Anführungszeichen, wenn es Leerzeichen enthält (Windows). */
@@ -61,8 +62,14 @@ function nameOf(file: string): string {
     .toLowerCase()
 }
 
-function counts(name: string): boolean {
-  if (SHELLS.has(name)) return false
+/** Ein Schalter wie `-l`, `--login`, `-NoLogo` oder `/d` (cmd), kein Skript und kein Befehl. */
+const isSwitch = (word: string): boolean => /^-/.test(word) || /^\/[a-z?]$/i.test(word)
+
+/** Nur Schalter: eine Shell zum Tippen. Mit Skript, `-c` oder `/c` und Befehl führt sie etwas aus. */
+const interactive = (rest: string): boolean => rest.split(/\s+/).every((word) => !word || isSwitch(word))
+
+function counts(name: string, rest: string): boolean {
+  if (SHELLS.has(name)) return !interactive(rest)
   return !PROMPT_HELPERS.some((helper) => name === helper || name.startsWith(`${helper}-`))
 }
 
@@ -85,7 +92,7 @@ export function shellProgram(processes: readonly ProcessBelow[] | undefined): Sh
     const name = nameOf(file)
     // Ein Prozess ohne Namen zählt, nur nennen lässt er sich nicht.
     if (!name) nameless = true
-    else if (counts(name)) return { running: true, command: shown(file, rest) }
+    else if (counts(name, rest)) return { running: true, command: shown(file, rest) }
   }
   return nameless ? { running: true } : { running: false }
 }

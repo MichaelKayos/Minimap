@@ -1,5 +1,5 @@
 {
-  "about": "Prozesslisten je System für die Prozesse unter einer Shell (terminal/49): ps ist die Ausgabe von `ps -A -ww -o pid=,ppid=,args=` (macOS, Linux), shellPid der Prozess der Shell, expected die Befehle ihrer Nachkommen, flachste zuerst, in einer Ebene nach PID (descendantsOf in src/main/adapters/node-pty/process-list.ts). program ist, was shellProgram daraus macht. Windows nennt die Prozesse über das Job-Objekt der Shell (terminal/25); bis dahin gilt dort nicht feststellbar, siehe cases.json.",
+  "about": "Prozesslisten je System für die Prozesse unter einer Shell (terminal/49): ps ist die Ausgabe von `ps -A -ww -o pid=,ppid=,args=` (macOS, Linux), shellPid der Prozess der Shell, expected die Befehle ihrer Nachkommen, flachste zuerst, in einer Ebene nach PID (descendantsOf in src/main/adapters/node-pty/process-list.ts). program ist, was shellProgram daraus macht. Unter Windows ist der Weg offen und die Antwort bis dahin nicht feststellbar, siehe cases.json.",
   "cases": [
     {
       "note": "macOS: zsh mit powerlevel10k und npm run dev; die anderen Shells der App zählen nicht",

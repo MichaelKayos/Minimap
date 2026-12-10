@@ -224,9 +224,9 @@ export function windowsPty(log: Logger): PtyPort {
           },
           // Was der Helfer meldet, sind schon die Fakten: Er kennt den Vorspann des ConPTY.
           exitOf: (exit) => exit,
-          // Bis terminal/25: Das Job-Objekt je Shell im Helfer nennt sie dann. Die Liste der
-          // Konsole (`conpty_console_list` aus node-pty) braucht einen eigenen Prozess, und
-          // ein `utilityProcess` startet hier in rund 2 s (terminal/49); ohne Antwort gilt „läuft“.
+          // Noch offen (terminal/49, Kommentare mit Messung): Die Liste der Konsole aus node-pty
+          // braucht einen eigenen Prozess, ein `utilityProcess` startet hier in rund 2 s; ein
+          // Job-Objekt (terminal/25) fragt bisher niemand ab. Ohne Antwort gilt „läuft“.
           processes: async () => undefined,
           log
         }
