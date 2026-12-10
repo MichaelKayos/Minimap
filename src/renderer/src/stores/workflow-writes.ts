@@ -254,7 +254,12 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
    * neuen Stand: Die Verknüpfung ergänzt nur. Scheitert es, merkt sich der
    * Hauptprozess sie zum Wiederholen. `true`, wenn sie geschrieben ist.
    */
-  async function writeLink(link: SessionLink & { sessionId: string }): Promise<boolean> {
+  /**
+   * Schreibt eine Verknüpfung. Scheitert sie, merkt sich der Store sie zum
+   * Wiederholen; beim Umhängen (`remember: false`) nicht, denn dort bleibt die
+   * alte Verknüpfung stehen und ein späteres Wiederholen hinge sie doppelt an.
+   */
+  async function writeLink(link: SessionLink & { sessionId: string }, remember = true): Promise<boolean> {
     const done = isFeatureLink(link)
       ? await featureLinkWritten(link.feature, link.sessionId)
       : await ticketLinkWritten(link)
@@ -267,12 +272,21 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
       notices.closeKind('link-failed')
       return true
     }
-    const remembered = pendingOf(link)
-    if (!remembered) return false
+    const remembered = remember ? pendingOf(link) : undefined
+    if (!remembered) {
+      if (!remember) notices.showNotice(m().workflow.links.relinkFailed)
+      return false
+    }
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
     notices.show({ kind: 'link-failed', tone: 'error', text: m().workflow.ticket.linkFailed, ttl: NOTICE_TTL.window })
     return false
+  }
+
+  /** Alle IDs, unter denen eine Session verknüpft sein kann: die heutige und frühere (`replaces`). */
+  function linkIdsOf(sessionId: string): string[] {
+    const known = sessions.sessions?.find(({ id }) => id === sessionId)
+    return [sessionId, ...(known?.replaces ?? [])]
   }
 
   /** Wo und wie ein Ort heißt: „#03“ für ein Ticket, der Name für ein Feature; `undefined`, wenn es ihn nicht gibt. */
@@ -312,13 +326,12 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   async function relinkSession(sessionId: string, target?: SessionLink): Promise<boolean> {
     const place = target && placeOf(target)
     if (target && !place) return false
-    const known = sessions.sessions?.find(({ id }) => id === sessionId)
-    const ids = [sessionId, ...(known?.replaces ?? [])]
+    const ids = linkIdsOf(sessionId)
     const owners = sessionOwners(ids, state.tickets, state.features)
     const already = !!target && owners.some((owner) => samePlace(owner, target))
     // Schon dort und nirgends sonst: nichts zu tun.
     if (already && owners.length === 1) return true
-    if (target && !already && !(await writeLink({ ...target, sessionId }))) return false
+    if (target && !already && !(await writeLink({ ...target, sessionId }, !owners.length))) return false
     const results = await Promise.all(
       owners.filter((owner) => !target || !samePlace(owner, target)).map((owner) => unlinkFrom(owner, ids))
     )
@@ -477,6 +490,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     failedLinksOf,
     writeLink,
     relinkSession,
+    linkIdsOf,
     discardLink,
     retryLink
   }

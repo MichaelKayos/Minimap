@@ -873,6 +873,7 @@ export const workflow: Messages['workflow'] = {
     linked: (id) => `The session is now linked to ${id}.`,
     unlinked: 'The session is no longer linked.',
     unlinkFailed: 'The previous link could not be removed.',
+    relinkFailed: 'The new link could not be written; the previous one stays.',
     pending: (count) => (count === 1 ? '1 link is still pending.' : `${count} links are still pending.`),
     discard: 'Discard',
     link: 'Link …',

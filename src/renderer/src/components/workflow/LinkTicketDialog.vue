@@ -33,7 +33,7 @@ const anyOpen = computed(() => anyLinkable(board.features))
 
 /** Wo die Session jetzt hängt, als „Alpha #02“ oder „Alpha“. */
 const current = computed(() =>
-  sessionOwners([props.sessionId], board.tickets, board.features).map((owner) => {
+  sessionOwners(writes.linkIdsOf(props.sessionId), board.tickets, board.features).map((owner) => {
     if ('feature' in owner) return featureTitle(board.features, owner.feature)
     const found = board.tickets.find(({ path }) => path === owner.path)
     return found ? `${featureTitle(board.features, found.feature)} #${found.number}` : owner.path

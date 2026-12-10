@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import { feature, session as buildSession, snapshot, ticket } from '@tests/unit/builders'
 import type { Session } from '@src/shared/session'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorkflowWritesStore } from '@src/renderer/src/stores/workflow-writes'
@@ -84,5 +85,17 @@ describe('SessionTree: Verknüpfen durch Ziehen (sessions/54, sessions/55)', () 
     await wrapper.get('[data-key="s:frei"]').trigger('dragstart', { dataTransfer: transfer })
     await wrapper.get('[data-key="t:.scratch/alpha/issues/01-t.md"]').trigger('drop', { dataTransfer: transfer })
     expect(relink).toHaveBeenCalledWith('frei', { path: '.scratch/alpha/issues/01-t.md' })
+  })
+})
+
+describe('SessionTree: Verknüpfen im Kontextmenü (sessions/55)', () => {
+  it('„Verknüpfung ändern …“ an einer verknüpften, „Verknüpfen …“ an einer freien Session öffnet die Auswahl', async () => {
+    const { wrapper } = await tree()
+    await wrapper.get('[data-key="s:am-ticket"]').trigger('contextmenu')
+    const change = wrapper.findAll('[role="menuitem"]').find((item) => item.text() === 'Verknüpfung ändern …')!
+    await change.trigger('click')
+    expect(useDialogsStore().open).toEqual({ kind: 'link', sessionId: 'am-ticket' })
+    await wrapper.get('[data-key="s:frei"]').trigger('contextmenu')
+    expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toContain('Verknüpfen …')
   })
 })

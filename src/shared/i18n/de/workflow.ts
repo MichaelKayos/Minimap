@@ -935,6 +935,7 @@ export const workflow = {
     linked: (id: string) => `Die Session ist jetzt mit ${id} verknüpft.`,
     unlinked: 'Die Session ist nicht mehr verknüpft.',
     unlinkFailed: 'Die bisherige Verknüpfung ließ sich nicht lösen.',
+    relinkFailed: 'Die neue Verknüpfung ließ sich nicht schreiben; die bisherige bleibt.',
     pending: (count: number) =>
       count === 1 ? '1 Verknüpfung steht noch aus.' : `${count} Verknüpfungen stehen noch aus.`,
     discard: 'Verwerfen',

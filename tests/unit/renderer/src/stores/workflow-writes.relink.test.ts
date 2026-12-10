@@ -67,8 +67,13 @@ describe('Verknüpfung ändern (sessions/55)', () => {
   it('scheitert die neue Verknüpfung, bleibt die alte', async () => {
     const api = fakeApi()
     api.workflow.linkFeatureSession.mockResolvedValue({ kind: 'refused', reason: 'outside' })
-    expect(await useWorkflowWritesStore().relinkSession('s-1', { feature: 'alpha' })).toBe(false)
+    const writes = useWorkflowWritesStore()
+    expect(await writes.relinkSession('s-1', { feature: 'alpha' })).toBe(false)
     expect(api.workflow.update).not.toHaveBeenCalled()
+    // Nicht gemerkt: ein späteres Wiederholen hinge sie doppelt an.
+    expect(writes.failedLinks).toEqual([])
+    expect(api.workflow.rememberLink).not.toHaveBeenCalled()
+    expect(texts()).toContain('Die neue Verknüpfung ließ sich nicht schreiben; die bisherige bleibt.')
   })
 
   it('scheitert das Lösen, sagt ein Hinweis es', async () => {

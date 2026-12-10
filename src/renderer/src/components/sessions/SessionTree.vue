@@ -51,7 +51,6 @@ import SessionTreeRow from './SessionTreeRow.vue'
 import SessionTreeSearch from './SessionTreeSearch.vue'
 import SessionTreeTip from './SessionTreeTip.vue'
 import ContextMenu from '../ui/ContextMenu.vue'
-import LinkTicketDialog from '../workflow/LinkTicketDialog.vue'
 
 type TreeNode = AnyTreeNode<Session>
 type TreeRow = AnyTreeRow<Session>
@@ -90,8 +89,6 @@ const collapsed = ref(new Set<string>())
 const openFolds = ref(new Set<string>())
 /** Die Zeile mit dem wandernden Tabindex. */
 const focusKey = ref<string>()
-/** Die Session, für die „Verknüpfen …“ offen ist (sessions/55). */
-const linking = ref<string>()
 /** Die Session, die sich zuletzt nicht öffnen ließ: Ihre Zeile zeigt den Grund. */
 const failedId = ref<string>()
 /** Zählt die Fehlschläge, damit Vorleser auch einen wiederholten melden. */
@@ -528,7 +525,11 @@ function sessionItems(session: Session, title: string): MenuItem[] {
     },
     'session-archive': () => void archive(session, title),
     'session-ticket': () => ticket && emit('open-ticket', ticket),
-    'session-link': () => (linking.value = session.id),
+    'session-link': () => {
+      // Wie beim Umbenennen: Der Dialog gibt den Fokus beim Schließen an die Zeile zurück.
+      rowElement(`s:${session.id}`)?.focus()
+      dialogs.show({ kind: 'link', sessionId: session.id })
+    },
     'session-resume': () => resume(session),
     'session-stop': () => void sessionMenu.stop(session)
   })
@@ -711,9 +712,6 @@ defineExpose({ focusTree, focusSearch, collapseAll, reveal })
       :label="menuView.label"
       @close="closeMenu"
     />
-    <Teleport v-if="linking" to="body">
-      <LinkTicketDialog :session-id="linking" @close="linking = undefined" />
-    </Teleport>
   </div>
 </template>
 

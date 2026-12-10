@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { feature, ticket } from '@tests/unit/builders'
+import { nextTick } from 'vue'
+import { feature, session, ticket } from '@tests/unit/builders'
+import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { mountWithApp } from '@tests/unit/mount'
 import LinkTicketDialog from '@src/renderer/src/components/workflow/LinkTicketDialog.vue'
 import { seedWorkflow, settle } from './test-support'
@@ -116,6 +118,16 @@ describe('LinkTicketDialog', () => {
     await wrapper.get('button.quiet:not(.close):not(.unlink)').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
+  })
+
+  it('hängt sie unter einer früheren ID, gilt sie trotzdem als verknüpft (sessions/55)', () => {
+    const { wrapper, pinia } = mountDialog([t('alpha', '02', { sessions: ['alt'] })])
+    useSessionsStore(pinia).sessions = [session({ id: 's-1', replaces: ['alt'] })]
+    return nextTick().then(() => {
+      expect(wrapper.get('.current').text()).toBe('Jetzt: Alpha #02')
+      expect(wrapper.find('button.unlink').exists()).toBe(true)
+      wrapper.unmount()
+    })
   })
 
   it('noch nicht verknüpft: alter Titel, kein „Jetzt“, kein Lösen (sessions/55)', () => {
