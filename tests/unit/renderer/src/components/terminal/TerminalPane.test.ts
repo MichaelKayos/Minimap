@@ -203,8 +203,23 @@ describe('TerminalPane: Dateipfade als Links (terminal/55)', () => {
     expect(link?.text).toBe('C:\\umgebung\\src\\foo.ts:12')
     link!.activate(click, link!.text)
     await flushPromises()
-    expect(showFile).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    expect(showFile).toHaveBeenCalledExactlyOnceWith('src/foo.ts', { line: 12 })
     expect(reveal).toHaveBeenCalledExactlyOnceWith('src/foo.ts')
+    wrapper.unmount()
+  })
+
+  it.each([
+    [':42', { line: 42 }],
+    [':42-50', { line: 42 }],
+    [':42:7', { line: 42, column: 7 }]
+  ])('springt bei pfad%s zur Zeile (terminal/56)', async (suffix, target) => {
+    const { wrapper, terminal, showFile, linksAt } = await mounted(true)
+    terminal.lines = [`siehe C:\\umgebung\\src\\foo.ts${suffix}`]
+    const [link] = (await linksAt(1)) ?? []
+    link!.activate(click, link!.text)
+    await flushPromises()
+    expect(showFile).toHaveBeenCalledOnce()
+    expect(showFile.mock.calls[0]).toStrictEqual(['src/foo.ts', { column: undefined, ...target }])
     wrapper.unmount()
   })
 

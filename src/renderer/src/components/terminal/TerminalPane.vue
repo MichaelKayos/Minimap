@@ -79,9 +79,14 @@ const fileLinks: FileLinkSetup = {
   open: openFile
 }
 
-/** Wie Cmd+P: die Datei in ihrem Feld oder daneben, dazu im Baum. Zur Stelle springt erst terminal/56. */
-function openFile({ entry }: FileLink): void {
-  void mainView.showFile(entry)
+/**
+ * Wie Cmd+P: die Datei in ihrem Feld oder daneben, dazu im Baum. Mit Zeile
+ * springt das Feld dorthin (terminal/56); `:42-50` geht zu Zeile 42, ohne Auswahl.
+ */
+function openFile({ entry, position }: FileLink): void {
+  void (position
+    ? mainView.showFile(entry, { line: position.line, column: position.column })
+    : mainView.showFile(entry))
   explorer.reveal(entry)
 }
 
