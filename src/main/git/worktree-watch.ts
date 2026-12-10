@@ -10,7 +10,8 @@
  * Zuordnung der Sessions (`rootsOf`) bereit, sofort und ohne `git`.
  */
 import { gitAvailability } from '../../shared/git/git-availability'
-import { ownerOfBranch, type WorktreeSupport, type WorktreeView } from '../../shared/git/worktrees'
+import type { WorktreeEntry } from '../../shared/git/worktree-output'
+import { ownerOfBranch, type WorktreeOwner, type WorktreeSupport, type WorktreeView } from '../../shared/git/worktrees'
 import type { ViewWithChanges } from '../../shared/workflow/worktree-tickets'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import { git } from '../../shared/contract/git'
@@ -153,6 +154,12 @@ async function readWorktrees(
   const committed: Record<string, readonly string[]> = {}
   // Der Basisordner nur, wenn ein Worktree eines Features ihn braucht, und je Blick einmal.
   let root: Promise<string | undefined> | undefined
+  const commits = {
+    environmentPath,
+    cli,
+    cache: committedCache,
+    root: () => (root ??= boardRoot(environmentPath, sources))
+  }
   const views = await mapLimited(list.linked, PARALLEL, async (entry, at): Promise<WorktreeView> => {
     const known = memory.recall(environmentPath, entry.path, entry.branch)
     // Was Minimap beim Anlegen merkte, gilt vor dem Branch: Ein Zusatz wie in `minimap/board-2`
@@ -162,14 +169,33 @@ async function readWorktrees(
     const base = known.base ?? list.main?.branch ?? null
     const { state, changed: listed } = await stateOf(entry, folder, base, inputs)
     changed[entry.path] = listed ?? last[entry.path] ?? []
-    const board = owner.kind === 'feature' && folder ? await (root ??= boardRoot(environmentPath, sources)) : undefined
-    if (owner.kind === 'feature' && board !== undefined) {
-      const issues = [board, owner.feature, 'issues', ''].join('/')
-      committed[entry.path] = await committedIn(environmentPath, entry, { base, folder: issues }, cli, committedCache)
-    }
+    const feature = await featureCommits(entry, { owner, folder, base }, commits)
+    if (feature) committed[entry.path] = feature
     return { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
   })
   return { views, changed, committed }
+}
+
+/**
+ * Beim Worktree eines Features, dessen Ordner es gibt: die Tickets seines
+ * Features, die auf seinem Branch committet sind, unter `<root>/<feature>/issues/`.
+ * Sonst, und ohne Basisordner, nichts.
+ */
+async function featureCommits(
+  entry: WorktreeEntry,
+  { owner, folder, base }: { owner: WorktreeOwner; folder: boolean; base: string | null },
+  using: {
+    environmentPath: string
+    cli: GitCli
+    cache: CommittedCache
+    root: () => Promise<string | undefined>
+  }
+): Promise<string[] | undefined> {
+  if (owner.kind !== 'feature' || !folder) return undefined
+  const root = await using.root()
+  if (root === undefined) return undefined
+  const issues = [root, owner.feature, 'issues', ''].join('/')
+  return committedIn(using.environmentPath, entry, { base, folder: issues }, using.cli, using.cache)
 }
 
 const sameLooks = (a: WorktreeLook, b: WorktreeLook): boolean => JSON.stringify(a) === JSON.stringify(b)
