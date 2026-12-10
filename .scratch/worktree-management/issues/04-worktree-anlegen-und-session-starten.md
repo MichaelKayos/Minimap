@@ -22,3 +22,9 @@ Plan: [spec.md](../spec.md), Abschnitte „Anlegen und Ort“, „Besitzer“ un
 - [ ] Unit-Tests für Branch-Namen, Basis und Warnung; e2e für einen Start im Worktree mit dem Ersatzteil von `git`.
 
 ## Comments
+
+**2026-12-10 (aus dem Review von 03):**
+
+- `addWorktree` hat 300 s Zeitlimit; ein Abbruch beendet nur den Hauptprozess von `git` und kann einen halb angelegten, gesperrten Worktree hinterlassen.
+- Für die Wahl einer anderen Basis (Q14) fehlt dem Port ein Befehl, der die Branches auflistet; er wäre neu nach ADR 0016.
+- Branch- und Basisnamen, die `isSafeRefName` (`src/shared/git/ref-name.ts`) ablehnt, ergeben `{ reason: 'refused' }`, ohne dass `git` startet.

@@ -22,3 +22,9 @@ Plan: [spec.md](../spec.md), Abschnitt „Zusammenführen und Aufräumen“.
 - [ ] Unit-Tests für die Bedingung des Angebots; e2e für Aufräumen mit dem Ersatzteil von `git`.
 
 ## Comments
+
+**2026-12-10 (aus dem Review von 03):**
+
+- `worktree remove` verweigert einen gesperrten Worktree, also vorher `unlock`. Verweigert `remove` danach (ungespeicherte oder neue Dateien), bleibt der Worktree entsperrt, und der Port hat kein `lock`: vor dem Entsperren prüfen, dass er sauber ist, oder `worktree lock` per ADR 0016 ergänzen.
+- `branch -d` misst „zusammengeführt“ am HEAD oder Upstream des Hauptordners, nicht an der gespeicherten Basis.
+- Ein nach 300 s abgebrochenes `worktree remove` beendet nur den Hauptprozess von `git`; Kindprozesse können `index.lock` halten.
