@@ -70,9 +70,17 @@ function leave(event: KeyboardEvent): void {
   padding: 2px 6px;
   color: var(--text);
   font: inherit;
-  background: var(--base);
+  /* Nur die Farbe: Den Pfeil der Auswahl zeichnet styles/fields.css ins Bild. */
+  background-color: var(--base);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
+}
+
+.field select {
+  padding-right: 24px;
+  background-position:
+    right 13px center,
+    right 7px center;
 }
 
 .field input {

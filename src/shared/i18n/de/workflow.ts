@@ -801,8 +801,7 @@ export const workflow = {
       localPath: (file: string) => `(Benutzerdaten)/templates/${file}`,
       standard: 'Standard',
       prompt: 'Prompt',
-      editHint: 'Änderungen gelten nur für diese Session; die Vorlage bleibt, wie sie ist.',
-      edited: 'Für diese Session geändert.',
+      edited: 'Geändert',
       reset: 'Text zurücksetzen',
       moveTo: (column: string) => `Das Ticket wandert nach „${column}“.`,
       stays: 'Das Ticket bleibt in seiner Spalte.',
@@ -820,16 +819,13 @@ export const workflow = {
       sessionTitle: 'Neue Session mit Vorlage',
       /** Dort startet die Auswahl nicht, sondern öffnet „Neue Session“. */
       continue: 'Weiter',
-      forSession: 'Ohne Feature. Ordner, Worktree und Modell kommen im nächsten Schritt.',
-      forFile: (path: string) => `Mit der Datei ${path}. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
+      forFile: (path: string) => `Mit der Datei ${path}`,
       /** Mehrere markierte Dateien (session-templates/10). */
-      forFiles: (count: number) => `Mit ${count} Dateien. Ordner, Worktree und Modell kommen im nächsten Schritt.`,
+      forFiles: (count: number) => `Mit ${count} Dateien`,
       /** Erster Eintrag bei „Neue Session mit Datei…“. */
       none: 'Keine Vorlage',
       noneDescription: 'Nur die Datei im Prompt.',
-      noneHint: 'Ohne Vorlage: Der Prompt nennt nur die Datei.',
-      noneDescriptionFiles: 'Nur die Dateien im Prompt.',
-      noneHintFiles: 'Ohne Vorlage: Der Prompt nennt nur die Dateien.'
+      noneDescriptionFiles: 'Nur die Dateien im Prompt.'
     },
     // Reiter „Vorlagen“ in „Workflow konfigurieren“ (session-templates/06).
     manage: {

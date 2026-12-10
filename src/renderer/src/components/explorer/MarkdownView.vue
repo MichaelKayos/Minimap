@@ -288,6 +288,11 @@ function followLink(event: MouseEvent): void {
   accent-color: var(--accent);
 }
 
+/* Aufgaben und Wahrheitswerte sind hier nur Anzeige: nicht blass wie gesperrte Felder (styles/fields.css). */
+.markdown-view :deep(input[type='checkbox']:disabled) {
+  opacity: 1;
+}
+
 .markdown-view :deep(.image-note) {
   padding: 1px 6px;
   color: var(--muted);

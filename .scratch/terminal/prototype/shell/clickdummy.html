@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neues Terminal (Shell) – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-bg-strong: #362b1e;
+  --amber-line: #685437;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --red-line: #704849;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Knöpfe (App.vue) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Statusfarben (sessions/status.css) */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen (App.vue, EnvironmentView.vue), Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 10px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* Suche (SessionTreeSearch.vue) */
+.tools { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 12px 12px; }
+.search-field { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; min-height: 35px; padding: 0 8px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: text; }
+.search-field:hover { border-color: var(--line-hover); }
+.search-field:focus-within { border-color: var(--line-accent); }
+.search-field input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: transparent; border: 0; outline: none; }
+.search-field input::placeholder { color: var(--muted); }
+
+/* „Alle Sessions“ und „Features“ (SidebarViews.vue) */
+.views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 12px 8px; }
+.view-line { display: flex; align-items: center; gap: 2px; }
+.view-add { display: grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; }
+.view-add:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.view-add:disabled { opacity: .5; cursor: default; }
+.view-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:hover { background: var(--hover); }
+.view-row[aria-current='page'] { background: var(--selected); }
+.view-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Baum (App.vue `.side-panel .row`, SessionTree.vue, SessionTreeRow.vue) */
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
+.row .chevron { display: grid; place-items: center; flex: none; width: 12px; color: var(--hidden); }
+.row .chevron svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket, .kind-terminals { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.row .dot { flex: none; width: 7px; height: 7px; background: var(--status-color, var(--muted)); border-radius: var(--radius-round); }
+/* Neu: Zeile einer Shell. Statt des Punkts das Terminal-Zeichen vorn, ein Fehler-Code als Wort hinten. */
+.row.kind-shell .shell-icon { width: 14px; height: 14px; color: var(--hidden); }
+.row.kind-shell.ended .title { color: var(--hidden); }
+.row .exit-code { flex: none; color: var(--red); font-size: var(--text-s); }
+.tree-empty { padding: 6px 16px; color: var(--muted); margin: 0; }
+
+/* Explorer, nur angedeutet */
+.files { margin: 0; padding: 0 8px 8px; list-style: none; }
+.files .row .file-icon { width: 16px; height: 16px; color: #b5c7e4; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu kbd { color: var(--muted); font: var(--text-s) var(--sans); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Übersicht (EnvironmentView.vue, OverviewTop.vue, StatusCounts.vue) */
+.overview { --overview-padding: var(--page-inline); flex: 1; overflow: auto; scrollbar-gutter: stable; }
+.top, .raster { width: 100%; padding-inline: var(--overview-padding); }
+.top { padding-top: var(--page-top); }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 17px; }
+.overview-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 17px; margin: 0 0 20px; padding: 0 0 17px; border-bottom: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--text-s); }
+.counts li { display: flex; align-items: center; gap: 6px; }
+.counts .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.counts strong { font-variant-numeric: tabular-nums; }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); align-content: start; gap: 14px; padding-bottom: 36px; }
+@container (max-width: 560px) {
+  .overview { --overview-padding: 14px; }
+  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+}
+
+/* Karte „Neue Session“ (NewSessionCard.vue) */
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-session:focus-visible { outline: 0; }
+.new-session:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.new-card:hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.quick-choices { max-width: 100%; overflow: hidden; color: var(--muted); font: 400 var(--text-s) var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; padding-inline: 12px; }
+.new-options { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+.new-card.unavailable .new-session { color: var(--muted); }
+.new-session:disabled { cursor: default; }
+.claude-unavailable { color: var(--red); font-size: var(--text-s); font-weight: 400; }
+/* Neu: „Neues Terminal“ als dritter ruhiger Knopf; geht auch ohne Claude Code. */
+.new-terminal .ui-icon { width: 14px; height: 14px; }
+.new-terminal kbd { margin-inline-start: 2px; color: var(--hidden); font: var(--text-s) var(--sans); }
+
+/* Kachel einer Session (SessionTile.vue) */
+.session { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.session:hover { border-color: var(--status-color, var(--line-hover)); }
+.session.status-needs-you { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session.status-running { --frame: var(--frame-blue); }
+.session.status-free { --frame: var(--frame-green); }
+.session .title, .session .facts, .session .message { margin: 0; overflow-wrap: anywhere; }
+.session .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.session .title { min-width: 0; font-size: var(--text-l); font-weight: 670; }
+.session .title .text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-session { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; color: inherit; text-align: left; background: transparent; border: 0; outline: 0; cursor: pointer; font-weight: inherit; min-width: 0; }
+.session:has(.open-session:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+.facts .status-word { display: inline-flex; gap: 5px; align-items: center; }
+.facts .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.facts .model:not(:empty) + time::before { margin-inline-end: 8px; content: '·'; }
+.message { flex-shrink: 0; min-height: 1lh; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); }
+.tile-meta { display: flex; flex-shrink: 0; height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.tile-meta .ticket { margin-left: auto; font-family: var(--mono); color: var(--muted); }
+
+/* Angedeutetes Terminalbild in der Kachel */
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+.screen .err { color: var(--red); }
+.screen .ok { color: var(--green); }
+.screen .cursor { display: inline-block; width: .6em; height: 1.1em; vertical-align: text-bottom; background: var(--text); opacity: .7; }
+
+/* Neu: Kachel einer Shell. Rahmen ohne Statusfarbe, Terminal-Zeichen vor dem Titel, Zustand als Wort ohne Punkt. */
+.session.shell:hover { border-color: var(--line-hover); }
+.shell .title .ui-icon { width: 16px; height: 16px; color: var(--muted); }
+.shell-word { color: var(--text); font-weight: 600; }
+.shell.ended .shell-word { color: var(--red); }
+.shell .message.folder { color: var(--muted); font-family: var(--mono); }
+.shell .tile-meta .note { color: var(--hidden); }
+.shell .tile-meta .ended-actions { display: flex; gap: 6px; margin-left: auto; }
+.shell .tile-meta .button { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+.shell .tile-meta { height: auto; min-height: 20px; }
+.shell.ended .live { opacity: .72; }
+
+/* Anordnung und Felder (app-rahmen/36; LayoutArea.vue, LayoutPane.vue). Hier eine Ebene, als Flex statt absolut. */
+.layout { flex: 1; min-height: 0; display: flex; --header-height: 62px; }
+.layout.dir-row { flex-direction: row; }
+.layout.dir-col { flex-direction: column; }
+.field { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-width: 240px; min-height: 160px; overflow: hidden; background: var(--base); }
+.layout.dir-row > .field + .field { border-left: 1px solid var(--line); }
+.layout.dir-col > .field + .field { border-top: 1px solid var(--line); }
+.field.active { outline: 1px solid var(--line-accent); outline-offset: -1px; }
+.layout.has-max > .field.covered { display: none; }
+
+/* Kopfzeile eines Feldes (SessionHeader.vue) */
+.bar { box-sizing: border-box; flex: 0 0 var(--header-height); min-width: 0; padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--sidebar); container-type: inline-size; }
+.bar.active-pane { background: var(--accent-bg); box-shadow: inset 0 2px var(--accent); }
+.bar-content { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bar .identity, .bar .title, .bar .title bdi { min-width: 0; }
+.bar .identity { overflow: hidden; }
+.bar .title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.bar .title bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar .title-icon, .bar .actions svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.bar .facts { display: flex; align-items: center; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.bar .facts > * { flex: none; }
+.bar .status-word::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
+.bar .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.bar .fact.mono { font-family: var(--mono); }
+.bar .actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.bar .actions .button { display: inline-flex; align-items: center; gap: 5px; min-height: 29px; padding: 3px 7px; font-size: var(--text-s); white-space: nowrap; }
+.bar .actions .pane-more { width: 30px; padding: 0; justify-content: center; }
+.bar .actions .pane-more svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+/* Neu: Zustand einer Shell als Wort, ohne Punkt. */
+.bar .shell-word { color: var(--text); font-weight: 600; }
+.bar .shell-word.ended { color: var(--red); }
+@container (max-width: 390px) {
+  .bar .facts { overflow: hidden; }
+  .bar .facts .fact { display: none; }
+}
+@container (max-width: 330px) {
+  .bar .actions .split-session, .bar .actions .maximize-pane { display: none; }
+  .bar .title { font-size: var(--text-m); }
+}
+
+/* Leeres Feld (EmptyPane.vue) */
+.empty-body { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 0; padding: 12px; text-align: center; }
+.empty-body .question { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.empty-body .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.empty-body .choices .ui-icon { width: 14px; height: 14px; }
+
+/* Terminal im Feld */
+.term-frame { flex: 1; min-height: 0; margin: 8px; padding: 12px; background: var(--base); border-radius: var(--radius-m); overflow: auto; cursor: text; }
+.term-frame .screen { padding: 0; font-size: 13px; overflow: visible; white-space: pre-wrap; }
+.prompt-line { display: flex; font: 13px/1.45 var(--mono); color: #c9d1dc; }
+.prompt-line span { white-space: pre; }
+.prompt-line input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: transparent; border: 0; outline: none; font: inherit; caret-color: var(--text); }
+
+/* „Anordnung öffnen“ (OverviewTop.vue) und „in der Anordnung“ (SessionTile.vue), app-rahmen/43 */
+.open-layout .count { color: var(--muted); }
+.mini-layout { flex: none; width: 22px; height: 15px; }
+.mini-layout rect { fill: none; stroke: currentColor; stroke-width: 1; }
+.mini-layout rect.on { fill: var(--accent); fill-opacity: .45; stroke: var(--accent); }
+.in-layout { margin: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+
+/* „im Feld“ im Baum (SessionTreeRow.vue, app-rahmen/39) */
+.row.in-field { color: var(--muted); cursor: default; }
+.row.in-field:hover { background: none; }
+.row.in-field.current { background: var(--selected); }
+.in-field .dot { opacity: .6; }
+.in-field-label { color: var(--hidden); white-space: nowrap; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+
+/* Dialoge (shell/dialog.css, QuitQuestionDialog.vue) */
+.modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.simple-dialog h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.simple-dialog .dialog-heading, .simple-dialog .actions { display: flex; align-items: center; gap: 7px; padding: 12px 16px; }
+.simple-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.simple-dialog .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.simple-dialog .actions { justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.question-dialog .detail { margin: 0; padding: 14px 16px; color: var(--muted); }
+.question-dialog .detail + .detail { padding-top: 0; }
+.question-dialog .detail strong { color: var(--text); font-weight: 600; }
+.quit-question { width: min(640px, calc(100vw - 24px)); }
+.actions .stop { margin-inline-end: auto; }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+.gone { display: grid; place-items: center; flex: 1; color: var(--muted); text-align: center; padding: 40px; }
+
+@media (forced-colors: active) {
+  .facts .status-word::before, .row .dot, .counts .status-dot { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/frame/AppIcon.vue -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-history" viewBox="0 0 20 20"><path d="M3 10a7 7 0 1 1 1.1 3.8M3 5.5V10h4.5M10 6v4l2.5 1.5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 20 20"><path d="M3 4h14v4H3zM4.5 8v7.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8m-7 3h3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="4.7"/><path d="m12 12 4 4"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <span class="branch">feature/new-areas-codebase-quality-session-templates</span>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Shell</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Sessions und Tickets angelehnt an dieses Repo (9.12.2026), Shells und ihre Ausgabe erfunden. Nichts wird gespeichert.</p>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-claude"> Claude Code nicht gefunden</label>
+      <label><input type="checkbox" id="opt-stress"> Viele (12 Shells, 14 Sessions)</label>
+    </div>
+    <div class="proto-row">
+      <label>System <select id="opt-os"><option value="win">Windows</option><option value="mac">macOS</option></select></label>
+    </div>
+    <h2>Befehle in der Shell</h2>
+    <p><code>npm run dev</code>, <code>git status</code>, <code>npm test</code>, <code>exit</code>, <code>exit 1</code>, <code>clear</code>; Strg+C hält an.</p>
+    <h2>Felder</h2>
+    <p>Strg+Umschalt+D rechts teilen, U unten teilen, W Feld oder Terminal schließen, M vergrößern. „Alle Sessions“ parkt die Anordnung.</p>
+    <h2>Rückfragen auslösen</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-act="ask-quit">Minimap beenden</button>
+      <button type="button" class="button" data-act="ask-reload">Neu laden</button>
+      <button type="button" class="button" data-act="ask-window">Fenster schließen / Ordner wechseln</button>
+    </div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-running"> Eine Session arbeitet noch (für „Beenden“)</label>
+    </div>
+    <div class="proto-row">
+      <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
+    </div>
+    <h2>Was im Hauptprozess geschähe</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<div id="menu-root"></div>
+<div id="dialog-root"></div>
+
+<script>
+'use strict'
+
+/* ---------- Daten ---------- */
+
+const FEATURES = {
+  terminal: 'Terminal',
+  'workflow-board': 'Workflow-Board',
+  'codebase-quality': 'Codebase-Qualität',
+  'session-templates': 'Session-Vorlagen'
+}
+
+function baseSessions () {
+  return [
+    { id: 's1', kind: 'session', order: 1, title: 'Prozessbaum beim Beenden messen', status: 'needs-you', model: 'opus', when: 'vor 2 Min.', message: 'Darf ich `Get-CimInstance Win32_Process` ausführen, um die Kinder von pwsh zu sehen?', feature: 'terminal', ticket: '25', ticketTitle: 'Entscheidung: Prozessbaum beenden' },
+    { id: 's2', kind: 'session', order: 2, title: 'Fallow-Grenzen schärfen', status: 'running', model: 'sonnet', when: 'gerade', message: 'Ich passe die Schwellen in fallow.config.ts an und lasse npm run check laufen.', feature: 'codebase-quality', ticket: '06', ticketTitle: 'Grenzen blockieren' },
+    { id: 's4', kind: 'session', order: 4, title: 'Epics im Board prüfen', status: 'free', model: 'opus', when: 'vor 18 Min.', message: 'Fertig: Die Epic-Karten zeigen jetzt Fortschritt und wer dich braucht.', feature: 'workflow-board', ticket: '49', ticketTitle: 'Epic-Karten in der Feature-Übersicht' },
+    { id: 's6', kind: 'session', order: 6, title: 'Vorlage „Bug-Diagnose“ ausprobieren', status: 'free', model: 'sonnet', when: 'vor 1 Std.', message: 'Die Vorlage füllt den Prompt; {{file}} steht nach dem Skill.', feature: null }
+  ]
+}
+
+function line (text, cls) { return { text, cls: cls || '' } }
+
+function baseShells () {
+  return [
+    { id: 't3', kind: 'shell', order: 3, osc: 'npm run dev', folder: '', state: 'open', code: null, running: 'npm run dev', since: '10:42',
+      lines: [line('> minimap@0.1.0 dev'), line('> electron-vite dev'), line(''), line('  vite v7.2.0  building for development …', 'dim'), line('  ✓ main and preload built in 812 ms', 'ok'), line('  ➜  Local:   http://localhost:5173/'), line('  start electron app …', 'dim')] },
+    { id: 't5', kind: 'shell', order: 5, osc: null, folder: '', state: 'open', code: null, running: null, since: '11:07',
+      lines: [line('git status'), line('On branch feature/new-areas-codebase-quality-session-templates'), line('nothing to commit, working tree clean'), line('')] }
+  ]
+}
+
+function endedShell () {
+  return { id: 't7', kind: 'shell', order: 7, osc: null, folder: 'src', state: 'ended', code: 1, running: null, since: '11:20',
+    lines: [line('npm test -- terminals'), line(' FAIL  src/main/terminals.test.ts > endet nach force', 'err'), line('   expected "ending" to be undefined', 'err'), line(''), line(' Test Files  1 failed | 48 passed', 'err'), line('exit 1')] }
+}
+
+function stressData () {
+  const sessions = []
+  const statuses = ['running', 'free', 'needs-you', 'free', 'running', 'free', 'free']
+  const titles = ['Schreibmarke flackert bei jedem Bild', 'Zehn Sessions auf 8 GB messen', 'Session umbenennen über /rename und die eigene PTY, mit Prüfung, ob der Prompt leer ist', 'Kosten je Session', 'Worktree aufräumen', 'Nachrichteneingang: erste Karte', 'Agenten gruppieren', 'Onboarding-Dialog', 'Explorer: Mehrfachauswahl', 'Vorschau für Mermaid', 'Board: Spalten umbenennen', 'Linux-Paket prüfen', 'Setup-Session für fremde Repos', 'Tastenkürzel-Übersicht']
+  const feats = ['terminal', 'terminal', 'workflow-board', null, 'codebase-quality', null, 'session-templates']
+  titles.forEach((title, i) => sessions.push({ id: 'x' + i, kind: 'session', order: i * 2 + 1, title, status: statuses[i % statuses.length], model: i % 2 ? 'sonnet' : 'opus', when: 'vor ' + (i + 1) + ' Min.', message: 'Erfundene letzte Nachricht Nummer ' + (i + 1) + '.', feature: feats[i % feats.length], ticket: feats[i % feats.length] ? String(10 + i) : null, ticketTitle: 'Erfundenes Ticket ' + (10 + i) }))
+  const shells = []
+  const cmds = ['npm run dev', null, 'npm run test:e2e -- --headed --project=windows-und-eine-sehr-lange-projektbezeichnung', null, 'git log --oneline', null, 'node scripts/measure.js', null, null, 'npm run build', null, null]
+  cmds.forEach((osc, i) => shells.push({ id: 'y' + i, kind: 'shell', order: i * 2 + 2, osc, folder: ['', 'src', 'src/main/adapters/node-pty/win32', '', 'docs', 'tests/e2e'][i % 6], state: i === 4 ? 'ended' : 'open', code: i === 4 ? 128 : null, running: osc, since: '10:' + String(10 + i * 3),
+    lines: [line(osc || ''), line('Ausgabe der erfundenen Shell ' + (i + 1), 'dim'), line('')] }))
+  return { sessions, shells }
+}
+
+/* ---------- Zustand ---------- */
+
+/*
+ * Die Anordnung (app-rahmen/36, Plan felder.md): Felder neben- oder untereinander,
+ * genau eins aktiv. Hier vereinfacht: eine Ebene, alle Felder in einer Richtung.
+ * Ein Feld zeigt eine Session, eine Shell oder ist leer. Zurück zum Raster parkt
+ * die Anordnung; „Anordnung öffnen“ holt sie wieder.
+ */
+const S = {
+  tab: 'sessions',
+  view: 'grid', // 'grid' | 'layout' | 'gone'
+  layout: null, // { dir: 'row' | 'col', panes: [{ id, ref }], active, max }
+  claude: true,
+  stress: false,
+  os: 'win',
+  sessionRunning: true,
+  sessions: [],
+  shells: [],
+  query: '',
+  collapsed: new Set(),
+  menu: null,
+  dialog: null,
+  log: [],
+  seq: 100,
+  paneSeq: 0,
+  gone: null
+}
+
+function loadData () {
+  if (S.stress) {
+    const d = stressData()
+    S.sessions = d.sessions
+    S.shells = d.shells
+  } else {
+    S.sessions = baseSessions()
+    S.shells = baseShells()
+  }
+}
+
+/* ---------- Helfer ---------- */
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const icon = (name, cls) => `<svg class="ui-icon ${cls || ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`
+const STATUS_WORD = { 'needs-you': 'braucht dich', running: 'läuft', free: 'frei', ended: 'beendet' }
+const shellName = () => (S.os === 'win' ? 'pwsh' : 'zsh')
+const keyLabel = () => (S.os === 'win' ? 'Strg+Umschalt+`' : '⌘⇧`')
+const folderLabel = (sh) => 'Minimap' + (sh.folder ? '/' + sh.folder : '')
+const folderName = (sh) => (sh.folder ? sh.folder.split('/').pop() : 'Minimap')
+const baseTitle = (sh) => sh.osc || 'Terminal · ' + folderName(sh)
+/*
+ * Gleiche Titel bekommen ab der zweiten Shell eine Nummer: „Terminal · src (2)“ (Entscheidung 19).
+ * Die Nummer bleibt, solange die Shell den Titel trägt; schließt eine, rücken die anderen nicht nach.
+ * Eine neue nimmt die kleinste freie Nummer.
+ */
+function shellTitle (sh) {
+  const base = baseTitle(sh)
+  sh.nums ||= {}
+  if (!sh.nums[base]) {
+    const used = new Set(S.shells.filter((x) => x !== sh && x.nums && x.nums[base] && baseTitle(x) === base).map((x) => x.nums[base]))
+    let n = 1
+    while (used.has(n)) n++
+    sh.nums[base] = n
+  }
+  const n = sh.nums[base]
+  return n > 1 ? base + ' (' + n + ')' : base
+}
+const shellWord = (sh) => (sh.state === 'open' ? 'offen' : 'beendet (Code ' + sh.code + ')')
+const openShells = () => S.shells.filter((sh) => sh.state === 'open')
+const byId = (id) => S.shells.find((x) => x.id === id) || S.sessions.find((x) => x.id === id)
+const titleOf = (x) => (x.kind === 'shell' ? shellTitle(x) : x.title)
+const matches = (title) => !S.query.trim() || title.toLowerCase().includes(S.query.trim().toLowerCase())
+const absFolder = (sh) => S.os === 'win'
+  ? 'C:\\Projects\\Minimap' + (sh.folder ? '\\' + sh.folder.replaceAll('/', '\\') : '')
+  : '~/Projects/minimap' + (sh.folder ? '/' + sh.folder : '')
+const promptOf = (sh) => S.os === 'win' ? 'PS ' + absFolder(sh) + '> ' : folderName(sh).toLowerCase() + ' % '
+
+/* Anordnung */
+const paneWith = (ref) => S.layout?.panes.find((p) => p.ref === ref)
+const inLayout = (ref) => !!paneWith(ref)
+const activePane = () => S.layout?.panes.find((p) => p.id === S.layout.active)
+const isSplit = () => !!S.layout && S.layout.panes.length > 1
+const newPane = (ref) => ({ id: 'p' + (++S.paneSeq), ref: ref ?? null })
+
+function writeLog (file, text) {
+  S.log.unshift({ file, text })
+  S.log = S.log.slice(0, 12)
+  renderLog()
+}
+
+/* ---------- Handlungen ---------- */
+
+/*
+ * Öffnen (Entscheidung 22, gilt auch für app-rahmen/36): Steht es schon in einem Feld,
+ * wird dieses aktiv. Ein leeres aktives Feld wird gefüllt. Sonst entsteht ein neues Feld
+ * neben dem aktiven und wird aktiv; ersetzt wird nie. Ohne Anordnung ist es das Vollbild.
+ */
+function openItem (ref) {
+  const there = paneWith(ref)
+  const L = S.layout
+  if (there) {
+    L.active = there.id
+  } else if (L && !activePane().ref) {
+    activePane().ref = ref
+  } else if (L) {
+    L.dir ||= 'row'
+    const at = L.panes.findIndex((p) => p.id === L.active)
+    const p = newPane(ref)
+    L.panes.splice(at + 1, 0, p)
+    L.active = p.id
+    L.max = null
+  } else {
+    const p = newPane(ref)
+    S.layout = { dir: null, panes: [p], active: p.id, max: null }
+  }
+  S.view = 'layout'
+  S.menu = null
+  render()
+  focusPrompt()
+}
+
+function newShell (folder) {
+  const sh = { id: 't' + (++S.seq), kind: 'shell', order: S.seq, osc: null, folder: folder || '', state: 'open', code: null, running: null, since: new Date().toTimeString().slice(0, 5), lines: [] }
+  S.shells.push(sh)
+  writeLog('PTY-Port (terminal/29)', (S.os === 'win'
+    ? 'starte pwsh.exe -NoLogo (pwsh auf PATH, sonst powershell.exe)\n'
+    : 'starte $SHELL -l (zsh)\n') + 'Ordner: ' + absFolder(sh) + '\nUmgebung bereinigt wie für claude (terminal/06), ohne Claude-Zusätze\nFenster-Bereich: endet mit dem Fenster')
+  openItem(sh.id)
+}
+
+function backToGrid () {
+  S.view = 'grid'
+  S.menu = null
+  render()
+}
+
+/* Teilen (app-rahmen/38): Das neue Feld ist leer und wird aktiv. Hier nur in einer Richtung. */
+function split (dir) {
+  const L = S.layout
+  if (!L || (L.dir && L.dir !== dir && L.panes.length > 1)) return
+  L.dir = dir
+  const at = L.panes.findIndex((p) => p.id === L.active)
+  const p = newPane(null)
+  L.panes.splice(at + 1, 0, p)
+  L.active = p.id
+  L.max = null
+  render()
+}
+
+/* ✕ an einem leeren Feld oder einer Session schließt das Feld; an einer Shell schließt es die Shell und mit ihr das Feld (Entscheidung 21). */
+function closePane (id) {
+  const L = S.layout
+  if (!L) return
+  const at = L.panes.findIndex((p) => p.id === id)
+  if (at < 0) return
+  L.panes.splice(at, 1)
+  if (!L.panes.length) { S.layout = null; S.view = 'grid'; render(); return }
+  if (L.active === id) L.active = L.panes[Math.max(0, at - 1)].id
+  if (L.max === id) L.max = null
+  if (L.panes.length === 1) L.dir = null
+  render()
+  focusPrompt()
+}
+
+function dropRef (ref) {
+  const p = paneWith(ref)
+  if (p) closePane(p.id)
+}
+
+function toggleMax (id) {
+  if (!isSplit()) return
+  S.layout.max = S.layout.max === id ? null : id
+  render()
+}
+
+function removeShell (id, why) {
+  const sh = byId(id)
+  S.shells = S.shells.filter((x) => x.id !== id)
+  writeLog('PTY-Port (terminal/30, terminal/25)', 'beende Prozessbaum von „' + shellTitle(sh) + '“' + (sh.running ? ' (mit ' + sh.running + ')' : '') + '\n' + (S.os === 'win' ? 'Job-Objekt schließen' : 'SIGHUP an die Prozessgruppe, nach 1 s SIGKILL') + '\nGrund: ' + why)
+  if (inLayout(id)) dropRef(id)
+  else render()
+}
+
+function endShell (sh, code) {
+  sh.running = null
+  sh.osc = null
+  if (code === 0) {
+    S.shells = S.shells.filter((x) => x.id !== sh.id)
+    writeLog('Shell endete (terminal/30)', '„exit“ mit Code 0: Kachel und Feld verschwinden')
+    if (inLayout(sh.id)) return dropRef(sh.id)
+  } else {
+    sh.state = 'ended'
+    sh.code = code
+    writeLog('Shell endete (terminal/30)', 'Code ' + code + ': Kachel und Feld bleiben mit „beendet (Code ' + code + ')“')
+  }
+  render()
+}
+
+function reopen (id) {
+  const sh = byId(id)
+  sh.state = 'open'
+  sh.code = null
+  sh.lines = []
+  writeLog('PTY-Port (terminal/30)', 'neue Shell an derselben Stelle, Ordner ' + absFolder(sh))
+  render()
+  focusPrompt()
+}
+
+function runCommand (sh, cmd) {
+  const c = cmd.trim()
+  sh.lines.push(line(promptOf(sh) + cmd, 'dim'))
+  if (!c) return render()
+  const exit = c.match(/^exit(?:\s+(-?\d+))?$/)
+  if (exit) { sh.lines.push(line('')); return endShell(sh, exit[1] ? Number(exit[1]) : 0) }
+  if (c === 'clear' || c === 'cls') { sh.lines = []; return render() }
+  if (c === 'npm run dev') {
+    sh.running = 'npm run dev'
+    sh.osc = 'npm run dev'
+    sh.lines.push(line('> minimap@0.1.0 dev'), line('> electron-vite dev'), line(''), line('  ✓ main and preload built in 790 ms', 'ok'), line('  ➜  Local:   http://localhost:5173/'))
+    writeLog('Titel (terminal/34)', 'OSC 2 gesetzt: „npm run dev“')
+    return render()
+  }
+  if (c === 'git status') {
+    sh.lines.push(line('On branch feature/new-areas-codebase-quality-session-templates'), line('nothing to commit, working tree clean'))
+    return render()
+  }
+  if (c === 'npm test') {
+    sh.lines.push(line(' FAIL  src/main/terminals.test.ts', 'err'), line(' Test Files  1 failed | 48 passed', 'err'))
+    return render()
+  }
+  sh.lines.push(line(c.split(' ')[0] + ': im Clickdummy nicht nachgebaut', 'dim'))
+  render()
+}
+
+function interrupt (sh) {
+  if (!sh.running) return
+  sh.lines.push(line('^C'))
+  sh.running = null
+  sh.osc = null
+  render()
+}
+
+/* ---------- Rückfragen ---------- */
+
+function plural (n, one, many) { return n === 1 ? '1 ' + one : n + ' ' + many }
+
+function askClose (id) {
+  const sh = byId(id)
+  if (sh.state === 'ended') return removeShell(id, 'Schließen einer beendeten Shell')
+  S.dialog = { kind: 'close', id }
+  S.menu = null
+  renderMenu()
+  renderDialog()
+}
+
+function ask (kind) {
+  const shells = openShells().length
+  if (kind === 'quit' && !shells && !S.sessionRunning) { writeLog('Beenden', 'nichts läuft: Minimap beendet ohne Rückfrage'); return }
+  if (kind !== 'quit' && !shells) { writeLog(kind === 'reload' ? 'Neu laden' : 'Fenster schließen', 'keine offene Shell: wie heute, ohne Rückfrage zu Terminals'); return }
+  S.dialog = { kind }
+  renderDialog()
+}
+
+function dialogContent (d) {
+  const n = openShells().length
+  const shellsSentence = n ? (n === 1 ? '1 Terminal wird geschlossen.' : n + ' Terminals werden geschlossen.') : ''
+  if (d.kind === 'close') {
+    const sh = byId(d.id)
+    return {
+      title: '„' + shellTitle(sh) + '“ ist noch offen. Schließen?',
+      detail: [],
+      buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Terminal schließen', 'confirm']]
+    }
+  }
+  if (d.kind === 'quit') {
+    if (S.sessionRunning) {
+      return {
+        cls: 'quit-question',
+        title: 'Minimap beenden? 1 Session arbeitet noch.',
+        detail: ['Sessions, die du nicht beendest, laufen im Hintergrund weiter. Minimap zeigt sie beim nächsten Start wieder.'].concat(n ? ['<strong>' + shellsSentence + '</strong>'] : []),
+        buttons: [['danger stop', '1 laufende beenden', 'confirm'], ['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel'], ['primary', 'Im Hintergrund weiterlaufen lassen', 'keep', true]]
+      }
+    }
+    return {
+      cls: 'quit-question',
+      title: 'Minimap beenden? ' + (n === 1 ? '1 Terminal ist' : n + ' Terminals sind') + ' noch offen.',
+      detail: [],
+      buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Beenden', 'confirm']]
+    }
+  }
+  if (d.kind === 'reload') {
+    return {
+      title: 'Neu laden? ' + (n === 1 ? '1 Terminal wird' : n + ' Terminals werden') + ' geschlossen.',
+      detail: ['Die Sessions laufen weiter. „Neu laden“ zeigt sie wieder.'],
+      buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Neu laden', 'confirm']]
+    }
+  }
+  return {
+    title: 'Fenster schließen? ' + (n === 1 ? '1 Terminal ist' : n + ' Terminals sind') + ' noch offen.',
+    detail: ['Die Sessions laufen weiter.'],
+    buttons: [['quiet cancel', 'Abbrechen <kbd>Esc</kbd>', 'cancel', true], ['danger', 'Fenster schließen', 'confirm']]
+  }
+}
+
+function answerDialog (answer) {
+  const d = S.dialog
+  S.dialog = null
+  closeDialogElement()
+  if (!d || answer === 'cancel') { focusPrompt(); return }
+  if (d.kind === 'close') return removeShell(d.id, 'Rückfrage beim Schließen bestätigt')
+  const n = openShells().length
+  const what = { quit: 'Minimap beendet', reload: 'Seite neu geladen', window: 'Fenster geschlossen' }[d.kind]
+  writeLog('Fenster-Bereich endet (terminal/31)', what + (d.kind === 'quit' ? (answer === 'keep' ? ', Sessions laufen im Hintergrund weiter' : ', laufende Session beendet') : '') + '\n' + plural(n, 'Shell', 'Shells') + ': Prozessbaum beendet')
+  S.shells = []
+  S.layout = null
+  S.gone = what
+  S.view = 'gone'
+  render()
+}
+
+/* ---------- Darstellung: Seitenleiste ---------- */
+
+function treeRows () {
+  const rows = []
+  const sessions = S.sessions.filter((s) => matches(s.title))
+  const groups = {}
+  const loose = []
+  for (const s of sessions) {
+    if (s.feature) (groups[s.feature] ||= []).push(s)
+    else loose.push(s)
+  }
+  for (const [feature, list] of Object.entries(groups)) {
+    const key = 'f:' + feature
+    rows.push({ kind: 'feature', key, depth: 0, title: FEATURES[feature], expanded: !S.collapsed.has(key) })
+    if (S.collapsed.has(key)) continue
+    const tickets = {}
+    for (const s of list) (tickets[s.ticket] ||= []).push(s)
+    for (const [ticket, ts] of Object.entries(tickets)) {
+      rows.push({ kind: 'ticket', key: 't:' + feature + ticket, depth: 1, number: ticket, title: ts[0].ticketTitle })
+      for (const s of ts) rows.push({ kind: 'session', key: s.id, depth: 2, session: s })
+    }
+  }
+  if (loose.length) {
+    rows.push({ kind: 'loose', key: 'f:loose', depth: 0, title: 'Ohne Ticket', expanded: !S.collapsed.has('f:loose') })
+    if (!S.collapsed.has('f:loose')) for (const s of loose) rows.push({ kind: 'session', key: s.id, depth: 1, session: s })
+  }
+  const shells = S.shells.filter((sh) => matches(shellTitle(sh)))
+  if (shells.length) {
+    rows.push({ kind: 'terminals', key: 'f:terminals', depth: 0, title: 'Terminals', expanded: !S.collapsed.has('f:terminals') })
+    if (!S.collapsed.has('f:terminals')) for (const sh of shells) rows.push({ kind: 'shell', key: sh.id, depth: 1, shell: sh })
+  }
+  return rows
+}
+
+const CHEVRON_OPEN = '<svg viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>'
+const CHEVRON_CLOSED = '<svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg>'
+
+/* „im Feld“ wie SessionTreeRow.vue in app-rahmen/39: gedämpft, ein Klick macht das Feld aktiv. */
+const isCurrent = (ref) => S.view === 'layout' && activePane()?.ref === ref
+const fieldLabel = (ref) => (inLayout(ref) ? '<span class="in-field-label"> · im Feld</span>' : '')
+
+function rowHtml (r) {
+  const style = `style="--depth:${r.depth}"`
+  if (r.kind === 'session') {
+    const s = r.session
+    const placed = inLayout(s.id)
+    return `<li role="treeitem" class="row kind-session status-${s.status} ${isCurrent(s.id) ? 'current' : ''} ${placed ? 'in-field' : ''}" ${style} data-act="open" data-id="${s.id}" ${placed ? 'aria-disabled="true"' : ''} aria-label="${esc(s.title)}, ${STATUS_WORD[s.status]}${placed ? ', im Feld' : ''}" title="${esc(s.title)} · ${STATUS_WORD[s.status]}" tabindex="-1">
+      <span class="chevron"></span><span class="title">${esc(s.title)}${fieldLabel(s.id)}</span><span class="dot" aria-hidden="true"></span></li>`
+  }
+  if (r.kind === 'shell') {
+    const sh = r.shell
+    const placed = inLayout(sh.id)
+    return `<li role="treeitem" class="row kind-shell ${sh.state} ${isCurrent(sh.id) ? 'current' : ''} ${placed ? 'in-field' : ''}" ${style} data-act="open" data-id="${sh.id}" ${placed ? 'aria-disabled="true"' : ''} aria-label="${esc(shellTitle(sh))}, Terminal, ${shellWord(sh)}${placed ? ', im Feld' : ''}" title="${esc(shellTitle(sh))} · ${shellWord(sh)} · ${esc(folderLabel(sh))}" tabindex="-1">
+      <span class="chevron"></span>${icon('terminal', 'shell-icon')}<span class="title">${esc(shellTitle(sh))}${fieldLabel(sh.id)}</span>${sh.state === 'ended' ? `<span class="exit-code">Code ${sh.code}</span>` : ''}</li>`
+  }
+  if (r.kind === 'ticket') {
+    return `<li role="treeitem" class="row kind-ticket" ${style}><span class="chevron">${CHEVRON_OPEN}</span><span class="title"><span class="number">${esc(r.number)}</span> ${esc(r.title)}</span></li>`
+  }
+  return `<li role="treeitem" class="row kind-${r.kind}" ${style} data-act="toggle-group" data-key="${r.key}" aria-expanded="${r.expanded}">
+    <span class="chevron">${r.expanded ? CHEVRON_OPEN : CHEVRON_CLOSED}</span><span class="title">${esc(r.title)}</span></li>`
+}
+
+function renderSidebar () {
+  const el = document.getElementById('sidebar')
+  const tabs = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">
+    <button type="button" role="tab" aria-selected="${S.tab === 'explorer'}" data-act="tab" data-tab="explorer">Explorer</button>
+    <button type="button" role="tab" aria-selected="${S.tab === 'sessions'}" data-act="tab" data-tab="sessions">Sessions</button></div></div>`
+  if (S.tab === 'explorer') {
+    const folders = ['.scratch', 'docs', 'src', 'tests']
+    el.innerHTML = tabs + `<div class="tab-panel"><div class="tools"><label class="search-field">${icon('search')}<input type="search" placeholder="Datei suchen" aria-label="Datei suchen"></label></div>
+      <div class="scroller"><ul class="files" role="tree" aria-label="Dateien">${folders.map((f) => `<li role="treeitem" class="row" style="--depth:0" data-act="folder-menu" data-folder="${f}"><span class="chevron">${CHEVRON_CLOSED}</span>${icon('folder', 'file-icon')}<span class="title">${f}</span></li>`).join('')}
+      <li role="treeitem" class="row" style="--depth:0"><span class="chevron"></span><span class="title">package.json</span></li></ul></div></div>`
+    return
+  }
+  const rows = treeRows()
+  el.innerHTML = tabs + `<div class="tab-panel"><div class="tools"><label class="search-field">${icon('search')}<input id="tree-search" type="search" placeholder="Session suchen" aria-label="Session suchen" value="${esc(S.query)}"></label></div>
+    <nav class="views" aria-label="Ansichten">
+      <div class="view-line"><button type="button" class="view-row" ${S.view === 'grid' ? 'aria-current="page"' : ''} data-act="grid"><span class="name">Alle Sessions</span><span class="count">${S.sessions.length}</span></button>
+      <button type="button" class="view-add" ${S.claude ? '' : 'disabled'} aria-label="Neue Session mit Optionen" title="${S.claude ? 'Neue Session mit Optionen' : 'Claude Code wurde nicht gefunden'}">${icon('plus')}</button></div>
+      <div class="view-line"><button type="button" class="view-row"><span class="name">Features</span><span class="count">14</span></button>
+      <button type="button" class="view-add" aria-label="Neues Feature" title="Neues Feature">${icon('plus')}</button></div>
+    </nav>
+    <div class="scroller">${rows.length ? `<ul class="tree" role="tree" aria-label="Sessions">${rows.map(rowHtml).join('')}</ul>` : `<p class="tree-empty">Keine Session passt zu „${esc(S.query)}“.</p>`}</div></div>`
+}
+
+/* ---------- Darstellung: Raster ---------- */
+
+function screenHtml (sh, max) {
+  const lines = sh.lines.slice(-max)
+  let out = lines.map((l) => `<span class="${l.cls}">${esc(l.text)}</span>`).join('\n')
+  if (sh.state === 'open' && !sh.running) out += (out ? '\n' : '') + esc(promptOf(sh)) + '<span class="cursor"></span>'
+  return out
+}
+
+const layoutNote = (ref) => (inLayout(ref) ? '<p class="in-layout">in der Anordnung</p>' : '')
+
+function sessionTile (s) {
+  return `<article class="tile session status-${s.status}" data-act="open" data-id="${s.id}">
+    <div class="heading"><h2 class="title"><button type="button" class="open-session" aria-label="${esc(s.title)} öffnen"><span class="text">${esc(s.title)}</span></button></h2></div>
+    <p class="facts"><span class="status-word">${STATUS_WORD[s.status]}</span><span class="model">${s.model}</span><time>${esc(s.when)}</time></p>
+    <p class="message">${esc(s.message)}</p>
+    <div class="live"><pre class="screen"><span class="dim">Claude Code · ${s.model}</span>\n${esc(s.message)}</pre></div>
+    <footer class="tile-meta"><span>In der App</span>${layoutNote(s.id)}${s.ticket ? `<span class="ticket">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''}</footer>
+  </article>`
+}
+
+function shellTile (sh) {
+  const ended = sh.state === 'ended'
+  return `<article class="tile session shell ${ended ? 'ended' : 'open'}" data-act="open" data-id="${sh.id}" aria-label="Terminal ${esc(shellTitle(sh))}, ${shellWord(sh)}">
+    <div class="heading">
+      <h2 class="title"><button type="button" class="open-session" aria-label="${esc(shellTitle(sh))} öffnen">${icon('terminal')}<span class="text">${esc(shellTitle(sh))}</span></button></h2>
+      <button type="button" class="icon-button" data-act="close-shell" data-id="${sh.id}" aria-label="Terminal schließen" title="Terminal schließen">${icon('close')}</button>
+    </div>
+    <p class="facts"><span class="shell-word">${shellWord(sh)}</span><span class="model">${shellName()}</span><time>seit ${esc(sh.since)}</time></p>
+    <p class="message folder">${esc(folderLabel(sh))}</p>
+    <div class="live"><pre class="screen">${screenHtml(sh, 7)}</pre></div>
+    <footer class="tile-meta">${layoutNote(sh.id)}${ended
+      ? `<span class="ended-actions"><button type="button" class="button" data-act="close-shell" data-id="${sh.id}">Schließen</button><button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button></span>`
+      : ''}</footer>
+  </article>`
+}
+
+function newCard () {
+  const off = !S.claude
+  return `<div class="new-card ${off ? 'unavailable' : ''}">
+    <button type="button" class="new-session" ${off ? 'disabled' : ''} data-act="new-session" title="${off ? 'Claude Code wurde nicht gefunden.' : 'Neue Session starten (Strg+N), mit Optionen: Strg+Umschalt+N'}">
+      <span class="new-icon">${icon('plus')}</span>Neue Session
+      ${off ? '<small class="claude-unavailable">Claude Code wurde nicht gefunden</small>' : '<small class="quick-choices">opus · plan</small>'}
+    </button>
+    <div class="new-actions">
+      <button type="button" class="button quiet new-options" ${off ? 'disabled' : ''}>Mit Optionen</button>
+      <button type="button" class="button quiet new-options" ${off ? 'disabled' : ''}>Vorlage wählen … ${icon('down')}</button>
+      <button type="button" class="button quiet new-options new-terminal" data-act="new-shell" title="Neues Terminal (${keyLabel()})">${icon('terminal')}Neues Terminal</button>
+    </div>
+  </div>`
+}
+
+/* „Anordnung öffnen“ mit Miniatur (OverviewTop.vue, app-rahmen/43), solange eine geparkt ist. */
+function miniature () {
+  const L = S.layout
+  const n = L.panes.length
+  const W = 22
+  const H = 15
+  return `<svg class="mini-layout" viewBox="0 0 ${W} ${H}" aria-hidden="true">${L.panes.map((p, i) => {
+    const row = L.dir !== 'col'
+    const x = row ? 0.5 + i * (W - 1) / n : 0.5
+    const y = row ? 0.5 : 0.5 + i * (H - 1) / n
+    const w = row ? (W - 1) / n - 1 : W - 1
+    const h = row ? H - 1 : (H - 1) / n - 1
+    return `<rect class="${p.id === L.active ? 'on' : ''}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>`
+  }).join('')}</svg>`
+}
+
+function renderGrid () {
+  const counts = { 'needs-you': 0, running: 0, free: 0 }
+  for (const s of S.sessions) counts[s.status]++
+  const items = [...S.sessions, ...S.shells].sort((a, b) => a.order - b.order)
+  const kept = S.layout ? `<button type="button" class="button open-layout" data-act="open-layout" title="Die gemerkte Anordnung öffnen">${miniature()}Anordnung öffnen <span class="count">· ${S.layout.panes.length} ${S.layout.panes.length === 1 ? 'Feld' : 'Felder'}</span></button>` : ''
+  return `<div class="overview">
+    <div class="top">
+      <div class="overview-title"><h1 tabindex="-1">Sessions</h1>
+        <div class="list-buttons">${kept}<button type="button" class="button">${icon('history')} Beendet (12)</button><button type="button" class="button">${icon('archive')} Archiv (4)</button></div></div>
+      <ul class="counts" aria-label="Sessions nach Status">
+        <li class="status-needs-you"><span class="status-dot"></span><span><strong class="status-word">${counts['needs-you']}</strong> braucht dich</span></li>
+        <li class="status-running"><span class="status-dot"></span><span><strong class="status-word">${counts.running}</strong> läuft</span></li>
+        <li class="status-free"><span class="status-dot"></span><span><strong class="status-word">${counts.free}</strong> frei</span></li>
+      </ul>
+    </div>
+    <div class="raster">${newCard()}${items.map((x) => (x.kind === 'shell' ? shellTile(x) : sessionTile(x))).join('')}</div>
+  </div>`
+}
+
+/* ---------- Darstellung: Anordnung und Felder (LayoutPane.vue, SessionHeader.vue, EmptyPane.vue) ---------- */
+
+const SPLIT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M8 3v10"/></svg>'
+const MAX_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2h4v4m0-4-5 5M6 14H2v-4m0 4 5-5"/></svg>'
+const RESTORE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2m8-4v4h4M6 14v-4H2m8 4v-4h4"/></svg>'
+const CLOSE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>'
+const MORE_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></svg>'
+const TERM_TITLE_ICON = '<svg class="title-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m4.5 6 2 2-2 2m4 0h3"/></svg>'
+
+function paneActions (p, extra, shellId) {
+  const split = isSplit()
+  const maxed = S.layout.max === p.id
+  return `<div class="actions">${extra || ''}
+    ${p.ref ? `<button type="button" class="button split-session" data-act="split" data-dir="row" title="Rechts teilen (Strg+Umschalt+D)">${SPLIT_ICON}<span class="label">Daneben</span></button>` : ''}
+    ${split ? `<button type="button" class="button quiet maximize-pane" data-act="maximize" data-pane="${p.id}" title="${maxed ? 'Anordnung wiederherstellen' : 'Vergrößern'} (Strg+Umschalt+M)" aria-label="${maxed ? 'Anordnung wiederherstellen' : 'Vergrößern'}">${maxed ? RESTORE_ICON : MAX_ICON}</button>` : ''}
+    <button type="button" class="button quiet pane-more" data-act="pane-menu" data-pane="${p.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen" aria-haspopup="menu">${MORE_ICON}</button>
+    ${shellId
+      ? `<button type="button" class="button close-pane" data-act="close-shell" data-id="${shellId}" title="Terminal schließen" aria-label="Terminal schließen">${CLOSE_ICON}</button>`
+      : split ? `<button type="button" class="button close-pane" data-act="close-pane" data-pane="${p.id}" title="Feld schließen" aria-label="Feld schließen">${CLOSE_ICON}</button>` : ''}
+  </div>`
+}
+
+function shellPane (p, sh, active) {
+  const ended = sh.state === 'ended'
+  return `<header class="bar ${active ? 'active-pane' : ''}"><div class="bar-content">
+      <div class="identity"><h1 class="title">${TERM_TITLE_ICON}<bdi>${esc(shellTitle(sh))}</bdi></h1>
+        <p class="facts"><span class="shell-word ${ended ? 'ended' : ''}">${shellWord(sh)}</span><span class="fact">${shellName()}</span><span class="fact mono">${esc(folderLabel(sh))}</span></p></div>
+      ${paneActions(p, ended ? `<button type="button" class="button" data-act="reopen" data-id="${sh.id}">Neu öffnen</button>` : '', sh.id)}
+    </div></header>
+    <div class="term-frame" data-act="focus-prompt">
+      <pre class="screen">${sh.lines.map((l) => `<span class="${l.cls}">${esc(l.text)}</span>`).join('\n')}</pre>
+      ${!ended && !sh.running ? `<label class="prompt-line"><span>${esc(promptOf(sh))}</span><input class="prompt" data-ref="${sh.id}" autocomplete="off" spellcheck="false" aria-label="Eingabe in ${esc(shellTitle(sh))}"></label>` : ''}
+      ${!ended && sh.running ? `<input class="prompt visually-hidden" data-ref="${sh.id}" aria-label="${esc(sh.running)} läuft, Strg+C hält an">` : ''}
+    </div>`
+}
+
+function sessionPane (p, s, active) {
+  return `<header class="bar status-${s.status} ${active ? 'active-pane' : ''}"><div class="bar-content">
+      <div class="identity"><h1 class="title">${TERM_TITLE_ICON}<bdi>${esc(s.title)}</bdi></h1>
+        <p class="facts"><span class="status-word">${STATUS_WORD[s.status]}</span><span class="fact">${s.model}</span><span class="fact">In der App</span>${s.ticket ? `<span class="fact mono">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''}</p></div>
+      ${paneActions(p)}
+    </div></header>
+    <div class="term-frame"><pre class="screen"><span class="dim">Claude Code · ${s.model}</span>\n${esc(s.message)}</pre></div>`
+}
+
+/* Leeres Feld (EmptyPane.vue). Neu: „Neues Terminal“ neben „Neue Session“. */
+function emptyPane (p, active) {
+  return `<header class="bar ${active ? 'active-pane' : ''}"><div class="bar-content">
+      <div class="identity"><h1 class="title"><bdi>Leeres Feld</bdi></h1><p class="facts">Session, Terminal oder Datei wählen</p></div>
+      ${paneActions(p)}
+    </div></header>
+    <div class="empty-body">
+      <p class="question">Was soll hier stehen?</p>
+      <div class="choices">
+        <button type="button" class="button" data-act="choose-session">Session wählen</button>
+        <button type="button" class="button" ${S.claude ? '' : 'disabled'} data-act="new-session">Neue Session</button>
+        <button type="button" class="button" data-act="new-shell">${icon('terminal')}Neues Terminal</button>
+        <button type="button" class="button" data-act="choose-file">Datei wählen</button>
+      </div>
+    </div>`
+}
+
+function renderLayout () {
+  const L = S.layout
+  const panes = L.panes.map((p) => {
+    const active = isSplit() && p.id === L.active
+    const item = p.ref ? byId(p.ref) : null
+    const body = !item ? emptyPane(p, active) : item.kind === 'shell' ? shellPane(p, item, active) : sessionPane(p, item, active)
+    const covered = L.max && L.max !== p.id
+    return `<section class="field ${active ? 'active' : ''} ${covered ? 'covered' : ''}" data-pane="${p.id}" ${covered ? 'inert' : ''}>${body}</section>`
+  }).join('')
+  return `<div class="layout ${L.dir === 'col' ? 'dir-col' : 'dir-row'} ${L.max ? 'has-max' : ''}" aria-label="Anordnung der Felder">${panes}</div>`
+}
+
+function renderWorkspace () {
+  const el = document.getElementById('workspace')
+  if (S.view === 'gone') {
+    el.innerHTML = `<div class="gone"><div><p>${esc(S.gone)}.</p><button type="button" class="button" data-act="reset">Clickdummy zurücksetzen</button></div></div>`
+    return
+  }
+  el.innerHTML = S.view === 'layout' && S.layout ? renderLayout() : renderGrid()
+}
+
+function renderStatusBar () {
+  const n = openShells().length
+  document.getElementById('status-bar').innerHTML = `<span>${S.claude ? 'Claude Code bereit' : 'Claude Code nicht gefunden'}</span><span class="spacer"></span><span>${S.sessions.length} Sessions${n ? ' · ' + plural(n, 'Terminal offen', 'Terminals offen') : ''}</span>`
+}
+
+function renderLog () {
+  const el = document.getElementById('write-log')
+  el.innerHTML = S.log.length
+    ? S.log.map((e) => `<li><span class="file">${esc(e.file)}</span><pre>${esc(e.text)}</pre></li>`).join('')
+    : '<li><p>Noch nichts.</p></li>'
+}
+
+/* Kontextmenü (ContextMenu.vue): Ordner im Explorer und ⋯ eines Feldes. */
+function folderMenu (folder, x, y) {
+  S.menu = { x, y, label: folder, items: [
+    { label: 'Neue Session hier …', disabled: !S.claude },
+    { label: 'Terminal hier öffnen', act: 'shell-here', data: folder },
+    { sep: true },
+    { label: 'Im Explorer des Systems zeigen' }
+  ] }
+  renderMenu()
+}
+
+function paneMenu (pid, x, y) {
+  const L = S.layout
+  const p = L.panes.find((q) => q.id === pid)
+  const item = p.ref ? byId(p.ref) : null
+  const canRow = !(L.dir === 'col' && L.panes.length > 1)
+  const canCol = !(L.dir === 'row' && L.panes.length > 1)
+  const items = [
+    { label: 'Rechts teilen', kbd: 'Strg+Umschalt+D', act: 'split', data: 'row', disabled: !canRow },
+    { label: 'Unten teilen', kbd: 'Strg+Umschalt+U', act: 'split', data: 'col', disabled: !canCol }
+  ]
+  if (item?.kind === 'session') items.push({ sep: true }, { label: 'Beenden …', danger: true })
+  S.menu = { x, y, label: 'Aktionen des Feldes', items }
+  renderMenu()
+}
+
+function renderMenu () {
+  const root = document.getElementById('menu-root')
+  if (!S.menu) { root.innerHTML = ''; return }
+  const m = S.menu
+  root.innerHTML = `<div class="context-menu" role="menu" aria-label="${esc(m.label)}" style="left:${Math.min(m.x, innerWidth - 240)}px;top:${m.y}px">${m.items.map((it) => it.sep
+    ? '<div class="separator"></div>'
+    : `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" ${it.disabled ? 'aria-disabled="true"' : ''} ${it.act && !it.disabled ? `data-menu="${it.act}" data-arg="${esc(it.data)}"` : ''}><span>${esc(it.label)}</span>${it.kbd ? `<kbd>${it.kbd}</kbd>` : ''}</button>`).join('')}</div>`
+  root.querySelector('[data-menu]')?.focus()
+}
+
+function closeDialogElement () {
+  const dlg = document.querySelector('#dialog-root dialog')
+  if (dlg) { dlg.close(); dlg.remove() }
+}
+
+function renderDialog () {
+  closeDialogElement()
+  if (!S.dialog) return
+  const c = dialogContent(S.dialog)
+  const root = document.getElementById('dialog-root')
+  root.innerHTML = `<dialog class="modal-dialog simple-dialog question-dialog ${c.cls || ''}" role="alertdialog" aria-labelledby="q-title">
+    <header class="dialog-heading"><h1 id="q-title">${esc(c.title)}</h1><button type="button" class="button quiet close" data-answer="cancel" aria-label="Dialog schließen">${icon('close')}</button></header>
+    ${c.detail.map((d) => `<p class="detail">${d}</p>`).join('')}
+    <div class="actions">${c.buttons.map(([cls, label, answer, focus]) => `<button type="button" class="button ${cls}" data-answer="${answer}" ${focus ? 'autofocus' : ''}>${label}</button>`).join('')}</div>
+  </dialog>`
+  const dlg = root.querySelector('dialog')
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); answerDialog('cancel') })
+  dlg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-answer]')
+    if (b) answerDialog(b.dataset.answer)
+  })
+  dlg.showModal()
+}
+
+function render () {
+  renderSidebar()
+  renderWorkspace()
+  renderStatusBar()
+  renderMenu()
+  renderLog()
+  writeHash()
+}
+
+function focusPrompt () {
+  if (S.view !== 'layout' || !S.layout) return
+  const pane = document.querySelector(`.field[data-pane="${S.layout.active}"]`)
+  pane?.querySelector('.prompt')?.focus()
+}
+
+/* ---------- Ereignisse ---------- */
+
+function activateField (el) {
+  const field = el.closest?.('.field')
+  if (!field || !S.layout || S.layout.active === field.dataset.pane) return false
+  S.layout.active = field.dataset.pane
+  return true
+}
+
+document.addEventListener('pointerdown', (e) => {
+  // Wie LayoutPane.vue: Ein Druck in ein Feld macht es aktiv.
+  if (activateField(e.target)) {
+    renderSidebar()
+    document.querySelectorAll('.field').forEach((f) => {
+      const on = isSplit() && f.dataset.pane === S.layout.active
+      f.classList.toggle('active', on)
+      f.querySelector('.bar')?.classList.toggle('active-pane', on)
+    })
+  }
+}, true)
+
+document.addEventListener('click', (e) => {
+  const menuItem = e.target.closest('[data-menu]')
+  if (menuItem) {
+    const act = menuItem.dataset.menu
+    const arg = menuItem.dataset.arg
+    S.menu = null
+    renderMenu()
+    if (act === 'shell-here') newShell(arg)
+    else if (act === 'split') split(arg)
+    else if (act === 'reopen') reopen(arg)
+    else if (act === 'close-shell') askClose(arg)
+    return
+  }
+  if (S.menu && !e.target.closest('.context-menu')) { S.menu = null; renderMenu() }
+  const el = e.target.closest('[data-act]')
+  if (!el) return
+  const act = el.dataset.act
+  const id = el.dataset.id
+  if (act === 'tab') { S.tab = el.dataset.tab; renderSidebar() }
+  else if (act === 'grid') backToGrid()
+  else if (act === 'open-layout') { S.view = 'layout'; render(); focusPrompt() }
+  else if (act === 'new-shell') { e.stopPropagation(); newShell('') }
+  else if (act === 'new-session') writeLog('Neue Session', 'wie heute; nicht Teil dieses Clickdummys')
+  else if (act === 'choose-session') { const s = S.sessions.find((x) => !inLayout(x.id)); if (s) openItem(s.id) }
+  else if (act === 'choose-file') writeLog('Datei wählen', 'nicht Teil dieses Clickdummys')
+  else if (act === 'close-shell') { e.stopPropagation(); askClose(id) }
+  else if (act === 'reopen') { e.stopPropagation(); reopen(id) }
+  else if (act === 'open') openItem(id)
+  else if (act === 'split') split(el.dataset.dir)
+  else if (act === 'maximize') toggleMax(el.dataset.pane)
+  else if (act === 'close-pane') closePane(el.dataset.pane)
+  else if (act === 'pane-menu') { const r = el.getBoundingClientRect(); e.stopPropagation(); paneMenu(el.dataset.pane, r.right - 220, r.bottom + 4) }
+  else if (act === 'toggle-group') { const k = el.dataset.key; S.collapsed.has(k) ? S.collapsed.delete(k) : S.collapsed.add(k); renderSidebar() }
+  else if (act === 'folder-menu') { const r = el.getBoundingClientRect(); e.stopPropagation(); folderMenu(el.dataset.folder, r.left + 40, r.bottom) }
+  else if (act === 'focus-prompt') focusPrompt()
+  else if (act === 'ask-quit') ask('quit')
+  else if (act === 'ask-reload') ask('reload')
+  else if (act === 'ask-window') ask('window')
+  else if (act === 'reset') reset()
+})
+
+document.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('[data-act="folder-menu"]')
+  if (!el) return
+  e.preventDefault()
+  folderMenu(el.dataset.folder, e.clientX, e.clientY)
+})
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'tree-search') {
+    S.query = e.target.value
+    const pos = e.target.selectionStart
+    renderSidebar()
+    const input = document.getElementById('tree-search')
+    input.focus()
+    input.setSelectionRange(pos, pos)
+  }
+})
+
+document.addEventListener('keydown', (e) => {
+  const mod = (e.ctrlKey || e.metaKey) && e.shiftKey
+  // „Neues Terminal“: Strg+Umschalt+` (Ticket 33). Physische Taste, wie ein Accelerator sie sähe.
+  if (mod && e.code === 'Backquote') { e.preventDefault(); newShell(''); return }
+  // Kürzel der Felder (app-rahmen/36, Q15), nur in der Anordnung.
+  if (mod && S.view === 'layout' && S.layout) {
+    const k = e.key.toLowerCase()
+    if (k === 'd') { e.preventDefault(); split('row'); return }
+    if (k === 'u') { e.preventDefault(); split('col'); return }
+    if (k === 'w') {
+      e.preventDefault()
+      // Wie ✕: An einer Shell schließt es die Shell (Entscheidung 21), sonst das Feld.
+      const ref = activePane()?.ref
+      if (ref && byId(ref)?.kind === 'shell') askClose(ref)
+      else if (isSplit()) closePane(S.layout.active)
+      return
+    }
+    if (k === 'm') { e.preventDefault(); toggleMax(S.layout.active); return }
+  }
+  if (e.key === 'Escape' && S.menu) { S.menu = null; renderMenu(); return }
+  if (e.target.classList?.contains('prompt')) {
+    const sh = byId(e.target.dataset.ref)
+    if (!sh) return
+    if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'c') { e.preventDefault(); interrupt(sh); focusPrompt(); return }
+    if (e.key === 'Enter' && !sh.running) {
+      e.preventDefault()
+      runCommand(sh, e.target.value)
+      focusPrompt()
+    }
+  }
+})
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+
+let applyingHash = false
+
+function writeHash () {
+  if (applyingHash) return
+  const parts = []
+  if (S.stress) parts.push('stress')
+  if (!S.claude) parts.push('claude=off')
+  if (S.os !== 'win') parts.push('os=' + S.os)
+  if (S.tab !== 'sessions') parts.push('tab=' + S.tab)
+  if (S.view === 'layout' && S.layout && S.layout.panes.length === 1 && S.layout.panes[0].ref) parts.push('full=' + S.layout.panes[0].ref)
+  if (!document.getElementById('proto-panel').hidden) parts.push('panel')
+  // Nur die Raute ändern: So geht es unter file:// und in Vorschauen, die die Seite als data:-URL zeigen.
+  try { history.replaceState(null, '', '#' + parts.join('&')) } catch { /* Vorschau ohne History */ }
+}
+
+function layoutOf (refs, dir, active) {
+  const panes = refs.map((r) => newPane(r))
+  return { dir: panes.length > 1 ? dir : null, panes, active: panes[active || 0].id, max: null }
+}
+
+function applyHash () {
+  applyingHash = true
+  const params = new URLSearchParams(location.hash.slice(1))
+  S.stress = params.has('stress')
+  S.claude = params.get('claude') !== 'off'
+  S.os = params.get('os') === 'mac' ? 'mac' : 'win'
+  S.tab = params.get('tab') === 'explorer' ? 'explorer' : 'sessions'
+  loadData()
+  if (params.has('ended') && !S.stress) S.shells.push(endedShell())
+  if (params.has('empty')) S.shells = []
+  if (params.has('search')) S.query = params.get('search')
+  S.view = 'grid'
+  S.layout = null
+  const full = params.get('full')
+  if (full && byId(full)) { S.layout = layoutOf([full]); S.view = 'layout' }
+  if (params.has('split') && !S.stress) { S.layout = layoutOf(['t3', 's2'], 'row', 0); S.view = 'layout' }
+  if (params.has('stack') && !S.stress) { S.layout = layoutOf(['s1', 't5', null], 'col', 2); S.view = 'layout' }
+  if (params.has('parked') && S.layout) S.view = 'grid'
+  if (params.has('parked') && !S.layout && !S.stress) S.layout = layoutOf(['t3', 's2'], 'row', 0)
+  document.getElementById('opt-stress').checked = S.stress
+  document.getElementById('opt-claude').checked = !S.claude
+  document.getElementById('opt-os').value = S.os
+  document.getElementById('opt-running').checked = S.sessionRunning
+  setPanel(params.has('panel'))
+  render()
+  applyingHash = false
+  const dialog = params.get('dialog')
+  if (dialog === 'close') { const first = openShells()[0]; if (first) askClose(first.id) }
+  else if (dialog === 'quit') ask('quit')
+  else if (dialog === 'quit-shells') { S.sessionRunning = false; document.getElementById('opt-running').checked = false; ask('quit') }
+  else if (dialog === 'reload') ask('reload')
+  else if (dialog === 'window') ask('window')
+  if (params.has('menu')) { S.tab = 'explorer'; render(); folderMenu('src', 120, 160) }
+  focusPrompt()
+}
+
+const panel = document.getElementById('proto-panel')
+const toggleBtn = document.getElementById('proto-toggle')
+function setPanel (open) {
+  panel.hidden = !open
+  toggleBtn.setAttribute('aria-expanded', String(open))
+}
+toggleBtn.addEventListener('click', () => { setPanel(panel.hidden); writeHash() })
+document.getElementById('proto-close').addEventListener('click', () => { setPanel(false); writeHash() })
+document.getElementById('opt-claude').addEventListener('change', (e) => { S.claude = !e.target.checked; render() })
+document.getElementById('opt-stress').addEventListener('change', (e) => { S.stress = e.target.checked; loadData(); S.view = 'grid'; S.layout = null; render() })
+document.getElementById('opt-os').addEventListener('change', (e) => { S.os = e.target.value; render() })
+document.getElementById('opt-running').addEventListener('change', (e) => { S.sessionRunning = e.target.checked })
+document.getElementById('proto-reset').addEventListener('click', reset)
+
+function reset () {
+  S.log = []
+  S.query = ''
+  S.collapsed = new Set()
+  S.sessionRunning = true
+  S.gone = null
+  location.hash = ''
+  applyHash()
+}
+
+window.addEventListener('hashchange', applyHash)
+applyHash()
+</script>
+</body>
+</html>

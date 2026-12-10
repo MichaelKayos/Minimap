@@ -95,7 +95,6 @@ onBeforeUnmount(() => stopChoices?.())
         :subject="() => ({ kind: 'session' })"
         arrow-class="button quiet new-options"
         :label="t.workflow.templates.picker.choose"
-        :context="t.workflow.templates.picker.forSession"
         :start-label="t.workflow.templates.picker.continue"
         :picker-title="t.workflow.templates.picker.sessionTitle"
         :disabled="!!startup.sessionBlock"
@@ -118,6 +117,8 @@ onBeforeUnmount(() => stopChoices?.())
   justify-content: center;
   gap: 7px;
   min-height: 178px;
+  /* Die Knopfzeile hält Abstand zum Rand, auch wenn die schmale Kachel knapp wird. */
+  padding-bottom: 16px;
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-l);
   background: var(--inset);

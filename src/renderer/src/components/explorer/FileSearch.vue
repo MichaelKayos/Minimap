@@ -291,7 +291,10 @@ onBeforeUnmount(() => {
 input {
   flex: 1;
   min-width: 0;
+  /* Ohne den Rahmen der Felder (styles/fields.css): Die Zeile ist das Feld. */
+  min-height: 0;
   padding: 7px 0;
+  border-radius: 0;
   font: inherit;
   color: var(--text);
   background: transparent;

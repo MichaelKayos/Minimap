@@ -289,7 +289,7 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
   overflow: auto;
@@ -435,37 +435,11 @@ function keydown(event: KeyboardEvent): void {
   margin-right: auto;
 }
 
+/* Aussehen der Felder: styles/fields.css. */
 select,
 textarea,
 .new-session-dialog :deep(input[type='text']) {
   width: 100%;
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
-}
-
-/* Eigener Pfeil mit Luft zum Rand; der native sitzt direkt an der Kante. */
-select {
-  padding-right: 34px;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 12px 12px;
-  cursor: pointer;
-}
-
-select:hover {
-  border-color: var(--line-hover);
-}
-
-textarea {
-  resize: vertical;
 }
 
 .actions {

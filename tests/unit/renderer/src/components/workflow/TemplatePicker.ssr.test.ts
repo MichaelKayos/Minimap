@@ -98,16 +98,16 @@ describe('TemplatePicker', () => {
     expect(list[2]).toContain('>Lokal</span>')
     expect(list[2]).not.toContain('option-description')
     expect(html).toContain('<span class="path">.minimap/templates/b.md</span>')
-    expect(html).toContain('<span> · Das Ticket wandert nach „Nachprüfen“.</span>')
-    expect(html).toContain('<span class="caption">Prompt</span>')
+    expect(html).toContain('<span> · </span>\n<span>Das Ticket wandert nach „Nachprüfen“.</span>')
+    expect(html).toMatch(/<label class="caption" for="[^"]+">Prompt<\/label>/)
     expect(html).toContain('>Prompt b</textarea>')
     expect(html).not.toContain('class="edited"')
-    expect(html).toContain('<button type="button" class="button quiet side-action" disabled>Text zurücksetzen</button>')
+    expect(html).not.toContain('Text zurücksetzen')
     expect(html).not.toContain('with-options')
     expect(html).toMatch(/<button type="submit" class="button primary">[\s\S]*Session starten/)
   })
 
-  it('bietet „Keine Vorlage“ zuerst und vorgewählt an, ohne Herkunft, mit dem Hinweis für mehrere Dateien', async () => {
+  it('bietet „Keine Vorlage“ zuerst und vorgewählt an, ohne Herkunft, ohne Herkunft bei nur einer', async () => {
     const html = await render(
       {
         entry: 'session',
@@ -127,7 +127,7 @@ describe('TemplatePicker', () => {
     expect(list[0]).toMatch(/^<label class="selected template-option">/)
     expect(list[0]).not.toContain('class="chip')
     expect(list[0]).toContain('option-description')
-    expect(list[1]).toContain('>Repo</span>')
+    expect(list[1]).not.toContain('class="chip')
     expect(html).not.toContain('class="path"')
     expect(html).not.toContain(' · ')
     expect(html).toMatch(
@@ -136,15 +136,15 @@ describe('TemplatePicker', () => {
     expect(html).toMatch(/<button type="submit" class="button primary">[\s\S]*Weiter/)
   })
 
-  it('nennt bei einer eingebauten Vorlage keine Datei, sondern dass sie eingebaut ist', async () => {
+  it('nennt bei eingebauten Vorlagen weder Datei noch Herkunft', async () => {
     const html = await render(
       { entry: 'ticket', subject: { kind: 'ticket', ticket: { ...ticket, stage: 'build' }, feature: undefined } },
       []
     )
     const list = options(html)
     expect(list.length).toBeGreaterThan(0)
-    expect(list[0]).toContain('>Vorgabe</span>')
-    expect(html).toContain('<span>Eingebaut; liegt noch nicht als Datei vor.</span>')
+    expect(list[0]).not.toContain('>Vorgabe</span>')
+    expect(html).not.toContain('Eingebaut')
     expect(html).not.toContain('class="path"')
   })
 })

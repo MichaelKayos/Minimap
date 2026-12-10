@@ -15,4 +15,5 @@ Der Bereich sammelt, wo Minimap mit Werkzeugen außerhalb der App zusammenarbeit
 
 ## Code
 
+- Worktrees für Sessions (früher Ticket 06) sind ein eigener Bereich: [worktree-management](../worktree-management/spec.md).
 - `src/main/git/branch.ts` liest den Branch (auch detached HEAD und Worktrees), `src/main/git/branch-watch.ts` sieht alle 500 ms nach.

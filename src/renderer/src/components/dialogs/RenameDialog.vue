@@ -118,7 +118,7 @@ function cancel(): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
 .rename-dialog {
   width: min(470px, calc(100vw - 24px));
   overflow: auto;
@@ -137,16 +137,9 @@ function cancel(): void {
   font-size: var(--text-s);
 }
 
+/* Aussehen des Felds: styles/fields.css. */
 input {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 34px;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
 }
 
 .notice,

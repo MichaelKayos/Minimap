@@ -18,7 +18,7 @@ defineProps<{ label: string }>()
   color: var(--muted);
 }
 
-/* Der Kreis selbst: `.spinner` in App.vue. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .indicator {
   width: 0.85em;
   height: 0.85em;

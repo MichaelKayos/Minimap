@@ -87,7 +87,7 @@ async function copy(): Promise<void> {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in styles/dialogs.css. */
 .claude-troubleshoot {
   width: min(640px, calc(100vw - 24px));
 }
