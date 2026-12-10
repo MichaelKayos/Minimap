@@ -23,7 +23,7 @@ import {
 import { currentBranchOf } from '../../shared/git/worktree-output'
 import { worktreeName } from '../../shared/git/worktrees'
 import type { WorktreeForm, WorktreeRequest } from '../../shared/new-session'
-import type { PathPlatform } from '../../shared/path-containment'
+import { isRelativeInside, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
@@ -62,10 +62,6 @@ const randomShort = (): string =>
   Math.floor(Math.random() * 0x10000)
     .toString(16)
     .padStart(4, '0')
-
-/** Ein Pfad eines Tickets relativ zur Umgebung, ohne Ausbruch nach oben. */
-const isRelativeTicket = (path: string): boolean =>
-  !/^([a-z]:|[\\/])/i.test(path) && !path.split(/[\\/]/).some((part) => part === '..')
 
 /** Taugt Git in diesem Ordner, und ist er der Hauptordner? Mit der Liste seiner Worktrees. */
 async function inspect(environmentPath: string, sources: NewWorktreeSources) {
@@ -114,7 +110,7 @@ function freeNames(
 /** Ticket (relativ zur Umgebung, ohne Ausbruch) und Feature für den Zweck. */
 const purposeOf = (subject: { ticket?: string | undefined; feature?: string | undefined }) =>
   worktreePurpose(
-    subject.ticket !== undefined && isRelativeTicket(subject.ticket) ? subject.ticket : undefined,
+    subject.ticket !== undefined && isRelativeInside(subject.ticket) ? subject.ticket : undefined,
     subject.feature
   )
 
@@ -174,7 +170,7 @@ export async function createWorktree(
 ): Promise<NewWorktreeResult> {
   const found = await inspect(environmentPath, sources)
   if ('unavailable' in found) return { reason: 'unavailable' }
-  const ticket = request.ticket !== undefined && isRelativeTicket(request.ticket) ? request.ticket : undefined
+  const ticket = request.ticket !== undefined && isRelativeInside(request.ticket) ? request.ticket : undefined
   const purpose = purposeOf(request)
   const [branches, location] = await Promise.all([
     branchesIn(environmentPath, sources.cli),

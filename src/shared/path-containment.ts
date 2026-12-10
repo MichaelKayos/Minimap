@@ -128,3 +128,14 @@ export function cwdMatches(environment: string, cwd: string, platform: PathPlatf
 export function sameFolder(a: string, b: string, platform: PathPlatform): boolean {
   return cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
 }
+
+/**
+ * Ein relativer Pfad, wie Git oder die Seite ihn nennt, der im Ordner bleibt:
+ * nicht leer, kein Laufwerk, keine Wurzel, kein `..` und kein `.` als Teil, mit
+ * `/` oder `\`. Rein, ohne Dateisystem; gegen Verweise hilft erst `containsPath`
+ * auf den echten Pfaden.
+ */
+export function isRelativeInside(path: string): boolean {
+  if (path === '' || /^([a-z]:|[\\/])/i.test(path)) return false
+  return !path.split(/[\\/]/).some((part) => part === '..' || part === '.')
+}

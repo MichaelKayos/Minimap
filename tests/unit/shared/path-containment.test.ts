@@ -3,6 +3,7 @@ import table from '../../../fixtures/path-containment/path-containment.json'
 import {
   containsPath,
   cwdMatches,
+  isRelativeInside,
   pathPlatformFor,
   sameFolder,
   type PathPlatform
@@ -39,5 +40,20 @@ describe('sameFolder', () => {
     expect(sameFolder('C:\\repo.worktrees\\a', 'c:/repo.worktrees/a', 'win32')).toBe(true)
     expect(sameFolder('/repo', '/repo/sub', 'posix')).toBe(false)
     expect(sameFolder('/repo/sub', '/repo', 'posix')).toBe(false)
+  })
+})
+
+describe('isRelativeInside', () => {
+  it.each([
+    ['.scratch/a/issues/01-x.md', true],
+    ['.scratch\\a\\issues\\01-x.md', true],
+    ['../draußen.md', false],
+    ['a/./b', false],
+    ['/abs', false],
+    ['C:\\abs', false],
+    ['c:rel', false],
+    ['', false]
+  ])('%s', (path, expected) => {
+    expect(isRelativeInside(path)).toBe(expected)
   })
 })

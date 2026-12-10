@@ -5,6 +5,7 @@
  * und welche ignorierten Dateien verloren gehen. Reine Funktionen; Fälle in
  * `fixtures/git/worktree-cleanup.json`.
  */
+import { parseIgnoredEntries } from './worktree-include'
 import type { WorktreeEntry } from './worktree-output'
 import type { WorktreeState } from './worktrees'
 
@@ -129,8 +130,10 @@ export function sameEntries(confirmed: readonly string[], candidates: readonly {
 
 /**
  * Die ignorierten Dateien aus `git ls-files --others --ignored --exclude-standard
- * --directory --no-empty-directory -z`: ganz ignorierte Ordner als `name/`.
+ * --directory --no-empty-directory -z` für die Rückfrage: ganz ignorierte Ordner
+ * als `name/`. Gelesen wie bei der Vorbereitung (`parseIgnoredEntries`), auch
+ * ohne Pfade, die den Ordner verlassen.
  */
 export function ignoredFilesOf(output: string): string[] {
-  return output.split('\0').filter(Boolean)
+  return parseIgnoredEntries(output).map(({ path, folder }) => (folder ? `${path}/` : path))
 }
