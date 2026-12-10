@@ -1,0 +1,86 @@
+{
+  "about": "Fälle für shellProgram() aus src/shared/terminal/shell-program.ts (terminal/49): Läuft in einer Shell gerade ein Programm? processes sind die Prozesse unter der Shell, wie die PTY sie nennt (PtyProcess im Port), flachste bzw. älteste zuerst; null heißt nicht feststellbar. system sagt nur, woher die Liste stammt: Unix nennt die Befehlszeile (ps args), Windows den Namen der Datei (Job-Objekt, terminal/25) oder nichts.",
+  "cases": [
+    {
+      "note": "nichts unter der Shell: kein Programm",
+      "system": "darwin",
+      "processes": [],
+      "expected": { "running": false }
+    },
+    {
+      "note": "nicht feststellbar: gilt als laufend, ohne Namen (lieber einmal zu viel fragen)",
+      "system": "win32",
+      "processes": null,
+      "expected": { "running": true }
+    },
+    {
+      "note": "npm setzt seinen Titel: die Rückfrage nennt „npm run dev“",
+      "system": "darwin",
+      "processes": [{ "command": "npm run dev" }, { "command": "node /Users/ana/app/node_modules/.bin/vite" }],
+      "expected": { "running": true, "command": "npm run dev" }
+    },
+    {
+      "note": "der Ordner des Programms fällt weg, die Argumente bleiben",
+      "system": "linux",
+      "processes": [{ "command": "/usr/bin/python3 manage.py runserver" }],
+      "expected": { "running": true, "command": "python3 manage.py runserver" }
+    },
+    {
+      "note": "ein Hintergrund-Job zählt wie ein Programm im Vordergrund",
+      "system": "linux",
+      "processes": [{ "command": "sleep 600" }],
+      "expected": { "running": true, "command": "sleep 600" }
+    },
+    {
+      "note": "eine Shell in der Shell zählt nicht selbst",
+      "system": "linux",
+      "processes": [{ "command": "bash" }],
+      "expected": { "running": false }
+    },
+    {
+      "note": "was in der Shell in der Shell läuft, zählt",
+      "system": "darwin",
+      "processes": [{ "command": "-zsh" }, { "command": "/bin/sh -c make" }, { "command": "make" }],
+      "expected": { "running": true, "command": "make" }
+    },
+    {
+      "note": "Helfer der Eingabezeile (powerlevel10k, starship) zählen nicht",
+      "system": "darwin",
+      "processes": [
+        { "command": "/Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4 -s -1 -u -1" },
+        { "command": "starship prompt" }
+      ],
+      "expected": { "running": false }
+    },
+    {
+      "note": "Windows: der Name der Datei, ohne .exe; cmd in der Shell zählt nicht",
+      "system": "win32",
+      "processes": [{ "command": "cmd.exe" }, { "command": "node.exe" }],
+      "expected": { "running": true, "command": "node.exe" }
+    },
+    {
+      "note": "Windows: ein Pfad mit Leerzeichen in Anführungszeichen",
+      "system": "win32",
+      "processes": [{ "command": "\"C:\\Program Files\\nodejs\\node.exe\" server.js" }],
+      "expected": { "running": true, "command": "node.exe server.js" }
+    },
+    {
+      "note": "Windows: nur Shells an der Konsole, etwa pwsh in powershell",
+      "system": "win32",
+      "processes": [{ "command": "pwsh.exe" }, { "command": "OH-MY-POSH.EXE" }],
+      "expected": { "running": false }
+    },
+    {
+      "note": "ein Prozess ohne Namen zählt; genannt wird einer mit Namen, wenn es ihn gibt",
+      "system": "win32",
+      "processes": [{ "command": "" }, { "command": "ping.exe" }],
+      "expected": { "running": true, "command": "ping.exe" }
+    },
+    {
+      "note": "nur Prozesse ohne Namen: läuft, ohne Namen",
+      "system": "win32",
+      "processes": [{ "command": "" }],
+      "expected": { "running": true }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "about": "Prozesslisten je System für die Prozesse unter einer Shell (terminal/49): ps ist die Ausgabe von `ps -A -ww -o pid=,ppid=,args=` (macOS, Linux), shellPid der Prozess der Shell, expected die Befehle ihrer Nachkommen, flachste zuerst, in einer Ebene nach PID (descendantsOf in src/main/adapters/node-pty/process-list.ts). program ist, was shellProgram daraus macht. Windows nennt die Prozesse über das Job-Objekt der Shell (terminal/25); bis dahin gilt dort nicht feststellbar, siehe cases.json.",
+  "cases": [
+    {
+      "note": "macOS: zsh mit powerlevel10k und npm run dev; die anderen Shells der App zählen nicht",
+      "system": "darwin",
+      "shellPid": 4211,
+      "ps": [
+        "    1     0 /sbin/launchd",
+        "  612     1 /Applications/Minimap.app/Contents/MacOS/Minimap",
+        " 4211   612 -zsh",
+        " 4230  4211 /Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4 -s -1 -u -1 -d -1 -c -1 -m -1 -v FATAL -t 16",
+        " 4302  4211 npm run dev",
+        " 4310  4302 sh -c vite",
+        " 4311  4310 node /Users/ana/nordlicht/node_modules/.bin/vite",
+        " 4400   612 -zsh",
+        " 4401  4400 sleep 600"
+      ],
+      "expected": [
+        "/Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4 -s -1 -u -1 -d -1 -c -1 -m -1 -v FATAL -t 16",
+        "npm run dev",
+        "sh -c vite",
+        "node /Users/ana/nordlicht/node_modules/.bin/vite"
+      ],
+      "program": { "running": true, "command": "npm run dev" }
+    },
+    {
+      "note": "macOS: nur die Eingabezeile, kein Programm",
+      "system": "darwin",
+      "shellPid": 4400,
+      "ps": [
+        "    1     0 /sbin/launchd",
+        " 4400   612 -zsh",
+        " 4430  4400 /Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4"
+      ],
+      "expected": ["/Users/ana/.cache/gitstatus/gitstatusd-darwin-arm64 -G v1.5.4"],
+      "program": { "running": false }
+    },
+    {
+      "note": "Linux: bash mit einem Hintergrund-Job und Python im Vordergrund",
+      "system": "linux",
+      "shellPid": 20512,
+      "ps": [
+        "      1       0 /sbin/init splash",
+        "      2       0 [kthreadd]",
+        "  20100    1980 /opt/Minimap/minimap --type=utility",
+        "  20512    1980 /bin/bash -l",
+        "  20600   20512 sleep 600",
+        "  20555   20512 /usr/bin/python3 manage.py runserver",
+        "  20556   20555 /usr/bin/python3 manage.py runserver"
+      ],
+      "expected": [
+        "/usr/bin/python3 manage.py runserver",
+        "sleep 600",
+        "/usr/bin/python3 manage.py runserver"
+      ],
+      "program": { "running": true, "command": "python3 manage.py runserver" }
+    },
+    {
+      "note": "Linux: eine Shell ohne Kinder",
+      "system": "linux",
+      "shellPid": 20512,
+      "ps": ["      1       0 /sbin/init splash", "  20512    1980 /bin/bash -l", "  20513    1980 /bin/bash -l"],
+      "expected": [],
+      "program": { "running": false }
+    },
+    {
+      "note": "Linux: ein Zombie ohne Befehlszeile zählt, ohne Namen",
+      "system": "linux",
+      "shellPid": 20512,
+      "ps": ["  20512    1980 /bin/bash -l", "  20700   20512 "],
+      "expected": [""],
+      "program": { "running": true }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
  */
 import type { Disposable } from '../../ports/disposable'
 import type { Logger } from '../../ports/logger'
-import type { PtyExit, PtyHandle } from '../../ports/pty'
+import type { PtyExit, PtyHandle, PtyProcess } from '../../ports/pty'
 
 export type KillMode = Parameters<PtyHandle['kill']>[0]
 
@@ -27,6 +27,8 @@ interface HandleOptions<E> {
   kill(mode: KillMode): void
   /** Macht aus dem gemeldeten Ende die Fakten des Ports. */
   exitOf(raw: E, facts: { beforeOutput: boolean; killed: boolean }): PtyExit
+  /** Die Prozesse unter dem Prozess, solange er läuft (terminal/49); `undefined`: nicht feststellbar. */
+  processes(): Promise<readonly PtyProcess[] | undefined>
   log: Logger
 }
 
@@ -132,6 +134,15 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
       if (mode === 'force') void started.then((running) => running && send(mode))
       else send(mode)
     },
+    async processes() {
+      if (ending) return []
+      try {
+        return await options.processes()
+      } catch (error) {
+        log.error('Prozesse unter dem Terminal', error)
+        return undefined
+      }
+    },
     onData: (listener) => data.add(listener),
     onExit(listener) {
       if (!ending) return exits.add(listener)
@@ -151,7 +162,7 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
 export function openFailedPty(error: unknown, log: Logger): PtyHandle {
   const { handle, end } = ptyHandle<never>(
     { write() {}, resize() {}, pause() {}, resume() {}, onData() {}, onExit() {} },
-    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, log }
+    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, processes: async () => [], log }
   )
   log.error('Terminal öffnen', error)
   end({ kind: 'open-failed', error: String(error) })

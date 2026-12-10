@@ -391,3 +391,18 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
     expect(living.exits).toHaveLength(1)
   })
 })
+
+describe('Prozesse unter dem Terminal (terminal/49)', () => {
+  it('nicht feststellbar, bis das Job-Objekt aus terminal/25 sie nennt; nichts geht an den Helfer', async () => {
+    const pty = spawn()
+    const before = helper().postMessage.mock.calls.length
+    expect(await pty.processes()).toBeUndefined()
+    expect(helper().postMessage.mock.calls).toHaveLength(before)
+  })
+
+  it('nach dem Ende keine', async () => {
+    const pty = spawn()
+    helper().emit('message', { ...exited(0), id: lastId() })
+    expect(await pty.processes()).toEqual([])
+  })
+})

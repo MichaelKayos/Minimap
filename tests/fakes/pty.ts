@@ -2,7 +2,7 @@
  * Ein `PtyHandle` und ein `PtyPort` für Tests: Der Test bestimmt Start,
  * Ausgabe und Ende und liest, was ankam.
  */
-import type { PtyExit, PtyHandle, PtyPort, PtySpawnRequest } from '../../src/main/ports/pty'
+import type { PtyExit, PtyHandle, PtyPort, PtyProcess, PtySpawnRequest } from '../../src/main/ports/pty'
 
 type Disposable = ReturnType<PtyHandle['onData']>
 
@@ -17,6 +17,13 @@ export interface FakePty extends PtyHandle {
   /** Ob die Ausgabe gerade angehalten ist (`pause`), und jeder Wechsel. */
   readonly paused: boolean
   readonly flow: Array<'pause' | 'resume'>
+  /**
+   * Die Prozesse unter ihrem Prozess, die `processes` nennt, solange sie läuft
+   * (terminal/49); `undefined`: nicht feststellbar. Anfangs keine.
+   */
+  below: readonly PtyProcess[] | undefined
+  /** Wie oft `processes` gefragt wurde. */
+  readonly processQueries: number
   /** Startet die PTY; bis dahin wartet `started`. */
   start(running?: boolean): void
   output(text: string): void
@@ -75,6 +82,7 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
   /** Das Ende, für Zuhörer, die sich danach anmelden. */
   let ending: PtyExit | undefined
   const effective = new Set<KillMode>()
+  let queries = 0
   const pty: FakePty = {
     request,
     written: [],
@@ -85,6 +93,10 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
       return pty.flow.at(-1) === 'pause'
     },
     started,
+    below: [],
+    get processQueries() {
+      return queries
+    },
     get exited() {
       return exited
     },
@@ -138,6 +150,10 @@ export function fakePty(request: PtySpawnRequest, options: FakePtyOptions = {}):
       void started.then((running) => {
         if (running && !exited) options.onKill?.(pty, mode)
       })
+    },
+    processes() {
+      queries++
+      return Promise.resolve(exited ? [] : pty.below)
     },
     onData: (listener) => data.add(listener),
     onExit(listener) {
