@@ -180,3 +180,37 @@ describe('Port-Block je Worktree (worktree-management/07)', () => {
     expect(log.error).toHaveBeenCalled()
   })
 })
+
+describe('Entfernte Worktrees (worktree-management/11)', () => {
+  it('merkt sie ohne alles andere und vergisst sie nicht, wenn Git sie nicht mehr nennt', () => {
+    const { memory, setKey } = memoryOf({
+      '/repo': { '/repo.worktrees/a': { owner: { kind: 'none' }, base: 'main', portBase: 41000 } }
+    })
+    expect(memory.isOwn('/repo', '/repo.worktrees/a')).toBe(true)
+    memory.markRemoved('/repo', ['/repo.worktrees/a'])
+    expect(setKey).toHaveBeenLastCalledWith('worktrees.json', '/repo', { '/repo.worktrees/a': { removed: true } })
+    memory.keepOnly('/repo', [])
+    expect(memory.removedOf('/repo')).toEqual(['/repo.worktrees/a'])
+    expect(memory.isOwn('/repo', '/repo.worktrees/a')).toBe(false)
+    expect(setKey).toHaveBeenCalledTimes(1)
+  })
+
+  it('ein neuer Worktree am selben Ort beginnt ohne', () => {
+    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { removed: true } } })
+    expect(memory.removedOf('/repo')).toEqual(['/repo.worktrees/a'])
+    memory.remember('/repo', '/repo.worktrees/a', { owner: { kind: 'none' }, base: 'main' })
+    expect(memory.removedOf('/repo')).toEqual([])
+  })
+
+  it('ein fremder Worktree gehört Minimap nicht', () => {
+    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/b': { commitsOn: 'x' } } })
+    expect(memory.isOwn('/repo', '/repo.worktrees/b')).toBe(false)
+    expect(memory.isOwn('/repo', '/repo.worktrees/c')).toBe(false)
+  })
+
+  it('ein ungültiger Wert für „entfernt“ fällt weg, der Rest bleibt', () => {
+    const { memory } = memoryOf({ '/repo': { '/repo.worktrees/a': { removed: 'ja', base: 'main' } } })
+    expect(memory.removedOf('/repo')).toEqual([])
+    expect(memory.recall('/repo', '/repo.worktrees/a', null).base).toBe('main')
+  })
+})

@@ -262,6 +262,7 @@ function build(
     isStopping: terminals.isStopping,
     recentEnvironments: opener.recentEnvironments,
     worktreeRootsOf: worktrees.rootsOf,
+    removedWorktreesOf: worktrees.removedOf,
     sessionCwdsChanged: worktrees.sessionsChanged,
     onFocus: (listener) => shell.on('browser-window-focus', listener),
     log

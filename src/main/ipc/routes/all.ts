@@ -60,7 +60,18 @@ export interface RouteDependencies {
   /** `git` für den Zustand des Checkouts (ADR 0017). */
   gitCli: GitCli
   /** Die Worktrees der Umgebungen (worktree-management/08). */
-  worktrees: Pick<Worktrees, 'show' | 'rootsOf' | 'create' | 'form' | 'agentWorktreeOf'>
+  worktrees: Pick<
+    Worktrees,
+    | 'show'
+    | 'rootsOf'
+    | 'create'
+    | 'form'
+    | 'agentWorktreeOf'
+    | 'cleanUpPreview'
+    | 'cleanUp'
+    | 'removeEntriesPreview'
+    | 'removeEntries'
+  >
   files: EnvironmentFiles
   /** Der Wächter der App (Port `FileWatcher`, technik/167). */
   watcher: FileWatcher
@@ -149,7 +160,7 @@ export function routeAll(router: AppRouter, parts: RouteDependencies): Disposabl
         scopeOf,
         log
       }),
-      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.worktrees, system.shell),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf, parts.worktrees, system.shell, list),
       routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
       routeCanvas(router, files, registry, scopeOf, log),
       routeSearch(router, files, registry, scopeOf, log),

@@ -8,6 +8,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import type { ScopeOf } from '../../page/window-scope'
+import type { Sessions } from '../../sessions'
 
 export function routeGit(
   router: AppRouter,
@@ -15,9 +16,18 @@ export function routeGit(
   gitCli: GitCli,
   registry: Pick<WindowRegistry, 'environmentOf'>,
   scopeOf: ScopeOf,
-  worktrees: Pick<Worktrees, 'show' | 'rootsOf'>,
-  shell: Pick<ShellHost, 'openPath'>
+  worktrees: Pick<
+    Worktrees,
+    'show' | 'rootsOf' | 'cleanUpPreview' | 'cleanUp' | 'removeEntriesPreview' | 'removeEntries'
+  >,
+  shell: Pick<ShellHost, 'openPath'>,
+  sessions: Pick<Sessions, 'environmentSessions'>
 ): Disposable {
+  /** Läuft gerade eine Session im Worktree? Frisch gelesen, kurz vor dem Aufräumen (Q17). */
+  const runningIn = (environmentPath: string) => async (path: string) =>
+    (await sessions.environmentSessions(environmentPath, { fresh: true })).some(
+      (session) => session.worktree === path && session.location !== 'nowhere'
+    )
   return router.area(git, {
     watchBranch: (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -37,6 +47,23 @@ export function routeGit(
       if (!environment || (path !== environment.path && !worktrees.rootsOf(environment.path).includes(path)))
         return { ok: false, reason: 'unknown' }
       return (await shell.openPath(path)) === null ? { ok: true } : { ok: false, reason: 'failed' }
+    },
+    cleanUpPreview: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.cleanUpPreview(environment.path, path) : { ok: false, reason: 'unknown' }
+    },
+    cleanUp: async ({ path }, sender) => {
+      const environment = registry.environmentOf(sender)
+      if (!environment) return { ok: false, reason: 'unknown' }
+      return worktrees.cleanUp(environment.path, path, runningIn(environment.path))
+    },
+    removeEntriesPreview: async (_input, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.removeEntriesPreview(environment.path) : { ok: false, reason: 'unknown' }
+    },
+    removeEntries: async ({ paths }, sender) => {
+      const environment = registry.environmentOf(sender)
+      return environment ? worktrees.removeEntries(environment.path, paths) : { ok: false, reason: 'unknown' }
     }
   })
 }

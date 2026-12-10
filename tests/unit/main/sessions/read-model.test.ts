@@ -87,6 +87,41 @@ describe('Lesemodell aus Beispieldateien', () => {
     ])
   })
 
+  it('zeigt die Session eines entfernten Worktrees neben dem Ordner weiter, als „Worktree entfernt“ (worktree-management/11)', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    // Wie Minimap ihn merkt: unter Windows klein und mit `/`.
+    const removed = resolve('/anderswo').replaceAll('\\', '/').toLowerCase()
+
+    const sessions = await sessionsOf(
+      { path: environment, roots: [], removed: [removed] },
+      all,
+      transcripts,
+      desktop,
+      ended
+    )
+
+    expect(sessions.map((session) => [session.title, session.worktree, session.worktreeRemoved])).toEqual([
+      ['Entwurf', undefined, undefined],
+      ['Alt', undefined, undefined],
+      ['Fremd', undefined, true]
+    ])
+  })
+
+  it('gibt es den Worktree am selben Ort wieder, gilt er', async () => {
+    const { all, transcripts, desktop } = await readModel()
+    const worktree = resolve('/anderswo')
+
+    const sessions = await sessionsOf(
+      { path: environment, roots: [worktree], removed: [worktree] },
+      all,
+      transcripts,
+      desktop,
+      ended
+    )
+
+    expect(sessions.at(-1)).toMatchObject({ worktree, worktreeRemoved: undefined })
+  })
+
   it('zählt auf der Startseite nur, was nicht archiviert ist', async () => {
     const { all, transcripts, desktop } = await readModel()
 

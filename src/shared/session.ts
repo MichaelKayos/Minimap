@@ -76,6 +76,11 @@ export interface Session {
   cwd: string
   /** Der Worktree, in dem sie arbeitet, mit dem Pfad, wie Git ihn nennt; fehlt im Hauptordner und ohne Git. */
   worktree?: string | undefined
+  /**
+   * Ihr Worktree ist aufgeräumt oder als verwaister Eintrag entfernt
+   * (worktree-management/11): nur lesbar, unter „n beendet“ mit dem Ort „Worktree entfernt“.
+   */
+  worktreeRemoved?: true | undefined
   /** Zeitpunkt der letzten Aktivität in Millisekunden seit 1970. */
   lastActivity: number
   /** Archivierte Sessions stehen nicht im Raster, sondern nur im Archiv. */

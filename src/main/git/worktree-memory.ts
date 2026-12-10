@@ -24,7 +24,8 @@ const remembered = v.object({
   base: orUndefined(v.string()),
   commitsOn: orUndefined(v.string()),
   seen: orUndefined(v.pipe(v.number(), v.minValue(0))),
-  portBase: orUndefined(v.pipe(v.number(), v.check(isPortBase)))
+  portBase: orUndefined(v.pipe(v.number(), v.check(isPortBase))),
+  removed: orUndefined(v.literal(true))
 })
 
 /** Was zu einem Worktree gemerkt ist; jede Angabe kann fehlen. */
@@ -38,6 +39,12 @@ interface Remembered {
   seen?: number | undefined
   /** Der erste Port seines Blocks von 10, vergeben beim ersten Start darin. */
   portBase?: number | undefined
+  /**
+   * Aufgeräumt oder als verwaister Eintrag entfernt (worktree-management/11):
+   * Seine Sessions gehören weiter zur Umgebung, unter „n beendet“ mit dem Ort
+   * „Worktree entfernt“. Bleibt, auch wenn Git ihn nicht mehr nennt.
+   */
+  removed?: true | undefined
 }
 
 /** Was zu einem Worktree und seinem Branch gilt. */
@@ -137,12 +144,15 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     return worktreePaths.map((path) => known[key(path)]?.seen ?? now)
   }
 
-  /** Vergisst die Worktrees, die Git nicht mehr nennt; geschrieben wird nur, wenn einer wegfiel. */
+  /**
+   * Vergisst die Worktrees, die Git nicht mehr nennt, außer entfernten
+   * (`markRemoved`); geschrieben wird nur, wenn einer wegfiel.
+   */
   function keepOnly(environmentPath: string, worktreePaths: readonly string[]): void {
     const stored = all()[key(environmentPath)]
     if (!stored) return
     const listed = new Set(worktreePaths.map(key))
-    const kept = Object.entries(stored).filter(([path]) => listed.has(path))
+    const kept = Object.entries(stored).filter(([path, known]) => listed.has(path) || known.removed)
     if (kept.length < Object.keys(stored).length) write(environmentPath, Object.fromEntries(kept))
   }
 
@@ -166,7 +176,28 @@ export function createWorktreeMemory(appData: AppData, log: Pick<Logger, 'error'
     return portBase
   }
 
-  return { recall, remember, rememberCommits, seenSince, keepOnly, portBaseOf }
+  /** Hat Minimap den Worktree angelegt (und mit `--lock` gesperrt)? Nur dann löst sie seine Sperre (Q30). */
+  function isOwn(environmentPath: string, worktreePath: string): boolean {
+    return all()[key(environmentPath)]?.[key(worktreePath)]?.owner !== undefined
+  }
+
+  /**
+   * Merkt Worktrees als entfernt (worktree-management/11); nur das bleibt von
+   * ihnen. Ein neuer Worktree am selben Ort (`remember`) beginnt ohne.
+   */
+  function markRemoved(environmentPath: string, worktreePaths: readonly string[]): void {
+    if (worktreePaths.length === 0) return
+    const environment = { ...all()[key(environmentPath)] }
+    for (const path of worktreePaths) environment[key(path)] = { removed: true }
+    write(environmentPath, environment)
+  }
+
+  /** Die entfernten Worktrees der Umgebung, als Schlüssel (unter Windows klein und mit `/`). */
+  function removedOf(environmentPath: string): string[] {
+    return Object.entries(all()[key(environmentPath)] ?? {}).flatMap(([path, known]) => (known.removed ? [path] : []))
+  }
+
+  return { recall, remember, rememberCommits, seenSince, keepOnly, portBaseOf, isOwn, markRemoved, removedOf }
 }
 
 /** Das Gedächtnis, wie `createWorktreeMemory` es anlegt. */

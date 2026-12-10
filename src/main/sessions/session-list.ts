@@ -82,11 +82,22 @@ export interface EnvironmentFolders {
   path: string
   /** Die verknüpften Worktrees, wo sie auch liegen; leer ohne Git. */
   roots: readonly string[]
+  /** Die entfernten Worktrees (worktree-management/11): Ihre Sessions gehören weiter dazu, als „Worktree entfernt“. */
+  removed?: readonly string[]
 }
+
+/** Die Ordner, deren Sessions zur Umgebung gehören: die Worktrees und die entfernten. */
+const allRoots = ({ roots, removed = [] }: EnvironmentFolders): readonly string[] => [...roots, ...removed]
+
+/** Liegt der Arbeitsordner in einem entfernten Worktree und in keinem, den es gibt? */
+const inRemoved = (cwd: string, { roots, removed = [] }: EnvironmentFolders): true | undefined =>
+  worktreeRootOf(cwd, roots, pathPlatform) === undefined && worktreeRootOf(cwd, removed, pathPlatform) !== undefined
+    ? true
+    : undefined
 
 /** Die Sessions im Ordner der Umgebung und ihren Worktrees, auch die laufenden ohne Transkript. */
 const sessionsInside = (environment: EnvironmentFolders, all: LocatedSession[], activity: ActivityWatch) =>
-  listedInside(environment.path, all, activity.inBackground(), pathPlatform, environment.roots)
+  listedInside(environment.path, all, activity.inBackground(), pathPlatform, allRoots(environment))
 
 /** Steht die Session (mit Transkript oder nur laufend) im Ordner der Umgebung oder einem ihrer Worktrees? */
 export function isSessionInside(
@@ -191,6 +202,7 @@ export async function sessionsOf(
         id: info.sessionId,
         cwd: info.cwd,
         worktree: worktreeRootOf(info.cwd, environment.roots, pathPlatform),
+        worktreeRemoved: inRemoved(info.cwd, environment),
         lastActivity: Math.max(info.lastModified, transcripts.modifiedAt(info.sessionId) ?? 0),
         title: info.summary || undefined,
         archived: isArchived(info, desktop),

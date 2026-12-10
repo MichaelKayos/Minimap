@@ -1,6 +1,7 @@
 /** Vertrag für den Bereich Git. */
 import * as v from 'valibot'
 import { CHECKOUT_OPERATIONS, type CheckoutStatus } from '../git/checkout-status'
+import { CLEAN_UP_REASONS, REMOVE_ENTRIES_REASONS } from '../git/worktree-cleanup'
 import { WORKTREE_SUPPORT, type WorktreeView } from '../git/worktrees'
 import { event, message, none, request, schemaOf } from './define'
 
@@ -44,6 +45,10 @@ const worktrees = schemaOf<WorktreeView[]>()(
   )
 )
 
+/** Ein Worktree der Umgebung, wie `worktrees` ihn nennt. */
+const worktreePath = v.object({ path: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)) })
+const branchName = v.nullable(v.string())
+
 export const git = {
   /**
    * Ab jetzt meldet `branch` den Git-Branch der Umgebung dieses Fensters, sofort
@@ -82,6 +87,52 @@ export const git = {
     out: v.variant('ok', [
       v.object({ ok: v.literal(true) }),
       v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'failed']) })
+    ])
+  }),
+  /**
+   * Was die Rückfrage beim Aufräumen nennt (worktree-management/11, Q25):
+   * Ordner, Branch und die ignorierten Dateien im Worktree, die verloren gehen.
+   * `unknown`: kein Worktree der Umgebung dieses Fensters; `git`: Git sagte nichts Lesbares.
+   */
+  cleanUpPreview: request('git.clean-up-preview', {
+    in: worktreePath,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), path: v.string(), branch: branchName, ignored: v.array(v.string()) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(['unknown', 'git']) })
+    ]),
+    reads: true
+  }),
+  /**
+   * „Aufräumen“ nach der Rückfrage (Q17, Q25): Sperre lösen, `worktree remove`
+   * ohne `--force`, `branch -d`. Die Gründe: `CLEAN_UP_REASONS`.
+   */
+  cleanUp: request('git.clean-up', {
+    in: worktreePath,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(CLEAN_UP_REASONS) })
+    ])
+  }),
+  /** Was die Rückfrage bei „Eintrag entfernen …“ nennt (Q30): alle Einträge, die verschwinden, und ihre Branches. */
+  removeEntriesPreview: request('git.remove-entries-preview', {
+    in: none,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), entries: v.array(v.object({ path: v.string(), branch: branchName })) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_ENTRIES_REASONS) })
+    ]),
+    reads: true
+  }),
+  /**
+   * „Eintrag entfernen …“ nach der Rückfrage (Q30): die eigenen Sperren lösen,
+   * `worktree prune`, nur wenn es genau die bestätigten Einträge sind. Branches bleiben.
+   */
+  removeEntries: request('git.remove-entries', {
+    in: v.object({
+      paths: v.pipe(v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))), v.minLength(1), v.maxLength(1000))
+    }),
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true) }),
+      v.object({ ok: v.literal(false), reason: v.picklist(REMOVE_ENTRIES_REASONS) })
     ])
   })
 }

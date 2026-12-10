@@ -7,7 +7,6 @@
  * aufs Dateisystem, nicht Git. Die Ordner der Worktrees hält das Objekt für die
  * Zuordnung der Sessions (`rootsOf`) bereit, sofort und ohne `git`.
  */
-import { parseCheckoutStatus } from '../../shared/git/checkout-status'
 import { gitAvailability } from '../../shared/git/git-availability'
 import { commitCountOf, type WorktreeEntry } from '../../shared/git/worktree-output'
 import {
@@ -29,10 +28,11 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { Page } from '../ports/page'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
-import { listOf, NOT_MAIN } from './worktree-list'
+import { changesIn, listOf, NOT_MAIN } from './worktree-list'
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { agentWorktree } from './agent-worktree'
+import { cleanUpPreview, cleanUpWorktree, removeEntries, removeEntriesPreview } from './worktree-cleanup'
 
 /**
  * Der Grundabstand: das nächste Nachsehen fünf Sekunden nach dem Ende des
@@ -77,14 +77,6 @@ async function mapLimited<T, R>(
 
 /** Die Zahl der Commits voraus, gemerkt je Worktree für ein Paar aus seinem und dem Commit der Basis. */
 type AheadCache = Map<string, { key: string; ahead: number }>
-
-/** Einträge aus `git status` im Worktree; `null` bei einem Fehler, nie „keine“. */
-async function changesIn(folder: string, cli: GitCli): Promise<number | null> {
-  const run = await cli.status(folder)
-  if ('reason' in run || run.exitCode !== 0) return null
-  const counts = parseCheckoutStatus(run.stdout)
-  return counts ? counts.changes + counts.conflicts : null
-}
 
 /**
  * Commits des Branches, die der Basis fehlen; `no-base` ohne Branch oder Basis,
@@ -403,6 +395,29 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     return created
   }
 
+  /** Nach Aufräumen oder Entfernen: Sessions neu zuordnen, die Beobachter sehen gleich nach. */
+  function changed(environmentPath: string): void {
+    rootsChanged()
+    sessionsChanged(environmentPath)
+  }
+
+  /**
+   * Räumt einen Worktree auf (worktree-management/11); `running` sagt, ob
+   * gerade eine Session darin läuft. Auch ein halber Erfolg ändert die Ordner.
+   */
+  async function cleanUp(environmentPath: string, path: string, running: (path: string) => Promise<boolean>) {
+    const result = await cleanUpWorktree(environmentPath, path, sources, memory, running)
+    if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
+    return result
+  }
+
+  /** Entfernt die verwaisten Einträge, genau die bestätigten (worktree-management/11, Q30). */
+  async function removeMissing(environmentPath: string, confirmed: readonly string[]) {
+    const result = await removeEntries(environmentPath, confirmed, sources, memory)
+    if (result.ok) changed(environmentPath)
+    return result
+  }
+
   return {
     rootsOf,
     show,
@@ -414,7 +429,15 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     agentWorktreeOf: (environmentPath: string, worktreePath: string) =>
       agentWorktree(environmentPath, worktreePath, sources.cli, memory),
     viewsOf,
-    onViewsChanged
+    onViewsChanged,
+    /** Was die Rückfrage beim Aufräumen nennt. */
+    cleanUpPreview: (environmentPath: string, path: string) => cleanUpPreview(environmentPath, path, sources),
+    cleanUp,
+    /** Was die Rückfrage bei „Eintrag entfernen …“ nennt. */
+    removeEntriesPreview: (environmentPath: string) => removeEntriesPreview(environmentPath, sources, memory),
+    removeEntries: removeMissing,
+    /** Die entfernten Worktrees der Umgebung: Ihre Sessions gehören weiter zu ihr, als „Worktree entfernt“. */
+    removedOf: (environmentPath: string) => memory.removedOf(environmentPath)
   }
 }
 

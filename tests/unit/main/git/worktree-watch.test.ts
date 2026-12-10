@@ -483,6 +483,32 @@ describe('createWorktrees', () => {
     expect(rootsChanged).toHaveBeenCalledTimes(1)
   })
 
+  it('nach dem Aufräumen sind die Sessions neu zuzuordnen, der entfernte Worktree bleibt gemerkt (worktree-management/11)', async () => {
+    const rootsChanged = vi.fn()
+    const worktrees = createWorktrees({
+      cli: fakeGitCli({
+        listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }]),
+        status: CLEAN,
+        countCommits: gitOutput('0\n'),
+        isMerged: gitOutput(''),
+        removeWorktree: gitOutput(''),
+        deleteBranch: gitOutput('')
+      }),
+      files: folders('/repo', '/repo.worktrees/a'),
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: {
+        read: () => ({ '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/a' } } }),
+        setKey: vi.fn(),
+        update: vi.fn()
+      } as unknown as AppData,
+      rootsChanged
+    })
+    expect(await worktrees.cleanUp('/repo', '/repo.worktrees/a', async () => false)).toEqual({ ok: true })
+    expect(worktrees.removedOf('/repo')).toEqual(['/repo.worktrees/a'])
+    expect(rootsChanged).toHaveBeenCalledTimes(1)
+  })
+
   it('gleiche Ordner melden nichts', async () => {
     const { worktrees, rootsChanged, scopes } = world()
     const one = page(4)

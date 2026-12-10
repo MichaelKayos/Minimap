@@ -1,7 +1,9 @@
 /**
  * Ein Blick auf die Worktrees eines Repos mit `git worktree list`: für den
- * Beobachter (`worktree-watch.ts`) und das Anlegen (`new-worktree.ts`).
+ * Beobachter (`worktree-watch.ts`), das Anlegen (`new-worktree.ts`) und das
+ * Aufräumen (`worktree-cleanup.ts`); dazu `git status` in einem Worktree.
  */
+import { parseCheckoutStatus } from '../../shared/git/checkout-status'
 import { parseWorktreeList } from '../../shared/git/worktree-output'
 import { linkedWorktrees } from '../../shared/git/worktrees'
 import type { PathPlatform } from '../../shared/path-containment'
@@ -29,4 +31,12 @@ export async function listOf(
   const resolved = main ? [{ ...main, path: await real(main.path) }, ...rest] : entries
   const linked = linkedWorktrees(resolved, await real(environmentPath), platform)
   return linked ? { main, linked } : NOT_MAIN
+}
+
+/** Einträge aus `git status` im Worktree, auch neue Dateien; `null` bei einem Fehler, nie „keine“. */
+export async function changesIn(folder: string, cli: GitCli): Promise<number | null> {
+  const run = await cli.status(folder)
+  if ('reason' in run || run.exitCode !== 0) return null
+  const counts = parseCheckoutStatus(run.stdout)
+  return counts ? counts.changes + counts.conflicts : null
 }

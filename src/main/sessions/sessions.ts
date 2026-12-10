@@ -59,6 +59,11 @@ interface SessionSources {
    * Fenster der Umgebung sie beobachtet. Ändern sie sich, ruft der Zusammenbau `schedulePush`.
    */
   worktreeRootsOf(environmentPath: string): readonly string[]
+  /**
+   * Die entfernten Worktrees einer Umgebung (worktree-management/11): Ihre
+   * Sessions gehören weiter dazu, nur lesbar, als „Worktree entfernt“.
+   */
+  removedWorktreesOf?(environmentPath: string): readonly string[]
   /** Die Arbeitsordner der gemeldeten Sessions einer Umgebung sind andere. */
   sessionCwdsChanged?(environmentPath: string): void
   log: Pick<Logger, 'error'>
@@ -83,12 +88,17 @@ export function createSessions({
   isStopping,
   recentEnvironments,
   worktreeRootsOf,
+  removedWorktreesOf = () => [],
   sessionCwdsChanged = () => {},
   onFocus,
   log
 }: SessionSources) {
   /** Die Umgebung mit ihren Worktrees, wie die Zuordnung der Sessions sie braucht. */
-  const foldersOf = (path: string): EnvironmentFolders => ({ path, roots: worktreeRootsOf(path) })
+  const foldersOf = (path: string): EnvironmentFolders => ({
+    path,
+    roots: worktreeRootsOf(path),
+    removed: removedWorktreesOf(path)
+  })
 
   /** So lange gilt eine Abfrage des SDK. Das vollständige Inventar ist unter Windows vergleichsweise teuer. */
   const sessionListReuseMs = platform.id === 'win32' ? 2_500 : 0
@@ -198,7 +208,7 @@ export function createSessions({
   /** Der Arbeitsordner, wenn die Session ein Transkript hat und zur Umgebung oder einem ihrer Worktrees gehört. */
   async function cwdInEnvironment(environmentPath: string, sessionId: string): Promise<string | undefined> {
     const info = (await sessionList.fresh()).find((listed) => listed.sessionId === sessionId)
-    const roots = worktreeRootsOf(environmentPath)
+    const roots = [...worktreeRootsOf(environmentPath), ...removedWorktreesOf(environmentPath)]
     return info && inEnvironment(environmentPath, info.cwd, roots, pathPlatform) ? info.cwd : undefined
   }
 
