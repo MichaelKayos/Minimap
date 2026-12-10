@@ -14,6 +14,23 @@ const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
 /** Wie in tests/e2e/fake: Ihr `claude --bg --resume` gelingt. */
 const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
 
+/** Aufzeichnungen für `git`, die ein Fall ins Testprofil legt; ohne die Datei fehlt `git`. */
+const GIT_ANSWERS = 'git-antworten.json'
+
+/** Eine Antwort von `git` auf genau diese Argumente, mit `cwd` nur in diesem Ordner. */
+interface RecordedGit {
+  args: string[]
+  cwd?: string
+  stdout: string
+  exitCode?: number
+}
+
+/** Git nennt Ordner unter Windows mit `/`, das System mit `\`; Groß- und Kleinschreibung zählt dort nicht. */
+const sameFolder = (a: string, b: string | undefined): boolean => {
+  const normal = (path: string) => (isWindows ? path.replaceAll('\\', '/').toLowerCase() : path)
+  return b !== undefined && normal(a) === normal(b)
+}
+
 // Ersatz für die Plattform im E2E-Build: die Grenze zum externen Claude-Prozess.
 export const platform: HostPlatform = {
   // Das echte System: Menü, Kürzel und Schrift richten sich danach.
@@ -151,9 +168,19 @@ export const platform: HostPlatform = {
   managedSettingsDir: () => join(fixtureRoot, 'managed-settings'),
   desktopSessionsDirs: () => [join(fixtureRoot, 'desktop-sessions')],
   // Wie in adapters/platform/win32.ts und darwin.ts: Auch Bilder aus den Tests zeigen den echten Befehl.
-  // Ohne git: Die Statusleiste zeigt im E2E nur den Branch (ADR 0017).
-  async runGit() {
-    return { reason: 'missing' }
+  // Ohne git: Die Statusleiste zeigt im E2E nur den Branch (ADR 0017). Liegt `git-antworten.json`
+  // im Testprofil, antwortet git mit diesen Aufzeichnungen (worktree-management/08), sonst fehlt es.
+  async runGit(args, options) {
+    const answers = await readFile(join(fixtureRoot, GIT_ANSWERS), 'utf8').then(
+      (text): RecordedGit[] => JSON.parse(text),
+      () => []
+    )
+    const recorded = answers.find(
+      (answer) =>
+        JSON.stringify(answer.args) === JSON.stringify(args) &&
+        (answer.cwd === undefined || sameFolder(answer.cwd, options.cwd))
+    )
+    return recorded ? { stdout: recorded.stdout, stderr: '', exitCode: recorded.exitCode ?? 0 } : { reason: 'missing' }
   },
   claudeInstallCommand: isWindows
     ? 'irm https://claude.ai/install.ps1 | iex'
