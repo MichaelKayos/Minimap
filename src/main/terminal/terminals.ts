@@ -308,9 +308,18 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
       .sort((a, b) => a - b)
       .flatMap((pty) => {
         const entry = shells[pty]!
-        const info = runtimes.get(pty)?.shellInfo
+        const runtime = runtimes.get(pty)
+        const info = runtime?.shellInfo
         if (entry.owner !== owner.id || entry.ending || !info) return []
-        return [{ shellId: entry.shellId, ...info, ended: entry.exited !== undefined }]
+        const title = runtime?.replay?.title()
+        return [
+          {
+            shellId: entry.shellId,
+            ...info,
+            ended: entry.exited !== undefined,
+            ...(title === undefined ? {} : { title })
+          }
+        ]
       })
   }
 
@@ -506,6 +515,19 @@ export function createTerminals({ scopeOf, ...ptyParts }: TerminalParts) {
       return kept ? { shell: kept.shell, folder: kept.folder } : { shell: command.name, folder: cwd }
     },
     shellsOf: keptShells,
+    /**
+     * Merkt sich die Nummer gleicher Titel, die das Fenster seiner Shell gab
+     * (Entscheidung 19); `shellsOf` gibt sie nach dem Neuladen zurück. Nur das
+     * Fenster, das sie geöffnet hat; eine unbekannte oder endende Shell bleibt ohne.
+     */
+    numberShell(owner: Page, shellId: string, number: number): void {
+      const shells = state.terminals.shells
+      const pty = Object.keys(shells)
+        .map(Number)
+        .find((key) => shells[key]!.owner === owner.id && shells[key]!.shellId === shellId && !shells[key]!.ending)
+      const info = pty === undefined ? undefined : runtimes.get(pty)?.shellInfo
+      if (info) info.number = number
+    },
     /** Das Fenster braucht die beendete Shell nicht mehr; nach dem Neuladen kommt sie nicht wieder. */
     forgetShell(owner: Page, shellId: string): void {
       dispatchTerminal({ type: 'shell-forget', owner: owner.id, shellId })

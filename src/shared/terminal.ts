@@ -129,4 +129,8 @@ export interface ShellKept {
   shell: string
   folder: string
   ended: boolean
+  /** Die Nummer gleicher Titel, die das Fenster vor dem Neuladen meldete (`shell.numbered`, Entscheidung 19). */
+  number?: number
+  /** Der letzte Titel (OSC 0 und 2), roh: Mit ihm gilt die Nummer für denselben Titel wie vorher. */
+  title?: string
 }

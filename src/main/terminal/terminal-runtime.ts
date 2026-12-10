@@ -51,8 +51,12 @@ export interface Runtime {
   flow?: OutputFlow
   /** Nur bei einer Shell: ihre letzte Ausgabe fürs Neuladen des Fensters (terminal/48). */
   replay?: ShellReplay
-  /** Nur bei einer Shell: welche es ist und wo sie startete, für die neue Seite nach dem Neuladen. */
-  shellInfo?: { shell: string; folder: string }
+  /**
+   * Nur bei einer Shell: welche es ist und wo sie startete, für die neue Seite
+   * nach dem Neuladen; `number` ist die Nummer gleicher Titel, die das Fenster
+   * vergab (`shell.numbered`, Entscheidung 19).
+   */
+  shellInfo?: { shell: string; folder: string; number?: number }
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `trackPty` dazu. */

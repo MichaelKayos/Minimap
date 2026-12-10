@@ -33,6 +33,8 @@ export interface ShellReplay {
   resize(rows: number): void
   /** Was die neue Seite schreibt: der letzte Titel, dann die Ausgabe ab einem Zeilenanfang, ohne Abfragen an das Terminal. */
   text(): string
+  /** Der letzte Titel (OSC 0 und 2), roh; für die neue Seite, bevor ihr Puffer ankommt (Entscheidung 19). */
+  title(): string | undefined
 }
 
 const countLines = (text: string): number => {
@@ -106,6 +108,7 @@ export function shellReplay(rows: number, limits: { maxChars: number; scrollback
     text(): string {
       const named = title === undefined ? '' : `\x1b]0;${title}\x07`
       return named + withoutQueries(chunks.join(''))
-    }
+    },
+    title: () => title
   } satisfies ShellReplay
 }

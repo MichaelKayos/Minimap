@@ -44,7 +44,8 @@ function harness(environmentOf: (page: Page) => OpenEnvironment | null) {
     shellPrograms: vi.fn<Terminals['shellPrograms']>(async () => []),
     shellsOf: vi.fn(() => [{ shellId: '2', shell: 'zsh', folder: '/u/src', ended: true }]),
     forgetShell: vi.fn(),
-    closeShell: vi.fn()
+    closeShell: vi.fn(),
+    numberShell: vi.fn()
   }
   const scopes = createWindowScopes(vi.fn())
   const route = routeHarness<Page>((router) =>
@@ -192,6 +193,12 @@ it('nennt die Shells, die das Neuladen überstanden, und vergisst eine beendete 
   expect(await route.call(shell.kept, undefined, { id: 8, isDestroyed: () => true } as Page)).toEqual([])
   route.send(shell.forget, { shellId: '2' }, page)
   expect(terminals.forgetShell).toHaveBeenCalledExactlyOnceWith(page, '2')
+})
+
+it('reicht die Nummer gleicher Titel an die Shell des Fensters, das sie meldet (Entscheidung 19)', () => {
+  const { route, terminals } = harness(() => environment)
+  route.send(shell.numbered, { shellId: '3', number: 2 }, page)
+  expect(terminals.numberShell).toHaveBeenCalledExactlyOnceWith(page, '3', 2)
 })
 
 it('schließt die Shell des Fensters, das fragt (terminal/43)', () => {

@@ -53,9 +53,25 @@ export const shell = {
     in: none,
     out: v.array(
       schemaOf<ShellKept>()(
-        v.object({ shellId: v.string(), shell: v.string(), folder: v.string(), ended: v.boolean() })
+        v.object({
+          shellId: v.string(),
+          shell: v.string(),
+          folder: v.string(),
+          ended: v.boolean(),
+          number: v.exactOptional(v.number()),
+          title: v.exactOptional(v.string())
+        })
       )
     ),
+    reads: true
+  }),
+  /**
+   * Die Nummer gleicher Titel, die das Fenster der Shell gab (Entscheidung 19,
+   * terminal/47): Der Hauptprozess merkt sie sich und gibt sie nach dem
+   * Neuladen mit `kept` zurück, damit „Terminal · src (2)“ bleibt.
+   */
+  numbered: message('shell.numbered', {
+    in: v.object({ shellId, number: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10_000)) }),
     reads: true
   }),
   /** Das Fenster braucht die beendete Shell nicht mehr (etwa nach „Schließen“, terminal/43). */

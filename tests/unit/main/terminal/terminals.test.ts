@@ -1060,6 +1060,25 @@ describe('Shell: ein Terminal ohne Claude im Fenster (terminal/42)', () => {
       expect(terminals.shellsOf(owner)).toEqual([])
     })
 
+    it('merkt sich die Nummer gleicher Titel und den letzten Titel für die neue Seite, nur vom eigenen Fenster (Entscheidung 19)', () => {
+      const ptys = fakePtyPort()
+      const owner = page()
+      const other = page()
+      openShell(owner, 'n1', ptys.port)
+      ptys.last().output('\x1b]0;vim\x07~\r\n')
+      terminals.numberShell(owner, 'n1', 3)
+      terminals.numberShell(other, 'n1', 5)
+      terminals.numberShell(owner, 'unbekannt', 4)
+      scopes.endScopeOf(owner, 'reload')
+      expect(terminals.shellsOf(owner)).toEqual([
+        { shellId: 'n1', shell: 'zsh', folder: '/projekt', ended: false, number: 3, title: 'vim' }
+      ])
+      terminals.numberShell(owner, 'n1', 1)
+      expect(terminals.shellsOf(owner)[0]?.number).toBe(1)
+      scopes.endScopeOf(owner)
+      for (const pty of ptys.spawned) pty.exit({ killed: true })
+    })
+
     it('nennt der neuen Seite ihre Shells in der Reihenfolge der Erstellung, keine eines anderen Fensters', () => {
       const ptys = fakePtyPort()
       const owner = page()

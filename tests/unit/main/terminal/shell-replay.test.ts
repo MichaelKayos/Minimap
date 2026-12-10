@@ -60,6 +60,8 @@ describe('Puffer einer Shell fürs Neuladen (terminal/48)', () => {
     replay.push('drei\nvier\nfünf\n')
 
     expect(replay.text()).toBe('\x1b]0;npm run dev\x07drei\nvier\nfünf\n')
+    // Roh, für die neue Seite vor dem Puffer (Entscheidung 19).
+    expect(replay.title()).toBe('npm run dev')
   })
 
   it('ohne Titel steht vorn nichts', () => {
@@ -67,6 +69,7 @@ describe('Puffer einer Shell fürs Neuladen (terminal/48)', () => {
     replay.push('a\n')
 
     expect(replay.text()).toBe('a\n')
+    expect(replay.title()).toBeUndefined()
   })
   it('ohne Abfragen an das Terminal: Das frische xterm.js beantwortete sie sonst in die Shell', () => {
     const replay = shellReplay(24)
