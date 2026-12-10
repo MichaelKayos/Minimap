@@ -1,4 +1,5 @@
 // Deckel für `max-lines` (codebase-quality/89): die Zahl der Dateien über der Zeilengrenze darf nur fallen.
+// Bei 0 wird `max-lines` ein Fehler und der Deckel entfällt (Entscheidung vom 10. Dezember 2026).
 // `scripts/quality/quality.mjs` wendet die Prüfung auf die Warnungen des letzten `npm run lint` an.
 
 /**
@@ -22,17 +23,21 @@ export function judgeMaxLines(files, max) {
     return { status: 'ok', exit: 0, message: `${found} Dateien über der Zeilengrenze, Deckel ${max}: in Ordnung.` }
   }
   if (found < max) {
+    const strict =
+      found === 0
+        ? ' Keine Datei mehr darüber: `max-lines` in eslint.config.js auf `error` stellen und den Deckel entfernen.'
+        : ''
     return {
       status: 'lower',
       exit: 0,
-      message: `${found} Dateien über der Zeilengrenze, der Deckel steht auf ${max}: MAX_LONG_FILES in scripts/quality/quality.mjs auf ${found} senken.`
+      message: `${found} Dateien über der Zeilengrenze, der Deckel steht auf ${max}: MAX_LONG_FILES in scripts/quality/quality.mjs auf ${found} senken.${strict}`
     }
   }
   const list = files.map((f) => `  ${f}`).join('\n')
   return {
     status: 'over',
     exit: 1,
-    message: `${list}\n\n${found} Dateien über der Zeilengrenze, Deckel ${max}: Es kam eine hinzu. Die Datei teilen (jede Änderung an einer Datei über der Grenze teilt sie mit).`
+    message: `${list}\n\n${found} Dateien über der Zeilengrenze, Deckel ${max}: Es kam eine hinzu. Die Datei teilen (eine Datei über der Grenze wächst nicht).`
   }
 }
 

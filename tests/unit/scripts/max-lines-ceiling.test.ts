@@ -33,6 +33,13 @@ describe('judgeMaxLines', () => {
     expect(verdict.status).toBe('lower')
     expect(verdict.exit).toBe(0)
     expect(verdict.message).toContain('auf 2 senken')
+    expect(verdict.message).not.toContain('error')
+  })
+
+  it('bei 0 rät, die Regel scharf zu stellen', () => {
+    const verdict = judgeMaxLines([], 1)
+    expect(verdict).toMatchObject({ status: 'lower', exit: 0 })
+    expect(verdict.message).toContain('`max-lines` in eslint.config.js auf `error` stellen')
   })
 })
 

@@ -26,6 +26,13 @@ describe('judgeHealth', () => {
     expect(verdict.status).toBe('lower')
     expect(verdict.exit).toBe(0)
     expect(verdict.message).toContain('auf 39 senken')
+    expect(verdict.message).not.toContain('ohne Deckel')
+  })
+
+  it('bei 0 rät, jeden Befund als Fehler zu werten', () => {
+    const verdict = judgeHealth(summary(0), 1)
+    expect(verdict).toMatchObject({ status: 'lower', exit: 0 })
+    expect(verdict.message).toContain('ohne Deckel als Fehler werten')
   })
 
   it('ohne gemessene Coverage wird lokal nicht geprüft', () => {

@@ -1,5 +1,6 @@
 // Deckel für Komplexität und CRAP (codebase-quality/62): die Zahl der Funktionen über einer Schwelle in
-// `fallow health` darf nur fallen. `scripts/quality/quality.mjs` wendet die Prüfung auf den echten Bericht an.
+// `fallow health` darf nur fallen. Bei 0 wird jeder Befund ein Fehler und der Deckel entfällt (Entscheidung vom
+// 10. Dezember 2026). `scripts/quality/quality.mjs` wendet die Prüfung auf den echten Bericht an.
 
 /**
  * Urteil über die Zahl der Funktionen über einer Schwelle.
@@ -23,10 +24,11 @@ export function judgeHealth(report, max, ci = false) {
     return { status: 'ok', exit: 0, message: `${found} Funktionen über einer Schwelle, Deckel ${max}: in Ordnung.` }
   }
   if (found < max) {
+    const strict = found === 0 ? ' Keine Funktion mehr darüber: `fallow health` ohne Deckel als Fehler werten.' : ''
     return {
       status: 'lower',
       exit: 0,
-      message: `${found} Funktionen über einer Schwelle, der Deckel steht auf ${max}: MAX_HEALTH_FINDINGS in scripts/quality/quality.mjs auf ${found} senken (das größte Ergebnis aus der CI unter Windows und macOS).`
+      message: `${found} Funktionen über einer Schwelle, der Deckel steht auf ${max}: MAX_HEALTH_FINDINGS in scripts/quality/quality.mjs auf ${found} senken (das größte Ergebnis aus der CI unter Windows und macOS).${strict}`
     }
   }
   const list = findings.map((f) => `  ${f.path}:${f.line} ${f.name}`).join('\n')
