@@ -9,6 +9,7 @@ import SessionPicker from '@src/renderer/src/components/sessions/SessionPicker.v
 const sessions = [
   session({ id: 'here', title: 'Hier offen', location: 'app', status: 'free' }),
   session({ id: 'other', title: 'Andere', location: 'app', status: 'running' }),
+  session({ id: 'second', title: 'Zweite', location: 'app', status: 'needs-you' }),
   session({ id: 'lost', title: 'Ort offen' })
 ]
 
@@ -29,13 +30,60 @@ const sideButtons = (wrapper: ReturnType<typeof mountPicker>['wrapper']) =>
     .filter((button) => !button.classes().includes('cancel'))
 
 describe('SessionPicker', () => {
-  it('ist ein Dialog mit Titel, Hinweis und einer Karte je Session', () => {
+  it('ist ein modaler Dialog mit Titel, ohne Hinweissatz, und einer Karte je Session, wählbare vorn', () => {
     const { wrapper } = mountPicker()
     const popup = wrapper.get('[role="dialog"]')
-    expect(popup.attributes('aria-label')).toBe('Session daneben öffnen')
-    expect(wrapper.get('h2').text()).toBe('Session daneben öffnen')
-    expect(wrapper.get('.hint').text()).toBe('Wähle eine Session und dann eine Seite, oder ziehe sie an den Rand.')
-    expect(wrapper.findAll('article.card')).toHaveLength(3)
+    expect(popup.attributes('aria-modal')).toBe('true')
+    expect(wrapper.get(`#${popup.attributes('aria-labelledby')}`).text()).toBe('Session daneben öffnen')
+    expect(wrapper.find('.hint').exists()).toBe(false)
+    expect(wrapper.findAll('article.card').map((card) => card.attributes('data-session'))).toEqual([
+      'other',
+      'second',
+      'here',
+      'lost'
+    ])
+    wrapper.unmount()
+  })
+
+  it('zeigt die Seiten kurz, mit langem Namen und Pfeiltaste', () => {
+    const { wrapper } = mountPicker()
+    const [left] = sideButtons(wrapper)
+    expect(left!.text()).toBe('Links ←')
+    expect(left!.attributes('aria-label')).toBe('Links öffnen')
+    expect(left!.attributes('aria-keyshortcuts')).toBe('ArrowLeft')
+    expect(wrapper.get('button.cancel').text()).toBe('Abbrechen Esc')
+    wrapper.unmount()
+  })
+
+  it('sagt, wenn keine Session wählbar ist, statt gesperrte Seiten zu zeigen', () => {
+    const { wrapper } = mountPicker([sessions[0]!, sessions[3]!])
+    expect(wrapper.get('.selection').text()).toBe('Keine andere Session zum Öffnen.')
+    expect(sideButtons(wrapper)).toHaveLength(0)
+    expect(wrapper.get('button.cancel').text()).toBe('Schließen Esc')
+    wrapper.unmount()
+  })
+
+  it('wählt die einzige wählbare Session gleich', async () => {
+    const { wrapper } = mountPicker([sessions[0]!, sessions[1]!])
+    await wrapper.vm.$nextTick()
+    expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('.selection').text()).toBe('Andere')
+    wrapper.unmount()
+  })
+
+  it('legt die gewählte Session mit den Pfeiltasten an eine Seite', async () => {
+    const { wrapper } = mountPicker()
+    const open = vi.spyOn(useDragStore(), 'chooseSessionAtEdge')
+    const arrow = (key: string): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true })
+      window.dispatchEvent(event)
+      return event
+    }
+    expect(arrow('ArrowUp').defaultPrevented).toBe(false)
+    expect(open).not.toHaveBeenCalled()
+    await card(wrapper, 'other').trigger('click')
+    expect(arrow('ArrowDown').defaultPrevented).toBe(true)
+    expect(open).toHaveBeenCalledWith('bottom', 'other')
     wrapper.unmount()
   })
 
@@ -53,7 +101,7 @@ describe('SessionPicker', () => {
     expect(here.attributes('tabindex')).toBe('-1')
     expect(here.classes()).toContain('disabled')
     expect(here.attributes('title')).toBe('Hier offen (schon offen)')
-    expect(here.get('.open-label').text()).toBe('schon offen')
+    expect(here.get('.reason').text()).toBe('schon offen')
     wrapper.unmount()
   })
 
@@ -62,6 +110,7 @@ describe('SessionPicker', () => {
     const lost = card(wrapper, 'lost')
     expect(lost.attributes('aria-disabled')).toBe('true')
     expect(lost.attributes('title')).toBe('Ort offen (Ort noch unbekannt)')
+    expect(lost.get('.reason').text()).toBe('Ort noch unbekannt')
     wrapper.unmount()
   })
 
@@ -77,11 +126,11 @@ describe('SessionPicker', () => {
 
   it('wählt eine Karte, nennt sie unten und gibt beide Seiten frei', async () => {
     const { wrapper } = mountPicker()
-    expect(wrapper.get('.placement span').text()).toBe('Erst eine Session wählen.')
+    expect(wrapper.get('.selection').text()).toBe('')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') !== undefined)).toBe(true)
     await card(wrapper, 'other').trigger('click')
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('.placement span').text()).toBe('Andere')
+    expect(wrapper.get('.selection').text()).toBe('Andere')
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
     wrapper.unmount()
   })
@@ -157,7 +206,7 @@ describe('SessionPicker', () => {
     }
     const other = card(wrapper, 'other').element as HTMLElement
     const cancel = wrapper.get('button.cancel').element as HTMLElement
-    // Beide Seiten-Knöpfe sind noch gesperrt: Ziele sind die freie Karte und „Abbrechen“.
+    // Die Seiten-Knöpfe sind noch gesperrt: Ziele sind die freien Karten und „Abbrechen“.
     cancel.focus()
     expect(tab().defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(other)
