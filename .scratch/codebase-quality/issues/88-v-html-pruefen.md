@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 88: `v-html` nur für abgesichertes HTML
 
 **What to build:** `vue/no-v-html` aus `eslint-plugin-vue` einschalten und die drei vorhandenen `v-html` prüfen: Ist jedes HTML abgesichert, bevor es ins DOM geht?
@@ -14,9 +17,9 @@ Stand 10.12.: `components/preview/FilePreviewCode.vue:44` und `:58` (Hervorhebun
 
 ## Abnahmekriterien
 
-- [ ] Für jede der drei Stellen steht im Ticket, woher das HTML kommt und wie es abgesichert ist (mit Test, der ein `<script>`, ein `onerror=` und einen `javascript:`-Link einspeist).
-- [ ] `vue/no-v-html` ist ein Fehler in `src/renderer/src`; die geprüften Stellen sind ausdrücklich erlaubt.
-- [ ] Eine Lücke, falls gefunden, ist geschlossen oder als eigenes Ticket angelegt.
+- [x] Für jede der drei Stellen steht im Ticket, woher das HTML kommt und wie es abgesichert ist (mit Test, der ein `<script>`, ein `onerror=` und einen `javascript:`-Link einspeist).
+- [x] `vue/no-v-html` ist ein Fehler in `src/renderer/src`; die geprüften Stellen sind ausdrücklich erlaubt.
+- [x] Eine Lücke, falls gefunden, ist geschlossen oder als eigenes Ticket angelegt.
 
 ## Comments
 
@@ -39,3 +42,4 @@ Stand 10.12.: `components/preview/FilePreviewCode.vue:44` und `:58` (Hervorhebun
   **Zahlen.** `max-lines`-Warnungen in `src/renderer/src`: 10 vorher, 10 nachher (keine Datei unter `src/` angefasst; die neuen Tests liegen unter 450). `quality:change -- --base feature/fundament`: dead code 0, complexity 0, duplication 0 (eine erste Fassung des Prüfers hatte Komplexität 12, aufgeteilt).
 
   **Geprüft:** `npm run typecheck`; `vitest --project dom tests/unit/renderer/src/preview/` (185 grün); `vitest --project lint` für den neuen Test und `luecken-der-regeln`, `grenzen`, `schichten-der-oberflaeche`, `fenster-tasten`, `tasten-aus-dem-register`, `kein-zustand-auf-modulebene`, `unterdrueckungen`, `aliase-der-tests` (alle grün); `eslint` auf `src/renderer/src` und die geänderten Dateien. **Nicht geprüft:** `npm run check` und volles `npm run lint` (nach Regel des Plans nicht erlaubt; ein Versuch mit `npm run lint` wurde vom Speicher beendet), E2E; der Test läuft in happy-dom, nicht in Chromium.
+- 2026-12-10, Koordinator, Abschluss Welle 5: alle Kriterien erfüllt, keine Lücke gefunden. Hinweis aus dem Ticket: `style-src 'unsafe-inline'` lässt eingeschleustes CSS durch; davor schützt allein das Maskieren. In die Prüfspalte.

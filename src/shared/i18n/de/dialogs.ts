@@ -64,6 +64,8 @@ export const dialogs = {
   },
   entryMenu: {
     insert: 'In Session einfügen',
+    /** Mit dem Namen der aktiven Session, in die eingefügt wird (app-rahmen/39). */
+    insertInto: (title: string) => `In „${title}“ einfügen`,
     newSession: 'Neue Session mit Datei…',
     /** Dasselbe für mehrere markierte Dateien (session-templates/10). */
     newSessionFiles: (count: number) => `Neue Session mit ${count} Dateien…`,

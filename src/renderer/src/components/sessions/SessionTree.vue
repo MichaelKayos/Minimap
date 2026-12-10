@@ -4,10 +4,11 @@
  * suchen“ und darunter die Sessions des Ordners als Baum. Zeilen zeigen nur
  * den Status-Punkt; das Wort steht im `aria-label` und im Tooltip. Ein Klick
  * öffnet eine Session im Vollbild, Rechtsklick zeigt das Kontextmenü.
- * Eine Session ohne Ticket und Feature lässt sich auf eine Feature- oder
- * Ticket-Zeile ziehen und hängt danach dort (sessions/51). Ganz unten stehen
- * die Shells des Fensters unter „Terminals“ (terminal/45); ein Klick öffnet
- * sie wie ihre Kachel.
+ * Eine oberste Session lässt sich auf eine Feature- oder Ticket-Zeile ziehen
+ * und hängt danach dort, auf „Ohne Ticket“ an nichts mehr (sessions/54,
+ * sessions/55); „Verknüpfen …“ im Kontextmenü öffnet die Auswahl. Ganz
+ * unten stehen die Shells des Fensters unter „Terminals“ (terminal/45); ein
+ * Klick öffnet sie wie ihre Kachel.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { menuEntries, shellMenuCommands, treeHeadingCommands, type TreeHeadingState } from '../../../../shared/commands'
@@ -202,7 +203,7 @@ function draggableSession(row: TreeRow): boolean {
   return canOpen(session) || terminals.openIds.includes(session.id)
 }
 
-/** Zum Verknüpfen ziehbar: eine Session ohne Ticket und Feature, die in keinem Feld steht (sessions/51). */
+/** Zum Verknüpfen ziehbar: eine oberste Session, die in keinem Feld steht (sessions/54, sessions/55). */
 const linkableSession = (row: TreeRow): boolean => linkableRow(row) && !inFieldRow(row)
 
 /** Nur Sessions tragen das Attribut; Überschriften nicht. Ziehbar an den Rand eines Feldes oder zum Verknüpfen. */
@@ -583,6 +584,11 @@ function sessionItems(session: Session, title: string): MenuItem[] {
     },
     'session-archive': () => void archive(session, title),
     'session-ticket': () => ticket && emit('open-ticket', ticket),
+    'session-link': () => {
+      // Wie beim Umbenennen: Der Dialog gibt den Fokus beim Schließen an die Zeile zurück.
+      rowElement(`s:${session.id}`)?.focus()
+      dialogs.show({ kind: 'link', sessionId: session.id })
+    },
     'session-resume': () => resume(session),
     'session-stop': () => void sessionMenu.stop(session)
   })

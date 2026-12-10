@@ -300,11 +300,12 @@ describe('Rechtsklick-Menü der Kachel: Umbenennen', () => {
   })
 })
 
-describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
+describe('„In Session einfügen“ für die aktive Session', () => {
   const canInsert = (): boolean => (api.explorer.showMenu.mock.calls.at(-1)![0] as { canInsert: boolean }).canInsert
   const chosen = (path: string): void => (api.explorer.onInsertChosen.mock.calls[0]![0] as (path: string) => void)(path)
 
-  it('ist die Datei in der zweiten Hälfte aktiv, ist der Eintrag aus; ein Klick in die Session schaltet ihn ein', async () => {
+  // app-rahmen/39, Nacharbeit 2026-12-10: Eine Datei im aktiven Feld lässt die Session aktiv.
+  it('ist die Datei im zweiten Feld aktiv, geht der Text in die zuletzt aktive Session, und der Eintrag nennt sie', async () => {
     entryMenu.follow()
     await store.open('a')
     const insert = vi.fn()
@@ -313,15 +314,15 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
     expect(mainView.activePane).toBe(beside()?.id)
 
     entryMenu.showEntryMenu('src/b.md', '@src/b.md', true)
-    expect(canInsert()).toBe(false)
-    chosen('src/b.md')
-    expect(insert).not.toHaveBeenCalled()
-
-    mainView.activate(base()?.id)
-    entryMenu.showEntryMenu('src/b.md', '@src/b.md', true)
     expect(canInsert()).toBe(true)
+    expect(api.explorer.showMenu.mock.calls.at(-1)![0]).toHaveProperty('insertTitle')
     chosen('src/b.md')
     expect(insert).toHaveBeenCalledExactlyOnceWith('@src/b.md ')
+
+    // Ohne Pfad zum Einfügen ist der Eintrag aus und nennt keine Session.
+    entryMenu.showEntryMenu('src/b.md', undefined, true)
+    expect(canInsert()).toBe(false)
+    expect(api.explorer.showMenu.mock.calls.at(-1)![0]).not.toHaveProperty('insertTitle')
   })
 
   it('mit zwei Terminals geht der Text in das der aktiven Hälfte', async () => {
@@ -345,13 +346,15 @@ describe('„In Session einfügen“ nur für die aktive Hälfte', () => {
     expect(first).toHaveBeenCalledWith('y')
   })
 
-  it('ohne Terminal in der aktiven Hälfte (Leseansicht) gibt es kein Ziel', async () => {
+  it('mit einer Leseansicht im aktiven Feld geht der Text in die zuletzt aktive Session', async () => {
     store.syncWithSessions([session('a'), session('b', 'terminal')])
     await store.open('a')
-    entryMenu.setInsertable('a', vi.fn())
+    const insert = vi.fn()
+    entryMenu.setInsertable('a', insert)
     dragStarted('session')
     dropAt('right', { sessionId: 'b' })
-    expect(entryMenu.insertText('x')).toBe(false)
+    expect(entryMenu.insertText('x')).toBe(true)
+    expect(insert).toHaveBeenCalledExactlyOnceWith('x')
   })
 })
 

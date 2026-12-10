@@ -111,6 +111,10 @@ const change = schemaOf<TicketChange>()(
     v.object({ kind: v.literal('addReference'), path: filledPath }),
     v.object({ kind: v.literal('removeReference'), path: filledPath }),
     v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) }),
+    v.object({
+      kind: v.literal('unlinkSession'),
+      sessionIds: v.pipe(v.array(sessionId), v.minLength(1), v.maxLength(50))
+    }),
     v.object({ kind: v.literal('status'), status: v.picklist(manualStatuses) })
   ])
 )
@@ -319,7 +323,7 @@ const seedEntries = schemaOf<SeedEntry[]>()(
 
 /**
  * Eine Session, die mit einem Ticket verknüpft werden soll; `stage`: die
- * Spalte, in die es dabei wechselt. Mit `feature` (sessions/51) ist `path` der
+ * Spalte, in die es dabei wechselt. Mit `feature` (sessions/54) ist `path` der
  * Ordner eines Features und die Session soll ans Feature selbst.
  */
 export interface PendingLink {
@@ -459,12 +463,23 @@ export const workflow = {
     out: featureEditResult
   }),
   /**
-   * Verknüpft eine Session mit dem Feature selbst (sessions/51): ergänzt
+   * Verknüpft eine Session mit dem Feature selbst (sessions/54): ergänzt
    * `sessions:` in seiner `spec.md` oder legt sie an. Ohne `hash`: Die
    * Verknüpfung ergänzt nur und gilt für den Stand beim Schreiben.
    */
   linkFeatureSession: request('workflow.link-feature-session', {
     in: v.object({ feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)), sessionId }),
+    out: featureEditResult
+  }),
+  /**
+   * Löst eine Session vom Feature selbst (sessions/55): entfernt ihre IDs
+   * (heutige und frühere) aus `sessions:` der `spec.md`; ohne `hash`, wie das Verknüpfen.
+   */
+  unlinkFeatureSession: request('workflow.unlink-feature-session', {
+    in: v.object({
+      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      sessionIds: v.pipe(v.array(sessionId), v.minLength(1), v.maxLength(50))
+    }),
     out: featureEditResult
   }),
   /**

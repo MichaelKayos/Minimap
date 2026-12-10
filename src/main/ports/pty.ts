@@ -80,7 +80,7 @@ export interface PtyHandle {
    * von Claude Code startet über WMI, gemessen) und ein Kind aus den ersten
    * Millisekunden, bevor die PID feststeht. Nur mit geladenem Addon; fehlt es,
    * steht das im Protokoll. Dass `claude --bg` unter macOS den Dienst nicht am
-   * Terminal lässt, prüft `terminal/54` von Hand.
+   * Terminal lässt, prüft `terminal/57` von Hand.
    * Endet ein Terminal von selbst, bleibt, was es gestartet hat.
    */
   kill(mode: 'hangup' | 'terminate' | 'force'): void
@@ -97,7 +97,9 @@ export interface PtyHandle {
   processes(): Promise<readonly PtyProcess[] | undefined>
   /**
    * Nur ganze Codepunkte; Stücke dürfen zusammengefasst sein. Ein Zuhörer, der
-   * wirft, hält die anderen nicht auf.
+   * wirft, hält die anderen nicht auf. Der Port bremst nicht: Über rund 25 MB/s
+   * für alle Terminals zusammen kommt die Oberfläche nicht nach, und xterm.js
+   * verwirft Daten (gemessen in terminal/51; entschieden am 10. Dezember 2026).
    */
   onData(listener: (text: string) => void): Disposable
   /**

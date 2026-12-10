@@ -55,6 +55,7 @@ export const dialogs: DialogsMessages = {
   },
   entryMenu: {
     insert: 'Insert into Session',
+    insertInto: (title) => `Insert into “${title}”`,
     newSession: 'New Session with File…',
     newSessionFiles: (count) => `New Session with ${count} Files…`,
     terminalHere: 'Open Terminal Here',

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 182: Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar
 
 **What to build:** Schutz für jede Seite an einer Stelle; Ladefehler und hängende Seite sichtbar.
@@ -16,9 +19,9 @@ Bezug: Ausblick 4.2; Review 8.1. **Was:** Navigation, neue Fenster und `webview`
 
 ## Abnahmekriterien
 
-- [ ] Ein Test mit falscher Hülle: Eine Seite, die nicht über `createWindows` entstand, ist geschützt.
-- [ ] Ein Test: Scheitert das Laden, sieht der Nutzer eine Meldung mit dem Ordner der Protokolle.
-- [ ] Im ausgelieferten Paket öffnen sich die Entwicklerwerkzeuge nur über das Menü „Diagnose“ (Test an der Hülle).
+- [x] Ein Test mit falscher Hülle: Eine Seite, die nicht über `createWindows` entstand, ist geschützt.
+- [x] Ein Test: Scheitert das Laden, sieht der Nutzer eine Meldung mit dem Ordner der Protokolle.
+- [x] Im ausgelieferten Paket öffnen sich die Entwicklerwerkzeuge nur über das Menü „Diagnose“ (Test an der Hülle).
 
 ## Comments
 
@@ -36,3 +39,4 @@ Bezug: Ausblick 4.2; Review 8.1. **Was:** Navigation, neue Fenster und `webview`
 - **Zahlen:** `max-lines`-Warnungen unter `src/main` und `tests/unit/main` vorher 5, nachher 5; `compose.test.ts` vorher 526, nachher 526 Zeilen (gezählt von ESLint). `windows.test.ts` und `page-health.test.ts` bleiben unter der Grenze. `quality:change -- --base feature/fundament`: keine Funde (eine Doppelung zwischen `page-health.ts` und dem Port behoben, `WatchedPage` leitet sich jetzt aus `WindowPage` ab).
 - **Geprüft:** `npm run typecheck`, `npm run lint` (0 Fehler), `npm run check:fast` (390 Dateien, 4284 Tests grün), `npx vitest run --project node tests/unit/main tests/unit/shared` (219 Dateien grün), Lint-Tests `aliase-der-tests`, `grenzen`, `ordner-des-hauptprozesses`, `richtungen`, `feste-texte`, `kein-zustand-auf-modulebene`, `quality:change`. **Nicht geprüft:** `npm run check`, E2E, ein echter Ladefehler oder eine hängende Seite im laufenden Paket, Aussehen der Dialoge.
 - **Abweichungen und Auslegung:** „Entwicklerwerkzeuge aus“ heißt hier: im Paket kein Weg außer dem Menü, nicht `devTools: false` (das sperrte auch den Menüweg). Der Eintrag steht im Abschnitt Diagnose des Menüs „Hilfe“, wo die übrigen Diagnose-Einträge stehen; ein eigenes Untermenü „Diagnose“ gibt es nicht. Bei einer hängenden Seite heißt der zweite Knopf „Warten“ (nicht „Fenster schließen“ wie beim Absturz): Die Seite kann sich erholen.
+- 2026-12-10, Koordinator, Abschluss Welle 5: alle Kriterien erfüllt (Spec-Review). Auslegungen des Umsetzers (Eintrag unter „Hilfe“ im Abschnitt Diagnose, Knöpfe „Neu laden“/„Warten“) gehen ins Gespräch nach Welle 5. In die Prüfspalte.

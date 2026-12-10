@@ -50,6 +50,7 @@ export const environment: EnvironmentMessages = {
     noneNeedsYou: 'No session needs you right now.',
     besideNeedsContent: 'Open a session or file first, then you can split it.',
     workspace: 'Workspace',
+    pageLoading: 'Loading …',
     backToGrid: 'Back to sessions',
     grid: 'Sessions',
     backToBoard: (feature) => `Back to the ${feature} board`,

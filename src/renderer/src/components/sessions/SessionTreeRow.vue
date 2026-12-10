@@ -20,7 +20,10 @@ const props = defineProps<{
   /** Trägt den wandernden Tabindex. */
   active: boolean
   current: boolean
-  /** Die Session steht schon in einem Feld (app-rahmen/39): ausgegraut, nicht ziehbar, ein Klick macht ihr Feld aktiv. */
+  /**
+   * Die Session steht schon in einem Feld (app-rahmen/39): „· im Feld“ hinter dem Titel, nicht ziehbar,
+   * ein Klick macht ihr Feld aktiv. Nicht ausgegraut und mit Hover wie jede Zeile, denn sie bleibt klickbar.
+   */
   inField?: boolean
 }>()
 const emit = defineEmits<{ 'open-ticket': [path: string] }>()
@@ -93,7 +96,6 @@ function ticketClicked(event: MouseEvent): void {
     :aria-posinset="row.position"
     :aria-expanded="row.expanded"
     :aria-current="current ? 'true' : undefined"
-    :aria-disabled="inField || undefined"
     :data-key="node.key"
     :style="{ '--depth': row.depth }"
   >
@@ -197,23 +199,6 @@ function ticketClicked(event: MouseEvent): void {
 .kind-fold {
   color: var(--hidden);
   font-size: var(--text-s);
-}
-
-.row.in-field {
-  color: var(--muted);
-  cursor: default;
-}
-
-.row.in-field:hover {
-  background: none;
-}
-
-.row.in-field.current {
-  background: var(--selected);
-}
-
-.in-field .dot {
-  opacity: 0.6;
 }
 
 .in-field-label {

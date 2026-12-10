@@ -14,7 +14,7 @@ defineProps<{
   expandable: boolean
   expanded: boolean
   link?: string | undefined
-  /** Die Datei steht schon in einem Feld (app-rahmen/39): ausgegraut, mit dem Wort dazu. */
+  /** Die Datei steht schon in einem Feld (app-rahmen/39): mit dem Wort dazu, nicht ausgegraut, denn ein Klick macht ihr Feld aktiv. */
   inField?: boolean
 }>()
 
@@ -22,7 +22,7 @@ const t = useMessages()
 </script>
 
 <template>
-  <li :class="{ 'in-field': inField }">
+  <li>
     <span class="disclosure" aria-hidden="true">
       <svg v-if="expandable" class="line-icon" viewBox="0 0 20 20">
         <path :d="expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'" />
@@ -56,19 +56,6 @@ const t = useMessages()
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.in-field {
-  color: var(--muted);
-  cursor: default;
-}
-
-.in-field:hover {
-  background: none;
-}
-
-.in-field :deep(svg) {
-  opacity: 0.6;
 }
 
 .in-field-label {

@@ -2,7 +2,7 @@
  * Der Session-Baum der Seitenleiste (sessions/42): Feature und Ticket als
  * Überschriften, darunter die Sessions, die das Ticket führt, und Sessions,
  * die aus einer anderen gestartet wurden, unter dieser. Sessions am Feature
- * selbst (sessions/51) stehen unter seiner Überschrift vor den Tickets; hängt
+ * selbst (sessions/54) stehen unter seiner Überschrift vor den Tickets; hängt
  * eine Session an Ticket und Feature, steht sie beim Ticket. Beendete ohne
  * laufende Nachkommen fassen sich je Ebene zu „n beendet“ zusammen.
  * Sessions ohne Ticket, die gerade in der Claude-Desktop-App oder VS Code

@@ -615,7 +615,7 @@ export const workflow = {
     /** Tooltip des Ticket-Chips an Kachel und Kopf: Feature voll ausgeschrieben. */
     ticketIn: (feature: string, id: string, title: string) => `${feature} · Ticket ${id}: ${title}`,
     openTicketIn: (feature: string, id: string) => `Ticket ${id} aus ${feature} im Board öffnen`,
-    /** Chip einer Session am Feature selbst (sessions/51). */
+    /** Chip einer Session am Feature selbst (sessions/54). */
     featureOf: (feature: string) => `Feature ${feature}`,
     openFeature: (feature: string) => `Board von ${feature} öffnen`
   },
@@ -727,6 +727,7 @@ export const workflow = {
     addReference: (path: string) => `${path} verknüpfen`,
     removeReference: (path: string) => `Verknüpfung mit ${path} entfernen`,
     linkSession: 'Session verknüpfen',
+    unlinkSession: 'Verknüpfung lösen',
     status: (word: string) => `Status auf „${word}“ setzen`
   },
   pending: {
@@ -932,6 +933,9 @@ export const workflow = {
   links: {
     linkTo: 'Mit Ticket oder Feature verknüpfen …',
     linked: (id: string) => `Die Session ist jetzt mit ${id} verknüpft.`,
+    unlinked: 'Die Session ist nicht mehr verknüpft.',
+    unlinkFailed: 'Die bisherige Verknüpfung ließ sich nicht lösen.',
+    relinkFailed: 'Die neue Verknüpfung ließ sich nicht schreiben; die bisherige bleibt.',
     pending: (count: number) =>
       count === 1 ? '1 Verknüpfung steht noch aus.' : `${count} Verknüpfungen stehen noch aus.`,
     discard: 'Verwerfen',
@@ -939,11 +943,16 @@ export const workflow = {
     link: 'Verknüpfen …',
     /** Titel der Auswahl „Mit Ticket oder Feature verknüpfen“. */
     pickTitle: 'Mit Ticket oder Feature verknüpfen',
+    /** Titel der Auswahl, wenn die Session schon hängt (sessions/55). */
+    changeTitle: 'Verknüpfung ändern',
+    change: 'Verknüpfung ändern …',
+    current: (where: string) => `Jetzt: ${where}`,
+    unlink: 'Verknüpfung lösen',
     pickHint: 'Die Session kommt an das Ticket oder Feature; die Spalte eines Tickets bleibt.',
     filter: 'Tickets und Features filtern',
     none: 'Kein laufendes Feature in diesem Ordner.',
     noMatch: (query: string) => `Nichts passt zu „${query}“.`,
-    /** Eintrag je Gruppe: die Session ans Feature selbst (sessions/51). */
+    /** Eintrag je Gruppe: die Session ans Feature selbst (sessions/54). */
     wholeFeature: 'Feature selbst',
     linkFeature: (feature: string) => `Mit Feature ${feature} verknüpfen`,
     /** An der Session, deren Verknüpfung scheiterte. */

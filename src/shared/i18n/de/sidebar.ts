@@ -42,6 +42,8 @@ export const sidebar = {
     archive: 'Archivieren',
     archiveAll: (count: number) => (count === 1 ? '1 Session archivieren' : `Alle ${count} archivieren`),
     openTicket: 'Ticket öffnen',
+    link: 'Verknüpfen …',
+    changeLink: 'Verknüpfung ändern …',
     stop: 'Beenden …',
     resume: 'Fortsetzen',
     newSession: 'Neue Session zum Ticket …',

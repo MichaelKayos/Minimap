@@ -108,12 +108,12 @@ nordlicht(({ openProject, start, startPage }) => {
       await keys(Key.Escape)
       await expect(toggle()).toHaveAttribute('aria-expanded', 'true')
 
-      // Eine Datei im Feld ist ausgegraut (aria-disabled): Playwright klickt sie nur mit `force`, die Maus kann es (app-rahmen/39).
-      await explorerRow('README.md').click({ force: true })
+      // Ein Klick auf eine Datei im Feld macht ihr Feld aktiv (app-rahmen/39).
+      await explorerRow('README.md').click()
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
       await toggle().click()
-      await explorerRow('README.md').click({ force: true })
+      await explorerRow('README.md').click()
       await expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       await expect(preview()).toBeFocused()
 

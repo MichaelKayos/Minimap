@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 184: Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen
 
 **What to build:** Regel für Electron-Upgrades; Fuses auch im macOS-Paket prüfen.
@@ -16,8 +19,8 @@ Bezug: Ausblick 4.4; Review 8.1; technik/45. **Was:** In `docs/abhaengigkeiten-a
 
 ## Abnahmekriterien
 
-- [ ] Die Regel steht; Electron ist auf der aktuellen 45.x, `check:full` unter Linux grün.
-- [ ] Das Skript für macOS ist geschrieben; sein Lauf bleibt offen für einen Mac.
+- [x] Die Regel steht; Electron ist auf der aktuellen 45.x, `check:full` unter Linux grün.
+- [x] Das Skript für macOS ist geschrieben; sein Lauf bleibt offen für einen Mac.
 
 ## Comments
 
@@ -28,3 +31,4 @@ Bezug: Ausblick 4.4; Review 8.1; technik/45. **Was:** In `docs/abhaengigkeiten-a
   - **macOS-Skript:** `scripts/package/check-mac-package.mjs` liest die Fuses aus `Minimap.app/Contents/MacOS/Minimap` (`fuseProblems`); `scripts/lib/package-check.mjs` wählt rein Skript und Programmpfad; neuer Test `tests/unit/scripts/package-check.test.ts` (3 Tests grün). Neues Skript `build:mac` (build, Lizenzen, `electron-builder --mac --arm64`, dann das Prüfskript); `check-package.mjs` hat dafür einen Eintrag `darwin` (ohne Starttest). Der echte Lauf unter macOS ist **offen für einen Mac**; hier nur gelaufen, dass das Skript ohne Paket „fehlt“ meldet.
   - **Linux:** `npm run check:full` am 2026-12-10 grün (Exit 0), Dauer 9 min 10 s (`check`, test:pty, test:web, E2E, Paketbau, Paketprüfung mit Fuses, Starttest). Nicht auf 45.6.2 zurückgegangen, nicht nötig. Zusätzlich `typecheck`, `lint` (0 Fehler, 32 Warnungen; vorher nicht gemessen) grün. Dieser Lauf schloss `npm run check` ein (Ausnahme des Pakets).
   - **Kriterien (nicht abgehakt):** 1 Regel steht, Electron 45.7.0, `check:full` unter Linux grün: erfüllt. 2 Skript geschrieben, Lauf offen für einen Mac: erfüllt.
+- 2026-12-10, Koordinator, Abschluss Welle 5: beide Kriterien erfüllt; `check:full` lief auf 411b2843, danach `check` und volle E2E auf d0f3b42e grün. Toter Helfer `packageCheckScript` nach dem Review gestrichen. In die Prüfspalte.

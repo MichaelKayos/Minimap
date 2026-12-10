@@ -5,6 +5,8 @@ import type { HostInfo } from './host'
 export interface EntryMenuOffer {
   /** „In Session einfügen“ ist wählbar. */
   canInsert: boolean
+  /** Der Name der aktiven Session: Der Eintrag heißt dann „In „…“ einfügen“ (app-rahmen/39). */
+  insertTitle?: string | undefined
   /** „Rechts daneben öffnen“ und „Darunter öffnen“ sind wählbar. */
   canOpenBeside: boolean
   /**
@@ -37,7 +39,10 @@ const canOpenBeside = (s: EntryMenuState): boolean => s.canOpenBeside && !s.inPa
 export const entryMenuCommands = {
   // Was sich einfügen lässt und wohin, weiß die Oberfläche: Sie kennt das
   // Terminal und prüft beim Eintreffen der Wahl noch einmal.
-  'entry-insert': { title: (m) => m.dialogs.entryMenu.insert, enabled: (s) => s.canInsert },
+  'entry-insert': {
+    title: (m, s) => (s.insertTitle ? m.dialogs.entryMenu.insertInto(s.insertTitle) : m.dialogs.entryMenu.insert),
+    enabled: (s) => s.canInsert
+  },
   // Öffnet erst die Auswahl der Vorlagen, dann „Neue Session“: darum „…“.
   'entry-new-session': {
     title: (m, s) =>

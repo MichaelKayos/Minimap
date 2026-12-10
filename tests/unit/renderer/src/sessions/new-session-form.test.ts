@@ -99,7 +99,7 @@ describe('Verknüpfung mit einem Ticket', () => {
     expect(ticketLinkFor({ name: '', prompt: '', link }, false)).toBe(link)
   })
 
-  it('nimmt ohne Ticket-Block auch ein Feature der Vorgabe (sessions/51)', () => {
+  it('nimmt ohne Ticket-Block auch ein Feature der Vorgabe (sessions/54)', () => {
     const link = { feature: 'alpha' }
     expect(ticketLinkFor({ name: '', prompt: '', link }, true)).toBe(link)
   })

@@ -18,9 +18,17 @@ import { viaOf } from '../../frame/main-view'
 import { useViewStore } from '../../stores/view'
 import ArchiveList from '../sessions/ArchiveList.vue'
 import EndedList from '../sessions/EndedList.vue'
+import PageLoading from './PageLoading.vue'
 
-// Erst beim Öffnen des Boards.
-const WorkflowView = defineAsyncComponent(() => import('../workflow/WorkflowView.vue'))
+/** Ab wann eine Seite, deren Code noch lädt, den Platzhalter zeigt: Kommt sie früher, blitzt nichts auf. */
+const PAGE_LOADING_DELAY_MS = 300
+
+// Erst beim Öffnen des Boards; bis dahin, nach `PAGE_LOADING_DELAY_MS`, ein Platzhalter mittig (workflow-board/56).
+const WorkflowView = defineAsyncComponent({
+  loader: () => import('../workflow/WorkflowView.vue'),
+  loadingComponent: PageLoading,
+  delay: PAGE_LOADING_DELAY_MS
+})
 
 const props = defineProps<{ environmentPath: string; hidden: boolean }>()
 const emit = defineEmits<{ back: [] }>()

@@ -71,6 +71,12 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
     return board.tickets.find(({ sessions }) => ids.some((id) => sessions.includes(id)))?.path
   }
 
+  /** Hängt sie am Feature selbst (sessions/54)? */
+  function featureHolds(session: Session): boolean {
+    const ids = [session.id, ...(session.replaces ?? [])]
+    return board.features.some(({ sessions }) => ids.some((id) => sessions.includes(id)))
+  }
+
   /** Das Menü einer Session nach dem heutigen Stand. */
   function entries(session: Session, place: SessionMenuState['place']): MenuEntry<SessionMenuCommandId>[] {
     const state: SessionMenuState = {
@@ -84,7 +90,9 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
       startBlocked: startup.sessionBlockText,
       stop: stopOption(session),
       stopping: notices.pendingStops.has(session.id),
-      ticket: !!ticketOf(session)
+      ticket: !!ticketOf(session),
+      linked: !!ticketOf(session) || featureHolds(session),
+      linkable: board.features.some(({ sunset }) => !sunset)
     }
     return menuEntries(sessionMenuCommands, m(), state, api.host.id)
   }

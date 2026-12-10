@@ -58,6 +58,8 @@ export const environment = {
     noneNeedsYou: 'Keine Session braucht dich gerade.',
     besideNeedsContent: 'Teilen geht, sobald eine Session oder Datei offen ist.',
     workspace: 'Arbeitsbereich',
+    /** Eine Seite des Hauptbereichs, deren Code noch lädt (MainPages.vue, workflow-board/56). */
+    pageLoading: 'Wird geladen …',
     backToGrid: 'Zurück zu den Sessions',
     grid: 'Sessions',
     /** Der Zurück-Knopf im Vollbild nennt sein Ziel, wenn es nicht das Raster ist. */

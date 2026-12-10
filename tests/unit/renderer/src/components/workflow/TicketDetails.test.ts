@@ -56,6 +56,7 @@ function applied(before: Ticket, change: TicketChange): Ticket {
     case 'addCriterion':
     case 'addReference':
     case 'linkSession':
+    case 'unlinkSession':
     case 'removeCriterion':
     case 'removeReference':
     case 'status':

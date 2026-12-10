@@ -1,4 +1,7 @@
-# 54: Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet
+---
+stage: verify
+---
+# 57: Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet
 
 **What to build:** Status aus dem Datenstrom: prüfen, ob Claude Code das anbietet.
 
@@ -16,7 +19,7 @@ Bezug: Ausblick 5.3; Review 8.3. **Was:** Orca liest ein Statusprotokoll über O
 
 ## Abnahmekriterien
 
-- [ ] Im Ticket: Quelle, beobachtete Sequenzen, Vorschlag (zweite, schnellere Quelle neben der Abfrage, oder nichts).
+- [x] Im Ticket: Quelle, beobachtete Sequenzen, Vorschlag (zweite, schnellere Quelle neben der Abfrage, oder nichts).
 
 ## Comments
 
@@ -36,3 +39,6 @@ Bezug: Ausblick 5.3; Review 8.3. **Was:** Orca liest ein Statusprotokoll über O
   - **Hooks und Konfiguration.** Beides entfällt: Es sind Ausgaben des Prozesses selbst, nichts wird in `~/.claude` geschrieben, es gibt keine Hooks und keinen Schalter. Voraussetzung ist nur, dass der Host (hier xterm.js im Terminal von Minimap) die Anfrage `OSC 7501;?` beantwortet; das ist eine Zusage von Minimap an Claude Code, aber keine Änderung seiner Konfiguration. Der Preis: Die Sequenzen laufen nur, wenn Minimap das Terminal selbst hält (Ort *App*, eigenes PTY). Für Sitzungen, die in einem fremden Terminal laufen oder im Hintergrund ohne `attach`, gibt es keinen Datenstrom; dort bleibt die Abfrage (`claude agents --json`, alle 2 s) die einzige Quelle.
   - **Vorschlag.** Vorerst **nichts bauen**, aber als zweite, schnellere Quelle vormerken. Gründe für „noch nicht“: Das Antwortformat ist nicht dokumentiert und wurde nur durch Raten gefunden, die Wertemenge ist unvollständig (`waiting` nie gesehen), und das Protokoll trägt keine Sitzungs-ID, sodass der Datenstrom einem Terminal, nicht einer Sitzung gehört (ein Zusammenführen mit `claude agents` bleibt nötig, nach `/clear` wechselt die ID). Ein Gewinn wäre eine Verzögerung von unter 2 s statt bis 2 s Abfrage, nur für Ort *App*. Das wiegt die Zusage nicht auf, dass Minimap sich zum Protokoll „bekennt“ (die Anfrage zu beantworten verändert Claude Codes Verhalten: Titel-Glyphen entfallen, Benachrichtigungen bleiben). Falls später doch: ein `parser.registerOscHandler(7501, …)` im Terminal-Renderer, Antwort auf `7501;?`, Status nur als zusätzliche Quelle vor der Abfrage, bei Widerspruch gewinnt die Abfrage; vorher mit einem echten `waiting`-Lauf und einem Nachlesen im öffentlichen Changelog (2.1.295, 2.1.326) die Wertemenge klären. Entscheidung beim Auftraggeber.
 - 2026-12-10, Koordinator: von sessions/51 auf 54 umnummeriert, weil auf PR 20 zugleich `51-sessions-am-feature.md` entstand. Der Commit 83a4c9b5 nennt noch sessions/51.
+- 2026-12-10, Koordinator, Abschluss Welle 5: Kriterium erfüllt. Ob OSC 7501 genutzt wird, entscheidet der Mensch. In die Prüfspalte.
+- 2026-12-10, Entscheidung im Gespräch nach Welle 5: OSC 7501 wird nicht genutzt. Minimap beantwortet die Anfrage `OSC 7501;?` nicht; der Status kommt weiter aus der Abfrage. Das Kriterium war schon erfüllt; kein Folgeticket.
+- 2026-12-10, Koordinator: von sessions/54 auf 57 umnummeriert, weil PR 20 sein `sessions-am-feature` auf 54 legte und `verknuepfung-aendern` auf 55. Aus demselben Grund heißen die neuen Tickets der Welle 6 sessions/58 („Status unbekannt“) und sessions/59 (Summe der Abweichungen).

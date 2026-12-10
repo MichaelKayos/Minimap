@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 53: Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß
 
 **What to build:** Leistungsvertrag: Sendungen an die Oberfläche je Ausgabe-Stoß.
@@ -16,7 +19,7 @@ Bezug: Ausblick 5.6; Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die S
 
 ## Abnahmekriterien
 
-- [ ] Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`.
+- [x] Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`.
 
 ## Comments
 
@@ -25,3 +28,4 @@ Bezug: Ausblick 5.6; Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die S
   - **Projekt `node`:** nimmt die Dateien von selbst mit (`include: ['tests/**/*.test.ts']`, `*.performance.test.ts` passt, nicht ausgeschlossen); die Läufe oben zeigen es. Keine Änderung an `vitest.config.ts` nötig.
   - **Kriterium „Der Test hält die heutige Zahl fest; die Konvention steht in `docs/architecture.md`“:** erfüllt (nicht abgehakt, Regel). Beleg: `npx vitest run --project node` auf `tests/unit/shared/terminal`, `tests/unit/main/sessions`, `tests/unit/main/explorer/preview-watch`: 19 Dateien, 198 bestanden, 5 übersprungen (vorher schon übersprungen).
   - **Geprüft:** `npm run typecheck`, ESLint auf den berührten Ordnern (keine Fehler; 1 vorhandene `max-lines`-Warnung in `new-session.test.ts`, nicht berührt), `npm run format`. **Warnungen `max-lines`:** `sessions.test.ts` 240 auf rund 90 Zeilen gesunken; keine Datei neu über der Grenze. **Nicht geprüft:** `npm run check` und `quality:change` (Regel: nicht gelaufen); der Vertrag zählt die Weitergabe des Bündlers, nicht den Weg über `webContents.send` selbst (dort gibt es keine weitere Aufteilung: `terminal-runtime.ts` reicht `onData` direkt weiter); der Windows-Helfer nutzt denselben Bündler.
+- 2026-12-10, Koordinator, Abschluss Welle 5: Kriterium erfüllt. In die Prüfspalte.

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 52: Abweichungen von Claude Code sichtbar machen
 
 **What to build:** Abweichungen von Claude Code sichtbar machen.
@@ -16,8 +19,8 @@ Bezug: Ausblick 5.4; Review 5.5. **Was:** Die Version von Claude Code steht einm
 
 ## Abnahmekriterien
 
-- [ ] Eine erfundene unbekannte Zeile führt zu genau einem Eintrag im Protokoll und ändert die Anzeige nicht.
-- [ ] Das Skript ist in `docs/howto/` beschrieben.
+- [x] Eine erfundene unbekannte Zeile führt zu genau einem Eintrag im Protokoll und ändert die Anzeige nicht.
+- [x] Das Skript ist in `docs/howto/` beschrieben.
 
 ## Comments
 
@@ -32,3 +35,4 @@ Bezug: Ausblick 5.4; Review 5.5. **Was:** Die Version von Claude Code steht einm
   - Tests: `tests/unit/main/sessions/deviations.test.ts` (erfundene unbekannte Art: genau ein Eintrag, kein Wert darin, Anzeige `running`/Ort fehlt wie ohne Protokoll; Status, Zustand und unlesbare Zeilen je einmal), `tests/unit/main/claude-check/claude-version.test.ts`.
   - Geprüft: `npm run typecheck`, gezielte Tests (`--project node`: sessions, claude-check, adapters/claude-cli, shared/claude, app). Nicht geprüft: `npm run check`, E2E (Speicherregel).
   - `npm run quality:change -- --base feature/fundament`: keine neuen Funde (dafür `scripts/fixtures/*.mjs` als Einstieg und `claude` unter `ignoreBinaries` in `.fallowrc.jsonc`). `npm run lint`: 0 Fehler, keine Warnung in den angefassten Dateien.
+- 2026-12-10, Koordinator, Abschluss Welle 5: beide Kriterien erfüllt; nach dem Review vergleicht der Test dieselbe Eingabe mit und ohne unbekannte Zeile, `counts()` ist gestrichen. Offen fürs Gespräch: Summe der Abweichungen auch ins Protokoll? In die Prüfspalte.

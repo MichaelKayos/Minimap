@@ -176,7 +176,7 @@ export function referenceToAdd(
 
 /**
  * Was eine Session über ihr Ticket zeigt, an Kachel und Kopf: verknüpft (der
- * Chip zum Ticket), am Feature selbst (der Chip zum Board, sessions/51; ein
+ * Chip zum Ticket), am Feature selbst (der Chip zum Board, sessions/54; ein
  * Ticket geht vor), Verknüpfung gescheitert (mit „Feature #04“, dem Feature
  * oder dem Pfad, wenn das Ziel fehlt), oder das Angebot zu verknüpfen, wenn es
  * ein laufendes Feature gibt. `undefined`: nichts.

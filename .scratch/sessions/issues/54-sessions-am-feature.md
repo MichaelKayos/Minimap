@@ -1,7 +1,7 @@
 ---
 stage: verify
 ---
-# 51: Sessions auch an Features verknüpfen
+# 54: Sessions auch an Features verknüpfen
 
 **What to build:** Eine Session hängt nicht nur an einem Ticket, sondern auch an einem Feature; im Session-Baum stehen solche Sessions direkt unter der Überschrift des Features, vor seinen Tickets.
 

@@ -1,3 +1,6 @@
+---
+stage: verify
+---
 # 52: `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port
 
 **What to build:** `claude` ersetzt die Login-Shell (`exec`); Zusage zum Prozessbaum im Port.
@@ -16,8 +19,8 @@ Bezug: Ausblick 5.2; Review 5.5; terminal/25. **Entschieden am 10. Dezember 2026
 
 ## Abnahmekriterien
 
-- [ ] Ein Fall in `fixtures/platform/`; `test:pty` zeigt, dass nach `force` kein Kindprozess bleibt.
-- [ ] Die Zusage zum Prozessbaum steht im Port (bleibt offen bis zur Entscheidung zu `terminal/25`).
+- [x] ~~Ein Fall in `fixtures/platform/`; `test:pty` zeigt, dass nach `force` kein Kindprozess bleibt.~~ Entfällt hier, weiter in terminal/54 (Entscheidung vom 10.12.)
+- [x] ~~Die Zusage zum Prozessbaum steht im Port (bleibt offen bis zur Entscheidung zu `terminal/25`).~~ Entfällt hier, weiter in terminal/54 (Entscheidung vom 10.12.)
 
 ## Comments
 
@@ -45,5 +48,8 @@ Bezug: Ausblick 5.2; Review 5.5; terminal/25. **Entschieden am 10. Dezember 2026
     - Solange das fehlt, eine ausdrückliche Nicht-Zusage am Port: „`force` trifft nur den Prozess des Terminals. Unter Unix ist das `claude` selbst, außer `claude` ist eine Shell-Funktion. Ein Kind, das SIGHUP ignoriert, überlebt (`fixtures/platform/process-tree.json`).“
   - **Geprüft:** `npm run test:pty` (3 Dateien, 35 bestanden, 4 übersprungen; davon 3 Fälle zsh), `npm run check:fast` (45 Dateien, 627 bestanden), `npx vitest run --project node tests/unit/main/adapters/platform` (108 bestanden), `npm run typecheck`, oxlint und ESLint auf den geänderten Dateien ohne Warnung (max-lines: 0 vorher, 0 nachher; `unix.ts` 302 Zeilen, Test 163), `npm run quality:change -- --base feature/fundament` ohne Befund. `npm run check` nicht gelaufen (Regel der Welle).
   - **Nicht geprüft:** zsh (macOS-Standard) und fish sind auf dem Rechner nicht installiert. Die drei zsh-Fälle werden übersprungen; ihre Erwartungen sind ungemessen, besonders ob zsh sich beim Alias selbst ersetzt. Nicht geprüft sind auch macOS, das echte `claude` (ob es SIGHUP ignoriert oder Kinder hinterlässt) und die echte App von Hand.
+- 2026-12-10, Koordinator, Abschluss Welle 5: Kriterium 1 nur teilweise: Ein Kind, das SIGHUP ignoriert, bleibt nach `force` (Fixture `remains: ["child"]`); zsh ungemessen. Kriterium 2 bleibt laut Plan offen bis terminal/25. Spalte bleibt.
+- 2026-12-10, Koordinator: zsh in der CI unter macOS gemessen (Lauf 48522096415): Programm und Funktion wie erwartet; beim Alias ersetzt zsh sich selbst wie bash (`replacesShell: true`), die Fixture ist nachgeführt.
+- 2026-12-10, Entscheidung im Gespräch nach Welle 5: Minimap beendet mit `force` die ganze Sitzung des Terminals (Unix: SIGHUP an die Prozessgruppe bzw. Sitzung, nach 1 s SIGKILL; Windows: Job-Objekt im PTY-Helfer); erst damit gilt die Zusage im Port. Das baut [terminal/54](54-force-beendet-ganze-sitzung.md) (Plan Politur, Paket 6.1). Kriterien 1 und 2 sind hier gestrichen; `exec` und die Messung aus diesem Ticket bleiben. In die Prüfspalte.
 - 2026-12-10, Politur der Shell: Kriterium 2 („Zusage zum Prozessbaum im Port“) ist mit terminal/25 erfüllt: `PtyHandle.kill` in `src/main/ports/pty.ts` sagt nach ADR 0018 zu, dass spätestens 1 s nach dem ersten `kill` der App, nach `force` sofort, kein Prozess mehr lebt, den das Terminal gestartet hat (Ausnahmen: eigene Sitzung mit `setsid`, `CREATE_BREAKAWAY_FROM_JOB`, Kinder aus den ersten Millisekunden). Nicht abgehakt; das tut die Prüfung. Die Werte `remains` in `fixtures/platform/process-tree.json` sind vermutlich überholt: Der Test `process-tree.unix.pty.test.ts` beendet über `unixPty`, dessen `force` seit terminal/25 die ganze Sitzung trifft. Die Fälle mit `remains: ["child"]` (SIGHUP ignoriert) erwarten daher wohl `[]`, die Funktion mit ignoriertem SIGHUP vermutlich auch. Unter Windows läuft `test:pty` diese Fälle nicht; ungemessen, erst mit `npm run test:pty` unter Linux oder macOS nachführen.
 - 2026-12-10, Politur der Shell, nach dem Merge mit terminal/25 „Nur Shells hart“: Der Test `process-tree.unix.pty.test.ts` startet jetzt mit `tree: 'descendants'`. Sein `force` trifft also nicht die ganze Sitzung, sondern die Nachkommen über die Elternkette, die noch am Terminal hängen. Die Vermutung im Eintrag davor (`remains: ["child"]` würde `[]`) gilt damit nur, wenn das Kind dabei noch am Terminal hängt; ungemessen wie zuvor.

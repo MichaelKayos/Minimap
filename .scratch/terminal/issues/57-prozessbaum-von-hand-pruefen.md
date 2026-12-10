@@ -1,4 +1,4 @@
-# 54: Prozessbaum mit echter App von Hand prüfen
+# 57: Prozessbaum mit echter App von Hand prüfen
 
 **What to build:** Auf macOS und mit dem Windows-Paket von Hand bestätigen, dass nach dem Schließen eines Terminals kein Prozess aus ihm überlebt und der Hintergrunddienst von Claude Code unberührt bleibt (Zusage aus `terminal/25`, ADR 0018).
 

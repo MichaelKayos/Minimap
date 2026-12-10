@@ -16,8 +16,10 @@ import { reportError } from '../errors/report-error'
 import { isFeatureLink, type SessionLink, type TicketLink } from '../sessions/dialog-preset'
 import { describeChange, statusLabel } from '../workflow/ticket-words'
 import type { PendingChange } from '../workflow/ticket-view'
+import { samePlace, sessionOwners } from '../workflow/link-ticket'
 import { pendingNotice } from '../workflow/workflow-notices'
 import { NOTICE_TTL, useNoticesStore } from './notices'
+import { useSessionsStore } from './sessions'
 import { useWorkflowNavigationStore } from './workflow-navigation'
 import { useWorkflowNoticesStore, type WorkflowNotice } from './workflow-notices'
 import { useWorkflowStateStore } from './workflow-state'
@@ -27,6 +29,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   const boardNotices = useWorkflowNoticesStore()
   const navigation = useWorkflowNavigationStore()
   const notices = useNoticesStore()
+  const sessions = useSessionsStore()
 
   /** Das letzte Verschieben, für „Rückgängig“. */
   const lastMove = shallowRef<{ path: string; from: string; to: string }>()
@@ -221,7 +224,7 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     return next ? 'again' : 'failed'
   }
 
-  /** Session-ID ans Feature selbst (sessions/51); der Hauptprozess ergänzt auf dem Stand der Datei. */
+  /** Session-ID ans Feature selbst (sessions/54); der Hauptprozess ergänzt auf dem Stand der Datei. */
   async function featureLinkWritten(id: string, sessionId: string): Promise<boolean> {
     const result = await api.workflow.linkFeatureSession({ feature: id, sessionId }).catch(() => undefined)
     if (result?.kind !== 'saved') return false
@@ -251,7 +254,12 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
    * neuen Stand: Die Verknüpfung ergänzt nur. Scheitert es, merkt sich der
    * Hauptprozess sie zum Wiederholen. `true`, wenn sie geschrieben ist.
    */
-  async function writeLink(link: SessionLink & { sessionId: string }): Promise<boolean> {
+  /**
+   * Schreibt eine Verknüpfung. Scheitert sie, merkt sich der Store sie zum
+   * Wiederholen; beim Umhängen (`remember: false`) nicht, denn dort bleibt die
+   * alte Verknüpfung stehen und ein späteres Wiederholen hinge sie doppelt an.
+   */
+  async function writeLink(link: SessionLink & { sessionId: string }, remember = true): Promise<boolean> {
     const done = isFeatureLink(link)
       ? await featureLinkWritten(link.feature, link.sessionId)
       : await ticketLinkWritten(link)
@@ -264,29 +272,74 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
       notices.closeKind('link-failed')
       return true
     }
-    const remembered = pendingOf(link)
-    if (!remembered) return false
+    const remembered = remember ? pendingOf(link) : undefined
+    if (!remembered) {
+      if (!remember) notices.showNotice(m().workflow.links.relinkFailed)
+      return false
+    }
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
     notices.show({ kind: 'link-failed', tone: 'error', text: m().workflow.ticket.linkFailed, ttl: NOTICE_TTL.window })
     return false
   }
 
-  /** Verknüpft eine Session von Hand mit einem Ticket, ohne die Spalte zu ändern („Verknüpfen …“, Ziehen im Baum). */
-  async function linkSession(path: string, sessionId: string): Promise<boolean> {
-    const found = findTicket(path)
-    if (!found) return false
-    const done = await writeLink({ path, sessionId })
-    if (done) boardNotices.reportFor(path, m().workflow.links.linked(`#${found.number}`), false)
-    return done
+  /** Alle IDs, unter denen eine Session verknüpft sein kann: die heutige und frühere (`replaces`). */
+  function linkIdsOf(sessionId: string): string[] {
+    const known = sessions.sessions?.find(({ id }) => id === sessionId)
+    return [sessionId, ...(known?.replaces ?? [])]
   }
 
-  /** Verknüpft eine Session von Hand mit dem Feature selbst (sessions/51): aus „Verknüpfen …“ oder durch Ziehen im Baum. */
-  async function linkFeatureSession(id: string, sessionId: string): Promise<boolean> {
-    const found = state.features.find((one) => one.id === id)
-    if (!found) return false
-    const done = await writeLink({ feature: id, sessionId })
-    if (done) boardNotices.reportFor(found.path, m().workflow.links.linked(found.title), false)
+  /** Wo und wie ein Ort heißt: „#03“ für ein Ticket, der Name für ein Feature; `undefined`, wenn es ihn nicht gibt. */
+  function placeOf(target: SessionLink): { path: string; label: string } | undefined {
+    if (!isFeatureLink(target)) {
+      const found = findTicket(target.path)
+      return found && { path: found.path, label: `#${found.number}` }
+    }
+    const found = state.features.find(({ id }) => id === target.feature)
+    return found && { path: found.path, label: found.title }
+  }
+
+  /** Löst die Session von einem Ort; ein Ticket über `update` (meldet selbst), ein Feature über den Hauptprozess. */
+  async function unlinkFrom(owner: SessionLink, ids: string[]): Promise<boolean> {
+    if (!isFeatureLink(owner)) return update(owner.path, { kind: 'unlinkSession', sessionIds: ids })
+    const result = await api.workflow
+      .unlinkFeatureSession({ feature: owner.feature, sessionIds: ids })
+      .catch(() => undefined)
+    if (result?.kind !== 'saved') return false
+    const current = state.snapshot
+    if (current) {
+      const features = current.features.map((one) =>
+        one.id === owner.feature ? { ...one, sessions: one.sessions.filter((id) => !ids.includes(id)) } : one
+      )
+      state.snapshot = { ...current, features }
+    }
+    return true
+  }
+
+  /**
+   * Verknüpft eine Session von Hand mit einem Ticket oder Feature, ohne die
+   * Spalte zu ändern, oder löst sie (`target` fehlt): aus „Verknüpfen …“, dem
+   * Kontextmenü und durch Ziehen im Baum (sessions/54, sessions/55). Hängt sie
+   * schon woanders, kommt sie erst ans neue Ziel und geht dann von allen
+   * anderen, unter jeder ihrer IDs. `true`, wenn alles geschrieben ist.
+   */
+  async function relinkSession(sessionId: string, target?: SessionLink): Promise<boolean> {
+    const place = target && placeOf(target)
+    if (target && !place) return false
+    const ids = linkIdsOf(sessionId)
+    const owners = sessionOwners(ids, state.tickets, state.features)
+    const already = !!target && owners.some((owner) => samePlace(owner, target))
+    // Schon dort und nirgends sonst: nichts zu tun.
+    if (already && owners.length === 1) return true
+    if (target && !already && !(await writeLink({ ...target, sessionId }, !owners.length))) return false
+    const results = await Promise.all(
+      owners.filter((owner) => !target || !samePlace(owner, target)).map((owner) => unlinkFrom(owner, ids))
+    )
+    const done = results.every(Boolean)
+    const links = m().workflow.links
+    if (!done) notices.showNotice(links.unlinkFailed)
+    else if (place) boardNotices.reportFor(place.path, links.linked(place.label), false)
+    else if (owners.length) notices.showNotice(links.unlinked)
     return done
   }
 
@@ -436,8 +489,8 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
     failedLinks,
     failedLinksOf,
     writeLink,
-    linkSession,
-    linkFeatureSession,
+    relinkSession,
+    linkIdsOf,
     discardLink,
     retryLink
   }
