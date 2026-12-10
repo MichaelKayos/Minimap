@@ -37,8 +37,8 @@ export function checkedAttachId(value: string): AttachId {
 export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli {
   async function listAgents({
     includeStopped = false,
-    onUnreadable = undefined as ((count: number) => void) | undefined
-  } = {}): Promise<ListedAgent[]> {
+    onUnreadable
+  }: Parameters<ClaudeCli['listAgents']>[0] = {}): Promise<ListedAgent[]> {
     const args = includeStopped ? ['agents', '--json', '--all'] : ['agents', '--json']
     const result = await platform.runClaude(args, { timing: 'agents' })
     if (result.exitCode !== 0) {

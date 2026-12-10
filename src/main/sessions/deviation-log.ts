@@ -11,8 +11,6 @@ interface DeviationLog {
   noteListed(agents: readonly ListedAgent[]): void
   /** Zählt Zeilen der Liste, die sich nicht lesen ließen. */
   noteUnreadable(count: number): void
-  /** Wie oft jede Art bisher vorkam. */
-  counts(): ReadonlyMap<DeviationKind, number>
 }
 
 export function createDeviationLog(log: Pick<Logger, 'info'>): DeviationLog {
@@ -27,7 +25,6 @@ export function createDeviationLog(log: Pick<Logger, 'info'>): DeviationLog {
     noteListed(agents) {
       for (const [kind, count] of deviationsOf(agents)) add(kind, count)
     },
-    noteUnreadable: (count) => add('unreadable-line', count),
-    counts: () => counts
+    noteUnreadable: (count) => add('unreadable-line', count)
   }
 }

@@ -292,7 +292,7 @@ const allowedCalls = {
     selectors: [
       "AssignmentExpression[left.object.property.name='style'][right.type='Literal'][right.value!='']:not([right.raw='null'])",
       "AssignmentExpression[left.object.property.name='style'][right.type='TemplateLiteral'][right.expressions.length=0]",
-      "CallExpression[callee.property.name='setProperty'][arguments.0.value=/^[^-]|^-[^-]/][arguments.1.type=/^(Literal|TemplateLiteral)$/][arguments.1.value!=''][arguments.1.expressions.length!=1]",
+      "CallExpression[callee.property.name='setProperty'][arguments.0.value=/^[^-]|^-[^-]/][arguments.1.type=/^(Literal|TemplateLiteral)$/][arguments.1.value!='']:not([arguments.1.expressions.length>0])",
       "CallExpression[callee.property.name='setAttribute'][arguments.0.value='style']"
     ],
     in: ['src/renderer/**'],

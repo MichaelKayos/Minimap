@@ -84,6 +84,7 @@
     // erreicht sie nicht, ihr CRAP-Wert bliebe darum immer geschätzt. Sie zählen für Komplexität und CRAP nicht.
     "ignore": [
       "tests/e2e/**",
+      "scripts/measure/measure-load.mjs",
       "scripts/measure/measure-pty-start.mjs",
       "scripts/measure/measure-terminal.mjs",
       "scripts/package/smoke-win-package.mjs"
@@ -256,8 +257,9 @@
       }
     ]
   },
-  // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige.
-  "ignoreBinaries": ["xvfb-run"],
+  // Programme des Systems, kein npm-Paket: xvfb-run startet den Rauchtest des Linux-Pakets ohne Anzeige;
+  // claude ist die Claude-Code-CLI, die scripts/fixtures/record-claude-cli.mjs aufzeichnet.
+  "ignoreBinaries": ["xvfb-run", "claude"],
   // fallow beachtet .gitignore selbst (out, out-e2e, out-e2e-real, dist, artifacts/e2e); eigene Einträge dafür
   // meldet es als überflüssig. Ergänzt wird nur, was Git nicht ausschließt.
   "ignorePatterns": [

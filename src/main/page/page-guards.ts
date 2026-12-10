@@ -5,6 +5,7 @@
  * auch für eine, die nicht über `createWindows` entstand. Ohne Import von
  * Electron, damit er sich an einer falschen Hülle prüfen lässt.
  */
+import type { CreatedPage } from '../ports/app-shell'
 import type { Disposable } from '../ports/disposable'
 
 /**
@@ -20,17 +21,8 @@ export function denyWindowOpen(): { action: 'deny' } {
   return { action: 'deny' }
 }
 
-interface Preventable {
-  preventDefault(): void
-}
-
-/** Was der Schutz von einer Seite braucht. `WebContents` passt. */
-export interface GuardedPage {
-  getURL(): string
-  setWindowOpenHandler(handler: () => { action: 'deny' }): void
-  on(event: 'will-navigate', listener: (event: Preventable & { url: string }) => void): unknown
-  on(event: 'will-attach-webview', listener: (event: Preventable) => void): unknown
-}
+/** Was der Schutz von einer Seite braucht, aus dem Port abgeleitet. `WebContents` passt. */
+export type GuardedPage = Pick<CreatedPage, 'getURL' | 'setWindowOpenHandler' | 'on'>
 
 /** Die Hülle der App, soweit der Schutz sie braucht: `on` gibt den Abbau des Zuhörers zurück. */
 interface GuardedApp {

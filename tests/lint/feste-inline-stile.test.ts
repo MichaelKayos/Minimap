@@ -26,6 +26,7 @@ describe('Feste Inline-Stile in der Oberfläche', { timeout: 30_000 }, () => {
     'box.style.margin = null',
     "box.style.setProperty('--x', '1px')",
     "box.style.setProperty('top', `${y}px`)",
+    "box.style.setProperty('top', `${a}px ${b}px`)",
     "box.style.setProperty('top', value)",
     "box.setAttribute('class', 'a')"
   ])('lässt %s durch', async (line) => {
