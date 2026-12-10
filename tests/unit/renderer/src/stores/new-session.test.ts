@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SessionProgress } from '../../../../../src/shared/session-progress'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import { startBuild } from '../../../../../src/renderer/src/start/start-steps'
 import type { TicketLink } from '../../../../../src/renderer/src/shell/dialog-preset'
 import { useDialogsStore } from '../../../../../src/renderer/src/stores/dialogs'
@@ -8,19 +9,11 @@ import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-s
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was der Start braucht. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: { onProgress: vi.fn<(listener: (progress: SessionProgress) => void) => () => void>() },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    app: { onLeaveRequested: listen(), answerLeave: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const trust = { kind: 'workspace-trust', message: 'Ordner vertrauen?' } as const
 const ticket: TicketLink = { path: '.scratch/alpha/issues/01-t.md', stage: 'build' }

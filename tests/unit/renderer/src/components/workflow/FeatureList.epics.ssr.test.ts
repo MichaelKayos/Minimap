@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import type { Session } from '../../../../../../src/shared/session'
 import type { Feature, Ticket, WorkflowEpic } from '../../../../../../src/shared/workflow/model'
@@ -9,11 +9,6 @@ import FeatureList from '../../../../../../src/renderer/src/components/workflow/
 import { feature, ticket } from '../../../../builders'
 import { gameAttention, gameEpics, gameFeatures, gameTickets } from '../../../../game-repo.testutil'
 import { renderHtml } from '../render.testutil'
-
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) })
-}))
 
 const titles = {
   inbox: 'Eingang',

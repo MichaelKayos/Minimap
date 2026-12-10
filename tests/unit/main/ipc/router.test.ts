@@ -50,16 +50,16 @@ describe('Router für Anfragen', () => {
     await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual([1, 2])
   })
 
-  it('protokolliert im Entwicklungs-Build ein Ergebnis, das nicht zum Vertrag passt, und schickt es trotzdem (technik/125)', async () => {
-    expect(import.meta.env.DEV).toBe(true)
+  it('wirft in Vitest bei einem Ergebnis, das nicht zum Vertrag passt, ohne Markierung und ohne Protokoll (technik/171)', async () => {
     const { ipc, handlers } = fakeIpc()
     const log = vi.fn()
     createRouter(ipc, isAppFrame, log).handle(recent, () => ['eins'] as unknown as number[])
 
-    await expect(handlers.get('test.recent')?.(fromApp)).resolves.toEqual(['eins'])
-    expect(log).toHaveBeenCalledTimes(1)
-    expect(log.mock.calls[0]?.[0]).toBe('Anfrage test.recent')
-    expect(String(log.mock.calls[0]?.[1])).toContain('Ergebnis test.recent passt nicht zum Vertrag: 0: erwartet number')
+    const thrown: unknown = await Promise.resolve(handlers.get('test.recent')?.(fromApp)).catch((error) => error)
+    expect(String(thrown)).toContain('Ergebnis test.recent passt nicht zum Vertrag: 0: erwartet number')
+    // Kein Fehler des Handlers: Er reist nicht als `unexpected` zur Oberfläche.
+    expect(remoteFailure(thrown)).toBeUndefined()
+    expect(log).not.toHaveBeenCalled()
   })
 
   it('lehnt eine falsch geformte Eingabe ab, ohne den Handler zu rufen', async () => {

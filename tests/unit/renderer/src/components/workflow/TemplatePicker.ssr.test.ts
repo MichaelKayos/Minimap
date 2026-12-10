@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import type { PromptSubject } from '../../../../../../src/shared/workflow/prompt'
@@ -7,11 +7,6 @@ import type { SessionTemplate } from '../../../../../../src/shared/workflow/temp
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
 import TemplatePicker from '../../../../../../src/renderer/src/components/workflow/TemplatePicker.vue'
-
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) })
-}))
 
 const titles = {
   inbox: 'Eingang',

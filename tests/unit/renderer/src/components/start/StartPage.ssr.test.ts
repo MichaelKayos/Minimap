@@ -1,10 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { renderHtml } from '../render.testutil'
 import StartPage from '../../../../../../src/renderer/src/components/start/StartPage.vue'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: { host: { id: 'win32' }, environments: { choose: () => {} } }
-}))
 
 /** Ohne DOM nur der Stand vor dem Laden: Die Karten zeigt `RecentCard.test.ts`. */
 describe('StartPage', () => {

@@ -11,14 +11,8 @@ import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import { useNoticesStore } from '../../../../../../src/renderer/src/stores/notices'
 import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
 import { renderHtml } from '../render.testutil'
+import { fakeApi } from '../../../../api-module'
 
-const host = vi.hoisted(() => ({ id: 'win32' }))
-vi.mock('../../../../../../src/renderer/src/app/api', () => {
-  /** Jede Funktion der API tut nichts; ohne DOM laufen ohnehin keine `onMounted`. */
-  const noop = (): unknown =>
-    new Proxy(() => undefined, { get: (_target, key) => (key === 'then' ? undefined : noop()) })
-  return { api: new Proxy({ host }, { get: (target, key) => (key in target ? target[key as 'host'] : noop()) }) }
-})
 vi.stubGlobal('window', { innerWidth: 1200, addEventListener() {}, removeEventListener() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 vi.stubGlobal(
@@ -48,7 +42,7 @@ const open = (primary: Content): Extract<View, { kind: 'open' }> => ({ kind: 'op
 
 describe('EnvironmentView', () => {
   beforeEach(() => {
-    host.id = 'win32'
+    fakeApi().host = { id: 'win32' }
     setActivePinia(createPinia())
   })
 

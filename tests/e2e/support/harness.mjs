@@ -5,6 +5,7 @@
 // Ein Worker teilt sich eine App über alle Spec-Dateien; scheitert ein Fall, startet Playwright
 // einen neuen Worker und damit die App neu (siehe docs/electron-testing.md).
 import { _electron, expect, test as base } from '@playwright/test'
+import { appendFileSync } from 'node:fs'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
@@ -110,6 +111,17 @@ function forwardLogs(app) {
     if (message.type() === 'warning' || message.type() === 'error') {
       console.log(`[${source}:${message.type()}] ${message.text()}`)
     }
+    // Eine Abweichung vom Vertrag, die der Hauptprozess protokolliert (`src/main/page/outgoing.ts`,
+    // im E2E-Build an): `run.mjs` lässt die Stufe scheitern, sobald die Datei etwas enthält
+    // (technik/171). Synchron: Die Zeile muss stehen, bevor der Worker endet.
+    const mismatches = process.env.MINIMAP_E2E_MISMATCHES
+    if (
+      mismatches &&
+      source === 'main' &&
+      message.type() === 'error' &&
+      message.text().includes('passt nicht zum Vertrag')
+    )
+      appendFileSync(mismatches, message.text().split('\n')[0] + '\n')
   }
   app.on('console', (message) => show('main', message))
   const follow = (page) => page.on('console', (message) => show('renderer', message))

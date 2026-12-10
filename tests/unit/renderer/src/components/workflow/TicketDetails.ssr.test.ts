@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Session } from '../../../../../../src/shared/session'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
@@ -8,13 +8,6 @@ import { useSessionsStore } from '../../../../../../src/renderer/src/stores/sess
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
 import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
-
-// Die Brücke zum Hauptprozess: `host` für die Tastenkürzel; Aufrufe liefern ein leeres Ergebnis.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({ host: { id: 'win32' } } as Record<string, unknown>, {
-    get: (target, key: string) => target[key] ?? new Proxy({}, { get: () => vi.fn(() => Promise.resolve({})) })
-  })
-}))
 
 const titles = {
   inbox: 'Eingang',

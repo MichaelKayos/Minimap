@@ -6,7 +6,7 @@ import { mayAttach } from '../../../../../src/main/sessions/new-session'
 import { releaseResume, resumeClaimFor } from '../../../../../src/main/sessions/resume'
 import { attachStarting, attachTerminal, terminalOwner } from '../../../../../src/main/terminal/terminals'
 import { publish } from '../../../../../src/main/page/publish'
-import type { AppRouter } from '../../../../../src/main/ipc/sender'
+import { routeHarness } from '../../../../support/route-harness'
 import { createWindowScopes } from '../../../../../src/main/page/window-scope'
 import {
   routeTerminal,
@@ -67,14 +67,6 @@ beforeEach(() => {
 
 /** Die Anfrage „anhängen“, wie sie aus einem Fenster kommt. */
 function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unknown> {
-  const handlers = new Map<string, (input: unknown, sender: WebContents) => unknown>()
-  const router = {
-    handle: (entry: { channel: string }, handler: (input: unknown, sender: WebContents) => unknown) => {
-      handlers.set(entry.channel, handler)
-      return { dispose() {} }
-    },
-    on: () => ({ dispose() {} })
-  } as unknown as AppRouter
   const dependencies = {
     platform: {},
     data: { liveJobAttachId },
@@ -84,9 +76,8 @@ function attachRoute(): (sessionId: string, sender: WebContents) => Promise<unkn
     scopeOf: scopes.scopeOf,
     log
   } as unknown as TerminalDependencies
-  routeTerminal(router, dependencies)
-  const attach = handlers.get(terminal.attach.channel)!
-  return (sessionId, sender) => Promise.resolve(attach({ sessionId, size: { cols: 80, rows: 24 } }, sender))
+  const route = routeHarness<WebContents>((router) => routeTerminal(router, dependencies))
+  return (sessionId, sender) => route.call(terminal.attach, { sessionId, size: { cols: 80, rows: 24 } }, sender)
 }
 
 const window = (destroyed = false): WebContents => ({ id: pageId(), isDestroyed: () => destroyed }) as WebContents

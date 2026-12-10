@@ -1,9 +1,7 @@
 import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import FileSearch from '../../../../../../src/renderer/src/components/explorer/FileSearch.vue'
 import { renderHtml } from '../render.testutil'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 
 /** Ohne DOM nur der Stand vor dem ersten Ergebnis: Die Dateien werden gelesen. */
 describe('FileSearch', () => {

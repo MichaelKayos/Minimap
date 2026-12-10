@@ -74,6 +74,7 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 | Komponente ändert nichts am Backend | ESLint (`allowedCalls.componentApi`) | `tests/lint/komponenten-ohne-schreiben.test.ts` |
 | Oberfläche ohne Host-APIs, `localStorage`, eigenes `keydown` am Fenster, `target="_blank"` | ESLint | `tests/lint/grenzen.test.ts`, `tests/lint/speicher-der-oberflaeche.test.ts`, `tests/lint/fenster-tasten.test.ts` |
 | E2E-Fälle greifen nur über den Treiber in den Hauptprozess | ESLint | – |
+| Tests der Oberfläche ersetzen `app/api` nicht mit `vi.mock` | ESLint (`allowedCalls.fakeApiMock`) | `tests/lint/fake-api-ohne-mock.test.ts` |
 | Zustand auf Modulebene im Hauptprozess gedeckelt, kein `provide…`/`init…` | Test | `tests/lint/zustand-auf-modulebene.test.ts` |
 | Text der Oberfläche aus dem Katalog | Test | `tests/lint/feste-texte.test.ts` |
 | Fixtures unter `fixtures/`, Unit-Tests unter `tests/unit/` | Test | `tests/lint/fixtures-ort.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
@@ -97,6 +98,7 @@ Heutiger Stand; das Muster legt Paket 2.12 fest.
 ## Tests
 
 - Unit-Tests: `tests/unit/` spiegelt `src/` (`tests/unit/main/`, `tests/unit/renderer/src/`, `tests/unit/shared/`). Vier Vitest-Projekte in `vitest.config.ts`: node, lint (Regeltests unter `tests/lint/`), dom (happy-dom, Fake-API statt `src/renderer/src/app/api.ts`), ssr (Dateien `*.ssr.test.ts`).
-- Hilfen: `tests/unit/mount.ts` (`mountWithApp`), `tests/unit/fake-api.ts`, `tests/unit/builders.ts`, `tests/unit/fake-window.ts`; Ersatzteile für Ports in `tests/fakes/`; Konformitätssuiten in `tests/files/`, `tests/file-watcher/`, `tests/pty/`.
+- Hilfen: `tests/unit/mount.ts` (`mountWithApp`), `tests/unit/fake-api.ts` (Antworten mit `answer(eintrag, fn)`, gegen den Vertrag geprüft), `tests/support/route-harness.ts` (Routen auf dem echten Router), `tests/unit/builders.ts`, `tests/unit/fake-window.ts`; Ersatzteile für Ports in `tests/fakes/`; Konformitätssuiten in `tests/files/`, `tests/file-watcher/`, `tests/pty/`.
 - Sprachneutrale Fixtures für eine zweite Implementierung: `fixtures/`, ein Ordner je Bereich. Daten des E2E-Beispielprojekts: `tests/e2e/fixtures/`.
+- Was der Hauptprozess schickt (Ergebnisse, Ereignisse), prüft `checkOutgoing` (`src/main/page/outgoing.ts`) je nach Build: In Vitest wirft eine Abweichung, im Entwicklungs- und E2E-Build steht sie im Protokoll, und im E2E-Lauf lässt sie die Stufe scheitern; im ausgelieferten Build wird nicht geprüft (technik/171).
 - E2E unter `tests/e2e/`, siehe [electron-testing.md](electron-testing.md). PTY-Suite (`*.pty.test.ts`) mit `vitest.pty.config.ts`.

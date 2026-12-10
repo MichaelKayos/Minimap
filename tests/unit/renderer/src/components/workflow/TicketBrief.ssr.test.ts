@@ -1,13 +1,8 @@
 import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { renderHtml } from '../render.testutil'
 import TicketBrief from '../../../../../../src/renderer/src/components/workflow/TicketBrief.vue'
-
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({
-  api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) })
-}))
 
 function ticket(fields: Partial<Ticket> = {}): Ticket {
   return {

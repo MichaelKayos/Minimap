@@ -1,10 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Session } from '../../../../../../src/shared/session'
 import { renderHtml } from '../render.testutil'
 import SessionHeader from '../../../../../../src/renderer/src/components/sessions/SessionHeader.vue'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 
 const session = (extra: Partial<Session> = {}): Session =>
   ({ id: 's1', title: 'Entwurf', status: 'running', location: 'background', ...extra }) as Session

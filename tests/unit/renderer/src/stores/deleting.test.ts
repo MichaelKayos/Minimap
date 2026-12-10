@@ -1,5 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
+import { contract } from '../../../../../src/shared/contract'
+import type { DeleteOutcome } from '../../../../../src/shared/explorer-delete'
 import { useDeletingStore } from '../../../../../src/renderer/src/stores/deleting'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
@@ -7,27 +11,11 @@ import { useLeaveGuardsStore } from '../../../../../src/renderer/src/stores/leav
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was die Stores hier brauchen. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: { showMenu: vi.fn(), onMenuChosen: listen(), onProgress: listen(), onStopQuestion: listen() },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    search: { onRequested: listen() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    app: { onLeaveRequested: vi.fn(), answerLeave: vi.fn(), focusWindow: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 let terminals: ReturnType<typeof useTerminalsStore>
 let guards: ReturnType<typeof useLeaveGuardsStore>
@@ -44,9 +32,7 @@ beforeEach(() => {
   notices = useNoticesStore()
   editing = useEditingStore()
   deleting = useDeletingStore()
-  api.explorer.delete.mockImplementation(({ paths }: { paths: string[] }) =>
-    Promise.resolve(paths.map((path) => ({ path, result: 'deleted' })))
-  )
+  api.answer(contract.explorer.delete, ({ paths }) => paths.map((path) => ({ path, result: 'deleted' as const })))
 })
 
 /** Wartet auf die Rückfrage und gibt sie zurück. */
@@ -104,8 +90,9 @@ describe('Löschen mit offener Canvas (dateien/24)', () => {
 describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/24)', () => {
   /** Das Ergebnis des Hauptprozesses je Pfad, solange es nicht „deleted“ ist. */
   function outcomes(result: (path: string, permanent: boolean) => string, reason = 'denied'): void {
-    api.explorer.delete.mockImplementation(({ paths, permanent }: { paths: string[]; permanent: boolean }) =>
-      Promise.resolve(paths.map((path) => ({ path, result: result(path, permanent), reason })))
+    // Über den Vertrag: Ein Ergebnis, das nicht zum Schema passt, lehnt die Anfrage ab (technik/171).
+    api.answer(contract.explorer.delete, ({ paths, permanent }) =>
+      paths.map((path) => ({ path, result: result(path, permanent), reason }) as DeleteOutcome)
     )
   }
 
@@ -183,20 +170,17 @@ describe('Löschen von Ordnern ohne Papierkorb und der Ordner .minimap (dateien/
 })
 
 describe('Ergebnis des Löschens (dateien/24)', () => {
-  type Outcome = { path: string; result: string; reason?: string; leftAs?: string }
   /** Antwortet je Pfad mit dem Ergebnis aus `trash` bzw. `permanent`; sonst „gelöscht“. */
   function answers(trash: Record<string, string>, permanent: Record<string, string> = {}): void {
-    api.explorer.delete.mockImplementation(({ paths, permanent: final }: { paths: string[]; permanent: boolean }) =>
-      Promise.resolve(
-        paths.map((path): Outcome => {
-          const result = (final ? permanent : trash)[path] ?? 'deleted'
-          if (result !== 'failed') return { path, result }
-          // Der Grund des Ports als Daten (technik/164); bei c.md blieb die Probe liegen.
-          return path === 'c.md'
-            ? { path, result, reason: 'locked', leftAs: '.c.md.probe' }
-            : { path, result, reason: 'locked' }
-        })
-      )
+    api.answer(contract.explorer.delete, ({ paths, permanent: final }) =>
+      paths.map((path) => {
+        const result = (final ? permanent : trash)[path] ?? 'deleted'
+        if (result !== 'failed') return { path, result } as DeleteOutcome
+        // Der Grund des Ports als Daten (technik/164); bei c.md blieb die Probe liegen.
+        return path === 'c.md'
+          ? { path, result, reason: 'locked', leftAs: '.c.md.probe' }
+          : { path, result, reason: 'locked' }
+      })
     )
   }
 

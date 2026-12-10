@@ -1,4 +1,4 @@
-/** Meldet der Oberfläche ein Ereignis aus dem Vertrag. Im Entwicklungs-Build geprüft (`./outgoing`). */
+/** Meldet der Oberfläche ein Ereignis aus dem Vertrag, geprüft je nach Build (`./outgoing`): In Vitest wirft ein falscher Wert. */
 import type { EventEntry, ValueOf } from '../../shared/contract/define'
 import type { Page } from '../ports/page'
 import { checkOutgoing } from './outgoing'

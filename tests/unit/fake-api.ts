@@ -3,7 +3,10 @@
  * wie `apiOf` in `src/shared/contract/client.ts`: Anfragen geben ein `Promise` zurück
  * (ohne Vorgabe mit `undefined`), Nachrichten nichts; beides sind `vi.fn()`.
  * Ereignisse löst `emit('<bereich>.<ereignis>', wert)` aus, je Session
- * `emitFor('terminal.data', sessionId, wert)`.
+ * `emitFor('terminal.data', sessionId, wert)`. Antworten gibt ein Test mit
+ * `answer(eintrag, fn)`: Sie laufen durch den Fake-Transport und werden gegen
+ * das Schema des Eintrags geprüft; ein Ergebnis, das nicht passt, lehnt die
+ * Anfrage ab (technik/171). `mockResolvedValue` an einer Funktion umgeht das.
  *
  * Im Projekt `dom` ersetzt `tests/unit/api-module.ts` das Modul `app/api`; je
  * Test gilt eine frische Fake-API (`tests/unit/setup-dom.ts`), die der Test mit
@@ -12,7 +15,7 @@
 import { vi, type Mock } from 'vitest'
 import { contract, type MinimapApi } from '../../src/shared/contract'
 import { createApi } from '../../src/shared/contract/client'
-import { createFakeTransport } from '../support/fake-transport'
+import { createFakeTransport, type FakeTransport } from '../support/fake-transport'
 import type { EventEntry } from '../../src/shared/contract/define'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
@@ -58,6 +61,12 @@ export type FakeApi = Mocked<Omit<MinimapApi, 'host' | 'language'>> & {
   emitFor<N extends SessionEvent>(name: N, sessionId: string, value: SessionEvents[N]): void
   /** Wie viele Anmeldungen ein Ereignis gerade hat. */
   listeners(name: EventName | SessionEvent): number
+  /**
+   * Beantwortet eine Anfrage oder nimmt eine Nachricht an, wie der Hauptprozess:
+   * Eingabe und Ergebnis prüft der Fake-Transport gegen den Vertrag. Die Funktion
+   * der API bleibt ein `vi.fn()`, Aufrufe lassen sich weiter zählen.
+   */
+  answer: FakeTransport['answer']
 }
 
 /** Teile der API, die ein Test vorgibt: je Bereich einzelne Funktionen. */
@@ -91,6 +100,7 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   api['emitFor'] = (name: string, sessionId: string, value: SessionEvents[SessionEvent]) =>
     fake.emitChannel(channelOf(name), { ...value, sessionId })
   api['listeners'] = (name: string) => counts.get(name) ?? sessions.get(name)?.size ?? 0
+  api['answer'] = fake.answer
 
   return api as unknown as FakeApi
 }

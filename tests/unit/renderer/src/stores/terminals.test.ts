@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import type { ResumeSessionResult, Session } from '../../../../../src/shared/session'
 import type { TerminalExit } from '../../../../../src/shared/terminal'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
@@ -13,40 +15,11 @@ import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '../../../../../src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was der Store hier braucht. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: {
-      resume: vi.fn(),
-      stop: vi.fn(),
-      answerStop: vi.fn(),
-      showMenu: vi.fn(),
-      onMenuChosen: listen(),
-      onProgress: listen(),
-      onStopQuestion: listen()
-    },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    search: { onRequested: listen() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(),
-      onNewSessionChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    clipboard: { readText: vi.fn() },
-    app: {
-      onLeaveRequested: vi.fn<(listener: (requestId: number) => void) => () => void>(),
-      answerLeave: vi.fn<(answer: { requestId: number; allowed: boolean }) => void>()
-    },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const session = (id: string, location: Session['location'] = 'background'): Session =>
   buildSession({ id, location, title: `Titel ${id}` })
