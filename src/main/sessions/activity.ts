@@ -17,6 +17,7 @@ import { ACTIVE_POLL_MS, nextPollInMs } from '../../shared/sessions/poll-interva
 import { timeOperation } from '../../shared/util/timing'
 import type { ClaudeData } from '../ports/claude-data'
 import type { Logger } from '../ports/logger'
+import { createDeviationLog } from './deviation-log'
 
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
 const MAX_FAILURES = 5
@@ -92,7 +93,11 @@ export interface ActivityWatch {
  * `/clear` unter neuer ID sieht (`clearedFrom`), noch bevor ein Fenster davon weiß.
  */
 export function watchActivity(
-  sources: { cli: Pick<ClaudeCli, 'listAgents'>; data: Pick<ClaudeData, 'readHostApp'>; log: Pick<Logger, 'error'> },
+  sources: {
+    cli: Pick<ClaudeCli, 'listAgents'>
+    data: Pick<ClaudeData, 'readHostApp'>
+    log: Pick<Logger, 'error' | 'info'>
+  },
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
@@ -139,8 +144,14 @@ export function watchActivity(
     return settled.length > 0
   }
 
-  const list = (includeStopped = false): Promise<ListedAgent[]> =>
-    timeOperation('claude.agents', () => sources.cli.listAgents({ includeStopped }))
+  const deviations = createDeviationLog(sources.log)
+  const list = async (includeStopped = false): Promise<ListedAgent[]> => {
+    const agents = await timeOperation('claude.agents', () =>
+      sources.cli.listAgents({ includeStopped, onUnreadable: deviations.noteUnreadable })
+    )
+    deviations.noteListed(agents)
+    return agents
+  }
 
   /** Je Prozess ändert sich das nicht. Darum liest die App es nur einmal. */
   async function withHostApp(

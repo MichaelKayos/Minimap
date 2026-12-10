@@ -10,7 +10,8 @@ import {
   backgroundFailure,
   commandNames,
   newSessionArguments,
-  parseAgents
+  readAgents,
+  versionOf
 } from '../../../shared/claude/claude-cli'
 import { Failed } from '../../../shared/failure'
 import { messages } from '../../../shared/i18n/current'
@@ -34,19 +35,28 @@ export function checkedAttachId(value: string): AttachId {
 }
 
 export function claudeCli(platform: Pick<ClaudeProcess, 'runClaude'>): ClaudeCli {
-  async function listAgents({ includeStopped = false } = {}): Promise<ListedAgent[]> {
+  async function listAgents({
+    includeStopped = false,
+    onUnreadable = undefined as ((count: number) => void) | undefined
+  } = {}): Promise<ListedAgent[]> {
     const args = includeStopped ? ['agents', '--json', '--all'] : ['agents', '--json']
     const result = await platform.runClaude(args, { timing: 'agents' })
     if (result.exitCode !== 0) {
       // Ohne die Ausgabe: Sie kann Pfade, Namen oder Zugangsdaten enthalten und landet im Protokoll (A15).
       throw new Error(messages().failures.common.commandFailed(commandNames.list, result.exitCode))
     }
-    return parseAgents(result.stdout, messages())
+    const { agents, unreadable } = readAgents(result.stdout, messages())
+    if (unreadable > 0) onUnreadable?.(unreadable)
+    return agents
   }
 
   return {
     probeList: () => platform.runClaude(['agents', '--json'], { timing: 'agents' }),
     probeAttach: () => platform.runClaude(['attach', '--help']),
+    async version() {
+      const result = await platform.runClaude(['--version'])
+      return result.exitCode === 0 ? versionOf(result.stdout) : undefined
+    },
     listAgents,
     startInBackground: (input, cwd) => runInBackground(platform, newSessionArguments(input), cwd, commandNames.start),
     async resumeInBackground(sessionId, cwd) {

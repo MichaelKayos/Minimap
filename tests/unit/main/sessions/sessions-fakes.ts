@@ -46,7 +46,7 @@ export function sessionsWithFakes(
     sessionCleared: vi.fn(),
     isStopping: () => false,
     recentEnvironments: () => [],
-    log: { error: vi.fn() }
+    log: { error: vi.fn(), info: vi.fn() }
   })
   return {
     sessions,

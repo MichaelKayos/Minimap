@@ -247,7 +247,7 @@ function build(
 
   // Claude Code wird im Hintergrund geprüft; kein Fenster wartet darauf (app-rahmen/32).
   const claudeStatus = claudeStatusKeeper(
-    () => checkClaude(platform, cli),
+    () => checkClaude(platform, cli, log),
     (status) => {
       claudeReady.set(status.state === 'ok')
       broadcast(appContract.claudeStatusChanged, status)
