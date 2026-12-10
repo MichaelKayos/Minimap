@@ -8,7 +8,7 @@ import { useMessages } from '../../composables/use-i18n'
  */
 defineProps<{
   /** Die Befehle, eine Zeile je Befehl. */
-  commands: string
+  commands?: string | undefined
 }>()
 const emit = defineEmits<{ anyway: []; run: [] }>()
 const t = useMessages()
