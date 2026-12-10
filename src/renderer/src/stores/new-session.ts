@@ -64,9 +64,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /**
-   * Startet eine neue Session und zeigt sie im Vollbild, mit `request` aus dem
-   * Dialog, ohne als Schnellstart. Läuft schon ein Start, kommt nur er wieder
-   * nach vorn.
+   * Startet eine neue Session, mit `request` aus dem Dialog, ohne als
+   * Schnellstart. Mit offener Anordnung bekommt sie ein Feld neben dem aktiven
+   * (terminal/35), sonst zeigt sie sich im Vollbild. Läuft schon ein Start im
+   * Vollbild, kommt nur er wieder nach vorn.
    */
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     if (!startup.requireClaude()) return Promise.resolve()

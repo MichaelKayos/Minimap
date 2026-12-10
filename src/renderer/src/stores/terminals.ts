@@ -381,10 +381,17 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return true
   }
 
-  /** Zeigt die Datei im Hauptbereich: in ihrem Feld oder in einem neuen (terminal/35). */
-  function showFile(path: string): void {
-    // Steht sie schon in einem Feld, wird dieses aktiv; sonst verlässt nichts ein Feld, also fragt auch nichts.
+  /**
+   * Zeigt die Datei im Hauptbereich (Explorer, Cmd+P, Board): in ihrem Feld oder
+   * in einem neuen (terminal/35). Aus dem Raster kommt dabei die behaltene
+   * Anordnung zurück (app-rahmen/43). Nichts verlässt ein Feld, also fragt
+   * nichts, auch keine Canvas. Das Versprechen bleibt für Aufrufer, die danach
+   * den Fokus setzen.
+   */
+  function showFile(path: string): Promise<void> {
+    view.unpark()
     if (!activateFileField(path)) showBeside({ kind: 'file', path })
+    return Promise.resolve()
   }
 
   /** Steht die Datei schon in einem Feld, wird es aktiv. `false`: Sie steht in keinem. */
@@ -396,24 +403,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
   }
 
   /**
-   * Eine Datei in ihrem Feld oder in einem neuen (Explorer, Cmd+P, Board): Es
-   * fragt nichts, auch keine Canvas. Aus dem Raster kommt dabei die behaltene
-   * Anordnung zurück (app-rahmen/43).
-   */
-  function showFileGuarded(path: string): Promise<void> {
-    view.unpark()
-    showFile(path)
-    return Promise.resolve()
-  }
-
-  /**
    * „Rechts daneben öffnen“ und „Darunter öffnen“: die Datei im neuen Feld neben
    * dem aktiven, ohne zu ziehen (U20). Zeigt der Hauptbereich nichts, öffnet sie
    * sich dort.
    */
   function showFileBeside(path: string, edge: Edge = 'right'): void {
     view.unpark()
-    if (!view.layout) return showFile(path)
+    if (!view.layout) return void showFile(path)
     view.dispatch({ type: 'split', edge, content: { kind: 'file', path } })
   }
 
@@ -467,7 +463,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     splitFor(target, contentFor(session))
   }
 
-  /** Eine neu gestartete Session ersetzt, was das Feld zeigte (app-rahmen/39), und bekommt die Tastatur. */
+  /** Eine neu gestartete Session kommt in das Feld, das beim Start für sie leer blieb, und bekommt die Tastatur. */
   function replaceWithSession(pane: PaneId, sessionId: string): void {
     add(sessionId)
     replaceIn(pane, { kind: 'session', id: sessionId, reading: false })
@@ -502,22 +498,20 @@ export const useTerminalsStore = defineStore('terminals', () => {
     forgetLeft(left)
   }
 
-  /** Öffnet die Session je nach Ort als Leseansicht oder als Terminal. */
-  function openSession(session: Session): void {
-    // Wie das Terminal bekommt auch die Leseansicht ein neues Feld; steht die Session schon in einem, wird dieses aktiv.
-    if (!isReadOnly(session)) return void open(session.id)
-    showBeside({ kind: 'session', id: session.id, reading: true })
-  }
-
-  /** Eine Session in ihrem Feld oder in einem neuen: Es verlässt nichts ein Feld, also fragt keine Canvas. */
-  function openSessionGuarded(session: Session): Promise<void> {
+  /**
+   * Öffnet die Session je nach Ort als Leseansicht oder als Terminal: in ihrem
+   * Feld oder in einem neuen (terminal/35). Nichts verlässt ein Feld, also fragt
+   * keine Canvas.
+   */
+  function openSession(session: Session): Promise<void> {
     // Aus dem Raster kommt die behaltene Anordnung zurück (app-rahmen/43): Steht die Session darin, wird ihr Feld aktiv.
     view.unpark()
     const pane = view.paneOfSession(session.id)
-    // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es: der übliche Weg.
+    // Zeigt das Feld sie anders, als sie sich jetzt öffnet (Leseansicht statt Terminal), wechselt es.
     const asTerminal = view.paneOfTerminal(session.id) !== undefined
-    if (pane === undefined || asTerminal === isReadOnly(session)) openSession(session)
-    else view.activate(pane)
+    if (pane !== undefined && asTerminal !== isReadOnly(session)) view.activate(pane)
+    else if (!isReadOnly(session)) void open(session.id)
+    else showBeside({ kind: 'session', id: session.id, reading: true })
     return Promise.resolve()
   }
 
@@ -706,7 +700,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
   return {
     openIds,
     known,
-    showFile: showFileGuarded,
+    showFile,
     showFileBeside,
     showFileAt,
     closeDeletedFiles,
@@ -720,7 +714,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
     leave: back,
     add,
     closePane: guards.guarded(closePane),
-    openSession: openSessionGuarded,
+    openSession,
     switchSession,
     showStopped,
     resume,
