@@ -277,12 +277,14 @@
         { "call": "readText", "args": ["neu.md"], "result": { "text": "neu", "version": "$n" } },
         { "call": "update", "args": ["a.md", null, { "create": true }], "change": { "append": "!" }, "changeCalls": 1, "result": { "text": "eins!", "version": "$a", "written": true } },
         { "call": "update", "args": ["leer.md", null, { "create": true }], "change": { "none": true }, "changeCalls": 1, "result": { "reason": "missing" } },
+        { "call": "update", "args": ["wieder.md", null, { "create": true, "expect": { "version": "$n" } }], "change": { "append": "wieder" }, "changeCalls": 1, "result": { "text": "wieder", "version": "$w", "written": true } },
         { "call": "update", "args": ["fehlt/neu.md", null, { "create": true }], "change": { "append": "x" }, "result": { "reason": "missing" } },
         { "call": "update", "args": ["../out/neu.md", null, { "create": true }], "change": { "append": "x" }, "changeCalls": 0, "result": { "reason": "outside" } }
       ],
       "after": [
         { "path": "env/a.md", "kind": "file", "text": "eins!" },
         { "path": "env/neu.md", "kind": "file", "text": "neu" },
+        { "path": "env/wieder.md", "kind": "file", "text": "wieder" },
         { "path": "out/secret.txt", "kind": "file", "text": "geheim" }
       ]
     },

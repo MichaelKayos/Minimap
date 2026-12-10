@@ -37,18 +37,16 @@ export async function readCanvas(
   }
 }
 
-const failed = (reason: FileReason, entry: string): CanvasSaveResult => ({
-  kind: 'failed',
-  ...fileProblem(reason, entry)
-})
+/** Was beim Speichern heißt: Die Datei ist nicht mehr der Stand `baseHash`; die Antwort nennt ihren Stand. */
+const DIFFERENT = new Set<FileReason>(['changed', 'exists', 'too-large', 'not-text'])
 
 /**
  * Schreibt `text`, wenn die Datei noch so ist wie bei `baseHash`. Sonst bleibt
  * sie, wie sie ist, und die Antwort nennt ihren Stand. `create` legt eine
  * gelöschte Datei wieder an; ohne entsteht keine neue Datei. Geschrieben wird
- * über den Datei-Port: erst in eine Temp-Datei im Ordner des Ziels, die dann
- * darüber liegt. So bleibt ein Verweis ein Verweis, und ein Absturz lässt
- * keine halbe Datei zurück.
+ * über `update` des Datei-Ports (technik/166): erst in eine Temp-Datei im Ordner
+ * des Ziels, die dann darüber liegt. So bleibt ein Verweis ein Verweis, und ein
+ * Absturz lässt keine halbe Datei zurück.
  */
 export async function saveCanvas(
   files: EnvironmentFiles,
@@ -58,19 +56,20 @@ export async function saveCanvas(
   text: string,
   create: boolean
 ): Promise<CanvasSaveResult> {
-  if (typeof entry !== 'string') return failed('missing', '')
-  const written = await files.writeText(environmentPath, entry, text, { version: baseHash })
-  if ('version' in written) return { kind: 'saved', hash: written.version }
-  if (written.reason !== 'changed') return failed(written.reason, entry)
+  if (typeof entry !== 'string') return { kind: 'failed', ...fileProblem('missing', '') }
+  const result = await files.update(environmentPath, entry, () => text, {
+    expect: { version: baseHash },
+    create,
+    maxBytes: CANVAS_EDIT_BYTES
+  })
+  if (!('reason' in result)) return { kind: 'saved', hash: result.version }
+  if (!DIFFERENT.has(result.reason)) return { kind: 'failed', ...fileProblem(result.reason, entry) }
   const current = await readCanvas(files, environmentPath, entry)
-  if (current.kind !== 'unavailable' || current.reason !== 'missing') return { kind: 'changed', state: current }
-  // Die Datei fehlt: Wiederherstellen ist gewollt, sonst entsteht nichts.
-  if (!create) return failed('missing', entry)
-  const again = await files.writeText(environmentPath, entry, text, 'absent')
-  if ('version' in again) return { kind: 'saved', hash: again.version }
-  return again.reason === 'exists'
-    ? { kind: 'changed', state: await readCanvas(files, environmentPath, entry) }
-    : failed(again.reason, entry)
+  // Die Datei fehlt und soll nicht wieder entstehen.
+  if (current.kind === 'unavailable' && current.reason === 'missing') {
+    return { kind: 'failed', ...fileProblem('missing', entry) }
+  }
+  return { kind: 'changed', state: current }
 }
 
 /**

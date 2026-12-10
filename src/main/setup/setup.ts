@@ -38,7 +38,7 @@ import { setupHash, stripBom } from '../../shared/text-shape'
 import { workflowDefaults } from '../workflow/config-store'
 import { readRepoConfig, writeRepoConfig } from '../workflow/repo-config'
 import { checkRoot } from '../workflow/read'
-import { checkReference, serially } from '../workflow/write-queue'
+import { checkReference } from '../workflow/write-queue'
 
 /**
  * Das Anlegen der Startvorlagen für Sessions (session-templates/04). `plan`
@@ -262,15 +262,14 @@ async function createFile(
   path: string,
   text: string
 ): Promise<boolean> {
-  return serially(join(environmentPath, ...path.split('/')), async () => {
-    const parent = path.split('/').slice(0, -1).join('/')
-    const folder = parent ? await files.makeFolder(environmentPath, parent, { parents: true }) : 'exists'
-    if (typeof folder === 'object') throw failureOf(folder.reason)
-    const created = await files.createExclusive(environmentPath, path, text)
-    if ('version' in created) return true
-    if (created.reason === 'exists') return false
-    throw failureOf(created.reason)
-  })
+  const parent = path.split('/').slice(0, -1).join('/')
+  const folder = parent ? await files.makeFolder(environmentPath, parent, { parents: true }) : 'exists'
+  if (typeof folder === 'object') throw failureOf(folder.reason)
+  // Anlegen ist ein Schritt (`createExclusive`): Zwei gleichzeitige Aufrufe legen nie beide an.
+  const created = await files.createExclusive(environmentPath, path, text)
+  if ('version' in created) return true
+  if (created.reason === 'exists') return false
+  throw failureOf(created.reason)
 }
 
 /** Ersetzt eine vorhandene Datei, aber nur, wenn sie noch so ist wie beim Planen. */

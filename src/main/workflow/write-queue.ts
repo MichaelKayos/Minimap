@@ -1,34 +1,44 @@
 /**
- * Die Warteschlange des Schreibens im Board und was Lesen und Schreiben dort
- * teilen: Alle Fenster schreiben über diesen Prozess, je Eintrag nacheinander.
+ * Was Lesen und Schreiben im Board teilen: das eine Ergebnis eines Schreibens
+ * (`writeOutcome`) und die Warteschlange für die Vergabe von Nummern. Ändern
+ * und Anlegen einer Datei geht über `update` des Datei-Ports (technik/166);
+ * dort laufen Aufrufe auf denselben Eintrag nacheinander.
  */
 import { join } from 'node:path'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
-import type { EnvironmentFiles, FileReason, Refused, TextVersion } from '../ports/environment-files'
+import type { EnvironmentFiles, FileReason, Refused, TextVersion, UpdateResult } from '../ports/environment-files'
 
-/** Welche Gründe beim Schreiben einer Datei der App ein eigenes Ergebnis haben; die übrigen sind `failed`. */
+/** Welche Gründe des Datei-Ports beim Schreiben ein eigenes Ergebnis haben; die übrigen sind `failed`. */
 const WRITE_OUTCOMES: Partial<Record<FileReason, 'refused' | 'exists' | 'changed'>> = {
   outside: 'refused',
   exists: 'exists',
   changed: 'changed'
 }
 
-/** Das Ergebnis eines Schreibens zu einem Grund des Datei-Ports (Konfiguration und Vorlagen). */
-export function writeOutcome(
-  reason: FileReason,
-  entry: string
-): { kind: 'refused' | 'exists' | 'changed' } | ({ kind: 'failed' } & FileProblem) {
-  const kind = WRITE_OUTCOMES[reason]
-  return kind ? { kind } : { kind: 'failed', ...fileProblem(reason, entry) }
+/**
+ * Das Ergebnis eines Schreibens im Board, für jede Datei gleich: `saved` mit
+ * dem Stand danach; `changed`: nicht mehr der erwartete Stand; `exists`: beim
+ * Anlegen gab es sie schon; `refused`: außerhalb der Umgebung; sonst `failed`
+ * mit Grund und Eintrag. Jeder Schreiber macht daraus sein Ergebnis im Vertrag.
+ */
+export type WriteOutcome =
+  | ({ kind: 'saved' } & TextVersion)
+  | { kind: 'refused' | 'exists' | 'changed' }
+  | ({ kind: 'failed' } & FileProblem)
+
+/** Der eine Übersetzer aus `FileReason` für die Schreiber im Board (Ticket, Spezifikation, Konfiguration, Vorlagen, Canvas). */
+export function writeOutcome(result: UpdateResult | Refused, entry: string): WriteOutcome {
+  if (!('reason' in result)) return { kind: 'saved', text: result.text, version: result.version }
+  const kind = WRITE_OUTCOMES[result.reason]
+  return kind ? { kind } : { kind: 'failed', ...fileProblem(result.reason, entry) }
 }
 
 const queues = new Map<string, Promise<unknown>>()
 
 /**
- * Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Alle
- * Fenster schreiben über diesen Prozess: So liegt zwischen Vergleich und
- * Ersetzen kein zweiter Schreibvorgang der App, und zwei gleichzeitig
- * angelegte Tickets bekommen verschiedene Nummern.
+ * Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Nur
+ * für die Vergabe von Nummern: Alle Fenster legen über diesen Prozess an, und
+ * zwei gleichzeitig angelegte Tickets bekommen verschiedene Nummern.
  */
 export function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
   const result = (queues.get(key) ?? Promise.resolve()).then(run, run)

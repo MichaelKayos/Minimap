@@ -7,7 +7,6 @@ import type { Logger } from '../../ports/logger'
 import type { AppData } from '../../ports/app-data'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppFiles } from '../../host/app-files'
-import { resolveEntry } from '../../explorer/entries'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Page } from '../../ports/page'
 import type { WorkflowConfigState } from '../../../shared/workflow/model'
@@ -370,8 +369,9 @@ export function routeWorkflow(router: AppRouter, parts: WorkflowParts): Disposab
         const entries = await Promise.all(
           paths.map(async (path) => {
             const inside = await checkReference(files, environmentPath, path)
-            const found = inside === undefined ? undefined : await resolveEntry(files, environmentPath, inside)
-            return [path, !!found?.target] as const
+            // Es gibt ihn in der Umgebung, auch über einen Verweis nach innen; die Umgebung selbst zählt nicht.
+            const found = inside === undefined || inside === '' ? undefined : await files.kind(environmentPath, inside)
+            return [path, typeof found === 'string'] as const
           })
         )
         return Object.fromEntries(entries)

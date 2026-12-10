@@ -27,9 +27,9 @@ import {
   type TemplateLists,
   type TemplateWriteResult
 } from '../../shared/workflow/templates'
-import type { EnvironmentFiles, TextVersion } from '../ports/environment-files'
+import type { EnvironmentFiles, TextVersion, UpdateOptions } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import { checkReference, serially, writeOutcome } from './write-queue'
+import { checkReference, writeOutcome, type WriteOutcome } from './write-queue'
 
 /** Wo Vorlagen liegen: im geöffneten Ordner oder in einem lokalen Ordner (dem im Benutzerdatenordner). */
 export type TemplateStore = { origin: 'repo'; environmentPath: string } | { origin: 'local'; folder: string }
@@ -120,23 +120,19 @@ async function existing(files: EnvironmentFiles, store: TemplateStore, id: strin
   return found === 'file' ? 'file' : 'other'
 }
 
-/** Legt die Datei an, nie über eine vorhandene (`wx`). */
-async function createTemplateFile(
-  files: EnvironmentFiles,
-  root: string,
-  entry: string,
-  text: string,
-  saved: (version: string) => TemplateWriteResult
-): Promise<TemplateWriteResult> {
-  const created = await files.createExclusive(root, entry, text)
-  return 'version' in created ? saved(created.version) : writeOutcome(created.reason, entry)
-}
+/** Unter welcher Bedingung `writeTemplate` schreibt, siehe dort. */
+const conditionOf = (expected: string | null | undefined): UpdateOptions =>
+  expected === null
+    ? { expect: 'absent' }
+    : expected === undefined
+      ? { create: true }
+      : { expect: { version: expected } }
 
 /**
  * Schreibt eine Vorlage nach `<id>.md`. `expected`: `null` legt die Datei an
  * und überschreibt nie eine vorhandene; ein Kennzeichen schreibt nur, wenn die
  * Datei noch diesen Stand hat; ohne wird ersetzt, was dort steht. Geschrieben
- * wird erst in eine Temp-Datei im selben Ordner, die dann die Datei ersetzt.
+ * wird über `update` des Datei-Ports (technik/166).
  */
 export async function writeTemplate(
   files: EnvironmentFiles,
@@ -148,28 +144,20 @@ export async function writeTemplate(
   if (!(await allowed(files, store, id))) return { kind: 'refused' }
   const { root, entry } = locate(store, id)
   const text = serializeTemplate(content)
-  const saved = (version: string): TemplateWriteResult => ({
-    kind: 'saved',
-    template: { ...parseTemplate(id, store.origin, text)!, hash: version }
-  })
-  return serially(join(root, entry), async (): Promise<TemplateWriteResult> => {
-    const folder = await files.makeFolder(root, folderOf(store).entry, { parents: true })
-    if (typeof folder === 'object') return writeOutcome(folder.reason, entry)
-    // Erneut geprüft, in der Warteschlange und nach dem Anlegen des Ordners:
-    // Inzwischen kann `.minimap` oder `templates` ein Verweis nach draußen sein.
-    if (!(await allowed(files, store, id))) return { kind: 'refused' }
-    const found = await existing(files, store, id)
-    if (found === 'other') return { kind: 'refused' }
-    if (expected === null)
-      return found === 'file' ? { kind: 'exists' } : createTemplateFile(files, root, entry, text, saved)
-    const current = found === 'file' ? await readFileOf(files, store, id) : undefined
-    if (expected !== undefined && current?.version !== expected) return { kind: 'changed' }
-    if (current !== undefined && current.text === text) return saved(current.version)
-    const written = await files.writeText(root, entry, text, expected === undefined ? 'any' : { version: expected })
-    return 'version' in written
-      ? saved(written.version)
-      : writeOutcome(written.reason === 'exists' ? 'changed' : written.reason, entry)
-  })
+  const folder = await files.makeFolder(root, folderOf(store).entry, { parents: true })
+  if (typeof folder === 'object') return templateOutcome(writeOutcome(folder, entry), id, store)
+  // Erneut geprüft, nach dem Anlegen des Ordners: Inzwischen kann `.minimap`
+  // oder `templates` ein Verweis nach draußen sein.
+  if (!(await allowed(files, store, id))) return { kind: 'refused' }
+  if ((await existing(files, store, id)) === 'other') return { kind: 'refused' }
+  const result = await files.update(root, entry, () => text, conditionOf(expected))
+  return templateOutcome(writeOutcome(result, entry), id, store)
+}
+
+/** Das Ergebnis im Vertrag: gespeichert mit der gelesenen Vorlage. */
+function templateOutcome(outcome: WriteOutcome, id: string, store: TemplateStore): TemplateWriteResult {
+  if (outcome.kind !== 'saved') return outcome
+  return { kind: 'saved', template: { ...parseTemplate(id, store.origin, outcome.text)!, hash: outcome.version } }
 }
 
 /** Löscht `<id>.md`; mit `expected` nur, wenn die Datei noch diesen Stand hat. */
@@ -181,20 +169,17 @@ export async function deleteTemplate(
 ): Promise<TemplateDeleteResult> {
   if (!(await allowed(files, store, id))) return { kind: 'refused' }
   const { root, entry } = locate(store, id)
-  return serially(join(root, entry), async (): Promise<TemplateDeleteResult> => {
-    if (!(await allowed(files, store, id))) return { kind: 'refused' }
-    const found = await existing(files, store, id)
-    if (found === 'none') return { kind: 'missing' }
-    if (found === 'other') return { kind: 'refused' }
-    // Die Bedingung gilt beim Löschen selbst: Zwischen Lesen und Löschen kann ein anderes Programm schreiben.
-    const removed = await files.remove(root, entry, expected === undefined ? {} : { expect: { version: expected } })
-    if (removed === 'removed') return { kind: 'deleted' }
-    if (removed.reason === 'missing') return { kind: 'missing' }
-    if (removed.reason === 'changed') return { kind: 'changed' }
-    return removed.reason === 'outside'
-      ? { kind: 'refused' }
-      : { kind: 'failed', ...fileProblem(removed.reason, entry) }
-  })
+  // Erneut, unmittelbar vor dem Löschen: Inzwischen kann ein Ordner des Pfads ein Verweis nach draußen sein.
+  if (!(await allowed(files, store, id))) return { kind: 'refused' }
+  const found = await existing(files, store, id)
+  if (found === 'none') return { kind: 'missing' }
+  if (found === 'other') return { kind: 'refused' }
+  // Die Bedingung gilt beim Löschen selbst: Zwischen Lesen und Löschen kann ein anderes Programm schreiben.
+  const removed = await files.remove(root, entry, expected === undefined ? {} : { expect: { version: expected } })
+  if (removed === 'removed') return { kind: 'deleted' }
+  if (removed.reason === 'missing') return { kind: 'missing' }
+  if (removed.reason === 'changed') return { kind: 'changed' }
+  return removed.reason === 'outside' ? { kind: 'refused' } : { kind: 'failed', ...fileProblem(removed.reason, entry) }
 }
 
 /**

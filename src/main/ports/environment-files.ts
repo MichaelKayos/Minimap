@@ -112,7 +112,8 @@ export type WriteTextResult =
  *   Lesen und Ersetzen, beginnt es mit dem neuen Stand von vorn, einige Male;
  *   danach `changed`.
  * - `create`: Fehlt die Datei, bekommt `change` `undefined` und sie entsteht
- *   neu; ihr Ordner muss da sein. Ohne `create` (und ohne `'absent'`): `missing`.
+ *   neu, auch mit `expect: { version }` (eine gelöschte Datei wiederherstellen);
+ *   ihr Ordner muss da sein. Ohne `create` und ohne `'absent'`: `missing`.
  */
 export interface UpdateOptions extends TextOptions {
   expect?: { version: string } | 'absent' | undefined

@@ -58,6 +58,18 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
   )
   const isFolder = (path: string): boolean =>
     path === '' || [...files.keys()].some((file) => file.startsWith(`${path}/`))
+  /** Warum `writeText` an `path` nicht schreibt, wie auf der Platte. */
+  const refusalOf = (
+    path: string,
+    expect: WriteExpectation
+  ): Refused<'exists' | 'not-a-file' | 'changed'> | undefined => {
+    const current = files.get(path)
+    // Wie `link` auf der Platte: Anlegen scheitert an allem, was dort liegt, auch an einem Ordner.
+    if (expect === 'absent') return current !== undefined || isFolder(path) ? { reason: 'exists' } : undefined
+    if (isFolder(path)) return { reason: 'not-a-file' }
+    if (expect === 'any') return undefined
+    return current !== undefined && sha256OfBytes(current) === expect.version ? undefined : { reason: 'changed' }
+  }
   const unsupported = (name: string) => (): never => {
     throw new Error(`memoryFiles: ${name} fehlt im Fake.`)
   }
@@ -96,12 +108,8 @@ export function memoryFiles(entries: Record<string, string | Uint8Array>): Memor
       const path = normalized(entry)
       if (!path) return outside
       if (!isFolder(parentOf(path))) return missing
-      const current = files.get(path)
-      // Wie `link` auf der Platte: Anlegen scheitert an allem, was dort liegt, auch an einem Ordner.
-      if (expect === 'absent' && (current !== undefined || isFolder(path))) return { reason: 'exists' }
-      if (isFolder(path)) return { reason: 'not-a-file' }
-      if (typeof expect === 'object' && (current === undefined || sha256OfBytes(current) !== expect.version))
-        return { reason: 'changed' }
+      const refused = refusalOf(path, expect)
+      if (refused) return refused
       files.set(path, encoder.encode(text))
       return { version: sha256OfText(text) }
     },
