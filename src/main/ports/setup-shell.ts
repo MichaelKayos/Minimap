@@ -5,13 +5,9 @@
  * Die Ausgabe kommt, während er läuft. Umgesetzt in `adapters/setup-shell/`.
  */
 
-/**
- * Warum ein Befehl kein Ergebnis gab: `missing` die Shell startete nicht,
- * `timeout` Zeitlimit überschritten, `cancelled` abgebrochen, `failed` lief
- * nicht bis zum Ende. Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund.
- */
-export type SetupRunReason = 'missing' | 'timeout' | 'cancelled' | 'failed'
+import type { SetupRunReason } from '../../shared/git/worktree-preparation'
 
+/** Ein Exit-Code oder warum es keinen gab (`SetupRunReason`). */
 export type SetupRun = { exitCode: number } | { reason: SetupRunReason }
 
 export interface SetupCommand {

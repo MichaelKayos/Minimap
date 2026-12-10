@@ -20,7 +20,8 @@ import { worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktr
 import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { PreparationFiles, WorktreeFiles } from '../ports/git-files'
-import type { SetupRunReason, SetupShell } from '../ports/setup-shell'
+import type { PrepareResult } from '../../shared/git/worktree-preparation'
+import type { SetupShell } from '../ports/setup-shell'
 
 /** Die Datei mit den Mustern, im Hauptordner. */
 const INCLUDE_FILE = '.worktreeinclude'
@@ -46,19 +47,6 @@ interface PrepareReport {
   env: Readonly<Record<string, string>>
   signal?: AbortSignal | undefined
 }
-
-/**
- * Wie die Vorbereitung scheiterte: beim Kopieren (`ignored`: Git nannte die
- * ignorierten Dateien nicht; `files`: diese ließen sich nicht kopieren) oder an
- * einem Befehl (Exit-Code oder Grund).
- */
-type PrepareFailure =
-  | { step: 'copy'; ignored: true }
-  | { step: 'copy'; files: string[] }
-  | { step: 'setup'; command: string; exitCode: number }
-  | { step: 'setup'; command: string; reason: SetupRunReason }
-
-export type PrepareResult = { ok: true } | ({ ok: false } & PrepareFailure)
 
 const systemOf = (platform: PathPlatform): SetupSystem => (platform === 'win32' ? 'windows' : 'posix')
 

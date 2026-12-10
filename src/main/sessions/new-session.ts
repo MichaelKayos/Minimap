@@ -12,6 +12,7 @@ import { cwdMatches, pathPlatformFor, type PathPlatform } from '../../shared/pat
 import { worktreeLocation } from '../../shared/git/new-worktree'
 import { fillWorktreePlaceholders, worktreeEnvironment, type AgentWorktree } from '../../shared/git/worktree-agent'
 import { worktreeName } from '../../shared/git/worktrees'
+import type { NewWorktreeReason, PrepareResult } from '../../shared/git/worktree-preparation'
 import type { WorktreeRequest } from '../../shared/new-session'
 import {
   backgroundedAttachId,
@@ -78,17 +79,6 @@ export interface NewSessionDependencies {
     agentWorktreeOf?(environmentPath: string, worktreePath: string): Promise<AgentWorktree>
   }
 }
-
-/** Wie `prepareWorktree` in `src/main/git/` endet. */
-type PrepareResult =
-  | { ok: true }
-  | { ok: false; step: 'copy'; ignored: true }
-  | { ok: false; step: 'copy'; files: string[] }
-  | { ok: false; step: 'setup'; command: string; exitCode: number }
-  | { ok: false; step: 'setup'; command: string; reason: 'missing' | 'timeout' | 'cancelled' | 'failed' }
-
-/** Warum kein Worktree entstand, wie `createWorktree` in `src/main/git/` es sagt. */
-type NewWorktreeReason = 'unavailable' | 'exists' | 'exit' | 'missing' | 'timeout' | 'failed' | 'refused'
 
 /**
  * `claude` in einem Terminal, das das Fenster zeigt (start-terminal.ts). `stop`

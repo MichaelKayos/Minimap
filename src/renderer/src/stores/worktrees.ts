@@ -244,7 +244,7 @@ export const useWorktreesStore = defineStore('worktrees', () => {
     if (!question || answer === 'cancel') return
     if (answer === 'open') {
       const session = useSessionsStore().sessions?.find(({ id }) => id === question.sessionId)
-      if (session) useTerminalsStore().openSession(session)
+      if (session) void useTerminalsStore().openSession(session)
       return
     }
     try {
