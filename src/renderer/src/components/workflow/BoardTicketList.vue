@@ -7,6 +7,7 @@ import { useWorkflowStore } from '../../stores/workflow'
 import BoardColumnSelect from './BoardColumnSelect.vue'
 import BoardDescription from './BoardDescription.vue'
 import BoardHint from './BoardHint.vue'
+import BoardWorktreeHint from './BoardWorktreeHint.vue'
 import BoardStageDot from './BoardStageDot.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
@@ -48,8 +49,9 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
           <BoardTicketType v-if="ticket.type === 'bug'" mark :type="ticket.type" />
           <BoardTicketTitle :ticket="ticket" @keydown="emit('keyMove', $event, ticket)" />
           <BoardDescription v-if="ticket.description" :text="ticket.description" />
-          <span v-if="hints(ticket).length" class="row-hints">
+          <span v-if="hints(ticket).length || ticket.worktree" class="row-hints">
             <BoardHint v-for="hint in hints(ticket)" :key="hint.key" :hint="hint" />
+            <BoardWorktreeHint v-if="ticket.worktree" :worktree="ticket.worktree" />
           </span>
         </td>
         <td class="type">

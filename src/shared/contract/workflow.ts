@@ -169,7 +169,9 @@ const ticket = v.object({
   sections: v.array(v.object({ heading: v.string(), body: v.string() })),
   comments: v.string(),
   markdown: v.string(),
-  hash: v.string()
+  hash: v.string(),
+  /** Der Worktree, aus dem diese Fassung stammt (worktree-management/12). */
+  worktree: v.optional(v.string())
 })
 
 const snapshot = schemaOf<PublishedWorkflowSnapshot>()(

@@ -474,4 +474,21 @@ describe('createWorktrees', () => {
     )
     scopes.endScopeOf(window)
   })
+
+  it('hält die zuletzt gemeldeten Worktrees je Umgebung für das Board und meldet jede Änderung (worktree-management/12)', async () => {
+    const { worktrees, scopes } = world()
+    const heard: string[] = []
+    const listener = worktrees.onViewsChanged((environmentPath) => heard.push(environmentPath))
+    const window = page(7)
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo').map(({ path }) => path)).toEqual(['/repo.worktrees/a']))
+    expect(worktrees.viewsOf('/repo')[0]?.owner).toEqual({ kind: 'feature', feature: 'a' })
+    expect(worktrees.viewsOf('/other')).toEqual([])
+    expect(heard).toEqual(['/repo'])
+    // Ohne Fenster kennt die App keine Worktrees mehr: Das Board liest nur den Hauptordner.
+    scopes.endScopeOf(window)
+    expect(worktrees.viewsOf('/repo')).toEqual([])
+    expect(heard).toEqual(['/repo', '/repo'])
+    listener.dispose()
+  })
 })

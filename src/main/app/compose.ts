@@ -201,7 +201,14 @@ function build(
   // Was die Rückfragen und das Board sich merken, gehört zu dieser einen Instanz (technik/170).
   const leave = createLeave()
   const quit = createQuit(leave)
-  const board = createBoard({ files, watcher, scopeOf, log })
+  const board = createBoard({
+    files,
+    watcher,
+    scopeOf,
+    log,
+    // Das Board liest auch die aktiven Worktrees (worktree-management/12); sie entstehen weiter unten.
+    worktreesOf: (environmentPath) => worktrees.viewsOf(environmentPath)
+  })
 
   // Was der Hauptprozess hält, entsteht hier und wird weitergereicht (technik/124).
   const system: SystemHost = { dialog, shell: systemShell, clipboard }
@@ -244,6 +251,8 @@ function build(
     sessionCwdsOf: (environmentPath) => sessions.pushedCwdsOf(environmentPath),
     rootsChanged: () => sessions.schedulePush()
   })
+  // Ändern sich die Worktrees einer Umgebung, liest ihr Board neu und beobachtet deren Ticket-Ordner.
+  own(worktrees.onViewsChanged((environmentPath) => board.watch.worktreesChanged(environmentPath)))
   const sessions = createSessions({
     platform,
     cli,

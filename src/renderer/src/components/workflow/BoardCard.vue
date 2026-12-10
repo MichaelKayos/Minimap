@@ -14,6 +14,7 @@ import BoardHint from './BoardHint.vue'
 import BoardTicketNumber from './BoardTicketNumber.vue'
 import BoardTicketTitle from './BoardTicketTitle.vue'
 import BoardTicketType from './BoardTicketType.vue'
+import BoardWorktreeHint from './BoardWorktreeHint.vue'
 import { canWorkOn, hintsOf, showKind as showKindOf } from './board-view'
 import TicketState from './TicketState.vue'
 
@@ -40,6 +41,7 @@ const blockers = computed(() => openBlockers(props.ticket, workflow.tickets))
     <div class="card-top">
       <BoardTicketNumber :number="ticket.number" />
       <BoardHint v-for="hint in hints" :key="hint.key" :hint="hint" />
+      <BoardWorktreeHint v-if="ticket.worktree" :worktree="ticket.worktree" />
       <span class="card-top-end">
         <BoardTicketType v-if="showKind" :type="ticket.type" />
         <svg v-if="workable" class="grip" viewBox="0 0 12 12" aria-hidden="true">

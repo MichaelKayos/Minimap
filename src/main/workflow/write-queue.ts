@@ -6,6 +6,7 @@
  */
 import { join } from 'node:path'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
+import type { BoardWorktree } from '../../shared/workflow/worktree-tickets'
 import type { ReadWorkflow } from './read'
 import type { EnvironmentFiles, FileReason, Refused, TextVersion, UpdateResult } from '../ports/environment-files'
 
@@ -44,6 +45,11 @@ type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
 export interface BoardState {
   readWorkflow: ReadWorkflow
   serially: Serially
+  /**
+   * Die aktiven Worktrees einer Umgebung (worktree-management/12): Ein Ticket, dessen Fassung aus einem
+   * Worktree gilt, schreibt die App dorthin. Ohne gilt nur der Hauptordner.
+   */
+  worktreesOf?: ((environmentPath: string) => readonly BoardWorktree[]) | undefined
 }
 
 /**

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+import table from '../../../../fixtures/workflow-worktrees/sources.json'
+import type { WorktreeOwner, WorktreeView } from '../../../../src/shared/git/worktrees'
+import { ticketLocation } from '../../../../src/shared/workflow/markdown'
+import type { WorkflowSnapshot } from '../../../../src/shared/workflow/model'
+import {
+  boardWorktrees,
+  chooseCopies,
+  mergeWorktreeSnapshots,
+  ticketSource,
+  type BoardWorktree
+} from '../../../../src/shared/workflow/worktree-tickets'
+import { ticket } from '../../builders'
+
+/** Ein Ticket nur mit dem, was die Auswahl braucht, und woher es stammt. */
+const keyOf = (path: string, from: string | null) => {
+  const location = ticketLocation(path)!
+  return { path, feature: location.feature, number: location.number, from }
+}
+
+type Case = (typeof table.sources)[number]
+
+const worktreesOf = (entry: Case): BoardWorktree[] =>
+  entry.worktrees.map(({ path, owner }) => ({ path, owner: owner as WorktreeOwner }))
+
+describe('Aktive Worktrees für das Board (fixtures/workflow-worktrees/sources.json)', () => {
+  it.each(table.active)('$name', ({ views, expected }) => {
+    expect(boardWorktrees(views as WorktreeView[]).map(({ path }) => path)).toEqual(expected)
+  })
+})
+
+describe('Welche Fassung das Board zeigt (fixtures/workflow-worktrees/sources.json)', () => {
+  it.each(table.sources)('$name', (entry) => {
+    const chosen = chooseCopies(
+      entry.main.map((path) => keyOf(path, null)),
+      entry.worktrees.map(({ path, owner, tickets }) => ({
+        worktree: { path, owner: owner as WorktreeOwner },
+        tickets: tickets.map((ticketPath) => keyOf(ticketPath, path))
+      }))
+    )
+    expect(chosen.map(({ path, from }) => ({ path, worktree: from }))).toEqual(entry.expected)
+  })
+})
+
+describe('Wohin die App ein Ticket schreibt (fixtures/workflow-worktrees/sources.json)', () => {
+  it.each(table.sources)('$name', (entry) => {
+    const worktrees = worktreesOf(entry)
+    for (const { path, worktree } of entry.expected) {
+      const holders = worktrees.filter((_, index) => entry.worktrees[index]!.tickets.includes(path))
+      expect(ticketSource(ticketLocation(path)!, entry.main.includes(path), holders) ?? null).toBe(worktree)
+    }
+  })
+})
+
+describe('Stand des Boards mit Worktrees', () => {
+  const main: WorkflowSnapshot = {
+    root: '.scratch',
+    features: [
+      {
+        id: 'board',
+        path: '.scratch/board',
+        title: 'Board',
+        description: '',
+        hasSpec: true,
+        hasMap: false,
+        hasIssues: true,
+        sunset: false,
+        sunsetReason: '',
+        epic: '',
+        specHash: 'a'
+      }
+    ],
+    tickets: [ticket({ path: '.scratch/board/issues/12-karte.md', feature: 'board', number: '12', title: 'Haupt' })],
+    unreadable: ['.scratch/board/issues/09-kaputt.md']
+  }
+  const worktree: BoardWorktree = {
+    path: '/repos/app.worktrees/board-12',
+    owner: { kind: 'ticket', feature: 'board', number: '12' }
+  }
+  const copy: WorkflowSnapshot = {
+    ...main,
+    features: [...main.features, { ...main.features[0]!, id: 'neu', path: '.scratch/neu', title: 'Neu' }],
+    tickets: [
+      ticket({
+        path: '.scratch/board/issues/12-karte.md',
+        feature: 'board',
+        number: '12',
+        title: 'Im Worktree',
+        worktree: worktree.path
+      }),
+      ticket({ path: '.scratch/neu/issues/01-erstes.md', feature: 'neu', number: '01', worktree: worktree.path })
+    ],
+    unreadable: []
+  }
+
+  it('ohne Worktrees bleibt der Stand des Hauptordners derselbe', () => {
+    expect(mergeWorktreeSnapshots(main, [])).toBe(main)
+  })
+
+  it('nimmt die Fassung aus dem Worktree, dazu neue Tickets und Features; Unlesbares nur aus dem Hauptordner', () => {
+    const merged = mergeWorktreeSnapshots(main, [{ worktree, snapshot: copy }])
+    expect(merged.tickets.map(({ title, worktree: from }) => [title, from])).toEqual([
+      ['Im Worktree', worktree.path],
+      ['Ticket', worktree.path]
+    ])
+    // Dasselbe Objekt wie gelesen: Der Vergleich der Stände spart sich so den Text (workflow-board/54).
+    expect(merged.tickets[0]).toBe(copy.tickets[0])
+    expect(merged.features.map(({ id }) => id)).toEqual(['board', 'neu'])
+    expect(merged.unreadable).toEqual(main.unreadable)
+    expect(merged.root).toBe('.scratch')
+  })
+})
