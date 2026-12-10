@@ -33,3 +33,4 @@ Bezug: Entscheidung 19 im Gespräch nach Welle 5; „Offen für das Gespräch“
 ## Comments
 
 - 2026-12-10, angelegt aus dem Gespräch nach Welle 5 (Plan Politur, Welle 6).
+- 2026-12-10, Koordinator: dazu ein wackliger E2E-Fall unter macOS: `tests/e2e/fake/03-explorer-loeschen.e2e.mjs:235` (aufgeklappten Ordner löschen; `loesch.canvas` stand nach 10 s noch im Baum) scheiterte auf `eecdec9f` einmal und war im zweiten Lauf grün (Lauf 48537969599). Ursache suchen und den Fall stabil machen.
