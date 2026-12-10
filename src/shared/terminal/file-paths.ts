@@ -66,23 +66,27 @@ export function entriesOf(path: string, context: PathContext): EntryPath[] {
   return [...new Set(entries)].map((entry) => entryPath(entry))
 }
 
-/** Der Pfad hinter einer Adresse `file://`, ohne Prozentzeichen; sonst `undefined`. */
-export function pathOfFileUri(uri: string): string | undefined {
+/**
+ * Die Pfade hinter einer Adresse `file://`, ohne Prozentzeichen; leer, wenn
+ * es keine ist. Ein Rechnername (`ls --hyperlink` schreibt ihn hinein) zählt
+ * nicht: zuerst der Pfad ohne ihn, dann als Freigabe `//rechner/pfad` (unter
+ * Windows `\\rechner\freigabe`). Welcher in der Umgebung liegt, prüft `entriesOf`.
+ */
+export function pathsOfFileUri(uri: string): string[] {
   try {
     const url = new URL(uri)
-    if (url.protocol !== 'file:') return undefined
+    if (url.protocol !== 'file:') return []
     const path = decodeURIComponent(url.pathname)
-    if (url.hostname && url.hostname !== 'localhost') return `//${url.hostname}${path}`
     // `file:///C:/app` hat den Pfad `/C:/app`.
-    return /^\/[a-z]:\//i.test(path) ? path.slice(1) : path
+    const local = /^\/[a-z]:\//i.test(path) ? path.slice(1) : path
+    return url.hostname && url.hostname !== 'localhost' ? [local, `//${url.hostname}${path}`] : [local]
   } catch {
     // Keine gültige Adresse oder kaputte Prozentzeichen: kein Pfad.
-    return undefined
+    return []
   }
 }
 
 /** Der Eintrag der Umgebung hinter einer Adresse `file://`, ob es ihn gibt, klärt der Aufrufer. */
 export function entryOfFileUri(uri: string, context: PathContext): EntryPath | undefined {
-  const path = pathOfFileUri(uri)
-  return path === undefined ? undefined : entriesOf(path, context)[0]
+  return pathsOfFileUri(uri).flatMap((path) => entriesOf(path, context))[0]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entriesOf, entryOfFileUri, pathOfFileUri, type PathContext } from '@src/shared/terminal/file-paths'
+import { entriesOf, entryOfFileUri, pathsOfFileUri, type PathContext } from '@src/shared/terminal/file-paths'
 
 const unix: PathContext = { root: '/home/a/app', cwd: '/home/a/app/packages/web', platform: 'posix' }
 const windows: PathContext = { root: 'C:\\Projekte\\App', cwd: 'C:\\Projekte\\App', platform: 'win32' }
@@ -87,18 +87,22 @@ describe('entriesOf in einem Worktree von Claude Code unter .claude/worktrees', 
   })
 })
 
-describe('pathOfFileUri', () => {
+describe('pathsOfFileUri', () => {
   it('liest Pfade unter Windows und Unix, ohne Prozentzeichen', () => {
-    expect(pathOfFileUri('file:///C:/Projekte/App/src/foo.ts')).toBe('C:/Projekte/App/src/foo.ts')
-    expect(pathOfFileUri('file:///home/a/app/mit%20Leerzeichen.md')).toBe('/home/a/app/mit Leerzeichen.md')
-    expect(pathOfFileUri('file://localhost/home/a/x.md')).toBe('/home/a/x.md')
-    expect(pathOfFileUri('file://server/share/x.md')).toBe('//server/share/x.md')
+    expect(pathsOfFileUri('file:///C:/Projekte/App/src/foo.ts')).toEqual(['C:/Projekte/App/src/foo.ts'])
+    expect(pathsOfFileUri('file:///home/a/app/mit%20Leerzeichen.md')).toEqual(['/home/a/app/mit Leerzeichen.md'])
+    expect(pathsOfFileUri('file://localhost/home/a/x.md')).toEqual(['/home/a/x.md'])
+  })
+
+  it('übergeht den Rechnernamen (ls --hyperlink); als Freigabe //rechner/… gilt er in einer zweiten Lesart', () => {
+    expect(pathsOfFileUri('file://myhost/home/a/x.md')).toEqual(['/home/a/x.md', '//myhost/home/a/x.md'])
+    expect(pathsOfFileUri('file://myhost/C:/App/x.md')).toEqual(['C:/App/x.md', '//myhost/C:/App/x.md'])
   })
 
   it('kennt nur file:, und keine kaputten Adressen', () => {
-    expect(pathOfFileUri('https://example.com/a.md')).toBeUndefined()
-    expect(pathOfFileUri('kein link')).toBeUndefined()
-    expect(pathOfFileUri('file:///C:/a%E0.md')).toBeUndefined()
+    expect(pathsOfFileUri('https://example.com/a.md')).toEqual([])
+    expect(pathsOfFileUri('kein link')).toEqual([])
+    expect(pathsOfFileUri('file:///C:/a%E0.md')).toEqual([])
   })
 })
 
@@ -108,5 +112,15 @@ describe('entryOfFileUri', () => {
     expect(entryOfFileUri('file:///C:/Windows/win.ini', windows)).toBeUndefined()
     expect(entryOfFileUri('file:///home/a/app/README.md', unix)).toBe('README.md')
     expect(entryOfFileUri('https://example.com/README.md', unix)).toBeUndefined()
+  })
+
+  it('nimmt eine Adresse mit Rechnernamen wie ohne, nach derselben Prüfung', () => {
+    expect(entryOfFileUri('file://myhost/home/a/app/README.md', unix)).toBe('README.md')
+    expect(entryOfFileUri('file://myhost/etc/hosts', unix)).toBeUndefined()
+  })
+
+  it('findet unter Windows eine Umgebung auf einer Freigabe über den Rechnernamen', () => {
+    const share: PathContext = { root: '\\\\server\\share\\app', cwd: undefined, platform: 'win32' }
+    expect(entryOfFileUri('file://server/share/app/src/foo.ts', share)).toBe('src/foo.ts')
   })
 })
