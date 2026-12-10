@@ -26,8 +26,8 @@ import { useWindowKey } from '../../composables/use-window-key'
 import { useMessages } from '../../composables/use-i18n'
 import { useBacklogSectionsStore } from '../../stores/backlog-sections'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import BacklogSection from './BacklogSection.vue'
 import EpicRow from './EpicRow.vue'
 import EpicChips from './EpicChips.vue'
@@ -40,7 +40,7 @@ import {
   shownFeatures,
   sunsetCount as sunsetCountOf,
   visibleFeatures
-} from './feature-list'
+} from '../../workflow/feature-list'
 import FeatureFilters from './FeatureFilters.vue'
 import FeatureListEmpty from './FeatureListEmpty.vue'
 import FeatureProblems from './FeatureProblems.vue'

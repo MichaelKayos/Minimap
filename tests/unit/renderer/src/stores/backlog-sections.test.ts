@@ -10,7 +10,7 @@ let api: FakeApi
 beforeEach(() => {
   api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
+vi.mock('../../../../../src/renderer/src/errors/report-error', () => ({ reportError: vi.fn() }))
 
 describe('eingeklappte Abschnitte des Feature Backlogs (workflow-board/49, technik/144)', () => {
   beforeEach(() => {

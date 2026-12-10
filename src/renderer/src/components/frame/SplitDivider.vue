@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { dividerKeyTarget, dividerShareAt } from '../../shell/divider-keys'
+import { dividerKeyTarget, dividerShareAt } from '../../frame/divider-keys'
 import { minShare } from '../../sessions/split-view'
 import { useViewStore } from '../../stores/view'
 

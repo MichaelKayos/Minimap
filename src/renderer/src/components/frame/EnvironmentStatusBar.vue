@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useGitBranchStore } from '../../stores/git-branch'
-import AppIcon from './AppIcon.vue'
+import AppIcon from '../ui/AppIcon.vue'
 
 defineProps<{ path: string }>()
 

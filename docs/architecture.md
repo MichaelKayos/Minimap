@@ -1,6 +1,6 @@
 # Architektur im Überblick
 
-Stand: 9. Dezember 2026 (Branch feature/fundament, nach codebase-quality/71). Beschreibt den Ist-Zustand, nicht das Zielbild. Gründe: [ADR 0015](adr/0015-hauptprozess-als-duenne-schicht.md) (dünner Hauptprozess, Ports), [ADR 0014](adr/0014-ausgaben-und-ereignisse-als-schemas.md) (Vertrag als Schemas), [ADR 0010](adr/0010-komponententests-mit-happy-dom.md) (Logik neben der Komponente). Rezepte für häufige Änderungen: [docs/howto/](howto/README.md). Begriffe: [GLOSSARY.md](../GLOSSARY.md), Abschnitt „Für Entwickler“.
+Stand: 10. Dezember 2026 (Branch feature/fundament, nach codebase-quality/80). Beschreibt den Ist-Zustand, nicht das Zielbild. Gründe: [ADR 0015](adr/0015-hauptprozess-als-duenne-schicht.md) (dünner Hauptprozess, Ports), [ADR 0014](adr/0014-ausgaben-und-ereignisse-als-schemas.md) (Vertrag als Schemas), [ADR 0010](adr/0010-komponententests-mit-happy-dom.md) (Logik außerhalb der Komponente; wo sie liegt, sagt die [Ordnerregel der Oberfläche](#ordnerregel-der-oberfläche)). Rezepte für häufige Änderungen: [docs/howto/](howto/README.md). Begriffe: [GLOSSARY.md](../GLOSSARY.md), Abschnitt „Für Entwickler“.
 
 Kein Umzug in Ordner `features`: Die Ordner bleiben, wie sie sind (Entscheidung in `.scratch/technik/issues/135-entscheidung-ordnerumzug-features.md`).
 
@@ -36,9 +36,52 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 | `src/renderer/src/main.ts`, `src/renderer/src/App.vue` | Einstieg; niemand importiert die Datei `src/renderer/src/main.ts` (Zone renderer-entry, nur `index.html` lädt sie) | alles der Oberfläche außer dem Einstieg |
 | `src/renderer/src/app/` | `src/renderer/src/app/api.ts`: einziger Zugriff auf `window.minimap` | reine Module, shared |
 | `src/renderer/src/stores/` | Pinia: Zustand, `api.*`-Aufrufe, die Daten ändern, `follow()` für Ereignisse | app, composables, reine Module, shared; keine Komponente |
-| `src/renderer/src/composables/` | `use-…` für Komponenten, etwa `src/renderer/src/composables/use-overlay.ts` | app, stores, reine Module, shared; keine Komponente |
-| `src/renderer/src/components/` | `.vue` je Bereich, etwa `src/renderer/src/components/frame/`, `src/renderer/src/components/dialogs/`; `api.*` nur nach Erlaubnisliste | app, stores, composables, reine Module, shared |
-| reine Module: `src/renderer/src/shell/`, `src/renderer/src/sessions/`, `src/renderer/src/explorer/`, `src/renderer/src/preview/`, `src/renderer/src/search/`, `src/renderer/src/canvas/`, `src/renderer/src/terminal/`, `src/renderer/src/start/`, `src/renderer/src/workflow/` | TypeScript ohne `vue`, `pinia` und Store: Entscheidungen der Oberfläche | app, composables, shared |
+| `src/renderer/src/composables/` | TypeScript mit `vue`, das weder Komponente noch Store ist: `use-…` für Komponenten, etwa `src/renderer/src/composables/use-overlay.ts`, und reaktive Modelle aus `create…`, etwa `createEditModel` | app, stores, reine Module, shared; keine Komponente |
+| `src/renderer/src/components/` | nur `.vue` (und ihr CSS), je Bereich, dazu `ui/`, `dialogs/`; `api.*` nur nach Erlaubnisliste | app, stores, composables, reine Module, shared |
+| reine Module: je Bereich ein Ordner (siehe [Ordnerregel der Oberfläche](#ordnerregel-der-oberfläche)) | TypeScript ohne `vue`, `pinia` und Store: Entscheidungen der Oberfläche | app, andere reine Module, shared; aus `composables/` nur die Sprache `src/renderer/src/composables/use-i18n.ts` |
+
+### Ordnerregel der Oberfläche
+
+Jede Datei unter `src/renderer/src/` findet ihren Ordner mit zwei Fragen, in dieser Reihenfolge (codebase-quality/80). Es entscheidet, was die Datei ist und wofür sie gebaut ist, nicht wer sie heute benutzt.
+
+**1. Was ist die Datei?**
+
+| Sie ist … | Ordner |
+|---|---|
+| eine Komponente (`.vue`) | `components/…`, weiter mit Frage 2 |
+| ein Store (`defineStore` von Pinia) | `stores/`, eine Datei je Store |
+| TypeScript, das `vue` braucht (`ref`, `computed`, `watch`, Lebenszyklus, `inject`), aber keine Komponente und kein Store: ein Composable `use…` oder ein reaktives Modell `create…`; auch wenn es Stores benutzt | `composables/`, Dateiname `use-….ts` |
+| der Zugang zu `window.minimap` | `app/` |
+| TypeScript ohne `vue` und `pinia` (auch Worker `*.worker.ts`): ein reines Modul | Ordner seines Bereichs, weiter mit Frage 2 |
+| eine Entscheidung über die Daten selbst (Ticket, Session, Datei), die nichts von der Oberfläche weiß: kein DOM, kein Text aus `m()`, keine Ansicht, keine Taste, kein Knopf; der Hauptprozess könnte sie ebenso brauchen | nicht hier: `src/shared/`. Was die Oberfläche anzeigt oder anbietet (welche Aktion, welcher Status als Wort), bleibt im Bereich |
+
+Unter `components/` liegt kein TypeScript, nur `.vue` und ihr CSS. `assets/` (Schriften) und `styles/` (gemeinsames CSS) halten keinen Code. Die Logik einer Komponente ist ein reines Modul im Ordner ihres Bereichs oder, wenn sie `vue` braucht, ein Composable.
+
+**2. Zu welchem Bereich gehört sie?** Ein Bereich hat zwei Ordner mit demselben Namen: `components/<bereich>/` für seine Komponenten und `<bereich>/` für seine reinen Module. Der Bereich ist der, für den die Datei gebaut ist; was sie nur benutzt (Text, Fehler, Formate, Menüs, andere Bereiche), zählt nicht. So liegen eine Komponente und ihre Logik im selben Bereich.
+
+| Bereich | Wofür |
+|---|---|
+| `canvas` | Canvas-Dateien (`.canvas`) ansehen und bearbeiten |
+| `explorer` | der Dateibaum: Einträge, Symbole, Tasten, Ziehen, Schutz beim Bearbeiten |
+| `search` | Suche nach Dateien und Ordnern (mit Worker) |
+| `preview` | Vorschau und Editor einer Datei: Markdown, Diagramme, Hervorhebung, Speichern |
+| `sessions` | Sessions: Liste, Baum, Raster und Kacheln, Status, Leseansicht, neue Session, Aufbau einer Session bis zum ersten Bild |
+| `terminal` | das Terminal einer Session (xterm): Tasten, Größe, Links, Einfügen, Aussehen |
+| `workflow` | das Board: Tickets, Features, Epics, Vorlagen, Einstellungen des Boards |
+| `setup` | „Projekt einrichten“ |
+| `start` | die Startseite: zuletzt geöffnete Umgebungen, Ordner wechseln |
+| `frame` | der Rahmen des Fensters: was Fenster und Hauptbereich zeigen, Verlauf mit Zurück und Vor, „Gehe zu“, Titelzeile, Seitenleiste, Teiler, Hinweise des Hauptprozesses ans Fenster |
+
+Drei Ordner reiner Module haben keine Komponenten, weil alle Bereiche sie benutzen: `errors/` (Fehler lesbar machen und ins Protokoll melden), `menus/` (Einträge und Tastatur der Menüs, Kürzel je System), `util/` (kleine Helfer ohne Bereich: Formate in der Sprache der App, „nur die letzte Antwort zählt“, Messung). Ein neuer Helfer kommt nur nach `util/`, wenn er zu keinem Bereich gehört.
+
+Zwei Ordner für Komponenten haben keine reinen Module; für sie gilt Frage 2 nicht:
+
+- `components/ui/`: Bausteine, die mehrere Bereiche benutzen und die keinen Store kennen, etwa Symbol, Ladehinweis, Fehlerdetails, Kontextmenü, der Rahmen eines modalen Dialogs. Ein Baustein liegt hier, auch wenn seine Logik in einem Ordner ohne Komponenten liegt (Kontextmenü: `menus/`).
+- `components/dialogs/`: Dialoge, die das Fenster als Ganzes öffnet (aus `src/renderer/src/App.vue` oder über `src/renderer/src/stores/dialogs.ts`), etwa „Neue Session“, „Umbenennen“, „Beenden?“. Ein Dialog, den nur ein Bereich öffnet, liegt in dessen Ordner (Board: `components/workflow/`).
+
+**Warum reine Module die Sprache importieren dürfen:** `m()` und `currentLocale()` aus `src/renderer/src/composables/use-i18n.ts` lesen die Sprache, die die Oberfläche einmal hält. Ein reines Modul, das Text baut, ruft sie auf, statt jeden Text als Parameter zu bekommen; aufgerufen in einem `computed` oder einer Vorlage folgt der Text so jedem Wechsel. Das Modul selbst legt keinen reaktiven Zustand an. Jedes andere Composable bleibt reinen Modulen verboten; braucht eines nur einen Typ daraus, gehört der Typ in das reine Modul.
+
+**Geprüft:** fallow (`.fallowrc.jsonc`) und ESLint (`allowedModules.vue` in `eslint.config.js`) nach demselben Modell: Komponente ist nur `components/**/*.vue`; TypeScript außerhalb von `stores/`, `composables/` und dem Einstieg ist ein reines Modul (ESLint: ohne `vue` und `pinia`; fallow: ohne Store, Komponente und Composable außer der Sprache, Zone `renderer-language`). Ein `.ts` unter `components/` gilt darum als reines Modul.
 
 ## Was wohin gehört
 
@@ -51,8 +94,8 @@ Drei Prozesse: Hauptprozess (Node und Electron), Preload, Oberfläche (Vue 3 und
 - **Verkehr zwischen Oberfläche und Hauptprozess**: nur über den Vertrag: `request` (Ergebnis), `message` (ohne Warten), `event` (vom Hauptprozess). Wann Anfrage, wann Nachricht: Kommentar oben in `src/shared/contract/define.ts`.
 - **Text der Oberfläche**: im Katalog, deutsch und englisch ([ADR 0005](adr/0005-eigener-katalog-statt-vue-i18n.md)). Logs bleiben deutsch.
 - **Ändern aus der Oberfläche**: im Store. Komponenten rufen nur Einträge, die der Vertrag als lesend markiert (`reads: true`, technik/172), dazu vorläufig `componentApiTemporary` in `eslint.config.js`; Ereignisse (`on…`) und `api.host` immer.
-- **Logik einer Komponente**: in ein reines Modul oder eine `.ts` neben der Komponente, nicht in die `.vue`.
-- **Tasten am Fenster**: `useWindowKey` aus `src/renderer/src/composables/use-window-key.ts`. Overlays melden sich im Stapel an (`src/renderer/src/stores/overlays.ts`); `src/renderer/src/components/dialogs/ModalDialog.vue` tut das selbst.
+- **Logik einer Komponente**: in ein reines Modul im Ordner ihres Bereichs oder, wenn sie `vue` braucht, in ein Composable; nicht in die `.vue` und nicht als `.ts` unter `components/` ([Ordnerregel der Oberfläche](#ordnerregel-der-oberfläche)).
+- **Tasten am Fenster**: `useWindowKey` aus `src/renderer/src/composables/use-window-key.ts`. Overlays melden sich im Stapel an (`src/renderer/src/stores/overlays.ts`); `src/renderer/src/components/ui/ModalDialog.vue` tut das selbst.
 - **Gemerkter Zustand der Oberfläche**: über `api.*` in die App-Daten, nie `localStorage`.
 
 ## Richtung → Werkzeug
@@ -65,7 +108,7 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 | ports nur shared; adapters nur ports und shared | fallow | `tests/lint/richtungen.test.ts` |
 | Nur app und ipc importieren aus `src/main/ipc/`; nur der Einstieg kennt app | fallow | `tests/lint/richtungen.test.ts` |
 | Preload und Oberfläche importieren nichts aus `src/main/` | fallow | `tests/lint/richtungen.test.ts` |
-| Schichten der Oberfläche: Store und Composable ohne Komponente, reines Modul ohne Store und Komponente, API-Zugang ohne Store, niemand importiert den Einstieg | fallow | `tests/lint/richtungen.test.ts` |
+| Schichten der Oberfläche: Store und Composable ohne Komponente, reines Modul ohne Store, Komponente und Composable außer der Sprache (Zone `renderer-language`), Komponente nur `.vue`, API-Zugang ohne Store, niemand importiert den Einstieg | fallow | `tests/lint/richtungen.test.ts` |
 | `src/` importiert nichts aus `tests/`; Unit-Tests wie ihr Ordner | fallow | `tests/lint/richtungen.test.ts` |
 | Funktionen importieren Adapter nur als Typ | ESLint (`allowedModules.adapters`), Ratsche | `tests/lint/grenzen.test.ts`, `tests/lint/unterdrueckungen.test.ts` |
 | Funktionen im Hauptprozess nur über ihre Einstiegsdatei `index.ts`; Ordner ohne Kreis; ein neuer Ordner braucht eine Zone | fallow (`.fallowrc.main.jsonc`) | `tests/lint/ordner-des-hauptprozesses.test.ts` |
@@ -74,7 +117,7 @@ Jede Regel hat genau ein Werkzeug (codebase-quality/75). **fallow** (`boundaries
 | Node-Module nicht in shared, ports und Oberfläche; `node:fs`, `node:child_process` nur in adapters und app; Board und Einrichtung nur über den Port `environmentFiles` | ESLint (`node`, `fs`, `childProcess`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | `node-pty`, `chokidar`, Agent SDK, Claude-Dateien, Plattform-Objekt nur in ihrem Adapter bzw. im Zusammenbau | ESLint (`allowedModules`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | Den chokidar-Adapter importiert nur der Zusammenbau, Typen alle | ESLint (`allowedModules.fileWatcher`) | `tests/lint/grenzen.test.ts` |
-| Reine Module der Oberfläche ohne `vue`, `pinia` | ESLint (`allowedModules.vue`) | `tests/lint/schichten-der-oberflaeche.test.ts` |
+| Reine Module der Oberfläche ohne `vue`, `pinia`; ein `.ts` unter `components/` gilt als reines Modul | ESLint (`allowedModules.vue`) | `tests/lint/schichten-der-oberflaeche.test.ts` |
 | `ipcMain`, `app.getPath` und Verwandte nur im Zusammenbau (und ipc bzw. der Hülle der App) | ESLint (`allowedCalls`) | `tests/lint/grenzen.test.ts`, `tests/lint/luecken-der-regeln.test.ts` |
 | `process.platform` nur in der Auswahl der Plattform | ESLint (`no-restricted-properties`) | `tests/lint/grenzen.test.ts` |
 | Komponente ändert nichts am Backend | ESLint (`allowedCalls.componentApi`, liest `reads` aus dem Vertrag) | `tests/lint/komponenten-ohne-schreiben.test.ts` |
@@ -99,7 +142,7 @@ Das Muster (Paket 2.12, technik/173): Ein Ergebnis trägt den Wert (Aktionen: `{
 Gespeicherte und fremde Dateien (Einstellungen, Fensterzustand, zuletzt geöffnete Umgebungen, Auswahl für neue Sessions) liest man mit Valibot-Schemas statt mit Casts: ungültige Teile fallen auf Vorgabewerte (`orUndefined` in `src/shared/util/lenient.ts` für „ungültig gilt als nicht gesetzt“), nie auf einen Absturz. „Ist ein Objekt“ beantwortet nur `isRecord` in `src/shared/util/as-object.ts` (`asObject` macht daraus ein leeres Objekt).
 
 - Ports liefern Gründe statt Ausnahmen: `Refused<R>` mit `reason` aus `FileReason` (Liste in `src/shared/file-problem.ts`, Bedeutung an `src/main/ports/environment-files.ts`), etwa `ReadTextResult = TextVersion | Refused<…>`. Prüfen mit `'reason' in result`. Beim Schreiben im Board übersetzt nur `writeOutcome` aus `FileReason` (`changed`, `exists`, `refused`, sonst `failed` mit `FileProblem`); daneben Canvas (`src/main/explorer/canvas-file.ts`) und Editor (`saveProblemText`, Meldung als Text).
-- Über den Vertrag geht ein Dateifehler als Daten, `{ kind: 'failed', reason, entry }` (`FileProblem`, Schema `fileProblemFields` in `src/shared/contract/values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems. Die Oberfläche übersetzt ihn an einer Stelle: `fileProblemText` in `src/shared/file-problem.ts`, in der Oberfläche `fileProblemMessage` (`src/renderer/src/shell/readable-error.ts`). Seit technik/164.
+- Über den Vertrag geht ein Dateifehler als Daten, `{ kind: 'failed', reason, entry }` (`FileProblem`, Schema `fileProblemFields` in `src/shared/contract/values.ts`), nie als Text wie `"locked: <pfad>"` und nie als Meldung des Systems. Die Oberfläche übersetzt ihn an einer Stelle: `fileProblemText` in `src/shared/file-problem.ts`, in der Oberfläche `fileProblemMessage` (`src/renderer/src/errors/readable-error.ts`). Seit technik/164.
 - Aktionen an Sessions liefern `{ ok: true, … }` oder `{ ok: false, failure }` mit `Failure` aus `src/shared/failure.ts` (`kind: FailureKind`, `message`).
 - Wirft ein Handler, macht `src/main/ipc/router.ts` daraus mit `ipcError` einen markierten Fehler; die Oberfläche liest ihn mit `remoteFailure`. Ein `Failed` trägt seine Art, alles andere wird `unexpected`; diesen protokolliert der Router. Die Oberfläche zeigt für `unexpected` einen allgemeinen Satz und den rohen Text nur unter „Details“ (`readableError`). Wer aus einem Fehler ein `Failure` braucht, nimmt `failureFrom` (in der Oberfläche `readableFailure`): Es behält die Art.
 - Daneben gibt es weitere `*Result`-Typen mit eigener Form (Review `docs/review/foundation-review-2.md`, Abschnitt 7).

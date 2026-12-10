@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SetupPlanItem } from '../../../../shared/setup/model'
 import { useMessages } from '../../composables/use-i18n'
-import { splitPath, type SetupRow } from './plan-groups'
+import { splitPath, type SetupRow } from '../../setup/plan-groups'
 
 /**
  * Eine Zeile in `SetupPlanList`: ein Pfad und was damit geschieht, oder ein

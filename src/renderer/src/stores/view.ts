@@ -10,10 +10,10 @@ import {
   terminalOf,
   viaOf,
   type ViewEvent
-} from '../shell/main-view'
+} from '../frame/main-view'
 import * as split from '../sessions/split-view'
 import type { Half, Side } from '../sessions/split-view'
-import type { View } from '../shell/view-history'
+import type { View } from '../frame/view-history'
 
 /**
  * Was der Hauptbereich zeigt (technik/136): die eine `View` dieses Fensters.

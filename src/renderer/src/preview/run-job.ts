@@ -2,7 +2,7 @@ import { highlightCode } from './highlight'
 import { languageOf } from './language'
 import { renderMarkdown } from './markdown'
 import type { RenderJob, RenderResult } from './render-job'
-import { reportError } from '../shell/report-error'
+import { reportError } from '../errors/report-error'
 
 /** Was der Arbeits-Thread mit einem Auftrag tut. Scheitert ein Text, fehlt nur sein Ergebnis. */
 export async function runJob(job: RenderJob): Promise<RenderResult> {

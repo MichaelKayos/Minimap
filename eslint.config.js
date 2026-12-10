@@ -137,15 +137,16 @@ export const allowedModules = {
     message:
       'Der Hauptprozess importiert aus adapters/ nur Typen. Sonst gilt der Port aus src/main/ports; der Zusammenbau (src/main/app) reicht den Adapter weiter.'
   },
-  // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow).
+  // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow). Komponenten sind nur
+  // .vue-Dateien: Ein .ts unter components/ gilt als reines Modul, wie in .fallowrc.jsonc (codebase-quality/80).
   vue: {
     paths: ['vue', 'pinia'],
     in: ['src/renderer/src/**/*.ts'],
-    allowed: ['stores', 'composables', 'components', 'main.ts'].map(
-      (name) => `src/renderer/src/${name}${name.endsWith('.ts') ? '' : '/**'}`
+    allowed: ['stores/**', 'composables/**', 'components/**/*.vue', 'main.ts'].map(
+      (glob) => `src/renderer/src/${glob}`
     ),
     message:
-      'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/).'
+      'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/). Unter components/ liegen nur .vue-Dateien.'
   }
 }
 

@@ -7,8 +7,8 @@
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
-import ErrorDetails from './ErrorDetails.vue'
-import LoadingNotice from './LoadingNotice.vue'
+import ErrorDetails from '../ui/ErrorDetails.vue'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 
 defineProps<{ empty: boolean }>()
 

@@ -11,9 +11,9 @@ import type { Failure } from '../../../../shared/failure'
 import type { Session } from '../../../../shared/session'
 import type { TerminalSize } from '../../../../shared/terminal'
 import type { Half } from '../../sessions/split-view'
-import type { Build } from '../../start/start-steps'
+import type { Build } from '../../sessions/start-steps'
 import SessionHeader from '../sessions/SessionHeader.vue'
-import StartSteps from '../start/StartSteps.vue'
+import StartSteps from '../sessions/StartSteps.vue'
 import StartTerminal from './StartTerminal.vue'
 
 defineProps<{

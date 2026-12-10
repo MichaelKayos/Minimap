@@ -13,7 +13,7 @@ import { followValue } from '../../../shared/contract/follow-value'
 import { announce } from '../composables/use-announcer'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
-import { reportError } from '../shell/report-error'
+import { reportError } from '../errors/report-error'
 
 /** Was der Statusbereich außer der Prüfung nennen kann. */
 type BackgroundTask = 'overviews'

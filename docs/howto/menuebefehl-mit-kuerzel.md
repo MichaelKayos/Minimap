@@ -11,13 +11,13 @@ Beispiele: „Gehe zu → Explorer“ und „Gehe zu → Sessions“ mit Strg+Um
 3. Register: Eintrag in `appMenuCommands` in `src/shared/app-menu-commands.ts` mit `title`, `keys: menuKey('…')` und `enabled` (etwa `inEnvironment`). Die Kennung ist die `id` im nativen Menü.
 4. Liste in `tests/unit/main/menu/app-menu-items.test.ts`: Der Fall „leitet die Einträge für Umgebung und Claude Code … ab“ nennt jede Kennung mit `enabled: inEnvironment`.
 
-Tooltips mit Kürzel nehmen es aus `shortcutsFor` in `src/renderer/src/shell/shortcuts.ts`; dort ist nichts zu ändern.
+Tooltips mit Kürzel nehmen es aus `shortcutsFor` in `src/renderer/src/menus/shortcuts.ts`; dort ist nichts zu ändern.
 
 ## Weg „Gehe zu“ (Ereignis `go.requested` gibt es schon)
 
 5. `src/shared/contract/go.ts`: Name in `GoCommand` und in `goCommands`. Kein neuer Eintrag im Vertrag, kein Zähler.
 6. `src/main/adapters/electron/menu-template.ts`: `...goItem('…')` im Untermenü `go`.
-7. `src/renderer/src/shell/go-commands.ts`: was `planGo` für den Befehl plant.
+7. `src/renderer/src/frame/go-commands.ts`: was `planGo` für den Befehl plant.
 8. `src/renderer/src/components/frame/EnvironmentView.vue`: den Plan in `goTo` ausführen.
 
 ## Weg mit eigenem Ereignis (wie „Datei suchen“)
@@ -31,7 +31,7 @@ Tooltips mit Kürzel nehmen es aus `shortcutsFor` in `src/renderer/src/shell/sho
 ## Tests
 
 - `tests/unit/shared/menu-keys.test.ts` (Kürzel je System), `tests/unit/main/adapters/electron/menu-template.test.ts` (Eintrag, Kürzel, gesperrt ohne Umgebung), `tests/unit/main/menu/app-menu-items.test.ts` (was `menu.ts` nachschaltet).
-- „Gehe zu“: `tests/unit/renderer/src/shell/go-commands.test.ts`.
+- „Gehe zu“: `tests/unit/renderer/src/frame/go-commands.test.ts`.
 - E2E: Eintrag über den Treiber klicken, `host.menu.clickId('kennung')` (`tests/e2e/support/driver.mjs`).
 
 Dateien: Weg „Gehe zu“ 8 im Quelltext, dazu 1 Test mit fester Liste. Eigenes Ereignis 9 im Quelltext (Schritte 1 bis 3 und 5 bis 8, Texte zweifach, `MenuActions` und Vorlage getrennt seit technik/169, bis Paket 3.1), dazu 1 Testdatei mit fester Liste (Menü); vor technik/172 kam der Zähler des Vertrags dazu.

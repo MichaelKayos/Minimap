@@ -10,13 +10,13 @@ import type { Ticket } from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { droppedPath, isFileDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
-import { reportError } from '../../shell/report-error'
+import { reportError } from '../../errors/report-error'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useWorkflowStore } from '../../stores/workflow'
-import AppIcon from '../frame/AppIcon.vue'
-import FileSearch from '../explorer/FileSearch.vue'
-import { referenceToAdd } from './ticket-view'
+import AppIcon from '../ui/AppIcon.vue'
+import FileSearch from '../search/FileSearch.vue'
+import { referenceToAdd } from '../../workflow/ticket-view'
 
 const props = defineProps<{ ticket: Ticket; readOnly: boolean; busy: boolean }>()
 /** Ob die Dateisuche offen ist: Esc gehört dann ihr, nicht den Details. */

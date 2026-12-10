@@ -11,8 +11,9 @@ import { useEditingStore } from '../../stores/editing'
 import { useSessionsStore } from '../../stores/sessions'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
-import { fileSessionContext } from '../../shell/workspace-view'
+import { useWorkflowStore } from '../../stores/workflow'
+import type { TemplateChoice } from '../../workflow/template-picker'
+import { fileSessionContext } from '../../frame/workspace-view'
 import AskDialog from './AskDialog.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
@@ -20,7 +21,7 @@ import StopQuestionDialog from './StopQuestionDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 
 // Die Dateisuche erst beim ersten Öffnen laden: Sie gehört nicht zum ersten Bild (Budget des Einstiegs).
-const FileSearch = defineAsyncComponent(() => import('../explorer/FileSearch.vue'))
+const FileSearch = defineAsyncComponent(() => import('../search/FileSearch.vue'))
 
 const emit = defineEmits<{ openFound: [path: string] }>()
 

@@ -1,5 +1,5 @@
 import type { Content } from '../../../../../../src/renderer/src/sessions/split-view'
-import type { View } from '../../../../../../src/renderer/src/shell/view-history'
+import type { View } from '../../../../../../src/renderer/src/frame/view-history'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../../../../../src/shared/session'

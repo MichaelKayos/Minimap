@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { measureAfterPaint } from '../../shell/performance'
-import { shortcutsFor } from '../../shell/shortcuts'
-import LoadingNotice from '../frame/LoadingNotice.vue'
+import { measureAfterPaint } from '../../util/performance'
+import { shortcutsFor } from '../../menus/shortcuts'
+import LoadingNotice from '../ui/LoadingNotice.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { startFileDrag } from '../../explorer/file-drag'
 import {

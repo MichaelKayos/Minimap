@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import type { Build } from '../../../../../src/renderer/src/start/start-steps'
+import type { Build } from '../../../../../src/renderer/src/sessions/start-steps'
 import {
   availableSessions,
   badgeFor,

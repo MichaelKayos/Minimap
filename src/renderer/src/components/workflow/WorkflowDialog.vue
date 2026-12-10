@@ -9,9 +9,9 @@
 import { onMounted, useId, useTemplateRef } from 'vue'
 import { appShortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
-import AppIcon from '../frame/AppIcon.vue'
-import ModalDialog from '../dialogs/ModalDialog.vue'
-import { dialogKey, type DialogKeyEvent } from './dialog-keys'
+import AppIcon from '../ui/AppIcon.vue'
+import ModalDialog from '../ui/ModalDialog.vue'
+import { dialogKey, type DialogKeyEvent } from '../../workflow/dialog-keys'
 
 const props = defineProps<{
   title: string

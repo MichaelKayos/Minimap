@@ -63,12 +63,14 @@ import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../composables/use-i18n'
-import { errorText, fileProblemMessage } from '../shell/readable-error'
-import { reportError } from '../shell/report-error'
+import { errorText, fileProblemMessage } from '../errors/readable-error'
+import { reportError } from '../errors/report-error'
 import { noticeTone } from '../workflow/workflow-notices'
+import type { TemplateChoice } from '../workflow/template-picker'
+import type { PendingChange } from '../workflow/ticket-view'
 import { useSessionsStore } from './sessions'
-import { viaOf } from '../shell/main-view'
-import type { TicketLink } from '../shell/dialog-preset'
+import { viaOf } from '../frame/main-view'
+import type { TicketLink } from '../sessions/dialog-preset'
 import { useNewSessionStore } from './new-session'
 import { NOTICE_TTL, useNoticesStore, type NoticeAction } from './notices'
 import { useTerminalsStore } from './terminals'
@@ -76,23 +78,6 @@ import { useViewStore } from './view'
 import { epicActions } from './workflow-epics'
 
 type WorkflowView = 'features' | 'board'
-
-/**
- * Mit welcher Vorlage eine Session startet (session-templates/05): ohne Wahl
- * die Standard-Vorlage des Einstiegs. `text` ist der im Auswahldialog
- * geänderte Prompt; er gilt wörtlich für genau diese Session, die Vorlage
- * bleibt, wie sie ist.
- *
- * `withOptions`: „Mit Optionen…“ im Auswahldialog (session-templates/11).
- * Statt gleich zu starten, öffnet sich der Dialog „Neue Session“ mit diesem
- * Prompt; bei einem Ticket mit dessen Block (Spalte beim Start, Hinweis auf
- * verknüpfte Sessions), und die Session hängt danach am Ticket.
- */
-export interface TemplateChoice {
-  template: SessionTemplate
-  text?: string | undefined
-  withOptions?: boolean | undefined
-}
 
 /**
  * Eine Anfrage an Vorlagen, die selbst scheiterte: Der Router hat den Fehler
@@ -112,22 +97,6 @@ export interface StartQuestion {
 interface TicketStart {
   entry?: TemplateEntry | undefined
   choice?: TemplateChoice | undefined
-}
-
-/**
- * Eine Änderung, die nicht geschrieben wurde: weil sich die Datei inzwischen
- * geändert hat (`changed`) oder das Schreiben scheiterte (`failed`). Sie
- * bleibt je Ticket stehen, bis sie erneut angewandt oder verworfen wird,
- * auch wenn dazwischen ein anderes Ticket offen ist.
- */
-interface PendingChange {
-  path: string
-  change: TicketChange
-  reason: 'changed' | 'failed'
-  /** Was die Änderung war, in Worten: „Kriterium „b“ abhaken“. */
-  description: string
-  /** Bei `failed`: was das System sagte. */
-  message?: string | undefined
 }
 
 /**

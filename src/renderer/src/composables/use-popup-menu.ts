@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { menuKey, menuToggleKey } from '../shell/menu-keyboard'
+import { menuKey, menuToggleKey } from '../menus/menu-keyboard'
 import { useOverlay } from './use-overlay'
 
 type OpenFocus = 'current' | 'last'
