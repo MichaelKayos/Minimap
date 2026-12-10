@@ -4,7 +4,7 @@
  * nächste. Der Store `stores/view.ts` hält sie; der Verlauf (`view-history.ts`)
  * merkt sich Ansichten und setzt sie bei Zurück und Vor wieder.
  *
- * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/37):
+ * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/46):
  * beliebig viele, neben- und untereinander (app-rahmen/38). Genau eins ist aktiv.
  */
 import type { PaneId } from '../../../shared/pane'

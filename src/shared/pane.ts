@@ -1,5 +1,5 @@
 /**
- * Die ID eines Feldes im Hauptbereich (app-rahmen/37, Begriff **Feld** in `GLOSSARY.md`).
+ * Die ID eines Feldes im Hauptbereich (app-rahmen/46, Begriff **Feld** in `GLOSSARY.md`).
  * Jedes Feld behält seine ID, solange es lebt. Daran hängen Vorschau- und
  * Canvas-Slot im Hauptprozess, die Rückfragen und der Fokus. Die Oberfläche
  * vergibt sie fortlaufend: `p1`, `p2`, …; eine neue ID hat eine höhere Nummer

@@ -1,5 +1,5 @@
 /**
- * Die Anordnung der Felder im Hauptbereich (app-rahmen/37, Plan
+ * Die Anordnung der Felder im Hauptbereich (app-rahmen/46, Plan
  * `.scratch/app-rahmen/specs/felder.md`, Begriffe **Feld** und **Anordnung** in
  * `GLOSSARY.md`): ein Baum. Ein Blatt ist ein Feld mit fester ID, ein innerer
  * Knoten eine Teilung mit Richtung, Kindern und deren Anteilen in Prozent.

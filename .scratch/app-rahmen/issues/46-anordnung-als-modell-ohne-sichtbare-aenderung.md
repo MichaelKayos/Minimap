@@ -4,7 +4,7 @@ references:
   - .scratch/app-rahmen/specs/felder.md
 ---
 
-# 37: Anordnung als Modell, ohne sichtbare Änderung
+# 46: Anordnung als Modell, ohne sichtbare Änderung
 
 **What to build:** Das Modell der zwei Hälften (`Half = 'primary' | 'secondary'`) wird zu einem Baum aus Feldern mit fester ID. Stores, Verträge und Oberfläche arbeiten mit Feld-IDs; für den Nutzer ändert sich nichts.
 
@@ -63,10 +63,10 @@ Seit PR 20 (`e3698ec2`) bekommt eine Session nach `/clear` eine neue ID, und `fo
 
 ## Comments
 
-**2026-12-09, Umsetzung (app-rahmen/37):**
+**2026-12-09, Umsetzung (app-rahmen/46):**
 
 - Modell: `src/renderer/src/layout.ts` (rein, ohne Vue; Baum aus `Pane`/`Split`, `single`, `panes`, `paneById`, `findPane`, `paneOfSession`, `paneOfFile`, `replace`, `activate`, `followSession`, `split` in vier Richtungen, `close` mit Auflösen, `neighbour`, `setShare` mit Grenze als Parameter, Vorgabe `minShare = 15`, `sameShape`, `withSharesOf`, `evenShares`, `layoutKey`). IDs `p1`, `p2`, … vergibt der Store `stores/view.ts` fortlaufend; Hilfen und die Prüfung (`PANE_ID`) in `src/shared/pane.ts`. `main-view.ts` führt die Anordnung im Eintrag „offen“; `split-view.ts` zeichnet nur noch. Das ältere Feld (kleinste Nummer) steht wie bisher am Hauptplatz von `EnvironmentView.vue`, das andere in `BesidePane.vue` (vorher `SecondHalf.vue`; `TerminalHalf.vue` heißt jetzt `PaneTerminal.vue`), damit das DOM gleich bleibt.
-- Unit-Tests: `tests/unit/renderer/src/layout.test.ts` (35 Fälle: Teilen links/rechts/oben/unten, Schließen und Auflösen, Ersetzen, Aktiv, `followSession` „nach /clear folgt das Feld der neuen ID“, Feld nach Inhalt, Nachbar, Grenze des Teilers), `pane-slots.test.ts`, `main-view.test.ts`, `split-view.panes.test.ts`; Hauptprozess: `preview-watch.test.ts` und `canvas-watch.test.ts` je „hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/37)“, Vertrag `tests/unit/shared/contract/preview.test.ts` (lehnt `'primary'`, `'p0'`, `'p1234567890'` u. a. ab).
+- Unit-Tests: `tests/unit/renderer/src/layout.test.ts` (35 Fälle: Teilen links/rechts/oben/unten, Schließen und Auflösen, Ersetzen, Aktiv, `followSession` „nach /clear folgt das Feld der neuen ID“, Feld nach Inhalt, Nachbar, Grenze des Teilers), `pane-slots.test.ts`, `main-view.test.ts`, `split-view.panes.test.ts`; Hauptprozess: `preview-watch.test.ts` und `canvas-watch.test.ts` je „hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/46)“, Vertrag `tests/unit/shared/contract/preview.test.ts` (lehnt `'primary'`, `'p0'`, `'p1234567890'` u. a. ab).
 - `npm run check`: Typecheck und Lint grün; Unit 4 failed / 5097 passed (Lauf auf dem Stand des Folge-Commits), alle vier schon vor der Änderung rot (HEAD c6b47fb6): `tests/lint/speicher-der-oberflaeche.test.ts` „meldet localStorage.getItem('a') in src/renderer“, `tests/unit/main/adapters/node-files/conformance.test.ts` „writeText nennt den Grund: Ordner fehlt…“, `tests/unit/main/adapters/chokidar/file-watcher.test.ts` „meldet rescan, wenn ein anderer Ordner an die Stelle der Wurzel umbenannt wird, und folgt ihm“, `tests/lint/oberflaeche-links.test.ts` „hat keine Vorlage in src/renderer mit target="_blank"“ (Zeitüberschreitung, wackelt). Weil `npm test` rot ist, läuft der Quality-Schritt von `check` nicht; einzeln: `npm run quality` Exit 0. `npx vitest run tests/unit/renderer`: 255 Dateien, 2655 Fälle grün.
 - `npm run quality:change -- --base origin/feature/new-areas-codebase-quality-session-templates`: „No introduced issues in 91 changed files“, Exit 0.
 - Einstiegsbudget: `scripts/entry-budget.json` von 1194898 auf 1215453 Bytes angehoben (gewollter Zuwachs durch das Modul der Anordnung; gemessen 1267378, vorher 1246823, Grenze mit 5 % jetzt 1276225).

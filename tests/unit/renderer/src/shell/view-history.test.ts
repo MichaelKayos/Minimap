@@ -102,7 +102,7 @@ describe('historyView', () => {
     expect(viewKey(session('a'))).not.toBe(viewKey(fromFeatures))
   })
 
-  it('eine Anordnung: ohne Anteile im Verlauf, der Schlüssel ohne IDs (app-rahmen/37)', () => {
+  it('eine Anordnung: ohne Anteile im Verlauf, der Schlüssel ohne IDs (app-rahmen/46)', () => {
     const file = { kind: 'file', path: 'x.md' } as const
     const split = openView(file, { side: 'right', content: file })
     const moved: View = { ...split, layout: setShare(split.layout, [], 0, 30) }

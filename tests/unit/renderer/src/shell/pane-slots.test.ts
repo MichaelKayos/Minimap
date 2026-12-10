@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { slotOwners } from '../../../../../src/renderer/src/shell/pane-slots'
 import { byAge, inScope, paneIdOf, paneNumber, PANE_ID } from '../../../../../src/shared/pane'
 
-describe('slotOwners: Wer den Slot eines Feldes räumt (app-rahmen/37)', () => {
+describe('slotOwners: Wer den Slot eines Feldes räumt (app-rahmen/46)', () => {
   it('die alte Ansicht geht zuerst: Sie räumt, die neue nimmt den Slot danach', () => {
     const slots = slotOwners()
     const old = {}

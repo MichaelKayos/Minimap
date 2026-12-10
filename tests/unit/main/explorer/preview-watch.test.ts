@@ -151,7 +151,7 @@ describe('showPreview', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/37)', async () => {
+  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/46)', async () => {
     await writeFile(join(environment, 'a.txt'), 'eins')
     await writeFile(join(environment, 'b.txt'), 'B')
     const send = vi.fn()

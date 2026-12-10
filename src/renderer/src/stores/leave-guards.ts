@@ -5,7 +5,7 @@ import { useEditingStore } from './editing'
 /**
  * Wer den Hauptbereich verlassen darf: Dateien mit Änderungen fragen, eine
  * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (technik/136).
- * Beides hängt je Feld an seiner ID (app-rahmen/37).
+ * Beides hängt je Feld an seiner ID (app-rahmen/46).
  */
 export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   const editing = useEditingStore()

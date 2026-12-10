@@ -8,7 +8,7 @@ import { preview } from '../../../../src/shared/contract/preview'
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
 describe('Vertrag Vorschau', () => {
-  it('nimmt als Slot nur eine Feld-ID (app-rahmen/37)', () => {
+  it('nimmt als Slot nur eine Feld-ID (app-rahmen/46)', () => {
     expect(accepts(preview.show.input, { slot: 'p1', path: 'a.txt' })).toBe(true)
     expect(accepts(preview.show.input, { slot: 'p123456789' })).toBe(true)
     for (const slot of ['primary', 'secondary', 'p0', 'p', 'P1', 'p1x', 'p1234567890', '', 3]) {

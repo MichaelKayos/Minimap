@@ -226,7 +226,7 @@ describe('showCanvas', () => {
     scopes.endScopeOf(contents)
   })
 
-  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/37)', async () => {
+  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/46)', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     await writeFile(join(environment, 'b.canvas'), 'B')
     const { contents, send } = page()

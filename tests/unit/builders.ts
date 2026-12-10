@@ -11,7 +11,7 @@ import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflo
 type OpenView = Extract<View, { kind: 'open' }>
 
 /**
- * Eine offene Ansicht (app-rahmen/37): `base` im Feld `p1`, mit `beside` ein
+ * Eine offene Ansicht (app-rahmen/46): `base` im Feld `p1`, mit `beside` ein
  * zweites Feld `p2` an der Seite `side`, aktiv ohne Angabe das zweite.
  */
 export function openView(
