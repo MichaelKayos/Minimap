@@ -616,4 +616,58 @@ describe('createWorktrees', () => {
     expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/05-y.md'])
     scopes.endScopeOf(window)
   })
+
+  it('hält für das Board die committeten Tickets des Features, nur bei Worktrees eines Features und nur, wenn sich ein Commit bewegt (worktree-management/12)', async () => {
+    let head = 'aaaa'
+    let diff: GitRun = gitOutput('tickets/a/issues/04-x.md\0')
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: () =>
+        listing([
+          { path: '/repo.worktrees/a', branch: 'minimap/a/feature', head },
+          { path: '/repo.worktrees/a-01', branch: 'minimap/a/01-eins' }
+        ]),
+      status: CLEAN,
+      countCommits: gitOutput('1\n'),
+      committedPaths: () => diff
+    })
+    const scopes = createWindowScopes(vi.fn())
+    const worktrees = createWorktrees({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a', '/repo.worktrees/a-01'),
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged: vi.fn(),
+      rootOf: async () => 'tickets'
+    })
+    const committedOf = (path: string) => worktrees.viewsOf('/repo').find((view) => view.path === path)?.committed
+    const window = page(9)
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() => expect(committedOf('/repo.worktrees/a')).toEqual(['tickets/a/issues/04-x.md']))
+    // Im Hauptordner, Basis vor dem Branch, nur der Ordner der Tickets seines Features.
+    expect(cli.calls.filter(({ command }) => command === 'committedPaths').map(({ args }) => args)).toEqual([
+      ['/repo', 'main', 'minimap/a/feature', 'tickets/a/issues/']
+    ])
+    expect(committedOf('/repo.worktrees/a-01')).toEqual([])
+    // Ohne neuen Commit kein neuer Aufruf.
+    worktrees.sessionsChanged('/repo')
+    await settle(20)
+    expect(commands(cli, 'committedPaths')).toBe(1)
+    // Sagt Git nichts Lesbares, gilt der letzte Stand.
+    head = 'bbbb'
+    diff = gitOutput('', 128)
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() => expect(commands(cli, 'committedPaths')).toBe(2))
+    expect(committedOf('/repo.worktrees/a')).toEqual(['tickets/a/issues/04-x.md'])
+    // Ein neuer Commit: neu gefragt.
+    head = 'cccc'
+    diff = gitOutput('tickets/a/issues/04-x.md\0tickets/a/issues/05-y.md\0')
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() =>
+      expect(committedOf('/repo.worktrees/a')).toEqual(['tickets/a/issues/04-x.md', 'tickets/a/issues/05-y.md'])
+    )
+    scopes.endScopeOf(window)
+  })
 })

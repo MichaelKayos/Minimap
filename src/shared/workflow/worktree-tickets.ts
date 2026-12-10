@@ -10,8 +10,10 @@
  * (Anzeige und Schreiben meinen dieselbe Datei); jeder Worktree für Tickets,
  * die es im Hauptordner nicht gibt; der Worktree eines Features für ein Ticket
  * seines Features nur, wenn sein Agent es dort geändert hat: Die Fassung weicht
- * vom Hauptordner ab, und `git status` im Worktree nennt die Datei. Eine alte
- * Kopie aus dem Anlegen verdrängt so nie die Fassung im Hauptordner.
+ * vom Hauptordner ab, und die Datei ist dort geändert, nicht committet (`git
+ * status` im Worktree nennt sie) oder committet (auf seinem Branch seit der
+ * Abzweigung von der Basis). Eine alte Kopie aus dem Anlegen verdrängt so nie
+ * die Fassung im Hauptordner.
  */
 import type { WorktreeOwner, WorktreeView } from '../git/worktrees'
 import { worktreeName } from '../git/worktrees'
@@ -19,16 +21,21 @@ import type { Ticket, WorkflowSnapshot } from './model'
 
 /**
  * Ein Worktree, wie der Beobachter ihn dem Board meldet: dazu die Pfade, die
- * `git status` darin als geändert oder neu nennt, relativ zum Worktree mit `/`
- * (ein ganz neuer Ordner als `name/`). Nicht für die Seite.
+ * `git status` darin als geändert oder neu nennt (`changed`, ein ganz neuer
+ * Ordner als `name/`), und die Tickets seines Features, die auf seinem Branch
+ * seit der Abzweigung von der Basis committet sind (`committed`, nur beim
+ * Worktree eines Features). Beide relativ zum Worktree mit `/`. Nicht für die Seite.
  */
-export type ViewWithChanges = WorktreeView & { changed?: readonly string[] }
+export type ViewWithChanges = WorktreeView & { changed?: readonly string[]; committed?: readonly string[] }
 
-/** Ein aktiver Worktree, wie das Board ihn braucht: Ordner, Besitzer und die Pfade aus `git status`. */
+/** Ein aktiver Worktree, wie das Board ihn braucht: Ordner, Besitzer und was darin geändert ist. */
 export interface BoardWorktree {
   path: string
   owner: WorktreeOwner
+  /** Nicht committet geändert oder neu, aus `git status`. */
   changed: readonly string[]
+  /** Auf dem Branch seit der Abzweigung von der Basis committet, aus `git diff --name-only <basis>...<branch>`. */
+  committed: readonly string[]
 }
 
 /** Was die Auswahl von einem Ticket braucht. */
@@ -51,13 +58,19 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 export function boardWorktrees(views: readonly ViewWithChanges[]): BoardWorktree[] {
   return views
     .filter(({ state }) => state?.kind !== 'merged' && state?.kind !== 'missing')
-    .map(({ path, owner, changed }) => ({ path, owner, changed: changed ?? [] }))
+    .map(({ path, owner, changed, committed }) => ({ path, owner, changed: changed ?? [], committed: committed ?? [] }))
     .sort((a, b) => compare(worktreeName(a.path), worktreeName(b.path)) || compare(a.path, b.path))
 }
 
-/** Nennt `git status` den Pfad, selbst oder als Teil eines ganz neuen Ordners (`name/`)? */
-function listedAsChanged(changed: readonly string[], path: string): boolean {
-  return changed.some((listed) => listed === path || (listed.endsWith('/') && path.startsWith(listed)))
+/**
+ * Hat der Agent die Datei im Worktree geändert? `git status` nennt sie, selbst
+ * oder als Teil eines ganz neuen Ordners (`name/`), oder sie ist auf dem Branch committet.
+ */
+function changedIn({ changed, committed }: BoardWorktree, path: string): boolean {
+  return (
+    committed.includes(path) ||
+    changed.some((listed) => listed === path || (listed.endsWith('/') && path.startsWith(listed)))
+  )
 }
 
 /** Wie stark ein Worktree für ein Ticket spricht; kleiner gewinnt, `undefined`: gar nicht. */
@@ -67,8 +80,8 @@ function claim(ticket: TicketKey, inMain: boolean, { worktree, differs }: HeldCo
     return 0
   const ofFeature = owner.kind === 'feature' && owner.feature === ticket.feature
   if (!inMain) return ofFeature ? 1 : 2
-  // Nur, was der Agent dort geändert hat: weicht ab und ist in Git nicht committet oder neu.
-  return ofFeature && differs && listedAsChanged(worktree.changed, ticket.path) ? 1 : undefined
+  // Nur, was der Agent dort geändert hat: weicht ab und ist dort geändert, committet oder nicht.
+  return ofFeature && differs && changedIn(worktree, ticket.path) ? 1 : undefined
 }
 
 /**

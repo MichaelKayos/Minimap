@@ -3,8 +3,10 @@
  * einer Umgebung ein `poll`, wie die Statusleiste (ADR 0017). Je Blick ein
  * `git worktree list`; für jeden Worktree dazu `git status` und, nur wenn sich
  * ein Commit bewegt hat, `git rev-list --count` (der Reiter „Worktrees“ zeigt
- * den Zustand aller, worktree-management/09), höchstens `PARALLEL` zugleich. Ob es den Ordner eines Worktrees gibt, sagt ein Blick
- * aufs Dateisystem, nicht Git. Die Ordner der Worktrees hält das Objekt für die
+ * den Zustand aller, worktree-management/09), beim Worktree eines Features
+ * ebenso nur dann `git diff --name-only` für seine committeten Tickets (das
+ * Board, worktree-management/12), höchstens `PARALLEL` zugleich. Ob es den
+ * Ordner eines Worktrees gibt, sagt ein Blick aufs Dateisystem, nicht Git. Die Ordner der Worktrees hält das Objekt für die
  * Zuordnung der Sessions (`rootsOf`) bereit, sofort und ohne `git`.
  */
 import { gitAvailability } from '../../shared/git/git-availability'
@@ -22,7 +24,15 @@ import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
 import type { Page } from '../ports/page'
 import { createWorktreeMemory, type WorktreeMemory } from './worktree-memory'
-import { listOf, NOT_MAIN, stateOf, type AheadCache, type StateInputs } from './worktree-list'
+import {
+  committedIn,
+  listOf,
+  NOT_MAIN,
+  stateOf,
+  type AheadCache,
+  type CommittedCache,
+  type StateInputs
+} from './worktree-list'
 import type { WorktreeRequest } from '../../shared/new-session'
 import { createWorktree, worktreeForm, type NewWorktreeResult } from './new-worktree'
 import { agentWorktree } from './agent-worktree'
@@ -56,6 +66,11 @@ interface WorktreeSources {
   log: Pick<Logger, 'error'>
   /** Die Uhr für „zuerst gesehen“; ohne Angabe die des Systems. */
   now?: () => number
+  /**
+   * Der Basisordner des Boards (worktree-management/12): Unter `<root>/<feature>/issues/`
+   * sucht der Beobachter, was im Worktree eines Features committet ist. Ohne Angabe nichts.
+   */
+  rootOf?: (environmentPath: string) => Promise<string>
 }
 
 /** `each` für alle Einträge, höchstens `limit` zugleich; die Ergebnisse in der Reihenfolge der Einträge. */
@@ -78,41 +93,65 @@ async function mapLimited<T, R>(
 
 /**
  * Ein Blick: die Worktrees, wie die Seite sie bekommt, und je Worktree die
- * Pfade, die `git status` darin nennt (für das Board, worktree-management/12;
- * nicht für die Seite).
+ * Pfade, die `git status` darin nennt, und die Tickets, die im Worktree eines
+ * Features committet sind (für das Board, worktree-management/12; nicht für die Seite).
  */
 interface WorktreeLook {
   views: WorktreeView[]
   changed: Record<string, readonly string[]>
+  committed: Record<string, readonly string[]>
+}
+
+/** Was ein Blick vom vorigen kennt: die Zahl der Commits voraus, die Pfade aus `git status` und die committeten. */
+interface LookMemo {
+  cache: AheadCache
+  committedCache: CommittedCache
+  last: Readonly<Record<string, readonly string[]>>
+}
+
+/** Der Basisordner des Boards; ohne Angabe oder wenn das Lesen scheitert, `undefined`. */
+async function boardRoot(environmentPath: string, sources: WorktreeSources): Promise<string | undefined> {
+  try {
+    return await sources.rootOf?.(environmentPath)
+  } catch (error) {
+    sources.log.error('worktrees.root', error)
+    return undefined
+  }
 }
 
 /**
  * Die Worktrees der Umgebung mit Besitzer, Basis, Zustand und wann Minimap sie
  * zuerst sah, dazu die Pfade aus `git status`; sagt Git dazu nichts Lesbares,
- * gelten die aus `last`. `roots` erfährt die Ordner vor den Blicken in die Worktrees.
+ * gelten die aus `last`. Beim Worktree eines Features dazu die Tickets seines
+ * Features, die auf seinem Branch committet sind. `roots` erfährt die Ordner vor
+ * den Blicken in die Worktrees.
  */
 async function readWorktrees(
   environmentPath: string,
   sources: WorktreeSources,
   memory: WorktreeMemory,
-  { cache, last }: { cache: AheadCache; last: Readonly<Record<string, readonly string[]>> },
+  { cache, committedCache, last }: LookMemo,
   roots: (paths: string[]) => void
 ): Promise<WorktreeLook | typeof NOT_MAIN | undefined> {
   const { cli, files } = sources
   // Fehlt der Hauptordner, scheiterte `git` wie ein fehlendes Programm: vorher nachsehen.
   if ((await files.kind(environmentPath)) !== 'directory') {
     roots([])
-    return { views: [], changed: {} }
+    return { views: [], changed: {}, committed: {} }
   }
   const list = await listOf(environmentPath, sources)
   if (list === undefined || list === NOT_MAIN) return list
   const paths = list.linked.map((entry) => entry.path)
   roots(paths)
   memory.keepOnly(environmentPath, paths)
-  for (const path of cache.keys()) if (!paths.includes(path)) cache.delete(path)
+  for (const known of [cache, committedCache])
+    for (const path of known.keys()) if (!paths.includes(path)) known.delete(path)
   const since = memory.seenSince(environmentPath, paths, (sources.now ?? Date.now)())
   const inputs: StateInputs = { environmentPath, main: list.main, cli, memory, cache }
   const changed: Record<string, readonly string[]> = {}
+  const committed: Record<string, readonly string[]> = {}
+  // Der Basisordner nur, wenn ein Worktree eines Features ihn braucht, und je Blick einmal.
+  let root: Promise<string | undefined> | undefined
   const views = await mapLimited(list.linked, PARALLEL, async (entry, at): Promise<WorktreeView> => {
     const known = memory.recall(environmentPath, entry.path, entry.branch)
     // Was Minimap beim Anlegen merkte, gilt vor dem Branch: Ein Zusatz wie in `minimap/board-2`
@@ -122,9 +161,14 @@ async function readWorktrees(
     const base = known.base ?? list.main?.branch ?? null
     const { state, changed: listed } = await stateOf(entry, folder, base, inputs)
     changed[entry.path] = listed ?? last[entry.path] ?? []
+    const board = owner.kind === 'feature' && folder ? await (root ??= boardRoot(environmentPath, sources)) : undefined
+    if (owner.kind === 'feature' && board !== undefined) {
+      const issues = [board, owner.feature, 'issues', ''].join('/')
+      committed[entry.path] = await committedIn(environmentPath, entry, { base, folder: issues }, cli, committedCache)
+    }
     return { path: entry.path, branch: entry.branch, base, owner, state, since: since[at]! }
   })
-  return { views, changed }
+  return { views, changed, committed }
 }
 
 const sameLooks = (a: WorktreeLook, b: WorktreeLook): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -156,7 +200,7 @@ interface WatchTimes {
  */
 export function watchWorktrees(
   environmentPath: string,
-  show: (worktrees: WorktreeView[], support: WorktreeSupport, changed: Record<string, readonly string[]>) => void,
+  show: (worktrees: WorktreeView[], support: WorktreeSupport, paths: Omit<WorktreeLook, 'views'>) => void,
   roots: (paths: string[]) => void,
   sources: WorktreeSources,
   memory: WorktreeMemory,
@@ -167,6 +211,7 @@ export function watchWorktrees(
   let retry: ReturnType<typeof setTimeout> | undefined
   let empty = false
   const cache: AheadCache = new Map()
+  const committedCache: CommittedCache = new Map()
   /** Die Pfade aus `git status` je Worktree beim letzten Blick. */
   let last: Record<string, readonly string[]> = {}
   /** Keine Worktrees, nur einmal gemeldet, bis wieder welche kommen. */
@@ -174,11 +219,11 @@ export function watchWorktrees(
     if (closed || empty) return
     empty = true
     roots([])
-    show([], 'none', {})
+    show([], 'none', { changed: {}, committed: {} })
   }
-  const shown = ({ views, changed }: WorktreeLook) => {
+  const shown = ({ views, ...paths }: WorktreeLook) => {
     empty = false
-    show(views, 'git', changed)
+    show(views, 'git', paths)
   }
   function follow(): void {
     poller = poll<WorktreeLook>({
@@ -187,7 +232,7 @@ export function watchWorktrees(
           environmentPath,
           sources,
           memory,
-          { cache, last },
+          { cache, committedCache, last },
           (paths) => !closed && roots(paths)
         )
         if (typeof seen === 'object') last = seen.changed
@@ -334,13 +379,17 @@ export function createWorktrees({ appData, rootsChanged, ...sources }: Worktrees
     }
     owner.watch = watchWorktrees(
       environmentPath,
-      (worktrees, support, changed) => {
+      (worktrees, support, { changed, committed }) => {
         publish(contents, git.worktreeSupport, support)
         publish(contents, git.worktrees, worktrees)
         setViews(
           owner,
           environmentPath,
-          worktrees.map((view) => ({ ...view, changed: changed[view.path] ?? [] }))
+          worktrees.map((view) => ({
+            ...view,
+            changed: changed[view.path] ?? [],
+            committed: committed[view.path] ?? []
+          }))
         )
       },
       (paths) => setRoots(owner, environmentPath, paths),

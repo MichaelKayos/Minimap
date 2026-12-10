@@ -5,7 +5,12 @@
  * `git status` darin und `git rev-list --count`, für beide derselbe.
  */
 import { parseCheckoutStatus, statusPaths } from '../../shared/git/checkout-status'
-import { commitCountOf, parseWorktreeList, type WorktreeEntry } from '../../shared/git/worktree-output'
+import {
+  commitCountOf,
+  committedPathsOf,
+  parseWorktreeList,
+  type WorktreeEntry
+} from '../../shared/git/worktree-output'
 import { linkedWorktrees, worktreeState, type WorktreeState } from '../../shared/git/worktrees'
 import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
@@ -74,6 +79,32 @@ async function aheadOf(
   }
   cache.set(entry.path, { key, ahead })
   return ahead
+}
+
+/** Die committeten Pfade, gemerkt je Worktree für seinen Commit, die Basis und den Ordner. */
+export type CommittedCache = Map<string, { key: string; paths: string[] }>
+
+/**
+ * Die Pfade unter `folder`, die auf dem Branch des Worktrees seit der
+ * Abzweigung von `base` committet sind (worktree-management/12). Git läuft nur,
+ * wenn sich sein Commit, die Basis oder der Ordner geändert hat; sagt es nichts
+ * Lesbares, gilt der letzte Stand (ohne einen: keine), und nichts wird gemerkt.
+ */
+export async function committedIn(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  { base, folder }: { base: string | null; folder: string },
+  cli: Pick<GitCli, 'committedPaths'>,
+  cache: CommittedCache
+): Promise<string[]> {
+  if (!entry.branch || !base) return []
+  const key = `${entry.branch}:${entry.head}:${base}:${folder}`
+  const known = cache.get(entry.path)
+  if (known?.key === key) return known.paths
+  const paths = committedPathsOf(await cli.committedPaths(environmentPath, base, entry.branch, folder))
+  if (paths === undefined) return known?.paths ?? []
+  cache.set(entry.path, { key, paths })
+  return paths
 }
 
 /**

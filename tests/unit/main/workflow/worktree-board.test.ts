@@ -42,7 +42,8 @@ beforeEach(async () => {
   worktree = {
     path: join(temp, `app-${counter}.worktrees`, 'board-12'),
     owner: { kind: 'ticket', feature: 'board', number: '12' },
-    changed: []
+    changed: [],
+    committed: []
   }
   for (const base of [environment, worktree.path]) {
     await put(base, '.scratch/board/spec.md', '# Board\n')
@@ -92,7 +93,7 @@ describe('Das Board liest die Worktrees (worktree-management/12)', () => {
   })
 
   it('ein Worktree, den es nicht gibt, ändert nichts', async () => {
-    const gone: BoardWorktree = { path: join(temp, 'weg'), owner: { kind: 'none' }, changed: [] }
+    const gone: BoardWorktree = { path: join(temp, 'weg'), owner: { kind: 'none' }, changed: [], committed: [] }
     const snapshot = await readBoard(createWorkflowReader(), environmentFiles, environment, '.scratch', [gone], log)
     expect(snapshot.tickets.every(({ worktree: from }) => from === undefined)).toBe(true)
   })
@@ -233,11 +234,15 @@ describe('Ziel des Schreibens (worktree-management/12)', () => {
 })
 
 describe('Der Worktree eines Features spricht nur für dort geänderte Tickets (worktree-management/12)', () => {
-  /** Der Worktree des Features `board`, angelegt mit Kopien der Tickets; `changed` wie aus `git status`. */
-  const featureWorktree = (changed: string[] = []): BoardWorktree => ({
+  /**
+   * Der Worktree des Features `board`, angelegt mit Kopien der Tickets; `changed` wie aus `git status`,
+   * `committed` wie aus `git diff --name-only <basis>...<branch>`.
+   */
+  const featureWorktree = (changed: string[] = [], committed: string[] = []): BoardWorktree => ({
     path: worktree.path,
     owner: { kind: 'feature', feature: 'board' },
-    changed
+    changed,
+    committed
   })
   const boardOf = (worktrees: BoardWorktree[]): BoardState => ({
     readWorkflow: createWorkflowReader(),
@@ -289,8 +294,19 @@ describe('Der Worktree eines Features spricht nur für dort geänderte Tickets (
     const snapshot = await readBoard(createWorkflowReader(), environmentFiles, environment, '.scratch', [feature], log)
     expect(snapshot.tickets.find(({ path }) => path === LISTE)?.worktree).toBe(worktree.path)
     expect(await ticketCopy(environmentFiles, environment, LISTE, [feature])).toBe(worktree.path)
-    // Ohne Eintrag in git status (etwa schon committet) gilt der Hauptordner.
+    // Weder in git status noch committet: der Hauptordner.
     expect(await ticketCopy(environmentFiles, environment, LISTE, [featureWorktree()])).toBeUndefined()
+  })
+
+  it('ein dort geändertes und schon committetes Ticket: seine Fassung bis zum Merge, und dorthin schreibt die App', async () => {
+    await put(worktree.path, LISTE, ticketText('13: Liste im Worktree, committet'))
+    const feature = featureWorktree([], [LISTE])
+    const snapshot = await readBoard(createWorkflowReader(), environmentFiles, environment, '.scratch', [feature], log)
+    expect(snapshot.tickets.find(({ path }) => path === LISTE)).toMatchObject({
+      title: 'Liste im Worktree, committet',
+      worktree: worktree.path
+    })
+    expect(await ticketCopy(environmentFiles, environment, LISTE, [feature])).toBe(worktree.path)
   })
 })
 

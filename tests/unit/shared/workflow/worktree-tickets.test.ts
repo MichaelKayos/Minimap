@@ -23,13 +23,15 @@ interface CaseWorktree {
   owner: unknown
   tickets: string[]
   changed?: string[]
+  committed?: string[]
   differs?: string[]
 }
 
-const worktreeOf = ({ path, owner, changed }: CaseWorktree): BoardWorktree => ({
+const worktreeOf = ({ path, owner, changed, committed }: CaseWorktree): BoardWorktree => ({
   path,
   owner: owner as WorktreeOwner,
-  changed: changed ?? []
+  changed: changed ?? [],
+  committed: committed ?? []
 })
 
 describe('Aktive Worktrees für das Board (fixtures/workflow-worktrees/sources.json)', () => {
@@ -92,7 +94,8 @@ describe('Stand des Boards mit Worktrees', () => {
   const worktree: BoardWorktree = {
     path: '/repos/app.worktrees/board-12',
     owner: { kind: 'ticket', feature: 'board', number: '12' },
-    changed: []
+    changed: [],
+    committed: []
   }
   const copy: WorkflowSnapshot = {
     ...main,

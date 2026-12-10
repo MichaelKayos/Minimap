@@ -132,7 +132,8 @@ describe('Leistungsvertrag des Boards: Aufrufe am Port der Dateien', () => {
     const worktrees: BoardWorktree[] = ['/wt/a', '/wt/b', '/wt/c'].map((path) => ({
       path,
       owner: { kind: 'none' },
-      changed: []
+      changed: [],
+      committed: []
     }))
     const log = { error: () => undefined }
     await readBoard(readWorkflow, port.files, '/env', '.scratch', worktrees, log)

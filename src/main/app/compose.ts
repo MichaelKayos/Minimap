@@ -264,7 +264,10 @@ function build(
     rootsChanged: () => sessions.schedulePush(),
     // Der Ort aus „Workflow konfigurieren“ (worktree-management/05): aus dem Repository oder lokal.
     locationOf: async (environmentPath) =>
-      (await workflowConfigState(appData, files, environmentPath, processLanguage())).config.worktreeLocation
+      (await workflowConfigState(appData, files, environmentPath, processLanguage())).config.worktreeLocation,
+    // Der Basisordner des Boards (worktree-management/12): Dort sucht er, was im Worktree eines Features committet ist.
+    rootOf: async (environmentPath) =>
+      (await workflowConfigState(appData, files, environmentPath, processLanguage())).config.root
   })
   // Die Vorbereitung neuer Worktrees (worktree-management/06); beim Beenden bricht sie laufende Befehle ab.
   const preparation = own(

@@ -1,5 +1,5 @@
 {
-  "comment": "Welche Fassung eines Tickets das Board zeigt und wohin die App schreibt (worktree-management/12). Der Worktree eines Tickets (Branch-Name, worktree-management/08) spricht für dieses Ticket, auch solange es noch gleich ist, damit Schreiben und Anzeige dieselbe Datei meinen. Jeder Worktree spricht für Tickets, die es im Hauptordner nicht gibt. Der Worktree eines Features spricht für ein Ticket seines Features nur, wenn sein Agent es dort geändert hat: Die Fassung weicht vom Hauptordner ab (`differs`), und `git status` im Worktree nennt die Datei oder einen neuen Ordner darüber (`changed`). Unter mehreren gilt der Besitzer Ticket vor Feature vor neuem Ticket, bei Gleichstand der erste nach Name. `worktree: null`: die Fassung im Hauptordner. Zusammengeführte und fehlende Worktrees zählen nicht.",
+  "comment": "Welche Fassung eines Tickets das Board zeigt und wohin die App schreibt (worktree-management/12). Der Worktree eines Tickets (Branch-Name, worktree-management/08) spricht für dieses Ticket, auch solange es noch gleich ist, damit Schreiben und Anzeige dieselbe Datei meinen. Jeder Worktree spricht für Tickets, die es im Hauptordner nicht gibt. Der Worktree eines Features spricht für ein Ticket seines Features nur, wenn sein Agent es dort geändert hat: Die Fassung weicht vom Hauptordner ab (`differs`), und sie ist dort geändert: `git status` im Worktree nennt die Datei oder einen neuen Ordner darüber (`changed`, nicht committet), oder sie ist auf seinem Branch seit der Abzweigung von der Basis committet (`committed`, aus `git diff --name-only <basis>...<branch>`). Unter mehreren gilt der Besitzer Ticket vor Feature vor neuem Ticket, bei Gleichstand der erste nach Name. `worktree: null`: die Fassung im Hauptordner. Zusammengeführte und fehlende Worktrees zählen nicht.",
   "active": [
     {
       "name": "zusammengeführte und fehlende fallen heraus, die übrigen nach Name",
@@ -321,6 +321,160 @@
         {
           "path": ".scratch/board/issues/04-liste.md",
           "worktree": null
+        }
+      ]
+    },
+    {
+      "name": "im Worktree eines Features committet, git status leer: seine Fassung",
+      "main": [
+        ".scratch/board/issues/03-alt.md",
+        ".scratch/board/issues/04-liste.md"
+      ],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board",
+          "owner": {
+            "kind": "feature",
+            "feature": "board"
+          },
+          "tickets": [
+            ".scratch/board/issues/03-alt.md",
+            ".scratch/board/issues/04-liste.md"
+          ],
+          "differs": [
+            ".scratch/board/issues/03-alt.md",
+            ".scratch/board/issues/04-liste.md"
+          ],
+          "changed": [],
+          "committed": [
+            ".scratch/board/issues/03-alt.md"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "path": ".scratch/board/issues/03-alt.md",
+          "worktree": "/repos/app.worktrees/board"
+        },
+        {
+          "path": ".scratch/board/issues/04-liste.md",
+          "worktree": null
+        }
+      ]
+    },
+    {
+      "name": "im Worktree eines Features committet, aber gleich wie im Hauptordner (etwa nach einem Rebase): der Hauptordner",
+      "main": [
+        ".scratch/board/issues/04-liste.md"
+      ],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board",
+          "owner": {
+            "kind": "feature",
+            "feature": "board"
+          },
+          "tickets": [
+            ".scratch/board/issues/04-liste.md"
+          ],
+          "differs": [],
+          "changed": [],
+          "committed": [
+            ".scratch/board/issues/04-liste.md"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "path": ".scratch/board/issues/04-liste.md",
+          "worktree": null
+        }
+      ]
+    },
+    {
+      "name": "committet im Worktree eines Features: der Worktree des Tickets gilt trotzdem vor ihm",
+      "main": [
+        ".scratch/board/issues/03-alt.md"
+      ],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/a-board",
+          "owner": {
+            "kind": "feature",
+            "feature": "board"
+          },
+          "tickets": [
+            ".scratch/board/issues/03-alt.md"
+          ],
+          "differs": [
+            ".scratch/board/issues/03-alt.md"
+          ],
+          "changed": [],
+          "committed": [
+            ".scratch/board/issues/03-alt.md"
+          ]
+        },
+        {
+          "path": "/repos/app.worktrees/b-board-03",
+          "owner": {
+            "kind": "ticket",
+            "feature": "board",
+            "number": "03"
+          },
+          "tickets": [
+            ".scratch/board/issues/03-alt.md"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "path": ".scratch/board/issues/03-alt.md",
+          "worktree": "/repos/app.worktrees/b-board-03"
+        }
+      ]
+    },
+    {
+      "name": "committet nennt nur die Fassung des Worktrees, in dem es committet ist",
+      "main": [
+        ".scratch/board/issues/03-alt.md"
+      ],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/a-board",
+          "owner": {
+            "kind": "feature",
+            "feature": "board"
+          },
+          "tickets": [
+            ".scratch/board/issues/03-alt.md"
+          ],
+          "differs": [
+            ".scratch/board/issues/03-alt.md"
+          ],
+          "changed": []
+        },
+        {
+          "path": "/repos/app.worktrees/b-board",
+          "owner": {
+            "kind": "feature",
+            "feature": "board"
+          },
+          "tickets": [
+            ".scratch/board/issues/03-alt.md"
+          ],
+          "differs": [
+            ".scratch/board/issues/03-alt.md"
+          ],
+          "changed": [],
+          "committed": [
+            ".scratch/board/issues/03-alt.md"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "path": ".scratch/board/issues/03-alt.md",
+          "worktree": "/repos/app.worktrees/b-board"
         }
       ]
     },
