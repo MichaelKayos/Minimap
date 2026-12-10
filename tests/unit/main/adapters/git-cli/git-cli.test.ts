@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { gitCliOn } from '../../../../../src/main/adapters/git-cli/git-cli'
+import type { HostPlatform } from '../../../../../src/main/ports/host-platform'
 
 describe('gitCliOn', () => {
   const ok = { stdout: '', stderr: '', exitCode: 0 }
@@ -17,5 +18,80 @@ describe('gitCliOn', () => {
     const runGit = vi.fn(async () => ok)
     await gitCliOn({ runGit }).version()
     expect(runGit).toHaveBeenCalledWith(['--version'], { timeoutMs: expect.any(Number) })
+  })
+})
+
+describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
+  const ok = { stdout: '', stderr: '', exitCode: 0 }
+  const called = async (call: (cli: ReturnType<typeof gitCliOn>) => Promise<unknown>) => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    await call(gitCliOn({ runGit }))
+    return runGit.mock.calls[0]
+  }
+  const longPaths = ['-c', 'core.longpaths=true', 'worktree']
+
+  it.each([
+    ['head', (cli) => cli.head('/repo'), ['rev-parse', '--verify', '--quiet', 'HEAD']],
+    ['currentBranch', (cli) => cli.currentBranch('/repo'), ['symbolic-ref', '--quiet', '--short', 'HEAD']],
+    ['listWorktrees', (cli) => cli.listWorktrees('/repo'), [...longPaths, 'list', '--porcelain']],
+    [
+      'countCommits',
+      (cli) => cli.countCommits('/repo', 'main', 'minimap/feat/01-a'),
+      ['rev-list', '--count', 'main..minimap/feat/01-a', '--']
+    ],
+    [
+      'isMerged',
+      (cli) => cli.isMerged('/repo', 'minimap/feat/01-a', 'main'),
+      ['merge-base', '--is-ancestor', 'minimap/feat/01-a', 'main']
+    ],
+    ['unlockWorktree', (cli) => cli.unlockWorktree('/repo', '/wt a'), [...longPaths, 'unlock', '--', '/wt a']],
+    [
+      'deleteBranch nur zusammengeführt (-d, nie -D)',
+      (cli) => cli.deleteBranch('/repo', 'minimap/x'),
+      ['branch', '-d', '--', 'minimap/x']
+    ],
+    ['pruneWorktrees', (cli) => cli.pruneWorktrees('/repo'), [...longPaths, 'prune']]
+  ] satisfies [string, (cli: ReturnType<typeof gitCliOn>) => Promise<unknown>, string[]][])(
+    '%s im Hauptordner mit festen Argumenten',
+    async (_name, call, args) => {
+      expect(await called(call)).toEqual([args, { cwd: '/repo', timeoutMs: 10_000 }])
+    }
+  )
+
+  it('addWorktree sperrt den neuen Worktree und trennt Pfad und Basis mit --', async () => {
+    const [args, options] = (await called((cli) =>
+      cli.addWorktree('/repo', { path: '/wt a', branch: 'minimap/feat/01-a', base: 'main' })
+    ))!
+    expect(args).toEqual([...longPaths, 'add', '--lock', '-b', 'minimap/feat/01-a', '--', '/wt a', 'main'])
+    expect(options).toEqual({ cwd: '/repo', timeoutMs: expect.any(Number) })
+    expect(options.timeoutMs).toBeGreaterThan(10_000)
+  })
+
+  it('removeWorktree ohne --force', async () => {
+    const [args, options] = (await called((cli) => cli.removeWorktree('/repo', '/wt a')))!
+    expect(args).toEqual([...longPaths, 'remove', '--', '/wt a'])
+    expect(options.timeoutMs).toBeGreaterThan(10_000)
+  })
+
+  it('kein Befehl erzwingt etwas oder schreibt die Konfiguration', async () => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    const cli = gitCliOn({ runGit })
+    await Promise.all([
+      cli.head('/r'),
+      cli.currentBranch('/r'),
+      cli.addWorktree('/r', { path: '/w', branch: 'b', base: 'main' }),
+      cli.listWorktrees('/r'),
+      cli.countCommits('/r', 'main', 'b'),
+      cli.isMerged('/r', 'b', 'main'),
+      cli.unlockWorktree('/r', '/w'),
+      cli.removeWorktree('/r', '/w'),
+      cli.deleteBranch('/r', 'b'),
+      cli.pruneWorktrees('/r')
+    ])
+    const all = runGit.mock.calls.flatMap(([args]) => args)
+    expect(all).not.toContain('--force')
+    expect(all).not.toContain('-f')
+    expect(all).not.toContain('-D')
+    expect(all).not.toContain('config')
   })
 })
