@@ -3,6 +3,8 @@
 //   (await eval(localStorage.getItem('ds-snap')))('base' | 'cmp', 'name-der-ansicht', 'zusätzliche, selektoren')
 // 'base' speichert, 'cmp' meldet Abweichungen. Der Schlüssel ist Position und Tag, nicht die Klasse:
 // Neue Klassen verschieben so nichts; fehlt ein Element, verschieben sich alle danach (dann Selektoren prüfen).
+/* global document, getComputedStyle */
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions -- der Ausdruck ist das Ergebnis von eval in der Vorschau
 ;(mode, name, extra = '') => {
   const selectors =
     'input, select, textarea, button, a, kbd, h1, h2, h3, label, small, svg, [role=menuitem], dialog[open], header' +
