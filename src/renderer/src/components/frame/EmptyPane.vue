@@ -55,6 +55,7 @@ function chooseFile(): void {
           v-if="mainView.isSplit"
           type="button"
           class="button close-pane"
+          data-closes-pane
           :title="t.environment.pane.close"
           :aria-label="t.environment.pane.close"
           @click="terminals.closePane(pane)"

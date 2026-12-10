@@ -300,6 +300,7 @@ onBeforeUnmount(() => {
           v-if="split"
           type="button"
           class="button close"
+          data-closes-pane
           :title="t.files.preview.closePane"
           :aria-label="t.files.preview.closePane"
           @click="leave('close')"

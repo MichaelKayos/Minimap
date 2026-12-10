@@ -138,6 +138,7 @@ const active = computed(() => mainView.isSplit && props.pane !== undefined && ma
           v-if="mainView.isSplit"
           type="button"
           class="button close-pane"
+          data-closes-pane
           :title="t.environment.sessionHeader.closePane"
           :aria-label="t.environment.sessionHeader.closePane"
           @click="terminals.closePane(pane)"

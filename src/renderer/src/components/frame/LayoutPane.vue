@@ -77,7 +77,13 @@ onBeforeUnmount(() => {
   emit('stage', props.pane.id, undefined)
 })
 
-function activate(): void {
+/**
+ * Ein Klick oder der Fokus im Feld macht es aktiv; nicht sein ✕ (`data-closes-pane`):
+ * Wer ein Feld schließt, wählt es nicht, und der Verlauf merkt sich das Feld, das
+ * vorher aktiv war (app-rahmen/44, technik/178).
+ */
+function activate(event: Event): void {
+  if (event.target instanceof Element && event.target.closest('[data-closes-pane]')) return
   mainView.activate(props.pane.id)
 }
 
