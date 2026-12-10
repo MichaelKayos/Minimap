@@ -13,9 +13,11 @@ import type { ShellResult } from './claude-cli'
 
 /**
  * Warum `git` kein Ergebnis gab: `missing` kein nutzbares `git` gefunden,
- * `timeout` Zeitlimit überschritten, `failed` lief nicht bis zum Ende.
+ * `timeout` Zeitlimit überschritten, `failed` lief nicht bis zum Ende,
+ * `refused` nicht gestartet, weil ein Name von Branch, Basis oder Commit
+ * als Option gelesen werden könnte (`isSafeRefName` in `src/shared/git/ref-name.ts`).
  */
-type GitRunReason = 'missing' | 'timeout' | 'failed'
+type GitRunReason = 'missing' | 'timeout' | 'failed' | 'refused'
 
 /** Ein Exit-Code ungleich 0 ist ein Ergebnis, kein Grund. */
 export type GitRun = ShellResult | { reason: GitRunReason }
@@ -36,13 +38,13 @@ export interface GitCli {
   head(repo: string): Promise<GitRun>
   /** `git symbolic-ref --quiet --short HEAD`: der ausgecheckte Branch, die Basis eines neuen Worktrees; Exit 1 ohne Branch. */
   currentBranch(repo: string): Promise<GitRun>
-  /** `git worktree add --lock -b <branch> -- <path> <base>`: legt an und sperrt gegen `worktree prune`. */
+  /** `git worktree add --no-track --lock -b <branch> -- <path> <base>`: legt an, ohne Upstream in die Konfiguration zu schreiben, und sperrt gegen `worktree prune`. */
   addWorktree(repo: string, worktree: NewWorktree): Promise<GitRun>
   /** `git worktree list --porcelain`. */
   listWorktrees(repo: string): Promise<GitRun>
   /** `git rev-list --count <base>..<branch> --`: Commits des Branches, die der Basis fehlen. */
   countCommits(repo: string, base: string, branch: string): Promise<GitRun>
-  /** `git merge-base --is-ancestor <branch> <base>`: Exit 0, wenn die Basis den Branch enthält. */
+  /** `git merge-base --is-ancestor -- <branch> <base>`: Exit 0, wenn die Basis den Branch enthält. */
   isMerged(repo: string, branch: string, base: string): Promise<GitRun>
   /** `git worktree unlock -- <path>`: vor `removeWorktree` und `pruneWorktrees` für Worktrees von Minimap. */
   unlockWorktree(repo: string, path: string): Promise<GitRun>
