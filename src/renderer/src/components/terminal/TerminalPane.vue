@@ -29,7 +29,7 @@ import {
   type TerminalAction
 } from '../../terminal/terminal-keys'
 import { isComplete } from '../../sessions/start-steps'
-import { fileLinkProvider, openFileUri, type FileLink, type FileLinkSetup } from '../../terminal/file-links'
+import { fileLinkProvider, openFileUri, type FileLinkSetup } from '../../terminal/file-links'
 import { linkKindOf, linkNamesTarget, textInRange } from '../../terminal/terminal-links'
 import LinkQuestionDialog from '../dialogs/LinkQuestionDialog.vue'
 import { screenLines, screenOf } from '../../terminal/terminal-screen'
@@ -75,17 +75,8 @@ const fileLinks: FileLinkSetup = {
     return { root, cwd: store.known(props.sessionId)?.cwd, platform: pathPlatformFor(api.host.id) }
   },
   existing: (entries) => api.explorer.existingFiles(entries),
-  open: openFile
-}
-
-const openFileLikeSearch = useOpenFile()
-
-/**
- * Wie Cmd+P: die Datei in ihrem Feld oder daneben, dazu im Baum. Mit Zeile
- * springt das Feld dorthin (terminal/56); `:42-50` geht zu Zeile 42, ohne Auswahl.
- */
-function openFile({ entry, position }: FileLink): void {
-  void openFileLikeSearch(entry, position)
+  // Wie Cmd+P; `:42-50` geht zu Zeile 42, ohne Auswahl (terminal/56).
+  open: useOpenFile()
 }
 
 /** Das echte Ziel des Links unter der Maus (A2). */

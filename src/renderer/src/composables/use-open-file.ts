@@ -1,22 +1,9 @@
 import { nextTick } from 'vue'
-import type { PaneId } from '../../../shared/pane'
+import { activePaneElement } from '../frame/pane-element'
 import type { LineTarget } from '../preview/line-target'
 import { useDrawerStore } from '../stores/drawer'
 import { useExplorerStore } from '../stores/explorer'
 import { useViewStore } from '../stores/view'
-
-/** Das Feld `pane` im DOM; mit `inside` sein Terminal oder seine Vorschau, die die Tastatur nehmen. */
-export function activePaneElement(
-  pane: PaneId | undefined,
-  inside = false,
-  root: ParentNode = document
-): HTMLElement | undefined {
-  if (pane === undefined) return undefined
-  const element = root.querySelector<HTMLElement>(`[data-pane="${pane}"]`) ?? undefined
-  return inside
-    ? (element?.querySelector<HTMLElement>('.xterm-helper-textarea, .file-preview .body') ?? undefined)
-    : element
-}
 
 /**
  * Eine Datei öffnen wie Cmd+P (Entscheidung 55/10), aus der Dateisuche und

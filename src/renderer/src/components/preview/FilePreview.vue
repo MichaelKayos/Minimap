@@ -179,17 +179,15 @@ function scrollToCaret(spot: CaretSpot): void {
   view.scrollLeft = scroll.left
 }
 
-/** Der Sprung, wenn er dieser Datei gilt und ihre Vorschau steht. */
-const readyJump = () => (jump.value?.path === props.path && preview.value ? jump.value : undefined)
-
 /**
- * Springt zur Zeile, sobald die Vorschau steht, und nur einmal: Danach bewegt
- * sich die Schreibmarke frei, und ein Neuladen springt nicht zurück. Ohne
- * Editor (Leseansicht, Bild, Canvas, nur zum Lesen) verfällt das Ziel still.
+ * Springt zur Zeile, sobald die Vorschau dieser Datei steht, und nur einmal:
+ * Danach bewegt sich die Schreibmarke frei, und ein Neuladen springt nicht
+ * zurück. Ohne Editor (Leseansicht, Bild, Canvas, nur zum Lesen) verfällt das
+ * Ziel still.
  */
 async function jumpToLine(): Promise<void> {
-  const target = readyJump()
-  if (!target) return
+  const target = jump.value
+  if (target?.path !== props.path || !preview.value) return
   await nextTick()
   if (jump.value !== target) return
   mainView.takeJump(props.pane, target)

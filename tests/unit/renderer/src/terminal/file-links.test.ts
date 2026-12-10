@@ -89,7 +89,7 @@ describe('fileLinkProvider', () => {
     expect(link?.text).toBe('src/a.ts:4:2')
     link?.activate(new MouseEvent('click'), link.text)
     await settle()
-    expect(open).toHaveBeenCalledExactlyOnceWith({ entry: 'web/src/a.ts', position: { line: 4, column: 2 } })
+    expect(open).toHaveBeenCalledExactlyOnceWith('web/src/a.ts', { line: 4, column: 2 })
   })
 
   it('erkennt einen Pfad, den xterm.js umgebrochen hat, auf beiden Zeilen', async () => {
@@ -143,7 +143,7 @@ describe('fileLinkProvider', () => {
     const [link] = (await linksOf(setup, 1)) ?? []
     link?.activate(new MouseEvent('click'), link.text)
     await settle()
-    expect(open).toHaveBeenCalledExactlyOnceWith({ entry: 'src/a.ts', position: { line: 3 } })
+    expect(open).toHaveBeenCalledExactlyOnceWith('src/a.ts', { line: 3 })
   })
 
   it('öffnet nichts, wenn die Links beim Klick nicht mehr gelten', async () => {
@@ -163,7 +163,7 @@ describe('openFileUri', () => {
   it('öffnet eine Adresse file:// in der Umgebung, wenn die Datei da ist', async () => {
     const { setup, open } = setupWith(bufferOf(''), ['web/a.md'])
     await openFileUri(setup, 'file:///app/web/a.md')
-    expect(open).toHaveBeenCalledExactlyOnceWith({ entry: 'web/a.md' })
+    expect(open).toHaveBeenCalledExactlyOnceWith('web/a.md', undefined)
   })
 
   it('tut nichts außerhalb der Umgebung und ohne Datei', async () => {

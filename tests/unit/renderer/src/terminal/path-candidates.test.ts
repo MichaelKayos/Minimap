@@ -28,12 +28,12 @@ describe('pathCandidates', () => {
   })
 
   it('nimmt :zeile, :zeile:spalte und :a-b in den Link und liest sie', () => {
-    expect(pathCandidates('src/foo.ts:42')).toEqual([{ start: 0, end: 13, path: 'src/foo.ts', position: { line: 42 } }])
+    expect(pathCandidates('src/foo.ts:42')).toEqual([{ start: 0, end: 13, path: 'src/foo.ts', target: { line: 42 } }])
     expect(pathCandidates('src/foo.ts:42:7')).toEqual([
-      { start: 0, end: 15, path: 'src/foo.ts', position: { line: 42, column: 7 } }
+      { start: 0, end: 15, path: 'src/foo.ts', target: { line: 42, column: 7 } }
     ])
     expect(pathCandidates('src/foo.ts:10-20')).toEqual([
-      { start: 0, end: 16, path: 'src/foo.ts', position: { line: 10 } }
+      { start: 0, end: 16, path: 'src/foo.ts', target: { line: 10 } }
     ])
     expect(found('C:\\app\\foo.ts:3:1')).toEqual([{ link: 'C:\\app\\foo.ts:3:1', path: 'C:\\app\\foo.ts' }])
   })

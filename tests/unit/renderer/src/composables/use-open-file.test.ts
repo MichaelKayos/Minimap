@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { activePaneElement, useOpenFile } from '@src/renderer/src/composables/use-open-file'
+import { useOpenFile } from '@src/renderer/src/composables/use-open-file'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useExplorerStore } from '@src/renderer/src/stores/explorer'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -53,14 +53,5 @@ describe('useOpenFile: eine Datei öffnen wie Cmd+P (Entscheidung 55/10)', () =>
     const mainView = useViewStore()
     expect(mainView.jumpOf(mainView.activePane!)).toMatchObject({ line: 42, column: 7, path: 'src/foo.ts' })
     expect(document.activeElement).toBe(drawn().field)
-  })
-})
-
-describe('activePaneElement', () => {
-  it('findet das Feld und darin Terminal oder Vorschau', () => {
-    const { body } = paneElement('p7')
-    expect(activePaneElement('p7')?.getAttribute('data-pane')).toBe('p7')
-    expect(activePaneElement('p7', true)).toBe(body)
-    expect(activePaneElement(undefined)).toBeUndefined()
   })
 })

@@ -12,7 +12,7 @@ export interface PathCandidate {
   /** Der Pfad ohne den Zusatz, wie er dasteht. */
   path: string
   /** Zeile oder Zeile und Spalte (terminal/56); von `:10-20` nur die erste Zeile. */
-  position?: LineTarget
+  target?: LineTarget | undefined
 }
 
 /**
@@ -34,7 +34,7 @@ const BARE_NAME = /^(?:\w[\w.-]*\.[a-z][a-z0-9]*|\.\w[\w.-]*)$/i
 /** Abkürzungen wie `e.g`, `i.e`, `z.B` (der Punkt am Ende ist schon weg). */
 const ABBREVIATION = /^(?:[a-z]\.)+[a-z]?$/i
 
-function positionOf(match: RegExpExecArray): LineTarget {
+function targetOf(match: RegExpExecArray): LineTarget {
   const [, line, column] = match
   return column === undefined ? { line: Number(line) } : { line: Number(line), column: Number(column) }
 }
@@ -51,8 +51,7 @@ function candidateOf(word: string, start: number): PathCandidate | undefined {
   const suffix = SUFFIX.exec(text)
   const path = suffix ? text.slice(0, suffix.index) : text
   if (!looksLikePath(path)) return undefined
-  const end = start + text.length
-  return suffix ? { start, end, path, position: positionOf(suffix) } : { start, end, path }
+  return { start, end: start + text.length, path, target: suffix ? targetOf(suffix) : undefined }
 }
 
 /** Alles in `text`, was ein Dateipfad sein könnte, von links nach rechts. */

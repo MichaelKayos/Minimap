@@ -24,9 +24,12 @@ async function existingFile(
   platform: PathPlatform
 ): Promise<EntryPath | null> {
   if ((await files.kind(environmentPath, entry)) !== 'file') return null
-  const resolved = await files.resolve(environmentPath, entry)
+  const [resolved, unfollowed] = await Promise.all([
+    files.resolve(environmentPath, entry),
+    files.kind(environmentPath, entry, { follow: false })
+  ])
   if (resolved.kind !== 'entry') return null
-  const isLink = (await files.kind(environmentPath, entry, { follow: false })) === 'link'
+  const isLink = unfollowed === 'link'
   const found = entryInside(environmentPath, isLink ? resolved.path : resolved.target, platform)
   // Wie gefragt, nur mit aufgelöstem `.` und `..`.
   const asked = entryInside(environmentPath, `${environmentPath}/${entry}`, platform)

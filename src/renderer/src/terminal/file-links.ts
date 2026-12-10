@@ -12,10 +12,10 @@ import { entriesOf, entryOfFileUri, type PathContext } from '../../../shared/ter
 import type { LineTarget } from '../preview/line-target'
 import { pathCandidates, type PathCandidate } from './path-candidates'
 
-/** Was ein Klick öffnet: der Eintrag und, für terminal/56, die Stelle darin. */
-export interface FileLink {
+/** Was ein Klick öffnet: der Eintrag und, für terminal/56, die Zeile darin. */
+interface FileLink {
   entry: EntryPath
-  position?: LineTarget | undefined
+  target?: LineTarget | undefined
 }
 
 interface CellReader {
@@ -89,7 +89,7 @@ export interface FileLinkSetup {
   context(): PathContext | undefined
   /** Je Eintrag der Eintrag der Datei, wie er auf der Platte steht, sonst `null` (`explorer.existingFiles`). */
   existing(entries: EntryPath[]): Promise<(EntryPath | null)[]>
-  open(link: FileLink): void
+  open(entry: EntryPath, target?: LineTarget): unknown
 }
 
 /**
@@ -99,7 +99,7 @@ export interface FileLinkSetup {
 async function openIfFile(setup: FileLinkSetup, link: FileLink): Promise<void> {
   if (!setup.context()) return
   const [entry] = await setup.existing([link.entry]).catch(() => [null])
-  if (entry && setup.context()) setup.open({ ...link, entry })
+  if (entry && setup.context()) setup.open(entry, link.target)
 }
 
 /** Eine Adresse `file://` aus einem Link des Programms (OSC 8): nach derselben Regel, sonst nichts. */
@@ -137,7 +137,7 @@ async function linksAt(setup: FileLinkSetup, y: number): Promise<ILink[] | undef
   const links = found.flatMap(({ candidate, range, entries }): ILink[] => {
     const entry = entries.find((each) => files.has(each))
     if (!entry) return []
-    const link: FileLink = { entry, position: candidate.position }
+    const link: FileLink = { entry, target: candidate.target }
     return [
       {
         range,
