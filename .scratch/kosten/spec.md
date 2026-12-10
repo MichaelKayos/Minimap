@@ -60,7 +60,7 @@ Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht ver
 - **Abdeckung:** Die Spezifikation deckt G17 und US07 (Tokens, Cache, Subagents, „geschätzt (API-Preise)“, keine doppelte Zählung).
 - **Kosten je abgenommenem Ticket** (11.1) als Kennzahl statt Kosten je Session allein; braucht den Abschluss aus [Verified Delivery](../verified-delivery/spec.md).
 - **Projekt-Analytics** (G26, später): Durchlaufzeit, Review-Zeit, Nacharbeit, blockierte Zeit; keine Metrik „mehr Tokens = mehr Leistung“. Daten bleiben lokal; ein Export nur bewusst und ohne Prompts, Pfade oder Quelltext.
-- **Budgets** (G27): bleiben nach der Entscheidung vom 2026-12-08 außen vor; die Recherche sieht sie höchstens als Opt-in für den Autopiloten.
+- **Budgets** (G27): stehen unter „Nicht im Umfang“, vielleicht später als eigenes Ticket; der Autopilot schließt Kostengrenzen ebenfalls aus (`always-on-agents`, Q28). Die Recherche sieht sie höchstens als Opt-in für den Autopiloten, nach verlässlicher Messung.
 
 ## Tickets
 

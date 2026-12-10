@@ -8,7 +8,7 @@ epic: "agentic-development"
 
 Agenten liefern schnell, aber ob ein Ergebnis stimmt, kostet den Menschen am meisten Zeit. Heute endet eine Umsetzung in Minimap mit angehakten Kriterien und einem Ticket in der Prüfspalte; was sich geändert hat, ob die Checks wirklich liefen und auf welchem Stand, sieht der Nutzer nur außerhalb der App (Git, IDE, CI). Dieser Bereich macht aus dem Schritt „Nachprüfen“ eine Abnahme mit Belegen: alle Änderungen eines Auftrags, ein Nachweis je Kriterium, eine Review, die nicht vom Autor selbst kommt, und eine menschliche Entscheidung.
 
-Die Produktrecherche vom 2026-12-10 („Minimap – Product Research & Competitive Review“, lokal unter `docs/research/`, nicht versioniert) empfiehlt das als führendes Differenzierungsmerkmal nach dem Worktree-Lebenszyklus (Kapitel 4.3, 7 und 14). Claude Code Desktop, Conductor und Codex bieten Diff-Review; keiner verbindet ihn mit Ticket, Abnahmekriterien und Nachweisen im Repo.
+Die Produktrecherche vom 2026-12-10 („Minimap – Product Research & Competitive Review“, lokal unter `docs/research/`, nicht versioniert) empfiehlt das als führendes Differenzierungsmerkmal nach dem Worktree-Lebenszyklus (Kapitel 4.3, 7 und 14). Claude Code Desktop, Conductor und Codex bieten Diff-Review; dass einer davon ihn mit Ticket, Abnahmekriterien und Nachweisen im Repo verbindet, fand die Recherche nicht belegt (ungeprüft, nicht ausgeschlossen).
 
 Stand: nur Recherche, kein Grilling. Alles unten ist Vorschlag.
 

@@ -84,8 +84,8 @@ Der Klick-Dummy (Ticket 01) ist eine eigenständige HTML-Seite unter `prototype/
 
 Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.
 
-- **Vorlagen pflegen** (G13): Vorschau, Version einer Vorlage und sichtbar, wann eine lokale Vorlage die des Repos ersetzt; je Rolle Pflichtkontext und erwartetes Ergebnis. Keine zweite Template-Engine daneben.
-- **Umsetzer und Prüfer** (G07): eingebaute Vorlagen für beide Rollen; der Prüfer liest Auftrag, Diff und Tests. Siehe [Verified Delivery](../verified-delivery/spec.md).
+- **Vorlagen pflegen** (G13): Vorschau des Prompts und die Kennzeichnung „Repo“ oder „Lokal“ gibt es schon (oben). Neu vorgeschlagen: eine Version je Vorlage und je Rolle Pflichtkontext und erwartetes Ergebnis. Keine zweite Template-Engine daneben.
+- **Umsetzer und Prüfer** (G07): Die Startvorlagen „Umsetzen“ und „Review“ gibt es schon. Vorgeschlagen: Der Prüfer liest Auftrag, Diff und Tests, und eine Review aus derselben Session wie die Umsetzung gilt nicht als unabhängig. Siehe [Verified Delivery](../verified-delivery/spec.md).
 - **Version im Kontext** (G11): Die Version der Vorlage gehört ins Kontextmanifest einer Session ([Agent and Session Organization](../agent-and-session-organization/spec.md)).
 
 ## Tickets

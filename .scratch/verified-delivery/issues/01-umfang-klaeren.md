@@ -1,7 +1,3 @@
----
-description: "Was gehört zu Verified Delivery, wie weit darf Minimap dafür Git lesen, und wo stehen Nachweise?"
----
-
 # 01: Umfang von Verified Delivery klären
 
 **What to build:** Ein Grilling entscheidet die offenen Fragen der Spezifikation und schneidet die Kandidaten G03 bis G08 und G12 in Tickets.

@@ -1,7 +1,3 @@
----
-description: "Erledigen Entwickler außerhalb des Teams die Kernaufgabe mit Minimap, und wo bleiben sie hängen?"
----
-
 # 07: Probe mit externen Nutzern
 
 **What to build:** Fünf bis acht Entwickler außerhalb des Teams erledigen in moderierten Tests die Kernaufgabe an einem eigenen Repo; Fehler und Hänger sind gesammelt und als Tickets angelegt.
