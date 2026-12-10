@@ -4,12 +4,14 @@
  * läuft (worktree-management/05, Spec Q12; `worktrees.busyQuestion`), wie bei
  * laufenden Ticket-Sessions: „Zur Session wechseln“ (vorgewählt, auch
  * Strg+Enter), „Trotzdem hier starten“, „Neuen Worktree“ und „Abbrechen“ (auch
- * Esc). Abbrechen startet nichts.
+ * Esc). Abbrechen startet nichts. Darüber die Session mit farbigem Statuswort
+ * und der Worktree mit seinem Zustand, wie im Clickdummy (`#dialog=busy`).
  */
 import { computed } from 'vue'
 import { worktreeName } from '../../../../shared/git/worktrees'
 import { useMessages } from '../../composables/use-i18n'
-import { sessionStatusWord, titleOf } from '../../sessions/status'
+import { sessionStatusWord, statusClass, titleOf } from '../../sessions/status'
+import { worktreeStateWord } from '../../sessions/worktree-facts'
 import { useSessionsStore } from '../../stores/sessions'
 import { useWorktreesStore, type WorktreeBusyQuestion } from '../../stores/worktrees'
 import AppIcon from '../frame/AppIcon.vue'
@@ -23,9 +25,10 @@ const t = useMessages()
 const words = computed(() => t.value.sessionDialogs.newSession.worktree.busy)
 
 const session = computed(() => sessions.sessions?.find(({ id }) => id === props.question.sessionId))
-/** „läuft · Titel“: das Statuswort immer ausgeschrieben. */
-const sessionLine = computed(() =>
-  [sessionStatusWord(session.value?.status), titleOf(session.value)].filter(Boolean).join(' · ')
+const title = computed(() => titleOf(session.value))
+/** Der Zustand des Worktrees als Wort, etwa „2 Commits voraus“; leer, solange er nicht feststeht. */
+const state = computed(() =>
+  worktreeStateWord(worktrees.worktrees.find(({ path }) => path === props.question.path)?.state)
 )
 
 function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
@@ -43,7 +46,16 @@ function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
   >
     <dl class="busy-facts">
       <dt>{{ words.session }}</dt>
-      <dd class="busy-session">{{ sessionLine }}</dd>
+      <dd class="busy-session">
+        <span class="status-word" :class="statusClass(session?.status)">{{ sessionStatusWord(session?.status) }}</span>
+        <span v-if="title" class="fact">{{ title }}</span>
+      </dd>
+      <dt>{{ t.sessionDialogs.newSession.worktree.label }}</dt>
+      <dd class="busy-worktree">
+        <AppIcon name="branch" />
+        <bdi class="worktree-name">{{ worktreeName(question.path) }}</bdi>
+        <span v-if="state" class="fact">{{ state }}</span>
+      </dd>
     </dl>
     <template #actions="{ keys, answer: once }">
       <button type="button" class="button quiet" @click="once(() => answer('cancel'))">
@@ -77,5 +89,35 @@ function answer(kind: 'open' | 'here' | 'new' | 'cancel'): void {
 .busy-facts dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* Bis zu vier Antworten in einer Zeile: breiter als die übrigen Rückfragen. */
+.worktree-busy {
+  width: min(720px, calc(100vw - 24px));
+}
+
+/* „·“ zwischen den Angaben, wie in der Kopfzeile der Session. */
+.fact::before {
+  margin-inline: 6px;
+  color: var(--muted);
+  content: '·';
+}
+
+/* Ohne Statuswort kein „·“ vor dem Titel. */
+.status-word:empty + .fact::before {
+  content: none;
+}
+
+.busy-worktree svg {
+  width: 13px;
+  height: 13px;
+  margin-inline-end: 5px;
+  color: var(--hidden);
+  vertical-align: -1px;
+}
+
+.worktree-name {
+  font-family: var(--mono);
+  font-weight: 600;
 }
 </style>

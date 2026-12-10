@@ -195,6 +195,11 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
     // In board-12 läuft schon eine Session: Erst die Rückfrage, dann „Trotzdem hier starten“.
     expect(api.newSession.start).not.toHaveBeenCalled()
     expect(wrapper.get('dialog[open].worktree-busy h1').text()).toBe('In board-12 läuft schon eine Session')
+    // Das Statuswort in seiner Farbe, dazu der Worktree mit Zustand (Clickdummy `#dialog=busy`).
+    expect(wrapper.get('.worktree-busy .busy-session .status-word').classes()).toContain('status-needs-you')
+    const texts = (selector: string) => wrapper.findAll(`.worktree-busy ${selector} > *`).map((part) => part.text())
+    expect(texts('.busy-session')).toEqual(['braucht dich', 'Im Worktree'])
+    expect(texts('.busy-worktree').filter(Boolean)).toEqual(['board-12', '2 Commits voraus'])
     await wrapper.get('.worktree-busy .busy-here').trigger('click')
     await flushPromises()
     expect(api.newSession.start).toHaveBeenCalledWith(
