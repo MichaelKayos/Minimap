@@ -15,6 +15,14 @@ async function filesUnder(folder, prefix = '') {
   return found
 }
 
+/**
+ * Kopie von `CRASH_REPORT_FOLDERS` in `src/main/adapters/electron/diagnostics-prune.ts`:
+ * Die Unterordner von Crashpad, die `pruneCrashReports` aufräumt. Die E2E-Fälle laufen
+ * als `.mjs` gegen die gebaute App und importieren nichts aus `src/`; ändert sich die
+ * Liste dort, ändert sie sich hier mit.
+ */
+const CRASH_REPORT_FOLDERS = ['pending', 'completed', 'reports']
+
 // Absturzberichte liegen lokal in der Ablage von Crashpad (technik/183, 188). Der Fall
 // zeigt, wo sie je System liegen; `pruneCrashReports` muss genau diese Ablage kennen.
 test.describe('Absturzberichte', () => {
@@ -37,7 +45,13 @@ test.describe('Absturzberichte', () => {
         `[absturzberichte] ${process.platform}: Ordner ${JSON.stringify(folders)}, Endungen ${JSON.stringify(extensions)}`
       )
       console.log(`[absturzberichte] Dateien: ${JSON.stringify(files)}`)
-      expect((await dumps()).length).toBeGreaterThan(0)
+      const found = await dumps()
+      expect(found.length).toBeGreaterThan(0)
+      // Jeder Bericht liegt in einem Ordner, den `pruneCrashReports` kennt.
+      for (const dump of found) {
+        const folder = dump.split('/').slice(0, -1).join('/')
+        expect(CRASH_REPORT_FOLDERS, `Ordner von ${dump}`).toContain(folder)
+      }
     } finally {
       // Die App ist tot; die nächsten Dateien brauchen eine laufende.
       await restartApp()

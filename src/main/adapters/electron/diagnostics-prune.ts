@@ -26,7 +26,8 @@ export async function pruneRecordings(folder: string, keep: number): Promise<voi
  * Dateiattributen). Windows (aus der Doku, Beleg über die CI): `reports/` mit
  * `.dmp`; die Angaben aller Berichte stehen in der einen Datei `metadata` im
  * Ordner von Crashpad, sie bleibt immer stehen. `new/` (Bericht im Entstehen)
- * rührt das Aufräumen nie an.
+ * rührt das Aufräumen nie an. Eine Kopie steht im E2E-Fall
+ * `tests/e2e/fake/24-absturzberichte.e2e.mjs`; sie ändert sich mit.
  */
 const CRASH_REPORT_FOLDERS = ['pending', 'completed', 'reports']
 
