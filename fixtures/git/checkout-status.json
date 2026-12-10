@@ -1,5 +1,5 @@
 {
-  "comment": "Aufzeichnungen von `git --no-optional-locks status --porcelain=v2 --branch -z` (git 2.48.1) und was sie bedeuten (ADR 0017). `expected: null`: keine lesbare Ausgabe, nie „sauber“.",
+  "comment": "Aufzeichnungen von `git --no-optional-locks status --porcelain=v2 --branch -z` (git 2.48.1) und was sie bedeuten (ADR 0017). `expected: null`: keine lesbare Ausgabe, nie „sauber“. `paths`: die Pfade, die dieselbe Ausgabe im Worktree nennt (worktree-management/12), relativ zum Worktree mit `/`; ein ganz neuer Ordner als `name/`, bei Umbenennung der neue Name.",
   "status": [
     {
       "name": "leeres Repo ohne Commit",
@@ -44,6 +44,25 @@
     { "name": "leere Ausgabe", "output": "", "expected": null },
     { "name": "Meldung statt Ausgabe", "output": "fatal: not a git repository (or any of the parent directories): .git\n", "expected": null },
     { "name": "Format ohne -z oder v1", "output": "## main\n M a.txt\n", "expected": null }
+  ],
+  "paths": [
+    {
+      "name": "vorgemerkt, umbenannt mit Leerzeichen und neu",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u00001 M. N... 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 93829c7b4af9dfbeea3b31395b042a614d7a190d a.txt\u00002 RM N... 100644 100644 100644 61780798228d17af2d34fce4cfbdf35556832472 61780798228d17af2d34fce4cfbdf35556832472 R100 c d.txt\u0000b.txt\u0000? neu.txt\u0000",
+      "expected": ["a.txt", "c d.txt", "neu.txt"]
+    },
+    {
+      "name": "Ticket geändert, neuer Ordner eines Features",
+      "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head minimap/board/feature\u00001 .M N... 100644 100644 100644 7898192261 7898192261 .scratch/board/issues/04-liste.md\u0000? .scratch/neu/\u0000",
+      "expected": [".scratch/board/issues/04-liste.md", ".scratch/neu/"]
+    },
+    {
+      "name": "Konflikt und ignorierte Datei",
+      "output": "# branch.oid 33ec906a5cd5c9a5b0efada0cab17b1b73b4f54b\u0000# branch.head (detached)\u0000u UU N... 100644 100644 100644 100644 78981922613b2afb6025042ff6bd878ac1994e85 f7d55cf9a84e9ea95e8db2b6264e5a5db85d22ad ae9304576a6ec3419b231b2b9c8e33a06f97f9fb a b.txt\u0000! .env\u0000",
+      "expected": ["a b.txt"]
+    },
+    { "name": "sauber", "output": "# branch.oid 180c31ae806f740d874772cc803cb442599ba5f0\u0000# branch.head main\u0000", "expected": [] },
+    { "name": "keine lesbare Ausgabe", "output": "## main\n M a.txt\n", "expected": null }
   ],
   "operations": [
     { "name": "keine", "present": [], "expected": null },

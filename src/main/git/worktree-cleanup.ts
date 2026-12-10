@@ -8,7 +8,7 @@
  * bevor sich die Ordner der Umgebung ändern: Seine Sessions bleiben so in der
  * Umgebung, als „Worktree entfernt“.
  */
-import { commitCountOf, mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { mergedOf, type WorktreeEntry } from '../../shared/git/worktree-output'
 import {
   cleanUpRefusal,
   ignoredFilesOf,
@@ -18,12 +18,12 @@ import {
   type PruneCandidate,
   type RemoveEntriesReason
 } from '../../shared/git/worktree-cleanup'
-import { worktreeState, type WorktreeState } from '../../shared/git/worktrees'
+import type { WorktreeState } from '../../shared/git/worktrees'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
 import type { GitCli, GitRun } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
 import type { Logger } from '../ports/logger'
-import { changesIn, listOf, NOT_MAIN } from './worktree-list'
+import { listOf, NOT_MAIN, stateOf } from './worktree-list'
 import type { WorktreeMemory } from './worktree-memory'
 
 interface CleanUpSources {
@@ -77,7 +77,7 @@ export async function cleanUpPreview(
   return { ok: true, path: found.entry.path, branch: found.entry.branch, ignored: ignoredFilesOf(run.stdout) }
 }
 
-/** Der Zustand des Worktrees, frisch wie im Beobachter (`worktree-watch.ts`), ohne Gemerktes über Zahlen. */
+/** Der Zustand des Worktrees wie im Beobachter (`stateOf`), aber frisch gezählt: ohne gemerkte Zahlen. */
 async function freshState(
   environmentPath: string,
   { main, entry }: { main: WorktreeEntry | undefined; entry: WorktreeEntry },
@@ -85,15 +85,9 @@ async function freshState(
   memory: WorktreeMemory
 ): Promise<WorktreeState | null> {
   const folder = (await sources.files.kind(entry.path)) === 'directory'
-  if (!folder) return { kind: 'missing' }
-  const known = memory.recall(environmentPath, entry.path, entry.branch)
-  const base = known.base ?? main?.branch ?? null
-  const changes = await changesIn(entry.path, sources.cli)
-  const ahead =
-    entry.branch && base
-      ? (commitCountOf(await sources.cli.countCommits(environmentPath, base, entry.branch)) ?? null)
-      : 'no-base'
-  return worktreeState({ folder, changes, ahead, hadCommits: known.hadCommits })
+  const base = memory.recall(environmentPath, entry.path, entry.branch).base ?? main?.branch ?? null
+  const inputs = { environmentPath, main, cli: sources.cli, memory, cache: new Map() }
+  return (await stateOf(entry, folder, base, inputs)).state
 }
 
 /** Enthält der HEAD des Hauptordners den Branch? Daran misst `branch -d` (die Branches haben keinen Upstream). */

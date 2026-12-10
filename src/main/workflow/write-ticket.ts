@@ -160,7 +160,8 @@ export async function writeTicket(
  *
  * Bilder eines Bugs kommen vor dem Ticket nach `issues/assets/NN-<slug>-<i>.<ext>`
  * und als Markdown-Bild unter „Was passiert“. Eine Nummer, zu der es dort
- * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird.
+ * schon Bilder gibt, nimmt die App nicht, damit nichts überschrieben wird;
+ * ebenso keine, die es in einem aktiven Worktree schon gibt (worktree-management/12).
  */
 export async function createTicket(
   board: BoardState,
@@ -183,8 +184,9 @@ export async function createTicket(
   const made = await files.makeFolder(environmentPath, issues)
   if (typeof made === 'object') return { kind: 'failed', ...fileProblem(made.reason, issues), created }
   if (made === 'created') created.push(issues)
+  const worktrees = (board.worktreesOf?.(environmentPath) ?? []).map(({ path }) => path)
   return board.serially(queueKey(environmentPath, issues), () =>
-    writeNewTicket(files, environmentPath, input, issues, created, language)
+    writeNewTicket(files, { environmentPath, worktrees }, input, issues, created, language)
   )
 }
 
@@ -204,17 +206,39 @@ async function prepareAssets(
     : fileProblem('not-a-file', assets)
 }
 
-/** Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`. */
+/** Wo ein neues Ticket landet (die Umgebung) und wo seine Nummer sonst noch vergeben sein kann (die aktiven Worktrees). */
+interface NewTicketPlace {
+  environmentPath: string
+  worktrees: readonly string[]
+}
+
+/** Die Namen in einem Ordner der aktiven Worktrees; einer, der sich nicht lesen lässt, nennt keine. */
+async function worktreeNames(files: EnvironmentFiles, worktrees: readonly string[], folder: string): Promise<string[]> {
+  const listed = await Promise.all(worktrees.map((worktree) => namesIn(files, worktree, folder)))
+  return listed.flatMap((names) => (Array.isArray(names) ? names : []))
+}
+
+/**
+ * Die Namen in `issues/` und, wenn es Bilder gibt, in `issues/assets`, im
+ * Hauptordner und dazu in jedem aktiven Worktree (worktree-management/12):
+ * Eine Nummer, die ein Agent dort schon vergab, nimmt die App nicht noch einmal.
+ */
 async function namesFor(
   files: EnvironmentFiles,
-  environmentPath: string,
+  { environmentPath, worktrees }: NewTicketPlace,
   issues: string,
   assets: string | undefined
 ): Promise<{ issues: string[]; assets: string[] } | Refused> {
   const names = await namesIn(files, environmentPath, issues)
   if (!Array.isArray(names)) return names
   const more = assets ? await namesIn(files, environmentPath, assets) : []
-  return Array.isArray(more) ? { issues: names, assets: more } : more
+  if (!Array.isArray(more)) return more
+  if (worktrees.length === 0) return { issues: names, assets: more }
+  const [copies, copiedAssets] = await Promise.all([
+    worktreeNames(files, worktrees, issues),
+    assets ? worktreeNames(files, worktrees, assets) : []
+  ])
+  return { issues: [...names, ...copies], assets: [...more, ...copiedAssets] }
 }
 
 /**
@@ -245,19 +269,20 @@ async function writeTicketFiles(
 /** `issues`: der Ordner des Features, relativ zur Umgebung. */
 async function writeNewTicket(
   files: EnvironmentFiles,
-  environmentPath: string,
+  place: NewTicketPlace,
   input: NewTicket,
   issues: string,
   created: string[],
   language: Language
 ): Promise<CreateResult> {
+  const { environmentPath } = place
   const slug = folderSlug(input.title) || 'ticket'
   const assets = assetsFolder(issues, input)
   const failed = (problem: FileProblem): CreateResult => ({ kind: 'failed', ...problem, created })
   const assetsProblem = assets && (await prepareAssets(files, environmentPath, assets, created))
   if (assetsProblem) return failed(assetsProblem)
   for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
-    const names = await namesFor(files, environmentPath, issues, assets)
+    const names = await namesFor(files, place, issues, assets)
     if (!('issues' in names)) return failed(fileProblem(names.reason, issues))
     const ticket = newTicketFiles(input, slug, issues, assets, names, language)
     const result = await writeTicketFiles(files, environmentPath, ticket.path, ticket.text, ticket.images)

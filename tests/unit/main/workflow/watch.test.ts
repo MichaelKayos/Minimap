@@ -212,7 +212,9 @@ describe('Wächter des Workflow-Boards', () => {
   })
 
   it('liest und beobachtet den Basisordner jedes aktiven Worktrees und folgt deren Änderung (worktree-management/12)', async () => {
-    let active: BoardWorktree[] = [{ path: '/wt/board-12', owner: { kind: 'ticket', feature: 'alpha', number: '01' } }]
+    let active: BoardWorktree[] = [
+      { path: '/wt/board-12', owner: { kind: 'ticket', feature: 'alpha', number: '01' }, changed: [] }
+    ]
     const reads: [string, boolean][] = []
     const copy = { ...current.tickets[0]!, title: 'im Worktree', worktree: '/wt/board-12' }
     watch = createBoardWatch({

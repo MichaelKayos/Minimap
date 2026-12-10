@@ -5,23 +5,40 @@
  *
  * Ein Worktree enthält eine ganze Kopie des Basisordners. „Unterscheidet sich
  * vom Hauptordner“ allein sagt nicht, auf welcher Seite geändert wurde: Nach
- * jedem Schreiben im Hauptordner wiche jede alte Kopie ab. Darum spricht ein
- * Worktree nur für die Tickets seines Besitzers (aus dem Branch-Namen) und für
- * Tickets, die es im Hauptordner nicht gibt. Für diese gilt seine Fassung, auch
- * solange sie noch gleich ist: Anzeige und Schreiben meinen dieselbe Datei.
+ * jedem Schreiben im Hauptordner wiche jede alte Kopie ab. Darum spricht der
+ * Worktree eines Tickets für dieses Ticket, auch solange es noch gleich ist
+ * (Anzeige und Schreiben meinen dieselbe Datei); jeder Worktree für Tickets,
+ * die es im Hauptordner nicht gibt; der Worktree eines Features für ein Ticket
+ * seines Features nur, wenn sein Agent es dort geändert hat: Die Fassung weicht
+ * vom Hauptordner ab, und `git status` im Worktree nennt die Datei. Eine alte
+ * Kopie aus dem Anlegen verdrängt so nie die Fassung im Hauptordner.
  */
 import type { WorktreeOwner, WorktreeView } from '../git/worktrees'
 import { worktreeName } from '../git/worktrees'
 import type { Ticket, WorkflowSnapshot } from './model'
 
-/** Ein aktiver Worktree, wie das Board ihn braucht: Ordner und Besitzer. */
+/**
+ * Ein Worktree, wie der Beobachter ihn dem Board meldet: dazu die Pfade, die
+ * `git status` darin als geändert oder neu nennt, relativ zum Worktree mit `/`
+ * (ein ganz neuer Ordner als `name/`). Nicht für die Seite.
+ */
+export type ViewWithChanges = WorktreeView & { changed?: readonly string[] }
+
+/** Ein aktiver Worktree, wie das Board ihn braucht: Ordner, Besitzer und die Pfade aus `git status`. */
 export interface BoardWorktree {
   path: string
   owner: WorktreeOwner
+  changed: readonly string[]
 }
 
 /** Was die Auswahl von einem Ticket braucht. */
 type TicketKey = Pick<Ticket, 'path' | 'feature' | 'number'>
+
+/** Die Fassung eines Tickets in einem Worktree: `differs`, ob ihr Text von dem im Hauptordner abweicht. */
+export interface HeldCopy {
+  worktree: BoardWorktree
+  differs: boolean
+}
 
 /** Nach Zeichen, ohne Sprache des Systems: überall dieselbe Reihenfolge. */
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
@@ -31,19 +48,27 @@ const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
  * Name, dann Pfad). Zusammengeführte und fehlende nicht: Dann gilt wieder der
  * Hauptordner. Ohne bekannten Zustand (keine Session darin) zählt er.
  */
-export function boardWorktrees(views: readonly WorktreeView[]): BoardWorktree[] {
+export function boardWorktrees(views: readonly ViewWithChanges[]): BoardWorktree[] {
   return views
     .filter(({ state }) => state?.kind !== 'merged' && state?.kind !== 'missing')
-    .map(({ path, owner }) => ({ path, owner }))
+    .map(({ path, owner, changed }) => ({ path, owner, changed: changed ?? [] }))
     .sort((a, b) => compare(worktreeName(a.path), worktreeName(b.path)) || compare(a.path, b.path))
 }
 
+/** Nennt `git status` den Pfad, selbst oder als Teil eines ganz neuen Ordners (`name/`)? */
+export function listedAsChanged(changed: readonly string[], path: string): boolean {
+  return changed.some((listed) => listed === path || (listed.endsWith('/') && path.startsWith(listed)))
+}
+
 /** Wie stark ein Worktree für ein Ticket spricht; kleiner gewinnt, `undefined`: gar nicht. */
-function claim(owner: WorktreeOwner, ticket: Omit<TicketKey, 'path'>, inMain: boolean): number | undefined {
+function claim(ticket: TicketKey, inMain: boolean, { worktree, differs }: HeldCopy): number | undefined {
+  const { owner } = worktree
   if (owner.kind === 'ticket' && owner.feature === ticket.feature && Number(owner.number) === Number(ticket.number))
     return 0
-  if (owner.kind === 'feature' && owner.feature === ticket.feature) return 1
-  return inMain ? undefined : 2
+  const ofFeature = owner.kind === 'feature' && owner.feature === ticket.feature
+  if (!inMain) return ofFeature ? 1 : 2
+  // Nur, was der Agent dort geändert hat: weicht ab und ist in Git nicht committet oder neu.
+  return ofFeature && differs && listedAsChanged(worktree.changed, ticket.path) ? 1 : undefined
 }
 
 /**
@@ -52,15 +77,11 @@ function claim(owner: WorktreeOwner, ticket: Omit<TicketKey, 'path'>, inMain: bo
  * in der Reihenfolge von `boardWorktrees`. Unter mehreren gilt der Besitzer
  * Ticket vor Feature vor einem neuen Ticket, bei Gleichstand der erste.
  */
-export function ticketSource(
-  ticket: Omit<TicketKey, 'path'>,
-  inMain: boolean,
-  holders: readonly BoardWorktree[]
-): string | undefined {
+export function ticketSource(ticket: TicketKey, inMain: boolean, holders: readonly HeldCopy[]): string | undefined {
   let best: { path: string; rank: number } | undefined
-  for (const { path, owner } of holders) {
-    const rank = claim(owner, ticket, inMain)
-    if (rank !== undefined && (best === undefined || rank < best.rank)) best = { path, rank }
+  for (const held of holders) {
+    const rank = claim(ticket, inMain, held)
+    if (rank !== undefined && (best === undefined || rank < best.rank)) best = { path: held.worktree.path, rank }
   }
   return best?.path
 }
@@ -70,11 +91,11 @@ export function ticketSource(
  * Fassung aus einem Worktree, wo `ticketSource` es sagt; danach die neuen aus
  * den Worktrees. Die Objekte bleiben dieselben.
  */
-export function chooseCopies<T extends TicketKey>(
+export function chooseCopies<T extends TicketKey & Pick<Ticket, 'markdown'>>(
   main: readonly T[],
   copies: readonly { worktree: BoardWorktree; tickets: readonly T[] }[]
 ): T[] {
-  const inMain = new Set(main.map(({ path }) => path))
+  const inMain = new Map(main.map((ticket) => [ticket.path, ticket]))
   /** Je Pfad die Worktrees mit der Datei und ihre Fassung, in der Reihenfolge der Worktrees. */
   const held = new Map<string, { worktree: BoardWorktree; ticket: T }[]>()
   const order: string[] = []
@@ -93,7 +114,7 @@ export function chooseCopies<T extends TicketKey>(
     const source = ticketSource(
       ticket,
       isMain,
-      holders.map(({ worktree }) => worktree)
+      holders.map(({ worktree, ticket: copy }) => ({ worktree, differs: !isMain || copy.markdown !== ticket.markdown }))
     )
     return source === undefined ? undefined : holders.find(({ worktree }) => worktree.path === source)?.ticket
   }

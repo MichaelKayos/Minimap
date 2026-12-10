@@ -12,16 +12,26 @@ import {
 } from '../../../../src/shared/workflow/worktree-tickets'
 import { ticket } from '../../builders'
 
-/** Ein Ticket nur mit dem, was die Auswahl braucht, und woher es stammt. */
-const keyOf = (path: string, from: string | null) => {
+/** Ein Ticket nur mit dem, was die Auswahl braucht, woher es stammt und seinem Text. */
+const keyOf = (path: string, from: string | null, markdown = 'Hauptordner') => {
   const location = ticketLocation(path)!
-  return { path, feature: location.feature, number: location.number, from }
+  return { path, feature: location.feature, number: location.number, from, markdown }
 }
 
 type Case = (typeof table.sources)[number]
+interface CaseWorktree {
+  path: string
+  owner: unknown
+  tickets: string[]
+  changed?: string[]
+  differs?: string[]
+}
 
-const worktreesOf = (entry: Case): BoardWorktree[] =>
-  entry.worktrees.map(({ path, owner }) => ({ path, owner: owner as WorktreeOwner }))
+const worktreeOf = ({ path, owner, changed }: CaseWorktree): BoardWorktree => ({
+  path,
+  owner: owner as WorktreeOwner,
+  changed: changed ?? []
+})
 
 describe('Aktive Worktrees für das Board (fixtures/workflow-worktrees/sources.json)', () => {
   it.each(table.active)('$name', ({ views, expected }) => {
@@ -33,9 +43,11 @@ describe('Welche Fassung das Board zeigt (fixtures/workflow-worktrees/sources.js
   it.each(table.sources)('$name', (entry) => {
     const chosen = chooseCopies(
       entry.main.map((path) => keyOf(path, null)),
-      entry.worktrees.map(({ path, owner, tickets }) => ({
-        worktree: { path, owner: owner as WorktreeOwner },
-        tickets: tickets.map((ticketPath) => keyOf(ticketPath, path))
+      (entry.worktrees as CaseWorktree[]).map((held) => ({
+        worktree: worktreeOf(held),
+        tickets: held.tickets.map((ticketPath) =>
+          keyOf(ticketPath, held.path, held.differs?.includes(ticketPath) ? held.path : 'Hauptordner')
+        )
       }))
     )
     expect(chosen.map(({ path, from }) => ({ path, worktree: from }))).toEqual(entry.expected)
@@ -44,10 +56,15 @@ describe('Welche Fassung das Board zeigt (fixtures/workflow-worktrees/sources.js
 
 describe('Wohin die App ein Ticket schreibt (fixtures/workflow-worktrees/sources.json)', () => {
   it.each(table.sources)('$name', (entry) => {
-    const worktrees = worktreesOf(entry)
     for (const { path, worktree } of entry.expected) {
-      const holders = worktrees.filter((_, index) => entry.worktrees[index]!.tickets.includes(path))
-      expect(ticketSource(ticketLocation(path)!, entry.main.includes(path), holders) ?? null).toBe(worktree)
+      const inMain = (entry.main as string[]).includes(path)
+      const holders = (entry.worktrees as CaseWorktree[])
+        .filter(({ tickets }) => tickets.includes(path))
+        .map((held) => ({
+          worktree: worktreeOf(held),
+          differs: !inMain || (held.differs?.includes(path) ?? false)
+        }))
+      expect(ticketSource({ path, ...ticketLocation(path)! }, inMain, holders) ?? null).toBe(worktree)
     }
   })
 })
@@ -75,7 +92,8 @@ describe('Stand des Boards mit Worktrees', () => {
   }
   const worktree: BoardWorktree = {
     path: '/repos/app.worktrees/board-12',
-    owner: { kind: 'ticket', feature: 'board', number: '12' }
+    owner: { kind: 'ticket', feature: 'board', number: '12' },
+    changed: []
   }
   const copy: WorkflowSnapshot = {
     ...main,

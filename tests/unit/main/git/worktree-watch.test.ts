@@ -575,4 +575,48 @@ describe('createWorktrees', () => {
     expect(heard).toEqual(['/repo', '/repo'])
     listener.dispose()
   })
+
+  it('hält für das Board die Pfade aus `git status` je Worktree; scheitert status, gilt der letzte Stand (worktree-management/12)', async () => {
+    let status: GitRun = gitOutput(
+      '# branch.oid abc\0# branch.head x\u00001 .M N... 100644 100644 100644 a b .scratch/a/issues/04-x.md\0'
+    )
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a/feature' }]),
+      status: (folder) => (folder === '/repo.worktrees/a' ? status : CLEAN)
+    })
+    const scopes = createWindowScopes(vi.fn())
+    const worktrees = createWorktrees({
+      cli,
+      files: folders('/repo', '/repo.worktrees/a'),
+      platform: 'posix',
+      log: { error: vi.fn() },
+      appData: { read: () => undefined, setKey: vi.fn(), update: vi.fn() } as unknown as AppData,
+      rootsChanged: vi.fn()
+    })
+    const heard: string[] = []
+    worktrees.onViewsChanged((environmentPath) => heard.push(environmentPath))
+    const window = page(8)
+    worktrees.show('/repo', window, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/04-x.md']))
+    // Was die Seite bekommt, bleibt ohne die Pfade.
+    const send = (window as unknown as { send: ReturnType<typeof vi.fn> }).send
+    const sent = send.mock.calls.findLast(([channel]) => channel === 'git.worktrees')?.[1] as object[]
+    expect(sent[0]).not.toHaveProperty('changed')
+    // Ändern sich nur die Pfade, erfährt es das Board trotzdem.
+    const before = heard.length
+    status = gitOutput(
+      '# branch.oid abc\0# branch.head x\u00001 .M N... 100644 100644 100644 a b .scratch/a/issues/05-y.md\0'
+    )
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/05-y.md']))
+    expect(heard.length).toBeGreaterThan(before)
+    // Sagt Git nichts Lesbares, springt die Karte nicht auf den Hauptordner zurück.
+    status = { reason: 'timeout' }
+    worktrees.sessionsChanged('/repo')
+    await vi.waitFor(() => expect(worktrees.viewsOf('/repo')[0]?.state).toBeNull())
+    expect(worktrees.viewsOf('/repo')[0]?.changed).toEqual(['.scratch/a/issues/05-y.md'])
+    scopes.endScopeOf(window)
+  })
 })

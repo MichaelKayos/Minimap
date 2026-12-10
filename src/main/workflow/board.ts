@@ -2,8 +2,7 @@
  * Das Board als ein Objekt: Gedächtnis des Lesens, Warteschlange der Nummern und die Wächter der Fenster. Der
  * Zusammenbau baut es einmal und reicht es den Routen; zwei Zusammenbauten teilen nichts (technik/170).
  */
-import type { WorktreeView } from '../../shared/git/worktrees'
-import { boardWorktrees } from '../../shared/workflow/worktree-tickets'
+import { boardWorktrees, type ViewWithChanges } from '../../shared/workflow/worktree-tickets'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatcher } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
@@ -19,10 +18,10 @@ interface BoardParts {
   scopeOf: ScopeOf
   log: Pick<Logger, 'error'>
   /**
-   * Die Worktrees einer Umgebung aus der letzten Meldung (worktree-management/12). Erst beim Lesen
-   * gefragt; ohne liest das Board nur den Hauptordner.
+   * Die Worktrees einer Umgebung aus der letzten Meldung, mit den Pfaden aus `git status` darin
+   * (worktree-management/12). Erst beim Lesen gefragt; ohne liest das Board nur den Hauptordner.
    */
-  worktreesOf?: ((environmentPath: string) => readonly WorktreeView[]) | undefined
+  worktreesOf?: ((environmentPath: string) => readonly ViewWithChanges[]) | undefined
 }
 
 export function createBoard({ files, watcher, scopeOf, log, worktreesOf }: BoardParts) {

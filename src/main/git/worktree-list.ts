@@ -1,14 +1,16 @@
 /**
  * Ein Blick auf die Worktrees eines Repos mit `git worktree list`: für den
  * Beobachter (`worktree-watch.ts`), das Anlegen (`new-worktree.ts`) und das
- * Aufräumen (`worktree-cleanup.ts`); dazu `git status` in einem Worktree.
+ * Aufräumen (`worktree-cleanup.ts`); dazu der Zustand eines Worktrees aus
+ * `git status` darin und `git rev-list --count`, für beide derselbe.
  */
-import { parseCheckoutStatus } from '../../shared/git/checkout-status'
-import { parseWorktreeList } from '../../shared/git/worktree-output'
-import { linkedWorktrees } from '../../shared/git/worktrees'
+import { parseCheckoutStatus, statusPaths } from '../../shared/git/checkout-status'
+import { commitCountOf, parseWorktreeList, type WorktreeEntry } from '../../shared/git/worktree-output'
+import { linkedWorktrees, worktreeState, type WorktreeState } from '../../shared/git/worktrees'
 import type { PathPlatform } from '../../shared/path-containment'
 import type { GitCli } from '../ports/git-cli'
 import type { WorktreeFiles } from '../ports/git-files'
+import type { WorktreeMemory } from './worktree-memory'
 
 /** Ein Blick, der nichts zeigt: Der Ordner ist nicht der Hauptordner des Repos. */
 export const NOT_MAIN = 'not-main'
@@ -33,10 +35,79 @@ export async function listOf(
   return linked ? { main, linked } : NOT_MAIN
 }
 
-/** Einträge aus `git status` im Worktree, auch neue Dateien; `null` bei einem Fehler, nie „keine“. */
-export async function changesIn(folder: string, cli: GitCli): Promise<number | null> {
+/**
+ * Was `git status` im Worktree nennt: die Zahl der Einträge (Änderungen und
+ * Konflikte, auch neue Dateien) und ihre Pfade relativ zum Worktree.
+ * `null` bei einem Fehler, nie „keine“.
+ */
+async function statusIn(folder: string, cli: GitCli): Promise<{ changes: number; paths: string[] } | null> {
   const run = await cli.status(folder)
   if ('reason' in run || run.exitCode !== 0) return null
   const counts = parseCheckoutStatus(run.stdout)
-  return counts ? counts.changes + counts.conflicts : null
+  const paths = statusPaths(run.stdout)
+  return counts && paths ? { changes: counts.changes + counts.conflicts, paths } : null
+}
+
+/** Die Zahl der Commits voraus, gemerkt je Worktree für ein Paar aus seinem und dem Commit der Basis. */
+export type AheadCache = Map<string, { key: string; ahead: number }>
+
+/**
+ * Commits des Branches, die der Basis fehlen; `no-base` ohne Branch oder Basis,
+ * `null` bei einem Fehler. Hat sich weder sein Commit noch der der Basis bewegt
+ * (beide aus der Liste), gilt die letzte Zahl; ein Fehler wird nie gemerkt.
+ */
+async function aheadOf(
+  environmentPath: string,
+  entry: WorktreeEntry,
+  base: { name: string | null; head: string | null },
+  cli: GitCli,
+  cache: AheadCache
+): Promise<number | 'no-base' | null> {
+  if (!entry.branch || !base.name) return 'no-base'
+  const key = `${entry.branch}:${entry.head}:${base.name}:${base.head}`
+  const known = cache.get(entry.path)
+  if (known?.key === key && base.head) return known.ahead
+  const ahead = commitCountOf(await cli.countCommits(environmentPath, base.name, entry.branch))
+  if (ahead === undefined) {
+    cache.delete(entry.path)
+    return null
+  }
+  cache.set(entry.path, { key, ahead })
+  return ahead
+}
+
+/**
+ * Was der Zustand eines Worktrees braucht: die Umgebung, der Hauptordner und
+ * was schon bekannt ist. Das Aufräumen gibt einen leeren `cache`: Es zählt frisch.
+ */
+export interface StateInputs {
+  environmentPath: string
+  main: WorktreeEntry | undefined
+  cli: GitCli
+  memory: Pick<WorktreeMemory, 'recall' | 'rememberCommits'>
+  cache: AheadCache
+}
+
+/**
+ * Der Zustand eines Worktrees und die Pfade, die `git status` darin nennt
+ * (`null`: Git sagte nichts Lesbares). „Hatte Commits“ merkt sich das
+ * Gedächtnis. Für den Beobachter wie für das Aufräumen derselbe Weg.
+ */
+export async function stateOf(
+  entry: WorktreeEntry,
+  folder: boolean,
+  base: string | null,
+  { environmentPath, main, cli, memory, cache }: StateInputs
+): Promise<{ state: WorktreeState | null; changed: string[] | null }> {
+  if (!folder) return { state: { kind: 'missing' }, changed: null }
+  const baseHead = base === main?.branch ? (main?.head ?? null) : null
+  const status = await statusIn(entry.path, cli)
+  const ahead = await aheadOf(environmentPath, entry, { name: base, head: baseHead }, cli, cache)
+  const gained = typeof ahead === 'number' && ahead > 0
+  if (gained && entry.branch) memory.rememberCommits(environmentPath, entry.path, entry.branch)
+  const hadCommits = memory.recall(environmentPath, entry.path, entry.branch).hadCommits
+  return {
+    state: worktreeState({ folder, changes: status?.changes ?? null, ahead, hadCommits }),
+    changed: status?.paths ?? null
+  }
 }

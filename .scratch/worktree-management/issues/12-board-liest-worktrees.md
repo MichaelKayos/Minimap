@@ -38,3 +38,15 @@ Plan: [spec.md](../spec.md), Abschnitt „Tickets und Board“.
 Fälle: `fixtures/workflow-worktrees/sources.json`; Regel in `src/shared/workflow/worktree-tickets.ts`.
 
 **2026-12-10:** Gebaut in Welle 1 (Commits `47615bd3`..`83ff50b8`), Prüfung am Ende. Abweichung von Kriterium 2, zur Entscheidung durch den Nutzer: Ein Worktree zählt nur für die Tickets seines Besitzers und für neue Tickets, nicht für jede abweichende Datei (sonst verdrängen alte Kopien die aktuelle Fassung).
+
+**2026-12-10, Nacharbeit: Der Worktree eines Features spricht nur für dort geänderte Tickets** (ersetzt den Punkt „einer eines Features für alle Tickets des Features“ oben)
+
+Fall: Feature-Worktree F mit Kopien von #03 und #04 angelegt; der Ticket-Worktree T für #04 wird zusammengeführt und fällt heraus. Danach gewann die alte #04 aus F auf dem Board und als Ziel des Schreibens, und Verschieben aus dem Hauptordner schrieb in F und machte ihn „ungespeichert“. Darum gilt jetzt:
+
+- Der Worktree eines **Tickets** spricht für dieses Ticket wie bisher, auch solange es noch gleich ist.
+- Jeder Worktree spricht für Tickets, die es im Hauptordner nicht gibt (dort angelegt), wie bisher.
+- Der Worktree eines **Features** spricht für ein Ticket seines Features nur, wenn sein Agent es dort geändert oder angelegt hat: Die Fassung weicht vom Hauptordner ab **und** `git status` in diesem Worktree nennt die Datei als geändert oder neu (auch über einen ganz neuen Ordner `name/`). Sonst gilt der Hauptordner, und die App schreibt dorthin.
+- `git status` läuft schon je Worktree im Beobachter (`worktree-watch.ts`); seine Pfade gehen nur an das Board, nicht an die Seite. Scheitert `status`, gilt der letzte Stand. Kein neuer Git-Befehl.
+- Dieselbe Regel gilt für Anzeige (`chooseCopies`), Ziel des Schreibens (`ticketCopy`), Einstellen und Wiederbeleben (`write-sunset.ts`). Eine neue Nummer beim Anlegen ist auch in keinem aktiven Worktree schon vergeben.
+
+Grenze: Committet der Agent die Änderung im Feature-Worktree, nennt `git status` sie nicht mehr, und bis zum Merge gilt wieder die Fassung im Hauptordner. Das zu sehen bräuchte einen neuen Git-Befehl (Vergleich mit der Basis), also ein ADR. Offen: Bilder eines Tickets und „Datei öffnen“ meinen weiter die Datei im Hauptordner, auch wenn die Karte die Fassung aus einem Worktree zeigt.
