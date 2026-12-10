@@ -206,18 +206,19 @@ export const useWorkflowWritesStore = defineStore('workflow-writes', () => {
   /** Session-ID ans Ticket, auf Wunsch neue Spalte; ändert sich die Datei gleichzeitig, einmal mit dem neuen Stand. */
   async function ticketLinkWritten(link: TicketLink & { sessionId: string }): Promise<boolean> {
     const change: TicketChange = { kind: 'linkSession', sessionId: link.sessionId, stage: link.stage }
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const current = findTicket(link.path)
-      if (!current) break
-      const result = await api.workflow.update({ path: link.path, hash: current.hash, change }).catch(() => undefined)
-      if (result?.kind === 'saved') {
-        replaceTicket(result.ticket)
-        return true
-      }
-      if (result?.kind !== 'changed' || !result.ticket) break
-      replaceTicket(result.ticket)
-    }
-    return false
+    const first = await ticketLinkAttempt(link.path, change)
+    return first === 'again' ? (await ticketLinkAttempt(link.path, change)) === 'saved' : first === 'saved'
+  }
+
+  /** Ein Versuch: `again`, wenn sich das Ticket inzwischen geändert hat und der neue Stand da ist. */
+  async function ticketLinkAttempt(path: string, change: TicketChange): Promise<'saved' | 'again' | 'failed'> {
+    const current = findTicket(path)
+    if (!current) return 'failed'
+    const result = await api.workflow.update({ path, hash: current.hash, change }).catch(() => undefined)
+    const next = result?.kind === 'saved' || result?.kind === 'changed' ? result.ticket : undefined
+    if (next) replaceTicket(next)
+    if (result?.kind === 'saved') return 'saved'
+    return next ? 'again' : 'failed'
   }
 
   /** Session-ID ans Feature selbst (sessions/51); der Hauptprozess ergänzt auf dem Stand der Datei. */

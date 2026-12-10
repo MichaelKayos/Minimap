@@ -8,7 +8,7 @@
 import { HOSTED_KEY, LOOSE_KEY, type TreeNode, type TreeRow, type TreeSession } from './session-tree'
 
 /** Wohin eine gezogene Session kommt. */
-export type LinkTarget = { kind: 'ticket'; path: string } | { kind: 'feature'; id: string }
+type LinkTarget = { kind: 'ticket'; path: string } | { kind: 'feature'; id: string }
 
 const UNLINKED_PARENTS = new Set([LOOSE_KEY, HOSTED_KEY, `fold:${LOOSE_KEY}`, `fold:${HOSTED_KEY}`])
 

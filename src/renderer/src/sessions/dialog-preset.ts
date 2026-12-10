@@ -5,7 +5,7 @@ export interface TicketLink {
 }
 
 /** Das Feature, an das eine neue Session selbst kommt (sessions/51): seine ID. */
-export interface FeatureLink {
+interface FeatureLink {
   feature: string
 }
 
