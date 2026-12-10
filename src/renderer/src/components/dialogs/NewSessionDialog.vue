@@ -26,6 +26,7 @@ import ModalDialog from '../ui/ModalDialog.vue'
 import TicketPreset from '../sessions/TicketPreset.vue'
 import { reportError } from '../../errors/report-error'
 import { useEnvironmentStore } from '../../stores/environment'
+import { useNewSessionStore } from '../../stores/new-session'
 import { useStartupStore } from '../../stores/startup'
 import type { DialogPreset, TicketLink } from '../../sessions/dialog-preset'
 
@@ -130,7 +131,9 @@ async function reset(): Promise<void> {
   input.model = ''
   input.effort = ''
   input.permissionMode = ''
-  await api.newSession.resetChoices().catch((error: unknown) => (failure.value = readableError(error)))
+  await useNewSessionStore()
+    .resetChoices()
+    .catch((error: unknown) => (failure.value = readableError(error)))
 }
 
 function submit(): void {

@@ -293,6 +293,11 @@ export const useNewSessionStore = defineStore('newSession', () => {
     api.sessions.onProgress(showProgress)
   }
 
+  /** Vergisst die gemerkte Wahl (Ordner, Modell, Aufwand, Berechtigung); die Antwort geht unverändert durch. */
+  function resetChoices(): ReturnType<typeof api.newSession.resetChoices> {
+    return api.newSession.resetChoices()
+  }
+
   return {
     startingPanes,
     startInPane,
@@ -304,6 +309,7 @@ export const useNewSessionStore = defineStore('newSession', () => {
     onTicketSessionStarted,
     openDialog,
     submitDialog,
+    resetChoices,
     follow
   }
 })

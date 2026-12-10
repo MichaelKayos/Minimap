@@ -38,6 +38,7 @@ import { useWorkflowStore } from '../../stores/workflow-board'
 import WorkflowDialog from '../workflow/WorkflowDialog.vue'
 import CreatedPaths from './CreatedPaths.vue'
 import { groupPlan } from '../../setup/plan-groups'
+import { useSetupStore } from '../../stores/setup'
 import { useStartupStore } from '../../stores/startup'
 import SetupActions from './SetupActions.vue'
 import SetupLanguage from './SetupLanguage.vue'
@@ -145,7 +146,7 @@ async function submit(): Promise<void> {
   if (!canSubmit.value) return
   busy.value = true
   try {
-    result.value = await api.setup.run(runInput(locked.value, root.value, language.value))
+    result.value = await useSetupStore().run(runInput(locked.value, root.value, language.value))
   } catch (error) {
     result.value = requestFailed(error)
   } finally {
