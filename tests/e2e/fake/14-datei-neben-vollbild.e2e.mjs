@@ -459,14 +459,19 @@ nordlicht(({ openProject }) => {
       await expect(find('section.field button[aria-label="Feld schließen"]')).not.toBeAttached()
     })
 
-    test('ein leeres Feld bietet Session, neue Session und Datei; Abbrechen lässt es leer', async () => {
+    test('ein leeres Feld bietet Session, neue Session, neues Terminal und Datei; Abbrechen lässt es leer', async () => {
       await openProject()
       await fileRow('README.md').click()
       await goTo('splitRight')
       await expect(fields()).toHaveCount(2)
       const empty = () => find('section.field.active')
       await expect(find('h1=Leeres Feld', empty())).toBeVisible()
-      await expect(findAll('.choices button', empty())).toHaveText(['Session wählen', 'Neue Session', 'Datei wählen'])
+      await expect(findAll('.choices button', empty())).toHaveText([
+        'Session wählen',
+        'Neue Session',
+        'Neues Terminal',
+        'Datei wählen'
+      ])
 
       // Session wählen: das Raster-Popup für dieses Feld; Esc lässt das Feld leer.
       await find('button.choose-session', empty()).click()

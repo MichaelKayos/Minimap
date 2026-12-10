@@ -14,6 +14,10 @@ const xterm = vi.hoisted(() => ({
     focused: boolean
     type(data: string): void
     resize(cols: number, rows: number): void
+    selection: string
+    pasted: string[]
+    keyHandler: ((event: KeyboardEvent) => boolean) | undefined
+    element: HTMLElement | undefined
   }[]
 }))
 
@@ -32,8 +36,10 @@ vi.mock('@xterm/xterm', () => ({
       xterm.instances.push(this)
     }
     loadAddon(): void {}
-    open(): void {
+    element: HTMLElement | undefined
+    open(element: HTMLElement): void {
       this.opened = true
+      this.element = element
     }
     write(data: string): void {
       this.written.push(data)
@@ -44,9 +50,23 @@ vi.mock('@xterm/xterm', () => ({
     blur(): void {
       this.focused = false
     }
-    attachCustomKeyEventHandler(): void {}
+    selection = ''
+    pasted: string[] = []
+    keyHandler: ((event: KeyboardEvent) => boolean) | undefined
+    attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void {
+      this.keyHandler = handler
+    }
     hasSelection(): boolean {
-      return false
+      return this.selection !== ''
+    }
+    getSelection(): string {
+      return this.selection
+    }
+    clearSelection(): void {
+      this.selection = ''
+    }
+    paste(text: string): void {
+      this.pasted.push(text)
     }
     dispose(): void {
       this.disposed = true
@@ -155,5 +175,62 @@ describe('ShellTerminal (terminal/42)', () => {
     wrapper.unmount()
     expect(api.listeners('shell.data')).toBe(0)
     expect(xterm.instances[0]!.disposed).toBe(true)
+  })
+
+  describe('Tasten unter Windows und Linux wie im Terminal einer Session', () => {
+    async function mountOnWindows() {
+      const mounted = mountWithApp(ShellTerminal, {
+        props: { shellId: '1', fullscreen: true },
+        api: {
+          host: { id: 'win32' },
+          shell: { open: () => Promise.resolve(opened) },
+          clipboard: {
+            readPaste: () => Promise.resolve({ kind: 'text', text: 'kopiert' }),
+            writeText: () => Promise.resolve({ ok: true })
+          }
+        },
+        attach: true
+      })
+      useShellsStore().openNew()
+      await flushPromises()
+      return { ...mounted, terminal: xterm.instances[0]! }
+    }
+    const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
+
+    it('Strg+V fügt den Text der Zwischenablage ein, Strg+C mit Markierung kopiert', async () => {
+      const { wrapper, api, terminal } = await mountOnWindows()
+      const paste = key({ key: 'v', code: 'KeyV', ctrlKey: true, cancelable: true })
+      expect(terminal.keyHandler!(paste)).toBe(false)
+      expect(paste.defaultPrevented).toBe(true)
+      await flushPromises()
+      expect(terminal.pasted).toEqual(['kopiert'])
+      terminal.selection = 'markiert'
+      expect(terminal.keyHandler!(key({ key: 'c', code: 'KeyC', ctrlKey: true }))).toBe(false)
+      expect(api.clipboard.writeText).toHaveBeenCalledWith('markiert')
+      expect(terminal.selection).toBe('')
+      wrapper.unmount()
+    })
+
+    it('Umschalt+Enter schickt eine neue Zeile an die Shell; Buchstaben und Menü-Kürzel bleiben, wo sie hingehören', async () => {
+      const { wrapper, api, terminal } = await mountOnWindows()
+      expect(terminal.keyHandler!(key({ key: 'Enter', shiftKey: true }))).toBe(false)
+      expect(api.shell.write).toHaveBeenCalledWith({ shellId: '1', data: '\n' })
+      expect(terminal.keyHandler!(key({ key: 'a', code: 'KeyA' }))).toBe(true)
+      const menu = key({ key: 'ArrowLeft', ctrlKey: true, altKey: true, cancelable: true })
+      expect(terminal.keyHandler!(menu)).toBe(false)
+      expect(menu.defaultPrevented).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('Rechtsklick fügt ein, mit Markierung kopiert er', async () => {
+      const { wrapper, api, terminal } = await mountOnWindows()
+      terminal.element!.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))
+      await flushPromises()
+      expect(terminal.pasted).toEqual(['kopiert'])
+      terminal.selection = 'zeile'
+      terminal.element!.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))
+      expect(api.clipboard.writeText).toHaveBeenCalledWith('zeile')
+      wrapper.unmount()
+    })
   })
 })

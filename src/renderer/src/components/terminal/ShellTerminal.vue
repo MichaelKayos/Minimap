@@ -15,7 +15,7 @@ import { useDragStore } from '../../stores/drag'
 import { useShellsStore } from '../../stores/shells'
 import { useViewStore } from '../../stores/view'
 import { pasteStepOf } from '../../terminal/clipboard-paste'
-import { keyInputOf, terminalKeysFor } from '../../terminal/terminal-keys'
+import { keyInputOf, terminalKeysFor, type TerminalAction } from '../../terminal/terminal-keys'
 import { blinkFollowsMotion, terminalDrawingFor, terminalLookFor } from '../../terminal/terminal-look'
 import { fitScheduler, resizeThrottle, terminalSizingFor } from '../../terminal/terminal-sizing'
 
@@ -90,13 +90,14 @@ function activate(): void {
   if (!dialogs.renameId && !dialogs.searchOpen && !drag.pickerOpen) terminal.focus()
 }
 
-/** Strg+V, Strg+C mit Markierung und der Rechtsklick unter Windows und Linux. */
-async function perform(kind: 'copy' | 'paste'): Promise<void> {
-  if (kind === 'copy') {
+/** Strg+V, Strg+C mit Markierung, Umschalt+Enter und der Rechtsklick unter Windows und Linux, wie bei einer Session. */
+async function perform(action: TerminalAction): Promise<void> {
+  if (action.kind === 'send') return api.shell.write({ shellId: props.shellId, data: action.data })
+  if (action.kind === 'copy') {
     void api.clipboard.writeText(terminal.getSelection())
-    terminal.clearSelection()
-    return
+    return terminal.clearSelection()
   }
+  if (action.kind !== 'paste') return
   const step = pasteStepOf(await api.clipboard.readPaste(), undefined)
   if (step.kind === 'insert') terminal.paste(step.text)
 }
@@ -104,16 +105,17 @@ async function perform(kind: 'copy' | 'paste'): Promise<void> {
 function bindKeys(found: NonNullable<typeof keys>, element: HTMLElement): void {
   terminal.attachCustomKeyEventHandler((event) => {
     const action = found.keyActionOf(keyInputOf(event), terminal.hasSelection())
+    if (action.kind === 'pass') return true
+    // Ohne `preventDefault`: Das Menü bekommt die Taste noch.
     if (action.kind === 'menu') return false
-    if (action.kind !== 'copy' && action.kind !== 'paste' && action.kind !== 'ignore') return true
     event.preventDefault()
-    if (action.kind !== 'ignore') void perform(action.kind)
+    void perform(action)
     return false
   })
   const menu = (event: MouseEvent): void => {
     if (!props.fullscreen) return
     event.preventDefault()
-    void perform(terminal.hasSelection() ? 'copy' : 'paste')
+    void perform(found.mouseActionOf(terminal.hasSelection()))
   }
   element.addEventListener('contextmenu', menu)
   cleanups.push(() => element.removeEventListener('contextmenu', menu))
@@ -204,8 +206,8 @@ onUnmounted(() => {
 
 <template>
   <Teleport :to="target" :disabled="!target">
-    <div class="pane shell-terminal" :class="{ preview: !fullscreen }" :inert="!fullscreen">
-      <div ref="host" class="host"></div>
+    <div class="pane shell-terminal terminal-surface" :class="{ preview: !fullscreen }" :inert="!fullscreen">
+      <div ref="host" class="host terminal-host"></div>
       <p v-if="!shells.byId(shellId)?.connected" class="connecting" role="status">
         {{ m().environment.shell.connecting }}
       </p>
@@ -214,20 +216,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.pane {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-/* Wie im Terminal einer Session (TerminalPane.vue): Abstand zum Rahmen, die Ebenen von xterm.js unter sich. */
-.host {
-  position: absolute;
-  inset: 12px;
-  overflow: hidden;
-  isolation: isolate;
-}
-
+/* Lage, Abstand und Vorschau in der Kachel wie bei einer Session: `.terminal-surface` in styles/components.css. */
 .connecting {
   position: absolute;
   top: 12px;
@@ -236,24 +225,5 @@ onUnmounted(() => {
   color: var(--muted);
   font-size: var(--text-s);
   pointer-events: none;
-}
-
-/*
- * Die Kachel zeigt einen Ausschnitt eines Terminals in Feldgröße, unten links
- * bündig, wie bei den Sessions: So haben alle Kacheln dieselbe Spaltenzahl.
- */
-.preview {
-  pointer-events: none;
-}
-
-.preview .host {
-  top: auto;
-  right: auto;
-  bottom: 4px;
-  left: 4px;
-  width: calc(100cqw - var(--terminal-frame-inset, 40px));
-  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
-  transform: scale(0.64);
-  transform-origin: left bottom;
 }
 </style>

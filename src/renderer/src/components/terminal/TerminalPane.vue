@@ -581,14 +581,14 @@ onUnmounted(() => {
 <template>
   <Teleport :to="target" :disabled="!target">
     <div
-      class="pane"
+      class="pane terminal-surface"
       :class="{ preview: !fullscreen, 'drop-ready': dragOverTerminal }"
       :inert="!fullscreen"
       @dragover="dragOver"
       @dragleave="dragLeave"
       @drop="drop"
     >
-      <div ref="host" class="host" :class="{ waiting: !shown }"></div>
+      <div ref="host" class="host terminal-host" :class="{ waiting: !shown }"></div>
       <p v-if="pasteNotice" class="paste-notice" role="status">{{ m().environment.terminal.nothingToPaste }}</p>
       <div v-if="(connectionLost || endedWith) && shown" class="lost" role="alert">
         <p>{{ connectionLost ? m().environment.terminal.connectionLost : endedWith }}</p>
@@ -615,12 +615,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.pane {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
 /* Über dem letzten Bild: Die Verbindung ist weg, die Session läuft weiter. */
 .lost {
   position: absolute;
@@ -667,18 +661,7 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* Abstand zum Rahmen. Die Kachel rechnet ihn in --terminal-frame-inset mit. */
-.host {
-  position: absolute;
-  inset: 12px;
-  overflow: hidden;
-  /*
-   * Die Ebenen von xterm.js bleiben unter sich. Unter macOS (WebGL) liegt sonst die
-   * Ebene für Links (z-index 2) über dem Hinweis `.lost`, und „Neu verbinden“ nimmt
-   * keinen Klick an (gesehen in der E2E unter macOS in CI; auf einem Mac nicht geprüft).
-   */
-  isolation: isolate;
-}
+/* Lage, Abstand und Vorschau in der Kachel: `.terminal-surface` in styles/components.css. */
 
 /* Bis das Bild steht, unsichtbar in voller Größe. Dann rund 120 ms Überblenden. */
 .host {
@@ -698,26 +681,6 @@ onUnmounted(() => {
   .host :deep(.xterm .xterm-scrollable-element > .scrollbar) {
     transition: none;
   }
-}
-
-/*
- * Aus 13px werden etwa 8,3px: So zeigt eine Kachel ab 428 px Breite 80 Spalten
- * (Feinschliff 12). Unten links bündig, der Rest ist abgeschnitten.
- */
-.preview {
-  pointer-events: none;
-}
-
-.preview .host {
-  top: auto;
-  right: auto;
-  bottom: 4px;
-  left: 4px;
-  /* Die Kachel zeigt einen Ausschnitt eines Terminals in Vollbildgröße. */
-  width: calc(100cqw - var(--terminal-frame-inset, 40px));
-  height: calc(100cqh - var(--header-height) - var(--terminal-frame-inset, 40px));
-  transform: scale(0.64);
-  transform-origin: left bottom;
 }
 
 /* Das echte Ziel eines Links im Terminal, an der Maus (A2). */
