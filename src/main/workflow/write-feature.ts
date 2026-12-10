@@ -11,8 +11,7 @@ import { fileHeadings } from '../../shared/workflow/prompt'
 import { featureFolderTaken, firstTicketInput } from '../../shared/workflow/write-plan'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { checkRoot } from './read'
-import { namesIn, queueKey, readEntry, serially } from './write-queue'
-import { writeSpec } from './write-spec'
+import { namesIn } from './write-queue'
 import { createTicket } from './write-ticket'
 
 /**
@@ -170,23 +169,16 @@ async function writeFeatureFiles(
 
 /**
  * Beim Ergänzen eines Teilzustands: Das gewählte Epic kommt in die vorhandene
- * `spec.md`; nur die Zeile `epic:` ändert sich. Lesen und Schreiben liegen in
- * einem Abschnitt und das Schreiben ist an den gelesenen Stand gebunden; hat
- * sich die Datei dazwischen geändert, bleibt sie, und das Anlegen meldet es.
+ * `spec.md`; nur die Zeile `epic:` ändert sich, über `update` (technik/166).
+ * Ändert sich die Datei dazwischen, mit dem neuen Stand noch einmal; gelingt
+ * es nicht, meldet das Anlegen es. Fehlt sie inzwischen, gibt es nichts zu tun.
  */
-function setExistingSpecEpic(
+async function setExistingSpecEpic(
   files: EnvironmentFiles,
   environmentPath: string,
   spec: string,
   epic: string
 ): Promise<FileProblem | undefined> {
-  return serially(queueKey(environmentPath, spec), async () => {
-    const current = await readEntry(files, environmentPath, spec)
-    if (current === undefined) return undefined
-    const next = setSpecEpic(current.text, epic)
-    if (next === current.text) return undefined
-    const written = await writeSpec(files, environmentPath, spec, current, next)
-    if (written === 'saved') return undefined
-    return written === 'changed' ? fileProblem('changed', spec) : written.problem
-  })
+  const result = await files.update(environmentPath, spec, (text) => setSpecEpic(text, epic))
+  return 'reason' in result && result.reason !== 'missing' ? fileProblem(result.reason, spec) : undefined
 }

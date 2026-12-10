@@ -17,7 +17,6 @@ import type {
   ReadTextResult,
   Refused,
   TextOptions,
-  UpdateResult,
   WriteExpectation,
   Resolved,
   WriteTextResult
@@ -31,9 +30,6 @@ import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, writ
 
 /** So groß darf ein Text ohne `maxBytes` sein. */
 const TEXT_BYTES = 1_000_000
-
-/** So oft beginnt `update` von vorn, wenn sich die Datei zwischen Lesen und Ersetzen ändert. */
-const UPDATE_TRIES = 3
 
 /** Der Grund zu einem Fehler des Systems. */
 function reasonOf(error: unknown): Refused {
@@ -181,30 +177,6 @@ export async function writeText(
   return locked(found.target, () =>
     written(found.target, () => writeUnlocked(found.target, text, asTarget(expect)), text)
   )
-}
-
-export async function update(
-  environment: string,
-  entry: string,
-  change: (text: string) => string | undefined,
-  options: TextOptions = {}
-): Promise<UpdateResult> {
-  const found = await place(environment, entry)
-  if ('reason' in found) return found
-  if (!found.exists) return { reason: 'missing' }
-  const { target } = found
-  return locked(target, async (): Promise<UpdateResult> => {
-    for (let attempt = 0; attempt < UPDATE_TRIES; attempt++) {
-      const current = await readAt(target, options.maxBytes ?? TEXT_BYTES)
-      if ('reason' in current) return current
-      const next = change(current.text)
-      if (next === undefined || next === current.text) return { ...current, written: false }
-      const result = await written(target, () => writeUnlocked(target, next, { sha256: current.version }), next)
-      if ('version' in result) return { text: next, version: result.version, written: true }
-      if (result.reason !== 'changed') return result
-    }
-    return { reason: 'changed' }
-  })
 }
 
 export async function createExclusive(

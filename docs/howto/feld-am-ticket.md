@@ -20,7 +20,7 @@ Beispiele: `sunsetFrom` aus dem Frontmatter `sunset_from` (vorhandene Stelle: Ty
 9. Fälle als JSON: neue Datei unter `fixtures/workflow-changes/` (Vorbild `fixtures/workflow-changes/stage.json`); `tests/unit/shared/workflow/apply-change.test.ts` liest alle Dateien dort.
 10. Store: Aufruf `update(path, { kind: …, … })` in `src/renderer/src/stores/workflow.ts`; die Komponente ruft den Store.
 
-Im Hauptprozess ist nichts zu ändern: Die Anfrage `workflow.update` wendet jede Änderung gleich an (`writeTicket` in `src/main/workflow/write-ticket.ts`). Nur neue Fakten aus der Umgebung (wie `featureSunset`) brauchen dort `gatherFacts`.
+Im Hauptprozess ist nichts zu ändern: Die Anfrage `workflow.update` wendet jede Änderung gleich an (`writeTicket` in `src/main/workflow/write-ticket.ts`, ein Aufruf von `update` des Datei-Ports gegen den Stand der Oberfläche). Nur neue Fakten aus der Umgebung (wie `featureSunset`) brauchen dort `gatherFacts`.
 
 ## Testdaten
 
