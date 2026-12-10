@@ -7,6 +7,7 @@
  */
 import { cwdMatches, type PathPlatform } from '../path-containment'
 import {
+  sessionRank,
   sessionStatuses,
   type Origin,
   type SessionLocation,
@@ -67,7 +68,9 @@ export function isArchived(
 /** Die Übersicht aus dem Status jeder Session, die zählt (nicht archiviert). */
 export function overviewFrom(statuses: readonly (SessionStatus | undefined)[]): SessionOverview {
   const present = new Set(statuses)
-  const urgent = sessionStatuses.find((status) => present.has(status))
+  const urgent = sessionStatuses
+    .filter((status) => present.has(status))
+    .sort((a, b) => sessionRank[a] - sessionRank[b])[0]
   // *beendet* hieße: Nichts läuft mehr. Das steht nicht fest, solange ein Status fehlt.
   const undetermined = urgent === 'ended' && present.has(undefined)
   return { count: statuses.length, status: undetermined ? undefined : urgent }

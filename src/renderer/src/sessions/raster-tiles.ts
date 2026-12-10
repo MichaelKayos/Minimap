@@ -2,7 +2,7 @@
  * Die Kacheln des Rasters, mit der startenden Session an ihrem späteren Platz
  * (T16). Reine Funktion.
  */
-import { sessionStatuses, type Session, type SessionStatus } from '../../../shared/session'
+import { sessionRank, type Session, type SessionStatus } from '../../../shared/session'
 import type { Build } from './start-steps'
 
 export interface RasterTile {
@@ -15,7 +15,7 @@ export interface RasterTile {
 
 /** Kleiner steht weiter vorn. Ohne bekannten Status direkt vor den beendeten. */
 export function rasterRank(status: SessionStatus | undefined): number {
-  return status ? sessionStatuses.indexOf(status) : sessionStatuses.indexOf('ended') - 0.5
+  return status ? sessionRank[status] : sessionRank.ended - 0.5
 }
 
 /** Der Schlüssel einer neuen Session hängt am Klick, nicht an der ID. */
