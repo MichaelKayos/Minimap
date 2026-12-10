@@ -25,6 +25,7 @@ import type { AppWindows, WindowParts } from '../../../../src/main/windows/windo
 import { app } from '../../../../src/shared/contract/app'
 import { memoryFiles } from '../../../fakes/memory-files'
 import { fakeSystemHost } from '../../fake-system-host'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
 const started = { order: [] as string[], pages: [] as unknown[] }
@@ -186,6 +187,7 @@ function parts(id: PlatformId = 'linux') {
     pty: vi.fn(() => pty),
     platform: platformFor(id),
     files: memoryFiles({}),
+    watcher: fakeFileWatcher(),
     gitFiles: {} as GitFiles,
     cli: fakeCli(),
     appData: createAppData,

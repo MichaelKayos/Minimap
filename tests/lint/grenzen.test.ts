@@ -49,6 +49,22 @@ describe('Grenzen zwischen den Schichten', { timeout: 30_000 }, () => {
     expect(await findings(probe.chokidarAdapter, code)).toEqual([])
   })
 
+  it('lässt den chokidar-Adapter nur den Zusammenbau importieren, Typen alle (technik/167)', async () => {
+    const code = "import { fileWatcher } from '../adapters/chokidar/file-watcher'\nexport const x = fileWatcher\n"
+    const adapterCode = "import { fileWatcher } from '../chokidar/file-watcher'\nexport const x = fileWatcher\n"
+    const typeCode =
+      "import type { FileWatcher } from '../adapters/chokidar/file-watcher'\nexport type X = FileWatcher\n"
+
+    expect(await findings(probe.claudeDataAdapter, adapterCode)).toEqual([
+      expect.stringMatching(/^no-restricted-imports: .*Den Wächter \(Port FileWatcher\) wählt der Zusammenbau/)
+    ])
+    expect(await findings(probe.explorer, code)).toContainEqual(
+      expect.stringMatching(/^no-restricted-imports: .*Den Wächter \(Port FileWatcher\) wählt der Zusammenbau/)
+    )
+    expect(await findings(probe.explorer, typeCode)).toEqual([])
+    expect(await findings(probe.app, code)).toEqual([])
+  })
+
   it('utilityProcess steht nur im Windows-Adapter für PTYs (technik/69)', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))

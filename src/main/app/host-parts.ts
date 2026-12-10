@@ -1,6 +1,6 @@
 /**
  * Die echten Bausteine für `compose`: Plattform des laufenden Systems, CLI, Agent SDK,
- * Dateien von Claude Code und der Umgebung, PTY, App-Daten, Fenster und Menü, Dialoge,
+ * Dateien von Claude Code und der Umgebung, der Wächter (chokidar), PTY, App-Daten, Fenster und Menü, Dialoge,
  * Shell und Zwischenablage von Electron, dazu die Hülle der App (`hostShell`).
  * Nur hier werden Adapter für den Zusammenbau gewählt (technik/168).
  */
@@ -11,6 +11,7 @@ import { electronClipboard } from '../adapters/electron/clipboard'
 import { electronDialog } from '../adapters/electron/dialog'
 import { electronShell } from '../adapters/electron/shell'
 import { claudeData } from '../adapters/claude-data'
+import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { nodeGitFiles } from '../adapters/node-files/git-files'
 import { environmentFiles } from '../adapters/node-files/text-files'
 import { unixPty } from '../adapters/node-pty/unix'
@@ -31,6 +32,7 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
   return {
     platform,
     files: environmentFiles,
+    watcher: fileWatcher,
     gitFiles: nodeGitFiles,
     cli: claudeCli(platform),
     // Unter Windows laufen alle Terminals im PTY-Helfer (`adapters/node-pty/win32/`),
@@ -40,7 +42,7 @@ export function hostParts(platform: HostPlatform = systemPlatform): AppParts {
     windows: createWindows,
     menu: installMenu,
     logged: (log) => ({
-      claudeData: claudeData(platform, log),
+      claudeData: claudeData(platform, log, fileWatcher),
       dialog: electronDialog(windowOfPage),
       shell: electronShell,
       clipboard: electronClipboard(log)

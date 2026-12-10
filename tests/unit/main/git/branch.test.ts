@@ -7,6 +7,7 @@ import { nodeGitFiles } from '../../../../src/main/adapters/node-files/git-files
 import type { GitFiles } from '../../../../src/main/ports/git-files'
 import { locateGit } from '../../../../src/shared/git/git-location'
 import { readGitBranch } from '../../../../src/main/git/branch'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 /** Ein Dateisystem im Speicher. Ein Ordner steht als `null`. */
 function fakeFiles(entries: Record<string, string | null>, paths: path.PlatformPath): GitFiles {
@@ -147,7 +148,7 @@ describe('readGitBranch und claudeDefaults lesen eine .git-Datei gleich', () => 
       readsLocalSettingsAtRepositoryRoot: true,
       desktopSessionsDirs: () => []
     }
-    const data = claudeData(places, { error: () => undefined, info: () => undefined })
+    const data = claudeData(places, { error: () => undefined, info: () => undefined }, fakeFileWatcher())
     return (await data.claudeDefaults(start, {})).model
   }
 

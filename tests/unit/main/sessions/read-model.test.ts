@@ -10,6 +10,7 @@ import { claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { watchActivity, type ActivityWatch } from '../../../../src/main/sessions/activity'
 import { overviewOf, sessionsOf } from '../../../../src/main/sessions/session-list'
 import { createStartedFromScanner, createStartedFromStore } from '../../../../src/main/sessions/started-from'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -42,6 +43,7 @@ async function readModel() {
       readsLocalSettingsAtRepositoryRoot: false
     },
     { error: vi.fn(), info: vi.fn() },
+    fakeFileWatcher(),
     { listSessions: async () => listed, renameSession: vi.fn(), archiveSession: vi.fn() }
   )
   const all = await data.listSessions()

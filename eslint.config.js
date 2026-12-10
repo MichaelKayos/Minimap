@@ -92,6 +92,17 @@ export const allowedModules = {
     tests: true,
     message: 'chokidar steht nur in src/main/adapters/chokidar. Sonst gilt der Port ports/file-watcher.ts.'
   },
+  // Den Wächter wählt nur der Zusammenbau und reicht ihn weiter (technik/167); Typen dürfen alle.
+  fileWatcher: {
+    // `../chokidar/…`: aus einem anderen Adapter.
+    patterns: {
+      group: ['**/adapters/chokidar', '**/adapters/chokidar/**', '../chokidar', '../chokidar/**'],
+      allowTypeImports: true
+    },
+    allowed: ['src/main/app/**', 'src/main/adapters/chokidar/**'],
+    message:
+      'Den Wächter (Port FileWatcher) wählt der Zusammenbau (src/main/app/host-parts.ts) und reicht ihn weiter; sonst importiert niemand den chokidar-Adapter.'
+  },
   node: {
     paths: builtinModules
       .filter((name) => !name.startsWith('_'))

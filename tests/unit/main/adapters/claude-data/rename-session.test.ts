@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { claudeData } from '../../../../../src/main/adapters/claude-data'
+import { fakeFileWatcher } from '../../../../fakes/file-watcher'
 
 /**
  * Das echte Agent SDK schreibt den Titel einer beendeten Session, in einem
@@ -46,7 +47,8 @@ describe('Beendete Session umbenennen über das Agent SDK', () => {
   it('schreibt den neuen Titel als Zeile ins Transkript, ohne das Bisherige anzufassen', async () => {
     const data = claudeData(
       { claudeDir: () => configDir, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
-      { error: () => {}, info: () => {} }
+      { error: () => {}, info: () => {} },
+      fakeFileWatcher()
     )
     const before = readFileSync(transcript, 'utf8')
 

@@ -4,10 +4,11 @@
  * lesen nach einer Meldung selbst neu. Darum darf ein Adapter mehr melden als
  * nötig (dieselbe Stelle zweimal, eine Stelle ohne Änderung), aber nichts
  * verschweigen. Er fasst nichts zeitlich zusammen: Das tun die Aufrufer, siehe
- * `collect` in `shared/util/collect.ts`.
+ * `follow` in `shared/util/follow.ts`.
  *
  * Heute erfüllt ihn `adapters/chokidar`; ein anderer Wächter (etwa `notify` in
- * Rust) kann es auch.
+ * Rust) kann es auch. Den Adapter wählt nur der Zusammenbau (`AppParts.watcher`,
+ * technik/167); alle anderen bekommen den Port gereicht.
  */
 
 export type WatchEvent =

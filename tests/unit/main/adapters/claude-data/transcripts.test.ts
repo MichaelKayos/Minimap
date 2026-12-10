@@ -6,6 +6,7 @@ import { readHistoryFile } from '../../../../../src/main/adapters/claude-data/hi
 import { readTranscriptSummary } from '../../../../../src/main/adapters/claude-data/jsonl-reader'
 import { watchTranscripts } from '../../../../../src/main/adapters/claude-data/transcripts'
 import { watchFolder } from '../../../../../src/main/adapters/claude-data/watch-folder'
+import { fakeFileWatcher } from '../../../../fakes/file-watcher'
 
 vi.mock('../../../../../src/main/adapters/claude-data/watch-folder', () => ({ watchFolder: vi.fn() }))
 vi.mock('../../../../../src/main/adapters/claude-data/jsonl-reader', () => ({ readTranscriptSummary: vi.fn() }))
@@ -22,7 +23,7 @@ it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächter
     return closed
   })
 
-  const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn(), info: vi.fn() })
+  const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
 
   expect(index.modifiedAt('abc')).toBe(1_767_000_000_001.25)
 })
@@ -38,7 +39,7 @@ describe('Änderungen an den Dateien', () => {
       update = folder.update
       return closed
     })
-    const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn(), info: vi.fn() })
+    const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
     return { index, update }
   }
 
@@ -124,7 +125,7 @@ it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter
       return closed
     })
     vi.mocked(readHistoryFile).mockReset().mockResolvedValue([])
-    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() })
+    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
     writeFileSync(file, 'alt\n')
     update(['p', 'abc.jsonl'], file, false, { dev: 1, ino: 1, size: 4, mtimeMs: 1 } as Stats)
     await index.historyOf('abc')
@@ -155,7 +156,7 @@ it('liest die erste Zeile neu, wenn die Datei ersetzt oder gekürzt wurde', asyn
       update = folder.update
       return closed
     })
-    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() })
+    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
     const parts = ['p', 'kind.jsonl']
 
     writeFileSync(file, derived('eltern-alt'))
