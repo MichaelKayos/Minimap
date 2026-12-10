@@ -7,6 +7,15 @@ import { computed, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { lineNumbers } from '../../preview/file-view'
 import { editorLines, lineDigits, longestLine } from '../../preview/line-count'
+import {
+  CODE_LINE_HEIGHT,
+  CODE_PADDING_LEFT,
+  CODE_PADDING_TOP,
+  caretLeft,
+  lineTop,
+  placementOf,
+  type LineTarget
+} from '../../preview/line-target'
 
 const props = defineProps<{
   text: string | undefined
@@ -18,8 +27,43 @@ const emit = defineEmits<{ input: [text: string] }>()
 
 const t = useMessages()
 const area = useTemplateRef<HTMLTextAreaElement>('area')
-/** Das Textfeld, damit die Vorschau beim Nachladen die Schreibmarke halten kann. */
-defineExpose({ area })
+
+/** Wie breit ein Zeichen im Textfeld ist, gemessen an einer Probe in dessen Schrift. */
+function charWidth(field: HTMLTextAreaElement): number {
+  const probe = document.createElement('span')
+  probe.textContent = '0'.repeat(100)
+  probe.style.cssText = 'position: absolute; visibility: hidden; white-space: pre'
+  probe.style.font = getComputedStyle(field).font
+  field.parentElement?.append(probe)
+  const width = probe.getBoundingClientRect().width / 100
+  probe.remove()
+  return width
+}
+
+/**
+ * Setzt die Schreibmarke an den Anfang der Zeile oder an die Spalte (terminal/56)
+ * und gibt zurück, wo sie im Textfeld steht: oben die Zeile, links die Spalte
+ * (ohne Spalte `undefined`). Ohne Editor `undefined`.
+ */
+function place(target: LineTarget): { top: number; left: number | undefined } | undefined {
+  const field = area.value
+  if (!field) return undefined
+  const { offset, line, column } = placementOf(field.value, target)
+  field.focus({ preventScroll: true })
+  field.setSelectionRange(offset, offset)
+  const left = target.column === undefined ? undefined : caretLeft(column, charWidth(field))
+  return { top: lineTop(line), left }
+}
+
+/** Das Textfeld, damit die Vorschau beim Nachladen die Schreibmarke halten kann, und der Sprung zur Zeile. */
+defineExpose({ area, place })
+
+/** Maße, mit denen auch `line-target.ts` rechnet. */
+const metrics = {
+  '--code-line': `${CODE_LINE_HEIGHT}px`,
+  '--code-top': `${CODE_PADDING_TOP}px`,
+  '--code-left': `${CODE_PADDING_LEFT}px`
+}
 
 /** Die Zeilennummern als ein Text, eine je Zeile. */
 const numbers = computed(() => lineNumbers(props.text))
@@ -33,7 +77,7 @@ const editorSize = computed(() => ({
 </script>
 
 <template>
-  <div class="numbered" :style="{ '--digits': digits }">
+  <div class="numbered" :style="{ ...metrics, '--digits': digits }">
     <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
     <!--
       Der Editor ist ein durchsichtiges Textfeld über der eingefärbten
@@ -66,7 +110,7 @@ const editorSize = computed(() => ({
 .code :deep(pre) {
   font-family: var(--mono);
   font-size: var(--text-m);
-  line-height: 22px;
+  line-height: var(--code-line);
 }
 
 .code :deep(code) {
@@ -82,7 +126,7 @@ const editorSize = computed(() => ({
   width: calc(var(--digits) * 1ch + 28px);
   box-sizing: border-box;
   margin: 0;
-  padding: 12px 12px 12px 16px;
+  padding: var(--code-top) 12px var(--code-top) 16px;
   color: var(--hidden);
   text-align: right;
   background: var(--base);
@@ -99,7 +143,7 @@ pre.code,
   min-height: 100%;
   box-sizing: border-box;
   margin: 0;
-  padding: 12px 16px;
+  padding: var(--code-top) var(--code-left);
   background: var(--base) !important;
   tab-size: 4;
 }
@@ -107,8 +151,8 @@ pre.code,
 /* Die Darstellung gibt die Größe vor, das Textfeld liegt genau darüber. */
 .editor {
   position: relative;
-  min-width: calc(var(--cols) * 1ch + 32px);
-  min-height: calc(var(--lines) * 22px + 24px);
+  min-width: calc(var(--cols) * 1ch + 2 * var(--code-left));
+  min-height: calc(var(--lines) * var(--code-line) + 2 * var(--code-top));
 }
 
 /* Kopiert wird der Text des Textfelds, nicht zusätzlich der der Darstellung. */
@@ -123,11 +167,11 @@ pre.code,
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 12px 16px;
+  padding: var(--code-top) var(--code-left);
   overflow: hidden;
   font-family: var(--mono);
   font-size: 12.5px;
-  line-height: 22px;
+  line-height: var(--code-line);
   color: transparent;
   white-space: pre;
   tab-size: 4;
