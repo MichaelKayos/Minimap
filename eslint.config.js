@@ -35,19 +35,19 @@ export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
 const board = ['src/main/workflow/**', 'src/main/setup/**']
 const environmentFilesMessage =
   'Dateien der Umgebung lösen auf, lesen und schreiben Board und Einrichtung nur über den Port environmentFiles (src/main/adapters/node-files).'
-const nodeSystemMessage =
-  'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
-
-/** Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (codebase-quality/81). */
-const deepImport = {
-  regex: String.raw`^(\.\./){4}`,
-  message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/… oder @fixtures/…'
+/** Was `fs` und `childProcess` teilen: Dateien und Prozesse nur in Adaptern und im Zusammenbau. */
+const nodeSystem = {
+  in: ['src/main/**'],
+  allowed: ['src/main/adapters/**', 'src/main/app/**'],
+  message:
+    'node:fs und node:child_process stehen nur in src/main/adapters und src/main/app. Sonst gilt ein Port aus src/main/ports.'
 }
 
 /**
  * Die Liste erlaubter Module: je Modul die Globs, in denen es stehen darf (`allowed`, sonst nirgends). `in` begrenzt
  * die Zeile (sonst gilt sie für src/**), `messageIn` ändert die Meldung für einen Glob. Tests sind frei, außer bei
- * `tests: true`. `paths` und `patterns` gehen an `no-restricted-imports`, die obere Zeile gewinnt bei gleichem Namen.
+ * `tests: true` (auch Tests) und `tests: 'only'` (nur Tests, mit `patterns` auch Testhilfen, tests/lint und E2E).
+ * `paths` und `patterns` gehen an `no-restricted-imports`, die obere Zeile gewinnt bei gleichem Namen.
  * `source` meldet dieselbe Quelle in `import('…')` und `type X = import('…').Y`, die `no-restricted-imports` nicht
  * besucht: ein regulärer Ausdruck ohne Schrägstrich (esquery kennt dort keinen), `[^\w-]` steht für ihn.
  */
@@ -123,18 +123,11 @@ export const allowedModules = {
   // Dateien und Prozesse gehen über einen Port (codebase-quality/67); Board und Einrichtung lösen Dateien der
   // Umgebung nur über den Port `ports/environment-files.ts` auf (technik/57, technik/71).
   fs: {
+    ...nodeSystem,
     paths: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'],
-    in: ['src/main/**'],
-    allowed: ['src/main/adapters/**', 'src/main/app/**'],
-    message: nodeSystemMessage,
     messageIn: { [board[0]]: environmentFilesMessage, [board[1]]: environmentFilesMessage }
   },
-  childProcess: {
-    paths: ['node:child_process', 'child_process'],
-    in: ['src/main/**'],
-    allowed: ['src/main/adapters/**', 'src/main/app/**'],
-    message: nodeSystemMessage
-  },
+  childProcess: { ...nodeSystem, paths: ['node:child_process', 'child_process'] },
   // Adapter nur als Typ (codebase-quality/67); die Ratsche in eslint-suppressions.json zählt je Datei.
   adapters: {
     patterns: { group: ['**/adapters', '**/adapters/**'], allowTypeImports: true },
@@ -153,6 +146,18 @@ export const allowedModules = {
     ),
     message:
       'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/). Unter components/ liegen nur .vue-Dateien.'
+  },
+  // Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (codebase-quality/81).
+  deepRelative: {
+    patterns: { regex: String.raw`^(\.\./){4}` },
+    tests: 'only',
+    message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/… oder @fixtures/…'
+  },
+  // Die Aliase kennen nur Vitest und die Test-tsconfigs; electron-vite baut src/ ohne sie (codebase-quality/81).
+  testAliases: {
+    patterns: { regex: '^@(src|tests|fixtures)/' },
+    source: '^@(src|tests|fixtures)[^\\w-]',
+    message: 'Die Aliase @src, @tests und @fixtures gelten nur in Tests: Der Quelltext importiert relativ.'
   }
 }
 
@@ -304,7 +309,6 @@ const allowedCalls = {
     message: (name) =>
       `${name}() ist window.${name}: Links öffnet api.app.openExternal, Rückfragen zeigt die App selbst (editing.ask).`
   },
-  deepRelative: { patterns: deepImport, message: deepImport.message, tests: 'only' }, // nur Tests, nicht src
   windowDialogs: {
     globals: ['alert', 'prompt', 'print', 'close'],
     in: ['src/renderer/**'],
@@ -392,6 +396,9 @@ const nodeOnlyGlobals = Object.fromEntries(
     .map((name) => [name, 'off'])
 )
 
+const testPatterns = rows
+  .filter((row) => row.tests === 'only')
+  .map((row) => ({ ...patternOf(row), message: row.message }))
 const harnessRestriction = {
   group: ['**/harness.mjs'],
   importNames: ['evaluateMain', 'nextWindow', 'windowIdOf', 'cdp'],
@@ -435,11 +442,13 @@ export default tseslint.config(
   },
   // Playwright-Tests; die Rückrufe von inPage laufen in der Seite.
   { files: ['tests/e2e/**/*.mjs'], languageOptions: { globals: globals.browser } },
+  // Zeilen mit `tests: 'only'` für Testhilfen, tests/lint und E2E; die Spiegel unter tests/unit: Blöcke je Ort.
+  { files: ['tests/**/*.{ts,mjs,cjs}'], rules: { 'no-restricted-imports': ['error', { patterns: testPatterns }] } },
   {
     // Die E2E-Fälle greifen nicht selbst in den Hauptprozess, sondern rufen den Treiber (`host.*`, technik/83, 106).
     // Die Namen des Geschirrs, die nur er braucht, und ein Namespace-Import des Geschirrs sind dort verboten.
     files: ['tests/e2e/**/*.e2e.mjs'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [harnessRestriction] }] }
+    rules: { 'no-restricted-imports': ['error', { patterns: [harnessRestriction, ...testPatterns] }] }
   },
   {
     files: ['src/renderer/**', mirror('src/renderer/**')],
@@ -447,8 +456,6 @@ export default tseslint.config(
   },
   // Die Oberfläche (ohne Tests) kennt die Node-Globals nicht.
   { files: ['src/renderer/**/*.{ts,vue}'], ignores: tests, languageOptions: { globals: nodeOnlyGlobals } },
-  // Testhilfen und tests/lint; die Spiegel unter tests/unit bekommen die Regel mit den Blöcken darunter (allowedModules).
-  { files: ['tests/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [deepImport] }] } },
   // `no-restricted-imports`, `-syntax`, `-properties` und `-globals` aus allowedModules und allowedCalls, je Ort ein Block.
   ...placeBlocks,
   // Links in Vorlagen öffnen über api.app.openExternal: Der Hauptprozess erlaubt kein Fenster der App (app-rahmen/33).

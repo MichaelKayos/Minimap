@@ -85,7 +85,7 @@ async function hasFileTemplates(parts: WorkflowParts, environmentPath: string): 
 
 /** Was ein Schreiber des Boards braucht, einmal je Anfrage gebaut (technik/176). */
 const boardWriteOf = async (parts: WorkflowParts, environmentPath: string): Promise<BoardWrite> => ({
-  board: parts.board.state,
+  state: parts.board.state,
   files: parts.files,
   environmentPath,
   config: await configOf(parts, environmentPath),

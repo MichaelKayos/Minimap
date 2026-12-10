@@ -11,6 +11,7 @@
  */
 import type { Logger } from '../ports/logger'
 import { Scope } from '../lifecycle'
+import type { Disposable } from '../ports/disposable'
 import type { QuitStep } from './quit-flow'
 
 /**
@@ -28,12 +29,7 @@ export interface Shutdown {
 const hasShutdown = (resource: object): resource is Shutdown => 'shutdown' in resource
 
 /** Die Liste ist ein Bereich (`Scope`); `quitSteps` ist eine Sicht darauf (technik/177). */
-class Lifecycle extends Scope {
-  /** Ob `dispose` schon lief. */
-  get disposed(): boolean {
-    return !this.alive
-  }
-
+class Lifecycle extends Scope<Disposable | Shutdown> {
   /** Die Schritte beim Beenden, so wie die Liste jetzt ist: jedes `shutdown`, zuletzt `dispose`. */
   quitSteps = (): QuitStep[] => {
     const shutdowns = [...this.owned]

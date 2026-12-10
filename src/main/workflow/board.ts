@@ -17,7 +17,7 @@ type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
 
 /**
  * Was das Board zwischen zwei Aufrufen hält: das Gedächtnis des Lesens und die Warteschlange der Nummern. Der
- * Zusammenbau baut es einmal (`createBoard`); die Schreiber bekommen es als erstes Argument (technik/170).
+ * Zusammenbau baut es einmal (`createBoard`, technik/170); die Schreiber bekommen es als `state` in `BoardWrite`.
  */
 export interface BoardState {
   readWorkflow: ReadWorkflow
@@ -25,11 +25,12 @@ export interface BoardState {
 }
 
 /**
- * Was ein Schreiber im Board über seine Umgebung weiß: das Board, der Datei-Port, der Ordner der Umgebung, ihre
- * Konfiguration und die Sprache. Ein Objekt statt fünf Parametern (`write-spec.ts`, `write-sunset.ts`).
+ * Was ein Schreiber im Board über seine Umgebung weiß: den Zustand des Boards, den Datei-Port, den Ordner der
+ * Umgebung, ihre Konfiguration und die Sprache. Jeder Schreiber (`write-*.ts`) bekommt es als erstes Argument;
+ * die Route baut es je Aufruf (`boardWriteOf` in `ipc/routes/workflow.ts`, technik/176).
  */
 export interface BoardWrite {
-  board: BoardState
+  state: BoardState
   files: EnvironmentFiles
   environmentPath: string
   config: WorkflowConfig

@@ -8,11 +8,11 @@
 import type { Disposable } from '../ports/disposable'
 import type { Page } from '../ports/page'
 import { rateLimit } from '../diagnostics'
-import { Scope } from '../lifecycle'
+import { Scope, type ParentScope } from '../lifecycle'
 
 /** Mit `parent` ist der Bereich ein Kind des App-Bereichs und endet spätestens mit ihm (technik/177). */
 export class WindowScope extends Scope {
-  constructor(log: (operation: string, error: unknown) => void, parent?: Scope) {
+  constructor(log: (operation: string, error: unknown) => void, parent?: ParentScope) {
     super({ error: log }, 'Fenster-Bereich beenden', parent)
   }
 }
@@ -68,7 +68,10 @@ export interface WindowScopes extends Disposable {
 export type ScopeOf = WindowScopes['scopeOf']
 
 /** `log` bekommt jeder Bereich für Fehler beim Beenden; mit `parent` ist jeder ein Kind davon. */
-export function createWindowScopes(log: (operation: string, error: unknown) => void, parent?: Scope): WindowScopes {
+export function createWindowScopes(
+  log: (operation: string, error: unknown) => void,
+  parent?: ParentScope
+): WindowScopes {
   /** Nach `page.id`, nicht nach Objekt; der Eintrag endet mit dem Bereich (`endScopeOf`). */
   const scopes = new Map<number, WindowScope>()
 

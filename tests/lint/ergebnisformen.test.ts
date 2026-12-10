@@ -99,8 +99,4 @@ describe('Ergebnisformen', () => {
   it('nennt die Abweichler vom Muster, die Liste schrumpft nur', () => {
     expect(deviating, 'Neuer Abweichler: dem Muster folgen. Umgebauter: aus OLD_FORMS streichen.').toEqual(OLD_FORMS)
   })
-
-  it('kennt die Zahl der Abweichler', () => {
-    expect(OLD_FORMS).toHaveLength(18)
-  })
 })

@@ -38,7 +38,7 @@ interface StopRequest {
   progress: (phase: StopPhase) => void
 }
 
-/** Ohne Fehler nicht beendet: „Abbrechen“ oder schon ein Beenden aus diesem Fenster. */
+/** Ohne Fehler nicht beendet: „Abbrechen“ oder schon ein Beenden aus einem Fenster. */
 const notStopped: StopSessionResult = { ok: true, stopped: false }
 const stopped: StopSessionResult = { ok: true, stopped: true }
 

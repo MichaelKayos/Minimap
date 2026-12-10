@@ -4,8 +4,8 @@ import type { Plugin } from 'vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 // Tests importieren src, tests und fixtures über Aliase statt über ../../../../ (codebase-quality/81); gilt für jedes
-// Projekt. Dieselben Aliase stehen in tsconfig.base.json.
-const resolveAlias = {
+// Projekt, auch in vitest.pty.config.ts. Dieselben Aliase stehen in tsconfig.base.json.
+export const resolveAlias = {
   alias: Object.fromEntries(
     ['src', 'tests', 'fixtures'].map((dir) => [`@${dir}`, fileURLToPath(new URL(`./${dir}`, import.meta.url))])
   )

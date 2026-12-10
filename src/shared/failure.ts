@@ -9,8 +9,8 @@ export interface Failure {
   message: string
 }
 
-/** Jede Art eines Fehlers, einmal; Typ und Schema des Vertrags (`contract/values.ts`) kommen daraus. */
-export const FAILURE_KINDS = [
+/** Jede Art eines Fehlers, einmal; `FailureKind` und `failureSchema` (auch im Vertrag, `contract/values.ts`) kommen daraus. */
+const FAILURE_KINDS = [
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
   'workspace-trust',
   /**
@@ -74,8 +74,11 @@ export class Failed extends Error {
  */
 const FAILURE_MARK = 'minimap-failure:'
 
-/** Eine Meldung aus dem Hauptprozess trägt nur eine bekannte Art. */
-const failureSchema = v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() })
+/**
+ * Ein Fehler als Daten, nur mit einer bekannten Art: für die markierte Meldung
+ * aus dem Hauptprozess und als Schema `failure` des Vertrags (`contract/values.ts`).
+ */
+export const failureSchema = v.object({ kind: v.picklist(FAILURE_KINDS), message: v.string() })
 
 /** Der Fehler, mit dem eine Anfrage über IPC ablehnt: immer markiert, ohne Art als `unexpected`. */
 export function ipcError(error: unknown): Error {

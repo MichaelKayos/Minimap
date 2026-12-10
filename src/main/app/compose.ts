@@ -356,7 +356,7 @@ function build(
     .whenReady()
     .then(() => {
       // Abgebaut, bevor die Hülle bereit war: nichts mehr anmelden.
-      if (lifecycle.disposed) return
+      if (!lifecycle.alive) return
       startReport.ready()
       // Die Seite bekommt kein Recht, sie zeigt nur eigene Seiten. Auch Zwischenablage
       // und Links laufen über den Vertrag, nicht über `navigator.clipboard`.
