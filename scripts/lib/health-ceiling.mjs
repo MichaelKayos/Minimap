@@ -6,7 +6,7 @@
  * `report`: `summary` (`functions_above_threshold`, `istanbul_matched`) und `findings` aus `fallow health --format json`.
  * `max`: der Deckel.
  * Rückgabe: `status` `ok`, `unmeasured` (Coverage trifft keine Funktion, der Deckel gilt nicht), `lower`
- * (unter dem Deckel: er muss sinken) oder `over` (darüber); dazu `message` auf Deutsch und `exit` (0 oder 1).
+ * (unter dem Deckel: Hinweis, ihn zu senken; kein Fehler, weil die Coverage je System verschieden ist) oder `over` (darüber); dazu `message` auf Deutsch und `exit` (0 oder 1).
  */
 export function judgeHealth(report, max) {
   const { summary, findings } = report
@@ -24,8 +24,8 @@ export function judgeHealth(report, max) {
   if (found < max) {
     return {
       status: 'lower',
-      exit: 1,
-      message: `${found} Funktionen über einer Schwelle, der Deckel steht auf ${max}: MAX_HEALTH_FINDINGS in scripts/quality/quality.mjs auf ${found} senken.`
+      exit: 0,
+      message: `${found} Funktionen über einer Schwelle, der Deckel steht auf ${max}: MAX_HEALTH_FINDINGS in scripts/quality/quality.mjs auf ${found} senken (das größte Ergebnis aus der CI unter Windows und macOS).`
     }
   }
   const list = findings.map((f) => `  ${f.path}:${f.line} ${f.name}`).join('\n')

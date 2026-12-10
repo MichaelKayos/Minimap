@@ -5,7 +5,8 @@
 //   des Hauptprozesses: nur über die Einstiegsdatei, ohne Kreis; codebase-quality/77); ein Befund beendet das
 //   Skript mit Exit 1.
 //   gegen einen Deckel: `fallow health` (Komplexität und CRAP). Mehr Funktionen über einer Schwelle als
-//   MAX_HEALTH_FINDINGS beendet das Skript mit Exit 1; weniger auch (Ratsche, die Zahl muss gesenkt werden).
+//   MAX_HEALTH_FINDINGS beendet das Skript mit Exit 1; weniger meldet nur, dass der Deckel sinken soll. Kein Fehler,
+//   weil die Coverage je System verschieden ist (übersprungene Tests unter Windows, macOS, Linux).
 //   Der Deckel gilt nur mit gemessener Coverage (siehe unten); ohne sie meldet das Skript es und prüft nicht
 //   (codebase-quality/62).
 //   berichtend: `fallow dupes` (Duplikate); Befunde ändern den Exit-Code nicht (codebase-quality/06).

@@ -21,10 +21,10 @@ describe('judgeHealth', () => {
     expect(verdict.message).toContain('41')
   })
 
-  it('unter dem Deckel verlangt, ihn zu senken', () => {
+  it('unter dem Deckel rät, ihn zu senken, ohne zu scheitern', () => {
     const verdict = judgeHealth(summary(39), 41)
     expect(verdict.status).toBe('lower')
-    expect(verdict.exit).toBe(1)
+    expect(verdict.exit).toBe(0)
     expect(verdict.message).toContain('auf 39 senken')
   })
 
