@@ -3,6 +3,7 @@
  * kommen aus dem Agent SDK, ohne Transkript aus `claude agents --json`. Model,
  * letzte Nachricht und die aktuelle Änderungszeit kommen aus den Transkripten.
  * Führen `/bg` oder `/clear` eine Session unter neuer ID weiter, zählt nur noch diese.
+ * Ebenso nach `/clear` in einem Job von `claude --bg`: Es zählt nur seine jüngste ID.
  * Archiviert ist, was das SDK oder die Desktop-App so nennt. Was davon rein
  * ist, steht in `src/shared/sessions/session-list.ts`; hier bleiben das Lesen
  * und der Zwischenspeicher mit seiner Zeitmessung.
@@ -94,6 +95,29 @@ export function isSessionInside(
   return sessionsInside(environmentPath, all, activity).some((info) => info.sessionId === sessionId)
 }
 
+/**
+ * `/clear` führt einen Job von `claude --bg` unter neuer ID weiter, ohne dass
+ * das alte Transkript die neue nennt. Für den Nutzer bleibt es derselbe Job.
+ * Darum gilt jede Runde als fortgesetzt in der nächsten, nach ihrem Start.
+ */
+function clearedRounds(
+  jobRounds: Map<string, string[]>,
+  all: LocatedSession[],
+  transcripts: TranscriptIndex
+): Map<string, string> {
+  const byId = new Map(all.map((info) => [info.sessionId, info]))
+  const startOf = (sessionId: string): number => {
+    const info = byId.get(sessionId)
+    return info?.createdAt ?? info?.lastModified ?? transcripts.modifiedAt(sessionId) ?? 0
+  }
+  const links = new Map<string, string>()
+  for (const rounds of jobRounds.values()) {
+    rounds.sort((a, b) => startOf(a) - startOf(b) || a.localeCompare(b))
+    rounds.slice(0, -1).forEach((sessionId, index) => links.set(sessionId, rounds[index + 1]!))
+  }
+  return links
+}
+
 interface CurrentSessions {
   sessions: LocatedSession[]
   predecessors: Map<string, string[]>
@@ -109,20 +133,32 @@ async function currentSessions(
   const inside = sessionsInside(environmentPath, all, activity)
   const shown = inside.map((info) => info.sessionId)
   const neighbours = transcripts.neighboursOf(shown)
+  /** Nach der kurzen ID eines Jobs die Sessions, unter denen er lief. */
+  const jobRounds = new Map<string, string[]>()
   const links = await Promise.all(
     [...new Set([...shown, ...neighbours])].map(async (sessionId) => {
-      const [{ continuedIn }, clearedFrom] = await Promise.all([
+      const [{ continuedIn, background }, clearedFrom] = await Promise.all([
         transcripts.summaryOf(sessionId),
         transcripts.clearedFrom(sessionId)
       ])
+      if (background) {
+        // Die erste Runde nennt keinen Job. Ihre ID beginnt mit seiner kurzen ID.
+        const job = (await transcripts.jobOf(sessionId)) ?? sessionId.slice(0, 8).toLowerCase()
+        jobRounds.set(job, [...(jobRounds.get(job) ?? []), sessionId])
+      }
       // Im Hintergrund vermerkt das Transkript `/clear` nicht. Dann gilt, was die Abfragen sahen.
       return { sessionId, continuedIn, clearedFrom: clearedFrom ?? activity.clearedFrom(sessionId) }
     })
   )
+  const continuedIn = continuedInFrom(links)
+  // Was die Abfragen nicht miterlebt haben, etwa vor dem Start der App, verbindet der Job.
+  for (const [sessionId, next] of clearedRounds(jobRounds, all, transcripts)) {
+    if (!continuedIn.has(sessionId)) continuedIn.set(sessionId, next)
+  }
   const { replaced, predecessors } = continuationsAmong(
     shown,
     neighbours,
-    continuedInFrom(links),
+    continuedIn,
     (sessionId) => activity.activityOf(sessionId).location
   )
   return { sessions: inside.filter((info) => !replaced.has(info.sessionId)), predecessors }

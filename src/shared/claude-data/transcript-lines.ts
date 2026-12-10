@@ -75,12 +75,43 @@ export function continuationLine(line: string): string | undefined {
   return typeof id === 'string' && id ? id : undefined
 }
 
+/** Alle Texte in einem Wert, auch verschachtelt. */
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(stringsIn)
+  if (isRecord(value)) return Object.values(value).flatMap(stringsIn)
+  return []
+}
+
+/** Der Ordner eines Jobs, `jobs/<kurze ID>/tmp`, unter macOS, Linux und Windows. */
+const JOB_FOLDER = /[\\/]jobs[\\/]([\da-f]{8})[\\/]tmp\b/i
+
+/**
+ * Die kurze ID des Jobs von `claude --bg`, wenn die Zeile der Prompt-Schnappschuss
+ * ist, der seinen Ordner nennt. Er steht am Anfang jedes Transkripts im
+ * Hintergrund, auch nach `/clear`. Nur so verbindet ein Transkript seinen Job.
+ */
+export function jobOfLine(line: string): string | undefined {
+  // Fast keine Zeile ist eine solche. So bleiben die großen ungeparst.
+  if (!line.includes('"prompt_snapshot"')) return undefined
+  const entry = parseLine(line)
+  const attachment = entry?.['type'] === 'attachment' ? entry['attachment'] : undefined
+  if (!isRecord(attachment) || attachment['type'] !== 'prompt_snapshot') return undefined
+  for (const text of stringsIn(attachment['systemPrompt'])) {
+    const found = JOB_FOLDER.exec(text)?.[1]
+    if (found) return found.toLowerCase()
+  }
+  return undefined
+}
+
 /** Eine Zeile des Gesprächs: wer sprach, und die Nachricht darin. */
 interface MessageLine {
   role: 'user' | 'assistant'
   message: Json
   /** Der Wert des Feldes `entrypoint`, ungeprüft. */
   entrypoint: unknown
+  /** Die Zeile stammt aus einer Session im Hintergrund (`claude --bg`). */
+  background: boolean
 }
 
 /** Die Nachricht einer Zeile. Zeilen, die nicht zum Gespräch gehören, fehlen. */
@@ -92,6 +123,7 @@ export function messageLine(line: string): MessageLine | undefined {
   return {
     role: entry['type'],
     message: isRecord(entry['message']) ? entry['message'] : {},
-    entrypoint: entry['entrypoint']
+    entrypoint: entry['entrypoint'],
+    background: entry['sessionKind'] === 'bg'
   }
 }
