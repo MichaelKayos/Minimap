@@ -1,3 +1,4 @@
+import { sessionIdFrom, type SessionId } from '../../../shared/brands'
 import type { HostInfo } from '../../../shared/host'
 
 /**
@@ -25,7 +26,7 @@ function before(a: AttachRank, b: AttachRank): boolean {
   return false
 }
 
-/** Je Anhängen ein Schlüssel, nicht die ID der Session: `turnKey` in `stores/terminals.ts` zählt die Versuche mit. */
+/** Je Anhängen ein Schlüssel, nicht die ID der Session: `turnKey` zählt die Versuche mit. */
 interface AttachQueue {
   /** Die Session will anhängen. `start` läuft, sobald sie dran ist. */
   request(key: string, start: () => void): void
@@ -85,5 +86,60 @@ export function attachQueue(
     },
     update: next,
     waiting: (key) => waiting.has(key)
+  }
+}
+
+/** Wofür ein Terminal in der Warteschlange steht: Session und Versuch. Ein neu verbundenes Terminal ist ein anderes als das alte. */
+export function turnKey(sessionId: SessionId, attempt: number): string {
+  return `${sessionId}#${attempt}`
+}
+
+/** Wo die Sessions des Fensters gerade stehen: in Feldern, im Raster und davon sichtbar. */
+export interface AttachPlaces {
+  fields: readonly SessionId[]
+  tileOrder: readonly SessionId[]
+  visibleTiles: ReadonlySet<SessionId>
+}
+
+/** Die Felder zuerst, dann sichtbare Kacheln im Raster, dann der Rest. */
+export function attachRankOf(key: string, { fields, tileOrder, visibleTiles }: AttachPlaces): AttachRank {
+  // Die ID einmal am Rand aus dem Schlüssel lesen, danach nur noch nachschlagen.
+  const id = sessionIdFrom(key.slice(0, key.lastIndexOf('#')))
+  if (id !== undefined && fields.includes(id)) return [0]
+  const index = id === undefined ? -1 : tileOrder.indexOf(id)
+  const place = index < 0 ? tileOrder.length : index
+  return id !== undefined && visibleTiles.has(id) ? [1, place] : [2, place]
+}
+
+/** Die Warteschlange eines Fensters, wie der Store der Terminals sie anbietet. */
+interface AttachTurns {
+  /** Das Terminal darf anhängen, sobald es dran ist. */
+  attachTurn(key: string): Promise<void>
+  /** Erstes Stück Ausgabe, gescheitert oder weg: Das nächste Terminal ist dran. */
+  attachDone(key: string): void
+  /** Wartet das Terminal dieses Versuchs der Session noch aufs Anhängen? */
+  waitsForTurn(sessionId: SessionId, attempt: number): boolean
+  /** Felder oder Raster haben sich geändert. */
+  update(): void
+}
+
+/**
+ * Hängt die Terminals eines Fensters nach `attachRankOf` an. `waiting` hält die
+ * wartenden Schlüssel; der Store gibt eine reaktive Menge, damit Kacheln es zeigen.
+ */
+export function attachTurns(limit: number | undefined, places: () => AttachPlaces, waiting: Set<string>): AttachTurns {
+  const queue = attachQueue(
+    limit,
+    (key) => attachRankOf(key, places()),
+    (key, waits) => {
+      if (waits) waiting.add(key)
+      else waiting.delete(key)
+    }
+  )
+  return {
+    attachTurn: (key) => new Promise((start) => queue.request(key, start)),
+    attachDone: (key) => queue.release(key),
+    waitsForTurn: (sessionId, attempt) => waiting.has(turnKey(sessionId, attempt)),
+    update: () => queue.update()
   }
 }
