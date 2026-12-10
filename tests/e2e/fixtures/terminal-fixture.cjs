@@ -78,6 +78,11 @@ if (attachId.startsWith('scheitert')) {
   process.stdin.on('data', (data) => appendFileSync(file, data))
   process.stdout.write('● Update(src/navigation.ts)\r\n')
   process.stdout.write('Siehe docs\\Konzept.md:3 und fehlt/weg.ts.\r\n')
+} else if (attachId.startsWith('zeile')) {
+  // Ein Pfad mit Zeile und Spalte (terminal/56); die Datei legt der Test an.
+  process.stdin.setRawMode(true)
+  process.stdin.on('data', (data) => appendFileSync(file, data))
+  process.stdout.write('Fehler in src/zeilen.ts:42:7 beim Bauen\r\n')
 } else if (attachId.startsWith('echo')) {
   // Gibt jede Eingabe sofort zurück, wie ein Prompt: für die Zeit vom Tastendruck bis zum Echo.
   process.stdin.setRawMode(true)

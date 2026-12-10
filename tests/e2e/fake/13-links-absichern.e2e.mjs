@@ -221,6 +221,63 @@ nordlicht(({ openProject }) => {
       }
     })
 
+    test('springt beim Klick auf pfad:zeile:spalte zu dieser Stelle im Editor (terminal/56)', async () => {
+      const lines = Array.from({ length: 80 }, (_, index) => `export const zeile${index + 1} = ${index + 1}`)
+      const file = join(project, 'src', 'zeilen.ts')
+      await writeFile(file, lines.join('\n') + '\n')
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...JSON.parse(agents),
+          {
+            sessionId: '00000000-0000-4000-8000-000000000004',
+            id: 'zeile56',
+            kind: 'background',
+            status: 'idle',
+            cwd: project,
+            startedAt: Date.now()
+          }
+        ])
+      )
+      try {
+        await openProject()
+        await find('article.has-live').click()
+        await waitUntil(() =>
+          received('zeile56').then(
+            () => true,
+            () => false
+          )
+        )
+        await waitUntil(async () => !!(await centerOf('src/zeilen.ts:42:7')))
+
+        const { point, linked } = await hoverFileLink('src/zeilen.ts:42:7')
+        expect(linked).toBe(true)
+        await clickAt(point)
+        await expect(find('.file-preview')).toBeVisible()
+        await expect(find('header .path')).toHaveText('src/zeilen.ts', innerText)
+
+        // Die Schreibmarke steht in Zeile 42 an Spalte 7, die Zeile oben im Bild.
+        const offset = lines.slice(0, 41).join('\n').length + 1 + 6
+        await waitUntil(async () => {
+          const caret = await inPage(() => document.querySelector('.file-preview textarea')?.selectionStart)
+          return caret === offset
+        })
+        const { top, height, scrolled } = await inPage(() => {
+          const scroller = document.querySelector('.file-preview .body')
+          return { top: scroller.scrollTop, height: scroller.clientHeight, scrolled: scroller.scrollHeight }
+        })
+        if (scrolled > height) {
+          const lineTop = 12 + 41 * 22
+          expect(lineTop - top).toBeGreaterThanOrEqual(0)
+          expect(lineTop - top).toBeLessThan(height / 3)
+        }
+      } finally {
+        await writeFile(agentsFile, agents)
+        await backToGrid()
+        await rm(file, { force: true })
+      }
+    })
+
     test('fragt vor „Im Standardprogramm öffnen“ bei einer .bat, „Im Ordner zeigen“ ist die Vorgabe', async () => {
       const script = join(project, 'start18.bat')
       await writeFile(script, '@echo off\r\necho Hallo\r\n')
