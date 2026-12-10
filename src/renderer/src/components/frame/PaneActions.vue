@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Rechts in der Kopfzeile eines Feldes ohne Session (leeres Feld, Shell):
- * Vergrößern, ⋯ und, wenn mehr als ein Feld offen ist, ✕ „Feld schließen“
- * (app-rahmen/38, terminal/42).
+ * mit `beside` „Daneben“ (das Raster-Popup neben diesem Feld, wie bei einer
+ * Session), Vergrößern, ⋯ und, wenn mehr als ein Feld offen ist, ✕ „Feld
+ * schließen“ (app-rahmen/38, terminal/42 Entscheidung 21).
  */
 import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
@@ -10,8 +11,9 @@ import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
 import MaximizeButton from './MaximizeButton.vue'
 import PaneMenu from './PaneMenu.vue'
+import SplitSessionButton from '../sessions/SplitSessionButton.vue'
 
-defineProps<{ pane: PaneId }>()
+defineProps<{ pane: PaneId; beside?: boolean }>()
 const mainView = useViewStore()
 const terminals = useTerminalsStore()
 const t = useMessages()
@@ -19,8 +21,9 @@ const t = useMessages()
 
 <template>
   <div class="actions">
+    <SplitSessionButton v-if="beside" :pane="pane" />
     <MaximizeButton :pane="pane" />
-    <PaneMenu :pane="pane" :popup="false" />
+    <PaneMenu :pane="pane" :popup="beside" />
     <button
       v-if="mainView.isSplit"
       type="button"
@@ -51,6 +54,7 @@ const t = useMessages()
   stroke-linecap: round;
 }
 
+.actions :deep(.split-session),
 .close-pane {
   display: inline-flex;
   align-items: center;

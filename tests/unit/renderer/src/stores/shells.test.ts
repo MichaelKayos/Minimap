@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Content } from '../../../../../src/renderer/src/shell/layout'
+import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useShellsStore } from '../../../../../src/renderer/src/stores/shells'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 
@@ -79,5 +82,40 @@ describe('Shells des Fensters (terminal/42)', () => {
     shells.openNew()
     shells.opened('1', { ok: false, reason: 'no-environment' })
     expect(shells.byId('1')).toMatchObject({ state: 'ended', connected: true })
+  })
+})
+
+describe('Wohin Shells reichen (terminal/42, Entscheidung 12)', () => {
+  const root = join(import.meta.dirname, '../../../../../src/renderer/src')
+  const sources = (folder: string): string[] =>
+    readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(folder, entry.name)
+      if (entry.isDirectory()) return sources(path)
+      return /\.(ts|vue)$/.test(entry.name) ? [path] : []
+    })
+  const readers = sources(root)
+    .filter((path) => /from '(\.\.?\/)+(stores\/)?shells'/.test(readFileSync(path, 'utf8')))
+    .map((path) => relative(root, path).replaceAll('\\', '/'))
+    .sort()
+
+  it('nur Raster, Felder, Karte und Verlauf lesen den Store der Shells: keine Zähler, Filter, Benachrichtigung, Kosten, kein Canvas und kein Session-Baum', () => {
+    expect(readers).toEqual([
+      'components/frame/EmptyPane.vue',
+      'components/frame/EnvironmentView.vue',
+      'components/frame/LayoutArea.vue',
+      'components/sessions/NewSessionCard.vue',
+      'components/terminal/ShellPane.vue',
+      'components/terminal/ShellTerminal.vue',
+      'components/terminal/ShellTile.vue',
+      'composables/use-view-history.ts',
+      'stores/terminals.ts'
+    ])
+  })
+
+  it('der Store der Sessions kennt keine Shells: Eine Shell wird nie eine Session', () => {
+    shells.openNew()
+    const sessions = useSessionsStore()
+    expect(sessions.sessions ?? []).toEqual([])
+    expect(sessions.inRaster ?? []).toEqual([])
   })
 })

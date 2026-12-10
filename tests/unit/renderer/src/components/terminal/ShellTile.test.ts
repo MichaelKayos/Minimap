@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '../../../../mount'
+import { useDragStore } from '../../../../../../src/renderer/src/stores/drag'
 import { useShellsStore, type ShellEntry } from '../../../../../../src/renderer/src/stores/shells'
 import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import ShellPane from '../../../../../../src/renderer/src/components/terminal/ShellPane.vue'
@@ -55,6 +56,9 @@ describe('ShellPane (terminal/42)', () => {
     expect(wrapper.get('h1').text()).toBe('Terminal · minimap')
     expect(wrapper.findAll('.facts > span').map((one) => one.text())).toEqual(['offen', 'pwsh', 'C:\\arbeit\\minimap'])
     expect(wrapper.find('.maximize-pane').exists()).toBe(true)
+    // „Daneben“ wie bei einer Session: das Raster-Popup neben diesem Feld (Entscheidung 21).
+    await wrapper.get('.split-session').trigger('click')
+    expect(useDragStore().pickerFor).toMatchObject({ pane: 'p2' })
     expect(wrapper.find('.pane-more').exists()).toBe(true)
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
     expect((wrapper.vm as unknown as { stage: HTMLElement }).stage.classList.contains('stage')).toBe(true)

@@ -2,7 +2,7 @@
 /**
  * Eine Shell in einem Feld (terminal/42, Plan `.scratch/terminal/specs/shell.md`,
  * Entscheidung 21): Kopfzeile mit Terminal-Zeichen, Titel, Zustand als Wort,
- * Shell und Startordner; rechts Vergrößern, ⋯ und ✕ wie an jedem Feld. Darunter
+ * Shell und Startordner; rechts „Daneben“, Vergrößern, ⋯ und ✕ wie an jedem Feld. Darunter
  * die Stelle, an die EnvironmentView das Terminal der Shell hängt (`stage`).
  * ✕ schließt bis terminal/43 nur das Feld; die Shell bleibt als Kachel.
  */
@@ -44,7 +44,7 @@ defineExpose({ stage })
           <span v-if="shell.folder" class="fact folder" :title="shell.folder">{{ shell.folder }}</span>
         </p>
       </div>
-      <PaneActions :pane="pane" />
+      <PaneActions :pane="pane" beside />
     </header>
     <div class="frame">
       <div ref="stage" class="stage"></div>

@@ -705,6 +705,8 @@ nordlicht(({ openProject }) => {
       console.log('ZWANZIG', JSON.stringify(measured))
       expect(new Set(measured.map(({ cols, rows }) => `${cols}x${rows}`)).size).toBe(1)
       expect(new Set(measured.map(({ cell }) => cell)).size).toBe(1)
+      // Unter macOS zeichnet jede Kachel mit WebGL, auch die der Shells: Kein Kontext ging verloren (ADR 0003).
+      if (isMac) expect(measured.every((tile) => tile.webgl)).toBe(true)
     } finally {
       await writeFile(agentsFile, agents)
     }
