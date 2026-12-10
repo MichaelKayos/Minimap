@@ -1,0 +1,164 @@
+{
+  "comment": "Welche Fassung eines Tickets das Board zeigt und wohin die App schreibt (worktree-management/12). Ein Worktree spricht nur für die Tickets seines Besitzers (Branch-Name, worktree-management/08) und für Tickets, die es im Hauptordner nicht gibt; dann gilt seine Fassung, auch solange sie noch gleich ist, damit Schreiben und Anzeige dieselbe Datei meinen. Unter mehreren gilt der Besitzer Ticket vor Feature vor neuem Ticket, bei Gleichstand der erste nach Name. `worktree: null`: die Fassung im Hauptordner. Zusammengeführte und fehlende Worktrees zählen nicht.",
+  "active": [
+    {
+      "name": "zusammengeführte und fehlende fallen heraus, die übrigen nach Name",
+      "views": [
+        { "path": "/repos/app.worktrees/zeta", "branch": "minimap/board", "owner": { "kind": "feature", "feature": "board" }, "state": null },
+        { "path": "/repos/app.worktrees/alt", "branch": "minimap/board/03-alt", "owner": { "kind": "ticket", "feature": "board", "number": "03" }, "state": { "kind": "merged" } },
+        { "path": "/repos/app.worktrees/weg", "branch": "minimap/session-1a2b", "owner": { "kind": "none" }, "state": { "kind": "missing" } },
+        { "path": "/repos/app.worktrees/board-12", "branch": "minimap/board/12-karte", "owner": { "kind": "ticket", "feature": "board", "number": "12" }, "state": { "kind": "dirty" } },
+        { "path": "/repos/app.worktrees/frei", "branch": "minimap/session-9f8e", "owner": { "kind": "none" }, "state": { "kind": "ahead", "commits": 2 } }
+      ],
+      "expected": ["/repos/app.worktrees/board-12", "/repos/app.worktrees/frei", "/repos/app.worktrees/zeta"]
+    },
+    {
+      "name": "ohne Worktrees keiner",
+      "views": [],
+      "expected": []
+    }
+  ],
+  "sources": [
+    {
+      "name": "ohne Worktrees gilt der Hauptordner",
+      "main": [".scratch/board/issues/12-karte.md", ".scratch/board/issues/13-liste.md"],
+      "worktrees": [],
+      "expected": [
+        { "path": ".scratch/board/issues/12-karte.md", "worktree": null },
+        { "path": ".scratch/board/issues/13-liste.md", "worktree": null }
+      ]
+    },
+    {
+      "name": "der Worktree des Tickets: seine Fassung, auch solange sie noch gleich ist",
+      "main": [".scratch/board/issues/12-karte.md", ".scratch/board/issues/13-liste.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board-12",
+          "owner": { "kind": "ticket", "feature": "board", "number": "12" },
+          "tickets": [".scratch/board/issues/12-karte.md", ".scratch/board/issues/13-liste.md"]
+        }
+      ],
+      "expected": [
+        { "path": ".scratch/board/issues/12-karte.md", "worktree": "/repos/app.worktrees/board-12" },
+        { "path": ".scratch/board/issues/13-liste.md", "worktree": null }
+      ]
+    },
+    {
+      "name": "die alte Kopie eines anderen Tickets im Worktree verdeckt keine Änderung im Hauptordner",
+      "main": [".scratch/board/issues/07-filter.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board-12",
+          "owner": { "kind": "ticket", "feature": "board", "number": "12" },
+          "tickets": [".scratch/board/issues/07-filter.md"]
+        },
+        {
+          "path": "/repos/app.worktrees/frei",
+          "owner": { "kind": "none" },
+          "tickets": [".scratch/board/issues/07-filter.md"]
+        }
+      ],
+      "expected": [{ "path": ".scratch/board/issues/07-filter.md", "worktree": null }]
+    },
+    {
+      "name": "ein im Worktree angelegtes Ticket erscheint, auch in einem freien Worktree",
+      "main": [".scratch/board/issues/12-karte.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/frei",
+          "owner": { "kind": "none" },
+          "tickets": [".scratch/board/issues/12-karte.md", ".scratch/board/issues/15-neu.md"]
+        }
+      ],
+      "expected": [
+        { "path": ".scratch/board/issues/12-karte.md", "worktree": null },
+        { "path": ".scratch/board/issues/15-neu.md", "worktree": "/repos/app.worktrees/frei" }
+      ]
+    },
+    {
+      "name": "der Worktree eines Features spricht für alle Tickets seines Features, nicht für andere",
+      "main": [".scratch/board/issues/12-karte.md", ".scratch/sessions/issues/04-start.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board",
+          "owner": { "kind": "feature", "feature": "board" },
+          "tickets": [".scratch/board/issues/12-karte.md", ".scratch/sessions/issues/04-start.md"]
+        }
+      ],
+      "expected": [
+        { "path": ".scratch/board/issues/12-karte.md", "worktree": "/repos/app.worktrees/board" },
+        { "path": ".scratch/sessions/issues/04-start.md", "worktree": null }
+      ]
+    },
+    {
+      "name": "in zwei Worktrees: der des Tickets vor dem des Features",
+      "main": [".scratch/board/issues/12-karte.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/a-board",
+          "owner": { "kind": "feature", "feature": "board" },
+          "tickets": [".scratch/board/issues/12-karte.md"]
+        },
+        {
+          "path": "/repos/app.worktrees/b-board-12",
+          "owner": { "kind": "ticket", "feature": "board", "number": "12" },
+          "tickets": [".scratch/board/issues/12-karte.md"]
+        }
+      ],
+      "expected": [{ "path": ".scratch/board/issues/12-karte.md", "worktree": "/repos/app.worktrees/b-board-12" }]
+    },
+    {
+      "name": "dasselbe neue Ticket in zwei freien Worktrees: der erste nach Name",
+      "main": [],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/a-frei",
+          "owner": { "kind": "none" },
+          "tickets": [".scratch/board/issues/15-neu.md"]
+        },
+        {
+          "path": "/repos/app.worktrees/b-frei",
+          "owner": { "kind": "none" },
+          "tickets": [".scratch/board/issues/15-neu.md"]
+        }
+      ],
+      "expected": [{ "path": ".scratch/board/issues/15-neu.md", "worktree": "/repos/app.worktrees/a-frei" }]
+    },
+    {
+      "name": "die Nummer im Branch ohne führende Null meint dasselbe Ticket",
+      "main": [".scratch/board/issues/07-filter.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board-7",
+          "owner": { "kind": "ticket", "feature": "board", "number": "7" },
+          "tickets": [".scratch/board/issues/07-filter.md"]
+        }
+      ],
+      "expected": [{ "path": ".scratch/board/issues/07-filter.md", "worktree": "/repos/app.worktrees/board-7" }]
+    },
+    {
+      "name": "dieselbe Nummer in einem anderen Feature ist ein anderes Ticket",
+      "main": [".scratch/sessions/issues/12-fortsetzen.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board-12",
+          "owner": { "kind": "ticket", "feature": "board", "number": "12" },
+          "tickets": [".scratch/sessions/issues/12-fortsetzen.md"]
+        }
+      ],
+      "expected": [{ "path": ".scratch/sessions/issues/12-fortsetzen.md", "worktree": null }]
+    },
+    {
+      "name": "im Worktree gelöscht: Es gilt der Hauptordner",
+      "main": [".scratch/board/issues/12-karte.md"],
+      "worktrees": [
+        {
+          "path": "/repos/app.worktrees/board-12",
+          "owner": { "kind": "ticket", "feature": "board", "number": "12" },
+          "tickets": []
+        }
+      ],
+      "expected": [{ "path": ".scratch/board/issues/12-karte.md", "worktree": null }]
+    }
+  ]
+}

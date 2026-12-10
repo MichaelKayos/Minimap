@@ -176,6 +176,11 @@ export interface Ticket {
   markdown: string
   /** Kennzeichen des gelesenen Stands, für Schreiben ohne Überschreiben. */
   hash: string
+  /**
+   * Der Ordner des Worktrees, aus dem diese Fassung stammt (worktree-management/12); fehlt sie, gilt
+   * die im Hauptordner. Dorthin geht auch jedes Schreiben der App an diesem Ticket.
+   */
+  worktree?: string | undefined
 }
 
 export interface Feature {
