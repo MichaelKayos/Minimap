@@ -368,7 +368,7 @@ describe('Rückfrage beim Schließen', () => {
     expect(mayCloseShells).not.toHaveBeenCalled()
   })
 
-  it('ein Wechsel der Umgebung, der das Fenster schließt (`closePage`), stellt dieselbe Frage (Entscheidung 18)', async () => {
+  it('`closePage` stellt dieselbe Frage wie das Schließen des Fensters', async () => {
     leave.askToLeave.mockResolvedValue(true)
     mayCloseShells.mockResolvedValue(false)
     const window = openWindow(environment)
@@ -382,6 +382,46 @@ describe('Rückfrage beim Schließen', () => {
     await Promise.resolve()
     expect(window.close).toHaveBeenCalledOnce()
     expect(window.isDestroyed()).toBe(false)
+  })
+
+  it('`closePage` mit `shellsAsked` fragt nach ungespeicherten Änderungen, nicht noch einmal nach Shells (Entscheidung 18)', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    const window = openWindow(environment)
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    await vi.waitFor(() => expect(window.close).toHaveBeenCalledTimes(2))
+    expect(leave.askToLeave).toHaveBeenCalledOnce()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
+  it('gilt `shellsAsked` nur einmal: Nach „Abbrechen“ fragt das nächste Schließen wieder nach Shells', async () => {
+    leave.askToLeave.mockResolvedValueOnce(false).mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+  })
+
+  it('`shellsAsked` bleibt nicht hängen, wenn schon eine Frage aussteht: Das nächste Schließen fragt nach Shells', async () => {
+    let answer: (allowed: boolean) => void = () => {}
+    leave.askToLeave.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve))).mockResolvedValue(true)
+    mayCloseShells.mockResolvedValue(false)
+    const window = openWindow(environment)
+    window.emit('close', closeEvent())
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { shellsAsked: true })
+    answer(false)
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    await Promise.resolve()
+    window.emit('close', closeEvent())
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
   })
 
   it('Neuladen fragt weder nach ungespeicherten Änderungen noch nach Shells (Entscheidung 9)', async () => {

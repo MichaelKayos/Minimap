@@ -35,8 +35,12 @@ export interface WindowRegistry {
   environmentPages(): EnvironmentPage[]
   /** `null`, wenn das Fenster mit der Startseite nicht offen ist. */
   startPage(): Page | null
-  /** Schließt das Fenster der Seite; es fragt dabei vielleicht nach. */
-  closePage(pageId: number): void
+  /**
+   * Schließt das Fenster der Seite; es fragt dabei vielleicht nach. Mit
+   * `shellsAsked` fragt es nicht noch einmal nach Shells: Ein Wechsel der
+   * Umgebung hat das vor dem Öffnen getan (terminal/44, Entscheidung 18).
+   */
+  closePage(pageId: number, options?: { shellsAsked?: boolean }): void
   /** Fortschritt in Taskleiste und Titel des Fensters, etwa beim Beenden. `undefined` nimmt ihn weg. */
   setProgress(pageId: number, text: string | undefined): void
   /** Zeigt am Fenster und an der App, welche Sessions der Umgebung dich brauchen. */

@@ -51,15 +51,26 @@ async function isFolderNow(path: string): Promise<boolean> {
 interface EnvironmentOpenerParts {
   appData: AppData
   dialog: Pick<DialogHost, 'message' | 'chooseFolder'>
-  registry: Pick<WindowRegistry, 'closePage'>
+  registry: Pick<WindowRegistry, 'closePage' | 'environmentOf'>
   windows: EnvironmentWindows
+  /**
+   * `true`, wenn das Fenster der Seite schließen darf, obwohl in seinen Shells
+   * Programme laufen; ohne solche ohne Frage (terminal/44, `mayCloseShells` im Zusammenbau).
+   */
+  mayCloseShells(page: Page): Promise<boolean>
 }
 
 /**
  * Das Öffnen von Umgebungen, einmal im Zusammenbau angelegt. Was eben aus der
  * Liste fiel und welche Ordnerauswahl läuft, gehört zu diesem Objekt.
  */
-export function createEnvironmentOpener({ appData, dialog, registry, windows }: EnvironmentOpenerParts) {
+export function createEnvironmentOpener({
+  appData,
+  dialog,
+  registry,
+  windows,
+  mayCloseShells
+}: EnvironmentOpenerParts) {
   /** Die Pfade, deren Ordner beim letzten Prüfen fehlte. Die Liste entsteht ohne Warten, „fehlt“ kommt nach. */
   const missing = new Set<string>()
 
@@ -136,10 +147,32 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
     showNotice(dialog, parent, { message, detail: detailOf(error) })
   }
 
+  /** Fenster, deren Rückfrage zu den Shells vor einem Wechsel noch aussteht, nach der `id` ihrer Seite. */
+  const leaving = new Set<number>()
+
+  /**
+   * Schließt der Wechsel `origin`, fragt er vor dem Öffnen nach den Shells, in
+   * denen ein Programm läuft (terminal/44, Entscheidung 18, entschieden
+   * 2026-12-10): Ablehnen lässt alles, wie es war, ohne zweites Fenster. Ein
+   * zweiter Klick, solange die Frage aussteht, tut nichts.
+   */
+  async function mayLeave(origin: Page, target: AbsolutePath): Promise<boolean> {
+    // Der Ordner des eigenen Fensters: Es bleibt, also fragt nichts.
+    if (registry.environmentOf(origin)?.path === target) return true
+    if (leaving.has(origin.id)) return false
+    leaving.add(origin.id)
+    try {
+      return await mayCloseShells(origin)
+    } finally {
+      leaving.delete(origin.id)
+    }
+  }
+
   /**
    * `origin` ist das Fenster, von dem man kommt, die Startseite oder eine
-   * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist.
-   * Seine Sessions laufen weiter: Mit ihm enden nur seine `attach`-Prozesse.
+   * Umgebung. Es schließt sich, sobald das Fenster der gewählten Umgebung da ist;
+   * nach seinen Shells fragt es vorher (`mayLeave`). Seine Sessions laufen
+   * weiter: Mit ihm enden nur seine `attach`-Prozesse.
    * Mit `keepOrigin` bleibt es offen und wird auch nicht gefragt (Umschalter der
    * Titelzeile, app-rahmen/29): Es schließt dann nichts, also fragt auch nichts.
    */
@@ -159,6 +192,8 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
       showError(origin, messages().dialogs.environment.cannotOpen, error)
       return
     }
+    const closesOrigin = !keepOrigin && origin !== null
+    if (closesOrigin && !(await mayLeave(origin, resolved))) return
     // Ab hier ohne `await`: Zwei schnelle Klicks ergeben nur ein Fenster.
     const { page, opened } = windows.show(toEnvironment(resolved))
     // Der Ordner des eigenen Fensters: Es bleibt, wie es ist.
@@ -174,7 +209,7 @@ export function createEnvironmentOpener({ appData, dialog, registry, windows }: 
       }
     }
     // Erst jetzt, wo das Ziel da ist. Ein Doppelklick kann es schon geschlossen haben.
-    if (!keepOrigin && origin) registry.closePage(origin.id)
+    if (closesOrigin) registry.closePage(origin.id, { shellsAsked: true })
     // An dem Fenster, das bleibt.
     if (notSaved) {
       showError(page, messages().dialogs.environment.notSaved, notSaved.error)

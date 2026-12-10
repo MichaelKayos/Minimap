@@ -51,7 +51,7 @@ describe('Startordner prüfen (folders.ts)', () => {
   it('listet Ordner Ebene für Ebene, ohne Verweisen zu folgen', async () => {
     const { folders, truncated } = await listFolders(environmentFiles, env)
     expect(truncated).toBe(false)
-    expect(folders).toEqual(['', 'src', join('src', 'tief')])
+    expect(folders).toEqual(['', 'src', 'src/tief'])
   })
 })
 

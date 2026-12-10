@@ -27,7 +27,7 @@ const startReportSchema = v.object({ firstPaint: startTime, usable: startTime })
 export type StartReport = v.InferOutput<typeof startReportSchema>
 
 /** Die Antworten auf die Rückfrage beim Beenden, in der Reihenfolge der Knöpfe. */
-export const QUIT_CHOICES = ['keep', 'stop', 'cancel'] as const
+const QUIT_CHOICES = ['keep', 'stop', 'cancel'] as const
 export type QuitChoice = (typeof QUIT_CHOICES)[number]
 
 /** Die Rückfrage beim Beenden, mit den Texten aus dem Hauptprozess. */

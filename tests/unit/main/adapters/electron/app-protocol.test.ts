@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { APP_CONTENT_SECURITY_POLICY, appFileOf } from '@src/main/adapters/electron/app-protocol'
 
@@ -24,15 +24,15 @@ const fileOf = (url: string) => appFileOf(url, root, 'posix')
 
 describe('Schema app:// der Oberfläche (technik/181)', () => {
   it('liefert Dateien aus dem Ordner der Oberfläche', () => {
-    expect(fileOf('app://minimap/index.html')).toBe(join(root, 'index.html'))
-    expect(fileOf('app://minimap/assets/index-abc.js?v=1#x')).toBe(join(root, 'assets/index-abc.js'))
-    expect(fileOf('app://minimap/assets/mit%20leer.woff2')).toBe(join(root, 'assets/mit leer.woff2'))
+    expect(fileOf('app://minimap/index.html')).toBe(posix.join(root, 'index.html'))
+    expect(fileOf('app://minimap/assets/index-abc.js?v=1#x')).toBe(posix.join(root, 'assets/index-abc.js'))
+    expect(fileOf('app://minimap/assets/mit%20leer.woff2')).toBe(posix.join(root, 'assets/mit leer.woff2'))
   })
 
   it('`..` und `%2e%2e` als Abschnitt kürzt schon die Adresse, über die Wurzel hinaus geht es nicht', () => {
-    expect(fileOf('app://minimap/../package.json')).toBe(join(root, 'package.json'))
-    expect(fileOf('app://minimap/%2e%2e/%2e%2e/package.json')).toBe(join(root, 'package.json'))
-    expect(fileOf('app://minimap/%2fetc%2fpasswd')).toBe(join(root, 'etc/passwd'))
+    expect(fileOf('app://minimap/../package.json')).toBe(posix.join(root, 'package.json'))
+    expect(fileOf('app://minimap/%2e%2e/%2e%2e/package.json')).toBe(posix.join(root, 'package.json'))
+    expect(fileOf('app://minimap/%2fetc%2fpasswd')).toBe(posix.join(root, 'etc/passwd'))
   })
 
   it('liefert nichts außerhalb des Ordners, wenn erst das Dekodieren `../` ergibt', () => {

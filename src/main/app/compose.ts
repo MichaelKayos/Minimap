@@ -50,6 +50,7 @@ import { routeAll } from '../ipc/routes/all'
 import { fromAppWindow, type AppIpcEvent } from '../ipc/sender'
 import { detailOf, showNotice } from '../page/window-notice'
 import type { Disposable } from '../ports/disposable'
+import type { Page } from '../ports/page'
 import { createWindowScopes } from '../page/window-scope'
 import { guardEveryPage } from '../page/page-guards'
 import { createBoard, followWorkflow } from '../workflow'
@@ -200,6 +201,11 @@ function build(
   // Die Fenster entstehen erst nach der Sprache; gemeldet wird eine Einstellung nur, wenn es sie gibt.
   const settings = createSettings({ appData, broadcast: (entry, value) => broadcast(entry, value), log })
   const language = createLanguage(settings, () => shell.preferredLanguages())
+  // Erst beim Schließen oder Wechseln gelesen; `registry` steht dann längst (terminal/44).
+  const mayCloseShells = async (page: Page): Promise<boolean> => {
+    const count = await runningShells(terminals, page)
+    return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
+  }
   const windows = parts.windows({
     // Der Rahmen der Fenster hängt vom System ab (app-rahmen/28).
     host: platform.id,
@@ -209,11 +215,7 @@ function build(
     dialog,
     scopeOf,
     leave,
-    // Erst beim Schließen gelesen; `registry` steht dann längst (terminal/44).
-    mayCloseShells: async (page) => {
-      const count = await runningShells(terminals, page)
-      return !count || quit.askCloseWindow(page, count, { dialog, scopeOf, windows: registry })
-    },
+    mayCloseShells,
     log,
     workAreas: () => shell.workAreas(),
     // Erst beim Schließen eines Fensters gefragt; der Ablauf steht weiter unten.
@@ -225,7 +227,8 @@ function build(
     appData,
     dialog,
     registry,
-    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow }
+    windows: { show: windows.showEnvironmentWindow, showRecent: windows.updateStartWindow },
+    mayCloseShells
   })
   const claudeReady = createClaudeReady()
   const diagnostics = parts.diagnostics(appFiles, log)
