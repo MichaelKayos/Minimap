@@ -4,8 +4,9 @@
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { containsPath, pathPlatformFor } from '../../../shared/path-containment'
+import { containsPath } from '../../../shared/path-containment'
 import type { FileCopy, GitFiles, PlainCopy, PreparationFiles, WorktreeFiles } from '../../ports/git-files'
+import { pathPlatform } from '../platform'
 
 /** Größer ist keine Datei, die die Vorbereitung steuert. */
 const CONFIG_LIMIT = 256 * 1024
@@ -26,8 +27,7 @@ async function filesUnder(folder: string, prefix: string, found: string[]): Prom
  * und an `to` selbst: Eine Verknüpfung dort folgte `copyFile` beim Ersetzen.
  */
 async function landsInside(root: string, to: string): Promise<boolean> {
-  const platform = pathPlatformFor(process.platform)
-  const inside = containsPath(await realpath(root), await realpath(await nearestExisting(dirname(to))), platform)
+  const inside = containsPath(await realpath(root), await realpath(await nearestExisting(dirname(to))), pathPlatform)
   if (!inside) return false
   try {
     return !(await lstat(to)).isSymbolicLink()
