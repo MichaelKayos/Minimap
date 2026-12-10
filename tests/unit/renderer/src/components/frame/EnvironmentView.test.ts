@@ -8,6 +8,8 @@ import type { Environment } from '@src/shared/environment'
 import type { Session } from '@src/shared/session'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
+import { contract } from '@src/shared/contract'
 import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -105,6 +107,23 @@ async function view(sessions: Session[] = [review, finished, live]) {
   await flushPromises()
   return { wrapper, api, terminals }
 }
+
+describe('EnvironmentView: Stores folgen dem Hauptprozess, solange die Ansicht steht (technik/179)', () => {
+  it('meldet sich an und gibt beim Abbau jeden Zuhörer frei', async () => {
+    const { wrapper, api } = await view()
+    expect(api.listeners('terminal.exit')).toBe(1)
+    expect(api.listeners('explorer.listing')).toBe(1)
+    expect(api.listeners('sessions.changed')).toBe(1)
+    wrapper.unmount()
+    mounted = undefined
+    const events = Object.entries(contract).flatMap(([area, entries]) =>
+      Object.entries(entries)
+        .filter(([, entry]) => entry.kind === 'event')
+        .map(([name]) => `${area}.${name}` as Parameters<typeof api.listeners>[0])
+    )
+    expect(events.filter((name) => api.listeners(name) > 0)).toEqual([])
+  })
+})
 
 describe('EnvironmentView: Git-Branch in der Statusleiste', () => {
   it('meldet sich an, zeigt den Branch und folgt einem Wechsel', async () => {
@@ -371,6 +390,8 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
       attach: true
     })
     mounted = wrapper
+    // Den Einstellungen folgt die App für das ganze Fenster (technik/179).
+    useSettingsStore(pinia).follow()
     await flushPromises()
     expect(wrapper.get('.environment').classes()).toContain('side-closed')
     api.emit('settings.changed', { key: 'sidebarCollapsed', value: false })
@@ -391,7 +412,7 @@ describe('EnvironmentView: Seitenleiste ein- und ausklappen (app-rahmen/31)', ()
     const drawer = useDrawerStore()
     const button = document.createElement('button')
     document.body.append(button)
-    drawer.toggleButton = button
+    drawer.handleFocus(() => button.focus())
     const explorer = wrapper.get('#environment-explorer').element as HTMLElement
     explorer.focus()
     expect(document.activeElement).toBe(explorer)

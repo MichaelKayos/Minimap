@@ -5,6 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { confirmsInTerminal } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
@@ -285,13 +286,10 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    followCommands({ 'new-session': () => void startNewSession(), 'new-session-dialog': () => openDialog() })
+  const follow = followOnce(() => [
+    followCommands({ 'new-session': () => void startNewSession(), 'new-session-dialog': () => openDialog() }),
     api.sessions.onProgress(showProgress)
-  }
+  ])
 
   /** Vergisst die gemerkte Wahl (Ordner, Modell, Aufwand, Berechtigung); die Antwort geht unverändert durch. */
   function resetChoices(): ReturnType<typeof api.newSession.resetChoices> {

@@ -37,16 +37,22 @@ describe('Beobachten der Ordner im Explorer-Store (technik/143)', () => {
     expect(api.explorer.showFolders).toHaveBeenLastCalledWith([''])
   })
 
-  it('beobachtet weiter, wenn der Bereich, der follow() rief, endet', async () => {
+  it('endet mit dem Scope, der follow() rief, und folgt danach einem neuen (technik/179)', async () => {
     const store = useExplorerStore()
     const owner = effectScope()
     owner.run(() => store.follow())
     await nextTick()
-    owner.stop()
     listener({ folder: '', revision: 1, entries: [{ name: 'docs', kind: 'folder' }] })
+    owner.stop()
     store.toggle('docs')
     await nextTick()
+    expect(api.explorer.showFolders).toHaveBeenCalledOnce()
+
+    const next = effectScope()
+    next.run(() => store.follow())
+    await nextTick()
     expect(api.explorer.showFolders).toHaveBeenLastCalledWith(['', 'docs'])
+    next.stop()
   })
 
   it('ruft follow() ein zweites Mal ohne neue Anmeldung', async () => {

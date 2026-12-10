@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import { useEditingStore } from '@src/renderer/src/stores/editing'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { settingDefaults } from '@src/shared/settings'
 
 let store: ReturnType<typeof useEditingStore>
@@ -10,14 +11,15 @@ beforeEach(() => {
   store = useEditingStore()
 })
 
-describe('follow: der Schalter „Automatisch speichern“ aus den Einstellungen (app-rahmen/50)', () => {
+// Den Einstellungen folgt die App für das ganze Fenster (technik/179), nicht mehr `editing.follow()`.
+describe('der Schalter „Automatisch speichern“ aus den Einstellungen (app-rahmen/50)', () => {
   it('ist aus, bis der Hauptprozess etwas sagt', () => {
     expect(store.autoSave).toBe(false)
   })
 
   it('übernimmt die erste Antwort des Hauptprozesses', async () => {
     fakeApi().settings.all.mockResolvedValue({ ...settingDefaults(), autoSave: true })
-    store.follow()
+    useSettingsStore().follow()
     await Promise.resolve()
     await Promise.resolve()
     expect(fakeApi().settings.all).toHaveBeenCalledOnce()
@@ -25,7 +27,7 @@ describe('follow: der Schalter „Automatisch speichern“ aus den Einstellungen
   })
 
   it('folgt jeder Änderung, die der Hauptprozess meldet, an und aus', async () => {
-    store.follow()
+    useSettingsStore().follow()
     await Promise.resolve()
     expect(store.autoSave).toBe(false)
 
@@ -36,8 +38,8 @@ describe('follow: der Schalter „Automatisch speichern“ aus den Einstellungen
   })
 
   it('meldet sich nur einmal an, auch wenn mehrere Komponenten es rufen', () => {
-    store.follow()
-    store.follow()
+    useSettingsStore().follow()
+    useSettingsStore().follow()
     expect(fakeApi().settings.all).toHaveBeenCalledOnce()
     expect(fakeApi().listeners('settings.changed')).toBe(1)
   })

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { insertTarget } from '../terminal/insert-target'
 import { useDialogsStore } from './dialogs'
 import { useTerminalsStore } from './terminals'
@@ -123,15 +124,12 @@ export const useEntryMenuStore = defineStore('entryMenu', () => {
   }
 
   /** Hört auf die Wahl im Menü, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.explorer.onInsertChosen(entryInsertChosen)
-    api.explorer.onBesideChosen(entryBesideChosen)
-    api.explorer.onActivateChosen(entryActivateChosen)
+  const follow = followOnce(() => [
+    api.explorer.onInsertChosen(entryInsertChosen),
+    api.explorer.onBesideChosen(entryBesideChosen),
+    api.explorer.onActivateChosen(entryActivateChosen),
     api.explorer.onNewSessionChosen(entryNewSessionChosen)
-  }
+  ])
 
   return {
     insertText,

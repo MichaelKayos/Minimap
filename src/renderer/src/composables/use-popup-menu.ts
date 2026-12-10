@@ -1,4 +1,5 @@
-import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { ref, type Ref } from 'vue'
+import { useDomEvent } from './use-dom-event'
 import { menuKey, menuToggleKey } from '../menus/menu-keyboard'
 import { useOverlay } from './use-overlay'
 
@@ -61,13 +62,9 @@ export function usePopupMenu(
 
   /** Ein Klick daneben schließt das Menü. */
   function outside(event: PointerEvent): void {
-    if (root.value && !root.value.contains(event.target as Node)) hide(false)
+    if (open.value && root.value && !root.value.contains(event.target as Node)) hide(false)
   }
-  watch(open, (now) => {
-    if (now) document.addEventListener('pointerdown', outside, true)
-    else document.removeEventListener('pointerdown', outside, true)
-  })
-  onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true))
+  useDomEvent('document', 'pointerdown', outside, { capture: true })
 
   return { open, hide, onToggleKey, onMenuKey }
 }

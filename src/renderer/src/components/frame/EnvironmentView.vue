@@ -14,6 +14,8 @@ import {
 import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { useMessages } from '../../composables/use-i18n'
+import { useDomEvent } from '../../composables/use-dom-event'
+import { followOnce, useFollowers } from '../../composables/use-followers'
 import { measureAfterPaint } from '../../util/performance'
 import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -605,35 +607,38 @@ let stopToggle: (() => void) | undefined
 onMounted(() => {
   stopToggle = drawer.handleToggle(toggleSidebar)
   drawerLayout.addEventListener('change', updateDrawerLayout)
-  window.addEventListener('dragend', endFileDrag)
-  window.addEventListener('drop', endFileDrag)
 })
+useDomEvent('window', 'dragend', endFileDrag)
+useDomEvent('window', 'drop', endFileDrag)
 onBeforeUnmount(() => {
   stopToggle?.()
   drawer.open = false
   drawerLayout.removeEventListener('change', updateDrawerLayout)
-  window.removeEventListener('dragend', endFileDrag)
-  window.removeEventListener('drop', endFileDrag)
 })
 
-let stopCommands: (() => void) | undefined
-let stopNotices: (() => void) | undefined
-onMounted(() => {
-  edits.follow()
-  deleting.follow()
-  terminals.follow()
-  newSessions.follow()
-  dialogs.follow()
-  sessionMenu.follow()
-  entryMenu.follow()
-  workflow.follow()
-  store.follow()
-  layoutMemory.follow()
-  sidebarWidth.follow()
-  stopCommands = followCommands({ 'sidebar-toggle': () => void toggleSidebar(), ...goHandlers(goTo) })
-  // Meldungen des Hauptprozesses für dieses Fenster (U8).
-  stopNotices = onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
-})
+// Die Stores, die dem Hauptprozess folgen, solange die Ansicht steht, und die Befehle und
+// Meldungen des Hauptprozesses für dieses Fenster (U8); alle im Scope der Ansicht (technik/179).
+const windowCommands = {
+  follow: followOnce(() => [
+    followCommands({ 'sidebar-toggle': () => void toggleSidebar(), ...goHandlers(goTo) }),
+    onWindowNotice(({ message, detail }) => notices.showNotice(message, detail))
+  ])
+}
+useFollowers([
+  edits,
+  deleting,
+  terminals,
+  newSessions,
+  dialogs,
+  sessionMenu,
+  entryMenu,
+  workflow,
+  store,
+  explorer,
+  layoutMemory,
+  sidebarWidth,
+  windowCommands
+])
 // Ein geöffnetes Epic wird nicht in eine andere Umgebung mitgenommen (workflow-board/49).
 watch(
   () => props.environment.path,
@@ -641,8 +646,6 @@ watch(
 )
 onBeforeUnmount(() => {
   workflow.withoutEpic()
-  stopCommands?.()
-  stopNotices?.()
 })
 
 /** Je Status die Zahl der Sessions; ohne bekannten Stand fehlt sie (`status-filter.ts`). */

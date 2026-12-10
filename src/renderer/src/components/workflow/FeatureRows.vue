@@ -68,13 +68,8 @@ function planFocus(feature: Feature): void {
 function focusAfterDeparture(): void {
   const plan = departing
   if (!plan) return
-  // Ein Dialog hat den Fokus noch: danach noch einmal (der Stapel der Overlays, nicht das DOM).
-  if (overlays.has('dialog'))
-    return void watch(
-      () => overlays.has('dialog'),
-      () => void nextTick(focusAfterDeparture),
-      { once: true }
-    )
+  // Ein Dialog hat den Fokus noch: wenn er zu ist, noch einmal (der Stapel der Overlays, nicht das DOM).
+  if (overlays.has('dialog')) return void (afterDialog = true)
   const active = document.activeElement
   departing = undefined
   // Der Fokus ist schon an einer sinnvollen Stelle: nicht wegnehmen.
@@ -86,6 +81,17 @@ function focusAfterDeparture(): void {
   if (!row && heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
   ;(row ?? heading)?.focus()
 }
+
+/** Das Feature ging, während ein Dialog offen war: Der Fokus folgt, sobald er zu ist. */
+let afterDialog = false
+watch(
+  () => overlays.has('dialog'),
+  (open) => {
+    if (open || !afterDialog) return
+    afterDialog = false
+    void nextTick(focusAfterDeparture)
+  }
+)
 
 watch(
   () => props.features,
