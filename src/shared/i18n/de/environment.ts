@@ -124,8 +124,6 @@ export const environment = {
   /** Der Worktree einer Session auf Kachel und Kopfzeile (worktree-management/08), der Zustand als Wort (Q11). */
   worktree: {
     label: 'Worktree',
-    branch: 'Branch',
-    state: 'Zustand',
     states: {
       clean: 'sauber',
       dirty: 'ungespeicherte Änderungen',

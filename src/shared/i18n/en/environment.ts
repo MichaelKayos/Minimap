@@ -106,8 +106,6 @@ export const environment: EnvironmentMessages = {
   },
   worktree: {
     label: 'Worktree',
-    branch: 'Branch',
-    state: 'State',
     states: {
       clean: 'clean',
       dirty: 'uncommitted changes',

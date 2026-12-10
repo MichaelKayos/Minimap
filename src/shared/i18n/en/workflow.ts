@@ -741,7 +741,7 @@ export const workflow: Messages['workflow'] = {
       },
       'worktree-zusammenfuehren': {
         name: 'Merge worktree',
-        description: 'Take over the base, resolve conflicts, check, then merge or open a PR.'
+        description: 'Bring in the base, resolve conflicts, check, then merge or open a PR.'
       }
     },
     picker: {
