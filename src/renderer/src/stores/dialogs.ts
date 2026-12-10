@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { renameBlock, type Session, type StopQuestion } from '../../../shared/session'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import type { DialogPreset } from '../sessions/dialog-preset'
 import { useOverlaysStore } from './overlays'
@@ -84,16 +85,13 @@ export const useDialogsStore = defineStore('dialogs', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.search.onRequested(openSearch)
+  const follow = followOnce(() => [
+    api.search.onRequested(openSearch),
     api.sessions.onStopQuestion((question) => {
       closeSearch()
       stopQuestions.value = [...stopQuestions.value, question]
     })
-  }
+  ])
 
   return {
     dialogOpen,

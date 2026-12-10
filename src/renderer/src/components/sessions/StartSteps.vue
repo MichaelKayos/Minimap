@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { confirmsInTerminal, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useInterval } from '../../composables/use-dom-event'
 import { isComplete, isSlow, shownSteps, stepDuration, stepText, type Build } from '../../sessions/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
@@ -27,29 +28,20 @@ const { fontFamily, fontSize } = terminalLookFor(api.host)
 const root = useTemplateRef('root')
 const t = useMessages()
 const now = ref(performance.now())
-let ticker: ReturnType<typeof setInterval> | undefined
 
 const shown = computed(() => shownSteps(props.build))
 const slow = computed(() => isSlow(props.build, now.value))
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
 
-function tick(): void {
-  now.value = performance.now()
-  if (isComplete(props.build) || props.build.failure !== undefined) stopTicking()
-}
-
-function stopTicking(): void {
-  clearInterval(ticker)
-  ticker = undefined
-}
-
 watch(
   () => props.build,
-  () => {
-    now.value = performance.now()
-    ticker ??= setInterval(tick, 200)
-  },
-  { immediate: true }
+  () => (now.value = performance.now())
+)
+// Die Uhr für „dauert länger“ läuft, bis der Aufbau fertig oder gescheitert ist.
+useInterval(
+  () => (now.value = performance.now()),
+  200,
+  () => !isComplete(props.build) && props.build.failure === undefined
 )
 
 function keydown(event: KeyboardEvent): void {
@@ -70,7 +62,6 @@ function mousedown(event: MouseEvent): void {
 onMounted(() => {
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
 })
-onUnmounted(stopTicking)
 </script>
 
 <template>

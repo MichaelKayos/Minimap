@@ -18,6 +18,7 @@ import { useViewStore } from '../stores/view'
 import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStateStore } from '../stores/workflow-state'
 import { contentsOf, historyView, viewKey, type View } from '../frame/view-history'
+import { useDomEvent } from './use-dom-event'
 import { useWindowKey } from './use-window-key'
 
 export function useViewHistory(): void {
@@ -150,11 +151,10 @@ export function useViewHistory(): void {
   onMounted(() => {
     detach = history.attach({ resolves, show, current: () => current.value })
     settle()
-    window.addEventListener('mouseup', onMouseup)
   })
+  useDomEvent('window', 'mouseup', onMouseup)
   onBeforeUnmount(() => {
     clearTimeout(timer)
     detach?.()
-    window.removeEventListener('mouseup', onMouseup)
   })
 }

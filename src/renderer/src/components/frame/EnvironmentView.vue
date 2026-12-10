@@ -16,6 +16,7 @@ import type { Environment } from '../../../../shared/environment'
 import { announce, buildAnnouncement } from '../../composables/use-announcer'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useFollowers } from '../../composables/use-followers'
 import { measureAfterPaint } from '../../util/performance'
 import { rasterTiles, tileAction, type RasterTile } from '../../sessions/raster-tiles'
 import { gridKeyOf, nextTile } from '../../sessions/grid-navigation'
@@ -625,18 +626,22 @@ onBeforeUnmount(() => {
 let stopGo: (() => void) | undefined
 let stopNotices: (() => void) | undefined
 let stopSidebarToggle: (() => void) | undefined
+// Die Stores, die dem Hauptprozess folgen, solange die Ansicht steht (technik/179).
+useFollowers([
+  edits,
+  deleting,
+  terminals,
+  newSessions,
+  dialogs,
+  sessionMenu,
+  entryMenu,
+  workflow,
+  store,
+  explorer,
+  layoutMemory,
+  sidebarWidth
+])
 onMounted(() => {
-  edits.follow()
-  deleting.follow()
-  terminals.follow()
-  newSessions.follow()
-  dialogs.follow()
-  sessionMenu.follow()
-  entryMenu.follow()
-  workflow.follow()
-  store.follow()
-  layoutMemory.follow()
-  sidebarWidth.follow()
   stopSidebarToggle = api.app.onSidebarToggleRequested(() => void toggleSidebar())
   stopGo = api.go.onRequested(goTo)
   // Meldungen des Hauptprozesses für dieses Fenster (U8).

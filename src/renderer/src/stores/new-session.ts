@@ -5,6 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { confirmsInTerminal } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../errors/readable-error'
@@ -284,14 +285,11 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  let following = false
-  function follow(): void {
-    if (following) return
-    following = true
-    api.newSession.onRequested(() => void startNewSession())
-    api.newSession.onDialogRequested(() => openDialog())
+  const follow = followOnce(() => [
+    api.newSession.onRequested(() => void startNewSession()),
+    api.newSession.onDialogRequested(() => openDialog()),
     api.sessions.onProgress(showProgress)
-  }
+  ])
 
   return {
     startingPanes,

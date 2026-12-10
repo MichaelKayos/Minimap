@@ -13,11 +13,6 @@ export const useBacklogSectionsStore = defineStore('backlog-sections', () => {
   /** Die Wahl ohne Umgebung. */
   const withoutEnvironment = ref<BacklogSection[]>([])
 
-  /** Lädt das Gemerkte einmal; was der Nutzer schon gewählt hat, gilt davor. */
-  function follow(): void {
-    settings.follow()
-  }
-
   /** Die eingeklappten Abschnitte einer Umgebung; ohne Wahl ist alles offen. */
   function collapsedOf(environment: string | undefined): BacklogSection[] {
     return environment ? (settings.values.backlogCollapsed[environment] ?? []) : withoutEnvironment.value
@@ -30,5 +25,5 @@ export const useBacklogSectionsStore = defineStore('backlog-sections', () => {
     else settings.set('backlogCollapsed', { ...settings.values.backlogCollapsed, [environment]: next })
   }
 
-  return { follow, collapsedOf, toggle }
+  return { collapsedOf, toggle }
 })

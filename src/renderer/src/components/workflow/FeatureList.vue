@@ -7,7 +7,7 @@
  * in einem Abschnitt „Epics“ über „Weitere Features“; ein Klick öffnet das Epic:
  * dieselbe Seite mit nur seinen Features. Mit Suchbegriff ist die Übersicht flach.
  */
-import { computed, onMounted, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import {
   epicCardOf,
   epicCards,
@@ -125,7 +125,6 @@ function openFirst(): void {
 
 /* Die eingeklappten Abschnitte, je Umgebung gemerkt (Entscheidung 5, technik/144). */
 const backlogSections = useBacklogSectionsStore()
-onMounted(() => backlogSections.follow())
 const collapsed = computed(() => backlogSections.collapsedOf(props.environmentPath))
 
 function toggle(section: SectionId): void {

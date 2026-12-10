@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, shallowRef } from 'vue'
 import { api } from '../app/api'
+import { followOnce } from '../composables/use-followers'
 import { m } from '../composables/use-i18n'
 import type { EditGuard, HeldDraft } from '../explorer/edit-guard'
 import { inScope, type PaneId, type PaneScope } from '../../../shared/pane'
@@ -44,7 +45,6 @@ export const useEditingStore = defineStore('editing', () => {
   const held = new Map<string, HeldDraft>()
   let queue: Promise<unknown> = Promise.resolve()
   let askCount = 0
-  let following = false
   /** Weitere Ansichten, die vor dem Schließen gefragt werden, etwa eine Canvas (`terminals.registerLeaveGuard`). */
   const leaveChecks = new Set<() => Promise<boolean>>()
 
@@ -158,17 +158,14 @@ export const useEditingStore = defineStore('editing', () => {
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
-  function follow(): void {
-    if (following) return
-    following = true
-    settings.follow()
+  const follow = followOnce(() => [
     // Fenster schließen und App beenden: Der Hauptprozess wartet auf die Antwort.
     api.app.onLeaveRequested((requestId) => {
       void confirmWindowLeave()
         .catch(() => false)
         .then((allowed) => api.app.answerLeave({ requestId, allowed }))
     })
-  }
+  ])
 
   return {
     autoSave,
