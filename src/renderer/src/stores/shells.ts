@@ -4,7 +4,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { ShellOpened } from '../../../shared/terminal'
 import { paneOfShell } from '../shell/layout'
 import { shellOf } from '../shell/main-view'
-import { useViewStore } from './view'
+import { useViewStore, type DropTarget } from './view'
 
 /**
  * Eine Shell dieses Fensters (terminal/42, Begriff **Shell** in GLOSSARY.md).
@@ -64,6 +64,16 @@ export const useShellsStore = defineStore('shells', () => {
     view.open({ kind: 'shell', shell: create() })
   }
 
+  /**
+   * „Neues Terminal“ im Fenster „Daneben“ (terminal/50): eine neue Shell im neuen
+   * Feld an der Seite `target` eines Feldes oder am äußeren Rand; es wird aktiv.
+   * Ohne offene Anordnung oder ohne dieses Feld entsteht keine Shell.
+   */
+  function openAt(target: DropTarget): void {
+    if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
+    view.splitAt(target, { kind: 'shell', shell: create() })
+  }
+
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
     view.dispatch({ type: 'replace', pane, content: { kind: 'shell', shell: create() } })
@@ -101,5 +111,19 @@ export const useShellsStore = defineStore('shells', () => {
     return pane !== undefined && pane === view.activePane
   }
 
-  return { shells, ids, inArrangement, byId, openNew, openInto, show, opened, connected, ended, paneOf, hasKeys }
+  return {
+    shells,
+    ids,
+    inArrangement,
+    byId,
+    openNew,
+    openAt,
+    openInto,
+    show,
+    opened,
+    connected,
+    ended,
+    paneOf,
+    hasKeys
+  }
 })

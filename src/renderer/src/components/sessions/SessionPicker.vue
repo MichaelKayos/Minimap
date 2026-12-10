@@ -3,14 +3,24 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useOverlay } from '../../composables/use-overlay'
 import { useWindowKey } from '../../composables/use-window-key'
-import { startSessionDrag } from '../../explorer/file-drag'
+import { startNewDrag, startSessionDrag } from '../../explorer/file-drag'
 import { useMessages } from '../../composables/use-i18n'
 import { originWord, statusClass, sessionStatusWord, titleOf } from '../../sessions/status'
-import { cardTitle as titleFor, isUnavailable, openHereIds } from '../../sessions/session-picker'
+import {
+  cardTitle as titleFor,
+  edgeOfArrow,
+  isNewBlocked,
+  isUnavailable,
+  openHereIds,
+  type NewKind,
+  type PickerChoice
+} from '../../sessions/session-picker'
+import { useStartupStore } from '../../stores/startup'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useDragStore } from '../../stores/drag'
 import { useViewStore } from '../../stores/view'
 import type { Edge } from '../../shell/layout'
+import AppIcon from '../frame/AppIcon.vue'
 
 /**
  * Das Popup mit dem Raster der Sessions. Man zieht eine Kachel an die Randzone
@@ -18,15 +28,20 @@ import type { Edge } from '../../shell/layout'
  * Session und eine Seite des Feldes, aus dem das Popup kam. Für ein leeres Feld
  * („Session wählen“) kommt die gewählte Session in dieses Feld. Sobald das
  * Ziehen beginnt, wird das Popup unsichtbar; es bleibt im Dokument, bis das
- * Ziehen endet, sonst käme das Ende nicht an der Quelle an.
+ * Ziehen endet, sonst käme das Ende nicht an der Quelle an. Vor den Sessions
+ * stehen daneben immer „Neue Session“ und „Neues Terminal“ (terminal/50):
+ * gewählt und mit einer Seite bestätigt oder an einen Rand gezogen, entsteht
+ * dort ein neues Feld mit einer neuen Session bzw. Shell. Die Seite geht auch
+ * mit den Pfeiltasten.
  */
 const props = defineProps<{ sessions: Session[] }>()
 const terminals = useTerminalsStore()
 const drag = useDragStore()
 const mainView = useViewStore()
+const startup = useStartupStore()
 const t = useMessages()
 const popup = useTemplateRef('popup')
-const selectedId = ref<string>()
+const choice = ref<PickerChoice>()
 let opener: HTMLElement | undefined
 
 /** Jede Session ist höchstens einmal offen: Sessions in einem Feld sind ausgegraut. */
@@ -42,7 +57,28 @@ const edges: { edge: Edge; label: 'openLeft' | 'openRight' | 'openTop' | 'openBo
   { edge: 'bottom', label: 'openBottom' }
 ]
 const unavailable = (session: Session): boolean => isUnavailable(session, openHere.value, terminals.openIds)
-const selected = computed(() => props.sessions.find(({ id }) => id === selectedId.value))
+const selected = computed(() => {
+  const now = choice.value
+  return now?.kind === 'session' ? props.sessions.find(({ id }) => id === now.id) : undefined
+})
+/** Die beiden Karten für Neues, nur daneben; „Neue Session“ ist ohne Claude Code gesperrt wie im Raster. */
+const newCards = computed(() =>
+  into.value
+    ? []
+    : (
+        [
+          { what: 'session', icon: 'plus', label: t.value.environment.common.newSession },
+          { what: 'shell', icon: 'terminal', label: t.value.environment.shell.newTerminal }
+        ] as const
+      ).map((card) => {
+        const blocked = isNewBlocked(card.what, startup.sessionBlock)
+        return { ...card, blocked, title: (blocked && startup.sessionBlockText) || card.label }
+      })
+)
+const chosenNew = computed(() => {
+  const now = choice.value
+  return now?.kind === 'new' ? newCards.value.find(({ what }) => what === now.what) : undefined
+})
 
 /** Der Titel der Karte, bei gesperrten mit dem Grund. */
 function cardTitle(session: Session): string {
@@ -59,17 +95,30 @@ function dragStart(event: DragEvent, session: Session): void {
   drag.sessionDragStarted()
 }
 
-async function select(session: Session): Promise<void> {
-  if (unavailable(session)) return
-  selectedId.value = session.id
+function dragNewStart(event: DragEvent, card: { what: NewKind; blocked: boolean }): void {
+  if (card.blocked || !event.dataTransfer) return event.preventDefault()
+  startNewDrag(event.dataTransfer, card.what)
+  drag.sessionDragStarted()
+}
+
+async function pick(next: PickerChoice): Promise<void> {
+  choice.value = next
   await nextTick()
   popup.value?.querySelector<HTMLButtonElement>('.placement button:not(.cancel)')?.focus({ preventScroll: true })
 }
 
+async function select(session: Session): Promise<void> {
+  if (!unavailable(session)) await pick({ kind: 'session', id: session.id })
+}
+
+async function selectNew(card: { what: NewKind; blocked: boolean }): Promise<void> {
+  if (!card.blocked) await pick({ kind: 'new', what: card.what })
+}
+
 function choose(edge: Edge): void {
-  if (selected.value && !unavailable(selected.value)) {
-    drag.chooseSessionAtEdge(edge, selected.value.id)
-  }
+  if (cannotChoose.value) return
+  if (chosenNew.value) drag.chooseNewAtEdge(edge, chosenNew.value.what)
+  else if (selected.value) drag.chooseSessionAtEdge(edge, selected.value.id)
 }
 
 function chooseInto(): void {
@@ -92,8 +141,14 @@ const choices = computed(() =>
         run: () => choose(edge)
       }))
 )
-/** Noch keine Session gewählt, oder die gewählte geht nicht. */
-const cannotChoose = computed(() => !selected.value || unavailable(selected.value))
+/** Noch nichts gewählt, oder das Gewählte geht nicht (mehr). */
+const cannotChoose = computed(() =>
+  chosenNew.value ? chosenNew.value.blocked : !selected.value || unavailable(selected.value)
+)
+/** Unten genannt: die gewählte Session oder Karte. */
+const chosenLabel = computed(() =>
+  chosenNew.value ? chosenNew.value.label : selected.value ? titleOf(selected.value) : undefined
+)
 
 async function dismiss(): Promise<void> {
   drag.closePicker()
@@ -123,6 +178,11 @@ function trapTab(event: KeyboardEvent): void {
 function onKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || drag.picker !== 'open') return
   if (event.key === 'Tab') return trapTab(event)
+  const edge = into.value ? undefined : edgeOfArrow(event.key)
+  if (edge && !cannotChoose.value) {
+    event.preventDefault()
+    return choose(edge)
+  }
   if (event.key !== 'Escape') return
   event.preventDefault()
   void dismiss()
@@ -142,6 +202,27 @@ onMounted(() => {
       <p class="hint">{{ texts.hint }}</p>
       <div class="grid">
         <article
+          v-for="card in newCards"
+          :key="card.what"
+          class="card new"
+          :class="{ disabled: card.blocked }"
+          :data-new="card.what"
+          :draggable="!card.blocked"
+          role="button"
+          :tabindex="card.blocked ? -1 : 0"
+          :aria-disabled="card.blocked"
+          :aria-pressed="chosenNew?.what === card.what"
+          :title="card.title"
+          @click="selectNew(card)"
+          @keydown.enter.prevent="selectNew(card)"
+          @keydown.space.prevent
+          @keyup.space.prevent="selectNew(card)"
+          @dragstart="dragNewStart($event, card)"
+          @dragend="drag.fileDragEnded()"
+        >
+          <h3 class="title"><AppIcon :name="card.icon" /> {{ card.label }}</h3>
+        </article>
+        <article
           v-for="session in props.sessions"
           :key="session.id"
           class="card"
@@ -151,7 +232,7 @@ onMounted(() => {
           role="button"
           :tabindex="unavailable(session) ? -1 : 0"
           :aria-disabled="unavailable(session)"
-          :aria-pressed="selectedId === session.id"
+          :aria-pressed="selected?.id === session.id"
           :title="cardTitle(session)"
           @click="select(session)"
           @keydown.enter.prevent="select(session)"
@@ -168,7 +249,7 @@ onMounted(() => {
             <span v-else>{{ originWord(session) }}</span>
           </p>
         </article>
-        <p v-if="!sessions.length" class="hint">{{ t.environment.picker.none }}</p>
+        <p v-if="into && !sessions.length" class="hint">{{ t.environment.picker.none }}</p>
       </div>
       <!-- Von Anfang an da, damit der Hinweis stimmt und das Popup nicht springt (F20); mit sichtbarem Abbrechen (F23). -->
       <div class="placement">
@@ -180,7 +261,7 @@ onMounted(() => {
         >
           {{ t.environment.picker.cancel }}
         </button>
-        <span>{{ selected ? titleOf(selected) : t.environment.picker.chooseFirst }}</span>
+        <span>{{ chosenLabel ?? t.environment.picker.chooseFirst }}</span>
         <button
           v-for="choice in choices"
           :key="choice.key"
@@ -268,6 +349,13 @@ onMounted(() => {
 .card.disabled {
   cursor: not-allowed;
   opacity: 0.48;
+}
+
+/* Neues: Zeichen und Wort in einer Zeile, ohne Angaben darunter. */
+.card.new .title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
 /* Bis zu zwei Zeilen: Lange, ähnliche Titel bleiben unterscheidbar (F21). */

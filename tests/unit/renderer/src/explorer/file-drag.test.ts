@@ -6,6 +6,7 @@ import {
   isEdgeDrag,
   isFileDrag,
   startFileDrag,
+  startNewDrag,
   startPaneDrag,
   startSessionDrag,
   terminalTakesDrop
@@ -157,6 +158,25 @@ describe('Feld an der Kopfzeile ziehen (app-rahmen/40)', () => {
     const stale = transfer()
     startPaneDrag(stale, 'p1')
     startPaneDrag(transfer(), 'p2')
+    expect(droppedTarget(stale)).toBeUndefined()
+  })
+})
+
+describe('„Neue Session“ und „Neues Terminal“ aus dem Popup ziehen (terminal/50)', () => {
+  it.each(['session', 'shell'] as const)('gibt beim Loslassen „%s“ als Neues zurück, nur an den Rand', (what) => {
+    const data = transfer()
+    startNewDrag(data, what)
+    expect(isEdgeDrag(data)).toBe(true)
+    expect(isFileDrag(data)).toBe(false)
+    expect(droppedTarget(data)).toEqual({ fresh: what })
+    expect(droppedMention(data)).toBeUndefined()
+  })
+
+  it('nimmt nichts Neues von außen an, auch mit gleichem Typ, und keinen älteren Zug', () => {
+    expect(droppedTarget(transfer({ 'application/x-minimap-new': 'erfunden' }))).toBeUndefined()
+    const stale = transfer()
+    startNewDrag(stale, 'session')
+    startNewDrag(transfer(), 'shell')
     expect(droppedTarget(stale)).toBeUndefined()
   })
 })

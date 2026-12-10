@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { session } from '../../../builders'
-import { cardTitle, isUnavailable, openHereIds } from '../../../../../src/renderer/src/sessions/session-picker'
+import {
+  cardTitle,
+  edgeOfArrow,
+  isNewBlocked,
+  isUnavailable,
+  openHereIds
+} from '../../../../../src/renderer/src/sessions/session-picker'
 
 describe('Welche Sessions hier offen sind', () => {
   it('nimmt alle Felder und lässt Leeres weg', () => {
@@ -54,5 +60,29 @@ describe('Titel der Karte', () => {
 
   it('nennt bei einer sonst gesperrten Karte den unbekannten Ort', () => {
     expect(cardTitle('Alpha', { openHere: false, unavailable: true }, words)).toBe('Alpha (Ort unbekannt)')
+  })
+})
+
+describe('Neue Session und neues Terminal im Fenster „Daneben“ (terminal/50)', () => {
+  it.each([
+    ['session', undefined, false],
+    ['session', 'claudeUnavailable', true],
+    ['session', 'claudePending', true],
+    ['shell', undefined, false],
+    ['shell', 'claudeUnavailable', false],
+    ['shell', 'claudePending', false]
+  ] as const)('%s bei Sperre %s ist gesperrt: %s', (what, block, blocked) => {
+    expect(isNewBlocked(what, block)).toBe(blocked)
+  })
+
+  it.each([
+    ['ArrowLeft', 'left'],
+    ['ArrowRight', 'right'],
+    ['ArrowUp', 'top'],
+    ['ArrowDown', 'bottom'],
+    ['Enter', undefined],
+    ['toString', undefined]
+  ] as const)('die Taste %s wählt die Seite %s', (key, edge) => {
+    expect(edgeOfArrow(key)).toBe(edge)
   })
 })
