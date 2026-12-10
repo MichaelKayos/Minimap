@@ -21,7 +21,8 @@ import { isReservedName } from './paths'
  * Typ `bug`), `new-ticket`, `new-bug`, `new-feature`, `feature-session`
  * (Knopf „Neue Session“ im Board eines Features) und `session` (Session ohne
  * Feature: „Neue Session“ im Session-Raster und „Neue Session mit Datei…“ im
- * Explorer, session-templates/07 und 08).
+ * Explorer, session-templates/07 und 08) und `worktree` („Zusammenführen …“
+ * an einem Worktree, worktree-management/10).
  */
 export const templateEntries = [
   'ticket',
@@ -30,7 +31,8 @@ export const templateEntries = [
   'new-bug',
   'new-feature',
   'feature-session',
-  'session'
+  'session',
+  'worktree'
 ] as const
 export type TemplateEntry = (typeof templateEntries)[number]
 

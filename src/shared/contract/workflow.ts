@@ -9,6 +9,7 @@ import {
   MAX_EPIC_DESCRIPTION,
   MAX_EPIC_TITLE,
   MAX_EPICS,
+  MAX_WORKTREE_LOCATION,
   MAX_PROMPT_TEMPLATE
 } from '../workflow/config'
 import {
@@ -92,7 +93,9 @@ const config = schemaOf<WorkflowConfig>()(
         })
       ),
       v.maxLength(MAX_EPICS)
-    )
+    ),
+    worktreeDefault: v.boolean(),
+    worktreeLocation: text(MAX_WORKTREE_LOCATION)
   })
 )
 

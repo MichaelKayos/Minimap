@@ -507,6 +507,10 @@ export const workflow: Messages['workflow'] = {
     featureSession: 'Start a session right away on "New feature"',
     featureSessionHint:
       'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
+    worktrees: 'Worktrees',
+    worktreeDefault: 'Start new sessions in a worktree',
+    worktreeLocation: 'Worktree location',
+    worktreeLocationDefault: (folder) => `../${folder}.worktrees`,
     cancel: 'Cancel',
     save: 'Save',
     saved: 'Workflow settings saved.',
@@ -733,6 +737,10 @@ export const workflow: Messages['workflow'] = {
       'recherche-ohne-ticket': {
         name: 'Research without a ticket',
         description: 'Answer a question from primary sources with /research, without a ticket.'
+      },
+      'worktree-zusammenfuehren': {
+        name: 'Merge worktree',
+        description: 'Take over the base, resolve conflicts, check, then merge or open a PR.'
       }
     },
     picker: {
@@ -746,6 +754,7 @@ export const workflow: Messages['workflow'] = {
       forNewTicket: 'For the new ticket',
       forNewBug: 'For the new bug',
       forNewFeature: (name) => `For the new feature "${name}"`,
+      forWorktree: (name) => `Worktree · ${name}`,
       list: 'Templates',
       origin: { repo: 'Repo', local: 'Local', builtin: 'Built-in' },
       originHint: {
@@ -819,7 +828,8 @@ export const workflow: Messages['workflow'] = {
         'new-bug': 'New bug',
         'new-feature': 'New feature',
         'feature-session': 'Session in feature',
-        session: 'Session without a feature'
+        session: 'Session without a feature',
+        worktree: 'Merge worktree'
       },
       offer: (entry) => `Offer at "${entry}"`,
       standard: 'Default',

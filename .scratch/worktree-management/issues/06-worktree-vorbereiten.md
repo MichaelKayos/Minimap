@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 06: Worktree vorbereiten
 
 **What to build:** Nach dem Anlegen kopiert Minimap die Dateien aus `.worktreeinclude` und führt die Befehle aus `.minimap/worktree.json` aus (sonst die Installation passend zur Lockdatei), sichtbar als Schritte im Aufbau.
@@ -21,3 +25,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Vorbereitung“; Hintergrund in der [R
 - [ ] Unit-Tests für Lockdatei-Erkennung und das Lesen von `worktree.json`; e2e für einen gescheiterten Setup-Schritt.
 
 ## Comments
+
+**2026-12-10:** Gebaut in Welle 2 (Commits `0081be42`..`31fcf711`), Prüfung am Ende. Offen zur Entscheidung: Die Befehle aus `.minimap/worktree.json` (oder die Installation nach der Lockdatei) laufen ohne Rückfrage.

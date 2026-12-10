@@ -33,6 +33,13 @@ describe('repoConfigText', () => {
     expect(JSON.parse(text)).toMatchObject({ extra: { a: 1 } })
     expect(text.endsWith('\n')).toBe(true)
   })
+  it('schreibt Voreinstellung und Ort der Worktrees nur, wenn sie vom Werk abweichen (worktree-management/05)', () => {
+    expect(JSON.parse(repoConfigText(defaults))).not.toHaveProperty('worktreeDefault')
+    expect(JSON.parse(repoConfigText(defaults))).not.toHaveProperty('worktreeLocation')
+    const changed = { ...defaults, worktreeDefault: true, worktreeLocation: '../wt' }
+    const parsed = parseRepoConfig(repoConfigText(changed), defaults)
+    expect(parsed).toMatchObject({ kind: 'ok', config: { worktreeDefault: true, worktreeLocation: '../wt' } })
+  })
   it('configText und parsedJson: kaputtes JSON gilt als kein bisheriger Stand', () => {
     expect(parsedJson('{')).toBeUndefined()
     expect(parsedJson(undefined)).toBeUndefined()

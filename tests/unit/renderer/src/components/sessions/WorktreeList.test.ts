@@ -204,7 +204,14 @@ describe('Menü ⋯ eines Worktrees (Q30)', () => {
     expect(api.clipboard.writeText).toHaveBeenCalledWith(old.path)
   })
 
-  it('Terminal und Zusammenführen stehen da, gesperrt, bis ihre Tickets sie bringen', async () => {
+  it('„Zusammenführen …“ öffnet die Auswahl der Vorlage für diesen Worktree (worktree-management/10)', async () => {
+    const { item } = await menuOf(old.path)
+    expect(item('Zusammenführen …').attributes('aria-disabled')).toBeUndefined()
+    await item('Zusammenführen …').trigger('click')
+    expect(useWorktreesStore().merging).toBe(old.path)
+  })
+
+  it('Terminal steht da, gesperrt, bis sein Ticket es bringt; Zusammenführen nicht mehr, wenn zusammengeführt', async () => {
     const { item } = await menuOf(done.path)
     expect(item('Im Terminal öffnen').attributes('aria-disabled')).toBe('true')
     expect(item('Zusammenführen …').attributes('aria-disabled')).toBe('true')

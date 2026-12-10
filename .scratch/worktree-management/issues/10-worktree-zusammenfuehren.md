@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 10: Worktree zusammenführen über eine Session
 
 **What to build:** „Zusammenführen …“ im Reiter „Worktrees“ öffnet die Vorlagenauswahl mit der neuen eingebauten Vorlage „Worktree zusammenführen“, die eine Session im Worktree startet; Minimap selbst merged nie.
@@ -19,3 +23,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Zusammenführen und Aufräumen“.
 - [ ] Unit-Test für die Vorlage und den Einstieg.
 
 ## Comments
+
+**2026-12-10:** Gebaut in Welle 2 (Commits `42ada996`..`507b52d5`), Prüfung am Ende.

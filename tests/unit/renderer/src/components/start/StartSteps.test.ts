@@ -2,7 +2,14 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '../../../../mount'
 import { de } from '../../../../../../src/shared/i18n/de'
-import { fail, finish, reach, startBuild, type Build } from '../../../../../../src/renderer/src/start/start-steps'
+import {
+  addOutput,
+  fail,
+  finish,
+  reach,
+  startBuild,
+  type Build
+} from '../../../../../../src/renderer/src/start/start-steps'
 import { terminalFontReady } from '../../../../../../src/renderer/src/composables/use-terminal-font'
 import StartSteps from '../../../../../../src/renderer/src/components/start/StartSteps.vue'
 
@@ -25,7 +32,10 @@ const advance = async (ms: number): Promise<void> => {
 
 const mountSteps = (
   build: Build,
-  props: { failure?: { kind: 'workspace-trust' | 'cli-failed'; message: string }; takesKeys?: boolean } = {}
+  props: {
+    failure?: { kind: 'workspace-trust' | 'cli-failed' | 'preparation-failed'; message: string }
+    takesKeys?: boolean
+  } = {}
 ) => mountWithApp(StartSteps, { props: { build, ...props }, attach: true })
 
 describe('StartSteps', () => {
@@ -188,6 +198,43 @@ describe('StartSteps', () => {
     expect(wrapper.get('.label').text()).toBe('Checking start folder …')
     await advance(1_600)
     expect(wrapper.get('.duration').text()).toBe('1.6 s')
+    wrapper.unmount()
+  })
+})
+
+describe('StartSteps: Vorbereitung eines neuen Worktrees (worktree-management/06)', () => {
+  const preparing = () =>
+    addOutput(
+      reach(startBuild(clock, { worktree: { kind: 'new', prepares: true } }), 'setup', clock),
+      '> npm ci\nadded 3\n'
+    )
+
+  it('die Ausgabe der Vorbereitung lässt sich aufklappen', async () => {
+    const { wrapper } = mountSteps(preparing())
+    const toggle = wrapper.get('.output-toggle')
+    expect(toggle.text()).toBe('Ausgabe')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('.step-output').exists()).toBe(false)
+    await toggle.trigger('click')
+    expect(wrapper.get('.step-output').text()).toBe('> npm ci\nadded 3')
+    wrapper.unmount()
+  })
+
+  it('gescheitert: „Abbrechen“ und „Trotzdem starten“, die Ausgabe aufgeklappt', async () => {
+    const failure = { kind: 'preparation-failed', message: '„npm ci“ endete mit Code 1.' } as const
+    const { wrapper } = mountSteps(fail(preparing(), failure.message, clock), { failure })
+    await nextTick()
+    expect(wrapper.get('.failed .label').text()).toContain('Worktree konnte nicht vorbereitet werden')
+    expect(wrapper.find('.step-output').exists()).toBe(true)
+    const [cancel, anyway] = wrapper.findAll('.failure button')
+    expect(cancel!.text()).toBe('Abbrechen')
+    expect(anyway!.text()).toBe('Trotzdem starten')
+    expect(anyway!.classes()).toContain('primary')
+    expect(wrapper.text()).not.toContain('Erneut versuchen')
+    await anyway!.trigger('click')
+    await cancel!.trigger('click')
+    expect(wrapper.emitted('anyway')).toHaveLength(1)
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
     wrapper.unmount()
   })
 })

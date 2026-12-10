@@ -40,7 +40,7 @@ const PREFIX = 'minimap/'
 const MAX_SUFFIX = 99
 
 /** Ein Teil eines Branch- oder Ordnernamens: klein, ohne Umlaute, sonst nur Ziffern, Buchstaben und `-`. */
-function slugOf(text: string): string {
+export function slugOf(text: string): string {
   return text
     .toLowerCase()
     .replaceAll('ß', 'ss')
@@ -50,10 +50,16 @@ function slugOf(text: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** Aus dem Pfad des Tickets (relativ zur Umgebung): Ticket, sonst keiner. Features kommen mit worktree-management/05. */
-export function worktreePurpose(ticketPath: string | undefined): WorktreePurpose {
+/** Ein Feature taugt als Besitzer: ein Ordnername ohne Pfad, aus dem ein Name wird. */
+const isFeatureName = (feature: string): boolean => !/[\\/]/.test(feature) && feature !== '..' && slugOf(feature) !== ''
+
+/**
+ * Aus dem Pfad des Tickets (relativ zur Umgebung) das Ticket, sonst aus dem
+ * Ordnernamen des Features das Feature (worktree-management/05), sonst keiner.
+ */
+export function worktreePurpose(ticketPath: string | undefined, feature?: string): WorktreePurpose {
   const found = ticketPath === undefined ? undefined : ticketLocation(ticketPath)
-  if (!found) return { kind: 'none' }
+  if (!found) return feature !== undefined && isFeatureName(feature) ? { kind: 'feature', feature } : { kind: 'none' }
   return {
     kind: 'ticket',
     feature: found.feature,
@@ -69,9 +75,10 @@ export function worktreeOwnerOf(purpose: WorktreePurpose): WorktreeOwner {
 }
 
 /**
- * Name und Branch (Q8): Ticket `<feature>-<nn>` und `minimap/<feature>/<nn-slug>`,
- * Feature `<feature>` und `minimap/<feature>`, sonst `session-<kurz>` und
- * `minimap/session-<kurz>`.
+ * Name und Branch (Q8, Q33): Ticket `<feature>-<nn>` und `minimap/<feature>/<nn-slug>`,
+ * Feature `<feature>` und `minimap/<feature>/feature`, sonst `session-<kurz>` und
+ * `minimap/session-<kurz>`. Ein Feature-Branch liegt neben denen seiner
+ * Tickets: Git erlaubt keinen Branch, der zugleich Ordner anderer ist.
  */
 export function worktreeNames(purpose: WorktreePurpose, short: string): WorktreeNames {
   if (purpose.kind === 'ticket') {
@@ -80,7 +87,7 @@ export function worktreeNames(purpose: WorktreePurpose, short: string): Worktree
   }
   if (purpose.kind === 'feature') {
     const feature = slugOf(purpose.feature)
-    return { name: feature, branch: `${PREFIX}${feature}` }
+    return { name: feature, branch: `${PREFIX}${feature}/feature` }
   }
   return { name: `session-${short}`, branch: `${PREFIX}session-${short}` }
 }
@@ -116,20 +123,59 @@ export function uniqueWorktreeNames(
 }
 
 /**
- * Der Ort (Q20): neben dem Ordner unter `<Ordnername>.worktrees`, dort der
- * Worktree unter seinem Namen. Ab Werk; einstellbar wird er später. Nichts für
- * einen Ordner ohne Namen (Wurzel eines Laufwerks).
+ * Ein absoluter Ort ohne `.` und `..`: unter Windows mit Laufwerk (`D:\wt`),
+ * sonst ab `/`. Freigaben (`\\server`) nur ohne `..`. Nichts, wenn er nicht absolut ist.
+ */
+function absoluteFolder(path: string, platform: PathPlatform): string | undefined {
+  if (platform !== 'win32') return path.startsWith('/') ? resolveIn('', path, platform) : undefined
+  if (/^[a-z]:[\\/]/i.test(path)) return resolveIn(path.slice(0, 2), path.slice(2), platform)
+  if (!/^[\\/]{2}[^\\/]/.test(path)) return undefined
+  return path.split(/[\\/]/).includes('..') ? undefined : path.replace(/[\\/]+$/, '')
+}
+
+/**
+ * `relative` an `folder` angehängt, mit `.` und `..` aufgelöst. Nichts, wenn
+ * `..` über die Wurzel hinausführt.
+ */
+function resolveIn(folder: string, relative: string, platform: PathPlatform): string | undefined {
+  const separator = platform === 'win32' ? '\\' : '/'
+  const parts = folder.split(platform === 'win32' ? /[\\/]/ : '/')
+  const root = parts.shift() ?? ''
+  for (const part of relative.split(platform === 'win32' ? /[\\/]/ : '/')) {
+    if (part === '' || part === '.') continue
+    if (part !== '..') parts.push(part)
+    else if (parts.pop() === undefined) return undefined
+  }
+  return [root, ...parts].join(separator)
+}
+
+/**
+ * Der Ort (Q20): ab Werk neben dem Ordner unter `<Ordnername>.worktrees`, dort
+ * der Worktree unter seinem Namen. `location`: der Ort aus „Workflow
+ * konfigurieren“ (worktree-management/05), absolut oder relativ zum Ordner;
+ * leer gilt ab Werk. Nichts für einen Ordner ohne Namen (Wurzel eines
+ * Laufwerks), einen Ort über die Wurzel hinaus oder den Ordner selbst.
  */
 export function worktreeLocation(
   environmentPath: string,
   name: string,
-  platform: PathPlatform
+  platform: PathPlatform,
+  location?: string
 ): { folder: string; path: string } | undefined {
   const separator = platform === 'win32' ? '\\' : '/'
-  const trimmed = environmentPath.replace(platform === 'win32' ? /[\\/]+$/ : /\/+$/, '')
+  const trailing = platform === 'win32' ? /[\\/]+$/ : /\/+$/
+  const trimmed = environmentPath.replace(trailing, '')
   const base = trimmed.split(platform === 'win32' ? /[\\/]/ : '/').at(-1) ?? ''
   if (base === '' || base.endsWith(':')) return undefined
-  const folder = `${trimmed}.worktrees`
+  const wanted = location?.trim() ?? ''
+  const absolute = platform === 'win32' ? /^([a-z]:)?[\\/]/i.test(wanted) : wanted.startsWith('/')
+  const folder =
+    wanted === ''
+      ? `${trimmed}.worktrees`
+      : absolute
+        ? absoluteFolder(wanted, platform)
+        : resolveIn(trimmed, wanted, platform)
+  if (folder === undefined || folder === trimmed) return undefined
   return { folder, path: `${folder}${separator}${name}` }
 }
 

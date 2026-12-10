@@ -9,6 +9,7 @@ import { useSessionsStore } from '../../../../../src/renderer/src/stores/session
 import { useTerminalsStore } from '../../../../../src/renderer/src/stores/terminals'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 import { useWorkflowStore } from '../../../../../src/renderer/src/stores/workflow'
+import { useWorktreesStore } from '../../../../../src/renderer/src/stores/worktrees'
 
 const titles = {
   inbox: 'Eingang',
@@ -169,13 +170,14 @@ describe('Start an Features', () => {
   it('„Neue Session“ im Board startet die Standard-Vorlage oder die gewählte', async () => {
     await workflow.startBoardSession('alpha')
     expect(started).toHaveBeenLastCalledWith(
-      expect.objectContaining({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
+      expect.objectContaining({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' }),
+      undefined
     )
     await workflow.startBoardSession('alpha', {
       template: workflow.defaultTemplate('feature-session')!,
       text: 'eigener Text'
     })
-    expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'eigener Text' }))
+    expect(started).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: 'eigener Text' }), undefined)
   })
 
   it('„Neues Feature“ füllt die Vorlage mit dem Ticket „Erstes Konzept“', async () => {
@@ -213,6 +215,7 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
     expect(dialog).toHaveBeenCalledWith({
       name: '#01 T01',
       prompt: 'Mein Text',
+      feature: 'alpha',
       ticket: {
         path: '.scratch/alpha/issues/01-t.md',
         label: '#01',
@@ -270,7 +273,7 @@ describe('„Mit Optionen…“ (session-templates/11)', () => {
       template: workflow.defaultTemplate('feature-session')!,
       withOptions: true
     })
-    expect(dialog).toHaveBeenLastCalledWith({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha' })
+    expect(dialog).toHaveBeenLastCalledWith({ name: 'Alpha', prompt: 'B Alpha .scratch/alpha', feature: 'alpha' })
     expect(started).not.toHaveBeenCalled()
   })
 })
@@ -374,5 +377,72 @@ describe('Alt+Klick auf den Start (session-templates/11)', () => {
       template: workflow.defaultTemplate('feature-session'),
       withOptions: true
     })
+  })
+})
+
+describe('Worktree an Ticket und Feature (worktree-management/05)', () => {
+  const path = '.scratch/alpha/issues/01-t.md'
+  const own = {
+    path: '/repo.worktrees/alpha-01',
+    branch: 'minimap/alpha/01-t',
+    base: 'main',
+    owner: { kind: 'ticket' as const, feature: 'alpha', number: '01' },
+    state: { kind: 'clean' as const },
+    since: 1
+  }
+
+  beforeEach(() => {
+    const worktrees = useWorktreesStore()
+    worktrees.support = 'git'
+    worktrees.worktrees = [own]
+  })
+
+  it('der Start am Ticket geht in dessen Worktree, auch mit einer Vorlage aus der Auswahl', async () => {
+    workflow.startSession(path)
+    await flush()
+    expect(started).toHaveBeenLastCalledWith(
+      expect.objectContaining({ worktree: { kind: 'existing', path: own.path } }),
+      { path, stage: 'verify' }
+    )
+    workflow.startSession(path, { template: workflow.defaultTemplate('ticket')!, text: 'Eigen' })
+    await flush()
+    expect(started).toHaveBeenLastCalledWith(
+      expect.objectContaining({ prompt: 'Eigen', worktree: { kind: 'existing', path: own.path } }),
+      { path, stage: 'verify' }
+    )
+  })
+
+  it('ein anderes Ticket des Features nach der Voreinstellung in einem neuen; ohne sie im Ordner', async () => {
+    const other = '.scratch/alpha/issues/02-t.md'
+    workflow.config = { ...workflow.config!, worktreeDefault: true }
+    fakeApi().newSession.worktreeForm.mockResolvedValue({
+      base: 'main',
+      bases: ['main'],
+      dirty: false,
+      short: 'ab12',
+      names: { name: 'n', branch: 'minimap/n', path: '/r/n' }
+    })
+    workflow.startSession(other)
+    await flush()
+    expect(started).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        worktree: { kind: 'new', base: 'main', short: 'ab12', ticket: other, feature: 'alpha' }
+      }),
+      expect.anything()
+    )
+    workflow.config = { ...workflow.config, worktreeDefault: false }
+    workflow.startSession(other)
+    await flush()
+    expect(started.mock.lastCall![0]).not.toHaveProperty('worktree')
+  })
+
+  it('läuft im Worktree des Tickets eine Session, fragt nur der Worktree, nicht auch das Ticket', async () => {
+    useSessionsStore().sessions = [session({ id: 'frei', status: 'free', location: 'app', worktree: own.path })]
+    workflow.snapshot = { ...workflow.snapshot!, tickets: [ticket('01', { sessions: ['frei'] })] }
+    workflow.requestStart(path)
+    await flush()
+    expect(workflow.startQuestion).toBeUndefined()
+    expect(useWorktreesStore().busyQuestion).toMatchObject({ path: own.path, sessionId: 'frei' })
+    expect(started).not.toHaveBeenCalled()
   })
 })

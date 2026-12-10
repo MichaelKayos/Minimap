@@ -16,6 +16,7 @@ import AppIcon from '../frame/AppIcon.vue'
 import { useTicketNextStep } from './ticket-next-step'
 import { archiveNeedsConfirmation } from './ticket-view'
 import TemplateSplitButton from './TemplateSplitButton.vue'
+import WorktreeSwitch from '../sessions/WorktreeSwitch.vue'
 
 const props = defineProps<{ ticket: Ticket; busy: boolean; archived: boolean; closed: boolean; reopenable: boolean }>()
 const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
@@ -112,25 +113,28 @@ function archive(): void {
       >
         <AppIcon name="terminal" /> {{ t.workflow.ticketDetails.openSession }}
       </button>
-      <TemplateSplitButton
-        v-else-if="start"
-        :entry="entry"
-        :subject="() => workflow.ticketSubject(ticket)"
-        arrow-class="button primary"
-        :disabled="startDisabled"
-        :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"
-        @start="(choice) => workflow.startSession(ticket.path, choice)"
-      >
-        <button
-          type="button"
-          class="button primary main"
+      <template v-else-if="start">
+        <!-- Neben dem Start, nicht auf der Karte (worktree-management/05, Q26). -->
+        <WorktreeSwitch :subject="{ ticket: ticket.path, feature: ticket.feature }" :disabled="startDisabled" />
+        <TemplateSplitButton
+          :entry="entry"
+          :subject="() => workflow.ticketSubject(ticket)"
+          arrow-class="button primary"
           :disabled="startDisabled"
-          :title="startTitle"
-          @click="(event: MouseEvent) => primary(event.altKey)"
+          :context="t.workflow.templates.picker.forTicket(`#${ticket.number}`, ticket.title)"
+          @start="(choice) => workflow.startSession(ticket.path, choice)"
         >
-          <AppIcon name="play" /> {{ start.template.name }}
-        </button>
-      </TemplateSplitButton>
+          <button
+            type="button"
+            class="button primary main"
+            :disabled="startDisabled"
+            :title="startTitle"
+            @click="(event: MouseEvent) => primary(event.altKey)"
+          >
+            <AppIcon name="play" /> {{ start.template.name }}
+          </button>
+        </TemplateSplitButton>
+      </template>
     </div>
   </footer>
 </template>

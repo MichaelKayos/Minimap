@@ -41,12 +41,21 @@ export interface NewSessionChoices {
 /**
  * Wo die Session arbeitet (worktree-management/04): in einem neuen Worktree,
  * der von `base` abzweigt, mit dem Ticket (Pfad relativ zur Umgebung) als
- * Besitzer und `short` als `<kurz>` einer freien Session; oder in einem
- * vorhandenen Worktree der Umgebung. Ohne Angabe im Ordner selbst. Die App
- * merkt sich die Wahl nicht.
+ * Besitzer, ohne Ticket dem Feature (Ordnername, worktree-management/05), und
+ * `short` als `<kurz>` einer freien Session; oder in einem vorhandenen
+ * Worktree der Umgebung. Ohne Angabe im Ordner selbst. Die App merkt sich die
+ * Wahl nicht.
  */
 export type WorktreeRequest =
-  | { kind: 'new'; base: string; ticket?: string | undefined; short: string }
+  | {
+      kind: 'new'
+      base: string
+      ticket?: string | undefined
+      feature?: string | undefined
+      short: string
+      /** Der Aufbau zeigt „Worktree wird vorbereitet“ (aus `WorktreeForm.prepares`, worktree-management/06). */
+      prepares?: boolean | undefined
+    }
   | { kind: 'existing'; path: string }
 
 /** Eine Eingabe im Dialog. Name und erste Nachricht merkt sich die App nie. */
@@ -70,6 +79,11 @@ export interface WorktreeForm {
   dirty: boolean
   short: string
   names?: { name: string; branch: string; path: string } | undefined
+  /**
+   * Gibt es Befehle der Vorbereitung (`.minimap/worktree.json` oder Lockdatei),
+   * nach dem Stand des Hauptordners (worktree-management/06)?
+   */
+  prepares?: boolean | undefined
 }
 
 /** Womit der Dialog beginnt. */

@@ -17,8 +17,9 @@ import {
 } from '../../../../src/shared/git/new-worktree'
 
 describe('Wofür ein neuer Worktree angelegt wird (fixtures/git/new-worktree.json)', () => {
-  it.each(table.purpose)('$name', ({ ticket, expected }) => {
-    expect(worktreePurpose(ticket ?? undefined)).toEqual(expected)
+  it.each(table.purpose)('$name', (entry) => {
+    const feature = 'feature' in entry ? entry.feature : undefined
+    expect(worktreePurpose(entry.ticket ?? undefined, feature)).toEqual(entry.expected)
   })
 
   it('der Besitzer, wie ihn das Gedächtnis hält', () => {
@@ -41,6 +42,17 @@ describe('Name und Branch nach Besitzer (fixtures/git/new-worktree.json)', () =>
     const names = worktreeNames({ kind: 'ticket', feature: 'board', number: '12', slug: '12-karte' }, 'x')
     expect(ownerOfBranch(names.branch)).toEqual({ kind: 'ticket', feature: 'board', number: '12' })
     expect(ownerOfBranch(worktreeNames({ kind: 'none' }, '7f3a').branch)).toEqual({ kind: 'none' })
+    expect(ownerOfBranch(worktreeNames({ kind: 'feature', feature: 'board' }, 'x').branch)).toEqual({
+      kind: 'feature',
+      feature: 'board'
+    })
+  })
+
+  it('ein Feature-Branch mit Zusatz nennt weiter das Feature (Q33)', () => {
+    const names = worktreeNames({ kind: 'feature', feature: 'board' }, 'x')
+    const unique = uniqueWorktreeNames(names, { branches: [names.branch], folders: [] })
+    expect(unique).toEqual({ name: 'board-2', branch: 'minimap/board/feature-2' })
+    expect(ownerOfBranch(unique!.branch)).toEqual({ kind: 'feature', feature: 'board' })
   })
 })
 
@@ -59,8 +71,10 @@ describe('Eindeutiger Zusatz (fixtures/git/new-worktree.json)', () => {
 })
 
 describe('Ort neben dem Ordner (fixtures/git/new-worktree.json)', () => {
-  it.each(table.location)('$name', ({ platform, environment, worktree, expected }) => {
-    expect(worktreeLocation(environment, worktree, platform as PathPlatform) ?? null).toEqual(expected)
+  it.each(table.location)('$name', (entry) => {
+    const { platform, environment, worktree, expected } = entry
+    const location = 'location' in entry ? entry.location : undefined
+    expect(worktreeLocation(environment, worktree, platform as PathPlatform, location) ?? null).toEqual(expected)
   })
 })
 

@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 07: Was der Agent über seinen Worktree erfährt
 
 **What to build:** Eine Session im Worktree bekommt Umgebungsvariablen (Name, Branch, Basis, Port-Block) und einen kurzen, sichtbaren Absatz am Ende der ersten Nachricht; Vorlagen bekommen die Platzhalter `{{worktree}}`, `{{branch}}`, `{{base}}`.
@@ -19,3 +23,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Vorbereitung“.
 - [ ] Unit-Tests für Absatz, Platzhalter und Vergabe der Port-Blöcke.
 
 ## Comments
+
+**2026-12-10:** Gebaut in Welle 2 (Commits `8c477369`..`82a15e11`), Prüfung am Ende. Unbewiesen: ob die Variablen eine mit `claude --bg` gestartete Session erreichen (Hintergrunddienst); Schnellstarts ohne Nachricht bekommen keinen Absatz.

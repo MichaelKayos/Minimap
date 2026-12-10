@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
-import { confirmsInTerminal, type Failure } from '../../../../shared/failure'
+import { confirmsInTerminal, startsAnyway, type Failure } from '../../../../shared/failure'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { isComplete, isSlow, shownSteps, stepDuration, stepText, type Build } from '../../start/start-steps'
+import {
+  isComplete,
+  isSlow,
+  shownSteps,
+  showsOutput,
+  stepDuration,
+  stepText,
+  type Build
+} from '../../start/start-steps'
 import { terminalFontReady } from '../../composables/use-terminal-font'
 import { terminalLookFor } from '../../terminal/terminal-look'
 
@@ -12,7 +20,9 @@ import { terminalLookFor } from '../../terminal/terminal-look'
  * Terminals: gleicher Hintergrund, Innenabstand und Schrift. Liegt über dem
  * Terminal, bis dessen Bild steht. Ein gescheiterter Schritt zeigt seine
  * Meldung und „Erneut versuchen“; braucht Claude Code eine Bestätigung, auch
- * „In Minimap bestätigen“ (dann fragt es im Terminal der App selbst).
+ * „In Minimap bestätigen“ (dann fragt es im Terminal der App selbst). Scheitert
+ * die Vorbereitung eines neuen Worktrees, stattdessen „Abbrechen“ und „Trotzdem
+ * starten“; ihre Ausgabe lässt sich aufklappen (worktree-management/06).
  */
 const props = defineProps<{
   build: Build
@@ -21,7 +31,7 @@ const props = defineProps<{
   /** Nimmt vor dem ersten Bild die Tastatur. */
   takesKeys?: boolean
 }>()
-const emit = defineEmits<{ retry: []; confirm: []; key: [event: KeyboardEvent] }>()
+const emit = defineEmits<{ retry: []; confirm: []; anyway: []; cancel: []; key: [event: KeyboardEvent] }>()
 
 const { fontFamily, fontSize } = terminalLookFor(api.host)
 const root = useTemplateRef('root')
@@ -32,6 +42,16 @@ let ticker: ReturnType<typeof setInterval> | undefined
 const shown = computed(() => shownSteps(props.build))
 const slow = computed(() => isSlow(props.build, now.value))
 const confirms = computed(() => !!props.failure && confirmsInTerminal(props.failure))
+const anyway = computed(() => !!props.failure && startsAnyway(props.failure))
+/** Die Ausgabe der Vorbereitung ist aufgeklappt; nach einem Scheitern von selbst. */
+const outputOpen = ref(false)
+watch(
+  anyway,
+  (failed) => {
+    if (failed) outputOpen.value = true
+  },
+  { immediate: true }
+)
 
 function tick(): void {
   now.value = performance.now()
@@ -59,10 +79,10 @@ function keydown(event: KeyboardEvent): void {
 
 /**
  * Ein Klick auf die Schritte nimmt dem Terminal nicht die Tastatur (T3). Nur
- * Meldung und Knöpfe eines gescheiterten Schritts nehmen den Klick an.
+ * Meldung und Knöpfe eines gescheiterten Schritts und die Ausgabe nehmen den Klick an.
  */
 function mousedown(event: MouseEvent): void {
-  if (event.target instanceof Element && event.target.closest('.failure')) return
+  if (event.target instanceof Element && event.target.closest('.failure, .output-toggle, .step-output')) return
   event.preventDefault()
   if (props.takesKeys) root.value?.focus({ preventScroll: true })
 }
@@ -89,8 +109,18 @@ onUnmounted(stopTicking)
         <span class="visually-hidden">{{ t.start.steps.state[step.state] }}: </span>
         <span class="label"
           >{{ stepText(step, build)
-          }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span></span
+          }}<span v-if="stepDuration(step, now)" class="duration"> {{ stepDuration(step, now) }}</span
+          ><button
+            v-if="showsOutput(step, build)"
+            type="button"
+            class="output-toggle"
+            :aria-expanded="outputOpen"
+            @click="outputOpen = !outputOpen"
+          >
+            {{ t.start.steps.output }}
+          </button></span
         >
+        <pre v-if="showsOutput(step, build) && outputOpen" class="step-output">{{ build.output }}</pre>
         <template v-if="step.state === 'failed'">
           <div class="failure">
             <p class="reason">{{ build.failure }}</p>
@@ -98,7 +128,13 @@ onUnmounted(stopTicking)
               <h2 id="confirm-title">{{ t.start.steps.confirmTitle }}</h2>
               <p>{{ t.start.steps.confirmText }}</p>
             </section>
-            <div class="actions">
+            <div v-if="anyway" class="actions">
+              <button type="button" class="button" @click="emit('cancel')">{{ t.start.steps.cancel }}</button>
+              <button type="button" class="button primary" @click="emit('anyway')">
+                {{ t.start.steps.startAnyway }}
+              </button>
+            </div>
+            <div v-else class="actions">
               <button v-if="confirms" type="button" class="button primary" @click="emit('confirm')">
                 {{ t.start.steps.confirmTitle }}
               </button>
@@ -185,6 +221,48 @@ onUnmounted(stopTicking)
 .failed .mark::before {
   color: var(--red);
   content: '✕';
+}
+
+/* Gescheitert und mit „Trotzdem starten“ übergangen (worktree-management/06). */
+.skipped {
+  color: var(--muted);
+}
+
+.skipped .mark::before {
+  color: var(--red);
+  content: '✕';
+}
+
+/* Die aufklappbare Ausgabe der Vorbereitung, wie im Clickdummy. */
+.output-toggle {
+  margin-inline-start: 0.8em;
+  padding: 0 6px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  font: var(--text-s) var(--sans);
+  cursor: pointer;
+}
+
+.output-toggle:hover {
+  background: var(--hover);
+}
+
+.step-output {
+  grid-column: 2 / -1;
+  max-width: 90ch;
+  max-height: 20em;
+  margin: 2px 0 8px;
+  padding: 8px 10px;
+  overflow: auto;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font: var(--text-s) / 1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .duration {

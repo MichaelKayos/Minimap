@@ -60,7 +60,17 @@ export const failures: FailuresMessages = {
       failed: 'Git did not finish',
       refused: 'name refused'
     },
-    notAWorktree: 'This worktree does not belong to the open folder.'
+    notAWorktree: 'This worktree does not belong to the open folder.',
+    ignoredUnknown: 'Git did not list the ignored files. Nothing from .worktreeinclude was copied.',
+    copyFailed: (files) => `Not copied: ${files}.`,
+    setupExit: (command, exitCode) => `“${command}” exited with code ${exitCode}.`,
+    setupStopped: (command, reason) => `“${command}”: ${reason}.`,
+    setupReasons: {
+      missing: 'the shell did not start',
+      timeout: 'timed out',
+      cancelled: 'cancelled',
+      failed: 'did not finish'
+    }
   },
   resume: {
     noHistory: 'This session has no history in this folder.',

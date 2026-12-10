@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import { useWorktreesStore } from '../../../../../src/renderer/src/stores/worktrees'
+import { useNoticesStore } from '../../../../../src/renderer/src/stores/notices'
+import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
+import { session } from '../../../builders'
 
 let api: FakeApi
 beforeEach(() => {
@@ -29,5 +32,164 @@ describe('Worktrees der Umgebung im Speicher der Oberfläche (worktree-managemen
       }
     ])
     expect(store.worktrees.map(({ path }) => path)).toEqual(['/repo.worktrees/a'])
+  })
+})
+
+describe('Schalter, Vorauswahl und Rückfrage an den Einstiegen (worktree-management/05)', () => {
+  const ticketPath = '.scratch/board/issues/12-karte.md'
+  const own = {
+    path: '/repo.worktrees/board-12',
+    branch: 'minimap/board/12-karte',
+    base: 'main',
+    owner: { kind: 'ticket' as const, feature: 'board', number: '12' },
+    state: { kind: 'clean' as const },
+    since: 1
+  }
+  const form = {
+    base: 'main',
+    bases: ['main'],
+    dirty: false,
+    short: '7f3a',
+    names: { name: 'board-12', branch: 'minimap/board/12-karte', path: '/repo.worktrees/board-12' }
+  }
+
+  function ready(worktrees: (typeof own)[] = []) {
+    const store = useWorktreesStore()
+    store.follow()
+    api.emit('git.worktreeSupport', 'git')
+    api.emit('git.worktrees', worktrees)
+    return store
+  }
+
+  it('ohne Git nie ein Worktree, auch umgelegt nicht', () => {
+    const store = useWorktreesStore()
+    store.toggle({}, true)
+    expect(store.choiceFor({}, true)).toBe('none')
+  })
+
+  it('der Worktree des Tickets ist vorausgewählt; umgelegt keiner, wieder umgelegt er', () => {
+    const store = ready([own])
+    const subject = { ticket: ticketPath, feature: 'board' }
+    expect(store.choiceFor(subject, false)).toBe(own.path)
+    store.toggle(subject, false)
+    expect(store.choiceFor(subject, false)).toBe('none')
+    expect(store.choiceFor({ feature: 'board' }, false)).toBe('none')
+    store.toggle(subject, false)
+    expect(store.choiceFor(subject, false)).toBe(own.path)
+  })
+
+  it('nach der Voreinstellung ein neuer; umgelegt keiner', () => {
+    const store = ready()
+    expect(store.choiceFor({}, true)).toBe('new')
+    expect(store.choiceFor({}, false)).toBe('none')
+    store.toggle({}, false)
+    expect(store.choiceFor({}, false)).toBe('new')
+  })
+
+  it('ein neuer Worktree fragt den Hauptprozess nach Basis und Namen, mit dem Feature', async () => {
+    const store = ready()
+    api.newSession.worktreeForm.mockResolvedValue(form)
+    expect(await store.requestFor('new', { feature: 'board' })).toEqual({
+      worktree: { kind: 'new', base: 'main', short: '7f3a', feature: 'board' }
+    })
+    expect(api.newSession.worktreeForm).toHaveBeenCalledWith({ feature: 'board' })
+  })
+
+  it('gibt es Befehle der Vorbereitung, bekommt der Start ihren Schritt mit (worktree-management/06)', async () => {
+    const store = ready()
+    api.newSession.worktreeForm.mockResolvedValue({ ...form, prepares: true })
+    expect(await store.requestFor('new', { ticket: ticketPath, feature: 'board' })).toEqual({
+      worktree: { kind: 'new', base: 'main', short: '7f3a', ticket: ticketPath, feature: 'board', prepares: true }
+    })
+  })
+
+  it('geht kein neuer, startet nichts und ein Hinweis sagt warum', async () => {
+    const store = ready()
+    api.newSession.worktreeForm.mockResolvedValue({ unavailable: 'not-main', bases: [], dirty: false, short: 'x' })
+    expect(await store.requestFor('new', {})).toBeUndefined()
+    expect(useNoticesStore().notice?.text).toContain('Kein Hauptordner')
+  })
+
+  it('ohne freien Namen oder Ort startet nichts', async () => {
+    const store = ready()
+    api.newSession.worktreeForm.mockResolvedValue({ base: 'main', bases: ['main'], dirty: false, short: 'x' })
+    expect(await store.requestFor('new', {})).toBeUndefined()
+    expect(useNoticesStore().notice?.text).toBe('Kein neuer Worktree: kein freier Name oder Ort')
+  })
+
+  it('läuft im Worktree schon eine Session, fragt der Start; „Neuen Worktree“ startet in einem neuen', async () => {
+    const store = ready([own])
+    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const request = { folder: '', name: '', prompt: '', worktree: { kind: 'existing' as const, path: own.path } }
+    await store.start(request, undefined, { ticket: ticketPath, feature: 'board' })
+    expect(store.busyQuestion).toMatchObject({ path: own.path, sessionId: 'a' })
+    expect(api.newSession.start).not.toHaveBeenCalled()
+
+    api.newSession.worktreeForm.mockResolvedValue(form)
+    await store.answerBusy('new')
+    expect(store.busyQuestion).toBeUndefined()
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          worktree: { kind: 'new', base: 'main', short: '7f3a', ticket: ticketPath, feature: 'board' }
+        })
+      })
+    )
+  })
+
+  it('„Trotzdem hier starten“ startet wie gedacht, „Abbrechen“ nichts; eine beendete Session fragt nicht', async () => {
+    const store = ready([own])
+    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'running', location: 'app' })]
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const request = { folder: '', name: '', prompt: '', worktree: { kind: 'existing' as const, path: own.path } }
+    await store.start(request)
+    await store.answerBusy('cancel')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+    await store.start(request)
+    await store.answerBusy('here')
+    expect(api.newSession.start).toHaveBeenCalledWith(expect.objectContaining({ request }))
+
+    useSessionsStore().sessions = [session({ id: 'a', worktree: own.path, status: 'ended', location: 'nowhere' })]
+    await store.start(request)
+    expect(store.busyQuestion).toBeUndefined()
+    expect(api.newSession.start).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('„Zusammenführen …“ (worktree-management/10)', () => {
+  it('ist angeboten und öffnet die Auswahl für den Worktree', () => {
+    const store = useWorktreesStore()
+    expect(store.offers.merge).toBe(true)
+    store.merge('/repo.worktrees/a')
+    expect(store.merging).toBe('/repo.worktrees/a')
+    store.closeMerge()
+    expect(store.merging).toBeUndefined()
+  })
+
+  it('schließt die Auswahl und startet im vorhandenen Worktree', async () => {
+    api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
+    api.newSession.start.mockResolvedValue({ ok: true, sessionId: 'neu' })
+    const store = useWorktreesStore()
+    store.merge('/repo.worktrees/a')
+    await store.startMerge('Worktree zusammenführen', 'Führe den Worktree a zusammen.')
+    expect(store.merging).toBeUndefined()
+    expect(api.newSession.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: {
+          folder: '',
+          model: 'opus',
+          name: 'Worktree zusammenführen',
+          prompt: 'Führe den Worktree a zusammen.',
+          worktree: { kind: 'existing', path: '/repo.worktrees/a' }
+        }
+      })
+    )
+  })
+
+  it('startet nichts ohne offene Auswahl', async () => {
+    const store = useWorktreesStore()
+    await store.startMerge('Worktree zusammenführen', 'x')
+    expect(api.newSession.start).not.toHaveBeenCalled()
   })
 })

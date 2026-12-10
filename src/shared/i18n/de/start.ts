@@ -33,6 +33,19 @@ export const start = {
       done: 'Worktree angelegt',
       failed: 'Worktree konnte nicht angelegt werden'
     },
+    copying: {
+      running: 'Dateien werden kopiert',
+      done: 'Dateien kopiert',
+      failed: 'Dateien konnten nicht kopiert werden'
+    },
+    setup: {
+      running: 'Worktree wird vorbereitet',
+      done: 'Worktree vorbereitet',
+      failed: 'Worktree konnte nicht vorbereitet werden'
+    },
+    output: 'Ausgabe',
+    startAnyway: 'Trotzdem starten',
+    cancel: 'Abbrechen',
     folder: {
       running: 'Startordner wird geprüft',
       done: 'Startordner geprüft',
@@ -59,7 +72,13 @@ export const start = {
       'Minimap startet die Session noch einmal in einem Terminal hier im Fenster. Dort fragt Claude Code selbst nach, etwa ob du dem Ordner vertraust oder ohne jede Rückfrage arbeiten willst. Entscheide dort; die Session startet danach von selbst.',
     retry: 'Erneut versuchen',
     // Für Bildschirmleser: der Zustand vor dem Text des Schritts, und der Abschluss.
-    state: { open: 'offen', running: 'läuft', done: 'erledigt', failed: 'gescheitert' },
+    state: {
+      open: 'offen',
+      running: 'läuft',
+      done: 'erledigt',
+      failed: 'gescheitert',
+      skipped: 'gescheitert, übergangen'
+    },
     ready: 'Session bereit'
   }
 }

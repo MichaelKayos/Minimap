@@ -24,4 +24,15 @@ export interface DialogPreset {
   }
   /** Ohne Ticket-Block mit einem Ticket verknüpfen, wie der Start aus „Neues Feature“ (session-templates/11). */
   link?: TicketLink | undefined
+  /** Das Feature (Ordnername), an dem die Session startet: Besitzer eines neuen Worktrees (worktree-management/05). */
+  feature?: string | undefined
+}
+
+/** Woran die Session im Dialog hängt, für den Schalter „Worktree“ (worktree-management/05). */
+export function presetSubject(preset: DialogPreset | undefined): { ticket?: string; feature?: string } {
+  const ticket = preset?.ticket?.path
+  return {
+    ...(ticket !== undefined && { ticket }),
+    ...(preset?.feature !== undefined && { feature: preset.feature })
+  }
 }

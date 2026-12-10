@@ -50,6 +50,9 @@ export function configText(config: WorkflowConfig, withPrompts: boolean, previou
     sessionTarget: config.sessionTarget,
     ticketSession: config.ticketSession,
     featureSession: config.featureSession,
+    // Nur, was vom Werk abweicht: Eine Datei ohne Worktrees bleibt, wie sie war.
+    ...(config.worktreeDefault ? { worktreeDefault: true } : {}),
+    ...(config.worktreeLocation ? { worktreeLocation: config.worktreeLocation } : {}),
     ...(config.epics.length
       ? {
           epics: config.epics.map(({ id, title, description }) => ({

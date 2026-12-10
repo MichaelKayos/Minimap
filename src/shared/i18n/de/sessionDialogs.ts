@@ -24,6 +24,20 @@ export const sessionDialogs = {
         'no-repo': 'Kein Repo',
         'no-commits': 'Keine Commits',
         'not-main': 'Kein Hauptordner'
+      },
+      /** Der Schalter an den Einstiegen (worktree-management/05), mit dem Namen eines vorausgewählten Worktrees. */
+      switchNamed: (name: string) => `Worktree ${name}`,
+      /** Ein neuer Worktree ließ sich für den Start nicht vorbereiten: das Wort, warum. */
+      newFailed: (reason: string) => `Kein neuer Worktree: ${reason}`,
+      /** Kein freier Name oder kein nutzbarer Ort für einen neuen Worktree. */
+      noName: 'kein freier Name oder Ort',
+      /** Rückfrage, wenn im gewählten Worktree schon eine Session läuft (Q12). */
+      busy: {
+        title: (name: string) => `In ${name} läuft schon eine Session`,
+        session: 'Session',
+        open: 'Zur Session wechseln',
+        here: 'Trotzdem hier starten',
+        newWorktree: 'Neuen Worktree'
       }
     },
     model: 'Modell',

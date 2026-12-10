@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   choiceKind,
   dirtyWarning,
+  entryChoice,
+  switchKey,
   worktreeField,
   worktreeNote,
-  worktreeRequest
+  worktreeRequest,
+  worktreeSubject
 } from '../../../../../src/renderer/src/sessions/worktree-choice'
 import type { WorktreeView } from '../../../../../src/shared/git/worktrees'
 import type { WorktreeForm } from '../../../../../src/shared/new-session'
@@ -85,19 +88,62 @@ describe('Das Feld „Worktree“ (worktree-management/04)', () => {
 
   it('was der Start bekommt', () => {
     expect(choiceKind('none')).toBe('none')
-    expect(worktreeRequest('none', form, 'main', undefined)).toBeUndefined()
-    expect(worktreeRequest('new', form, 'develop', '.scratch/b/issues/12-k.md')).toEqual({
+    expect(worktreeRequest('none', form, 'main', {})).toBeUndefined()
+    expect(worktreeRequest('new', form, 'develop', { ticket: '.scratch/b/issues/12-k.md' })).toEqual({
       kind: 'new',
       base: 'develop',
       short: '7f3a',
       ticket: '.scratch/b/issues/12-k.md'
     })
-    expect(worktreeRequest('new', form, 'main', undefined)).toEqual({ kind: 'new', base: 'main', short: '7f3a' })
-    expect(worktreeRequest('/repo.worktrees/idle', form, 'main', undefined)).toEqual({
+    expect(worktreeRequest('new', form, 'main', {})).toEqual({ kind: 'new', base: 'main', short: '7f3a' })
+    // Gibt es Befehle der Vorbereitung, zeigt der Aufbau ihren Schritt (worktree-management/06).
+    expect(worktreeRequest('new', { ...form, prepares: true }, 'main', {})).toEqual({
+      kind: 'new',
+      base: 'main',
+      short: '7f3a',
+      prepares: true
+    })
+    expect(worktreeRequest('/repo.worktrees/idle', form, 'main', {})).toEqual({
       kind: 'existing',
       path: '/repo.worktrees/idle'
     })
-    expect(worktreeRequest('new', undefined, 'main', undefined)).toBeUndefined()
+    expect(worktreeRequest('new', undefined, 'main', {})).toBeUndefined()
+  })
+
+  it('für ein Feature mit dem Feature als Besitzer (worktree-management/05)', () => {
+    expect(worktreeRequest('new', form, 'main', { feature: 'board' })).toEqual({
+      kind: 'new',
+      base: 'main',
+      short: '7f3a',
+      feature: 'board'
+    })
+  })
+})
+
+describe('Schalter an den Einstiegen (worktree-management/05)', () => {
+  it('ein Schalter je Ticket, je Feature und einer für die freie Session', () => {
+    expect(switchKey({ ticket: '.scratch/b/issues/12-k.md', feature: 'b' })).toBe('ticket:.scratch/b/issues/12-k.md')
+    expect(switchKey({ feature: 'b' })).toBe('feature:b')
+    expect(switchKey({})).toBe('session')
+  })
+
+  it('Feature und Nummer aus dem Pfad des Tickets', () => {
+    expect(worktreeSubject({ ticket: '.scratch/board/issues/7-karte.md' })).toEqual({
+      ticket: { feature: 'board', number: '07' },
+      feature: 'board'
+    })
+    expect(worktreeSubject({ feature: 'board' })).toEqual({ feature: 'board' })
+    expect(worktreeSubject({})).toEqual({ feature: undefined })
+  })
+
+  it.each([
+    ['ohne Umschalten die Vorauswahl', { kind: 'existing', path: '/w/a' }, undefined, '/w/a'],
+    ['ohne Umschalten neu', { kind: 'new' }, undefined, 'new'],
+    ['ausgeschaltet keiner', { kind: 'existing', path: '/w/a' }, false, 'none'],
+    ['eingeschaltet der vorausgewählte', { kind: 'existing', path: '/w/a' }, true, '/w/a'],
+    ['eingeschaltet ohne Vorauswahl ein neuer', { kind: 'none' }, true, 'new']
+  ] as const)('%s', (_name, preselected, toggled, expected) => {
+    expect(entryChoice(preselected, toggled)).toBe(expected)
   })
 })
 

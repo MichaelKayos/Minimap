@@ -6,6 +6,7 @@ import { mountWithApp } from '../../../../mount'
 import type { Ticket, TicketChange } from '../../../../../../src/shared/workflow/model'
 import { useTerminalsStore } from '../../../../../../src/renderer/src/stores/terminals'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
+import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
 import TicketDetails from '../../../../../../src/renderer/src/components/workflow/TicketDetails.vue'
 import { openBoard, standardTickets, ticket } from './workflow-fixture'
 
@@ -310,5 +311,31 @@ describe('TicketDetails', () => {
     const tickets = [ticket('02', { title: 'Zwei', sessions: ['alt-1'] })]
     const { wrapper } = await openDetails('02', { tickets })
     expect(wrapper.get('.sessions').text()).toContain('alt-1')
+  })
+})
+
+describe('TicketDetails: Schalter „Worktree“ neben dem Start (worktree-management/05)', () => {
+  it('trägt den Namen des Worktrees des Tickets; umgelegt startet es ohne', async () => {
+    const { wrapper } = await openDetails('02')
+    const worktrees = useWorktreesStore()
+    worktrees.support = 'git'
+    worktrees.worktrees = [
+      {
+        path: '/repo.worktrees/alpha-02',
+        branch: 'minimap/alpha/02-t',
+        base: 'main',
+        owner: { kind: 'ticket', feature: 'alpha', number: '02' },
+        state: { kind: 'clean' },
+        since: 1
+      }
+    ]
+    await flushPromises()
+    const toggle = wrapper.get('footer button.worktree-switch')
+    expect(toggle.text()).toBe('alpha-02')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(toggle.attributes('aria-label')).toBe('Worktree alpha-02')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.text()).toBe('Worktree')
   })
 })

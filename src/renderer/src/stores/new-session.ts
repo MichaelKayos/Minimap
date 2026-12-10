@@ -5,7 +5,7 @@ import type { PaneId } from '../../../shared/pane'
 import type { SessionProgress } from '../../../shared/session-progress'
 import type { TerminalSize } from '../../../shared/terminal'
 import { api } from '../app/api'
-import { confirmsInTerminal } from '../../../shared/failure'
+import { confirmsInTerminal, startsAnyway } from '../../../shared/failure'
 import { m } from '../composables/use-i18n'
 import { readableFailure } from '../shell/readable-error'
 import * as steps from '../start/start-steps'
@@ -49,6 +49,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function onTicketSessionStarted(link: (link: TicketLink, sessionId: string) => void): void {
     linkTicket = link
   }
+  /**
+   * Der Schnellstart aus Menü und Kürzel: `true`, wenn ihn der Schalter
+   * „Worktree“ der freien Session übernommen hat (worktree-management/05).
+   */
+  let quickStartInWorktree: (() => boolean) | undefined
+  function onQuickStart(route: () => boolean): void {
+    quickStartInWorktree = route
+  }
 
   /**
    * Die neue Session im Vollbild. Eine gezeigte Anordnung bleibt behalten wie
@@ -74,7 +82,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function startNewSession(request?: NewSessionRequest, ticket?: TicketLink): Promise<void> {
     if (!startup.requireClaude()) return Promise.resolve()
     // Eine offene Anordnung bleibt: Die neue Session ersetzt das aktive Feld (app-rahmen/39).
-    if (view.layout && view.activePane !== undefined) return startInActivePane(view.activePane, request, ticket)
+    // Ein neuer Worktree zeigt seine Vorbereitung im Vollbild, mit Ausgabe und „Trotzdem
+    // starten“ (worktree-management/06); die Anordnung ist so lange beiseitegelegt, danach
+    // kommt die Session wie beim Schnellstart in ihr aktives Feld.
+    if (view.layout && view.activePane !== undefined && request?.worktree?.kind !== 'new') {
+      return startInActivePane(view.activePane, request, ticket)
+    }
     // Ohne gezeigte Anordnung verlässt keine Datei ihr Feld: Eine behaltene bleibt, wie sie ist (app-rahmen/43).
     return startNewSessionNow(request, ticket)
   }
@@ -235,9 +248,40 @@ export const useNewSessionStore = defineStore('newSession', () => {
     if (terminals.newSession) showNewSession(terminals.newSession)
   }
 
-  /** „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. */
+  /**
+   * „Erneut versuchen“: mit derselben Eingabe wie beim gescheiterten Start. Nach
+   * einer gescheiterten Vorbereitung (etwa von der Kachel) erst ins Vollbild: Dort
+   * entscheidet der Nutzer zwischen „Trotzdem starten“ und „Abbrechen“ (worktree-management/06).
+   */
   function retryNewSession(): Promise<void> {
+    const failed = terminals.newSession?.failure
+    if (failed && startsAnyway(failed)) return Promise.resolve(showStarting())
     return startNewSessionNow(terminals.newSession?.request, terminals.newSession?.ticket)
+  }
+
+  /**
+   * „Trotzdem starten“ nach einer gescheiterten Vorbereitung (worktree-management/06):
+   * derselbe Start im angelegten Worktree, ohne Vorbereitung. Die Schritte
+   * bleiben stehen, der gescheiterte als übergangen.
+   */
+  async function startAnyway(): Promise<void> {
+    const failed = terminals.newSession
+    if (!failed?.failure || !startsAnyway(failed.failure) || dialogs.busy()) return
+    const state: NewSessionState = {
+      requestId: ++requestId,
+      request: failed.request,
+      ticket: failed.ticket,
+      build: steps.startAnyway(failed.build, performance.now())
+    }
+    showNewSession(state)
+    await launch(state)
+  }
+
+  /** „Abbrechen“ nach einer gescheiterten Vorbereitung: zurück, ohne Start; der Worktree bleibt. */
+  function cancelNewSession(): void {
+    if (terminals.newSession?.failure === undefined) return
+    terminals.newSession = undefined
+    void terminals.back()
   }
 
   /**
@@ -266,12 +310,14 @@ export const useNewSessionStore = defineStore('newSession', () => {
   }
 
   function showProgress(progress: SessionProgress): void {
-    if (progress.kind !== 'start') return
+    if (progress.kind === 'stop') return
     const state = terminals.newSession
-    if (state?.requestId === progress.requestId && !state.failure) {
-      const build = steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
-      terminals.newSession = { ...state, build }
-    }
+    if (state?.requestId !== progress.requestId || state.failure) return
+    const build =
+      progress.kind === 'output'
+        ? steps.addOutput(state.build, progress.text)
+        : steps.reach(state.build, steps.stepOfPhase[progress.phase], performance.now())
+    terminals.newSession = { ...state, build }
   }
 
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
@@ -279,7 +325,9 @@ export const useNewSessionStore = defineStore('newSession', () => {
   function follow(): void {
     if (following) return
     following = true
-    api.newSession.onRequested(() => void startNewSession())
+    api.newSession.onRequested(() => {
+      if (!quickStartInWorktree?.()) void startNewSession()
+    })
     api.newSession.onDialogRequested(() => openDialog())
     api.sessions.onProgress(showProgress)
   }
@@ -290,9 +338,12 @@ export const useNewSessionStore = defineStore('newSession', () => {
     startNewSession,
     retryNewSession,
     confirmNewSession,
+    startAnyway,
+    cancelNewSession,
     startInTerminal,
     showStarting,
     onTicketSessionStarted,
+    onQuickStart,
     openDialog,
     submitDialog,
     follow

@@ -20,6 +20,16 @@ export const sessionDialogs: SessionDialogsMessages = {
         'no-repo': 'No repo',
         'no-commits': 'No commits',
         'not-main': 'Not the main folder'
+      },
+      switchNamed: (name) => `Worktree ${name}`,
+      newFailed: (reason) => `No new worktree: ${reason}`,
+      noName: 'no free name or location',
+      busy: {
+        title: (name) => `A session is already running in ${name}`,
+        session: 'Session',
+        open: 'Switch to session',
+        here: 'Start here anyway',
+        newWorktree: 'New worktree'
       }
     },
     model: 'Model',

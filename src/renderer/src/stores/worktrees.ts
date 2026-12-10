@@ -1,13 +1,43 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import { api } from '../app/api'
 import type { WorktreeMenuState } from '../../../shared/commands'
 import type { CleanUpReason, RemoveEntriesReason } from '../../../shared/git/worktree-cleanup'
+import { preselectWorktree, sessionInWorktree } from '../../../shared/git/worktree-preselect'
 import type { WorktreeSupport, WorktreeView } from '../../../shared/git/worktrees'
+import type { NewSessionRequest, WorktreeRequest } from '../../../shared/new-session'
 import { m } from '../composables/use-i18n'
+import type { TicketLink } from '../shell/dialog-preset'
+import { mergeRequest } from '../sessions/worktree-merge'
 import { reportError } from '../shell/report-error'
+import {
+  NEW_WORKTREE,
+  NO_WORKTREE,
+  entryChoice,
+  switchKey,
+  worktreeRequest,
+  worktreeSubject,
+  type StartSubject,
+  type WorktreeChoice
+} from '../sessions/worktree-choice'
 import { useNewSessionStore } from './new-session'
 import { useNoticesStore } from './notices'
+import { useSessionsStore } from './sessions'
+import { useTerminalsStore } from './terminals'
+
+/**
+ * Die Rückfrage vor einem Start in einem Worktree, in dem schon eine Session
+ * läuft (worktree-management/05, Q12): der Start, wie er gedacht war, und die
+ * Session, zu der „Zur Session wechseln“ führt.
+ */
+export interface WorktreeBusyQuestion {
+  path: string
+  sessionId: string
+  request: NewSessionRequest
+  ticket?: TicketLink | undefined
+  /** Wofür „Neuen Worktree“ einen anlegt. */
+  subject: StartSubject
+}
 
 /**
  * Was an einem Worktree schon geht (worktree-management/09). Die Einträge
@@ -19,7 +49,7 @@ import { useNoticesStore } from './notices'
  */
 const OFFERS: WorktreeMenuState['offers'] & { startIn: boolean } = {
   shell: false,
-  merge: false,
+  merge: true,
   cleanUp: true,
   removeEntry: true,
   startIn: true
@@ -37,6 +67,12 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   const worktrees = ref<WorktreeView[]>([])
   /** Wie Worktrees hier gehen (worktree-management/09); `undefined`, bis der Hauptprozess es sagt. */
   const support = ref<WorktreeSupport>()
+  /** Gehen Worktrees hier? Solange der Hauptprozess schweigt, nicht. */
+  const available = computed(() => support.value === 'git')
+  /** Der Schalter je Einstieg (`switchKey`), wenn der Nutzer ihn umgelegt hat; bis zum Schließen des Fensters. */
+  const toggled = reactive(new Map<string, boolean>())
+  /** Die offene Rückfrage (Q12). */
+  const busyQuestion = shallowRef<WorktreeBusyQuestion>()
   let following = false
 
   /** Beginnt zu beobachten, einmal je Fenster. */
@@ -66,8 +102,37 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   /** „Im Terminal öffnen“: eine Shell im Worktree; kommt mit der Shell (terminal/29), bis dahin gesperrt. */
   function openShell(_path: string): void {}
 
-  /** „Zusammenführen …“ (Q16): die Vorlage „Worktree zusammenführen“; kommt mit worktree-management/10. */
-  function merge(_path: string): void {}
+  /**
+   * Der Worktree, für den die Auswahl der Vorlage von „Zusammenführen …“
+   * offen ist (`WorktreeMergePicker.vue` in `EnvironmentDialogs.vue`).
+   */
+  const merging = ref<string>()
+
+  /** „Zusammenführen …“ (Q16, worktree-management/10): öffnet die Auswahl mit der Vorlage „Worktree zusammenführen“. */
+  function merge(path: string): void {
+    merging.value = path
+  }
+
+  function closeMerge(): void {
+    merging.value = undefined
+  }
+
+  /**
+   * Startet die gewählte Vorlage im Worktree der Auswahl, ohne einen neuen
+   * anzulegen (`existing`), mit der gemerkten Wahl. Die Auswahl schließt
+   * vorher. Minimap selbst startet dafür kein `git` (ADR 0016).
+   */
+  async function startMerge(name: string, prompt: string): Promise<void> {
+    const path = merging.value
+    if (path === undefined) return
+    merging.value = undefined
+    try {
+      const choices = await api.newSession.choices()
+      await useNewSessionStore().startNewSession(mergeRequest(choices, path, name, prompt))
+    } catch (error) {
+      reportError('Worktree über eine Session zusammenführen', error)
+    }
+  }
 
   /** Der Worktree, dessen Rückfrage „Aufräumen“ offen ist (worktree-management/11). */
   const cleaning = ref<string>()
@@ -120,32 +185,131 @@ export const useWorktreesStore = defineStore('worktrees', () => {
   }
 
   /**
-   * „Neue Session“ in der Ansicht eines Worktrees (Q28): ein Schnellstart mit
-   * der gemerkten Wahl, aber in diesem Worktree (worktree-management/04, `existing`).
+   * Die Wahl an einem Einstieg (worktree-management/05): die Vorauswahl nach
+   * Ticket und Feature (Q9) oder, wenn umgelegt, der Schalter. `preferNew`:
+   * die Voreinstellung des Ordners aus „Workflow konfigurieren“.
    */
-  async function startSessionIn(path: string): Promise<void> {
+  function choiceFor(subject: StartSubject, preferNew: boolean): WorktreeChoice {
+    const preselected = preselectWorktree(worktreeSubject(subject), worktrees.value, {
+      preferNew,
+      available: available.value
+    })
+    return entryChoice(preselected, available.value ? toggled.get(switchKey(subject)) : undefined)
+  }
+
+  /** Legt den Schalter eines Einstiegs um. */
+  function toggle(subject: StartSubject, preferNew: boolean): void {
+    toggled.set(switchKey(subject), choiceFor(subject, preferNew) === NO_WORKTREE)
+  }
+
+  /**
+   * Was ein Start ohne Dialog zur Wahl bekommt: nichts ohne Worktree, sonst
+   * den Worktree; für einen neuen fragt es den Hauptprozess nach Basis und
+   * `<kurz>`. `undefined`, wenn kein neuer geht; dann sagt ein Hinweis warum.
+   */
+  async function requestFor(
+    choice: WorktreeChoice,
+    subject: StartSubject
+  ): Promise<{ worktree?: WorktreeRequest } | undefined> {
+    if (choice === NO_WORKTREE) return {}
+    if (choice !== NEW_WORKTREE) return { worktree: { kind: 'existing', path: choice } }
+    const form = await api.newSession.worktreeForm(subject)
+    // Ohne Name und Ort (kein freier Name, Ort nicht nutzbar) scheiterte der Start erst im Hauptprozess.
+    const worktree = form.names && worktreeRequest(choice, form, form.base ?? '', subject)
+    if (worktree) return { worktree }
+    const words = m().sessionDialogs.newSession.worktree
+    notices.showNotice(words.newFailed(form.unavailable ? words.unavailable[form.unavailable] : words.noName))
+    return undefined
+  }
+
+  /**
+   * Startet, aber fragt zuerst, wenn im gewählten Worktree schon eine Session
+   * läuft (Q12). Jeder Einstieg startet hierüber; ein neuer Versuch nach einem
+   * Fehler nicht, er fragt nicht noch einmal.
+   */
+  async function start(request: NewSessionRequest, ticket?: TicketLink, subject: StartSubject = {}): Promise<void> {
+    const path = request.worktree?.kind === 'existing' ? request.worktree.path : undefined
+    const running = path === undefined ? undefined : sessionInWorktree(path, useSessionsStore().sessions ?? [])
+    if (path !== undefined && running) {
+      busyQuestion.value = { path, sessionId: running.id, request, ticket, subject }
+      return
+    }
+    await useNewSessionStore().startNewSession(request, ticket)
+  }
+
+  /** Die Antwort auf die Rückfrage: zur Session, trotzdem hier, in einem neuen Worktree oder nichts. */
+  async function answerBusy(answer: 'open' | 'here' | 'new' | 'cancel'): Promise<void> {
+    const question = busyQuestion.value
+    busyQuestion.value = undefined
+    if (!question || answer === 'cancel') return
+    if (answer === 'open') {
+      const session = useSessionsStore().sessions?.find(({ id }) => id === question.sessionId)
+      if (session) useTerminalsStore().openSession(session)
+      return
+    }
     try {
+      const extra = answer === 'new' ? await requestFor(NEW_WORKTREE, question.subject) : {}
+      if (!extra) return
+      await useNewSessionStore().startNewSession({ ...question.request, ...extra }, question.ticket)
+    } catch (error) {
+      reportError('Neue Session nach der Rückfrage starten', error)
+    }
+  }
+
+  /**
+   * Ein Schnellstart mit der gemerkten Wahl an diesem Einstieg, im Worktree der
+   * Wahl: „Neue Session“ im Raster mit Schalter (worktree-management/05) und in
+   * der Ansicht eines Worktrees (Q28).
+   */
+  async function quickStart(choice: WorktreeChoice, subject: StartSubject = {}): Promise<void> {
+    try {
+      const extra = await requestFor(choice, subject)
+      if (!extra) return
       const choices = await api.newSession.choices()
-      await useNewSessionStore().startNewSession({
-        ...choices,
-        name: '',
-        prompt: '',
-        worktree: { kind: 'existing', path }
-      })
+      await start({ ...choices, name: '', prompt: '', ...extra }, undefined, subject)
     } catch (error) {
       reportError('Neue Session in einem Worktree starten', error)
     }
   }
 
+  /**
+   * Der Schnellstart einer freien Session (Karte, Menü, Kürzel, Baum): `true`,
+   * wenn der Schalter oder die Voreinstellung einen Worktree will; dann startet
+   * er dort. Sonst bleibt der Schnellstart, wie er ist.
+   */
+  function quickStartFree(preferNew: boolean): boolean {
+    const choice = choiceFor({}, preferNew)
+    if (choice === NO_WORKTREE) return false
+    void quickStart(choice)
+    return true
+  }
+
+  /** „Neue Session“ in der Ansicht eines Worktrees (Q28): ein Schnellstart in diesem Worktree. */
+  function startSessionIn(path: string): Promise<void> {
+    return quickStart(path)
+  }
+
   return {
     worktrees,
     support,
+    available,
+    busyQuestion,
+    choiceFor,
+    toggle,
+    requestFor,
+    start,
+    answerBusy,
+    quickStart,
+    quickStartFree,
     follow,
     offers: OFFERS,
     openFolder,
     copyPath,
     openShell,
+    merging,
     merge,
+    closeMerge,
+    startMerge,
     cleanUp,
     cleaning,
     closeCleanUp,

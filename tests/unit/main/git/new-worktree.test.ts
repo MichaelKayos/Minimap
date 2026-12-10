@@ -46,7 +46,7 @@ function sources(cli: GitCli, copyFile = vi.fn(async () => true)) {
 describe('Was der Dialog zur Wahl eines Worktrees bekommt', () => {
   it('Basis ist der ausgecheckte Branch, Name, Branch und Ort nach dem Ticket', async () => {
     const { parts } = sources(repo())
-    expect(await worktreeForm('/repo', ticket, parts)).toEqual({
+    expect(await worktreeForm('/repo', { ticket }, parts)).toEqual({
       base: 'main',
       bases: ['main', 'develop'],
       dirty: false,
@@ -58,7 +58,7 @@ describe('Was der Dialog zur Wahl eines Worktrees bekommt', () => {
   it('ohne Ticket eine freie Session, mit Änderungen im Hauptordner `dirty`', async () => {
     const changed = `1 .M N... 100644 100644 100644 ${HEAD} ${HEAD} src/a.ts`
     const { parts } = sources(repo({ status: status(changed) }))
-    const form = await worktreeForm('/repo', undefined, parts)
+    const form = await worktreeForm('/repo', {}, parts)
     expect(form.dirty).toBe(true)
     expect(form.names).toEqual({
       name: 'session-7f3a',
@@ -69,7 +69,7 @@ describe('Was der Dialog zur Wahl eines Worktrees bekommt', () => {
 
   it('ohne Branch (detached) ist der Commit die Basis', async () => {
     const { parts } = sources(repo({ currentBranch: gitOutput('', 1) }))
-    expect((await worktreeForm('/repo', undefined, parts)).base).toBe(HEAD)
+    expect((await worktreeForm('/repo', {}, parts)).base).toBe(HEAD)
   })
 
   it.each([
@@ -78,19 +78,44 @@ describe('Was der Dialog zur Wahl eines Worktrees bekommt', () => {
     ['ohne Commit', { head: gitOutput('', 1) }, 'no-commits']
   ])('%s: aus, mit dem Grund', async (_name, answers, unavailable) => {
     const { parts } = sources(repo(answers))
-    expect(await worktreeForm('/repo', ticket, parts)).toEqual({ unavailable, bases: [], dirty: false, short: '7f3a' })
+    expect(await worktreeForm('/repo', { ticket }, parts)).toEqual({
+      unavailable,
+      bases: [],
+      dirty: false,
+      short: '7f3a'
+    })
   })
 
   it('im Unterordner des Repos: aus, kein Hauptordner', async () => {
     const { parts } = sources(repo())
-    expect((await worktreeForm('/repo/packages/web', ticket, parts)).unavailable).toBe('not-main')
+    expect((await worktreeForm('/repo/packages/web', { ticket }, parts)).unavailable).toBe('not-main')
+  })
+
+  it('ohne Ticket im Feature: Name und Branch des Features (worktree-management/05, Q33)', async () => {
+    const { parts } = sources(repo())
+    expect((await worktreeForm('/repo', { feature: 'board' }, parts)).names).toEqual({
+      name: 'board',
+      branch: 'minimap/board/feature',
+      path: '/repo.worktrees/board'
+    })
+  })
+
+  it('der eingestellte Ort gilt; scheitert das Lesen, der ab Werk', async () => {
+    const { parts, log } = sources(repo())
+    parts.locationOf = async () => '../trees'
+    expect((await worktreeForm('/repo', { ticket }, parts)).names?.path).toBe('/trees/board-12')
+    parts.locationOf = async () => {
+      throw new Error('kaputt')
+    }
+    expect((await worktreeForm('/repo', { ticket }, parts)).names?.path).toBe('/repo.worktrees/board-12')
+    expect(log.error).toHaveBeenCalledWith('worktrees.location', expect.any(Error))
   })
 
   it('ein Ticketpfad außerhalb der Umgebung gilt nicht', async () => {
     const { parts } = sources(repo())
-    expect((await worktreeForm('/repo', '../other/.scratch/board/issues/12-karte.md', parts)).names?.name).toBe(
-      'session-7f3a'
-    )
+    expect(
+      (await worktreeForm('/repo', { ticket: '../other/.scratch/board/issues/12-karte.md' }, parts)).names?.name
+    ).toBe('session-7f3a')
   })
 })
 
@@ -107,7 +132,7 @@ describe('Einen Worktree anlegen', () => {
       parts,
       remembered
     )
-    expect(created).toEqual({ path: '/repo.worktrees/board-12' })
+    expect(created).toEqual({ path: '/repo.worktrees/board-12', branch: 'minimap/board/12-karte', base: 'develop' })
     expect(cli.calls.find(({ command }) => command === 'addWorktree')?.args).toEqual([
       '/repo',
       { path: '/repo.worktrees/board-12', branch: 'minimap/board/12-karte', base: 'develop' }
@@ -117,6 +142,28 @@ describe('Einen Worktree anlegen', () => {
       base: 'develop'
     })
     expect(copyFile).not.toHaveBeenCalled()
+  })
+
+  it('für ein Feature: Branch `minimap/<feature>/feature`, das Feature als Besitzer, am eingestellten Ort', async () => {
+    const cli = repo({ listBranches: gitOutput('refs/heads/main\nrefs/heads/minimap/board/12-karte\n') })
+    const { parts } = sources(cli)
+    parts.locationOf = async () => '/trees'
+    const remembered = memory()
+    const created = await createWorktree(
+      '/repo',
+      { kind: 'new', base: 'main', feature: 'board', short: 'x' },
+      parts,
+      remembered
+    )
+    expect(created).toEqual({ path: '/trees/board', branch: 'minimap/board/feature', base: 'main' })
+    expect(cli.calls.find(({ command }) => command === 'addWorktree')?.args).toEqual([
+      '/repo',
+      { path: '/trees/board', branch: 'minimap/board/feature', base: 'main' }
+    ])
+    expect(remembered.remember).toHaveBeenCalledWith('/repo', '/trees/board', {
+      owner: { kind: 'feature', feature: 'board' },
+      base: 'main'
+    })
   })
 
   it('kopiert genau die Datei des Tickets, wenn sie nicht committet ist', async () => {
@@ -134,7 +181,9 @@ describe('Einen Worktree anlegen', () => {
       repo({ status: status(`? ${ticket}`) }),
       vi.fn(async () => false)
     )
-    expect(await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())).toEqual({
+    expect(
+      await createWorktree('/repo', { kind: 'new', base: 'main', ticket, short: 'x' }, parts, memory())
+    ).toMatchObject({
       path: '/repo.worktrees/board-12'
     })
     expect(log.error).toHaveBeenCalledWith('worktrees.copy-ticket', expect.any(Error))
@@ -147,7 +196,9 @@ describe('Einen Worktree anlegen', () => {
     })
     const { parts } = sources(cli)
     expect(await createWorktree('/repo', { kind: 'new', base: 'main', short: '7f3a' }, parts, memory())).toEqual({
-      path: '/repo.worktrees/session-7f3a-3'
+      path: '/repo.worktrees/session-7f3a-3',
+      branch: 'minimap/session-7f3a-3',
+      base: 'main'
     })
   })
 

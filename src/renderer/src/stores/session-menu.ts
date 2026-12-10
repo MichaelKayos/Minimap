@@ -113,7 +113,7 @@ export const useSessionMenuStore = defineStore('sessionMenu', () => {
   }
 
   function showProgress(progress: SessionProgress): void {
-    if (progress.kind === 'start') return
+    if (progress.kind !== 'stop') return
     const state = notices.pendingStops.get(progress.sessionId)
     if (state?.requestId === progress.requestId) {
       notices.pendingStops.set(progress.sessionId, { ...state, phase: progress.phase })

@@ -2,7 +2,9 @@
 /**
  * Die Karte „Neue Session“ vorn im Raster (EnvironmentView.vue): Ein Klick
  * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, „Vorlage
- * wählen …“ daneben die Vorlagen für eine Session ohne Feature.
+ * wählen …“ daneben die Vorlagen für eine Session ohne Feature. Der Schalter
+ * „Worktree“ daneben legt fest, ob sie in einem neuen Worktree startet
+ * (worktree-management/05); der Dialog übernimmt ihn.
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { followValue } from '../../../../shared/contract/follow-value'
@@ -17,9 +19,14 @@ import { useNewSessionStore } from '../../stores/new-session'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
 import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
+import { useWorktreesStore } from '../../stores/worktrees'
+import WorktreeSwitch from './WorktreeSwitch.vue'
 
 const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
+const worktrees = useWorktreesStore()
+/** Der Schalter der freien Session: ohne Ticket und Feature. */
+const freeSession = {}
 /** Solange Claude Code nicht bereit ist, ist die Karte aus und sagt warum (app-rahmen/32). */
 const startup = useStartupStore()
 const t = useMessages()
@@ -31,6 +38,8 @@ let stopChoices: (() => void) | undefined
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
   if (event.altKey) return newSessions.openDialog()
+  // Mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (worktree-management/05).
+  if (worktrees.quickStartFree(workflow.worktreeDefault)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
   const clickedAt = performance.now()
   void newSessions.startNewSession()
@@ -100,6 +109,7 @@ onBeforeUnmount(() => stopChoices?.())
         :disabled="!!startup.sessionBlock"
         @start="continueWithTemplate"
       />
+      <WorktreeSwitch class="quiet new-options" :subject="freeSession" :disabled="!!startup.sessionBlock" />
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">

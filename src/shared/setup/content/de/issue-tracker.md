@@ -94,10 +94,15 @@ Spalten, Status-Zuordnung und Basisordner des Boards werden mit dem Team in `.mi
 - `columns`: 2 bis 12 Spalten in der Reihenfolge des Boards, jede mit `id` (was in `stage` steht), `title` und `color`.
 - `mapping`: die Spalte jedes Status; `resolved` nennt die Spalte für geschlossene Tickets. `fallback`: die Spalte für fehlenden oder unbekannten Status. `sessionTarget`: die Spalte, in die ein Ticket wandert, wenn eine Bau-Session startet; die Spalten rechts davon, vor der geschlossenen, sind die Spalten zum Nachprüfen (standardmäßig ist die Bau-Spalte `build` und die zum Nachprüfen `verify`).
 - `ticketSession`, `featureSession`: ob „Neues Ticket“ und „Neues Feature“ standardmäßig eine Session starten.
+- `worktreeDefault`, `worktreeLocation` (optional): ob neue Sessions standardmäßig in einem neuen Worktree starten, wenn Ticket und Feature keinen haben, und wo Worktrees liegen (absolut oder relativ zum Ordner; ohne Angabe neben dem Ordner unter `<Ordnername>.worktrees`).
 
 ### Session-Vorlagen: `.minimap/templates/`
 
 Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `session` (eine Session ohne Feature). Skills stehen im Text des Prompts (`/grilling …`).
+
+### Vorbereitung eines Worktrees: `.worktreeinclude` und `.minimap/worktree.json`
+
+Legt Minimap für eine Session einen Worktree an, bereitet sie ihn vor, bevor `claude` startet. `.worktreeinclude` im Wurzelordner (Syntax von `.gitignore`, wie bei Claude Code) nennt ignorierte Dateien, etwa `.env`, die aus dem Hauptordner in den Worktree kopiert werden. `.minimap/worktree.json` nennt die Befehle je Betriebssystem, etwa `{ "setup": { "windows": ["npm ci"], "posix": ["npm ci"] } }`; ohne sie installiert Minimap passend zur Lockdatei (`npm ci`, `pnpm install`, `yarn`, `bun install`, `uv sync` …). Beide Dateien sind freiwillig und gehören ins Repo.
 
 ### Einrichtungsprotokoll: `.minimap/setup.json`
 
