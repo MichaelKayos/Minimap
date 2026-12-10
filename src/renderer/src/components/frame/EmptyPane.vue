@@ -68,11 +68,15 @@ function chooseFile(): void {
       <template v-else>
         <p class="question">{{ t.environment.pane.emptyQuestion }}</p>
         <div class="choices">
-          <button type="button" class="button choose-session" @click="chooseSession">{{ t.environment.pane.chooseSession }}</button>
+          <button type="button" class="button choose-session" @click="chooseSession">
+            {{ t.environment.pane.chooseSession }}
+          </button>
           <button type="button" class="button new-session-here" @click="newSessions.startInPane(pane)">
             {{ t.environment.pane.newSession }}
           </button>
-          <button type="button" class="button choose-file" @click="chooseFile">{{ t.environment.pane.chooseFile }}</button>
+          <button type="button" class="button choose-file" @click="chooseFile">
+            {{ t.environment.pane.chooseFile }}
+          </button>
         </div>
       </template>
     </div>

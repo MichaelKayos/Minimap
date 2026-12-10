@@ -31,7 +31,19 @@ describe('Kürzel des Menüs', () => {
   })
 
   it('nennt dem Terminal unter Windows nur die Strg+Umschalt-Buchstaben', () => {
-    expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual(['a', 'd', 'e', 'f', 'g', 'm', 'n', 'o', 's', 'u', 'w'])
+    expect([...menuLettersWithCtrlShift('win32')].sort()).toEqual([
+      'a',
+      'd',
+      'e',
+      'f',
+      'g',
+      'm',
+      'n',
+      'o',
+      's',
+      'u',
+      'w'
+    ])
     // Unter macOS gilt Cmd, das xterm.js ohnehin nicht anfasst.
     expect(menuLettersWithCtrlShift('darwin').size).toBe(0)
   })

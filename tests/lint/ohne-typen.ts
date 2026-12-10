@@ -10,7 +10,7 @@ export function eslintWithoutTypes(options: ESLint.Options = {}): ESLint {
     cwd: process.cwd(),
     ...options,
     overrideConfig: {
-      files: ['src/**/*.{ts,vue}'],
+      files: ['src/**/*.{ts,vue}', 'tests/**/*.ts'],
       languageOptions: { parserOptions: { projectService: false } },
       rules: {
         '@typescript-eslint/no-floating-promises': 'off',

@@ -1,0 +1,37 @@
+import type { Feature, WorkflowSnapshot } from '../../shared/workflow/model'
+
+/**
+ * Sind zwei Stände dasselbe Board? Ohne das ganze Board zu serialisieren
+ * (workflow-board/54): Gleiche Ticket-Objekte (aus dem Gedächtnis von `read.ts`)
+ * zählen ohne weiteren Vergleich, nur neu gelesene werden verglichen, Features
+ * Feld für Feld.
+ */
+export function sameWorkflow(a: WorkflowSnapshot | undefined, b: WorkflowSnapshot): boolean {
+  if (!a) return false
+  if (a.root !== b.root || a.problem !== b.problem) return false
+  if (a.unreadable.length !== b.unreadable.length || a.unreadable.some((path, index) => path !== b.unreadable[index]))
+    return false
+  return (
+    sameList(a.features, b.features, (one, other) => FEATURE_FIELDS.every((field) => one[field] === other[field])) &&
+    sameList(a.tickets, b.tickets, (one, other) => one === other || JSON.stringify(one) === JSON.stringify(other))
+  )
+}
+
+/** Die Felder eines Features; `title` und was aus `spec.md` stammt, folgt aus `specHash`, steht aber hier, damit ein neues Feld nicht unbemerkt bleibt. */
+const FEATURE_FIELDS = [
+  'id',
+  'path',
+  'title',
+  'description',
+  'hasSpec',
+  'hasMap',
+  'hasIssues',
+  'sunset',
+  'sunsetReason',
+  'epic',
+  'specHash'
+] as const satisfies readonly (keyof Feature)[]
+
+function sameList<T>(a: readonly T[], b: readonly T[], same: (one: T, other: T) => boolean): boolean {
+  return a.length === b.length && a.every((one, index) => same(one, b[index]!))
+}

@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform, PlatformId } from '../../ports/host-platform'
 import { parseClaudeRuntime, type ClaudeRuntime } from './darwin-runtime'
+import { findPosixGit, gitRunner, isFile, spawnGit } from './git-launch'
 
 const SHELL_TIMEOUT_MS = 30_000
 
@@ -45,8 +46,7 @@ const quoteForShell = (text: string): string =>
     .map((part) => (part ? `'${part}'` : ''))
     .join("\\'") || '""'
 
-const claudeCommand = (args: readonly string[]): string =>
-  ['claude', ...args.map(quoteForShell)].join(' ')
+const claudeCommand = (args: readonly string[]): string => ['claude', ...args.map(quoteForShell)].join(' ')
 
 /** Wie die Login-Shell einen Befehl ausführt. Tests geben eine eigene. */
 export type LoginShell = (command: string, options?: { cwd?: string | undefined }) => Promise<ShellResult>
@@ -85,6 +85,8 @@ export interface UnixFlavor {
   fallbackLocale: string
   managedSettingsDir: string
   desktopSessionsDirs: () => string[]
+  /** Ob das gefundene `git` laufen kann, ohne das System etwas installieren zu lassen. Ohne Angabe: ja. */
+  gitUsable?: (file: string) => Promise<boolean>
 }
 
 /**
@@ -131,6 +133,18 @@ export function createUnixPlatform(
       if (found?.kind === 'direct') return direct(found.file, args, found.env, options?.cwd)
       return shell(claudeCommand(args), options)
     },
+    runGit: gitRunner(
+      async () =>
+        findPosixGit(
+          await runtime().then(
+            (found) => found.env,
+            () => ({ ...process.env })
+          ),
+          isFile,
+          flavor.gitUsable
+        ),
+      (git, args, { cwd, timeoutMs }) => spawnGit(git.file, args, { cwd, env: git.env, timeoutMs })
+    ),
     claudeTerminal(args) {
       if (resolved?.kind === 'direct') {
         return {
@@ -251,15 +265,25 @@ function runInLoginShell(
         }
       }
     },
-    (exitCode, stdout, stderr) => {
-      const out = betweenMarkers(stdout, marker)
-      const err = betweenMarkers(stderr, marker)
-      if (exitCode === null || out === undefined || err === undefined) {
-        // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
-        const text = messages().failures
-        return new Error(exitCode === null ? text.platform.loginShellFailed : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`)
-      }
-      return { stdout: out, stderr: err, exitCode }
-    }
+    (exitCode, stdout, stderr) => loginShellResult(exitCode, stdout, stderr, marker)
+  )
+}
+
+/** Das Ergebnis eines Befehls in der Login-Shell: nur, was zwischen den Marken steht. */
+export function loginShellResult(
+  exitCode: number | null,
+  stdout: string,
+  stderr: string,
+  marker: string
+): ShellResult | Error {
+  const out = betweenMarkers(stdout, marker)
+  const err = betweenMarkers(stderr, marker)
+  if (exitCode !== null && out !== undefined && err !== undefined) return { stdout: out, stderr: err, exitCode }
+  // Ohne stderr: Startdateien der Shell können Werte ausgeben, und die Meldung landet im Protokoll (A15).
+  const text = messages().failures
+  return new Error(
+    exitCode === null
+      ? text.platform.loginShellFailed
+      : `${text.platform.loginShellFailed} ${text.common.exitCode(exitCode)}`
   )
 }

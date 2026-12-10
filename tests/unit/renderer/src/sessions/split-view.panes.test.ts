@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { insertRoot, single, split, type Layout } from '../../../../../src/renderer/src/shell/layout'
-import { arrange, boxStyle, distribute, edgeAt, partAt, sideFor } from '../../../../../src/renderer/src/sessions/split-view'
+import {
+  arrange,
+  boxStyle,
+  distribute,
+  edgeAt,
+  partAt,
+  sideFor
+} from '../../../../../src/renderer/src/sessions/split-view'
 
 const file = { kind: 'file', path: 'notiz.md' } as const
 /** Links `p1`, rechts oben `p2`, rechts unten `p3`: drei Felder in zwei Richtungen. */
@@ -101,7 +108,12 @@ describe('partAt und boxStyle', () => {
   })
 
   it('als Stil in Pixeln', () => {
-    expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({ left: '1px', top: '2px', width: '3px', height: '4px' })
+    expect(boxStyle({ x: 1, y: 2, width: 3, height: 4 })).toEqual({
+      left: '1px',
+      top: '2px',
+      width: '3px',
+      height: '4px'
+    })
   })
 })
 

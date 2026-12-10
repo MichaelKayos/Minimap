@@ -12,15 +12,36 @@ import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/work
 import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({ default: { render: () => null } }))
+vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+  default: { render: () => null }
+}))
 
 /** Zurück und Vor (app-rahmen/30) über die echte Umgebung: Raster, Datei, Features. */
 const stubs = {
-  SessionTile: true, TerminalPane: true, StartTerminal: true, FileExplorer: true, ProjectSetup: true, WorkflowView: true,
-  TemplatePicker: true, TemplateSplitButton: true, SessionSwitcher: true, SessionPicker: true,
-  NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
-  ArchiveList: true, EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
-  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: true
+  SessionTile: true,
+  TerminalPane: true,
+  StartTerminal: true,
+  FileExplorer: true,
+  ProjectSetup: true,
+  WorkflowView: true,
+  TemplatePicker: true,
+  TemplateSplitButton: true,
+  SessionSwitcher: true,
+  SessionPicker: true,
+  NewSessionDialog: true,
+  SplitDivider: true,
+  FilePreview: true,
+  FileSearch: true,
+  ReadingView: true,
+  ArchiveList: true,
+  EndedList: true,
+  StartSteps: true,
+  RenameDialog: true,
+  StopQuestionDialog: true,
+  AskDialog: true,
+  SessionHeader: true,
+  EdgeDropZones: true,
+  SidePanel: true
 }
 const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
 
@@ -46,7 +67,10 @@ async function view() {
   const mainView = useViewStore()
   const { wrapper } = mountWithApp(EnvironmentView, {
     props: { environment },
-    api: { sessions: { list: () => Promise.resolve({ revision: 1, sessions: [] }) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } },
+    api: {
+      sessions: { list: () => Promise.resolve({ revision: 1, sessions: [] }) },
+      newSession: { choices: () => Promise.resolve({ folder: '' }) }
+    },
     pinia,
     stubs,
     attach: true
@@ -95,7 +119,10 @@ describe('EnvironmentView: Verlauf der Ansichten', () => {
   it('Zurück landet nicht auf einem Epic, das es inzwischen nicht mehr gibt (workflow-board/50)', async () => {
     const { terminals, workflow, history } = await view()
     const titles = { inbox: 'E', clarify: 'K', ready: 'B', build: 'B', verify: 'N', closed: 'G' }
-    workflow.config = { ...defaultConfig(titles, 'a', 'b', 'c'), epics: [{ id: 'welt', title: 'Welt', description: '' }] }
+    workflow.config = {
+      ...defaultConfig(titles, 'a', 'b', 'c'),
+      epics: [{ id: 'welt', title: 'Welt', description: '' }]
+    }
     workflow.snapshot = snapshot({ features: [feature({ id: 'dorf', path: '.scratch/dorf', epic: 'welt' })] })
     workflow.showEpic('welt')
     await settle()

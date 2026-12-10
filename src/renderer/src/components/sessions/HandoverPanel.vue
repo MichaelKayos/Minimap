@@ -44,9 +44,7 @@ defineExpose({ copy })
     </p>
     <details class="more">
       <summary>{{ takeOver ? t.files.reading.howTakeOver : t.files.reading.whyNoTakeOver }}</summary>
-      <p v-if="takeOver">
-        {{ t.files.reading.takeOverBefore }} <code>/bg</code> {{ t.files.reading.takeOverAfter }}
-      </p>
+      <p v-if="takeOver">{{ t.files.reading.takeOverBefore }} <code>/bg</code> {{ t.files.reading.takeOverAfter }}</p>
       <p v-else>{{ t.files.reading.hostAppOnly }}</p>
     </details>
   </section>

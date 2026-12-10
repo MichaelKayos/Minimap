@@ -37,7 +37,13 @@ import type {
   WorkflowConfigState,
   WorkflowSnapshot
 } from '../../../shared/workflow/model'
-import { fillPrompt, freeSessionPrompt, sessionName, type PromptFeature, type PromptSubject } from '../../../shared/workflow/prompt'
+import {
+  fillPrompt,
+  freeSessionPrompt,
+  sessionName,
+  type PromptFeature,
+  type PromptSubject
+} from '../../../shared/workflow/prompt'
 import {
   defaultFor,
   mergeTemplates,
@@ -57,7 +63,7 @@ import { builtinTemplates as builtinSet } from '../../../shared/workflow/builtin
 import { followValue } from '../../../shared/contract/follow-value'
 import { api } from '../app/api'
 import { currentLanguage, m } from '../composables/use-i18n'
-import { errorText } from '../shell/readable-error'
+import { errorText, fileProblemMessage } from '../shell/readable-error'
 import { reportError } from '../shell/report-error'
 import { noticeTone } from '../workflow/workflow-notices'
 import { useSessionsStore } from './sessions'
@@ -87,6 +93,12 @@ export interface TemplateChoice {
   text?: string | undefined
   withOptions?: boolean | undefined
 }
+
+/**
+ * Eine Anfrage an Vorlagen, die selbst scheiterte: Der Router hat den Fehler
+ * protokolliert, die Oberfläche sagt nur, dass es nicht ging (technik/164).
+ */
+const requestFailed = { kind: 'failed', reason: 'failed', entry: '' } as const
 
 /** Die Rückfrage vor einem neuen Start an einem Ticket, dessen Session noch läuft (session-templates/11). */
 export interface StartQuestion {
@@ -151,18 +163,30 @@ interface WorkflowNotice {
 function describeChange(change: TicketChange, columnTitle: (id: string) => string): string {
   const text = m().workflow.change
   switch (change.kind) {
-    case 'stage': return text.stage(columnTitle(change.stage))
-    case 'criterion': return text.criterion(change.label, change.checked)
-    case 'addCriterion': return text.addCriterion(change.label)
-    case 'removeCriterion': return text.removeCriterion(change.label)
-    case 'resolve': return text.resolve
-    case 'reopen': return text.reopen
-    case 'archive': return text.archive
-    case 'restore': return text.restore
-    case 'addReference': return text.addReference(change.path)
-    case 'removeReference': return text.removeReference(change.path)
-    case 'linkSession': return text.linkSession
-    case 'status': return text.status(statusLabel(change.status))
+    case 'stage':
+      return text.stage(columnTitle(change.stage))
+    case 'criterion':
+      return text.criterion(change.label, change.checked)
+    case 'addCriterion':
+      return text.addCriterion(change.label)
+    case 'removeCriterion':
+      return text.removeCriterion(change.label)
+    case 'resolve':
+      return text.resolve
+    case 'reopen':
+      return text.reopen
+    case 'archive':
+      return text.archive
+    case 'restore':
+      return text.restore
+    case 'addReference':
+      return text.addReference(change.path)
+    case 'removeReference':
+      return text.removeReference(change.path)
+    case 'linkSession':
+      return text.linkSession
+    case 'status':
+      return text.status(statusLabel(change.status))
   }
 }
 
@@ -250,31 +274,43 @@ export const useWorkflowStore = defineStore('workflow', () => {
    */
   const builtinTemplates = computed<SessionTemplate[]>(() =>
     config.value
-      // Sobald es Datei-Vorlagen gibt, sind die alten Prompts der Konfiguration keine Quelle mehr.
-      ? builtinSet(currentLanguage(), config.value, templates.value.length === 0)
+      ? // Sobald es Datei-Vorlagen gibt, sind die alten Prompts der Konfiguration keine Quelle mehr.
+        builtinSet(currentLanguage(), config.value, templates.value.length === 0)
       : []
   )
   /** Die Vorlagen, die ein Einstieg anbietet, nach ID. */
-  const templatesOf = (entry: TemplateEntry): SessionTemplate[] => templatesFor(templates.value, entry, builtinTemplates.value)
+  const templatesOf = (entry: TemplateEntry): SessionTemplate[] =>
+    templatesFor(templates.value, entry, builtinTemplates.value)
   /** Die Standard-Vorlage eines Einstiegs, `undefined`, wenn er nichts anbietet. */
-  const defaultTemplate = (entry: TemplateEntry): SessionTemplate | undefined => defaultFor(templates.value, entry, builtinTemplates.value)
+  const defaultTemplate = (entry: TemplateEntry): SessionTemplate | undefined =>
+    defaultFor(templates.value, entry, builtinTemplates.value)
   /** Wohin ein Ticket beim Start mit der Vorlage wandert; `''`: Es bleibt stehen. Ohne Konfiguration nirgends hin. */
-  const templateTargetOf = (template: Pick<SessionTemplate, 'target'>): string => (config.value ? templateTarget(template, config.value) : '')
+  const templateTargetOf = (template: Pick<SessionTemplate, 'target'>): string =>
+    config.value ? templateTarget(template, config.value) : ''
   /**
    * Füllt den Text einer Vorlage mit Konfiguration und Sprache der App, für Vorschau und Start.
    * Eine Session ohne Feature braucht keine Konfiguration: Die Datei kommt auch ohne sie in den Prompt.
    */
   const fillTemplate = (text: string, subject: PromptSubject): string =>
-    subject.kind === 'session' ? freeSessionPrompt(text, subject.file)
-      : config.value ? fillPrompt(text, subject, config.value, currentLanguage()) : text
+    subject.kind === 'session'
+      ? freeSessionPrompt(text, subject.file)
+      : config.value
+        ? fillPrompt(text, subject, config.value, currentLanguage())
+        : text
   /** Der Prompt zum Start: der geänderte Text wörtlich, sonst die Vorlage gefüllt. */
-  const promptOf = (choice: TemplateChoice, subject: PromptSubject): string => choice.text ?? fillTemplate(choice.template.prompt, subject)
+  const promptOf = (choice: TemplateChoice, subject: PromptSubject): string =>
+    choice.text ?? fillTemplate(choice.template.prompt, subject)
   /** Wohin ein Ticket beim Start mit dieser Vorlage wandert, mit den Regeln von `sessionMove`; `undefined`: Es bleibt. */
-  const moveOf = (ticket: Pick<Ticket, 'status' | 'stage'>, template: Pick<SessionTemplate, 'target'>): string | undefined =>
-    (config.value ? sessionMove(ticket, config.value, templateTargetOf(template)) : undefined)
+  const moveOf = (
+    ticket: Pick<Ticket, 'status' | 'stage'>,
+    template: Pick<SessionTemplate, 'target'>
+  ): string | undefined => (config.value ? sessionMove(ticket, config.value, templateTargetOf(template)) : undefined)
   /** Das Ticket als Gegenstand des Prompts, mit seinem Feature. */
-  const ticketSubject = (ticket: Ticket): PromptSubject =>
-    ({ kind: 'ticket', ticket, feature: features.value.find(({ id }) => id === ticket.feature) })
+  const ticketSubject = (ticket: Ticket): PromptSubject => ({
+    kind: 'ticket',
+    ticket,
+    feature: features.value.find(({ id }) => id === ticket.feature)
+  })
   /** Das letzte Verschieben, für „Rückgängig“. */
   const lastMove = shallowRef<{ path: string; from: string; to: string }>()
   const configOpen = ref(false)
@@ -295,7 +331,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * (Features in ein Epic) und `pick` („Epic …“ an einem Feature).
    */
   const epicDialog = shallowRef<
-    { kind: 'new' } | { kind: 'register' | 'edit' | 'delete' | 'assign'; id: string } | { kind: 'pick'; feature: string }
+    | { kind: 'new' }
+    | { kind: 'register' | 'edit' | 'delete' | 'assign'; id: string }
+    | { kind: 'pick'; feature: string }
   >()
   const newTicketOpen = ref(false)
   /** „Neuer Bug“: derselbe Dialog mit den Feldern eines Bugs. */
@@ -323,7 +361,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function workflowNoticeOf(kind: 'ticket' | 'board'): WorkflowNotice | undefined {
     const item = notices.ofKind(kind)
     if (!item) return undefined
-    return { text: item.text, error: item.tone !== 'success', ...(item.tone === 'hint' ? { hint: true } : {}), action: item.action }
+    return {
+      text: item.text,
+      error: item.tone !== 'success',
+      ...(item.tone === 'hint' ? { hint: true } : {}),
+      action: item.action
+    }
   }
   /** Was das geöffnete Ticket zuletzt meldete: Ablehnung, Fehler oder Erfolg. */
   const ticketNotice = computed(() => workflowNoticeOf('ticket'))
@@ -390,11 +433,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (epicId.value && snapshot.value && config.value && !backEpic.value) withoutEpic()
   })
   // Wer ein Epic in der Übersicht verlässt oder ein anderes öffnet, beginnt ohne dessen Suche; auch bei Zurück und Vor.
-  watch(epicId, () => {
-    if (view.value === 'features') featureQuery.value = ''
-  }, { flush: 'sync' })
+  watch(
+    epicId,
+    () => {
+      if (view.value === 'features') featureQuery.value = ''
+    },
+    { flush: 'sync' }
+  )
   const featureTickets = computed(() =>
-    tickets.value.filter((ticket) => ticket.feature === featureId.value).sort((a, b) => Number(a.number) - Number(b.number)))
+    tickets.value
+      .filter((ticket) => ticket.feature === featureId.value)
+      .sort((a, b) => Number(a.number) - Number(b.number))
+  )
   const ticket = computed(() => tickets.value.find(({ path }) => path === ticketPath.value))
 
   /** Ein eingestelltes Feature bekommt keine neue Arbeit: keine Session, kein neues Ticket. */
@@ -541,9 +591,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
   async function saveConfig(next: WorkflowConfig): Promise<SaveConfigOutcome> {
     const text = m().workflow
     try {
-      const result = await api.workflow.saveConfig({ config: next, ...(configHash.value ? { hash: configHash.value } : {}) })
+      const result = await api.workflow.saveConfig({
+        config: next,
+        ...(configHash.value ? { hash: configHash.value } : {})
+      })
       if (result.kind === 'invalid') return result
-      if (result.kind === 'failed') return { kind: 'failed', message: text.ticket.writeFailed(result.message) }
+      if (result.kind === 'failed')
+        return { kind: 'failed', message: text.ticket.writeFailed(fileProblemMessage(result)) }
       useConfigState(result.state)
       return result.kind === 'saved' ? { kind: 'saved' } : { kind: 'changed', message: text.configSource.changed }
     } catch (error) {
@@ -561,7 +615,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
     try {
       const result = await api.workflow.storeConfigInRepo()
       if (result.kind === 'refused') return { ok: false, message: text.refused }
-      if (result.kind === 'failed') return { ok: false, message: m().workflow.ticket.writeFailed(result.message) }
+      if (result.kind === 'failed') {
+        return { ok: false, message: m().workflow.ticket.writeFailed(fileProblemMessage(result)) }
+      }
       useConfigState(result.state)
       return result.kind === 'saved' ? { ok: true, message: text.stored } : { ok: false, message: text.exists }
     } catch (error) {
@@ -574,11 +630,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * an, ein Kennzeichen schreibt nur über diesen Stand, ohne wird ersetzt. Den
    * neuen Stand bringt `templatesChanged`.
    */
-  async function saveTemplate(origin: TemplateFileOrigin, id: string, template: TemplateContent, hash?: string | null): Promise<TemplateWriteResult> {
+  async function saveTemplate(
+    origin: TemplateFileOrigin,
+    id: string,
+    template: TemplateContent,
+    hash?: string | null
+  ): Promise<TemplateWriteResult> {
     try {
       return await api.workflow.saveTemplate({ origin, id, template, ...(hash === undefined ? {} : { hash }) })
-    } catch (error) {
-      return { kind: 'failed', message: errorText(error) }
+    } catch {
+      // Die Anfrage selbst scheiterte; der Router hat den Fehler protokolliert.
+      return requestFailed
     }
   }
 
@@ -588,7 +650,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * bleiben unangetastet. Liefert je Vorlage, was geschah (`create`/`skip`
    * mit Grund); den neuen Stand bringt `templatesChanged`.
    */
-  async function seedTemplates(origin: TemplateFileOrigin): Promise<{ ok: true; entries: SeedEntry[] } | { ok: false; message: string }> {
+  async function seedTemplates(
+    origin: TemplateFileOrigin
+  ): Promise<{ ok: true; entries: SeedEntry[] } | { ok: false; message: string }> {
     try {
       return { ok: true, entries: await api.workflow.seedTemplates({ origin }) }
     } catch (error) {
@@ -597,7 +661,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /** Was `seedTemplates` täte, ohne zu schreiben (Vorschau vor dem Anlegen). */
-  async function planTemplates(origin: TemplateFileOrigin): Promise<{ ok: true; entries: SeedEntry[] } | { ok: false; message: string }> {
+  async function planTemplates(
+    origin: TemplateFileOrigin
+  ): Promise<{ ok: true; entries: SeedEntry[] } | { ok: false; message: string }> {
     try {
       return { ok: true, entries: await api.workflow.planTemplates({ origin }) }
     } catch (error) {
@@ -609,8 +675,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   async function deleteTemplate(origin: TemplateFileOrigin, id: string, hash?: string): Promise<TemplateDeleteResult> {
     try {
       return await api.workflow.deleteTemplate({ origin, id, ...(hash === undefined ? {} : { hash }) })
-    } catch (error) {
-      return { kind: 'failed', message: errorText(error) }
+    } catch {
+      // Die Anfrage selbst scheiterte; der Router hat den Fehler protokolliert.
+      return requestFailed
     }
   }
 
@@ -688,7 +755,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function showBoard(id: string): void {
     selectFeature(id)
     // Der Rückweg führt nur ins Epic, zu dem das Feature gehört (nicht bei der Suche, nicht aus einer Session).
-    const epic = epicId.value && features.value.find((one) => one.id === id)?.epic === epicId.value ? epicId.value : undefined
+    const epic =
+      epicId.value && features.value.find((one) => one.id === id)?.epic === epicId.value ? epicId.value : undefined
     mainView.dispatch({ type: 'board', feature: id, epic })
   }
 
@@ -708,12 +776,20 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const via = viaOf(mainView.view)
     return via?.kind === 'board' ? via.feature : undefined
   })
-  watch(boardFeature, (id) => {
-    if (id !== undefined) selectFeature(id)
-  }, { flush: 'sync' })
-  watch(view, (now) => {
-    if (now !== 'board') leaveBoard(now)
-  }, { flush: 'sync' })
+  watch(
+    boardFeature,
+    (id) => {
+      if (id !== undefined) selectFeature(id)
+    },
+    { flush: 'sync' }
+  )
+  watch(
+    view,
+    (now) => {
+      if (now !== 'board') leaveBoard(now)
+    },
+    { flush: 'sync' }
+  )
 
   function openTicket(path: string): void {
     const found = tickets.value.find((one) => one.path === path)
@@ -813,8 +889,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const id = found ? `#${found.number}` : waiting.path
     const text = m().workflow.pending
     if (view.value === 'board') {
-      notifyBoard(text.elsewhere(id, waiting.description), true,
-        action('board', 'openTicket', text.openTicket, () => openTicket(waiting.path)))
+      notifyBoard(
+        text.elsewhere(id, waiting.description),
+        true,
+        action('board', 'openTicket', text.openTicket, () => openTicket(waiting.path))
+      )
     } else {
       notices.showNotice(text.elsewhere(id, waiting.description))
     }
@@ -829,17 +908,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   /** Legt ein Ticket an; das Ergebnis und die Fehler deutet der Dialog. */
-  function writeTicket(request: Parameters<typeof api.workflow.createTicket>[0]): ReturnType<typeof api.workflow.createTicket> {
+  function writeTicket(
+    request: Parameters<typeof api.workflow.createTicket>[0]
+  ): ReturnType<typeof api.workflow.createTicket> {
     return api.workflow.createTicket(request)
   }
 
   /** Legt ein Feature an; das Ergebnis und die Fehler deutet der Dialog. */
-  function writeFeature(request: Parameters<typeof api.workflow.createFeature>[0]): ReturnType<typeof api.workflow.createFeature> {
+  function writeFeature(
+    request: Parameters<typeof api.workflow.createFeature>[0]
+  ): ReturnType<typeof api.workflow.createFeature> {
     return api.workflow.createFeature(request)
   }
 
   /** Ändert Titel und Beschreibung eines Features; das Ergebnis und die Fehler deutet der Dialog. */
-  function saveFeature(request: Parameters<typeof api.workflow.editFeature>[0]): ReturnType<typeof api.workflow.editFeature> {
+  function saveFeature(
+    request: Parameters<typeof api.workflow.editFeature>[0]
+  ): ReturnType<typeof api.workflow.editFeature> {
     return api.workflow.editFeature(request)
   }
 
@@ -881,12 +966,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
         reportFor(path, text.refused[result.reason], true, true)
         return false
       }
-      const waiting: PendingChange = { path, change, reason: 'failed', description: description(), message: result.message }
+      const waiting: PendingChange = {
+        path,
+        change,
+        reason: 'failed',
+        description: description(),
+        message: fileProblemMessage(result)
+      }
       setPending(path, waiting)
       reportPending(waiting)
       return false
     } catch (error) {
-      const waiting: PendingChange = { path, change, reason: 'failed', description: description(), message: errorText(error) }
+      const waiting: PendingChange = {
+        path,
+        change,
+        reason: 'failed',
+        description: description(),
+        message: errorText(error)
+      }
       setPending(path, waiting)
       reportPending(waiting)
       return false
@@ -940,8 +1037,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (!move || !found || !config.value) return false
     lastMove.value = undefined
     if (columnOf(found, config.value) !== move.to) return false
-    const done = await update(move.path, { kind: 'stage', stage: move.from }, m().workflow.undo.undone(`#${found.number}`, columnTitle(move.from)))
-    if (done && move.path !== ticketPath.value) notifyBoard(m().workflow.undo.undone(`#${found.number}`, columnTitle(move.from)))
+    const done = await update(
+      move.path,
+      { kind: 'stage', stage: move.from },
+      m().workflow.undo.undone(`#${found.number}`, columnTitle(move.from))
+    )
+    if (done && move.path !== ticketPath.value)
+      notifyBoard(m().workflow.undo.undone(`#${found.number}`, columnTitle(move.from)))
     return done
   }
 
@@ -1052,10 +1154,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Spalte bleibt. Liest das Board es nicht binnen `wait` ms, startet sie ohne
    * Verknüpfung: Der Auftrag nennt das Ticket ohnehin.
    */
-  async function startSetupSession(start: { prompt: string; name: string; ticket?: string | undefined }, wait = 5000): Promise<void> {
+  async function startSetupSession(
+    start: { prompt: string; name: string; ticket?: string | undefined },
+    wait = 5000
+  ): Promise<void> {
     const linked = start.ticket !== undefined && (await ticketRead(start.ticket, wait))
     const { choices } = await api.newSession.form()
-    await newSessions.startNewSession({ ...choices, folder: '', name: start.name, prompt: start.prompt }, linked ? { path: start.ticket! } : undefined)
+    await newSessions.startNewSession(
+      { ...choices, folder: '', name: start.name, prompt: start.prompt },
+      linked ? { path: start.ticket! } : undefined
+    )
   }
 
   /** Wartet, bis das Board das Ticket kennt. `false` nach `wait` ms. */
@@ -1084,11 +1192,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * Berechtigungen sind die gemerkten; gestartet wird im Ordner der Umgebung, weil die Pfade der
    * Vorlage relativ zu ihm sind.
    */
-  async function startFeatureSession(feature: PromptFeature & {
-    /** Ersetzt die Einstellung `featureSession`, wie der Haken im Dialog „Neues Feature“. */
-    startSession?: boolean | undefined
-    choice?: TemplateChoice | undefined
-  }): Promise<void> {
+  async function startFeatureSession(
+    feature: PromptFeature & {
+      /** Ersetzt die Einstellung `featureSession`, wie der Haken im Dialog „Neues Feature“. */
+      startSession?: boolean | undefined
+      choice?: TemplateChoice | undefined
+    }
+  ): Promise<void> {
     const settings = config.value
     if (!settings || !(feature.startSession ?? settings.featureSession)) return
     const template = feature.choice?.template ?? defaultTemplate('new-feature')
@@ -1098,9 +1208,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
       // Wie beim Start aus einem Ticket: Nach dem Start hängt die Session am Ticket „Erstes Konzept“. Es ist
       // needs-triage und bleibt darum in seiner Spalte; ist es schon gelesen, gilt dieselbe Regel wie dort.
       const read = feature.ticket ? tickets.value.find((one) => one.path === feature.ticket) : undefined
-      const ticket = feature.ticket ? { path: feature.ticket, stage: read ? moveOf(read, template) : undefined } : undefined
+      const ticket = feature.ticket
+        ? { path: feature.ticket, stage: read ? moveOf(read, template) : undefined }
+        : undefined
       const { title, path, description } = feature
-      const prompt = promptOf(feature.choice ?? { template }, { kind: 'feature', feature: { title, path, description, ticket: feature.ticket } })
+      const prompt = promptOf(feature.choice ?? { template }, {
+        kind: 'feature',
+        feature: { title, path, description, ticket: feature.ticket }
+      })
       // „Mit Optionen…“: derselbe Prompt und dieselbe Verknüpfung, Ordner und Modell im Dialog.
       if (feature.choice?.withOptions) return newSessions.openDialog({ name: feature.title, prompt, link: ticket })
       await newSessions.startNewSession({ ...choices, folder: '', name: feature.title, prompt }, ticket)
@@ -1156,7 +1271,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (result?.kind !== 'changed' || !result.ticket) break
       replaceTicket(result.ticket)
     }
-    const remembered: PendingLink = { sessionId: link.sessionId, path: link.path, ...(link.stage ? { stage: link.stage } : {}) }
+    const remembered: PendingLink = {
+      sessionId: link.sessionId,
+      path: link.path,
+      ...(link.stage ? { stage: link.stage } : {})
+    }
     failedLinks.value = [...failedLinks.value.filter(({ sessionId }) => sessionId !== link.sessionId), remembered]
     api.workflow.rememberLink(remembered)
     notices.show({ kind: 'link-failed', tone: 'error', text: m().workflow.ticket.linkFailed, ttl: NOTICE_TTL.window })
@@ -1180,12 +1299,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function archiveTicket(path: string): Promise<boolean> {
     const found = tickets.value.find((one) => one.path === path)
-    return found ? update(path, { kind: 'archive' }, m().workflow.ticket.archived(`#${found.number}`)) : Promise.resolve(false)
+    return found
+      ? update(path, { kind: 'archive' }, m().workflow.ticket.archived(`#${found.number}`))
+      : Promise.resolve(false)
   }
 
   function restoreTicket(path: string): Promise<boolean> {
     const found = tickets.value.find((one) => one.path === path)
-    return found ? update(path, { kind: 'restore' }, m().workflow.ticket.restored(`#${found.number}`)) : Promise.resolve(false)
+    return found
+      ? update(path, { kind: 'restore' }, m().workflow.ticket.restored(`#${found.number}`))
+      : Promise.resolve(false)
   }
 
   /** Schließt ein Ticket. Der Hinweis danach bietet „Wieder öffnen“ an. */
@@ -1207,7 +1330,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /** Öffnet ein geschlossenes Ticket wieder: mit dem Status vor dem Schließen (`resolved_from`), sonst `needs-triage`. */
   function reopenTicket(path: string): Promise<boolean> {
     const found = tickets.value.find((one) => one.path === path)
-    return found ? update(path, { kind: 'reopen' }, m().workflow.reopen.done(`#${found.number}`)) : Promise.resolve(false)
+    return found
+      ? update(path, { kind: 'reopen' }, m().workflow.reopen.done(`#${found.number}`))
+      : Promise.resolve(false)
   }
 
   /**
@@ -1219,8 +1344,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
   function setStatus(path: string, status: ManualStatus): Promise<boolean> {
     const found = tickets.value.find((one) => one.path === path)
     if (!found) return Promise.resolve(false)
-    return update(path, { kind: 'status', status }, m().workflow.statusMenu.done(`#${found.number}`, statusLabel(status))).then((done) => {
-      if (done && path !== ticketPath.value) notifyBoard(m().workflow.statusMenu.done(`#${found.number}`, statusLabel(status)))
+    return update(
+      path,
+      { kind: 'status', status },
+      m().workflow.statusMenu.done(`#${found.number}`, statusLabel(status))
+    ).then((done) => {
+      if (done && path !== ticketPath.value)
+        notifyBoard(m().workflow.statusMenu.done(`#${found.number}`, statusLabel(status)))
       return done
     })
   }
@@ -1232,22 +1362,44 @@ export const useWorkflowStore = defineStore('workflow', () => {
    * `message`, was der Dialog selbst zeigt. Ein Erfolg erscheint unter dem
    * Kopf des Boards.
    */
-  async function setSunset(id: string, reason: string | undefined, options: { restoreTickets?: boolean } = {}): Promise<{ ok: boolean; message?: string }> {
+  async function setSunset(
+    id: string,
+    reason: string | undefined,
+    options: { restoreTickets?: boolean } = {}
+  ): Promise<{ ok: boolean; message?: string }> {
     const text = m().workflow
     const reviving = reason === undefined
     try {
-      const result = await api.workflow.sunsetFeature({ feature: id, reason, ...(reviving && options.restoreTickets ? { restoreTickets: true } : {}) })
+      const result = await api.workflow.sunsetFeature({
+        feature: id,
+        reason,
+        ...(reviving && options.restoreTickets ? { restoreTickets: true } : {})
+      })
       if (result.kind === 'saved') {
         // Was das offene Ticket zuletzt meldete, stimmt danach nicht mehr.
         showNotice('ticket', undefined)
-        notifyBoard(!reviving ? text.sunset.done(result.tickets) : options.restoreTickets ? text.board.revivedRestored(result.tickets) : text.board.revived)
+        notifyBoard(
+          !reviving
+            ? text.sunset.done(result.tickets)
+            : options.restoreTickets
+              ? text.board.revivedRestored(result.tickets)
+              : text.board.revived
+        )
         return { ok: true }
       }
       if (result.kind === 'refused') return { ok: false, message: text.sunset[result.reason] }
-      return { ok: false, message: reviving ? text.restore.failed(result.message, result.tickets) : text.sunset.failed(result.message, result.tickets) }
+      return {
+        ok: false,
+        message: reviving
+          ? text.restore.failed(fileProblemMessage(result), result.tickets)
+          : text.sunset.failed(fileProblemMessage(result), result.tickets)
+      }
     } catch (error) {
       reportError(reviving ? 'Feature wiederbeleben' : 'Feature einstellen', error)
-      return { ok: false, message: reviving ? text.restore.failed(errorText(error), 0) : text.sunset.failed(errorText(error), 0) }
+      return {
+        ok: false,
+        message: reviving ? text.restore.failed(errorText(error), 0) : text.sunset.failed(errorText(error), 0)
+      }
     }
   }
 

@@ -109,7 +109,10 @@ describe('readPreview', () => {
     const fileLinked = await tryFileSymlink(join(root, 'geheim.txt'), join(environment, 'raus.txt'))
     await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
     if (fileLinked) {
-      expect(await readPreview(environmentFiles, environment, 'raus.txt')).toEqual({ kind: 'unavailable', reason: 'outside' })
+      expect(await readPreview(environmentFiles, environment, 'raus.txt')).toEqual({
+        kind: 'unavailable',
+        reason: 'outside'
+      })
     }
     expect(await readPreview(environmentFiles, environment, 'raus-ordner/geheim.txt')).toEqual({
       kind: 'unavailable',

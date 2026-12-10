@@ -30,10 +30,16 @@ const words = computed(() => t.value.workflow.templates.manage)
     <template v-if="removable">
       <span v-if="confirming" class="remove-confirm" role="alert">
         <span>{{ words.removeQuestion(name) }}</span>
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('confirm', false)">{{ words.keep }}</button>
-        <button type="button" class="button danger" :disabled="busy" @click="emit('remove')">{{ words.removeConfirm }}</button>
+        <button type="button" class="button quiet" :disabled="busy" @click="emit('confirm', false)">
+          {{ words.keep }}
+        </button>
+        <button type="button" class="button danger" :disabled="busy" @click="emit('remove')">
+          {{ words.removeConfirm }}
+        </button>
       </span>
-      <button v-else type="button" class="button" :disabled="busy" @click="emit('confirm', true)">{{ words.remove }}</button>
+      <button v-else type="button" class="button" :disabled="busy" @click="emit('confirm', true)">
+        {{ words.remove }}
+      </button>
     </template>
   </div>
 </template>

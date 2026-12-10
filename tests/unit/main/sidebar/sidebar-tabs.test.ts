@@ -10,7 +10,11 @@ const electron = vi.hoisted(() => ({ userData: '' }))
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Modul: wie ein neuer Start der App. */
-const fresh = async () => createSidebarTabs(createAppData((name) => `${electron.userData}/${name}`), log)
+const fresh = async () =>
+  createSidebarTabs(
+    createAppData((name) => `${electron.userData}/${name}`),
+    log
+  )
 
 describe('Reiter der Seitenleiste je Ordner merken (session-baum-seitenleiste/42, technik/144)', () => {
   let file: string
@@ -30,6 +34,7 @@ describe('Reiter der Seitenleiste je Ordner merken (session-baum-seitenleiste/42
     first.setSidebarTab('/projekte/a', 'sessions')
     first.setSidebarTab('/projekte/b', 'explorer')
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
       anderes: 1,
       sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'explorer' }
     })
@@ -45,7 +50,10 @@ describe('Reiter der Seitenleiste je Ordner merken (session-baum-seitenleiste/42
   })
 
   it('ignoriert ungültige Reiter und eine kaputte Datei', async () => {
-    writeFileSync(file, JSON.stringify({ sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'irgendwas', '/projekte/c': 3 } }))
+    writeFileSync(
+      file,
+      JSON.stringify({ sidebarTabs: { '/projekte/a': 'sessions', '/projekte/b': 'irgendwas', '/projekte/c': 3 } })
+    )
     expect((await fresh()).sidebarTabs()).toEqual({ '/projekte/a': 'sessions' })
     writeFileSync(file, '{kaputt')
     expect((await fresh()).sidebarTabs()).toEqual({})

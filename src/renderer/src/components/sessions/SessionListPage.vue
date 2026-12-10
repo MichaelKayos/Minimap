@@ -32,10 +32,15 @@ const state = computed(() => listState(!!store.failure, props.sessions))
 <template>
   <div class="session-list">
     <header>
-      <button type="button" class="button quiet back" :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')" @click="$emit('back')">
+      <button
+        type="button"
+        class="button quiet back back-link"
+        :title="shortcut.titled(t.sessionDialogs.lists.backToGrid, 'backToGrid')"
+        @click="$emit('back')"
+      >
         <AppIcon name="back" /> {{ t.sessionDialogs.lists.grid }}
       </button>
-      <h1>{{ title }}</h1>
+      <h1 class="page-title">{{ title }}</h1>
     </header>
     <div class="body">
       <div v-if="store.failure" class="notice" role="alert">
@@ -68,20 +73,6 @@ header {
   align-items: flex-start;
   gap: 6px;
   padding: var(--page-top-back) var(--list-padding) 0;
-}
-
-/* „← Raster“ wie „← Features“ über dem Board: leise, bündig mit der Überschrift. */
-.back {
-  min-height: 28px;
-  margin-left: -8px;
-  padding: 0 8px;
-}
-
-h1 {
-  margin: 0;
-  font-size: var(--text-display);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
 }
 
 .body {

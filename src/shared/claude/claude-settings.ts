@@ -34,8 +34,7 @@ export interface SettingsFile {
 }
 
 /** Ein leerer Text gilt wie nicht gesetzt. */
-const asText = (value: unknown): string | undefined =>
-  typeof value === 'string' && value ? value : undefined
+const asText = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined)
 
 function first<T>(files: readonly SettingsFile[], pick: (file: SettingsFile) => T | undefined): T | undefined {
   for (const file of files) {
@@ -106,8 +105,7 @@ function effortOf(
 }
 
 function permissionModeOf(files: readonly SettingsFile[]): string | undefined {
-  const permissions = (file: SettingsFile): Record<string, unknown> =>
-    asObject(file.content['permissions'])
+  const permissions = (file: SettingsFile): Record<string, unknown> => asObject(file.content['permissions'])
   const mode = first(files, (file) => {
     const value = asText(permissions(file)['defaultMode'])
     // „default“ ist ein anderer Name für „manual“.

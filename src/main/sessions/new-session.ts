@@ -8,25 +8,20 @@ import { messages } from '../../shared/i18n/current'
 import type { StartSessionResult } from '../../shared/session'
 import type { StartPhase } from '../../shared/session-progress'
 import { timeOperation } from '../../shared/util/timing'
-import { backgroundedAttachId, newSessionArguments } from '../../shared/claude/claude-cli'
-import { bypassDisclaimerArguments, commandNames } from '../adapters/claude-cli'
-import { resolveFolder } from '../environment/folders'
+import { pathPlatformFor } from '../../shared/path-containment'
+import {
+  backgroundedAttachId,
+  bypassDisclaimerArguments,
+  commandNames,
+  newSessionArguments
+} from '../../shared/claude/claude-cli'
+import { resolveFolder } from '../environment'
 import type { AttachId, Backgrounded, ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
-import { isAttached } from '../terminal/terminals'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Terminals } from '../terminal'
 import type { Page } from '../ports/page'
-
-/** Die laufenden Starts, mit dem Fenster, das sie verlangt hat. */
-const pending = new Map<Promise<StartSessionResult>, Page>()
-/**
- * Neue Sessions, die ihr Fenster noch nicht angehängt hat. Nur dieses darf es:
- * Sonst käme ihm ein anderes Fenster derselben Ordner zuvor. Dazu die kurze
- * ID aus dem Start: `claude agents` nennt eine frische Session oft noch nicht.
- */
-const reserved = new Map<string, { owner: Page; attachId: AttachId }>()
 
 export type { StartInput }
 
@@ -39,8 +34,13 @@ export interface NewSessionDependencies {
   files: EnvironmentFiles
   /** Die volle ID zu einer kurzen, nach `claude agents`. */
   sessionIdOf(attachId: string): Promise<string | undefined>
-  /** Der Bereich des Fensters, dem die Reservierung gehört (`page/window-scope.ts`). */
-  scopeOf: ScopeOf
+  /**
+   * Der Zugang zu den Sessions (`terminal/terminals.ts`): Solange ein Start läuft,
+   * warten Anhängen in seiner Umgebung; danach ist die neue Session seinem Fenster
+   * reserviert, mit der kurzen ID aus dem Start (`claude agents` nennt eine
+   * frische Session oft noch nicht).
+   */
+  terminals: Pick<Terminals, 'beginStart'>
 }
 
 /**
@@ -134,10 +134,11 @@ async function start(
     )
     if (found) return { sessionId: found, attachId }
   }
-  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId))
-    .catch((error: unknown) => {
+  const sessionId = await timeOperation('sessions:start.identify', () => sessionIdOf(attachId)).catch(
+    (error: unknown) => {
       throw new Failed('cli-failed', `${text.listFailed(attachId)}\n${String(error)}`)
-    })
+    }
+  )
   if (!sessionId) throw new Failed('cli-failed', `${text.notListed(attachId)}\n${output}`)
   return { sessionId, attachId }
 }
@@ -155,48 +156,15 @@ export function startNewSession(
   progress: (phase: StartPhase) => void = () => {},
   viaTerminal?: RunInTerminal
 ): Promise<StartSessionResult> {
-  const result: Promise<StartSessionResult> = start(dependencies, environmentPath, input, progress, viaTerminal)
-    .then(
-      ({ sessionId, attachId }): StartSessionResult => {
-        // Ihr Fenster kann sie schon angehängt haben, weil sie im Hintergrund läuft.
-        if (!owner.isDestroyed() && !isAttached(sessionId)) {
-          reserved.set(sessionId, { owner, attachId })
-          reservedOfWindow.of(dependencies.scopeOf(owner), () => ({ dispose: () => releaseNewSessionsOf(owner) }))
-        }
-        return { ok: true, sessionId }
-      },
-      (error: unknown): StartSessionResult => ({
-        ok: false,
-        failure: failureOf(error)
-      })
-    )
-    .finally(() => pending.delete(result))
-  pending.set(result, owner)
-  return result
-}
-
-/**
- * Darf `asking` die Session anhängen? Läuft gerade ein Start eines anderen
- * Fensters, wartet das darauf: Erst danach steht fest, welche Session neu ist.
- * Hat `asking` sie gerade gestartet, kommt ihre kurze ID aus dem Start mit.
- */
-export async function mayAttach(
-  sessionId: string,
-  asking: Page
-): Promise<false | { attachId?: AttachId | undefined }> {
-  await Promise.all([...pending].filter(([, owner]) => owner.id !== asking.id).map(([result]) => result))
-  const reservation = reserved.get(sessionId)
-  if (reservation && reservation.owner.id !== asking.id) return false
-  reserved.delete(sessionId)
-  return { attachId: reservation?.attachId }
-}
-
-/** Was ein Fenster reserviert hat, endet mit seinem Bereich. */
-const reservedOfWindow = new WindowPart<Disposable>()
-
-/** Gibt frei, was ein Fenster noch nicht angehängt hat. */
-export function releaseNewSessionsOf(owner: Page): void {
-  for (const [sessionId, reservation] of reserved) {
-    if (reservation.owner.id === owner.id) reserved.delete(sessionId)
-  }
+  const done = dependencies.terminals.beginStart(owner, environmentPath, pathPlatformFor(dependencies.platform.id))
+  return start(dependencies, environmentPath, input, progress, viaTerminal).then(
+    ({ sessionId, attachId }): StartSessionResult => {
+      done({ id: sessionId, attachId })
+      return { ok: true, sessionId }
+    },
+    (error: unknown): StartSessionResult => {
+      done()
+      return { ok: false, failure: failureOf(error) }
+    }
+  )
 }

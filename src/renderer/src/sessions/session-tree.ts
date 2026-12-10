@@ -3,6 +3,8 @@
  * Überschriften, darunter die Sessions, die das Ticket führt, und Sessions,
  * die aus einer anderen gestartet wurden, unter dieser. Beendete ohne
  * laufende Nachkommen fassen sich je Ebene zu „n beendet“ zusammen.
+ * Sessions ohne Ticket, die gerade in der Claude-Desktop-App oder VS Code
+ * laufen und sich hier nur lesen lassen, stehen getrennt unter „In anderer App“.
  *
  * Nur Daten: `sessionTree` baut die Knoten, `visibleRows` legt sie für die
  * Anzeige flach, mit Ebene und Auf- oder Zugeklapptem.
@@ -13,7 +15,7 @@ import type { Feature, Ticket } from '../../../shared/workflow/model'
 
 /** Was der Baum von einer Session braucht. */
 export type TreeSession = Pick<Session, 'id' | 'status' | 'archived' | 'lastActivity'> &
-  Partial<Pick<Session, 'replaces' | 'startedFrom'>>
+  Partial<Pick<Session, 'replaces' | 'startedFrom' | 'hostApp'>>
 
 interface SessionNode<S extends TreeSession = TreeSession> {
   kind: 'session'
@@ -43,8 +45,8 @@ interface TicketNode<S extends TreeSession = TreeSession> {
 }
 
 interface GroupNode<S extends TreeSession = TreeSession> {
-  /** Ein Feature oder „Ohne Ticket“ (`loose`). */
-  kind: 'feature' | 'loose'
+  /** Ein Feature, „Ohne Ticket“ (`loose`) oder „In anderer App“ (`hosted`). */
+  kind: 'feature' | 'loose' | 'hosted'
   key: string
   title: string
   needsYou: boolean
@@ -69,6 +71,13 @@ export interface TreeInput<S extends TreeSession> {
 export const RECENT_ENDED_MS = 7 * 24 * 60 * 60 * 1000
 
 export const LOOSE_KEY = 'f:loose'
+export const HOSTED_KEY = 'f:hosted'
+
+/** Die Überschriften der Gruppen ohne Ticket, in der Sprache der App. */
+interface GroupTitles {
+  loose: string
+  hosted: string
+}
 
 const isEnded = (session: TreeSession): boolean => session.status === 'ended'
 
@@ -142,20 +151,35 @@ function sessionNode<S extends TreeSession>(session: S, context: Context<S>, all
   return { kind: 'session', key, session, title, hit, children: fold(kids, key, context.searching) }
 }
 
-function sessionNodes<S extends TreeSession>(list: readonly S[], context: Context<S>, parentKey: string, all: boolean): TreeNode<S>[] {
-  return fold(list.flatMap((session) => sessionNode(session, context, all) ?? []), parentKey, context.searching)
+function sessionNodes<S extends TreeSession>(
+  list: readonly S[],
+  context: Context<S>,
+  parentKey: string,
+  all: boolean
+): TreeNode<S>[] {
+  return fold(
+    list.flatMap((session) => sessionNode(session, context, all) ?? []),
+    parentKey,
+    context.searching
+  )
 }
 
 /** Braucht irgendeine Session darunter dich, auch eingeklappt? */
 function needsYouIn(nodes: readonly TreeNode[]): boolean {
-  return nodes.some((node) =>
-    (node.kind === 'session' && node.session.status === 'needs-you') ||
-    ('children' in node && needsYouIn(node.children)))
+  return nodes.some(
+    (node) =>
+      (node.kind === 'session' && node.session.status === 'needs-you') ||
+      ('children' in node && needsYouIn(node.children))
+  )
 }
 
 type TicketInput = TreeInput<TreeSession>['tickets'][number]
 
-/** Die oberste Ebene je Ticket und die Sessions ohne Ticket. */
+/**
+ * Die oberste Ebene je Ticket und die Sessions ohne Ticket; von diesen getrennt
+ * die, die gerade in einer anderen App laufen. Es zählt nur die oberste Session:
+ * Ihre Nachkommen bleiben unter ihr.
+ */
 function placeRoots<S extends TreeSession>(roots: S[], tickets: readonly TicketInput[], sessions: readonly S[]) {
   const find = sessionLookup(sessions)
   const ticketOf = new Map<string, TicketInput>()
@@ -167,15 +191,22 @@ function placeRoots<S extends TreeSession>(roots: S[], tickets: readonly TicketI
   }
   const byTicket = new Map<TicketInput, S[]>()
   const loose: S[] = []
+  const hosted: S[] = []
   for (const session of roots) {
     const ticket = ticketOf.get(session.id)
-    if (!ticket) loose.push(session)
-    else byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), session])
+    if (ticket) byTicket.set(ticket, [...(byTicket.get(ticket) ?? []), session])
+    else if (session.hostApp) hosted.push(session)
+    else loose.push(session)
   }
-  return { byTicket, loose }
+  return { byTicket, loose, hosted }
 }
 
-function ticketNode<S extends TreeSession>(ticket: TicketInput, featureTitle: string, roots: S[], context: Context<S>): TicketNode<S> | undefined {
+function ticketNode<S extends TreeSession>(
+  ticket: TicketInput,
+  featureTitle: string,
+  roots: S[],
+  context: Context<S>
+): TicketNode<S> | undefined {
   const { query } = context.input
   const hit = matches(ticket.title, query) || matches(ticket.number, query)
   const all = hit || matches(featureTitle, query) || matches(ticket.feature, query)
@@ -194,7 +225,8 @@ function featureNodes<S extends TreeSession>(byTicket: Map<TicketInput, S[]>, co
   const ids = [...new Set([...byTicket.keys()].map(({ feature }) => feature))].sort((a, b) => order(a) - order(b))
   return ids.flatMap((id): TreeNode<S>[] => {
     const title = features.find((feature) => feature.id === id)?.title || id
-    const tickets = [...byTicket.keys()].filter(({ feature }) => feature === id)
+    const tickets = [...byTicket.keys()]
+      .filter(({ feature }) => feature === id)
       .sort((a, b) => Number(a.number) - Number(b.number) || a.number.localeCompare(b.number))
     const nodes = tickets.flatMap((ticket) => ticketNode(ticket, title, byTicket.get(ticket) ?? [], context) ?? [])
     if (!nodes.length) return []
@@ -204,8 +236,19 @@ function featureNodes<S extends TreeSession>(byTicket: Map<TicketInput, S[]>, co
   })
 }
 
-/** Der ganze Baum. `looseTitle` ist „Ohne Ticket“ in der Sprache der App. */
-export function sessionTree<S extends TreeSession>(input: TreeInput<S>, looseTitle: string): TreeNode<S>[] {
+function groupNode<S extends TreeSession>(
+  kind: 'loose' | 'hosted',
+  key: string,
+  title: string,
+  list: S[],
+  context: Context<S>
+): GroupNode<S>[] {
+  const children = sessionNodes(list, context, key, false)
+  return children.length ? [{ kind, key, title, needsYou: needsYouIn(children), hit: false, children }] : []
+}
+
+/** Der ganze Baum. */
+export function sessionTree<S extends TreeSession>(input: TreeInput<S>, titles: GroupTitles): TreeNode<S>[] {
   const parentOf = parents(input.sessions)
   const shown = shownSessions(input, parentOf)
   const visible = new Set(shown)
@@ -218,13 +261,12 @@ export function sessionTree<S extends TreeSession>(input: TreeInput<S>, looseTit
   }
   const query = input.query?.trim() || undefined
   const context: Context<S> = { input: { ...input, query }, childrenOf, searching: !!query }
-  const { byTicket, loose } = placeRoots(roots, input.tickets, input.sessions)
-  const nodes = featureNodes(byTicket, context)
-  const looseNodes = sessionNodes(loose, context, LOOSE_KEY, false)
-  if (looseNodes.length) {
-    nodes.push({ kind: 'loose', key: LOOSE_KEY, title: looseTitle, needsYou: needsYouIn(looseNodes), hit: false, children: looseNodes })
-  }
-  return nodes
+  const { byTicket, loose, hosted } = placeRoots(roots, input.tickets, input.sessions)
+  return [
+    ...featureNodes(byTicket, context),
+    ...groupNode('loose', LOOSE_KEY, titles.loose, loose, context),
+    ...groupNode('hosted', HOSTED_KEY, titles.hosted, hosted, context)
+  ]
 }
 
 /** Eine Zeile des Baums, wie die Seitenleiste sie zeigt. */
@@ -312,7 +354,9 @@ export function renamedKeys(sessions: readonly Pick<TreeSession, 'id' | 'replace
 
 /** Die Schlüssel nach dem Umbenennen; `undefined`, wenn keiner betroffen ist. */
 export function carriedKeys(keys: ReadonlySet<string>, renamed: ReadonlyMap<string, string>): Set<string> | undefined {
-  return [...keys].some((key) => renamed.has(key)) ? new Set([...keys].map((key) => renamed.get(key) ?? key)) : undefined
+  return [...keys].some((key) => renamed.has(key))
+    ? new Set([...keys].map((key) => renamed.get(key) ?? key))
+    : undefined
 }
 
 /** Ein Stück Text, `hit`: das Gesuchte. */
@@ -359,7 +403,11 @@ export function highlight(text: string, query: string | undefined): TextPart[] {
  * deren Text so beginnt. Derselbe Buchstabe mehrmals springt weiter zur
  * nächsten Zeile mit ihm. `texts` sind je Zeile die sichtbaren Anfänge.
  */
-export function typeAheadIndex(texts: readonly (readonly string[])[], typed: string, index: number): number | undefined {
+export function typeAheadIndex(
+  texts: readonly (readonly string[])[],
+  typed: string,
+  index: number
+): number | undefined {
   if (!typed) return undefined
   const repeated = [...typed].every((character) => character === typed[0])
   const prefix = (repeated ? typed[0]! : typed).toLocaleLowerCase()

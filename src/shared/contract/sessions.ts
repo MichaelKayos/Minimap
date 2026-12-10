@@ -20,80 +20,106 @@ import { failure, name, requestId, revision, sessionId } from './values'
 
 const menuAction = v.picklist(sessionMenuCommandIds)
 
-const menuEntries: v.GenericSchema<SessionMenuEntry[]> = v.pipe(v.array(
-  v.object({
-    action: menuAction,
-    label: name,
-    enabled: v.boolean()
-  })
-), v.maxLength(10))
+const menuEntries = schemaOf<SessionMenuEntry[]>()(
+  v.pipe(
+    v.array(
+      v.object({
+        action: menuAction,
+        label: name,
+        enabled: v.boolean()
+      })
+    ),
+    v.maxLength(10)
+  )
+)
 
 const status = v.picklist(sessionStatuses)
 
-const session = schemaOf<Session>()(v.object({
-  id: v.string(),
-  cwd: v.string(),
-  lastActivity: v.number(),
-  archived: v.boolean(),
-  status: v.optional(status),
-  location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
-  origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
-  hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
-  waitingFor: v.optional(v.string()),
-  replaces: v.optional(v.array(v.string())),
-  startedFrom: v.optional(v.string()),
-  title: v.optional(v.string()),
-  model: v.optional(v.string()),
-  lastMessage: v.optional(v.string()),
-  recentMessages: v.optional(v.array(v.string())),
-  subagents: v.optional(v.array(v.object({
+const session = schemaOf<Session>()(
+  v.object({
     id: v.string(),
-    name: v.string(),
-    status: v.picklist(['running', 'finished', 'unknown'])
-  })))
-}))
+    cwd: v.string(),
+    lastActivity: v.number(),
+    archived: v.boolean(),
+    status: v.optional(status),
+    location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
+    origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
+    hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
+    waitingFor: v.optional(v.string()),
+    replaces: v.optional(v.array(v.string())),
+    startedFrom: v.optional(v.string()),
+    title: v.optional(v.string()),
+    model: v.optional(v.string()),
+    lastMessage: v.optional(v.string()),
+    recentMessages: v.optional(v.array(v.string())),
+    subagents: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          status: v.picklist(['running', 'finished', 'unknown'])
+        })
+      )
+    )
+  })
+)
 
 const sessionList = schemaOf<SessionList>()(v.object({ revision, sessions: v.array(session) }))
 
-const history = schemaOf<HistoryEntry[]>()(v.array(v.variant('kind', [
-  v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
-  v.object({ kind: v.literal('tool'), name: v.string(), subagent: v.boolean() })
-])))
+const history = schemaOf<HistoryEntry[]>()(
+  v.array(
+    v.variant('kind', [
+      v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
+      v.object({ kind: v.literal('tool'), name: v.string(), subagent: v.boolean() })
+    ])
+  )
+)
 
-const overviews = schemaOf<SessionOverviews>()(v.record(v.string(), v.object({ count: v.number(), status: v.optional(status) })))
+const overviews = schemaOf<SessionOverviews>()(
+  v.record(v.string(), v.object({ count: v.number(), status: v.optional(status) }))
+)
 
-const resumeResult = schemaOf<ResumeSessionResult>()(v.variant('outcome', [
-  v.object({ outcome: v.literal('resumed') }),
-  v.object({ outcome: v.literal('elsewhere') }),
-  v.object({ outcome: v.literal('failed'), failure })
-]))
+const resumeResult = schemaOf<ResumeSessionResult>()(
+  v.variant('outcome', [
+    v.object({ outcome: v.literal('resumed') }),
+    v.object({ outcome: v.literal('elsewhere') }),
+    v.object({ outcome: v.literal('failed'), failure })
+  ])
+)
 
-const renameResult = schemaOf<RenameSessionResult>()(v.variant('ok', [
-  v.object({ ok: v.literal(true) }),
-  v.object({ ok: v.literal(false), failure })
-]))
+const renameResult = schemaOf<RenameSessionResult>()(
+  v.variant('ok', [v.object({ ok: v.literal(true) }), v.object({ ok: v.literal(false), failure })])
+)
 
-const stopQuestion = schemaOf<StopQuestion>()(v.object({ requestId: v.number(), message: v.string(), detail: v.string() }))
+const stopQuestion = schemaOf<StopQuestion>()(
+  v.object({ requestId: v.number(), message: v.string(), detail: v.string() })
+)
 
-const progress = schemaOf<SessionProgress>()(v.variant('kind', [
-  v.object({ kind: v.literal('start'), requestId: v.number(), phase: v.picklist(['preparing', 'launching', 'discovering']) }),
-  v.object({
-    kind: v.literal('stop'),
-    requestId: v.number(),
-    sessionId: v.string(),
-    phase: v.picklist(['checking', 'confirming', 'disconnecting', 'verifying', 'stopping'])
-  })
-]))
+const progress = schemaOf<SessionProgress>()(
+  v.variant('kind', [
+    v.object({
+      kind: v.literal('start'),
+      requestId: v.number(),
+      phase: v.picklist(['preparing', 'launching', 'discovering'])
+    }),
+    v.object({
+      kind: v.literal('stop'),
+      requestId: v.number(),
+      sessionId: v.string(),
+      phase: v.picklist(['checking', 'confirming', 'disconnecting', 'verifying', 'stopping'])
+    })
+  ])
+)
 
 export const sessions = {
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
-  list: request('sessions.list', { in: none, out: sessionList }),
+  list: request('sessions.list', { in: none, out: sessionList, reads: true }),
   /** Jede neue Liste. `revision` ist derselbe Zähler wie bei `list`. */
   changed: event('sessions.changed', sessionList),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
-  history: request('sessions.history', { in: sessionId, out: history }),
+  history: request('sessions.history', { in: sessionId, out: history, reads: true }),
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
-  overviews: request('sessions.overviews', { in: none, out: overviews }),
+  overviews: request('sessions.overviews', { in: none, out: overviews, reads: true }),
   /** Jeder neue Stand der Übersichten. */
   overviewsChanged: event('sessions.overviews-changed', overviews),
   /**
@@ -128,7 +154,10 @@ export const sessions = {
   /** Archiviert eine Session der Umgebung über das Agent SDK (Session-Baum, sessions/42). */
   archive: request('sessions.archive', { in: sessionId, out: schemaOf<ArchiveSessionResult>()(renameResult) }),
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
-  showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }) }),
+  showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }), reads: true }),
   /** Was im Rechtsklick-Menü gewählt wurde. */
-  menuChosen: event('sessions.menu-chosen', schemaOf<SessionMenuChoice>()(v.object({ sessionId: v.string(), action: menuAction })))
+  menuChosen: event(
+    'sessions.menu-chosen',
+    schemaOf<SessionMenuChoice>()(v.object({ sessionId: v.string(), action: menuAction }))
+  )
 }

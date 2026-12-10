@@ -86,7 +86,8 @@ export function groupHistory(entries: readonly HistoryEntry[]): ReadingRow[] {
       return
     }
     const last = rows.at(-1)
-    const row = last?.kind === 'tools' ? last : { kind: 'tools' as const, tools: [], count: 0, subagents: 0, key: index }
+    const row =
+      last?.kind === 'tools' ? last : { kind: 'tools' as const, tools: [], count: 0, subagents: 0, key: index }
     if (row !== last) rows.push(row)
     row.count += 1
     if (entry.subagent) row.subagents += 1
@@ -112,6 +113,8 @@ export function toolLabel(name: string): string {
 
 /** „Read ×4, Edit, update plan …“: die ersten Werkzeuge mit Zahl, der Rest als Auslassung. */
 export function toolSummary(tools: readonly ToolTally[], shown = TOOL_NAMES_SHOWN): string {
-  const parts = tools.slice(0, shown).map(({ name, count }) => (count > 1 ? `${toolLabel(name)} ×${count}` : toolLabel(name)))
+  const parts = tools
+    .slice(0, shown)
+    .map(({ name, count }) => (count > 1 ? `${toolLabel(name)} ×${count}` : toolLabel(name)))
   return tools.length > shown ? `${parts.join(', ')} …` : parts.join(', ')
 }

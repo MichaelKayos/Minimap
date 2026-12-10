@@ -20,14 +20,7 @@ export const models = Object.keys(modelAliases) as readonly Model[]
 export const efforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 /** In der Reihenfolge des Dialogs: `bypassPermissions` steht unten. */
-export const permissionModes = [
-  'manual',
-  'acceptEdits',
-  'plan',
-  'auto',
-  'dontAsk',
-  'bypassPermissions'
-] as const
+export const permissionModes = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions'] as const
 
 export type Effort = (typeof efforts)[number]
 export type PermissionMode = (typeof permissionModes)[number]

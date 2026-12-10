@@ -29,7 +29,8 @@ describe('Tasten am Teiler', () => {
   })
 
   it('lässt andere Tasten liegen', () => {
-    for (const key of ['Tab', 'Enter', ' ', 'a', 'PageUp']) expect(dividerKeyTarget(key, true, 50, bounds)).toBeUndefined()
+    for (const key of ['Tab', 'Enter', ' ', 'a', 'PageUp'])
+      expect(dividerKeyTarget(key, true, 50, bounds)).toBeUndefined()
   })
 })
 

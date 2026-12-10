@@ -9,7 +9,10 @@ afterEach(() => {
 })
 
 function mountMenu(props: { light?: boolean; disabled?: boolean } = {}) {
-  const { wrapper } = mountWithApp(BoardNewMenu, { props: { light: props.light ?? true, disabled: props.disabled ?? false }, attach: true })
+  const { wrapper } = mountWithApp(BoardNewMenu, {
+    props: { light: props.light ?? true, disabled: props.disabled ?? false },
+    attach: true
+  })
   mounted.push(wrapper)
   return wrapper
 }

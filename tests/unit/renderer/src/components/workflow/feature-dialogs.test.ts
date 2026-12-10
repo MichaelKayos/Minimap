@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { ticket } from '../../../../builders'
-import { affectedTickets, canSaveEdit, canSunset, editDirty, editEffect, restoresTickets, SHOWN_TICKETS } from '../../../../../../src/renderer/src/components/workflow/feature-dialogs'
+import {
+  affectedTickets,
+  canSaveEdit,
+  canSunset,
+  editDirty,
+  editEffect,
+  restoresTickets,
+  SHOWN_TICKETS
+} from '../../../../../../src/renderer/src/components/workflow/feature-dialogs'
 
 const alpha = { title: 'Alpha', description: 'Erstes Feature.' }
 
@@ -45,7 +53,10 @@ describe('Knöpfe', () => {
 describe('editEffect', () => {
   it('ordnet jedes Ergebnis zu', () => {
     expect(editEffect({ kind: 'saved' })).toEqual({ kind: 'saved' })
-    expect(editEffect({ kind: 'failed', message: 'x' })).toEqual({ kind: 'writeFailed', message: 'x' })
+    expect(editEffect({ kind: 'failed', reason: 'locked', entry: 'a/spec.md' })).toEqual({
+      kind: 'writeFailed',
+      message: 'a/spec.md: Ein anderes Programm hält die Datei.'
+    })
     expect(editEffect({ kind: 'changed' })).toEqual({ kind: 'changed' })
     expect(editEffect({ kind: 'refused', reason: 'outside' })).toEqual({ kind: 'outside' })
     expect(editEffect({ kind: 'refused', reason: 'gone' })).toEqual({ kind: 'gone' })
@@ -53,10 +64,18 @@ describe('editEffect', () => {
 })
 
 describe('affectedTickets', () => {
-  const many = (count: number) => Array.from({ length: count }, (_, index) => ticket({ number: String(index + 1).padStart(2, '0'), path: `t${index}.md` }))
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      ticket({ number: String(index + 1).padStart(2, '0'), path: `t${index}.md` })
+    )
 
   it('zählt nur offene Tickets', () => {
-    const { affected } = affectedTickets([...many(2), ticket({ status: 'resolved' }), ticket({ status: 'wontfix' }), ticket({ status: 'archived' })])
+    const { affected } = affectedTickets([
+      ...many(2),
+      ticket({ status: 'resolved' }),
+      ticket({ status: 'wontfix' }),
+      ticket({ status: 'archived' })
+    ])
     expect(affected).toHaveLength(2)
   })
 

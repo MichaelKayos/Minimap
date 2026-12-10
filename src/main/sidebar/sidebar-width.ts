@@ -12,7 +12,15 @@ import type { Logger } from '../ports/logger'
 const KEY = 'sidebarWidth'
 
 /** Die Breite, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createSidebarWidth({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
+export function createSidebarWidth({
+  appData,
+  broadcast,
+  log
+}: {
+  appData: AppData
+  broadcast: Broadcast
+  log: Pick<Logger, 'error'>
+}) {
   let loaded = false
   let current: number | undefined
 

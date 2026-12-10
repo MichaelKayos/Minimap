@@ -19,7 +19,7 @@ const t = useMessages()
     v-slot="{ close, answer }"
     once
     required
-    class="modal-dialog simple-dialog question-dialog stop-question"
+    class="modal-dialog question-dialog stop-question"
     role="alertdialog"
     aria-labelledby="stop-question-title"
     aria-describedby="stop-question-detail"
@@ -27,12 +27,7 @@ const t = useMessages()
   >
     <header class="dialog-heading">
       <h1 id="stop-question-title">{{ props.question.message }}</h1>
-      <button
-        type="button"
-        class="button quiet close"
-        :aria-label="t.sessionDialogs.closeDialog"
-        @click="close"
-      >
+      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="close">
         <AppIcon name="close" />
       </button>
     </header>
@@ -45,13 +40,15 @@ const t = useMessages()
       <button type="button" class="button quiet cancel" autofocus @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button danger confirm" @click="answer(() => emit('answer', true))">{{ t.sessionDialogs.stop.stop }}</button>
+      <button type="button" class="button danger confirm" @click="answer(() => emit('answer', true))">
+        {{ t.sessionDialogs.stop.stop }}
+      </button>
     </div>
   </ModalDialog>
 </template>
 
 <style scoped>
-/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in dialog.css. */
+/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog` und `question-dialog` in styles/dialogs.css. */
 .stop-question {
   width: min(430px, calc(100vw - 24px));
 }

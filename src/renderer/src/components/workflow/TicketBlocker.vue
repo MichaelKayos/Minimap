@@ -21,6 +21,8 @@ const t = useMessages()
     :aria-label="t.workflow.board.blockerOpen(label)"
     :title="ticket.title"
     @click="workflow.openTicket(ticket.path)"
-  >{{ label }}</button>
+  >
+    {{ label }}
+  </button>
   <span v-else class="blocker missing">{{ label }}</span>
 </template>

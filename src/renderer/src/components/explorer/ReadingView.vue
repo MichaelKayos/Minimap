@@ -66,7 +66,10 @@ const toEnd = (): void => scroller.value?.scrollTo({ top: scroller.value.scrollH
 function topLine(el: HTMLElement): { index: number; offset: number } | undefined {
   const top = el.getBoundingClientRect().top
   const lines = Array.from(el.children)
-  const index = topLineIndex(lines.map((line) => line.getBoundingClientRect().bottom), top)
+  const index = topLineIndex(
+    lines.map((line) => line.getBoundingClientRect().bottom),
+    top
+  )
   return index === undefined ? undefined : { index, offset: lines[index]!.getBoundingClientRect().top - top }
 }
 
@@ -100,7 +103,8 @@ const rendered = shallowRef(new Map<string, string | null>())
 type MessageEntry = Extract<HistoryEntry, { kind: 'message' }>
 /** Das HTML einer Nachricht; fehlt es, steht sie als Klartext da. */
 const htmlOf = (entry: MessageEntry): string | null | undefined => rendered.value.get(entry.text)
-const authorOf = (entry: MessageEntry): string => (entry.role === 'user' ? t.value.files.reading.you : t.value.files.reading.claude)
+const authorOf = (entry: MessageEntry): string =>
+  entry.role === 'user' ? t.value.files.reading.you : t.value.files.reading.claude
 /** Nach einem Fehler steht nur die Meldung da, nicht der Verlauf von davor. */
 const shownRows = computed(() => (failure.value ? [] : groupHistory(history.value ?? [])))
 /**
@@ -131,9 +135,7 @@ let rendering = false
 const renderer = createRenderer((job, result) => {
   rendering = false
   if (job.kind !== 'markdowns') return
-  const shown = new Set(
-    history.value?.flatMap((entry) => (entry.kind === 'message' ? [entry.text] : []))
-  )
+  const shown = new Set(history.value?.flatMap((entry) => (entry.kind === 'message' ? [entry.text] : [])))
   const merged = mergeRendered({
     before: { rendered: rendered.value, current },
     shown,
@@ -206,8 +208,8 @@ onUnmounted(() => renderer.close())
     />
     <SubagentStrip :subagents="session?.subagents" />
     <HandoverPanel v-if="handoverShown && session" ref="handover" :session="session" />
-    <p v-if="resumeFailure" class="banner failure" role="alert">
-      {{ t.files.reading.resumeFailed(resumeFailure) }}
+    <p v-if="resumeFailure" class="banner failure" role="alert" :data-failure-kind="resumeFailure.kind">
+      {{ t.files.reading.resumeFailed(resumeFailure.message) }}
     </p>
     <div class="chat-frame">
       <div ref="scroller" class="chat" tabindex="0" :aria-label="t.files.reading.history" @scroll.passive="onScroll">
@@ -218,11 +220,7 @@ onUnmounted(() => renderer.close())
         <LoadingNotice v-else-if="!history" class="notice" :label="t.files.reading.loading" />
         <p v-else-if="!history.length" class="notice">{{ t.files.reading.empty }}</p>
         <template v-for="row in shownRows" :key="row.key">
-          <div
-            v-if="row.kind === 'message'"
-            class="message"
-            :class="[row.entry.role, { plain: !htmlOf(row.entry) }]"
-          >
+          <div v-if="row.kind === 'message'" class="message" :class="[row.entry.role, { plain: !htmlOf(row.entry) }]">
             <span class="author">{{ authorOf(row.entry) }}</span>
             <MarkdownView v-if="htmlOf(row.entry)" class="message-body" :html="htmlOf(row.entry)!" line-numbers />
             <p v-else class="message-body plain">{{ row.entry.text }}</p>

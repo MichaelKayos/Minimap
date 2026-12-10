@@ -11,7 +11,7 @@ import type { Feature, Ticket, WorkflowSnapshot } from '../../src/shared/workflo
 type OpenView = Extract<View, { kind: 'open' }>
 
 /**
- * Eine offene Ansicht (app-rahmen/37): `base` im Feld `p1`, mit `beside` ein
+ * Eine offene Ansicht (app-rahmen/46): `base` im Feld `p1`, mit `beside` ein
  * zweites Feld `p2` an der Seite `side`, aktiv ohne Angabe das zweite.
  */
 export function openView(
@@ -30,16 +30,44 @@ export function session(fields: Partial<Session> = {}): Session {
 
 export function ticket(fields: Partial<Ticket> = {}): Ticket {
   return {
-    path: '.scratch/alpha/issues/01-ticket.md', feature: 'alpha', number: '01', title: 'Ticket', description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [],
-    archivedFrom: '', resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
+    path: '.scratch/alpha/issues/01-ticket.md',
+    feature: 'alpha',
+    number: '01',
+    title: 'Ticket',
+    description: '',
+    type: 'task',
+    status: 'ready-for-agent',
+    statusText: '',
+    stage: '',
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: '',
+    hash: '',
+    ...fields
   }
 }
 
 export function feature(fields: Partial<Feature> = {}): Feature {
   return {
-    id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-    sunset: false, sunsetReason: '', epic: '', specHash: '', ...fields
+    id: 'alpha',
+    path: '.scratch/alpha',
+    title: 'Alpha',
+    description: '',
+    hasSpec: true,
+    hasMap: false,
+    hasIssues: true,
+    sunset: false,
+    sunsetReason: '',
+    epic: '',
+    specHash: '',
+    ...fields
   }
 }
 

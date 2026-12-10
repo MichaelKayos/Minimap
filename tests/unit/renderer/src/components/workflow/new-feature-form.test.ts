@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canCreateFeature, createFeatureRequest, featureFailure, featureSubject, offersComplete, resultPath, shownSlug, slugProblemOf, typedAnything,
+  canCreateFeature,
+  createFeatureRequest,
+  featureFailure,
+  featureSubject,
+  offersComplete,
+  resultPath,
+  shownSlug,
+  slugProblemOf,
+  typedAnything,
   type FeatureFields
 } from '../../../../../../src/renderer/src/components/workflow/new-feature-form'
 
-const fields = (more: Partial<FeatureFields> = {}): FeatureFields => ({ title: '', slug: '', slugEdited: false, description: '', ...more })
+const fields = (more: Partial<FeatureFields> = {}): FeatureFields => ({
+  title: '',
+  slug: '',
+  slugEdited: false,
+  description: '',
+  ...more
+})
 
 describe('Ordnername und Pfadvorschau', () => {
   it('folgt dem Namen, bis der Ordnername von Hand geändert ist', () => {
@@ -64,13 +78,22 @@ describe('featureSubject und Anfrage', () => {
   it('beschreibt das Feature mit Pfad und dem Ticket „Erstes Konzept“', () => {
     expect(featureSubject('.scratch', fields({ title: ' Beta ', description: ' Etwas ' }), 'Erstes Konzept')).toEqual({
       kind: 'feature',
-      feature: { title: 'Beta', path: '.scratch/beta', description: 'Etwas', ticket: '.scratch/beta/issues/01-erstes-konzept.md' }
+      feature: {
+        title: 'Beta',
+        path: '.scratch/beta',
+        description: 'Etwas',
+        ticket: '.scratch/beta/issues/01-erstes-konzept.md'
+      }
     })
   })
 
   it('baut die Anfrage mit gekürzten Texten und dem Ordnernamen', () => {
     expect(createFeatureRequest(fields({ title: ' Beta Ändern ', description: ' x ' }), true, false)).toEqual({
-      slug: 'beta-aendern', title: 'Beta Ändern', description: 'x', complete: true, startSession: false
+      slug: 'beta-aendern',
+      title: 'Beta Ändern',
+      description: 'x',
+      complete: true,
+      startSession: false
     })
   })
 })
@@ -82,12 +105,16 @@ describe('Ergebnisse', () => {
     expect(featureFailure({ kind: 'invalid', reason: 'root' })).toEqual({ kind: 'invalidRoot' })
     expect(featureFailure({ kind: 'invalid', reason: 'name' })).toEqual({ kind: 'invalidName' })
     expect(featureFailure({ kind: 'invalid', reason: 'sunset' })).toEqual({ kind: 'invalidName' })
-    expect(featureFailure({ kind: 'failed', message: 'kaputt', created: ['a'] })).toEqual({ kind: 'partial', message: 'kaputt', created: ['a'] })
+    expect(featureFailure({ kind: 'failed', reason: 'denied', entry: 'a/issues', created: ['a'] })).toEqual({
+      kind: 'partial',
+      message: 'a/issues: Dafür fehlen die Rechte.',
+      created: ['a']
+    })
   })
 
   it('bietet „Fehlendes ergänzen“ nur nach einem Teilzustand an', () => {
-    expect(offersComplete({ kind: 'failed', message: 'x', created: ['a'] })).toBe(true)
-    expect(offersComplete({ kind: 'failed', message: 'x', created: [] })).toBe(false)
+    expect(offersComplete({ kind: 'failed', reason: 'failed', entry: 'a', created: ['a'] })).toBe(true)
+    expect(offersComplete({ kind: 'failed', reason: 'failed', entry: 'a', created: [] })).toBe(false)
     expect(offersComplete({ kind: 'exists', path: 'x' })).toBe(false)
   })
 })

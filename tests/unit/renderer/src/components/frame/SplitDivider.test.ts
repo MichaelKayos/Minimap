@@ -6,7 +6,8 @@ import { arrange, type DividerBox } from '../../../../../../src/renderer/src/ses
 import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import SplitDivider from '../../../../../../src/renderer/src/components/frame/SplitDivider.vue'
 
-const sharesOf = (layout: Layout | undefined): number[] | undefined => (layout?.root.kind === 'split' ? layout.root.shares : undefined)
+const sharesOf = (layout: Layout | undefined): number[] | undefined =>
+  layout?.root.kind === 'split' ? layout.root.shares : undefined
 
 /**
  * Zwei Felder nebeneinander (oder untereinander) in einem Hauptbereich von
@@ -17,7 +18,9 @@ function mountDivider(position: number, edge: 'right' | 'bottom' = 'right') {
   const opened = openView({ kind: 'file', path: 'b.md' })
   const layout = setShare(split(opened.layout, 'p1', edge, 'p2', { kind: 'file', path: 'a.md' }), [], 0, position)
   const box = (): DividerBox => arrange(useViewStore().layout!.root, { width: 1000, height: 600 }).dividers[0]!
-  const mounted = mountWithApp(SplitDivider, { props: { divider: { ...arrange(layout.root, { width: 1000, height: 600 }).dividers[0]! } } })
+  const mounted = mountWithApp(SplitDivider, {
+    props: { divider: { ...arrange(layout.root, { width: 1000, height: 600 }).dividers[0]! } }
+  })
   const mainView = useViewStore()
   mainView.set({ ...opened, layout })
   const redraw = () => mounted.wrapper.setProps({ divider: box() })

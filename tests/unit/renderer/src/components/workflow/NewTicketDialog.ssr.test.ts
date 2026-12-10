@@ -1,25 +1,55 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import type { Feature, Ticket } from '../../../../../../src/shared/workflow/model'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { renderHtml } from '../render.testutil'
 import NewTicketDialog from '../../../../../../src/renderer/src/components/workflow/NewTicketDialog.vue'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const feature: Feature = {
-  id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', epic: '', specHash: ''
+  id: 'alpha',
+  path: '.scratch/alpha',
+  title: 'Alpha',
+  description: '',
+  hasSpec: true,
+  hasMap: false,
+  hasIssues: true,
+  sunset: false,
+  sunsetReason: '',
+  epic: '',
+  specHash: ''
 }
 
 function ticket(number: string): Ticket {
   return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `T${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: ''
+    path: `.scratch/alpha/issues/${number}-t.md`,
+    feature: 'alpha',
+    number,
+    title: `T${number}`,
+    description: '',
+    type: 'task',
+    status: 'ready-for-agent',
+    statusText: '',
+    stage: '',
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: '',
+    hash: ''
   }
 }
 
@@ -55,7 +85,9 @@ describe('NewTicketDialog: Ticket', () => {
   it('zeigt Titel, Ergebnis mit der nächsten Nummer, Typ ohne Bug und Beschreibung', async () => {
     const html = await render({}, false)
     expect(html).toMatch(/<h1 id="[^"]+">Neues Ticket<\/h1>/)
-    expect(html).toMatch(tag('input', 'type="text"', 'maxlength="200"', 'required', 'autofocus', 'aria-describedby="new-ticket-result"'))
+    expect(html).toMatch(
+      tag('input', 'type="text"', 'maxlength="200"', 'required', 'autofocus', 'aria-describedby="new-ticket-result"')
+    )
     expect(html).toContain('<p id="new-ticket-result" class="path">.scratch/alpha/issues/08-ticket.md</p>')
     expect(html).toMatch(tag('select', 'aria-describedby="new-ticket-type-hint"'))
     expect(html).not.toContain('value="bug"')

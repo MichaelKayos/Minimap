@@ -9,16 +9,20 @@
  * Ordner über der Umgebung entstehen und als Datei auf einen Ordner anderswo
  * zeigen (Worktree, Submodul). Ein Wächter müsste jeden Ordner darüber und das
  * Ziel beobachten und bei jeder Änderung neu anhängen. Ein Zeitgeber je
- * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`.
+ * Fenster, je Durchgang einige `stat` und das Lesen von `HEAD`; solange sich
+ * nichts ändert, seltener (`poll`, technik/167).
  */
 import { git } from '../../shared/contract/git'
 import { publish } from '../page/publish'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Page } from '../ports/page'
 import type { GitFiles } from '../ports/git-files'
 import { readGitBranch } from './branch'
+import { refreshGitCheckout } from './checkout-watch'
+import { poll } from '../../shared/util/follow'
 
-/** So oft sieht die App nach dem Branch. */
+/** So oft sieht die App nach dem Branch, solange sich etwas ändert. */
 const CHECK_MS = 500
 
 /** Meldet den Branch und danach jede Änderung. Gibt eine Funktion zum Beenden zurück. */
@@ -28,27 +32,18 @@ export function watchGitBranch(
   files: GitFiles,
   checkMs = CHECK_MS
 ): () => void {
-  let closed = false
-  let timer: NodeJS.Timeout | undefined
-  let first = true
-  let shown: string | undefined
-
-  async function check(): Promise<void> {
-    const branch = await readGitBranch(environmentPath, files)
-    if (!closed && (first || branch !== shown)) {
-      first = false
-      shown = branch
-      show(branch)
-    }
-    // Erst danach: So überholt kein Lesen das nächste.
-    if (!closed) timer = setTimeout(() => void check(), checkMs)
-  }
-  void check()
-
-  return () => {
-    closed = true
-    clearTimeout(timer)
-  }
+  const poller = poll<string | null>({
+    // Ohne Repo `null`: Auch das meldet die Anzeige, das erste Mal immer.
+    look: async () => (await readGitBranch(environmentPath, files)) ?? null,
+    async apply(branch, live) {
+      if (live()) show(branch ?? undefined)
+      return true
+    },
+    ms: checkMs,
+    // `readGitBranch` wirft nicht; was doch fliegt, kommt beim nächsten Mal wieder.
+    failed: () => undefined
+  })
+  return () => poller.close()
 }
 
 /** Je Fenster läuft höchstens ein Wächter. Er endet mit dem Fenster. */
@@ -70,7 +65,13 @@ export function showGitBranch(environmentPath: string, contents: Page, scopeOf: 
   watcher.dispose()
   // Eine Seite, die schon weg ist, bekommt keinen Wächter mehr.
   if (!scope.alive) return
-  watcher.close = watchGitBranch(environmentPath, (branch) => {
-    if (!contents.isDestroyed()) publish(contents, git.branch, branch ?? null)
-  }, files)
+  watcher.close = watchGitBranch(
+    environmentPath,
+    (branch) => {
+      publish(contents, git.branch, branch ?? null)
+      // Neuer Branch, neuer Zustand: nicht auf den nächsten Abstand warten.
+      refreshGitCheckout(contents, scopeOf)
+    },
+    files
+  )
 }

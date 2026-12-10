@@ -58,7 +58,9 @@ export const workflow: Messages['workflow'] = {
     rootProblem: (root, problem) => `Base folder ${root}: ${rootProblems[problem]}`,
     missingRootHint: '"New feature" creates it.',
     unreadable: (paths) =>
-      paths.length === 1 ? `One file could not be read: ${paths[0]}` : `${paths.length} files could not be read: ${paths.join(', ')}`,
+      paths.length === 1
+        ? `One file could not be read: ${paths[0]}`
+        : `${paths.length} files could not be read: ${paths.join(', ')}`,
     unreadableHead: (count) => (count === 1 ? 'One file could not be read:' : `${count} files could not be read:`),
     unreadableMore: (count) => `and ${count} more`,
     openFeature: (title) => `Open board ${title}`,
@@ -179,9 +181,10 @@ export const workflow: Messages['workflow'] = {
     revive: 'Revive',
     closeNotice: 'Dismiss',
     revived: 'The feature is active again. Tickets set to wontfix stay as they are.',
-    revivedRestored: (count) => count === 0
-      ? 'The feature is active again.'
-      : `The feature is active again; ${count === 1 ? '1 ticket has' : `${count} tickets have`} their previous status back.`,
+    revivedRestored: (count) =>
+      count === 0
+        ? 'The feature is active again.'
+        : `The feature is active again; ${count === 1 ? '1 ticket has' : `${count} tickets have`} their previous status back.`,
     // Header, cards and list after the redesign (ticket 35).
     blockedWord: 'Blocked',
     editFeatureLabel: 'Edit feature',
@@ -252,7 +255,8 @@ export const workflow: Messages['workflow'] = {
     archive: 'Archive',
     archiveDialog: {
       title: (id) => `Archive ${id}?`,
-      text: (id) => `${id} is still open. Archiving hides it from the board and the counts; you can restore it at any time.`,
+      text: (id) =>
+        `${id} is still open. Archiving hides it from the board and the counts; you can restore it at any time.`,
       confirm: 'Archive'
     },
     resolveDialog: {
@@ -360,7 +364,8 @@ export const workflow: Messages['workflow'] = {
       descriptionPlaceholder: 'One sentence: what ties the features in it together.',
       id: 'ID',
       idHint: 'Made from the title and fixed afterwards, even if you change the title.',
-      storedIn: 'Saved in the workflow settings under epics (.minimap/workflow.json if it exists). Then the epic opens and you can assign features.',
+      storedIn:
+        'Saved in the workflow settings under epics (.minimap/workflow.json if it exists). Then the epic opens and you can assign features.',
       create: 'Create',
       busy: 'Saving …',
       created: (title) => `Epic ${title} created. Assign features or create one in it.`
@@ -384,11 +389,14 @@ export const workflow: Messages['workflow'] = {
       question: (count) =>
         `${count === 1 ? '1 feature returns' : `${count} features return`} to the overview, their tickets stay unchanged.`,
       questionEmpty: 'The epic has no features. Only its entry in the settings is removed.',
-      detail: (id) => `Only the line epic: "${id}" is removed from these spec.md files, and the epic's entry from the settings.`,
+      detail: (id) =>
+        `Only the line epic: "${id}" is removed from these spec.md files, and the epic's entry from the settings.`,
       confirm: 'Delete epic',
       busy: 'Deleting …',
       deleted: (title, count) =>
-        count ? `Epic ${title} deleted. ${count === 1 ? '1 feature is' : `${count} features are`} back in the overview.` : `Epic ${title} deleted.`,
+        count
+          ? `Epic ${title} deleted. ${count === 1 ? '1 feature is' : `${count} features are`} back in the overview.`
+          : `Epic ${title} deleted.`,
       partial: (title, features) =>
         `Epic ${title} deleted, but epic: stayed in the spec.md of ${features.join(', ')}: it changed in the meantime or could not be written. ${features.length === 1 ? 'The feature shows' : 'The features show'} under the epic's ID, with a note.`
     },
@@ -438,15 +446,19 @@ export const workflow: Messages['workflow'] = {
     result: 'Will create',
     hint: 'Creates the folder with spec.md (name and description) and issues/. Existing folders stay unchanged.',
     startSession: 'Start a session right away',
-    startSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature.',
-    hintWithSession: 'Creates the folder with spec.md (name and description), issues/ and the ticket "Initial concept", then starts a session on it that asks you about the feature. Existing folders stay unchanged.',
+    startSessionHint:
+      'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature.',
+    hintWithSession:
+      'Creates the folder with spec.md (name and description), issues/ and the ticket "Initial concept", then starts a session on it that asks you about the feature. Existing folders stay unchanged.',
     create: 'Create feature',
     exists: 'An entry with this folder name already exists. It stays unchanged.',
     invalidName: 'The folder name is not valid.',
     reserved: 'Windows reserves this folder name.',
     invalidRoot: 'The base folder in the configuration is not usable. Check it under "Configure workflow".',
     partial: (created) =>
-      created.length ? `Partly created: ${created.join(', ')}. Existing content stayed unchanged.` : 'Nothing was created.',
+      created.length
+        ? `Partly created: ${created.join(', ')}. Existing content stayed unchanged.`
+        : 'Nothing was created.',
     complete: 'Add what is missing',
     sessionFailed: (message) => `The feature was created, but the session could not start: ${message}`
   },
@@ -485,19 +497,24 @@ export const workflow: Messages['workflow'] = {
     session: 'Session start',
     target: 'Suggested target column',
     keepColumn: 'Keep column',
-    targetHint: 'Applies to templates without their own target column. The first message of a session is in the templates (tab "Templates").',
+    targetHint:
+      'Applies to templates without their own target column. The first message of a session is in the templates (tab "Templates").',
     ticketSession: 'Start a session right away on "New ticket"',
-    ticketSessionHint: 'Starts a session on the new ticket with the default template and links it. This is the default for the checkbox in the "New ticket" dialog; unchecked, only the file is created.',
+    ticketSessionHint:
+      'Starts a session on the new ticket with the default template and links it. This is the default for the checkbox in the "New ticket" dialog; unchecked, only the file is created.',
     featureSession: 'Start a session right away on "New feature"',
-    featureSessionHint: 'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
+    featureSessionHint:
+      'Creates the ticket "Initial concept" and starts a session on it that asks you about the feature. Unchecked, only the folder and files are created.',
     cancel: 'Cancel',
     save: 'Save',
     saved: 'Workflow settings saved.',
     // Redesign of the "Configure workflow" dialog
-    columnsHint: 'Same order as the board, left to right. The key in mono is written into tickets (`stage`) and stays the same when you rename a column.',
+    columnsHint:
+      'Same order as the board, left to right. The key in mono is written into tickets (`stage`) and stays the same when you rename a column.',
     columnCount: (count, max) => `${count} of ${max} columns`,
     closedColumn: 'Closed',
-    mappingHint: 'A ticket sits in the column you moved it to (`stage`), otherwise in the column of its status. Closed tickets (`resolved`) always sit in the closing column.',
+    mappingHint:
+      'A ticket sits in the column you moved it to (`stage`), otherwise in the column of its status. Closed tickets (`resolved`) always sit in the closing column.',
     blockedRoot: 'Check the base folder to save.',
     blockedTitle: 'Every column needs a name.',
     discardQuestion: 'Discard changes?',
@@ -525,26 +542,33 @@ export const workflow: Messages['workflow'] = {
     reason: 'Reason',
     optional: 'optional',
     folder: 'Folder',
-    openTickets: (count) => count === 0
-      ? 'There are no open tickets.'
-      : `${count === 1 ? '1 open ticket' : `${count} open tickets`} will be set to wontfix, with a note under "Comments":`,
+    openTickets: (count) =>
+      count === 0
+        ? 'There are no open tickets.'
+        : `${count === 1 ? '1 open ticket' : `${count} open tickets`} will be set to wontfix, with a note under "Comments":`,
     more: (count) => `+${count} more`,
-    hint: (count) => count === 0
-      ? 'spec.md gets the status sunset; the folder stays. You can revive the feature at any time under "Edit".'
-      : 'spec.md gets the status sunset; the folder stays. Reviving under "Edit" can reopen the tickets while they are still wontfix; their previous status is in the note.',
+    hint: (count) =>
+      count === 0
+        ? 'spec.md gets the status sunset; the folder stays. You can revive the feature at any time under "Edit".'
+        : 'spec.md gets the status sunset; the folder stays. Reviving under "Edit" can reopen the tickets while they are still wontfix; their previous status is in the note.',
     retry: 'Try again',
     reasonHint: 'Written to spec.md and to the note on each ticket.',
     busy: 'Sunsetting …',
     confirm: 'Sunset feature',
-    done: (count) => count === 0 ? 'The feature has been sunset.' : `The feature has been sunset; ${count === 1 ? '1 ticket is' : `${count} tickets are`} now wontfix.`,
-    failed: (message, count) => `Sunsetting failed: ${message}. ${count === 1 ? '1 ticket is' : `${count} tickets are`} already wontfix; spec.md is unchanged.`,
+    done: (count) =>
+      count === 0
+        ? 'The feature has been sunset.'
+        : `The feature has been sunset; ${count === 1 ? '1 ticket is' : `${count} tickets are`} now wontfix.`,
+    failed: (message, count) =>
+      `Sunsetting failed: ${message.replace(/\.$/u, '')}. ${count === 1 ? '1 ticket is' : `${count} tickets are`} already wontfix; spec.md is unchanged.`,
     gone: 'This feature no longer exists.',
     outside: 'The feature folder is not inside the ticket folder.',
     newTicket: 'This feature has been sunset: no new tickets here.'
   },
   startQuestion: {
     title: (id) => `${id} already has a running session`,
-    text: (session, status) => `The session "${session}"${status ? ` (${status})` : ''} is linked to this ticket and still running. Switch to it or start a new one anyway?`,
+    text: (session, status) =>
+      `The session "${session}"${status ? ` (${status})` : ''} is linked to this ticket and still running. Switch to it or start a new one anyway?`,
     open: 'Switch to session',
     startNew: 'Start new anyway'
   },
@@ -575,7 +599,7 @@ export const workflow: Messages['workflow'] = {
       human: 'This session assists you; you implement the ticket yourself.',
       build: 'This session implements the ticket and checks the acceptance criteria.',
       review: 'This session reviews what was implemented, then closes the ticket or sends it back.'
-    },
+    }
   },
   // Status as words; the tracker value is in the tooltip and the details.
   statusWords: {
@@ -621,23 +645,30 @@ export const workflow: Messages['workflow'] = {
   },
   reopen: {
     action: 'Reopen',
-    hint: (previous) => (previous ? `Brings back the status from before closing: ${previous}.` : 'Without a remembered status, the ticket becomes needs-triage.'),
+    hint: (previous) =>
+      previous
+        ? `Brings back the status from before closing: ${previous}.`
+        : 'Without a remembered status, the ticket becomes needs-triage.',
     done: (id) => `${id} is open again.`
   },
   restore: {
-    option: (count) => (count === 1 ? 'Reopen 1 ticket that became wontfix when the feature was sunset' : `Reopen ${count} tickets that became wontfix when the feature was sunset`),
+    option: (count) =>
+      count === 1
+        ? 'Reopen 1 ticket that became wontfix when the feature was sunset'
+        : `Reopen ${count} tickets that became wontfix when the feature was sunset`,
     hint: 'Applies to tickets that became wontfix when the feature was sunset and still are.',
     none: 'No ticket was set to wontfix when the feature was sunset.',
     confirm: 'Revive',
     busy: 'Reviving …',
     failed: (message, count) =>
-      `Reviving only partly worked: ${message}. The feature is active again; ${count === 1 ? '1 ticket is' : `${count} tickets are`} already set back. Trying again continues.`
+      `Reviving only partly worked: ${message.replace(/\.$/u, '')}. The feature is active again; ${count === 1 ? '1 ticket is' : `${count} tickets are`} already set back. Trying again continues.`
   },
   needsYou: {
     word: 'needs you',
     count: (count) => `${count} need${count === 1 ? 's' : ''} you`,
     running: (count) => `${count} running`,
-    featuresButton: (count) => (count === 1 ? 'Feature Backlog: 1 ticket needs you' : `Feature Backlog: ${count} tickets need you`),
+    featuresButton: (count) =>
+      count === 1 ? 'Feature Backlog: 1 ticket needs you' : `Feature Backlog: ${count} tickets need you`,
     label: 'Sessions on tickets'
   },
   change: {
@@ -655,7 +686,8 @@ export const workflow: Messages['workflow'] = {
     status: (word: string) => `set the status to "${word}"`
   },
   pending: {
-    conflict: (change) => `Not saved: ${change}. The file has changed in the meantime; Minimap wrote nothing and now shows the current state.`,
+    conflict: (change) =>
+      `Not saved: ${change}. The file has changed in the meantime; Minimap wrote nothing and now shows the current state.`,
     failed: (change, message) => `Not saved: ${change}. ${message}`,
     reapply: 'Apply to the new version',
     retry: 'Save again',
@@ -666,19 +698,40 @@ export const workflow: Messages['workflow'] = {
   templates: {
     // Namen und Beschreibungen des eingebauten Satzes (Vorgabe); die Texte dazu stehen in workflow/builtin-templates.ts.
     builtin: {
-      'neue-session': { name: 'New session', description: 'A plain session in the context of the feature; waits for my instructions.' },
+      'neue-session': {
+        name: 'New session',
+        description: 'A plain session in the context of the feature; waits for my instructions.'
+      },
       grilling: { name: 'Grilling', description: 'Challenge a plan or idea hard with /grilling.' },
       umsetzen: { name: 'Implement', description: 'Implement a ticket test-first with /tdd, then move it to review.' },
       review: { name: 'Review', description: 'Check an implemented ticket with /code-review.' },
-      'bug-diagnose': { name: 'Bug diagnosis', description: 'Reproduce a bug and narrow it down with /diagnosing-bugs.' },
+      'bug-diagnose': {
+        name: 'Bug diagnosis',
+        description: 'Reproduce a bug and narrow it down with /diagnosing-bugs.'
+      },
       recherche: { name: 'Research', description: 'Answer a question from primary sources with /research.' },
       'ticket-bearbeiten': { name: 'Work on ticket', description: 'Read the ticket and work on it by phase and type.' },
-      'feature-klaeren': { name: 'Clarify feature', description: 'Clarify a new feature with me, write the spec and the first tickets.' },
+      'feature-klaeren': {
+        name: 'Clarify feature',
+        description: 'Clarify a new feature with me, write the spec and the first tickets.'
+      },
       'feature-testen': { name: 'Test feature', description: 'I test the feature and send what I notice.' },
-      'idee-zu-feature': { name: 'Idea to feature', description: 'Work out an idea with me, then create a feature with a spec and tickets.' },
-      'worktree-vorbereiten': { name: 'Prepare worktree', description: 'Install dependencies, check the build, then wait for instructions.' },
-      'grilling-ohne-ticket': { name: 'Grilling without a ticket', description: 'Clarify a question or idea with /grilling before there is a ticket.' },
-      'recherche-ohne-ticket': { name: 'Research without a ticket', description: 'Answer a question from primary sources with /research, without a ticket.' }
+      'idee-zu-feature': {
+        name: 'Idea to feature',
+        description: 'Work out an idea with me, then create a feature with a spec and tickets.'
+      },
+      'worktree-vorbereiten': {
+        name: 'Prepare worktree',
+        description: 'Install dependencies, check the build, then wait for instructions.'
+      },
+      'grilling-ohne-ticket': {
+        name: 'Grilling without a ticket',
+        description: 'Clarify a question or idea with /grilling before there is a ticket.'
+      },
+      'recherche-ohne-ticket': {
+        name: 'Research without a ticket',
+        description: 'Answer a question from primary sources with /research, without a ticket.'
+      }
     },
     picker: {
       title: 'Start session with template',
@@ -701,8 +754,7 @@ export const workflow: Messages['workflow'] = {
       localPath: (file) => `(user data)/templates/${file}`,
       standard: 'Default',
       prompt: 'Prompt',
-      editHint: 'Changes apply to this session only; the template stays as it is.',
-      edited: 'Changed for this session.',
+      edited: 'Changed',
       reset: 'Reset text',
       moveTo: (column) => `The ticket moves to "${column}".`,
       stays: 'The ticket stays in its column.',
@@ -714,24 +766,23 @@ export const workflow: Messages['workflow'] = {
       optionsHint: 'Opens the "New session" dialog with this prompt: choose folder, worktree and model, then start.',
       sessionTitle: 'New session with template',
       continue: 'Continue',
-      forSession: 'Without a feature. Folder, worktree and model come in the next step.',
-      forFile: (path) => `With the file ${path}. Folder, worktree and model come in the next step.`,
-      forFiles: (count) => `With ${count} files. Folder, worktree and model come in the next step.`,
+      forFile: (path) => `With the file ${path}`,
+      forFiles: (count) => `With ${count} files`,
       none: 'No template',
       noneDescription: 'Just the file in the prompt.',
-      noneHint: 'Without a template: the prompt names only the file.',
-      noneDescriptionFiles: 'Just the files in the prompt.',
-      noneHintFiles: 'Without a template: the prompt names only the files.'
+      noneDescriptionFiles: 'Just the files in the prompt.'
     },
     manage: {
-      intro: 'Each template is a file: in the repository under .minimap/templates/ for everyone, or local just for you. A local one replaces a repository template with the same ID for you.',
+      intro:
+        'Each template is a file: in the repository under .minimap/templates/ for everyone, or local just for you. A local one replaces a repository template with the same ID for you.',
       list: 'Templates',
       add: 'New template',
       newName: 'New template',
       shadowed: 'replaced by a local template',
       defaultFor: (entries) => `Default for ${entries}`,
       offeredNowhere: 'offered nowhere',
-      builtinOnly: 'No template is stored as a file yet; the built-in defaults apply. Editing and saving one stores it as a file.',
+      builtinOnly:
+        'No template is stored as a file yet; the built-in defaults apply. Editing and saving one stores it as a file.',
       builtinRest: 'Built-in defaults only apply to entry points that no file template offers.',
       seed: 'Create templates …',
       seedQuestion: 'Where should the built-in templates be stored as files?',
@@ -753,7 +804,8 @@ export const workflow: Messages['workflow'] = {
       seedAskNo: 'No, only this template',
       seedAskCancel: 'Cancel',
       invalid: 'Files that cannot be used',
-      invalidHint: 'They are missing from the picker: no frontmatter, an invalid name, not UTF-8, larger than 1 MB or a prompt over 10,000 characters.',
+      invalidHint:
+        'They are missing from the picker: no frontmatter, an invalid name, not UTF-8, larger than 1 MB or a prompt over 10,000 characters.',
       name: 'Name',
       description: 'Description',
       descriptionHint: 'shown in the picker',
@@ -784,7 +836,8 @@ export const workflow: Messages['workflow'] = {
       storageRepo: 'In the repo (for everyone)',
       storageLocal: 'Local (just for me)',
       prompt: 'Prompt',
-      promptHint: 'Placeholders for tickets: {{file}}, {{spec}}, {{references}}, {{task}}, {{ticket}}; for features: {{name}}, {{folder}}, {{spec}}, {{description}}, {{ticket}}; for sessions without a feature only {{file}} (the file from the explorer, otherwise empty). Write skills straight into the text, such as `/tdd`.',
+      promptHint:
+        'Placeholders for tickets: {{file}}, {{spec}}, {{references}}, {{task}}, {{ticket}}; for features: {{name}}, {{folder}}, {{spec}}, {{description}}, {{ticket}}; for sessions without a feature only {{file}} (the file from the explorer, otherwise empty). Write skills straight into the text, such as `/tdd`.',
       file: 'File',
       remove: 'Delete template',
       removeQuestion: (name) => `Delete "${name}"? The file will be removed.`,
@@ -810,7 +863,7 @@ export const workflow: Messages['workflow'] = {
       partial: (id, reason) => `The template is saved, but ${id} stayed as it was: ${reason}`,
       discardQuestion: (name) => `Discard changes to "${name}"?`,
       none: 'Pick a template on the left or create a new one.'
-    },
+    }
   },
   links: {
     linkToTicket: 'Link to ticket …',
@@ -852,7 +905,8 @@ export const workflow: Messages['workflow'] = {
     refused: 'The `.scratch` folder leads outside this folder; Minimap does not save there.',
     changed: '`.minimap/workflow.json` has changed in the meantime. Minimap wrote nothing.',
     changedWhileEditing: 'The configuration changed while this dialog was open.',
-    changedChoice: '"Reload" shows the new state and discards your changes. If you keep editing, "Save" replaces the new state.',
+    changedChoice:
+      '"Reload" shows the new state and discards your changes. If you keep editing, "Save" replaces the new state.',
     reload: 'Reload',
     keepEditing: 'Keep editing',
     label: 'Where the configuration lives',

@@ -21,7 +21,7 @@ function showIssues(): void {
 <template>
   <div class="heading">
     <div class="name">
-      <h1 id="board-title" tabindex="-1">{{ title }}</h1>
+      <h1 id="board-title" tabindex="-1" class="page-title">{{ title }}</h1>
       <button
         v-if="workflow.feature"
         type="button"
@@ -33,7 +33,15 @@ function showIssues(): void {
         <AppIcon name="rename" />
       </button>
     </div>
-    <button v-if="workflow.feature" type="button" class="path" :title="t.workflow.board.showInExplorer" @click="showIssues">{{ issuesFolder }}/</button>
+    <button
+      v-if="workflow.feature"
+      type="button"
+      class="path"
+      :title="t.workflow.board.showInExplorer"
+      @click="showIssues"
+    >
+      {{ issuesFolder }}/
+    </button>
   </div>
 </template>
 

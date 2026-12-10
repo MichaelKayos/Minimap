@@ -8,12 +8,11 @@
  * Anmeldungen gelten (`ready`). „Erst abonnieren, dann anfragen“ hängt darum
  * nicht daran, dass der Transport synchron anmeldet.
  */
-import type { GenericSchema } from 'valibot'
 import type { HostInfo } from '../host'
 import type { Language } from '../i18n'
-import { bySession } from './by-session'
-import type { ApiOf, EventEntry, MessageEntry, RequestEntry } from './define'
-import { contract, type MinimapApi } from './index'
+import { byKey } from './by-key'
+import { nameOf, type ApiOf, type Entry } from './define'
+import { contract, contractEntries, type ContractApi, type MinimapApi } from './index'
 import { leaveListener } from './leave'
 
 /**
@@ -148,8 +147,6 @@ export function connect(transport: Transport, channels: Iterable<string>): Conne
   }
 }
 
-type Entry = RequestEntry<GenericSchema, unknown> | MessageEntry<GenericSchema> | EventEntry<unknown>
-
 /** Ein Bereich des Vertrags als Objekt für `window.minimap`. */
 export function apiOf<C extends Record<string, Entry>>(
   contract: C,
@@ -158,69 +155,56 @@ export function apiOf<C extends Record<string, Entry>>(
 ): ApiOf<C> {
   const api: Record<string, unknown> = {}
   for (const [name, entry] of Object.entries(contract)) {
-    const { channel } = entry
-    switch (entry.kind) {
-      case 'request':
-        api[name] = (input?: unknown) => calls.invoke(channel, input)
-        break
-      case 'message':
-        api[name] = (input?: unknown) => calls.send(channel, input)
-        break
-      case 'event':
-        api[`on${name[0]?.toUpperCase()}${name.slice(1)}`] = (listener: (value: unknown) => void) =>
-          listen(channel, listener)
-        break
-    }
+    api[nameOf(name, entry)] = callOf(entry, calls, listen)
   }
   return api as ApiOf<C>
+}
+
+/** Die Funktion zu einem Eintrag: Anfrage, Nachricht, Anmeldung an ein Ereignis, auch je Schlüssel. */
+function callOf(entry: Entry, calls: Pick<Transport, 'invoke' | 'send'>, listen: Listen): unknown {
+  const { channel } = entry
+  switch (entry.kind) {
+    case 'request':
+      return (input?: unknown) => calls.invoke(channel, input)
+    case 'message':
+      return (input?: unknown) => calls.send(channel, input)
+    case 'event': {
+      const all = (listener: (value: unknown) => void): (() => void) => listen(channel, listener)
+      if (entry.key === undefined) return all
+      const perKey = byKey(listen, channel, entry.key)
+      return (key: string | ((value: unknown) => void), listener: (value: unknown) => void) =>
+        typeof key === 'function' ? all(key) : perKey(key, listener)
+    }
+  }
 }
 
 /** Alles von `window.minimap` außer dem, was nur das Preload-Skript kann. */
 type ClientApi = Omit<MinimapApi, 'pathOfFile'>
 
-/** Jeder Ereigniskanal des Vertrags. */
-function eventChannels(): string[] {
-  const areas: Array<Record<string, Entry>> = Object.values(contract)
-  return areas.flatMap((area) => Object.values(area)).filter((entry) => entry.kind === 'event').map((entry) => entry.channel)
-}
-
 export function createApi(transport: Transport): ClientApi {
-  const connection = connect(transport, eventChannels())
+  const connection = connect(
+    transport,
+    contractEntries.filter((entry) => entry.kind === 'event').map((entry) => entry.channel)
+  )
   const { listen } = connection
-  const of = <C extends Record<string, Entry>>(area: C): ApiOf<C> => apiOf(area, connection, listen)
-  const app = of(contract.app)
+  const built: Record<string, unknown> = {}
+  for (const [name, area] of Object.entries(contract)) built[name] = apiOf(area, connection, listen)
+  const areas = built as ContractApi
   return {
+    ...areas,
+    app: {
+      ...areas.app,
+      // Wer das Fenster schließen will, wartet auf die Antwort. Ist die Oberfläche
+      // noch nicht so weit, hat sie nichts zu verlieren: Der Client antwortet selbst
+      // mit Ja, und es gilt nur die letzte Anmeldung.
+      onLeaveRequested: leaveListener(listen, contract.app.leaveRequested.channel, (requestId) =>
+        areas.app.answerLeave({ requestId, allowed: true })
+      )
+    },
     // Synchron lesbar: Das Terminal braucht beides schon beim Anlegen.
     host: transport.boot.host,
     language: transport.boot.language,
-    // Als Funktionen: `contextBridge` verwirft ein `Promise` in einem Objekt.
-    ready: connection.ready,
-    onListenerError: connection.onListenerError,
-    app: {
-      ...app,
-      // Wer das Fenster schließen will, wartet auf die Antwort. Ist die Oberfläche
-      // noch nicht so weit, hat sie nichts zu verlieren.
-      onLeaveRequested: leaveListener(listen, contract.app.leaveRequested.channel, (requestId) =>
-        app.answerLeave({ requestId, allowed: true })
-      )
-    },
-    environments: of(contract.environments),
-    sessions: of(contract.sessions),
-    newSession: of(contract.newSession),
-    terminal: {
-      ...of(contract.terminal),
-      onData: bySession(listen, contract.terminal.data.channel),
-      onSessionExit: bySession(listen, contract.terminal.exit.channel),
-      onReadScreen: bySession(listen, contract.terminal.readScreen.channel)
-    },
-    explorer: of(contract.explorer),
-    preview: of(contract.preview),
-    canvas: of(contract.canvas),
-    search: of(contract.search),
-    clipboard: of(contract.clipboard),
-    go: of(contract.go),
-    git: of(contract.git),
-    workflow: of(contract.workflow),
-    setup: of(contract.setup)
+    // Als Funktion: `contextBridge` gibt nur Funktionen und Werte weiter.
+    onListenerError: connection.onListenerError
   }
 }

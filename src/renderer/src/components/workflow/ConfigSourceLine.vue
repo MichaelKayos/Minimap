@@ -28,18 +28,25 @@ const t = useMessages()
 const repo = computed(() => workflow.configSource === 'repo')
 const offerStore = computed(() => !repo.value && !workflow.configProblem)
 const sourceIcon = computed(() => (repo.value ? 'branch' : 'app'))
-const whereText = computed(() => (repo.value ? t.value.workflow.configSource.repo : t.value.workflow.configSource.local))
-const hintText = computed(() => (repo.value ? t.value.workflow.configSource.repoHint : t.value.workflow.configSource.localHint))
+const whereText = computed(() =>
+  repo.value ? t.value.workflow.configSource.repo : t.value.workflow.configSource.local
+)
+const hintText = computed(() =>
+  repo.value ? t.value.workflow.configSource.repoHint : t.value.workflow.configSource.localHint
+)
 const describedBy = computed(() => (props.dirty ? 'config-source-dirty' : undefined))
 const showDirty = computed(() => offerStore.value && props.dirty)
 const conflictText = computed(() =>
-  props.conflict === 'save' ? t.value.workflow.configSource.changed : t.value.workflow.configSource.changedWhileEditing)
+  props.conflict === 'save' ? t.value.workflow.configSource.changed : t.value.workflow.configSource.changedWhileEditing
+)
 
 const storing = ref(false)
 const result = ref<{ ok: boolean; message: string }>()
 const resultRole = computed(() => (result.value?.ok ? 'status' : 'alert'))
 const storeDisabled = computed(() => storing.value || props.busy)
-const storeLabel = computed(() => (storing.value ? t.value.workflow.configSource.storing : t.value.workflow.configSource.storeInRepo))
+const storeLabel = computed(() =>
+  storing.value ? t.value.workflow.configSource.storing : t.value.workflow.configSource.storeInRepo
+)
 async function store(): Promise<void> {
   if (storing.value) return
   storing.value = true
@@ -75,25 +82,37 @@ async function store(): Promise<void> {
     </div>
     <p v-if="result" class="source-result" :class="{ error: !result.ok }" :role="resultRole">
       <AppIcon v-if="result.ok" name="check" />
-      <span><ConfigCodeText v-slot="{ text }" :text="result.message"><code>{{ text }}</code></ConfigCodeText></span>
+      <span
+        ><ConfigCodeText v-slot="{ text }" :text="result.message"><code>{{ text }}</code></ConfigCodeText></span
+      >
     </p>
     <p v-else-if="showDirty" id="config-source-dirty" class="source-result">{{ t.workflow.configSource.storeDirty }}</p>
 
     <!-- Die Datei taugt nicht: Es gilt die lokale. Rot, weil die Datei im Repository repariert werden muss. -->
     <!-- Ein `span` um den Satz: Sonst wäre jedes Stück ein eigenes Flex-Element, und der Dateiname stünde abgesetzt in eigener Zeile. -->
     <p v-if="workflow.configProblem" class="config-notice error" role="alert">
-      <span><ConfigCodeText v-slot="{ text }" :text="t.workflow.configSource.problem[workflow.configProblem]"><code>{{ text }}</code></ConfigCodeText></span>
+      <span
+        ><ConfigCodeText v-slot="{ text }" :text="t.workflow.configSource.problem[workflow.configProblem]"
+          ><code>{{ text }}</code></ConfigCodeText
+        ></span
+      >
     </p>
 
     <!-- Neuer Stand während des Bearbeitens: Die Änderungen im Entwurf bleiben, bis du wählst. -->
     <div v-if="conflict" class="config-notice" role="alert">
       <p>
-        <strong><ConfigCodeText v-slot="{ text }" :text="conflictText"><code>{{ text }}</code></ConfigCodeText></strong>
+        <strong
+          ><ConfigCodeText v-slot="{ text }" :text="conflictText"><code>{{ text }}</code></ConfigCodeText></strong
+        >
         {{ t.workflow.configSource.changedChoice }}
       </p>
       <div class="notice-actions">
-        <button type="button" class="button" :disabled="busy" @click="emit('reload')">{{ t.workflow.configSource.reload }}</button>
-        <button type="button" class="button quiet" :disabled="busy" @click="emit('keep')">{{ t.workflow.configSource.keepEditing }}</button>
+        <button type="button" class="button" :disabled="busy" @click="emit('reload')">
+          {{ t.workflow.configSource.reload }}
+        </button>
+        <button type="button" class="button quiet" :disabled="busy" @click="emit('keep')">
+          {{ t.workflow.configSource.keepEditing }}
+        </button>
       </div>
     </div>
   </section>

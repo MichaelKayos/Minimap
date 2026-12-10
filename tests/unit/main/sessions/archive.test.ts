@@ -27,7 +27,11 @@ describe('Session archivieren', () => {
   })
 
   it('gibt einen Fehler des SDK als Ergebnis zurück', async () => {
-    const given = deps(vi.fn(async (_id: string, _dir: string): Promise<void> => { throw new Error('kaputt') }))
+    const given = deps(
+      vi.fn(async (_id: string, _dir: string): Promise<void> => {
+        throw new Error('kaputt')
+      })
+    )
     const result = await archiveSession(given, '/projekt', 'neu')
     expect(result).toMatchObject({ ok: false })
   })

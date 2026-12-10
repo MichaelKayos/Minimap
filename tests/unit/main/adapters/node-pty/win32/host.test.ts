@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DA1_ANSWER } from '../../../../../../src/main/adapters/node-pty/win32/da1'
-import { fatalExit, ptyHost, type FakeablePty, type PtyMessage } from '../../../../../../src/main/adapters/node-pty/win32/host'
+import {
+  fatalExit,
+  ptyHost,
+  type FakeablePty,
+  type PtyMessage
+} from '../../../../../../src/main/adapters/node-pty/win32/host'
 
 /** Eine PTY zum Zusehen: Ausgabe und Ende löst der Test aus. */
 function fakePty(pid: number) {
@@ -12,9 +17,15 @@ function fakePty(pid: number) {
     write: vi.fn(),
     resize: vi.fn(),
     kill: vi.fn(),
-    onData: (listener: (data: string) => void) => { data.push(listener) },
-    onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => { exit.push(listener) },
-    onError: (listener: (error: Error) => void) => { errors.push(listener) },
+    onData: (listener: (data: string) => void) => {
+      data.push(listener)
+    },
+    onExit: (listener: (exit: { exitCode: number; signal?: number }) => void) => {
+      exit.push(listener)
+    },
+    onError: (listener: (error: Error) => void) => {
+      errors.push(listener)
+    },
     /** Wie node-pty: Ohne zweiten Zuhörer würfe der Fehler und beendete den Helfer. */
     fail: (error: Error) => {
       if (errors.length === 0) throw error
@@ -55,7 +66,14 @@ describe('Ein Helfer für viele Terminals', () => {
     expect(ptys[1]!.kill).not.toHaveBeenCalled()
     ptys[0]!.end(1)
     // Das Ende hat nicht die App verlangt (Zusage `killed` am Port).
-    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 1, beforeOutput: true, killed: false, swallowed: { socket: 1 } })
+    expect(sent.at(-1)).toEqual({
+      kind: 'exit',
+      id: 1,
+      exitCode: 1,
+      beforeOutput: true,
+      killed: false,
+      swallowed: { socket: 1 }
+    })
     ptys[1]!.output('weiter da')
     expect(sent.at(-1)).toEqual({ kind: 'data', id: 2, data: 'weiter da' })
   })
@@ -71,7 +89,8 @@ describe('Ein Helfer für viele Terminals', () => {
       { kind: 'data', id: 1, data: 'eins' }
     ])
     expect(sent.filter(({ kind }) => kind === 'started')).toEqual([
-      { kind: 'started', id: 1 }, { kind: 'started', id: 2 }
+      { kind: 'started', id: 1 },
+      { kind: 'started', id: 2 }
     ])
   })
 
@@ -118,7 +137,9 @@ describe('Ein Helfer für viele Terminals', () => {
     const sent: PtyMessage[] = []
     const host = ptyHost({
       send: (message) => sent.push(message),
-      spawn: () => { throw new Error('kaputt') },
+      spawn: () => {
+        throw new Error('kaputt')
+      },
       conpty: () => ({ present: true, path: 'conpty.dll' }),
       killProcess: vi.fn(),
       batchMs: 5
@@ -210,7 +231,9 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
       ptys[0]!.output('\u001b[c')
       vi.advanceTimersByTime(5)
       expect(ptys[0]!.write).not.toHaveBeenCalled()
-      expect(sent.filter(({ kind }) => kind === 'data').map((message) => message.kind === 'data' && message.data)).toEqual(['Hallo', '\u001b[c'])
+      expect(
+        sent.filter(({ kind }) => kind === 'data').map((message) => message.kind === 'data' && message.data)
+      ).toEqual(['Hallo', '\u001b[c'])
     } finally {
       vi.useRealTimers()
     }
@@ -232,12 +255,21 @@ describe('Nach der Beta von node-pty (Feinschliff 02)', () => {
   it('zählt verschluckte Fehler und nennt sie mit dem Ende', () => {
     const { host, sent, ptys, start } = setup()
     start(1)
-    ptys[0]!.write.mockImplementation(() => { throw new Error('weg') })
+    ptys[0]!.write.mockImplementation(() => {
+      throw new Error('weg')
+    })
     host.handle({ kind: 'write', id: 1, data: 'a' })
     host.handle({ kind: 'write', id: 1, data: 'b' })
     ptys[0]!.output('x')
     ptys[0]!.end(0)
-    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, beforeOutput: false, killed: false, swallowed: { write: 2 } })
+    expect(sent.at(-1)).toEqual({
+      kind: 'exit',
+      id: 1,
+      exitCode: 0,
+      beforeOutput: false,
+      killed: false,
+      swallowed: { write: 2 }
+    })
   })
 })
 
@@ -337,7 +369,9 @@ describe('Absturz des Helfers (Nachlauf 02)', () => {
     const exit = vi.fn()
     let later: (() => void) | undefined
     fatalExit(new Error('kaputt'), { post, writeStderr, exit, defer: (run) => (later = run) })
-    expect(post).toHaveBeenCalledWith(expect.objectContaining({ kind: 'fatal', stack: expect.stringContaining('kaputt') }))
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'fatal', stack: expect.stringContaining('kaputt') })
+    )
     expect(writeStderr).toHaveBeenCalledWith(expect.stringContaining('kaputt'))
     expect(exit).not.toHaveBeenCalled()
     later?.()
@@ -346,7 +380,14 @@ describe('Absturz des Helfers (Nachlauf 02)', () => {
 
   it('beendet auch, wenn das Senden scheitert', () => {
     const exit = vi.fn()
-    fatalExit('Text', { post: () => { throw new Error('Port zu') }, writeStderr: vi.fn(), exit, defer: (run) => run() })
+    fatalExit('Text', {
+      post: () => {
+        throw new Error('Port zu')
+      },
+      writeStderr: vi.fn(),
+      exit,
+      defer: (run) => run()
+    })
     expect(exit).toHaveBeenCalledWith(1)
   })
 })

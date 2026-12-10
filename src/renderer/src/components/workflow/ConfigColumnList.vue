@@ -84,10 +84,24 @@ function move(id: string, by: -1 | 1): void {
         @change="setColor(column.id, $event)"
       />
       <div class="row-actions">
-        <button type="button" class="icon-button" :disabled="index === 0" :aria-label="t.workflow.config.left(column.title)" :title="t.workflow.config.left(column.title)" @click="move(column.id, -1)">
+        <button
+          type="button"
+          class="icon-button"
+          :disabled="index === 0"
+          :aria-label="t.workflow.config.left(column.title)"
+          :title="t.workflow.config.left(column.title)"
+          @click="move(column.id, -1)"
+        >
           <AppIcon name="left" />
         </button>
-        <button type="button" class="icon-button" :disabled="index === config.columns.length - 1" :aria-label="t.workflow.config.right(column.title)" :title="t.workflow.config.right(column.title)" @click="move(column.id, 1)">
+        <button
+          type="button"
+          class="icon-button"
+          :disabled="index === config.columns.length - 1"
+          :aria-label="t.workflow.config.right(column.title)"
+          :title="t.workflow.config.right(column.title)"
+          @click="move(column.id, 1)"
+        >
           <AppIcon name="right" />
         </button>
         <!-- Gesperrt per aria-disabled, nicht disabled: So erreicht ihn die Tastatur, und der Grund wird vorgelesen. -->
@@ -99,7 +113,16 @@ function move(id: string, by: -1 | 1): void {
           :title="removeLabel(column.id, column.title)"
           @click="remove(column.id)"
         >
-          <svg class="ui-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg
+            class="ui-icon"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.45"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
             <path d="M4 6h12M8.5 6V4.5h3V6M5.5 6l.7 9.6a1 1 0 0 0 1 .9h5.6a1 1 0 0 0 1-.9L14.5 6M8.5 9v4.5m3-4.5v4.5" />
           </svg>
         </button>
@@ -199,17 +222,6 @@ function move(id: string, by: -1 | 1): void {
 
 .workflow-config .row-actions .remove:hover:not([aria-disabled='true']) {
   color: var(--red);
-}
-
-/* Gesperrt, aber fokussierbar: wie ein gesperrter Knopf, ohne Hover. */
-.workflow-config .row-actions .remove[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
-
-.workflow-config .row-actions .remove[aria-disabled='true']:hover {
-  color: var(--muted);
-  background: transparent;
 }
 
 /* Schmal: Name und Knöpfe oben, ID und Farben darunter. */

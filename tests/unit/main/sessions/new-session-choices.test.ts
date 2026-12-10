@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { forgetChoices, rememberChoices, rememberedChoices, startChoices, toChoices } from '../../../../src/main/sessions/new-session-choices'
+import {
+  forgetChoices,
+  rememberChoices,
+  rememberedChoices,
+  startChoices,
+  toChoices
+} from '../../../../src/main/sessions/new-session-choices'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import type { AppData } from '../../../../src/main/ports/app-data'
@@ -29,9 +35,12 @@ const stored = () => JSON.parse(readFileSync(file, 'utf8'))
 
 describe('toChoices', () => {
   it('übernimmt nur, was der Dialog anbietet', () => {
-    expect(
-      toChoices({ folder: 'app', model: 'gpt', effort: 'max', permissionMode: 'yolo', name: 'x' })
-    ).toEqual({ folder: 'app', model: undefined, effort: 'max', permissionMode: undefined })
+    expect(toChoices({ folder: 'app', model: 'gpt', effort: 'max', permissionMode: 'yolo', name: 'x' })).toEqual({
+      folder: 'app',
+      model: undefined,
+      effort: 'max',
+      permissionMode: undefined
+    })
   })
 
   it('nimmt für Unbrauchbares die Umgebung und „Standard“', () => {
@@ -51,7 +60,10 @@ describe('rememberedChoices', () => {
   })
 
   it('übergeht bypassPermissions auch beim Lesen, weil sich die Datei von Hand ändern lässt', () => {
-    writeFileSync(file, JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } }))
+    writeFileSync(
+      file,
+      JSON.stringify({ [environment]: { folder: 'app', model: 'opus', permissionMode: 'bypassPermissions' } })
+    )
 
     expect(rememberedChoices(data, environment)).toEqual({
       folder: 'app',
@@ -68,6 +80,7 @@ describe('rememberChoices', () => {
     rememberChoices(data, environment, { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' })
 
     expect(stored()).toEqual({
+      version: 1,
       '/anderes': { folder: '', model: 'haiku' },
       [environment]: { folder: 'app', model: 'opus', effort: 'high', permissionMode: 'plan' }
     })
@@ -88,12 +101,39 @@ describe('rememberChoices', () => {
   })
 })
 
+describe('rememberedChoices: kaputte Datei', () => {
+  it('gibt für kaputten Inhalt überall „Standard“', () => {
+    for (const content of [
+      '{ kein json',
+      '[1]',
+      '{"%E": 5}'.replace('%E', environment.replace(/\\/g, '\\\\')),
+      'null'
+    ]) {
+      writeFileSync(file, content)
+      expect(rememberedChoices(data, environment)).toEqual(toChoices(undefined))
+    }
+  })
+
+  it('nimmt von einem Eintrag mit falschen Typen nur die brauchbaren Felder', () => {
+    writeFileSync(
+      file,
+      JSON.stringify({ [environment]: { folder: 4, model: 'opus', effort: ['max'], permissionMode: 'plan' } })
+    )
+    expect(rememberedChoices(data, environment)).toEqual({
+      folder: '',
+      model: 'opus',
+      effort: undefined,
+      permissionMode: 'plan'
+    })
+  })
+})
+
 describe('forgetChoices', () => {
   it('vergisst die Wahl dieser Umgebung und lässt andere stehen', () => {
     rememberChoices(data, '/anderes', { folder: '', model: 'haiku' })
     rememberChoices(data, environment, { folder: 'app', model: 'opus' })
     forgetChoices(data, environment)
-    expect(stored()).toEqual({ '/anderes': { folder: '', model: 'haiku' } })
+    expect(stored()).toEqual({ version: 1, '/anderes': { folder: '', model: 'haiku' } })
     expect(rememberedChoices(data, environment)).toEqual(toChoices(undefined))
   })
 })

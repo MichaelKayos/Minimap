@@ -1,34 +1,37 @@
-/** Alle Routen der App an einer Stelle. Der Test `coverage.test.ts` prüft diese Liste gegen den Vertrag. */
-import type { AppFiles } from '../../host/app-files'
-import type { AutoSave } from '../../explorer/auto-save'
-import type { ClaudeReady } from '../../claude-check/claude-ready'
-import type { ClaudeStatusKeeper } from '../../claude-check/claude-status'
-import type { AppLanguage } from '../../i18n/language'
-import type { EnvironmentOpener } from '../../environment/open-environment'
+/**
+ * Alle Routen der App an einer Stelle. Je Bereich prüft `router.area` beim Übersetzen, dass jeder Eintrag einen
+ * Handler hat; dass jeder Bereich hier aufgerufen wird, prüft der Test `coverage.test.ts`.
+ */
+import type { AppFiles, SystemHost } from '../../host'
+import type { AutoSave } from '../../explorer'
+import type { ClaudeReady, ClaudeStatusKeeper } from '../../claude-check'
+import type { AppLanguage } from '../../i18n'
+import type { EnvironmentOpener } from '../../environment'
 import type { AppData } from '../../ports/app-data'
 import type { ClaudeCli } from '../../ports/claude-cli'
 import type { ClaudeData } from '../../ports/claude-data'
 import type { EnvironmentFiles } from '../../ports/environment-files'
+import type { FileWatcher } from '../../ports/file-watcher'
+import type { GitCli } from '../../ports/git-cli'
 import type { GitFiles } from '../../ports/git-files'
 import type { HostPlatform } from '../../ports/host-platform'
-import type { FolderLog } from '../../diagnostics/logger'
-import type { StartReporter } from '../../diagnostics/start-report'
+import type { MenuHost } from '../../ports/menu-host'
+import type { FolderLog, StartReporter } from '../../diagnostics'
 import type { PtyPort } from '../../ports/pty'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
-import type { SidebarCollapsed } from '../../sidebar/sidebar-collapsed'
-import type { SidebarTabs } from '../../sidebar/sidebar-tabs'
-import type { SidebarWidth } from '../../sidebar/sidebar-width'
-import type { LayoutStore } from '../../windows/layout-store'
-import type { SystemHost } from '../../host/system-host'
-import type { BacklogSections } from '../../workflow/backlog-sections'
-import type { BoardPreferencesStore } from '../../workflow/preferences'
+import type { SidebarCollapsed, SidebarTabs, SidebarWidth } from '../../sidebar'
+import type { BacklogSections, Board, BoardPreferencesStore } from '../../workflow'
+import type { LayoutStore, Leave } from '../../windows'
+import type { Quit } from '../../quit'
 import type { AppRouter } from '../sender'
-import type { Disposable, WindowScopes } from '../../page/window-scope'
+import type { Disposable } from '../../ports/disposable'
+import type { WindowScopes } from '../../page/window-scope'
+import type { Terminals } from '../../terminal'
 import { routeApp, type AppWindowShell } from './app'
 import { routeCanvas } from './canvas'
 import { routeClipboard } from './clipboard'
-import { disposeAll } from './dispose-all'
+import { disposeAll } from '../../lifecycle'
 import { routeEnvironments } from './environments'
 import { routeExplorer } from './explorer'
 import { routeGit } from './git'
@@ -48,14 +51,27 @@ export interface RouteDependencies {
   data: ClaudeData
   sessionIdOf: NewSessionRouteDependencies['sessionIdOf']
   pty: PtyPort
-  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'log'>
+  /** Die Terminals und der Zugang zu den Sessions (sessions/48). */
+  terminals: Terminals
+  sessions: Omit<SessionsDependencies, 'list' | 'registry' | 'terminals' | 'menus' | 'log' | 'quit'>
   windows: AppWindowShell
   gitFiles: GitFiles
+  /** `git` für den Zustand des Checkouts (ADR 0017). */
+  gitCli: GitCli
   files: EnvironmentFiles
+  /** Der Wächter der App (Port `FileWatcher`, technik/167). */
+  watcher: FileWatcher
+  /** Das Board: Gedächtnis des Lesens, Warteschlange und Wächter der Fenster (technik/170). */
+  board: Board
+  /** Die Rückfragen mit ihrem Zustand (technik/170). */
+  leave: Leave
+  quit: Quit
   registry: WindowRegistry
   /** Die Bereiche der Fenster, einmal im Zusammenbau gebaut (technik/156). */
   scopes: WindowScopes
   system: SystemHost
+  /** Kontextmenüs (Port `MenuHost`, technik/169). */
+  menus: MenuHost
   appData: AppData
   appFiles: AppFiles
   list: Sessions
@@ -66,6 +82,7 @@ export interface RouteDependencies {
   sidebarWidth: SidebarWidth
   sidebarCollapsed: SidebarCollapsed
   sidebarTabs: SidebarTabs
+  /** Die Anordnung der Felder je Umgebung (app-rahmen/43). */
   layouts: LayoutStore
   backlog: BacklogSections
   preferences: BoardPreferencesStore
@@ -77,22 +94,65 @@ export interface RouteDependencies {
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (technik/123). */
 export function routeAll(router: AppRouter, parts: RouteDependencies): Disposable {
-  const { platform, cli, claudeStatus, data, sessionIdOf, pty, sessions, gitFiles, files, registry, system, appData, appFiles, list, log, scopes } = parts
+  const {
+    platform,
+    cli,
+    claudeStatus,
+    data,
+    sessionIdOf,
+    pty,
+    terminals,
+    sessions,
+    gitFiles,
+    gitCli,
+    files,
+    watcher,
+    registry,
+    system,
+    appData,
+    appFiles,
+    list,
+    log,
+    scopes
+  } = parts
   const { scopeOf } = scopes
   const host = platform.id
-  return disposeAll([
-    routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
-    routeClipboard(router, system.clipboard, registry, log),
-    routeEnvironments(router, parts.opener),
-    routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, appData, registry, scopeOf, log }),
-    routeExplorer(router, { host, files, registry, system, claudeReady: parts.claudeReady.ready, scopeOf, log }),
-    routeGit(router, gitFiles, registry, scopeOf),
-    routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
-    routeCanvas(router, files, registry, scopeOf, log),
-    routeSearch(router, files, registry, scopeOf, log),
-    routeWorkflow(router, { files, appData, appFiles, registry, backlog: parts.backlog, preferences: parts.preferences, scopeOf, log }),
-    routeSetup(router, { files, appData, appFiles, registry, log }),
-    routeTerminal(router, { platform, data, pty, sessions: list, registry, scopeOf, log }),
-    routeSessions(router, { ...sessions, list, registry, log })
-  ])
+  return disposeAll(
+    [
+      routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell }),
+      routeClipboard(router, system.clipboard, registry, log),
+      routeEnvironments(router, parts.opener, log),
+      routeNewSession(router, { platform, cli, data, files, sessionIdOf, pty, terminals, appData, registry, log }),
+      routeExplorer(router, {
+        host,
+        files,
+        watcher,
+        registry,
+        system,
+        menus: parts.menus,
+        claudeReady: parts.claudeReady.ready,
+        scopeOf,
+        log
+      }),
+      routeGit(router, gitFiles, gitCli, registry, scopeOf),
+      routePreview(router, { host, files, registry, system, autoSave: parts.autoSave, scopeOf, log }),
+      routeCanvas(router, files, registry, scopeOf, log),
+      routeSearch(router, files, registry, scopeOf, log),
+      routeWorkflow(router, {
+        files,
+        board: parts.board,
+        appData,
+        appFiles,
+        registry,
+        backlog: parts.backlog,
+        preferences: parts.preferences,
+        scopeOf,
+        log
+      }),
+      routeSetup(router, { files, appData, appFiles, registry, log }),
+      routeTerminal(router, { data, sessions: list, registry, terminals, log }),
+      routeSessions(router, { ...sessions, quit: parts.quit, list, registry, terminals, menus: parts.menus, log })
+    ],
+    log
+  )
 }

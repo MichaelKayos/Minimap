@@ -4,7 +4,7 @@
  * nächste. Der Store `stores/view.ts` hält sie; der Verlauf (`view-history.ts`)
  * merkt sich Ansichten und setzt sie bei Zurück und Vor wieder.
  *
- * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/37):
+ * Eine offene Ansicht ist eine Anordnung von Feldern (`layout.ts`, app-rahmen/46):
  * beliebig viele, neben- und untereinander (app-rahmen/38). Genau eins ist aktiv.
  */
 import type { PaneId } from '../../../shared/pane'
@@ -72,7 +72,8 @@ export function viaOf(view: View): Via | undefined {
   return undefined
 }
 
-const withEpic = <T extends object>(view: T, epic: string | undefined): T & { epic?: string } => (epic ? { ...view, epic } : view)
+const withEpic = <T extends object>(view: T, epic: string | undefined): T & { epic?: string } =>
+  epic ? { ...view, epic } : view
 
 const withVia = <T extends object>(view: T, via: Via | undefined): T & { via?: Via } => (via ? { ...view, via } : view)
 
@@ -133,7 +134,8 @@ function show(view: View, content: Content, keepSplit: boolean, id: PaneId): Vie
   // Steht der Inhalt schon in einem Feld, wird dieses aktiv, statt das aktive zu ersetzen.
   const existing = keepSplit ? paneIn(view, content) : undefined
   if (existing) return inLayout(view, (layout) => activateExisting(layout, existing, content))
-  if (active && keepSplit && view.kind === 'open') return { ...view, layout: layouts.replace(view.layout, active.id, content) }
+  if (active && keepSplit && view.kind === 'open')
+    return { ...view, layout: layouts.replace(view.layout, active.id, content) }
   return withVia({ kind: 'open', layout: layouts.single(active?.id ?? id, content) }, viaOf(view))
 }
 
@@ -168,12 +170,16 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
       return inLayout(view, (layout) => {
         // Kein zweites Feld mit demselben Inhalt: Das bestehende wird aktiv (Ziehen auf eine Randzone verschiebt es: `move`, `stores/drag.ts`).
         const existing = event.content && paneWith(layout, event.content)
-        return existing ? layouts.activate(layout, existing.id) : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
+        return existing
+          ? layouts.activate(layout, existing.id)
+          : layouts.split(layout, event.pane ?? layout.active, event.edge, id, event.content)
       })
     case 'splitRoot':
       return inLayout(view, (layout) => {
         const existing = paneWith(layout, event.content)
-        return existing ? layouts.activate(layout, existing.id) : layouts.insertRoot(layout, event.edge, id, event.content)
+        return existing
+          ? layouts.activate(layout, existing.id)
+          : layouts.insertRoot(layout, event.edge, id, event.content)
       })
     case 'move':
       return inLayout(view, (layout) => layouts.move(layout, event.pane, event.target, event.edge))
@@ -198,18 +204,6 @@ export function next(view: View, event: ViewEvent, id: PaneId): View {
     case 'closeBoard':
       return workflow(view, undefined)
   }
-}
-
-/**
- * `after` ersetzt `before`, etwa bei Zurück und Vor. Ist schon dieselbe
- * Teilung offen, bleiben ihre Anteile, wie sie sind; sonst gelten die von
- * `after` (aus dem Verlauf: gleich verteilt).
- */
-export function keepShares(before: View, after: View): View {
-  const now = layoutOf(before)
-  if (after.kind !== 'open' || !now) return after
-  const layout = layouts.withSharesOf(after.layout, now)
-  return layout === after.layout ? after : { ...after, layout }
 }
 
 /** Die Session im Terminal eines Feldes, nicht in der Leseansicht. */

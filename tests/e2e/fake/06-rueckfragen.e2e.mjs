@@ -1,6 +1,19 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Key, expect, find, findAll, inPage, innerText, keys, pause, test, textOf, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  expect,
+  find,
+  findAll,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  test,
+  textOf,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
 import { project, backToGrid, isWindows, withDialogs, assetShot } from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
@@ -8,8 +21,8 @@ import { nordlicht } from './support/nordlicht.mjs'
 nordlicht(({ openProject }) => {
   test.describe('Rückfragen und Hinweise (Feinschliff 16)', () => {
     test('erklärt jede Berechtigung im Dialog und zeigt die gemerkte Wahl auf der Karte', async () => {
-      const choicesFile = await host.paths.userData() + '/new-session.json'
-      const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
+      const choicesFile = (await host.paths.userData()) + '/new-session.json'
+      const agentsFile = join(e2eRoot, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       try {
         await openProject()
@@ -31,8 +44,9 @@ nordlicht(({ openProject }) => {
         }
         await modeSelect.selectOption({ value: '' })
         // Modelle beim Namen.
-        expect((await findAll('option', findAll('select', form).nth(0)).allInnerTexts()).map((text) => text.trim()))
-          .toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
+        expect(
+          (await findAll('option', findAll('select', form).nth(0)).allInnerTexts()).map((text) => text.trim())
+        ).toEqual(expect.arrayContaining(['Opus', 'Sonnet']))
         await assetShot('16-neue-session-de')
         await findAll('select', form).nth(0).selectOption({ value: 'opus' })
         await modeSelect.selectOption({ value: 'plan' })
@@ -59,19 +73,32 @@ nordlicht(({ openProject }) => {
 
     /** Eine Session mit Transkript, die im Hintergrund läuft. Gibt die Aufräumarbeit zurück. */
     async function backgroundSession(sessionId, id, title) {
-      const root = process.env.MINIMAP_E2E_ROOT
+      const root = e2eRoot
       const agentsFile = join(root, 'agents.json')
       const agents = await readFile(agentsFile, 'utf8')
       const transcript = join(root, 'claude', 'projects', project.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`)
       const origin = { sessionId, cwd: project, timestamp: new Date().toISOString() }
-      await writeFile(transcript, [
-        { ...origin, type: 'user', message: { role: 'user', content: 'Probe' } },
-        { ...origin, type: 'assistant', message: { role: 'assistant', model: 'claude-sonnet-5-5',
-          content: [{ type: 'text', text: 'Erledigt.' }] } },
-        { type: 'custom-title', sessionId, customTitle: title }
-      ].map((line) => JSON.stringify(line)).join('\n') + '\n')
-      await writeFile(agentsFile, JSON.stringify([...JSON.parse(agents),
-        { sessionId, id, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }]))
+      await writeFile(
+        transcript,
+        [
+          { ...origin, type: 'user', message: { role: 'user', content: 'Probe' } },
+          {
+            ...origin,
+            type: 'assistant',
+            message: { role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text: 'Erledigt.' }] }
+          },
+          { type: 'custom-title', sessionId, customTitle: title }
+        ]
+          .map((line) => JSON.stringify(line))
+          .join('\n') + '\n'
+      )
+      await writeFile(
+        agentsFile,
+        JSON.stringify([
+          ...JSON.parse(agents),
+          { sessionId, id, kind: 'background', status: 'idle', cwd: project, startedAt: Date.now() }
+        ])
+      )
       return async () => {
         await writeFile(agentsFile, agents)
         await rm(transcript, { force: true })
@@ -80,9 +107,18 @@ nordlicht(({ openProject }) => {
 
     /** Beendet die Session über das Quadrat auf ihrer Kachel, unter Windows mit Rückfrage. */
     async function stopOnTile(title, id) {
-      await waitUntil(() => readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${id}`)).then(() => true, () => false),
-        { timeoutMsg: 'Das Terminal der Session hing nicht an.' })
-      await find('button[aria-label="Session beenden"]', find(`//article[.//h2[normalize-space(.)="${title}"]]`)).click()
+      await waitUntil(
+        () =>
+          readFile(join(e2eRoot, `eingabe-${id}`)).then(
+            () => true,
+            () => false
+          ),
+        { timeoutMsg: 'Das Terminal der Session hing nicht an.' }
+      )
+      await find(
+        'button[aria-label="Session beenden"]',
+        find(`//article[.//h2[normalize-space(.)="${title}"]]`)
+      ).click()
       if (isWindows) await find('button.confirm', find('dialog.stop-question')).click()
     }
 
@@ -120,12 +156,17 @@ nordlicht(({ openProject }) => {
         await find('button.undo-stop', stack).click()
         // Das Fortsetzen hängt wieder ein Terminal an: das der neuen ID.
         await waitUntil(
-          () => readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16')).then(() => true, () => false),
-          { timeoutMsg: 'Die Session lief nicht wieder an.' })
+          () =>
+            readFile(join(e2eRoot, 'eingabe-weiter16')).then(
+              () => true,
+              () => false
+            ),
+          { timeoutMsg: 'Die Session lief nicht wieder an.' }
+        )
         await expect(find('button.undo-stop')).not.toBeAttached()
       } finally {
         await cleanUp()
-        await rm(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-weiter16'), { force: true })
+        await rm(join(e2eRoot, 'eingabe-weiter16'), { force: true })
       }
     })
 
@@ -136,8 +177,16 @@ nordlicht(({ openProject }) => {
       const cleanUp = await backgroundSession('00000000-0000-4000-8000-000000000018', 'frage18', title)
       try {
         await openProject()
-        await waitUntil(() => readFile(join(process.env.MINIMAP_E2E_ROOT, 'eingabe-frage18')).then(() => true, () => false))
-        await find('button[aria-label="Session beenden"]', find(`//article[.//h2[normalize-space(.)="${title}"]]`)).click()
+        await waitUntil(() =>
+          readFile(join(e2eRoot, 'eingabe-frage18')).then(
+            () => true,
+            () => false
+          )
+        )
+        await find(
+          'button[aria-label="Session beenden"]',
+          find(`//article[.//h2[normalize-space(.)="${title}"]]`)
+        ).click()
         const question = find('dialog.stop-question')
         await expect(question).toBeVisible()
         expect(await inPage(() => document.activeElement?.classList.contains('cancel'))).toBe(true)
@@ -146,7 +195,7 @@ nordlicht(({ openProject }) => {
         await keys(Key.Enter)
         await expect(question).not.toBeAttached()
         await expect(find('.operation-stack')).not.toBeAttached()
-        expect(await readFile(join(process.env.MINIMAP_E2E_ROOT, 'agents.json'), 'utf8')).toContain('frage18')
+        expect(await readFile(join(e2eRoot, 'agents.json'), 'utf8')).toContain('frage18')
       } finally {
         await cleanUp()
       }

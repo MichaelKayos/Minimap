@@ -22,7 +22,7 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
     v-slot="{ close, answer }"
     once
     required
-    class="modal-dialog simple-dialog question-dialog quit-question"
+    class="modal-dialog question-dialog quit-question"
     role="alertdialog"
     aria-labelledby="quit-question-title"
     aria-describedby="quit-question-detail"
@@ -30,12 +30,7 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
   >
     <header class="dialog-heading">
       <h1 id="quit-question-title">{{ props.question.message }}</h1>
-      <button
-        type="button"
-        class="button quiet close"
-        :aria-label="t.sessionDialogs.closeDialog"
-        @click="close"
-      >
+      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="close">
         <AppIcon name="close" />
       </button>
     </header>
@@ -45,7 +40,9 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
       Hintergrund weiterlaufen. Das Beenden steht abgesetzt links.
     -->
     <div class="actions">
-      <button type="button" class="button danger stop" @click="answer(() => reply('stop'))">{{ props.question.stop }}</button>
+      <button type="button" class="button danger stop" @click="answer(() => reply('stop'))">
+        {{ props.question.stop }}
+      </button>
       <button type="button" class="button quiet cancel" @click="close">
         {{ props.question.cancel }} <kbd>Esc</kbd>
       </button>
@@ -57,16 +54,13 @@ const reply = (choice: QuitChoice): void => emit('answer', props.question.reques
 </template>
 
 <style scoped>
-/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog`, `simple-dialog` und `question-dialog` in dialog.css. */
+/* Rahmen, Kopf, Erklärung und Knopfleiste: `modal-dialog` und `question-dialog` in styles/dialogs.css. */
 .quit-question {
   /* Breiter als 528px: Die drei langen Antworten passen so auf eine Zeile. */
   width: min(640px, calc(100vw - 24px));
 }
 
 /* Bei schmalem Fenster umbrechen statt abschneiden. */
-.actions {
-  flex-wrap: wrap;
-}
 
 .stop {
   margin-inline-end: auto;

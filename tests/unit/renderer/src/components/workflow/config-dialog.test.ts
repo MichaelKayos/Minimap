@@ -2,11 +2,31 @@ import { describe, expect, it } from 'vitest'
 import { defaultConfig } from '../../../../../../src/shared/workflow/config'
 import type { WorkflowConfig } from '../../../../../../src/shared/workflow/model'
 import {
-  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, isRootError, mappingColumnsOf, openColumnsOf, saveBlocker, saveEffect, savedRoot, setColumnColor, setColumnTitle,
-  setMappingOf, tabAfterKey, usedStagesOf
+  addColumnTo,
+  arrivalOf,
+  canSaveConfig,
+  checkedRoot,
+  isRootError,
+  mappingColumnsOf,
+  openColumnsOf,
+  saveBlocker,
+  saveEffect,
+  savedRoot,
+  setColumnColor,
+  setColumnTitle,
+  setMappingOf,
+  tabAfterKey,
+  usedStagesOf
 } from '../../../../../../src/renderer/src/components/workflow/config-dialog'
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const config = (): WorkflowConfig => defaultConfig(titles, 'a', 'b', 'c')
 const ids = (c: WorkflowConfig): string[] => c.columns.map(({ id }) => id)
 
@@ -31,12 +51,14 @@ describe('tabAfterKey', () => {
 
 describe('Spalten', () => {
   it('nennt als benutzt die Spalten offener Tickets, jede einmal', () => {
-    expect(usedStagesOf([
-      { status: 'ready-for-agent', stage: 'ready' },
-      { status: 'claimed', stage: 'ready' },
-      { status: 'resolved', stage: 'closed' },
-      { status: 'needs-triage', stage: '' }
-    ])).toEqual(['ready'])
+    expect(
+      usedStagesOf([
+        { status: 'ready-for-agent', stage: 'ready' },
+        { status: 'claimed', stage: 'ready' },
+        { status: 'resolved', stage: 'closed' },
+        { status: 'needs-triage', stage: '' }
+      ])
+    ).toEqual(['ready'])
   })
 
   it('lässt die geschlossene Spalte aus den offenen weg', () => {
@@ -46,13 +68,26 @@ describe('Spalten', () => {
 
   it('bietet nur „erledigt“ auch die geschlossene Spalte an', () => {
     expect(mappingColumnsOf(config(), 'resolved').map(({ id }) => id)).toEqual(ids(config()))
-    expect(mappingColumnsOf(config(), 'ready-for-agent').map(({ id }) => id)).toEqual(['inbox', 'clarify', 'ready', 'build', 'verify'])
+    expect(mappingColumnsOf(config(), 'ready-for-agent').map(({ id }) => id)).toEqual([
+      'inbox',
+      'clarify',
+      'ready',
+      'build',
+      'verify'
+    ])
     expect(mappingColumnsOf(undefined, 'resolved')).toEqual([])
   })
 
   it('benennt eine Spalte um, ohne die anderen zu ändern', () => {
     const next = setColumnTitle(config(), 'ready', 'Startklar')
-    expect(next.columns.map(({ title }) => title)).toEqual(['Eingang', 'Klären', 'Startklar', 'Bauen', 'Nachprüfen', 'Geschlossen'])
+    expect(next.columns.map(({ title }) => title)).toEqual([
+      'Eingang',
+      'Klären',
+      'Startklar',
+      'Bauen',
+      'Nachprüfen',
+      'Geschlossen'
+    ])
   })
 
   it('färbt nur mit bekanntem Ton', () => {
@@ -93,14 +128,20 @@ describe('Zuordnung', () => {
 describe('Basisordner', () => {
   it('nennt einen ungültigen Pfad `invalid`, ohne zu fragen', async () => {
     let asked = false
-    const check = () => { asked = true; return Promise.resolve(undefined) }
+    const check = () => {
+      asked = true
+      return Promise.resolve(undefined)
+    }
     for (const root of ['', '/abs', 'C:/x', '../x', 'a/../b']) expect(checkedRoot(root, check)).toBe('invalid')
     expect(asked).toBe(false)
   })
 
   it('fragt mit dem bereinigten Pfad und gibt das Ergebnis weiter', async () => {
     const asked: string[] = []
-    const check = (relative: string) => { asked.push(relative); return Promise.resolve('missing' as const) }
+    const check = (relative: string) => {
+      asked.push(relative)
+      return Promise.resolve('missing' as const)
+    }
     expect(await checkedRoot(' .\\docs\\features/ ', check)).toBe('missing')
     expect(asked).toEqual(['docs/features'])
     expect(await checkedRoot('.scratch', () => Promise.resolve(undefined))).toBeUndefined()
@@ -117,7 +158,12 @@ describe('Basisordner', () => {
 
   it('zählt nur Fehler außer „gibt es nicht“', () => {
     expect([undefined, 'missing'].map((p) => isRootError(p as never))).toEqual([false, false])
-    expect((['invalid', 'outside', 'not-folder', 'unreadable'] as const).map(isRootError)).toEqual([true, true, true, true])
+    expect((['invalid', 'outside', 'not-folder', 'unreadable'] as const).map(isRootError)).toEqual([
+      true,
+      true,
+      true,
+      true
+    ])
   })
 })
 

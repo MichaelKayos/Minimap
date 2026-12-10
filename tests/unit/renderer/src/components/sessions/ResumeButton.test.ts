@@ -6,7 +6,10 @@ import ResumeButton from '../../../../../../src/renderer/src/components/sessions
 
 describe('ResumeButton', () => {
   it('steht nur bei einer Session da, die nirgends läuft', () => {
-    const shown = (s?: ReturnType<typeof session>) => mountWithApp(ResumeButton, { props: { session: s } }).wrapper.find('button').exists()
+    const shown = (s?: ReturnType<typeof session>) =>
+      mountWithApp(ResumeButton, { props: { session: s } })
+        .wrapper.find('button')
+        .exists()
     expect(shown(session({ location: 'nowhere' }))).toBe(true)
     expect(shown(session({ location: 'app' }))).toBe(false)
     expect(shown(undefined)).toBe(false)

@@ -26,7 +26,9 @@ const changed = (base: WorkflowConfig, root: string, title: string): WorkflowCon
 describe('Workflow-Einstellungen je Umgebung', () => {
   it('gilt ohne Datei die Vorgabe der Sprache', () => {
     expect(workflowConfig(data, '/env/a', 'de')).toEqual(workflowDefaults('de'))
-    expect(workflowDefaults('en').columns.map((column) => column.title)).not.toEqual(workflowDefaults('de').columns.map((column) => column.title))
+    expect(workflowDefaults('en').columns.map((column) => column.title)).not.toEqual(
+      workflowDefaults('de').columns.map((column) => column.title)
+    )
   })
 
   it('speichert Basisordner und Spalten und liest sie nach einem Neustart', () => {
@@ -73,7 +75,11 @@ describe('Workflow-Einstellungen je Umgebung', () => {
     expect(saved).not.toHaveProperty('team')
     const written = (JSON.parse(await readFile(file, 'utf8')) as Record<string, Record<string, unknown>>)['/env/a']!
     expect(Object.keys(written)).toEqual([...Object.keys(defaults), 'team'])
-    expect(written).toMatchObject({ root: 'docs', team: 'Dorf', epics: [{ id: 'farm', title: 'Farm', description: 'Felder.', farbe: 'moss' }] })
+    expect(written).toMatchObject({
+      root: 'docs',
+      team: 'Dorf',
+      epics: [{ id: 'farm', title: 'Farm', description: 'Felder.', farbe: 'moss' }]
+    })
     expect(workflowConfig(data, '/env/a', 'de')).toEqual(saved)
   })
 })

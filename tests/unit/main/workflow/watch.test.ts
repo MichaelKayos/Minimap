@@ -1,5 +1,4 @@
 import type { WebContents } from 'electron'
-import type { FileWatcher, WatchEvent } from '../../../../src/main/ports/file-watcher'
 import type { Page } from '../../../../src/main/ports/page'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflow } from '../../../../src/shared/contract/workflow'
@@ -7,25 +6,10 @@ import type { PublishedWorkflowSnapshot, WorkflowSnapshot } from '../../../../sr
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import { ticket } from '../../builders'
 import { memoryFiles } from '../../../fakes/memory-files'
+import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../fakes/file-watcher'
 
-/** Ein Wächter (Port `FileWatcher`), von Hand bedient. */
-class FakeWatcher {
-  closed = false
-  constructor(
-    readonly path: string,
-    private readonly on: (event: WatchEvent) => void
-  ) {}
-  touch(): void {
-    this.on({ kind: 'touched', path: `${this.path}/x` })
-  }
-  rescan(): void {
-    this.on({ kind: 'rescan' })
-  }
-  close(): void {
-    this.closed = true
-  }
-}
-const watchers: FakeWatcher[] = []
+/** Der Wächter, von Hand bedient; je Test neu. */
+let fake: FakeFileWatcher
 const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
   root: '.scratch',
   features: [],
@@ -35,43 +19,51 @@ const snapshotOf = (...titles: string[]): WorkflowSnapshot => ({
 let current: WorkflowSnapshot
 let rootMissing = false
 
-const files: FileWatcher = {
-  watch(path, _rule, on) {
-    const watcher = new FakeWatcher(path, on)
-    watchers.push(watcher)
-    return watcher
-  }
-}
 vi.mock('../../../../src/main/workflow/read', () => ({
-  resolveRoot: async (_files: unknown, _environment: string, root: string) => (rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }),
-  readWorkflow: async () => current
+  resolveRoot: async (_files: unknown, _environment: string, root: string) =>
+    rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }
 }))
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
-import { onRepoConfigChange, onTemplatesChange, refreshWorkflow, showWorkflow as show } from '../../../../src/main/workflow/watch'
+import { createBoardWatch, type BoardWatch } from '../../../../src/main/workflow/watch'
 
-/** Das Lesen ist ersetzt: Der Datei-Port wird nur weitergereicht. */
+/** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (technik/170). Das Lesen ist ersetzt. */
+let watch: BoardWatch
+const onRepoConfigChange: BoardWatch['onRepoConfigChange'] = (listener) => watch.onRepoConfigChange(listener)
+const onTemplatesChange: BoardWatch['onTemplatesChange'] = (folder, listener) =>
+  watch.onTemplatesChange(folder, listener)
 const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
-  show(memoryFiles({}), environmentPath, root, target, scopes.scopeOf, log, files)
+  watch.showWorkflow(environmentPath, root, target as unknown as Page)
+const refreshWorkflow = (target: WebContents): void => watch.refreshWorkflow(target as unknown as Page)
 
 let sent: { channel: string; value: unknown }[]
 let contents: WebContents
 const COLLECT = 120
 
 const slashed = (path: string): string => path.replace(/[\\]/g, '/')
-const configWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path).endsWith('.minimap/workflow.json'))!
-const folderWatcher = (): FakeWatcher => watchers.find((watcher) => slashed(watcher.path) === '/env/.scratch')!
+const configWatcher = (): FakeWatch =>
+  fake.watches.find((watcher) => slashed(watcher.root).endsWith('.minimap/workflow.json'))!
+const folderWatcher = (): FakeWatch => fake.watches.find((watcher) => slashed(watcher.root) === '/env/.scratch')!
 const published = (): PublishedWorkflowSnapshot[] =>
-  sent.filter((message) => message.channel === workflow.snapshot.channel).map((message) => message.value as PublishedWorkflowSnapshot)
+  sent
+    .filter((message) => message.channel === workflow.snapshot.channel)
+    .map((message) => message.value as PublishedWorkflowSnapshot)
 /** Die Stände ohne ihren Zähler; den prüft ein eigener Test. */
 const snapshots = (): WorkflowSnapshot[] => published().map(({ revision: _revision, ...snapshot }) => snapshot)
 
 beforeEach(() => {
   vi.useFakeTimers()
-  watchers.length = 0
+  fake = fakeFileWatcher()
+  watch = createBoardWatch({
+    files: memoryFiles({}),
+    watcher: fake,
+    scopeOf: scopes.scopeOf,
+    log,
+    readWorkflow: async () => current
+  })
   sent = []
   current = snapshotOf('eins')
   rootMissing = false
@@ -83,7 +75,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   scopes.endScopeOf(contents)
-  onRepoConfigChange(() => undefined)
   vi.useRealTimers()
 })
 
@@ -109,6 +100,17 @@ describe('Wächter des Workflow-Boards', () => {
     expect(heard).toEqual([])
     await vi.advanceTimersByTimeAsync(1)
     expect(heard).toEqual([['/env', contents]])
+  })
+
+  it('meldet nach dem Freigeben des Zuhörers nichts mehr (technik/165)', async () => {
+    const heard: string[] = []
+    const listener = onRepoConfigChange((environment) => heard.push(environment))
+    listener.dispose()
+    showWorkflow('/env', '.scratch', contents)
+    await vi.advanceTimersByTimeAsync(0)
+    configWatcher().touch()
+    await vi.advanceTimersByTimeAsync(COLLECT)
+    expect(heard).toEqual([])
   })
 
   it('beobachtet die Datei weiter, wenn nur der Basisordner wechselt, und meldet nicht mehr nach dem Schließen', async () => {
@@ -160,7 +162,7 @@ describe('Wächter des Workflow-Boards', () => {
     showWorkflow('/env', '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('neu')
-    refreshWorkflow(contents, scopes.scopeOf)
+    refreshWorkflow(contents)
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots().at(-1)).toEqual(current)
   })
@@ -182,7 +184,6 @@ describe('Wächter des Workflow-Boards', () => {
     expect(snapshots().at(-1)).toEqual(current)
   })
 
-  // Zuletzt: Die Anmeldung der Vorlagen gilt danach für die ganze Datei.
   it('beobachtet den lokalen Vorlagenordner einmal je Prozess, für alle Fenster (technik/121)', async () => {
     const heard: [string, Page][] = []
     onTemplatesChange('/lokal/templates', (environmentPath, page) => heard.push([environmentPath, page]))
@@ -191,10 +192,10 @@ describe('Wächter des Workflow-Boards', () => {
     showWorkflow('/env', '.scratch', first)
     showWorkflow('/env2', '.scratch', other)
     await vi.advanceTimersByTimeAsync(0)
-    const local = watchers.filter((watcher) => watcher.path === '/lokal/templates')
+    const local = fake.watches.filter((watcher) => watcher.root === '/lokal/templates')
     expect(local).toHaveLength(1)
     // Die Vorlagen im Repository bleiben je Fenster.
-    expect(watchers.filter((watcher) => slashed(watcher.path).endsWith('.minimap/templates'))).toHaveLength(2)
+    expect(fake.watches.filter((watcher) => slashed(watcher.root).endsWith('.minimap/templates'))).toHaveLength(2)
 
     local[0]!.touch()
     await vi.advanceTimersByTimeAsync(COLLECT)

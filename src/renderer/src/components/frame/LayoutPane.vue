@@ -55,15 +55,23 @@ watch(shownBuild, (next, previous) => announce(buildAnnouncement(previous, next,
  */
 const fade = ref(true)
 let frame = 0
-watch(terminalId, (_now, before) => {
-  if (before === undefined) return
-  fade.value = false
-  cancelAnimationFrame(frame)
-  frame = requestAnimationFrame(() => (fade.value = true))
-}, { flush: 'pre' })
+watch(
+  terminalId,
+  (_now, before) => {
+    if (before === undefined) return
+    fade.value = false
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => (fade.value = true))
+  },
+  { flush: 'pre' }
+)
 
 // Die Stelle für das Terminal meldet das Feld EnvironmentView, das das Terminal dorthin hängt.
-watch(() => terminal.value?.stage ?? undefined, (stage) => emit('stage', props.pane.id, stage), { immediate: true, flush: 'post' })
+watch(
+  () => terminal.value?.stage ?? undefined,
+  (stage) => emit('stage', props.pane.id, stage),
+  { immediate: true, flush: 'post' }
+)
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   emit('stage', props.pane.id, undefined)

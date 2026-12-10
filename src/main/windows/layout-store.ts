@@ -1,9 +1,10 @@
 /**
  * Die Anordnung der Felder je Umgebung (app-rahmen/43): in `layouts.json` im
  * Benutzerdatenordner, ein Eintrag je Pfad der Umgebung, `{ version: 1, [Pfad]: Anordnung }`.
- * Geschrieben wird über `AppData` (atomar), gedrosselt nach jeder Änderung und
+ * `version` setzt und prüft `AppData` (dateien/29): Eine neuere Fassung überschreibt es
+ * nicht. Geschrieben wird über `AppData` (atomar), gedrosselt nach jeder Änderung und
  * beim Schließen des Fensters (`writer().dispose()` mit dem Bereich des Fensters).
- * Eine Datei mit anderer `version` oder kaputtem Inhalt gilt als leer, ohne Meldung.
+ * Eine kaputte Datei oder ein kaputter Eintrag gilt als leer, ohne Meldung.
  */
 import * as v from 'valibot'
 import { storedLayout, type StoredLayout, type StoredNode } from '../../shared/contract/stored-layout'
@@ -12,8 +13,6 @@ import { APP_FILES, type AppData } from '../ports/app-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
 
-/** Die Fassung von `layouts.json`. */
-const VERSION = 1
 /** So lange sammelt der Schreiber Änderungen, bevor er schreibt. */
 export const LAYOUT_WRITE_DELAY_MS = 500
 
@@ -35,12 +34,10 @@ export interface LayoutWriter {
 }
 
 export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, timers: Timers = realTimers) {
-  /** Die gemerkte Anordnung der Umgebung; ohne, bei anderer Fassung oder kaputtem Eintrag `undefined`. */
+  /** Die gemerkte Anordnung der Umgebung; ohne oder bei kaputtem Eintrag `undefined`. */
   function remembered(environmentPath: string): StoredLayout | undefined {
     try {
-      const file = asObject(appData.read(APP_FILES.layouts))
-      if (file['version'] !== VERSION) return undefined
-      const entry = file[environmentPath]
+      const entry = asObject(appData.read(APP_FILES.layouts))[environmentPath]
       return v.is(storedLayout, entry) ? entry : undefined
     } catch (error) {
       log.error('layouts.read', error)
@@ -51,9 +48,7 @@ export function createLayoutStore(appData: AppData, log: Pick<Logger, 'error'>, 
   function write(environmentPath: string, layout: StoredLayout | null): void {
     try {
       appData.update(APP_FILES.layouts, (current) => {
-        const before = asObject(current)
-        // Eine unbekannte Fassung wird nicht als diese gelesen: Dann beginnt die Datei neu.
-        const next: Record<string, unknown> = before['version'] === VERSION ? { ...before } : { version: VERSION }
+        const next: Record<string, unknown> = { ...asObject(current) }
         if (layout) next[environmentPath] = layout
         else delete next[environmentPath]
         return next
@@ -95,12 +90,20 @@ function filesOf(node: StoredNode): string[] {
 }
 
 /** Die Dateien der Anordnung, die es in der Umgebung nicht mehr als Datei gibt. */
-export async function missingFiles(
+export function missingFiles(
   files: Pick<EnvironmentFiles, 'kind'>,
   environmentPath: string,
   layout: StoredLayout
 ): Promise<string[]> {
-  const paths = filesOf(layout.root)
+  return missingPaths(files, environmentPath, filesOf(layout.root))
+}
+
+/** Die Pfade, die es in der Umgebung nicht mehr als Datei gibt (Zurück und Vor, app-rahmen/44). */
+export async function missingPaths(
+  files: Pick<EnvironmentFiles, 'kind'>,
+  environmentPath: string,
+  paths: readonly string[]
+): Promise<string[]> {
   const kinds = await Promise.all(paths.map((path) => files.kind(environmentPath, path).catch(() => undefined)))
   return paths.filter((_path, at) => kinds[at] !== 'file')
 }

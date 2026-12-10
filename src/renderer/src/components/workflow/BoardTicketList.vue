@@ -62,7 +62,11 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
             <span v-else class="column-name">{{ column.title }}</span>
           </span>
         </td>
-        <td class="state-cell"><div class="row-state"><TicketState :ticket="ticket" :blockers="openBlockers(ticket, workflow.tickets)" /></div></td>
+        <td class="state-cell">
+          <div class="row-state">
+            <TicketState :ticket="ticket" :blockers="openBlockers(ticket, workflow.tickets)" />
+          </div>
+        </td>
       </tr>
     </tbody>
   </table>
@@ -93,8 +97,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   border-bottom: 1px solid var(--line);
 }
 
-.ticket-list th:first-child { border-top-left-radius: var(--radius-l); }
-.ticket-list th:last-child { border-top-right-radius: var(--radius-l); }
+.ticket-list th:first-child {
+  border-top-left-radius: var(--radius-l);
+}
+.ticket-list th:last-child {
+  border-top-right-radius: var(--radius-l);
+}
 
 /*
  * Oben ausgerichtet: Bricht ein Titel um, bleiben Nummer, Typ, Spalte und Stand
@@ -116,8 +124,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   border-bottom: 0;
 }
 
-.ticket-list tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius-l); }
-.ticket-list tbody tr:last-child td:last-child { border-bottom-right-radius: var(--radius-l); }
+.ticket-list tbody tr:last-child td:first-child {
+  border-bottom-left-radius: var(--radius-l);
+}
+.ticket-list tbody tr:last-child td:last-child {
+  border-bottom-right-radius: var(--radius-l);
+}
 
 .ticket-list tbody tr:hover td {
   background: var(--hover);
@@ -212,14 +224,18 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   color: var(--text);
 }
 
-/* Schlägt die allgemeine Feldregel in WorkflowView: kompakt in der Zeile. */
+/* Schlägt die allgemeine Feldregel in styles/fields.css: kompakt in der Zeile. */
 .ticket-list .column-select {
   /* Alle Auswahlen gleich breit, damit die Spalte ruhig steht. */
   inline-size: 100%;
   min-inline-size: 8em;
   max-inline-size: 10.5em;
   min-height: 30px;
-  padding: 2px 6px;
+  /* Rechts Platz für den Pfeil (styles/fields.css). */
+  padding: 2px 26px 2px 6px;
+  background-position:
+    right 14px center,
+    right 8px center;
   font-size: var(--text-s);
   border-radius: var(--radius-m);
 }
@@ -233,8 +249,12 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
 
 /* Mittel: Typ steht nicht in eigener Spalte, der Bug bleibt vor dem Titel. */
 @container ticket-list (width < 800px) {
-  .ticket-list .type { display: none; }
-  .bug-mark { display: inline-flex; }
+  .ticket-list .type {
+    display: none;
+  }
+  .bug-mark {
+    display: inline-flex;
+  }
 }
 
 /*
@@ -319,10 +339,18 @@ const movable = (ticket: Ticket, column: BoardColumn): boolean => canWorkOn(tick
   }
 
   /* Die Flächen liegen jetzt auf der Zeile; die Zellen ziehen mit. */
-  .ticket-list tbody tr:hover { background: var(--hover); }
-  .ticket-list tr:has(.card-title:focus-visible) { background: var(--hover); }
-  .ticket-list tr.needs-you:not(.selected) { background: var(--amber-bg); }
+  .ticket-list tbody tr:hover {
+    background: var(--hover);
+  }
+  .ticket-list tr:has(.card-title:focus-visible) {
+    background: var(--hover);
+  }
+  .ticket-list tr.needs-you:not(.selected) {
+    background: var(--amber-bg);
+  }
   .ticket-list tr.selected,
-  .ticket-list tbody tr.selected:hover { background: var(--selected); }
+  .ticket-list tbody tr.selected:hover {
+    background: var(--selected);
+  }
 }
 </style>

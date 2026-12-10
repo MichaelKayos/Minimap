@@ -55,7 +55,11 @@ export async function resolve(environmentPath: string, entry: unknown): Promise<
   if (!inside(environmentPath, target)) return { kind: 'link', path, to: 'outside' }
   // Die Umgebung selbst unter anderem Namen, etwa `../UMGEBUNG` unter Windows
   // oder macOS. Ein Verweis auf sie ist nur ein Verweis.
-  if (!info.isSymbolicLink() && info.isDirectory() && target === (await realpath(environmentPath).catch(() => environmentPath))) {
+  if (
+    !info.isSymbolicLink() &&
+    info.isDirectory() &&
+    target === (await realpath(environmentPath).catch(() => environmentPath))
+  ) {
     return { kind: 'outside' }
   }
   return { kind: 'entry', path, target }
@@ -90,7 +94,13 @@ export async function checkReference(environmentPath: string, path: string): Pro
     const real = await realpath(join(environmentPath, ...parts.slice(0, depth))).catch(() => undefined)
     if (real !== undefined) return inside(environmentPath, real) ? relative : undefined
     // Ein Verweis ohne Ziel: Die Datei fehlt nur, wenn er auf etwas Fehlendes zeigt.
-    if (depth === parts.length && (await lstat(join(environmentPath, ...parts)).then(() => true, () => false))) {
+    if (
+      depth === parts.length &&
+      (await lstat(join(environmentPath, ...parts)).then(
+        () => true,
+        () => false
+      ))
+    ) {
       return undefined
     }
   }

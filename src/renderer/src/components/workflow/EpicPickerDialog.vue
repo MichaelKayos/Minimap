@@ -87,7 +87,9 @@ async function save(): Promise<void> {
     }
     if (madeEpic.value && madeEpic.value !== epic) void workflow.epicWork.discardEmptyEpic(madeEpic.value)
     emit('close')
-    workflow.notifyPage(epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value))
+    workflow.notifyPage(
+      epic ? words.value.pick.assigned(featureTitle.value, epicTitle) : words.value.pick.removed(featureTitle.value)
+    )
   } finally {
     busy.value = false
   }
@@ -99,12 +101,18 @@ async function save(): Promise<void> {
     <div ref="group" class="choice-list" role="radiogroup" :aria-label="words.pick.group">
       <label class="choice">
         <input type="radio" name="epic" value="" :checked="value === ''" @change="choose('')" />
-        <span class="choice-title">{{ words.field.none }}<span v-if="current === ''" class="current-note"> · {{ words.pick.current }}</span></span>
+        <span class="choice-title"
+          >{{ words.field.none
+          }}<span v-if="current === ''" class="current-note"> · {{ words.pick.current }}</span></span
+        >
         <span class="choice-sub">{{ words.pick.noneHint }}</span>
       </label>
       <label v-for="option in options" :key="option.id" class="choice">
         <input type="radio" name="epic" :value="option.id" :checked="value === option.id" @change="choose(option.id)" />
-        <span class="choice-title">{{ option.listed ? option.title : words.field.unlisted(option.id) }}<span v-if="current === option.id" class="current-note"> · {{ words.pick.current }}</span></span>
+        <span class="choice-title"
+          >{{ option.listed ? option.title : words.field.unlisted(option.id)
+          }}<span v-if="current === option.id" class="current-note"> · {{ words.pick.current }}</span></span
+        >
         <span class="choice-sub">{{ words.pick.features(featureCountOf(workflow.features, option.id)) }}</span>
       </label>
       <label class="choice">
@@ -114,13 +122,22 @@ async function save(): Promise<void> {
       </label>
     </div>
     <template v-if="value === NEW_EPIC">
-      <NewEpicFields ref="fields" v-model:title="newTitle" v-model:description="newDescription" :invalid="titleMissing" />
+      <NewEpicFields
+        ref="fields"
+        v-model:title="newTitle"
+        v-model:description="newDescription"
+        :invalid="titleMissing"
+      />
       <small v-if="titleMissing" class="error" role="alert">{{ words.field.titleMissing }}</small>
     </template>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet" :disabled="busy" @click="leave">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button type="submit" class="button primary" :disabled="busy">{{ busy ? words.pick.busy : words.pick.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="leave">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
+      <button type="submit" class="button primary" :disabled="busy">
+        {{ busy ? words.pick.busy : words.pick.submit }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
+      </button>
     </template>
   </WorkflowDialog>
 </template>

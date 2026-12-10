@@ -3,6 +3,7 @@
  * Datei, die entstehen wird, die Anfrage an den Hauptprozess und was ein
  * Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt. Ohne Seiteneffekte.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import type { Messages } from '../../../../shared/i18n'
 import { nextNumber } from '../../../../shared/workflow/board'
 import { folderSlug } from '../../../../shared/workflow/markdown'
@@ -28,12 +29,19 @@ export interface TicketFields {
 type MissingField = 'title' | 'actual'
 
 export function missingFields(fields: Pick<TicketFields, 'title' | 'actual'>, bug: boolean): MissingField[] {
-  return [...(fields.title.trim() ? [] : ['title' as const]), ...(bug && !fields.actual.trim() ? ['actual' as const] : [])]
+  return [
+    ...(fields.title.trim() ? [] : ['title' as const]),
+    ...(bug && !fields.actual.trim() ? ['actual' as const] : [])
+  ]
 }
 
 /** Erst wenn schon etwas eingetragen ist, sagt der Fuß, was noch fehlt. */
-export function startedTyping(fields: Pick<TicketFields, 'title' | 'description' | 'actual' | 'expected' | 'steps'>): boolean {
-  return [fields.title, fields.description, fields.actual, fields.expected, fields.steps].some((value) => !!value.trim())
+export function startedTyping(
+  fields: Pick<TicketFields, 'title' | 'description' | 'actual' | 'expected' | 'steps'>
+): boolean {
+  return [fields.title, fields.description, fields.actual, fields.expected, fields.steps].some(
+    (value) => !!value.trim()
+  )
 }
 
 /** Die Datei, wie der Hauptprozess sie benennt: nächste Nummer und Titel (write.ts). */
@@ -49,7 +57,12 @@ export function submitLabelKind(busy: boolean, startSession: boolean, hasTemplat
 }
 
 /** Die Anfrage an den Hauptprozess; Bilder nur bei einem Bug und nur, wenn es welche gibt. */
-export function createTicketRequest(feature: string, fields: TicketFields, bug: boolean, images: readonly RequestImage[]) {
+export function createTicketRequest(
+  feature: string,
+  fields: TicketFields,
+  bug: boolean,
+  images: readonly RequestImage[]
+) {
   if (!bug) return { feature, title: fields.title.trim(), type: fields.type, description: fields.description }
   return {
     feature,
@@ -62,8 +75,11 @@ export function createTicketRequest(feature: string, fields: TicketFields, bug: 
 }
 
 /** Was der Dialog sagt, wenn kein Ticket entstand. */
-export function createProblem(result: Exclude<CreateResult, { kind: 'created' }>, workflow: Messages['workflow']): string {
-  if (result.kind === 'failed') return workflow.ticket.writeFailed(result.message)
+export function createProblem(
+  result: Exclude<CreateResult, { kind: 'created' }>,
+  workflow: Messages['workflow']
+): string {
+  if (result.kind === 'failed') return workflow.ticket.writeFailed(fileProblemMessage(result))
   const reasons: Partial<Record<Extract<CreateResult, { kind: 'invalid' }>['reason'], string>> = {
     sunset: workflow.sunset.newTicket,
     image: workflow.images.invalid,

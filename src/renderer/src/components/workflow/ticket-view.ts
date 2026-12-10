@@ -17,7 +17,8 @@ import { ticketStateWord, type TicketStateWord } from './ticket-state'
 type WorkflowText = Messages['workflow']
 
 /** Eine nicht gespeicherte Änderung, wie der Store sie je Ticket hält. */
-export type PendingChange = ReturnType<typeof useWorkflowStore>['pending'] extends ReadonlyMap<string, infer Change> ? Change : never
+export type PendingChange =
+  ReturnType<typeof useWorkflowStore>['pending'] extends ReadonlyMap<string, infer Change> ? Change : never
 
 /** Warum ein Ticket nur zu lesen ist; `undefined`: Es lässt sich bearbeiten. */
 type ReadOnlyReason = 'archived' | 'sunset' | 'closed'
@@ -65,7 +66,10 @@ export function criterionChecked(ticket: Ticket | undefined, index: number, labe
 }
 
 /** Die verknüpfte Session, die der nächste Schritt nennt, als volle Session; `undefined`, wenn es sie nicht mehr gibt. */
-export function nextSession(next: NextStart | undefined, sessions: readonly Session[] | undefined): Session | undefined {
+export function nextSession(
+  next: NextStart | undefined,
+  sessions: readonly Session[] | undefined
+): Session | undefined {
   const linked = next?.session
   return linked && sessions?.find((one) => one.id === linked.id)
 }
@@ -130,7 +134,12 @@ export function cardState(
   const canStart = !!facts.next?.canStart && !preferOpen
   const accent = facts.next?.phase === 'build' && ticket.status === 'ready-for-agent'
   const word = ticketStateWord({
-    archived: isArchived(ticket), closed: isClosed(ticket), preferOpen, showSession, blocked: facts.blocked, hasStatus: !!ticket.status
+    archived: isArchived(ticket),
+    closed: isClosed(ticket),
+    preferOpen,
+    showSession,
+    blocked: facts.blocked,
+    hasStatus: !!ticket.status
   })
   return { word, session, preferOpen, showSession, canStart, accent }
 }
@@ -155,10 +164,7 @@ export function referenceToAdd(
  * wenn das Ticket fehlt), oder das Angebot zu verknüpfen, wenn es ein offenes
  * Ticket in einem laufenden Feature gibt. `undefined`: nichts.
  */
-type SessionTicket =
-  | { kind: 'linked'; ticket: Ticket }
-  | { kind: 'failed'; label: string }
-  | { kind: 'offer' }
+type SessionTicket = { kind: 'linked'; ticket: Ticket } | { kind: 'failed'; label: string } | { kind: 'offer' }
 
 export function sessionTicket(
   sessionId: string | undefined,

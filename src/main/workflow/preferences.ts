@@ -19,7 +19,15 @@ const KEYS = {
 } as const
 
 /** Die Wahl, einmal im Zusammenbau angelegt. Sie liest die Datei erst, wenn jemand fragt. */
-export function createBoardPreferences({ appData, broadcast, log }: { appData: AppData; broadcast: Broadcast; log: Pick<Logger, 'error'> }) {
+export function createBoardPreferences({
+  appData,
+  broadcast,
+  log
+}: {
+  appData: AppData
+  broadcast: Broadcast
+  log: Pick<Logger, 'error'>
+}) {
   let current: BoardPreferences | undefined
 
   function boardPreferences(): BoardPreferences {
@@ -54,8 +62,13 @@ export function createBoardPreferences({ appData, broadcast, log }: { appData: A
     if (keys.every((key) => next[key] === before[key])) return
     current = next
     try {
-      // Andere Einstellungen in der Datei bleiben. Eine Wahl, die es noch nicht gibt, kommt nicht in die Datei.
-      for (const key of keys) if (next[key] !== undefined) appData.setKey(APP_FILES.settings, KEYS[key], next[key])
+      // Ein Schreibvorgang für alle vier. Andere Einstellungen in der Datei bleiben.
+      // Eine Wahl, die es noch nicht gibt, kommt nicht in die Datei.
+      appData.update(APP_FILES.settings, (stored) => {
+        const file = asObject(stored)
+        for (const key of keys) if (next[key] !== undefined) file[KEYS[key]] = next[key]
+        return file
+      })
     } catch (error) {
       // Bis zum Beenden gilt die Wahl trotzdem.
       log.error('workflow.preferences.write', error)

@@ -11,7 +11,7 @@ function openGrid(active: string) {
   layout = split(layout, 'p1', 'bottom', 'p3', file('c'))
   layout = split(layout, 'p2', 'bottom', 'p4', file('d'))
   const view = useViewStore()
-  view.set({ kind: 'open', layout: activate(layout, active) })
+  view.dispatch({ type: 'arrange', layout: activate(layout, active) })
   return view
 }
 

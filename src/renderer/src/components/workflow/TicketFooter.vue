@@ -43,7 +43,8 @@ const startDisabled = computed(() => !next.value?.canStart || props.busy || !!st
 const startTitle = computed(() => {
   if (startup.sessionBlockText) return startup.sessionBlockText
   const current = start.value
-  if (!current?.step.canStart) return current?.step.reason ? t.value.workflow.startRefusal[current.step.reason] : undefined
+  if (!current?.step.canStart)
+    return current?.step.reason ? t.value.workflow.startRefusal[current.step.reason] : undefined
   const picker = t.value.workflow.templates.picker
   return `${picker.startWith(current.template.name)}. ${workflow.phaseExplain(current.step.phase)} (${shortcut.label('Enter')}). ${picker.altHint}`
 })
@@ -59,13 +60,33 @@ function archive(): void {
 <template>
   <footer>
     <div class="actions">
-      <button v-if="archived" type="button" class="button" :disabled="busy" @click="workflow.restoreTicket(ticket.path)">
+      <button
+        v-if="archived"
+        type="button"
+        class="button"
+        :disabled="busy"
+        @click="workflow.restoreTicket(ticket.path)"
+      >
         <AppIcon name="history" /> {{ t.workflow.ticket.restore }}
       </button>
-      <button v-else type="button" class="button quiet archive-action" :disabled="busy" :title="t.workflow.ticket.archive" @click="archive">
+      <button
+        v-else
+        type="button"
+        class="button quiet archive-action"
+        :disabled="busy"
+        :title="t.workflow.ticket.archive"
+        @click="archive"
+      >
         <AppIcon name="archive" /><span class="archive-label">{{ t.workflow.ticket.archive }}</span>
       </button>
-      <button v-if="reopenable" type="button" class="button" :title="reopenTitle" :disabled="busy" @click="workflow.reopenTicket(ticket.path)">
+      <button
+        v-if="reopenable"
+        type="button"
+        class="button"
+        :title="reopenTitle"
+        :disabled="busy"
+        @click="workflow.reopenTicket(ticket.path)"
+      >
         <AppIcon name="history" /> {{ t.workflow.reopen.action }}
       </button>
       <template v-if="!closed">

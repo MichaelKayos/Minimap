@@ -3,7 +3,13 @@ export const sidebar = {
   label: 'Seitenleiste',
   explorer: 'Explorer',
   sessions: 'Sessions',
-  nav: { label: 'Ansichten', allSessions: 'Alle Sessions', features: 'Feature Backlog', newSessionWithOptions: 'Neue Session mit Optionen …', newFeature: 'Neues Feature …' },
+  nav: {
+    label: 'Ansichten',
+    allSessions: 'Alle Sessions',
+    features: 'Feature Backlog',
+    newSessionWithOptions: 'Neue Session mit Optionen …',
+    newFeature: 'Neues Feature …'
+  },
   /** Für Explorer und Session-Baum: dasselbe Wort wie bisher im Explorer. */
   collapseAll: 'Alle zuklappen',
   search: 'Session suchen',
@@ -12,6 +18,8 @@ export const sidebar = {
   empty: 'In diesem Ordner laufen keine Sessions.',
   newSession: 'Neue Session',
   loose: 'Ohne Ticket',
+  /** Sessions ohne Ticket, die in der Claude-Desktop-App oder VS Code laufen. */
+  hosted: 'In anderer App',
   /** Die Zeile, die beendete Sessions einer Ebene zusammenfasst. */
   ended: (count: number) => `${count} beendet`,
   endedLabel: (count: number) => (count === 1 ? '1 beendete Session' : `${count} beendete Sessions`),

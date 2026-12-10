@@ -5,13 +5,32 @@ import type { Feature, FeatureEditResult } from '../../../../../../src/shared/wo
 import EditFeatureDialog from '../../../../../../src/renderer/src/components/workflow/EditFeatureDialog.vue'
 import { seedWorkflow, settle } from './test-support'
 
-function mountDialog(fields: Partial<Feature> = {}, editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })) {
+function mountDialog(
+  fields: Partial<Feature> = {},
+  editFeature: () => Promise<FeatureEditResult> = () => Promise.resolve({ kind: 'saved' })
+) {
   const seeded = seedWorkflow({
     featureId: 'alpha',
-    snapshot: { features: [feature({ id: 'alpha', title: 'Alpha', description: 'Erstes Feature.', path: '.scratch/alpha', specHash: 'h1', ...fields })], tickets: [ticket()] }
+    snapshot: {
+      features: [
+        feature({
+          id: 'alpha',
+          title: 'Alpha',
+          description: 'Erstes Feature.',
+          path: '.scratch/alpha',
+          specHash: 'h1',
+          ...fields
+        })
+      ],
+      tickets: [ticket()]
+    }
   })
   const notify = vi.spyOn(seeded.workflow, 'notifyBoard').mockImplementation(() => undefined)
-  const mounted = mountWithApp(EditFeatureDialog, { pinia: seeded.pinia, api: { workflow: { editFeature } }, attach: true })
+  const mounted = mountWithApp(EditFeatureDialog, {
+    pinia: seeded.pinia,
+    api: { workflow: { editFeature } },
+    attach: true
+  })
   return { ...mounted, ...seeded, notify }
 }
 
@@ -36,7 +55,12 @@ describe('EditFeatureDialog', () => {
     expect(save(wrapper).attributes('disabled')).toBeUndefined()
     await wrapper.get('form').trigger('submit')
     await settle()
-    expect(api.workflow.editFeature).toHaveBeenCalledWith({ feature: 'alpha', hash: 'h1', title: 'Alpha neu', description: 'Erstes Feature.' })
+    expect(api.workflow.editFeature).toHaveBeenCalledWith({
+      feature: 'alpha',
+      hash: 'h1',
+      title: 'Alpha neu',
+      description: 'Erstes Feature.'
+    })
     expect(notify).toHaveBeenCalledWith('Feature gespeichert.')
     expect(wrapper.emitted('close')).toHaveLength(1)
     wrapper.unmount()
@@ -53,7 +77,10 @@ describe('EditFeatureDialog', () => {
     [{ kind: 'changed' }, 'spec.md hat sich inzwischen geändert'],
     [{ kind: 'refused', reason: 'gone' }, 'Dieses Feature gibt es nicht mehr.'],
     [{ kind: 'refused', reason: 'outside' }, 'Der Feature-Ordner liegt nicht im Ticket-Ordner.'],
-    [{ kind: 'failed', message: 'Platte voll' }, 'Platte voll']
+    [
+      { kind: 'failed', reason: 'no-space', entry: '.scratch/alpha/spec.md' },
+      '.scratch/alpha/spec.md: Es ist kein Speicherplatz mehr frei.'
+    ]
   ] as [FeatureEditResult, string][])('zeigt für %j eine Meldung und bleibt offen', async (result, text) => {
     const { wrapper } = mountDialog({}, () => Promise.resolve(result))
     await name(wrapper).setValue('Anders')
@@ -104,7 +131,10 @@ describe('EditFeatureDialog', () => {
     const revive = vi.spyOn(workflow, 'revive').mockResolvedValue({ ok: false, message: 'Platte voll' })
     workflow.snapshot = {
       ...workflow.snapshot!,
-      tickets: [ticket({ status: 'wontfix', sunsetFrom: 'ready-for-agent' }), ticket({ number: '02', path: 'x/02.md', status: 'wontfix', sunsetFrom: 'claimed' })]
+      tickets: [
+        ticket({ status: 'wontfix', sunsetFrom: 'ready-for-agent' }),
+        ticket({ number: '02', path: 'x/02.md', status: 'wontfix', sunsetFrom: 'claimed' })
+      ]
     }
     await settle()
     const box = wrapper.get('.revive .toggle input')

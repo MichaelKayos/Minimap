@@ -1,5 +1,6 @@
 /** Liest und schreibt die Datei einer Canvas. */
 import { CANVAS_EDIT_BYTES, type CanvasState, type CanvasSaveResult } from '../../shared/canvas/model'
+import { fileProblem } from '../../shared/file-problem'
 import type { EnvironmentFiles, FileReason } from '../ports/environment-files'
 
 const missing: CanvasState = { kind: 'unavailable', reason: 'missing' }
@@ -10,7 +11,11 @@ const unreadable: CanvasState = { kind: 'unavailable', reason: 'unreadable' }
  * aufgelöstes Ziel in der Umgebung liegt, ganz, soweit sie Text in UTF-8 ist.
  * Text ohne gültiges JSON liefert sie trotzdem: Das beurteilt die Oberfläche.
  */
-export async function readCanvas(files: EnvironmentFiles, environmentPath: string, entry: unknown): Promise<CanvasState> {
+export async function readCanvas(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  entry: unknown
+): Promise<CanvasState> {
   if (typeof entry !== 'string') return missing
   const read = await files.readText(environmentPath, entry, { maxBytes: CANVAS_EDIT_BYTES })
   if ('text' in read) return { kind: 'text', text: read.text, hash: read.version }
@@ -19,7 +24,9 @@ export async function readCanvas(files: EnvironmentFiles, environmentPath: strin
       return { kind: 'tooLarge' }
     // Nur ein Verweis nach außen heißt so; ein Pfad hinaus findet nichts.
     case 'outside':
-      return (await files.kind(environmentPath, entry, { follow: false })) === 'link' ? { kind: 'unavailable', reason: 'outside' } : missing
+      return (await files.kind(environmentPath, entry, { follow: false })) === 'link'
+        ? { kind: 'unavailable', reason: 'outside' }
+        : missing
     case 'missing':
       return missing
     // Aus einer Pipe oder einem Gerät liest die App nicht.
@@ -30,18 +37,16 @@ export async function readCanvas(files: EnvironmentFiles, environmentPath: strin
   }
 }
 
-function failed(reason: FileReason, entry: string): CanvasSaveResult {
-  const shown = reason === 'missing' || reason === 'outside' || reason === 'locked' ? reason : 'unreadable'
-  return { kind: 'failed', reason: shown, message: `${reason}: ${entry}` }
-}
+/** Was beim Speichern heißt: Die Datei ist nicht mehr der Stand `baseHash`; die Antwort nennt ihren Stand. */
+const DIFFERENT: readonly FileReason[] = ['changed', 'exists', 'too-large', 'not-text']
 
 /**
  * Schreibt `text`, wenn die Datei noch so ist wie bei `baseHash`. Sonst bleibt
  * sie, wie sie ist, und die Antwort nennt ihren Stand. `create` legt eine
  * gelöschte Datei wieder an; ohne entsteht keine neue Datei. Geschrieben wird
- * über den Datei-Port: erst in eine Temp-Datei im Ordner des Ziels, die dann
- * darüber liegt. So bleibt ein Verweis ein Verweis, und ein Absturz lässt
- * keine halbe Datei zurück.
+ * über `update` des Datei-Ports (technik/166): erst in eine Temp-Datei im Ordner
+ * des Ziels, die dann darüber liegt. So bleibt ein Verweis ein Verweis, und ein
+ * Absturz lässt keine halbe Datei zurück.
  */
 export async function saveCanvas(
   files: EnvironmentFiles,
@@ -51,17 +56,20 @@ export async function saveCanvas(
   text: string,
   create: boolean
 ): Promise<CanvasSaveResult> {
-  if (typeof entry !== 'string') return { kind: 'failed', reason: 'missing', message: 'missing: no path' }
-  const written = await files.writeText(environmentPath, entry, text, { version: baseHash })
-  if ('version' in written) return { kind: 'saved', hash: written.version }
-  if (written.reason !== 'changed') return failed(written.reason, entry)
+  if (typeof entry !== 'string') return { kind: 'failed', ...fileProblem('missing', '') }
+  const result = await files.update(environmentPath, entry, () => text, {
+    expect: { version: baseHash },
+    create,
+    maxBytes: CANVAS_EDIT_BYTES
+  })
+  if (!('reason' in result)) return { kind: 'saved', hash: result.version }
+  if (!DIFFERENT.includes(result.reason)) return { kind: 'failed', ...fileProblem(result.reason, entry) }
   const current = await readCanvas(files, environmentPath, entry)
-  if (current.kind !== 'unavailable' || current.reason !== 'missing') return { kind: 'changed', state: current }
-  // Die Datei fehlt: Wiederherstellen ist gewollt, sonst entsteht nichts.
-  if (!create) return failed('missing', entry)
-  const again = await files.writeText(environmentPath, entry, text, 'absent')
-  if ('version' in again) return { kind: 'saved', hash: again.version }
-  return again.reason === 'exists' ? { kind: 'changed', state: await readCanvas(files, environmentPath, entry) } : failed(again.reason, entry)
+  // Die Datei fehlt und soll nicht wieder entstehen.
+  if (current.kind === 'unavailable' && current.reason === 'missing') {
+    return { kind: 'failed', ...fileProblem('missing', entry) }
+  }
+  return { kind: 'changed', state: current }
 }
 
 /**
@@ -69,7 +77,11 @@ export async function saveCanvas(
  * aufwärts bis zur Umgebung. Relativ zur Umgebung mit `/`, leer für die
  * Umgebung selbst und wenn es keinen gibt.
  */
-export async function vaultRootOf(files: EnvironmentFiles, environmentPath: string, canvasEntry: string): Promise<string> {
+export async function vaultRootOf(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  canvasEntry: string
+): Promise<string> {
   const parts = canvasEntry.split(/[\\/]/).filter((part) => part && part !== '.')
   parts.pop()
   for (let depth = parts.length; depth >= 0; depth--) {

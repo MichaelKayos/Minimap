@@ -5,14 +5,15 @@
  * Ansicht hält `stores/view.ts`; Zurück und Vor setzen sie dort
  * (`use-view-history.ts`, technik/136).
  */
-import { evenShares, layoutKey, panes, type Content, type Layout } from './layout'
+import { evenShares, layoutKey, panes, structureKey, type Content, type Layout } from './layout'
 
 /** Woher eine Session im Vollbild kam: aus dem Board, das darunter bleibt. */
 type Via = { kind: 'features'; epic?: string } | { kind: 'board'; feature: string; epic?: string }
 
 /**
  * Eine Ansicht des Hauptbereichs. `open`: die Anordnung der Felder (`layout.ts`)
- * mit Sessions, Leseansichten oder Dateien, mit einem Feld das Vollbild; `via`
+ * mit Sessions, Leseansichten oder Dateien und dem aktiven Feld, mit einem
+ * Feld das Vollbild; im Verlauf ist sie ein Eintrag (app-rahmen/44); `via`
  * merkt sich das Board darunter, damit „◀“ dorthin führt wie vorher. `starting`: die neue Session ohne ID im Vollbild; der
  * Verlauf kennt sie nicht (`historyView`).
  */
@@ -39,10 +40,19 @@ export const empty: History = { entries: [], index: -1 }
 /**
  * Zwei Ansichten sind gleich, wenn ihr Schlüssel gleich ist. Bei einer
  * Anordnung zählen Inhalte, Teilungen und das aktive Feld, nicht die IDs der
- * Felder und nicht die Anteile der Teiler (`layoutKey`).
+ * Felder und nicht die Anteile der Teiler (`layoutKey`). Einen neuen Eintrag
+ * gibt es nur, wenn sich mehr als das aktive Feld ändert (`push`).
  */
 export function viewKey(view: View): string {
   return JSON.stringify(view.kind === 'open' ? { ...view, layout: layoutKey(view.layout) } : view)
+}
+
+/**
+ * Der Schlüssel eines Eintrags (app-rahmen/44): wie `viewKey`, nur ohne das
+ * aktive Feld. Ändert sich nur das aktive Feld, bleibt es derselbe Eintrag.
+ */
+function entryKey(view: View): string {
+  return JSON.stringify(view.kind === 'open' ? { ...view, layout: structureKey(view.layout) } : view)
 }
 
 /** Ob die Ansicht noch zu zeigen ist: Die Session gibt es, die Datei auch. */
@@ -55,12 +65,29 @@ export function contentsOf(view: View): Content[] {
 }
 
 /**
+ * Der aktuelle Eintrag zeigt jetzt `view`; das „Vor“ bleibt. Gleicht er danach
+ * einem Nachbarn, etwa weil beim Wiederherstellen Inhalte wegfielen, bleibt
+ * nur einer von beiden: Zurück und Vor zeigen immer etwas anderes.
+ */
+export function replaceCurrent(history: History, view: View): History {
+  const { index } = history
+  if (index < 0) return history
+  const key = viewKey(view)
+  const twin = (at: number): boolean => Math.abs(at - index) === 1 && viewKey(history.entries[at]!) === key
+  const entries = history.entries.flatMap((entry, at) => (at === index ? [view] : twin(at) ? [] : [entry]))
+  return { entries, index: index > 0 && twin(index - 1) ? index - 1 : index }
+}
+
+/**
  * Eine neue Ansicht: Das „Vor“ entfällt. Dieselbe Ansicht noch einmal ändert
- * nichts. Über `max` Einträgen fallen die ältesten heraus.
+ * nichts. Wechselt in einer Anordnung nur das aktive Feld, gibt es keinen
+ * neuen Eintrag: Der aktuelle merkt sich das neue (app-rahmen/44). Über `max`
+ * Einträgen fallen die ältesten heraus.
  */
 export function push(history: History, view: View, max = MAX_ENTRIES): History {
   const current = history.entries[history.index]
   if (current && viewKey(current) === viewKey(view)) return history
+  if (current && entryKey(current) === entryKey(view)) return replaceCurrent(history, view)
   const kept = [...history.entries.slice(0, history.index + 1), view]
   const entries = kept.slice(Math.max(0, kept.length - max))
   return { entries, index: entries.length - 1 }
@@ -75,17 +102,14 @@ function reachable(history: History, step: -1 | 1, resolves: Resolves): number |
 }
 
 export const canBack = (history: History, resolves: Resolves): boolean => reachable(history, -1, resolves) !== undefined
-export const canForward = (history: History, resolves: Resolves): boolean => reachable(history, 1, resolves) !== undefined
+export const canForward = (history: History, resolves: Resolves): boolean =>
+  reachable(history, 1, resolves) !== undefined
 
 /**
  * Ein Schritt zurück (-1) oder vor (1). Einträge, die es nicht mehr gibt,
  * werden übersprungen. Gibt es keinen, bleibt alles, wie es ist (`undefined`).
  */
-export function go(
-  history: History,
-  step: -1 | 1,
-  resolves: Resolves
-): { history: History; view: View } | undefined {
+export function go(history: History, step: -1 | 1, resolves: Resolves): { history: History; view: View } | undefined {
   const index = reachable(history, step, resolves)
   if (index === undefined) return undefined
   return { history: { ...history, index }, view: history.entries[index]! }

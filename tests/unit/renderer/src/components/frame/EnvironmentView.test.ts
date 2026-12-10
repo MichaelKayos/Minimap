@@ -15,7 +15,9 @@ import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/work
 import EnvironmentView from '../../../../../../src/renderer/src/components/frame/EnvironmentView.vue'
 
 // Das Board lädt die Umgebung erst beim Öffnen nach (defineAsyncComponent); ein Stub nach Namen greift dort nicht.
-vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({ default: { render: () => null } }))
+vi.mock('../../../../../../src/renderer/src/components/workflow/WorkflowView.vue', () => ({
+  default: { render: () => null }
+}))
 
 /**
  * Die Kachel hat eigene Tests (`SessionTile.test.ts`). Hier steht sie nur mit
@@ -25,7 +27,10 @@ const TileStub = defineComponent({
   props: { session: { type: Object as PropType<Session>, required: true }, provisional: Boolean },
   emits: ['open'],
   setup(props, { emit }) {
-    return () => h('article', [h('h2', [h('button', { class: 'open-session', onClick: () => emit('open') }, props.session.title)])])
+    return () =>
+      h('article', [
+        h('h2', [h('button', { class: 'open-session', onClick: () => emit('open') }, props.session.title)])
+      ])
   }
 })
 
@@ -42,12 +47,28 @@ const SidePanelStub = defineComponent({
 /** Alles, was eigene Tests hat oder happy-dom nicht kann (xterm), bleibt außen vor. */
 const stubs = {
   SessionTile: TileStub,
-  TerminalPane: true, StartTerminal: true, FileExplorer: true, ProjectSetup: true, WorkflowView: true,
-  TemplatePicker: true, TemplateSplitButton: true, SessionPicker: true,
-  NewSessionDialog: true, SplitDivider: true, FilePreview: true, FileSearch: true, ReadingView: true,
+  TerminalPane: true,
+  StartTerminal: true,
+  FileExplorer: true,
+  ProjectSetup: true,
+  WorkflowView: true,
+  TemplatePicker: true,
+  TemplateSplitButton: true,
+  SessionPicker: true,
+  NewSessionDialog: true,
+  SplitDivider: true,
+  FilePreview: true,
+  FileSearch: true,
+  ReadingView: true,
   ArchiveList: defineComponent({ setup: () => () => h('section', { class: 'archive' }, [h('h1', 'Archiv')]) }),
-  EndedList: true, StartSteps: true, RenameDialog: true, StopQuestionDialog: true,
-  AskDialog: true, SessionHeader: true, EdgeDropZones: true, SidePanel: SidePanelStub
+  EndedList: true,
+  StartSteps: true,
+  RenameDialog: true,
+  StopQuestionDialog: true,
+  AskDialog: true,
+  SessionHeader: true,
+  EdgeDropZones: true,
+  SidePanel: SidePanelStub
 }
 
 const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
@@ -115,11 +136,62 @@ describe('EnvironmentView: Git-Branch in der Statusleiste', () => {
   })
 })
 
+describe('EnvironmentView: Zustand des Checkouts in der Statusleiste (app-rahmen/48)', () => {
+  const clean = { changes: 0, conflicts: 0, ahead: null, behind: null, operation: null }
+
+  it('meldet sich an und zeigt „sauber“ grün neben dem Branch', async () => {
+    const { wrapper, api } = await view()
+    expect(api.git.watchCheckout).toHaveBeenCalledOnce()
+    api.emit('git.branch', 'main')
+    api.emit('git.checkout', clean)
+    await flushPromises()
+    expect(wrapper.get(".statusbar .checkout [data-kind='clean']").text()).toBe('sauber')
+  })
+
+  it('zeigt Änderungen, Konflikte, Operation und Abstand zum Upstream', async () => {
+    const { wrapper, api } = await view()
+    api.emit('git.branch', 'main')
+    api.emit('git.checkout', { changes: 4, conflicts: 1, ahead: 2, behind: 1, operation: 'merge' })
+    await flushPromises()
+    expect(wrapper.get('.statusbar .checkout').text()).toBe('Merge läuft1 Konflikt4 Änderungen↑2↓1')
+    expect(wrapper.find(".statusbar .checkout [data-kind='clean']").exists()).toBe(false)
+    expect(wrapper.get(".statusbar .checkout [data-kind='changes']").text()).toBe('4 Änderungen')
+    expect(wrapper.get(".statusbar .checkout [data-kind='ahead']").attributes('title')).toBe('2 voraus')
+    expect(wrapper.get(".statusbar .checkout [data-kind='behind']").attributes('title')).toBe('1 zurück')
+  })
+
+  it('ohne Git oder ohne Branch nur der Branch', async () => {
+    const { wrapper, api } = await view()
+    api.emit('git.branch', 'main')
+    api.emit('git.checkout', null)
+    await flushPromises()
+    expect(wrapper.find('.statusbar .checkout').exists()).toBe(false)
+    api.emit('git.checkout', clean)
+    api.emit('git.branch', null)
+    await flushPromises()
+    expect(wrapper.find('.statusbar .checkout').exists()).toBe(false)
+  })
+
+  it('meldet sich beim Schließen ab', async () => {
+    const { wrapper, api } = await view()
+    expect(api.listeners('git.checkout')).toBe(1)
+    wrapper.unmount()
+    mounted = undefined
+    expect(api.listeners('git.checkout')).toBe(0)
+  })
+})
+
 describe('EnvironmentView: Zähler filtern das Raster (U6, F14)', () => {
   const counter = (wrapper: Awaited<ReturnType<typeof view>>['wrapper'], word: string) =>
-    wrapper.get('ul[aria-label="Sessions je Status"]').findAll('button').find((b) => b.text().includes(word))!
+    wrapper
+      .get('ul[aria-label="Sessions je Status"]')
+      .findAll('button')
+      .find((b) => b.text().includes(word))!
   const shown = (wrapper: Awaited<ReturnType<typeof view>>['wrapper']) =>
-    wrapper.findAll('.raster > article').filter((tile) => !tile.classes('filtered-out')).map((tile) => tile.text())
+    wrapper
+      .findAll('.raster > article')
+      .filter((tile) => !tile.classes('filtered-out'))
+      .map((tile) => tile.text())
 
   it('zeigt je Status die Zahl; ohne Sessions dieses Status ist der Zähler aus', async () => {
     const { wrapper } = await view()
@@ -219,7 +291,11 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
 
   it('Pfeile, Pos1 und Ende führen von Kachel zu Kachel; mit Umschalt geschieht nichts', async () => {
     const { wrapper } = await view()
-    const targets = () => [...(wrapper.element as HTMLElement).querySelectorAll<HTMLElement>('.new-session, .raster > article:not(.filtered-out) .open-session')]
+    const targets = () => [
+      ...(wrapper.element as HTMLElement).querySelectorAll<HTMLElement>(
+        '.new-session, .raster > article:not(.filtered-out) .open-session'
+      )
+    ]
     expect(targets()).toHaveLength(4)
     targets()[0]!.focus()
     const step = (key: string, init?: KeyboardEventInit) => press(document.activeElement!, key, init)
@@ -243,7 +319,10 @@ describe('EnvironmentView: Tastatur im Raster (sessions/40)', () => {
 
   it('überspringt ausgeblendete Kacheln', async () => {
     const { wrapper } = await view()
-    const free = wrapper.get('ul[aria-label="Sessions je Status"]').findAll('button').find((b) => b.text().includes('frei'))!
+    const free = wrapper
+      .get('ul[aria-label="Sessions je Status"]')
+      .findAll('button')
+      .find((b) => b.text().includes('frei'))!
     await free.trigger('click')
     wrapper.get<HTMLElement>('.new-session').element.focus()
     press(document.activeElement!, 'ArrowRight')

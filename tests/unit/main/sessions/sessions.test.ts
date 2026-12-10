@@ -3,7 +3,7 @@
  * aus `sessions/` mehr offen, und die Wächter über Transkripte und Archiv sind zu.
  */
 import { afterEach, expect, it, vi } from 'vitest'
-import { createSessions } from '../../../../src/main/sessions'
+import { createSessions } from '../../../../src/main/sessions/sessions'
 import type { AppData } from '../../../../src/main/ports/app-data'
 import type { ClaudeData, TranscriptChange, TranscriptIndex } from '../../../../src/main/ports/claude-data'
 import type { WindowRegistry } from '../../../../src/main/ports/window-registry'
@@ -19,16 +19,23 @@ afterEach(() => {
 
 function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => []) {
   let transcriptChanged: (change?: TranscriptChange) => void = () => {}
-  const transcripts = { summaryOf: async () => ({}), neighboursOf: () => [], close: vi.fn() } as unknown as TranscriptIndex
+  const transcripts = {
+    summaryOf: async () => ({}),
+    neighboursOf: () => [],
+    close: vi.fn()
+  } as unknown as TranscriptIndex
   const archive = { isArchived: () => false, close: vi.fn() }
   const listAgents = vi.fn(async () => [])
+  /** Wer gerade auf die Terminals hört (`onAttachmentsChanged` in `terminals.ts`). */
+  const attachments = new Set<(exitedId?: string) => void>()
   const data = {
     listSessions: async () => [],
     watchTranscripts: async (changed: (change?: TranscriptChange) => void) => {
       transcriptChanged = changed
       return transcripts
     },
-    watchDesktopArchive: async () => archive
+    watchDesktopArchive: async () => archive,
+    watchJobs: async () => ({ close: vi.fn() })
   } as unknown as ClaudeData
   const sessions = createSessions({
     // Unter Windows gibt es auch den Zeitgeber für die Titel.
@@ -36,13 +43,25 @@ function sessionsWithFakes(environmentPages: () => EnvironmentPage[] = () => [])
     cli: { listAgents },
     data,
     appData: { read: () => undefined, setKey: vi.fn() } as unknown as AppData,
-    registry: { startPage: () => null, environmentPages, showAttention: vi.fn() },
+    registry: { startPage: () => null, environmentPages, showAttention: vi.fn(), focusedPage: () => null },
+    onFocus: () => ({ dispose: vi.fn() }),
     isAttached: () => false,
+    onAttachmentsChanged: (listener) => {
+      attachments.add(listener)
+      return { dispose: () => void attachments.delete(listener) }
+    },
     isStopping: () => false,
     recentEnvironments: () => [],
     log: { error: vi.fn() }
   })
-  return { sessions, transcripts, archive, listAgents, changed: (change?: TranscriptChange) => transcriptChanged(change) }
+  return {
+    sessions,
+    transcripts,
+    archive,
+    listAgents,
+    attachments,
+    changed: (change?: TranscriptChange) => transcriptChanged(change)
+  }
 }
 
 it('nach dispose läuft kein Zeitgeber der Sessions mehr: Abfrage, Melden und Titel', async () => {
@@ -102,4 +121,26 @@ it('gibt aufeinanderfolgenden Ständen steigende revision, Ereignissen wie Antwo
   const revisions = [sent[0]?.revision, answered.revision, sent[1]?.revision]
   expect(revisions).toEqual([1, 2, 3])
   expect(sent[1]?.sessions).toEqual([])
+})
+
+it('meldet einen neuen Stand, wenn ein Terminal auf- oder zugeht, und hört nach dem Abbau nicht mehr zu', async () => {
+  vi.useFakeTimers()
+  const sent: SessionList[] = []
+  const page = {
+    id: 1,
+    send: (channel: string, value: SessionList) => {
+      if (channel === contract.changed.channel) sent.push(value)
+    },
+    isDestroyed: () => false
+  } as unknown as Page
+  const environment = { path: '/projekte/nordlicht', name: 'nordlicht' }
+  const { sessions, attachments } = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage])
+  expect(attachments.size).toBe(1)
+
+  for (const listener of attachments) listener('s1')
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(sent).toHaveLength(1)
+
+  sessions.dispose()
+  expect(attachments.size).toBe(0)
 })

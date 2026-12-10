@@ -41,6 +41,21 @@ export interface ListedAgent {
 /** Was gestartet wird. Beim Schnellstart gibt es weder Namen noch Nachricht. */
 export type StartInput = NewSessionChoices & Partial<Pick<NewSessionRequest, 'name' | 'prompt'>>
 
+/** So nennen Meldungen die Befehle. */
+export const commandNames = {
+  list: 'claude agents --json',
+  attachHelp: 'claude attach --help',
+  start: 'claude --bg',
+  resume: 'claude --bg --resume',
+  stop: 'claude stop'
+} as const
+
+/**
+ * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
+ * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
+ */
+export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
+
 /**
  * Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen und
  * beginnt nicht mit „-“: Sonst wäre sie ein Schalter.
@@ -57,9 +72,25 @@ export function parseAgents(output: string, text: Messages): ListedAgent[] {
   if (!Array.isArray(data)) throw new Error(text.failures.common.agentsNoList)
   return data.flatMap((entry: unknown): ListedAgent[] => {
     if (typeof entry !== 'object' || entry === null) return []
-    const { sessionId, id, cwd, name, startedAt, pid, kind, status, state, waitingFor } = entry as Record<string, unknown>
+    const { sessionId, id, cwd, name, startedAt, pid, kind, status, state, waitingFor } = entry as Record<
+      string,
+      unknown
+    >
     if (typeof sessionId !== 'string') return []
-    return [{ sessionId: sessionId as SessionId, attachId: attachIdFrom(id), cwd, name, startedAt, pid, kind, status, state, waitingFor }]
+    return [
+      {
+        sessionId: sessionId as SessionId,
+        attachId: attachIdFrom(id),
+        cwd,
+        name,
+        startedAt,
+        pid,
+        kind,
+        status,
+        state,
+        waitingFor
+      }
+    ]
   })
 }
 
@@ -84,8 +115,7 @@ export function isAttachHelp(output: string): boolean {
 export function newSessionArguments(input: StartInput): string[] {
   // Ein Nullzeichen passt in keinen Befehl.
   const clean = (text = ''): string => text.replaceAll('\0', '')
-  const option = (flag: string, value: string | undefined): string[] =>
-    value ? [`${flag}=${value}`] : []
+  const option = (flag: string, value: string | undefined): string[] => (value ? [`${flag}=${value}`] : [])
   const prompt = clean(input.prompt)
   const args = [
     '--bg',
@@ -127,12 +157,17 @@ export function announcedCopy(output: string): AttachId | undefined {
  */
 function withoutOsc(output: string): string {
   const [first = '', ...rest] = output.split('\u001b]')
-  return first + rest.map((part) => {
-    const ends = [part.indexOf('\u0007'), part.indexOf('\u001b\\')].filter((index) => index >= 0)
-    if (!ends.length) return ''
-    const end = Math.min(...ends)
-    return part.slice(end + (part[end] === '\u0007' ? 1 : 2))
-  }).join('')
+  return (
+    first +
+    rest
+      .map((part) => {
+        const ends = [part.indexOf('\u0007'), part.indexOf('\u001b\\')].filter((index) => index >= 0)
+        if (!ends.length) return ''
+        const end = Math.min(...ends)
+        return part.slice(end + (part[end] === '\u0007' ? 1 : 2))
+      })
+      .join('')
+  )
 }
 
 /** Warum `claude --bg` gescheitert ist, als Fehlerart aus `shared/failure.ts`. */
@@ -142,10 +177,7 @@ export function backgroundFailure(name: string, { exitCode, stdout, stderr }: Sh
     return new Failed('workspace-trust', text.failures.newSession.workspaceTrust)
   }
   if (exitCode !== 0 && /bypassPermissions requires accepting the disclaimer/.test(output)) {
-    return new Failed(
-      'bypass-disclaimer',
-      text.failures.newSession.bypassDisclaimer
-    )
+    return new Failed('bypass-disclaimer', text.failures.newSession.bypassDisclaimer)
   }
   return new Failed('cli-failed', `${text.failures.common.commandFailed(name, exitCode)}\n${output}`)
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { claudeData } from '../../../../../src/main/adapters/claude-data'
 import { readTranscriptCwd, transcriptCwds } from '../../../../../src/main/adapters/claude-data/transcript-cwd'
+import { fakeFileWatcher } from '../../../../fakes/file-watcher'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({}))
 
@@ -65,10 +66,14 @@ describe('Arbeitsordner aus dem Transkript', () => {
   it('ergänzt den Arbeitsordner, wenn das SDK keinen nennt, und lässt Sessions ohne Fund weg', async () => {
     const home = join(root, 'sdk-home')
     mkdirSync(join(home, 'projects', 'p'), { recursive: true })
-    writeFileSync(join(home, 'projects', 'p', 'nach-clear.jsonl'), `${derived}\n${withImage(windowsPath, 100 * 1024)}\n`)
+    writeFileSync(
+      join(home, 'projects', 'p', 'nach-clear.jsonl'),
+      `${derived}\n${withImage(windowsPath, 100 * 1024)}\n`
+    )
     const data = claudeData(
       { claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
       { error: vi.fn(), info: vi.fn() },
+      fakeFileWatcher(),
       {
         listSessions: async () => [
           { sessionId: 'mit', cwd: '/home/a', summary: '', lastModified: 1 },

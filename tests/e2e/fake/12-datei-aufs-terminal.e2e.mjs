@@ -2,16 +2,41 @@ import { mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tryFileSymlink } from '../../file-symlink.ts'
-import { Key, containing, expect, find, findAll, holdKey, inPage, innerText, keys, pause, pointer, releaseInput, releaseKey, test, waitUntil } from '../support/harness.mjs'
+import {
+  Key,
+  containing,
+  expect,
+  find,
+  findAll,
+  holdKey,
+  inPage,
+  innerText,
+  keys,
+  pause,
+  pointer,
+  releaseInput,
+  releaseKey,
+  test,
+  waitUntil,
+  e2eRoot
+} from '../support/harness.mjs'
 import { host } from '../support/driver.mjs'
-import { project, explorerRow, isWindows, isMac, insertLabel, menuOf, chooseInEntryMenu, restoreMenus } from './support/shared.mjs'
+import {
+  project,
+  explorerRow,
+  isWindows,
+  isMac,
+  insertLabel,
+  menuOf,
+  chooseInEntryMenu,
+  restoreMenus
+} from './support/shared.mjs'
 import { nordlicht } from './support/nordlicht.mjs'
 
 nordlicht(({ openProject }) => {
   test.describe('Datei aufs Terminal ziehen', () => {
-    const agentsFile = join(process.env.MINIMAP_E2E_ROOT, 'agents.json')
-    const received = (attachId) =>
-      readFile(join(process.env.MINIMAP_E2E_ROOT, `eingabe-${attachId}`), 'utf8')
+    const agentsFile = join(e2eRoot, 'agents.json')
+    const received = (attachId) => readFile(join(e2eRoot, `eingabe-${attachId}`), 'utf8')
     const spaced = 'Meine Notiz (alt).md'
     // Windows lässt Steuerzeichen im Dateinamen schon beim Anlegen nicht zu.
     const hostile = isWindows ? undefined : 'boese\rrm -rf x.md'
@@ -41,16 +66,22 @@ nordlicht(({ openProject }) => {
 
     /** Sobald es die Datei gibt, läuft das nachgebaute `attach`. */
     const attachStarted = (attachId) =>
-      waitUntil(() => received(attachId).then(() => true, () => false))
+      waitUntil(() =>
+        received(attachId).then(
+          () => true,
+          () => false
+        )
+      )
 
     /** Ohne Abfangen von `dragover` ließe der Browser das Loslassen nicht zu. */
-    const acceptsDrag = () => inPage(() => {
-      const dataTransfer = new DataTransfer()
-      dataTransfer.setData('application/x-minimap-file', 'x')
-      const over = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true })
-      document.querySelector('.pane:not(.preview) .host').dispatchEvent(over)
-      return over.defaultPrevented
-    })
+    const acceptsDrag = () =>
+      inPage(() => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.setData('application/x-minimap-file', 'x')
+        const over = new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true })
+        document.querySelector('.pane:not(.preview) .host').dispatchEvent(over)
+        return over.defaultPrevented
+      })
 
     test.beforeAll(async () => {
       agents = await readFile(agentsFile, 'utf8')
@@ -62,8 +93,11 @@ nordlicht(({ openProject }) => {
 
     test.afterAll(async () => {
       await writeFile(agentsFile, agents)
-      await Promise.all([spaced, hostile, outside].filter(Boolean)
-        .map((name) => rm(join(project, name), { force: true })))
+      await Promise.all(
+        [spaced, hostile, outside]
+          .flatMap((name) => (name ? [name] : []))
+          .map((name) => rm(join(project, name), { force: true }))
+      )
       // Der Ordner ist leer: `rmdir` löscht nur so einen.
       if (hostileFolder) await rmdir(join(project, hostileFolder))
     })
@@ -87,8 +121,7 @@ nordlicht(({ openProject }) => {
       await waitUntil(async () => (await received('demo0003')).includes('README'))
       expect(await received('demo0003')).toBe(first)
       // Danach lässt sich gleich weitertippen.
-      expect(await inPage(() => document.activeElement.className))
-        .toBe('xterm-helper-textarea')
+      expect(await inPage(() => document.activeElement.className)).toBe('xterm-helper-textarea')
 
       await fileRow(spaced).dragTo(terminal())
       await waitUntil(async () => (await received('demo0003')).includes('Notiz'))
@@ -124,7 +157,8 @@ nordlicht(({ openProject }) => {
           for (const [type, value] of Object.entries(data)) dataTransfer.setData(type, value)
           for (const type of ['dragover', 'drop']) {
             for (const target of ['.pane:not(.preview) .xterm-screen', '.explorer']) {
-              document.querySelector(target)
+              document
+                .querySelector(target)
                 .dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }))
             }
           }
@@ -167,13 +201,13 @@ nordlicht(({ openProject }) => {
         await tile().click()
         await expect(terminal()).toBeVisible()
         await waitUntil(async () =>
-          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled))
+          (await menuOf(fileRow('README.md'))).some(([l, enabled]) => l === insertLabel && enabled)
+        )
         await chooseInEntryMenu(insertLabel)
         const first = '\x1b[200~@README.md \x1b[201~'
         await waitUntil(async () => (await received('menue003')) === first)
         // Danach lässt sich gleich weitertippen.
-        expect(await inPage(() => document.activeElement.className))
-          .toBe('xterm-helper-textarea')
+        expect(await inPage(() => document.activeElement.className)).toBe('xterm-helper-textarea')
 
         // Ein Ordner geht wie beim Ziehen mit seinem Pfad.
         expect(await menuOf(fileRow('docs'))).toContainEqual([insertLabel, true])
@@ -215,9 +249,15 @@ nordlicht(({ openProject }) => {
         await menuOf(fileRow(spaced))
         await chooseInEntryMenu(newSessionLabel)
         await expect(find('h1', picker)).toHaveText('Neue Session mit Vorlage', innerText)
-        await expect(picker).toContainText(`Mit der Datei ${spaced}.`, innerText)
+        await expect(picker).toContainText(`Mit der Datei ${spaced}`, innerText)
         const names = (await findAll('.option-name', picker).allInnerTexts()).map((name) => name.trim())
-        expect(names).toEqual(['Keine Vorlage', 'Grilling ohne Ticket', 'Idee zu Feature', 'Recherche ohne Ticket', 'Worktree vorbereiten'])
+        expect(names).toEqual([
+          'Keine Vorlage',
+          'Grilling ohne Ticket',
+          'Idee zu Feature',
+          'Recherche ohne Ticket',
+          'Worktree vorbereiten'
+        ])
         await expect(find('input[type="radio"]:checked', picker)).toBeFocused()
         const mention = `@"${spaced}"`
         // Mit Leerzeichen zum Weiterschreiben.
@@ -260,8 +300,12 @@ nordlicht(({ openProject }) => {
       const extra = 'zz-mehrfach-extra.md'
       await writeFile(join(project, extra), '# extra\n')
       const toggleKey = isMac ? Key.Meta : Key.Ctrl
-      const selectedRows = () => inPage(() =>
-        [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map((item) => item.title.split('\n')[0]))
+      const selectedRows = () =>
+        inPage(() =>
+          [...document.querySelectorAll('#environment-explorer [role="treeitem"][aria-selected="true"]')].map(
+            (item) => item.title.split('\n')[0]
+          )
+        )
       const labels = async (row) => (await menuOf(row)).map(([label]) => label)
       // Im Baum steht die Notiz vor README.md, gewählt wird andersherum; dazu ein Ordner.
       const mentions = `@"${spaced}" @README.md`
@@ -275,7 +319,9 @@ nordlicht(({ openProject }) => {
         // Klick mit gedrückter Taste, wie ihn das System schickt.
         await fileRow(spaced).click({ modifiers: [toggleKey] })
         await fileRow('docs').click({ modifiers: [toggleKey] })
-        await waitUntil(async () => (await selectedRows()).length === 3, { timeoutMsg: 'Die Mehrfachauswahl entstand nicht.' })
+        await waitUntil(async () => (await selectedRows()).length === 3, {
+          timeoutMsg: 'Die Mehrfachauswahl entstand nicht.'
+        })
 
         // Der markierte Ordner zählt nicht mit; „Löschen …“ bleibt für die ganze Auswahl.
         const items = await labels(fileRow('README.md'))
@@ -289,8 +335,7 @@ nordlicht(({ openProject }) => {
 
         await menuOf(fileRow('README.md'))
         await chooseInEntryMenu('Neue Session mit 2 Dateien…')
-        await expect(picker).toContainText('Mit 2 Dateien.', innerText)
-        await expect(picker).toContainText('Nur die Dateien im Prompt.', innerText)
+        await expect(picker).toContainText('Mit 2 Dateien', innerText)
         // Ohne Vorlage: alle Erwähnungen in Baumreihenfolge, mit Leerzeichen zum Weiterschreiben.
         await expect(find('textarea', picker)).toHaveValue(`${mentions} `)
         // Ohne Platzhalter am Anfang, mit {{datei}} an dessen Stelle.
@@ -308,7 +353,7 @@ nordlicht(({ openProject }) => {
         // Eine Datei außerhalb der Auswahl gewählt: nur sie im Prompt.
         await menuOf(fileRow(extra))
         await chooseInEntryMenu('Neue Session mit Datei…')
-        await expect(picker).toContainText(`Mit der Datei ${extra}.`, innerText)
+        await expect(picker).toContainText(`Mit der Datei ${extra}`, innerText)
         await expect(find('textarea', picker)).toHaveValue(`@${extra} `)
         await keys(Key.Escape)
         await expect(picker).not.toBeAttached()
@@ -321,121 +366,140 @@ nordlicht(({ openProject }) => {
     })
 
     // Unter macOS fügt Cmd+V über das Menü ein, dort bleibt alles wie es war.
-    ;(isWindows ? test : test.skip)('fügt mit Strg+V Text ein und macht mit Umschalt+Enter eine neue Zeile', async () => {
-      await runInBackground('tasten03')
-      await openProject()
-      await tile().click()
-      await expect(terminal()).toBeVisible()
-      await attachStarted('tasten03')
-      const before = await host.clipboard.read()
-      try {
-        await host.clipboard.write('aus der Ablage')
-        await waitUntil(() => inPage(() => document.activeElement.className === 'xterm-helper-textarea'))
-        await keys(Key.Ctrl, 'v')
-        const pasted = '\x1b[200~aus der Ablage\x1b[201~'
-        await waitUntil(async () => (await received('tasten03')) === pasted, {
-          timeoutMsg: 'Strg+V hat den Text nicht als Eingefügtes geschickt.'
-        })
-        await keys(Key.Shift, Key.Enter)
-        await waitUntil(async () => (await received('tasten03')) === `${pasted}\n`, {
-          timeoutMsg: 'Umschalt+Enter hat keine neue Zeile geschickt.'
-        })
-      } finally {
-        await host.clipboard.write(before)
+    ;(isWindows ? test : test.skip)(
+      'fügt mit Strg+V Text ein und macht mit Umschalt+Enter eine neue Zeile',
+      async () => {
+        await runInBackground('tasten03')
+        await openProject()
+        await tile().click()
+        await expect(terminal()).toBeVisible()
+        await attachStarted('tasten03')
+        const before = await host.clipboard.read()
+        try {
+          await host.clipboard.write('aus der Ablage')
+          await waitUntil(() => inPage(() => document.activeElement.className === 'xterm-helper-textarea'))
+          await keys(Key.Ctrl, 'v')
+          const pasted = '\x1b[200~aus der Ablage\x1b[201~'
+          await waitUntil(async () => (await received('tasten03')) === pasted, {
+            timeoutMsg: 'Strg+V hat den Text nicht als Eingefügtes geschickt.'
+          })
+          await keys(Key.Shift, Key.Enter)
+          await waitUntil(async () => (await received('tasten03')) === `${pasted}\n`, {
+            timeoutMsg: 'Umschalt+Enter hat keine neue Zeile geschickt.'
+          })
+        } finally {
+          await host.clipboard.write(before)
+        }
       }
-    })
+    )
 
     // Wie aus dem Snipping Tool (nur Bild) und dem Explorer (Dateien), über .NET gesetzt.
-    ;(isWindows ? test : test.skip)('fügt mit Strg+V Bild, Dateien und nichts Einfügbares richtig ein (T14)', async () => {
-      const windowsClipboard = (script) => execFileSync('powershell', [
-        '-NoProfile', '-STA', '-Command',
-        `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ${script}`
-      ])
-      await runInBackground('tasten09')
-      await openProject()
-      await tile().click()
-      await expect(terminal()).toBeVisible()
-      await attachStarted('tasten09')
-      const before = await host.clipboard.read()
-      const notice = () => find('.pane:not(.preview) .paste-notice')
-      try {
-        await waitUntil(() => inPage(() => document.activeElement.className === 'xterm-helper-textarea'))
-        windowsClipboard('$b = New-Object System.Drawing.Bitmap 4,4; [System.Windows.Forms.Clipboard]::SetImage($b)')
-        await keys(Key.Ctrl, 'v')
-        await waitUntil(async () => (await received('tasten09')) === '\x1bv', {
-          timeoutMsg: 'Strg+V hat bei einem Bild kein Alt+V geschickt.'
-        })
-        windowsClipboard([
-          '$c = New-Object System.Collections.Specialized.StringCollection',
-          "[void]$c.Add('C:\\Ordner mit Leerzeichen\\a.txt'); [void]$c.Add('C:\\b.txt')",
-          '[System.Windows.Forms.Clipboard]::SetFileDropList($c)'
-        ].join('; '))
-        await keys(Key.Ctrl, 'v')
-        const paths = '\x1b[200~"C:\\Ordner mit Leerzeichen\\a.txt" C:\\b.txt \x1b[201~'
-        await waitUntil(async () => (await received('tasten09')) === `\x1bv${paths}`, {
-          timeoutMsg: 'Strg+V hat kopierte Dateien nicht als Pfade eingefügt.'
-        })
-        await host.clipboard.clear()
-        await keys(Key.Ctrl, 'v')
-        await expect(notice()).toBeVisible()
-        await expect(notice()).toContainText('Nichts zum Einfügen', innerText)
-        expect(await received('tasten09')).toBe(`\x1bv${paths}`)
-        await notice().waitFor({ state: 'hidden', timeout: 5_000 })
-      } finally {
-        await host.clipboard.write(before)
+    ;(isWindows ? test : test.skip)(
+      'fügt mit Strg+V Bild, Dateien und nichts Einfügbares richtig ein (T14)',
+      async () => {
+        const windowsClipboard = (script) =>
+          execFileSync('powershell', [
+            '-NoProfile',
+            '-STA',
+            '-Command',
+            `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ${script}`
+          ])
+        await runInBackground('tasten09')
+        await openProject()
+        await tile().click()
+        await expect(terminal()).toBeVisible()
+        await attachStarted('tasten09')
+        const before = await host.clipboard.read()
+        const notice = () => find('.pane:not(.preview) .paste-notice')
+        try {
+          await waitUntil(() => inPage(() => document.activeElement.className === 'xterm-helper-textarea'))
+          windowsClipboard('$b = New-Object System.Drawing.Bitmap 4,4; [System.Windows.Forms.Clipboard]::SetImage($b)')
+          await keys(Key.Ctrl, 'v')
+          await waitUntil(async () => (await received('tasten09')) === '\x1bv', {
+            timeoutMsg: 'Strg+V hat bei einem Bild kein Alt+V geschickt.'
+          })
+          windowsClipboard(
+            [
+              '$c = New-Object System.Collections.Specialized.StringCollection',
+              "[void]$c.Add('C:\\Ordner mit Leerzeichen\\a.txt'); [void]$c.Add('C:\\b.txt')",
+              '[System.Windows.Forms.Clipboard]::SetFileDropList($c)'
+            ].join('; ')
+          )
+          await keys(Key.Ctrl, 'v')
+          const paths = '\x1b[200~"C:\\Ordner mit Leerzeichen\\a.txt" C:\\b.txt \x1b[201~'
+          await waitUntil(async () => (await received('tasten09')) === `\x1bv${paths}`, {
+            timeoutMsg: 'Strg+V hat kopierte Dateien nicht als Pfade eingefügt.'
+          })
+          await host.clipboard.clear()
+          await keys(Key.Ctrl, 'v')
+          await expect(notice()).toBeVisible()
+          await expect(notice()).toContainText('Nichts zum Einfügen', innerText)
+          expect(await received('tasten09')).toBe(`\x1bv${paths}`)
+          await notice().waitFor({ state: 'hidden', timeout: 5_000 })
+        } finally {
+          await host.clipboard.write(before)
+        }
       }
-    })
+    )
 
     // Claude Code fügt im Mausmodus bei einem gemeldeten Rechtsklick selbst ein: Das gäbe es doppelt.
-    ;(isWindows ? test : test.skip)('fügt mit Rechtsklick einmal ein und meldet die rechte Taste nicht im Mausmodus (T14)', async () => {
-      await runInBackground('maus09')
-      await openProject()
-      await tile().click()
-      await expect(terminal()).toBeVisible()
-      await attachStarted('maus09')
-      await waitUntil(() => inPage(() =>
-        !!document.querySelector('.fullscreen:not(.hidden) .xterm.enable-mouse-events')))
-      const before = await host.clipboard.read()
-      try {
-        await host.clipboard.write('rechts')
-        await waitUntil(() => inPage(() => !document.querySelector('.start-steps')))
-        await find('.pane:not(.preview) .host').click({ button: 'right' })
-        // Bewegungen ohne Taste (SGR: Bit 32 und Taste 3, mit Umschalt usw.) darf claude sehen, Tasten nicht.
-        const withoutMoves = async () => (await received('maus09'))
-          // oxlint-disable-next-line no-control-regex -- Mausmeldungen sind Steuerfolgen.
-          .replace(/\x1b\[<(\d+);\d+;\d+M/g, (report, code) => ((code & 35) === 35 ? '' : report))
-        await waitUntil(async () => (await withoutMoves()).includes('rechts'))
-        // Etwas Zeit für eine verspätete Meldung der Maus.
-        await pause(300)
-        expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
+    ;(isWindows ? test : test.skip)(
+      'fügt mit Rechtsklick einmal ein und meldet die rechte Taste nicht im Mausmodus (T14)',
+      async () => {
+        await runInBackground('maus09')
+        await openProject()
+        await tile().click()
+        await expect(terminal()).toBeVisible()
+        await attachStarted('maus09')
+        await waitUntil(() =>
+          inPage(() => !!document.querySelector('.fullscreen:not(.hidden) .xterm.enable-mouse-events'))
+        )
+        const before = await host.clipboard.read()
+        try {
+          await host.clipboard.write('rechts')
+          await waitUntil(() => inPage(() => !document.querySelector('.start-steps')))
+          await find('.pane:not(.preview) .host').click({ button: 'right' })
+          // Bewegungen ohne Taste (SGR: Bit 32 und Taste 3, mit Umschalt usw.) darf claude sehen, Tasten nicht.
+          const withoutMoves = async () =>
+            (await received('maus09'))
+              // oxlint-disable-next-line no-control-regex -- Mausmeldungen sind Steuerfolgen.
+              .replace(/\x1b\[<(\d+);\d+;\d+M/g, (report, code) => ((code & 35) === 35 ? '' : report))
+          await waitUntil(async () => (await withoutMoves()).includes('rechts'))
+          // Etwas Zeit für eine verspätete Meldung der Maus.
+          await pause(300)
+          expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
 
-        // Umschalt+Ziehen markiert „Farbe“. Danach geht die Maus weiter, wie zum Rechtsklick.
-        const row = await inPage(() => {
-          const rect = document.querySelector('.pane:not(.preview) .xterm-rows > div > span').getBoundingClientRect()
-          return { x: Math.round(rect.left + 2), right: Math.round(rect.right - 2), y: Math.round(rect.top + rect.height / 2) }
-        })
-        // Früher zwei parallele Ketten (Taste und Maus); hier in zeitlicher Reihenfolge:
-        // Umschalt ist von der ersten Mausbewegung bis nach dem Loslassen gedrückt.
-        await holdKey(Key.Shift)
-        await pointer.move(row.x, row.y)
-        await pointer.down({ button: 0 })
-        await pointer.move(row.right, row.y, { duration: 100 })
-        await pointer.up({ button: 0 })
-        await pause(10)
-        await releaseKey(Key.Shift)
-        await pointer.move(row.right + 40, row.y + 30, { duration: 100 })
-        await pointer.move(row.right + 40, row.y + 30)
-        await pointer.down({ button: 2 })
-        await pointer.up({ button: 2 })
-        await waitUntil(async () =>
-          (await host.clipboard.read()) === 'Farbe', {
-          timeoutMsg: 'Nach dem Bewegen der Maus kopierte der Rechtsklick die Markierung nicht.'
-        })
-        await pause(300)
-        expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
-      } finally {
-        await host.clipboard.write(before)
+          // Umschalt+Ziehen markiert „Farbe“. Danach geht die Maus weiter, wie zum Rechtsklick.
+          const row = await inPage(() => {
+            const rect = document.querySelector('.pane:not(.preview) .xterm-rows > div > span').getBoundingClientRect()
+            return {
+              x: Math.round(rect.left + 2),
+              right: Math.round(rect.right - 2),
+              y: Math.round(rect.top + rect.height / 2)
+            }
+          })
+          // Früher zwei parallele Ketten (Taste und Maus); hier in zeitlicher Reihenfolge:
+          // Umschalt ist von der ersten Mausbewegung bis nach dem Loslassen gedrückt.
+          await holdKey(Key.Shift)
+          await pointer.move(row.x, row.y)
+          await pointer.down({ button: 0 })
+          await pointer.move(row.right, row.y, { duration: 100 })
+          await pointer.up({ button: 0 })
+          await pause(10)
+          await releaseKey(Key.Shift)
+          await pointer.move(row.right + 40, row.y + 30, { duration: 100 })
+          await pointer.move(row.right + 40, row.y + 30)
+          await pointer.down({ button: 2 })
+          await pointer.up({ button: 2 })
+          await waitUntil(async () => (await host.clipboard.read()) === 'Farbe', {
+            timeoutMsg: 'Nach dem Bewegen der Maus kopierte der Rechtsklick die Markierung nicht.'
+          })
+          await pause(300)
+          expect(await withoutMoves()).toBe('\x1b[200~rechts\x1b[201~')
+        } finally {
+          await host.clipboard.write(before)
+        }
       }
-    })
+    )
   })
 })

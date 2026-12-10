@@ -18,14 +18,19 @@ describe('Rückfrage beim Beenden in der Oberfläche (app-rahmen/27)', () => {
     expect(html).toContain('role="alertdialog"')
     expect(html).toContain('<h1 id="quit-question-title">Minimap beenden? 1 Session arbeitet noch.</h1>')
     expect(html).toContain('Sessions, die du nicht beendest')
-    const buttons = [...html.matchAll(/<button type="button" class="([^"]+)"[^>]*>/g)].map(([tag, classes]) => ({ classes, tag }))
+    const buttons = [...html.matchAll(/<button type="button" class="([^"]+)"[^>]*>/g)].map(([tag, classes]) => ({
+      classes,
+      tag
+    }))
     expect(buttons.map(({ classes }) => classes)).toEqual([
       'button quiet close',
       'button danger stop',
       'button quiet cancel',
       'button primary keep'
     ])
-    expect(buttons.filter(({ tag }) => tag.includes('autofocus')).map(({ classes }) => classes)).toEqual(['button primary keep'])
+    expect(buttons.filter(({ tag }) => tag.includes('autofocus')).map(({ classes }) => classes)).toEqual([
+      'button primary keep'
+    ])
     expect(html).toContain('1 laufende beenden')
     expect(html).toContain('Im Hintergrund weiterlaufen lassen')
   })

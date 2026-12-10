@@ -61,7 +61,10 @@ function disturb(target: string, steps: NonNullable<Case['disturb']>): void {
       if (step.error) throw busy(step.error)
       return (await real(...args)) as undefined
     }
-    const mock = vi.mocked(fs[step.at]) as unknown as { mockImplementation(f: typeof run): void; mockImplementationOnce(f: typeof run): void }
+    const mock = vi.mocked(fs[step.at]) as unknown as {
+      mockImplementation(f: typeof run): void
+      mockImplementationOnce(f: typeof run): void
+    }
     if (step.always) mock.mockImplementation(run)
     else mock.mockImplementationOnce(run)
   }
@@ -87,7 +90,8 @@ async function verify(target: string, example: Case): Promise<void> {
   if (example.after) expect(await readFile(target, 'utf8')).toBe(example.after.text)
   if (example.after?.mode) expect(((await stat(target)).mode & 0o777).toString(8)).toBe(example.after.mode)
   expect((await readdir(folder)).sort()).toEqual(example.files ?? (example.after ? ['a.md'] : []))
-  for (const [name, count] of Object.entries(example.calls ?? {})) expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
+  for (const [name, count] of Object.entries(example.calls ?? {}))
+    expect(fs[name as 'rename']).toHaveBeenCalledTimes(count)
 }
 
 describe('writeTextAt (Fälle aus fixtures/text-files.json, technik/95)', () => {
@@ -170,8 +174,16 @@ describe('Einträge der Umgebung (technik/109)', () => {
 
   it('update ändert unter der Sperre und schreibt nichts ohne Änderung', async () => {
     await writeFile(join(folder, 'a.md'), 'eins')
-    expect(await files.update(folder, 'a.md', (text) => `${text} zwei`)).toEqual({ text: 'eins zwei', version: sha256('eins zwei'), written: true })
-    expect(await files.update(folder, 'a.md', () => undefined)).toEqual({ text: 'eins zwei', version: sha256('eins zwei'), written: false })
+    expect(await files.update(folder, 'a.md', (text) => `${text} zwei`)).toEqual({
+      text: 'eins zwei',
+      version: sha256('eins zwei'),
+      written: true
+    })
+    expect(await files.update(folder, 'a.md', () => undefined)).toEqual({
+      text: 'eins zwei',
+      version: sha256('eins zwei'),
+      written: false
+    })
     const change = vi.fn((text: string) => text)
     expect(await files.update(folder, 'fehlt.md', change)).toEqual({ reason: 'missing' })
     expect(change).not.toHaveBeenCalled()
@@ -219,9 +231,47 @@ describe('createExclusive, makeFolder, remove, list', () => {
     expect(await files.createExclusive(folder, 'a.md', 'eins')).toEqual({ version: sha256('eins') })
     expect(await files.createExclusive(folder, 'a.md', 'zwei')).toEqual({ reason: 'exists' })
     expect(await readFile(join(folder, 'a.md'), 'utf8')).toBe('eins')
-    expect(await files.createExclusive(folder, 'b.png', new Uint8Array([1, 2, 3]))).toMatchObject({ version: expect.any(String) })
+    expect(await files.createExclusive(folder, 'b.png', new Uint8Array([1, 2, 3]))).toMatchObject({
+      version: expect.any(String)
+    })
     expect([...(await readFile(join(folder, 'b.png')))]).toEqual([1, 2, 3])
     expect(await files.createExclusive(folder, '../c.md', 'x')).toEqual({ reason: 'outside' })
+  })
+
+  it.for([
+    ['Text', 'erste Hälfte, zweite Hälfte'],
+    ['Bytes', new Uint8Array([1, 2, 3, 4, 5, 6])]
+  ] as const)(
+    'legt %s ganz oder gar nicht an: Ein Leser sieht nie einen halben Stand (dateien/28)',
+    async ([, data]) => {
+      const target = join(folder, 'neu.md')
+      const whole = typeof data === 'string' ? Buffer.from(data) : Buffer.from(data)
+      const seen: (Buffer | undefined)[] = []
+      // Jeden Schreibvorgang in zwei Hälften teilen und dazwischen lesen, was am Ziel liegt.
+      vi.mocked(fs.writeFile).mockImplementation(async (path, content, options) => {
+        const bytes = Buffer.from(content as string | Uint8Array)
+        const half = Math.ceil(bytes.length / 2)
+        await actual.writeFile(path, bytes.subarray(0, half), { flag: 'wx' })
+        seen.push(await readFile(target).catch(() => undefined))
+        await actual.writeFile(path, bytes.subarray(half), {
+          ...(typeof options === 'object' ? options : {}),
+          flag: 'a'
+        })
+      })
+      expect(await files.createExclusive(folder, 'neu.md', data)).toMatchObject({ version: expect.any(String) })
+      expect(seen.length).toBeGreaterThan(0)
+      for (const one of seen) expect(one === undefined || one.equals(whole)).toBe(true)
+      expect(await readFile(target)).toEqual(whole)
+      expect(await readdir(folder)).toEqual(['neu.md'])
+    }
+  )
+
+  it('legt ohne harte Verweise mit `wx` an und räumt die Temp-Datei weg', async () => {
+    vi.mocked(fs.link).mockRejectedValue(busy('EPERM'))
+    expect(await files.createExclusive(folder, 'neu.md', 'eins')).toEqual({ version: sha256('eins') })
+    expect(await files.createExclusive(folder, 'neu.md', 'zwei')).toEqual({ reason: 'exists' })
+    expect(await readFile(join(folder, 'neu.md'), 'utf8')).toBe('eins')
+    expect(await readdir(folder)).toEqual(['neu.md'])
   })
 
   it('legt einen Ordner an und meldet einen vorhandenen', async () => {

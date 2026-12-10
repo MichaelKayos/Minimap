@@ -40,13 +40,18 @@ async function copy(): Promise<void> {
 
 <template>
   <ModalDialog
-    class="modal-dialog simple-dialog claude-troubleshoot"
+    class="modal-dialog claude-troubleshoot"
     aria-labelledby="claude-troubleshoot-title"
     @close="emit('close')"
   >
     <header class="dialog-heading">
       <h1 id="claude-troubleshoot-title">{{ t.sessionDialogs.startupHint.title }}</h1>
-      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="emit('close')">
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        @click="emit('close')"
+      >
         <AppIcon name="close" />
       </button>
     </header>
@@ -82,7 +87,7 @@ async function copy(): Promise<void> {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css. */
 .claude-troubleshoot {
   width: min(640px, calc(100vw - 24px));
 }

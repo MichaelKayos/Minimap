@@ -18,7 +18,9 @@ const now = useNow()
     <span class="name">{{ titleOf(session) }}</span>
     <span class="meta">
       <!-- Relativ wie auf der Kachel, genau im Tooltip (F16). -->
-      <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{ formatWhen(session.lastActivity, now) }}</time>
+      <time :datetime="new Date(session.lastActivity).toISOString()" :title="formatTime(session.lastActivity)">{{
+        formatWhen(session.lastActivity, now)
+      }}</time>
       <span v-if="session.lastMessage" class="last-message">{{ session.lastMessage }}</span>
     </span>
   </span>

@@ -133,12 +133,26 @@ function showStartPage(): void {
         </span>
       </button>
       <hr />
-      <button type="button" class="item" role="menuitem" tabindex="-1" data-command="folder-choose" @click="chooseFolder">
+      <button
+        type="button"
+        class="item"
+        role="menuitem"
+        tabindex="-1"
+        data-command="folder-choose"
+        @click="chooseFolder"
+      >
         <AppIcon name="folder" class="icon" />
         <span class="text">{{ title('folder-choose') }}</span>
-        <kbd aria-hidden="true">{{ folderShortcut }}</kbd>
+        <kbd class="menu-shortcut" aria-hidden="true">{{ folderShortcut }}</kbd>
       </button>
-      <button type="button" class="item" role="menuitem" tabindex="-1" data-command="folder-start-page" @click="showStartPage">
+      <button
+        type="button"
+        class="item"
+        role="menuitem"
+        tabindex="-1"
+        data-command="folder-start-page"
+        @click="showStartPage"
+      >
         <AppIcon name="back" class="icon" />
         <span class="text">{{ title('folder-start-page') }}</span>
       </button>
@@ -164,7 +178,7 @@ function showStartPage(): void {
   color: var(--text);
   font: inherit;
   font-weight: 650;
-  letter-spacing: -.01em;
+  letter-spacing: -0.01em;
   background: transparent;
   border: 0;
   border-radius: var(--radius-m);
@@ -172,7 +186,7 @@ function showStartPage(): void {
 }
 
 .switch:hover,
-.switch[aria-expanded="true"] {
+.switch[aria-expanded='true'] {
   background: var(--hover);
 }
 
@@ -306,11 +320,6 @@ function showStartPage(): void {
 
 .item .check.shown {
   visibility: visible;
-}
-
-.item kbd {
-  color: var(--hidden);
-  font: var(--text-s)/1 var(--sans);
 }
 
 /* Schmales Fenster: ohne Branch. */

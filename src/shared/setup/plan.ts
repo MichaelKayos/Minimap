@@ -104,15 +104,29 @@ interface ContentInput {
   extra?: ReadonlyArray<readonly [string, SetupTemplateId]> | undefined
 }
 
-function step(path: string, template: SetupTemplateId, resolved: ResolvedTemplate, action: SetupAction, mode: SetupMode,
-  extra: Partial<ContentStep> = {}): ContentStep {
+function step(
+  path: string,
+  template: SetupTemplateId,
+  resolved: ResolvedTemplate,
+  action: SetupAction,
+  mode: SetupMode,
+  extra: Partial<ContentStep> = {}
+): ContentStep {
   return { path, template, source: resolved.source, version: resolved.version, action, mode, ...extra }
 }
 
 /** Eine Datei, die nur angelegt wird, wenn sie fehlt. */
-function plainStep(hash: Hash, path: string, template: SetupTemplateId, resolved: ResolvedTemplate, probe: Probe): ContentStep {
-  if (probe.kind === 'missing') return step(path, template, resolved, 'create', 'file', { write: resolved.text, hash: hash(resolved.text) })
-  if (probe.kind === 'file' && probe.text === resolved.text) return step(path, template, resolved, 'done', 'file', { hash: hash(resolved.text) })
+function plainStep(
+  hash: Hash,
+  path: string,
+  template: SetupTemplateId,
+  resolved: ResolvedTemplate,
+  probe: Probe
+): ContentStep {
+  if (probe.kind === 'missing')
+    return step(path, template, resolved, 'create', 'file', { write: resolved.text, hash: hash(resolved.text) })
+  if (probe.kind === 'file' && probe.text === resolved.text)
+    return step(path, template, resolved, 'done', 'file', { hash: hash(resolved.text) })
   return step(path, template, resolved, 'skip', 'skipped')
 }
 
@@ -129,9 +143,14 @@ function sectionStep(hash: Hash, path: string, resolved: ResolvedTemplate, probe
   const own = ownSection(probe.text, resolved.text)
   if (own !== undefined) return step(path, 'agents-section', resolved, 'done', 'section', { hash: hash(own) })
   // Ein anderer, schon vorhandener Abschnitt bleibt, wie er ist, ob mit Kennzeichen oder ohne.
-  if (probe.text.includes(SECTION_START) || probe.text.includes(DOCS_AGENTS)) return step(path, 'agents-section', resolved, 'skip', 'skipped')
+  if (probe.text.includes(SECTION_START) || probe.text.includes(DOCS_AGENTS))
+    return step(path, 'agents-section', resolved, 'skip', 'skipped')
   const appended = appendSection(probe.text, resolved.text)
-  return step(path, 'agents-section', resolved, 'section', 'section', { write: appended.text, before: probe.text, hash: hash(appended.section) })
+  return step(path, 'agents-section', resolved, 'section', 'section', {
+    write: appended.text,
+    before: probe.text,
+    hash: hash(appended.section)
+  })
 }
 
 /**
@@ -139,17 +158,27 @@ function sectionStep(hash: Hash, path: string, resolved: ResolvedTemplate, probe
  * geschrieben werden. Fehlen `AGENTS.md` und `CLAUDE.md`, entstehen beide;
  * sonst bekommt die vorhandene (bei beiden `AGENTS.md`) den Abschnitt.
  */
-export function planContent({ templates, files, hash, extra = [] }: ContentInput): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
+export function planContent({ templates, files, hash, extra = [] }: ContentInput): {
+  agentFile: SetupRecord['agentFile']
+  steps: ContentStep[]
+} {
   const probe = (path: string): Probe => files[path] ?? { kind: 'missing' }
   const { agentFile, steps } = agentSteps(templates, hash, probe('AGENTS.md'), probe('CLAUDE.md'))
-  for (const [path, template] of [...PLAIN_FILES, ...extra]) steps.push(plainStep(hash, path, template, templates[template], probe(path)))
+  for (const [path, template] of [...PLAIN_FILES, ...extra])
+    steps.push(plainStep(hash, path, template, templates[template], probe(path)))
   return { agentFile, steps }
 }
 
 /** Die Agenten-Datei für den Abschnitt, falls es schon eine gibt, und die Schritte für beide. */
-function agentSteps(templates: ContentInput['templates'], hash: Hash, agents: Probe, claude: Probe): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
+function agentSteps(
+  templates: ContentInput['templates'],
+  hash: Hash,
+  agents: Probe,
+  claude: Probe
+): { agentFile: SetupRecord['agentFile']; steps: ContentStep[] } {
   // Was ein früherer Lauf genau so angelegt hat, zählt hier als fehlend.
-  const ours = (found: Probe, id: SetupTemplateId): boolean => found.kind === 'file' && found.text === templates[id].text
+  const ours = (found: Probe, id: SetupTemplateId): boolean =>
+    found.kind === 'file' && found.text === templates[id].text
   const agentsThere = agents.kind !== 'missing' && !ours(agents, 'agents')
   const claudeThere = claude.kind !== 'missing' && !ours(claude, 'claude-import')
   if (!agentsThere && !claudeThere) {
@@ -183,7 +212,12 @@ function entryOf({ template, version, source, mode, hash }: ContentStep): SetupF
     : { template, templateVersion: version, source, mode, hash }
 }
 
-export function setupRecord(appVersion: string, language: Language, agentFile: SetupRecord['agentFile'], steps: ContentStep[]): SetupRecord {
+export function setupRecord(
+  appVersion: string,
+  language: Language,
+  agentFile: SetupRecord['agentFile'],
+  steps: ContentStep[]
+): SetupRecord {
   return {
     version: SETUP_VERSION,
     minimap: appVersion,

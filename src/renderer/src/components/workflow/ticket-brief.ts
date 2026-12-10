@@ -17,7 +17,11 @@ const IMAGE = /!\[[^\]]*\]\(\s*(?:<[^>]+>|[^\s)]+)(?:\s+"[^"]*")?\s*\)/g
 export function splitImages(text: string): { text: string; images: MarkdownImage[] } {
   const images = markdownImages(text)
   if (!images.length) return { text: text.trim(), images }
-  const rest = text.replace(IMAGE, '').split('\n').map((line) => line.replace(/\s+$/, '')).join('\n')
+  const rest = text
+    .replace(IMAGE, '')
+    .split('\n')
+    .map((line) => line.replace(/\s+$/, ''))
+    .join('\n')
   return { text: rest.replace(/\n{3,}/g, '\n\n').trim(), images }
 }
 

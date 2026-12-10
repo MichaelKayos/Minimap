@@ -16,8 +16,7 @@ export const lineDigits = (text: string): number => String(lineCount(text)).leng
  * So viele Zeilen braucht ein Textfeld für den Text: Nach einem Zeilenumbruch am
  * Ende steht die Schreibmarke noch in einer leeren Zeile.
  */
-export const editorLines = (text: string): number =>
-  Math.max(1, lineCount(text) + (text.endsWith('\n') ? 1 : 0))
+export const editorLines = (text: string): number => Math.max(1, lineCount(text) + (text.endsWith('\n') ? 1 : 0))
 
 /** Die Länge der längsten Zeile in Zeichen, ein Tabulator als vier. */
 export function longestLine(text: string): number {

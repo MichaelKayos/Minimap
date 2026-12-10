@@ -7,16 +7,17 @@ import { basename, dirname, join } from 'node:path'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher } from '../ports/file-watcher'
 import type { Page } from '../ports/page'
-import { fileWatcher } from '../adapters/chokidar/file-watcher'
 import { collect } from '../../shared/util/collect'
+import { follow, type Follower } from '../../shared/util/follow'
 import { explorer } from '../../shared/contract/explorer'
 import { publish } from '../page/publish'
 import { childPath, sameListing, type ExplorerListing } from '../../shared/explorer'
-import { resolveFolder } from '../environment/folders'
+import { resolveFolder } from '../environment'
 import { timeOperation } from '../../shared/util/timing'
 import { readEntries } from './entries'
 import type { Logger } from '../ports/logger'
-import { WindowPart, type Disposable, type ScopeOf } from '../page/window-scope'
+import type { Disposable } from '../ports/disposable'
+import { WindowPart, type ScopeOf } from '../page/window-scope'
 
 /** So lange sammelt die App mindestens Änderungen, bevor sie neu liest. */
 const COLLECT_MS = 50
@@ -29,33 +30,69 @@ const PAUSE_PER_READ = 3
 /** Ein gezeigter Ordner eines Fensters. */
 class FolderView {
   private watcher?: FileWatch | undefined
-  /** Nicht neu starten: Bei ständigen Änderungen käme sonst nie etwas an. */
-  private readonly collector = collect(
-    () => Math.max(COLLECT_MS, PAUSE_PER_READ * this.readMs),
-    () => void this.read()
-  )
-  private reading = false
-  /** Während des Lesens hat sich vielleicht noch etwas geändert. */
-  private stale = false
+  /** Lesen, Sammeln und Melden (`follow`); der Zähler gilt für alle Ordner des Fensters. */
+  private readonly listing: Follower
+  /** Bündelt die Meldungen aus dem Ordner darüber: Ein Schwall führt zu einer Prüfung. */
+  private readonly reattachCollector = collect(COLLECT_MS, () => void this.reattachIfReplaced())
+  /** Woran der Ordner zuletzt erkannt wurde, an dem der Wächter hängt. */
+  private attachedTo: Promise<string>
   private closed = false
-  private readMs = 0
-  /** Der zuletzt gemeldete Stand. */
-  private sent?: Omit<ExplorerListing, 'revision'>
+  /** Ob schon ein Stand hinausging: Fehler beim Lesen stehen nur davor im Protokoll. */
+  private published = false
 
+  private readonly files: EnvironmentFiles
+  private readonly environmentPath: string
+  private readonly folder: string
+  /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
+  private readonly entryTouched: (folder: string, name: string) => void
+  private readonly fileWatcher: FileWatcher
+  private readonly log: Pick<Logger, 'error'>
   constructor(
-    private readonly files: EnvironmentFiles,
-    private readonly environmentPath: string,
-    private readonly folder: string,
-    private readonly contents: Page,
+    files: EnvironmentFiles,
+    environmentPath: string,
+    folder: string,
+    contents: Page,
     /** In diesem Ordner ist mit einem Eintrag dieses Namens etwas geschehen. */
-    private readonly entryTouched: (folder: string, name: string) => void,
+    entryTouched: (folder: string, name: string) => void,
     /** Der nächste Zähler eines Stands, den das Fenster bekommt (technik/149). */
-    private readonly nextRevision: () => number,
-    private readonly fileWatcher: FileWatcher,
-    private readonly log: Pick<Logger, 'error'>
+    nextRevision: () => number,
+    fileWatcher: FileWatcher,
+    log: Pick<Logger, 'error'>
   ) {
+    this.files = files
+    this.environmentPath = environmentPath
+    this.folder = folder
+    this.entryTouched = entryTouched
+    this.fileWatcher = fileWatcher
+    this.log = log
+    this.listing = follow<Omit<ExplorerListing, 'revision'>>({
+      read: () => this.read(),
+      same: sameListing,
+      publish: (listing, revision) => {
+        this.published = true
+        publish(contents, explorer.listing, { ...listing, revision })
+      },
+      collectMs: COLLECT_MS,
+      pausePerRead: PAUSE_PER_READ,
+      revision: nextRevision,
+      failed: (error) => this.log.error(`Ordner ${join(environmentPath, folder)}`, error)
+    })
+
+    this.attachedTo = this.identity()
     this.attach()
-    void this.read()
+    void this.listing.refresh()
+  }
+
+  /** Wohin der Ordner heute zeigt: der aufgelöste Pfad und seine Kennung (dev/ino). */
+  private async identity(): Promise<string> {
+    try {
+      const path = await resolveFolder(this.files, this.environmentPath, this.folder)
+      if (!path) return ''
+      const stat = await this.files.stat(this.environmentPath, this.folder)
+      return 'identity' in stat ? `${path}|${stat.identity}` : ''
+    } catch {
+      return ''
+    }
   }
 
   /**
@@ -85,29 +122,34 @@ class FolderView {
 
   schedule(): void {
     if (this.closed) return
-    this.collector.touch()
+    this.listing.touch()
   }
 
   /**
    * Im Ordner darüber hat sich der Eintrag dieses Ordners (oder eines darüber)
    * geändert. Zeigt ein Verweis nun woanders hin, merkt das der Wächter nicht
-   * von selbst: neu anhängen und neu lesen.
+   * von selbst. Die Meldungen sammelt `reattachCollector`; angehängt wird nur,
+   * wenn der Ordner ein anderer geworden ist (dateien/30).
    */
   reattach(): void {
     if (this.closed) return
-    this.watcher?.close()
-    this.attach()
+    this.reattachCollector.touch()
+  }
+
+  private async reattachIfReplaced(): Promise<void> {
+    const before = await this.attachedTo
+    this.attachedTo = this.identity()
+    const now = await this.attachedTo
+    if (this.closed) return
+    if (now !== before) {
+      this.watcher?.close()
+      this.attach()
+    }
     this.schedule()
   }
 
-  /** Immer nur einer zur Zeit, damit kein alter Stand den neuen überholt. */
-  private async read(): Promise<void> {
-    if (this.reading) {
-      this.stale = true
-      return
-    }
-    this.reading = true
-    const startedAt = performance.now()
+  /** Der Inhalt des Ordners; ohne `entries`, wenn er fehlt oder nicht zu lesen ist. */
+  private async read(): Promise<Omit<ExplorerListing, 'revision'>> {
     const listing: Omit<ExplorerListing, 'revision'> = { folder: this.folder }
     try {
       // Jedes Mal neu geprüft: Ein Verweis kann inzwischen woanders hinzeigen.
@@ -117,26 +159,17 @@ class FolderView {
       })
     } catch (error) {
       // Bei den weiteren Versuchen nicht jedes Mal.
-      if (!this.sent) {
+      if (!this.published) {
         this.log.error(`Lesen von ${join(this.environmentPath, this.folder)}`, error)
       }
     }
-    this.readMs = performance.now() - startedAt
-    this.reading = false
-    if (this.closed) return
-    if (!this.sent || !sameListing(this.sent, listing)) {
-      this.sent = listing
-      publish(this.contents, explorer.listing, { ...listing, revision: this.nextRevision() })
-    }
-    if (this.stale) {
-      this.stale = false
-      this.schedule()
-    }
+    return listing
   }
 
   close(): void {
     this.closed = true
-    this.collector.cancel()
+    this.listing.close()
+    this.reattachCollector.cancel()
     this.watcher?.close()
   }
 }
@@ -171,7 +204,7 @@ export function showExplorerFolders(
   contents: Page,
   scopeOf: ScopeOf,
   log: Pick<Logger, 'error'>,
-  watcher: FileWatcher = fileWatcher
+  watcher: FileWatcher
 ): void {
   const { views, nextRevision } = explorers.of(scopeOf(contents), () => new ExplorerOfWindow())
   // Auch die Ordner darunter können damit andere sein.
@@ -189,6 +222,9 @@ export function showExplorerFolders(
   }
   for (const folder of wanted) {
     if (views.has(folder)) continue
-    views.set(folder, new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log))
+    views.set(
+      folder,
+      new FolderView(files, environmentPath, folder, contents, entryTouched, nextRevision, watcher, log)
+    )
   }
 }

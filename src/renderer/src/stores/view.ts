@@ -1,10 +1,28 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { paneIdOf, paneNumber, type PaneId } from '../../../shared/pane'
-import { close as closePaneOf, followSession, neighbour, replace as replacePane, paneById, paneOfFile as findFilePane, paneOfSession as findSessionPane, panes as panesOf, setShare, setShares, type Content, type Edge, type Layout, type LayoutNode, type NodePath } from '../shell/layout'
+import { paneIdOf, type PaneId } from '../../../shared/pane'
+import {
+  adoptIds,
+  close as closePaneOf,
+  followSession,
+  neighbour,
+  paneById,
+  replace as replacePane,
+  paneOfFile as findFilePane,
+  paneOfSession as findSessionPane,
+  panes as panesOf,
+  setShare,
+  setShares,
+  withSharesOf,
+  type Content,
+  type Edge,
+  type Layout,
+  type LayoutNode,
+  type NodePath
+} from '../shell/layout'
 import { fromStored, refresh, storedPaneCount, type Resolve } from '../shell/layout-memory'
 import type { StoredLayout } from '../../../shared/contract/stored-layout'
-import { activePaneOf, fileOf, keepShares, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
+import { activePaneOf, fileOf, layoutOf, next, readingOf, terminalOf, viaOf, type ViewEvent } from '../shell/main-view'
 import type { View } from '../shell/view-history'
 import { sideFor } from '../sessions/split-view'
 
@@ -45,6 +63,11 @@ export const useViewStore = defineStore('view', () => {
   const parked = shallowRef<Layout>()
   /** Wie groß der Hauptbereich zuletzt war (`LayoutArea.vue`); 0 × 0, bis er gemessen ist. */
   const viewport = shallowRef({ width: 0, height: 0 })
+  /**
+   * Zählt jedes Wiederherstellen durch Zurück und Vor (app-rahmen/44): Danach
+   * rollt der Hauptbereich das aktive Feld ins Bild, auch wenn es dieselbe ID hat.
+   */
+  const restorations = ref(0)
   /** Wie viele Feld-IDs dieses Fensters schon vergeben hat: Keine kommt zweimal. */
   let paneCount = 0
 
@@ -57,13 +80,26 @@ export const useViewStore = defineStore('view', () => {
     if (maximized.value !== undefined && (!layout || layout.active !== maximized.value)) maximized.value = undefined
   }
 
-  /** Die Ansicht wechselt, etwa bei Zurück und Vor. Eine schon offene Teilung behält ihre Anteile. */
+  /**
+   * Zurück und Vor setzen die Ansicht (app-rahmen/44). Eine Anordnung aus dem
+   * Verlauf wird die Anordnung des Fensters: Was darin schon in einem Feld
+   * steht, gezeigt oder behalten, bleibt in diesem Feld (`adoptIds`), alles
+   * andere bekommt ein neues. Ist schon dieselbe Teilung da, behält sie ihre
+   * Anteile; sonst stehen die Teiler in der Mitte. Führt der Schritt zu Raster,
+   * Liste oder Board, bleibt die gezeigte Anordnung behalten wie bei Zurück zum
+   * Raster. Das Vergrößern endet.
+   */
   function set(after: View): void {
     maximized.value = undefined
-    // Kommt eine Anordnung von außen, vergibt das Fenster danach nur höhere IDs.
-    const restored = layoutOf(after)
-    if (restored) paneCount = Math.max(paneCount, ...panesOf(restored).map(({ id }) => paneNumber(id)))
-    apply(keepShares(view.value, after))
+    if (after.kind !== 'open') {
+      if (layout.value) parked.value = layout.value
+      apply(after)
+      return
+    }
+    const before = arrangement.value
+    const adopted = adoptIds(after.layout, before, () => paneIdOf(++paneCount))
+    apply({ ...after, layout: before ? withSharesOf(adopted, before) : adopted })
+    restorations.value += 1
   }
 
   function dispatch(event: ViewEvent): void {
@@ -76,7 +112,8 @@ export const useViewStore = defineStore('view', () => {
     const shows = event.type === 'show' || event.type === 'open'
     if (shows && parked.value && !layoutOf(view.value)) unpark()
     // Teilen, Schließen und jeder Wechsel der Ansicht stellen zuerst die Anordnung wieder her.
-    if (!shows && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate') maximized.value = undefined
+    if (!shows && event.type !== 'replace' && event.type !== 'follow' && event.type !== 'activate')
+      maximized.value = undefined
     const after = next(view.value, event, paneIdOf(paneCount + 1))
     if (after === view.value) return
     paneCount += 1
@@ -90,7 +127,9 @@ export const useViewStore = defineStore('view', () => {
   /** Die Felder der Anordnung des Fensters, auch wenn sie gerade nicht zu sehen ist. */
   const arrangementPanes = computed(() => (arrangement.value ? panesOf(arrangement.value) : []))
   /** Die Sessions in der Anordnung des Fensters: Ihre Kacheln zeigen „in der Anordnung“. */
-  const sessionsInArrangement = computed(() => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : []))))
+  const sessionsInArrangement = computed(
+    () => new Set(arrangementPanes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
+  )
 
   /**
    * Zurück zum Raster (app-rahmen/43): Die Anordnung geht aus dem Bild, bleibt
@@ -109,11 +148,6 @@ export const useViewStore = defineStore('view', () => {
   function unpark(): void {
     const kept = parked.value
     if (kept && !layoutOf(view.value)) dispatch({ type: 'arrange', layout: kept })
-  }
-
-  /** Die behaltene Anordnung geht ganz, etwa bevor Zurück und Vor eine andere zeigen. */
-  function dropParked(): void {
-    parked.value = undefined
   }
 
   /** Die behaltene Anordnung auf dem Stand von heute (`refresh`): Was es nicht mehr gibt, fällt weg. */
@@ -150,7 +184,9 @@ export const useViewStore = defineStore('view', () => {
   /** Der Hauptbereich zeigt die neue Session, die noch keine ID hat. */
   const newSessionShown = computed(() => view.value.kind === 'starting')
   /** Statt des Rasters die archivierten oder die beendeten Sessions. */
-  const list = computed(() => (view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined))
+  const list = computed(() =>
+    view.value.kind === 'archive' || view.value.kind === 'ended' ? view.value.kind : undefined
+  )
   /** Features oder Board, auch unter einem Vollbild. */
   const workflowView = computed(() => viaOf(view.value)?.kind)
   /** Das geöffnete Epic (workflow-board/49): in der Übersicht seine Seite, im Board der Rückweg dorthin. */
@@ -172,9 +208,13 @@ export const useViewStore = defineStore('view', () => {
   }
 
   /** Die Sessions, die in einem Feld stehen, als Terminal oder Leseansicht: Sie lassen sich nicht noch einmal öffnen. */
-  const sessionsInPanes = computed(() => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : []))))
+  const sessionsInPanes = computed(
+    () => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'session' ? content.id : [])))
+  )
   /** Die Dateien, die in einem Feld stehen. */
-  const filesInPanes = computed(() => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'file' ? content.path : []))))
+  const filesInPanes = computed(
+    () => new Set(panes.value.flatMap(({ content }) => (content?.kind === 'file' ? content.path : [])))
+  )
 
   /** Das Feld mit dem Terminal der Session. */
   function paneOfTerminal(sessionId: string): PaneId | undefined {
@@ -272,6 +312,7 @@ export const useViewStore = defineStore('view', () => {
   return {
     view,
     set,
+    restorations,
     dispatch,
     layout,
     parked,
@@ -280,7 +321,6 @@ export const useViewStore = defineStore('view', () => {
     sessionsInArrangement,
     park,
     unpark,
-    dropParked,
     refreshParked,
     offerRemembered,
     panes,

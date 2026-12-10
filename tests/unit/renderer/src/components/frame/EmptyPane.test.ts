@@ -23,7 +23,11 @@ describe('EmptyPane (app-rahmen/38)', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.get('h1').text()).toBe('Leeres Feld')
     expect(wrapper.get('.question').text()).toBe('Was soll hier stehen?')
-    expect(wrapper.findAll('.choices button').map((button) => button.text())).toEqual(['Session wählen', 'Neue Session', 'Datei wählen'])
+    expect(wrapper.findAll('.choices button').map((button) => button.text())).toEqual([
+      'Session wählen',
+      'Neue Session',
+      'Datei wählen'
+    ])
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
   })
 

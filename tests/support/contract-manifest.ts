@@ -10,10 +10,8 @@
  */
 import { toJsonSchema, type ConversionConfig, type JsonSchema } from '@valibot/to-json-schema'
 import type * as v from 'valibot'
-import { contract } from '../../src/shared/contract'
-import type { EventEntry, MessageEntry, RequestEntry } from '../../src/shared/contract/define'
-
-type Entry = RequestEntry<v.GenericSchema, unknown> | MessageEntry<v.GenericSchema> | EventEntry<unknown>
+import { contractEntries } from '../../src/shared/contract'
+import type { Entry } from '../../src/shared/contract/define'
 
 interface ManifestEntry {
   kind: Entry['kind']
@@ -43,16 +41,10 @@ const config: ConversionConfig = {
 
 const convert = (schema: v.GenericSchema): JsonSchema => toJsonSchema(schema, config)
 
-/** Jeder Eintrag des Vertrags. */
-export function contractEntries(): Entry[] {
-  const areas: Array<Record<string, Entry>> = Object.values(contract)
-  return areas.flatMap((area) => Object.values(area))
-}
-
 /** Das Manifest nach Kanal. Wirft, wenn sich ein Schema nicht beschreiben lässt. */
 export function contractManifest(): Record<string, ManifestEntry> {
   const manifest: Record<string, ManifestEntry> = {}
-  for (const entry of contractEntries()) {
+  for (const entry of contractEntries) {
     try {
       manifest[entry.channel] =
         entry.kind === 'request'
@@ -61,7 +53,9 @@ export function contractManifest(): Record<string, ManifestEntry> {
             ? { kind: entry.kind, input: convert(entry.input) }
             : { kind: entry.kind, output: convert(entry.value) }
     } catch (error) {
-      throw new Error(`Manifest für ${entry.channel}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+      throw new Error(`Manifest für ${entry.channel}: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error
+      })
     }
   }
   return manifest

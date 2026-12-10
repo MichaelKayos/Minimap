@@ -99,7 +99,10 @@ function placeNode(node: LayoutNode, box: Box, path: NodePath, out: Arrangement)
       path,
       index: before,
       direction,
-      line: direction === 'row' ? { x: from, y: box.y, width: 0, height: box.height } : { x: box.x, y: from, width: box.width, height: 0 },
+      line:
+        direction === 'row'
+          ? { x: from, y: box.y, width: 0, height: box.height }
+          : { x: box.x, y: from, width: box.width, height: 0 },
       position: size > 0 ? ((from - start) / size) * 100 : 0,
       low: size > 0 ? ((pairStart + mins[before]!) / size) * 100 : 0,
       high: size > 0 ? ((pairEnd - mins[at]!) / size) * 100 : 0,

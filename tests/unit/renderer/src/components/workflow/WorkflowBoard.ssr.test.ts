@@ -6,22 +6,61 @@ import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/work
 import { renderHtml } from '../render.testutil'
 import WorkflowBoard from '../../../../../../src/renderer/src/components/workflow/WorkflowBoard.vue'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
 // Auf dem Server gibt es keinen ResizeObserver; das Board misst damit nur den Rand.
-vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} })
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+)
 
-const titles = { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' }
+const titles = {
+  inbox: 'Eingang',
+  clarify: 'Klären',
+  ready: 'Bereit',
+  build: 'Bauen',
+  verify: 'Nachprüfen',
+  closed: 'Geschlossen'
+}
 const alpha: Feature = {
-  id: 'alpha', path: '.scratch/alpha', title: 'Alpha', description: '', hasSpec: true, hasMap: false, hasIssues: true,
-  sunset: false, sunsetReason: '', epic: '', specHash: ''
+  id: 'alpha',
+  path: '.scratch/alpha',
+  title: 'Alpha',
+  description: '',
+  hasSpec: true,
+  hasMap: false,
+  hasIssues: true,
+  sunset: false,
+  sunsetReason: '',
+  epic: '',
+  specHash: ''
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {
   return {
-    path: `.scratch/alpha/issues/${number}-t.md`, feature: 'alpha', number, title: `Titel ${number}`, description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
+    path: `.scratch/alpha/issues/${number}-t.md`,
+    feature: 'alpha',
+    number,
+    title: `Titel ${number}`,
+    description: '',
+    type: 'task',
+    status: 'ready-for-agent',
+    statusText: '',
+    stage: '',
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: '',
+    hash: '',
+    ...fields
   }
 }
 
@@ -82,7 +121,14 @@ describe('WorkflowBoard: Zustände ohne Karten', () => {
 
 describe('WorkflowBoard: Spalten und Karten', () => {
   const tickets = (): Ticket[] => [
-    ticket('01', { criteria: [{ label: 'a', checked: true }, { label: 'b', checked: false }], references: ['src/a.ts'], sessions: ['s1'] }),
+    ticket('01', {
+      criteria: [
+        { label: 'a', checked: true },
+        { label: 'b', checked: false }
+      ],
+      references: ['src/a.ts'],
+      sessions: ['s1']
+    }),
     ticket('02', { type: 'bug', description: 'Kaputt' }),
     ticket('03', { status: 'resolved' }),
     ticket('04', { status: 'needs-triage' })
@@ -102,7 +148,9 @@ describe('WorkflowBoard: Spalten und Karten', () => {
     expect(ready).toMatch(/class="hint"[^>]*>[\s\S]*?1\/2/)
     expect(ready).toMatch(/<span class="(kind bug|bug kind)">/)
     expect(ready).toContain('<p class="card-description" title="Kaputt">Kaputt</p>')
-    expect(ready).toMatch(/<article class="(card selected|selected card)" draggable="true">[\s\S]*?data-path="\.scratch\/alpha\/issues\/02-t\.md" aria-current="true"/)
+    expect(ready).toMatch(
+      /<article class="(card selected|selected card)" draggable="true">[\s\S]*?data-path="\.scratch\/alpha\/issues\/02-t\.md" aria-current="true"/
+    )
     expect(ready).toContain('aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"')
     expect(column(html, 'inbox')).toContain('#04')
     const closed = column(html, 'closed')
@@ -113,7 +161,11 @@ describe('WorkflowBoard: Spalten und Karten', () => {
   })
 
   it('zeigt Zähler, Suche und Umschalter im Kopf', async () => {
-    setup([...tickets(), ticket('05', { status: 'archived', archivedFrom: 'needs-info' }), ticket('06', { blockedBy: ['02'] })])
+    setup([
+      ...tickets(),
+      ticket('05', { status: 'archived', archivedFrom: 'needs-info' }),
+      ticket('06', { blockedBy: ['02'] })
+    ])
     workflow.openOnly = true
     const html = await render()
     expect(html).toContain('<div class="summary-row">')

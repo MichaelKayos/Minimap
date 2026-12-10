@@ -1,21 +1,37 @@
 import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Ticket } from '../../../../../../src/shared/workflow/model'
 import { renderHtml } from '../render.testutil'
 import TicketBrief from '../../../../../../src/renderer/src/components/workflow/TicketBrief.vue'
 
-// Die Brücke zum Hauptprozess: Beim Rendern auf dem Server ruft niemand sie auf.
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: new Proxy({}, { get: () => new Proxy({}, { get: () => vi.fn() }) }) }))
-
 function ticket(fields: Partial<Ticket> = {}): Ticket {
   return {
-    path: '.scratch/alpha/issues/01-t.md', feature: 'alpha', number: '01', title: 'T', description: '', type: 'task',
-    status: 'ready-for-agent', statusText: '', stage: '', blockedBy: [], criteria: [], references: [], sessions: [], archivedFrom: '',
-    resolvedFrom: '', sunsetFrom: '', sections: [], comments: '', markdown: '', hash: '', ...fields
+    path: '.scratch/alpha/issues/01-t.md',
+    feature: 'alpha',
+    number: '01',
+    title: 'T',
+    description: '',
+    type: 'task',
+    status: 'ready-for-agent',
+    statusText: '',
+    stage: '',
+    blockedBy: [],
+    criteria: [],
+    references: [],
+    sessions: [],
+    archivedFrom: '',
+    resolvedFrom: '',
+    sunsetFrom: '',
+    sections: [],
+    comments: '',
+    markdown: '',
+    hash: '',
+    ...fields
   }
 }
 
-const render = (fields: Partial<Ticket>): Promise<string> => renderHtml(TicketBrief, { ticket: ticket(fields) }, (app) => app.use(createPinia()))
+const render = (fields: Partial<Ticket>): Promise<string> =>
+  renderHtml(TicketBrief, { ticket: ticket(fields) }, (app) => app.use(createPinia()))
 
 describe('TicketBrief', () => {
   it('zeigt ohne Beschreibung und Abschnitte nichts', async () => {

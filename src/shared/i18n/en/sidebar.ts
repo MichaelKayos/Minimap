@@ -5,7 +5,13 @@ export const sidebar: SidebarMessages = {
   label: 'Sidebar',
   explorer: 'Explorer',
   sessions: 'Sessions',
-  nav: { label: 'Views', allSessions: 'All sessions', features: 'Feature Backlog', newSessionWithOptions: 'New session with options …', newFeature: 'New feature …' },
+  nav: {
+    label: 'Views',
+    allSessions: 'All sessions',
+    features: 'Feature Backlog',
+    newSessionWithOptions: 'New session with options …',
+    newFeature: 'New feature …'
+  },
   collapseAll: 'Collapse all',
   search: 'Search sessions',
   noMatch: (query) => `No session matches “${query}”.`,
@@ -13,6 +19,7 @@ export const sidebar: SidebarMessages = {
   empty: 'No sessions are running in this folder.',
   newSession: 'New session',
   loose: 'No ticket',
+  hosted: 'In another app',
   ended: (count) => `${count} ended`,
   endedLabel: (count) => (count === 1 ? '1 ended session' : `${count} ended sessions`),
   needsYou: (count) => (count === 1 ? '1 needs you' : `${count} need you`),

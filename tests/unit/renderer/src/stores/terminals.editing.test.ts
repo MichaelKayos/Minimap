@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeApi } from '../../../api-module'
+import type { FakeApi } from '../../../fake-api'
 import type { Session } from '../../../../../src/shared/session'
 import type { EditGuard } from '../../../../../src/renderer/src/explorer/edit-guard'
 import { useEditingStore } from '../../../../../src/renderer/src/stores/editing'
@@ -9,40 +11,19 @@ import { useEntryMenuStore } from '../../../../../src/renderer/src/stores/entry-
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
 import { useNewSessionStore } from '../../../../../src/renderer/src/stores/new-session'
 
-/** Die Brücke zum Hauptprozess, nur mit dem, was die Stores hier brauchen. */
-const api = vi.hoisted(() => {
-  const listen = () => vi.fn()
-  return {
-    host: { id: 'win32' as const },
-    terminal: { showElsewhere: vi.fn(), onShow: listen(), onExit: vi.fn() },
-    sessions: {
-      resume: vi.fn(),
-      stop: vi.fn(),
-      answerStop: vi.fn(),
-      showMenu: vi.fn(),
-      onMenuChosen: listen(),
-      onProgress: listen(),
-      onStopQuestion: listen()
-    },
-    newSession: { start: vi.fn(), onRequested: listen(), onDialogRequested: listen() },
-    search: { onRequested: listen() },
-    explorer: {
-      showMenu: vi.fn(),
-      onInsertChosen: listen(),
-      onBesideChosen: listen(), onActivateChosen: listen(),
-      onNewSessionChosen: listen(),
-      onDeleteChosen: listen(),
-      delete: vi.fn()
-    },
-    clipboard: { readText: vi.fn() },
-    app: { focusWindow: vi.fn(), onLeaveRequested: vi.fn(), answerLeave: vi.fn() },
-    preview: { autoSave: vi.fn(() => Promise.resolve(false)), onAutoSaveChanged: listen() }
-  }
+/** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
+let api: FakeApi
+beforeEach(() => {
+  api = fakeApi()
 })
-vi.mock('../../../../../src/renderer/src/app/api', () => ({ api }))
 
 const running = (id: string): Session => ({
-  id, cwd: '/umgebung', lastActivity: 0, archived: false, location: 'background', title: `Titel ${id}`
+  id,
+  cwd: '/umgebung',
+  lastActivity: 0,
+  archived: false,
+  location: 'background',
+  title: `Titel ${id}`
 })
 const ended = (id: string): Session => ({ ...running(id), location: 'nowhere' })
 
@@ -57,7 +38,10 @@ let editing: ReturnType<typeof useEditingStore>
 function showFileBeside(path: string): void {
   entryMenu.follow()
   entryMenu.showEntryMenu(path, undefined, true)
-  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({ path, edge: 'right' })
+  ;(api.explorer.onBesideChosen.mock.calls.at(-1)![0] as (chosen: { path: string; edge: 'right' | 'bottom' }) => void)({
+    path,
+    edge: 'right'
+  })
 }
 
 beforeEach(() => {
@@ -236,7 +220,10 @@ describe('Wächter für ungespeicherte Dateien: Feld schließen und Neue Session
     expect(asked()).toBe(false)
     expect(mainView.view.kind).toBe('starting')
     // Das neue, leere Feld für den Start geht wieder; die Datei bleibt mit ihren Änderungen.
-    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'c.txt' }, { kind: 'file', path: 'd.txt' }])
+    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'file', path: 'c.txt' },
+      { kind: 'file', path: 'd.txt' }
+    ])
   })
 
   it('ohne Änderungen fragt keiner dieser Wege', async () => {

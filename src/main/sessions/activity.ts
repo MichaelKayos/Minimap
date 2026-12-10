@@ -3,20 +3,21 @@
  * was über Sessions ohne Transkript nur dort steht. Woher eine interaktive
  * Session kommt, sagt die Datei zu ihrem Prozess.
  */
-import type { HostApp, SessionLocation, SessionStatus } from '../../shared/session'
+import type { SessionLocation } from '../../shared/session'
 import {
   track,
   visibleState,
   type Activity,
   type ListedDetails,
+  type ListedNow,
   type TrackedActivity
 } from '../../shared/sessions/listed-activity'
 import type { AttachId, ClaudeCli, ListedAgent } from '../ports/claude-cli'
+import { ACTIVE_POLL_MS, nextPollInMs } from '../../shared/sessions/poll-interval'
 import { timeOperation } from '../../shared/util/timing'
 import type { ClaudeData } from '../ports/claude-data'
 import type { Logger } from '../ports/logger'
 
-const POLL_INTERVAL_MS = 2_000
 /** Nach so vielen Fehlern am Stück ist der alte Stand zu alt, um ihn zu zeigen. */
 const MAX_FAILURES = 5
 
@@ -26,17 +27,6 @@ export type Whereabouts =
   | { running: true; location?: SessionLocation | undefined }
   /** Sie läuft nicht. `stoppedAttachId` hat sie, wenn sie im Hintergrund gestoppt wurde. */
   | { running: false; stoppedAttachId?: AttachId | undefined }
-
-/** Was eine neue Abfrage über eine laufende Session sagt. */
-export interface ListedNow {
-  status?: SessionStatus | undefined
-  location?: SessionLocation | undefined
-  hostApp?: HostApp | undefined
-  /** Nur ein vergebener, wie in `ListedDetails`. */
-  name?: string | undefined
-  /** Die ID für `claude attach` und `claude stop`, nur im Hintergrund. */
-  attachId?: AttachId | undefined
-}
 
 export interface ActivityWatch {
   /**
@@ -86,20 +76,27 @@ export interface ActivityWatch {
    * und ein laufender plant danach keinen neuen und meldet nichts mehr.
    */
   dispose(): void
+  /**
+   * Ein Ereignis der Transkript- oder Job-Dateien oder des Fokus: Die nächste
+   * Abfrage folgt früh, nie häufiger als mit Fokus (`poll-interval.ts`).
+   */
+  wake(): void
 }
-
 
 /**
  * Fragt laufend ab, solange `wanted` das sagt, und meldet mit `changed` jede
  * Änderung an Status oder Ort. Die nächste Abfrage beginnt erst, wenn die
- * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*.
+ * vorige fertig ist. Was `openInApp` nennt, hat den Ort *App*. Wie bald die
+ * nächste folgt, entscheidet `nextPollInMs` nach `focused`, der letzten
+ * Änderung und `wake()`.
  */
 export function watchActivity(
   sources: { cli: Pick<ClaudeCli, 'listAgents'>; data: Pick<ClaudeData, 'readHostApp'>; log: Pick<Logger, 'error'> },
   wanted: () => boolean,
   changed: () => void,
   openInApp: (sessionId: string) => boolean,
-  isStopping: (sessionId: string) => boolean
+  isStopping: (sessionId: string) => boolean,
+  focused: () => boolean = () => true
 ): ActivityWatch {
   /** Die gelisteten Sessions. `undefined`, solange nichts bekannt ist. */
   let sessions: Map<string, TrackedActivity> | undefined
@@ -123,6 +120,15 @@ export function watchActivity(
   let nextPoll: NodeJS.Timeout | undefined
   /** Nach `dispose`: keine Abfrage und keine Meldung mehr. */
   let disposed = false
+  /** Beginn des letzten Laufs von `poll`. */
+  let lastPollAt = Date.now()
+  /** Seit wann sich der sichtbare Stand nicht änderte. */
+  let changedAt = lastPollAt
+  /** Ein Ereignis, das der laufende oder nächste Lauf noch nicht kennt. */
+  let event = false
+  let polling = false
+  /** Der Zeitpunkt, zu dem `nextPoll` ausläuft. */
+  let nextPollAt = Infinity
 
   /** Klärt, was diese Abfrage neu weiß. `true`, wenn etwas davon veraltet war. */
   function settle(startedAt: number): boolean {
@@ -199,20 +205,43 @@ export function watchActivity(
     return { cwd, runningSince, name }
   }
 
+  /** Wann der nächste Lauf beginnt, in Millisekunden ab jetzt. */
+  function delayNow(): number {
+    const now = Date.now()
+    // Wirft `focused`, gilt der Fokus als gegeben: lieber zu oft als einen Status zu spät.
+    let hasFocus = true
+    try {
+      hasFocus = focused()
+    } catch (error) {
+      sources.log.error('Fokus der Fenster abfragen', error)
+    }
+    return nextPollInMs({ focused: hasFocus, quietForMs: now - changedAt, sinceLastPollMs: now - lastPollAt, event })
+  }
+
+  function schedule(delay: number): void {
+    clearTimeout(nextPoll)
+    nextPollAt = Date.now() + delay
+    nextPoll = setTimeout(() => void poll(), delay)
+  }
+
   async function poll(): Promise<void> {
     const startedAt = Date.now()
+    lastPollAt = startedAt
+    event = false
+    polling = true
     try {
       await pollOnce(startedAt)
     } catch (error) {
       // Ein Wurf außerhalb der Abfrage selbst, etwa beim Melden (A14).
       sources.log.error('Status der Sessions verarbeiten', error)
     } finally {
+      polling = false
       // Der nächste Lauf ist immer geplant, bis zum Abbau.
       const elapsed = Date.now() - startedAt
       // Nach langsamen Starts bekommt die CLI eine Pause. Sonst laufen auf Windows
       // bei Abfragen über dem Intervall ständig neue Prozesse direkt hintereinander.
-      const rest = Math.min(POLL_INTERVAL_MS, Math.ceil(elapsed / 3))
-      if (!disposed) nextPoll = setTimeout(() => void poll(), Math.max(POLL_INTERVAL_MS - elapsed, rest))
+      const rest = Math.min(ACTIVE_POLL_MS, Math.ceil(elapsed / 3))
+      if (!disposed) schedule(Math.max(delayNow(), rest))
     }
   }
 
@@ -225,7 +254,9 @@ export function watchActivity(
     } else {
       const settled = await refresh(startedAt)
       // Auch bei gleichem Stand: Der vergessene Ort gilt wieder. Nach dem Abbau hört niemand mehr.
-      if (!disposed && (settled || visibleState(sessions) !== before)) changed()
+      const different = visibleState(sessions) !== before
+      if (different) changedAt = Date.now()
+      if (!disposed && (settled || different)) changed()
     }
   }
 
@@ -308,6 +339,14 @@ export function watchActivity(
     dispose() {
       disposed = true
       clearTimeout(nextPoll)
+    },
+    wake() {
+      if (disposed) return
+      event = true
+      // Läuft eine Abfrage, plant ihr Ende den Rest. Sonst nur früher, nie später.
+      if (polling) return
+      const delay = delayNow()
+      if (Date.now() + delay < nextPollAt) schedule(delay)
     }
   }
 }

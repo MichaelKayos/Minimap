@@ -60,7 +60,13 @@ function dropped(event: DragEvent, edge: Edge): void {
       @dragleave="leave($event, edge)"
       @drop="dropped($event, edge)"
     ></div>
-    <DropPreview v-if="hovered" class="zone-target" :class="hovered" :data-target="hovered" :label="t.environment.split.zone[hovered]" />
+    <DropPreview
+      v-if="hovered"
+      class="zone-target"
+      :class="hovered"
+      :data-target="hovered"
+      :label="t.environment.split.zone[hovered]"
+    />
   </div>
 </template>
 
@@ -78,14 +84,30 @@ function dropped(event: DragEvent, edge: Edge): void {
   pointer-events: auto;
 }
 
-.zone.left { inset: 0 75% 0 0; }
-.zone.right { inset: 0 0 0 75%; }
-.zone.top { inset: 0 25% 75%; }
-.zone.bottom { inset: 75% 25% 0; }
+.zone.left {
+  inset: 0 75% 0 0;
+}
+.zone.right {
+  inset: 0 0 0 75%;
+}
+.zone.top {
+  inset: 0 25% 75%;
+}
+.zone.bottom {
+  inset: 75% 25% 0;
+}
 
 /* Die Vorschau: Hier entstünde das neue Feld, die Hälfte des geteilten. */
-.zone-target.left { inset: 0 50% 0 0; }
-.zone-target.right { inset: 0 0 0 50%; }
-.zone-target.top { inset: 0 0 50%; }
-.zone-target.bottom { inset: 50% 0 0; }
+.zone-target.left {
+  inset: 0 50% 0 0;
+}
+.zone-target.right {
+  inset: 0 0 0 50%;
+}
+.zone-target.top {
+  inset: 0 0 50%;
+}
+.zone-target.bottom {
+  inset: 50% 0 0;
+}
 </style>

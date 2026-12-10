@@ -1,16 +1,13 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
     "lib": ["ES2023"],
     "types": ["node"],
     "allowJs": true,
     "checkJs": true,
-    "strict": false,
     "allowImportingTsExtensions": true,
-    "skipLibCheck": true,
-    "noEmit": true
+    "noImplicitAny": false,
+    "noPropertyAccessFromIndexSignature": false
   },
   "include": ["./**/*.mjs", "./support/*.d.ts"]
 }

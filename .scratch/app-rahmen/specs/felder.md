@@ -10,16 +10,16 @@ Der Hauptbereich lässt sich beliebig oft neben- und untereinander teilen, wie i
 
 | Ticket | Inhalt | Blocked by |
 |---|---|---|
-| [37](../issues/37-anordnung-als-modell-ohne-sichtbare-aenderung.md) | Anordnung als Modell, ohne sichtbare Änderung | – |
-| [38](../issues/38-felder-teilen-und-schliessen.md) | Felder teilen und schließen | 37 |
-| [39](../issues/39-jede-session-und-datei-nur-einmal.md) | Jede Session und Datei nur in einem Feld | 37, 38 |
+| [46](../issues/46-anordnung-als-modell-ohne-sichtbare-aenderung.md) | Anordnung als Modell, ohne sichtbare Änderung | – |
+| [38](../issues/38-felder-teilen-und-schliessen.md) | Felder teilen und schließen | 46 |
+| [39](../issues/39-jede-session-und-datei-nur-einmal.md) | Jede Session und Datei nur in einem Feld | 46, 38 |
 | [40](../issues/40-feld-an-der-kopfzeile-verschieben.md) | Feld an der Kopfzeile verschieben | 38, 42 |
 | [41](../issues/41-felder-per-tastatur-und-ansage.md) | Felder per Tastatur, Esc, Ansage | 38, 42, 43 |
 | [42](../issues/42-feld-voruebergehend-vergroessern.md) | Feld vorübergehend vergrößern | 38 |
 | [43](../issues/43-anordnung-je-umgebung-merken.md) | Anordnung je Umgebung merken | 39 |
 | [44](../issues/44-zurueck-und-vor-mit-anordnungen.md) | Zurück und Vor mit Anordnungen | 40, 42, 43 |
 
-Reihenfolge: 37 baut nur um. Danach können 38 und 39 parallel laufen, dann 42 (nach 38) und 43 (nach 39), dann 40, dann 41 und 44. Wer ein Verhalten eines späteren Tickets braucht (Esc zurück zum Raster ohne Abbau, Vergrößern aufheben), wartet auf dieses Ticket; die Kriterien stehen jeweils im späteren Ticket.
+Reihenfolge: 46 baut nur um. Danach können 38 und 39 parallel laufen, dann 42 (nach 38) und 43 (nach 39), dann 40, dann 41 und 44. Wer ein Verhalten eines späteren Tickets braucht (Esc zurück zum Raster ohne Abbau, Vergrößern aufheben), wartet auf dieses Ticket; die Kriterien stehen jeweils im späteren Ticket.
 
 ## Regeln
 

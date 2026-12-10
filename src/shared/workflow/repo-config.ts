@@ -50,8 +50,18 @@ export function configText(config: WorkflowConfig, withPrompts: boolean, previou
     sessionTarget: config.sessionTarget,
     ticketSession: config.ticketSession,
     featureSession: config.featureSession,
-    ...(config.epics.length ? { epics: config.epics.map(({ id, title, description }) => ({ id, title, ...(description ? { description } : {}) })) } : {}),
-    ...(withPrompts ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt } : {})
+    ...(config.epics.length
+      ? {
+          epics: config.epics.map(({ id, title, description }) => ({
+            id,
+            title,
+            ...(description ? { description } : {})
+          }))
+        }
+      : {}),
+    ...(withPrompts
+      ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt }
+      : {})
   }
   return `${JSON.stringify(withUnknownKeys(ordered, previous), null, 2)}\n`
 }

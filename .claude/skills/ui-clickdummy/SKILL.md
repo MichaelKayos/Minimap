@@ -51,3 +51,7 @@ Lessons from earlier rounds:
 ## Record
 
 Every decision the user takes during iteration goes into the area's `spec.md` as a numbered decision, and into the criteria of the affected tickets. Keep the README's hash links current. Commit after each round; the user reviews in the browser, not in the diff.
+
+## Follow-up
+
+Once the user accepts the clickdummy, close its ticket and offer the implementation of the next ticket with the `implement-ticket` skill, naming that ticket and its open blockers.

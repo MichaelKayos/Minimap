@@ -49,27 +49,39 @@ let departing: { id: string; neighbours: string[] } | undefined
 
 function planFocus(feature: Feature): void {
   const at = props.features.findIndex(({ id }) => id === feature.id)
-  departing = { id: feature.id, neighbours: [props.features[at + 1]?.id, props.features[at - 1]?.id].flatMap((id) => id ?? []) }
+  departing = {
+    id: feature.id,
+    neighbours: [props.features[at + 1]?.id, props.features[at - 1]?.id].flatMap((id) => id ?? [])
+  }
 }
 
 function focusAfterDeparture(): void {
   const plan = departing
   if (!plan) return
   // Ein Dialog hat den Fokus noch: danach noch einmal.
-  if (document.querySelector('dialog[open]')) return void document.addEventListener('close', () => void nextTick(focusAfterDeparture), { capture: true, once: true })
+  if (document.querySelector('dialog[open]'))
+    return void document.addEventListener('close', () => void nextTick(focusAfterDeparture), {
+      capture: true,
+      once: true
+    })
   const active = document.activeElement
   departing = undefined
   // Der Fokus ist schon an einer sinnvollen Stelle: nicht wegnehmen.
   if (active && active !== document.body && active.isConnected) return
-  const row = plan.neighbours.map((id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`)).find((one) => !!one)
+  const row = plan.neighbours
+    .map((id) => list.value?.querySelector<HTMLElement>(`[data-feature="${CSS.escape(id)}"]`))
+    .find((one) => !!one)
   const heading = props.labelledby ? document.getElementById(props.labelledby) : null
   if (!row && heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
   ;(row ?? heading)?.focus()
 }
 
-watch(() => props.features, (now) => {
-  if (departing && !now.some(({ id }) => id === departing?.id)) void nextTick(focusAfterDeparture)
-})
+watch(
+  () => props.features,
+  (now) => {
+    if (departing && !now.some(({ id }) => id === departing?.id)) void nextTick(focusAfterDeparture)
+  }
+)
 // Die letzte Zeile ging: Die Liste verschwindet mit ihrem Aufrufer.
 onBeforeUnmount(() => {
   if (departing) void nextTick(focusAfterDeparture)
@@ -103,12 +115,15 @@ async function removeFromEpic(feature: Feature): Promise<void> {
   const text = t.value.workflow.epic
   planFocus(feature)
   const result = await workflow.epicWork.assign([feature.id], '')
-  workflow.notifyPage(!result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title))
+  workflow.notifyPage(
+    !result.ok ? result.message : result.failed.length ? text.notSaved(result.failed) : text.pick.removed(feature.title)
+  )
 }
 
 function showMenu(feature: Feature, x: number, y: number, opener: EventTarget | null): void {
   // Der Fokus kehrt zur Zeile zurück oder zum ⋯-Knopf, je nachdem, woher das Menü kam.
-  menuOpener = opener instanceof HTMLElement ? opener.closest<HTMLElement>('.feature-row, .row-more') ?? undefined : undefined
+  menuOpener =
+    opener instanceof HTMLElement ? (opener.closest<HTMLElement>('.feature-row, .row-more') ?? undefined) : undefined
   menu.value = { id: ++menuCount, feature, x, y }
 }
 
@@ -127,9 +142,10 @@ function menuFromButton(event: MouseEvent, feature: Feature): void {
 function closeMenu(restoreFocus: boolean): void {
   menu.value = undefined
   // Hat die Wahl einen Dialog geöffnet oder die Ansicht gewechselt, bleibt der Fokus dort.
-  if (restoreFocus) void nextTick(() => {
-    if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
-  })
+  if (restoreFocus)
+    void nextTick(() => {
+      if (menuOpener?.isConnected && !document.querySelector('dialog[open]')) menuOpener.focus()
+    })
 }
 </script>
 

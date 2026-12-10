@@ -18,8 +18,35 @@ const MAX_FEATURES = 500
 /** So viele Tickets liest die App zugleich, damit große Features nicht an die Grenze offener Dateien stoßen. */
 const PARALLEL_READS = 32
 
+/**
+ * Was eine Lesung eines Basisordners ergeben hat, je Pfad unter dem Stempel
+ * der Auflistung (workflow-board/54): Eine Datei mit demselben Stempel wird nicht
+ * noch einmal gelesen und geparst. Ohne Stempel (Verweis, eben erst geändert)
+ * gibt es keinen Eintrag. Jede Lesung baut ihren Stand neu aus dem, was dabei
+ * vorkam: Gelöschtes fällt heraus, der Speicher bleibt so groß wie das Board.
+ */
+interface Memo {
+  tickets: Map<string, { stamp: string; ticket: Ticket }>
+  specs: Map<string, { stamp: string; spec: TextVersion }>
+}
+
+const newMemo = (): Memo => ({ tickets: new Map(), specs: new Map() })
+
+/** So viele Basisordner (je Umgebung und Wurzel) halten ihren Stand; der am längsten nicht gelesene fällt heraus. */
+const MAX_REMEMBERED = 8
+
+/** Der Stand der letzten Lesung und der, der bei dieser entsteht. */
+interface Remembering {
+  before: Memo
+  after: Memo
+}
+
 /** Der Text eines Eintrags und seine Version, wenn er eine normale Datei aus UTF-8 bis `MAX_TICKET_BYTES` ist. */
-async function readEntryText(files: EnvironmentFiles, environmentPath: string, entry: string): Promise<TextVersion | undefined> {
+async function readEntryText(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  entry: string
+): Promise<TextVersion | undefined> {
   const read = await files.readText(environmentPath, entry, { maxBytes: MAX_TICKET_BYTES })
   return 'text' in read ? read : undefined
 }
@@ -29,7 +56,11 @@ async function readEntryText(files: EnvironmentFiles, environmentPath: string, e
  * Aufgelöst wie jeder Eintrag: Auch ein Verweis in einem Ordner des Pfads darf
  * nicht nach draußen führen.
  */
-export async function checkRoot(files: EnvironmentFiles, environmentPath: string, root: string): Promise<{ root: string } | { problem: RootProblem }> {
+export async function checkRoot(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  root: string
+): Promise<{ root: string } | { problem: RootProblem }> {
   const relative = relativePath(root)
   if (relative === undefined) return { problem: 'invalid' }
   const kind = await files.kind(environmentPath, relative)
@@ -53,18 +84,28 @@ export async function checkRoot(files: EnvironmentFiles, environmentPath: string
 }
 
 /** Der Basisordner auf der Platte, für den Wächter, oder warum es ihn nicht gibt (`checkRoot`). */
-export async function resolveRoot(files: EnvironmentFiles, environmentPath: string, root: string): Promise<{ path: string } | { problem: RootProblem }> {
+export async function resolveRoot(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  root: string
+): Promise<{ path: string } | { problem: RootProblem }> {
   const checked = await checkRoot(files, environmentPath, root)
   if ('problem' in checked) return checked
   const found = await files.resolve(environmentPath, checked.root)
   return found.kind === 'entry' ? { path: found.target } : { problem: 'missing' }
 }
 
-/** Unterordner und Dateien eines Ordners, ohne versteckte Einträge. */
-async function entriesOf(files: EnvironmentFiles, environmentPath: string, folder: string): Promise<{ folders: string[]; files: string[] } | undefined> {
-  const entries = await files.list(environmentPath, folder)
+/** Unterordner und Dateien eines Ordners, ohne versteckte Einträge, mit den Stempeln der Dateien (ein Auflösen des Ordners). */
+async function entriesOf(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  folder: string
+): Promise<{ folders: string[]; files: string[]; stamps: ReadonlyMap<string, string> } | undefined> {
+  const entries = await files.list(environmentPath, folder, { stamps: true })
   if (!Array.isArray(entries)) return undefined
-  return visibleEntries(entries)
+  const stamps = new Map<string, string>()
+  for (const { name, stamp } of entries) if (stamp !== undefined) stamps.set(name, stamp)
+  return { ...visibleEntries(entries), stamps }
 }
 
 /** Liest ein Feature in `snapshot`. Ein Ordner ohne `spec.md`, `map.md` und `issues/` ist keines. */
@@ -73,50 +114,94 @@ async function readFeature(
   environmentPath: string,
   root: string,
   id: string,
-  snapshot: WorkflowSnapshot
+  snapshot: WorkflowSnapshot,
+  memo: Remembering
 ): Promise<void> {
   const folder = joinPath(root, id)
   const contents = await featureContents(files, environmentPath, folder)
   if (!contents) return
-  const { hasSpec, hasMap, issueEntries } = contents
-  const spec = hasSpec ? await readSpec(files, environmentPath, folder, snapshot) : undefined
+  const { entries, hasSpec, hasMap, issueEntries } = contents
+  const spec = hasSpec ? await readSpec(files, environmentPath, folder, entries.stamps, snapshot, memo) : undefined
   const feature: Feature = {
-    id, path: folder, ...featureInfo(id, spec?.text), hasSpec, hasMap, hasIssues: !!issueEntries,
+    id,
+    path: folder,
+    ...featureInfo(id, spec?.text),
+    hasSpec,
+    hasMap,
+    hasIssues: !!issueEntries,
     specHash: spec?.version ?? ''
   }
   snapshot.features.push(feature)
-  await readTickets(files, environmentPath, folder, issueEntries?.files ?? [], snapshot)
+  await readTickets(files, environmentPath, folder, issueEntries, snapshot, memo)
 }
+
+type Entries = NonNullable<Awaited<ReturnType<typeof entriesOf>>>
 
 /** Was im Feature-Ordner liegt; `undefined`, wenn er kein Feature ist (ohne `spec.md`, `map.md` und `issues/`) oder sich nicht lesen lässt. */
 async function featureContents(
   files: EnvironmentFiles,
   environmentPath: string,
   folder: string
-): Promise<{ hasSpec: boolean; hasMap: boolean; issueEntries: { files: string[] } | undefined } | undefined> {
+): Promise<{ entries: Entries; hasSpec: boolean; hasMap: boolean; issueEntries: Entries | undefined } | undefined> {
   const entries = await entriesOf(files, environmentPath, folder)
   if (!entries) return undefined
-  const issueEntries = entries.folders.includes('issues') ? await entriesOf(files, environmentPath, joinPath(folder, 'issues')) : undefined
-  return featureShape(entries, issueEntries)
+  const issueEntries = entries.folders.includes('issues')
+    ? await entriesOf(files, environmentPath, joinPath(folder, 'issues'))
+    : undefined
+  const shape = featureShape(entries, issueEntries)
+  return shape && { entries, hasSpec: shape.hasSpec, hasMap: shape.hasMap, issueEntries }
 }
 
-/** Der Text von `spec.md`; ist sie nicht lesbar, steht sie in `snapshot.unreadable`. */
-async function readSpec(files: EnvironmentFiles, environmentPath: string, folder: string, snapshot: WorkflowSnapshot): Promise<TextVersion | undefined> {
-  const spec = await readEntryText(files, environmentPath, joinPath(folder, 'spec.md'))
-  if (spec === undefined) snapshot.unreadable.push(joinPath(folder, 'spec.md'))
+/** Der Text von `spec.md`, aus dem Gedächtnis bei gleichem Stempel; ist sie nicht lesbar, steht sie in `snapshot.unreadable`. */
+async function readSpec(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  folder: string,
+  stamps: ReadonlyMap<string, string>,
+  snapshot: WorkflowSnapshot,
+  { before, after }: Remembering
+): Promise<TextVersion | undefined> {
+  const path = joinPath(folder, 'spec.md')
+  const stamp = stamps.get('spec.md')
+  const known = before.specs.get(path)
+  const spec =
+    stamp !== undefined && known?.stamp === stamp ? known.spec : await readEntryText(files, environmentPath, path)
+  if (spec === undefined) snapshot.unreadable.push(path)
+  else if (stamp !== undefined) after.specs.set(path, { stamp, spec })
   return spec
 }
 
 /** Liest die Tickets in `issues/`, je `PARALLEL_READS` zugleich, in `snapshot`; unlesbare stehen mit Pfad in `unreadable`. */
-async function readTickets(files: EnvironmentFiles, environmentPath: string, folder: string, names: readonly string[], snapshot: WorkflowSnapshot): Promise<void> {
-  const issueFiles = names.filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
+async function readTickets(
+  files: EnvironmentFiles,
+  environmentPath: string,
+  folder: string,
+  issueEntries: Entries | undefined,
+  snapshot: WorkflowSnapshot,
+  { before, after }: Remembering
+): Promise<void> {
+  const issueFiles = (issueEntries?.files ?? []).filter((name) => ISSUE_FILE.test(name)).slice(0, MAX_TICKETS)
+  const stamps = issueEntries?.stamps ?? new Map<string, string>()
   const tickets: (Ticket | string)[] = []
   for (let next = 0; next < issueFiles.length; next += PARALLEL_READS) {
-    tickets.push(...await Promise.all(issueFiles.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
-      const path = joinPath(folder, 'issues', name)
-      const read = await readEntryText(files, environmentPath, path)
-      return (read && readTicket(path, read.text, read.version)) ?? path
-    })))
+    tickets.push(
+      ...(await Promise.all(
+        issueFiles.slice(next, next + PARALLEL_READS).map(async (name): Promise<Ticket | string> => {
+          const path = joinPath(folder, 'issues', name)
+          const stamp = stamps.get(name)
+          const known = before.tickets.get(path)
+          if (stamp !== undefined && known?.stamp === stamp) {
+            after.tickets.set(path, known)
+            return known.ticket
+          }
+          const read = await readEntryText(files, environmentPath, path)
+          const ticket = read && readTicket(path, read.text, read.version)
+          if (!ticket) return path
+          if (stamp !== undefined) after.tickets.set(path, { stamp, ticket })
+          return ticket
+        })
+      ))
+    )
   }
   for (const ticket of tickets) {
     if (typeof ticket === 'string') snapshot.unreadable.push(ticket)
@@ -124,15 +209,31 @@ async function readTickets(files: EnvironmentFiles, environmentPath: string, fol
   }
 }
 
-/** Alle Features unter `root`, mit ihren Tickets. Ein Fehler betrifft nur seine Datei. */
-export async function readWorkflow(files: EnvironmentFiles, environmentPath: string, root: string): Promise<WorkflowSnapshot> {
-  const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
-  const checked = await checkRoot(files, environmentPath, root)
-  if ('problem' in checked) return { ...snapshot, problem: checked.problem }
-  const entries = await entriesOf(files, environmentPath, checked.root)
-  if (!entries) return { ...snapshot, problem: 'unreadable' }
-  for (const id of entries.folders.slice(0, MAX_FEATURES)) {
-    await readFeature(files, environmentPath, checked.root, id, snapshot)
+/** Liest alle Features unter `root` mit ihren Tickets (`createWorkflowReader`). */
+export type ReadWorkflow = (files: EnvironmentFiles, environmentPath: string, root: string) => Promise<WorkflowSnapshot>
+
+/**
+ * Das Lesen des Boards mit seinem Gedächtnis (workflow-board/54). Das Gedächtnis gehört zu dem Leser, den der
+ * Zusammenbau baut (technik/170), nicht zum Modul. Ein Fehler betrifft nur seine Datei.
+ */
+export function createWorkflowReader(): ReadWorkflow {
+  const remembered = new Map<string, Memo>()
+  return async function readWorkflow(files, environmentPath, root) {
+    const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
+    const checked = await checkRoot(files, environmentPath, root)
+    if ('problem' in checked) return { ...snapshot, problem: checked.problem }
+    const entries = await entriesOf(files, environmentPath, checked.root)
+    if (!entries) return { ...snapshot, problem: 'unreadable' }
+    const key = `${environmentPath}\0${checked.root}`
+    const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo() }
+    for (const id of entries.folders.slice(0, MAX_FEATURES)) {
+      await readFeature(files, environmentPath, checked.root, id, snapshot, memo)
+    }
+    // Das jüngste Lesen gilt; der Schlüssel rückt ans Ende der Reihenfolge.
+    remembered.delete(key)
+    remembered.set(key, memo.after)
+    for (const old of [...remembered.keys()].slice(0, Math.max(0, remembered.size - MAX_REMEMBERED)))
+      remembered.delete(old)
+    return { ...snapshot, root: checked.root }
   }
-  return { ...snapshot, root: checked.root }
 }

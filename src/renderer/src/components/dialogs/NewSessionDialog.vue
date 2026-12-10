@@ -11,7 +11,12 @@ import {
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { differsFromStandard, newSessionOptions } from '../../sessions/new-session-options'
-import { isStartShortcut, optionSummary as summarize, startRequest, ticketLinkFor } from '../../sessions/new-session-form'
+import {
+  isStartShortcut,
+  optionSummary as summarize,
+  startRequest,
+  ticketLinkFor
+} from '../../sessions/new-session-form'
 import { readableError, type ReadableError } from '../../shell/readable-error'
 import { shortcutsFor } from '../../shell/shortcuts'
 import AppIcon from '../frame/AppIcon.vue'
@@ -68,28 +73,20 @@ const options = computed(() => newSessionOptions(t.value, defaults.value))
 
 // Die Einstellungen eines Projekts hängen am Startordner, der Effort auch am
 // Model. Erst wenn die gemerkte Wahl da ist, steht beides fest.
-watch(
-  [ready, () => input.folder, () => input.model],
-  async ([isReady, folder, model], _previous, onCleanup) => {
-    if (!isReady) return
-    let outdated = false
-    onCleanup(() => (outdated = true))
-    defaults.value = {}
-    const found = await api
-      .newSession.claudeDefaults({ folder, model: model || undefined })
-      .catch((error: unknown) => {
-        reportError('Claude-Einstellungen lesen', error)
-        return {}
-      })
-    if (!outdated) defaults.value = found
-  }
-)
+watch([ready, () => input.folder, () => input.model], async ([isReady, folder, model], _previous, onCleanup) => {
+  if (!isReady) return
+  let outdated = false
+  onCleanup(() => (outdated = true))
+  defaults.value = {}
+  const found = await api.newSession.claudeDefaults({ folder, model: model || undefined }).catch((error: unknown) => {
+    reportError('Claude-Einstellungen lesen', error)
+    return {}
+  })
+  if (!outdated) defaults.value = found
+})
 
 async function load(): Promise<void> {
-  const [form, environment] = await Promise.all([
-    api.newSession.form(),
-    environments.load()
-  ])
+  const [form, environment] = await Promise.all([api.newSession.form(), environments.load()])
   environmentName.value = environment?.name ?? ''
   input.folder = form.choices.folder
   input.model = form.choices.model ?? ''
@@ -100,14 +97,15 @@ async function load(): Promise<void> {
 
 onMounted(() => {
   load().catch((error: unknown) => (failure.value = readableError(error)))
-  api
-    .newSession.folders()
+  api.newSession
+    .folders()
     .then((list) => (folders.value = list))
     .catch((error: unknown) => (failure.value = readableError(error)))
 })
 
-/** Die eingeklappte Zeile: „Standard · Standard · Standard“, sonst die Namen der Wahl. */
+/** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
 const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
+const summaryLabels = computed(() => t.value.sessionDialogs.newSession.summaryLabels)
 const summaryToggle = computed(() =>
   optionsOpen.value ? t.value.sessionDialogs.newSession.collapse : t.value.sessionDialogs.newSession.change
 )
@@ -117,12 +115,14 @@ const pickedMode = computed(() => options.value.permissionModes.find((option) =>
 const bypass = computed(() => input.permissionMode === 'bypassPermissions')
 
 /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
-const changed = computed(() => differsFromStandard({
-  folder: input.folder,
-  model: input.model || undefined,
-  effort: input.effort || undefined,
-  permissionMode: input.permissionMode || undefined
-}))
+const changed = computed(() =>
+  differsFromStandard({
+    folder: input.folder,
+    model: input.model || undefined,
+    effort: input.effort || undefined,
+    permissionMode: input.permissionMode || undefined
+  })
+)
 
 /** Zurück auf „Standard“, auch für den Schnellstart: Die gemerkte Wahl ist vergessen. */
 async function reset(): Promise<void> {
@@ -153,7 +153,7 @@ function keydown(event: KeyboardEvent): void {
     „close“. Ein Klick daneben schließt nicht, sonst ginge der Text verloren.
   -->
   <ModalDialog
-    class="modal-dialog simple-dialog new-session-dialog"
+    class="modal-dialog form-dialog new-session-dialog"
     aria-labelledby="new-session-title"
     @close="$emit('cancel')"
     @keydown="keydown"
@@ -166,7 +166,12 @@ function keydown(event: KeyboardEvent): void {
           {{ t.workflow.start.subtitle(preset.ticket.phase.action, preset.ticket.label) }}
         </p>
       </div>
-      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="$emit('cancel')">
+      <button
+        type="button"
+        class="button quiet close"
+        :aria-label="t.sessionDialogs.closeDialog"
+        @click="$emit('cancel')"
+      >
         <AppIcon name="close" />
       </button>
     </header>
@@ -179,12 +184,16 @@ function keydown(event: KeyboardEvent): void {
 
       <!-- Immer: erst Name und Auftrag, dann ein Trenner, dann Modell, Rechte und zuletzt der Startordner. -->
       <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+        <span class="caption"
+          >{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
+        >
         <input v-model="input.name" type="text" autocomplete="off" />
       </label>
 
       <label class="field">
-        <span class="caption">{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span>
+        <span class="caption"
+          >{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
+        >
         <textarea v-model="input.prompt" :rows="preset ? 9 : 4" autofocus></textarea>
       </label>
 
@@ -204,8 +213,16 @@ function keydown(event: KeyboardEvent): void {
         :aria-expanded="optionsOpen"
         @click="optionsOpen = !optionsOpen"
       >
-        <span class="caption">{{ t.sessionDialogs.newSession.options }}</span>
-        <span class="summary-values" :class="{ danger: bypass }">{{ optionSummary }}</span>
+        <span
+          v-for="item in optionSummary"
+          :key="item.key"
+          class="summary-item"
+          :class="{ danger: item.key === 'permissionMode' && bypass }"
+        >
+          <!-- Die Leerzeichen trennen Name und Wahl im Text des Knopfs; im Flex-Layout sind sie unsichtbar. -->
+          <span class="caption">{{ summaryLabels[item.key] }}</span> <span class="summary-value">{{ item.value }}</span
+          >{{ ' ' }}</span
+        >
         <span class="summary-toggle">{{ summaryToggle }}</span>
       </button>
 
@@ -247,12 +264,7 @@ function keydown(event: KeyboardEvent): void {
 
       <div class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.folder }}</span>
-        <FolderSearch
-          ref="folderSearch"
-          v-model="input.folder"
-          :list="folders"
-          :environment-name="environmentName"
-        />
+        <FolderSearch ref="folderSearch" v-model="input.folder" :list="folders" :environment-name="environmentName" />
       </div>
     </div>
 
@@ -269,7 +281,9 @@ function keydown(event: KeyboardEvent): void {
         </button>
         <span id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
       </template>
-      <button type="button" class="button quiet" @click="$emit('cancel')">{{ t.sessionDialogs.cancel }} <kbd>Esc</kbd></button>
+      <button type="button" class="button quiet" @click="$emit('cancel')">
+        {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
+      </button>
       <button
         type="button"
         class="button primary start"
@@ -284,7 +298,7 @@ function keydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-/* Rahmen, Kopf und Knopfleiste: `modal-dialog` und `simple-dialog` in dialog.css. */
+/* Rahmen, Kopf und Knopfleiste: `modal-dialog` in styles/dialogs.css; Felder: `form-dialog` in styles/forms.css. */
 .new-session-dialog {
   width: min(640px, calc(100vw - 24px));
   overflow: auto;
@@ -293,11 +307,6 @@ function keydown(event: KeyboardEvent): void {
 .new-session-dialog[open] {
   display: flex;
   flex-direction: column;
-}
-
-.dialog-heading,
-.actions {
-  flex-shrink: 0;
 }
 
 .fields {
@@ -330,7 +339,7 @@ function keydown(event: KeyboardEvent): void {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 8px;
+  gap: 2px 18px;
   min-height: 34px;
   box-sizing: border-box;
   padding: 6px 8px;
@@ -348,16 +357,19 @@ function keydown(event: KeyboardEvent): void {
 }
 
 .options-summary:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.summary-values {
+/* Je Einstellung Name und Wahl nebeneinander: „Modell Standard“. */
+.summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.summary-values.danger {
+.summary-item.danger .summary-value {
   color: var(--red);
   font-weight: 600;
 }
@@ -378,24 +390,6 @@ function keydown(event: KeyboardEvent): void {
   margin: 0;
   color: var(--red);
   overflow-wrap: anywhere;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 4px;
-  min-width: 0;
-}
-
-.caption {
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
-.caption small {
-  font-weight: 400;
 }
 
 .pair {
@@ -430,37 +424,11 @@ function keydown(event: KeyboardEvent): void {
   margin-right: auto;
 }
 
+/* Aussehen der Felder: styles/fields.css. */
 select,
 textarea,
 .new-session-dialog :deep(input[type='text']) {
   width: 100%;
-  min-height: 34px;
-  box-sizing: border-box;
-  padding: 6px 8px;
-  font: inherit;
-  color: var(--text);
-  background: var(--inset);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-m);
-}
-
-/* Eigener Pfeil mit Luft zum Rand; der native sitzt direkt an der Kante. */
-select {
-  padding-right: 34px;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 12px 12px;
-  cursor: pointer;
-}
-
-select:hover {
-  border-color: var(--line-hover);
-}
-
-textarea {
-  resize: vertical;
 }
 
 .actions {

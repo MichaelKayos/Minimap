@@ -60,7 +60,10 @@ describe('FolderSearch', () => {
     await type(mounted, 'src')
     expect(hits(mounted)).toEqual(['src', 'src/main'])
     await mounted.field.trigger('keydown', { key: 'ArrowUp' })
-    expect(mounted.wrapper.findAll('[role="option"]').map((item) => item.attributes('aria-selected'))).toEqual(['false', 'true'])
+    expect(mounted.wrapper.findAll('[role="option"]').map((item) => item.attributes('aria-selected'))).toEqual([
+      'false',
+      'true'
+    ])
     expect(mounted.field.attributes('aria-activedescendant')).toBe('folder-hit-1')
     await mounted.field.trigger('keydown', { key: 'ArrowDown' })
     expect(mounted.field.attributes('aria-activedescendant')).toBe('folder-hit-0')

@@ -33,7 +33,9 @@ const kindClass = computed(() => [
 ])
 const chevronPath = computed(() => (props.row.expanded ? 'm5 8 5 5 5-5' : 'm8 5 5 5-5 5'))
 /** Überschriften mit „braucht dich“ darunter zeigen den Punkt; Sessions immer ihren eigenen. */
-const headingNeedsYou = computed(() => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou)
+const headingNeedsYou = computed(
+  () => node.value.kind !== 'session' && node.value.kind !== 'fold' && node.value.needsYou
+)
 
 /** Der volle Text einer Überschrift, als Tooltip, falls sie gekürzt ist. Sessions haben ihren eigenen. */
 function headingTitle(node: TreeNode<Session>): string | undefined {
@@ -41,7 +43,7 @@ function headingTitle(node: TreeNode<Session>): string | undefined {
     const text = `${node.ticket.number} ${node.ticket.title}`
     return node.featureTitle ? `${node.featureTitle} › ${text}` : text
   }
-  return node.kind === 'feature' || node.kind === 'loose' ? node.title : undefined
+  return node.kind === 'feature' || node.kind === 'loose' || node.kind === 'hosted' ? node.title : undefined
 }
 
 function ticketClicked(event: MouseEvent): void {
@@ -79,7 +81,10 @@ function ticketClicked(event: MouseEvent): void {
       <template v-else-if="node.kind === 'ticket'">
         <template v-if="node.featureTitle">{{ node.featureTitle }} › </template>
         <span class="number">{{ node.ticket.number }}</span>
-        {{ ' ' }}<span class="ticket-title" @click="ticketClicked"><MarkedText :text="node.ticket.title" :query="query" /></span>
+        {{ ' '
+        }}<span class="ticket-title" @click="ticketClicked"
+          ><MarkedText :text="node.ticket.title" :query="query"
+        /></span>
       </template>
       <template v-else-if="node.kind === 'fold'">{{ t.sidebar.ended(node.children.length) }}</template>
       <template v-else>{{ node.title }}</template>
@@ -90,7 +95,7 @@ function ticketClicked(event: MouseEvent): void {
 </template>
 
 <style scoped>
-/* Die Zeile wie im Explorer: gemeinsame Regel in App.vue. Hier nur die feste Höhe. */
+/* Die Zeile wie im Explorer: gemeinsame Regel in styles/components.css. Hier nur die feste Höhe. */
 .row {
   height: 30px;
 }
@@ -140,6 +145,7 @@ function ticketClicked(event: MouseEvent): void {
 
 .kind-feature,
 .kind-loose,
+.kind-hosted,
 .kind-ticket {
   color: var(--muted);
   font-size: var(--text-s);

@@ -85,7 +85,7 @@ function start(choice: TemplateChoice): void {
         :context="context"
         :start-label="startLabel"
         :title="pickerTitle"
-        :options-label="entry === 'session' ? undefined : optionsLabel ?? t.workflow.templates.picker.withOptions"
+        :options-label="entry === 'session' ? undefined : (optionsLabel ?? t.workflow.templates.picker.withOptions)"
         @close="close"
         @start="start"
       />

@@ -29,12 +29,18 @@ export function stepWidth(current: number, key: string, shift: boolean, windowWi
   const step = shift ? BIG_STEP : STEP
   const max = maxWidthFor(windowWidth)
   switch (key) {
-    case 'ArrowLeft': return Math.min(max, Math.max(MIN_WIDTH, current - step))
-    case 'ArrowRight': return Math.min(max, Math.max(MIN_WIDTH, current + step))
-    case 'Home': return MIN_WIDTH
-    case 'End': return max
-    case 'Enter': return DEFAULT_WIDTH
-    default: return undefined
+    case 'ArrowLeft':
+      return Math.min(max, Math.max(MIN_WIDTH, current - step))
+    case 'ArrowRight':
+      return Math.min(max, Math.max(MIN_WIDTH, current + step))
+    case 'Home':
+      return MIN_WIDTH
+    case 'End':
+      return max
+    case 'Enter':
+      return DEFAULT_WIDTH
+    default:
+      return undefined
   }
 }
 

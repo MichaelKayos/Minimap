@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '../../../../src/main/adapters/app-data'
 import type { AppData } from '../../../../src/main/ports/app-data'
-import { createLayoutStore, LAYOUT_WRITE_DELAY_MS, missingFiles } from '../../../../src/main/windows/layout-store'
+import {
+  createLayoutStore,
+  LAYOUT_WRITE_DELAY_MS,
+  missingFiles,
+  missingPaths
+} from '../../../../src/main/windows/layout-store'
 import type { StoredLayout } from '../../../../src/shared/contract/stored-layout'
 
 let folder: string
@@ -76,14 +81,12 @@ describe('layouts.json (app-rahmen/43)', () => {
     expect(store.remembered(environment)).toBeUndefined()
   })
 
-  it('übergeht eine kaputte Datei, eine neuere oder unbekannte Fassung und einen kaputten Eintrag, ohne Meldung', () => {
+  it('übergeht eine kaputte Datei und einen kaputten Eintrag, ohne Meldung; ohne version gilt Fassung 1 (dateien/29)', () => {
     const store = createLayoutStore(data, log)
     writeFileSync(file, '{ kaputt')
     expect(store.remembered(environment)).toBeUndefined()
-    writeFileSync(file, JSON.stringify({ version: 2, [environment]: twoPanes }))
-    expect(store.remembered(environment)).toBeUndefined()
     writeFileSync(file, JSON.stringify({ [environment]: twoPanes }))
-    expect(store.remembered(environment)).toBeUndefined()
+    expect(store.remembered(environment)).toEqual(twoPanes)
     const broken = { ...twoPanes, root: { ...twoPanes.root, shares: [100] } }
     writeFileSync(file, JSON.stringify({ version: 1, [environment]: broken }))
     expect(store.remembered(environment)).toBeUndefined()
@@ -108,8 +111,17 @@ describe('layouts.json (app-rahmen/43)', () => {
 
 describe('missingFiles', () => {
   it('nennt die Dateien der Anordnung, die es nicht mehr als Datei gibt', async () => {
-    const kind = vi.fn((_environment: string, path: string) => Promise.resolve(path === 'docs/notiz.md' ? ('folder' as const) : ('file' as const)))
+    const kind = vi.fn((_environment: string, path: string) =>
+      Promise.resolve(path === 'docs/notiz.md' ? ('folder' as const) : ('file' as const))
+    )
     expect(await missingFiles({ kind }, environment, twoPanes)).toEqual(['docs/notiz.md'])
     expect(kind).toHaveBeenCalledWith(environment, 'docs/notiz.md')
+  })
+
+  it('missingPaths: dasselbe für beliebige Pfade, etwa bei Zurück und Vor (app-rahmen/44); eine abgewiesene Nachfrage zählt als fehlend', async () => {
+    const kind = vi.fn((_environment: string, path: string) =>
+      path === 'weg.md' ? Promise.reject(new Error('nein')) : Promise.resolve('file' as const)
+    )
+    expect(await missingPaths({ kind }, environment, ['da.md', 'weg.md'])).toEqual(['weg.md'])
   })
 })

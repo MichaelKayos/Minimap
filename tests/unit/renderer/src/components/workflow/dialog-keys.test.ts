@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { dialogKey, type DialogKeyEvent } from '../../../../../../src/renderer/src/components/workflow/dialog-keys'
 
 const press = (patch: Partial<DialogKeyEvent> = {}): DialogKeyEvent => ({
-  key: 'Enter', ctrlKey: false, metaKey: false, repeat: false, isComposing: false,
-  target: { tagName: 'INPUT', type: 'text' }, ...patch
+  key: 'Enter',
+  ctrlKey: false,
+  metaKey: false,
+  repeat: false,
+  isComposing: false,
+  target: { tagName: 'INPUT', type: 'text' },
+  ...patch
 })
 
 describe('Tastatur der Workflow-Dialoge', () => {

@@ -63,3 +63,5 @@ Bezug: Plan [Fundament](../specs/fundament.md), Welle 3 (Nacharbeit); Lint-Tests
   - **Kriterium 4:** Fünf Läufe neben einem durchgehend laufenden zweiten `npm run check`, Exit-Code, Dauer und die Zeiten der vier Dateien je Lauf.
   - **Nebenbei:** Beide `describe` haben jetzt einen Kommentar zum Limit von 30 s; Limits unverändert. Der Code in d57b771f ist nur Kommentar in den beiden Lint-Dateien.
   - Gegenprobe: `npx vitest run` der beiden Lint-Dateien und von `session-names` grün (3,8 s), `workflow-notices` grün, `eslint` der beiden Dateien ohne Befund; keine neuen `eslint-disable`, `fallow-ignore`, Skips oder Retries.
+
+- 2026-12-09, Verweis (codebase-quality/72): `npm test` läuft mit Vorgabewerten unter 4 GB (Projekt `dom` mit `pool: 'threads'` statt `vmThreads`; Grenze und Grund in [ADR 0010](../../../docs/adr/0010-komponententests-mit-happy-dom.md)). Die Vermutung zum Hook-Zeitlimit oben (Aufbau von happy-dom je Worker unter `vmThreads`) gilt für den alten Pool; seit 72 legt jede Datei ihren happy-dom selbst an.

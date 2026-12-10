@@ -35,7 +35,10 @@ const ids = (list: readonly { id: string }[]): string[] => list.map(({ id }) => 
 describe('byAttention', () => {
   it('stellt Features, die dich brauchen, vor die mit laufender Session und lässt sonst die Folge', () => {
     const features = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
-    const counts: Record<string, { needsYou: number; running: number }> = { b: { needsYou: 0, running: 1 }, d: { needsYou: 2, running: 0 } }
+    const counts: Record<string, { needsYou: number; running: number }> = {
+      b: { needsYou: 0, running: 1 },
+      d: { needsYou: 2, running: 0 }
+    }
     const order = byAttention(features, (id) => counts[id] ?? { needsYou: 0, running: 0 }).map(({ id }) => id)
     expect(order).toEqual(['d', 'b', 'a', 'c'])
   })
@@ -43,18 +46,35 @@ describe('byAttention', () => {
 
 describe('Epic-Karten: Reihenfolge (Entscheidung 6)', () => {
   it('stellt eingetragene Epics in der Reihenfolge von epics, dann nicht eingetragene alphabetisch, ohne Sprung nach oben', () => {
-    const extra = [...gameFeatures, feature({ id: 'zeppelin', epic: 'zoo' }), feature({ id: 'anker', epic: 'anker-epic' })]
+    const extra = [
+      ...gameFeatures,
+      feature({ id: 'zeppelin', epic: 'zoo' }),
+      feature({ id: 'anker', epic: 'anker-epic' })
+    ]
     const order = ids(epicCards(input({ features: extra })))
     expect(order).toEqual([...gameEpics.map(({ id }) => id), 'anker-epic', 'aussenwelt', 'zoo'])
     // Viel los im letzten Epic ändert nichts an der Folge.
-    const busy = ids(epicCards(input({ features: extra, attentionOf: (id) => (id === 'zeppelin' ? { needsYou: 5, running: 0 } : attentionOf(id)) })))
+    const busy = ids(
+      epicCards(
+        input({
+          features: extra,
+          attentionOf: (id) => (id === 'zeppelin' ? { needsYou: 5, running: 0 } : attentionOf(id))
+        })
+      )
+    )
     expect(busy).toEqual(order)
   })
 
   it('führt ein Epic ohne Eintrag unter seiner ID, mit Hinweis, und ein leeres Epic als leer', () => {
     const cards = epicCards(input())
     const unknown = cards.find(({ id }) => id === 'aussenwelt')!
-    expect(unknown).toMatchObject({ listed: false, title: 'aussenwelt', description: '', featureCount: 1, state: undefined })
+    expect(unknown).toMatchObject({
+      listed: false,
+      title: 'aussenwelt',
+      description: '',
+      featureCount: 1,
+      state: undefined
+    })
     const empty = cards.find(({ id }) => id === 'spaeter')!
     expect(empty).toMatchObject({ listed: true, featureCount: 0, state: 'empty', members: [] })
     expect(empty.sums.total).toBe(0)
@@ -98,7 +118,10 @@ describe('Epic-Karten: Summen und Zeile „braucht dich … läuft …“', () =
     const welt = epicCards(input()).find(({ id }) => id === 'welt')!
     expect(ids(welt.needsYou)).toEqual(['wege'])
     expect(ids(welt.running)).toEqual(['dorf', 'karte', 'wetter'])
-    expect(attentionLine(welt)).toEqual({ needsYou: { names: ['Wege'], more: 0 }, running: { names: ['Dorf', 'Karte'], more: 1 } })
+    expect(attentionLine(welt)).toEqual({
+      needsYou: { names: ['Wege'], more: 0 },
+      running: { names: ['Dorf', 'Karte'], more: 1 }
+    })
     const steuerung = epicCards(input()).find(({ id }) => id === 'steuerung')!
     // „Zuschauer“ braucht dich und läuft: Es steht nur unter „braucht dich“.
     expect(attentionLine(steuerung)).toEqual({ needsYou: { names: ['Gamepad', 'Zuschauer'], more: 0 } })
@@ -134,7 +157,10 @@ describe('Epic-Karten: Summen und Zeile „braucht dich … läuft …“', () =
   })
 
   it('summiert beliebige Features für die Überschrift eines Abschnitts', () => {
-    const sums = sumsOf(gameFeatures.filter((one) => one.epic), input())
+    const sums = sumsOf(
+      gameFeatures.filter((one) => one.epic),
+      input()
+    )
     expect(sums.needsYou).toBe(5)
     expect(sums.running).toBe(4)
     expect(sumsOf([], input())).toMatchObject({ open: 0, total: 0, done: 0, needsYou: 0 })
@@ -205,7 +231,16 @@ describe('Repo nach dem Muster des Spiel-Repos', () => {
   const cards = epicCards(input())
 
   it('zeigt sieben eingetragene Epics in ihrer Reihenfolge, dann das unbekannte, dann die losen Features', () => {
-    expect(ids(cards)).toEqual(['farm', 'welt', 'figuren', 'steuerung', 'darstellung', 'werkzeuge', 'spaeter', 'aussenwelt'])
+    expect(ids(cards)).toEqual([
+      'farm',
+      'welt',
+      'figuren',
+      'steuerung',
+      'darstellung',
+      'werkzeuge',
+      'spaeter',
+      'aussenwelt'
+    ])
     expect(cards.filter(({ listed }) => listed)).toHaveLength(7)
     const loose = looseFeatures(gameFeatures, attentionOf)
     expect(ids(loose)).toEqual(['ideen', 'notizen'])
@@ -216,7 +251,12 @@ describe('Repo nach dem Muster des Spiel-Repos', () => {
 
   it('summiert über alle Karten wie über alle Features mit Epic', () => {
     const total = cards.reduce((sum, card) => sum + card.sums.total, 0)
-    expect(total).toBe(sumsOf(gameFeatures.filter(({ epic }) => epic), input()).total)
+    expect(total).toBe(
+      sumsOf(
+        gameFeatures.filter(({ epic }) => epic),
+        input()
+      ).total
+    )
     expect(total).toBe(2 * gameFeatures.filter(({ epic }) => epic).length)
   })
 

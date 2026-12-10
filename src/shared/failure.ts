@@ -7,32 +7,36 @@ export interface Failure {
   message: string
 }
 
-export type FailureKind =
+/** Jede Art eines Fehlers, einmal; Typ und Schema des Vertrags (`contract/values.ts`) kommen daraus. */
+export const FAILURE_KINDS = [
   /** Claude Code verlangt die interaktive Bestätigung des Startordners. */
-  | 'workspace-trust'
+  'workspace-trust',
   /**
    * Claude Code startet mit `bypassPermissions` erst im Hintergrund, wenn der
    * Hinweis dazu einmal interaktiv bestätigt ist.
    */
-  | 'bypass-disclaimer'
+  'bypass-disclaimer',
   /** `claude --bg` im Terminal der App hat ohne neue Session aufgehört, etwa nach einem Nein. */
-  | 'ended-in-terminal'
+  'ended-in-terminal',
   /** `claude` ist gescheitert oder hat etwas anderes getan als erwartet. */
-  | 'cli-failed'
+  'cli-failed',
   /** Die Eingabe passt nicht, etwa ein leerer Name. */
-  | 'invalid-input'
+  'invalid-input',
   /** Gerade nicht: Die Session wird geändert oder ist beschäftigt. */
-  | 'busy'
+  'busy',
   /** Die Session läuft woanders, etwa in einem Terminal oder unter neuer ID. */
-  | 'elsewhere'
+  'elsewhere',
   /** Das Terminal der Session läuft nicht mehr. */
-  | 'not-running'
+  'not-running',
   /** Die Session oder ihr Ordner ist nicht mehr da. */
-  | 'gone'
+  'gone',
   /** Das Terminal zeigt nicht, was die App erwartet. */
-  | 'not-ready'
+  'not-ready',
   /** Alles andere. */
-  | 'unexpected'
+  'unexpected'
+] as const
+
+export type FailureKind = (typeof FAILURE_KINDS)[number]
 
 /** Für einen Fehler ohne bekannte Art, auch eine abgelehnte Anfrage. */
 export function unexpected(error: unknown): Failure {
@@ -44,9 +48,9 @@ export function unexpected(error: unknown): Failure {
  * Bestätigung, die über Pipes fehlt.
  */
 export function confirmsInTerminal(failure: Failure): boolean {
-  return failure.kind === 'workspace-trust' ||
-    failure.kind === 'bypass-disclaimer' ||
-    failure.kind === 'ended-in-terminal'
+  return (
+    failure.kind === 'workspace-trust' || failure.kind === 'bypass-disclaimer' || failure.kind === 'ended-in-terminal'
+  )
 }
 
 /** Ein Fehler, dessen Art feststeht. `failureOf` macht daraus ein Ergebnis. */
@@ -54,9 +58,7 @@ export class Failed extends Error {
   readonly failure: Failure
 
   constructor(kindOrFailure: FailureKind | Failure, message?: string) {
-    const failure = typeof kindOrFailure === 'string'
-      ? { kind: kindOrFailure, message: message ?? '' }
-      : kindOrFailure
+    const failure = typeof kindOrFailure === 'string' ? { kind: kindOrFailure, message: message ?? '' } : kindOrFailure
     super(failure.message)
     this.failure = failure
   }
@@ -70,22 +72,8 @@ export class Failed extends Error {
  */
 const FAILURE_MARK = 'minimap-failure:'
 
-/** Jede Art, damit eine Meldung aus dem Hauptprozess nur eine bekannte trägt. */
-const failureKinds: Record<FailureKind, true> = {
-  'workspace-trust': true,
-  'bypass-disclaimer': true,
-  'ended-in-terminal': true,
-  'cli-failed': true,
-  'invalid-input': true,
-  busy: true,
-  elsewhere: true,
-  'not-running': true,
-  gone: true,
-  'not-ready': true,
-  unexpected: true
-}
-
-const isFailureKind = (kind: string): kind is FailureKind => Object.hasOwn(failureKinds, kind)
+/** Nur eine bekannte Art: Eine Meldung aus dem Hauptprozess trägt keine andere. */
+const isFailureKind = (kind: string): kind is FailureKind => (FAILURE_KINDS as readonly string[]).includes(kind)
 
 /** Der Fehler, mit dem eine Anfrage über IPC ablehnt: immer markiert, ohne Art als `unexpected`. */
 export function ipcError(error: unknown): Error {
@@ -103,8 +91,15 @@ export function remoteFailure(error: unknown): Failure | undefined {
   if (message === undefined || !message.startsWith(FAILURE_MARK)) return undefined
   try {
     const failure: unknown = JSON.parse(message.slice(FAILURE_MARK.length))
-    if (typeof failure === 'object' && failure !== null && 'kind' in failure && 'message' in failure &&
-      typeof failure.kind === 'string' && isFailureKind(failure.kind) && typeof failure.message === 'string') {
+    if (
+      typeof failure === 'object' &&
+      failure !== null &&
+      'kind' in failure &&
+      'message' in failure &&
+      typeof failure.kind === 'string' &&
+      isFailureKind(failure.kind) &&
+      typeof failure.message === 'string'
+    ) {
       return { kind: failure.kind, message: failure.message }
     }
   } catch {
@@ -115,4 +110,19 @@ export function remoteFailure(error: unknown): Failure | undefined {
 
 export function failureOf(error: unknown): Failure {
   return error instanceof Failed ? error.failure : unexpected(error)
+}
+
+/**
+ * Der Fehler als Ergebnis, mit seiner Art (technik/164): eine markierte
+ * Ablehnung aus dem Hauptprozess (`remoteFailure`) oder ein `Failed` behält
+ * sie, alles andere ist `unexpected`. Ist eine Ablehnung ohne Art,
+ * ersetzt `unexpectedText` ihren rohen Text, etwa durch einen allgemeinen
+ * Satz: Den rohen Text hat der Router protokolliert.
+ */
+export function failureFrom(error: unknown, unexpectedText?: string): Failure {
+  const remote = remoteFailure(error)
+  if (!remote) return failureOf(error)
+  return remote.kind === 'unexpected' && unexpectedText !== undefined
+    ? { kind: 'unexpected', message: unexpectedText }
+    : remote
 }

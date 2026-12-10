@@ -84,7 +84,9 @@ const openCard = computed(() => {
   const id = workflow.backEpic?.id
   return id && workflow.view === 'features' ? epicCardOf(input.value, id) : undefined
 })
-const epicSunsetCount = computed(() => workflow.features.filter((one) => one.epic === openCard.value?.id && one.sunset).length)
+const epicSunsetCount = computed(
+  () => workflow.features.filter((one) => one.epic === openCard.value?.id && one.sunset).length
+)
 
 /** Ohne Epics wie heute: eine flache Liste, nach Dringlichkeit. */
 const plain = computed(() => shownFeatures(visible.value, workflow.featureQuery, workflow.attentionOf))
@@ -93,7 +95,10 @@ const inEpic = computed(() => (openCard.value ? searchEpic(openCard.value, workf
 const loose = computed(() => looseFeatures(visible.value, workflow.attentionOf))
 const epicFeatures = computed(() => visible.value.filter((feature) => feature.epic))
 const needsYou = computed(() =>
-  epicMode.value && !searching.value && !openCard.value ? needsYouEntries(visible.value, epics.value, workflow.attentionOf) : [])
+  epicMode.value && !searching.value && !openCard.value
+    ? needsYouEntries(visible.value, epics.value, workflow.attentionOf)
+    : []
+)
 const epicTitleOf = (feature: Feature): string | undefined => epicLabel(feature, epics.value)
 
 /** Enter in der Suche öffnet den ersten Treffer. */
@@ -129,7 +134,8 @@ const configureTitle = computed(() => (workflow.config ? undefined : t.value.wor
 /** Über der Liste: beim Suchen die Treffer, sonst (nur für Screenreader) die Zahl der Features. */
 const listHeading = computed(() => {
   const words = t.value.workflow.features
-  if (openCard.value) return searching.value ? words.epics.shownInEpic(inEpic.value.length) : words.count(openCard.value.members.length)
+  if (openCard.value)
+    return searching.value ? words.epics.shownInEpic(inEpic.value.length) : words.count(openCard.value.members.length)
   if (!searching.value) return words.count(visible.value.length)
   return epicMode.value
     ? words.epics.hits(found.value.epics.length, found.value.features.length)
@@ -170,15 +176,22 @@ useWindowKey(onKey)
 </script>
 
 <template>
-  <section class="workflow-page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
+  <section class="page features" :class="{ 'epic-page': openCard }" aria-labelledby="features-title">
     <header v-if="openCard">
-      <button type="button" class="button quiet back" :title="t.workflow.board.backTitle" @click="workflow.showFeatures()">
+      <button
+        type="button"
+        class="button quiet back back-link"
+        :title="t.workflow.board.backTitle"
+        @click="workflow.showFeatures()"
+      >
         <AppIcon name="back" /> {{ t.workflow.board.back }}
       </button>
       <div class="title-row">
         <div class="heading">
           <div class="name-line">
-            <h1 id="features-title" tabindex="-1" :class="openCard.listed ? undefined : 'epic-id'">{{ openCard.title }}</h1>
+            <h1 id="features-title" tabindex="-1" class="page-title" :class="{ 'epic-id': !openCard.listed }">
+              {{ openCard.title }}
+            </h1>
             <button
               v-if="openCard.listed"
               type="button"
@@ -201,7 +214,9 @@ useWindowKey(onKey)
             </template>
           </p>
           <p v-if="openCard.listed && openCard.description" class="page-description">{{ openCard.description }}</p>
-          <p v-else-if="!openCard.listed" class="page-description">{{ t.workflow.features.epics.unlistedPage(openCard.featureCount) }}</p>
+          <p v-else-if="!openCard.listed" class="page-description">
+            {{ t.workflow.features.epics.unlistedPage(openCard.featureCount) }}
+          </p>
           <div v-if="openCard.members.length" class="epic-summary">
             <EpicChips :attention="openCard.sums" class="summary-chips" />
             <EpicStand :sums="openCard.sums" />
@@ -209,10 +224,23 @@ useWindowKey(onKey)
         </div>
         <!-- Neben „Neues Feature“ immer „Features zuordnen …“; ein nicht eingetragenes Epic lässt sich hier eintragen (Entscheidung 18). -->
         <div class="actions">
-          <button v-if="!openCard.listed" type="button" class="button" :aria-disabled="!workflow.config" :title="configureTitle" @click="registerEpic(openCard.id)">
+          <button
+            v-if="!openCard.listed"
+            type="button"
+            class="button"
+            :aria-disabled="!workflow.config"
+            :title="configureTitle"
+            @click="registerEpic(openCard.id)"
+          >
             {{ t.workflow.features.epics.register }}
           </button>
-          <button type="button" class="button quiet" :aria-disabled="!workflow.config" :title="configureTitle" @click="assignInto(openCard.id)">
+          <button
+            type="button"
+            class="button quiet"
+            :aria-disabled="!workflow.config"
+            :title="configureTitle"
+            @click="assignInto(openCard.id)"
+          >
             {{ t.workflow.features.epics.assign }}
           </button>
           <button type="button" class="button" @click="workflow.openNewFeature(openCard.id)">
@@ -224,7 +252,7 @@ useWindowKey(onKey)
     <header v-else>
       <div class="title-row">
         <div class="heading">
-          <h1 id="features-title" tabindex="-1">{{ t.workflow.features.title }}</h1>
+          <h1 id="features-title" tabindex="-1" class="page-title">{{ t.workflow.features.title }}</h1>
           <p v-if="workflow.snapshot" class="meta">
             <span class="visually-hidden">{{ t.workflow.features.rootLabel }}</span>
             <code class="root" :title="t.workflow.features.rootLabel">{{ workflow.snapshot.root }}/</code>
@@ -246,7 +274,10 @@ useWindowKey(onKey)
               <span class="status-word">{{ t.workflow.features.epics.needsLine(needsYou.length) }}</span>
             </span>
             <span class="names">
-              <template v-for="(entry, index) in needsYou" :key="entry.feature.id">{{ index ? ', ' : '' }}{{ entry.feature.title }}<template v-if="entry.epic">{{ ' ' }}<span class="in">({{ entry.epic }})</span></template></template>
+              <template v-for="(entry, index) in needsYou" :key="entry.feature.id"
+                >{{ index ? ', ' : '' }}{{ entry.feature.title
+                }}<template v-if="entry.epic">{{ ' ' }}<span class="in">({{ entry.epic }})</span></template></template
+              >
             </span>
           </p>
         </div>
@@ -270,7 +301,12 @@ useWindowKey(onKey)
           >
             <AppIcon name="layers" /> {{ t.workflow.features.epics.newEpic }}
           </button>
-          <button v-if="workflow.features.length || epicMode" type="button" class="button" @click="workflow.openNewFeature()">
+          <button
+            v-if="workflow.features.length || epicMode"
+            type="button"
+            class="button"
+            @click="workflow.openNewFeature()"
+          >
             <AppIcon name="plus" /> {{ t.workflow.features.newFeature }}
           </button>
         </div>
@@ -279,7 +315,12 @@ useWindowKey(onKey)
     <div class="body">
       <LoadingNotice v-if="!workflow.snapshot" :label="t.workflow.features.loading" />
       <template v-else>
-        <FeatureProblems v-if="!openCard" :root="workflow.snapshot.root" :notices="notices" :unreadable-count="workflow.snapshot.unreadable.length" />
+        <FeatureProblems
+          v-if="!openCard"
+          :root="workflow.snapshot.root"
+          :notices="notices"
+          :unreadable-count="workflow.snapshot.unreadable.length"
+        />
         <FeatureFilters
           v-if="openCard ? openCard.featureCount : workflow.features.length"
           ref="search"
@@ -294,7 +335,13 @@ useWindowKey(onKey)
 
         <!-- Die Seite eines Epics: seine Features nach Dringlichkeit. -->
         <template v-if="openCard">
-          <FeatureRows v-if="inEpic.length" list-id="feature-list" labelledby="feature-list-heading" :features="inEpic" :stats="stats" />
+          <FeatureRows
+            v-if="inEpic.length"
+            list-id="feature-list"
+            labelledby="feature-list-heading"
+            :features="inEpic"
+            :stats="stats"
+          />
           <FeatureListEmpty
             v-else
             kind="epic"
@@ -309,13 +356,24 @@ useWindowKey(onKey)
 
         <!-- Mit Epics und Suchbegriff: flach, Epic-Karten und Features, in Epics mit „in <Epic>“. -->
         <template v-else-if="epicMode && searching">
-          <div v-if="found.epics.length || found.features.length" id="feature-list" class="flat" aria-labelledby="feature-list-heading" role="group">
+          <div
+            v-if="found.epics.length || found.features.length"
+            id="feature-list"
+            class="flat"
+            aria-labelledby="feature-list-heading"
+            role="group"
+          >
             <ul v-if="found.epics.length" class="card-list">
               <li v-for="card in found.epics" :key="card.id">
                 <EpicRow :card="card" compact />
               </li>
             </ul>
-            <FeatureRows v-if="found.features.length" :features="found.features" :stats="stats" :epic-of="epicTitleOf" />
+            <FeatureRows
+              v-if="found.features.length"
+              :features="found.features"
+              :stats="stats"
+              :epic-of="epicTitleOf"
+            />
           </div>
           <FeatureListEmpty
             v-else
@@ -359,7 +417,13 @@ useWindowKey(onKey)
         </div>
 
         <!-- Ohne Epics wie bisher. -->
-        <FeatureRows v-else-if="plain.length" list-id="feature-list" labelledby="feature-list-heading" :features="plain" :stats="stats" />
+        <FeatureRows
+          v-else-if="plain.length"
+          list-id="feature-list"
+          labelledby="feature-list-heading"
+          :features="plain"
+          :stats="stats"
+        />
         <FeatureListEmpty
           v-else
           :query="workflow.featureQuery.trim()"
@@ -398,14 +462,9 @@ useWindowKey(onKey)
   overflow-wrap: anywhere;
 }
 
-.actions .button[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
-}
-
-.actions .button.quiet[aria-disabled='true']:hover {
+.list-heading {
   color: var(--muted);
-  background: transparent;
+  font-size: var(--text-s);
 }
 
 .list-heading:not(.visually-hidden) {
@@ -452,12 +511,6 @@ useWindowKey(onKey)
   padding-bottom: 10px;
 }
 
-.epic-page > header > .back {
-  min-height: 28px;
-  margin-left: -8px;
-  padding: 0 8px;
-}
-
 .epic-id {
   font-family: var(--mono);
   font-weight: 400;
@@ -479,11 +532,6 @@ useWindowKey(onKey)
 .name-line .edit .ui-icon {
   width: 16px;
   height: 16px;
-}
-
-.name-line .edit[aria-disabled='true'] {
-  opacity: 0.48;
-  cursor: default;
 }
 
 .page-description {

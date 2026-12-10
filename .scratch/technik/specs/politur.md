@@ -61,36 +61,36 @@ Zwei Leitgedanken unterscheiden diesen Plan vom letzten:
 
 Gezählt im Review, Abschnitt 4 und 2.1. Ziel ist die Richtung; eine Zahl, die sich als falsch gewählt erweist, wird mit Begründung geändert, nicht umgangen. Die Tabelle enthält nur, was die Wellen 0 bis 2 bewegen; die Maße für die Oberfläche stehen im Ausblick.
 
-| Maß | Heute | Ziel |
-|---|---|---|
-| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB |
-| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s |
-| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 |
-| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 |
-| Neuer Port mit Adapter | 7 bis 9 | 5 |
-| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 |
-| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 |
-| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund |
-| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 |
-| `eslint.config.js` | 732 Zeilen | unter 450 |
-| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test |
+| Maß | Heute | Ziel | Nach Welle 0 | Nach Welle 1 | Nach Welle 2 |
+|---|---|---|---|---|---|
+| `npm test` mit Vorgabewerten auf dem Entwicklungsrechner (7 GB) | vom Kernel beendet (über 4,6 GB) | läuft durch, unter 4 GB | läuft durch, Spitze 2,2–2,3 GB, 56 s (cq/72) | läuft durch (488 Testdateien, 5431 Tests) | läuft durch (502 Testdateien, 5579 Tests) |
+| Schnelle Prüfung für die innere Schleife | gibt es nicht; `check` braucht über 5 min | `check:fast` unter 90 s | `check:fast` 22 s (Blattdatei) bis 61 s (`src/shared/commands.ts`); `check` 2 min 2 s (cq/73) | nicht bewegt | nicht gemessen |
+| Neue Anfrage mit Ein- und Ausgabe | 4 bis 9 | 3 bis 5 | 4 bis 9 laut Rezept; Probe ohne Vorwissen: 4 (technik/160) | nicht bewegt | 3 bis 5 laut Rezept (technik/172) |
+| Neues beobachtetes Ding | 6 bis 8 | 3 bis 4 | nicht bewegt | nicht bewegt | 4, mit vorhandenem Ereignis 3 (technik/167) |
+| Neuer Port mit Adapter | 7 bis 9 | 5 | 4 bis 10 laut Rezept, nachgezählt (technik/160) | nicht bewegt | 5 ohne Fake, 6 mit Fake (technik/168) |
+| `electron` zur Laufzeit außerhalb von `adapters/`, `app/`, `ipc/` | 8 Dateien | 0 | nicht bewegt | 8 Dateien (nicht bewegt) | 0 Dateien (technik/169) |
+| Zustand auf Modulebene im Hauptprozess, ohne Adapter | 24, dazu Closures | 0 | nicht bewegt | nicht bewegt; ein Halter weniger (`followWorkflow` im Zusammenbau, technik/165) | 0, als ESLint-Regel; `new WindowPart()` auf Modulebene (5 Dateien) nicht erfasst (technik/170) |
+| Einträge in `eslint-suppressions.json` | 26 in 23 Dateien | höchstens 6, jeder mit Grund | 26 in 23 Dateien, Deckel als Zahl im Test (cq/74) | 26 in 23 Dateien | 7 in 6 Dateien, jede begründet (technik/169) |
+| `vi.mock` in Tests | 132, davon 38 für `app/api` | unter 70, für `app/api` 0 | 133, davon 39 Dateien mit `vi.mock` auf `app/api` | 135, davon 39 Dateien mit `vi.mock` auf `app/api` | 73 in 40 Dateien, für `app/api` 0 (technik/171) |
+| `eslint.config.js` | 732 Zeilen | unter 450 | 444 Zeilen (cq/75) | 444 Zeilen | 494 Zeilen (über dem Ziel: neue Regeln aus 2.7, 2.9, 2.10) |
+| Reiner Umzug einer Datei unter `src/` | bricht Lint-Tests und das Budget | ändert keinen Test | ändert keinen Test (Probe in cq/74, zweimal) | nicht geprüft | nicht geprüft |
 
 ## Welle 0: Prüfschleife und billigere Leitplanken
 
-Zuerst, weil jede spätere Welle darauf steht: Die Prüfung muss auf dem Rechner und in CI grün laufen, schnell genug für die innere Schleife sein, und Umzüge dürfen keine Tests brechen. CI läuft wieder (auf PR 20: „Prüfungen“ grün; „Electron E2E“ unter Windows seit dem 9. Dezember rot, siehe 0.0a).
+Zuerst, weil jede spätere Welle darauf steht: Die Prüfung muss auf dem Rechner und in CI grün laufen, schnell genug für die innere Schleife sein, und Umzüge dürfen keine Tests brechen. CI läuft wieder; nach Welle 0 sind „Prüfungen“ und „Electron E2E“ auf PR 20 unter Windows und macOS grün.
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 0.0a | Windows-E2E wieder grün | `technik` | bug | S | – | `opus` |
-| 0.0b | Ein Formatierer für das ganze Repo | `codebase-quality` | task | S | 0.0a | `sonnet` |
-| 0.1 | `npm test` passt auf den Entwicklungsrechner | `codebase-quality` | bug | S | 0.0b | `sonnet` |
-| 0.2 | Schnelle Schleife: `check:fast`, `test:watch`, Lint-Tests als eigenes Projekt | `codebase-quality` | task | S | 0.1 | `sonnet` |
-| 0.3 | Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket | `codebase-quality` | task | M | 0.0b | `sonnet` |
-| 0.4 | Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen | `codebase-quality` | task | M | 0.3 | `opus` |
-| 0.5 | Überblick über die Architektur und Rezepte für häufige Änderungen | `technik` | task | M | 0.0b | `opus` |
-| 0.6 | Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis | `codebase-quality` | task | M | 0.0b | `sonnet` |
-| 0.7 | Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag | `technik` | task | S | 0.0b | `sonnet` |
-| 0.8 | E2E nimmt dem Entwickler nicht den Fokus | `technik` | task | S | 0.0b | `sonnet` |
+| 0.0a (`technik/159`) | Windows-E2E wieder grün | `technik` | bug | S | – | `opus` |
+| 0.0b (`codebase-quality/71`) | Ein Formatierer für das ganze Repo | `codebase-quality` | task | S | 0.0a | `sonnet` |
+| 0.1 (`codebase-quality/72`) | `npm test` passt auf den Entwicklungsrechner | `codebase-quality` | bug | S | 0.0b | `sonnet` |
+| 0.2 (`codebase-quality/73`) | Schnelle Schleife: `check:fast`, `test:watch`, Lint-Tests als eigenes Projekt | `codebase-quality` | task | S | 0.1 | `sonnet` |
+| 0.3 (`codebase-quality/74`) | Lint-Tests entschlacken: Deckel als Zahl, keine festen Pfade, Budget am gebauten Paket | `codebase-quality` | task | M | 0.0b | `sonnet` |
+| 0.4 (`codebase-quality/75`) | Ein Besitzer je Grenze: fallow für Richtungen, ESLint für Modul-Listen | `codebase-quality` | task | M | 0.3 | `opus` |
+| 0.5 (`technik/160`) | Überblick über die Architektur und Rezepte für häufige Änderungen | `technik` | task | M | 0.0b | `opus` |
+| 0.6 (`codebase-quality/76`) | Typprüfung über `src` hinaus; gemeinsame tsconfig-Basis | `codebase-quality` | task | M | 0.0b | `sonnet` |
+| 0.7 (`technik/161`) | Notizen je Teilsystem: Regeln und bekannte Fallen bei Sessions, Terminal, Vertrag | `technik` | task | S | 0.0b | `sonnet` |
+| 0.8 (`technik/162`) | E2E nimmt dem Entwickler nicht den Fokus | `technik` | task | S | 0.0b | `sonnet` |
 
 Zuerst und allein 0.0a, dann 0.0b. Danach nebeneinander: 0.1, 0.3, 0.5, 0.6, 0.7, 0.8. Zuletzt 0.2 und 0.4.
 
@@ -201,18 +201,18 @@ Kleine, voneinander unabhängige Änderungen. Jedes Paket der Art `bug` beginnt 
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 1.1 | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
-| 1.2 | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
-| 1.3 | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
-| 1.4 | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
-| 1.5 | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
-| 1.6 | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
-| 1.7 | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
-| 1.8 | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
-| 1.9 | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
-| 1.10 | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
-| 1.11 | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
-| 1.12 | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
+| 1.1 (`dateien/28`) | Eine neue Datei entsteht ohne den atomaren Weg | `dateien` | bug | S | – | `sonnet` |
+| 1.2 (`technik/163`) | Ein Abbau: Beenden und `dispose` aus einer Liste | `technik` | task | M | – | `opus` |
+| 1.3 (`app-rahmen/37`) | Beenden: Weg ohne Rückfrage, Abmelden vom System, keine Fenster während der Schritte | `app-rahmen` | bug | M | 1.2 | `opus` |
+| 1.4 (`sessions/46`) | Ein offener Start in einem Fenster blockiert das Anhängen in allen anderen | `sessions` | bug | S | – | `sonnet` |
+| 1.5 (`technik/164`) | Fehler von Anfragen: protokolliert, mit Grund als Daten, übersetzt an einer Stelle | `technik` | task | M | – | `opus` |
+| 1.6 (`terminal/28`) | Nach `/clear` bleibt das alte Anhängen bestehen | `terminal` | bug | M | – | `opus` |
+| 1.7 (`terminal/29`) | Das Start-Terminal kann für immer hängen | `terminal` | bug | M | – | `opus` |
+| 1.8 (`technik/165`) | Kleine Härtung: `publish`, synchrones `stat`, Zuhörer des Boards | `technik` | task | S | – | `sonnet` |
+| 1.9 (`dateien/29`) | Reste am Textschreiber und an den App-Daten | `dateien` | task | S | 1.1 | `sonnet` |
+| 1.10 (`dateien/30`) | Der Explorer hängt Wächter bei jeder Meldung neu an | `dateien` | bug | S | – | `sonnet` |
+| 1.11 (`sessions/47`) | Die Status-Abfrage ruht nie | `sessions` | task | M | – | `sonnet` |
+| 1.12 (`terminal/30`) | WebGL-Kontexte unter Linux mit vielen Sessions messen | `terminal` | research | S | – | `sonnet` |
 
 Nebeneinander: alle außer den genannten Abhängigkeiten. 1.4, 1.6 und 1.7 berühren `src/main/sessions` und `src/main/terminal`: nacheinander oder mit klarer Aufteilung der Dateien.
 
@@ -319,17 +319,17 @@ Hauptprozess, Vertrag und Typen. Die Pakete streichen mehr, als sie einführen.
 
 | Paket | Titel | Bereich | Art | Größe | Blockiert von | Modell |
 |---|---|---|---|---|---|---|
-| 2.1 | `update` als der eine Schreibweg | `technik` | task | L | 1.1, 1.9 | `opus` |
-| 2.2 | Das Board liest gezielt; Schreiber bekommen den Stand | `workflow-board` | task | M | 2.1 | `sonnet` |
-| 2.3 | Wächter über den Zusammenbau; ein Helfer fürs Folgen | `technik` | task | M | 1.10 | `opus` |
-| 2.4 | `compose` importiert keinen Adapter | `technik` | task | M | 1.2 | `opus` |
-| 2.5 | Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port | `technik` | task | L | 2.4 | `opus` |
-| 2.6 | `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion | `sessions` | task | L | 1.4, 1.6, 1.7 | `opus` |
-| 2.7 | Kein Zustand auf Modulebene außerhalb der Adapter | `technik` | task | M | 2.3, 2.5, 2.6 | `sonnet` |
-| 2.8 | Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei | `codebase-quality` | task | M | 0.4, 2.5 | `opus` |
-| 2.9 | Der Vertrag wird in Tests und E2E wirklich geprüft | `technik` | task | M | – | `opus` |
-| 2.10 | Vertrag: ableiten statt von Hand schreiben | `technik` | task | M | 2.9 | `opus` |
-| 2.12 | Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse | `technik` | task | M | – | `sonnet` |
+| 2.1 (`technik/166`) | `update` als der eine Schreibweg | `technik` | task | L | 1.1, 1.9 | `opus` |
+| 2.2 (`workflow-board/54`) | Das Board liest gezielt; Schreiber bekommen den Stand | `workflow-board` | task | M | 2.1 | `sonnet` |
+| 2.3 (`technik/167`) | Wächter über den Zusammenbau; ein Helfer fürs Folgen | `technik` | task | M | 1.10 | `opus` |
+| 2.4 (`technik/168`) | `compose` importiert keinen Adapter | `technik` | task | M | 1.2 | `opus` |
+| 2.5 (`technik/169`) | Electron aus der Hülle in die Adapter; Kontextmenüs über einen Port | `technik` | task | L | 2.4 | `opus` |
+| 2.6 (`sessions/48`) | `SessionAccess`: die Regel „wer darf anhängen“ als reine Funktion | `sessions` | task | L | 1.4, 1.6, 1.7 | `opus` |
+| 2.7 (`technik/170`) | Kein Zustand auf Modulebene außerhalb der Adapter | `technik` | task | M | 2.3, 2.5, 2.6 | `sonnet` |
+| 2.8 (`codebase-quality/77`) | Die Ordner des Hauptprozesses als Funktionen mit Einstiegsdatei | `codebase-quality` | task | M | 0.4, 2.5 | `opus` |
+| 2.9 (`technik/171`) | Der Vertrag wird in Tests und E2E wirklich geprüft | `technik` | task | M | – | `opus` |
+| 2.10 (`technik/172`) | Vertrag: ableiten statt von Hand schreiben | `technik` | task | M | 2.9 | `opus` |
+| 2.12 (`technik/173`) | Gespeicherte Dateien mit Schemas lesen; ein Muster für Ergebnisse | `technik` | task | M | – | `sonnet` |
 
 Nebeneinander: Strang Dateien (2.1 → 2.2, 2.3), Strang Hülle (2.4 → 2.5 → 2.8), Strang Sessions (2.6), Strang Vertrag (2.9 → 2.10), dazu 2.12. Paket 2.7 zuletzt.
 
@@ -453,6 +453,8 @@ Bezug: Review 7. **Was:** `SessionId`, `AttachId`, `EntryPath` (relativ zur Umge
 - [ ] Der Datei-Port nimmt nur `EntryPath`; ein absoluter Pfad dort ist ein Fehler des Übersetzers (Probe).
 - [ ] `sessionId: string` kommt in `src` nicht mehr vor, außer an den Stellen, die eine Marke erzeugen.
 - [ ] Kein neues `as` für Marken außerhalb der erzeugenden Funktionen.
+
+**Geprüft am 10. Dezember 2026: Effect** ([Bewertung](../research/effect-bewertung.md)). Keine Bibliothek; drei Ideen ohne Abhängigkeit als Kandidaten für den Neuzuschnitt: (A) Ratsche für die alten Ergebnisformen, `remoteFailure` mit Valibot; (B) ein Besitz-Primitiv `createScope` für Lebenszyklus und Fensterbereich, nur wenn ein Paket die Dateien ohnehin berührt; (C) 3.8 auf Vues `effectScope`/`onScopeDispose`.
 
 ## Welle 3 (Ausblick): Oberfläche: eine Liste statt vieler
 
@@ -714,3 +716,69 @@ Bezug: Review 8.3. **Was:** Ein Test mit falscher Uhr zählt die Sendungen an di
 - Eine Befehlspalette, ein Dialog für Einstellungen, eine CLI, Suche im Terminal, eigene Kürzel, die Ansicht je Umgebung wiederherstellen: Produktfunktionen. Die Pakete 3.1 bis 3.3 machen sie billig; ob sie kommen, entscheidet der Plan des jeweiligen Bereichs.
 - Listen virtualisieren: weiter erst messen.
 - Automatische Aktualisierung: nach dem Signieren.
+
+## Stand nach Welle 0 (9. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** technik/159–162, codebase-quality/71–76. `npm run check` grün (482 Testdateien, 5357 Tests, 2 min), `npm run test:e2e` grün (alle vier Stufen), CI auf PR 20 (Stand e553c8be) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48414495281), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48414495287) unter Windows und macOS.
+
+**Was sich geändert hat:** ein Formatierer (oxfmt) für das ganze Repo; `npm test` läuft unter 4 GB (Pool `threads`); `check:fast` und `test:watch`, Lint-Tests als eigenes Projekt `lint`; Lint-Tests ohne feste Pfade, Budget des Einstiegs am gebauten Paket (`npm run budget`); Richtungen nur in fallow, Modul-Listen in ESLint aus einer Tabelle (`eslint.config.js` 444 Zeilen); Typprüfung in vier Projekten mit `tsconfig.base.json`; `docs/architecture.md` und acht Rezepte, per Probe ohne Vorwissen geprüft; `CLAUDE.md` je Teilsystem; E2E unter Linux nur auf virtueller Anzeige. Echter Fehler gefunden und behoben: Die Leseansicht zeigte unter macOS einen veralteten Verlauf (technik/159).
+
+**Offen geblieben, mit Grund:**
+- `technik/06` Kriterium 1 (Push auf `main`) erst nach dem Merge von PR 20 belegbar.
+- `quality:change` gegen den PR-20-Stand vor der Formatierung meldet die Formatierung als neue Befunde; gemessen wurde gegen ff364354. Nach dem Push stimmt die Basis wieder.
+- E2E und Skripte laufen `strict`, aber mit `noImplicitAny: false` (cq/76: 806 bzw. 178 Stellen); bei Bedarf eigenes Ticket.
+- Fenster der E2E unter macOS und Windows nehmen weiter den Fokus; die Fälle brauchen echten Fokus (technik/162).
+- Unter Tests von `shared` und `ports` prüft niemand mehr `electron` und `node-pty` (cq/75, kein echter Fall); reine Module der Oberfläche importieren Composables (gehört zu 3.10).
+- Smells aus dem Review, nicht behoben: Änderungsmarke doppelt in `transcripts.ts` und `watch-folder.ts` (der Test ersetzt `watch-folder` per `vi.mock`); acht Parameter nach Position in `FolderView`.
+- Wackelfall unter macOS „Subagents … mit vielen Subagents“ in Welle 0 nicht wieder aufgetreten, Vermutung zu `askScreen` nur im Kommentar von technik/159.
+
+## Stand nach Welle 1 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** dateien/28–30, technik/163–165, sessions/46, terminal/28–30. `npm run check` grün (488 Testdateien, 5431 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund, CI auf PR 20 (Stand `82069c59`) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48430841464), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48430841478) unter Windows und macOS.
+
+**In ihrer Spalte, mit Notiz:** app-rahmen/37 ((e) Herunterfahren unter Windows und Abmelden unter macOS brauchen einen Menschen am System); sessions/47 (Messung mit angemeldetem `claude` über `claude.agents` fehlt).
+
+**Was sich geändert hat:** ein Abbau über `own()` und `disposeAll` statt einzelner Schritte im Beenden; das Beenden lässt sich beim Abmelden und Herunterfahren nicht mehr festhalten, wenn nichts offen ist (10-s-Frist für die Rückfrage); neue Dateien entstehen atomar; ein Start blockiert das Anhängen nur in derselben, einer übergeordneten oder untergeordneten Umgebung; nach `/clear` endet das alte `claude attach` (`terminal.detach`); das Start-Terminal läuft durch den einen Ausführer; Fehler von Anfragen tragen eine Art statt Text mit Pfad; die Abfrage des Status ruht nach 30 s ohne Fokus (10 s statt 2 s); der Explorer hängt den Wächter nur bei neuer Identität neu an.
+
+**Für die Release-Notes:** `environments.json` hat jetzt die Form `{version, entries}`. Eine ältere Version liest sie nicht und verliert die Liste der zuletzt geöffneten Umgebungen (dateien/29).
+
+**Offen geblieben, mit Grund:**
+- Folgetickets: terminal/31 (Kacheln verlieren ab 17 Sessions ihren WebGL-Kontext und zeichnen im DOM mit breiteren Zellen; unter Linux gemessen, unter macOS wohl derselbe Wackelfall im Raster mit 20 Sessions) und terminal/32 (zwei `claude attach`, wenn die neue ID nach `/clear` schon offen ist; Reihenfolge von `detach` und `attach` ohne Test).
+- dateien/29: Ein leerer Ordner, der genau zwischen Prüfung und Umbenennen einer Probe entsteht, wird ersetzt (Node kennt kein Umbenennen ohne Ersetzen); Verweise als Probe bleiben unter Windows liegen.
+- Smells aus dem Review, nicht behoben: Ordnername `lifecycle/` neben `app/lifecycle.ts`, `followWorkflow` in der IPC-Schicht, `movedTo` wird nie gelöscht, doppelte Schemas für gescheiterte Antworten. Gehören zu 2.4, 2.6 und 2.10.
+- `docs/architecture.md` nennt den Ablauf beim Beenden noch nicht.
+
+## Stand nach Welle 2 (10. Dezember 2026)
+
+**Fertig, in der Prüfspalte:** technik/166, technik/168, technik/169, technik/170, technik/171, technik/172, technik/173, workflow-board/54, sessions/48, codebase-quality/77. `npm run check` grün (502 Testdateien, 5579 Tests), `npm run test:e2e` grün (alle vier Stufen), `quality:change` gegen PR 20 ohne neuen Befund nach den Tests für fünf Funktionen ohne Abdeckung, Standards- und Spec-Review durch (harte Befunde behoben: ein Objekt-Wächter, ADR 0008, Rezept „beobachtetes Ding“). CI auf PR 20 (Stand `14c36de4`, mit den Commits, die parallel direkt auf PR 20 kamen) grün: [Prüfungen](https://github.com/MichaelKayos/Minimap/actions/runs/48457965805), [Electron E2E](https://github.com/MichaelKayos/Minimap/actions/runs/48457965879) unter Windows und macOS.
+
+**In ihrer Spalte, mit Notiz:** technik/167 (die Schleife der Sessionliste folgt noch nicht `follow`/`poll`; Paket in Welle 3). Kriterien von technik/168 (5 Dateien ohne Fake) und technik/172 (Vertrag, Sender, Verbraucher) nach Entscheidung angepasst. Neu: app-rahmen/47 (Menüs und Fenster von Hand unter Windows und macOS, `ready-for-human`).
+
+**Was sich am Verhalten geändert hat:**
+- Überschreiben im Editor scheitert, wenn die Datei inzwischen über 1 MB groß oder kein UTF-8 ist; ein Pfad außerhalb der Umgebung wird mit `outside` abgelehnt (technik/166).
+- Das Board liest nur geänderte Tickets neu; Dateien jünger als 3 s liest es immer (workflow-board/54).
+- Die Vorschau fragt in der ersten Minute nach einer Änderung 50-mal, danach 30-mal je Minute statt 120-mal; eine Änderung nach langer Ruhe erscheint nach höchstens 2 s statt 0,5 s (technik/167).
+- Ein Anhängen aus einem anderen Fenster während eines Fortsetzens hängt nicht mehr an (sessions/48).
+- Kontextmenüs laufen über einen Port; ein Menü, das ohne Wahl schließt, ist nicht von Hand geprüft (technik/169).
+- Eine Antwort außerhalb des Schemas wirft in Vitest und lässt den E2E-Lauf scheitern (technik/171).
+- `terminal.onSessionExit` heißt `onExit(sessionId)`; Komponenten dürfen jede lesende Anfrage rufen (`reads: true` an 55 Einträgen, technik/172).
+- `environments.json` verliert unbekannte Schlüssel beim nächsten Schreiben (technik/173).
+
+**Entschieden am 10. Dezember 2026 (Interview nach Welle 2), Eingabe für den Zuschnitt der Wellen 3 bis 5:**
+- `update` lehnt schreibgeschützte Dateien selbst ab (Grund `read-only`); der Editor speichert dann mit einem Aufruf. Kleines Paket in Welle 3.
+- `reads: true` an allen lesenden Einträgen bleibt; Komponenten dürfen lesen, Schreiben nur über Stores. Keine zweite Liste.
+- `.fallowrc.main.jsonc` bleibt eine zweite Konfiguration mit genauer Liste je Ordner; eine neue Kante ist eine sichtbare Entscheidung im Diff.
+- `new WindowPart()` auf Modulebene (fünf Stellen) wird ein kleines Paket in Welle 3; die Regel fasst es dann mit.
+- Die Vorschau mit bis zu 2 s nach Ruhe ist annehmbar; erst bei Beschwerden eine Zahl in der Konfiguration.
+- Die Schleife der Sessionliste auf `follow`/`poll` wird ein Paket in Welle 3 (schließt technik/167).
+- Anhängen aus einem zweiten Fenster während eines Fortsetzens bleibt aus (nie zwei Prozesse in einer Session).
+- Prüfung von Hand: app-rahmen/47, vor Welle 3. `popup` löst ein ohne Wahl geschlossenes Menü jetzt mit „keine Wahl“ auf.
+- `eslint.config.js`: Ziel unter 450 Zeilen bleibt; Welle 3 erzeugt die Blöcke aus einer Tabelle.
+- Smells aus dem Review gehen in den Zuschnitt: `AttachId` ins Paket „Marken für IDs und Pfade“; `Failed('busy')` als Ergebnis nach dem Muster aus 2.12; Teilung von `terminals.ts`, `followWorkflow` nach `workflow/` und Umbenennen von `write-queue.ts` zusammen in ein Paket.
+- Effect: keine Bibliothek; die drei Ideen (Sperrliste für alte Ergebnisformen samt `remoteFailure` über Valibot, `createScope`, 3.8 auf `effectScope`) sind Kandidaten für Welle 3.
+- Release-Notes sammelt weiter dieser Plan; beim Merge von PR 20 nach `main` wandern sie in dessen Text.
+
+**Smells aus dem Standards-Review, nicht behoben:** `attachId` als `string` statt `AttachId` in `session-access.ts` (zwei Casts in `terminals.ts`); `terminals.ts` mit 594 Zeilen und mehreren Gründen zur Änderung; `Failed('busy')` geworfen statt als Ergebnis in `terminals.ts`, `rename/index.ts`, `setup/setup.ts`; `followWorkflow` liegt noch in `ipc/routes/workflow.ts`; `write-queue.ts` ist keine Warteschlange mehr; das Bündel aus Board, Dateien, Pfad, Konfiguration und Sprache reist durch `write-sunset.ts` und `write-spec.ts`; `UpdateChange<T>` koppelt Version und Text an einen Typparameter.
+
+**Für die Release-Notes:** `environments.json` verliert unbekannte Schlüssel beim Schreiben; Überschreiben im Editor über 1 MB scheitert jetzt mit einer Meldung.
+

@@ -33,7 +33,12 @@ afterEach(() => rm(userData, { recursive: true, force: true }))
 describe('Board-Einstellungen in settings.json (workflow-board/39)', () => {
   it('gilt ohne Datei die Vorgabe: Board, alle Tickets, keine gemerkte Wahl', async () => {
     const { boardPreferences } = await start()
-    expect(boardPreferences()).toEqual({ openOnly: false, layout: 'board', ticketSession: undefined, bugSession: undefined })
+    expect(boardPreferences()).toEqual({
+      openOnly: false,
+      layout: 'board',
+      ticketSession: undefined,
+      bugSession: undefined
+    })
   })
 
   it('merkt „Danach Session starten“ je Dialog und liest es nach einem Neustart', async () => {
@@ -65,25 +70,61 @@ describe('Board-Einstellungen in settings.json (workflow-board/39)', () => {
     expect(sent).toEqual([])
   })
 
+  it('schreibt die Datei je Änderung einmal, auch wenn mehrere Einträge zusammen kommen', async () => {
+    const appData = createAppData((name) => `${userData}/${name}`)
+    const writes = vi.spyOn(appData, 'update')
+    const setKey = vi.spyOn(appData, 'setKey')
+    const { setBoardPreferences } = createBoardPreferences({ appData, broadcast: () => undefined, log })
+    setBoardPreferences({ openOnly: true, layout: 'list', ticketSession: true, bugSession: false })
+    expect(writes).toHaveBeenCalledTimes(1)
+    expect(setKey).not.toHaveBeenCalled()
+    expect(await stored()).toEqual({
+      version: 1,
+      workflowOpenOnly: true,
+      workflowLayout: 'list',
+      workflowTicketSession: true,
+      workflowBugSession: false
+    })
+    // Ohne Änderung kein Schreiben.
+    setBoardPreferences({ openOnly: true })
+    expect(writes).toHaveBeenCalledTimes(1)
+  })
+
   it('lässt andere Einstellungen in der Datei stehen', async () => {
     await writeFile(settingsFile(), JSON.stringify({ language: 'en', workflowLayout: 'list' }))
     const { boardPreferences, setBoardPreferences } = await start()
     expect(boardPreferences().layout).toBe('list')
     setBoardPreferences({ openOnly: true })
-    expect(await stored()).toEqual({ language: 'en', workflowLayout: 'list', workflowOpenOnly: true })
+    expect(await stored()).toEqual({
+      version: 1,
+      language: 'en',
+      workflowLayout: 'list',
+      workflowOpenOnly: true
+    })
   })
 
   it('sagt jedem Fenster den neuen Stand', async () => {
     const { setBoardPreferences } = await start()
     setBoardPreferences({ bugSession: true })
     expect(sent).toEqual([
-      { channel: workflow.preferencesChanged.channel, value: { openOnly: false, layout: 'board', ticketSession: undefined, bugSession: true } }
+      {
+        channel: workflow.preferencesChanged.channel,
+        value: { openOnly: false, layout: 'board', ticketSession: undefined, bugSession: true }
+      }
     ])
   })
 
   it('ignoriert Werte falschen Typs in der Datei und eine kaputte Datei', async () => {
-    await writeFile(settingsFile(), JSON.stringify({ workflowTicketSession: 'ja', workflowLayout: 'raster', workflowOpenOnly: 1 }))
-    expect((await start()).boardPreferences()).toEqual({ openOnly: false, layout: 'board', ticketSession: undefined, bugSession: undefined })
+    await writeFile(
+      settingsFile(),
+      JSON.stringify({ workflowTicketSession: 'ja', workflowLayout: 'raster', workflowOpenOnly: 1 })
+    )
+    expect((await start()).boardPreferences()).toEqual({
+      openOnly: false,
+      layout: 'board',
+      ticketSession: undefined,
+      bugSession: undefined
+    })
     await writeFile(settingsFile(), '{kaputt')
     expect((await start()).boardPreferences().layout).toBe('board')
   })

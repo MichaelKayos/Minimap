@@ -20,19 +20,23 @@ export const previewSlot = paneId
 /** Was nicht zu lesen ist; auch für eine Canvas. */
 export const unavailableReason = v.picklist(['missing', 'outside', 'unreadable'])
 
-export const filePreview = schemaOf<FilePreview>()(v.variant('kind', [
-  v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
-  v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
-  v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
-  v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
-]))
+export const filePreview = schemaOf<FilePreview>()(
+  v.variant('kind', [
+    v.object({ kind: v.literal('text'), text: v.string(), truncated: v.boolean(), hash: v.string() }),
+    v.object({ kind: v.literal('image'), mimeType: v.string(), data: bytes }),
+    v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
+    v.object({ kind: v.literal('unavailable'), reason: unavailableReason })
+  ])
+)
 
 const previewUpdate = schemaOf<PreviewUpdate>()(v.object({ slot: previewSlot, path: v.string(), preview: filePreview }))
 
-const fileSaveResult = schemaOf<FileSaveResult>()(v.variant('ok', [
-  v.object({ ok: v.literal(true), hash: v.string() }),
-  v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
-]))
+const fileSaveResult = schemaOf<FileSaveResult>()(
+  v.variant('ok', [
+    v.object({ ok: v.literal(true), hash: v.string() }),
+    v.object({ ok: v.literal(false), reason: v.picklist(['changed', 'failed']), message: v.string() })
+  ])
+)
 
 export const preview = {
   /**
@@ -41,11 +45,12 @@ export const preview = {
    * vorher anmelden.
    */
   show: message('preview.show', {
-    in: v.object({ slot: previewSlot, path: v.optional(path) })
+    in: v.object({ slot: previewSlot, path: v.optional(path) }),
+    reads: true
   }),
   update: event('preview.update', previewUpdate),
   /** Öffnet die Datei im Standardprogramm. Scheitert es, kommt der Grund. */
-  openFile: request('preview.open-file', { in: path, out: v.nullable(v.string()) }),
+  openFile: request('preview.open-file', { in: path, out: v.nullable(v.string()), reads: true }),
   /**
    * Schreibt den Text in die Datei der Umgebung. `expectedHash` ist der Stand,
    * den der Editor geladen hat (`null`: Die Datei sollte fehlen). Hat sie sich
@@ -63,7 +68,7 @@ export const preview = {
   /** Im Menü wurde „Speichern“ gewählt, auch mit dem Kürzel. */
   saveRequested: event('preview.save-requested', nothing),
   /** Ob „Automatisch speichern“ an ist. Gilt für die ganze App. */
-  autoSave: request('preview.auto-save', { in: none, out: v.boolean() }),
+  autoSave: request('preview.auto-save', { in: none, out: v.boolean(), reads: true }),
   /** Jede Änderung des Schalters, auch aus einem anderen Fenster. Geht an alle Fenster. */
   autoSaveChanged: event('preview.auto-save-changed', v.boolean())
 }

@@ -30,7 +30,11 @@ describe('readCanvas', () => {
   it('liest die ganze Datei mit Prüfsumme', async () => {
     const text = `{"nodes":"${'ä'.repeat(PREVIEW_TEXT_BYTES)}"}`
     const name = await file('gross.canvas', text)
-    expect(await readCanvas(environmentFiles, environment, name)).toEqual({ kind: 'text', text, hash: sha256OfText(text) })
+    expect(await readCanvas(environmentFiles, environment, name)).toEqual({
+      kind: 'text',
+      text,
+      hash: sha256OfText(text)
+    })
   })
 
   it('meldet tooLarge über CANVAS_EDIT_BYTES', async () => {
@@ -43,18 +47,27 @@ describe('readCanvas', () => {
     const name = await file('kaputt.canvas', 'kein json')
     expect(await readCanvas(environmentFiles, environment, name)).toMatchObject({ kind: 'text', text: 'kein json' })
     await writeFile(join(environment, 'bin.canvas'), new Uint8Array([0, 1, 2, 255]))
-    expect(await readCanvas(environmentFiles, environment, 'bin.canvas')).toEqual({ kind: 'unavailable', reason: 'unreadable' })
+    expect(await readCanvas(environmentFiles, environment, 'bin.canvas')).toEqual({
+      kind: 'unavailable',
+      reason: 'unreadable'
+    })
   })
 
   it('meldet fehlende Dateien', async () => {
-    expect(await readCanvas(environmentFiles, environment, 'nirgends.canvas')).toEqual({ kind: 'unavailable', reason: 'missing' })
+    expect(await readCanvas(environmentFiles, environment, 'nirgends.canvas')).toEqual({
+      kind: 'unavailable',
+      reason: 'missing'
+    })
   })
 
   it('meldet Ziele außerhalb', async ({ skip }) => {
     if (!(await tryFileSymlink(join(root, 'geheim.canvas'), join(environment, 'raus.canvas')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    expect(await readCanvas(environmentFiles, environment, 'raus.canvas')).toEqual({ kind: 'unavailable', reason: 'outside' })
+    expect(await readCanvas(environmentFiles, environment, 'raus.canvas')).toEqual({
+      kind: 'unavailable',
+      reason: 'outside'
+    })
   })
 })
 
@@ -83,24 +96,55 @@ describe('saveCanvas', () => {
     if (!(await tryFileSymlink(join(root, 'geheim.canvas'), join(environment, 'nach-aussen.canvas')))) {
       skip('Datei-Symlinks sind ohne zusätzliche Rechte nicht verfügbar.')
     }
-    const result = await saveCanvas(environmentFiles, environment, 'nach-aussen.canvas', sha256OfText('geheim'), 'x', false)
+    const result = await saveCanvas(
+      environmentFiles,
+      environment,
+      'nach-aussen.canvas',
+      sha256OfText('geheim'),
+      'x',
+      false
+    )
     expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
   })
 
   it('liest und schreibt nicht durch einen Ordner-Verweis nach außen, auch nicht neu (technik/71)', async () => {
     await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
-    expect(await readCanvas(environmentFiles, environment, 'raus-ordner/geheim.canvas')).toEqual({ kind: 'unavailable', reason: 'missing' })
-    const replaced = await saveCanvas(environmentFiles, environment, 'raus-ordner/geheim.canvas', sha256OfText('geheim'), 'x', true)
+    expect(await readCanvas(environmentFiles, environment, 'raus-ordner/geheim.canvas')).toEqual({
+      kind: 'unavailable',
+      reason: 'missing'
+    })
+    const replaced = await saveCanvas(
+      environmentFiles,
+      environment,
+      'raus-ordner/geheim.canvas',
+      sha256OfText('geheim'),
+      'x',
+      true
+    )
     expect(replaced).toMatchObject({ kind: 'failed', reason: 'outside' })
-    const created = await saveCanvas(environmentFiles, environment, 'raus-ordner/neu.canvas', sha256OfText(''), '{}', true)
+    const created = await saveCanvas(
+      environmentFiles,
+      environment,
+      'raus-ordner/neu.canvas',
+      sha256OfText(''),
+      '{}',
+      true
+    )
     expect(created).toMatchObject({ kind: 'failed', reason: 'outside' })
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
     await expect(lstat(join(root, 'neu.canvas'))).rejects.toThrow()
   })
 
   it('schreibt nicht aus der Umgebung hinaus', async () => {
-    const result = await saveCanvas(environmentFiles, environment, '../geheim.canvas', sha256OfText('geheim'), 'x', true)
+    const result = await saveCanvas(
+      environmentFiles,
+      environment,
+      '../geheim.canvas',
+      sha256OfText('geheim'),
+      'x',
+      true
+    )
     expect(result).toMatchObject({ kind: 'failed', reason: 'outside' })
     expect(await readFile(join(root, 'geheim.canvas'), 'utf8')).toBe('geheim')
   })
@@ -124,7 +168,7 @@ describe('saveCanvas', () => {
     expect(await saveCanvas(environmentFiles, environment, 42, sha256OfText(''), '{}', true)).toEqual({
       kind: 'failed',
       reason: 'missing',
-      message: 'missing: no path'
+      entry: ''
     })
     expect((await readdir(environment)).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
   })

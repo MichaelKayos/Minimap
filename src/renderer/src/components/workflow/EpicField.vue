@@ -31,8 +31,14 @@ const options = computed(() => {
 })
 
 /** Titel und Beschreibung des neuen Epics, ohne das Objekt des Aufrufers zu verändern. */
-const newTitle = computed({ get: () => choice.value.title, set: (title) => (choice.value = { ...choice.value, title }) })
-const newDescription = computed({ get: () => choice.value.description, set: (description) => (choice.value = { ...choice.value, description }) })
+const newTitle = computed({
+  get: () => choice.value.title,
+  set: (title) => (choice.value = { ...choice.value, title })
+})
+const newDescription = computed({
+  get: () => choice.value.description,
+  set: (description) => (choice.value = { ...choice.value, description })
+})
 
 function select(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
@@ -47,7 +53,9 @@ function select(event: Event): void {
       <span class="caption">{{ words.label }} <small>{{ t.workflow.newTicket.optional }}</small></span>
       <select :id="selectId" :value="choice.value" @change="select">
         <option value="">{{ words.none }}</option>
-        <option v-for="option in options" :key="option.id" :value="option.id" :disabled="option.readonly">{{ option.listed ? option.title : words.unlisted(option.id) }}</option>
+        <option v-for="option in options" :key="option.id" :value="option.id" :disabled="option.readonly">
+          {{ option.listed ? option.title : words.unlisted(option.id) }}
+        </option>
         <option :value="NEW_EPIC">{{ words.newEpic }}</option>
       </select>
     </label>

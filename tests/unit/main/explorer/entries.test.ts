@@ -56,7 +56,10 @@ describe('Startordner prüfen (folders.ts)', () => {
 
 describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   it('lehnt Pfade außerhalb, über .. und die Umgebung selbst ab', async () => {
-    expect(await resolveEntry(environmentFiles, env, join('src', 'a.ts'))).toEqual({ path: join(env, 'src', 'a.ts'), target: join(env, 'src', 'a.ts') })
+    expect(await resolveEntry(environmentFiles, env, join('src', 'a.ts'))).toEqual({
+      path: join(env, 'src', 'a.ts'),
+      target: join(env, 'src', 'a.ts')
+    })
     expect(await resolveEntry(environmentFiles, env, '')).toBeUndefined()
     expect(await resolveEntry(environmentFiles, env, '.')).toBeUndefined()
     expect(await resolveEntry(environmentFiles, env, join('..', 'Draußen', 'geheim.txt'))).toBeUndefined()
@@ -68,7 +71,10 @@ describe('Einträge aus der Oberfläche prüfen (entries.ts)', () => {
   })
 
   it('kennt einen Verweis nach außen, gibt aber sein Ziel nicht heraus', async () => {
-    expect(await resolveEntry(environmentFiles, env, 'nach-draussen')).toEqual({ path: join(env, 'nach-draussen'), target: undefined })
+    expect(await resolveEntry(environmentFiles, env, 'nach-draussen')).toEqual({
+      path: join(env, 'nach-draussen'),
+      target: undefined
+    })
     // Durch den Verweis hindurch liegt der Pfad außerhalb.
     expect(await resolveEntry(environmentFiles, env, join('nach-draussen', 'geheim.txt'))).toBeUndefined()
   })

@@ -5,17 +5,15 @@ import type { Language } from '../../../shared/i18n'
 import { processLanguage } from '../../../shared/i18n/current'
 import type { SetupStatus } from '../../../shared/setup/model'
 import { USER_SETUP_TEMPLATES_FOLDER } from '../../../shared/setup/templates'
-import type { AppFiles } from '../../host/app-files'
+import type { AppFiles } from '../../host'
 import { APP_FILES, type AppData } from '../../ports/app-data'
 import type { Logger } from '../../ports/logger'
-import { sessionTemplateSeeder } from '../../setup/session-templates'
-import { planSetup, runSetup, setupState, type SetupContext } from '../../setup/setup'
+import { sessionTemplateSeeder, planSetup, runSetup, setupState, type SetupContext } from '../../setup'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { publish } from '../../page/publish'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { AppRouter } from '../sender'
-import type { Disposable } from '../../page/window-scope'
-import { disposeAll } from './dispose-all'
+import type { Disposable } from '../../ports/disposable'
 import { environmentPathIn } from './window'
 
 /**
@@ -90,28 +88,32 @@ async function statusOf(parts: SetupParts, environmentPath: string): Promise<Set
 async function publishStatus(parts: SetupParts, environmentPath: string): Promise<void> {
   const status = await statusOf(parts, environmentPath)
   for (const { environment, page: contents } of parts.registry.environmentPages()) {
-    if (environment.path === environmentPath && !contents.isDestroyed()) publish(contents, setup.statusChanged, status)
+    if (environment.path === environmentPath) publish(contents, setup.statusChanged, status)
   }
 }
 
 export function routeSetup(router: AppRouter, parts: SetupParts): Disposable {
   const { files } = parts
   const environmentPathOf = environmentPathIn(parts.registry)
-  return disposeAll([
-    router.handle(setup.status, (_input, sender) => statusOf(parts, environmentPathOf(sender))),
-    router.handle(setup.plan, ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language))),
-    router.handle(setup.run, async ({ root, language }, sender) => {
+  return router.area(setup, {
+    status: (_input, sender) => statusOf(parts, environmentPathOf(sender)),
+    plan: ({ root, language }, sender) => planSetup(files, environmentPathOf(sender), root, context(parts, language)),
+    run: async ({ root, language }, sender) => {
       const environmentPath = environmentPathOf(sender)
       const result = await runSetup(files, environmentPath, root, context(parts, language))
-      if (result.kind === 'failed') parts.log.error('setup.run', new Error(`${result.path}: ${result.reason} ${result.message ?? ''}`))
+      if (result.kind === 'failed')
+        parts.log.error(
+          'setup.run',
+          new Error(`${result.path}: ${result.fileReason ?? result.reason} ${result.message ?? ''}`)
+        )
       await publishStatus(parts, environmentPath)
       return result
-    }),
-    router.on(setup.dismissHint, (_input, sender) => {
+    },
+    dismissHint: (_input, sender) => {
       const environmentPath = environmentPathOf(sender)
       addFolder(parts, DISMISSED_KEY, environmentPath)
       void publishStatus(parts, environmentPath)
-    }),
-    router.on(setup.markOffered, (_input, sender) => addFolder(parts, OFFERED_KEY, environmentPathOf(sender)))
-  ])
+    },
+    markOffered: (_input, sender) => addFolder(parts, OFFERED_KEY, environmentPathOf(sender))
+  })
 }

@@ -11,7 +11,10 @@ export function isMarkdownPath(path: string | undefined): boolean {
 }
 
 /** Linie und Füllung eines Knotens (`--node-line`, `--node-fill`); Gruppen sind blasser als andere Knoten. */
-export function nodeColors(tone: string | undefined, isGroup: boolean): { '--node-line': string; '--node-fill': string } {
+export function nodeColors(
+  tone: string | undefined,
+  isGroup: boolean
+): { '--node-line': string; '--node-fill': string } {
   const fill = isGroup
     ? tone
       ? `color-mix(in srgb, ${tone} 9%, transparent)`
@@ -47,7 +50,9 @@ export function cardReason(
 ): string | undefined {
   if (!preview) return undefined
   if (preview.kind === 'unavailable') {
-    return { missing: texts.preview.missing, outside: texts.preview.outside, unreadable: texts.preview.unreadable }[preview.reason]
+    return { missing: texts.preview.missing, outside: texts.preview.outside, unreadable: texts.preview.unreadable }[
+      preview.reason
+    ]
   }
   if (preview.kind === 'none') return preview.tooLarge ? texts.preview.imageTooLarge(MEGABYTES) : texts.canvas.noPreview
   if (preview.kind === 'text' && !options.markdown) return texts.canvas.noPreview
@@ -58,7 +63,10 @@ export function cardReason(
 /** `#Überschrift` im Knoten: die Überschrift in Kleinbuchstaben. `#^block`, leer und alles ohne `#` zeigt die ganze Datei. */
 export function headingTarget(subpath: string | undefined): string | undefined {
   if (!subpath) return undefined
-  const target = subpath.slice(subpath.lastIndexOf('#') + 1).trim().toLowerCase()
+  const target = subpath
+    .slice(subpath.lastIndexOf('#') + 1)
+    .trim()
+    .toLowerCase()
   return !target || target.startsWith('^') ? undefined : target
 }
 

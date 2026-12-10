@@ -8,7 +8,9 @@ import type { WindowsCommand, WindowsCommandResult } from './win32-command'
 import type { ShellResult } from '../../ports/claude-cli'
 import type { HostPlatform } from '../../ports/host-platform'
 import { existsSync } from 'node:fs'
-import { claudeEnvironment, findClaudeLaunch, type ClaudeLaunch } from './win32-launch'
+import type { GitRun } from '../../ports/git-cli'
+import { findInFolders, gitEnvironment, gitRunner, isFile } from './git-launch'
+import { claudeEnvironment, findClaudeLaunch, searchFoldersOf, type ClaudeLaunch } from './win32-launch'
 
 function findLaunch(): ClaudeLaunch | undefined {
   return findClaudeLaunch(process.env['PATH'] ?? '', homedir())
@@ -19,6 +21,14 @@ export class ClaudeNotStarted extends Error {
   override name = 'ClaudeNotStarted'
 }
 
+/** Der Befehl lief bis zum Zeitlimit. */
+class CommandTimedOut extends Error {}
+
+/** `git.exe` im PATH, wie es Git for Windows einträgt (`…\Git\cmd`). */
+function findGit(): string | undefined {
+  return findInFolders(searchFoldersOf(process.env['PATH'] ?? '', ''), 'git.exe', isFile, join)
+}
+
 /** Ein Worker, der nicht startet, meist bei vollem Speicher (Nachlauf 02): lesbar statt nur „EINVAL“. */
 export function readableWorkerFailure(error: unknown): unknown {
   const code = (error as { code?: unknown } | undefined)?.code
@@ -27,30 +37,64 @@ export function readableWorkerFailure(error: unknown): unknown {
 }
 
 function runInWorker(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult> {
-  const timing = command ? timingSink() : undefined
+  const text = messages().failures.platform
+  return startInWorker({
+    kind: 'minimap.windows-command',
+    file,
+    args,
+    cwd,
+    env: claudeEnvironment(),
+    timing: command,
+    texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
+  })
+}
+
+/** Startet `git` im Worker; Gründe statt Ausnahmen. */
+async function runGitInWorker(
+  file: string,
+  args: readonly string[],
+  cwd: string | undefined,
+  timeoutMs: number
+): Promise<GitRun> {
+  const text = messages().failures.platform
+  try {
+    return await startInWorker({
+      kind: 'minimap.windows-command',
+      file,
+      args,
+      cwd,
+      env: gitEnvironment(process.env),
+      timeoutMs,
+      texts: { timeout: text.gitTimeout, ended: text.gitEnded }
+    })
+  } catch (error) {
+    if (error instanceof ClaudeNotStarted) return { reason: 'missing' }
+    return { reason: error instanceof CommandTimedOut ? 'timeout' : 'failed' }
+  }
+}
+
+function startInWorker(command: WindowsCommand): Promise<ShellResult> {
+  const timing = command.timing ? timingSink() : undefined
   const text = messages().failures.platform
   return new Promise((resolve, reject) => {
     // CreateProcess kann unter Windows schon vor der Rückgabe von spawn blockieren.
     let worker: Worker
     try {
-      worker = new Worker(commandWorker, {
-        workerData: {
-          kind: 'minimap.windows-command',
-          file,
-          args,
-          cwd,
-          env: claudeEnvironment(),
-          timing: timing ? command : undefined,
-          texts: { timeout: text.claudeTimeout, ended: text.claudeEnded }
-        } satisfies WindowsCommand
-      })
+      worker = new Worker(commandWorker, { workerData: { ...command, timing: timing ? command.timing : undefined } })
     } catch (error) {
       reject(readableWorkerFailure(error))
       return
     }
     worker.once('message', (message: WindowsCommandResult) => {
       if (timing) message.timings.forEach(timing)
-      if ('error' in message) reject(message.notStarted ? new ClaudeNotStarted(message.error) : new Error(message.error))
+      if ('error' in message)
+        reject(
+          message.notStarted
+            ? new ClaudeNotStarted(message.error)
+            : message.timedOut
+              ? new CommandTimedOut(message.error)
+              : new Error(message.error)
+        )
       else resolve(message.result)
     })
     worker.once('error', (error) => reject(readableWorkerFailure(error)))
@@ -62,6 +106,8 @@ interface WindowsLaunchDependencies {
   find(): ClaudeLaunch | undefined
   exists(file: string): boolean
   run(file: string, args: readonly string[], cwd?: string, command?: string): Promise<ShellResult>
+  findGit(): string | undefined
+  runGit(file: string, args: readonly string[], cwd: string | undefined, timeoutMs: number): Promise<GitRun>
 }
 
 /**
@@ -71,7 +117,13 @@ interface WindowsLaunchDependencies {
  * (Start der App, „Erneut prüfen“) und wenn das Gemerkte nicht mehr da ist.
  */
 export function createWindowsPlatform(
-  deps: WindowsLaunchDependencies = { find: findLaunch, exists: existsSync, run: runInWorker }
+  deps: WindowsLaunchDependencies = {
+    find: findLaunch,
+    exists: existsSync,
+    run: runInWorker,
+    findGit,
+    runGit: runGitInWorker
+  }
 ): HostPlatform {
   let known: ClaudeLaunch | undefined
 
@@ -112,6 +164,7 @@ export function createWindowsPlatform(
         return deps.run(again.file, [...again.prefixArgs, ...args], cwd, timing)
       }
     },
+    runGit: gitRunner(deps.findGit, (git, args, { cwd, timeoutMs }) => deps.runGit(git, args, cwd, timeoutMs)),
     claudeTerminal(args) {
       // Selten: Hier lohnt die Prüfung vorab, ein Terminal kann nicht wiederholen.
       const { file, prefixArgs } = checkedLaunch()

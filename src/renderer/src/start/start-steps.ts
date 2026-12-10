@@ -52,7 +52,8 @@ export const stepOfPhase: Record<StartPhase, StepKey> = {
 
 function build(keys: StepKey[], fresh: boolean, now: number): Build {
   const steps = keys.map((key, index): Step =>
-    index === 0 ? { key, state: 'running', startedAt: now } : { key, state: 'open' })
+    index === 0 ? { key, state: 'running', startedAt: now } : { key, state: 'open' }
+  )
   return { steps, startedAt: now, fresh, waking: false, typed: '' }
 }
 
@@ -110,14 +111,16 @@ export function continueWith(start: Build, attach: Build | undefined, now: numbe
 export function finish(current: Build, now: number): Build {
   if (current.failure !== undefined) return current
   const steps = current.steps.map((step): Step =>
-    step.state === 'done' ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now })
+    step.state === 'done' ? step : { ...step, state: 'done', startedAt: step.startedAt ?? now, endedAt: now }
+  )
   return { ...current, steps }
 }
 
 /** Der laufende Schritt scheitert mit `message`. */
 export function fail(current: Build, message: string, now: number): Build {
   const steps = current.steps.map((step): Step =>
-    step.state === 'running' ? { ...step, state: 'failed', endedAt: now } : step)
+    step.state === 'running' ? { ...step, state: 'failed', endedAt: now } : step
+  )
   return { ...current, steps, failure: message }
 }
 
@@ -173,7 +176,8 @@ export function failureLine(current: Build): string {
 /** Der Schritt bekommt seinen Zug in der Schlange: Seine Uhr beginnt jetzt. */
 export function startClock(current: Build, key: StepKey, now: number): Build {
   const steps = current.steps.map((step): Step =>
-    step.key === key && step.state === 'running' ? { ...step, startedAt: now } : step)
+    step.key === key && step.state === 'running' ? { ...step, startedAt: now } : step
+  )
   return { ...current, steps }
 }
 
@@ -265,7 +269,8 @@ export function addTyped(typed: string, text: string): string {
  * Cursorposition, Fokus, Modusabfrage, Farben (OSC) und DCS. Nur sie gehen
  * vor dem ersten Bild sofort durch.
  */
-const TERMINAL_ANSWER = /^(?:\u001b\[[?>]?[\d;]*c|\u001b\[\d+(?:;\d+)?R|\u001b\[\d*n|\u001b\[[IO]|\u001b\[\??[\d;]*\$y|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001bP[^\u001b]*\u001b\\)+$/
+const TERMINAL_ANSWER =
+  /^(?:\u001b\[[?>]?[\d;]*c|\u001b\[\d+(?:;\d+)?R|\u001b\[\d*n|\u001b\[[IO]|\u001b\[\??[\d;]*\$y|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001bP[^\u001b]*\u001b\\)+$/
 /** Tasten als Folgen: CSI und SS3, etwa Pfeile und Funktionstasten. Sie fallen weg. */
 const KEY_SEQUENCE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|O.|.)?/g
 const PASTE_MARK = /\u001b\[20[01]~/g

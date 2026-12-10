@@ -1,5 +1,7 @@
 /** Merkt sich in einer JSON-Datei, welche Umgebungen zuletzt geöffnet wurden. */
 import { basename } from 'node:path'
+import * as v from 'valibot'
+import { asObject } from '../../shared/util/as-object'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import { APP_FILES, type AppData } from '../ports/app-data'
 
@@ -11,13 +13,15 @@ export function toEnvironment(path: string): Environment {
   return { path, name: basename(path) || path }
 }
 
-function isStoredEntry(value: unknown): value is StoredEntry {
-  const entry = value as Partial<StoredEntry> | null
-  return typeof entry?.path === 'string' && typeof entry.openedAt === 'number'
-}
+const storedEntrySchema = v.object({ path: v.string(), openedAt: v.number() })
 
 function entriesOf(stored: unknown): StoredEntry[] {
-  return Array.isArray(stored) ? stored.filter(isStoredEntry) : []
+  const entries = asObject(stored)['entries']
+  if (!Array.isArray(entries)) return []
+  return entries.flatMap((entry) => {
+    const parsed = v.safeParse(storedEntrySchema, entry)
+    return parsed.success ? [parsed.output] : []
+  })
 }
 
 function readEntries(data: AppData): StoredEntry[] {
@@ -39,7 +43,7 @@ export function forgetEnvironment(data: AppData, path: string): StoredEntry | un
   data.update(APP_FILES.environments, (current) => {
     const entries = entriesOf(current)
     removed = entries.find((entry) => entry.path === path)
-    return entries.filter((entry) => entry.path !== path)
+    return { entries: entries.filter((entry) => entry.path !== path) }
   })
   if (!removed) return undefined
   return { path: removed.path, openedAt: removed.openedAt }
@@ -51,19 +55,17 @@ export function isRecentEnvironment(data: AppData, path: string): boolean {
 }
 
 export function rememberEnvironment(data: AppData, path: string): void {
-  data.update(APP_FILES.environments, (current) => [
-    { path, openedAt: Date.now() },
-    ...entriesOf(current).filter((entry) => entry.path !== path)
-  ])
+  data.update(APP_FILES.environments, (current) => ({
+    entries: [{ path, openedAt: Date.now() }, ...entriesOf(current).filter((entry) => entry.path !== path)]
+  }))
 }
 
 /** Nimmt einen eben entfernten Eintrag mit seiner Zeit zurück, außer er ist schon wieder da (U19). */
 export function restoreEnvironment(data: AppData, entry: StoredEntry): void {
   if (isRecentEnvironment(data, entry.path)) return
-  data.update(APP_FILES.environments, (current) => [
-    ...entriesOf(current),
-    { path: entry.path, openedAt: entry.openedAt }
-  ])
+  data.update(APP_FILES.environments, (current) => ({
+    entries: [...entriesOf(current), { path: entry.path, openedAt: entry.openedAt }]
+  }))
 }
 
 /** Markiert die Einträge, deren Ordner fehlt. Die Startseite zeigt sie mit Hinweis (U19). */

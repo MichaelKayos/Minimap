@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
+import * as v from 'valibot'
 import { watch } from 'vue'
+import { storedLayout } from '../../../shared/contract/stored-layout'
 import type { Session } from '../../../shared/session'
 import { api } from '../app/api'
 import { resolveWith, toStored } from '../shell/layout-memory'
@@ -38,10 +40,19 @@ export const useLayoutMemoryStore = defineStore('layoutMemory', () => {
     })
   }
 
+  /** Ob schon gemeldet ist, dass die Anordnung nicht in die Datei passt: einmal je Fenster. */
+  let tooLargeReported = false
+
   function save(): void {
     if (!loaded) return
     const arrangement = view.arrangement
     const stored = arrangement ? (toStored(arrangement) ?? null) : null
+    // Mehr, als die Datei annimmt (`MAX_STORED_PANES`): Der Hauptprozess wiese es ab. Die gemerkte bleibt.
+    if (stored && !v.is(storedLayout, stored)) {
+      if (!tooLargeReported) reportError('Anordnung merken', new Error('Die Anordnung ist zu groß zum Merken.'))
+      tooLargeReported = true
+      return
+    }
     const json = JSON.stringify(stored)
     if (json === sent) return
     sent = json

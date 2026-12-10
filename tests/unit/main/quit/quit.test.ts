@@ -10,10 +10,10 @@ const windows = {
   setProgress: vi.fn()
 }
 const host = fakeSystemHost()
-const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
-vi.mock('../../../../src/main/quit/leave', () => leave)
-const question = vi.hoisted(() => ({ askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep') }))
-vi.mock('../../../../src/main/quit/quit-question', () => question)
+const leave = { askToLeave: vi.fn(async (_page: unknown) => true) }
+const question = {
+  askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep')
+}
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
   runningOf: vi.fn(),
@@ -32,7 +32,15 @@ const log = { error: vi.fn(), info: vi.fn() }
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
 const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
-  mayQuit({ openSessions, windows, dialog: host.dialog, log } as never)
+  mayQuit({
+    openSessions,
+    windows,
+    dialog: host.dialog,
+    log,
+    leave,
+    quitQuestion: question,
+    terminals: { stopsSucceeded: stop.stopsSucceeded }
+  } as never)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -50,7 +58,13 @@ describe('Die Rückfrage beim Beenden der App', () => {
   })
 
   it('zählt laufende Sessions im Hintergrund einmal je ID und fragt', async () => {
-    sessions = [running('a'), running('a'), running('b'), running('c', { archived: true }), running('d', { status: 'idle' } as never)]
+    sessions = [
+      running('a'),
+      running('a'),
+      running('b'),
+      running('c', { archived: true }),
+      running('d', { status: 'idle' } as never)
+    ]
     expect(await ask()).toBe(true)
     expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }))
   })

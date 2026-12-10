@@ -14,7 +14,10 @@ describe('Zuordnung der Starts zu Sessions', () => {
   })
 
   it('erkennt die Session auch an einer früheren ID (nach /bg)', () => {
-    const renamed = { id: 'ffffffff-0000-4000-8000-000000000009', ids: [{ id: 'ffffffff-0000-4000-8000-000000000009' }, { id: childId }] }
+    const renamed = {
+      id: 'ffffffff-0000-4000-8000-000000000009',
+      ids: [{ id: 'ffffffff-0000-4000-8000-000000000009' }, { id: childId }]
+    }
     expect(matchStarts([{ id: parentId, starts: [start] }], [parent, renamed])).toEqual({ [renamed.id]: parentId })
   })
 
@@ -29,7 +32,10 @@ describe('Zuordnung der Starts zu Sessions', () => {
   it('nimmt bei verschachtelten Aufrufen die innere Session, die zuletzt aufrief', () => {
     // Die äußere ruft `claude -p '… claude --bg …'` auf, die innere führt `claude --bg` aus.
     const outerId = 'eeeeeeee-0000-4000-8000-000000000005'
-    const outer = { id: outerId, starts: [{ ...start, commandAt: start.commandAt - 20_000, resultAt: start.resultAt + 5_000 }] }
+    const outer = {
+      id: outerId,
+      starts: [{ ...start, commandAt: start.commandAt - 20_000, resultAt: start.resultAt + 5_000 }]
+    }
     const inner = { id: parentId, starts: [start] }
     const candidates = [parent, { id: outerId, ids: [{ id: outerId }] }, child(start.commandAt + 1_000)]
     expect(matchStarts([outer, inner], candidates)).toEqual({ [childId]: parentId })
@@ -48,7 +54,15 @@ describe('Zuordnung der Starts zu Sessions', () => {
     expect(matchStarts([first, second], [parent, other, child()])).toEqual({ [childId]: parentId })
     expect(matchStarts([second, first], [parent, other, child()])).toEqual({ [childId]: otherId })
     const untimed = { attachId: start.attachId }
-    expect(matchStarts([{ id: otherId, starts: [untimed] }, { id: parentId, starts: [untimed] }], [child()])).toEqual({ [childId]: otherId })
+    expect(
+      matchStarts(
+        [
+          { id: otherId, starts: [untimed] },
+          { id: parentId, starts: [untimed] }
+        ],
+        [child()]
+      )
+    ).toEqual({ [childId]: otherId })
   })
 
   it('nimmt ohne Aufruf den Zeitpunkt der Antwort', () => {
@@ -63,7 +77,10 @@ describe('Zuordnung der Starts zu Sessions', () => {
     const secondId = 'd0d0d0d0-0000-4000-8000-000000000004'
     const second = { id: secondId, ids: [{ id: secondId }] }
     const starts = [start, { ...start, attachId: 'd0d0d0d0' }]
-    expect(matchStarts([{ id: parentId, starts }], [parent, child(), second])).toEqual({ [childId]: parentId, [secondId]: parentId })
+    expect(matchStarts([{ id: parentId, starts }], [parent, child(), second])).toEqual({
+      [childId]: parentId,
+      [secondId]: parentId
+    })
   })
 })
 

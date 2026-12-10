@@ -35,21 +35,28 @@ function addCriterion(): void {
 function removeCriterion(index: number, criterion: Criterion): void {
   const path = props.ticket.path
   const { label, checked } = criterion
-  void workflow.update(path, { kind: 'removeCriterion', index, label }, {
-    text: t.value.workflow.ticketDetails.removedCriterion(label),
-    error: false,
-    action: {
-      kind: 'undoRemove',
-      label: t.value.workflow.undo.action,
-      run: () => {
-        workflow.dismissNotice()
-        void workflow.update(path, { kind: 'addCriterion', label }).then((done) => {
-          const at = workflow.tickets.find((one) => one.path === path)?.criteria.findLastIndex((one) => one.label === label) ?? -1
-          if (done && checked && at >= 0) void workflow.update(path, { kind: 'criterion', index: at, label, checked: true })
-        })
+  void workflow.update(
+    path,
+    { kind: 'removeCriterion', index, label },
+    {
+      text: t.value.workflow.ticketDetails.removedCriterion(label),
+      error: false,
+      action: {
+        kind: 'undoRemove',
+        label: t.value.workflow.undo.action,
+        run: () => {
+          workflow.dismissNotice()
+          void workflow.update(path, { kind: 'addCriterion', label }).then((done) => {
+            const at =
+              workflow.tickets.find((one) => one.path === path)?.criteria.findLastIndex((one) => one.label === label) ??
+              -1
+            if (done && checked && at >= 0)
+              void workflow.update(path, { kind: 'criterion', index: at, label, checked: true })
+          })
+        }
       }
     }
-  })
+  )
 }
 
 /* Scheitert das Speichern, zeigt der Haken wieder, was in der Datei steht. */
@@ -72,7 +79,11 @@ async function setCriterion(event: Event, index: number, label: string): Promise
       <span :style="{ width: `${progress}%` }"></span>
     </div>
     <ul class="rows criteria">
-      <li v-for="(criterion, index) in ticket.criteria" :key="`${index}:${criterion.label}`" :class="{ done: criterion.checked }">
+      <li
+        v-for="(criterion, index) in ticket.criteria"
+        :key="`${index}:${criterion.label}`"
+        :class="{ done: criterion.checked }"
+      >
         <label>
           <input
             type="checkbox"
@@ -97,8 +108,16 @@ async function setCriterion(event: Event, index: number, label: string): Promise
     </ul>
     <form v-if="!readOnly" class="manual" @submit.prevent="addCriterion">
       <label class="visually-hidden" for="ticket-new-criterion">{{ t.workflow.ticket.newCriterion }}</label>
-      <input id="ticket-new-criterion" v-model="newCriterion" type="text" maxlength="500" :placeholder="t.workflow.ticket.newCriterion" />
-      <button type="submit" class="button" :disabled="cannotAdd"><AppIcon name="plus" /> {{ t.workflow.ticket.addCriterion }}</button>
+      <input
+        id="ticket-new-criterion"
+        v-model="newCriterion"
+        type="text"
+        maxlength="500"
+        :placeholder="t.workflow.ticket.newCriterion"
+      />
+      <button type="submit" class="button" :disabled="cannotAdd">
+        <AppIcon name="plus" /> {{ t.workflow.ticket.addCriterion }}
+      </button>
     </form>
   </section>
 </template>

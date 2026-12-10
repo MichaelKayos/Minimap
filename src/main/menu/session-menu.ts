@@ -1,28 +1,29 @@
 /**
  * Das Rechtsklick-Menü einer Kachel. Was darin steht, bestimmt die Oberfläche:
- * Sie weiß, was gerade geht, und führt die Wahl auch aus.
+ * Sie weiß, was gerade geht, und führt die Wahl auch aus. Hier sind die
+ * Einträge Daten; zeigen tut sie der Port `MenuHost`.
  */
-import { Menu } from 'electron'
 import { sessions } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
+import type { MenuHost, PopupEntry } from '../ports/menu-host'
 import type { Page } from '../ports/page'
-import { popupMenuOn } from '../windows/windows'
 import type { SessionMenuChoice, SessionMenuEntry } from '../../shared/session'
 
-export function showSessionMenu(
+/** Die Einträge des Menüs; die Kennung ist die Aktion. */
+export function sessionMenuEntries(entries: readonly SessionMenuEntry[]): PopupEntry<SessionMenuEntry['action']>[] {
+  return entries.map(({ action, label, enabled }) => ({ id: action, label, enabled }))
+}
+
+/** Zeigt das Menü im Fenster der Seite; die Wahl geht an die Seite zurück. */
+export async function showSessionMenu(
+  menus: Pick<MenuHost, 'popup'>,
   sessionId: string,
-  entries: SessionMenuEntry[],
-  contents: Page
-): void {
-  if (contents.isDestroyed()) return
-  popupMenuOn(contents, Menu.buildFromTemplate(
-    entries.map(({ action, label, enabled }) => ({
-      label,
-      enabled,
-      click: () => {
-        const choice: SessionMenuChoice = { sessionId, action }
-        if (!contents.isDestroyed()) publish(contents, sessions.menuChosen, choice)
-      }
-    }))
-  ))
+  entries: readonly SessionMenuEntry[],
+  page: Page
+): Promise<void> {
+  if (page.isDestroyed()) return
+  const action = await menus.popup(page, sessionMenuEntries(entries))
+  if (action === undefined || page.isDestroyed()) return
+  const choice: SessionMenuChoice = { sessionId, action }
+  publish(page, sessions.menuChosen, choice)
 }

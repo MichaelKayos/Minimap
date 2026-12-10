@@ -46,8 +46,7 @@ export const useExplorerStore = defineStore('explorer', () => {
       if (!listing.entries.length) rows.push({ kind: 'note', note: 'empty', path: folder, depth })
       for (const entry of sortEntries(listing.entries, currentLocale())) {
         const path = childPath(folder, entry.name)
-        const expandable =
-          entry.kind === 'folder' && (entry.link === undefined || entry.link === 'inside')
+        const expandable = entry.kind === 'folder' && (entry.link === undefined || entry.link === 'inside')
         const open = expandable && expanded.value.has(path)
         rows.push({ ...entry, path, depth, expandable, expanded: open })
         if (open) addFolder(path, depth + 1)

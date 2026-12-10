@@ -69,7 +69,14 @@ describe('watchCanvasFiles', () => {
     await mkdir(join(environment, 'vault', '.obsidian'), { recursive: true })
     await writeFile(join(environment, 'vault', 'a.md'), 'A')
     await writeFile(join(environment, 'vault', 'b.md'), 'B')
-    const watcher = watchCanvasFiles(environment, 'vault/x.canvas', (files) => batches.push(files), canvasFilesOf(environmentFiles), log, 20)
+    const watcher = watchCanvasFiles(
+      environment,
+      'vault/x.canvas',
+      (files) => batches.push(files),
+      canvasFilesOf(environmentFiles),
+      log,
+      20
+    )
     closers.push(watcher.close)
     watcher.set(['a.md', 'b.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(2))
@@ -93,7 +100,14 @@ describe('watchCanvasFiles', () => {
   it('ersetzt die Menge und meldet nur Neues', async () => {
     await writeFile(join(environment, 'a.md'), 'A')
     await writeFile(join(environment, 'b.md'), 'B')
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), canvasFilesOf(environmentFiles), log, 20)
+    const watcher = watchCanvasFiles(
+      environment,
+      'x.canvas',
+      (files) => batches.push(files),
+      canvasFilesOf(environmentFiles),
+      log,
+      20
+    )
     closers.push(watcher.close)
     watcher.set(['a.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
@@ -157,7 +171,14 @@ describe('watchCanvasFiles', () => {
   })
 
   it('findet Dateien nicht außerhalb des Ordners', async () => {
-    const watcher = watchCanvasFiles(environment, 'x.canvas', (files) => batches.push(files), canvasFilesOf(environmentFiles), log, 20)
+    const watcher = watchCanvasFiles(
+      environment,
+      'x.canvas',
+      (files) => batches.push(files),
+      canvasFilesOf(environmentFiles),
+      log,
+      20
+    )
     closers.push(watcher.close)
     watcher.set(['../geheim.md'])
     await vi.waitFor(() => expect(batches).toHaveLength(1))
@@ -205,7 +226,7 @@ describe('showCanvas', () => {
     scopes.endScopeOf(contents)
   })
 
-  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/37)', async () => {
+  it('hält je Feld einen Wächter und räumt ihn ab, wenn das Feld schließt (app-rahmen/46)', async () => {
     await writeFile(join(environment, 'a.canvas'), 'eins')
     await writeFile(join(environment, 'b.canvas'), 'B')
     const { contents, send } = page()

@@ -1,21 +1,25 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
-import { terminalDrain } from '../../../../src/main/app/quit-drain'
-import { appQuitSteps, quitFlow, type QuitStep } from '../../../../src/main/app/quit-flow'
+import { createLifecycle } from '../../../../src/main/app/lifecycle'
+import { ownTerminalDrain, terminalDrain } from '../../../../src/main/app/quit-drain'
+import { quitFlow, type QuitStep } from '../../../../src/main/app/quit-flow'
 
-type QuitEvent = 'before-quit' | 'will-quit'
+type QuitEvent = 'before-quit' | 'will-quit' | 'query-session-end' | 'session-end'
 
 /**
  * Electrons `app`, soweit es ums Beenden geht: `requestQuit` ist ein Beenden
  * durch den Nutzer, etwa Cmd+Q. Wie bei Electron kommt zuerst `before-quit`;
  * hält es niemand an, `will-quit`; hält auch das niemand an, endet die App.
- * `quit()` löst beides erneut aus.
+ * `quit()` löst beides erneut aus. Mit `aborted` bricht Electron das Beenden
+ * nach `before-quit` ab, etwa weil ein Fenster nicht zugeht: `will-quit` bleibt aus.
+ * `passes` löst ein Ereignis aus, etwa `query-session-end` von Windows.
  */
 function fakeApp() {
   const events = new EventEmitter()
   const log: string[] = []
   let quitted = false
+  let aborted = false
   const passes = (name: QuitEvent): boolean => {
     let held = false
     events.emit(name, { preventDefault: () => (held = true) })
@@ -23,7 +27,9 @@ function fakeApp() {
     return !held
   }
   const requestQuit = (): void => {
-    if (!passes('before-quit') || !passes('will-quit')) return
+    if (!passes('before-quit')) return
+    if (aborted) return void log.push('abgebrochen')
+    if (!passes('will-quit')) return
     log.push('beendet')
     quitted = true
   }
@@ -34,7 +40,7 @@ function fakeApp() {
       requestQuit()
     })
   }
-  return { app, log, requestQuit, quitted: () => quitted }
+  return { app, log, requestQuit, passes, quitted: () => quitted, abort: (value: boolean) => (aborted = value) }
 }
 
 /** Ein Versprechen, das der Test von außen erfüllt. */
@@ -57,10 +63,25 @@ function waitingStep(name: string, log: string[]) {
   return { step, finish: () => resolve() }
 }
 
-/** Ein Ablauf mit falschem `app`; ohne `ask` darf die App sofort enden. */
-function setup(steps: (log: string[]) => readonly QuitStep[], ask: () => Promise<boolean> = async () => true) {
+/**
+ * Ein Ablauf mit falschem `app`; ohne `ask` darf die App sofort enden. Ohne
+ * `quiet` ist immer etwas offen, die Rückfrage kommt also.
+ */
+function setup(
+  steps: (log: string[]) => readonly QuitStep[],
+  ask: () => Promise<boolean> = async () => true,
+  quiet: () => boolean = () => false
+) {
   const fake = fakeApp()
-  const options = { ask: vi.fn(ask), steps: steps(fake.log), log: { error: vi.fn() }, stepLimitMs: 10_000 }
+  const list = steps(fake.log)
+  const options = {
+    ask: vi.fn(ask),
+    quiet: vi.fn(quiet),
+    steps: () => list,
+    log: { error: vi.fn() },
+    stepLimitMs: 10_000,
+    allowedLimitMs: 10_000
+  }
   const flow = quitFlow(fake.app, options)
   return { ...fake, flow, options }
 }
@@ -83,7 +104,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   it('ein zweites Beenden während der Frage geht nicht verloren: Nach „Abbrechen“ fragt sie noch einmal', async () => {
     const answers = [pending<boolean>(), pending<boolean>()]
     let asked = 0
-    const { app, requestQuit, quitted, flow, options } = setup(() => [], () => answers[asked++]!.promise)
+    const { app, requestQuit, quitted, flow, options } = setup(
+      () => [],
+      () => answers[asked++]!.promise
+    )
     requestQuit()
     expect(flow.isQuitting()).toBe(false)
     requestQuit()
@@ -99,7 +123,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
 
   it('ein zweites Beenden während der Frage fragt nach „weiterlaufen“ nicht noch einmal', async () => {
     const answer = pending<boolean>()
-    const { app, requestQuit, quitted, options } = setup(() => [], () => answer.promise)
+    const { app, requestQuit, quitted, options } = setup(
+      () => [],
+      () => answer.promise
+    )
     requestQuit()
     requestQuit()
     answer.resolve(true)
@@ -128,7 +155,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   })
 
   it('eine Frage, die wirft, steht im Protokoll und lässt die App offen', async () => {
-    const { app, requestQuit, flow, options } = setup(() => [], () => Promise.reject(new Error('kaputt')))
+    const { app, requestQuit, flow, options } = setup(
+      () => [],
+      () => Promise.reject(new Error('kaputt'))
+    )
     requestQuit()
     await vi.waitFor(() => expect(options.log.error).toHaveBeenCalledWith('App beenden', new Error('kaputt')))
     expect(app.quit).not.toHaveBeenCalled()
@@ -137,7 +167,10 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
 
   it('request geht wie jedes Beenden durch die Frage, etwa nach dem letzten Fenster', async () => {
     const answer = pending<boolean>()
-    const { app, log, requestQuit, quitted, flow, options } = setup(() => [], () => answer.promise)
+    const { app, log, requestQuit, quitted, flow, options } = setup(
+      () => [],
+      () => answer.promise
+    )
     flow.request()
     expect(app.quit).toHaveBeenCalledOnce()
     expect(options.ask).toHaveBeenCalledOnce()
@@ -180,12 +213,18 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
 
     expect(log).toEqual([
       'before-quit angehalten',
-      'app.quit', 'trennen', 'Diagnose beginnt', 'will-quit angehalten',
+      'app.quit',
+      'trennen',
+      'Diagnose beginnt',
       'will-quit angehalten',
-      'Diagnose fertig', 'Terminals beginnt',
       'will-quit angehalten',
-      'Terminals fertig', 'PTY schließen',
-      'app.quit', 'beendet'
+      'Diagnose fertig',
+      'Terminals beginnt',
+      'will-quit angehalten',
+      'Terminals fertig',
+      'PTY schließen',
+      'app.quit',
+      'beendet'
     ])
     expect(options.ask).toHaveBeenCalledOnce()
     expect(app.quit).toHaveBeenCalledTimes(2)
@@ -193,7 +232,12 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
 
   it('ein Schritt, der wirft, hält das Beenden nicht auf; der Fehler steht im Protokoll', async () => {
     const { log, requestQuit, quitted, options } = setup((log) => [
-      { name: 'wirft sofort', run: () => { throw new Error('kaputt') } },
+      {
+        name: 'wirft sofort',
+        run: () => {
+          throw new Error('kaputt')
+        }
+      },
       { name: 'lehnt ab', run: () => Promise.reject(new Error('später kaputt')) },
       { name: 'danach', run: () => void log.push('danach') }
     ])
@@ -226,25 +270,30 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
   })
 })
 
-describe('Die Schritte der App (appQuitSteps): Terminals, Aufzeichnung, PTY-Port', () => {
-  /** Die exportierte Schrittliste aus `compose.ts`, mit falschem Port und falscher Aufzeichnung. */
+describe('Die Schritte aus der Liste (lifecycle.ts): Terminals, Aufzeichnung, PTY-Port', () => {
+  /** Die Liste wie in `compose.ts`: der Port vor den Terminals, mit falschem Port und falscher Aufzeichnung. */
   function appSteps(options: { waitsForExitsOnQuit: boolean; exits: Promise<void>[]; recording?: Promise<void> }) {
     const pty = fakePtyPort({ waitsForExitsOnQuit: options.waitsForExitsOnQuit })
-    const fake = setup((log) => appQuitSteps({
-      terminals: terminalDrain({
+    const fake = setup((log) => {
+      const lifecycle = createLifecycle({ error: vi.fn() })
+      lifecycle.own({ dispose: () => pty.port.shutdown() })
+      const terminals = terminalDrain({
         pty: pty.port,
         detachAll: () => void log.push('trennen'),
         pendingExits: () => options.exits,
         waitMs: 5_000
-      }),
-      finishRecording: () => options.recording,
-      pty: pty.port
-    }))
+      })
+      ownTerminalDrain(lifecycle.own, terminals, [{ name: 'diagnostics.stop', shutdown: () => options.recording }])
+      return lifecycle.quitSteps()
+    })
     return { ...fake, shutdowns: () => pty.calls.shutdown }
   }
 
   it('macOS und Linux ohne Aufzeichnung: trennen, Port schließen, sofort beendet', async () => {
-    const { log, requestQuit, quitted, shutdowns, app } = appSteps({ waitsForExitsOnQuit: false, exits: [new Promise(() => {})] })
+    const { log, requestQuit, quitted, shutdowns, app } = appSteps({
+      waitsForExitsOnQuit: false,
+      exits: [new Promise(() => {})]
+    })
     requestQuit()
     await vi.waitFor(() => expect(quitted()).toBe(true))
     expect(log).toEqual(['before-quit angehalten', 'app.quit', 'trennen', 'beendet'])
@@ -270,11 +319,156 @@ describe('Die Schritte der App (appQuitSteps): Terminals, Aufzeichnung, PTY-Port
     await vi.waitFor(() => expect(quitted()).toBe(true))
     expect(log).toEqual([
       'before-quit angehalten',
-      'app.quit', 'trennen', 'will-quit angehalten',
+      'app.quit',
+      'trennen',
       'will-quit angehalten',
-      'app.quit', 'beendet'
+      'will-quit angehalten',
+      'app.quit',
+      'beendet'
     ])
     expect(shutdowns()).toBe(1)
     expect(app.quit).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Der Ablauf beim Beenden: nichts offen (app-rahmen/37)', () => {
+  it('ist keine Umgebung offen und kein Stoppen im Gang, hält before-quit nichts an und fragt nicht', () => {
+    const { app, log, requestQuit, quitted, flow, options } = setup(
+      (log) => [{ name: 'Schritt', run: () => void log.push('Schritt') }],
+      async () => true,
+      () => true
+    )
+    requestQuit()
+    // Ohne Anhalten: Unter macOS bricht ein angehaltenes `before-quit` das Abmelden ab.
+    expect(log).toEqual(['Schritt', 'beendet'])
+    expect(quitted()).toBe(true)
+    expect(options.ask).not.toHaveBeenCalled()
+    expect(app.quit).not.toHaveBeenCalled()
+    expect(flow.isQuitting()).toBe(true)
+  })
+})
+
+describe('Der Ablauf beim Beenden: will-quit bleibt aus (app-rahmen/37)', () => {
+  it('nach der Frist fällt „beschlossen“ zurück: Die Fenster fragen wieder, das nächste Beenden fragt wieder', async () => {
+    vi.useFakeTimers()
+    try {
+      const { log, requestQuit, abort, flow, options } = setup(() => [])
+      // Ein Fenster geht nicht zu, Electron bricht nach `before-quit` ab.
+      abort(true)
+      requestQuit()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(log).toEqual(['before-quit angehalten', 'app.quit', 'abgebrochen'])
+      expect(flow.isQuitting()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(flow.isQuitting()).toBe(true)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(flow.isQuitting()).toBe(false)
+
+      abort(false)
+      requestQuit()
+      expect(log.at(-1)).toBe('before-quit angehalten')
+      expect(options.ask).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('kommt will-quit rechtzeitig, bleibt es beim Beenden', async () => {
+    vi.useFakeTimers()
+    try {
+      const { requestQuit, quitted, flow } = setup(() => [])
+      requestQuit()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(quitted()).toBe(true)
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(flow.isQuitting()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('Der Ablauf beim Beenden: Abmelden und Herunterfahren unter Windows (app-rahmen/37)', () => {
+  it('nichts offen: query-session-end hält nicht an; session-end führt die Schritte aus und beendet', () => {
+    const { app, log, passes, quitted, options } = setup(
+      (log) => [{ name: 'Schritt', run: () => void log.push('Schritt') }],
+      async () => true,
+      () => true
+    )
+    expect(passes('query-session-end')).toBe(true)
+    expect(options.ask).not.toHaveBeenCalled()
+    passes('session-end')
+    expect(log).toEqual(['Schritt', 'app.quit', 'beendet'])
+    expect(quitted()).toBe(true)
+    expect(app.quit).toHaveBeenCalledOnce()
+  })
+
+  it('etwas offen: query-session-end hält an und fragt einmal, auch wenn es jedes Fenster meldet', async () => {
+    const answer = pending<boolean>()
+    const { app, log, passes, quitted, options } = setup(
+      (log) => [{ name: 'Schritt', run: () => void log.push('Schritt') }],
+      () => answer.promise
+    )
+    expect(passes('query-session-end')).toBe(false)
+    expect(passes('query-session-end')).toBe(false)
+    expect(options.ask).toHaveBeenCalledOnce()
+    answer.resolve(true)
+    await vi.waitFor(() => expect(quitted()).toBe(true))
+    expect(log).toEqual([
+      'query-session-end angehalten',
+      'query-session-end angehalten',
+      'app.quit',
+      'Schritt',
+      'beendet'
+    ])
+    expect(app.quit).toHaveBeenCalledOnce()
+  })
+
+  it('„Abbrechen“ nach query-session-end lässt die App offen und fragt nicht von selbst noch einmal', async () => {
+    const { app, passes, flow, options } = setup(
+      () => [],
+      async () => false
+    )
+    passes('query-session-end')
+    passes('query-session-end')
+    await vi.waitFor(() => expect(options.ask).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    expect(options.ask).toHaveBeenCalledOnce()
+    expect(app.quit).not.toHaveBeenCalled()
+    expect(flow.isQuitting()).toBe(false)
+  })
+
+  it('session-end während der Rückfrage: Die Schritte laufen sofort, eine späte Antwort beendet nichts doppelt', async () => {
+    const answer = pending<boolean>()
+    const { app, log, passes, quitted } = setup(
+      (log) => [{ name: 'Schritt', run: () => void log.push('Schritt') }],
+      () => answer.promise
+    )
+    passes('query-session-end')
+    // Windows endet trotzdem, etwa „Trotzdem herunterfahren“.
+    passes('session-end')
+    passes('session-end')
+    expect(log).toEqual(['query-session-end angehalten', 'Schritt', 'app.quit', 'beendet'])
+    expect(quitted()).toBe(true)
+    answer.resolve(true)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(app.quit).toHaveBeenCalledOnce()
+  })
+
+  it('session-end mit wartendem Schritt: einmal ausgeführt, danach genau ein app.quit()', async () => {
+    let step!: ReturnType<typeof waitingStep>
+    const { app, log, passes, quitted } = setup((log) => {
+      step = waitingStep('Diagnose', log)
+      return [step.step]
+    })
+    passes('session-end')
+    passes('session-end')
+    expect(log).toEqual(['Diagnose beginnt'])
+    step.finish()
+    await vi.waitFor(() => expect(quitted()).toBe(true))
+    expect(log).toEqual(['Diagnose beginnt', 'Diagnose fertig', 'app.quit', 'beendet'])
+    expect(app.quit).toHaveBeenCalledOnce()
   })
 })

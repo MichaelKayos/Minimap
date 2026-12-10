@@ -5,6 +5,7 @@
 // Ein Worker teilt sich eine App über alle Spec-Dateien; scheitert ein Fall, startet Playwright
 // einen neuen Worker und damit die App neu (siehe docs/electron-testing.md).
 import { _electron, expect, test as base } from '@playwright/test'
+import { appendFileSync } from 'node:fs'
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
@@ -12,6 +13,8 @@ export { expect }
 
 const root = process.env.MINIMAP_E2E_ROOT
 if (!root) throw new Error('Starte die Suite mit npm run test:e2e.')
+/** Das Verzeichnis dieses Laufs (Testprofil, Projekte, Protokolle); der Läufer setzt es. */
+export const e2eRoot = root
 const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 const real = stage === 'real'
 
@@ -21,21 +24,32 @@ export const defaultTimeout = 10_000
 // ---------------------------------------------------------------------------
 // App und Fenster
 
-/** Zustand der laufenden App dieses Workers. */
-const session = { app: undefined, current: undefined }
+/** Zustand der laufenden App dieses Workers. `launchedAt`: wann das Gerüst sie gestartet hat. */
+/** @type {{ app: import('@playwright/test').ElectronApplication | undefined, current: import('@playwright/test').Page | undefined, launchedAt: number | undefined }} */
+const session = { app: undefined, current: undefined, launchedAt: undefined }
+
+/** Die Umgebung dieses Prozesses ohne die Namen, die keinen Wert haben (Playwright nimmt nur Texte). */
+function definedEnvironment() {
+  /** @type {Record<string, string>} */
+  const env = {}
+  for (const [name, value] of Object.entries(process.env)) if (value !== undefined) env[name] = value
+  return env
+}
 
 /** Startet Minimap mit dem Testprofil, wie zuvor der Electron-Dienst von WebdriverIO. */
 async function launch() {
   const entry = resolve(import.meta.dirname, `../../../${real ? 'out-e2e-real' : 'out-e2e'}/main/index.js`)
+  session.launchedAt = Date.now()
   const app = await _electron.launch({
-    args: [entry, `--user-data-dir=${join(root, 'profile')}`, '--force-device-scale-factor=1'],
-    env: { ...process.env },
+    args: [entry, `--user-data-dir=${join(e2eRoot, 'profile')}`, '--force-device-scale-factor=1'],
+    env: definedEnvironment(),
     timeout: 30_000
   })
   forwardLogs(app)
   session.app = app
-  session.current = await app.firstWindow()
-  await session.current.bringToFront()
+  const first = await app.firstWindow()
+  session.current = first
+  await first.bringToFront()
   return app
 }
 
@@ -49,7 +63,10 @@ async function shutdown() {
   if (!app) return
   const process = app.process()
   await answerQuitQuestion(app)
-  const closed = app.close().then(() => true, () => false)
+  const closed = app.close().then(
+    () => true,
+    () => false
+  )
   const inTime = await Promise.race([closed, new Promise((done) => setTimeout(() => done(false), 15_000))])
   if (inTime || process.exitCode !== null) return
   console.warn('[harness] Die App endete nicht binnen 15 s und wird hart beendet.')
@@ -68,11 +85,21 @@ async function answerQuitQuestion(app) {
     app.evaluate(() => {
       globalThis.__minimapHost.dialog.message = () => Promise.resolve(0)
     }),
-    ...app.windows().filter((open) => !open.isClosed()).map((open) => open.evaluate(() => {
-      const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
-      new MutationObserver(keep).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] })
-      keep()
-    }))
+    ...app
+      .windows()
+      .filter((open) => !open.isClosed())
+      .map((open) =>
+        open.evaluate(() => {
+          const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
+          new MutationObserver(keep).observe(document.documentElement, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['open']
+          })
+          keep()
+        })
+      )
   ])
   // Ein Fenster, das gerade schließt oder hängt, hält das Beenden nicht auf.
   await Promise.race([armed.catch(() => {}), pause(2_000)])
@@ -84,6 +111,17 @@ function forwardLogs(app) {
     if (message.type() === 'warning' || message.type() === 'error') {
       console.log(`[${source}:${message.type()}] ${message.text()}`)
     }
+    // Eine Abweichung vom Vertrag, die der Hauptprozess protokolliert (`src/main/page/outgoing.ts`,
+    // im E2E-Build an): `run.mjs` lässt die Stufe scheitern, sobald die Datei etwas enthält
+    // (technik/171). Synchron: Die Zeile muss stehen, bevor der Worker endet.
+    const mismatches = process.env.MINIMAP_E2E_MISMATCHES
+    if (
+      mismatches &&
+      source === 'main' &&
+      message.type() === 'error' &&
+      message.text().includes('passt nicht zum Vertrag')
+    )
+      appendFileSync(mismatches, message.text().split('\n')[0] + '\n')
   }
   app.on('console', (message) => show('main', message))
   const follow = (page) => page.on('console', (message) => show('renderer', message))
@@ -109,7 +147,9 @@ export function page() {
 
 /** Alle offenen Fenster in der Reihenfolge ihres Öffnens (früher `getWindowHandles`). */
 export function windows() {
-  return electronApp().windows().filter((candidate) => !candidate.isClosed())
+  return electronApp()
+    .windows()
+    .filter((candidate) => !candidate.isClosed())
 }
 
 /**
@@ -151,9 +191,17 @@ export async function clickClosingWindow(locator) {
   try {
     await locator.click()
   } catch (error) {
-    if (!closing.isClosed() || !/has been closed/.test(error.message)) throw error
+    if (!closing.isClosed() || !/has been closed/.test(String(error instanceof Error ? error.message : error)))
+      throw error
   }
 }
+
+/**
+ * Wann die laufende App gestartet wurde, in ms seit 1970. Ihr Profil und ihre
+ * Protokolle teilt sie mit den Apps davor: Nach einem gescheiterten Fall startet
+ * Playwright sie neu (technik/159).
+ */
+export const launchedAt = () => session.launchedAt
 
 /** Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`). */
 export async function restartApp() {
@@ -220,7 +268,7 @@ export async function waitUntil(
     }
     if (Date.now() >= end) {
       const message = timeoutMsg ?? `waitUntil: Bedingung nach ${timeout} ms nicht erfüllt`
-      throw new Error(last ? `${message} (zuletzt: ${last.message})` : message)
+      throw new Error(last ? `${message} (zuletzt: ${last instanceof Error ? last.message : String(last)})` : message)
     }
     await pause(interval)
   }
@@ -299,6 +347,7 @@ async function typeForeign(character) {
 
 /** Gedrückte Tasten und Maustasten, für `releaseInput` (früher `releaseActions`). */
 const pressed = { keys: new Set(), buttons: new Set() }
+/** @type {('left' | 'middle' | 'right')[]} */
 const buttonNames = ['left', 'middle', 'right']
 
 /** Hält eine Taste gedrückt, bis `releaseKey` oder `releaseInput` (früher `action('key').down(…).perform(true)`). */
@@ -337,12 +386,12 @@ export const pointer = {
   },
   /** `button`: 0 links, 1 Mitte, 2 rechts, wie bei WebdriverIO, oder Playwright-Namen. */
   async down({ button = 0 } = {}) {
-    const name = typeof button === 'number' ? buttonNames[button] : button
+    const name = (typeof button === 'number' ? buttonNames[button] : button) ?? 'left'
     await page().mouse.down({ button: name })
     pressed.buttons.add(name)
   },
   async up({ button = 0 } = {}) {
-    const name = typeof button === 'number' ? buttonNames[button] : button
+    const name = (typeof button === 'number' ? buttonNames[button] : button) ?? 'left'
     await page().mouse.up({ button: name })
     pressed.buttons.delete(name)
   }
@@ -388,7 +437,10 @@ export function screenshot(path) {
 const quote = (text) => {
   if (!text.includes('"')) return `"${text}"`
   if (!text.includes("'")) return `'${text}'`
-  return `concat(${text.split('"').map((part) => `"${part}"`).join(`, '"', `)})`
+  return `concat(${text
+    .split('"')
+    .map((part) => `"${part}"`)
+    .join(`, '"', `)})`
 }
 
 /**
@@ -400,14 +452,16 @@ const quote = (text) => {
  * - alles andere: CSS.
  */
 function selector(text) {
-  if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./')) return `xpath=${text.startsWith('//') ? `.${text}` : text}`
+  if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./'))
+    return `xpath=${text.startsWith('//') ? `.${text}` : text}`
   const match = /^([a-zA-Z0-9-]*)((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)(\*?)=([\s\S]+)$/.exec(text)
-  if (!match || /[\s>~+]/.test(match[1] + match[2])) return text
-  const [, tag, classes, attributes, partial, content] = match
+  if (!match || /[\s>~+]/.test((match[1] ?? '') + (match[2] ?? ''))) return text
+  const [, tag, classes = '', attributes = '', partial, content] = match
   const conditions = []
   for (const [, sign, name] of classes.matchAll(/([.#])([\w-]+)/g)) {
-    conditions.push(sign === '#' ? `@id=${quote(name)}`
-      : `contains(concat(" ", normalize-space(@class), " "), ${quote(` ${name} `)})`)
+    conditions.push(
+      sign === '#' ? `@id=${quote(name)}` : `contains(concat(" ", normalize-space(@class), " "), ${quote(` ${name} `)})`
+    )
   }
   for (const [, name, value] of attributes.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
     conditions.push(value === undefined ? `@${name}` : `@${name}=${quote(value)}`)
@@ -453,8 +507,9 @@ export async function exists(locator) {
  * (app-rahmen/32). Ohne Fehler tut es nichts.
  */
 export async function ensureClaude() {
-  await waitUntil(async () => ['ok', 'failed'].includes(await find('.app-frame').getAttribute('data-claude')),
-    { timeoutMsg: 'Die Prüfung von Claude Code endete nicht.' })
+  await waitUntil(async () => ['ok', 'failed'].includes(await find('.app-frame').getAttribute('data-claude')), {
+    timeoutMsg: 'Die Prüfung von Claude Code endete nicht.'
+  })
   if (!(await exists(find('button.claude-warning')))) return
   await find('button.claude-warning').click()
   await find('dialog.claude-troubleshoot button.retry').click()
@@ -471,30 +526,41 @@ async function centerOf(locator) {
 // ---------------------------------------------------------------------------
 // Testgerüst: eine App je Worker, Fehlerbild und gesehene Texte je Fall
 
-export const test = base.extend(/** @type {*} */ ({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-  minimapApp: [async ({}, use) => {
-    await launch()
-    await use(session)
-    await shutdown()
-  }, { scope: 'worker', auto: true, timeout: 60_000 }],
-  // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
-  // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
-  // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-  minimapTest: [async ({}, use, testInfo) => {
-    if (process.env.MINIMAP_E2E_SEEN) await watchTexts().catch(() => {})
-    await use()
-    if (process.env.MINIMAP_E2E_SEEN) await saveTexts(testInfo.title).catch(() => {})
-    if (testInfo.status === testInfo.expectedStatus) return
-    const name = testInfo.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')
-    try {
-      await mkdir(process.env.MINIMAP_E2E_ARTIFACTS, { recursive: true })
-      await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS, `${name}.png`))
-    } catch (error) {
-      console.warn('Fehlerbild konnte nicht gespeichert werden', error.message)
-    }
-  }, { auto: true }]
-}))
+export const test = base.extend(
+  /** @type {*} */ ({
+    minimapApp: [
+      // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
+      async ({}, use) => {
+        await launch()
+        await use(session)
+        await shutdown()
+      },
+      { scope: 'worker', auto: true, timeout: 60_000 }
+    ],
+    // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
+    // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
+    minimapTest: [
+      // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
+      async ({}, use, testInfo) => {
+        if (process.env.MINIMAP_E2E_SEEN) await watchTexts().catch(() => {})
+        await use()
+        if (process.env.MINIMAP_E2E_SEEN) await saveTexts(testInfo.title).catch(() => {})
+        if (testInfo.status === testInfo.expectedStatus) return
+        const name = testInfo.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/-$/, '')
+        try {
+          await mkdir(process.env.MINIMAP_E2E_ARTIFACTS ?? '', { recursive: true })
+          await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS ?? '', `${name}.png`))
+        } catch (error) {
+          console.warn('Fehlerbild konnte nicht gespeichert werden', error instanceof Error ? error.message : error)
+        }
+      },
+      { auto: true }
+    ]
+  })
+)
 
 /** Sammelt sichtbare Texte, `title` und `aria-label` jeder Seite und Menüs, Dialoge und Titel im Hauptprozess. */
 async function watchTexts() {
@@ -538,25 +604,40 @@ async function watchTexts() {
     }
     electron.webContents.getAllWebContents().forEach(follow)
     electron.app.on('web-contents-created', (_event, contents) => follow(contents))
-    const labels = (items) => items.forEach((item) => { if (item.label) seen.add(item.label); if (item.submenu) labels(item.submenu.items) })
+    const labels = (items) =>
+      items.forEach((item) => {
+        if (item.label) seen.add(item.label)
+        if (item.submenu) labels(item.submenu.items)
+      })
     const popup = electron.Menu.prototype.popup
-    electron.Menu.prototype.popup = function (...args) { labels(this.items); return popup.apply(this, args) }
+    electron.Menu.prototype.popup = function (...args) {
+      labels(this.items)
+      return popup.apply(this, args)
+    }
     // Meldungen über den Port `DialogHost` (`tests/fakes/system-host.ts`), nicht über Electron.
     const dialog = globalThis.__minimapHost.dialog
     const message = dialog.message
     dialog.message = function (page, options) {
-      if (options) [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
+      if (options)
+        [options.message, options.detail, ...(options.buttons ?? [])].forEach((text) => text && seen.add(text))
       return message.call(this, page, options)
     }
     const setTitle = electron.BrowserWindow.prototype.setTitle
-    electron.BrowserWindow.prototype.setTitle = function (title) { seen.add(title); return setTitle.call(this, title) }
+    electron.BrowserWindow.prototype.setTitle = function (title) {
+      seen.add(title)
+      return setTitle.call(this, title)
+    }
   })
 }
 
 async function saveTexts(title) {
   const texts = await main((electron) => {
     const seen = globalThis.__minimapSeen ?? new Set()
-    const labels = (items) => items.forEach((item) => { if (item.label) seen.add(item.label); if (item.submenu) labels(item.submenu.items) })
+    const labels = (items) =>
+      items.forEach((item) => {
+        if (item.label) seen.add(item.label)
+        if (item.submenu) labels(item.submenu.items)
+      })
     const menu = electron.Menu.getApplicationMenu()
     if (menu) labels(menu.items)
     electron.BrowserWindow.getAllWindows().forEach((window) => seen.add(window.getTitle()))
@@ -564,5 +645,5 @@ async function saveTexts(title) {
     seen.clear()
     return all
   }).catch(() => [])
-  await appendFile(process.env.MINIMAP_E2E_SEEN, JSON.stringify({ stage, title, texts }) + '\n')
+  await appendFile(process.env.MINIMAP_E2E_SEEN ?? '', JSON.stringify({ stage, title, texts }) + '\n')
 }

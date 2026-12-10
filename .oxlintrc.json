@@ -1,9 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "vue"
-  ],
+  "plugins": ["typescript", "vue"],
   "categories": {
     "correctness": "off"
   },
@@ -40,10 +37,7 @@
     "no-async-promise-executor": "error",
     "no-case-declarations": "error",
     "no-compare-neg-zero": "error",
-    "no-cond-assign": [
-      "error",
-      "except-parens"
-    ],
+    "no-cond-assign": ["error", "except-parens"],
     "no-constant-binary-expression": [
       "error",
       {
@@ -76,10 +70,7 @@
     ],
     "no-empty-static-block": "error",
     "no-ex-assign": "error",
-    "no-extra-boolean-cast": [
-      "error",
-      {}
-    ],
+    "no-extra-boolean-cast": ["error", {}],
     "no-fallthrough": [
       "error",
       {
@@ -93,10 +84,7 @@
         "exceptions": []
       }
     ],
-    "no-invalid-regexp": [
-      "error",
-      {}
-    ],
+    "no-invalid-regexp": ["error", {}],
     "no-irregular-whitespace": [
       "error",
       {
@@ -213,9 +201,7 @@
   },
   "overrides": [
     {
-      "files": [
-        "**/*.cjs"
-      ],
+      "files": ["**/*.cjs"],
       "rules": {
         "typescript/no-require-imports": "off"
       }

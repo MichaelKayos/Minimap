@@ -35,7 +35,10 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
   it('ist schon aus, bevor der Hauptprozess den Stand nennt', async () => {
     const { wrapper } = mountWithApp(NewSessionCard, {
       stubs: { TemplateSplitButton: true },
-      api: { app: { claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) }, newSession: { choices: () => Promise.resolve({ folder: '' }) } }
+      api: {
+        app: { claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) },
+        newSession: { choices: () => Promise.resolve({ folder: '' }) }
+      }
     })
     useStartupStore().follow()
     await flushPromises()

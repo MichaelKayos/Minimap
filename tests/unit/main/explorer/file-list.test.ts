@@ -68,16 +68,18 @@ async function list(limit?: number, signal?: AbortSignal) {
 describe('listFiles', () => {
   it('nennt jede Datei, ohne Ausnahmen, und folgt keinem Verweis in einen Ordner', async () => {
     const { files, done, truncated } = await list()
-    expect(files.toSorted()).toEqual([
-      '.DS_Store',
-      '.git/HEAD',
-      '.gitignore',
-      'README.md',
-      'node_modules/paket/index.js',
-      'src/tief/noch/tiefer.ts',
-      // Ein Verweis ist ein Eintrag wie im Baum. Sein Ziel liest hier niemand.
-      ...fileLinks
-    ].toSorted())
+    expect(files.toSorted()).toEqual(
+      [
+        '.DS_Store',
+        '.git/HEAD',
+        '.gitignore',
+        'README.md',
+        'node_modules/paket/index.js',
+        'src/tief/noch/tiefer.ts',
+        // Ein Verweis ist ein Eintrag wie im Baum. Sein Ziel liest hier niemand.
+        ...fileLinks
+      ].toSorted()
+    )
     expect(done).toBe(true)
     expect(truncated).toBe(false)
   })

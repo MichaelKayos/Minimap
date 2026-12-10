@@ -7,9 +7,12 @@ import { useLanguage } from '../../../../src/shared/i18n/current'
 import { claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { claudeData } from '../../../../src/main/adapters/claude-data'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
-import { mayAttach, releaseNewSessionsOf, startNewSession, type NewSessionDependencies } from '../../../../src/main/sessions/new-session'
+import { startNewSession, type NewSessionDependencies } from '../../../../src/main/sessions/new-session'
+import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
 import type { ClaudeProcess } from '../../../../src/main/ports/claude-cli'
+import { fakeFileWatcher } from '../../../fakes/file-watcher'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
@@ -17,6 +20,39 @@ const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+
+/** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
+const terminals = createTerminals({
+  platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
+  pty: fakePtyPort().port,
+  log: { info: vi.fn() },
+  scopeOf: scopes.scopeOf
+})
+
+/**
+ * Was ein Anhängen von `asking` aus dem Start bekäme: `false`, wenn ein anderes
+ * Fenster die Session reserviert hat; sonst die kurze ID aus dem eigenen Start.
+ * Es wartet wie die Route auf offene Starts und hängt nicht wirklich an.
+ */
+async function mayAttach(
+  sessionId: string,
+  asking: Page,
+  environment?: string
+): Promise<false | { attachId?: string | undefined }> {
+  let found: { attachId?: string | undefined } | undefined
+  await terminals.attachSession(sessionId, { cols: 80, rows: 24 }, asking, {
+    environment,
+    lookUp: async () => undefined,
+    check: async ({ attachId }) => {
+      found = { attachId }
+      return false
+    }
+  })
+  return found ?? false
+}
+
+/** Gibt frei, was das Fenster noch nicht angehängt hat: Sein Bereich endet. */
+const releaseNewSessionsOf = (owner: Page): void => scopes.endScopeOf(owner)
 
 /** Wie auf dem System, auf dem der Test läuft. */
 const host: 'win32' | 'darwin' = process.platform === 'win32' ? 'win32' : 'darwin'
@@ -33,7 +69,14 @@ function dependencies(
     managedSettingsDir: () => claudeDir,
     readsLocalSettingsAtRepositoryRoot: false
   }
-  return { platform: { id: host }, cli: claudeCli({ runClaude }), data: claudeData(places, { error: vi.fn(), info: vi.fn() }), files: environmentFiles, sessionIdOf, scopeOf: scopes.scopeOf }
+  return {
+    platform: { id: host },
+    cli: claudeCli({ runClaude }),
+    data: claudeData(places, { error: vi.fn(), info: vi.fn() }, fakeFileWatcher()),
+    files: environmentFiles,
+    sessionIdOf,
+    terminals
+  }
 }
 
 describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Windows-Session', () => {
@@ -43,8 +86,16 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
   it.each([
     { test: 'verwendet den bestätigten Job', override: {}, cliFallback: false },
     { test: 'fragt bei einem älteren Job neu ab', override: { createdAt: '2021-01-01' }, cliFallback: true },
-    { test: 'fragt bei einem Job in einem anderen Ordner neu ab', override: { cwd: 'C:\\anderes-projekt' }, cliFallback: true },
-    { test: 'fragt bei einer abweichenden ID neu ab', override: { sessionId: '00000000-0000-4000-8000-000000000001' }, cliFallback: true },
+    {
+      test: 'fragt bei einem Job in einem anderen Ordner neu ab',
+      override: { cwd: 'C:\\anderes-projekt' },
+      cliFallback: true
+    },
+    {
+      test: 'fragt bei einer abweichenden ID neu ab',
+      override: { sessionId: '00000000-0000-4000-8000-000000000001' },
+      cliFallback: true
+    },
     { test: 'fragt bei einem beendeten Job neu ab', override: { state: 'stopped' }, cliFallback: true }
   ])('$test', async ({ override, cliFallback }) => {
     const root = await mkdtemp(join(tmpdir(), 'minimap-new-session-'))
@@ -54,12 +105,28 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
       const cwd = await realpath(root)
       const job = join(cwd, 'jobs', attachId)
       await mkdir(job, { recursive: true })
-      const result = await startNewSession(dependencies(async () => {
-        await writeFile(join(job, 'state.json'), JSON.stringify({
-          sessionId, cwd, createdAt: new Date().toISOString(), state: 'working', ...override
-        }))
-        return { stdout: `backgrounded · ${attachId}`, stderr: '', exitCode: 0 }
-      }, lookup, cwd), cwd, { folder: '' }, owner)
+      const result = await startNewSession(
+        dependencies(
+          async () => {
+            await writeFile(
+              join(job, 'state.json'),
+              JSON.stringify({
+                sessionId,
+                cwd,
+                createdAt: new Date().toISOString(),
+                state: 'working',
+                ...override
+              })
+            )
+            return { stdout: `backgrounded · ${attachId}`, stderr: '', exitCode: 0 }
+          },
+          lookup,
+          cwd
+        ),
+        cwd,
+        { folder: '' },
+        owner
+      )
       expect(result).toEqual({ ok: true, sessionId })
       expect(lookup).toHaveBeenCalledTimes(cliFallback ? 1 : 0)
       // Das Fenster hängt sie mit der kurzen ID aus dem Start an, ein anderes nicht.
@@ -72,16 +139,110 @@ describe.skipIf(process.platform !== 'win32')('Identifikation einer neuen Window
   })
 })
 
+describe('Warten auf offene Starts (sessions/46)', () => {
+  const environmentA = import.meta.dirname
+  /** Eine Geschwisterumgebung: Keine enthält die andere. */
+  const environmentB = join(import.meta.dirname, '..', 'ipc')
+  const runClaude = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+  const page = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
+
+  /** Ein Start, der im Start-Terminal auf den Nutzer wartet, bis `finish` ihn beendet. */
+  function openStart(owner: Page, environment: string): { finish: () => void; result: Promise<unknown> } {
+    let finish = (): void => {}
+    const waiting = new Promise<void>((resolve) => (finish = resolve))
+    const result = startNewSession(
+      dependencies(runClaude, async () => 'neue-session'),
+      environment,
+      { folder: '' },
+      owner,
+      () => {},
+      async () => {
+        await waiting
+        return { stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }
+      }
+    )
+    return { finish, result }
+  }
+
+  /** `'wartet'`, wenn `mayAttach` nach kurzer Zeit nicht antwortet. */
+  async function answerOrWait(attached: ReturnType<typeof mayAttach>): Promise<'wartet' | Awaited<typeof attached>> {
+    return Promise.race([attached, new Promise<'wartet'>((resolve) => setTimeout(() => resolve('wartet'), 50))])
+  }
+
+  it('ein Start in Fenster A hält das Anhängen in Fenster B einer anderen Umgebung nicht auf', async () => {
+    const a = page()
+    const b = page()
+    const start = openStart(a, environmentA)
+    try {
+      expect(await answerOrWait(mayAttach('andere-session', b, environmentB))).toEqual({ attachId: undefined })
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+
+  it('ein Start in derselben Umgebung hält das Anhängen auf, bis er eine ID hat', async () => {
+    const a = page()
+    const b = page()
+    const start = openStart(a, environmentA)
+    try {
+      const attached = mayAttach('neue-session', b, environmentA)
+      expect(await answerOrWait(attached)).toBe('wartet')
+      start.finish()
+      // Danach gehört die Session Fenster A: B darf sie nicht anhängen.
+      expect(await attached).toBe(false)
+      expect(await mayAttach('neue-session', a, environmentA)).toEqual({ attachId: 'e122b841' })
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+
+  it.each([
+    ['in einem Unterordner der Umgebung des Fragenden', join(environmentA, '..')],
+    ['in einem Oberordner der Umgebung des Fragenden', join(environmentA, 'unterordner')]
+  ])('ein Start %s hält das Anhängen auf: Seine Session kann zu beiden gehören', async (_, askingEnvironment) => {
+    const a = page()
+    const start = openStart(a, environmentA)
+    try {
+      expect(await answerOrWait(mayAttach('andere-session', page(), askingEnvironment))).toBe('wartet')
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+
+  it('ohne bekannte Umgebung des Fragenden wartet es wie bisher auf jeden Start', async () => {
+    const a = page()
+    const start = openStart(a, environmentA)
+    try {
+      expect(await answerOrWait(mayAttach('andere-session', page()))).toBe('wartet')
+    } finally {
+      start.finish()
+      await start.result
+      releaseNewSessionsOf(a)
+    }
+  })
+})
+
 describe('Fehler beim Start einer Claude-Session', () => {
   const folder = import.meta.dirname
   const owner = { id: pageId() } as Page
 
   it('erkennt den Vertrauensfehler, den ein Terminal in der App lösen kann', async () => {
-    const start = startNewSession(dependencies(async () => ({
-      stdout: '',
-      stderr: '\u001b[31mWorkspace not trusted. Run `claude` once and accept the trust prompt.\u001b[0m\r\n',
-      exitCode: 1
-    })), folder, { folder: '' }, owner)
+    const start = startNewSession(
+      dependencies(async () => ({
+        stdout: '',
+        stderr: '\u001b[31mWorkspace not trusted. Run `claude` once and accept the trust prompt.\u001b[0m\r\n',
+        exitCode: 1
+      })),
+      folder,
+      { folder: '' },
+      owner
+    )
 
     expect(await start).toMatchObject({
       ok: false,
@@ -90,12 +251,18 @@ describe('Fehler beim Start einer Claude-Session', () => {
   })
 
   it('erkennt den unbestätigten Hinweis zu bypassPermissions', async () => {
-    const start = startNewSession(dependencies(async () => ({
-      stdout: '',
-      stderr: '--bg with bypassPermissions requires accepting the disclaimer first. ' +
-        'Run `claude --dangerously-skip-permissions` once interactively.\r\n',
-      exitCode: 1
-    })), folder, { folder: '' }, owner)
+    const start = startNewSession(
+      dependencies(async () => ({
+        stdout: '',
+        stderr:
+          '--bg with bypassPermissions requires accepting the disclaimer first. ' +
+          'Run `claude --dangerously-skip-permissions` once interactively.\r\n',
+        exitCode: 1
+      })),
+      folder,
+      { folder: '' },
+      owner
+    )
 
     expect(await start).toMatchObject({
       ok: false,
@@ -107,9 +274,12 @@ describe('Fehler beim Start einer Claude-Session', () => {
   })
 
   it('behält die Diagnose für andere Startfehler bei', async () => {
-    const start = startNewSession(dependencies(async () => (
-      { stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 }
-    )), folder, { folder: '' }, owner)
+    const start = startNewSession(
+      dependencies(async () => ({ stdout: '', stderr: 'Could not start the daemon.', exitCode: 2 })),
+      folder,
+      { folder: '' },
+      owner
+    )
 
     expect(await start).toMatchObject({
       ok: false,
@@ -120,9 +290,13 @@ describe('Fehler beim Start einer Claude-Session', () => {
   it('meldet auf Englisch, wenn die App Englisch spricht, und hängt die Ausgabe von claude roh an', async () => {
     useLanguage('en')
     try {
-      const run = (stderr: string) => startNewSession(
-        dependencies(async () => ({ stdout: '', stderr, exitCode: 1 })), folder, { folder: '' }, owner
-      )
+      const run = (stderr: string) =>
+        startNewSession(
+          dependencies(async () => ({ stdout: '', stderr, exitCode: 1 })),
+          folder,
+          { folder: '' },
+          owner
+        )
 
       expect(await run('Workspace not trusted. Run `claude` once.')).toMatchObject({
         ok: false,
@@ -136,7 +310,9 @@ describe('Fehler beim Start einer Claude-Session', () => {
         }
       })
       const viaTerminal = async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 })
-      expect(await startNewSession(dependencies(vi.fn()), folder, { folder: '' }, owner, () => {}, viaTerminal)).toMatchObject({
+      expect(
+        await startNewSession(dependencies(vi.fn()), folder, { folder: '' }, owner, () => {}, viaTerminal)
+      ).toMatchObject({
         ok: false,
         failure: { kind: 'ended-in-terminal', message: '"claude --bg" exited without a new session (exit code 1).' }
       })
@@ -156,16 +332,22 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
 
   it('liest die ID auch hinter dem Fenstertitel und ohne Zeilenanfang', async () => {
     const owner = { id: pageId(), isDestroyed: () => false } as Page
-    const lookup = vi.fn(async (attachId: string) => attachId === 'e122b841' ? 'volle-id' : undefined)
+    const lookup = vi.fn(async (attachId: string) => (attachId === 'e122b841' ? 'volle-id' : undefined))
     const viaTerminal = vi.fn(async () => ({
       // Rückfrage, Titel mit Pfad samt „\“, Schreibmarke statt Zeilenumbruch.
-      stdout: 'Yes, I trust this folder\x1b[2J\x1b]0;C:\\Users\\x\\claude.exe\x07\x1b[3;1Hbackgrounded · e122b841 · Entwurf',
+      stdout:
+        'Yes, I trust this folder\x1b[2J\x1b]0;C:\\Users\\x\\claude.exe\x07\x1b[3;1Hbackgrounded · e122b841 · Entwurf',
       stderr: '',
       exitCode: 0
     }))
     try {
       const result = await startNewSession(
-        dependencies(runClaude, lookup), folder, { folder: '', name: 'Entwurf' }, owner, () => {}, viaTerminal
+        dependencies(runClaude, lookup),
+        folder,
+        { folder: '', name: 'Entwurf' },
+        owner,
+        () => {},
+        viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--bg', '--name=Entwurf'], folder)
@@ -181,7 +363,12 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
     const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
     try {
       const result = await startNewSession(
-        dependencies(runClaude, async () => 'gleiche-id'), folder, { folder: '' }, owner, () => {}, viaTerminal
+        dependencies(runClaude, async () => 'gleiche-id'),
+        folder,
+        { folder: '' },
+        owner,
+        () => {},
+        viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'gleiche-id' })
       expect(await mayAttach('gleiche-id', { id: pageId(), isDestroyed: () => false } as Page)).toBe(false)
@@ -193,7 +380,14 @@ describe('Start im Terminal, in dem Claude Code selbst fragt', () => {
 
   it('bietet nach einem Abbruch im Terminal die Bestätigung wieder an', async () => {
     const viaTerminal = vi.fn(async () => ({ stdout: '❯ No, exit', stderr: '', exitCode: 1 }))
-    const result = await startNewSession(dependencies(runClaude), folder, { folder: '' }, { id: pageId() } as Page, () => {}, viaTerminal)
+    const result = await startNewSession(
+      dependencies(runClaude),
+      folder,
+      { folder: '' },
+      { id: pageId() } as Page,
+      () => {},
+      viaTerminal
+    )
     expect(result).toMatchObject({
       ok: false,
       failure: { kind: 'ended-in-terminal', message: expect.stringContaining('ohne neue Session aufgehört') }
@@ -206,7 +400,8 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
   const bgArgs = ['--bg', '--permission-mode=bypassPermissions']
   const disclaimer = {
     stdout: '',
-    stderr: '--bg with bypassPermissions requires accepting the disclaimer first. Run `claude --dangerously-skip-permissions` once interactively.',
+    stderr:
+      '--bg with bypassPermissions requires accepting the disclaimer first. Run `claude --dangerously-skip-permissions` once interactively.',
     exitCode: 1
   }
   const backgrounded = { stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }
@@ -236,7 +431,12 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
         return { stdout: '', stderr: '', exitCode: 0 }
       })
       const result = await startNewSession(
-        dependencies(runClaude, lookup, claudeDir), cwd, input, { id: pageId(), isDestroyed: () => false } as Page, () => {}, viaTerminal
+        dependencies(runClaude, lookup, claudeDir),
+        cwd,
+        input,
+        { id: pageId(), isDestroyed: () => false } as Page,
+        () => {},
+        viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal.mock.calls.map(([args]) => args)).toEqual([['--dangerously-skip-permissions'], bgArgs])
@@ -246,20 +446,42 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
     withFolders(async (claudeDir, cwd) => {
       const viaTerminal = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
       const result = await startNewSession(
-        dependencies(vi.fn(async () => disclaimer), lookup, claudeDir), cwd, input, { id: pageId() } as Page, () => {}, viaTerminal
+        dependencies(
+          vi.fn(async () => disclaimer),
+          lookup,
+          claudeDir
+        ),
+        cwd,
+        input,
+        { id: pageId() } as Page,
+        () => {},
+        viaTerminal
       )
       expect(result).toMatchObject({
         ok: false,
         failure: { kind: 'cli-failed', message: expect.stringContaining('nicht bestätigt') }
       })
-      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(['--dangerously-skip-permissions'], cwd, expect.any(AbortSignal))
+      expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(
+        ['--dangerously-skip-permissions'],
+        cwd,
+        expect.any(AbortSignal)
+      )
     }))
 
   it('startet ohne Terminal, wenn der Hinweis schon bestätigt ist', () =>
     withFolders(async (claudeDir, cwd) => {
       const viaTerminal = vi.fn()
       const result = await startNewSession(
-        dependencies(vi.fn(async () => backgrounded), lookup, claudeDir), cwd, input, { id: pageId(), isDestroyed: () => false } as Page, () => {}, viaTerminal
+        dependencies(
+          vi.fn(async () => backgrounded),
+          lookup,
+          claudeDir
+        ),
+        cwd,
+        input,
+        { id: pageId(), isDestroyed: () => false } as Page,
+        () => {},
+        viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal).not.toHaveBeenCalled()
@@ -270,7 +492,16 @@ describe('Start mit bypassPermissions: den Hinweis im Terminal bestätigen', () 
       const untrusted = { stdout: '', stderr: 'Workspace not trusted. Run `claude` once.', exitCode: 1 }
       const viaTerminal = vi.fn(async () => backgrounded)
       const result = await startNewSession(
-        dependencies(vi.fn(async () => untrusted), lookup, claudeDir), cwd, input, { id: pageId(), isDestroyed: () => false } as Page, () => {}, viaTerminal
+        dependencies(
+          vi.fn(async () => untrusted),
+          lookup,
+          claudeDir
+        ),
+        cwd,
+        input,
+        { id: pageId(), isDestroyed: () => false } as Page,
+        () => {},
+        viaTerminal
       )
       expect(result).toEqual({ ok: true, sessionId: 'volle-id' })
       expect(viaTerminal).toHaveBeenCalledExactlyOnceWith(bgArgs, cwd)

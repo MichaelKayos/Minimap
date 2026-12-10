@@ -120,14 +120,19 @@ describe('saveFile', () => {
     const changed = Buffer.from(big)
     changed[PREVIEW_TEXT_BYTES + 2048] = 'b'.charCodeAt(0)
     await writeFile(join(environment, 'gross.txt'), changed)
-    expect(await saveFile(environmentFiles, environment, 'gross.txt', 'klein', hash, false)).toMatchObject({ ok: false, reason: 'changed' })
+    expect(await saveFile(environmentFiles, environment, 'gross.txt', 'klein', hash, false)).toMatchObject({
+      ok: false,
+      reason: 'changed'
+    })
     expect((await readFile(join(environment, 'gross.txt'))).equals(changed)).toBe(true)
   })
 
   it.skipIf(process.platform === 'win32')('behält den Modus der Datei (dateien/25)', async () => {
     const hash = await load('skript.sh', '#!/bin/sh\n')
     await chmod(join(environment, 'skript.sh'), 0o750)
-    expect((await saveFile(environmentFiles, environment, 'skript.sh', '#!/bin/sh\necho neu\n', hash, false)).ok).toBe(true)
+    expect((await saveFile(environmentFiles, environment, 'skript.sh', '#!/bin/sh\necho neu\n', hash, false)).ok).toBe(
+      true
+    )
     expect((await stat(join(environment, 'skript.sh'))).mode & 0o777).toBe(0o750)
     expect(await onDisk('skript.sh')).toBe('#!/bin/sh\necho neu\n')
   })
@@ -169,14 +174,11 @@ describe('saveFile', () => {
     })
   })
 
-  it.each(['../geheim.txt', '', 'docs/../../geheim.txt', '/etc/hosts'])(
-    'schreibt nicht nach %j',
-    async (entry) => {
-      const result = await saveFile(environmentFiles, environment, entry, 'x', 'x', true)
-      expect(result.ok).toBe(false)
-      expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
-    }
-  )
+  it.each(['../geheim.txt', '', 'docs/../../geheim.txt', '/etc/hosts'])('schreibt nicht nach %j', async (entry) => {
+    const result = await saveFile(environmentFiles, environment, entry, 'x', 'x', true)
+    expect(result.ok).toBe(false)
+    expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
+  })
 
   it('folgt keinem Verweis nach außen', async () => {
     if (!(await tryFileSymlink(join(root, 'geheim.txt'), join(environment, 'nach-aussen.txt')))) return
@@ -187,8 +189,14 @@ describe('saveFile', () => {
 
   it('schreibt weder neu noch ersetzend durch einen Ordner-Verweis nach außen (technik/71)', async () => {
     await symlink(root, join(environment, 'raus-ordner'), process.platform === 'win32' ? 'junction' : 'dir')
-    expect(await saveFile(environmentFiles, environment, 'raus-ordner/geheim.txt', 'x', null, true)).toMatchObject({ ok: false, reason: 'failed' })
-    expect(await saveFile(environmentFiles, environment, 'raus-ordner/neu.txt', 'x', null, false)).toMatchObject({ ok: false, reason: 'failed' })
+    expect(await saveFile(environmentFiles, environment, 'raus-ordner/geheim.txt', 'x', null, true)).toMatchObject({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(await saveFile(environmentFiles, environment, 'raus-ordner/neu.txt', 'x', null, false)).toMatchObject({
+      ok: false,
+      reason: 'failed'
+    })
     expect(await readFile(join(root, 'geheim.txt'), 'utf8')).toBe('geheim')
     await expect(lstat(join(root, 'neu.txt'))).rejects.toThrow()
   })
@@ -202,7 +210,14 @@ describe('saveFile', () => {
 
   it('schreibt keine Datei über 1 MB', async () => {
     const hash = await load('klein.txt', 'a')
-    const result = await saveFile(environmentFiles, environment, 'klein.txt', 'a'.repeat(PREVIEW_TEXT_BYTES + 1), hash, false)
+    const result = await saveFile(
+      environmentFiles,
+      environment,
+      'klein.txt',
+      'a'.repeat(PREVIEW_TEXT_BYTES + 1),
+      hash,
+      false
+    )
     expect(result).toMatchObject({ ok: false, reason: 'failed' })
     expect(await onDisk('klein.txt')).toBe('a')
   })

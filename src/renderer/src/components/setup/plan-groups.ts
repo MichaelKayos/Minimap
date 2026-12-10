@@ -46,7 +46,8 @@ function groupOf(item: SetupPlanItem): SetupGroupId {
 }
 
 /** Ordner vor ihrem Inhalt, im Board die Konfiguration vor dem Protokoll. */
-const rank = (item: SetupPlanItem): number => ({ folder: 0, workflow: 1, record: 2 } as Record<string, number>)[item.kind] ?? 3
+const rank = (item: SetupPlanItem): number =>
+  ({ folder: 0, workflow: 1, record: 2 } as Record<string, number>)[item.kind] ?? 3
 
 const changes = (item: SetupPlanItem): boolean => item.action === 'create' || item.action === 'section'
 
@@ -85,7 +86,9 @@ export function rowsOf(items: readonly SetupPlanItem[]): SetupRow[] {
     else rows.push({ kind: 'item', item })
   }
   // Ein Ordner mit nur einer Datei ist eine gewöhnliche Zeile.
-  return rows.map((row) => (row.kind === 'folder' && row.items.length === 1 ? { kind: 'item', item: row.items[0] as SetupPlanItem } : row))
+  return rows.map((row) =>
+    row.kind === 'folder' && row.items.length === 1 ? { kind: 'item', item: row.items[0] as SetupPlanItem } : row
+  )
 }
 
 /**
@@ -100,4 +103,5 @@ export function splitPath(item: SetupPlanItem): { folder: string; name: string }
 }
 
 /** Der Dateiname einer Startvorlage ohne `.md`, wie im Picker. */
-export const templateName = (item: SetupPlanItem): string => item.path.slice(item.path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+export const templateName = (item: SetupPlanItem): string =>
+  item.path.slice(item.path.lastIndexOf('/') + 1).replace(/\.md$/, '')

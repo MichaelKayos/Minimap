@@ -1,12 +1,9 @@
 /**
  * Die Fenster der App: eines für die Startseite und eines je Umgebung.
  * `createWindows` legt sie im Zusammenbau an; was offen ist, gehört zu diesem Objekt.
+ * Die nativen Fenster kommen über den Port `WindowHost` (`adapters/electron/windows.ts`).
  */
-import { join } from 'node:path'
-import { BrowserWindow, Menu, type BaseWindow, type WebContents } from 'electron'
-import type { AppFiles } from '../host/app-files'
-import { appPageMatcher } from './app-page'
-import { denyWindowOpen, mayNavigate } from './window-guards'
+import type { AppFiles } from '../host'
 import type { DialogHost } from '../ports/host-dialog'
 import type { AppData } from '../ports/app-data'
 import type { Logger } from '../ports/logger'
@@ -15,82 +12,33 @@ import { watchPageHealth } from '../page/page-health'
 import { environments as contract } from '../../shared/contract/environments'
 import type { Environment, RecentEnvironment } from '../../shared/environment'
 import { publish } from '../page/publish'
-import { LANGUAGE_ARGUMENT } from '../../shared/i18n'
-import type { AppLanguage } from '../i18n/language'
+import type { AppLanguage } from '../i18n'
 import { windowTitle } from './attention'
-import { DEFAULT_SIZE, MIN_SIZE, type WindowState } from './window-state'
+import { DEFAULT_SIZE, MIN_SIZE } from './window-state'
 import { rememberWindowState, windowStateOf } from './window-state-store'
-import { askToLeave } from '../quit/leave'
+import type { Leave } from './leave'
 import type { Page } from '../ports/page'
 import type { ScopeOf } from '../page/window-scope'
 import type { WindowRegistry } from '../ports/window-registry'
-import { showAttention } from './attention-window'
-import { forgetTitle, setTitleProgress } from './window-title'
-import { changeZoom, fitTitleBarOverlay, frameOptions, showAppMenu, type ZoomStep } from './title-bar'
+import { createAttention } from './attention-window'
+import { createWindowTitles } from './window-title'
+import type { AppWindow, Rectangle, WindowHost, WindowState, ZoomStep } from '../ports/app-windows'
 import type { PlatformId } from '../ports/host-platform'
 
-/**
- * Die Seite der App im Paket. Der Pfad gilt relativ zum Bündel (out/main), nicht zu
- * dieser Quelldatei: Electron Vite bündelt den Hauptprozess in eine Datei
- * (tests/lint/pfade-im-buendel.test.ts).
- */
-const APP_INDEX = join(import.meta.dirname, '../renderer/index.html')
-
-function bringToFront(window: BrowserWindow): void {
-  if (window.isMinimized()) window.restore()
-  window.show()
-  window.focus()
-}
-
-/** Das offene Fenster der Seite, gefunden über ihre `id`. */
-function windowOf(page: Pick<Page, 'id'>): BrowserWindow | undefined {
-  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.webContents.id === page.id)
-}
-
-/**
- * Das Fenster der Seite, als Eltern eines Dialogs (`adapters/electron/dialog.ts`).
- * `null`: Seite oder Fenster sind weg. Nur für Electron; alle anderen kennen
- * Seiten über das Register.
- */
-export function windowOfPage(page: Page): BaseWindow | null {
-  return page.isDestroyed() ? null : windowOf(page) ?? null
-}
-
-/** Gehört der Absender einer Anfrage zu einem Fenster? Für `ipc/sender.ts`. */
-export function hasAppWindow(contents: WebContents): boolean {
-  return BrowserWindow.fromWebContents(contents) !== null
-}
-
-/** Die Seite eines Fensters, etwa aus dem Klick in ein Menü. `null`: kein Fenster der App. */
-export function pageOfWindow(window: BaseWindow | null | undefined): Page | null {
-  if (!window) return null
-  return BrowserWindow.getAllWindows().find((open) => !open.isDestroyed() && open.id === window.id)?.webContents ?? null
-}
-
-/** Zeigt ein Menü als Popup im Fenster der Seite. Ist es zu, geschieht nichts. */
-export function popupMenuOn(page: Pick<Page, 'id'>, menu: Menu): void {
-  const window = windowOf(page)
-  if (window) menu.popup({ window })
-}
-
-/**
- * Öffnet das App-Menü als Popup im Fenster der Seite, an einer Stelle der Seite
- * in CSS-Pixeln: ☰ in der Titelzeile oder Alt allein (app-rahmen/28).
- */
-export function showAppMenuOn(host: PlatformId, page: Pick<Page, 'id'>, point: { x: number; y: number }): void {
-  showAppMenu<BrowserWindow>(host, Menu.getApplicationMenu(), windowOf(page) ?? null, point)
-}
-
 /** Was die Fenster von außen brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
-interface WindowParts {
-  /** Das System, für den Rahmen der Fenster (app-rahmen/28). */
+export interface WindowParts {
+  /** Das System, für Symbol und Zeichen am Fenster. */
   host: PlatformId
   appFiles: Pick<AppFiles, 'info' | 'bundled'>
   appData: AppData
   language: Pick<AppLanguage, 'chosenLanguage'>
   dialog: Pick<DialogHost, 'message'>
   scopeOf: ScopeOf
+  /** Die Rückfrage vor dem Schließen; ihren Zustand baut der Zusammenbau (`createLeave`). */
+  leave: Pick<Leave, 'askToLeave'>
   log: Logger
+  /** Die Arbeitsflächen der Bildschirme (`AppShell.workAreas`), für die gemerkte Lage. */
+  workAreas(): Rectangle[]
   /**
    * Ob die App sich beendet. Dann fragen die Fenster nicht mehr, das tat die
    * Rückfrage mit derselben Frage (`quit.ts`). Der Zustand liegt im Ablauf
@@ -99,17 +47,23 @@ interface WindowParts {
   quitting(): boolean
 }
 
-export function createWindows({ host, appFiles, appData, language, dialog, scopeOf, log, quitting }: WindowParts) {
-  let startWindow: BrowserWindow | undefined
+export function createWindows(
+  native: WindowHost,
+  { host, appFiles, appData, language, dialog, scopeOf, leave, log, workAreas, quitting }: WindowParts
+) {
+  // Titel und Zahl „braucht dich“ je Fenster gehören zu diesen Fenstern, nicht zum Modul.
+  const titles = createWindowTitles()
+  const { showAttention } = createAttention(titles)
+  let startWindow: AppWindow | undefined
   /** Offene Umgebungs-Fenster, nach dem Pfad der Umgebung. */
-  const environmentWindows = new Map<string, { window: BrowserWindow; environment: Environment }>()
+  const environmentWindows = new Map<string, { window: AppWindow; environment: Environment }>()
 
   /**
    * Schließt sich ein Umgebungs-Fenster, fragt es vorher bei ungespeicherten
    * Änderungen nach. Bis es antwortet, bleibt das Fenster offen. „Abbrechen“ lässt
    * es offen.
    */
-  function askBeforeClosing(window: BrowserWindow): void {
+  function askBeforeClosing(window: AppWindow): void {
     let confirmed = false
     let asking = false
     window.on('close', (event) => {
@@ -117,7 +71,8 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
       event.preventDefault()
       if (asking) return
       asking = true
-      void askToLeave(window.webContents, dialog, scopeOf)
+      void leave
+        .askToLeave(window.page, dialog, scopeOf)
         .then((allowed) => {
           if (!allowed || window.isDestroyed()) return
           confirmed = true
@@ -140,50 +95,23 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
   }
 
   /** Ohne `state` in Standardgröße mitten auf dem Bildschirm. */
-  function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): BrowserWindow {
-    const window = new BrowserWindow({
+  function createWindow(title: string, state: WindowState = { ...DEFAULT_SIZE, maximized: false }): AppWindow {
+    const window = native.open({
       title,
-      // Keine Titelleiste und keine Menüleiste des Systems: Die Titelzeile zeichnet die Seite (ADR 0012).
-      ...frameOptions(host),
-      ...windowIcon(),
-      width: state.width,
-      height: state.height,
-      // Ohne Lage stellt Electron das Fenster in die Mitte.
-      ...(state.x !== undefined && state.y !== undefined ? { x: state.x, y: state.y } : {}),
-      minWidth: MIN_SIZE.width,
-      minHeight: MIN_SIZE.height,
-      // Gleiche Farbe wie in der Oberfläche, damit beim Öffnen nichts weiß aufblitzt.
-      backgroundColor: '#111419',
-      webPreferences: {
-        preload: join(import.meta.dirname, '../preload/index.cjs'),
-        // Die Standardwerte von Electron, ausdrücklich: Die Oberfläche kommt nur
-        // über die Brücke im Preload an den Hauptprozess.
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        // So kennt die Seite ihre Sprache schon beim ersten Bild.
-        additionalArguments: [`${LANGUAGE_ARGUMENT}${language.chosenLanguage()}`]
-      }
+      state,
+      minimum: MIN_SIZE,
+      language: language.chosenLanguage(),
+      ...windowIcon()
     })
-    // Sonst ersetzt der <title> der Seite den Namen der Umgebung.
-    window.on('page-title-updated', (event) => event.preventDefault())
     // Titel und Fortschritt gelten nach der `id` der Seite; nach `closed` ist sie nicht mehr zu lesen.
-    const pageId = window.webContents.id
-    window.on('closed', () => forgetTitle(pageId))
-    // Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
-    // einer Vorschau. Neu laden darf die Seite sich selbst.
-    window.webContents.on('will-navigate', (event) => {
-      if (!mayNavigate(event.url, window.webContents.getURL())) event.preventDefault()
-    })
-    // Der Zoom gilt je Ursprung und überlebt das Neuladen: Die Fensterknöpfe passen sich nach jedem Laden an.
-    window.webContents.on('did-finish-load', () => fitTitleBarOverlay(host, window))
-    if (state.maximized) window.maximize()
+    const pageId = window.page.id
+    window.on('closed', () => titles.forgetTitle(pageId))
     // Nach einem Absturz der Oberfläche nicht leer stehen bleiben (A15).
     watchPageHealth(
-      window.webContents,
+      window.page,
       async () => {
         const text = messages().dialogs.crash
-        const answer = await dialog.message(window.webContents, {
+        const answer = await dialog.message(window.page, {
           kind: 'error',
           message: text.message,
           detail: text.detail,
@@ -196,37 +124,23 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
       () => window.close(),
       log
     )
-    // Ein Fenster der App öffnet nie ein weiteres; Links gehen über `app.openExternal` (A2).
-    window.webContents.setWindowOpenHandler(denyWindowOpen)
-
-    const devServerUrl = appDevServerUrl()
-    if (devServerUrl) {
-      window.loadURL(devServerUrl).catch((error: unknown) => log.error('Fenster laden', error))
-    } else {
-      window.loadFile(APP_INDEX).catch((error: unknown) => log.error('Fenster laden', error))
-    }
     return window
   }
 
-  /** Beim Entwickeln lädt die App ihre Seite vom Dev-Server. */
-  function appDevServerUrl(): string | undefined {
-    return appFiles.info().packaged ? undefined : process.env['ELECTRON_RENDERER_URL'] || undefined
-  }
-
-  /** Zeigt dieser Rahmen die Seite der App? Andere Seiten dürfen nichts anfragen (A12). */
-  const isAppPage = appPageMatcher(APP_INDEX, appDevServerUrl())
-
   /** Nach einem zweiten Start: das zuletzt genutzte Fenster nach vorn, sonst die Startseite. */
   function bringAppToFront(): void {
-    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((open) => !open.isDestroyed())
-    if (window) bringToFront(window)
+    const window = native.focused() ?? native.all()[0]
+    if (window) window.bringToFront()
     else showStartWindow()
   }
 
   function showStartWindow(): void {
-    if (startWindow) return bringToFront(startWindow)
-    startWindow = createWindow('Minimap')
-    startWindow.on('closed', () => (startWindow = undefined))
+    if (startWindow) return startWindow.bringToFront()
+    const window = createWindow('Minimap')
+    startWindow = window
+    window.on('closed', () => {
+      if (startWindow === window) startWindow = undefined
+    })
   }
 
   /**
@@ -236,78 +150,85 @@ export function createWindows({ host, appFiles, appData, language, dialog, scope
   function showEnvironmentWindow(environment: Environment): { page: Page; opened: boolean } {
     const open = environmentWindows.get(environment.path)
     if (open) {
-      bringToFront(open.window)
-      return { page: open.window.webContents, opened: false }
+      open.window.bringToFront()
+      return { page: open.window.page, opened: false }
     }
-    const window = createWindow(windowTitle(environment.name, 0), windowStateOf(appData, environment.path, log))
+    const state = windowStateOf(appData, environment.path, workAreas(), log)
+    const window = createWindow(windowTitle(environment.name, 0), state)
     rememberWindowState(appData, environment.path, window, log)
     askBeforeClosing(window)
     environmentWindows.set(environment.path, { window, environment })
     window.on('closed', () => environmentWindows.delete(environment.path))
-    return { page: window.webContents, opened: true }
+    return { page: window.page, opened: true }
   }
 
   /** Zoomt das Fenster der Seite aus dem Menü; die Fensterknöpfe aller Fenster gehen mit (app-rahmen/28). */
   function zoomPage(page: Pick<Page, 'id'>, step: ZoomStep): void {
-    const window = windowOf(page)
-    if (window) changeZoom(host, window, step, BrowserWindow.getAllWindows())
+    native.zoom(page, step)
   }
 
   function updateStartWindow(environments: RecentEnvironment[]): void {
-    if (startWindow) publish(startWindow.webContents, contract.recentChanged, environments)
+    if (startWindow) publish(startWindow.page, contract.recentChanged, environments)
   }
 
-  /** Port `WindowRegistry` über die Fenster von Electron (technik/118). Heraus gehen nur Seiten. */
+  /** Port `WindowRegistry` über die Fenster (technik/118). Heraus gehen nur Seiten. */
   const registry: WindowRegistry = {
     environmentOf(page) {
       for (const { window, environment } of environmentWindows.values()) {
-        if (!window.isDestroyed() && window.webContents.id === page.id) return environment
+        if (!window.isDestroyed() && window.page.id === page.id) return environment
       }
       return null
     },
 
     focusedPage() {
-      return BrowserWindow.getFocusedWindow()?.webContents ?? null
+      return native.focused()?.page ?? null
     },
 
     focusPage(pageId) {
-      const window = windowOf({ id: pageId })
-      if (window) bringToFront(window)
+      native.ofPage({ id: pageId })?.bringToFront()
     },
 
     pages() {
-      return BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).map((window) => window.webContents)
+      return native.all().map((window) => window.page)
     },
 
     environmentPages() {
-      return [...environmentWindows.values()].map(({ window, environment }) => ({ environment, page: window.webContents }))
+      return [...environmentWindows.values()].map(({ window, environment }) => ({
+        environment,
+        page: window.page
+      }))
     },
 
     startPage() {
-      return startWindow?.webContents ?? null
+      return startWindow?.page ?? null
     },
 
     closePage(pageId) {
-      windowOf({ id: pageId })?.close()
+      native.ofPage({ id: pageId })?.close()
     },
 
     setProgress(pageId, text) {
-      const window = windowOf({ id: pageId })
+      const window = native.ofPage({ id: pageId })
       if (!window) return
-      if (text === undefined) window.setProgressBar(-1)
-      else window.setProgressBar(2, { mode: 'indeterminate' })
-      setTitleProgress(pageId, window, text)
+      window.setBusy(text !== undefined)
+      titles.setTitleProgress(pageId, window, text)
     },
 
     showAttention(pageId, name, sessions) {
-      const window = windowOf({ id: pageId })
-      if (window) showAttention(host, pageId, window, name, sessions, log)
+      const window = native.ofPage({ id: pageId })
+      if (window)
+        showAttention(host, pageId, window, name, sessions, {
+          dock: (badge, bounce) => native.setDock(badge, bounce),
+          log
+        })
     }
   }
 
   return {
     registry,
-    isAppPage,
+    isAppPage: (url: string) => native.isAppPage(url),
+    /** Gehört der Absender einer Anfrage zu einem Fenster der App? Für `ipc/sender.ts`. */
+    hasAppWindow: (page: Pick<Page, 'id'>) => native.ofPage(page) !== null,
     bringAppToFront,
     showStartWindow,
     showEnvironmentWindow,

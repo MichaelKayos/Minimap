@@ -38,7 +38,10 @@ function choose(): void {
   emit('bug')
 }
 
-watch(() => props.disabled, (now) => now && hide(false))
+watch(
+  () => props.disabled,
+  (now) => now && hide(false)
+)
 </script>
 
 <template>
@@ -131,7 +134,7 @@ watch(() => props.disabled, (now) => now && hide(false))
   border-radius: var(--radius-m);
 }
 
-/* Der Rest des Eintrags steht für beide Menüs in WorkflowView.vue (`.workflow .menu-item`). */
+/* Der Rest des Eintrags steht für beide Menüs in styles/buttons.css (`.menu-item`). */
 .menu-item {
   display: flex;
   padding: 0 10px;

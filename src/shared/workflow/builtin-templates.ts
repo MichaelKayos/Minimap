@@ -32,7 +32,10 @@ import { defaultBoardPrompts, defaultFeaturePrompts, defaultPrompts } from './pr
 import type { SessionTemplate, TemplateEntry } from './templates'
 
 /** Was der eingebaute Satz von der Workflow-Konfiguration braucht. */
-type BuiltinSource = Pick<WorkflowConfig, 'columns' | 'mapping' | 'fallback' | 'sessionTarget' | 'prompt' | 'featurePrompt' | 'boardPrompt'>
+type BuiltinSource = Pick<
+  WorkflowConfig,
+  'columns' | 'mapping' | 'fallback' | 'sessionTarget' | 'prompt' | 'featurePrompt' | 'boardPrompt'
+>
 
 /** Die IDs des eingebauten Satzes, in der Folge, in der sie angelegt werden. */
 export const builtinTemplateIds = [
@@ -59,7 +62,10 @@ interface Words {
 }
 
 /** Die Texte der sechs Startvorlagen, je Sprache. Namen und Beschreibungen stehen im Katalog der Oberfläche. */
-const starters: Record<Language, Record<'neue-session' | 'grilling' | 'umsetzen' | 'review' | 'bug-diagnose' | 'recherche', Words>> = {
+const starters: Record<
+  Language,
+  Record<'neue-session' | 'grilling' | 'umsetzen' | 'review' | 'bug-diagnose' | 'recherche', Words>
+> = {
   de: {
     'neue-session': {
       prompt:
@@ -183,7 +189,15 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
     entries: TemplateEntry[],
     defaults: TemplateEntry[] = [],
     target?: string
-  ): SessionTemplate => ({ id, origin: 'builtin', ...labels[id], ...words, entries, defaults, ...(target === undefined ? {} : { target }) })
+  ): SessionTemplate => ({
+    id,
+    origin: 'builtin',
+    ...labels[id],
+    ...words,
+    entries,
+    defaults,
+    ...(target === undefined ? {} : { target })
+  })
   return [
     make('neue-session', own['neue-session'], ['feature-session'], ['feature-session']),
     make('grilling', own.grilling, ['ticket', 'new-feature']),
@@ -199,13 +213,21 @@ export function builtinTemplates(language: Language, source: BuiltinSource, adop
     ),
     make(
       'feature-klaeren',
-      { prompt: adoptPrompts ? configured(source.featurePrompt, defaultFeaturePrompts[language]) : defaultFeaturePrompts[language] },
+      {
+        prompt: adoptPrompts
+          ? configured(source.featurePrompt, defaultFeaturePrompts[language])
+          : defaultFeaturePrompts[language]
+      },
       ['new-feature'],
       ['new-feature']
     ),
     make(
       'feature-testen',
-      { prompt: adoptPrompts ? configured(source.boardPrompt, defaultBoardPrompts[language]) : defaultBoardPrompts[language] },
+      {
+        prompt: adoptPrompts
+          ? configured(source.boardPrompt, defaultBoardPrompts[language])
+          : defaultBoardPrompts[language]
+      },
       ['feature-session']
     ),
     // Session ohne Feature: keine ist Standard, der Hauptknopf startet ohne Vorlage.

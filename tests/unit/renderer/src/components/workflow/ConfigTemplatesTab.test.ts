@@ -9,7 +9,9 @@ type Workflow = ReturnType<typeof seedWorkflow>['workflow']
 
 /** Die Dateien im Speicher: schreibt wie der Hauptprozess und meldet den neuen Stand wie `templatesChanged`. */
 function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
-  const files = new Map<string, SessionTemplate>(existing.map((template) => [`${template.origin}:${template.id}`, template]))
+  const files = new Map<string, SessionTemplate>(
+    existing.map((template) => [`${template.origin}:${template.id}`, template])
+  )
   let counter = 0
   const publish = (): void => {
     const of = (origin: TemplateFileOrigin) => [...files.values()].filter((file) => file.origin === origin)
@@ -24,15 +26,33 @@ function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
       publish()
     },
     handlers: {
-      saveTemplate: vi.fn(({ origin, id, template, hash }: { origin: TemplateFileOrigin; id: string; template: Partial<SessionTemplate>; hash?: string | null }) => {
-        const current = files.get(`${origin}:${id}`)
-        if (hash === null && current) return Promise.resolve({ kind: 'exists' as const })
-        if (typeof hash === 'string' && current?.hash !== hash) return Promise.resolve({ kind: 'changed' as const })
-        const saved = { ...templateFile(id, { origin }), ...template, id, origin, hash: `h${++counter}` } as SessionTemplate
-        files.set(`${origin}:${id}`, saved)
-        publish()
-        return Promise.resolve({ kind: 'saved' as const, template: saved })
-      }),
+      saveTemplate: vi.fn(
+        ({
+          origin,
+          id,
+          template,
+          hash
+        }: {
+          origin: TemplateFileOrigin
+          id: string
+          template: Partial<SessionTemplate>
+          hash?: string | null
+        }) => {
+          const current = files.get(`${origin}:${id}`)
+          if (hash === null && current) return Promise.resolve({ kind: 'exists' as const })
+          if (typeof hash === 'string' && current?.hash !== hash) return Promise.resolve({ kind: 'changed' as const })
+          const saved = {
+            ...templateFile(id, { origin }),
+            ...template,
+            id,
+            origin,
+            hash: `h${++counter}`
+          } as SessionTemplate
+          files.set(`${origin}:${id}`, saved)
+          publish()
+          return Promise.resolve({ kind: 'saved' as const, template: saved })
+        }
+      ),
       deleteTemplate: vi.fn(({ origin, id, hash }: { origin: TemplateFileOrigin; id: string; hash?: string }) => {
         const current = files.get(`${origin}:${id}`)
         if (!current) return Promise.resolve({ kind: 'missing' as const })
@@ -41,11 +61,18 @@ function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
         publish()
         return Promise.resolve({ kind: 'deleted' as const })
       }),
-      planTemplates: vi.fn(({ origin }: { origin: TemplateFileOrigin }) => Promise.resolve(planOf(workflow, files, origin))),
+      planTemplates: vi.fn(({ origin }: { origin: TemplateFileOrigin }) =>
+        Promise.resolve(planOf(workflow, files, origin))
+      ),
       seedTemplates: vi.fn(({ origin }: { origin: TemplateFileOrigin }) => {
         const entries = planOf(workflow, files, origin)
         for (const entry of entries) {
-          if (entry.action === 'create') files.set(`${origin}:${entry.id}`, { ...workflow.builtinTemplates.find(({ id }) => id === entry.id)!, origin, hash: `h${++counter}` })
+          if (entry.action === 'create')
+            files.set(`${origin}:${entry.id}`, {
+              ...workflow.builtinTemplates.find(({ id }) => id === entry.id)!,
+              origin,
+              hash: `h${++counter}`
+            })
         }
         publish()
         return Promise.resolve(entries)
@@ -55,24 +82,34 @@ function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
 }
 
 function planOf(workflow: Workflow, files: Map<string, SessionTemplate>, origin: TemplateFileOrigin): SeedEntry[] {
-  return workflow.builtinTemplates.map(({ id }) => (files.has(`${origin}:${id}`) ? { id, action: 'skip', reason: 'exists' } : { id, action: 'create' }) as SeedEntry)
+  return workflow.builtinTemplates.map(
+    ({ id }) =>
+      (files.has(`${origin}:${id}`) ? { id, action: 'skip', reason: 'exists' } : { id, action: 'create' }) as SeedEntry
+  )
 }
 
 function mountTab(existing: SessionTemplate[] = []) {
   const seeded = seedWorkflow()
   const files = fakeFiles(seeded.workflow, existing)
   const notice = vi.spyOn(useNoticesStore(seeded.pinia), 'showNotice').mockImplementation(() => undefined)
-  const mounted = mountWithApp(ConfigTemplatesTab, { pinia: seeded.pinia, api: { workflow: files.handlers as never }, attach: true })
+  const mounted = mountWithApp(ConfigTemplatesTab, {
+    pinia: seeded.pinia,
+    api: { workflow: files.handlers as never },
+    attach: true
+  })
   return { ...mounted, ...seeded, files: files.files, outside: files.outside, notice }
 }
 
 type Wrapper = ReturnType<typeof mountTab>['wrapper']
 const items = (wrapper: Wrapper) => wrapper.findAll('.template-list .template-item')
-const itemNamed = (wrapper: Wrapper, name: string) => items(wrapper).find((item) => item.get('.item-name').text() === name)!
+const itemNamed = (wrapper: Wrapper, name: string) =>
+  items(wrapper).find((item) => item.get('.item-name').text() === name)!
 const named = (wrapper: Wrapper, text: string) => wrapper.findAll('button').find((b) => b.text() === text)
-const field = (wrapper: Wrapper, caption: string) => wrapper.findAll('label.field').find((label) => label.get('.caption').text().startsWith(caption))!
+const field = (wrapper: Wrapper, caption: string) =>
+  wrapper.findAll('label.field').find((label) => label.get('.caption').text().startsWith(caption))!
 const prompt = (wrapper: Wrapper) => wrapper.get('#template-prompt')
-const entryRow = (wrapper: Wrapper, name: string) => wrapper.findAll('.entry-row').find((row) => row.get('.entry-toggle').text() === name)!
+const entryRow = (wrapper: Wrapper, name: string) =>
+  wrapper.findAll('.entry-row').find((row) => row.get('.entry-toggle').text() === name)!
 
 async function startNewTemplate(wrapper: Wrapper, name: string, origin: 'repo' | 'local' = 'repo'): Promise<void> {
   await named(wrapper, 'Neue Vorlage')!.trigger('click')
@@ -85,19 +122,33 @@ describe('ConfigTemplatesTab: Liste', () => {
     const { wrapper } = mountTab()
     expect(items(wrapper).map((item) => item.get('.item-name').text())).toContain('Bug-Diagnose')
     expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
-    expect(wrapper.get('.seed-text').text()).toBe('Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.')
+    expect(wrapper.get('.seed-text').text()).toBe(
+      'Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.'
+    )
     wrapper.unmount()
   })
 
   it('zeigt je Zeile Herkunft, Standard und die Einstiege, und öffnet die erste', () => {
-    const repo = templateFile('bauen', { name: 'Bauen', entries: ['ticket', 'new-ticket'], defaults: ['ticket'], prompt: 'BAUEN' })
+    const repo = templateFile('bauen', {
+      name: 'Bauen',
+      entries: ['ticket', 'new-ticket'],
+      defaults: ['ticket'],
+      prompt: 'BAUEN'
+    })
     const lokal = templateFile('privat', { origin: 'local', name: 'Privat', entries: [], prompt: 'P' })
-    const { wrapper } = mountTab([{ ...repo, hash: 'a' }, { ...lokal, hash: 'b' }])
+    const { wrapper } = mountTab([
+      { ...repo, hash: 'a' },
+      { ...lokal, hash: 'b' }
+    ])
     expect(named(wrapper, 'Vorlagen anlegen …')).toBeUndefined()
     const bauen = itemNamed(wrapper, 'Bauen')
     expect(bauen.findAll('.chip').map((chip) => chip.text())).toEqual(['Standard', 'Repo'])
     expect(bauen.get('.item-line').text()).toBe('Ticket, Neues Ticket')
-    expect(itemNamed(wrapper, 'Privat').findAll('.chip').map((chip) => chip.text())).toEqual(['Lokal'])
+    expect(
+      itemNamed(wrapper, 'Privat')
+        .findAll('.chip')
+        .map((chip) => chip.text())
+    ).toEqual(['Lokal'])
     expect(itemNamed(wrapper, 'Privat').get('.item-line').text()).toBe('nirgends angeboten')
     expect(items(wrapper).some((item) => item.attributes('aria-current') === 'true')).toBe(true)
     expect(wrapper.get('.editor').text()).toContain('Gespeichert')
@@ -106,9 +157,21 @@ describe('ConfigTemplatesTab: Liste', () => {
 
   it('nennt Dateien, die nicht taugen', async () => {
     const { wrapper, workflow } = mountTab()
-    workflow.templateLists = { repo: [], local: [], invalid: [{ origin: 'repo', file: 'kaputt.md' }, { origin: 'local', file: 'schlecht.md' }] }
+    workflow.templateLists = {
+      repo: [],
+      local: [],
+      invalid: [
+        { origin: 'repo', file: 'kaputt.md' },
+        { origin: 'local', file: 'schlecht.md' }
+      ]
+    }
     await settle()
-    expect(wrapper.get('.invalid').findAll('code').map((c) => c.text())).toEqual(['.minimap/templates/kaputt.md', '(Benutzerdaten)/templates/schlecht.md'])
+    expect(
+      wrapper
+        .get('.invalid')
+        .findAll('code')
+        .map((c) => c.text())
+    ).toEqual(['.minimap/templates/kaputt.md', '(Benutzerdaten)/templates/schlecht.md'])
     wrapper.unmount()
   })
 })
@@ -168,7 +231,13 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     expect(api.workflow.saveTemplate).toHaveBeenCalledWith({
       origin: 'repo',
       id: 'mein-bug-check',
-      template: { name: 'Mein Bug-Check', description: '', entries: ['ticket', 'new-bug'], defaults: ['new-bug'], prompt: '/diagnosing-bugs {{datei}}' },
+      template: {
+        name: 'Mein Bug-Check',
+        description: '',
+        entries: ['ticket', 'new-bug'],
+        defaults: ['new-bug'],
+        prompt: '/diagnosing-bugs {{datei}}'
+      },
       hash: null
     })
     expect(api.workflow.seedTemplates).not.toHaveBeenCalled()
@@ -247,7 +316,10 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
   })
 
   it('sagt bei einer lokalen Vorlage gleicher ID, dass sie die Repo-Vorlage verdeckt', () => {
-    const { wrapper } = mountTab([{ ...eigene[0]! }, { ...templateFile('a', { name: 'A lokal', origin: 'local', entries: ['ticket'], prompt: 'L' }), hash: 'l1' }])
+    const { wrapper } = mountTab([
+      { ...eigene[0]! },
+      { ...templateFile('a', { name: 'A lokal', origin: 'local', entries: ['ticket'], prompt: 'L' }), hash: 'l1' }
+    ])
     expect(itemNamed(wrapper, 'A').get('.item-line').text()).toContain('von lokaler Vorlage überschrieben')
     wrapper.unmount()
   })
@@ -317,12 +389,16 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
 
   it('zeigt, was nicht gespeichert werden konnte, und lässt den Entwurf stehen', async () => {
     const { wrapper, api } = mountTab(eigene)
-    api.workflow.saveTemplate.mockResolvedValueOnce({ kind: 'failed', message: 'Platte voll' })
+    api.workflow.saveTemplate.mockResolvedValueOnce({
+      kind: 'failed',
+      reason: 'no-space',
+      entry: '.minimap/templates/b.md'
+    })
     await itemNamed(wrapper, 'B').trigger('click')
     await prompt(wrapper).setValue('Geändert')
     await wrapper.vm.save()
     await settle()
-    expect(wrapper.get('.error').text()).toContain('Platte voll')
+    expect(wrapper.get('.error').text()).toContain('Es ist kein Speicherplatz mehr frei.')
     expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Geändert')
     wrapper.unmount()
   })

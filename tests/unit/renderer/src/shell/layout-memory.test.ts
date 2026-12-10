@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { panes, single, split, type Layout } from '../../../../../src/renderer/src/shell/layout'
-import { fromStored, miniature, refresh, resolveWith, storedPaneCount, toStored } from '../../../../../src/renderer/src/shell/layout-memory'
+import {
+  fromStored,
+  miniature,
+  refresh,
+  resolveWith,
+  storedPaneCount,
+  toStored
+} from '../../../../../src/renderer/src/shell/layout-memory'
 import type { StoredLayout } from '../../../../../src/shared/contract/stored-layout'
 import type { Session } from '../../../../../src/shared/session'
 import { session } from '../../../builders'
@@ -38,7 +45,15 @@ describe('toStored (app-rahmen/43)', () => {
   it('merkt Baum, Inhalte mit Pfad relativ zur Umgebung, Anteile und das aktive Feld als Stelle, ohne IDs', () => {
     const layout = split(single('p4', file('docs/notiz.md')), 'p4', 'right', 'p7', terminal('a'))
     expect(toStored(layout)).toEqual({
-      root: { kind: 'split', direction: 'row', children: [{ kind: 'pane', content: file('docs/notiz.md') }, { kind: 'pane', content: terminal('a') }], shares: [50, 50] },
+      root: {
+        kind: 'split',
+        direction: 'row',
+        children: [
+          { kind: 'pane', content: file('docs/notiz.md') },
+          { kind: 'pane', content: terminal('a') }
+        ],
+        shares: [50, 50]
+      },
       active: 1
     })
   })
@@ -60,13 +75,25 @@ describe('fromStored: das Laden (app-rahmen/43)', () => {
   })
 
   it('zeigt eine inzwischen beendete Session als Leseansicht im selben Feld', () => {
-    const layout = fromStored(remembered, 1, resolveWith([running('a'), session({ id: 'b', location: 'nowhere', status: 'ended' })], readOnly))
-    expect(contents(layout)).toEqual([file('docs/notiz.md'), terminal('a'), { kind: 'session', id: 'b', reading: true }])
+    const layout = fromStored(
+      remembered,
+      1,
+      resolveWith([running('a'), session({ id: 'b', location: 'nowhere', status: 'ended' })], readOnly)
+    )
+    expect(contents(layout)).toEqual([
+      file('docs/notiz.md'),
+      terminal('a'),
+      { kind: 'session', id: 'b', reading: true }
+    ])
     expect(layout?.active).toBe('p3')
   })
 
   it('lässt eine gelöschte Datei und eine archivierte Session wegfallen; die Nachbarn bekommen den Platz', () => {
-    const layout = fromStored(remembered, 1, resolveWith([running('a', { archived: true }), running('b')], readOnly, { missing: new Set(['docs/notiz.md']) }))!
+    const layout = fromStored(
+      remembered,
+      1,
+      resolveWith([running('a', { archived: true }), running('b')], readOnly, { missing: new Set(['docs/notiz.md']) })
+    )!
     expect(contents(layout)).toEqual([terminal('b')])
     expect(layout.root).toEqual({ kind: 'pane', id: 'p3', content: terminal('b') })
     expect(layout.active).toBe('p3')
@@ -87,18 +114,28 @@ describe('fromStored: das Laden (app-rahmen/43)', () => {
   })
 
   it('gibt keine Anordnung, wenn alles wegfällt', () => {
-    expect(fromStored(remembered, 1, resolveWith([], readOnly, { missing: new Set(['docs/notiz.md']) }))).toBeUndefined()
+    expect(
+      fromStored(remembered, 1, resolveWith([], readOnly, { missing: new Set(['docs/notiz.md']) }))
+    ).toBeUndefined()
   })
 
   it('verteilt Anteile neu, die nicht 100 ergeben', () => {
     const odd: StoredLayout = { ...remembered, root: { ...remembered.root, shares: [1, 3] } as StoredLayout['root'] }
-    expect(fromStored(odd, 1, resolveWith([running('a'), running('b')], readOnly))?.root).toMatchObject({ shares: [25, 75] })
+    expect(fromStored(odd, 1, resolveWith([running('a'), running('b')], readOnly))?.root).toMatchObject({
+      shares: [25, 75]
+    })
   })
 })
 
 describe('refresh', () => {
   it('behält mit keepUnknown Sessions, die die Liste noch nicht kennt, und schließt eine doppelte', () => {
-    const layout = split(split(single('p1', terminal('x')), 'p1', 'right', 'p2', terminal('a')), 'p2', 'right', 'p3', terminal('a2'))
+    const layout = split(
+      split(single('p1', terminal('x')), 'p1', 'right', 'p2', terminal('a')),
+      'p2',
+      'right',
+      'p3',
+      terminal('a2')
+    )
     const today = refresh(layout, resolveWith([running('a2', { replaces: ['a'] })], readOnly, { keepUnknown: true }))
     expect(contents(today)).toEqual([terminal('x'), terminal('a2')])
   })

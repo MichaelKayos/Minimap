@@ -91,7 +91,10 @@ describe('rememberEnvironment', () => {
     vi.setSystemTime(100)
     rememberEnvironment(data, '/a')
 
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual([{ path: '/a', openedAt: 100 }])
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
+      entries: [{ path: '/a', openedAt: 100 }]
+    })
   })
 })
 
@@ -160,7 +163,10 @@ describe('restoreEnvironment (U19)', () => {
 
 describe('markMissing (U19)', () => {
   it('markiert nur Einträge, deren Ordner fehlt', () => {
-    const list = [{ path: '/da', name: 'da', openedAt: 2 }, { path: '/weg', name: 'weg', openedAt: 1 }]
+    const list = [
+      { path: '/da', name: 'da', openedAt: 2 },
+      { path: '/weg', name: 'weg', openedAt: 1 }
+    ]
 
     expect(markMissing(list, (path) => path === '/da')).toEqual([
       { path: '/da', name: 'da', openedAt: 2 },

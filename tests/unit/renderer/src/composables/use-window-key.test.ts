@@ -24,7 +24,11 @@ function listen(options: WindowKeyOptions = {}): ReturnType<typeof vi.fn> {
   return handler
 }
 
-const press = (key = 'Escape', type: 'keydown' | 'keyup' = 'keydown', target: EventTarget = document.body): KeyboardEvent => {
+const press = (
+  key = 'Escape',
+  type: 'keydown' | 'keyup' = 'keydown',
+  target: EventTarget = document.body
+): KeyboardEvent => {
   const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true })
   target.dispatchEvent(event)
   return event

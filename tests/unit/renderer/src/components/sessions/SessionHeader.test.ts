@@ -34,7 +34,13 @@ function menuItem(wrapper: VueWrapper, label: string) {
   return wrapper.findAll('[role="menuitem"]').find((item) => item.text() === label)!
 }
 
-const finished = session({ id: 's1', title: 'Fertige Session', status: 'free', location: 'background', model: 'claude-opus-5' })
+const finished = session({
+  id: 's1',
+  title: 'Fertige Session',
+  status: 'free',
+  location: 'background',
+  model: 'claude-opus-5'
+})
 
 describe('SessionHeader', () => {
   it('zeigt Titel, Status und Model ganz', () => {
@@ -46,7 +52,10 @@ describe('SessionHeader', () => {
   })
 
   it('ohne Herkunft „–“ mit dem Tooltip „Herkunft unbekannt.“ (sessions/40)', () => {
-    const { wrapper } = header({ sessionId: 's1', sessions: [session({ id: 's1', title: 'X', status: 'free', location: 'terminal' })] })
+    const { wrapper } = header({
+      sessionId: 's1',
+      sessions: [session({ id: 's1', title: 'X', status: 'free', location: 'terminal' })]
+    })
     const origin = wrapper.get('.facts span[title="Herkunft unbekannt."]')
     expect(origin.text()).toBe('–')
   })
@@ -80,7 +89,12 @@ describe('SessionHeader', () => {
   })
 
   it('nennt eine unbenannte Session wie die Kachel', () => {
-    const unnamed = session({ id: 's1', status: 'free', location: 'background', lastMessage: 'Ich habe die Tests angesehen und zwei Fehler gefunden.' })
+    const unnamed = session({
+      id: 's1',
+      status: 'free',
+      location: 'background',
+      lastMessage: 'Ich habe die Tests angesehen und zwei Fehler gefunden.'
+    })
     const { wrapper } = header({ sessionId: 's1', sessions: [unnamed] })
     expect(wrapper.get('h1').text()).toMatch(/^Unbenannte Session: Ich habe die Tests angesehen und/)
   })
@@ -114,9 +128,12 @@ describe('SessionHeader', () => {
   })
 
   it('eine eben gestartete Session heißt „startet“, bis die Erkennung ihren Status kennt', () => {
-    const { wrapper } = header({ sessionId: 's1', sessions: [session({ id: 's1', location: 'background' })] }, (terminals) => {
-      terminals.builds.set('s1', startBuild(0, { name: 'Wunsch' }))
-    })
+    const { wrapper } = header(
+      { sessionId: 's1', sessions: [session({ id: 's1', location: 'background' })] },
+      (terminals) => {
+        terminals.builds.set('s1', startBuild(0, { name: 'Wunsch' }))
+      }
+    )
     expect(wrapper.get('h1').text()).toBe('Wunsch')
     expect(wrapper.get('.status-word').text()).toBe('startet')
   })
@@ -143,7 +160,12 @@ describe('SessionHeader', () => {
   it('in einer Anordnung mit mehreren Feldern: ✕ schließt das Feld, und die Kopfzeile des aktiven ist hervorgehoben', async () => {
     const { wrapper } = header({ sessionId: 's1', sessions: [finished], pane: 'p1' })
     const mainView = useViewStore()
-    mainView.set(openView({ kind: 'session', id: 's1', reading: false }, { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'base' }))
+    mainView.set(
+      openView(
+        { kind: 'session', id: 's1', reading: false },
+        { side: 'right', content: { kind: 'file', path: 'a.md' }, active: 'base' }
+      )
+    )
     await wrapper.vm.$nextTick()
     expect(wrapper.classes()).toContain('active-pane')
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')

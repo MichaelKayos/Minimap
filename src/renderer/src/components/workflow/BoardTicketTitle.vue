@@ -13,7 +13,9 @@ import { canWorkOn } from './board-view'
 const props = defineProps<{ ticket: Ticket }>()
 const workflow = useWorkflowStore()
 const current = computed(() => props.ticket.path === workflow.ticketPath || undefined)
-const moveKeys = (['ticket-move-back', 'ticket-move-forward'] as const).map((id) => ariaKeys(commandKeys(api.host.id, id))).join(' ')
+const moveKeys = (['ticket-move-back', 'ticket-move-forward'] as const)
+  .map((id) => ariaKeys(commandKeys(api.host.id, id)))
+  .join(' ')
 const shortcuts = computed(() => (canWorkOn(props.ticket, workflow.feature) ? moveKeys : undefined))
 </script>
 

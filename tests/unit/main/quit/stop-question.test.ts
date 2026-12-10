@@ -3,7 +3,10 @@ import type { WebContents } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import type { StopQuestion } from '../../../../src/shared/session'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import { askStop, stopAnswerReceived } from '../../../../src/main/quit/stop-question'
+import { createStopQuestion } from '../../../../src/main/quit/stop-question'
+
+/** Die Rückfrage mit ihrem Zustand, wie der Zusammenbau sie baut (technik/170). */
+const { askStop, stopAnswerReceived } = createStopQuestion()
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())

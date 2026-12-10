@@ -7,9 +7,11 @@
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { api } from '../app/api'
 import { directionOfButton, directionOfKey, keyBelongsToTerminal } from '../shell/history-keys'
-import { terminalOf } from '../shell/main-view'
-import { layoutKey, panes, replace, type Content } from '../shell/layout'
+import { layoutOf, terminalOf } from '../shell/main-view'
+import { leavingPanes, paneById, type Content } from '../shell/layout'
+import { refresh, resolveWith, type Resolve } from '../shell/layout-memory'
 import { useDragStore } from '../stores/drag'
+import { useLeaveGuardsStore } from '../stores/leave-guards'
 import { useSessionsStore } from '../stores/sessions'
 import { isReadOnly, useTerminalsStore } from '../stores/terminals'
 import { useViewStore } from '../stores/view'
@@ -17,10 +19,10 @@ import { useViewHistoryStore } from '../stores/view-history'
 import { useWorkflowStore } from '../stores/workflow'
 import { contentsOf, historyView, viewKey, type View } from '../shell/view-history'
 import { useWindowKey } from './use-window-key'
-import { isFullscreen } from '../shell/workspace-view'
 
 export function useViewHistory(): void {
   const terminals = useTerminalsStore()
+  const guards = useLeaveGuardsStore()
   const drag = useDragStore()
   const workflow = useWorkflowStore()
   const sessions = useSessionsStore()
@@ -29,39 +31,56 @@ export function useViewHistory(): void {
 
   const current = computed(() => historyView(shown.view))
 
-  const sessionOf = (id: string) => sessions.sessions?.find((one) => one.id === id)
-  /** Die Session gibt es noch (oder die Liste ist noch nicht da). */
-  const sessionExists = (id: string): boolean => !sessions.sessions || !!sessionOf(id)
   const featureExists = (id: string): boolean => workflow.features.some((one) => one.id === id)
 
   /** Das Epic gibt es noch: eingetragen oder von einem Feature genannt (solange Konfiguration und Stand fehlen, gilt es). */
   const epicExists = (id: string): boolean =>
-    !workflow.config || !workflow.snapshot || workflow.config.epics.some((one) => one.id === id) || workflow.features.some((one) => one.epic === id)
+    !workflow.config ||
+    !workflow.snapshot ||
+    workflow.config.epics.some((one) => one.id === id) ||
+    workflow.features.some((one) => one.epic === id)
+
+  /**
+   * Wie ein Inhalt heute aufgeht, wie beim Laden der gemerkten Anordnung
+   * (app-rahmen/43): unter der neuen ID seiner Session, als Leseansicht, wenn
+   * sie hier nicht laufen kann; Archiviertes und Dateien aus `missing` fallen
+   * weg. Solange die Liste der Sessions fehlt, bleiben alle.
+   */
+  function resolveToday(missing?: ReadonlySet<string>): Resolve {
+    return resolveWith(sessions.sessions ?? [], isReadOnly, {
+      keepUnknown: !sessions.sessions,
+      ...(missing ? { missing } : {})
+    })
+  }
 
   function resolves(view: View): boolean {
     if (view.kind === 'features') return !view.epic || epicExists(view.epic)
     if (view.kind === 'board') return featureExists(view.feature) && (!view.epic || epicExists(view.epic))
     if (view.kind !== 'open') return true
     if (view.via?.kind === 'board' && !featureExists(view.via.feature)) return false
-    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic)) return false
-    return contentsOf(view).every((content) => content.kind === 'file' || sessionExists(content.id))
+    if ((view.via?.kind === 'board' || view.via?.kind === 'features') && view.via.epic && !epicExists(view.via.epic))
+      return false
+    // Eine Anordnung, von der noch etwas bleibt; was es nicht mehr gibt, fällt beim Wiederherstellen weg.
+    return !!refresh(view.layout, resolveToday())
   }
 
-  /** Eine Session geht heute so auf, wie ein Klick sie öffnet: als Terminal nur, wenn sie hier laufen kann. */
-  function today(content: Content): Content {
-    if (content.kind !== 'session') return content
-    const session = sessionOf(content.id)
-    return session ? { ...content, reading: isReadOnly(session) } : content
+  /** Die Dateien der Ansicht, die es nicht mehr gibt. Scheitert die Nachfrage, gelten alle als da. */
+  async function missingFiles(view: View): Promise<Set<string>> {
+    const paths = contentsOf(view).flatMap((content) => (content.kind === 'file' ? [content.path] : []))
+    if (!paths.length) return new Set()
+    return new Set(await api.app.missingFiles(paths).catch(() => []))
   }
 
-  /** Die Ansicht mit dem heutigen Stand ihrer Sessions. */
-  function restored(view: View): View {
+  /**
+   * Die Ansicht, wie es sie heute gibt (app-rahmen/44): Inhalte, die es nicht
+   * mehr gibt, fallen weg, und ihre Nachbarn bekommen den Platz. Bleibt nichts,
+   * gibt es keine Anordnung, nur das Board darunter oder das Raster.
+   */
+  async function restored(view: View): Promise<View> {
     if (view.kind !== 'open') return view
-    const layout = panes(view.layout).reduce(
-      (now, pane) => (pane.content ? replace(now, pane.id, today(pane.content)) : now),
-      view.layout
-    )
-    return { ...view, layout }
+    const layout = refresh(view.layout, resolveToday(await missingFiles(view)))
+    if (layout) return { ...view, layout }
+    return view.via ?? { kind: 'grid' }
   }
 
   /** Läuft eine Session schon in einem anderen Fenster, geht es dorthin, und hier bleibt alles. */
@@ -73,18 +92,27 @@ export function useViewHistory(): void {
     return false
   }
 
-  async function show(view: View): Promise<void> {
+  /**
+   * Zurück und Vor (app-rahmen/44): baut die Anordnung aus dem Eintrag auf. Was
+   * dabei sein Feld verlässt, verlässt es wirklich; eine Datei mit Änderungen
+   * darunter fragt vorher, und „Abbrechen“ lässt alles, wie es war (`false`).
+   * Führt der Schritt aus der Anordnung heraus, bleibt sie behalten wie bei
+   * Zurück zum Raster und fragt nichts.
+   */
+  async function show(view: View): Promise<boolean> {
     drag.closePicker()
-    // Erst aus dem Vollbild; die Anordnung bleibt dabei erhalten (app-rahmen/43).
-    await terminals.back()
-    if (isFullscreen(shown)) return
-    const target = restored(view)
-    // Ist es die behaltene Anordnung, kommt sie zurück, wie sie ist (dieselben Felder, samt ungespeicherten Änderungen).
-    if (target.kind === 'open' && shown.parked && layoutKey(target.layout) === layoutKey(shown.parked)) return shown.set({ ...target, layout: shown.parked })
-    if (await shownElsewhere(target)) return
-    // Eine andere Anordnung löst die behaltene ab: Ungespeichertes darin fragt vorher (bis app-rahmen/44).
-    if (target.kind === 'open' && !(await terminals.dropArrangement())) return
+    const target = await restored(view)
+    if (await shownElsewhere(target)) return false
+    const before = shown.arrangement
+    const after = layoutOf(target)
+    const leaving = after ? leavingPanes(before, after) : []
+    if (leaving.length && !(await guards.confirm(leaving))) return false
+    const left: (Content | undefined)[] = before ? leaving.map((id) => paneById(before, id)?.content) : []
+    // Die neue Session beim Start geht, wie beim Zurück aus ihrem Vollbild.
+    if (shown.newSessionShown) await terminals.back()
     shown.set(target)
+    terminals.releaseLeft(left)
+    return true
   }
 
   // Jede neue Ansicht kommt in den Verlauf, nach einer Atempause: Mancher

@@ -4,6 +4,7 @@
  * erst), was das Ergebnis des Hauptprozesses für den Dialog heißt und wie die
  * Anfragen aussehen.
  */
+import { fileProblemMessage } from '../../shell/readable-error'
 import { folderSlug } from '../../../../shared/workflow/markdown'
 import type { CreateResult } from '../../../../shared/workflow/model'
 import { FEATURE_SLUG, isReservedName } from '../../../../shared/workflow/paths'
@@ -51,13 +52,25 @@ export function featureSubject(root: string, fields: FeatureFields, firstTicketT
   const path = `${root}/${shownSlug(fields)}`
   return {
     kind: 'feature',
-    feature: { title: fields.title.trim(), path, description: fields.description.trim(), ticket: `${path}/issues/01-${folderSlug(firstTicketTitle)}.md` }
+    feature: {
+      title: fields.title.trim(),
+      path,
+      description: fields.description.trim(),
+      ticket: `${path}/issues/01-${folderSlug(firstTicketTitle)}.md`
+    }
   }
 }
 
 /** Die Anfrage an den Hauptprozess. */
 export function createFeatureRequest(fields: FeatureFields, complete: boolean, startSession: boolean, epic?: string) {
-  return { slug: shownSlug(fields), title: fields.title.trim(), description: fields.description.trim(), complete, startSession, ...(epic ? { epic } : {}) }
+  return {
+    slug: shownSlug(fields),
+    title: fields.title.trim(),
+    description: fields.description.trim(),
+    complete,
+    startSession,
+    ...(epic ? { epic } : {})
+  }
 }
 
 /** Was ein Ergebnis, das nicht „angelegt“ ist, dem Dialog sagt; der Text kommt aus dem Katalog. */
@@ -70,7 +83,7 @@ type FeatureFailure =
 
 export function featureFailure(result: Exclude<CreateResult, { kind: 'created' }>): FeatureFailure {
   if (result.kind === 'exists') return { kind: 'exists' }
-  if (result.kind === 'failed') return { kind: 'partial', message: result.message, created: result.created }
+  if (result.kind === 'failed') return { kind: 'partial', message: fileProblemMessage(result), created: result.created }
   if (result.reason === 'reserved') return { kind: 'reserved' }
   return result.reason === 'root' ? { kind: 'invalidRoot' } : { kind: 'invalidName' }
 }

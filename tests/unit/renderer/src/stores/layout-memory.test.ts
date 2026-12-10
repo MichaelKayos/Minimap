@@ -1,13 +1,17 @@
 /** Die Anordnung je Umgebung im Fenster: laden, behalten, melden (app-rahmen/43). */
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportError } from '../../../../../src/renderer/src/shell/report-error'
+import type { Layout } from '../../../../../src/renderer/src/shell/layout'
 import { useLayoutMemoryStore } from '../../../../../src/renderer/src/stores/layout-memory'
 import { useSessionsStore } from '../../../../../src/renderer/src/stores/sessions'
 import { useViewStore } from '../../../../../src/renderer/src/stores/view'
-import type { StoredLayout } from '../../../../../src/shared/contract/stored-layout'
+import { MAX_STORED_PANES, type StoredLayout } from '../../../../../src/shared/contract/stored-layout'
 import { openView, session } from '../../../builders'
 import { fakeApi } from '../../../api-module'
+
+vi.mock('../../../../../src/renderer/src/shell/report-error', () => ({ reportError: vi.fn() }))
 
 const remembered: StoredLayout = {
   root: {
@@ -24,6 +28,7 @@ const remembered: StoredLayout = {
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  vi.mocked(reportError).mockClear()
 })
 
 describe('Anordnung je Umgebung (app-rahmen/43)', () => {
@@ -74,7 +79,10 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     answer({ layout: remembered, missing: [] })
     await flushPromises()
     expect(view.activeFile).toBe('neu.md')
-    expect(fakeApi().app.setLayout).toHaveBeenLastCalledWith({ root: { kind: 'pane', content: { kind: 'file', path: 'neu.md' } }, active: 0 })
+    expect(fakeApi().app.setLayout).toHaveBeenLastCalledWith({
+      root: { kind: 'pane', content: { kind: 'file', path: 'neu.md' } },
+      active: 0
+    })
   })
 
   it('merkt jede Änderung, auch hinter dem Raster; das Vergrößern nicht; ohne Felder null', async () => {
@@ -96,5 +104,31 @@ describe('Anordnung je Umgebung (app-rahmen/43)', () => {
     view.dispatch({ type: 'leave' })
     await flushPromises()
     expect(fakeApi().app.setLayout).toHaveBeenLastCalledWith(null)
+  })
+
+  it('passt eine Anordnung nicht mehr in die Datei, bleibt die gemerkte und die App meldet es einmal', async () => {
+    fakeApi().app.layout.mockResolvedValue(null)
+    const view = useViewStore()
+    useLayoutMemoryStore().follow()
+    await flushPromises()
+    const columns = (count: number): Layout => ({
+      root: {
+        kind: 'split',
+        direction: 'row',
+        children: Array.from({ length: count }, (_none, at) => ({
+          kind: 'pane' as const,
+          id: `p${at + 1}`,
+          content: { kind: 'file' as const, path: `f${at}.md` }
+        })),
+        shares: Array.from({ length: count }, () => 100 / count)
+      },
+      active: 'p1'
+    })
+    view.dispatch({ type: 'arrange', layout: columns(MAX_STORED_PANES + 1) })
+    await flushPromises()
+    view.dispatch({ type: 'activate', pane: 'p2' })
+    await flushPromises()
+    expect(fakeApi().app.setLayout).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledTimes(1)
   })
 })

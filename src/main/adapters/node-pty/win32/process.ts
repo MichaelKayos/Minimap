@@ -13,12 +13,14 @@ import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
 const port = process.parentPort
 if (port) {
   // Was den Helfer beendet, steht mit Stack im Protokoll des Hauptprozesses.
-  process.on('uncaughtException', (error) => fatalExit(error, {
-    post: (message) => port.postMessage(message),
-    writeStderr: (text) => process.stderr.write(text),
-    exit: (code) => process.exit(code),
-    defer: (run) => setImmediate(run)
-  }))
+  process.on('uncaughtException', (error) =>
+    fatalExit(error, {
+      post: (message) => port.postMessage(message),
+      writeStderr: (text) => process.stderr.write(text),
+      exit: (code) => process.exit(code),
+      defer: (run) => setImmediate(run)
+    })
+  )
   const require = createRequire(import.meta.url)
   const packageFile = require.resolve('node-pty/package.json')
   // node-pty braucht beide Dateien: conpty.dll startet OpenConsole.exe daneben.

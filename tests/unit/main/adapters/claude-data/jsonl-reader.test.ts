@@ -23,23 +23,24 @@ describe('Model, letzte Nachricht und Weiterführung', () => {
 
 describe('Fehlertoleranz', () => {
   it('übergeht kaputte, unbekannte und halb geschriebene Zeilen', () => {
-    const text = transcript(
-      lines.assistantText,
-      'kein JSON',
-      'null',
-      '[1,2]',
-      '"nur Text"',
-      '',
-      '{"type":"etwas-neues","message":{"content":"nicht zeigen"}}',
-      '{"type":"user"}',
-      '{"type":"user","message":null}',
-      '{"type":"user","message":{"content":42}}',
-      '{"type":"user","message":{"content":[null,7,{"type":"text"},{"type":"text","text":5}]}}',
-      '{"type":"assistant","message":{"model":123,"content":{}}}',
-      lines.systemLine,
-      lines.customTitle,
-      lines.queueOperation
-    ) + lines.userString.slice(0, 80)
+    const text =
+      transcript(
+        lines.assistantText,
+        'kein JSON',
+        'null',
+        '[1,2]',
+        '"nur Text"',
+        '',
+        '{"type":"etwas-neues","message":{"content":"nicht zeigen"}}',
+        '{"type":"user"}',
+        '{"type":"user","message":null}',
+        '{"type":"user","message":{"content":42}}',
+        '{"type":"user","message":{"content":[null,7,{"type":"text"},{"type":"text","text":5}]}}',
+        '{"type":"assistant","message":{"model":123,"content":{}}}',
+        lines.systemLine,
+        lines.customTitle,
+        lines.queueOperation
+      ) + lines.userString.slice(0, 80)
 
     expect(summarizeTranscript(text)).toEqual({
       model: 'claude-opus-5-5',
@@ -81,9 +82,7 @@ describe('Herkunft', () => {
   })
 
   it('gilt aus der jüngsten Zeile, die sie nennt', () => {
-    expect(
-      originOf(from(lines.userString, 'cli'), from(lines.assistantText, 'claude-vscode'))
-    ).toBe('vscode')
+    expect(originOf(from(lines.userString, 'cli'), from(lines.assistantText, 'claude-vscode'))).toBe('vscode')
   })
 })
 
@@ -178,9 +177,7 @@ describe('Model', () => {
       type: 'assistant',
       message: { model: 'claude-sonnet-5-5', content: [] }
     })
-    expect(summarizeTranscript(transcript(lines.assistantText, later)).model).toBe(
-      'claude-sonnet-5-5'
-    )
+    expect(summarizeTranscript(transcript(lines.assistantText, later)).model).toBe('claude-sonnet-5-5')
   })
 })
 

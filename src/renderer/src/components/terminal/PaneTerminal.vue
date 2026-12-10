@@ -43,12 +43,7 @@ defineExpose({ stage })
 
 <template>
   <div class="fullscreen" :class="placement" :style="placementStyle">
-    <SessionHeader
-      v-if="headed"
-      :session-id="sessionId"
-      :sessions="sessions"
-      :pane="pane"
-    />
+    <SessionHeader v-if="headed" :session-id="sessionId" :sessions="sessions" :pane="pane" />
     <div class="terminal-frame">
       <div ref="stage" class="stage"></div>
       <!-- Verlangt Claude Code eine Bestätigung, fragt es in diesem Terminal selbst. -->

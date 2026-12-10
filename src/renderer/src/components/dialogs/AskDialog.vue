@@ -13,7 +13,7 @@ const choose = (id: string): void => props.ask.resolve(id)
 
 <template>
   <ModalDialog
-    class="ask-dialog"
+    class="modal-dialog ask-dialog"
     aria-labelledby="ask-title"
     :aria-describedby="ask.warning ? 'ask-detail ask-warning' : 'ask-detail'"
     @close="choose(ask.cancelId)"
@@ -40,18 +40,9 @@ const choose = (id: string): void => props.ask.resolve(id)
 </template>
 
 <style scoped>
+/* Rahmen und Knopfleiste: `modal-dialog` in styles/dialogs.css. */
 .ask-dialog {
   width: min(430px, calc(100vw - 24px));
-  box-sizing: border-box;
-  padding: 0;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
-}
-
-.ask-dialog::backdrop {
-  background: var(--backdrop);
 }
 
 .text {
@@ -77,14 +68,5 @@ p {
   background: var(--red-bg);
   border: 1px solid var(--red-line);
   border-radius: var(--radius-m);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 7px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
 }
 </style>

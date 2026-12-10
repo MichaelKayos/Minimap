@@ -42,7 +42,12 @@ const FALLBACK_ID = 'vorlage'
  * Umlaute ausgeschrieben, als Zeichencodes: Der Wächter gegen festen Text
  * (tests/lint/feste-texte.test.ts) sucht nach Umlauten in Zeichenketten.
  */
-const spelled = new Map<number, string>([[0xe4, 'ae'], [0xf6, 'oe'], [0xfc, 'ue'], [0xdf, 'ss']])
+const spelled = new Map<number, string>([
+  [0xe4, 'ae'],
+  [0xf6, 'oe'],
+  [0xfc, 'ue'],
+  [0xdf, 'ss']
+])
 
 /**
  * Der Name als ID: klein, Umlaute ausgeschrieben, andere Akzente weg, alles
@@ -81,7 +86,8 @@ export function takenIds(lists: TemplateLists): Set<string> {
 }
 
 /** Nur bekannte Einstiege, jeder einmal, in fester Folge. */
-const entriesOf = (values: readonly TemplateEntry[]): TemplateEntry[] => templateEntries.filter((entry) => values.includes(entry))
+const entriesOf = (values: readonly TemplateEntry[]): TemplateEntry[] =>
+  templateEntries.filter((entry) => values.includes(entry))
 
 /** Der Inhalt, wie er in die Datei kommt (wie `serializeTemplate` ihn schreibt): zum Speichern und Vergleichen. */
 export function contentOf(content: TemplateContent): TemplateContent {
@@ -107,7 +113,11 @@ export function draftOf(template: SessionTemplate, origin: TemplateFileOrigin): 
 
 /** Geändert gegenüber dem Stand, von dem der Entwurf ausging? Gleich, was beim Speichern gleich herauskäme. */
 export function draftDirty(draft: TemplateDraft, base: TemplateDraft): boolean {
-  return draft.id !== base.id || draft.origin !== base.origin || JSON.stringify(contentOf(draft)) !== JSON.stringify(contentOf(base))
+  return (
+    draft.id !== base.id ||
+    draft.origin !== base.origin ||
+    JSON.stringify(contentOf(draft)) !== JSON.stringify(contentOf(base))
+  )
 }
 
 /** Warum der Entwurf nicht gespeichert werden kann, oder `undefined`. */
@@ -152,10 +162,15 @@ function claimedOf(draft: TemplateDraft, source: DraftSource): TemplateEntry[] {
  */
 function listsWith(lists: TemplateLists, draft: TemplateDraft, source: DraftSource): TemplateLists {
   const claimed = claimedOf(draft, source)
-  const keep = (origin: TemplateFileOrigin) => (template: SessionTemplate): boolean =>
-    !(isFile(source) && source.origin === origin && source.id === template.id) && !(draft.origin === origin && draft.id === template.id)
+  const keep =
+    (origin: TemplateFileOrigin) =>
+    (template: SessionTemplate): boolean =>
+      !(isFile(source) && source.origin === origin && source.id === template.id) &&
+      !(draft.origin === origin && draft.id === template.id)
   const strip = (template: SessionTemplate): SessionTemplate =>
-    template.defaults.some((entry) => claimed.includes(entry)) ? { ...template, defaults: template.defaults.filter((entry) => !claimed.includes(entry)) } : template
+    template.defaults.some((entry) => claimed.includes(entry))
+      ? { ...template, defaults: template.defaults.filter((entry) => !claimed.includes(entry)) }
+      : template
   const saved: SessionTemplate = { ...contentOf(draft), id: draft.id, origin: draft.origin }
   const repo = lists.repo.filter(keep('repo'))
   const local = lists.local.filter(keep('local'))
@@ -215,19 +230,31 @@ export function savePlan(draft: TemplateDraft, source: DraftSource, lists: Templ
   const steps: TemplateStep[] = [
     { kind: 'write', origin: draft.origin, id: draft.id, content, hash: inPlace ? (source?.hash ?? null) : null }
   ]
-  if (isFile(source) && !inPlace) steps.push({ kind: 'delete', origin: source.origin, id: source.id, hash: source.hash })
+  if (isFile(source) && !inPlace)
+    steps.push({ kind: 'delete', origin: source.origin, id: source.id, hash: source.hash })
   const claimed = claimedOf(draft, source)
   for (const other of lists[draft.origin]) {
     if (other.id === draft.id || !other.defaults.some((entry) => claimed.includes(entry))) continue
     const defaults = other.defaults.filter((entry) => !claimed.includes(entry))
-    steps.push({ kind: 'write', origin: draft.origin, id: other.id, content: contentOf({ ...other, defaults }), hash: other.hash ?? null })
+    steps.push({
+      kind: 'write',
+      origin: draft.origin,
+      id: other.id,
+      content: contentOf({ ...other, defaults }),
+      hash: other.hash ?? null
+    })
   }
   return steps
 }
 
 /** Schreiben und Löschen, wie der Store sie anbietet; in Tests nachgebaut. */
 export interface TemplateIo {
-  write(origin: TemplateFileOrigin, id: string, content: TemplateContent, hash: string | null): Promise<TemplateWriteResult>
+  write(
+    origin: TemplateFileOrigin,
+    id: string,
+    content: TemplateContent,
+    hash: string | null
+  ): Promise<TemplateWriteResult>
   remove(origin: TemplateFileOrigin, id: string, hash?: string): Promise<TemplateDeleteResult>
 }
 
@@ -262,8 +289,12 @@ export async function runSteps(steps: readonly TemplateStep[], io: TemplateIo): 
   if (written.kind !== 'saved') return { kind: 'refused', failure: { step: first, result: written } }
   const failures: StepFailure[] = []
   for (const step of rest) {
-    const result = step.kind === 'write' ? await io.write(step.origin, step.id, step.content, step.hash) : await io.remove(step.origin, step.id, step.hash)
-    if (result.kind !== 'saved' && result.kind !== 'deleted' && result.kind !== 'missing') failures.push({ step, result })
+    const result =
+      step.kind === 'write'
+        ? await io.write(step.origin, step.id, step.content, step.hash)
+        : await io.remove(step.origin, step.id, step.hash)
+    if (result.kind !== 'saved' && result.kind !== 'deleted' && result.kind !== 'missing')
+      failures.push({ step, result })
   }
   return { kind: 'saved', template: written.template, failures }
 }
@@ -276,7 +307,11 @@ export async function runSteps(steps: readonly TemplateStep[], io: TemplateIo): 
  * leer, wenn nichts zu fragen ist (es gibt schon Dateien, oder keiner der
  * angebotenen Einstiege hat Vorgaben).
  */
-export function seedQuestionEntries(draft: TemplateDraft, lists: TemplateLists, builtin: readonly SessionTemplate[]): TemplateEntry[] {
+export function seedQuestionEntries(
+  draft: TemplateDraft,
+  lists: TemplateLists,
+  builtin: readonly SessionTemplate[]
+): TemplateEntry[] {
   if (lists.repo.length + lists.local.length > 0) return []
   const offered = contentOf(draft).entries
   return offered.filter((entry) => builtin.some((template) => template.entries.includes(entry)))
@@ -313,7 +348,11 @@ export async function runSave<Result>(
  * - `gone`: verschwunden, der Entwurf ist unverändert: eine andere öffnen;
  * - `conflict`: geändert oder verschwunden, aber der Entwurf ist geändert: sagen, nicht überschreiben.
  */
-export function rebase(source: Pick<SessionTemplate, 'hash'>, current: SessionTemplate | undefined, dirty: boolean): 'keep' | 'reload' | 'gone' | 'conflict' {
+export function rebase(
+  source: Pick<SessionTemplate, 'hash'>,
+  current: SessionTemplate | undefined,
+  dirty: boolean
+): 'keep' | 'reload' | 'gone' | 'conflict' {
   if (current && current.hash === source.hash) return 'keep'
   if (dirty) return 'conflict'
   return current ? 'reload' : 'gone'
@@ -331,11 +370,16 @@ interface EntryStateWords {
 /** Was eine Zeile je Einstieg neben „Standard“ sagt; `undefined`: nichts, sie ist Standard. */
 export function entryStateText(state: EntryState, words: EntryStateWords): string | undefined {
   switch (state.kind) {
-    case 'off': return words.notOffered
-    case 'default': return undefined
-    case 'implicit': return words.implicit
-    case 'overruled': return words.overruled(state.by.name)
-    case 'other': return state.by ? words.otherDefault(state.by.name) : words.noDefault
+    case 'off':
+      return words.notOffered
+    case 'default':
+      return undefined
+    case 'implicit':
+      return words.implicit
+    case 'overruled':
+      return words.overruled(state.by.name)
+    case 'other':
+      return state.by ? words.otherDefault(state.by.name) : words.noDefault
   }
 }
 
@@ -412,4 +456,5 @@ export function templateList(lists: TemplateLists, builtin: readonly SessionTemp
 }
 
 /** Der Schlüssel einer Vorlage in der Liste: Ort und ID. */
-export const templateKey = (template: Pick<SessionTemplate, 'origin' | 'id'>): string => `${template.origin}:${template.id}`
+export const templateKey = (template: Pick<SessionTemplate, 'origin' | 'id'>): string =>
+  `${template.origin}:${template.id}`

@@ -10,11 +10,12 @@ const electron = vi.hoisted(() => ({ userData: '', sent: [] as unknown[] }))
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Ein frisches Objekt: wie ein neuer Start der App. */
-const fresh = async () => createSidebarWidth({
-  appData: createAppData((name) => `${electron.userData}/${name}`),
-  broadcast: (_event, value) => void electron.sent.push(value),
-  log
-})
+const fresh = async () =>
+  createSidebarWidth({
+    appData: createAppData((name) => `${electron.userData}/${name}`),
+    broadcast: (_event, value) => void electron.sent.push(value),
+    log
+  })
 
 describe('Breite der Seitenleiste merken (session-baum-seitenleiste/42)', () => {
   let file: string
@@ -33,7 +34,7 @@ describe('Breite der Seitenleiste merken (session-baum-seitenleiste/42)', () => 
     writeFileSync(file, JSON.stringify({ anderes: 1 }))
     const first = await fresh()
     first.setSidebarWidth(320)
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ anderes: 1, sidebarWidth: 320 })
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ version: 1, anderes: 1, sidebarWidth: 320 })
     expect(electron.sent).toEqual([320])
     expect((await fresh()).sidebarWidth()).toBe(320)
   })

@@ -13,9 +13,7 @@ import * as v from 'valibot'
 import { MAX_PATH, sessionId } from './values'
 
 /** Was ein gemerktes Feld zeigt; wie `Content` in `renderer/src/shell/layout.ts`. */
-type StoredContent =
-  | { kind: 'file'; path: string }
-  | { kind: 'session'; id: string; reading: boolean }
+type StoredContent = { kind: 'file'; path: string } | { kind: 'session'; id: string; reading: boolean }
 
 export type StoredNode =
   | { kind: 'pane'; content: StoredContent }
@@ -27,12 +25,18 @@ export interface StoredLayout {
   active: number
 }
 
-/** Mehr Felder merkt die App nicht; eine Datei mit mehr ist kaputt. */
-export const MAX_STORED_PANES = 64
-/** So tief verschachtelt höchstens. */
-const MAX_DEPTH = 16
+/**
+ * Mehr Felder merkt die App nicht; eine Datei mit mehr ist kaputt. Die Zahl der
+ * Felder ist nicht begrenzt (app-rahmen/38), die Grenze liegt darum weit über
+ * dem, was man von Hand anlegt. Tiefe und Kinder je Teilung folgen ihr: Jede
+ * Anordnung bis zu dieser Zahl von Feldern lässt sich merken, auch eine, die bei
+ * jedem Teilen eine Ebene tiefer geht.
+ */
+export const MAX_STORED_PANES = 256
+/** So tief verschachtelt höchstens: Mit `n` Feldern geht es nicht tiefer als `n` Ebenen. */
+const MAX_DEPTH = MAX_STORED_PANES
 /** So viele Kinder hat eine Teilung höchstens. */
-const MAX_CHILDREN = 32
+const MAX_CHILDREN = MAX_STORED_PANES
 
 /** Ein Pfad relativ zur Umgebung, mit `/`, ohne `..` und nicht absolut. */
 const relativePath = v.pipe(

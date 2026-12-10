@@ -7,7 +7,10 @@ describe('ConfigDiscardConfirm', () => {
     const { wrapper } = mountWithApp(ConfigDiscardConfirm, { attach: true })
     expect(wrapper.get('.discard-question').text()).toBe('Änderungen verwerfen?')
     expect(wrapper.get('.discard-question').attributes('role')).toBe('alert')
-    expect(wrapper.findAll('button').map((b) => [b.text(), b.classes().includes('danger')])).toEqual([['Weiter bearbeiten', false], ['Verwerfen', true]])
+    expect(wrapper.findAll('button').map((b) => [b.text(), b.classes().includes('danger')])).toEqual([
+      ['Weiter bearbeiten', false],
+      ['Verwerfen', true]
+    ])
     wrapper.unmount()
   })
 

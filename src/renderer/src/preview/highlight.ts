@@ -24,9 +24,7 @@ function sharedHighlighter(): Promise<HighlighterCore> {
  * `digits` trägt der Block die Breite seiner Zeilennummern als `--digits`, falls
  * eine Ansicht sie zeigt.
  */
-export async function highlighterFor(
-  language: string | undefined
-): Promise<(code: string, digits?: number) => string> {
+export async function highlighterFor(language: string | undefined): Promise<(code: string, digits?: number) => string> {
   const core = await sharedHighlighter()
   if (language) await core.loadLanguage(bundledLanguages[language as BundledLanguage])
   return (code, digits) =>

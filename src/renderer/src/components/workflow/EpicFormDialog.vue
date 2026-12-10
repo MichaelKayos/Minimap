@@ -27,15 +27,35 @@ const problem = ref<string>()
 
 const words = computed(() => t.value.workflow.epic)
 const heading = computed(() =>
-  props.mode === 'edit' ? words.value.edit.title : props.mode === 'register' ? words.value.register.title(props.epicId ?? '') : words.value.newEpic.title)
+  props.mode === 'edit'
+    ? words.value.edit.title
+    : props.mode === 'register'
+      ? words.value.register.title(props.epicId ?? '')
+      : words.value.newEpic.title
+)
 /** Die ID: beim Anlegen die, die der Titel ergibt; sonst die feste. */
-const shownId = computed(() => (props.mode === 'new' ? (title.value.trim() ? workflow.epicWork.idFor(title.value) : '…') : (props.epicId ?? '')))
-const idHint = computed(() => (props.mode === 'edit' ? words.value.edit.idHint : props.mode === 'register' ? words.value.register.idHint : words.value.newEpic.idHint))
-const dirty = computed(() => !entry.value || title.value.trim() !== entry.value.title || oneLine(description.value) !== entry.value.description)
+const shownId = computed(() =>
+  props.mode === 'new' ? (title.value.trim() ? workflow.epicWork.idFor(title.value) : '…') : (props.epicId ?? '')
+)
+const idHint = computed(() =>
+  props.mode === 'edit'
+    ? words.value.edit.idHint
+    : props.mode === 'register'
+      ? words.value.register.idHint
+      : words.value.newEpic.idHint
+)
+const dirty = computed(
+  () =>
+    !entry.value || title.value.trim() !== entry.value.title || oneLine(description.value) !== entry.value.description
+)
 const canSave = computed(() => !busy.value && !!title.value.trim() && (props.mode !== 'edit' || dirty.value))
 const submitLabel = computed(() => {
   if (busy.value) return words.value.newEpic.busy
-  return props.mode === 'edit' ? words.value.edit.save : props.mode === 'register' ? words.value.register.submit : words.value.newEpic.create
+  return props.mode === 'edit'
+    ? words.value.edit.save
+    : props.mode === 'register'
+      ? words.value.register.submit
+      : words.value.newEpic.create
 })
 const submitTitle = computed(() => (props.mode === 'edit' && !dirty.value ? words.value.edit.unchanged : undefined))
 
@@ -44,9 +64,14 @@ async function save(): Promise<void> {
   busy.value = true
   problem.value = undefined
   try {
-    const result = props.mode === 'edit'
-      ? await workflow.epicWork.changeEpic(props.epicId ?? '', title.value, description.value)
-      : await workflow.epicWork.addEpic(title.value, description.value, props.mode === 'register' ? props.epicId : undefined)
+    const result =
+      props.mode === 'edit'
+        ? await workflow.epicWork.changeEpic(props.epicId ?? '', title.value, description.value)
+        : await workflow.epicWork.addEpic(
+            title.value,
+            description.value,
+            props.mode === 'register' ? props.epicId : undefined
+          )
     if (!result.ok) {
       problem.value = result.message
       return
@@ -54,7 +79,13 @@ async function save(): Promise<void> {
     const shown = oneLine(title.value)
     emit('close')
     if (props.mode === 'new') workflow.showEpic(result.id)
-    workflow.notifyPage(props.mode === 'edit' ? words.value.edit.saved : props.mode === 'register' ? words.value.register.registered(shown) : words.value.newEpic.created(shown))
+    workflow.notifyPage(
+      props.mode === 'edit'
+        ? words.value.edit.saved
+        : props.mode === 'register'
+          ? words.value.register.registered(shown)
+          : words.value.newEpic.created(shown)
+    )
   } finally {
     busy.value = false
   }
@@ -70,11 +101,24 @@ function remove(): void {
   <WorkflowDialog :title="heading" :busy="busy" @close="emit('close')" @submit="save">
     <label class="field">
       <span class="caption">{{ words.newEpic.name }}</span>
-      <input v-model="title" type="text" maxlength="80" required autofocus autocomplete="off" :placeholder="mode === 'new' ? words.newEpic.namePlaceholder : undefined" />
+      <input
+        v-model="title"
+        type="text"
+        maxlength="80"
+        required
+        autofocus
+        autocomplete="off"
+        :placeholder="mode === 'new' ? words.newEpic.namePlaceholder : undefined"
+      />
     </label>
     <label class="field">
       <span class="caption">{{ words.newEpic.description }} <small>{{ t.workflow.newTicket.optional }}</small></span>
-      <textarea v-model="description" rows="2" maxlength="1000" :placeholder="mode === 'new' ? words.newEpic.descriptionPlaceholder : undefined"></textarea>
+      <textarea
+        v-model="description"
+        rows="2"
+        maxlength="1000"
+        :placeholder="mode === 'new' ? words.newEpic.descriptionPlaceholder : undefined"
+      ></textarea>
     </label>
     <div class="field">
       <span class="caption">{{ words.newEpic.id }}</span>
@@ -84,10 +128,18 @@ function remove(): void {
     <small v-if="mode !== 'edit'">{{ words.newEpic.storedIn }}</small>
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <template #actions="{ keys }">
-      <button v-if="mode === 'edit'" type="button" class="button quiet danger-text side-action" :disabled="busy" @click="remove">
+      <button
+        v-if="mode === 'edit'"
+        type="button"
+        class="button quiet danger-text side-action"
+        :disabled="busy"
+        @click="remove"
+      >
         {{ words.edit.delete }}
       </button>
-      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
+      <button type="button" class="button quiet" :disabled="busy" @click="emit('close')">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
       <button type="submit" class="button primary" :disabled="!canSave" :title="submitTitle">
         <AppIcon name="check" /> {{ submitLabel }} <kbd v-if="!busy">{{ keys.submit }}</kbd>
       </button>

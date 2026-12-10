@@ -1,16 +1,9 @@
 /**
- * Was ein Fenster der App nicht darf: weg von seiner Seite oder ein neues
- * Fenster öffnen. Ohne Electron, damit es sich prüfen lässt.
+ * Grenzen je Fenster: Links nach draußen und Fehler der Oberfläche. Was ein
+ * Fenster selbst nicht darf (Navigation, neue Fenster), steht in
+ * `adapters/electron/page-guards.ts`.
  */
 import { externalUrl } from './external-url'
-
-/**
- * Nie weg von der App, etwa über eine abgelegte Datei oder einen Link aus
- * einer Vorschau. Neu laden darf die Seite sich selbst.
- */
-export function mayNavigate(target: string, current: string): boolean {
-  return target === current
-}
 
 /** Links je Fenster und Zeitfenster. Ein Mensch klickt selten öfter. */
 export const LINKS_PER_WINDOW = { limit: 5, windowMs: 10_000 }
@@ -30,9 +23,4 @@ export function openOutside(
   const address = externalUrl(url)
   // Gedrosselt: Eine Schleife mit `app.openExternal` öffnet sonst unzählige Tabs (Nachlauf 01).
   if (address && mayOpen()) openExternal(address)
-}
-
-/** Ein Fenster der App öffnet nie ein weiteres Fenster; Links gehen über `app.openExternal`. */
-export function denyWindowOpen(): { action: 'deny' } {
-  return { action: 'deny' }
 }

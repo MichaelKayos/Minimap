@@ -6,12 +6,14 @@
 // `node scripts/package/licenses.mjs`
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { BUNDLED_IN_RENDERER } from '../quality/bundled-in-renderer.mjs'
+import { toolingDependencies } from '../lib/bundled-packages.mjs'
 
 const root = resolve(import.meta.dirname, '..', '..')
 const target = join(root, 'build', 'licenses')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-
+// Die Pakete, die Vite bündelt (devDependencies): eine Liste in .fallowrc.jsonc, nach dem Build geprüft von
+// scripts/quality/entry-budget.mjs.
+const bundledInRenderer = toolingDependencies(readFileSync(join(root, '.fallowrc.jsonc'), 'utf8'))
 
 /** Sucht ein Paket wie Node: im eigenen node_modules, dann weiter oben. */
 function packageDir(name, from) {
@@ -31,7 +33,10 @@ function collect(name, from) {
   for (const dependency of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) collect(dependency, dir)
 }
 
-for (const name of [...Object.keys(manifest.dependencies), ...BUNDLED_IN_RENDERER]) collect(name, root)
+for (const name of [...Object.keys(manifest.dependencies), ...bundledInRenderer]) collect(name, root)
+
+/** @param {{ name: string, version: string } | undefined} item */
+const key = (item) => `${item?.name}@${item?.version}`
 
 function licenseText(dir) {
   const file = readdirSync(dir).find((entry) => /^(licen[cs]e|copying|notice)(\.|$)/i.test(entry))
@@ -39,9 +44,14 @@ function licenseText(dir) {
 }
 
 const sections = [...found]
-  .map(([dir, pkg]) => ({ name: pkg.name, version: pkg.version, license: pkg.license ?? pkg.licenses?.map?.((l) => l.type).join(' OR ') ?? 'unbekannt', text: licenseText(dir) }))
+  .map(([dir, pkg]) => ({
+    name: pkg.name,
+    version: pkg.version,
+    license: pkg.license ?? pkg.licenses?.map?.((l) => l.type).join(' OR ') ?? 'unbekannt',
+    text: licenseText(dir)
+  }))
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))
-  .filter((item, index, all) => index === 0 || item.name !== all[index - 1].name || item.version !== all[index - 1].version)
+  .filter((item, index, all) => index === 0 || key(item) !== key(all[index - 1]))
 
 const out = [
   `Lizenzen der Pakete in ${manifest.productName ?? 'Minimap'} ${manifest.version}`,
@@ -58,5 +68,8 @@ const out = [
 
 mkdirSync(target, { recursive: true })
 writeFileSync(join(target, 'THIRD-PARTY-LICENSES.txt'), out)
-copyFileSync(join(root, 'src', 'renderer', 'src', 'assets', 'fonts', 'CascadiaMono-OFL.txt'), join(target, 'CascadiaMono-OFL.txt'))
+copyFileSync(
+  join(root, 'src', 'renderer', 'src', 'assets', 'fonts', 'CascadiaMono-OFL.txt'),
+  join(target, 'CascadiaMono-OFL.txt')
+)
 console.log(`Lizenzen: ${sections.length} Pakete und Cascadia Mono nach ${target}`)

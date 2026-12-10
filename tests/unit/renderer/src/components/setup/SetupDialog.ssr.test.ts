@@ -1,9 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import SetupDialog from '../../../../../../src/renderer/src/components/setup/SetupDialog.vue'
 import { renderHtml } from '../render.testutil'
-
-vi.mock('../../../../../../src/renderer/src/app/api', () => ({ api: { host: { id: 'win32' } } }))
 
 /**
  * Ohne DOM nur der Stand vor `onMounted`: Der Plan wird noch geprüft. Die Zustände
@@ -14,7 +12,9 @@ describe('SetupDialog', () => {
 
   it('zeigt vor dem ersten Plan Feld, Sprache, Wahl und „Wird geprüft“, Einrichten gesperrt', async () => {
     const html = await renderHtml(SetupDialog, { environmentName: 'Ostlicht' })
-    expect(html).toMatch(/<div class="fields">\n<p class="intro">[^<]*Ostlicht[^<]*<\/p>\n<div class="choices">\n<div class="field root-field">/)
+    expect(html).toMatch(
+      /<div class="fields">\n<p class="intro">[^<]*Ostlicht[^<]*<\/p>\n<div class="choices">\n<div class="field root-field">/
+    )
     expect(html).not.toContain('outcome')
     expect(html).toContain(
       '<input id="setup-root" value="" type="text" spellcheck="false" maxlength="400" required autofocus aria-invalid="false" aria-describedby="setup-root-state">\n' +

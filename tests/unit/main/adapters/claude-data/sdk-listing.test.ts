@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ClaudeData, LocatedSession } from '../../../../../src/main/ports/claude-data'
+import { fakeFileWatcher } from '../../../../fakes/file-watcher'
 
 const fixtures = join(import.meta.dirname, '../../../../../fixtures/sessions')
 const readJson = <T>(...parts: string[]): T => JSON.parse(readFileSync(join(fixtures, ...parts), 'utf8')) as T
@@ -98,10 +99,14 @@ beforeEach(async () => {
 
   // Erst jetzt laden, damit nichts im SDK vor der Umleitung auf das Home schaut.
   const { claudeData } = await import('../../../../../src/main/adapters/claude-data')
-  data = claudeData({ claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0], {
-    error: () => {},
-    info: () => {}
-  })
+  data = claudeData(
+    { claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
+    {
+      error: () => {},
+      info: () => {}
+    },
+    fakeFileWatcher()
+  )
 })
 
 afterEach(() => {

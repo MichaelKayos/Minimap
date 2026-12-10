@@ -148,18 +148,19 @@ watch(
 
 // Wer die Vorschau der Datei verlässt, bevor sie im Baum ankommt, will nicht
 // mehr dorthin.
-watch(
-  activeFile,
-  (path) => {
-    if (path !== undefined) cursorPath.value = path
-    if (path !== store.revealPath) store.endReveal()
-  }
-)
+watch(activeFile, (path) => {
+  if (path !== undefined) cursorPath.value = path
+  if (path !== store.revealPath) store.endReveal()
+})
 
 // Der Baum ist gelesen und gezeichnet: Das Fenster einer Umgebung ist bedienbar (stores/start-report.ts).
-watch(() => store.complete, (complete) => {
-  if (complete) void nextTick(() => startReport.markUsable())
-}, { immediate: true })
+watch(
+  () => store.complete,
+  (complete) => {
+    if (complete) void nextTick(() => startReport.markUsable())
+  },
+  { immediate: true }
+)
 
 let resizes: ResizeObserver | undefined
 onMounted(() => {
@@ -184,7 +185,9 @@ const inField = (row: EntryRow): boolean => row.kind === 'file' && mainView.file
 const titleOf = (row: EntryRow): string => rowTitle(row, t.value.files.explorer)
 
 /** Die Zeile unter dem Cursor für Screenreader. */
-const activeDescendant = computed(() => (cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`))
+const activeDescendant = computed(() =>
+  cursorIndex.value === undefined ? undefined : `explorer-row-${cursorIndex.value}`
+)
 
 /** `index`: die Stelle der Zeile im ganzen Baum. */
 function rowClass(row: EntryRow, index: number): Record<string, boolean> {
@@ -359,7 +362,9 @@ function showMenu(row: EntryRow): void {
   // Gehört der Eintrag zur Auswahl, gilt „Löschen …“ für die ganze Auswahl,
   // „Neue Session mit Datei…“ für ihre Dateien (session-templates/10).
   const targets = menuTargets(selected.value, orderedSelection(), row.path)
-  const selectedRows = store.rows.filter((entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path))
+  const selectedRows = store.rows.filter(
+    (entry): entry is EntryRow => entry.kind !== 'note' && selected.value.has(entry.path)
+  )
   entryMenu.showEntryMenu(row.path, mentionOf(row), row.kind === 'file', {
     targets,
     sessionFiles: sessionFiles(row, selectedRows),
@@ -372,16 +377,22 @@ function showMenu(row: EntryRow): void {
   <header>
     <!-- Wie „Session suchen“ im anderen Reiter: öffnet die Dateisuche (Strg+P). -->
     <div class="search-row">
-    <button class="search-trigger" type="button" :aria-label="t.files.explorer.searchFile" :title="t.files.explorer.searchFileShortcut(searchShortcut)" @click="dialogs.openSearch">
-      <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="8.5" cy="8.5" r="4.7" />
-        <path d="m12 12 4 4" />
-      </svg>
-      <span>{{ t.files.explorer.searchFile }}</span>
-      <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
-    </button>
-    <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
-    <slot name="beside-search" />
+      <button
+        class="search-trigger"
+        type="button"
+        :aria-label="t.files.explorer.searchFile"
+        :title="t.files.explorer.searchFileShortcut(searchShortcut)"
+        @click="dialogs.openSearch"
+      >
+        <svg class="line-icon" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="4.7" />
+          <path d="m12 12 4 4" />
+        </svg>
+        <span>{{ t.files.explorer.searchFile }}</span>
+        <kbd class="key-hint" aria-hidden="true">{{ searchShortcut }}</kbd>
+      </button>
+      <!-- Rechts neben der Suche: „Alle zuklappen“ der Seitenleiste (SidePanel.vue). -->
+      <slot name="beside-search" />
     </div>
     <LoadingNotice v-if="!store.complete" class="tree-loading" :label="t.files.explorer.readingFolders" />
   </header>
@@ -452,17 +463,6 @@ header {
   flex-shrink: 0;
 }
 
-.icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Sieht aus wie das Suchfeld im Session-Baum (SessionTreeSearch.vue). */
 .search-row {
   display: flex;
@@ -506,15 +506,6 @@ header {
   text-overflow: ellipsis;
 }
 
-.search-trigger kbd {
-  flex: none;
-  padding: 1px 5px;
-  color: var(--muted);
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-s);
-  font: var(--text-s)/1.5 var(--sans);
-}
-
 .scroller {
   flex: 1;
   min-height: 0;
@@ -540,7 +531,7 @@ ul {
   list-style: none;
 }
 
-/* Die Zeile selbst gestaltet App.vue für beide Bäume der Seitenleiste. */
+/* Die Zeile selbst gestaltet styles/components.css für beide Bäume der Seitenleiste. */
 .row:hover {
   background: var(--hover);
 }

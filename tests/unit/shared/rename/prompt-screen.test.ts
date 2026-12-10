@@ -9,8 +9,7 @@ const dim = (text: string, from = 0): ScreenRow => ({
   solid: text.slice(0, from).padEnd(text.length)
 })
 
-const row = (line: string | ScreenRow): ScreenRow =>
-  typeof line === 'string' ? { text: line, solid: line } : line
+const row = (line: string | ScreenRow): ScreenRow => (typeof line === 'string' ? { text: line, solid: line } : line)
 
 function screen(lines: (string | ScreenRow)[], cursorRow: number, cursorColumn = 2): TerminalScreen {
   return { rows: lines.map(row), cursorRow, cursorColumn }
@@ -130,11 +129,7 @@ describe('holdsCommand', () => {
   })
 
   it('erkennt ihn über mehrere Zeilen', () => {
-    const typed = screen(
-      [top('A'), '❯ /rename lang aaaaaaaaaa', '  bbbbbbbbbb cccc', '  END', line, footer],
-      3,
-      5
-    )
+    const typed = screen([top('A'), '❯ /rename lang aaaaaaaaaa', '  bbbbbbbbbb cccc', '  END', line, footer], 3, 5)
     expect(holdsCommand(typed, '/rename lang aaaaaaaaaa bbbbbbbbbb cccc END', 'A')).toBe(true)
   })
 

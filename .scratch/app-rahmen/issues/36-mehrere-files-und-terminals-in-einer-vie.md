@@ -76,9 +76,9 @@ Runde 4 (2026-12-09), alle wie empfohlen:
 21. **Session aus dem Board:** wie Q8. Das Board bleibt darunter (`via`).
 22. **Glossar:** **Feld** (Pane; _Avoid_: Hälfte, Kachel, View) und **Anordnung** (Layout; _Avoid_: Split). „Hälfte“ entfällt nach dem Umbau.
 23. **Plan und Schnitt:** Der Plan heißt `specs/felder.md` („Felder im Hauptbereich“). Die Folgetickets:
-    - 37 Modell umbauen ohne sichtbare Änderung
-    - 38 Teilen und Schließen (blockiert durch 37)
-    - 39 Jede Session und Datei nur einmal (37)
+    - 46 Modell umbauen ohne sichtbare Änderung
+    - 38 Teilen und Schließen (blockiert durch 46)
+    - 39 Jede Session und Datei nur einmal (46)
     - 40 Verschieben per Kopfzeile (38)
     - 41 Tastatur und Ansage (38)
     - 42 Vorübergehendes Vollbild (38)
@@ -122,9 +122,9 @@ Plan: [`specs/felder.md`](../specs/felder.md) („Felder im Hauptbereich“), ei
 
 Folgetickets, alle `ready-for-agent`:
 
-- [37](37-anordnung-als-modell-ohne-sichtbare-aenderung.md) Anordnung als Modell, ohne sichtbare Änderung
-- [38](38-felder-teilen-und-schliessen.md) Felder teilen und schließen (blockiert durch 37)
-- [39](39-jede-session-und-datei-nur-einmal.md) Jede Session und Datei nur in einem Feld (37)
+- [46](46-anordnung-als-modell-ohne-sichtbare-aenderung.md) Anordnung als Modell, ohne sichtbare Änderung
+- [38](38-felder-teilen-und-schliessen.md) Felder teilen und schließen (blockiert durch 46)
+- [39](39-jede-session-und-datei-nur-einmal.md) Jede Session und Datei nur in einem Feld (46)
 - [40](40-feld-an-der-kopfzeile-verschieben.md) Feld an der Kopfzeile verschieben (38, 42)
 - [41](41-felder-per-tastatur-und-ansage.md) Felder per Tastatur, Esc und Ansage (38, 42, 43)
 - [42](42-feld-voruebergehend-vergroessern.md) Feld vorübergehend vergrößern (38)

@@ -20,8 +20,9 @@ const menu = useTemplateRef('menu')
 useOverlay('menu')
 const position = ref({ left: `${props.x}px`, top: `${props.y}px` })
 
-const entries = (): HTMLButtonElement[] =>
-  [...(menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
+const entries = (): HTMLButtonElement[] => [
+  ...(menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
+]
 
 function choose(item: MenuItem): void {
   if (item.disabled) return
@@ -34,7 +35,12 @@ function onKeydown(event: KeyboardEvent): void {
   event.stopPropagation()
   const list = entries()
   const at = list.indexOf(document.activeElement as HTMLButtonElement)
-  const action = menuKey(event, at, list.length, list.map((entry) => entry.textContent?.trim() ?? ''))
+  const action = menuKey(
+    event,
+    at,
+    list.length,
+    list.map((entry) => entry.textContent?.trim() ?? '')
+  )
   if (!action) return
   event.preventDefault()
   if (action.kind === 'focus') list[action.index]?.focus()
@@ -87,7 +93,7 @@ function closeQuietly(): void {
         @click="choose(item)"
       >
         <span>{{ item.label }}</span>
-        <kbd v-if="item.key" aria-hidden="true">{{ item.key }}</kbd>
+        <kbd v-if="item.key" class="menu-shortcut" aria-hidden="true">{{ item.key }}</kbd>
       </button>
     </template>
   </div>
@@ -138,11 +144,6 @@ function closeQuietly(): void {
 
 [role='menuitem'].danger:not([aria-disabled='true']) {
   color: var(--red);
-}
-
-kbd {
-  color: var(--muted);
-  font: var(--text-s) var(--sans);
 }
 
 .separator {

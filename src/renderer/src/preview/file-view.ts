@@ -48,8 +48,7 @@ export const isImageShown = (preview: FilePreview | undefined, editable: boolean
   !editable && preview?.kind === 'image'
 
 /** Nur der Anfang des Textes ist da: kein Editor, aber ein Hinweis. */
-export const isTruncated = (preview: FilePreview | undefined): boolean =>
-  preview?.kind === 'text' && preview.truncated
+export const isTruncated = (preview: FilePreview | undefined): boolean => preview?.kind === 'text' && preview.truncated
 
 /** Der Text, den die Ansicht zeigt: im Editor der Entwurf, sonst der der Datei. */
 export function shownText(editable: boolean, draft: string, preview: FilePreview | undefined): string | undefined {
@@ -123,18 +122,13 @@ export const isRenderPending = (rendered: Rendered | undefined, job: RenderJob |
   !!job && rendered?.kind !== job.kind
 
 /** Die Schreibmarke bleibt in der Auswahl, auch wenn der Text kürzer wurde. */
-export function clampSelection(
-  caret: { start: number; end: number },
-  length: number
-): { start: number; end: number } {
+export function clampSelection(caret: { start: number; end: number }, length: number): { start: number; end: number } {
   return { start: Math.min(caret.start, length), end: Math.min(caret.end, length) }
 }
 
 /** Ein Stand der Datei, der zu dieser Ansicht gehört, nicht zur vorigen Datei oder einem anderen Feld. */
-export const isOwnUpdate = (
-  update: { slot: string; path: string },
-  own: { pane: string; path: string }
-): boolean => update.slot === own.pane && update.path === own.path
+export const isOwnUpdate = (update: { slot: string; path: string }, own: { pane: string; path: string }): boolean =>
+  update.slot === own.pane && update.path === own.path
 
 /** Cmd+S gilt nur dem aktiven Feld, und nur wenn es etwas zu speichern gibt. */
 export const savesOnRequest = (active: boolean, editable: boolean): boolean => active && editable

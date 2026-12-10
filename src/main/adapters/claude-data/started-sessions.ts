@@ -8,7 +8,8 @@
 import { open } from 'node:fs/promises'
 import type { StartedSession } from '../../ports/claude-data'
 import { followLines } from './follow-lines'
-import { isObject, parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
+import { parseLine, type Json } from '../../../shared/claude-data/transcript-lines'
+import { isRecord } from '../../../shared/util/as-object'
 
 /** Ruft der Befehl `claude` mit `--bg` auf? `cat bg.stdout.txt` zählt nicht. */
 const BG_COMMAND = /(?:^|[\s;&|(])claude(?:\.exe)?\b[^\n]*\s--bg\b/
@@ -31,15 +32,15 @@ function timeOf(entry: Json): number | undefined {
 
 function blocksOf(entry: Json): Json[] {
   const message = entry['message']
-  const content = isObject(message) ? message['content'] : undefined
-  return Array.isArray(content) ? content.filter(isObject) : []
+  const content = isRecord(message) ? message['content'] : undefined
+  return Array.isArray(content) ? content.filter(isRecord) : []
 }
 
 function rememberCommands(entry: Json, scan: StartScan): void {
   for (const block of blocksOf(entry)) {
     const { id, name, input } = block
     if (block['type'] !== 'tool_use' || typeof id !== 'string' || typeof name !== 'string') continue
-    const command = isObject(input) ? input['command'] : undefined
+    const command = isRecord(input) ? input['command'] : undefined
     if (!SHELL_TOOLS.has(name) || typeof command !== 'string' || !BG_COMMAND.test(command)) continue
     scan.set(id, timeOf(entry))
     if (scan.size > COMMANDS_KEPT) scan.delete(scan.keys().next().value!)
@@ -49,9 +50,7 @@ function rememberCommands(entry: Json, scan: StartScan): void {
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
-  return content
-    .map((part) => (isObject(part) && typeof part['text'] === 'string' ? part['text'] : ''))
-    .join('\n')
+  return content.map((part) => (isRecord(part) && typeof part['text'] === 'string' ? part['text'] : '')).join('\n')
 }
 
 function attachIdsIn(text: string): string[] {
@@ -117,8 +116,8 @@ export interface DerivedFrom {
 }
 
 function sourceId(sessions: unknown[], via: string): string | undefined {
-  const source = sessions.find((entry) => isObject(entry) && entry['via'] === via && typeof entry['id'] === 'string')
-  return isObject(source) ? (source['id'] as string) : undefined
+  const source = sessions.find((entry) => isRecord(entry) && entry['via'] === via && typeof entry['id'] === 'string')
+  return isRecord(source) ? (source['id'] as string) : undefined
 }
 
 /**

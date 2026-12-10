@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { carriesFiles, focusAfterRemove, pastedImages } from '../../../../../../src/renderer/src/components/workflow/ticket-images'
+import {
+  carriesFiles,
+  focusAfterRemove,
+  pastedImages
+} from '../../../../../../src/renderer/src/components/workflow/ticket-images'
 
 const png = new File([new Uint8Array([1])], 'a.png', { type: 'image/png' })
 const jpg = new File([new Uint8Array([2])], 'b.jpg', { type: 'image/jpeg' })

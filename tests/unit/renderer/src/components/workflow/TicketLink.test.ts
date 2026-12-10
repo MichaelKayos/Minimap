@@ -14,7 +14,11 @@ beforeEach(() => {
   setActivePinia(pinia)
 })
 
-async function mountLink(sessionId: string | undefined, tickets: Ticket[], setup: (workflow: ReturnType<typeof openBoard>) => void = () => undefined) {
+async function mountLink(
+  sessionId: string | undefined,
+  tickets: Ticket[],
+  setup: (workflow: ReturnType<typeof openBoard>) => void = () => undefined
+) {
   const workflow = openBoard({ tickets })
   workflow.close()
   setup(workflow)

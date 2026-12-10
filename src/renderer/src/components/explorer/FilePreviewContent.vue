@@ -78,13 +78,7 @@ const isImage = computed(() => isImageShown(props.preview, props.editable))
     </button>
   </div>
   <div v-else-if="isImage" class="image">
-    <img
-      v-if="imageUrl"
-      :src="imageUrl"
-      :alt="label"
-      draggable="false"
-      @error="imageBroken = true"
-    />
+    <img v-if="imageUrl" :src="imageUrl" :alt="label" draggable="false" @error="imageBroken = true" />
   </div>
   <MarkdownView v-else-if="asMarkdown && html !== undefined" class="markdown" :html="html" />
   <LoadingNotice v-else-if="asMarkdown && pending" class="notice" :label="t.files.preview.rendering" />

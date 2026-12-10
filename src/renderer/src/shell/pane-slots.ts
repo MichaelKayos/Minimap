@@ -1,5 +1,5 @@
 /**
- * Wem der Slot eines Feldes gerade gehört (app-rahmen/37). Vorschau und Canvas
+ * Wem der Slot eines Feldes gerade gehört (app-rahmen/46). Vorschau und Canvas
  * melden dem Hauptprozess je Feld, was sie zeigen, und ohne Pfad, dass sie
  * gehen; dann endet dort der Wächter des Slots. Rückt ein Feld an einen anderen
  * Platz, entsteht seine Ansicht neu, mit derselben Feld-ID. Ob die alte zuerst

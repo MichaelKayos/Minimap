@@ -18,7 +18,12 @@
  */
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { MAX_COLUMNS } from '../../../../shared/workflow/config'
-import { triageStatuses, type RootProblem, type TriageStatus, type WorkflowConfig } from '../../../../shared/workflow/model'
+import {
+  triageStatuses,
+  type RootProblem,
+  type TriageStatus,
+  type WorkflowConfig
+} from '../../../../shared/workflow/model'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { latest } from '../../shell/latest'
@@ -36,8 +41,20 @@ import ConfigRootState from './ConfigRootState.vue'
 import ConfigSourceLine from './ConfigSourceLine.vue'
 import ConfigTemplatesTab from './ConfigTemplatesTab.vue'
 import {
-  addColumnTo, arrivalOf, canSaveConfig, checkedRoot, configTabs, isRootError, mappingColumnsOf, openColumnsOf, saveBlocker, saveEffect, savedRoot,
-  setMappingOf, tabAfterKey, type ConfigTab
+  addColumnTo,
+  arrivalOf,
+  canSaveConfig,
+  checkedRoot,
+  configTabs,
+  isRootError,
+  mappingColumnsOf,
+  openColumnsOf,
+  saveBlocker,
+  saveEffect,
+  savedRoot,
+  setMappingOf,
+  tabAfterKey,
+  type ConfigTab
 } from './config-dialog'
 import { footerNote, isDirty } from './config-form'
 import WorkflowDialog from './WorkflowDialog.vue'
@@ -52,7 +69,9 @@ const draft = shallowRef<WorkflowConfig | undefined>(workflow.config && structur
 /** Der Stand, von dem der Entwurf ausging: Gegen ihn zählt „geändert“. */
 const base = shallowRef<WorkflowConfig | undefined>(workflow.config)
 const environmentName = ref('')
-void useEnvironmentStore().load().then((environment) => (environmentName.value = environment?.name ?? ''))
+void useEnvironmentStore()
+  .load()
+  .then((environment) => (environmentName.value = environment?.name ?? ''))
 const busy = ref(false)
 const failure = ref<string>()
 
@@ -69,18 +88,21 @@ const dirty = computed(() => isDirty(draft.value, base.value))
 
 /* Ein neuer Stand, während der Dialog offen ist. */
 const conflict = ref<'save' | 'outside'>()
-watch(() => workflow.config, (next) => {
-  const arrival = arrivalOf(next, base.value, dirty.value)
-  if (!next || arrival === 'ignore') return
-  // Gleicher Inhalt, etwa nach „Im Repository speichern“: nichts zu entscheiden.
-  if (arrival === 'rebase') return void (base.value = next)
-  if (arrival === 'reload') {
-    draft.value = structuredClone(next)
-    base.value = next
-    return
+watch(
+  () => workflow.config,
+  (next) => {
+    const arrival = arrivalOf(next, base.value, dirty.value)
+    if (!next || arrival === 'ignore') return
+    // Gleicher Inhalt, etwa nach „Im Repository speichern“: nichts zu entscheiden.
+    if (arrival === 'rebase') return void (base.value = next)
+    if (arrival === 'reload') {
+      draft.value = structuredClone(next)
+      base.value = next
+      return
+    }
+    conflict.value ??= 'outside'
   }
-  conflict.value ??= 'outside'
-})
+)
 
 /** „Neu laden“: der neue Stand, die Änderungen im Entwurf sind verworfen. */
 function reload(): void {
@@ -105,7 +127,8 @@ const templatesPanel = useTemplateRef<InstanceType<typeof ConfigTemplatesTab>>('
 const templatesDirty = computed<boolean>(() => !!templatesPanel.value?.dirty)
 const working = computed<boolean>(() => busy.value || !!templatesPanel.value?.busy)
 const tabIndex = (one: ConfigTab): number => (tab.value === one ? 0 : -1)
-const tabLabel = (one: ConfigTab): string => (one === 'workflow' ? t.value.workflow.config.tabWorkflow : t.value.workflow.config.tabTemplates)
+const tabLabel = (one: ConfigTab): string =>
+  one === 'workflow' ? t.value.workflow.config.tabWorkflow : t.value.workflow.config.tabTemplates
 
 function tabKey(event: KeyboardEvent): void {
   const next = tabAfterKey(event.key, tab.value, tabs)
@@ -124,24 +147,37 @@ function requestClose(): void {
 const rootProblem = ref<RootProblem>()
 const rootChecked = ref(false)
 const nextCheck = latest()
-watch(() => draft.value?.root, async (root) => {
-  rootChecked.value = false
-  if (root === undefined) return
-  const isLatest = nextCheck()
-  // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
-  const pending = checkedRoot(root, (relative) => api.workflow.checkRoot(relative).then((problem) => problem ?? undefined))
-  const found = typeof pending === 'string' ? pending : await pending
-  if (!isLatest()) return
-  rootProblem.value = found
-  rootChecked.value = true
-}, { immediate: true })
+watch(
+  () => draft.value?.root,
+  async (root) => {
+    rootChecked.value = false
+    if (root === undefined) return
+    const isLatest = nextCheck()
+    // Ein ungültiger Pfad kommt ohne Warten zurück: Der Hinweis steht gleich da.
+    const pending = checkedRoot(root, (relative) =>
+      api.workflow.checkRoot(relative).then((problem) => problem ?? undefined)
+    )
+    const found = typeof pending === 'string' ? pending : await pending
+    if (!isLatest()) return
+    rootProblem.value = found
+    rootChecked.value = true
+  },
+  { immediate: true }
+)
 
 const openColumns = computed(() => openColumnsOf(draft.value))
 /** Die geschlossene Spalte nimmt nur `resolved` auf, darum kann nur dieser Status jede Spalte wählen. */
 const columnsFor = (status: TriageStatus) => mappingColumnsOf(draft.value, status)
 
 function addColumn(): void {
-  if (draft.value) change(addColumnTo(draft.value, workflow.tickets.map(({ stage }) => stage), t.value.workflow.config.newColumn))
+  if (draft.value)
+    change(
+      addColumnTo(
+        draft.value,
+        workflow.tickets.map(({ stage }) => stage),
+        t.value.workflow.config.newColumn
+      )
+    )
 }
 
 function setMapping(status: TriageStatus, column: string): void {
@@ -201,7 +237,13 @@ async function save(): Promise<void> {
   // Wer trotz Hinweis speichert, hat sich für den Entwurf entschieden.
   if (conflict.value) keepEditing()
   try {
-    const effect = saveEffect(await workflow.saveConfig({ ...draft.value, root: savedRoot(draft.value.root), epics: workflow.config?.epics ?? draft.value.epics }))
+    const effect = saveEffect(
+      await workflow.saveConfig({
+        ...draft.value,
+        root: savedRoot(draft.value.root),
+        epics: workflow.config?.epics ?? draft.value.epics
+      })
+    )
     if (effect.kind === 'rootProblem') {
       rootProblem.value = effect.problem
       return
@@ -226,7 +268,15 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <WorkflowDialog v-if="draft" class="workflow-config" :title="t.workflow.config.title" wide :busy="working" @close="requestClose" @submit="submit">
+  <WorkflowDialog
+    v-if="draft"
+    class="workflow-config"
+    :title="t.workflow.config.title"
+    wide
+    :busy="working"
+    @close="requestClose"
+    @submit="submit"
+  >
     <p class="intro">{{ t.workflow.config.intro(environmentName) }}</p>
     <div class="config-tabs" role="tablist" :aria-label="t.workflow.config.tabs" @keydown="tabKey">
       <button
@@ -244,111 +294,147 @@ async function save(): Promise<void> {
       </button>
     </div>
 
-    <div v-show="tab === 'workflow'" id="workflow-panel-workflow" class="tab-panel" role="tabpanel" aria-labelledby="workflow-tab-workflow">
-    <ConfigSourceLine :dirty="dirty" :conflict="conflict" :busy="busy" @reload="reload" @keep="keepEditing" />
+    <div
+      v-show="tab === 'workflow'"
+      id="workflow-panel-workflow"
+      class="tab-panel"
+      role="tabpanel"
+      aria-labelledby="workflow-tab-workflow"
+    >
+      <ConfigSourceLine :dirty="dirty" :conflict="conflict" :busy="busy" @reload="reload" @keep="keepEditing" />
 
-    <!-- Basisordner: das erste Feld des Dialogs (Fokus beim Öffnen). -->
-    <section class="group" aria-labelledby="workflow-config-folder">
-      <h2 id="workflow-config-folder">{{ t.workflow.config.folder }}</h2>
-      <div class="field">
-        <label class="caption" for="workflow-root">{{ t.workflow.config.root }}</label>
-        <input
-          id="workflow-root"
-          class="root-input"
-          :value="draft.root"
-          type="text"
-          spellcheck="false"
-          maxlength="400"
-          required
-          autofocus
-          :aria-invalid="rootError"
-          aria-describedby="workflow-root-state"
-          @input="change({ ...draft, root: ($event.target as HTMLInputElement).value })"
-        />
-        <ConfigRootState :root="draft.root" :problem="rootProblem" :checked="rootChecked" :error="rootError" />
-      </div>
-    </section>
+      <!-- Basisordner: das erste Feld des Dialogs (Fokus beim Öffnen). -->
+      <section class="group" aria-labelledby="workflow-config-folder">
+        <h2 id="workflow-config-folder">{{ t.workflow.config.folder }}</h2>
+        <div class="field">
+          <label class="caption" for="workflow-root">{{ t.workflow.config.root }}</label>
+          <input
+            id="workflow-root"
+            class="root-input"
+            :value="draft.root"
+            type="text"
+            spellcheck="false"
+            maxlength="400"
+            required
+            autofocus
+            :aria-invalid="rootError"
+            aria-describedby="workflow-root-state"
+            @input="change({ ...draft, root: ($event.target as HTMLInputElement).value })"
+          />
+          <ConfigRootState :root="draft.root" :problem="rootProblem" :checked="rootChecked" :error="rootError" />
+        </div>
+      </section>
 
-    <section class="group" aria-labelledby="workflow-config-columns">
-      <div class="group-heading">
-        <h2 id="workflow-config-columns">{{ t.workflow.config.columns }}</h2>
-        <p class="hint">
-          <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.columnsHint"><code>{{ text }}</code></ConfigCodeText>
-        </p>
-      </div>
-      <ConfigColumnList :config="draft" @change="change" />
-      <div class="columns-footer">
-        <button type="button" class="button add-column" :disabled="draft.columns.length >= maxColumns" @click="addColumn"><AppIcon name="plus" /> {{ t.workflow.config.addColumn }}</button>
-        <small class="column-count">{{ t.workflow.config.columnCount(draft.columns.length, maxColumns) }}</small>
-      </div>
-    </section>
+      <section class="group" aria-labelledby="workflow-config-columns">
+        <div class="group-heading">
+          <h2 id="workflow-config-columns">{{ t.workflow.config.columns }}</h2>
+          <p class="hint">
+            <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.columnsHint"
+              ><code>{{ text }}</code></ConfigCodeText
+            >
+          </p>
+        </div>
+        <ConfigColumnList :config="draft" @change="change" />
+        <div class="columns-footer">
+          <button
+            type="button"
+            class="button add-column"
+            :disabled="draft.columns.length >= maxColumns"
+            @click="addColumn"
+          >
+            <AppIcon name="plus" /> {{ t.workflow.config.addColumn }}
+          </button>
+          <small class="column-count">{{ t.workflow.config.columnCount(draft.columns.length, maxColumns) }}</small>
+        </div>
+      </section>
 
-    <section class="group" aria-labelledby="workflow-config-mapping">
-      <div class="group-heading">
-        <h2 id="workflow-config-mapping">{{ t.workflow.config.mapping }}</h2>
-        <p class="hint">
-          <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.mappingHint"><code>{{ text }}</code></ConfigCodeText>
-        </p>
-      </div>
-      <label class="field">
-        <span class="caption">{{ t.workflow.config.fallback }}</span>
-        <select :value="draft.fallback" @change="change({ ...draft, fallback: ($event.target as HTMLSelectElement).value })">
-          <ConfigColumnOptions :columns="openColumns" />
-        </select>
-      </label>
-      <div class="mapping">
-        <label v-for="status in triageStatuses" :key="status" class="mapping-row">
-          <span class="status">
-            <span class="status-name">{{ t.workflow.statusWords[status] }}</span>
-            <code>{{ status }}</code>
-          </span>
-          <AppIcon name="arrow" />
-          <select :value="draft.mapping[status]" @change="setMapping(status, ($event.target as HTMLSelectElement).value)">
-            <ConfigColumnOptions :columns="columnsFor(status)" />
+      <section class="group" aria-labelledby="workflow-config-mapping">
+        <div class="group-heading">
+          <h2 id="workflow-config-mapping">{{ t.workflow.config.mapping }}</h2>
+          <p class="hint">
+            <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.mappingHint"
+              ><code>{{ text }}</code></ConfigCodeText
+            >
+          </p>
+        </div>
+        <label class="field">
+          <span class="caption">{{ t.workflow.config.fallback }}</span>
+          <select
+            :value="draft.fallback"
+            @change="change({ ...draft, fallback: ($event.target as HTMLSelectElement).value })"
+          >
+            <ConfigColumnOptions :columns="openColumns" />
           </select>
         </label>
-      </div>
-    </section>
+        <div class="mapping">
+          <label v-for="status in triageStatuses" :key="status" class="mapping-row">
+            <span class="status">
+              <span class="status-name">{{ t.workflow.statusWords[status] }}</span>
+              <code>{{ status }}</code>
+            </span>
+            <AppIcon name="arrow" />
+            <select
+              :value="draft.mapping[status]"
+              @change="setMapping(status, ($event.target as HTMLSelectElement).value)"
+            >
+              <ConfigColumnOptions :columns="columnsFor(status)" />
+            </select>
+          </label>
+        </div>
+      </section>
 
-    <section class="group" aria-labelledby="workflow-config-session">
-      <h2 id="workflow-config-session">{{ t.workflow.config.session }}</h2>
-      <div class="field">
-        <label class="caption" for="workflow-session-target">{{ t.workflow.config.target }}</label>
-        <select id="workflow-session-target" :value="draft.sessionTarget" aria-describedby="workflow-session-target-hint" @change="change({ ...draft, sessionTarget: ($event.target as HTMLSelectElement).value })">
-          <option value="">{{ t.workflow.config.keepColumn }}</option>
-          <ConfigColumnOptions :columns="openColumns" />
-        </select>
-        <small id="workflow-session-target-hint">{{ t.workflow.config.targetHint }}</small>
-      </div>
-      <div class="toggle-row">
-        <label class="toggle">
-          <input
-            type="checkbox"
-            :checked="draft.ticketSession"
-            aria-describedby="workflow-ticket-session-hint"
-            @change="change({ ...draft, ticketSession: ($event.target as HTMLInputElement).checked })"
-          />
-          {{ t.workflow.config.ticketSession }}
-        </label>
-        <small id="workflow-ticket-session-hint" class="toggle-hint">{{ t.workflow.config.ticketSessionHint }}</small>
-      </div>
-      <div class="toggle-row">
-        <label class="toggle">
-          <input
-            type="checkbox"
-            :checked="draft.featureSession"
-            aria-describedby="workflow-feature-session-hint"
-            @change="change({ ...draft, featureSession: ($event.target as HTMLInputElement).checked })"
-          />
-          {{ t.workflow.config.featureSession }}
-        </label>
-        <small id="workflow-feature-session-hint" class="toggle-hint">{{ t.workflow.config.featureSessionHint }}</small>
-      </div>
-    </section>
+      <section class="group" aria-labelledby="workflow-config-session">
+        <h2 id="workflow-config-session">{{ t.workflow.config.session }}</h2>
+        <div class="field">
+          <label class="caption" for="workflow-session-target">{{ t.workflow.config.target }}</label>
+          <select
+            id="workflow-session-target"
+            :value="draft.sessionTarget"
+            aria-describedby="workflow-session-target-hint"
+            @change="change({ ...draft, sessionTarget: ($event.target as HTMLSelectElement).value })"
+          >
+            <option value="">{{ t.workflow.config.keepColumn }}</option>
+            <ConfigColumnOptions :columns="openColumns" />
+          </select>
+          <small id="workflow-session-target-hint">{{ t.workflow.config.targetHint }}</small>
+        </div>
+        <div class="toggle-row">
+          <label class="toggle">
+            <input
+              type="checkbox"
+              :checked="draft.ticketSession"
+              aria-describedby="workflow-ticket-session-hint"
+              @change="change({ ...draft, ticketSession: ($event.target as HTMLInputElement).checked })"
+            />
+            {{ t.workflow.config.ticketSession }}
+          </label>
+          <small id="workflow-ticket-session-hint" class="toggle-hint">{{ t.workflow.config.ticketSessionHint }}</small>
+        </div>
+        <div class="toggle-row">
+          <label class="toggle">
+            <input
+              type="checkbox"
+              :checked="draft.featureSession"
+              aria-describedby="workflow-feature-session-hint"
+              @change="change({ ...draft, featureSession: ($event.target as HTMLInputElement).checked })"
+            />
+            {{ t.workflow.config.featureSession }}
+          </label>
+          <small id="workflow-feature-session-hint" class="toggle-hint">{{
+            t.workflow.config.featureSessionHint
+          }}</small>
+        </div>
+      </section>
     </div>
 
     <!-- Nach dem Reiter „Workflow“: Dessen erstes Feld bekommt beim Öffnen den Fokus. -->
-    <ConfigTemplatesTab v-show="tab === 'templates'" id="workflow-panel-templates" ref="templatesPanel" role="tabpanel" aria-labelledby="workflow-tab-templates" />
+    <ConfigTemplatesTab
+      v-show="tab === 'templates'"
+      id="workflow-panel-templates"
+      ref="templatesPanel"
+      role="tabpanel"
+      aria-labelledby="workflow-tab-templates"
+    />
 
     <template #actions="{ keys }">
       <ConfigDiscardConfirm v-if="confirming" @keep="confirming = false" @discard="emit('close')" />
@@ -421,15 +507,6 @@ async function save(): Promise<void> {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 34px);
-}
-
-.workflow-config :deep(.dialog-heading),
-.workflow-config :deep(.dialog-actions) {
-  flex-shrink: 0;
-}
-
-.workflow-config :deep(.dialog-actions) {
-  flex-wrap: wrap;
 }
 
 .workflow-config :deep(.fields) {

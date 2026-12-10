@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { originOfEntrypoint, type Session } from '../../../../../src/shared/session'
 import { setLanguage } from '../../../../../src/renderer/src/composables/use-i18n'
-import { originIcon, originTitle, originWord, sessionStatusTitle, statusCountWord, switcherDetail, waitingWord } from '../../../../../src/renderer/src/sessions/status'
+import {
+  originIcon,
+  originTitle,
+  originWord,
+  sessionStatusTitle,
+  statusCountWord,
+  switcherDetail,
+  waitingWord
+} from '../../../../../src/renderer/src/sessions/status'
 
 type Where = Pick<Session, 'origin' | 'location'>
 
@@ -115,7 +123,9 @@ describe('Worauf eine Session wartet (E1)', () => {
   })
 
   it('hängt den Grund an den Satz aus dem Glossar', () => {
-    expect(sessionStatusTitle({ status: 'needs-you', waitingFor: 'permission prompt' })).toMatch(/^braucht dich: .+\nwartet auf deine Erlaubnis$/)
+    expect(sessionStatusTitle({ status: 'needs-you', waitingFor: 'permission prompt' })).toMatch(
+      /^braucht dich: .+\nwartet auf deine Erlaubnis$/
+    )
     expect(sessionStatusTitle({ status: 'free' })).toMatch(/^frei: /)
     expect(sessionStatusTitle({})).toBeUndefined()
   })

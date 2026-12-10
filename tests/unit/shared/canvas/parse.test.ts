@@ -24,7 +24,10 @@ describe('parseCanvas', () => {
     expect(parseCanvas(fixture('one-line.canvas'))).toMatchObject({ ok: true, file: { layout: { style: 'compact' } } })
   })
   it('merkt, ob nodes und edges in der Datei standen', () => {
-    expect(parseCanvas('{"nodes":[]}')).toMatchObject({ ok: true, file: { layout: { hadNodes: true, hadEdges: false } } })
+    expect(parseCanvas('{"nodes":[]}')).toMatchObject({
+      ok: true,
+      file: { layout: { hadNodes: true, hadEdges: false } }
+    })
     expect(parseCanvas('{}')).toMatchObject({ ok: true, file: { layout: { hadNodes: false, hadEdges: false } } })
   })
   it('liest eine Datei mit BOM wie eine ohne', () => {
@@ -32,7 +35,10 @@ describe('parseCanvas', () => {
   })
   it('lehnt ungültiges JSON ab', () => expect(parseCanvas('{"nodes": [')).toEqual({ ok: false, reason: 'json' }))
   it('lehnt Knoten ohne id ab', () =>
-    expect(parseCanvas('{"nodes":[{"type":"text","x":0,"y":0,"width":1,"height":1}]}')).toEqual({ ok: false, reason: 'shape' }))
+    expect(parseCanvas('{"nodes":[{"type":"text","x":0,"y":0,"width":1,"height":1}]}')).toEqual({
+      ok: false,
+      reason: 'shape'
+    }))
   it('lehnt eine Wurzel ohne Objekt ab', () => expect(parseCanvas('[]')).toEqual({ ok: false, reason: 'shape' }))
   it('nimmt leere Datei und {} als leere Canvas', () => {
     expect(parseCanvas('')).toMatchObject({ ok: true, file: { doc: { nodes: [], edges: [] } } })
@@ -40,7 +46,9 @@ describe('parseCanvas', () => {
     expect(parseCanvas('{}')).toMatchObject({ ok: true, file: { doc: { nodes: [], edges: [] } } })
   })
   it('nimmt unbekannte Shape als Wert hin', () => {
-    const r = parseCanvas('{"nodes":[{"id":"a","type":"text","text":"","x":0,"y":0,"width":1,"height":1,"styleAttributes":{"shape":"star"}}]}')
+    const r = parseCanvas(
+      '{"nodes":[{"id":"a","type":"text","text":"","x":0,"y":0,"width":1,"height":1,"styleAttributes":{"shape":"star"}}]}'
+    )
     expect(r.ok && r.file.doc.nodes[0]?.styleAttributes?.['shape']).toBe('star')
   })
   it('behält die Schlüsselreihenfolge der Datei', () => {
@@ -49,7 +57,17 @@ describe('parseCanvas', () => {
     const r = parseCanvas(text)
     if (!r.ok) throw new Error('nicht gelesen')
     expect(Object.keys(r.file.doc)).toEqual(['edges', 'zz', 'nodes'])
-    expect(Object.keys(r.file.doc.nodes[0] ?? {})).toEqual(['id', 'type', 'text', 'x', 'foo', 'y', 'width', 'height', 'styleAttributes'])
+    expect(Object.keys(r.file.doc.nodes[0] ?? {})).toEqual([
+      'id',
+      'type',
+      'text',
+      'x',
+      'foo',
+      'y',
+      'width',
+      'height',
+      'styleAttributes'
+    ])
     expect(Object.keys(r.file.doc.nodes[0]?.styleAttributes ?? {})).toEqual(['z', 'shape', 'a'])
     expect(Object.keys(r.file.doc.edges[0] ?? {})).toEqual(['id', 'fromNode', 'fromSide', 'toNode', 'toSide'])
     expect(JSON.stringify(r.file.doc)).toBe(text)

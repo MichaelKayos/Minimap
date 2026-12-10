@@ -31,7 +31,8 @@ describe('SplitSessionButton', () => {
 
   it('bleibt bedienbar, wie viele Felder auch offen sind (app-rahmen/38)', async () => {
     const { wrapper, drag, mainView } = mountButton({ pane: 'p2' })
-    for (let at = 0; at < 5; at++) mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: `${at}.md` } })
+    for (let at = 0; at < 5; at++)
+      mainView.dispatch({ type: 'split', edge: 'right', content: { kind: 'file', path: `${at}.md` } })
     await wrapper.vm.$nextTick()
     const button = wrapper.get('button')
     expect(button.attributes('aria-disabled')).toBeUndefined()

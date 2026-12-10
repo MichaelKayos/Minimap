@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { ticketStateWord, type TicketStateFacts } from '../../../../../../src/renderer/src/components/workflow/ticket-state'
+import {
+  ticketStateWord,
+  type TicketStateFacts
+} from '../../../../../../src/renderer/src/components/workflow/ticket-state'
 
 const facts = (patch: Partial<TicketStateFacts> = {}): TicketStateFacts => ({
-  archived: false, closed: false, preferOpen: false, showSession: false, blocked: false, hasStatus: false, ...patch
+  archived: false,
+  closed: false,
+  preferOpen: false,
+  showSession: false,
+  blocked: false,
+  hasStatus: false,
+  ...patch
 })
 
 describe('Wort im Stand eines Tickets', () => {

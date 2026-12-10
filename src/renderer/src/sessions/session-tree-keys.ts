@@ -60,7 +60,11 @@ function left<R extends KeyRow>({ row, rows, searching }: Situation<R>): TreeKey
 
 /** `*`: alle Geschwister aufklappen. */
 function siblings<R extends KeyRow>({ row, rows }: Situation<R>): TreeKeyAction<R> {
-  return { kind: 'open', rows: rows.filter((one) => one.parentKey === row.parentKey && one.expanded === false), open: true }
+  return {
+    kind: 'open',
+    rows: rows.filter((one) => one.parentKey === row.parentKey && one.expanded === false),
+    open: true
+  }
 }
 
 type Handler<R extends KeyRow> = (situation: Situation<R>) => TreeKeyAction<R>

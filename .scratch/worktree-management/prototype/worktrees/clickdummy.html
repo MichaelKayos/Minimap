@@ -1,0 +1,1520 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worktrees – Clickdummy</title>
+<style>
+@font-face {
+  font-family: "Cascadia Mono";
+  src: url("../../../../src/renderer/src/assets/fonts/CascadiaMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Tokens aus src/renderer/src/App.vue */
+:root {
+  color-scheme: dark;
+  --base: #111419;
+  --sidebar: #15191f;
+  --surface: #1a1f27;
+  --inset: #13171d;
+  --hover: #242c36;
+  --line: #2b333e;
+  --text: #ebeff5;
+  --muted: #a4afbf;
+  --hidden: #7e899a;
+  --accent: #b7ceff;
+  --selected: #23344e;
+  --amber: #f0bf78;
+  --green: #83d6af;
+  --blue: #a2bfff;
+  --red: #ffa9ac;
+  --line-strong: #45536b;
+  --field-line: #414c5f;
+  --line-hover: #53647d;
+  --line-accent: #7896ca;
+  --backdrop: #0a0d13b8;
+  --accent-bg: #1a2331;
+  --amber-bg: #251f18;
+  --amber-line-strong: #9c764c;
+  --red-bg: #2b2023;
+  --frame-blue: #5876ad;
+  --frame-green: #5a8872;
+  --stage-slate: #a4afbf;
+  --stage-violet: #c6b0ec;
+  --stage-teal: #76cdc6;
+  --stage-orchid: #e3a8d5;
+  --stage-moss: #b4cb8e;
+  --stage-stone: #c0b5aa;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-base: 14px;
+  --text-l: 16px;
+  --text-display: 29px;
+  --radius-s: 4px;
+  --radius-m: 7px;
+  --radius-l: 12px;
+  --radius-round: 999px;
+  --title-bar-height: 40px;
+  --page-inline: clamp(22px, 3.2cqw, 48px);
+  --page-top: 28px;
+  scrollbar-color: #3c4656 transparent;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--base); color: var(--text); font: var(--text-base)/1.5 var(--sans); }
+button, input, select, textarea { font: inherit; }
+.button, button, input, select, textarea, [tabindex] { outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); }
+::selection { color: white; background: #355484; }
+.ui-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Knöpfe (App.vue) */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 11px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; white-space: nowrap; }
+.button:hover:not(:disabled) { border-color: #46546a; background: var(--hover); }
+.button:disabled { color: var(--muted); opacity: .48; cursor: default; }
+.button.primary { border-color: #c3d6ff; background: #c3d6ff; color: #17233a; font-weight: 650; }
+.button.primary:hover:not(:disabled) { border-color: #d7e4ff; background: #d7e4ff; }
+.button.danger { border-color: var(--red); background: var(--red); color: #3a1214; font-weight: 650; }
+.button.danger:hover:not(:disabled) { border-color: #ffc4c6; background: #ffc4c6; }
+.button kbd { padding: 1px 5px; font: var(--text-s)/1.5 var(--sans); white-space: nowrap; border: 1px solid currentColor; border-radius: var(--radius-s); }
+.button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: var(--radius-m); cursor: pointer; }
+.icon-button:hover { color: var(--text); background: var(--hover); }
+
+/* Statusfarben (sessions/status.css) */
+.status-needs-you { --status-color: var(--amber); }
+.status-free { --status-color: var(--green); }
+.status-running { --status-color: var(--blue); }
+.status-ended { --status-color: var(--muted); }
+.status-word { color: var(--status-color, inherit); font-weight: 600; }
+
+/* Rahmen (App.vue, EnvironmentView.vue), Titelzeile nur angedeutet */
+.app-frame { display: flex; flex-direction: column; height: 100vh; }
+.title-bar { display: flex; align-items: center; gap: 10px; height: var(--title-bar-height); padding: 0 12px; background: var(--sidebar); font-size: var(--text-m); color: var(--muted); flex: none; }
+.title-bar .folder { color: var(--text); font-weight: 600; }
+.title-bar .branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-bar .spacer { flex: 1; }
+.title-bar .proto-toggle { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.environment { position: relative; display: grid; overflow: clip; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 30px; grid-template-areas: 'explorer workspace' 'status status'; flex: 1; min-height: 0; }
+.explorer { grid-area: explorer; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sidebar); border-right: 1px solid var(--line); }
+.workspace { grid-area: workspace; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; border-top: 1px solid var(--line); }
+.status-bar { grid-area: status; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); background: var(--sidebar); border-top: 1px solid var(--line); font-size: var(--text-s); }
+.status-bar .branch { display: inline-flex; align-items: center; gap: 5px; }
+.status-bar .ui-icon { width: 13px; height: 13px; }
+.status-bar .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .environment { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'workspace' 'status'; }
+  .explorer { display: none; }
+}
+
+/* Seitenleiste (SidePanel.vue) */
+.panel-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 10px 12px 10px; }
+.switch { display: flex; flex: 1; gap: 2px; min-width: 0; padding: 2px; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.switch [role='tab'] { flex: 1; min-height: 26px; padding: 0 6px; color: var(--muted); background: none; border: 0; border-radius: 5px; font-size: var(--text-m); cursor: pointer; }
+.switch [role='tab']:hover { color: var(--text); }
+.switch [role='tab'][aria-selected='true'] { color: var(--text); background: var(--hover); font-weight: 600; }
+.tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+
+/* „Alle Sessions“ und „Features“ (SidebarViews.vue) */
+.views { display: flex; flex-direction: column; flex-shrink: 0; gap: 1px; padding: 0 12px 8px; }
+.view-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.view-row:hover { background: var(--hover); }
+.view-row[aria-current='page'] { background: var(--selected); }
+.view-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-row .count { flex: none; color: var(--hidden); font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+
+/* Baum (App.vue `.side-panel .row`, SessionTree.vue, SessionTreeRow.vue) */
+.scroller { flex: 1; min-height: 0; overflow: auto; }
+.tree { margin: 0; padding: 0 8px 8px; list-style: none; }
+.row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 min(calc(8px + var(--depth, 0) * 13px), 56%); overflow: hidden; color: var(--text); border-radius: var(--radius-s); font-size: var(--text-m); white-space: nowrap; cursor: pointer; user-select: none; }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
+.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kind-feature, .kind-loose, .kind-ticket { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.row .number { color: var(--hidden); font-family: var(--mono); font-weight: 400; }
+.row .dot { flex: none; width: 7px; height: 7px; background: var(--status-color, var(--muted)); border-radius: var(--radius-round); }
+.row.ended-group { color: var(--muted); }
+.row .place { flex: none; color: var(--hidden); font-size: var(--text-s); }
+.row.ended .title { color: var(--muted); }
+
+/* Explorer, nur angedeutet */
+.files { margin: 0; padding: 0 8px 8px; list-style: none; }
+.files .row .ui-icon { color: #b5c7e4; }
+
+/* Kontextmenü (ContextMenu.vue) */
+.context-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; padding: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); }
+.context-menu [role='menuitem'] { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 28px; padding: 4px 10px; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); font-size: var(--text-m); text-align: left; cursor: pointer; }
+.context-menu [role='menuitem']:hover:not([aria-disabled='true']), .context-menu [role='menuitem']:focus { background: var(--hover); outline: none; }
+.context-menu [role='menuitem'][aria-disabled='true'] { color: var(--hidden); cursor: default; }
+.context-menu [role='menuitem'].danger:not([aria-disabled='true']) { color: var(--red); }
+.context-menu .separator { margin: 4px 0; border-top: 1px solid var(--line); }
+
+/* Übersicht (EnvironmentView.vue, OverviewTop.vue, StatusCounts.vue) */
+.overview { --overview-padding: var(--page-inline); flex: 1; overflow: auto; scrollbar-gutter: stable; }
+.top, .raster { width: 100%; padding-inline: var(--overview-padding); }
+.top { padding-top: var(--page-top); }
+.overview-title { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 17px; }
+.overview-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.counts { display: flex; flex-wrap: wrap; gap: 4px 17px; margin: 0 0 20px; padding: 0 0 17px; border-bottom: 1px solid var(--line); list-style: none; color: var(--muted); font-size: var(--text-s); }
+.counts li { display: flex; align-items: center; gap: 6px; }
+.counts .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-color, var(--muted)); }
+.counts strong { font-variant-numeric: tabular-nums; }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(428px, 100%), 1fr)); grid-auto-rows: minmax(240px, auto); align-content: start; gap: 14px; padding-bottom: 36px; }
+@container (max-width: 560px) {
+  .overview { --overview-padding: 14px; }
+  .raster { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+}
+
+/* Karte „Neue Session“ (NewSessionCard.vue) */
+.new-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 178px; border: 1px dashed var(--line-strong); border-radius: var(--radius-l); background: var(--inset); }
+.new-session { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--text); background: transparent; border: 0; font-size: var(--text-l); font-weight: 670; cursor: pointer; }
+.new-session::after { position: absolute; inset: 0; border-radius: var(--radius-l); content: ''; }
+.new-session:focus-visible { outline: 0; }
+.new-session:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.new-card:hover { border-color: var(--line-accent); background: var(--accent-bg); }
+.new-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-m); color: var(--accent); background: var(--selected); }
+.quick-choices { max-width: 100%; overflow: hidden; color: var(--muted); font: 400 var(--text-s) var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.new-actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -12px; padding-inline: 12px; }
+.new-options { min-height: 26px; padding: 3px 10px; font-size: var(--text-s); }
+
+/* Neu: Schalter „Worktree“. Ein Knopf mit aria-pressed; an: Grund und Rahmen wie eine Auswahl (selected, line-accent).
+   Mit vorhandenem Worktree trägt er dessen Namen. Ohne Git aus und mit „Kein Git“. */
+.wt-switch { gap: 5px; }
+.wt-switch .ui-icon { width: 13px; height: 13px; }
+.wt-switch[aria-pressed='true'] { color: var(--text); background: var(--selected); border-color: var(--line-accent); }
+.wt-switch[aria-pressed='true']:hover:not(:disabled) { background: var(--selected); border-color: var(--accent); }
+.wt-switch .wt-switch-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+
+/* Kachel einer Session (SessionTile.vue) */
+.session { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--frame, var(--line)); border-radius: var(--radius-l); cursor: pointer; }
+.session:hover { border-color: var(--status-color, var(--line-hover)); }
+.session.status-needs-you { --frame: var(--amber-line-strong); background: var(--amber-bg); }
+.session.status-running { --frame: var(--frame-blue); }
+.session.status-free { --frame: var(--frame-green); }
+.session .title, .session .message { margin: 0; overflow-wrap: anywhere; }
+.session .heading { display: grid; flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.session .title { min-width: 0; font-size: var(--text-l); font-weight: 670; }
+.session .title .text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-session { display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; color: inherit; text-align: left; background: transparent; border: 0; outline: 0; cursor: pointer; font-weight: inherit; min-width: 0; }
+.session:has(.open-session:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; color: var(--muted); font-size: var(--text-s); }
+/* Neu (Runde 2): Der Worktree steht in der Zeile der Angaben, direkt nach dem Status, nur mit Namen; Zustand und
+   Aufräumen stehen nicht auf der Kachel (Q27). Die Spalte bleibt leer, wenn die Session im Hauptordner arbeitet. */
+.session .facts { grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto; align-items: baseline; }
+/* Inline statt Flex, damit alle Angaben dieselbe Grundlinie haben: Ein Flex-Element mit dem Punkt als erstem Kind
+   nimmt dessen Unterkante als Grundlinie, dann steht „läuft“ tiefer. Punkt und Zeichen sitzen per vertical-align. */
+.session .facts .status-word { display: inline; white-space: nowrap; }
+.session .facts .status-word::before { display: inline-block; margin-inline-end: 5px; vertical-align: 1px; }
+.session .facts .wt-fact { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session .facts .wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
+.session .facts .wt-name { display: inline; }
+.session .facts .wt-fact { overflow: hidden; }
+.facts .status-word { display: inline-flex; gap: 5px; align-items: center; }
+.facts .status-word::before { width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; content: ''; }
+.facts .model { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.facts time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.facts .model:not(:empty) + time::before { margin-inline-end: 8px; content: '·'; }
+.message { flex-shrink: 0; min-height: 1lh; font-size: var(--text-s); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.live { position: relative; flex: 1; min-height: 82px; overflow: hidden; background: var(--base); border-radius: var(--radius-m); }
+.tile-meta { display: flex; flex-shrink: 0; min-height: 20px; align-items: center; gap: 12px; color: var(--muted); font-size: var(--text-s); }
+.tile-meta .ticket { margin-left: auto; font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+/* Fußzeile wie SessionTile.vue: Herkunft, Subagents (kompakt), Ticket. */
+.tile-meta .location { display: flex; flex-shrink: 0; align-items: center; gap: 6px; margin: 0; }
+.tile-meta .location .ui-icon { width: 13px; height: 13px; }
+.tile-meta .subagents { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session.status-ended .live { opacity: .72; }
+
+/* Angedeutetes Terminalbild in der Kachel */
+.screen { margin: 0; padding: 8px 10px; font: var(--text-s)/1.45 var(--mono); color: #c9d1dc; white-space: pre; overflow: hidden; }
+.screen .dim { color: var(--hidden); }
+.screen .ok { color: var(--green); }
+
+/* Neu: Worktree als Angabe (Kachel, Kopfzeile, Seitenleiste): Zeichen, Name in Mono, Zustand als Wort.
+   Zustände sind keine Session-Status: keine Statusfarbe; nur „fehlt“ ist rot (Fehler). */
+/* Inline, nicht Flex: So teilt die Angabe die Grundlinie mit dem Text daneben (Statuswort, Modell, Zeit). */
+.wt-fact { display: inline; min-width: 0; white-space: nowrap; }
+.wt-fact .ui-icon { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; color: var(--hidden); vertical-align: -1px; }
+.wt-fact .wt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--muted); }
+.wt-state { color: var(--text); font-weight: 600; white-space: nowrap; }
+.wt-fact + .wt-state::before { margin-inline: 6px; color: var(--muted); font-weight: 400; content: '·'; }
+.wt-state.removed { color: var(--muted); font-weight: 400; }
+.tile-meta .wt-fact { min-width: 0; overflow: hidden; }
+.tile-meta .small { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+
+/* Feld einer Session (LayoutPane.vue, SessionHeader.vue), hier ein Feld */
+.field { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; background: var(--base); }
+.bar { box-sizing: border-box; flex: 0 0 62px; min-width: 0; padding: 0 12px; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--sidebar); container-type: inline-size; }
+.bar-content { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.bar .identity { min-width: 0; overflow: hidden; }
+.bar .title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-l); font-weight: 670; line-height: 1.3; }
+.bar .title bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bar .facts { display: flex; align-items: baseline; gap: 6px; margin: 3px 0 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.bar .facts > * { flex: none; }
+.bar .status-word { display: inline; }
+.bar .status-word::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 5px; border-radius: 50%; background: currentColor; content: ''; vertical-align: 1px; }
+.bar .fact::before { margin-inline-end: 6px; color: var(--muted); content: '·'; }
+.bar .fact.mono { font-family: var(--mono); }
+.bar .actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.bar .actions .button { min-height: 29px; padding: 3px 7px; font-size: var(--text-s); }
+@container (max-width: 520px) { .bar .facts .fact.mono { display: none; } }
+.term-frame { position: relative; flex: 1; min-height: 0; margin: 8px; padding: 12px; background: var(--base); border-radius: var(--radius-m); overflow: auto; }
+.term-frame .screen { padding: 0; font-size: 13px; overflow: visible; white-space: pre-wrap; }
+
+/* Aufbau (StartSteps.vue) */
+.start-steps { position: absolute; inset: 0; z-index: 1; padding: 12px; overflow: auto; color: var(--muted); background: var(--base); line-height: 1.6; font: 13px/1.6 var(--mono); }
+.steps { display: grid; grid-template-columns: 1.4em minmax(0, 70ch); gap: 0 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: contents; }
+.mark { display: inline-grid; place-items: center; }
+.open .mark::before { content: '·'; }
+.done { color: var(--text); }
+.done .mark::before { color: var(--green); content: '✓'; }
+.running { color: var(--text); }
+.running .mark::before { width: .8em; height: .8em; box-sizing: border-box; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; content: ''; animation: turn .9s linear infinite; }
+.failed { color: var(--text); }
+.failed .mark::before { color: var(--red); content: '✕'; }
+.duration { margin-inline-start: .6em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.failure { grid-column: 2 / -1; max-width: 70ch; margin: 4px 0 12px; font-family: var(--sans); }
+.failure p { margin: 6px 0 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.failure .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .running .mark::before { animation: none; } }
+/* Neu: aufklappbare Ausgabe eines Schritts der Vorbereitung. */
+.output-toggle { margin-inline-start: .8em; padding: 0 6px; color: var(--accent); background: none; border: 0; border-radius: var(--radius-s); font: var(--text-s) var(--sans); cursor: pointer; }
+.output-toggle:hover { background: var(--hover); }
+.step-output { grid-column: 2 / -1; max-width: 90ch; margin: 2px 0 8px; padding: 8px 10px; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-s); font: var(--text-s)/1.5 var(--mono); white-space: pre-wrap; }
+
+/* Dialoge (shell/dialog.css, NewSessionDialog.vue) */
+.modal-dialog { max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-l); width: min(560px, calc(100vw - 24px)); }
+.modal-dialog::backdrop { background: var(--backdrop); }
+.simple-dialog h1 { margin: 0; font-size: var(--text-l); overflow-wrap: anywhere; }
+.simple-dialog .dialog-heading, .simple-dialog .actions { display: flex; align-items: center; gap: 7px; padding: 12px 16px; }
+.simple-dialog .dialog-heading { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.simple-dialog .close { width: 30px; height: 30px; min-height: 0; padding: 0; flex-shrink: 0; }
+.simple-dialog .actions { justify-content: flex-end; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.new-session-dialog { width: min(640px, calc(100vw - 24px)); overflow: auto; }
+.new-session-dialog[open] { display: flex; flex-direction: column; }
+.fields { display: flex; flex-direction: column; flex-shrink: 0; gap: 11px; padding: 14px 16px; }
+.heading-text { min-width: 0; }
+.subtitle { margin: 2px 0 0; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.dfield { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; min-width: 0; }
+.caption { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.caption small { font-weight: 400; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.divider { width: 100%; margin: 3px 0; border: 0; border-top: 1px solid var(--line); }
+.mode-note { color: var(--muted); font-size: var(--text-s); }
+.move-ticket { display: flex; align-items: center; gap: 8px; }
+.dlg select, .dlg textarea, .dlg input[type='text'] { width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--field-line); border-radius: var(--radius-m); }
+.dlg input[readonly] { color: var(--muted); }
+.dlg select { padding-right: 34px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a4afbf' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 12px; cursor: pointer; }
+.dlg select:disabled { cursor: default; opacity: .6; }
+.dlg select:hover:not(:disabled) { border-color: var(--line-hover); }
+.dlg textarea { resize: vertical; }
+.dlg .mono { font-family: var(--mono); font-size: var(--text-m); }
+/* Neu: Warnung im Startdialog, Wortlaut aus der Spec (Q15). Rot wie andere Warnungen im Dialog (mode-note.danger). */
+.wt-warning { color: var(--red); font-size: var(--text-s); font-weight: 600; }
+/* Rückfragen (QuitQuestionDialog.vue) mit Angaben als Liste */
+.question-dialog .facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 14px 16px; }
+.question-dialog dt { color: var(--muted); font-size: var(--text-s); font-weight: 600; padding-top: 1px; }
+.question-dialog dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.question-dialog dd ul { margin: 0; padding: 0; list-style: none; }
+.question-dialog .mono { font-family: var(--mono); font-size: var(--text-m); }
+.actions .left { margin-inline-end: auto; }
+.busy-question { width: min(660px, calc(100vw - 24px)); }
+/* Vorlagenauswahl, angedeutet (TemplatePicker.vue) */
+.picker-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.picker-list label { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.picker-list label:hover { background: var(--hover); }
+.picker-list input:checked + span { font-weight: 600; }
+.chip { padding: 0 6px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-round); font-size: var(--text-s); }
+
+/* Neu: Reiter „Worktrees“. Ein Block je Worktree: Kopf mit Name und ⋯, eine Zeile Besitzer · Zustand, eine Zeile Branch,
+   darunter seine Sessions wie Zeilen im Baum (höchstens drei, dann „+n“). Höhe wächst nicht mit den Sessions. */
+.wt-list { margin: 0; padding: 0 8px 12px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.wt-item { min-width: 0; padding: 6px 4px 6px 8px; border-radius: var(--radius-s); }
+.wt-item:hover { background: var(--hover); }
+.wt-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wt-item.current { background: var(--selected); }
+.wt-head { display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; }
+.wt-head .ui-icon { width: 14px; height: 14px; color: var(--hidden); }
+.wt-head .wt-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--text-m) var(--mono); }
+.wt-head .icon-button { width: 24px; height: 24px; }
+.wt-head .icon-button .ui-icon { fill: currentColor; stroke: none; color: inherit; }
+.wt-line { display: flex; gap: 6px; padding-left: 21px; min-width: 0; color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+.wt-line .owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wt-line .owner .number { font-family: var(--mono); color: var(--hidden); }
+.wt-line.branch { font-family: var(--mono); color: var(--hidden); gap: 5px; }
+.wt-line.branch .b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wt-line.branch .base { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.wt-sessions { margin: 2px 0 0; padding: 0; list-style: none; }
+.wt-sessions .row { --depth: 1; height: 26px; }
+.wt-sessions .more { display: block; padding: 2px 0 2px 34px; color: var(--muted); font-size: var(--text-s); cursor: pointer; }
+.wt-sessions .more:hover { color: var(--text); }
+.wt-section { margin: 12px 0 4px; padding: 0 20px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.wt-offer { display: flex; padding: 4px 0 0 21px; }
+.wt-offer .button { min-height: 24px; padding: 1px 9px; font-size: var(--text-s); }
+.wt-main { display: flex; align-items: center; gap: 7px; height: 30px; margin: 0 8px 6px; padding: 0 8px; color: var(--text); font-size: var(--text-m); white-space: nowrap; }
+.wt-main .ui-icon { flex: none; width: 14px; height: 14px; color: var(--hidden); }
+.wt-main .wt-main-name { flex: none; font-weight: 600; }
+.wt-main .wt-main-branch { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--hidden); font-family: var(--mono); font-size: var(--text-s); }
+.wt-main .count { flex: none; color: var(--muted); font-size: var(--text-s); }
+.wt-caption { flex-shrink: 0; padding: 2px 20px 8px; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.wt-item { cursor: pointer; }
+/* Neu: Ansicht eines Worktrees in der Arbeitsfläche (wie „Alle Sessions“, nur seine Sessions). */
+.list-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.wt-view-title h1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wt-view-title h1 .ui-icon { width: 22px; height: 22px; color: var(--hidden); stroke-width: 1.3; }
+.wt-view-title h1 bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-view-meta { margin: -8px 0 17px; color: var(--muted); font-size: var(--text-m); overflow-wrap: anywhere; }
+.wt-view-meta .mono { font-family: var(--mono); font-size: var(--text-s); }
+.wt-view-meta .sep { margin-inline: 6px; }
+.panel-empty { display: grid; place-items: center; flex: 1; color: var(--muted); padding: 24px; }
+
+/* Board (BoardColumns.vue, BoardCard.vue, BoardHint.vue, BoardTicketNumber.vue), vereinfacht */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1; min-height: 0; }
+.board-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; padding: var(--page-top) var(--page-inline) 24px; }
+.board-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 18px; }
+.board-title h1 { margin: 0; font-size: var(--text-display); font-weight: 690; letter-spacing: -.035em; line-height: 1.2; }
+.board-title .group { display: flex; flex-wrap: wrap; gap: 8px; }
+.columns { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 10px; align-items: start; }
+.column { display: flex; flex-direction: column; min-width: 0; background: var(--inset); border: 1px solid var(--line); border-radius: var(--radius-l); }
+.column-head { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 10px 10px 6px 12px; }
+.column-head h2 { margin: 0; font-size: var(--text-m); font-weight: 650; }
+.column-head .count { margin-left: auto; color: var(--hidden); font-size: var(--text-s); }
+.stage-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--stage); flex: none; }
+.cards { display: grid; gap: 6px; padding: 4px 8px 10px; }
+.card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+.card:hover { border-color: var(--line-hover); }
+.card.selected { background: var(--selected); border-color: var(--line-accent); }
+.card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; min-height: 20px; color: var(--muted); font-size: var(--text-s); }
+.ticket-id { font-family: var(--mono); font-size: var(--text-s); color: var(--muted); }
+.hint { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: var(--text-s); }
+.hint .ui-icon { width: 12px; height: 12px; }
+.card h3 { margin: 0; font-size: var(--text-m); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+/* Neu: Hinweis „im Worktree <Name>“ auf der Karte; Name in Mono, wie im Reiter. */
+.hint.in-worktree { flex: 1 1 100%; order: 3; white-space: nowrap; overflow: hidden; }
+.hint.in-worktree .wt-name { min-width: 0; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Ticket-Details, angedeutet */
+.details { width: 340px; min-height: 0; overflow: auto; padding: 20px 18px; background: var(--sidebar); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.details h2 { margin: 0; font-size: var(--text-l); line-height: 1.35; }
+.details .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: var(--text-s); }
+.details p { margin: 0; color: var(--muted); font-size: var(--text-m); }
+.details .start-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.split { display: inline-flex; }
+.split .button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split .button + .button { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-inline: 8px; }
+.split .button.primary + .button.primary { border-left-color: #a9bde6; }
+.details .close-details { align-self: flex-end; }
+@media (max-width: 1100px) { .board { grid-template-columns: minmax(0, 1fr); } .details { width: auto; border-left: 0; border-top: 1px solid var(--line); } .columns { grid-template-columns: repeat(2, minmax(180px, 1fr)); } }
+
+/* Prototyp-Leiste: gehört nicht zur App (wie workflow-board/prototype/epics) */
+.proto-panel { position: fixed; right: 12px; bottom: 42px; z-index: 80; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 100px); display: flex; flex-direction: column; background: var(--inset); border: 1px dashed var(--line-strong); border-radius: var(--radius-l); font-size: var(--text-m); }
+.proto-panel[hidden] { display: none; }
+.proto-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px dashed var(--line); }
+.proto-panel .proto-body { padding: 10px 12px; overflow: auto; display: grid; gap: 10px; }
+.proto-panel .proto-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.proto-panel .proto-row .button { min-height: 28px; padding: 2px 10px; font-size: var(--text-s); }
+.proto-panel label { display: inline-flex; gap: 6px; align-items: center; }
+.proto-panel h2 { margin: 4px 0 0; font-size: var(--text-s); color: var(--muted); font-weight: 600; }
+.proto-panel p { margin: 0; color: var(--muted); font-size: var(--text-s); }
+.write-log { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.write-log li { padding: 6px 8px; background: var(--base); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.write-log .file { color: var(--muted); font-family: var(--mono); font-size: var(--text-s); }
+.write-log pre { margin: 4px 0 0; white-space: pre-wrap; font: var(--text-s)/1.45 var(--mono); color: var(--text); }
+
+@media (forced-colors: active) {
+  .facts .status-word::before, .row .dot, .counts .status-dot { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- Pfade aus components/frame/AppIcon.vue -->
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m6 6 8 8m0-8-8 8"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 20 20"><path d="M3 4.5h14v11H3zm3 3 2 2-2 2m4 0h3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 15.5v-10a1 1 0 0 1 1-1h4l2 2h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M16 10H4m5 5-5-5 5-5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 20 20"><path d="M6 2.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 13.9a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM14 5.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM6 6.1v7.8M14 9.1v.4a2.5 2.5 0 0 1-2.5 2.5H9a3 3 0 0 0-3 3"/></symbol>
+    <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5l3.5 3.5v11.5H5zM11.5 2.5V6H15"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M4.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M9.1 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M13.6 10a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="app-frame">
+  <div class="title-bar">
+    <span class="folder">Minimap</span>
+    <span class="branch">feature/new-areas-codebase-quality-session-templates</span>
+    <span class="spacer"></span>
+    <button type="button" class="button quiet proto-toggle" id="proto-toggle" aria-expanded="false" aria-controls="proto-panel">Prototyp</button>
+  </div>
+  <div class="environment">
+    <aside class="explorer" id="sidebar"></aside>
+    <section class="workspace" id="workspace"></section>
+    <footer class="status-bar" id="status-bar"></footer>
+  </div>
+</div>
+
+<aside class="proto-panel" id="proto-panel" aria-label="Prototyp-Steuerung" hidden>
+  <header>
+    <strong>Clickdummy Worktrees</strong>
+    <button type="button" class="icon-button" id="proto-close" aria-label="Prototyp-Leiste schließen"><svg class="ui-icon"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="proto-body">
+    <p>Features und Tickets aus diesem Repo (10.12.2026), Worktrees, Sessions und Ausgaben erfunden. Nichts wird gespeichert.</p>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-nogit"> Kein Git</label>
+      <label><input type="checkbox" id="opt-dirty"> Ungespeicherte Änderungen im Hauptordner</label>
+    </div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-fail"> Vorbereitung scheitert</label>
+      <label><input type="checkbox" id="opt-default"> Voreinstellung: Worktree an</label>
+    </div>
+    <div class="proto-row">
+      <label><input type="checkbox" id="opt-stress"> Viele (14 Worktrees)</label>
+    </div>
+    <h2>Springen</h2>
+    <div class="proto-row">
+      <button type="button" class="button" data-jump="grid">Raster</button>
+      <button type="button" class="button" data-jump="board">Board</button>
+      <button type="button" class="button" data-jump="worktrees">Reiter Worktrees</button>
+      <button type="button" class="button" data-jump="cleanup">Aufräumen</button>
+      <button type="button" class="button" data-jump="busy">Zweite Session</button>
+    </div>
+    <div class="proto-row">
+      <button type="button" class="button" id="proto-reset">Zurücksetzen</button>
+    </div>
+    <h2>Was der Hauptprozess täte</h2>
+    <ul class="write-log" id="write-log"></ul>
+  </div>
+</aside>
+
+<div id="menu-root"></div>
+<dialog id="dialog" class="modal-dialog simple-dialog dlg"></dialog>
+
+<script>
+'use strict'
+
+/* ---------- Daten ---------- */
+
+const MAIN_BRANCH = 'feature/new-areas-codebase-quality-session-templates'
+const FEATURES = {
+  'worktree-management': 'Worktree Management',
+  terminal: 'Terminal',
+  'codebase-quality': 'Codebase Quality',
+  'workflow-board': 'Workflow-Board',
+  sessions: 'Sessions',
+  dateien: 'Dateien',
+  kosten: 'Kosten',
+  'app-rahmen': 'App-Rahmen',
+}
+
+const COLUMNS = [
+  { id: 'inbox', title: 'Eingang', color: 'slate' },
+  { id: 'ready', title: 'Bereit', color: 'teal' },
+  { id: 'build', title: 'Bauen', color: 'orchid' },
+  { id: 'verify', title: 'Nachprüfen', color: 'moss' },
+]
+
+/* Tickets aus .scratch/worktree-management/issues/ (Stand 10.12.2026); 04 und 15 sind im Worktree geändert bzw. angelegt. */
+function baseTickets() {
+  return [
+    { feature: 'worktree-management', number: '02', slug: '02-clickdummy-worktrees', title: 'Clickdummy: Worktrees beim Start, auf der Karte und im Reiter', column: 'build' },
+    { feature: 'worktree-management', number: '03', slug: '03-git-zugang', title: 'Zugang zu git als Port', column: 'ready' },
+    { feature: 'worktree-management', number: '04', slug: '04-worktree-anlegen-und-session-starten', title: 'Worktree anlegen und die Session darin starten', column: 'verify', wt: 'w1' },
+    { feature: 'worktree-management', number: '05', slug: '05-worktree-an-allen-einstiegen', title: 'Worktree an allen Einstiegen, Vorauswahl und Voreinstellung', column: 'ready' },
+    { feature: 'worktree-management', number: '06', slug: '06-worktree-vorbereiten', title: 'Worktree vorbereiten', column: 'ready' },
+    { feature: 'worktree-management', number: '08', slug: '08-sessions-im-worktree-erkennen', title: 'Sessions im Worktree erkennen und auf der Karte zeigen', column: 'ready' },
+    { feature: 'worktree-management', number: '12', slug: '12-board-liest-worktrees', title: 'Das Board liest Tickets aus den Worktrees', column: 'ready' },
+    { feature: 'worktree-management', number: '14', slug: '14-worktree-ohne-git', title: 'Worktree ohne Git (Kopie)', column: 'inbox' },
+    { feature: 'worktree-management', number: '15', slug: '15-port-block-bei-belegten-ports', title: 'Port-Block überspringt belegte Ports', column: 'inbox', wt: 'w1' },
+  ]
+}
+
+function baseWorktrees() {
+  return [
+    { id: 'w1', name: 'worktree-management-04', owner: { kind: 'ticket', feature: 'worktree-management', number: '04', slug: '04-worktree-anlegen-und-session-starten' }, branch: 'minimap/worktree-management/04-worktree-anlegen-und-session-starten', base: MAIN_BRANCH, state: 'ahead', ahead: 3, ignored: ['.env'] },
+    { id: 'w2', name: 'terminal-35', owner: { kind: 'ticket', feature: 'terminal', number: '35', slug: '35-neues-feld-statt-ersetzen' }, branch: 'minimap/terminal/35-neues-feld-statt-ersetzen', base: 'main', state: 'merged', ahead: 0, ignored: ['.env', '.env.local'] },
+    { id: 'w3', name: 'codebase-quality', owner: { kind: 'feature', feature: 'codebase-quality' }, branch: 'minimap/codebase-quality', base: 'main', state: 'dirty', ahead: 1, ignored: [] },
+    { id: 'w4', name: 'session-7f3a', owner: null, branch: 'minimap/session-7f3a', base: 'main', state: 'clean', ahead: 0, ignored: [] },
+    { id: 'w5', name: 'workflow-board-09', owner: { kind: 'ticket', feature: 'workflow-board', number: '09', slug: '09-integrierte-abloeufe-pruefen' }, branch: 'minimap/workflow-board/09-integrierte-abloeufe-pruefen', base: 'main', state: 'missing', ahead: 0, ignored: [] },
+  ]
+}
+
+const SCREENS = {
+  running: ['<span class="dim">● Bash(npm test -- branch-names)</span>', '  ⎿ 14 passed', '<span class="dim">● Update(src/shared/worktree/branch-name.ts)</span>', '  ⎿ Updated with 6 additions', '✻ Schreibe Tests für die Basis …'],
+  needs: ['<span class="dim">● Bash(npm run quality:change)</span>', '', 'Darf ich diesen Befehl ausführen?', '  1. Ja', '  2. Ja, und nicht mehr fragen', '  3. Nein'],
+  free: ['<span class="dim">● Update(.scratch/worktree-management/spec.md)</span>', '  ⎿ Updated with 12 additions', '', 'Fertig. Die Spec ist aktualisiert.', '<span class="dim">></span> '],
+  ended5: ['<span class="dim">● Read(.scratch/workflow-board/issues/09-integrierte-abloeufe-pruefen.md)</span>', '', 'Zwei Abläufe geprüft.'],
+  ended: ['<span class="dim">● Bash(git commit -m "terminal/35: …")</span>', '  ⎿ [minimap/terminal/35-neues-feld-statt-ersetzen 3c1a2f0]', '', 'Committet. Bereit zum Zusammenführen.'],
+}
+
+function baseSessions() {
+  return [
+    { id: 's1', origin: 'App', subagents: '2 Subagents · 1 läuft', title: 'Worktree anlegen', status: 'running', wt: 'w1', feature: 'worktree-management', ticket: '04', model: 'Opus 5.5', time: 'vor 2 Min.', message: 'Schreibe Tests für die Basis …', screen: 'running' },
+    { id: 's3', origin: 'CLI · Hintergrund', subagents: '1 Subagent', title: 'Fallow-Befunde abbauen', status: 'needs-you', wt: 'w3', feature: 'codebase-quality', ticket: null, model: 'Sonnet 5.5', time: 'vor 5 Min.', message: 'Darf ich npm run quality:change ausführen?', screen: 'needs' },
+    { id: 's6', title: 'Spec Worktrees schärfen', status: 'free', wt: null, feature: 'worktree-management', ticket: null, model: 'Opus 5.5', time: 'vor 12 Min.', message: 'Fertig. Die Spec ist aktualisiert.', screen: 'free' },
+    { id: 's2', title: 'Neues Feld darunter', status: 'ended', wt: 'w2', feature: 'terminal', ticket: '35', model: 'Opus 5.5', time: 'gestern', message: 'Committet. Bereit zum Zusammenführen.', screen: 'ended' },
+    { id: 's4', title: 'Review: Neues Feld', status: 'ended', wt: 'w2', feature: 'terminal', ticket: '35', model: 'Sonnet 5.5', time: 'gestern', message: 'Alle Kriterien erfüllt.', screen: 'ended' },
+    { id: 's5', title: 'Abläufe durchspielen', status: 'ended', wt: 'w5', feature: 'workflow-board', ticket: '09', model: 'Opus 5.5', time: 'vor 3 Tagen', message: 'Zwei Abläufe geprüft.', screen: 'ended5' },
+  ]
+}
+
+/* Viele: 14 Worktrees mit allen Zuständen, Besitzern und sehr langen Namen. */
+function stressData() {
+  const worktrees = baseWorktrees()
+  const sessions = baseSessions()
+  const extra = [
+    ['sessions', '44', '44-session-liste-gezielt-aktualisieren', 'ahead', 7],
+    ['dateien', '12', '12-vorschau-fuer-sehr-grosse-markdown-dateien-mit-vielen-bildern-und-tabellen', 'dirty', 0],
+    ['kosten', '01', '01-quellen-fuer-verbrauch-klaeren', 'clean', 0],
+    ['app-rahmen', '36', '36-felder', 'ahead', 21],
+    ['app-rahmen', '43', '43-anordnung-parken', 'merged', 0],
+    ['workflow-board', '32', '32-phase-im-startdialog', 'ahead', 1],
+    ['terminal', '28', '28-shell-clickdummy', 'merged', 0],
+    [null, null, 'session-c01e', 'clean', 0],
+    [null, null, 'session-9b2d', 'dirty', 2],
+  ]
+  extra.forEach(([feature, number, slug, state, ahead], i) => {
+    const id = 'x' + i
+    const name = feature ? `${feature}-${number}` : slug
+    worktrees.push({ id, name, owner: feature ? { kind: 'ticket', feature, number, slug } : null, branch: feature ? `minimap/${feature}/${slug}` : `minimap/${slug}`, base: 'main', state, ahead, ignored: i % 3 === 0 ? ['.env'] : [] })
+    const n = state === 'ahead' ? 1 + (i % 2) : 1
+    for (let k = 0; k < n + (i === 3 ? 4 : 0); k++) {
+      sessions.push({ id: `${id}s${k}`, title: k === 0 ? 'Umsetzen' : `Runde ${k + 1}`, status: k === 0 && state === 'ahead' ? (i % 2 ? 'running' : 'needs-you') : 'ended', wt: id, feature, ticket: number, model: 'Opus 5.5', time: 'vor 1 Std.', message: '…', screen: k === 0 && state === 'ahead' ? 'running' : 'ended' })
+    }
+  })
+  return { worktrees, sessions }
+}
+
+/* ---------- Zustand ---------- */
+
+const S = {}
+function resetState(keepOptions) {
+  const opts = keepOptions ? { git: S.git, dirty: S.dirty, fail: S.fail, defaultOn: S.defaultOn, stress: S.stress } : { git: true, dirty: false, fail: false, defaultOn: false, stress: false }
+  const data = opts.stress ? stressData() : { worktrees: baseWorktrees(), sessions: baseSessions() }
+  Object.assign(S, opts, {
+    view: 'grid',
+    tab: 'sessions',
+    worktrees: data.worktrees,
+    sessions: data.sessions,
+    tickets: baseTickets(),
+    selectedTicket: null,
+    selectedWt: null,
+    openSession: null,
+    newToggle: null,
+    ticketToggle: {},
+    endedOpen: {},
+    dialog: null,
+    build: null,
+    log: [],
+    nextSession: 1,
+  })
+}
+
+/* ---------- Helfer ---------- */
+
+const $ = (sel) => document.querySelector(sel)
+function esc(text) { return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]) }
+function icon(name, cls = 'ui-icon') { return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>` }
+const STATUS = { 'needs-you': 'braucht dich', free: 'frei', running: 'läuft', ended: 'beendet' }
+function wtById(id) { return id === 'main' ? MAIN : S.worktrees.find((w) => w.id === id) }
+function sessionById(id) { return S.sessions.find((s) => s.id === id) }
+function ticketOf(feature, number) { return S.tickets.find((t) => t.feature === feature && t.number === number) }
+function stateWord(wt) {
+  switch (wt.state) {
+    case 'clean': return 'sauber'
+    case 'dirty': return 'ungespeicherte Änderungen'
+    case 'ahead': return wt.ahead === 1 ? '1 Commit voraus' : `${wt.ahead} Commits voraus`
+    case 'merged': return 'zusammengeführt'
+    case 'missing': return 'fehlt'
+  }
+  return ''
+}
+function stateHtml(wt) { return `<span class="wt-state ${wt.state === 'missing' ? 'missing' : ''}">${esc(stateWord(wt))}</span>` }
+/* Hauptordner als eigene Zeile und Ansicht (Q29): kein Worktree, zählt nicht mit, nichts zum Zusammenführen oder Aufräumen. */
+const MAIN = { id: 'main', name: 'Hauptordner', main: true, state: 'main', branch: MAIN_BRANCH, base: '', owner: null, ignored: [] }
+function sessionsIn(wt) { return wt.main ? S.sessions.filter((s) => !s.wt && !s.removed) : S.sessions.filter((s) => s.wt === wt.id && !s.removed) }
+function liveIn(wt) { return sessionsIn(wt).filter((s) => s.status !== 'ended') }
+/* Aufräumen nur, wenn zusammengeführt, sauber (merged heißt hier beides) und keine Session darin läuft (Q17). */
+function canClean(wt) { return wt.state === 'merged' && liveIn(wt).length === 0 }
+function ownerHtml(wt) {
+  if (!wt.owner) return 'ohne Besitzer'
+  const feature = esc(FEATURES[wt.owner.feature] || wt.owner.feature)
+  if (wt.owner.kind === 'feature') return feature
+  return `${feature} <span class="number">#${esc(wt.owner.number)}</span>`
+}
+function wtFact(wt, withState = true) {
+  return `<span class="wt-fact" title="Worktree ${esc(wt.name)}">${icon('branch')}<span class="wt-name">${esc(wt.name)}</span></span>${withState ? stateHtml(wt) : ''}`
+}
+function shortId() { return Math.random().toString(16).slice(2, 6) }
+function log(file, text) { S.log.unshift({ file, text }); renderLog() }
+function worktreePath(name) { return `../Minimap.worktrees/${name}` }
+
+/* Vorauswahl (Q9): Worktree des Tickets, sonst des Features, sonst neu (Voreinstellung an) oder keiner. */
+function preselect(feature, number) {
+  if (!S.git) return 'none'
+  const usable = S.worktrees.filter((w) => w.state !== 'missing')
+  if (number) {
+    const own = usable.find((w) => w.owner?.kind === 'ticket' && w.owner.feature === feature && w.owner.number === number)
+    if (own) return own.id
+  }
+  if (feature) {
+    const feat = usable.find((w) => w.owner?.kind === 'feature' && w.owner.feature === feature)
+    if (feat) return feat.id
+  }
+  return S.defaultOn ? 'new' : 'none'
+}
+
+/* Namen nach Besitzer (Q8). */
+function newNames(feature, ticket) {
+  if (ticket) return { name: `${feature}-${ticket.number}`, branch: `minimap/${feature}/${ticket.slug}` }
+  if (feature) return { name: feature, branch: `minimap/${feature}` }
+  const kurz = shortId()
+  return { name: `session-${kurz}`, branch: `minimap/session-${kurz}` }
+}
+
+/* Der Absatz, den Minimap an die erste Nachricht hängt (Q24). */
+function worktreeParagraph(wtName, branch, base, ticket) {
+  const lines = [`Du arbeitest im Worktree ${wtName} (Branch ${branch}, Basis ${base}). Committe auf diesem Branch und merge nicht selbst.`]
+  if (ticket) lines.push(`Dein Ticket liegt im Worktree unter .scratch/${ticket.feature}/issues/${ticket.slug}.md.`)
+  return lines.join(' ')
+}
+
+/* ---------- Starten ---------- */
+
+/* choice: 'none' | 'new' | Worktree-ID. Fragt zuerst, wenn im gewählten Worktree schon eine Session läuft (Q12). */
+function requestStart(spec) {
+  if (spec.choice !== 'none' && spec.choice !== 'new') {
+    const wt = wtById(spec.choice)
+    const live = liveIn(wt)
+    if (live.length && !spec.confirmed) {
+      openDialog({ kind: 'busy', spec, wt: wt.id, session: live[0].id })
+      return
+    }
+  }
+  closeDialog()
+  start(spec)
+}
+
+function start(spec) {
+  const ticket = spec.ticket ? ticketOf(spec.feature, spec.ticket) : null
+  let wt = null
+  let created = false
+  if (spec.choice === 'new') {
+    const names = newNames(spec.feature, ticket)
+    let name = names.name
+    let branch = names.branch
+    if (S.worktrees.some((w) => w.name === name)) { const k = shortId(); name += '-' + k; branch += '-' + k }
+    wt = { id: 'n' + S.nextSession, name, owner: ticket ? { kind: 'ticket', feature: spec.feature, number: ticket.number, slug: ticket.slug } : spec.feature ? { kind: 'feature', feature: spec.feature } : null, branch, base: spec.base || MAIN_BRANCH, state: 'clean', ahead: 0, ignored: ['.env'] }
+    S.worktrees.push(wt)
+    created = true
+    log('git', `git -c core.longpaths=true worktree add --lock -b ${branch} ${worktreePath(name)} ${wt.base}`)
+    if (S.dirty && ticket) log(`${worktreePath(name)}/.scratch/${spec.feature}/issues/${ticket.slug}.md`, 'aus dem Hauptordner kopiert (nicht committet)')
+  } else if (spec.choice !== 'none') {
+    wt = wtById(spec.choice)
+  }
+  const id = 'new' + S.nextSession++
+  const session = { id, title: spec.title || (ticket ? ticket.title : 'Neue Session'), status: 'running', wt: wt?.id || null, feature: spec.feature || null, ticket: ticket?.number || null, model: 'Opus 5.5', time: 'gerade', message: spec.prompt ? spec.prompt.split('\n')[0] : '', screen: 'running', starting: true }
+  S.sessions.unshift(session)
+  if (ticket && spec.move !== false && ticket.column !== 'verify') {
+    ticket.column = 'build'
+    if (wt) ticket.wt = wt.id
+    log(wt ? `${worktreePath(wt.name)}/.scratch/${spec.feature}/issues/${ticket.slug}.md` : `.scratch/${spec.feature}/issues/${ticket.slug}.md`, `stage: build\nsessions: [${id}]`)
+  }
+  const env = wt ? `MINIMAP_WORKTREE=${wt.name} MINIMAP_WORKTREE_BRANCH=${wt.branch} MINIMAP_WORKTREE_BASE=${wt.base} MINIMAP_PORT_BASE=${41000 + S.worktrees.indexOf(wt) * 10}\n` : ''
+  log('claude', `${env}cwd ${wt ? worktreePath(wt.name) : '.'}\nclaude --bg --model=opus … -- "${(spec.prompt || '').slice(0, 80)}…"`)
+  const steps = []
+  if (created) {
+    steps.push({ key: 'create', label: 'Worktree wird angelegt', ms: 700 })
+    steps.push({ key: 'copy', label: 'Dateien werden kopiert', ms: 400 })
+    steps.push({ key: 'prep', label: 'Worktree wird vorbereitet', ms: 2200, prep: true })
+  }
+  steps.push({ key: 'folder', label: 'Startordner wird geprüft', ms: 300 })
+  steps.push({ key: 'start', label: 'Session wird gestartet', ms: 600 })
+  steps.push({ key: 'find', label: 'Session wird gesucht', ms: 500 })
+  steps.push({ key: 'attach', label: 'Terminal wird verbunden', ms: 300 })
+  steps.push({ key: 'load', label: 'Claude Code wird geladen', ms: 700 })
+  steps.forEach((s) => { s.state = 'open' })
+  S.build = { session: id, steps, index: 0, showOutput: false, failed: false }
+  S.view = 'session'
+  S.openSession = id
+  render()
+  runStep()
+}
+
+let stepTimer = null
+function runStep() {
+  clearTimeout(stepTimer)
+  const b = S.build
+  if (!b) return
+  const step = b.steps[b.index]
+  if (!step) { finishBuild(); return }
+  step.state = 'running'
+  if (step.prep) {
+    const wt = wtById(sessionById(b.session).wt)
+    log('setup', `cd ${worktreePath(wt.name)} && npm ci\n(keine .minimap/worktree.json, Lockdatei package-lock.json)`)
+  }
+  if (step.key === 'copy') {
+    const wt = wtById(sessionById(b.session).wt)
+    log(`${worktreePath(wt.name)}/.env`, 'kopiert nach .worktreeinclude')
+  }
+  renderWorkspace()
+  stepTimer = setTimeout(() => {
+    if (step.prep && S.fail && !b.skipFail) {
+      step.state = 'failed'
+      b.failed = true
+      renderWorkspace()
+      return
+    }
+    step.state = 'done'
+    step.duration = (step.ms / 1000).toFixed(1).replace('.', ',') + ' s'
+    b.index++
+    runStep()
+  }, step.ms)
+}
+
+function finishBuild() {
+  const s = sessionById(S.build.session)
+  if (s) s.starting = false
+  S.build = null
+  renderWorkspace()
+  renderSidebar()
+}
+
+const PREP_OUTPUT = (fail) => [
+  '> npm ci',
+  'npm warn deprecated inflight@1.0.6',
+  'added 1214 packages, and audited 1215 packages in 41s',
+  ...(fail ? ['npm error code 1', 'npm error path …/node_modules/electron', 'npm error command failed', 'npm error command C:\\WINDOWS\\system32\\cmd.exe /d /s /c node install.js'] : ['found 0 vulnerabilities']),
+].join('\n')
+
+/* ---------- Dialoge ---------- */
+
+function openDialog(d) { S.dialog = d; renderDialog() }
+function closeDialog() {
+  S.dialog = null
+  const el = $('#dialog')
+  if (el.open) el.close()
+  el.className = 'modal-dialog simple-dialog dlg'
+  el.innerHTML = ''
+}
+
+function newDialog(from, feature, ticketNumber) {
+  const ticket = ticketNumber ? ticketOf(feature, ticketNumber) : null
+  const prompt = ticket ? `/implement .scratch/${feature}/issues/${ticket.slug}.md` : from === 'merge' ? '' : ''
+  let choice = preselect(feature, ticketNumber)
+  if (from === 'free' && S.newToggle !== null) choice = S.newToggle ? 'new' : 'none'
+  if (from === 'ticket' && ticketNumber && S.ticketToggle[ticketNumber] === false) choice = 'none'
+  openDialog({ kind: 'new', from, feature, ticket: ticketNumber, choice, base: MAIN_BRANCH, prompt, edited: null, move: true })
+}
+
+function dialogPromptValue(d) {
+  if (d.edited !== null) return d.edited
+  if (d.choice === 'none' || !S.git) return d.prompt
+  const ticket = d.ticket ? ticketOf(d.feature, d.ticket) : null
+  let name, branch, base
+  if (d.choice === 'new') { const n = newNames(d.feature, ticket); name = n.name; branch = n.branch; base = d.base; d.pendingNames = n }
+  else { const wt = wtById(d.choice); name = wt.name; branch = wt.branch; base = wt.base }
+  return (d.prompt ? d.prompt + '\n\n' : '') + worktreeParagraph(name, branch, base, ticket)
+}
+
+function renderDialog() {
+  const el = $('#dialog')
+  const d = S.dialog
+  if (!d) { closeDialog(); return }
+  if (d.kind === 'new') renderNewDialog(el, d)
+  if (d.kind === 'busy') renderBusyDialog(el, d)
+  if (d.kind === 'prune') { renderPruneDialog(el, d); setTimeout(() => el.querySelector('[data-autofocus]')?.focus(), 0) }
+  if (d.kind === 'cleanup') { renderCleanupDialog(el, d); setTimeout(() => el.querySelector('[data-autofocus]')?.focus(), 0) }
+  if (d.kind === 'merge') renderMergeDialog(el, d)
+  if (!el.open) el.showModal()
+}
+
+function renderNewDialog(el, d) {
+  el.className = 'modal-dialog simple-dialog dlg new-session-dialog'
+  const ticket = d.ticket ? ticketOf(d.feature, d.ticket) : null
+  const usable = S.worktrees.filter((w) => w.state !== 'missing')
+  const options = S.git
+    ? `<option value="none"${d.choice === 'none' ? ' selected' : ''}>Keiner</option>
+       <option value="new"${d.choice === 'new' ? ' selected' : ''}>Neuer Worktree</option>
+       <optgroup label="Vorhanden">${usable.map((w) => `<option value="${w.id}"${d.choice === w.id ? ' selected' : ''}>${esc(w.name)} · ${esc(stateWord(w))}</option>`).join('')}</optgroup>`
+    : '<option selected>Kein Git</option>'
+  const names = d.choice === 'new' ? newNames(d.feature, ticket) : null
+  if (names && d.pendingNames) { names.name = d.pendingNames.name; names.branch = d.pendingNames.branch }
+  const promptValue = dialogPromptValue(d)
+  const showWarn = S.git && S.dirty && d.choice !== 'none'
+  el.innerHTML = `
+    <header class="dialog-heading">
+      <div class="heading-text">
+        <h1 id="nsd-title">${d.from === 'merge' ? 'Worktree zusammenführen' : 'Neue Session'}</h1>
+        ${ticket ? `<p class="subtitle">Ticket bearbeiten · ${esc(FEATURES[d.feature])} #${esc(ticket.number)}</p>` : d.from === 'feature' ? `<p class="subtitle">Neue Session · ${esc(FEATURES[d.feature])}</p>` : ''}
+      </div>
+      <button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button>
+    </header>
+    <div class="fields">
+      <label class="dfield"><span class="caption">Name <small>optional</small></span><input type="text" autocomplete="off" value="${esc(d.name || '')}" data-bind="name"></label>
+      <label class="dfield"><span class="caption">Auftrag <small>optional</small></span><textarea rows="${ticket ? 7 : 5}" data-bind="prompt">${esc(promptValue)}</textarea></label>
+      ${ticket && ticket.column !== 'build' ? `<label class="move-ticket"><input type="checkbox" data-bind="move"${d.move ? ' checked' : ''}> Beim Start nach „Bauen“ verschieben</label>` : ''}
+      <hr class="divider">
+      <div class="pair">
+        <label class="dfield"><span class="caption">Modell</span><select><option>Opus 5.5</option><option>Sonnet 5.5</option></select></label>
+        <label class="dfield"><span class="caption">Effort</span><select><option>Hoch</option><option>Mittel</option></select></label>
+      </div>
+      <label class="dfield"><span class="caption">Berechtigungsmodus</span><select><option>Standard</option><option>Bearbeiten erlauben</option></select></label>
+      <label class="dfield"><span class="caption">Startordner</span><input type="text" value="Minimap" readonly></label>
+      <label class="dfield"><span class="caption">Worktree</span>
+        <select data-bind="choice"${S.git ? '' : ' disabled'}>${options}</select>
+        ${showWarn ? '<small class="wt-warning">Ungespeicherte Änderungen bleiben im Hauptordner</small>' : ''}
+      </label>
+      ${names ? `<label class="dfield"><span class="caption">Basis</span><select data-bind="base">${[MAIN_BRANCH, 'main', 'feature/terminal-felder'].map((b) => `<option${b === d.base ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+      <label class="dfield"><span class="caption">Branch</span><input type="text" class="mono" value="${esc(names.branch)}" readonly>
+        <small class="mode-note"><code>${esc(worktreePath(names.name))}</code></small></label>` : ''}
+    </div>
+    <div class="actions">
+      <button type="button" class="button quiet" data-act="dlg-cancel">Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button primary" data-act="dlg-start">Starten <kbd>Strg+Enter</kbd></button>
+    </div>`
+}
+
+function renderBusyDialog(el, d) {
+  el.className = 'modal-dialog simple-dialog dlg question-dialog busy-question'
+  const wt = wtById(d.wt)
+  const s = sessionById(d.session)
+  el.innerHTML = `
+    <header class="dialog-heading"><h1>In ${esc(wt.name)} läuft schon eine Session</h1>
+      <button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button></header>
+    <dl class="facts-list">
+      <dt>Session</dt><dd><span class="status-${s.status}"><span class="status-word">${esc(STATUS[s.status])}</span></span> · ${esc(s.title)}</dd>
+      <dt>Worktree</dt><dd>${wtFact(wt)}</dd>
+    </dl>
+    <div class="actions">
+      <button type="button" class="button quiet left" data-act="dlg-cancel">Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button" data-act="busy-new">Neuen Worktree</button>
+      <button type="button" class="button" data-act="busy-here">Trotzdem hier starten</button>
+      <button type="button" class="button primary" data-act="busy-switch">Zur Session wechseln</button>
+    </div>`
+}
+
+function renderPruneDialog(el, d) {
+  el.className = 'modal-dialog simple-dialog dlg question-dialog'
+  const gone = S.worktrees.filter((w) => w.state === 'missing')
+  el.innerHTML = `
+    <header class="dialog-heading"><h1>${gone.length === 1 ? 'Eintrag entfernen?' : `${gone.length} Einträge entfernen?`}</h1>
+      <button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button></header>
+    <dl class="facts-list">
+      <dt>Ordner fehlen</dt><dd class="mono"><ul>${gone.map((w) => `<li>${esc(worktreePath(w.name))}</li>`).join('')}</ul></dd>
+      <dt>Bleibt</dt><dd class="mono"><ul>${gone.map((w) => `<li>${esc(w.branch)}</li>`).join('')}</ul></dd>
+    </dl>
+    <div class="actions">
+      <button type="button" class="button quiet" data-act="dlg-cancel" data-autofocus>Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button danger" data-act="prune-go">Entfernen</button>
+    </div>`
+}
+
+function renderCleanupDialog(el, d) {
+  el.className = 'modal-dialog simple-dialog dlg question-dialog'
+  const wt = wtById(d.wt)
+  const sessions = sessionsIn(wt)
+  el.innerHTML = `
+    <header class="dialog-heading"><h1>${esc(wt.name)} aufräumen?</h1>
+      <button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button></header>
+    <dl class="facts-list">
+      <dt>Ordner</dt><dd class="mono">${esc(worktreePath(wt.name))}</dd>
+      <dt>Branch</dt><dd class="mono">${esc(wt.branch)}</dd>
+      ${sessions.length ? `<dt>Nicht mehr fortsetzbar</dt><dd><ul>${sessions.map((s) => `<li>${esc(s.title)}</li>`).join('')}</ul></dd>` : ''}
+      ${wt.ignored.length ? `<dt>Geht verloren</dt><dd class="mono"><ul>${wt.ignored.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></dd>` : ''}
+    </dl>
+    <div class="actions">
+      <button type="button" class="button quiet" data-act="dlg-cancel" data-autofocus>Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button danger" data-act="cleanup-go">Aufräumen</button>
+    </div>`
+}
+
+const MERGE_PROMPT = 'Führe diesen Worktree zusammen: Übernimm den aktuellen Stand des Basis-Branches, löse Konflikte, prüfe mit den Befehlen des Projekts und merge dann lokal oder öffne einen PR, je nachdem, was die Agenten-Datei des Projekts vorsieht.'
+function renderMergeDialog(el, d) {
+  el.className = 'modal-dialog simple-dialog dlg new-session-dialog'
+  const wt = wtById(d.wt)
+  el.innerHTML = `
+    <header class="dialog-heading"><div class="heading-text"><h1>Vorlage wählen</h1><p class="subtitle">Worktree · ${esc(wt.name)}</p></div>
+      <button type="button" class="button quiet close" data-act="dlg-cancel" aria-label="Dialog schließen">${icon('close')}</button></header>
+    <div class="fields">
+      <ul class="picker-list">
+        <li><label><input type="radio" name="tpl" checked><span>Worktree zusammenführen</span><span class="chip">Vorgabe</span><span class="chip">Standard</span></label></li>
+        <li><label><input type="radio" name="tpl"><span>Recherche</span><span class="chip">Vorgabe</span></label></li>
+      </ul>
+      <label class="dfield"><span class="caption">Auftrag</span><textarea rows="6">${esc(MERGE_PROMPT + '\n\n' + worktreeParagraph(wt.name, wt.branch, wt.base, null))}</textarea></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="button quiet" data-act="dlg-cancel">Abbrechen <kbd>Esc</kbd></button>
+      <button type="button" class="button" data-act="merge-options">Mit Optionen…</button>
+      <button type="button" class="button primary" data-act="merge-start">Starten</button>
+    </div>`
+}
+
+function cleanup(id) {
+  const wt = wtById(id)
+  log('git', `git worktree unlock ${worktreePath(wt.name)}\ngit worktree remove ${worktreePath(wt.name)}\ngit branch -d ${wt.branch}`)
+  sessionsIn(wt).forEach((s) => { s.removed = true; s.status = 'ended' })
+  S.worktrees = S.worktrees.filter((w) => w.id !== id)
+  S.tickets.forEach((t) => { if (t.wt === id) delete t.wt })
+  if (S.selectedWt === id) S.selectedWt = null
+  closeDialog()
+  render()
+}
+
+/* ---------- Darstellung: Seitenleiste ---------- */
+
+function renderSidebar() {
+  const tabs = [['sessions', 'Sessions'], ['explorer', 'Explorer'], ['worktrees', 'Worktrees']]
+  const head = `<div class="panel-head"><div class="switch" role="tablist" aria-label="Seitenleiste">${tabs.map(([id, label]) => `<button type="button" role="tab" aria-selected="${S.tab === id}" data-tab="${id}">${label}</button>`).join('')}</div></div>`
+  let body = ''
+  if (S.tab === 'sessions') body = sidebarSessions()
+  if (S.tab === 'explorer') body = sidebarExplorer()
+  if (S.tab === 'worktrees') body = sidebarWorktrees()
+  $('#sidebar').innerHTML = head + `<div class="tab-panel" role="tabpanel">${body}</div>`
+}
+
+function sidebarSessions() {
+  const views = `<div class="views">
+    <button type="button" class="view-row" data-view="grid"${S.view === 'grid' ? ' aria-current="page"' : ''}><span class="name">Alle Sessions</span><span class="count">${S.sessions.filter((s) => s.status !== 'ended').length}</span></button>
+    <button type="button" class="view-row" data-view="board"${S.view === 'board' ? ' aria-current="page"' : ''}><span class="name">Features</span><span class="count">${Object.keys(FEATURES).length}</span></button>
+  </div>`
+  const groups = new Map()
+  S.sessions.forEach((s) => {
+    const key = s.feature || ''
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(s)
+  })
+  let rows = ''
+  for (const [feature, list] of groups) {
+    rows += `<li><div class="row kind-${feature ? 'feature' : 'loose'}" style="--depth:0"><span class="title">${esc(feature ? FEATURES[feature] || feature : 'Ohne Feature')}</span></div></li>`
+    const live = list.filter((s) => s.status !== 'ended')
+    const ended = list.filter((s) => s.status === 'ended')
+    const tickets = new Map()
+    live.forEach((s) => { const k = s.ticket || ''; if (!tickets.has(k)) tickets.set(k, []); tickets.get(k).push(s) })
+    for (const [number, ss] of tickets) {
+      let depth = 1
+      if (number) {
+        const t = ticketOf(feature, number)
+        rows += `<li><div class="row kind-ticket" style="--depth:1"><span class="number">#${esc(number)}</span><span class="title">${esc(t ? t.title : '')}</span></div></li>`
+        depth = 2
+      }
+      ss.forEach((s) => { rows += sessionRow(s, depth) })
+    }
+    if (ended.length) {
+      const open = S.endedOpen[feature]
+      rows += `<li><div class="row ended-group" style="--depth:1" data-ended="${esc(feature)}"><span class="title">${ended.length} beendet</span></div></li>`
+      if (open) ended.forEach((s) => { rows += sessionRow(s, 2) })
+    }
+  }
+  return views + `<div class="scroller"><ul class="tree">${rows}</ul></div>`
+}
+
+function sessionRow(s, depth) {
+  const place = s.removed ? '<span class="place">Worktree entfernt</span>' : ''
+  return `<li><div class="row status-${s.status}${s.status === 'ended' ? ' ended' : ''}${S.openSession === s.id && S.view === 'session' ? ' current' : ''}" style="--depth:${depth}" data-open="${s.id}" title="${esc(STATUS[s.status])}" aria-label="${esc(s.title)}, ${esc(STATUS[s.status])}"><span class="dot"></span><span class="title">${esc(s.title)}</span>${place}</div></li>`
+}
+
+function sidebarExplorer() {
+  const files = ['.claude', '.minimap', '.scratch', 'docs', 'src', 'tests', '.worktreeinclude', 'AGENTS.md', 'CLAUDE.md', 'GLOSSARY.md', 'package.json']
+  return `<div class="scroller"><ul class="files">${files.map((f) => `<li><div class="row">${icon(/\.(md|json)$/.test(f) || f === '.worktreeinclude' ? 'file' : 'folder')}<span class="title">${esc(f)}</span></div></li>`).join('')}</ul></div>`
+}
+
+const URGENCY = { 'needs-you': 0, running: 1, free: 2, ended: 3 }
+
+function wtItemHtml(wt) {
+  const ss = sessionsIn(wt).slice().sort((a, b) => URGENCY[a.status] - URGENCY[b.status])
+  const shown = ss.slice(0, 2)
+  const rest = ss.length - shown.length
+  return `<li class="wt-item${S.view === 'worktree' && S.selectedWt === wt.id ? ' current' : ''}" data-select-wt="${wt.id}" tabindex="-1">
+      <div class="wt-head">${icon('branch')}<span class="wt-title" title="${esc(wt.name)}">${esc(wt.name)}</span>
+        <button type="button" class="icon-button" data-wt-menu="${wt.id}" tabindex="-1" aria-label="Aktionen für ${esc(wt.name)}" aria-haspopup="menu">${icon('more')}</button></div>
+      <div class="wt-line">${stateHtml(wt)}<span>·</span><span class="owner">${ownerHtml(wt)}</span></div>
+      <div class="wt-line branch" title="${esc(wt.branch)} ← ${esc(wt.base)}"><span class="b">${esc(wt.branch)}</span><span class="base">← ${esc(wt.base)}</span></div>
+      ${shown.length ? `<ul class="wt-sessions">${shown.map((x) => `<li><div class="row status-${x.status}${x.status === 'ended' ? ' ended' : ''}" data-open="${x.id}" title="${esc(STATUS[x.status])}" aria-label="${esc(x.title)}, ${esc(STATUS[x.status])}"><span class="dot"></span><span class="title">${esc(x.title)}</span></div></li>`).join('')}${rest > 0 ? `<li><span class="more" data-select-wt="${wt.id}">+${rest}</span></li>` : ''}</ul>` : ''}
+      ${canClean(wt) ? `<div class="wt-offer"><button type="button" class="button" data-cleanup="${wt.id}">Aufräumen</button></div>` : ''}
+    </li>`
+}
+
+function sidebarWorktrees() {
+  if (!S.git) return '<p class="panel-empty">Kein Git</p>'
+  const n = S.worktrees.length
+  const caption = `<div class="wt-caption">${n === 1 ? '1 Worktree' : `${n} Worktrees`}</div>`
+  const mainCount = sessionsIn(MAIN).length
+  const mainRow = `<div class="wt-item wt-main${S.view === 'worktree' && S.selectedWt === 'main' ? ' current' : ''}" data-select-wt="main" tabindex="-1">${icon('folder')}<span class="wt-main-name">Hauptordner</span><span class="wt-main-branch" title="${esc(MAIN_BRANCH)}">${esc(MAIN_BRANCH)}</span><span class="count">${mainCount}</span></div>`
+  if (!n) return caption + `<div class="scroller" data-wt-scroller>${mainRow.replace('tabindex="-1"', 'tabindex="0"')}<p class="panel-empty">Keine Worktrees</p></div>`
+  /* Feste Reihenfolge: neueste zuerst, nichts springt, wenn sich ein Status ändert. Zusammengeführte unten. */
+  const open = S.worktrees.filter((wt) => wt.state !== 'merged')
+  const merged = S.worktrees.filter((wt) => wt.state === 'merged')
+  const list = (items) => `<ul class="wt-list">${items.map(wtItemHtml).join('')}</ul>`
+  const body = mainRow + list(open) + (merged.length ? `<h3 class="wt-section">Zusammengeführt (${merged.length})</h3>${list(merged)}` : '')
+  /* Eine Tab-Stelle für die ganze Liste: der gewählte Worktree, sonst der erste. */
+  const roving = S.view === 'worktree' && (S.selectedWt === 'main' || S.worktrees.some((wt) => wt.id === S.selectedWt)) ? `data-select-wt="${S.selectedWt}" tabindex="-1"` : 'tabindex="-1"'
+  const tabbed = body.replace(roving, roving.replace('tabindex="-1"', 'tabindex="0"'))
+  return caption + `<div class="scroller" data-wt-scroller>${tabbed}</div>`
+}
+
+/* ---------- Darstellung: Arbeitsfläche ---------- */
+
+function renderWorkspace() {
+  const ws = $('#workspace')
+  if (S.view === 'grid') ws.innerHTML = gridHtml()
+  if (S.view === 'session') ws.innerHTML = sessionHtml()
+  if (S.view === 'board') ws.innerHTML = boardHtml()
+  if (S.view === 'worktree') ws.innerHTML = worktreeHtml()
+}
+
+function worktreeHtml() {
+  const wt = wtById(S.selectedWt)
+  if (!wt) { S.view = 'grid'; return gridHtml() }
+  const ss = sessionsIn(wt)
+  const counts = { 'needs-you': 0, free: 0, running: 0, ended: 0 }
+  ss.forEach((x) => { counts[x.status]++ })
+  const missing = wt.state === 'missing'
+  const actions = [
+    wt.state !== 'merged' && !missing && !wt.main ? '<button type="button" class="button" data-wt-act="merge">Zusammenführen …</button>' : '',
+    `<button type="button" class="button" data-wt-act="explorer"${missing ? ' disabled' : ''}>Im Explorer öffnen</button>`,
+    `<button type="button" class="button" data-wt-act="terminal"${missing ? ' disabled' : ''}>Im Terminal öffnen</button>`,
+    canClean(wt) ? `<button type="button" class="button" data-cleanup="${wt.id}">Aufräumen</button>` : '',
+  ].join('')
+  const newCard = `<div class="new-card">
+      <button type="button" class="new-session" data-act="wt-quick"${missing ? ' disabled' : ''}><span class="new-icon">${icon('plus')}</span>Neue Session<span class="quick-choices">Opus 5.5 · Hoch · Standard</span></button>
+      <div class="new-actions">
+        <button type="button" class="button new-options" data-act="wt-options"${missing ? ' disabled' : ''}>Mit Optionen</button>
+        <button type="button" class="button new-options"${missing ? ' disabled' : ''}>Vorlage wählen …</button>
+      </div>
+    </div>`
+  return `<div class="overview">
+    <div class="top">
+      <div class="overview-title wt-view-title"><h1>${icon(wt.main ? 'folder' : 'branch')}<bdi>${esc(wt.name)}</bdi></h1><div class="list-buttons">${actions}</div></div>
+      <p class="wt-view-meta">${wt.main ? `<span class="mono">${esc(wt.branch)}</span>` : `${stateHtml(wt)}<span class="sep">·</span>${ownerHtml(wt)}<span class="sep">·</span><span class="mono">${esc(wt.branch)}</span><span class="sep">←</span><span class="mono">${esc(wt.base)}</span>`}</p>
+      <ul class="counts">
+        ${Object.entries(counts).map(([k, n]) => `<li class="status-${k}"><span class="status-dot"></span><strong>${n}</strong> ${STATUS[k]}</li>`).join('')}
+      </ul>
+    </div>
+    <div class="raster">${newCard}${ss.map((x) => tileHtml(x, true)).join('')}</div>
+  </div>`
+}
+
+function switchHtml(pressed, wtId, attrs) {
+  if (!S.git) return `<button type="button" class="button new-options wt-switch" disabled ${attrs}>${icon('branch')}Kein Git</button>`
+  const wt = wtId ? wtById(wtId) : null
+  const label = pressed && wt ? `<span class="wt-switch-name">${esc(wt.name)}</span>` : 'Worktree'
+  return `<button type="button" class="button new-options wt-switch" aria-pressed="${pressed}" ${attrs}>${icon('branch')}${label}</button>`
+}
+
+function gridHtml() {
+  const counts = { 'needs-you': 0, free: 0, running: 0, ended: 0 }
+  S.sessions.forEach((s) => { counts[s.status]++ })
+  const pressed = S.newToggle === null ? (S.git && S.defaultOn) : S.newToggle
+  const newCard = `<div class="new-card">
+      <button type="button" class="new-session" data-act="quick-start"><span class="new-icon">${icon('plus')}</span>Neue Session<span class="quick-choices">Opus 5.5 · Hoch · Standard</span></button>
+      <div class="new-actions">
+        <button type="button" class="button new-options" data-act="new-options">Mit Optionen</button>
+        <button type="button" class="button new-options">Vorlage wählen …</button>
+        ${switchHtml(pressed, null, 'data-act="toggle-new"')}
+      </div>
+    </div>`
+  const tiles = S.sessions.map((x) => tileHtml(x)).join('')
+  return `<div class="overview">
+    <div class="top">
+      <div class="overview-title"><h1>Alle Sessions</h1></div>
+      <ul class="counts">
+        ${Object.entries(counts).map(([k, n]) => `<li class="status-${k}"><span class="status-dot"></span><strong>${n}</strong> ${STATUS[k]}</li>`).join('')}
+      </ul>
+    </div>
+    <div class="raster">${newCard}${tiles}</div>
+  </div>`
+}
+
+function tileHtml(s, inWorktree) {
+  const wt = s.wt && !inWorktree ? wtById(s.wt) : null
+  let wtText = '<span></span>'
+  if (wt) wtText = `<span class="wt-fact" title="Worktree ${esc(wt.name)} · ${esc(stateWord(wt))}">${icon('branch')}<span class="wt-name">${esc(wt.name)}</span></span>`
+  else if (s.removed) wtText = `<span class="wt-fact">${icon('branch')}<span class="wt-name">Worktree entfernt</span></span>`
+  const ticket = s.ticket ? `<span class="ticket">${esc(s.feature)} #${esc(s.ticket)}</span>` : ''
+  const origin = `<p class="location">${s.origin && s.origin.startsWith('CLI') ? icon('terminal') : ''}${esc(s.origin || 'App')}</p>`
+  const subagents = s.subagents ? `<p class="subagents">${esc(s.subagents)}</p>` : ''
+  return `<article class="session status-${s.status}" data-open="${s.id}">
+    <div class="heading"><h2 class="title"><button type="button" class="open-session" data-open="${s.id}"><span class="text">${esc(s.title)}</span></button></h2></div>
+    <p class="facts"><span class="status-word">${STATUS[s.status]}</span>${wtText}<span class="model">${esc(s.model)}</span><time>${esc(s.time)}</time></p>
+    <p class="message">${esc(s.message)}</p>
+    <div class="live"><pre class="screen">${(SCREENS[s.screen] || []).join('\n')}</pre></div>
+    <div class="tile-meta">${origin}${subagents}${ticket}</div>
+  </article>`
+}
+
+function sessionHtml() {
+  const s = sessionById(S.openSession)
+  if (!s) return gridHtml()
+  const wt = s.wt ? wtById(s.wt) : null
+  const facts = [`<span class="status-${s.status}"><span class="status-word">${STATUS[s.status]}</span></span>`]
+  if (wt) facts.push(`<span class="fact">${wtFact(wt)}</span>`, `<span class="fact mono">${esc(wt.branch)}</span>`)
+  else if (s.removed) facts.push('<span class="fact">Worktree entfernt</span>')
+  else facts.push('<span class="fact">Minimap</span>')
+  let body
+  if (S.build && S.build.session === s.id) body = buildHtml()
+  else body = `<pre class="screen">${(SCREENS[s.screen] || []).join('\n')}</pre>`
+  return `<div class="field">
+    <div class="bar"><div class="bar-content">
+      <div class="identity"><h2 class="title"><bdi>${esc(s.title)}</bdi></h2><p class="facts">${facts.join('')}</p></div>
+      <div class="actions"><button type="button" class="button" data-view="grid">${icon('back')}Alle Sessions</button></div>
+    </div></div>
+    <div class="term-frame">${body}</div>
+  </div>`
+}
+
+function buildHtml() {
+  const b = S.build
+  const items = b.steps.map((step) => {
+    const out = step.prep && step.state !== 'open'
+      ? `<button type="button" class="output-toggle" data-act="toggle-output" aria-expanded="${b.showOutput}">Ausgabe</button>` : ''
+    let html = `<li class="${step.state}"><span class="mark" aria-hidden="true"></span><span class="label">${esc(step.label)}${step.duration ? `<span class="duration">${step.duration}</span>` : ''}${out}</span>`
+    if (step.prep && b.showOutput && step.state !== 'open') html += `<pre class="step-output">${esc(PREP_OUTPUT(step.state === 'failed'))}</pre>`
+    if (step.state === 'failed') {
+      html += `<div class="failure"><p>npm ci endete mit Code 1.</p><div class="actions">
+        <button type="button" class="button" data-act="build-cancel">Abbrechen</button>
+        <button type="button" class="button primary" data-act="build-anyway">Trotzdem starten</button></div></div>`
+    }
+    return html + '</li>'
+  }).join('')
+  return `<div class="start-steps"><ol class="steps" aria-label="Aufbau der Session">${items}</ol></div>`
+}
+
+function boardHtml() {
+  const feature = 'worktree-management'
+  const cols = COLUMNS.map((c) => {
+    const cards = S.tickets.filter((t) => t.feature === feature && t.column === c.id)
+    return `<section class="column" aria-labelledby="col-${c.id}">
+      <div class="column-head"><span class="stage-dot" style="--stage: var(--stage-${c.color})"></span><h2 id="col-${c.id}">${c.title}</h2><span class="count">${cards.length}</span></div>
+      <div class="cards">${cards.map(cardHtml).join('')}</div>
+    </section>`
+  }).join('')
+  const featPressed = preselect(feature, null) !== 'none'
+  return `<div class="board">
+    <div class="board-main">
+      <div class="board-title"><h1>${esc(FEATURES[feature])}</h1>
+        <div class="group">
+          <span class="split"><button type="button" class="button" data-act="feature-start">▶ Neue Session</button><button type="button" class="button" aria-label="Vorlage wählen">${icon('down')}</button></span>
+          ${switchHtml(featPressed && S.ticketToggle.feature !== false, preselect(feature, null) === 'new' ? null : preselect(feature, null), 'data-act="toggle-feature"')}
+        </div>
+      </div>
+      <div class="columns">${cols}</div>
+    </div>
+    ${S.selectedTicket ? detailsHtml() : ''}
+  </div>`
+}
+
+function cardHtml(t) {
+  const wt = t.wt ? wtById(t.wt) : null
+  const hint = wt ? `<span class="hint in-worktree" role="img" aria-label="im Worktree ${esc(wt.name)}" title="im Worktree ${esc(wt.name)}">${icon('branch')}im Worktree <span class="wt-name">${esc(wt.name)}</span></span>` : ''
+  return `<article class="card${S.selectedTicket === t.number ? ' selected' : ''}" data-ticket="${t.number}">
+    <div class="card-top"><span class="ticket-id">#${t.number}</span>${hint}</div>
+    <h3>${esc(t.title)}</h3>
+  </article>`
+}
+
+function ticketChoice(t) {
+  const pre = preselect(t.feature, t.number)
+  if (S.ticketToggle[t.number] === false) return 'none'
+  if (S.ticketToggle[t.number] === true && pre === 'none') return 'new'
+  return pre
+}
+
+function detailsHtml() {
+  const t = ticketOf('worktree-management', S.selectedTicket)
+  if (!t) return ''
+  const wt = t.wt ? wtById(t.wt) : null
+  const choice = ticketChoice(t)
+  const pressed = choice !== 'none'
+  return `<aside class="details" aria-label="Ticket-Details">
+    <button type="button" class="icon-button close-details" data-act="close-details" aria-label="Details schließen">${icon('close')}</button>
+    <h2><span class="ticket-id">#${t.number}</span> ${esc(t.title)}</h2>
+    <div class="meta">${wt ? `<span>${wtFact(wt)}</span>` : ''}<span>${esc(COLUMNS.find((c) => c.id === t.column).title)}</span></div>
+    <div class="start-row">
+      <span class="split"><button type="button" class="button primary" data-act="ticket-start">▶ Ticket bearbeiten</button><button type="button" class="button primary" data-act="ticket-options" aria-label="Vorlage wählen">${icon('down')}</button></span>
+      ${switchHtml(pressed, choice !== 'new' && choice !== 'none' ? choice : null, 'data-act="toggle-ticket"')}
+    </div>
+    <div class="start-row"><button type="button" class="button quiet" data-act="ticket-options">Mit Optionen…</button></div>
+  </aside>`
+}
+
+function renderStatusBar() {
+  $('#status-bar').innerHTML = `<span class="branch">${icon('branch')}<span>${esc(MAIN_BRANCH)}</span></span>${S.dirty ? '<span>ungespeicherte Änderungen</span>' : ''}<span class="spacer"></span><span>Claude Code 2.1.340</span>`
+}
+
+function renderLog() {
+  $('#write-log').innerHTML = S.log.length ? S.log.map((e) => `<li><div class="file">${esc(e.file)}</div><pre>${esc(e.text)}</pre></li>`).join('') : '<li><pre>Noch nichts.</pre></li>'
+}
+
+function render() {
+  renderSidebar()
+  renderWorkspace()
+  renderStatusBar()
+  renderLog()
+  syncProto()
+}
+
+/* ---------- Kontextmenü ---------- */
+
+function openMenu(wtId, anchor) {
+  const wt = wtById(wtId)
+  if (wt.main) return
+  const missing = wt.state === 'missing'
+  const items = [
+    ['explorer', 'Im Explorer öffnen', missing],
+    ['terminal', 'Im Terminal öffnen', missing],
+    null,
+    ['copy', 'Pfad kopieren', false],
+    null,
+    ['merge', 'Zusammenführen …', missing || wt.state === 'merged'],
+    missing ? ['prune', 'Eintrag entfernen …', false, true] : ['cleanup', 'Aufräumen', !canClean(wt), true],
+  ]
+  const r = anchor.getBoundingClientRect()
+  $('#menu-root').innerHTML = `<div class="context-menu" role="menu" style="left:${Math.min(r.left, innerWidth - 220)}px;top:${r.bottom + 4}px">${items.map((it) => it ? `<button type="button" role="menuitem" data-menu="${it[0]}" data-wt="${wtId}"${it[2] ? ' aria-disabled="true"' : ''} class="${it[3] ? 'danger' : ''}">${it[1]}</button>` : '<div class="separator"></div>').join('')}</div>`
+  $('#menu-root [role=menuitem]:not([aria-disabled])')?.focus()
+}
+function closeMenu() { $('#menu-root').innerHTML = '' }
+
+/* ---------- Ereignisse ---------- */
+
+document.addEventListener('click', (event) => {
+  const t = event.target.closest('button, [data-open], [data-ticket], [data-select-wt], [data-ended]')
+  if (!event.target.closest('.context-menu') && !event.target.closest('[data-wt-menu]')) closeMenu()
+  if (!t) return
+  const d = t.dataset
+
+  if (d.tab) { S.tab = d.tab; renderSidebar(); return }
+  if (d.view) { S.view = d.view; if (d.view !== 'board') S.selectedTicket = null; render(); return }
+  if (d.wtMenu) { event.stopPropagation(); openMenu(d.wtMenu, t); return }
+  if (d.menu) {
+    if (t.getAttribute('aria-disabled') === 'true') return
+    closeMenu()
+    const wt = wtById(d.wt)
+    if (d.menu === 'explorer') log('explorer', `öffnet ${worktreePath(wt.name)}`)
+    if (d.menu === 'terminal') log('pty', `Shell in ${worktreePath(wt.name)}`)
+    if (d.menu === 'merge') openDialog({ kind: 'merge', wt: wt.id })
+    if (d.menu === 'cleanup') openDialog({ kind: 'cleanup', wt: wt.id })
+    if (d.menu === 'copy') log('clipboard', worktreePath(wt.name))
+    if (d.menu === 'prune') openDialog({ kind: 'prune', wt: wt.id })
+    return
+  }
+  if (d.cleanup) { event.stopPropagation(); openDialog({ kind: 'cleanup', wt: d.cleanup }); return }
+  if (d.selectWt) { S.selectedWt = d.selectWt; S.view = 'worktree'; render(); return }
+  if (d.wtAct) {
+    const wt = wtById(S.selectedWt)
+    if (d.wtAct === 'merge') openDialog({ kind: 'merge', wt: wt.id })
+    const where = wt.main ? 'Hauptordner' : worktreePath(wt.name)
+    if (d.wtAct === 'explorer') log('explorer', `öffnet ${where}`)
+    if (d.wtAct === 'terminal') log('pty', `Shell in ${where}`)
+    return
+  }
+  if (d.ended !== undefined) { S.endedOpen[d.ended] = !S.endedOpen[d.ended]; renderSidebar(); return }
+  if (d.ticket && !d.act) { S.selectedTicket = d.ticket; renderWorkspace(); return }
+  if (d.open && !d.act) { S.openSession = d.open; S.view = 'session'; render(); return }
+
+  switch (d.act) {
+    case 'toggle-new': S.newToggle = !(S.newToggle === null ? S.defaultOn : S.newToggle); renderWorkspace(); break
+    case 'quick-start': {
+      const pressed = S.git && (S.newToggle === null ? S.defaultOn : S.newToggle)
+      if (event.altKey) { newDialog('free', null, null); break }
+      requestStart({ choice: pressed ? 'new' : 'none', prompt: '', title: 'Neue Session' })
+      break
+    }
+    case 'new-options': newDialog('free', null, null); break
+    case 'prune-go': {
+      const gone = S.worktrees.filter((w) => w.state === 'missing')
+      log('git', 'git worktree prune')
+      S.sessions.forEach((x) => { if (gone.some((w) => w.id === x.wt)) { x.wt = null; x.removed = true; x.status = 'ended' } })
+      S.worktrees = S.worktrees.filter((w) => w.state !== 'missing')
+      if (gone.some((w) => w.id === S.selectedWt)) S.view = 'grid'
+      closeDialog(); render(); break
+    }
+    case 'wt-quick': { const wt = wtById(S.selectedWt); requestStart({ choice: wt.main ? 'none' : wt.id, feature: wt.owner?.feature, ticket: wt.owner?.kind === 'ticket' ? wt.owner.number : null, prompt: '', title: 'Neue Session', move: false }); break }
+    case 'wt-options': { const wt = wtById(S.selectedWt); openDialog({ kind: 'new', from: 'free', feature: wt.owner?.feature, ticket: null, choice: wt.main ? 'none' : wt.id, base: wt.base, prompt: '', edited: null, move: false }); break }
+    case 'toggle-ticket': {
+      const tk = ticketOf('worktree-management', S.selectedTicket)
+      const cur = ticketChoice(tk) !== 'none'
+      S.ticketToggle[tk.number] = !cur
+      renderWorkspace()
+      break
+    }
+    case 'toggle-feature': S.ticketToggle.feature = S.ticketToggle.feature === false ? true : false; renderWorkspace(); break
+    case 'ticket-start': {
+      const tk = ticketOf('worktree-management', S.selectedTicket)
+      if (event.altKey) { newDialog('ticket', tk.feature, tk.number); break }
+      requestStart({ choice: ticketChoice(tk), feature: tk.feature, ticket: tk.number, prompt: `/implement .scratch/${tk.feature}/issues/${tk.slug}.md`, title: tk.title })
+      break
+    }
+    case 'ticket-options': { const tk = ticketOf('worktree-management', S.selectedTicket); newDialog('ticket', tk.feature, tk.number); break }
+    case 'feature-start': {
+      const pre = preselect('worktree-management', null)
+      const choice = S.ticketToggle.feature === false ? 'none' : pre
+      requestStart({ choice, feature: 'worktree-management', prompt: '', title: 'Neue Session' })
+      break
+    }
+    case 'close-details': S.selectedTicket = null; renderWorkspace(); break
+    case 'toggle-output': S.build.showOutput = !S.build.showOutput; renderWorkspace(); break
+    case 'build-cancel': {
+      const s = sessionById(S.build.session)
+      log('claude', 'kein Start; der Worktree bleibt')
+      S.sessions = S.sessions.filter((x) => x !== s)
+      S.build = null
+      S.view = 'grid'
+      render()
+      break
+    }
+    case 'build-anyway': {
+      const b = S.build
+      const step = b.steps[b.index]
+      step.state = 'done'
+      step.duration = 'gescheitert'
+      b.index++
+      b.failed = false
+      runStep()
+      break
+    }
+    case 'dlg-cancel': closeDialog(); break
+    case 'dlg-start': {
+      const dd = S.dialog
+      const prompt = dialogPromptValue(dd)
+      requestStart({ choice: S.git ? dd.choice : 'none', feature: dd.feature, ticket: dd.ticket, prompt, base: dd.base, move: dd.move, title: dd.name || (dd.ticket ? ticketOf(dd.feature, dd.ticket).title : 'Neue Session') })
+      break
+    }
+    case 'busy-switch': { const sid = S.dialog.session; closeDialog(); S.openSession = sid; S.view = 'session'; render(); break }
+    case 'busy-here': { const spec = { ...S.dialog.spec, confirmed: true }; requestStart(spec); break }
+    case 'busy-new': { const spec = { ...S.dialog.spec, choice: 'new' }; requestStart(spec); break }
+    case 'cleanup-go': cleanup(S.dialog.wt); break
+    case 'merge-start': { const wt = wtById(S.dialog.wt); requestStart({ choice: wt.id, feature: wt.owner?.feature, prompt: MERGE_PROMPT, title: 'Worktree zusammenführen' }); break }
+    case 'merge-options': { const wt = wtById(S.dialog.wt); openDialog({ kind: 'new', from: 'merge', feature: wt.owner?.feature, ticket: null, choice: wt.id, base: wt.base, prompt: MERGE_PROMPT, edited: null, move: false, name: 'Worktree zusammenführen' }); break }
+  }
+})
+
+document.addEventListener('change', (event) => {
+  const b = event.target.dataset?.bind
+  if (b && S.dialog) {
+    if (b === 'choice') { S.dialog.choice = event.target.value; S.dialog.edited = null; S.dialog.pendingNames = null; renderDialog() }
+    if (b === 'base') { S.dialog.base = event.target.value; S.dialog.edited = null; renderDialog() }
+    if (b === 'move') S.dialog.move = event.target.checked
+  }
+})
+document.addEventListener('input', (event) => {
+  const b = event.target.dataset?.bind
+  if (b === 'prompt' && S.dialog) S.dialog.edited = event.target.value
+  if (b === 'name' && S.dialog) S.dialog.name = event.target.value
+})
+$('#dialog').addEventListener('cancel', (event) => { event.preventDefault(); closeDialog() })
+$('#dialog').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.ctrlKey && S.dialog?.kind === 'new') $('#dialog [data-act=dlg-start]').click()
+})
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenu() })
+
+/* ---------- Hash und Prototyp-Leiste ---------- */
+
+function syncProto() {
+  $('#opt-nogit').checked = !S.git
+  $('#opt-dirty').checked = S.dirty
+  $('#opt-fail').checked = S.fail
+  $('#opt-default').checked = S.defaultOn
+  $('#opt-stress').checked = S.stress
+}
+function setPanel(open) { $('#proto-panel').hidden = !open; $('#proto-toggle').setAttribute('aria-expanded', String(open)) }
+$('#proto-toggle').addEventListener('click', () => setPanel($('#proto-panel').hidden))
+$('#proto-close').addEventListener('click', () => setPanel(false))
+$('#proto-reset').addEventListener('click', () => { clearTimeout(stepTimer); closeDialog(); resetState(false); history.replaceState(null, '', location.pathname); render() })
+$('#opt-nogit').addEventListener('change', (e) => { S.git = !e.target.checked; render(); if (S.dialog) renderDialog() })
+$('#opt-dirty').addEventListener('change', (e) => { S.dirty = e.target.checked; render(); if (S.dialog) renderDialog() })
+$('#opt-fail').addEventListener('change', (e) => { S.fail = e.target.checked })
+$('#opt-default').addEventListener('change', (e) => { S.defaultOn = e.target.checked; S.newToggle = null; S.ticketToggle = {}; render() })
+$('#opt-stress').addEventListener('change', (e) => { S.stress = e.target.checked; resetState(true); render() })
+document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => jump(b.dataset.jump)))
+
+function jump(where) {
+  closeDialog()
+  if (where === 'grid') { S.view = 'grid' }
+  if (where === 'board') { S.view = 'board'; S.selectedTicket = '04' }
+  if (where === 'worktrees') { S.tab = 'worktrees' }
+  if (where === 'prune') { S.tab = 'worktrees'; render(); openDialog({ kind: 'prune', wt: 'w5' }); return }
+  if (where === 'cleanup') { S.tab = 'worktrees'; render(); openDialog({ kind: 'cleanup', wt: 'w2' }); return }
+  if (where === 'busy') { render(); requestStart({ choice: 'w1', feature: 'worktree-management', ticket: '04', prompt: '/implement …', title: 'Worktree anlegen' }); return }
+  render()
+}
+
+function applyHash() {
+  const parts = location.hash.replace(/^#/, '').split('&').filter(Boolean)
+  const opts = {}
+  parts.forEach((p) => { const [k, v] = p.split('='); opts[k] = v === undefined ? true : decodeURIComponent(v) })
+  S.git = !opts.nogit
+  S.dirty = !!opts.dirty
+  S.fail = !!opts.fail
+  S.defaultOn = !!opts.default
+  S.stress = !!opts.stress
+  resetState(true)
+  if (opts.tab) S.tab = opts.tab
+  if (opts.board) { S.view = 'board'; S.selectedTicket = typeof opts.board === 'string' ? opts.board : null }
+  if (opts.ticket) { S.view = 'board'; S.selectedTicket = opts.ticket }
+  if (opts.session) { S.view = 'session'; S.openSession = opts.session }
+  if (opts.worktree) { S.view = 'worktree'; S.selectedWt = opts.worktree; S.tab = 'worktrees' }
+  if (opts.toggle) S.newToggle = true
+  render()
+  if (opts.panel) setPanel(true)
+  switch (opts.dialog) {
+    case 'new': newDialog('free', null, null); break
+    case 'new-wt': S.newToggle = true; newDialog('free', null, null); break
+    case 'ticket': newDialog('ticket', 'worktree-management', opts.ticket || '03'); break
+    case 'ticket-wt': newDialog('ticket', 'worktree-management', '04'); break
+    case 'busy': jump('busy'); break
+    case 'cleanup': S.tab = 'worktrees'; render(); openDialog({ kind: 'cleanup', wt: 'w2' }); break
+    case 'merge': S.tab = 'worktrees'; render(); openDialog({ kind: 'merge', wt: 'w1' }); break
+    case 'prune': S.tab = 'worktrees'; render(); openDialog({ kind: 'prune', wt: 'w5' }); break
+  }
+  if (opts.build) {
+    if (opts.build === 'failed') S.fail = true
+    syncProto()
+    start({ choice: 'new', feature: 'worktree-management', ticket: '05', prompt: '/implement .scratch/worktree-management/issues/05-worktree-an-allen-einstiegen.md', title: 'Worktree an allen Einstiegen' })
+    if (opts.output) S.build.showOutput = true
+    if (opts.build === 'failed' || opts.build === 'hold') {
+      /* Ohne Zeitgeber bis zum Schritt der Vorbereitung, damit Bildschirmfotos stehen bleiben. */
+      clearTimeout(stepTimer)
+      const b = S.build
+      while (!b.steps[b.index].prep) { b.steps[b.index].state = 'done'; b.steps[b.index].duration = (b.steps[b.index].ms / 1000).toFixed(1).replace('.', ',') + ' s'; b.index++ }
+      b.steps[b.index].state = opts.build === 'failed' ? 'failed' : 'running'
+      if (opts.build === 'failed') b.failed = true
+      renderWorkspace()
+    }
+  }
+}
+
+window.addEventListener('hashchange', () => { clearTimeout(stepTimer); closeDialog(); applyHash() })
+applyHash()
+
+/* Rechtsklick auf einen Worktree öffnet dasselbe Menü wie ⋯; Pfeiltasten wandern durch die Liste. */
+document.addEventListener('contextmenu', (event) => {
+  const item = event.target.closest('.wt-item')
+  if (!item) return
+  event.preventDefault()
+  openMenu(item.dataset.selectWt, item.querySelector('[data-wt-menu]'))
+})
+document.addEventListener('keydown', (event) => {
+  const item = event.target.closest && event.target.closest('.wt-item')
+  if (!item) return
+  const items = [...document.querySelectorAll('.wt-item')]
+  const i = items.indexOf(item)
+  const go = (j) => { event.preventDefault(); items[Math.max(0, Math.min(items.length - 1, j))].focus() }
+  if (event.key === 'ArrowDown') go(i + 1)
+  else if (event.key === 'ArrowUp') go(i - 1)
+  else if (event.key === 'Home') go(0)
+  else if (event.key === 'End') go(items.length - 1)
+  else if (event.key === 'Enter' && event.target === item) { event.preventDefault(); S.selectedWt = item.dataset.selectWt; S.view = 'worktree'; render(); document.querySelector(`.wt-item[data-select-wt="${S.selectedWt}"]`)?.focus() }
+  else if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') { event.preventDefault(); openMenu(item.dataset.selectWt, item.querySelector('[data-wt-menu]')) }
+})
+</script>
+</body>
+</html>

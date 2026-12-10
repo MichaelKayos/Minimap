@@ -17,10 +17,19 @@ const EnvironmentView = defineComponent({
 
 const ok: ClaudeStatus = { state: 'ok' }
 const checking: ClaudeStatus = { state: 'checking' }
-const missing: ClaudeStatus = { state: 'failed', missing: 'Claude Code fehlt.', fix: { kind: 'install', command: 'irm https://x | iex' }, details: '' }
+const missing: ClaudeStatus = {
+  state: 'failed',
+  missing: 'Claude Code fehlt.',
+  fix: { kind: 'install', command: 'irm https://x | iex' },
+  details: ''
+}
 const folder: Environment = { name: 'Nordlicht', path: '/p/Nordlicht' }
 
-async function mountApp(environment: Environment | null, status: ClaudeStatus, options: Partial<MountOptions<typeof App>> = {}) {
+async function mountApp(
+  environment: Environment | null,
+  status: ClaudeStatus,
+  options: Partial<MountOptions<typeof App>> = {}
+) {
   const mounted = mountWithApp(App, {
     stubs: { EnvironmentView, ProjectSetup: true },
     api: {
@@ -38,7 +47,12 @@ describe('App', () => {
   it('zeigt die Umgebung, ohne auf die Prüfung von Claude Code zu warten (app-rahmen/32)', async () => {
     const { wrapper } = mountWithApp(App, {
       stubs: { EnvironmentView, ProjectSetup: true },
-      api: { app: { environment: () => Promise.resolve(folder), claudeStatus: () => new Promise<ClaudeStatus>(() => undefined) } }
+      api: {
+        app: {
+          environment: () => Promise.resolve(folder),
+          claudeStatus: () => new Promise<ClaudeStatus>(() => undefined)
+        }
+      }
     })
     // Davor nur der ruhige Ladeindikator.
     expect(wrapper.get('.checking').text()).toContain(de.environment.app.opening)
@@ -115,7 +129,12 @@ describe('App', () => {
     let answer!: (status: ClaudeStatus) => void
     const { wrapper, api } = mountWithApp(App, {
       stubs: { EnvironmentView, ProjectSetup: true },
-      api: { app: { environment: () => Promise.resolve(null), claudeStatus: () => new Promise<ClaudeStatus>((resolve) => (answer = resolve)) } }
+      api: {
+        app: {
+          environment: () => Promise.resolve(null),
+          claudeStatus: () => new Promise<ClaudeStatus>((resolve) => (answer = resolve))
+        }
+      }
     })
     api.emit('app.claudeStatusChanged', ok)
     answer(checking)
@@ -161,6 +180,8 @@ describe('App', () => {
   it('zeigt auf Englisch die englische Startseite', async () => {
     const { wrapper } = await mountApp(null, ok, { language: 'en' })
     expect(wrapper.get('h1').text()).toBe('Home')
-    expect(wrapper.get('.intro').text()).toBe('Minimap shows all Claude Code sessions in a folder. Open a folder to begin.')
+    expect(wrapper.get('.intro').text()).toBe(
+      'Minimap shows all Claude Code sessions in a folder. Open a folder to begin.'
+    )
   })
 })

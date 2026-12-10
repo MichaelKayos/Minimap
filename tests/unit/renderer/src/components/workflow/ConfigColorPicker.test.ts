@@ -4,7 +4,10 @@ import { columnColors } from '../../../../../../src/shared/workflow/model'
 import ConfigColorPicker from '../../../../../../src/renderer/src/components/workflow/ConfigColorPicker.vue'
 
 function mountPicker(color: (typeof columnColors)[number] = 'slate') {
-  return mountWithApp(ConfigColorPicker, { props: { color, label: 'Farbe der Spalte 1: Schiefer', groupLabel: 'Farbe der Spalte 1' }, attach: true })
+  return mountWithApp(ConfigColorPicker, {
+    props: { color, label: 'Farbe der Spalte 1: Schiefer', groupLabel: 'Farbe der Spalte 1' },
+    attach: true
+  })
 }
 
 const radios = (wrapper: ReturnType<typeof mountPicker>['wrapper']) => wrapper.findAll('input[type="radio"]')
@@ -23,7 +26,11 @@ describe('ConfigColorPicker', () => {
     const { wrapper } = mountPicker('teal')
     expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe('Farbe der Spalte 1')
     expect(radios(wrapper).map((r) => (r.element as HTMLInputElement).value)).toEqual([...columnColors])
-    expect(radios(wrapper).filter((r) => (r.element as HTMLInputElement).checked).map((r) => (r.element as HTMLInputElement).value)).toEqual(['teal'])
+    expect(
+      radios(wrapper)
+        .filter((r) => (r.element as HTMLInputElement).checked)
+        .map((r) => (r.element as HTMLInputElement).value)
+    ).toEqual(['teal'])
     wrapper.unmount()
   })
 
@@ -52,7 +59,16 @@ describe('ConfigColorPicker', () => {
   describe('Platzierung', () => {
     afterEach(() => vi.unstubAllGlobals())
 
-    const rect = (r: { top: number; bottom: number; right: number; height?: number }) => () => ({ ...r, left: 0, width: 28, height: r.height ?? r.bottom - r.top, x: 0, y: r.top, toJSON: () => ({}) }) as DOMRect
+    const rect = (r: { top: number; bottom: number; right: number; height?: number }) => () =>
+      ({
+        ...r,
+        left: 0,
+        width: 28,
+        height: r.height ?? r.bottom - r.top,
+        x: 0,
+        y: r.top,
+        toJSON: () => ({})
+      }) as DOMRect
 
     async function open(support: boolean, button: Parameters<typeof rect>[0], popoverHeight: number) {
       vi.stubGlobal('CSS', { supports: () => support })

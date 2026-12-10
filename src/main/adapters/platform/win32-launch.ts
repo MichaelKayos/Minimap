@@ -61,7 +61,12 @@ export function searchFoldersOf(
     .filter((entry) => entry && ABSOLUTE.test(entry))
 }
 
-function launchOfShim(folder: string, folders: string[], lookup: LaunchLookup, separator: string): ClaudeLaunch | undefined {
+function launchOfShim(
+  folder: string,
+  folders: string[],
+  lookup: LaunchLookup,
+  separator: string
+): ClaudeLaunch | undefined {
   const cmdFile = joinPath(folder, 'claude.cmd', separator)
   const text = lookup.readText(cmdFile)
   const relative = text === undefined ? undefined : shimTargetOf(text)
@@ -73,7 +78,9 @@ function launchOfShim(folder: string, folders: string[], lookup: LaunchLookup, s
   if (/\.exe$/i.test(target)) return { found: cmdFile, file: target, prefixArgs: [] }
   if (!/\.[cm]?js$/i.test(target)) return undefined
   // Wie die Batch-Datei selbst: erst das node.exe daneben, sonst das aus dem PATH.
-  const node = [folder, ...folders].map((dir) => joinPath(dir, 'node.exe', separator)).find((file) => lookup.isFile(file))
+  const node = [folder, ...folders]
+    .map((dir) => joinPath(dir, 'node.exe', separator))
+    .find((file) => lookup.isFile(file))
   return node ? { found: cmdFile, file: node, prefixArgs: [target] } : undefined
 }
 
@@ -151,9 +158,20 @@ export function claudeEnvironment(base: NodeJS.ProcessEnv = process.env): Record
 }
 
 const REPLACED_FOR_CLAUDE = new Set([
-  'NO_COLOR', 'FORCE_COLOR', 'TERM', 'COLORTERM', 'FORCE_HYPERLINK',
-  'TERM_PROGRAM', 'TERM_PROGRAM_VERSION', 'WT_SESSION', 'WT_PROFILE_ID', 'MSYSTEM', 'CONEMUANSI', 'ANSICON',
-  'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'TERM',
+  'COLORTERM',
+  'FORCE_HYPERLINK',
+  'TERM_PROGRAM',
+  'TERM_PROGRAM_VERSION',
+  'WT_SESSION',
+  'WT_PROFILE_ID',
+  'MSYSTEM',
+  'CONEMUANSI',
+  'ANSICON',
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
   // Kennung der Terminals von JetBrains.
   'TERMINAL_EMULATOR'
 ])

@@ -9,6 +9,7 @@ import {
   sensitiveIn,
   type DeleteOutcome
 } from '../../../shared/explorer-delete'
+import { fileReasonText } from '../../../shared/file-problem'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { fileOf } from '../shell/main-view'
@@ -28,6 +29,13 @@ interface DeleteRun {
 }
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+/** Warum ein Eintrag blieb, aus dem Grund des Datei-Ports (technik/164). */
+function failureText({ reason, leftAs }: Extract<DeleteOutcome, { result: 'failed' }>): string {
+  const text = m().failures.file
+  const problem = fileReasonText(reason, text)
+  return leftAs === undefined ? problem : text.leftAs(problem, leftAs)
+}
 
 /** Ist der Eintrag jetzt fort, gelöscht oder schon vorher? */
 const isGone = (outcome: DeleteOutcome): boolean => outcome.result === 'deleted' || outcome.result === 'gone'
@@ -95,7 +103,7 @@ export const useDeletingStore = defineStore('deleting', () => {
   function reportFailures(outcomes: DeleteOutcome[]): void {
     const text = m().files.deleting
     const lines = outcomes.flatMap((outcome) => {
-      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, outcome.reason)]
+      if (outcome.result === 'failed') return [text.failedEntry(outcome.path, failureText(outcome))]
       if (outcome.result === 'refused') return [text.failedEntry(outcome.path, text.refused)]
       return []
     })
@@ -127,7 +135,9 @@ export const useDeletingStore = defineStore('deleting', () => {
   async function deleteConfirmed(targets: string[], deleted: string[]): Promise<void> {
     const outcomes = await api.explorer.delete({ paths: targets, permanent: false })
     const noTrash = outcomes.filter((outcome) => outcome.result === 'no-trash').map(({ path }) => path)
-    const failures: DeleteOutcome[] = outcomes.filter((outcome) => outcome.result === 'failed' || outcome.result === 'refused')
+    const failures: DeleteOutcome[] = outcomes.filter(
+      (outcome) => outcome.result === 'failed' || outcome.result === 'refused'
+    )
     for (const outcome of outcomes) if (isGone(outcome)) deleted.push(outcome.path)
     if (noTrash.length && (await confirmPermanent(noTrash))) {
       const permanent = await api.explorer.delete({ paths: noTrash, permanent: true })

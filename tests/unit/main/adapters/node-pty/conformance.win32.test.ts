@@ -22,7 +22,9 @@ const START_LIMIT_MS = 30_000
 const helpers = vi.hoisted(() => ({ fork: (): unknown => undefined }))
 vi.mock('electron', () => ({ utilityProcess: { fork: () => helpers.fork() } }))
 vi.mock('../../../../../src/main/adapters/node-pty/win32/process?modulePath', () => ({ default: 'helper.js' }))
-vi.mock('../../../../../src/shared/util/timing', () => ({ timeOperation: (_name: string, run: () => unknown) => run() }))
+vi.mock('../../../../../src/shared/util/timing', () => ({
+  timeOperation: (_name: string, run: () => unknown) => run()
+}))
 
 const log = { error: () => {}, info: () => {} }
 
@@ -31,7 +33,8 @@ beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }))
 afterEach(() => void vi.useRealTimers())
 
 /** Später und als Kopie, wie eine Nachricht über IPC. */
-const deliver = <T>(message: T, receive: (message: T) => void): void => void setTimeout(() => receive(structuredClone(message)))
+const deliver = <T>(message: T, receive: (message: T) => void): void =>
+  void setTimeout(() => receive(structuredClone(message)))
 
 /** Ein Terminal im Helfer: sein Programm und was an rohen Kills ankam (`close`: die Pseudokonsole, `process`: der Prozess). */
 interface Launch {

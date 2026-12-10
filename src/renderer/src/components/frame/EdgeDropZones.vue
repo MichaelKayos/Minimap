@@ -36,7 +36,10 @@ const preview = computed(() => {
 /** Der Rand unter dem Zeiger; in einer Ecke der nähere. */
 function edgeOf(event: DragEvent): Edge | undefined {
   const box = layer.value?.getBoundingClientRect()
-  return box && edgeAt({ x: box.left, y: box.top, width: box.width, height: box.height }, { x: event.clientX, y: event.clientY })
+  return (
+    box &&
+    edgeAt({ x: box.left, y: box.top, width: box.width, height: box.height }, { x: event.clientX, y: event.clientY })
+  )
 }
 
 function over(event: DragEvent): void {
@@ -102,8 +105,20 @@ function dropped(event: DragEvent): void {
   pointer-events: auto;
 }
 
-.outer.left { inset: 0 auto 0 0; width: var(--edge-band); }
-.outer.right { inset: 0 0 0 auto; width: var(--edge-band); }
-.outer.top { inset: 0 0 auto; height: var(--edge-band); }
-.outer.bottom { inset: auto 0 0; height: var(--edge-band); }
+.outer.left {
+  inset: 0 auto 0 0;
+  width: var(--edge-band);
+}
+.outer.right {
+  inset: 0 0 0 auto;
+  width: var(--edge-band);
+}
+.outer.top {
+  inset: 0 0 auto;
+  height: var(--edge-band);
+}
+.outer.bottom {
+  inset: auto 0 0;
+  height: var(--edge-band);
+}
 </style>

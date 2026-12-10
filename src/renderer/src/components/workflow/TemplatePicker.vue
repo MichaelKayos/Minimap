@@ -30,7 +30,23 @@ import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStore, type TemplateChoice } from '../../stores/workflow'
 import AppIcon from '../frame/AppIcon.vue'
-import { closesPicker, initialSelection, manyFiles, moveInfo, noTemplateOf, pickedOf, pickerTemplates, selectedOf, templateChips, templateFilePath, textOf, withEdit, withoutEdit, withoutFileHint, type TemplateChip } from './template-picker'
+import {
+  closesPicker,
+  initialSelection,
+  manyFiles,
+  mixedOrigins,
+  moveInfo,
+  noTemplateOf,
+  pickedOf,
+  pickerTemplates,
+  selectedOf,
+  templateChips,
+  templateFilePath,
+  textOf,
+  withEdit,
+  withoutEdit,
+  type TemplateChip
+} from './template-picker'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{
@@ -54,12 +70,17 @@ const emit = defineEmits<{ close: []; start: [choice: TemplateChoice] }>()
 const workflow = useWorkflowStore()
 const t = useMessages()
 const words = computed(() => t.value.workflow.templates.picker)
-const ids = { list: useId(), prompt: useId(), hint: useId() }
+const ids = { list: useId(), prompt: useId() }
 const list = useTemplateRef('list')
 
 /** „Keine Vorlage“: leerer Prompt, gefüllt bleibt nur die Datei. */
 const noTemplate = computed<SessionTemplate>(() =>
-  noTemplateOf(props.entry, words.value.none, manyFiles(props.files) ? words.value.noneDescriptionFiles : words.value.noneDescription))
+  noTemplateOf(
+    props.entry,
+    words.value.none,
+    manyFiles(props.files) ? words.value.noneDescriptionFiles : words.value.noneDescription
+  )
+)
 const templates = computed(() => pickerTemplates(props.none, noTemplate.value, workflow.templatesOf(props.entry)))
 const standard = computed(() => workflow.defaultTemplate(props.entry))
 const selectedId = ref(initialSelection(props.none, standard.value, templates.value))
@@ -77,18 +98,19 @@ const text = computed({
 const edited = computed(() => text.value !== filled.value)
 
 /** Datei der Vorlage: im Repository, im Benutzerdatenordner oder keine (eingebaut). */
-const file = computed(() => (selected.value ? templateFilePath(selected.value.origin, selected.value.id, words.value.localPath) : undefined))
-
-/** Statt der Datei: „Keine Vorlage“ erklärt sich, sonst ist die Vorlage eingebaut. */
-const withoutFile = computed(() => withoutFileHint(selected.value?.id, props.files, words.value))
+const file = computed(() =>
+  selected.value ? templateFilePath(selected.value.origin, selected.value.id, words.value.localPath) : undefined
+)
 
 const dialogTitle = computed(() => props.title ?? words.value.title)
 const startText = computed(() => props.startLabel ?? words.value.start)
 
 const isSelected = (template: SessionTemplate): boolean => template.id === selected.value?.id
 
-/** Die Marken neben dem Namen (`templateChips`). */
-const chipsOf = (template: SessionTemplate): TemplateChip[] => templateChips(template, standard.value?.id, words.value)
+/** Die Marken neben dem Namen (`templateChips`); die Herkunft nur bei gemischter Liste. */
+const showOrigin = computed(() => mixedOrigins(templates.value))
+const chipsOf = (template: SessionTemplate): TemplateChip[] =>
+  templateChips(template, standard.value?.id, words.value, showOrigin.value)
 
 /** Was mit dem Ticket geschieht; nur, wo es eines gibt. */
 const move = computed(() => {
@@ -120,39 +142,65 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 </script>
 
 <template>
-  <WorkflowDialog class="template-picker" :title="dialogTitle" @close="emit('close')" @submit="start()" @keydown="escape">
+  <WorkflowDialog
+    class="template-picker"
+    :title="dialogTitle"
+    @close="emit('close')"
+    @submit="start()"
+    @keydown="escape"
+  >
     <p v-if="context" class="hint">{{ context }}</p>
     <div class="picker-body">
       <fieldset ref="list" class="template-list">
         <legend class="visually-hidden">{{ words.list }}</legend>
-        <label v-for="template in templates" :key="template.id" class="template-option" :class="{ selected: isSelected(template) }">
+        <label
+          v-for="template in templates"
+          :key="template.id"
+          class="template-option"
+          :class="{ selected: isSelected(template) }"
+        >
           <input v-model="selectedId" type="radio" :name="ids.list" :value="template.id" />
           <span class="option-text">
             <span class="option-head">
               <span class="option-name">{{ template.name }}</span>
-              <span v-for="chip in chipsOf(template)" :key="chip.key" :class="chip.class" :title="chip.title">{{ chip.text }}</span>
+              <span v-for="chip in chipsOf(template)" :key="chip.key" :class="chip.class" :title="chip.title">{{
+                chip.text
+              }}</span>
             </span>
             <span v-if="template.description" class="option-description">{{ template.description }}</span>
           </span>
         </label>
       </fieldset>
       <div v-if="selected" class="preview">
-        <p class="preview-info">
+        <p v-if="file || move" class="preview-info">
           <span v-if="file" class="path">{{ file }}</span>
-          <span v-else>{{ withoutFile }}</span>
-          <span v-if="move"> · {{ move }}</span>
+          <span v-if="file && move"> · </span>
+          <span v-if="move">{{ move }}</span>
         </p>
-        <label class="field prompt-field">
-          <span class="caption">{{ words.prompt }}</span>
-          <textarea :id="ids.prompt" v-model="text" rows="14" spellcheck="false" :aria-describedby="ids.hint"></textarea>
-        </label>
-        <small :id="ids.hint">{{ words.editHint }} <strong v-if="edited" class="edited">{{ words.edited }}</strong></small>
+        <div class="field prompt-field">
+          <div class="prompt-head">
+            <label class="caption" :for="ids.prompt">{{ words.prompt }}</label>
+            <template v-if="edited">
+              <span class="edited">{{ words.edited }}</span>
+              <button type="button" class="button quiet reset" @click="reset">{{ words.reset }}</button>
+            </template>
+          </div>
+          <textarea :id="ids.prompt" v-model="text" rows="10" spellcheck="false"></textarea>
+        </div>
       </div>
     </div>
     <template #actions="{ keys }">
-      <button type="button" class="button quiet side-action" :disabled="!edited" @click="reset">{{ words.reset }}</button>
-      <button type="button" class="button quiet" @click="emit('close')">{{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd></button>
-      <button v-if="optionsLabel" type="button" class="button with-options" :disabled="!selected" :title="words.optionsHint" @click="start(true)">
+      <button type="button" class="button quiet" @click="emit('close')">
+        {{ t.workflow.cancel }} <kbd>{{ keys.cancel }}</kbd>
+      </button>
+      <button
+        v-if="optionsLabel"
+        type="button"
+        class="button with-options"
+        :disabled="!selected"
+        :title="words.optionsHint"
+        @click="start(true)"
+      >
         {{ optionsLabel }}
       </button>
       <button type="submit" class="button primary" :disabled="!selected">
@@ -162,14 +210,12 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
   </WorkflowDialog>
 </template>
 
-<style>
+<style scoped>
 /* Liste und Vorschau nebeneinander: breiter als die übrigen Workflow-Dialoge. */
 .workflow-dialog.template-picker {
   width: min(820px, calc(100vw - 24px));
 }
-</style>
 
-<style scoped>
 .picker-body {
   display: grid;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
@@ -264,6 +310,21 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
   min-width: 0;
 }
 
+/* Das Textfeld füllt die Höhe der Spalte: Die Liste bestimmt sie, nicht leere Zeilen. */
+.prompt-field {
+  display: flex;
+  flex-grow: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.prompt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
 .preview-info {
   margin: 0;
   color: var(--muted);
@@ -272,17 +333,21 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 }
 
 .prompt-field textarea {
-  min-height: 240px;
+  flex: 1;
+  min-height: 200px;
   line-height: 1.5;
   resize: vertical;
 }
 
 .edited {
-  color: var(--text);
-  font-weight: 600;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-s);
 }
 
-.side-action {
-  margin-inline-end: auto;
+.reset {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: var(--text-s);
 }
 </style>

@@ -6,19 +6,25 @@ import { messages, useLanguage } from '../../../../src/shared/i18n/current'
 import { checkedAttachId, claudeCli } from '../../../../src/main/adapters/claude-cli'
 import { environmentFiles } from '../../../../src/main/adapters/node-files/text-files'
 import { createWindowScopes } from '../../../../src/main/page/window-scope'
-import {
-  isResuming, releaseResume, resumeClaimFor, resumeSession, resumingWindow, type ResumeDependencies
-} from '../../../../src/main/sessions/resume'
+import { resumeSession, type ResumeDependencies } from '../../../../src/main/sessions/resume'
+import { createTerminals } from '../../../../src/main/terminal/terminals'
+import { fakePtyPort } from '../../../fakes/pty'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
-const attached = vi.hoisted(() => new Set<string>())
-vi.mock('../../../../src/main/terminal/terminals', () => ({ isAttached: (sessionId: string) => attached.has(sessionId) }))
-
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
+
+/** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
+const terminals = createTerminals({
+  platform: { claudeTerminal: (args) => ({ file: 'claude', args: [...args], env: {}, startMarker: null }) },
+  pty: fakePtyPort().port,
+  log: { info: vi.fn() },
+  scopeOf: scopes.scopeOf
+})
+const { isResuming, resumingWindow } = terminals
 
 function dependencies(cwd: string): ResumeDependencies {
   return {
@@ -28,7 +34,7 @@ function dependencies(cwd: string): ResumeDependencies {
     cwdInEnvironment: vi.fn(async () => cwd),
     sessionIdOf: vi.fn(async () => undefined),
     continuationOf: vi.fn(async () => undefined),
-    scopeOf: scopes.scopeOf
+    terminals
   } as unknown as ResumeDependencies
 }
 
@@ -77,7 +83,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
     cwdInEnvironment: vi.fn(async () => folder),
     sessionIdOf: vi.fn(async () => undefined as string | undefined),
     continuationOf: vi.fn(async () => undefined as string | undefined),
-    scopeOf: scopes.scopeOf,
+    terminals,
     ...overrides
   }
   return deps as typeof deps & ResumeDependencies
@@ -100,8 +106,9 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
   it('ohne Verlauf in der Umgebung: „gone“', async () => {
     const deps = fake({ cwdInEnvironment: vi.fn(async () => undefined) })
     const owner = window()
-    expect(await resumeSession(deps, '/umgebung', 'ohne-verlauf', owner))
-      .toEqual(failed('gone', messages().failures.resume.noHistory))
+    expect(await resumeSession(deps, '/umgebung', 'ohne-verlauf', owner)).toEqual(
+      failed('gone', messages().failures.resume.noHistory)
+    )
     scopes.endScopeOf(owner)
   })
 
@@ -110,19 +117,22 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     const owner = window()
     expect(await resumeSession(deps, '/umgebung', 'im-hintergrund', owner)).toEqual({ outcome: 'resumed' })
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
-    expect(await resumeClaimFor('im-hintergrund', owner)).toEqual({ attachId: undefined })
-    releaseResume('im-hintergrund', owner)
+    // Bis ihr Fenster sie anhängt, bleibt sie ihm reserviert.
+    expect(resumingWindow('im-hintergrund')).toBe(owner.id)
     scopes.endScopeOf(owner)
+    expect(isResuming('im-hintergrund')).toBe(false)
   })
 
   it('läuft sie in einem Terminal oder anderswo, lehnt es ab', async () => {
     const owner = window()
     const inTerminal = fake({ whereabouts: vi.fn(async () => ({ running: true, location: 'terminal' as const })) })
-    expect(await resumeSession(inTerminal, '/umgebung', 'im-terminal', owner))
-      .toEqual(failed('elsewhere', messages().failures.resume.inTerminal))
+    expect(await resumeSession(inTerminal, '/umgebung', 'im-terminal', owner)).toEqual(
+      failed('elsewhere', messages().failures.resume.inTerminal)
+    )
     const unknown = fake({ whereabouts: vi.fn(async () => ({ running: true })) })
-    expect(await resumeSession(unknown, '/umgebung', 'irgendwo', owner))
-      .toEqual(failed('elsewhere', messages().failures.resume.elsewhere))
+    expect(await resumeSession(unknown, '/umgebung', 'irgendwo', owner)).toEqual(
+      failed('elsewhere', messages().failures.resume.elsewhere)
+    )
     expect(inTerminal.cli.resumeInBackground).not.toHaveBeenCalled()
     expect(unknown.cli.resumeInBackground).not.toHaveBeenCalled()
     scopes.endScopeOf(owner)
@@ -135,8 +145,9 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
       whereabouts: vi.fn(async (id: string) => (id === 'neu' ? { running: true } : { running: false }))
     })
     const owner = window()
-    expect(await resumeSession(deps, '/umgebung', 'alt', owner))
-      .toEqual(failed('elsewhere', messages().failures.resume.newId))
+    expect(await resumeSession(deps, '/umgebung', 'alt', owner)).toEqual(
+      failed('elsewhere', messages().failures.resume.newId)
+    )
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
     scopes.endScopeOf(owner)
   })
@@ -149,7 +160,6 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     })
     const owner = window()
     expect(await resumeSession(deps, '/umgebung', 'kreis', owner)).toEqual({ outcome: 'resumed' })
-    releaseResume('kreis', owner)
     scopes.endScopeOf(owner)
   })
 
@@ -158,8 +168,8 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     const owner = window()
     expect(await resumeSession(deps, '/umgebung', 'gestoppte', owner)).toEqual({ outcome: 'resumed' })
     expect(deps.cli.resumeInBackground).not.toHaveBeenCalled()
-    expect(await resumeClaimFor('gestoppte', owner)).toEqual({ attachId: 'gestoppt' })
-    releaseResume('gestoppte', owner)
+    // Die kurze ID nimmt das Anhängen dieses Fensters (Fall im Routentest `terminal.test.ts`).
+    expect(resumingWindow('gestoppte')).toBe(owner.id)
     scopes.endScopeOf(owner)
   })
 })
@@ -172,15 +182,17 @@ describe('Fortsetzen im Hintergrund', () => {
     expect(deps.cli.resumeInBackground).toHaveBeenCalledWith('gestartet', folder)
     expect(deps.sessionIdOf).toHaveBeenCalledWith('kurz')
     expect(deps.cli.stop).not.toHaveBeenCalled()
-    releaseResume('gestartet', owner)
     scopes.endScopeOf(owner)
   })
 
   it('räumt eine Kopie weg, wenn claude sie meldet oder die ID eine andere ist', async () => {
     const owner = window()
-    const reported = fake({ sessionIdOf: vi.fn(async () => 'kopie-gemeldet') }, {
-      resumeInBackground: vi.fn(async () => ({ attachId: kurz, output: 'Ausgabe', copy: true }))
-    })
+    const reported = fake(
+      { sessionIdOf: vi.fn(async () => 'kopie-gemeldet') },
+      {
+        resumeInBackground: vi.fn(async () => ({ attachId: kurz, output: 'Ausgabe', copy: true }))
+      }
+    )
     expect(await resumeSession(reported, '/umgebung', 'kopie-gemeldet', owner)).toEqual(
       failed('cli-failed', `${messages().failures.resume.copy('kurz', true)}\nAusgabe`)
     )
@@ -197,9 +209,12 @@ describe('Fortsetzen im Hintergrund', () => {
 
   it('sagt, wenn sich die Kopie nicht wegräumen ließ', async () => {
     const owner = window()
-    const deps = fake({ sessionIdOf: vi.fn(async () => 'eine-andere') }, {
-      stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
-    })
+    const deps = fake(
+      { sessionIdOf: vi.fn(async () => 'eine-andere') },
+      {
+        stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 1 }))
+      }
+    )
     expect(await resumeSession(deps, '/umgebung', 'bleibt-liegen', owner)).toEqual(
       failed('cli-failed', `${messages().failures.resume.copy('kurz', false)}\nAusgabe`)
     )
@@ -228,25 +243,21 @@ describe('Je Session ein Fortsetzen', () => {
     const other = window()
     const first = resumeSession(deps, '/umgebung', 'doppelt', owner)
     expect(isResuming('doppelt')).toBe(true)
-    expect(resumingWindow('doppelt')).toBe(owner)
+    expect(resumingWindow('doppelt')).toBe(owner.id)
     expect(await resumeSession(deps, '/umgebung', 'doppelt', other)).toEqual({ outcome: 'elsewhere' })
-    expect(resumeSession(deps, '/umgebung', 'doppelt', owner)).toBe(first)
+    const again = resumeSession(deps, '/umgebung', 'doppelt', owner)
 
-    // Das andere Fenster wartet, bis das Fortsetzen fertig ist, und darf dann nicht anhängen.
-    const otherClaim = resumeClaimFor('doppelt', other)
     await vi.waitFor(() => expect(deps.sessionIdOf).toHaveBeenCalled())
     finish('doppelt')
     expect(await first).toEqual({ outcome: 'resumed' })
-    expect(await otherClaim).toBe(false)
+    expect(await again).toEqual({ outcome: 'resumed' })
     expect(deps.cli.resumeInBackground).toHaveBeenCalledOnce()
 
     // Ein fremdes Fenster gibt nichts frei, das eigene schon.
-    releaseResume('doppelt', other)
+    scopes.endScopeOf(other)
     expect(isResuming('doppelt')).toBe(true)
-    releaseResume('doppelt', owner)
-    expect(isResuming('doppelt')).toBe(false)
-    expect(await resumeClaimFor('doppelt', other)).toEqual({})
     scopes.endScopeOf(owner)
+    expect(isResuming('doppelt')).toBe(false)
   })
 
   it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
@@ -255,31 +266,30 @@ describe('Je Session ein Fortsetzen', () => {
     const deps = fake({ sessionIdOf: vi.fn(async () => 'gleiche-id') })
     expect(await resumeSession(deps, '/umgebung', 'gleiche-id', owner)).toEqual({ outcome: 'resumed' })
     expect(await resumeSession(deps, '/umgebung', 'gleiche-id', same)).not.toEqual({ outcome: 'elsewhere' })
-    expect(await resumeClaimFor('gleiche-id', same)).toEqual({ attachId: undefined })
-    releaseResume('gleiche-id', same)
+    expect(resumingWindow('gleiche-id')).toBe(owner.id)
+    scopes.endScopeOf(same)
     expect(isResuming('gleiche-id')).toBe(false)
-    scopes.endScopeOf(owner)
   })
 
   it('ist sie schon angehängt, wenn das Fortsetzen fertig ist, bleibt nichts reserviert', async () => {
-    attached.add('schon-da')
-    try {
-      const owner = window()
-      const deps = fake({ sessionIdOf: vi.fn(async () => 'schon-da') })
-      expect(await resumeSession(deps, '/umgebung', 'schon-da', owner)).toEqual({ outcome: 'resumed' })
-      expect(isResuming('schon-da')).toBe(false)
-      scopes.endScopeOf(owner)
-    } finally {
-      attached.delete('schon-da')
-    }
+    const owner = window()
+    // Während des Fortsetzens hängt ihr Fenster sie an, weil sie schon im Hintergrund läuft.
+    const sessionIdOf = vi.fn(async () => {
+      terminals.attachTerminal({ id: 'schon-da', attachId: kurz, cwd: folder }, { cols: 80, rows: 24 }, owner)
+      return 'schon-da'
+    })
+    expect(await resumeSession(fake({ sessionIdOf }), '/umgebung', 'schon-da', owner)).toEqual({ outcome: 'resumed' })
+    expect(isResuming('schon-da')).toBe(false)
+    scopes.endScopeOf(owner)
   })
 
   it('endet der Bereich des Fensters, ist danach nichts mehr reserviert, auch kein laufendes Fortsetzen', async () => {
     let finish: (id: string) => void = () => {}
     const deps = fake({ sessionIdOf: vi.fn(() => new Promise<string>((resolve) => (finish = resolve))) })
     const owner = window()
-    expect(await resumeSession(fake({ sessionIdOf: vi.fn(async () => 'fertig') }), '/umgebung', 'fertig', owner))
-      .toEqual({ outcome: 'resumed' })
+    expect(
+      await resumeSession(fake({ sessionIdOf: vi.fn(async () => 'fertig') }), '/umgebung', 'fertig', owner)
+    ).toEqual({ outcome: 'resumed' })
     expect(isResuming('fertig')).toBe(true)
     const running = resumeSession(deps, '/umgebung', 'laeuft', owner)
     await vi.waitFor(() => expect(deps.sessionIdOf).toHaveBeenCalled())

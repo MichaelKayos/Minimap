@@ -28,17 +28,24 @@ export function isDirty(draft: WorkflowConfig | undefined, saved: WorkflowConfig
 
 /** Ein Hinweis, zerlegt: `{{…}}` und Text in Backticks erscheinen als Code. */
 export function codeParts(text: string): { text: string; code: boolean }[] {
-  return text.split(/(\{\{[^}]+\}\}|`[^`]+`)/).filter(Boolean).map((part) =>
-    part.startsWith('`') && part.endsWith('`') && part.length > 1
-      ? { text: part.slice(1, -1), code: true }
-      : { text: part, code: /^\{\{[^}]+\}\}$/.test(part) })
+  return text
+    .split(/(\{\{[^}]+\}\}|`[^`]+`)/)
+    .filter(Boolean)
+    .map((part) =>
+      part.startsWith('`') && part.endsWith('`') && part.length > 1
+        ? { text: part.slice(1, -1), code: true }
+        : { text: part, code: /^\{\{[^}]+\}\}$/.test(part) }
+    )
 }
 
 /**
  * Der Hinweis im Fuß von „Workflow konfigurieren“: ein Fehler beim Speichern
  * vor dem, was das Speichern aufhält. Ohne beides keiner.
  */
-export function footerNote(failure: string | undefined, blocker: string | undefined): { text: string; error: boolean } | undefined {
+export function footerNote(
+  failure: string | undefined,
+  blocker: string | undefined
+): { text: string; error: boolean } | undefined {
   if (failure) return { text: failure, error: true }
   if (blocker) return { text: blocker, error: false }
   return undefined
@@ -46,5 +53,10 @@ export function footerNote(failure: string | undefined, blocker: string | undefi
 
 /** Die erste nicht leere Zeile einer Vorlage, für die eingeklappte Ansicht. */
 export function firstLine(template: string): string {
-  return template.split('\n').map((line) => line.trim()).find(Boolean) ?? ''
+  return (
+    template
+      .split('\n')
+      .map((line) => line.trim())
+      .find(Boolean) ?? ''
+  )
 }

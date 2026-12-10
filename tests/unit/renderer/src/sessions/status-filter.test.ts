@@ -71,7 +71,10 @@ describe('Filter', () => {
   })
 
   it('hat keine Session mehr den Status, gilt der Filter nicht mehr', () => {
-    const counts: StatusCount[] = [{ status: 'free', count: 0 }, { status: 'running', count: 2 }]
+    const counts: StatusCount[] = [
+      { status: 'free', count: 0 },
+      { status: 'running', count: 2 }
+    ]
     expect(filterAfterCounts('free', counts)).toBeUndefined()
     expect(filterAfterCounts('running', counts)).toBe('running')
     expect(filterAfterCounts(undefined, counts)).toBeUndefined()
@@ -95,7 +98,8 @@ describe('Filter', () => {
 
   it('„braucht dich“ nennt im Tooltip das Kürzel zur nächsten', () => {
     expect(countTitle('needs-you', 'Ctrl+Shift+A')).toBe(
-      'Nur diese zeigen, noch einmal klicken für alle. Nächste, die dich braucht: Ctrl+Shift+A')
+      'Nur diese zeigen, noch einmal klicken für alle. Nächste, die dich braucht: Ctrl+Shift+A'
+    )
     expect(countTitle('free', 'Ctrl+Shift+A')).toBe('Nur diese zeigen, noch einmal klicken für alle')
   })
 

@@ -103,7 +103,7 @@ const label = computed(() => {
   height: 14px;
 }
 
-/* Der Kreis selbst: `.spinner` in App.vue. */
+/* Der Kreis selbst: `.spinner` in styles/utilities.css. */
 .indicator {
   width: 11px;
   height: 11px;
