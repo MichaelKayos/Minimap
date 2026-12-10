@@ -1,3 +1,7 @@
+---
+stage: build
+---
+
 # 11: Worktree aufräumen
 
 **What to build:** Ist ein Worktree zusammengeführt und sauber und läuft keine Session darin, bietet Minimap „Aufräumen“ an; nach einer Rückfrage entfernt sie Worktree und Branch.
@@ -28,3 +32,5 @@ Plan: [spec.md](../spec.md), Abschnitt „Zusammenführen und Aufräumen“.
 - `worktree remove` verweigert einen gesperrten Worktree, also vorher `unlock`. Verweigert `remove` danach (ungespeicherte oder neue Dateien), bleibt der Worktree entsperrt, und der Port hat kein `lock`: vor dem Entsperren prüfen, dass er sauber ist, oder `worktree lock` per ADR 0016 ergänzen.
 - `branch -d` misst „zusammengeführt“ am HEAD oder Upstream des Hauptordners, nicht an der gespeicherten Basis.
 - Ein nach 300 s abgebrochenes `worktree remove` beendet nur den Hauptprozess von `git`; Kindprozesse können `index.lock` halten.
+
+**2026-12-10:** Gebaut in Welle 2 (Commits `4252cd76`..`e22ee6b9`), Prüfung am Ende. Neu im Port: `worktree lock` (erneut sperren, wenn `remove` verweigert). Aufräumen nur, wenn der Branch im HEAD des Hauptordners enthalten ist (wie `branch -d`).
