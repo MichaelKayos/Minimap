@@ -5,8 +5,8 @@ import { checkedAttachId, claudeCli } from '../../../../src/main/adapters/claude
 import { useLanguage } from '../../../../src/shared/i18n/current'
 import type { ListedNow } from '../../../../src/shared/sessions/listed-activity'
 import { runningOf, stopRunning } from '../../../../src/main/quit/stop'
-import { stopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
-import { askStop } from '../../../../src/main/quit/stop-question'
+import { createStopFromWindow, type StopFromWindowDependencies } from '../../../../src/main/quit/stop-from-window'
+import type { StopQuestions } from '../../../../src/main/quit/stop-question'
 import { createTerminals } from '../../../../src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 
@@ -14,7 +14,9 @@ import { fakePtyPort } from '../../../fakes/pty'
 const scopes = createWindowScopes(vi.fn())
 
 vi.mock('electron', () => ({ BrowserWindow: { fromWebContents: () => null } }))
-vi.mock('../../../../src/main/quit/stop-question', () => ({ askStop: vi.fn() }))
+/** Die Rückfrage ersetzt der Test; `stopFromWindow` bekommt sie wie vom Zusammenbau. */
+const askStop = vi.fn<StopQuestions['askStop']>()
+const stopFromWindow = createStopFromWindow({ askStop })
 /** Trennen und offene Terminals bestimmt der Test; der Zugang zur Session ist echt. */
 const closeTerminal = vi.fn<(sessionId: string) => Promise<void>>()
 const hasTerminalWork = vi.fn<(sessionId: string) => boolean>()

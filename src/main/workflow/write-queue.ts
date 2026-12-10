@@ -6,6 +6,7 @@
  */
 import { join } from 'node:path'
 import { fileProblem, type FileProblem } from '../../shared/file-problem'
+import type { ReadWorkflow } from './read'
 import type { EnvironmentFiles, FileReason, Refused, TextVersion, UpdateResult } from '../ports/environment-files'
 
 /** Welche Gründe des Datei-Ports beim Schreiben ein eigenes Ergebnis haben; die übrigen sind `failed`. */
@@ -33,24 +34,37 @@ export function writeOutcome(result: UpdateResult | Refused, entry: string): Wri
   return kind ? { kind } : { kind: 'failed', ...fileProblem(result.reason, entry) }
 }
 
-const queues = new Map<string, Promise<unknown>>()
+/** Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist (`createSerially`). */
+type Serially = <T>(key: string, run: () => Promise<T>) => Promise<T>
 
 /**
- * Führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Nur
+ * Was das Board zwischen zwei Aufrufen hält: das Gedächtnis des Lesens und die Warteschlange der Nummern. Der
+ * Zusammenbau baut es einmal (`createBoard`); die Schreiber bekommen es als erstes Argument (technik/170).
+ */
+export interface BoardState {
+  readWorkflow: ReadWorkflow
+  serially: Serially
+}
+
+/**
+ * Die Warteschlange: Sie führt `run` erst aus, wenn alles vorher für `key` Begonnene fertig ist. Nur
  * für die Vergabe von Nummern: Alle Fenster legen über diesen Prozess an, und
  * zwei gleichzeitig angelegte Tickets bekommen verschiedene Nummern.
  */
-export function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
-  const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
-  const tail = result.then(
-    () => undefined,
-    () => undefined
-  )
-  queues.set(key, tail)
-  void tail.then(() => {
-    if (queues.get(key) === tail) queues.delete(key)
-  })
-  return result
+export function createSerially(): Serially {
+  const queues = new Map<string, Promise<unknown>>()
+  return function serially<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const result = (queues.get(key) ?? Promise.resolve()).then(run, run)
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    )
+    queues.set(key, tail)
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key)
+    })
+    return result
+  }
 }
 
 /** Der Schlüssel für `serially`: ein Eintrag einer Umgebung. */

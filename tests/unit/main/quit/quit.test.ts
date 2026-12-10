@@ -10,12 +10,10 @@ const windows = {
   setProgress: vi.fn()
 }
 const host = fakeSystemHost()
-const leave = vi.hoisted(() => ({ askToLeave: vi.fn(async (_page: unknown) => true) }))
-vi.mock('../../../../src/main/windows/leave', () => leave)
-const question = vi.hoisted(() => ({
+const leave = { askToLeave: vi.fn(async (_page: unknown) => true) }
+const question = {
   askQuit: vi.fn(async (_count: number, _host: unknown): Promise<'keep' | 'stop' | 'cancel'> => 'keep')
-}))
-vi.mock('../../../../src/main/quit/quit-question', () => question)
+}
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
   runningOf: vi.fn(),
@@ -39,6 +37,8 @@ const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Pro
     windows,
     dialog: host.dialog,
     log,
+    leave,
+    quitQuestion: question,
     terminals: { stopsSucceeded: stop.stopsSucceeded }
   } as never)
 

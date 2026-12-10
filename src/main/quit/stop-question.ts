@@ -9,12 +9,20 @@ import type { StopQuestion } from '../../shared/session'
 import { windowQuestions } from '../page/window-question'
 import type { ScopeOf } from '../page/window-scope'
 
-const questions = windowQuestions(false)
+/** Die Rückfrage mit ihren offenen Fragen; ein Zustand für alle Fenster, im Zusammenbau gebaut (technik/170). */
+export function createStopQuestion() {
+  const questions = windowQuestions(false)
 
-/** Nur das Fenster, das gefragt wurde, darf antworten. */
-export const stopAnswerReceived = questions.answer
-
-/** `true`: Der Nutzer will beenden. */
-export function askStop(owner: Page, scopeOf: ScopeOf, question: Omit<StopQuestion, 'requestId'>): Promise<boolean> {
-  return questions.ask(owner, scopeOf, (requestId) => publish(owner, sessions.stopQuestion, { requestId, ...question }))
+  return {
+    /** `true`: Der Nutzer will beenden. */
+    askStop(owner: Page, scopeOf: ScopeOf, question: Omit<StopQuestion, 'requestId'>): Promise<boolean> {
+      return questions.ask(owner, scopeOf, (requestId) =>
+        publish(owner, sessions.stopQuestion, { requestId, ...question })
+      )
+    },
+    /** Nur das Fenster, das gefragt wurde, darf antworten. */
+    stopAnswerReceived: questions.answer
+  }
 }
+
+export type StopQuestions = ReturnType<typeof createStopQuestion>

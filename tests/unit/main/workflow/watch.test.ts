@@ -21,24 +21,23 @@ let rootMissing = false
 
 vi.mock('../../../../src/main/workflow/read', () => ({
   resolveRoot: async (_files: unknown, _environment: string, root: string) =>
-    rootMissing ? { problem: 'missing' } : { path: `/env/${root}` },
-  readWorkflow: async () => current
+    rootMissing ? { problem: 'missing' } : { path: `/env/${root}` }
 }))
 /** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createWindowScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
-import {
-  onRepoConfigChange,
-  onTemplatesChange,
-  refreshWorkflow,
-  showWorkflow as show
-} from '../../../../src/main/workflow/watch'
+import { createBoardWatch, type BoardWatch } from '../../../../src/main/workflow/watch'
 
-/** Das Lesen ist ersetzt: Der Datei-Port wird nur weitergereicht. */
+/** Der Wächter des Boards, je Fall neu: Zuhörer und Wächter gehören zu ihm, nicht zum Modul (technik/170). Das Lesen ist ersetzt. */
+let watch: BoardWatch
+const onRepoConfigChange: BoardWatch['onRepoConfigChange'] = (listener) => watch.onRepoConfigChange(listener)
+const onTemplatesChange: BoardWatch['onTemplatesChange'] = (folder, listener) =>
+  watch.onTemplatesChange(folder, listener)
 const showWorkflow = (environmentPath: string, root: string, target: WebContents): void =>
-  show(memoryFiles({}), environmentPath, root, target, scopes.scopeOf, log, fake)
+  watch.showWorkflow(environmentPath, root, target as unknown as Page)
+const refreshWorkflow = (target: WebContents): void => watch.refreshWorkflow(target as unknown as Page)
 
 let sent: { channel: string; value: unknown }[]
 let contents: WebContents
@@ -58,6 +57,13 @@ const snapshots = (): WorkflowSnapshot[] => published().map(({ revision: _revisi
 beforeEach(() => {
   vi.useFakeTimers()
   fake = fakeFileWatcher()
+  watch = createBoardWatch({
+    files: memoryFiles({}),
+    watcher: fake,
+    scopeOf: scopes.scopeOf,
+    log,
+    readWorkflow: async () => current
+  })
   sent = []
   current = snapshotOf('eins')
   rootMissing = false
@@ -69,7 +75,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   scopes.endScopeOf(contents)
-  onRepoConfigChange(() => undefined)
   vi.useRealTimers()
 })
 
@@ -157,7 +162,7 @@ describe('Wächter des Workflow-Boards', () => {
     showWorkflow('/env', '.scratch', contents)
     await vi.advanceTimersByTimeAsync(0)
     current = snapshotOf('neu')
-    refreshWorkflow(contents, scopes.scopeOf)
+    refreshWorkflow(contents)
     await vi.advanceTimersByTimeAsync(COLLECT)
     expect(snapshots().at(-1)).toEqual(current)
   })
@@ -179,7 +184,6 @@ describe('Wächter des Workflow-Boards', () => {
     expect(snapshots().at(-1)).toEqual(current)
   })
 
-  // Zuletzt: Die Anmeldung der Vorlagen gilt danach für die ganze Datei.
   it('beobachtet den lokalen Vorlagenordner einmal je Prozess, für alle Fenster (technik/121)', async () => {
     const heard: [string, Page][] = []
     onTemplatesChange('/lokal/templates', (environmentPath, page) => heard.push([environmentPath, page]))

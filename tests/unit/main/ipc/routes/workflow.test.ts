@@ -68,19 +68,23 @@ vi.mock('../../../../../src/main/workflow/templates', () => ({
   seedBuiltinTemplates: mocks.seedBuiltinTemplates,
   planBuiltinTemplates: vi.fn()
 }))
-vi.mock('../../../../../src/main/workflow/watch', () => ({
-  onRepoConfigChange: (listener: (environmentPath: string, contents: unknown) => void) => {
-    state.configListener = listener
-    return { dispose: () => void state.released++ }
-  },
-  onTemplatesChange: (folder: string, listener: (environmentPath: string, contents: unknown) => void) => {
-    state.localFolder = folder
-    state.templatesListener = listener
-    return { dispose: () => void state.released++ }
-  },
-  refreshWorkflow: vi.fn(),
-  showWorkflow: mocks.showWorkflow
-}))
+/** Die Wächter des Boards, ersetzt: Die Zuhörer merkt sich der Test (technik/165, 170). */
+const board = {
+  state: {},
+  watch: {
+    onRepoConfigChange: (listener: (environmentPath: string, contents: unknown) => void) => {
+      state.configListener = listener
+      return { dispose: () => void state.released++ }
+    },
+    onTemplatesChange: (folder: string, listener: (environmentPath: string, contents: unknown) => void) => {
+      state.localFolder = folder
+      state.templatesListener = listener
+      return { dispose: () => void state.released++ }
+    },
+    refreshWorkflow: vi.fn(),
+    showWorkflow: mocks.showWorkflow
+  }
+}
 
 let route: RouteHarness<Page>
 
@@ -143,6 +147,7 @@ beforeEach(() => {
   )
   const parts = {
     files,
+    board,
     appData: {} as AppData,
     appFiles: { file: (name: string) => `/profil/${name}` },
     registry: {
@@ -342,6 +347,7 @@ describe('Zuhörer des Boards (technik/165)', () => {
     routeHarness<Page>((router) =>
       routeWorkflow(router, {
         files,
+        board,
         appData: {} as AppData,
         appFiles: { file: (name: string) => name },
         registry: { environmentOf: () => null, environmentPages: () => [] },

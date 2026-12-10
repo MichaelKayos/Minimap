@@ -15,7 +15,7 @@ import { publish } from '../page/publish'
 import type { Disposable } from '../ports/disposable'
 import { WindowPart, type ScopeOf } from '../page/window-scope'
 import type { Logger } from '../ports/logger'
-import { readWorkflow, resolveRoot } from './read'
+import { resolveRoot, type ReadWorkflow } from './read'
 import { repoTemplatesFolder, watchTemplateFolder, type TemplateFolderWatch } from './templates'
 import { sameWorkflow } from './same-workflow'
 
@@ -24,54 +24,31 @@ const COLLECT_MS = 120
 /** So lange darf ein Stand höchstens zurückgehalten werden, während sich ständig etwas ändert. */
 const HOLD_MS = 1_000
 
-/** Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat (workflow-board/41). */
-let repoConfigListener: ((environmentPath: string, contents: Page) => void) | undefined
-
-/** Gibt die Anmeldung frei, solange sie noch die gültige ist. */
-export function onRepoConfigChange(listener: (environmentPath: string, contents: Page) => void): Disposable {
-  repoConfigListener = listener
-  return {
-    dispose() {
-      if (repoConfigListener === listener) repoConfigListener = undefined
-    }
-  }
-}
+type ChangeListener = (environmentPath: string, contents: Page) => void
 
 /**
- * Wer erfährt, dass sich die Vorlagen einer Umgebung geändert haben
- * (session-templates/03), und wo die lokalen liegen. Ohne Anmeldung beobachtet
- * die App keine Vorlagen.
+ * Was die Wächter der Fenster teilen; es gehört zum Objekt aus `createBoardWatch`, nicht zum Modul (technik/170).
+ * `repoConfigListener`: Wer erfährt, dass sich `.minimap/workflow.json` einer Umgebung geändert hat
+ * (workflow-board/41). `templateWatch`: Wer erfährt, dass sich die Vorlagen einer Umgebung geändert haben
+ * (session-templates/03), und wo die lokalen liegen; ohne Anmeldung beobachtet die App keine Vorlagen.
+ * `localTemplateWatches`: Der lokale Vorlagenordner ist für alle Fenster derselbe: ein Wächter, solange ihn ein
+ * Fenster braucht, je Ordner die Fenster, die von einer Änderung erfahren.
  */
-let templateWatch: { localFolder: string; listener: (environmentPath: string, contents: Page) => void } | undefined
-
-export function onTemplatesChange(
-  localFolder: string,
-  listener: (environmentPath: string, contents: Page) => void
-): Disposable {
-  const own = { localFolder, listener }
-  templateWatch = own
-  return {
-    dispose() {
-      if (templateWatch === own) templateWatch = undefined
-    }
-  }
+interface SharedWatch {
+  repoConfigListener: ChangeListener | undefined
+  templateWatch: { localFolder: string; listener: ChangeListener } | undefined
+  readonly localTemplateWatches: Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>
 }
-
-/**
- * Der lokale Vorlagenordner ist für alle Fenster derselbe: ein Wächter je
- * Prozess, solange ihn ein Fenster braucht. Je Ordner die Fenster, die von
- * einer Änderung erfahren.
- */
-const localTemplateWatches = new Map<string, { watch: TemplateFolderWatch; listeners: Set<() => void> }>()
 
 function watchLocalTemplates(
+  shared: SharedWatch,
   folder: string,
   changed: () => void,
   watcher: FileWatcher,
   log: Pick<Logger, 'error'>
 ): TemplateFolderWatch {
-  let shared = localTemplateWatches.get(folder)
-  if (!shared) {
+  let local = shared.localTemplateWatches.get(folder)
+  if (!local) {
     const listeners = new Set<() => void>()
     const watch = watchTemplateFolder(
       folder,
@@ -81,16 +58,16 @@ function watchLocalTemplates(
       log,
       watcher
     )
-    shared = { watch, listeners }
-    localTemplateWatches.set(folder, shared)
+    local = { watch, listeners }
+    shared.localTemplateWatches.set(folder, local)
   }
-  const { listeners, watch } = shared
+  const { listeners, watch } = local
   listeners.add(changed)
   return {
     close(): void {
       if (!listeners.delete(changed) || listeners.size > 0) return
       watch.close()
-      localTemplateWatches.delete(folder)
+      shared.localTemplateWatches.delete(folder)
     }
   }
 }
@@ -134,11 +111,22 @@ class WorkflowOfWindow implements Disposable {
   private readonly files: EnvironmentFiles
   private readonly fileWatcher: FileWatcher
   private readonly log: Pick<Logger, 'error'>
-  constructor(contents: Page, files: EnvironmentFiles, fileWatcher: FileWatcher, log: Pick<Logger, 'error'>) {
+  private readonly shared: SharedWatch
+  private readonly readWorkflow: ReadWorkflow
+  constructor(
+    contents: Page,
+    files: EnvironmentFiles,
+    fileWatcher: FileWatcher,
+    log: Pick<Logger, 'error'>,
+    shared: SharedWatch,
+    readWorkflow: ReadWorkflow
+  ) {
     this.contents = contents
     this.files = files
     this.fileWatcher = fileWatcher
     this.log = log
+    this.shared = shared
+    this.readWorkflow = readWorkflow
   }
 
   /** Beobachtet ab jetzt diesen Basisordner. Derselbe Ordner liest nur neu. */
@@ -164,7 +152,8 @@ class WorkflowOfWindow implements Disposable {
     const configCollector = collect(
       COLLECT_MS,
       () => {
-        if (!this.closed && !this.contents.isDestroyed()) repoConfigListener?.(environmentPath, this.contents)
+        if (!this.closed && !this.contents.isDestroyed())
+          this.shared.repoConfigListener?.(environmentPath, this.contents)
       },
       { restart: true }
     )
@@ -178,6 +167,7 @@ class WorkflowOfWindow implements Disposable {
 
   /** Die Vorlagen bleiben beobachtet, solange das Fenster dieselbe Umgebung zeigt. */
   private watchTemplates(environmentPath: string): void {
+    const { templateWatch } = this.shared
     if (!templateWatch || this.templatesEnvironment === environmentPath || this.closed) return
     for (const watcher of this.templateWatchers) watcher.close()
     this.templatesEnvironment = environmentPath
@@ -187,7 +177,7 @@ class WorkflowOfWindow implements Disposable {
     }
     this.templateWatchers = [
       watchTemplateFolder(repoTemplatesFolder(environmentPath), changed, this.log, this.fileWatcher),
-      watchLocalTemplates(localFolder, changed, this.fileWatcher, this.log)
+      watchLocalTemplates(this.shared, localFolder, changed, this.fileWatcher, this.log)
     ]
   }
 
@@ -226,7 +216,7 @@ class WorkflowOfWindow implements Disposable {
   private async read(): Promise<WorkflowSnapshot> {
     const [environmentPath = '', root = ''] = this.key.split('\0')
     try {
-      return await readWorkflow(this.files, environmentPath, root)
+      return await this.readWorkflow(this.files, environmentPath, root)
     } catch (error) {
       this.log.error(`Workflow lesen in ${environmentPath}`, error)
       return { root, problem: 'unreadable', features: [], tickets: [], unreadable: [] }
@@ -243,22 +233,57 @@ class WorkflowOfWindow implements Disposable {
   }
 }
 
-const watchers = new WindowPart<WorkflowOfWindow>()
-
-/** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
-export function showWorkflow(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  root: string,
-  contents: Page,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>,
+/** Was die Wächter brauchen und woher sie lesen (`createBoardWatch`). */
+interface BoardWatchParts {
+  files: EnvironmentFiles
+  /** Der Wächter der App (Port `FileWatcher`). */
   watcher: FileWatcher
-): void {
-  watchers.of(scopeOf(contents), () => new WorkflowOfWindow(contents, files, watcher, log)).show(environmentPath, root)
+  scopeOf: ScopeOf
+  log: Pick<Logger, 'error'>
+  readWorkflow: ReadWorkflow
 }
 
-/** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
-export function refreshWorkflow(contents: Page, scopeOf: ScopeOf): void {
-  watchers.find(scopeOf(contents))?.schedule()
+/**
+ * Die Wächter des Boards, einer je Fenster, und was sie teilen (Zuhörer, lokaler Vorlagenordner). Der Zusammenbau
+ * baut sie einmal; `onRepoConfigChange` und `onTemplatesChange` melden Zuhörer an diesem Objekt an, nicht am Modul.
+ */
+export function createBoardWatch({ files, watcher, scopeOf, log, readWorkflow }: BoardWatchParts) {
+  const shared: SharedWatch = {
+    repoConfigListener: undefined,
+    templateWatch: undefined,
+    localTemplateWatches: new Map()
+  }
+  const watchers = new WindowPart<WorkflowOfWindow>()
+  return {
+    /** Das Fenster zeigt den Workflow dieser Umgebung. Der Stand kommt über `workflow.snapshot`. */
+    showWorkflow(environmentPath: string, root: string, contents: Page): void {
+      watchers
+        .of(scopeOf(contents), () => new WorkflowOfWindow(contents, files, watcher, log, shared, readWorkflow))
+        .show(environmentPath, root)
+    },
+    /** Nach einem eigenen Schreiben gleich neu lesen, statt auf den Wächter zu warten. */
+    refreshWorkflow(contents: Page): void {
+      watchers.find(scopeOf(contents))?.schedule()
+    },
+    /** Gibt die Anmeldung frei, solange sie noch die gültige ist. */
+    onRepoConfigChange(listener: ChangeListener): Disposable {
+      shared.repoConfigListener = listener
+      return {
+        dispose() {
+          if (shared.repoConfigListener === listener) shared.repoConfigListener = undefined
+        }
+      }
+    },
+    onTemplatesChange(localFolder: string, listener: ChangeListener): Disposable {
+      const own = { localFolder, listener }
+      shared.templateWatch = own
+      return {
+        dispose() {
+          if (shared.templateWatch === own) shared.templateWatch = undefined
+        }
+      }
+    }
+  }
 }
+
+export type BoardWatch = ReturnType<typeof createBoardWatch>

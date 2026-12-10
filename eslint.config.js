@@ -181,6 +181,8 @@ export const componentApiTemporary = {
 }
 const componentApiNames = (area) => [...(componentApiReads[area] ?? []), ...(componentApiTemporary[area] ?? [])]
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
+const collections = '/^(Map|Set|WeakMap|WeakSet)$/'
+const setterNames = '/^(provide|init)[A-Z]/'
 const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 
 /** Die Liste erlaubter Aufrufe, wie `allowedModules`, für `no-restricted-syntax`. */
@@ -205,6 +207,33 @@ const allowedCalls = {
     allowed: ['src/main/app/**', appShellAdapter],
     message:
       'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
+  },
+  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170): Was sich ein Teil merkt, gehört zu einem Objekt,
+  // das der Zusammenbau (`app/compose.ts`) einmal baut und weiterreicht; so teilen zwei Zusammenbauten nichts.
+  // Der Selektor trifft `let` und `new Map/Set/WeakMap/WeakSet` unmittelbar auf Modulebene, auch exportiert und mit
+  // Typangabe oder `as`. Konstanten, die nur gelesen werden, stehen als Liste oder Objekt, nicht als Map oder Set.
+  moduleState: {
+    selectors: [
+      "Program > VariableDeclaration[kind='let']",
+      "Program > ExportNamedDeclaration > VariableDeclaration[kind='let']",
+      `Program > VariableDeclaration > VariableDeclarator[init.type='NewExpression'][init.callee.name=${collections}]`,
+      `Program > VariableDeclaration > VariableDeclarator[init.expression.type='NewExpression'][init.expression.callee.name=${collections}]`,
+      `Program > ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[init.type='NewExpression'][init.callee.name=${collections}]`
+    ],
+    in: ['src/main/**'],
+    allowed: ['src/main/adapters/**'],
+    message:
+      'Kein Zustand auf Modulebene im Hauptprozess (let, new Map, new Set): Er gehört in eine Fabrikfunktion (createX), die der Zusammenbau (src/main/app/compose.ts) einmal baut und weiterreicht. Adapter sind ausgenommen.'
+  },
+  // Die Teile kommen vom Zusammenbau, nicht über einen Setter auf Modulebene (technik/124).
+  moduleSetter: {
+    selectors: [
+      `ExportNamedDeclaration > FunctionDeclaration[id.name=${setterNames}]`,
+      `ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name=${setterNames}]`
+    ],
+    in: ['src/main/**'],
+    message:
+      'Kein exportiertes provide… oder init… im Hauptprozess: Die Teile kommen vom Zusammenbau (src/main/app/compose.ts) als Parameter oder aus einer Fabrikfunktion (createX).'
   },
   // `navigator.clipboard` ohne `window.`; `navigator.clipboard` selbst trifft `no-restricted-properties`.
   clipboard: {

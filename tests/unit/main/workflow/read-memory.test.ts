@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { readWorkflow } from '../../../../src/main/workflow/read'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createWorkflowReader, type ReadWorkflow } from '../../../../src/main/workflow/read'
 import { memoryFiles } from '../../../fakes/memory-files'
+
+/** Je Fall ein neuer Leser: Das Gedächtnis gehört zu ihm, nicht zum Modul (technik/170). */
+let readWorkflow: ReadWorkflow
+beforeEach(() => {
+  readWorkflow = createWorkflowReader()
+})
 
 describe('Board einlesen gegen Dateien im Speicher (technik/110)', () => {
   it('liest Features und Tickets ohne Dateisystem', async () => {
@@ -30,7 +36,7 @@ describe('Board einlesen gegen Dateien im Speicher (technik/110)', () => {
       '.scratch/a/issues/01-eins.md': ticket('Eins'),
       '.scratch/a/issues/02-zwei.md': ticket('Zwei')
     })
-    const read = (): ReturnType<typeof readWorkflow> => readWorkflow(files, '/env', '.scratch')
+    const read = (): ReturnType<ReadWorkflow> => readWorkflow(files, '/env', '.scratch')
     const titles = async (): Promise<string[]> => (await read()).tickets.map(({ title }) => title)
     expect(await titles()).toEqual(['Eins', 'Zwei'])
 

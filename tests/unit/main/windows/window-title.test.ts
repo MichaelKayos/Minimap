@@ -1,6 +1,15 @@
-import { expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { createFakeWindow } from '../../fake-window'
-import { forgetTitle, setBaseTitle, setTitleProgress } from '../../../../src/main/windows/window-title'
+import { createWindowTitles, type WindowTitles } from '../../../../src/main/windows/window-title'
+
+/** Je Fall neue Titel: Sie gehören zu den Fenstern des Zusammenbaus, nicht zum Modul (technik/170). */
+let titles: WindowTitles
+beforeEach(() => {
+  titles = createWindowTitles()
+})
+const setBaseTitle: WindowTitles['setBaseTitle'] = (...args) => titles.setBaseTitle(...args)
+const setTitleProgress: WindowTitles['setTitleProgress'] = (...args) => titles.setTitleProgress(...args)
+const forgetTitle: WindowTitles['forgetTitle'] = (...args) => titles.forgetTitle(...args)
 
 it('stellt nach dem Fortschritt den neuesten Titel her, nicht den von vorher (Nachlauf 02)', () => {
   const window = createFakeWindow({ title: 'Nordlicht' })

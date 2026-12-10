@@ -34,7 +34,6 @@ const newMemo = (): Memo => ({ tickets: new Map(), specs: new Map() })
 
 /** So viele Basisordner (je Umgebung und Wurzel) halten ihren Stand; der am längsten nicht gelesene fällt heraus. */
 const MAX_REMEMBERED = 8
-const remembered = new Map<string, Memo>()
 
 /** Der Stand der letzten Lesung und der, der bei dieser entsteht. */
 interface Remembering {
@@ -210,26 +209,31 @@ async function readTickets(
   }
 }
 
-/** Alle Features unter `root`, mit ihren Tickets. Ein Fehler betrifft nur seine Datei. */
-export async function readWorkflow(
-  files: EnvironmentFiles,
-  environmentPath: string,
-  root: string
-): Promise<WorkflowSnapshot> {
-  const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
-  const checked = await checkRoot(files, environmentPath, root)
-  if ('problem' in checked) return { ...snapshot, problem: checked.problem }
-  const entries = await entriesOf(files, environmentPath, checked.root)
-  if (!entries) return { ...snapshot, problem: 'unreadable' }
-  const key = `${environmentPath}\0${checked.root}`
-  const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo() }
-  for (const id of entries.folders.slice(0, MAX_FEATURES)) {
-    await readFeature(files, environmentPath, checked.root, id, snapshot, memo)
+/** Liest alle Features unter `root` mit ihren Tickets (`createWorkflowReader`). */
+export type ReadWorkflow = (files: EnvironmentFiles, environmentPath: string, root: string) => Promise<WorkflowSnapshot>
+
+/**
+ * Das Lesen des Boards mit seinem Gedächtnis (workflow-board/54). Das Gedächtnis gehört zu dem Leser, den der
+ * Zusammenbau baut (technik/170), nicht zum Modul. Ein Fehler betrifft nur seine Datei.
+ */
+export function createWorkflowReader(): ReadWorkflow {
+  const remembered = new Map<string, Memo>()
+  return async function readWorkflow(files, environmentPath, root) {
+    const snapshot: WorkflowSnapshot = { root, features: [], tickets: [], unreadable: [] }
+    const checked = await checkRoot(files, environmentPath, root)
+    if ('problem' in checked) return { ...snapshot, problem: checked.problem }
+    const entries = await entriesOf(files, environmentPath, checked.root)
+    if (!entries) return { ...snapshot, problem: 'unreadable' }
+    const key = `${environmentPath}\0${checked.root}`
+    const memo: Remembering = { before: remembered.get(key) ?? newMemo(), after: newMemo() }
+    for (const id of entries.folders.slice(0, MAX_FEATURES)) {
+      await readFeature(files, environmentPath, checked.root, id, snapshot, memo)
+    }
+    // Das jüngste Lesen gilt; der Schlüssel rückt ans Ende der Reihenfolge.
+    remembered.delete(key)
+    remembered.set(key, memo.after)
+    for (const old of [...remembered.keys()].slice(0, Math.max(0, remembered.size - MAX_REMEMBERED)))
+      remembered.delete(old)
+    return { ...snapshot, root: checked.root }
   }
-  // Das jüngste Lesen gilt; der Schlüssel rückt ans Ende der Reihenfolge.
-  remembered.delete(key)
-  remembered.set(key, memo.after)
-  for (const old of [...remembered.keys()].slice(0, Math.max(0, remembered.size - MAX_REMEMBERED)))
-    remembered.delete(old)
-  return { ...snapshot, root: checked.root }
 }
