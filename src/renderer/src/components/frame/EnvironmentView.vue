@@ -69,7 +69,6 @@ import SessionTile from '../sessions/SessionTile.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
 import TerminalPane from '../terminal/TerminalPane.vue'
 import WorktreeEnded from '../sessions/WorktreeEnded.vue'
-import WorktreeNewSession from '../sessions/WorktreeNewSession.vue'
 
 // Erst beim Öffnen des Boards.
 const WorkflowView = defineAsyncComponent(() => import('../workflow/WorkflowView.vue'))
@@ -807,8 +806,7 @@ function clearFilterOnEscape(event: KeyboardEvent): void {
             @show-all="showAll"
           />
           <div class="raster" :class="{ empty: rasterEmpty }" @keydown="moveInRaster">
-            <WorktreeNewSession v-if="shownWorktreePath" :path="shownWorktreePath" />
-            <NewSessionCard v-else />
+            <NewSessionCard :worktree="shownWorktreePath" />
             <RasterNotice :empty="noticeEmpty" />
             <!-- Die neue Session steht sofort im Raster, dort, wo sie nach dem Start steht (T16). -->
             <SessionTile

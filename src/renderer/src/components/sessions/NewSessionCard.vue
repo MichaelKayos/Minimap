@@ -4,9 +4,11 @@
  * startet sofort, Alt+Klick und „Mit Optionen“ öffnen den Dialog, „Vorlage
  * wählen …“ daneben die Vorlagen für eine Session ohne Feature. Der Schalter
  * „Worktree“ daneben legt fest, ob sie in einem neuen Worktree startet
- * (worktree-management/05); der Dialog übernimmt ihn.
+ * (worktree-management/05); der Dialog übernimmt ihn. In der Ansicht eines
+ * Worktrees (`worktree`, Q28) startet alles in ihm, ohne Schalter; fehlt sein
+ * Ordner, ist die Karte gesperrt.
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { followValue } from '../../../../shared/contract/follow-value'
 import { api } from '../../app/api'
 import { appShortcut as shortcut } from '../../app/shortcut'
@@ -22,6 +24,11 @@ import TemplateSplitButton from '../workflow/TemplateSplitButton.vue'
 import { useWorktreesStore } from '../../stores/worktrees'
 import WorktreeSwitch from './WorktreeSwitch.vue'
 
+const props = defineProps<{
+  /** Der Worktree der Ansicht, in dem die Session startet; ohne ihn das ganze Raster oder der Hauptordner. */
+  worktree?: string | undefined
+}>()
+
 const newSessions = useNewSessionStore()
 const workflow = useWorkflowStore()
 const worktrees = useWorktreesStore()
@@ -31,13 +38,28 @@ const freeSession = {}
 const startup = useStartupStore()
 const t = useMessages()
 
+/** Aus: Claude Code ist nicht bereit, oder der Worktree der Ansicht fehlt oder nimmt keine Session. */
+const disabled = computed(() => {
+  if (startup.sessionBlock) return true
+  if (props.worktree === undefined) return false
+  const state = worktrees.worktrees.find(({ path }) => path === props.worktree)?.state
+  return state?.kind === 'missing' || !worktrees.offers.startIn
+})
+
 /** Die gemerkte Wahl für den Schnellstart, kurz: „opus · plan · src/api“. Leer bei „Standard“. */
 const quickChoices = ref('')
 let stopChoices: (() => void) | undefined
 
+/** Der Dialog „Neue Session“, in der Ansicht eines Worktrees mit ihm gewählt. */
+function openDialog(prompt?: string): void {
+  if (prompt === undefined && props.worktree === undefined) return newSessions.openDialog()
+  newSessions.openDialog({ name: '', prompt: prompt ?? '', worktree: props.worktree })
+}
+
 /** Mit Alt öffnet sich der Dialog, sonst startet sofort eine Session. */
 function newSessionClicked(event: MouseEvent): void {
-  if (event.altKey) return newSessions.openDialog()
+  if (event.altKey) return openDialog()
+  if (props.worktree !== undefined) return void worktrees.quickStart(props.worktree)
   // Mit Schalter: erst Basis und Name des neuen Worktrees, dann der Start (worktree-management/05).
   if (worktrees.quickStartFree(workflow.worktreeDefault)) return
   // Der Rahmen soll unter 100 ms stehen: in einer Aufzeichnung zu sehen.
@@ -52,7 +74,7 @@ function newSessionClicked(event: MouseEvent): void {
  * Ordner, Worktree und Modell wählt man dort.
  */
 function continueWithTemplate(choice: TemplateChoice): void {
-  newSessions.openDialog({ name: '', prompt: workflow.promptOf(choice, { kind: 'session' }) })
+  openDialog(workflow.promptOf(choice, { kind: 'session' }))
 }
 
 onMounted(() => {
@@ -71,7 +93,7 @@ onBeforeUnmount(() => stopChoices?.())
     <button
       type="button"
       class="new-session"
-      :disabled="!!startup.sessionBlock"
+      :disabled="disabled"
       :title="
         startup.sessionBlockText ??
         t.environment.view.newSessionHint(shortcut.command('newSession'), shortcut.command('newSessionDialog'))
@@ -90,12 +112,7 @@ onBeforeUnmount(() => stopChoices?.())
     </button>
     <!-- Zwei klar beschriftete Knöpfe; „Vorlage wählen …“ öffnet die Vorlagen, „Weiter“ führt in den Dialog. -->
     <div class="new-actions">
-      <button
-        type="button"
-        class="button quiet new-options"
-        :disabled="!!startup.sessionBlock"
-        @click="newSessions.openDialog()"
-      >
+      <button type="button" class="button quiet new-options" :disabled="disabled" @click="openDialog()">
         {{ t.environment.view.withOptions }}
       </button>
       <TemplateSplitButton
@@ -106,10 +123,15 @@ onBeforeUnmount(() => stopChoices?.())
         :label="t.workflow.templates.picker.choose"
         :start-label="t.workflow.templates.picker.continue"
         :picker-title="t.workflow.templates.picker.sessionTitle"
-        :disabled="!!startup.sessionBlock"
+        :disabled="disabled"
         @start="continueWithTemplate"
       />
-      <WorktreeSwitch class="quiet new-options" :subject="freeSession" :disabled="!!startup.sessionBlock" />
+      <WorktreeSwitch
+        v-if="worktree === undefined"
+        class="quiet new-options"
+        :subject="freeSession"
+        :disabled="disabled"
+      />
     </div>
     <!-- Was sonst nur der Tooltip sagt, auch für die Tastatur (U25). -->
     <span id="new-session-hint" class="visually-hidden">

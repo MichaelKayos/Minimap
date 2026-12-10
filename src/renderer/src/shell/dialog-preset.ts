@@ -26,6 +26,8 @@ export interface DialogPreset {
   link?: TicketLink | undefined
   /** Das Feature (Ordnername), an dem die Session startet: Besitzer eines neuen Worktrees (worktree-management/05). */
   feature?: string | undefined
+  /** Der vorhandene Worktree, in dem die Session startet: aus seiner Ansicht (worktree-management/09, Q28). */
+  worktree?: string | undefined
 }
 
 /** Woran die Session im Dialog hängt, für den Schalter „Worktree“ (worktree-management/05). */

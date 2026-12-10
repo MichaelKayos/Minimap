@@ -392,6 +392,17 @@ describe('NewSessionDialog: Vorauswahl wie am Einstieg (worktree-management/05)'
     wrapper.unmount()
   })
 
+  it('aus der Ansicht eines Worktrees ist er gewählt, auch ohne Ticket (Q28)', async () => {
+    const pinia = windowWith([ownWorktree])
+    const { wrapper } = await mountDialog(
+      { name: '', prompt: '', worktree: ownWorktree.path },
+      { newSession: { worktreeForm: () => Promise.resolve(form) } },
+      pinia
+    )
+    expect((wrapper.get('select.worktree-choice').element as HTMLSelectElement).value).toBe(ownWorktree.path)
+    wrapper.unmount()
+  })
+
   it('im Feature ohne Worktree mit Voreinstellung ein neuer, das Feature als Besitzer', async () => {
     const pinia = windowWith([], true)
     const forms: unknown[] = []

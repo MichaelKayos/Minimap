@@ -115,7 +115,6 @@ export const environment: EnvironmentMessages = {
     },
     removed: 'Worktree removed',
     view: {
-      newSession: 'New session',
       ended: (count) => `${count} ended`
     }
   },

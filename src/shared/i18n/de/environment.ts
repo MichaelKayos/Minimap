@@ -135,7 +135,6 @@ export const environment = {
     removed: 'Worktree entfernt',
     /** Die Ansicht eines Worktrees oder des Hauptordners in der Arbeitsfläche (worktree-management/09, Q28, Q29). */
     view: {
-      newSession: 'Neue Session',
       ended: (count: number) => `${count} beendet`
     }
   },

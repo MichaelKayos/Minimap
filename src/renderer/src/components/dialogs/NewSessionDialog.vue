@@ -83,8 +83,10 @@ const startup = useStartupStore()
 const subject = presetSubject(props.preset)
 const worktrees = useWorktreesStore()
 // Ein Start, der nur verknüpft (`link`, etwa nach „Neues Feature“), bleibt im Ordner: Das neue Feature ist noch nicht committet.
+// Aus der Ansicht eines Worktrees ist er gewählt.
 const worktreeChoice = ref<WorktreeChoice>(
-  props.preset?.link ? NO_WORKTREE : worktrees.choiceFor(subject, useWorkflowStore().worktreeDefault)
+  props.preset?.worktree ??
+    (props.preset?.link ? NO_WORKTREE : worktrees.choiceFor(subject, useWorkflowStore().worktreeDefault))
 )
 const worktreeBase = ref('')
 const worktreeInfo = ref<WorktreeForm>()

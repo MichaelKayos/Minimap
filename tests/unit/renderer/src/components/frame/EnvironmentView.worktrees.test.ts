@@ -7,6 +7,7 @@ import { mountWithApp } from '../../../../mount'
 import type { Environment } from '../../../../../../src/shared/environment'
 import type { WorktreeView } from '../../../../../../src/shared/git/worktrees'
 import type { Session } from '../../../../../../src/shared/session'
+import { useNewSessionStore } from '../../../../../../src/renderer/src/stores/new-session'
 import { useViewStore } from '../../../../../../src/renderer/src/stores/view'
 import { useWorkflowStore } from '../../../../../../src/renderer/src/stores/workflow'
 import { useWorktreesStore } from '../../../../../../src/renderer/src/stores/worktrees'
@@ -172,9 +173,11 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
   it('„Neue Session“ startet mit der gemerkten Wahl im Worktree, nicht im Hauptordner; läuft dort eine, fragt sie erst (worktree-management/05)', async () => {
     const { wrapper, api, open } = await view()
     await open(board.path)
-    expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(false)
+    // „Mit Optionen“ und „Vorlage wählen …“ wie im Raster, ohne Schalter: Es ist schon dieser Worktree.
+    expect(wrapper.find('.raster .new-card .new-options').exists()).toBe(true)
+    expect(wrapper.find('.raster .new-card .worktree-switch').exists()).toBe(false)
     const start = wrapper.get('.raster .new-card .new-session')
-    expect(start.text()).toBe('Neue Session')
+    expect(start.text()).toContain('Neue Session')
     api.newSession.choices.mockResolvedValue({ folder: '', model: 'opus' })
     await start.trigger('click')
     await flushPromises()
@@ -188,6 +191,14 @@ describe('EnvironmentView: Ansicht eines Worktrees (worktree-management/09)', ()
         request: { folder: '', model: 'opus', name: '', prompt: '', worktree: { kind: 'existing', path: board.path } }
       })
     )
+  })
+
+  it('„Mit Optionen“ in der Ansicht eines Worktrees öffnet den Dialog mit diesem Worktree (Q28)', async () => {
+    const { wrapper, open } = await view()
+    await open(board.path)
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => {})
+    await wrapper.get('.raster .new-card button.new-options').trigger('click')
+    expect(openDialog).toHaveBeenCalledWith({ name: '', prompt: '', worktree: board.path })
   })
 
   it('die beendeten Sessions des Worktrees stehen unter dem Raster und öffnen sich per Klick', async () => {
