@@ -64,7 +64,9 @@ describe('FilePreviewContent', () => {
   it('Editor: Zeilennummern, Größe und Textfeld über der Darstellung', async () => {
     const text = 'eins\nzwei\ndrei\nvier\nfünf\nsechs\nsieben\nacht\nneun\nzehn'
     const plain = await render({ preview: textPreview(text), text, editable: true })
-    expect(plain).toContain('<div class="numbered" style="--code-line:22px;--code-top:12px;--code-left:16px;--digits:2;">')
+    expect(plain).toContain(
+      '<div class="numbered" style="--code-line:22px;--code-top:12px;--code-left:16px;--digits:2;">'
+    )
     expect(plain).toContain(
       `<pre class="gutter" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => i + 1).join('\n')}</pre>`
     )
