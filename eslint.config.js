@@ -170,19 +170,9 @@ export const allowedModules = {
  */
 const contractFile = resolve(import.meta.dirname, 'src/shared/contract/index.ts')
 const { contract } = (await runnerImport(contractFile, { configFile: false, logLevel: 'silent' })).module
-/** Vorläufig: Diese Einträge ändern Daten; technik/146 legt sie hinter Stores und streicht sie. Neue kommen nicht dazu. */
-export const componentApiTemporary = {
-  preview: ['save'],
-  canvas: ['save'],
-  setup: ['run', 'markOffered', 'dismissHint'],
-  environments: ['forget', 'restore'],
-  newSession: ['resetChoices']
-}
-/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert, und die vorläufigen. */
-const componentApiNames = (area) => [
-  ...Object.keys(contract[area]).filter((name) => contract[area][name].kind !== 'event' && contract[area][name].reads),
-  ...(componentApiTemporary[area] ?? [])
-]
+/** Je Bereich die Namen der Einträge, die der Vertrag als lesend markiert. */
+const componentApiNames = (area) =>
+  Object.keys(contract[area]).filter((name) => contract[area][name].kind !== 'event' && contract[area][name].reads)
 const appInfoMembers = '/^(getPath|getAppPath|getVersion|isPackaged)$/'
 const collections = '/^(Map|Set|WeakMap|WeakSet|WindowPart)$/'
 const setterNames = '/^(provide|init)[A-Z]/'

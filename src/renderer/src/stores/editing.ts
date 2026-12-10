@@ -170,6 +170,16 @@ export const useEditingStore = defineStore('editing', () => {
     })
   }
 
+  /** Speichert eine Datei aus dem Editor; Argumente und Antwort gehen unverändert durch. */
+  function savePreview(request: Parameters<typeof api.preview.save>[0]): ReturnType<typeof api.preview.save> {
+    return api.preview.save(request)
+  }
+
+  /** Speichert eine Canvas; Argumente und Antwort gehen unverändert durch. */
+  function saveCanvas(request: Parameters<typeof api.canvas.save>[0]): ReturnType<typeof api.canvas.save> {
+    return api.canvas.save(request)
+  }
+
   return {
     autoSave,
     addLeaveCheck,
@@ -181,6 +191,8 @@ export const useEditingStore = defineStore('editing', () => {
     askOverwrite,
     hasUnsaved,
     confirmLeave,
+    savePreview,
+    saveCanvas,
     follow
   }
 })

@@ -95,7 +95,7 @@ const openFailure = ref('')
 const session = createEditorSession({
   path: props.path,
   name: label,
-  save: (request) => api.preview.save(request),
+  save: (request) => edits.savePreview(request),
   confirmOverwrite: () => edits.askOverwrite(label),
   show(shown) {
     preview.value = shown
